@@ -392,7 +392,14 @@ function Dashboard:onRefreshRepouso()
 end
 
 -- Livro terminado/fechado: as sugestões mudam
-function Dashboard:onCloseDocument() BookAdvisor.invalidate(); Dashboard.scheduleWarmAny(3) end
+function Dashboard:onCloseDocument()
+    BookAdvisor.invalidate(); Dashboard.scheduleWarmAny(3)
+    if Dashboard._update_deferred then
+        Dashboard._update_deferred = nil
+        local inst = Dashboard.findInstance()
+        if inst and inst.scheduleUpdateNotice then inst:scheduleUpdateNotice(4) end
+    end
+end
 function Dashboard:onEndOfBook() BookAdvisor.invalidate(); self:scheduleWarm(3) end
 
 --[[ Trabalho em segundo plano (download, sugestões) trava a tela por alguns
@@ -606,7 +613,7 @@ function Dashboard:buildContext(mode)
     end
 
     -- agenda: resumo de hoje, lembrete e "só hoje" na proteção de tela
-    local today_line, tasks_line, tasks_late, checklist_line, reminder, agenda_scale
+    local today_line, tasks_line, tasks_late, checklist_line, checklist_task, reminder, agenda_scale
     if show_agenda and #events > 0 then
         if self:getSetting("show_today_line") then today_line = Extras.Agenda.todayLine(events, now) end
         if mode == "standby" then
@@ -635,8 +642,8 @@ function Dashboard:buildContext(mode)
         -- linha própria, em forma de botão: o toque abre a janela de tarefas
         tasks_line, tasks_late = Mindwtr.todayText(sel)
         if tasks_line and self:getSetting("mindwtr_checklist_line") then
-            local okc, line = pcall(Mindwtr.checklistLine, dir, sel, fetched)
-            if okc then checklist_line = line end
+            local okc, line, item = pcall(Mindwtr.checklistLine, dir, sel, fetched)
+            if okc then checklist_line, checklist_task = line, item end
         end
     end
 
@@ -728,6 +735,7 @@ function Dashboard:buildContext(mode)
         today_line = today_line,
         tasks_line = tasks_line,
         checklist_line = checklist_line,
+        checklist_task = checklist_task,
         tasks_late = tasks_late,
         stale_text = (function() local ok, t = pcall(self.staleText, self, now); return ok and t or nil end)(),
         update_text = (mode == "standby" and self:getSetting("update_check")) and (function()
@@ -1106,8 +1114,22 @@ end
 --[[ Ao abrir o plugin (tela de descanso, início do KOReader) com internet:
      avisa da versão nova, uma vez por sessão. Já sabendo de uma versão nova,
      mostra o aviso (com as novidades); senão, verifica se faz mais de 1 hora. ]]
+--- Há um livro aberto na tela (e não a tela do Repouso por cima)?
+function Dashboard:isReading()
+    if self.standby_screen then return false end
+    local ok, ReaderUI = pcall(require, "apps/reader/readerui")
+    local inst = ok and type(ReaderUI) == "table" and ReaderUI.instance
+    return inst and inst.document ~= nil or false
+end
+
 function Dashboard:notifyUpdateOnOpen()
     if not self:getSetting("update_check") or not isConnected() then return false end
+    -- lendo: não interrompe; avisa quando o livro for fechado
+    if self:isReading() then
+        Dashboard._update_deferred = true
+        return false
+    end
+    Dashboard._update_deferred = nil
     local pending = self:pendingUpdate()
     if pending then
         if Dashboard._update_shown == pending then return false end
@@ -1674,6 +1696,10 @@ function Dashboard:runAction(action)
         elseif action.tasks then require("repouso_panels").showTasks(self)
         elseif action.reading then require("repouso_panels").showReadingWeek(self)
         elseif action.update then self:checkUpdate(true)
+        elseif action.event then require("repouso_panels").showEvent(self, action.event)
+        elseif action.task then
+            local _, fetched = Mindwtr.load(self:icsDir())
+            require("repouso_panels").showTaskDetails(self, action.task, fetched)
         elseif action.week then self:showAgendaPopup()
         elseif action.weather then self:showWeatherPopup() end
     end)
@@ -1963,6 +1989,30 @@ function Dashboard:showLog()
     pcall(function() if viewer.scroll_text_w and viewer.scroll_text_w.scrollToBottom then viewer.scroll_text_w:scrollToBottom() end end)
 end
 
+--- "112 MB livres de 256 MB · plugin 1,4 MB" (ou só a parte do Lua, fora do Linux).
+function Dashboard.memoryText(meminfo)
+    local text = meminfo
+    if not text then
+        local f = io.open("/proc/meminfo", "r")
+        if f then text = f:read("*a"); f:close() end
+    end
+    local parts = {}
+    if text then
+        local total = tonumber(text:match("MemTotal:%s*(%d+)"))
+        local avail = tonumber(text:match("MemAvailable:%s*(%d+)"))
+        if not avail then
+            local free, buf, cached = tonumber(text:match("MemFree:%s*(%d+)")), tonumber(text:match("Buffers:%s*(%d+)")),
+                tonumber(text:match("\nCached:%s*(%d+)"))
+            if free then avail = free + (buf or 0) + (cached or 0) end
+        end
+        if total and avail then
+            parts[#parts + 1] = string.format("%d MB livres de %d MB", math.floor(avail / 1024), math.floor(total / 1024))
+        end
+    end
+    parts[#parts + 1] = string.format("Lua %.1f MB", collectgarbage("count") / 1024):gsub("%.", ",")
+    return table.concat(parts, " · ")
+end
+
 function Dashboard:diagnosticText()
     local ok, Screensaver = pcall(require, "ui/screensaver")
     local d = Dashboard.diag
@@ -1993,6 +2043,10 @@ function Dashboard:diagnosticText()
         table.insert(lines, "Tarefas do Mindwtr: " .. (d.mindwtr_error and ("erro: " .. d.mindwtr_error)
             or (last > 0 and ("atualizadas " .. os.date("%d-%m-%Y %H:%M", last)) or "ainda não baixadas")))
     end
+    local okv, kover = pcall(function() return require("version"):getCurrentRevision() end)
+    table.insert(lines, "KOReader: " .. tostring(okv and kover or "?") .. " · Repouso " .. self:installedVersion())
+    local okm, mem = pcall(Dashboard.memoryText)
+    if okm and mem then table.insert(lines, "Memória: " .. mem) end
     local okz, bytes, files = pcall(CalendarStore.cacheSize, self:icsDir())
     if okz then
         table.insert(lines, string.format("Cache: %d arquivo(s), %s", files,

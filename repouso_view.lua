@@ -268,6 +268,27 @@ end
 ---------------------------------------------------------------------------
 local function buildTopBar(ctx, width)
     local small = face(FACE_REGULAR, fsize(0.025, 8))
+    local function blackBar(txt)
+        local h = small.size * 2
+        local bf = face(FACE_BOLD, fsize(0.025, 8))
+        return FrameContainer:new{
+            bordersize = 0, margin = 0, padding = 0,
+            padding_left = Size.padding.default, padding_right = Size.padding.default,
+            background = COLOR_TEXT, radius = Size.radius.default,
+            LeftContainer:new{ dimen = Geom:new{ w = width - 2 * Size.padding.default, h = h },
+                TextWidget:new{ text = txt, face = bf, fgcolor = COLOR_BG, bold = true,
+                    max_width = width - 2 * Size.padding.default } },
+        }
+    end
+    -- bloqueado com menos de 10%: faixa preta, é a última coisa vista antes de dormir
+    if ctx.mode == "screensaver" then
+        local okp, powerd = pcall(function() return Device:getPowerDevice() end)
+        local okc, cap = pcall(function() return powerd:getCapacity() end)
+        local okg, charging = pcall(function() return powerd:isCharging() end)
+        if okp and okc and tonumber(cap) and cap < 10 and not (okg and charging) then
+            return blackBar(string.format("Bateria %d%% · carregue o Kindle", cap))
+        end
+    end
     -- lembrete: um evento começa em poucos minutos (tela acordada)
     if ctx.reminder then
         local h = small.size * 2
@@ -457,8 +478,9 @@ local function buildClock(ctx, width, scales, align, date_ratio)
         if ctx.checklist_line and ctx.checklist_line ~= "" then
             local lf = face(FACE_REGULAR, fsize(0.022, 8))
             local list = TextWidget:new{ text = ctx.checklist_line, face = lf, fgcolor = COLOR_MUTED, max_width = width }
+            -- o toque abre a própria tarefa da lista (todos os itens); sem ela, as tarefas
             table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = list:getSize().h },
-                hitbox(list, { tasks = true }) })
+                hitbox(list, ctx.checklist_task and { task = ctx.checklist_task } or { tasks = true }) })
         end
     end
     return group
@@ -563,7 +585,8 @@ local function buildAgenda(ctx, width, max_height)
             table.insert(group, header)
             last_day = day_text
         end
-        table.insert(group, row)
+        -- cada evento é tocável (abre os detalhes); o resto da agenda abre a semana
+        table.insert(group, hitbox(row, { event = ev }))
         used = used + needed
         shown = shown + 1
     end

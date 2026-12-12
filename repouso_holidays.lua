@@ -81,13 +81,24 @@ function Holidays.parseCustom(text)
     return out
 end
 
+-- lido de novo só quando o arquivo muda (a tela é montada a cada minuto)
+local custom_memo = {}
 function Holidays.loadCustom(dir)
     if not dir then return {} end
-    local f = io.open(dir .. "/feriados.txt", "r")
+    local path = dir .. "/feriados.txt"
+    local okl, lfs = pcall(require, "libs/libkoreader-lfs")
+    if not okl then okl, lfs = pcall(require, "lfs") end
+    local attr = okl and lfs.attributes(path) or nil
+    if not attr then return {} end
+    local stamp = tostring(attr.modification) .. ":" .. tostring(attr.size)
+    if custom_memo.path == path and custom_memo.stamp == stamp then return custom_memo.list end
+    local f = io.open(path, "r")
     if not f then return {} end
     local text = f:read("*a") or ""
     f:close()
-    return Holidays.parseCustom(text:sub(1, 20000))
+    local list = Holidays.parseCustom(text:sub(1, 20000))
+    custom_memo.path, custom_memo.stamp, custom_memo.list = path, stamp, list
+    return list
 end
 
 --- Domingo de Páscoa (algoritmo de Meeus/Jones/Butcher): mês, dia.

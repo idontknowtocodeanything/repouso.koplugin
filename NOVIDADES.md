@@ -1,5 +1,15 @@
 # Novidades do Repouso
 
+## 3.3.0
+- Bateria abaixo de 10% na proteção de tela: faixa preta "Bateria 8% · carregue o Kindle" no alto.
+- Toque num evento da agenda, direto na tela, para ver os detalhes (o resto da agenda continua abrindo a semana).
+- Toque na linha da lista ("Lista 1 de 4: Leite · Pão") para abrir a própria tarefa com todos os itens.
+- Previsão por hora na janela do clima: próximas 12 horas, de 2 em 2 horas, com ícone, temperatura e chuva.
+- Contextos nos projetos do Mindwtr: "@casa 2 · @mercado 1" em cada projeto e o total no alto.
+- O aviso de nova versão não aparece mais por cima de um livro aberto: espera você fechar o livro.
+- O arquivo feriados.txt só é lido de novo quando muda.
+- Diagnóstico com a versão do KOReader e a memória livre.
+
 ## 3.2.0
 - Aviso de nova versão ao abrir: com internet, abrir a tela do Repouso (ou o KOReader) avisa na hora se há versão nova, com as novidades, uma vez por sessão.
 - "nova versão 3.2.1" em negrito no canto da tela acordada enquanto houver atualização; toque para ver e instalar.

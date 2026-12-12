@@ -201,6 +201,27 @@ function Panels.weatherContent(plugin, w, c, data, now)
     table.insert(block, col)
     table.insert(g, block)
     table.insert(g, hline(w, c))
+    -- próximas horas: de 2 em 2 horas, uma coluna por hora (só com a previsão nova)
+    local hours = Weather.nextHours(data, now, 6, 2)
+    if #hours >= 3 then
+        table.insert(g, sectionLabel("PRÓXIMAS HORAS", w, c))
+        local col_w = math.floor(w / #hours)
+        local hf, tf = regular(0.024), bold(0.026)
+        local isz = math.floor(hf.size * 1.8)
+        local cols = HorizontalGroup:new{ align = "top" }
+        for _, h in ipairs(hours) do
+            local hcol = VerticalGroup:new{ align = "center",
+                text(os.date("%H", h.time) .. "h", hf, c.muted, col_w) }
+            local ic = h.code and DashboardView.icon(Weather.icon(h.code, Weather.isNight(data, h.time)), isz)
+            table.insert(hcol, ic or VerticalSpan:new{ width = isz })
+            table.insert(hcol, text(deg(h.temp), tf, c.text, col_w))
+            table.insert(hcol, text(h.pop and string.format("%d%%", h.pop) or "–", hf, c.muted, col_w))
+            table.insert(cols, CenterContainer:new{ dimen = Geom:new{ w = col_w, h = hcol:getSize().h }, hcol })
+        end
+        table.insert(g, cols)
+        table.insert(g, VerticalSpan:new{ width = Size.span.vertical_default })
+        table.insert(g, hline(w, c))
+    end
     table.insert(g, sectionLabel("PRÓXIMOS DIAS", w, c))
 
     -- uma linha por dia: dia | ícone | condição | gota + chuva | máx / mín
@@ -723,6 +744,26 @@ function Panels.projectItems(w, c, list, on_tap)
         return items
     end
     local tf, mf = bold(0.028), regular(0.024)
+    local Mindwtr = require("repouso_mindwtr")
+    local function ctxText(contexts, max)
+        local parts = {}
+        for _, x in ipairs(Mindwtr.contextList(contexts)) do
+            if #parts >= (max or 6) then break end
+            parts[#parts + 1] = x.name .. " " .. x.n
+        end
+        return #parts > 0 and table.concat(parts, " · ") or nil
+    end
+    -- total de tarefas abertas por contexto, somando os projetos
+    local all = {}
+    for _, e in ipairs(list) do
+        for name, n in pairs(e.contexts or {}) do all[name] = (all[name] or 0) + n end
+    end
+    local all_txt = ctxText(all, 8)
+    if all_txt then
+        table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = regular(0.024), width = w, fgcolor = c.muted,
+            text = "Contextos: " .. all_txt })
+        table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
+    end
     for _, e in ipairs(list) do
         local count = e.total > 0 and string.format("%d de %d feitas", e.done, e.total) or "sem tarefas"
         local right = text(count, mf, c.muted)
@@ -732,7 +773,11 @@ function Panels.projectItems(w, c, list, on_tap)
         local g = VerticalGroup:new{ align = "left", head,
             VerticalSpan:new{ width = Size.span.vertical_default },
             bar(w, e.total > 0 and e.done / e.total or 0, c) }
-        local Mindwtr = require("repouso_mindwtr")
+        local cx = ctxText(e.contexts, 5)
+        if cx then
+            table.insert(g, VerticalSpan:new{ width = Size.span.vertical_default })
+            table.insert(g, text(cx, regular(0.022), c.muted, w))
+        end
         local dl, late = Mindwtr.deadlineText(e.due, os.time())
         if dl then
             table.insert(g, VerticalSpan:new{ width = Size.span.vertical_default })

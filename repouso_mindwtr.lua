@@ -176,6 +176,11 @@ function Mindwtr.projectStats(data)
                 e.done, e.total = e.done + 1, e.total + 1
             elseif ACTIVE[t.status] and not t.archivedAt then
                 e.open, e.total = e.open + 1, e.total + 1
+                for _, cx in ipairs(strList(t.contexts)) do
+                    cx = cx:gsub("[\t,:]", " ")
+                    e.contexts = e.contexts or {}
+                    e.contexts[cx] = (e.contexts[cx] or 0) + 1
+                end
             end
         end
     end
@@ -183,11 +188,38 @@ function Mindwtr.projectStats(data)
     return list
 end
 
+--- Contextos de um projeto em ordem (mais tarefas primeiro): { {name, n}, ... }.
+function Mindwtr.contextList(contexts)
+    local out = {}
+    for name, n in pairs(contexts or {}) do out[#out + 1] = { name = name, n = n } end
+    table.sort(out, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.name < b.name end)
+    return out
+end
+
+local function contextsField(c)
+    local parts = {}
+    for _, x in ipairs(Mindwtr.contextList(c)) do
+        if #parts >= 12 then break end
+        parts[#parts + 1] = x.name .. ":" .. x.n
+    end
+    return #parts > 0 and table.concat(parts, ",") or "-"
+end
+
+local function parseContexts(field)
+    if not field or field == "-" then return nil end
+    local c
+    for name, n in field:gmatch("([^,:]+):(%d+)") do
+        c = c or {}
+        c[name] = tonumber(n)
+    end
+    return c
+end
+
 function Mindwtr.serializeProjects(list)
-    local lines = { "mindwtrp2" }
+    local lines = { "mindwtrp3" }
     for _, e in ipairs(list or {}) do
-        lines[#lines + 1] = string.format("%d\t%d\t%d\t%s\t%s", e.done, e.total, e.open,
-            type(e.due) == "string" and e.due:match("^%d%d%d%d%-%d%d%-%d%d$") or "-", clean(e.title))
+        lines[#lines + 1] = string.format("%d\t%d\t%d\t%s\t%s\t%s", e.done, e.total, e.open,
+            type(e.due) == "string" and e.due:match("^%d%d%d%d%-%d%d%-%d%d$") or "-", contextsField(e.contexts), clean(e.title))
     end
     return table.concat(lines, "\n") .. "\n"
 end
@@ -195,7 +227,12 @@ end
 function Mindwtr.parseProjects(text)
     if type(text) ~= "string" then return {} end
     local out = {}
-    if text:match("^mindwtrp2\n") then
+    if text:match("^mindwtrp3\n") then
+        for d, t, o, due, cx, title in text:gmatch("\n(%d+)\t(%d+)\t(%d+)\t([%d%-]+)\t([^\t\n]*)\t([^\n]+)") do
+            out[#out + 1] = { done = tonumber(d), total = tonumber(t), open = tonumber(o), title = title,
+                due = due:match("^%d%d%d%d%-%d%d%-%d%d$"), contexts = parseContexts(cx) }
+        end
+    elseif text:match("^mindwtrp2\n") then
         for d, t, o, due, title in text:gmatch("\n(%d+)\t(%d+)\t(%d+)\t([%d%-]+)\t([^\n]+)") do
             out[#out + 1] = { done = tonumber(d), total = tonumber(t), open = tonumber(o), title = title,
                 due = due:match("^%d%d%d%d%-%d%d%-%d%d$") }
@@ -343,7 +380,7 @@ function Mindwtr.checklistLine(dir, sel, fetched)
     end
     if #orders == 0 then return nil end
     local key = tostring(fetched) .. ":" .. tostring(dir) .. ":" .. table.concat(orders, ",")
-    if list_memo.key == key then return list_memo.line end
+    if list_memo.key == key then return list_memo.line, list_memo.item end
     local f = io.open(Mindwtr.detailsPath(dir), "rb")
     local text = f and f:read("*a")
     if f then f:close() end
@@ -388,8 +425,8 @@ function Mindwtr.checklistLine(dir, sel, fetched)
                 #list - 1, #list == 2 and "lista" or "listas", items)
         end
     end
-    list_memo.key, list_memo.line = key, line
-    return line
+    list_memo.key, list_memo.line, list_memo.item = key, line, top and top.it or nil
+    return line, list_memo.item
 end
 
 local memo = { path = nil, mtime = nil, tasks = nil, fetched = nil }

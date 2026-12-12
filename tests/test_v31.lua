@@ -435,4 +435,137 @@ local short = V.build({ mode = "standby", now = now, events = {}, books = {}, to
 local kept_line = false
 for _, t in ipairs(allText(short)) do if t:find("próximo 22:30 Aula", 1, true) then kept_line = true end end
 T.ok(kept_line, "cabendo, fica como está")
+
+T.suite("3.3: bateria fraca na proteção de tela")
+S.battery = 8
+local bl = table.concat(allText(V.build({ mode = "screensaver", now = now, events = {}, books = {}, show_battery = true })), "\n")
+T.ok(bl:find("Bateria 8% · carregue o Kindle", 1, true), "faixa com menos de 10%")
+local bs = table.concat(allText(V.build({ mode = "standby", now = now, events = {}, books = {}, show_battery = true })), "\n")
+T.ok(not bs:find("carregue o Kindle", 1, true), "acordado: o aviso de sempre")
+S.charging = true
+local bc = table.concat(allText(V.build({ mode = "screensaver", now = now, events = {}, books = {}, show_battery = true })), "\n")
+T.ok(not bc:find("carregue o Kindle", 1, true) and bc:find("Carregando 8%", 1, true), "na tomada: sem faixa")
+S.charging = nil
+S.battery = 12
+local b12 = table.concat(allText(V.build({ mode = "screensaver", now = now, events = {}, books = {}, show_battery = true })), "\n")
+T.ok(not b12:find("carregue o Kindle", 1, true), "12%: sem faixa")
+S.battery = nil
+
+T.suite("3.3: toque no evento e na lista")
+local evx = { summary = "Dentista", start = loc(2026, 12, 12, 15), finish = loc(2026, 12, 12, 16), calendar = "Pessoal" }
+local ve = V.build({ mode = "standby", now = now, events = { evx }, days_ahead = 7, max_events = 8, books = {}, show_agenda = true })
+local ehit, whit
+for _, hb in ipairs(ve.repouso_hits or {}) do
+    if hb.action and hb.action.event == evx then ehit = hb end
+    if hb.action and hb.action.week then whit = hb end
+end
+T.ok(ehit ~= nil, "cada evento tem sua área")
+T.ok(whit ~= nil, "a agenda continua abrindo a semana fora dos eventos")
+local shown_ev
+local Pn = require("repouso_panels")
+local saved_se, saved_td = Pn.showEvent, Pn.showTaskDetails
+Pn.showEvent = function(_, e) shown_ev = e end
+local shown_task
+Pn.showTaskDetails = function(_, it) shown_task = it end
+plug:runAction({ event = evx })
+T.ok(shown_ev == evx, "toque abre o evento")
+local itx = { title = "Mercado", order = 3 }
+plug:runAction({ task = itx })
+T.ok(shown_task == itx, "toque na lista abre a tarefa")
+Pn.showEvent, Pn.showTaskDetails = saved_se, saved_td
+local vl = V.build({ mode = "standby", now = now, events = {}, books = {}, tasks_line = "1 tarefa para hoje",
+    checklist_line = "Lista 1 de 3: Leite", checklist_task = itx })
+local lhit
+for _, hb in ipairs(vl.repouso_hits or {}) do if hb.action and hb.action.task == itx then lhit = hb end end
+T.ok(lhit ~= nil, "linha da lista aponta para a tarefa")
+local dsel = Mindwtr.select({ { title = "Mercado", status = "next", due = "2026-12-12", start = "", project = "" } }, now)
+T.ok(select(2, Mindwtr.checklistLine("/nao-existe", dsel, 1)) == nil, "sem detalhes: sem tarefa")
+
+T.suite("3.3: contextos nos projetos")
+local cstats = Mindwtr.projectStats({ projects = { { id = "p", title = "Casa" } },
+    tasks = { { projectId = "p", status = "next", contexts = { "@casa", "@loja" } },
+              { projectId = "p", status = "next", contexts = { "@casa" } },
+              { projectId = "p", status = "done", contexts = { "@casa" } } } })
+T.eq(cstats[1].contexts["@casa"], 2, "conta só as abertas")
+local cback = Mindwtr.parseProjects(Mindwtr.serializeProjects(cstats))
+T.ok(cback[1].contexts and cback[1].contexts["@loja"] == 1 and cback[1].title == "Casa", "formato p3 ida e volta")
+T.ok(#Mindwtr.parseProjects("mindwtrp2\n1\t2\t1\t-\tAntigo\n") == 1, "ainda lê o p2")
+local citems = Panels.projectItems(400, pc, cback)
+local call = {}
+for _, it in ipairs(citems) do for _, t in ipairs(allText(it)) do call[#call + 1] = t end end
+call = table.concat(call, "\n")
+T.ok(call:find("Contextos: @casa 2 · @loja 1", 1, true), "total por contexto no alto")
+T.ok(call:find("\n@casa 2 · @loja 1", 1, true), "contextos sob o projeto")
+
+T.suite("3.3: previsão por hora")
+local base = loc(2026, 12, 12, 9, 30)
+local hourly = {}
+for i = 0, 23 do hourly[#hourly + 1] = { time = loc(2026, 12, 12, 9) + i * 3600, temp = 20 + i % 5, code = 2, pop = i * 3 } end
+local hrs = Weather.nextHours({ hourly = hourly }, base, 6, 2)
+T.eq(#hrs, 6, "seis horários")
+T.eq(os.date("%H", hrs[1].time), "10", "começa na próxima hora")
+T.eq(os.date("%H", hrs[2].time), "12", "de 2 em 2 horas")
+T.eq(#Weather.nextHours({ hourly = { { time = base + 3600, pop = 10 } } }, base), 0, "previsão antiga (sem temperatura): nada")
+local HttpC2 = require("repouso_http")
+local od = HttpC2.decodeJSON
+HttpC2.decodeJSON = function() return { current = { temperature_2m = 20 }, daily = { time = { "2026-12-12" } },
+    hourly = { time = { "2026-12-12T10:00" }, temperature_2m = { 23.4 }, weather_code = { 3 }, precipitation_probability = { 40 } } } end
+local wh = Weather.parse("x", now)
+HttpC2.decodeJSON = od
+T.ok(wh.hourly[1].temp == 23.4 and wh.hourly[1].code == 3, "Open-Meteo: temperatura e condição por hora")
+T.ok(Weather.forecastUrl(1, 2):find("temperature_2m,weather_code&forecast_hours", 1, true), "pede temperatura por hora")
+local wc2 = Panels.weatherContent(plug, 400, pc, { current = { temp = 20, code = 2 }, daily = {}, hourly = hourly }, base)
+T.ok(table.concat(allText(wc2), "\n"):find("PRÓXIMAS HORAS", 1, true), "janela do clima com as horas")
+local wc3 = Panels.weatherContent(plug, 400, pc, { current = { temp = 20, code = 2 }, daily = {}, hourly = {} }, base)
+T.ok(not table.concat(allText(wc3), "\n"):find("PRÓXIMAS HORAS", 1, true), "sem horas: sem a seção")
+
+T.suite("3.3: aviso de atualização não interrompe a leitura")
+local RUI = { instance = { document = {} } }
+package.loaded["apps/reader/readerui"] = RUI
+local UpdM2 = package.loaded["repouso_updater"]
+local sc, sch, si = UpdM2.check, UpdM2.changes, UpdM2.installed
+UpdM2.check = function() return "9.0.0" end
+UpdM2.changes = function() return nil end
+UpdM2.installed = function() return "3.2.0" end
+local offers = 0
+local so = Main.offerUpdate
+Main.offerUpdate = function() offers = offers + 1 end
+Main._update_shown, Main._update_deferred = nil, nil
+plug.standby_screen = nil
+plug:setSetting("update_check", true); plug:setSetting("last_update_try", nil)
+T.ok(not plug:notifyUpdateOnOpen() and Main._update_deferred, "lendo: adia")
+T.eq(offers, 0, "sem aviso por cima do livro")
+local scheduled = 0
+local saved_sun = Main.scheduleUpdateNotice
+Main.scheduleUpdateNotice = function() scheduled = scheduled + 1 end
+local saved_find = Main.findInstance
+Main.findInstance = function() return plug end
+RUI.instance = nil
+plug:onCloseDocument()
+T.eq(scheduled, 1, "ao fechar o livro, agenda o aviso")
+T.ok(not Main._update_deferred, "uma vez")
+Main.scheduleUpdateNotice = saved_sun
+Main.findInstance = saved_find
+T.ok(plug:notifyUpdateOnOpen() and offers == 1, "fora do livro, avisa")
+UpdM2.check, UpdM2.changes, UpdM2.installed = sc, sch, si
+Main.offerUpdate = so
+package.loaded["apps/reader/readerui"] = nil
+plug:setSetting("update_available", nil); plug:setSetting("update_notified", nil)
+plug:setSetting("last_update_try", nil); plug:setSetting("last_update_check", nil)
+
+T.suite("3.3: feriados.txt com memória e diagnóstico")
+local hf = io.open(tmp .. "/feriados.txt", "w"); hf:write("23/03 Um\n"); hf:close()
+local hl1 = Holidays.loadCustom(tmp)
+T.ok(Holidays.loadCustom(tmp) == hl1, "mesmo arquivo: não lê de novo")
+os.execute("sleep 1")
+hf = io.open(tmp .. "/feriados.txt", "w"); hf:write("23/03 Um\n24/03 Dois\n"); hf:close()
+T.eq(#Holidays.loadCustom(tmp), 2, "arquivo mudou: lê de novo")
+os.remove(tmp .. "/feriados.txt")
+T.eq(#Holidays.loadCustom(tmp), 0, "apagado: vazio")
+local mt = Main.memoryText("MemTotal:  262144 kB\nMemFree:  50000 kB\nMemAvailable:  120000 kB\n")
+T.ok(mt:find("117 MB livres de 256 MB", 1, true) and mt:find("Lua ", 1, true), "memória livre")
+local mt2 = Main.memoryText("MemTotal:  262144 kB\nMemFree:  50000 kB\nBuffers: 10000 kB\nCached:  40000 kB\n")
+T.ok(mt2:find("97 MB livres", 1, true), "kernel antigo (sem MemAvailable)")
+local dg = plug:diagnosticText()
+T.ok(dg:find("KOReader: ", 1, true) and dg:find("Memória: ", 1, true), "no diagnóstico")
 os.execute("rm -rf '" .. tmp .. "'")

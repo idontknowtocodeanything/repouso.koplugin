@@ -78,6 +78,14 @@ end
 function Weather.isNight(data, now)
     now = now or os.time()
     local rise, set = Weather.sunTimes(data, now)
+    if not rise then
+        -- hora de amanhã (previsão por hora): usa o nascer e o pôr de hoje, um dia depois
+        rise, set = Weather.sunTimes(data, os.time())
+        if rise and set then
+            local days = math.floor((now - rise) / 86400)
+            if days > 0 then rise, set = rise + days * 86400, set + days * 86400 end
+        end
+    end
     if rise and set then return now < rise or now >= set end
     local h = os.date("*t", now).hour
     return h >= 18 or h < 6
@@ -103,7 +111,7 @@ function Weather.forecastUrl(lat, lon)
     return string.format("%s?latitude=%.4f&longitude=%.4f"
         .. "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m"
         .. "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset,uv_index_max"
-        .. "&hourly=precipitation_probability,precipitation&forecast_hours=24"
+        .. "&hourly=precipitation_probability,precipitation,temperature_2m,weather_code&forecast_hours=24"
         .. "&timezone=auto&forecast_days=7", FORECAST_URL, lat, lon)
 end
 
@@ -131,6 +139,22 @@ local function dayOf(data, now, offset)
     for _, d in ipairs(data and data.daily or {}) do
         if d.date and os.date("%Y%m%d", d.date) == want then return d end
     end
+end
+
+--- Próximas horas para a janela do clima: até `n` horas a partir da próxima,
+--- de `step` em `step` horas, só as que têm temperatura.
+function Weather.nextHours(data, now, n, step)
+    now = now or os.time()
+    n, step = n or 6, step or 2
+    local out = {}
+    local first = now - (now % 3600) + 3600
+    for _, h in ipairs(data and data.hourly or {}) do
+        if h.time and h.temp and h.time >= first and (h.time - first) % (step * 3600) == 0 then
+            out[#out + 1] = h
+            if #out >= n then break end
+        end
+    end
+    return out
 end
 
 --- Índice UV → nível em palavras (escala da OMS).
@@ -243,7 +267,8 @@ function Weather.parsePirate(raw, fetched_at)
         if i > 48 then break end
         local t = type(h) == "table" and num(h.time)
         if t then
-            table.insert(data.hourly, { time = t, pop = pct(h.precipProbability), mm = num(h.precipIntensity) })
+            table.insert(data.hourly, { time = t, pop = pct(h.precipProbability), mm = num(h.precipIntensity),
+                temp = num(h.temperature), code = h.icon and Weather.pirateCode(h.icon, h.precipIntensity) or nil })
         end
     end
     if not data.current.temp and #data.daily == 0 then return nil end
@@ -300,6 +325,8 @@ function Weather.parse(text, fetched_at)
                 time = epoch,
                 pop = num(h.precipitation_probability and h.precipitation_probability[i]),
                 mm = num(h.precipitation and h.precipitation[i]),
+                temp = num(h.temperature_2m and h.temperature_2m[i]),
+                code = num(h.weather_code and h.weather_code[i]),
             })
         end
     end

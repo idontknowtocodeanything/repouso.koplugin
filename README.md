@@ -42,7 +42,7 @@ O Storefront só oferece atualização quando existe uma *release* no GitHub com
 - Antes de atualizar, o aviso mostra as **novidades** de todas as versões depois da instalada (do arquivo `NOVIDADES.md`), inteiras e em páginas. As da versão instalada ficam em **Atualização e ajuda › Novidades desta versão**.
 - **Aviso automático** (ligado por padrão; **Avisar quando houver nova versão**): uma vez por dia, se o Wi-Fi já estiver conectado, o plugin verifica (se falhar, tenta de novo em 2 horas) e mostra um aviso com os botões **Atualizar** e **Depois**. Cada versão é avisada uma vez só, e o menu continua mostrando "(X disponível)".
 - A instalação baixa só os arquivos do plugin (sem testes nem prévias), todos do mesmo commit do GitHub (nunca uma mistura de versões, mesmo logo depois de uma versão nova), para uma pasta temporária e só substitui os instalados se tudo chegou inteiro. Se falhar, nada é alterado. Depois é preciso reiniciar o KOReader (o plugin oferece reiniciar na hora).
-- **Ao abrir**: com internet, abrir a tela do Repouso (ou o KOReader) mostra o aviso de versão nova na hora, uma vez por sessão, mesmo que ela já tenha sido avisada antes. Enquanto houver atualização, a tela acordada mostra **"nova versão X"** em negrito no canto superior direito: toque para ver as novidades e instalar.
+- **Ao abrir**: com internet, abrir a tela do Repouso (ou o KOReader) mostra o aviso de versão nova na hora, uma vez por sessão, mesmo que ela já tenha sido avisada antes. Com um livro aberto, o aviso espera você fechar o livro. Enquanto houver atualização, a tela acordada mostra **"nova versão X"** em negrito no canto superior direito: toque para ver as novidades e instalar.
 - Calendários, `calendarios.txt` e configurações ficam fora da pasta do plugin e não são tocados.
 
 ### Manualmente
@@ -79,7 +79,7 @@ Há duas formas, que podem ser combinadas:
 
 A URL nunca aparece na tela nem nas mensagens de erro: só a etiqueta ou o domínio.
 
-**Visão da semana**: na tela de descanso acordada, toque na agenda para ver os próximos 14 dias.
+**Visão da semana**: na tela de descanso acordada, toque na agenda para ver os próximos 14 dias. Tocar num evento da tela abre direto os detalhes dele.
 
 ### Google Agenda (não precisa de chave de API)
 
@@ -113,6 +113,7 @@ Com o clima ligado, o relógio vai para a esquerda e o clima para a direita, sep
 **Previsão completa**: toque no painel do clima (ou **Repouso › Ver previsão do tempo**, ou **Clima › Ver previsão do tempo**). Abre uma janela com:
 - o tempo agora: ícone grande, temperatura atual, condição, mínima, máxima, chance e milímetros de chuva do dia, a hora da próxima chuva provável, sensação térmica, umidade e vento;
 - os próximos 7 dias, um por linha: dia, ícone, condição, chance de chuva (com o ícone de gota), **máxima** e mínima;
+- as **próximas horas**: de 2 em 2 horas nas próximas 12, com ícone, temperatura e chance de chuva;
 - o horário do nascer e do pôr do sol ("sol 06:12 às 18:40");
 - o botão **Atualizar** baixa a previsão de novo (com Wi-Fi). Com o clima desligado, o relógio fica centralizado. Dados de [Open-Meteo](https://open-meteo.com) (CC BY 4.0). Você pode desligar o clima em **Clima › Mostrar clima**.
 
@@ -139,7 +140,7 @@ Tudo em **Repouso › Tela e aparência › Seções e widgets**.
 - **Estatísticas de leitura**: a barra superior mostra o tempo lido hoje e quantos dias seguidos você leu ("lido hoje 42 min · 6 dias seguidos"). Os dados vêm do banco do plugin Estatísticas do KOReader (`settings/statistics.sqlite3`). Sem o plugin, nada aparece.
 - **Meta diária de leitura** (desligada, 15, 30, 45 ou 60 min; padrão 30): troca o "lido hoje" por "18 de 30 min hoje" e, depois, "meta de 30 min cumprida".
 - **Previsão de término do livro**: junto do tempo restante, quantos dias faltam no seu ritmo das últimas 2 semanas ("~2 h 10 · 4 dias" ou "acaba hoje").
-- **Bateria**: na tomada, a barra superior mostra "Carregando 19%" por extenso; se faltar espaço, a sequência de dias sai antes. **Bateria fraca**: abaixo de 15% e fora da tomada, ela pede " · carregue" em negrito.
+- **Bateria**: na tomada, a barra superior mostra "Carregando 19%" por extenso; se faltar espaço, a sequência de dias sai antes. **Bateria fraca**: abaixo de 15% e fora da tomada, ela pede " · carregue" em negrito; abaixo de 10%, a proteção de tela mostra uma faixa preta "Bateria 8% · carregue o Kindle" no alto.
 - **Trecho do dia**: um grifo seu, sorteado uma vez por dia entre os livros do histórico. Aparece no espaço que sobra. Nunca tira lugar da agenda: aparece quando a agenda está curta ou desligada.
 - **Seções**: a agenda e os livros podem ser desligados, e a ordem pode ser invertida (livros em cima).
 
@@ -219,9 +220,9 @@ O Repouso guarda só o nome e o endereço do servidor e a pasta. Usuário e senh
 
 Tarefas com data de início no futuro só aparecem quando a data chega, como no Mindwtr. Sob a data aparece a linha **"2 tarefas para hoje ›"** (com "· 1 atrasada" e o rótulo em negrito quando há atrasadas): tocar nela abre a janela de tarefas (o resumo dos eventos, logo acima, continua abrindo a agenda). Desligue em **Mostrar no resumo de hoje**.
 
-**Lista da tarefa em foco**: sob "N tarefas para hoje ›", uma linha com os itens que faltam da lista (checklist): "Lista 2 de 5: Leite · Pão · Café". Entre as tarefas em foco, só contam as que têm itens pendentes; vale a de prazo mais próximo, depois a de prioridade maior no Mindwtr (urgente, alta, média, baixa), depois a ordem do Mindwtr. Sem lista nas tarefas em foco, vale a de uma tarefa para hoje. Com mais de uma lista, a linha mostra o nome da tarefa e quantas outras há: "Mercado 1/3 (+1 lista): Leite · Pão". Some quando as listas estão completas. O toque abre as tarefas. Desligue em **Lista da tarefa em foco na tela**.
+**Lista da tarefa em foco**: sob "N tarefas para hoje ›", uma linha com os itens que faltam da lista (checklist): "Lista 2 de 5: Leite · Pão · Café". Entre as tarefas em foco, só contam as que têm itens pendentes; vale a de prazo mais próximo, depois a de prioridade maior no Mindwtr (urgente, alta, média, baixa), depois a ordem do Mindwtr. Sem lista nas tarefas em foco, vale a de uma tarefa para hoje. Com mais de uma lista, a linha mostra o nome da tarefa e quantas outras há: "Mercado 1/3 (+1 lista): Leite · Pão". Some quando as listas estão completas. O toque abre a própria tarefa, com todos os itens da lista. Desligue em **Lista da tarefa em foco na tela**.
 
-**Projetos**: botão **Projetos** na janela de tarefas (ou **Tarefas (Mindwtr) › Ver projetos**). Cada projeto ativo aparece com "4 de 9 feitas" e uma barra de progresso e, se tiver prazo no Mindwtr, "Prazo 20-12 · faltam 8 dias" (em negrito quando vence hoje ou está atrasado); toque num projeto para ver o que falta nele e, depois, os detalhes de cada tarefa. A contagem é feita no download (`.cache/mindwtr-projetos.txt`).
+**Projetos**: botão **Projetos** na janela de tarefas (ou **Tarefas (Mindwtr) › Ver projetos**). Cada projeto ativo aparece com "4 de 9 feitas" e uma barra de progresso os contextos das tarefas abertas ("@casa 2 · @mercado 1"; o total de todos os projetos fica no alto) e, se tiver prazo no Mindwtr, "Prazo 20-12 · faltam 8 dias" (em negrito quando vence hoje ou está atrasado); toque num projeto para ver o que falta nele e, depois, os detalhes de cada tarefa. A contagem é feita no download (`.cache/mindwtr-projetos.txt`).
 
 **Tarefas na agenda**: as tarefas com prazo hoje ou nos próximos dias também entram na agenda (na tela e na janela), com a etiqueta **Tarefa**: as sem hora como "Dia todo", as com hora no horário. As atrasadas ficam só na janela de tarefas, e as tarefas não contam no "3 eventos hoje". **A tarefa do Mindwtr tem prioridade**: quando o Mindwtr sincroniza as tarefas com o Google Agenda, a cópia que chega pelo calendário (mesmo dia e mesmo título, sem diferenciar maiúsculas, acentos e símbolos como ☐) sai da agenda e do "N eventos hoje", e fica só a tarefa. Com **Tarefas com prazo na agenda** desligado, o calendário fica como está. Desligue em **Tarefas com prazo na agenda**. A contagem é refeita a cada vez que a tela é montada (a cada minuto na tela de descanso e ao acordar), sem rede.
 
@@ -266,7 +267,7 @@ Se a tela de repouso não aparecer em alguma situação (por exemplo, com o livr
 
 **Bloqueio seguro.** Antes de mostrar a tela de repouso, o plugin a desenha fora da tela para pegar qualquer erro; se algo falhar, mostra uma versão simples ou, em último caso, a proteção padrão do KOReader. Cada etapa do bloqueio é anotada; se o aparelho reiniciar no meio, o próximo bloqueio liga sozinho o **Modo seguro da proteção de tela** (sem ícones e sem capas) e o diagnóstico mostra em que etapa parou. Desligue o modo seguro no menu quando quiser testar de novo. Os ícones do clima também podem ser desligados em **Clima › Ícones do clima**.
 
-**Proteção contra erros.** Os toques, os botões das janelas, as janelas de texto (cidade, coordenadas, URL), os itens do menu, as ações rápidas do SimpleUI, os gestos e o relógio da tela de descanso rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico. Ao abrir, o plugin anota a versão no `crash.log` ("Repouso: versão 3.2.0").
+**Proteção contra erros.** Os toques, os botões das janelas, as janelas de texto (cidade, coordenadas, URL), os itens do menu, as ações rápidas do SimpleUI, os gestos e o relógio da tela de descanso rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico. Ao abrir, o plugin anota a versão no `crash.log` ("Repouso: versão 3.3.0").
 
 **Estabilidade.** Downloads têm limite de 30 s no total (um servidor lento não prende a tela); os caches de calendário e clima são gravados por arquivo temporário (nunca ficam cortados se o aparelho dormir no meio); as capas nunca são liberadas enquanto podem estar na tela; tarefas em segundo plano e ações depois de desbloquear rodam protegidas; e as repetições dos calendários são calculadas depois de acordar, não na hora de bloquear.
 
