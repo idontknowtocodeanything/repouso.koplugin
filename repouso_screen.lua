@@ -55,11 +55,20 @@ function DashboardScreen:render()
         if m.rect then prev[id] = { rect = m.rect, text = m.mark_text } end
     end
     self._prev_marks = prev
+    -- blocos que não mudaram (os livros) são reaproveitados de um minuto para o outro
+    local DashboardView = require("repouso_view")
+    local cache
+    if not self.static then
+        self._sections = self._sections or {}
+        cache = self._sections
+        DashboardView.beginCache(cache)
+    end
     if self[1] then
         self[1]:free()
         self[1] = nil
     end
-    local ok, view = pcall(self.plugin.buildView, self.plugin, self.mode)
+    local ok, view = pcall(self.plugin.buildView, self.plugin, self.mode, cache and { section_cache = cache } or nil)
+    if cache then pcall(DashboardView.sweepCache, cache, not ok) end
     if not ok and self.static then error(view) end
     if not ok then
         logger.warn("Repouso: erro ao montar a tela:", view)
@@ -244,6 +253,7 @@ function DashboardScreen:onCloseWidget()
     if not self._skip_full_refresh then UIManager:setDirty(nil, "full") end
     -- libera a última montagem (capas e textos) já ao fechar
     if self[1] and self[1].free then pcall(self[1].free, self[1]) end
+    if self._sections then pcall(require("repouso_view").sweepCache, self._sections, true) end
 end
 
 -- erros nos toques e no relógio não fecham o KOReader

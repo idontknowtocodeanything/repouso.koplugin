@@ -1,0 +1,4 @@
+# Contagem regressiva do Repouso: copie para koreader/repouso/contagem.txt
+# Uma data por linha. Com o ano: uma vez só. Sem o ano: todo ano.
+20/01/2027 Viagem
+15/03 Aniversário da Ana

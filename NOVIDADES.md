@@ -1,5 +1,16 @@
 # Novidades do Repouso
 
+## 3.5.0
+- Contagem regressiva: "Viagem · faltam 12 dias" sob a data (Agenda e tarefas › Contagem regressiva, ou o arquivo contagem.txt). Toque para ver todas.
+- Resumo da manhã: a primeira tela de descanso do dia, entre 5 h e 11 h, mostra os eventos, as tarefas e o tempo de hoje em letras grandes.
+- Meta da semana na proteção de tela: "Semana: 3 h 10 de 3 h 30" com uma barrinha.
+- Modo viagem: sem clima e sem downloads automáticos, para a bateria durar mais longe do Wi-Fi.
+- Exportar e importar as configurações (Atualização e ajuda), para reinstalar ou trocar de Kindle.
+- Calendários com símbolos (● ◆ ▲) no lugar do nome, com legenda ao lado de AGENDA.
+- Tempo do bloqueio no canto da tela acordada; acima de 2 s, o aviso "bloqueio lento" aparece sozinho.
+- A tela acordada reaproveita o bloco dos livros de um minuto para o outro, em vez de montá-lo de novo.
+- README do GitHub mais curto; o guia completo foi para docs/manual.md.
+
 ## 3.4.0
 - Menos trabalho a cada minuto na tela acordada: capas reduzidas uma vez só, calendarios.txt e a lista "para ler" relidos só quando mudam.
 - Com o clima, a agenda ou um menu aberto por cima, o relógio não pisca mais a janela a cada minuto; a tela atualiza quando a janela fecha.

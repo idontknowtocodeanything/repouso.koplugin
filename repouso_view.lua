@@ -351,9 +351,13 @@ local function buildTopBar(ctx, width)
     end
     -- dados velhos (sem Wi-Fi há horas) aparecem no lugar do texto padrão
     -- versão nova do plugin: em negrito, o toque abre o aviso de atualização
-    local right_text = ctx.stale_text or ctx.update_text or (ctx.focus_mode and "Hora de ler")
+    local right_text = ctx.stale_text or ctx.update_text or ctx.lock_text or (ctx.focus_mode and "Hora de ler")
+        or (ctx.travel_mode and "Modo viagem")
         or (ctx.mode == "screensaver" and "Em repouso" or "Toque para sair")
     local right_update = not ctx.stale_text and ctx.update_text ~= nil
+    -- bloqueio lento: em negrito, chama a atenção (o toque abre o diagnóstico)
+    local right_lock = not ctx.stale_text and not right_update and ctx.lock_text ~= nil
+    local lock_bold = right_lock and ctx.lock_slow
     local h = small.size * 2
     return OverlapGroup:new{
         dimen = Geom:new{ w = width, h = h },
@@ -372,12 +376,16 @@ local function buildTopBar(ctx, width)
         RightContainer:new{
             dimen = Geom:new{ w = width, h = h },
             (function()
+                local strong = right_update or lock_bold
                 local tw = TextWidget:new{ text = right_text,
-                    face = right_update and face(FACE_BOLD, fsize(0.025, 8)) or small,
-                    fgcolor = (ctx.stale_text or right_update) and COLOR_TEXT or COLOR_MUTED,
-                    bold = right_update or nil, max_width = math.floor(width * 0.28) }
+                    face = strong and face(FACE_BOLD, fsize(0.025, 8)) or small,
+                    fgcolor = (ctx.stale_text or strong) and COLOR_TEXT or COLOR_MUTED,
+                    bold = strong or nil, max_width = math.floor(width * 0.30) }
                 if right_update then
                     return hitbox(CenterContainer:new{ dimen = Geom:new{ w = tw:getSize().w, h = h }, tw }, { update = true })
+                end
+                if right_lock then
+                    return hitbox(CenterContainer:new{ dimen = Geom:new{ w = tw:getSize().w, h = h }, tw }, { diagnostic = true })
                 end
                 return tw
             end)(),
@@ -442,6 +450,14 @@ local function buildClock(ctx, width, scales, align, date_ratio)
         }
         table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = date:getSize().h }, date })
     end
+    -- contagem regressiva: "Viagem · faltam 12 dias"
+    if ctx.countdown_text and ctx.countdown_text ~= "" then
+        local cd = TextWidget:new{ text = ctx.countdown_text, face = face(FACE_BOLD, fsize(0.026, 9)),
+            fgcolor = COLOR_TEXT, max_width = width, bold = true }
+        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
+        table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = cd:getSize().h },
+            hitbox(cd, { countdown = true }) })
+    end
     local has_tasks = ctx.tasks_line and ctx.tasks_line ~= ""
     -- "Hoje em uma linha": quantos eventos e qual o próximo (toque abre a agenda)
     if ctx.today_line and ctx.today_line ~= "" then
@@ -483,6 +499,24 @@ local function buildClock(ctx, width, scales, align, date_ratio)
                 hitbox(list, ctx.checklist_task and { task = ctx.checklist_task } or { tasks = true }) })
         end
     end
+    -- leitura da semana contra a meta (proteção de tela)
+    if ctx.week_goal then
+        local wg = ctx.week_goal
+        local Stats = require("repouso_extras").Stats
+        local wf = face(FACE_REGULAR, fsize(0.022, 8))
+        local txt = string.format("Semana: %s de %s", Stats.formatDuration(wg.secs), Stats.formatDuration(wg.goal_secs))
+        local lbl = TextWidget:new{ text = txt, face = wf, fgcolor = COLOR_MUTED, max_width = width }
+        local bar_w = math.floor(math.min(width, math.max(lbl:getSize().w, width * 0.6)))
+        local bar_h = math.max(3, Screen:scaleBySize(4))
+        local frac = math.max(0, math.min(1, wg.secs / math.max(1, wg.goal_secs)))
+        local done = math.floor(bar_w * frac + 0.5)
+        local bar = HorizontalGroup:new{ align = "center" }
+        if done > 0 then table.insert(bar, LineWidget:new{ dimen = Geom:new{ w = done, h = bar_h }, background = COLOR_TEXT }) end
+        if bar_w - done > 0 then table.insert(bar, LineWidget:new{ dimen = Geom:new{ w = bar_w - done, h = bar_h }, background = COLOR_LINE }) end
+        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
+        table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = lbl:getSize().h }, lbl })
+        table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = bar_h + Size.padding.small }, bar })
+    end
     return group
 end
 
@@ -507,8 +541,10 @@ local function eventRow(ev, ctx, width, row_face, time_w)
     -- etiqueta do calendário (só quando há mais de um)
     local tag, tag_w = nil, 0
     if ctx.calendar_tags and ev.calendar and ev.calendar ~= "" then
-        tag = TextWidget:new{ text = "  " .. ev.calendar, face = face(FACE_REGULAR, fsize(0.022, 8)),
-                              fgcolor = COLOR_SUBTLE, max_width = math.floor(width * 0.24) }
+        -- símbolo (●, ◆…) no lugar do nome, se escolhido: ocupa menos e não corta o título
+        local sym = ctx.calendar_symbols and ctx.calendar_symbols[ev.calendar]
+        tag = TextWidget:new{ text = "  " .. (sym or ev.calendar), face = face(FACE_REGULAR, fsize(sym and 0.026 or 0.022, 8)),
+                              fgcolor = sym and COLOR_TEXT or COLOR_SUBTLE, max_width = math.floor(width * 0.24) }
         tag_w = tag:getSize().w
     end
     local title_w = width - time_w - tag_w
@@ -531,9 +567,25 @@ local function eventRow(ev, ctx, width, row_face, time_w)
     return row, h
 end
 
+--- Legenda dos símbolos: "● Pessoal  ◆ Trabalho" (só os que aparecem).
+function DashboardView.symbolLegend(events, symbols)
+    if not symbols then return nil end
+    local seen, parts = {}, {}
+    for _, ev in ipairs(events or {}) do
+        local sym = ev.calendar and symbols[ev.calendar]
+        if sym and not seen[ev.calendar] then
+            seen[ev.calendar] = true
+            parts[#parts + 1] = sym .. " " .. ev.calendar
+        end
+    end
+    if #parts < 2 then return nil end
+    return table.concat(parts, "   ")
+end
+
 local function buildAgenda(ctx, width, max_height)
     local group = VerticalGroup:new{ align = "left" }
-    local label = sectionLabel("AGENDA", width)
+    local legend = ctx.calendar_tags and DashboardView.symbolLegend(ctx.events, ctx.calendar_symbols)
+    local label = sectionLabel("AGENDA", width, legend)
     table.insert(group, label)
     local used = label:getSize().h
     local k = ctx.agenda_scale or 1 -- letras maiores na agenda só de hoje
@@ -889,6 +941,80 @@ end
 ---------------------------------------------------------------------------
 -- Clima (Open-Meteo, lido do cache) — painel à direita do relógio
 ---------------------------------------------------------------------------
+---------------------------------------------------------------------------
+-- Reaproveitar o bloco dos livros entre um minuto e outro (tela acordada)
+---------------------------------------------------------------------------
+local function bookKey(b)
+    if not b then return "-" end
+    return table.concat({ tostring(b.file), tostring(b.title), tostring(b.author_text), tostring(b.reason),
+        tostring(b.percent), tostring(b.left_text) }, "\2")
+end
+
+--- Chave de tudo o que o bloco dos livros mostra; igual = mesmo desenho.
+function DashboardView.booksKey(ctx, width, max_height)
+    local parts = { tostring(width), tostring(max_height), tostring(ctx.show_covers), tostring(ctx.dark),
+        tostring(ctx.show_icons), bookKey(ctx.current_book), tostring(Screen:getWidth()), tostring(Screen:getHeight()) }
+    for _, b in ipairs(ctx.books or {}) do parts[#parts + 1] = bookKey(b) end
+    return table.concat(parts, "\1")
+end
+
+--[[--
+`ctx.section_cache` (só a tela acordada passa) guarda blocos já montados.
+Um bloco reaproveitado devolve também as áreas de toque que tinha. Quem é
+dono da memória é o cache: `free()` do bloco não faz nada enquanto ele
+estiver lá; `DashboardView.sweepCache` libera os que não foram usados.
+]]
+local function noop() end
+local function cachedSection(ctx, name, key, fn)
+    local cache = ctx.section_cache
+    if not cache or not current_hits then return fn() end
+    local id = name .. "\0" .. key
+    local e = cache[id]
+    if e then
+        e.used = true
+        -- posições antigas não valem: são anotadas de novo quando o bloco for pintado
+        -- (um bloco reaproveitado que não aparecer não deixa área de toque velha)
+        for _, hb in ipairs(e.hits) do hb.hit = nil; table.insert(current_hits, hb) end
+        for mid, m in pairs(e.marks) do m.rect = nil; current_marks[mid] = m end
+        return e.widget
+    end
+    local h0 = #current_hits
+    local before = {}
+    for mid in pairs(current_marks) do before[mid] = true end
+    local w = fn()
+    if type(w) ~= "table" then return w end
+    local hits, marks = {}, {}
+    for i = h0 + 1, #current_hits do hits[#hits + 1] = current_hits[i] end
+    for mid, m in pairs(current_marks) do if not before[mid] then marks[mid] = m end end
+    local real_free = w.free
+    w.free = noop
+    cache[id] = { widget = w, hits = hits, marks = marks, used = true,
+        release = function() if real_free then pcall(real_free, w) end end }
+    return w
+end
+
+--- Antes de montar: nada está em uso.
+function DashboardView.beginCache(cache)
+    for _, e in pairs(cache or {}) do e.used = false end
+end
+
+--- Depois de montar (e de liberar a tela anterior): solta o que não foi usado.
+--- `all` = solta tudo (tela fechando).
+function DashboardView.sweepCache(cache, all)
+    for id, e in pairs(cache or {}) do
+        if all or not e.used then
+            cache[id] = nil
+            e.release()
+        end
+    end
+end
+
+local function cachedBooks(ctx, width, max_height)
+    return cachedSection(ctx, "books", DashboardView.booksKey(ctx, width, max_height), function()
+        return buildBooks(ctx, width, max_height)
+    end)
+end
+
 local function deg(v)
     if not v then return "--°" end
     return string.format("%d°", math.floor(v + 0.5))
@@ -1195,7 +1321,7 @@ function DashboardView._build(ctx)
     local books
     if show_books then
         local share = show_agenda and 0.53 or 0.75
-        books = buildBooks(ctx, width, math.floor(avail * share))
+        books = cachedBooks(ctx, width, math.floor(avail * share))
     end
     local books_h = books and books:getSize().h or 0
 
@@ -1228,7 +1354,7 @@ function DashboardView._build(ctx)
 
     -- sobrou espaço (agenda curta): as capas crescem até a proporção do cartão
     if books and spare > Size.span.vertical_large and ctx.show_covers then
-        local okb, nb = pcall(buildBooks, ctx, width, books_h + spare)
+        local okb, nb = pcall(cachedBooks, ctx, width, books_h + spare)
         if okb and nb and nb:getSize().h <= books_h + spare then
             if books.free then pcall(books.free, books) end
             spare = spare - (nb:getSize().h - books_h)

@@ -9,7 +9,7 @@ local ALLOWED = {}
 for name in ([[
     require pairs ipairs type tostring tonumber string table math os io pcall xpcall
     error select unpack next setmetatable getmetatable rawget rawset rawequal print
-    package assert loadstring load collectgarbage bit jit coroutine debug _G
+    package assert loadstring load setfenv collectgarbage bit jit coroutine debug _G
     G_reader_settings G_defaults dofile loadfile
 ]]):gmatch("%S+") do ALLOWED[name] = true end
 

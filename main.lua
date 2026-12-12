@@ -109,6 +109,15 @@ local DEFAULTS = {
     focus_from = 20,
     focus_to = 23,
     mindwtr_last = 0,           -- último download bem-sucedido
+    -- 3.5
+    countdowns = nil,           -- texto: "DD/MM/AAAA Nome" por linha (também repouso/contagem.txt)
+    countdown_days = 90,        -- mostra a contagem quando faltam até N dias (0 = sempre)
+    morning_summary = true,     -- resumo do dia na primeira tela da manhã
+    show_week_goal = true,      -- proteção de tela: leitura da semana contra a meta
+    travel_mode = false,        -- sem clima e sem downloads automáticos
+    calendar_marker = "name",   -- "name" (nome do calendário) | "symbol" (●, ◆, ▲…)
+    show_lock_time = false,     -- tempo do último bloqueio no canto da tela acordada
+    lock_slow_ms = 2000,        -- acima disso, o aviso aparece mesmo desligado
 }
 
 local lfs = require("libs/libkoreader-lfs")
@@ -732,8 +741,9 @@ function Dashboard:buildContext(mode)
     end
 
 
+    local travel = self:getSetting("travel_mode")
     local weather, weather_hint
-    if self:getSetting("show_weather") then
+    if self:getSetting("show_weather") and not travel then
         if not self:getSetting("weather_lat") then
             weather_hint = "Defina sua cidade em Repouso › Clima."
         else
@@ -741,6 +751,7 @@ function Dashboard:buildContext(mode)
             weather = okw and w or nil
         end
     end
+    local lock_slow_flag
     local weather_alert = weather and (function()
         local ok, a = pcall(self.weatherAlert, self, weather, now)
         return ok and a or nil
@@ -749,7 +760,22 @@ function Dashboard:buildContext(mode)
     return {
         mode = mode,
         now = now,
-        show_weather = self:getSetting("show_weather"),
+        show_weather = self:getSetting("show_weather") and not travel,
+        travel_mode = travel,
+        countdown_text = (function() local ok, t = pcall(self.countdownText, self, now); return ok and t or nil end)(),
+        week_goal = mode == "screensaver" and (function()
+            local ok, wg = pcall(self.weekGoal, self, now); return ok and wg or nil end)() or nil,
+        calendar_symbols = self:getSetting("calendar_marker") == "symbol" and (function()
+            local names = {}
+            for n in pairs(self:getSetting("known_calendars") or {}) do names[n] = true end
+            for _, e in ipairs(events) do if e.calendar then names[e.calendar] = true end end
+            return Dashboard.calendarSymbols(names)
+        end)() or nil,
+        lock_text = mode == "standby" and (function()
+            local ok, t, slow = pcall(self.lockText, self)
+            if ok and t then lock_slow_flag = slow; return t end
+        end)() or nil,
+        lock_slow = lock_slow_flag, -- (os campos da tabela são avaliados em ordem)
         weather = weather,
         weather_hint = weather_hint,
         weather_alert = weather_alert,
@@ -828,8 +854,75 @@ function Dashboard:isDarkRender()
     return want ~= night
 end
 
-function Dashboard:buildView(mode)
-    return DashboardView.build(self:buildContext(mode))
+---------------------------------------------------------------------------
+-- 3.5: contagem regressiva, meta da semana, símbolos, tempo do bloqueio
+---------------------------------------------------------------------------
+--- Contagens do menu e do arquivo repouso/contagem.txt (lido só quando muda).
+local countdown_memo = {}
+function Dashboard:countdownList()
+    local Countdown = Extras.Countdown
+    local list = Countdown.parse(self:getSetting("countdowns") or "")
+    local path = self:icsDir() .. "/contagem.txt"
+    local a = lfs.attributes(path)
+    if a then
+        local sig = path .. ":" .. tostring(a.modification) .. ":" .. tostring(a.size)
+        if countdown_memo.sig ~= sig then
+            local f = io.open(path, "r")
+            local text = f and f:read("*a") or ""
+            if f then f:close() end
+            countdown_memo = { sig = sig, list = Countdown.parse(text:sub(1, 20000)) }
+        end
+        for _, it in ipairs(countdown_memo.list) do list[#list + 1] = it end
+    end
+    return list
+end
+
+function Dashboard:countdownText(now)
+    local within = tonumber(self:getSetting("countdown_days")) or 90
+    return Extras.Countdown.nearestText(self:countdownList(), now, within > 0 and within or nil)
+end
+
+--- Leitura dos últimos 7 dias contra 7× a meta diária (guardada por 10 min).
+function Dashboard:weekGoal(now)
+    local goal = tonumber(self:getSetting("daily_goal_min")) or 0
+    if goal <= 0 or not self:getSetting("show_stats") or not self:getSetting("show_week_goal") then return nil end
+    local c = Dashboard._week_cache
+    if not (c and now - c.at < 600 and now >= c.at and c.goal == goal) then
+        local ok, wk = pcall(Extras.Stats.week, {})
+        c = { at = now, goal = goal, secs = ok and wk and tonumber(wk.total) or nil }
+        Dashboard._week_cache = c
+    end
+    if not c.secs then return nil end
+    return { secs = c.secs, goal_secs = goal * 60 * 7 }
+end
+
+local SYMBOLS = { "●", "◆", "▲", "■", "★", "○", "◇", "△", "□", "☆" }
+--- { [calendário] = símbolo }, em ordem alfabética (estável entre os dias).
+function Dashboard.calendarSymbols(names)
+    local list, seen = {}, {}
+    for n in pairs(names or {}) do
+        if type(n) == "string" and n ~= "" and not seen[n] then seen[n] = true; list[#list + 1] = n end
+    end
+    table.sort(list)
+    local map = {}
+    for i, n in ipairs(list) do map[n] = SYMBOLS[(i - 1) % #SYMBOLS + 1] end
+    return map
+end
+
+--- "bloqueio 0,6 s" / "bloqueio lento: 2,4 s" (ou nil).
+function Dashboard:lockText()
+    local ms = Dashboard.diag.timing_ms
+    if not ms then return nil end
+    local slow = ms >= (tonumber(self:getSetting("lock_slow_ms")) or 2000)
+    if not slow and not self:getSetting("show_lock_time") then return nil end
+    local secs = string.format("%.1f", ms / 1000):gsub("%.", ",")
+    return (slow and "bloqueio lento: " or "bloqueio ") .. secs .. " s", slow
+end
+
+function Dashboard:buildView(mode, opts)
+    local ctx = self:buildContext(mode)
+    ctx.section_cache = opts and opts.section_cache or nil
+    return DashboardView.build(ctx)
 end
 
 local function isConnected()
@@ -1011,6 +1104,7 @@ end
 --- tarefas) passou do limite: o dobro do intervalo automático, no mínimo 6 h.
 function Dashboard:staleText(now)
     now = now or os.time()
+    if self:getSetting("travel_mode") then return nil end
     local oldest
     local function consider(t)
         t = tonumber(t) or 0
@@ -1166,6 +1260,7 @@ end
 
 function Dashboard:notifyUpdateOnOpen()
     if not self:getSetting("update_check") or not isConnected() then return false end
+    if self:getSetting("travel_mode") then return false end
     -- lendo: não interrompe; avisa quando o livro for fechado
     if self:isReading() then
         Dashboard._update_deferred = true
@@ -1194,6 +1289,7 @@ end
 --- Verificação automática: 1x por dia, só com Wi-Fi já conectado.
 function Dashboard:maybeCheckUpdate()
     if not self:getSetting("update_check") or not isConnected() then return end
+    if self:getSetting("travel_mode") then return end
     local now = os.time()
     if now - (self:getSetting("last_update_check") or 0) < 20 * 3600 then return end
     if now - (self:getSetting("last_update_try") or 0) < 2 * 3600 then return end
@@ -1202,6 +1298,11 @@ end
 
 --- Atualização silenciosa: só se o Wi-Fi já estiver conectado.
 function Dashboard:autoRefresh(done_cb)
+    -- modo viagem: nada de downloads automáticos (o toque longo ainda atualiza)
+    if self:getSetting("travel_mode") then
+        if done_cb then done_cb() end
+        return
+    end
     UIManager:scheduleIn(5, function() Safe.background("verificar atualização", self.maybeCheckUpdate, self) end)
     local cal, wea = self:staleParts()
     if (cal or wea) and isConnected() then
@@ -1360,7 +1461,12 @@ function Dashboard:showStandby()
     local DashboardScreen = require("repouso_screen")
     self.standby_screen = DashboardScreen:new{ plugin = self }
     UIManager:show(self.standby_screen, "full")
-    self:scheduleUpdateNotice(3)
+    -- primeira tela da manhã: resumo do dia por cima (uma vez por dia)
+    local morning = false
+    local okm, shown = pcall(self.maybeMorning, self)
+    if okm then morning = shown end
+    -- com o resumo aberto, o aviso de versão espera um pouco mais
+    self:scheduleUpdateNotice(morning and 20 or 3)
 end
 
 --- Abre um livro (a partir da tela de descanso ou da proteção de tela).
@@ -1739,6 +1845,8 @@ function Dashboard:runAction(action)
         elseif action.tasks then require("repouso_panels").showTasks(self)
         elseif action.reading then require("repouso_panels").showReadingWeek(self)
         elseif action.update then self:checkUpdate(true)
+        elseif action.countdown then self:showCountdowns()
+        elseif action.diagnostic then UIManager:show(InfoMessage:new{ text = self:diagnosticText() })
         elseif action.event then require("repouso_panels").showEvent(self, action.event)
         elseif action.task then
             local _, fetched = Mindwtr.load(self:icsDir())
@@ -1844,7 +1952,7 @@ function Dashboard:showAsScreensaver(ss)
     local ScreenSaverWidget = require("ui/widget/screensaverwidget")
     local t0 = nowMs()
     local timing = {}
-    Dashboard.diag.timing = nil
+    Dashboard.diag.timing, Dashboard.diag.timing_ms = nil, nil
     local function lap(name)
         local t = nowMs()
         table.insert(timing, { name, t - (timing.last or t0) })
@@ -1924,7 +2032,8 @@ function Dashboard:showAsScreensaver(ss)
     pcall(UIManager.forceRePaint, UIManager)
     lap("tela")
     self:markStep("ok")
-    Dashboard.diag.timing = Dashboard.timingText(timing, nowMs() - t0)
+    Dashboard.diag.timing_ms = nowMs() - t0
+    Dashboard.diag.timing = Dashboard.timingText(timing, Dashboard.diag.timing_ms)
 end
 
 --- "bloqueio: 420 ms (dados 120 · montagem 90 · desenho 60 · tela 150)"
@@ -2543,6 +2652,255 @@ function Dashboard:coordsDialog(touchmenu)
     dialog:onShowKeyboard()
 end
 
+---------------------------------------------------------------------------
+-- 3.5: contagem regressiva (menu e janela)
+---------------------------------------------------------------------------
+function Dashboard:countdownLines(now)
+    now = now or os.time()
+    local out = {}
+    for _, u in ipairs(Extras.Countdown.upcoming(self:countdownList(), now)) do
+        local t = Extras.Countdown.dateOf(u.item, now)
+        out[#out + 1] = string.format("%s  (%s)", Extras.Countdown.text(u.item, now), os.date("%d-%m-%Y", t))
+    end
+    return out
+end
+
+function Dashboard:showCountdowns()
+    local lines = self:countdownLines()
+    local text = #lines > 0 and table.concat(lines, "\n")
+        or "Nenhuma contagem. Crie em Repouso › Agenda e tarefas › Contagem regressiva."
+    UIManager:show(InfoMessage:new{ text = text })
+end
+
+function Dashboard:editCountdowns(touchmenu)
+    local InputDialog = require("ui/widget/inputdialog")
+    local dialog
+    dialog = InputDialog:new{
+        title = "Contagem regressiva",
+        description = "Uma por linha: 20/01/2027 Viagem (uma vez) ou 15/03 Aniversário (todo ano).",
+        input = self:getSetting("countdowns") or "",
+        allow_newline = true,
+        buttons = Safe.buttons({{
+            { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
+            { text = "Salvar", is_enter_default = false, callback = function()
+                local txt = dialog:getInputText() or ""
+                UIManager:close(dialog)
+                local n = #Extras.Countdown.parse(txt)
+                self:setSetting("countdowns", txt ~= "" and txt:sub(1, 4000) or nil)
+                if touchmenu then touchmenu:updateItems() end
+                if txt ~= "" and n == 0 then
+                    UIManager:show(InfoMessage:new{ text = "Nenhuma data reconhecida. Use DD/MM/AAAA Nome." })
+                end
+            end },
+        }}, "Janela contagem regressiva"),
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard()
+end
+
+function Dashboard:countdownMenu()
+    local function within(n, txt) return self:radio("countdown_days", n, txt) end
+    return {
+        {
+            text = "Editar contagens…",
+            keep_menu_open = true,
+            help_text = "Também lê repouso/contagem.txt (mesmo formato), útil para colar pelo USB.",
+            callback = function(tm) self:editCountdowns(tm) end,
+        },
+        {
+            text = "Ver contagens",
+            keep_menu_open = true,
+            callback = function() self:showCountdowns() end,
+            separator = true,
+        },
+        within(30, "Mostrar quando faltar até 30 dias"),
+        within(90, "Mostrar quando faltar até 90 dias"),
+        within(365, "Mostrar quando faltar até 1 ano"),
+        within(0, "Mostrar sempre a próxima"),
+    }
+end
+
+---------------------------------------------------------------------------
+-- 3.5: resumo da manhã (primeira tela do dia, entre 5 h e 11 h)
+---------------------------------------------------------------------------
+function Dashboard:morningData(now)
+    now = now or os.time()
+    local data = { now = now, events = {}, tasks = {} }
+    if self:getSetting("show_agenda") then
+        local urls, labels = self:calendarUrls()
+        local ok, evs = pcall(CalendarStore.upcoming, self:icsDir(), urls, 1, now, labels)
+        if ok then
+            evs = self:filterCalendars(self:dropSyncedEvents(evs), now)
+            local d = os.date("*t", now); d.hour, d.min, d.sec, d.isdst = 0, 0, 0, nil
+            local sod = os.time(d)
+            evs = self:withHolidays(evs, sod, sod + 86400 - 1)
+            data.events = Extras.Agenda.today(evs, now)
+        end
+    end
+    if self:mindwtrConfigured() then
+        local okt, tasks = pcall(Mindwtr.load, self:icsDir())
+        local sel = okt and tasks and Mindwtr.select(tasks, now) or nil
+        if sel then
+            for _, group in ipairs({ sel.focus, sel.today }) do
+                for _, it in ipairs(group or {}) do data.tasks[#data.tasks + 1] = it end
+            end
+        end
+    end
+    if self:getSetting("show_weather") and not self:getSetting("travel_mode") then
+        local okw, w = pcall(Weather.load, self:icsDir())
+        if okw and w then
+            for _, day in ipairs(w.daily or {}) do
+                if os.date("%Y-%m-%d", day.date) == os.date("%Y-%m-%d", now) then data.today = day end
+            end
+            local okr, rain = pcall(Weather.rainText, w, now)
+            data.rain = okr and rain or nil
+        end
+    end
+    local okc, cd = pcall(self.countdownText, self, now)
+    data.countdown = okc and cd or nil
+    return data
+end
+
+--- Aparece só uma vez por dia, de manhã, na tela de descanso.
+function Dashboard:maybeMorning(now)
+    now = now or os.time()
+    if not self:getSetting("morning_summary") then return false end
+    local h = os.date("*t", now).hour
+    if h < 5 or h >= 11 then return false end
+    local today = os.date("%Y-%m-%d", now)
+    if self:getSetting("morning_shown_day") == today then return false end
+    self:setSetting("morning_shown_day", today)
+    local ok, err = pcall(require("repouso_panels").showMorning, self, self:morningData(now))
+    if not ok then logger.warn("Repouso: resumo da manhã:", err) end
+    return ok
+end
+
+---------------------------------------------------------------------------
+-- 3.5: exportar e importar as configurações
+---------------------------------------------------------------------------
+-- O que vai para o arquivo: preferências, cidade, calendários e regras.
+-- Não vão: senhas, estado interno (últimos downloads, avisos já mostrados).
+local EXPORT_EXTRA = { "ics_dir", "books_dir", "tbr_collection", "weather_city", "weather_lat", "weather_lon",
+    "pirate_key", "mindwtr_cloud", "mindwtr_folder", "mindwtr_url", "mindwtr_user", "countdowns",
+    "holiday_state", "never_suggest", "calendar_rules" }
+local EXPORT_SKIP = { last_fetch = true, mindwtr_last = true, mindwtr_pass = true }
+
+function Dashboard.exportKeys()
+    local keys, seen = {}, {}
+    for k in pairs(DEFAULTS) do if not EXPORT_SKIP[k] and not seen[k] then seen[k] = true; keys[#keys + 1] = k end end
+    for _, k in ipairs(EXPORT_EXTRA) do if not seen[k] then seen[k] = true; keys[#keys + 1] = k end end
+    table.sort(keys)
+    return keys
+end
+
+local function serialize(v, indent)
+    indent = indent or ""
+    local t = type(v)
+    if t == "string" then return string.format("%q", v) end
+    if t == "number" or t == "boolean" then return tostring(v) end
+    if t ~= "table" then return "nil" end
+    local keys = {}
+    for k in pairs(v) do if type(k) == "string" or type(k) == "number" then keys[#keys + 1] = k end end
+    table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+    local parts = {}
+    for _, k in ipairs(keys) do
+        local key = type(k) == "number" and ("[" .. k .. "]") or string.format("[%q]", k)
+        parts[#parts + 1] = indent .. "    " .. key .. " = " .. serialize(v[k], indent .. "    ") .. ","
+    end
+    if #parts == 0 then return "{}" end
+    return "{\n" .. table.concat(parts, "\n") .. "\n" .. indent .. "}"
+end
+Dashboard._serialize = serialize
+
+function Dashboard:exportPath() return self:icsDir() .. "/repouso-config.lua" end
+
+function Dashboard:exportSettings()
+    local data = {}
+    for _, k in ipairs(Dashboard.exportKeys()) do
+        local v = loadSettings():readSetting(k)
+        if v ~= nil then data[k] = v end
+    end
+    CalendarStore.ensureDir(self:icsDir())
+    local text = "-- Configurações do Repouso (" .. os.date("%d-%m-%Y %H:%M") .. ").\n"
+        .. "-- Pode ter endereços secretos de calendário e a chave do clima: não compartilhe.\n"
+        .. "return " .. serialize(data) .. "\n"
+    if not Safe.writeFile(self:exportPath(), text) then return nil, "não foi possível gravar" end
+    local n = 0
+    for _ in pairs(data) do n = n + 1 end
+    return n
+end
+
+--- Lê o arquivo exportado (sem executar nada além de uma tabela). Tabela ou nil, erro.
+function Dashboard.readExport(text)
+    if type(text) ~= "string" or text == "" then return nil, "arquivo vazio" end
+    if #text > 200000 then return nil, "arquivo grande demais" end
+    local fn, err = loadstring(text, "repouso-config")
+    if not fn then return nil, "arquivo com erro: " .. tostring(err) end
+    setfenv(fn, {})
+    local ok, data = pcall(fn)
+    if not ok or type(data) ~= "table" then return nil, "o arquivo não tem as configurações" end
+    return data
+end
+
+function Dashboard:importSettings(text)
+    local data, err = Dashboard.readExport(text)
+    if not data then return nil, err end
+    local allowed = {}
+    for _, k in ipairs(Dashboard.exportKeys()) do allowed[k] = true end
+    local n = 0
+    for k, v in pairs(data) do
+        local def = DEFAULTS[k]
+        local tv = type(v)
+        if allowed[k] and (tv == "string" or tv == "number" or tv == "boolean" or tv == "table")
+            and (def == nil or type(def) == tv) then
+            self:setSetting(k, v)
+            n = n + 1
+        end
+    end
+    BookAdvisor.invalidate()
+    CalendarStore.invalidate()
+    Weather.invalidate()
+    Mindwtr.invalidate()
+    Dashboard._tbr_memo = nil
+    return n
+end
+
+function Dashboard:exportInteractive()
+    local n, err = self:exportSettings()
+    if not n then
+        UIManager:show(InfoMessage:new{ text = "Não foi possível exportar: " .. tostring(err) })
+        return
+    end
+    Log.info("configurações exportadas (" .. n .. " itens)")
+    UIManager:show(InfoMessage:new{ text = string.format(
+        "%d configurações salvas em\n%s\n\nGuarde o arquivo pelo USB. Ele pode ter endereços secretos de calendário e a chave do clima: não compartilhe. Senhas não vão para o arquivo.",
+        n, self:exportPath()) })
+end
+
+function Dashboard:importInteractive()
+    local path = self:exportPath()
+    local f = io.open(path, "r")
+    if not f then
+        UIManager:show(InfoMessage:new{ text = "Coloque o arquivo repouso-config.lua em\n" .. self:icsDir() .. "\ne tente de novo." })
+        return
+    end
+    local text = f:read("*a"); f:close()
+    local ConfirmBox = require("ui/widget/confirmbox")
+    UIManager:show(ConfirmBox:new{
+        text = "Trocar as configurações atuais pelas do arquivo repouso-config.lua?",
+        ok_text = "Importar",
+        ok_callback = function()
+            local n, err = self:importSettings(text)
+            if not n then
+                UIManager:show(InfoMessage:new{ text = "Não foi possível importar: " .. tostring(err) })
+                return
+            end
+            Log.info("configurações importadas (" .. n .. " itens)")
+            UIManager:show(InfoMessage:new{ text = string.format("%d configurações importadas.", n) })
+        end,
+    })
+end
+
 function Dashboard:addToMainMenu(menu_items)
     menu_items.repouso = {
         text = "Repouso (dashboard)",
@@ -2593,8 +2951,11 @@ function Dashboard:addToMainMenu(menu_items)
                     if tm then tm:closeMenu() end
                     require("repouso_panels").showReadingWeek(self)
                 end,
-                separator = true,
             },
+            withText(self:toggle("travel_mode"), "Modo viagem", {
+                help_text = "Sem clima e sem downloads automáticos (calendários, tarefas, atualização do plugin): a tela mostra relógio, agenda e livros com o que já está guardado, e a bateria dura mais longe do Wi-Fi. Um toque longo na tela de descanso ainda atualiza tudo.",
+                separator = true,
+            }),
             withText(self:toggle("screensaver_enabled"), "Usar como proteção de tela", {
                 help_text = "Mostra a tela de repouso quando o aparelho é suspenso. O relógio exibe a hora do momento em que o aparelho dormiu.",
                 separator = true,
@@ -2778,6 +3139,21 @@ function Dashboard:addToMainMenu(menu_items)
                     {
                         text = "Feriados",
                         sub_item_table_func = function() return self:holidayMenu() end,
+                    },
+                    {
+                        text = "Contagem regressiva",
+                        help_text = "\"Viagem · faltam 12 dias\" sob a data, na tela de descanso e na proteção de tela. Mostra a mais próxima; toque nela para ver todas.",
+                        sub_item_table_func = function() return self:countdownMenu() end,
+                    },
+                    {
+                        text_func = function()
+                            return "Calendário de cada evento: " .. (self:getSetting("calendar_marker") == "symbol" and "símbolo" or "nome")
+                        end,
+                        help_text = "Com mais de um calendário, cada evento mostra à direita o nome do calendário ou um símbolo (● ◆ ▲ …), que ocupa menos espaço. Com símbolos, a legenda aparece ao lado de AGENDA.",
+                        sub_item_table = {
+                            self:radio("calendar_marker", "name", "Nome do calendário"),
+                            self:radio("calendar_marker", "symbol", "Símbolo (● ◆ ▲ …)"),
+                        },
                     },
                     withText(self:toggle("rain_reminder"), "Guarda-chuva no lembrete", {
                         help_text = "Se um evento com local vai começar e a previsão indica chuva até o fim dele, o lembrete termina com \"leve guarda-chuva\".",
@@ -3113,6 +3489,9 @@ function Dashboard:addToMainMenu(menu_items)
                                 },
                             },
                             withText(self:toggle("show_battery"), "Mostrar bateria"),
+                            withText(self:toggle("show_week_goal"), "Meta da semana na proteção de tela", {
+                                help_text = "Com a meta diária ligada, a proteção de tela mostra \"Semana: 3 h 10 de 3 h 30\" com uma barrinha (últimos 7 dias contra 7 vezes a meta).",
+                            }),
                         },
                     },
                     {
@@ -3121,6 +3500,12 @@ function Dashboard:addToMainMenu(menu_items)
                             self:radio("keep_awake", "never", "Deixar suspender normalmente"),
                             self:radio("keep_awake", "charging", "Manter acordado só carregando"),
                             withText(self:radio("keep_awake", "always", "Manter sempre acordado"), "Manter sempre acordado", { separator = true }),
+                            withText(self:toggle("morning_summary"), "Resumo da manhã", {
+                                help_text = "A primeira vez que a tela de descanso abre no dia, entre 5 h e 11 h, mostra por cima os eventos, as tarefas e o tempo de hoje em letras grandes. Toque para fechar.",
+                            }),
+                            withText(self:toggle("show_lock_time"), "Tempo do bloqueio no canto", {
+                                help_text = "Mostra no canto de cima quanto a última tela de bloqueio levou para aparecer. Se passar de 2 segundos, o aviso aparece mesmo desligado (toque nele para ver o diagnóstico).",
+                            }),
                             withText(self:toggle("partial_clock"), "Atualizar só o relógio a cada minuto", {
                                 help_text = "Quando só os números da hora mudam, o e-ink atualiza apenas a faixa do relógio: menos piscadas e menos bateria. Agenda, clima e livros novos redesenham a tela toda.",
                             }),
@@ -3191,6 +3576,18 @@ function Dashboard:addToMainMenu(menu_items)
                                 UIManager:show(InfoMessage:new{ text = "Erro ao montar a tela:\n\n" .. tostring(err) })
                             end
                         end,
+                    },
+                    {
+                        text = "Exportar configurações",
+                        keep_menu_open = true,
+                        help_text = "Salva as configurações em repouso/repouso-config.lua, para reinstalar ou trocar de Kindle. Senhas não vão para o arquivo.",
+                        callback = function() self:exportInteractive() end,
+                    },
+                    {
+                        text = "Importar configurações",
+                        keep_menu_open = true,
+                        help_text = "Lê repouso/repouso-config.lua (gerado por Exportar) e troca as configurações atuais pelas do arquivo.",
+                        callback = function() self:importInteractive() end,
                     },
                     {
                         text = "Testar configuração",

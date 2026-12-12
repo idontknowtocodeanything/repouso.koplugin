@@ -337,4 +337,84 @@ function Agenda.reminder(events, now, minutes)
     return nil
 end
 
-return { Stats = Stats, Highlight = Highlight, Agenda = Agenda }
+---------------------------------------------------------------------------
+-- Contagem regressiva: "Viagem · faltam 12 dias"
+-- Linhas "DD/MM/AAAA Nome" (uma vez) ou "DD/MM Nome" (todo ano).
+---------------------------------------------------------------------------
+local Countdown = {}
+
+function Countdown.parse(text)
+    local out = {}
+    for raw in tostring(text or ""):gmatch("[^\r\n]+") do
+        local line = raw:gsub("^%s+", ""):gsub("%s+$", "")
+        if line ~= "" and line:sub(1, 1) ~= "#" then
+            local d, m, rest = line:match("^(%d%d?)[/%-.](%d%d?)(.*)$")
+            local y
+            if rest then
+                local yy, rest2 = rest:match("^[/%-.](%d%d%d%d)(.*)$")
+                if yy then y, rest = tonumber(yy), rest2 end
+                local name = rest:gsub("^[%s%-–—:]+", ""):gsub("%s+$", "")
+                d, m = tonumber(d), tonumber(m)
+                if d >= 1 and d <= 31 and m >= 1 and m <= 12 and name ~= "" then
+                    local t = os.time{ year = y or 2000, month = m, day = d, hour = 12 }
+                    local back = os.date("*t", t)
+                    if back.day == d and back.month == m then
+                        out[#out + 1] = { day = d, month = m, year = y, name = name }
+                    end
+                end
+            end
+        end
+    end
+    return out
+end
+
+--- Data (meio-dia local) da próxima ocorrência a partir de hoje, ou nil (já passou).
+function Countdown.dateOf(item, now)
+    local today = startOfDay(now)
+    local y = item.year or os.date("*t", now).year
+    local t = os.time{ year = y, month = item.month, day = item.day, hour = 12 }
+    if t < today then
+        if item.year then return nil end
+        t = os.time{ year = y + 1, month = item.month, day = item.day, hour = 12 }
+    end
+    return t
+end
+
+--- Dias até a data (0 = hoje).
+function Countdown.daysTo(item, now)
+    local t = Countdown.dateOf(item, now)
+    if not t then return nil end
+    return math.floor((startOfDay(t) - startOfDay(now)) / DAY + 0.5)
+end
+
+function Countdown.text(item, now)
+    local days = Countdown.daysTo(item, now)
+    if not days then return nil end
+    if days == 0 then return item.name .. " · é hoje" end
+    if days == 1 then return item.name .. " · amanhã" end
+    return string.format("%s · faltam %d dias", item.name, days)
+end
+
+--- As próximas (mais perto primeiro), sem as que já passaram.
+function Countdown.upcoming(list, now)
+    local out = {}
+    for _, it in ipairs(list or {}) do
+        local dd = Countdown.daysTo(it, now)
+        if dd then out[#out + 1] = { item = it, days = dd } end
+    end
+    table.sort(out, function(a, b)
+        if a.days ~= b.days then return a.days < b.days end
+        return a.item.name < b.item.name
+    end)
+    return out
+end
+
+--- Texto da mais próxima (só se faltar até `within` dias; nil = sem limite).
+function Countdown.nearestText(list, now, within)
+    local up = Countdown.upcoming(list, now)
+    local first = up[1]
+    if not first or (within and first.days > within) then return nil end
+    return Countdown.text(first.item, now)
+end
+
+return { Stats = Stats, Highlight = Highlight, Agenda = Agenda, Countdown = Countdown }

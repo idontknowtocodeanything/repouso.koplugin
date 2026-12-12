@@ -923,6 +923,68 @@ function Panels.showReadingWeek(plugin)
 end
 
 ---------------------------------------------------------------------------
+-- Resumo da manhã: o dia em letras grandes
+---------------------------------------------------------------------------
+function Panels.morningItems(w, c, data)
+    local items = {}
+    local big, mid = bold(0.034), regular(0.031)
+    local function para(t, f, color)
+        table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, text = t, face = f, width = w, fgcolor = color or c.text })
+    end
+    if data.countdown then
+        para(data.countdown, big)
+        table.insert(items, hline(w, c))
+    end
+    table.insert(items, sectionLabel("HOJE", w, c))
+    if #(data.events or {}) == 0 then
+        para("Dia livre: nenhum evento hoje.", mid, c.muted)
+    end
+    for i, e in ipairs(data.events or {}) do
+        if i > 8 then para(string.format("… e mais %d", #data.events - 8), mid, c.muted) break end
+        local when = e.all_day and "Dia todo" or os.date("%H:%M", e.start)
+        para(when .. "  " .. (e.summary or ""), mid)
+    end
+    if #(data.tasks or {}) > 0 then
+        table.insert(items, hline(w, c))
+        table.insert(items, sectionLabel("TAREFAS", w, c))
+        for i, it in ipairs(data.tasks) do
+            if i > 6 then para(string.format("… e mais %d", #data.tasks - 6), mid, c.muted) break end
+            para((it.overdue and "! " or "• ") .. (it.title or ""), mid)
+        end
+    end
+    local d = data.today
+    if d or data.rain then
+        table.insert(items, hline(w, c))
+        table.insert(items, sectionLabel("TEMPO", w, c))
+        if d then
+            local parts = {}
+            if d.tmax then parts[#parts + 1] = "máx " .. deg(d.tmax) end
+            if d.tmin then parts[#parts + 1] = "mín " .. deg(d.tmin) end
+            if d.pop then parts[#parts + 1] = string.format("chuva %d%%", math.floor(d.pop + 0.5)) end
+            if #parts > 0 then para(table.concat(parts, " · "), big) end
+            if d.code then para(require("repouso_weather").describe(d.code), mid, c.muted) end
+        end
+        if data.rain then para(data.rain, mid) end
+    end
+    return items
+end
+
+function Panels.showMorning(plugin, data)
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local popup = Popup:new{
+        title = "Bom dia",
+        subtitle = DashboardView.formatLongDate(data.now or os.time()),
+        colors = c,
+        fixed = true,
+        pages = Popup.paginate(Panels.morningItems(w, c, data), Popup.fixedBodyHeight(), w, true),
+        buttons = { { text = "Fechar", close = true, callback = function() end } },
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+---------------------------------------------------------------------------
 -- Livro (toque longo): detalhes, abrir, não sugerir
 ---------------------------------------------------------------------------
 --- Dados do livro para a janela: title, author, percent, status, quote.

@@ -332,7 +332,7 @@ local cut = Up.shorten("Hora na proteção de tela: com o Kindle bloqueado, a te
 T.eq(cut, "Hora na proteção de tela: com o Kindle bloqueado, a tela…", "corta numa palavra inteira")
 T.ok(not cut:find("[\192-\255]…$"), "sem letra partida")
 T.eq(Up.shorten("curto", 60), "curto", "curto fica igual")
-local full = Up.changesSince(real, "3.0.1", 40, 0)
+local full = Up.changesSince(real, "3.0.1", 200, 0)
 T.ok(full:find("Versão 3.1.1", 1, true) and full:find("Versão 3.1.0", 1, true), "todas as versões novas")
 T.ok(not full:find("\n… e mais", 1, true), "na janela, sem resumir")
 T.ok(full:find("Na tela de descanso acordada o relógio continua andando", 1, true), "item longo inteiro")
