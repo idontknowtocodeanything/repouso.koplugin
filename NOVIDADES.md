@@ -1,5 +1,11 @@
 # Novidades do Repouso
 
+## 3.8.0
+- Dois usos, com nomes claros: o **painel** é o que você abre (menu, gesto ou ação rápida do SimpleUI); a **tela de descanso** é o que aparece quando o Kindle bloqueia. Antes eram "tela de descanso" e "proteção de tela".
+- Cada um escolhe as próprias seções: Tela e aparência › Seções e widgets › "O que aparece no painel" e "O que aparece na tela de descanso" (clima, agenda, tarefas do dia, livros, estatísticas, trecho do dia).
+- Novo submenu Tela e aparência › Tela de descanso, com tudo do bloqueio num lugar só.
+- O painel não abre mais sozinho: saíram as opções "Fora da leitura" da 3.7.0. Bloqueado, o Kindle sempre mostra a tela de descanso do Repouso (se "Usar como tela de descanso" estiver ligado).
+
 ## 3.7.0
 - Painel pessoal fora da leitura (menu "Fora da leitura", tudo desligado de início): abrir a tela de descanso ao fechar o livro, ao acordar sem livro aberto ou ao iniciar o KOReader na biblioteca. Com o SimpleUI instalado essas opções ficam desligadas para não cobrir a tela dele; use a ação rápida "Repouso" do SimpleUI.
 - "Proteção de tela só fora da leitura": com um livro aberto, o Kindle mostra a proteção de tela normal do KOReader (ou a do SimpleUI).

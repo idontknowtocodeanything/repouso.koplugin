@@ -6,7 +6,7 @@ O Mindwtr guarda tudo em `data.json` na pasta WebDAV configurada nele
 (`<pasta>/data.json`). Com a criptografia da sincronização ligada o arquivo
 vira `data.enc.json`, que o Kindle não consegue ler.
 
-Para a proteção de tela não processar JSON na hora de bloquear, o download
+Para a tela de descanso não processar JSON na hora de bloquear, o download
 já reduz o arquivo a uma lista pequena (título, situação, datas, foco e
 projeto), gravada de forma atômica em `.cache/mindwtr.txt`.
 ]]
@@ -92,7 +92,7 @@ local function strList(v)
     return out
 end
 
---- Detalhes de uma tarefa (para a janela de detalhes; não vão para a proteção de tela).
+--- Detalhes de uma tarefa (para a janela de detalhes; não vão para a tela de descanso).
 function Mindwtr.taskDetails(t)
     local d = {}
     if type(t.description) == "string" then

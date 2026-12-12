@@ -1,5 +1,5 @@
 --[[--
-Tela de descanso interativa (aparelho acordado, ex.: num suporte carregando).
+Painel interativo (aparelho acordado, ex.: num suporte carregando).
 
 * relógio atualizado a cada virada de minuto (refresh "ui", sem piscar)
 * refresh completo (com flash) a cada N minutos para limpar fantasmas do e-ink
@@ -115,7 +115,7 @@ function DashboardScreen:onShow()
     return true
 end
 
---- Há uma janela (clima, agenda, menu) por cima da tela de descanso?
+--- Há uma janela (clima, agenda, menu) por cima do painel?
 function DashboardScreen:isCovered()
     local ok, top = pcall(function() return UIManager:getTopmostVisibleWidget() end)
     return ok and top ~= nil and top ~= self
@@ -191,7 +191,7 @@ end
 function DashboardScreen:onTapClose(_, ges)
     local action = (not self.static and self.plugin:getSetting("tap_actions"))
         and self:hitAt(ges and ges.pos) or nil
-    self.plugin.diag.last_tap = action and "tela de descanso: área tocada" or "tela de descanso: fora das áreas"
+    self.plugin.diag.last_tap = action and "painel: área tocada" or "painel: fora das áreas"
     if action and action.open then
         -- abre o livro já: sem redesenhar a biblioteca inteira com flash
         -- antes (o leitor desenha a tela dele em seguida)
@@ -202,7 +202,7 @@ function DashboardScreen:onTapClose(_, ges)
         plugin:runAction(action)
         return true
     elseif action then
-        self.plugin:runAction(action) -- popup por cima da tela de descanso
+        self.plugin:runAction(action) -- popup por cima do painel
         return true
     end
     UIManager:close(self)
@@ -260,7 +260,7 @@ end
 
 -- erros nos toques e no relógio não fecham o KOReader
 local Safe = require("repouso_safe")
-Safe.methods(DashboardScreen, { "onTapClose", "onHoldRefresh" }, "tela de descanso: ")
+Safe.methods(DashboardScreen, { "onTapClose", "onHoldRefresh" }, "painel: ")
 local tick = DashboardScreen.onTick
 DashboardScreen.onTick = function(self)
     local ok, err = pcall(tick, self)

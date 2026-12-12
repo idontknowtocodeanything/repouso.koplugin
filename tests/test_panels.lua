@@ -64,6 +64,6 @@ local few = Popup:new{ title = "Agenda", colors = c, fixed = true,
 T.eq(frameHeight(few), h1, "com um evento só, mesmo tamanho")
 for _, pg in ipairs(many.pages) do T.ok(pg:getSize().h <= Popup.fixedBodyHeight(), "página cabe no corpo fixo") end
 
-T.suite("janelas abertas da tela de descanso aparecem por cima")
+T.suite("janelas abertas do painel aparecem por cima")
 local Screen = require("repouso_screen")
-T.ok(not Screen.modal, "tela de descanso não é modal (caixas de texto e Wi-Fi ficam visíveis)")
+T.ok(not Screen.modal, "painel não é modal (caixas de texto e Wi-Fi ficam visíveis)")

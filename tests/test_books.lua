@@ -37,7 +37,7 @@ BA.invalidate()
 s = BA.suggest{ home_dir = B, count = 3, tbr = files, source = "tbr" }
 T.eq(#s, 2, "só a lista")
 
-T.suite("cache para a proteção de tela")
+T.suite("cache para a tela de descanso")
 BA.invalidate()
 local calls = 0
 local orig = BA._compute

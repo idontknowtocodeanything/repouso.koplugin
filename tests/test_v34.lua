@@ -57,7 +57,7 @@ io.open = orig_open -- luacheck: ignore
 os.remove(dir .. "/calendarios.txt")
 T.eq(#Store.fileUrls(dir), 0, "arquivo apagado: lista vazia")
 
-T.suite("lista para ler na tela acordada")
+T.suite("lista para ler no painel")
 local Main = require("main")
 local TbrList = require("repouso_tbr")
 local plug = Main:new{ ui = { menu = { registerToMainMenu = function() end } } }

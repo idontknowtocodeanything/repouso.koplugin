@@ -156,7 +156,7 @@ T.ok(not d:skippedBooks()["/b/hoje.epub"], "\"hoje não\" vale só hoje")
 d:clearNeverSuggest()
 T.ok(not d:skippedBooks()["/b/nunca.epub"], "lista \"nunca\" limpa")
 
-T.suite("toque longo na tela de descanso")
+T.suite("toque longo no painel")
 local Screen = require("repouso_screen")
 local opened
 local origShow = Panels.showBook

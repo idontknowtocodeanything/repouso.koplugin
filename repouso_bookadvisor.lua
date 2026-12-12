@@ -315,7 +315,7 @@ function BookAdvisor.suggest(opts)
         and now - BookAdvisor._cache_time < CACHE_TTL then
         return BookAdvisor._filter(BookAdvisor._cache, opts.exclude, count)
     end
-    -- na proteção de tela vale a última lista calculada, mesmo antiga:
+    -- na tela de descanso vale a última lista calculada, mesmo antiga:
     -- varrer a pasta de livros na hora de bloquear deixa o bloqueio lento
     if opts.allow_stale and BookAdvisor._last and BookAdvisor._last_key == key then
         return BookAdvisor._filter(BookAdvisor._last, opts.exclude, count)

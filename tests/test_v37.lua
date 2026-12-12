@@ -31,8 +31,8 @@ T.ok(v.repouso_marks.week, "faixa marcada (atualiza sozinha à meia-noite)")
 local week_hit
 for _, h in ipairs(v.repouso_hits) do if h.action.week and h[1] and h[1].align == "top" then week_hit = true end end
 T.ok(week_hit, "toque abre a agenda")
-T.ok(plug:buildContext("standby").week_strip ~= nil, "na tela acordada")
-T.eq(plug:buildContext("screensaver").week_strip, nil, "não na proteção de tela")
+T.ok(plug:buildContext("standby").week_strip ~= nil, "no painel")
+T.eq(plug:buildContext("screensaver").week_strip, nil, "não na tela de descanso")
 plug:setSetting("show_week_strip", false)
 T.eq(plug:buildContext("standby").week_strip, nil, "desligada no menu")
 plug:setSetting("show_week_strip", nil)
@@ -45,7 +45,7 @@ T.ok(month_hit, "relógio tocável")
 local vl = V.build({ mode = "screensaver", locked_clock = "lock", now = now, events = {}, books = {} })
 month_hit = false
 for _, h in ipairs(vl.repouso_hits) do if h.action.month then month_hit = true end end
-T.ok(month_hit, "na proteção de tela, a data também")
+T.ok(month_hit, "na tela de descanso, a data também")
 local P = require("repouso_panels")
 local md = P.monthData(evs, now, 0)
 T.eq(md.title, "Dezembro 2026", "título")
@@ -85,7 +85,7 @@ T.ok(ctx.reminder and ctx.reminder:find("Tarefa: Ligar para o banco", 1, true), 
 plug:setSetting("task_reminder", false)
 T.eq(plug:buildContext("standby").reminder, nil, "desligado no menu")
 plug:setSetting("task_reminder", nil)
-T.eq(plug:buildContext("screensaver").reminder, nil, "não na proteção de tela")
+T.eq(plug:buildContext("screensaver").reminder, nil, "não na tela de descanso")
 plug:setSetting("mindwtr_url", nil)
 
 T.suite("esconder eventos por palavra")
@@ -124,7 +124,7 @@ T.eq(restarted, 1, "\"Depois\": não reinicia")
 plug:offerRestart("Atualizado.", 60)
 plug.standby_screen = nil
 scheduled[#scheduled].f()
-T.eq(restarted, 1, "saiu da tela de descanso: não reinicia")
+T.eq(restarted, 1, "saiu do painel: não reinicia")
 UI.show, UI.scheduleIn, UI.close = orig_show, orig_sched, orig_close
 UI.restartKOReader = nil
 
@@ -135,7 +135,7 @@ T.ok(res:find("^%d+ ms %(dados %d+ · montagem %d+ · desenho %d+%)$"), "tempo p
 T.eq(S.bb_created, S.bb_freed, "a imagem de teste é liberada")
 S.infos = {}
 plug:lockTestInteractive()
-T.ok(S.infos[#S.infos]:find("Proteção de tela montada em", 1, true), "mostra o resultado")
+T.ok(S.infos[#S.infos]:find("Tela de descanso montada em", 1, true), "mostra o resultado")
 
 T.suite("memória baixa")
 local low = "MemTotal: 262144 kB\nMemAvailable: 10240 kB\n"
@@ -157,7 +157,7 @@ plug:setSetting("show_lock_time", nil)
 Main.diag.timing_ms, Main.diag.timing_at = nil, nil
 os.execute("rm -rf '" .. dir .. "'")
 
-T.suite("painel pessoal fora da leitura")
+T.suite("o painel só abre quando você pede")
 local dir2 = S.dir .. "/v37b"
 os.execute("mkdir -p '" .. dir2 .. "/.cache'")
 local lib = Main:new{ ui = { menu = { registerToMainMenu = function() end } } }
@@ -171,66 +171,34 @@ local queue = {}
 local orig_sched2 = UI.scheduleIn
 UI.scheduleIn = function(_, _, f) table.insert(queue, f) end
 local function run() local q = queue; queue = {}; for _, f in ipairs(q) do f() end end
--- sem o SimpleUI (outros testes deixam um SimpleUI de mentira carregado)
-local sui_saved = {}
-for name, mod in pairs(package.loaded) do
-    if type(name) == "string" and (not name:find("^repouso") and (name:find("^features/sui_") or name:find("^infra/sui_") or name:lower():find("simpleui", 1, true))) then
-        sui_saved[name] = mod
-    end
-end
-for name in pairs(sui_saved) do package.loaded[name] = nil end
+-- quem ligou as opções da 3.7.0 não vê nada abrir sozinho
+lib:setSetting("open_on_close", true); lib:setSetting("open_on_resume", true)
 package.loaded["apps/reader/readerui"] = { instance = nil }
 lib:onCloseDocument(); run()
-T.eq(opens, 0, "desligado: fechar o livro volta para a biblioteca")
-lib:setSetting("open_on_close", true)
-lib:onCloseDocument(); run()
-T.eq(opens, 1, "ligado: fechar o livro abre a tela de descanso")
-package.loaded["apps/reader/readerui"] = { instance = { document = {} } }
-lib:onCloseDocument(); run()
-T.eq(opens, 1, "abriu outro livro em seguida: não abre")
-package.loaded["apps/reader/readerui"] = { instance = nil }
-lib:setSetting("open_on_resume", true)
 lib:onResume(); run()
-T.eq(opens, 2, "acordou na biblioteca: abre")
-lib.standby_screen = {}
-lib:onResume(); run()
-T.eq(opens, 2, "já aberta: não abre outra")
-lib.standby_screen = nil
-package.loaded["apps/reader/readerui"] = { instance = { document = {} } }
-lib:onResume(); run()
-T.eq(opens, 2, "acordou lendo: volta para o livro")
--- com o SimpleUI: nunca abre por cima dele
-package.loaded["apps/reader/readerui"] = { instance = nil }
-package.loaded["features/sui_quickactions"] = { register = function() end }
-T.ok(require("repouso_simpleui").present(), "SimpleUI detectado")
-lib:onCloseDocument(); run()
-lib:onResume(); run()
-T.eq(opens, 2, "com o SimpleUI: não abre por cima da tela dele")
-package.loaded["features/sui_quickactions"] = nil
-for name, mod in pairs(sui_saved) do package.loaded[name] = mod end
+T.eq(opens, 0, "fechar o livro ou acordar não abre o painel")
+T.eq(Main.openWhenNotReading, nil, "abertura automática removida")
 package.loaded["apps/reader/readerui"] = nil
 UI.scheduleIn = orig_sched2
 lib.showStandby = orig_standby
 lib:setSetting("open_on_close", nil); lib:setSetting("open_on_resume", nil)
 
-T.suite("proteção de tela só fora da leitura")
+T.suite("bloqueado: sempre o painel")
 local SS = require("ui/screensaver")
 local shown2 = {}
 local orig_ui_show = UI.show
 UI.show = function(_, w) if w.widget then table.insert(shown2, "REPOUSO") end end
 local inner_calls = 0
-local base = function() inner_calls = inner_calls + 1 end
-SS.show = base
+SS.show = function() inner_calls = inner_calls + 1 end
 Main._wrapper = nil
 Main.patchScreensaver()
 lib.ui.document = { file = "/x.epub" }
-lib:setSetting("screensaver_not_reading", true)
+lib:setSetting("screensaver_not_reading", true) -- opção antiga, ignorada
 SS:show()
-T.ok(inner_calls == 1 and #shown2 == 0, "livro aberto: proteção do KOReader")
-T.ok(Main.diag.last_result:find("só fora da leitura", 1, true), "diagnóstico explica")
+T.ok(inner_calls == 0 and #shown2 == 1, "livro aberto: painel do Repouso")
 lib.ui.document = nil
 SS:show()
-T.eq(#shown2, 1, "sem livro: tela do Repouso")
+T.eq(#shown2, 2, "sem livro: painel do Repouso")
 lib:setSetting("screensaver_not_reading", nil)
 UI.show = orig_ui_show
 os.execute("rm -rf '" .. dir2 .. "'")

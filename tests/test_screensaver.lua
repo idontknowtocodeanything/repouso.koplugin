@@ -1,4 +1,4 @@
--- Proteção de tela: nosso invólucro fica por cima de outros plugins.
+-- Tela de descanso: nosso invólucro fica por cima de outros plugins.
 local T = require("testlib")
 local S = require("stubs")
 local SS = require("ui/screensaver")
@@ -50,8 +50,8 @@ package.loaded["apps/reader/readerui"] = { instance = { repouso = d2 } }
 T.eq(suspend(), "REPOUSO", "acha a instância do leitor aberto")
 T.ok(d:diagnosticText():find("Interceptação: ativa", 1, true), "diagnóstico")
 
-T.suite("toque na proteção de tela")
--- a proteção de tela de verdade fecha no toque (ScreenSaverWidget.onTap = onClose)
+T.suite("toque na tela de descanso")
+-- a tela de descanso de verdade fecha no toque (ScreenSaverWidget.onTap = onClose)
 local SSW = require("ui/widget/screensaverwidget")
 local closed = 0
 SSW.onTap = function() closed = closed + 1; return true end

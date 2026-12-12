@@ -4,7 +4,7 @@ Opcional: Pirate Weather (https://pirateweather.net), com chave gratuita;
 se ele falhar, o plugin baixa do Open-Meteo.
 
 * a previsão é baixada só com Wi-Fi conectado e guardada em
-  repouso/.cache/weather.json, então a proteção de tela mostra a última
+  repouso/.cache/weather.json, então a tela de descanso mostra a última
   previsão mesmo offline
 * a busca de cidade usa a API de geocodificação do Open-Meteo
 ]]

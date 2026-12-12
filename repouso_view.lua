@@ -8,7 +8,7 @@ de cinza pensados para e-ink (Kindle Basic 3: 600×800, 167 ppi).
 
 DashboardView.build(ctx) devolve um widget de tela cheia, sem eventos
 de toque, para que possa ser usado tanto dentro do ScreenSaverWidget
-quanto dentro da tela de descanso interativa (DashboardScreen). As áreas
+quanto dentro do painel interativo (DashboardScreen). As áreas
 tocáveis (livros, agenda) ficam em `widget.repouso_hits`: cada uma guarda,
 ao ser pintada, o retângulo que ocupa na tela.
 ]]
@@ -112,7 +112,7 @@ function DashboardView.icon(name, size)
         file = PLUGIN_DIR .. "/icons/" .. name .. ".svg",
         width = size, height = size,
         -- sem canal alfa: o ícone é desenhado sobre fundo sólido (caminho
-        -- mais simples e mais seguro na proteção de tela com dithering)
+        -- mais simples e mais seguro na tela de descanso com dithering)
         invert = dark_render or nil, -- tema escuro desenhado pelo plugin
     })
     return okw and w or nil
@@ -150,7 +150,7 @@ function HitBox:paintAt(x, y) -- usado pelo renderizador de prévias
 end
 
 -- Marcas de faixas que mudam sozinhas (relógio, lembrete, resumo de hoje):
--- guardam onde foram desenhadas e o texto, para a tela de descanso
+-- guardam onde foram desenhadas e o texto, para o painel
 -- atualizar no e-ink só a faixa que mudou quando o resto é igual
 local Mark = WidgetContainer:extend{ rect = nil, mark_id = nil, mark_text = nil, mark_extra = nil }
 function Mark:getSize() return self[1]:getSize() end
@@ -289,7 +289,7 @@ local function buildTopBar(ctx, width)
             return blackBar(string.format("Bateria %d%% · carregue o Kindle", cap))
         end
     end
-    -- lembrete: um evento começa em poucos minutos (tela acordada)
+    -- lembrete: um evento começa em poucos minutos (painel)
     if ctx.reminder then
         local h = small.size * 2
         local bf = face(FACE_BOLD, fsize(0.024, 8))
@@ -519,7 +519,7 @@ local function buildClock(ctx, width, scales, align, date_ratio)
                 hitbox(list, ctx.checklist_task and { task = ctx.checklist_task } or { tasks = true }) })
         end
     end
-    -- leitura da semana contra a meta (proteção de tela)
+    -- leitura da semana contra a meta (tela de descanso)
     if ctx.week_goal then
         local wg = ctx.week_goal
         local Stats = require("repouso_extras").Stats
@@ -996,7 +996,7 @@ end
 -- Clima (Open-Meteo, lido do cache) — painel à direita do relógio
 ---------------------------------------------------------------------------
 ---------------------------------------------------------------------------
--- Reaproveitar o bloco dos livros entre um minuto e outro (tela acordada)
+-- Reaproveitar o bloco dos livros entre um minuto e outro (painel)
 ---------------------------------------------------------------------------
 local function bookKey(b)
     if not b then return "-" end
@@ -1013,7 +1013,7 @@ function DashboardView.booksKey(ctx, width, max_height)
 end
 
 --[[--
-`ctx.section_cache` (só a tela acordada passa) guarda blocos já montados.
+`ctx.section_cache` (só o painel passa) guarda blocos já montados.
 Um bloco reaproveitado devolve também as áreas de toque que tinha. Quem é
 dono da memória é o cache: `free()` do bloco não faz nada enquanto ele
 estiver lá; `DashboardView.sweepCache` libera os que não foram usados.

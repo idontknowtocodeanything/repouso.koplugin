@@ -34,20 +34,6 @@ function SimpleUI.module()
     return nil
 end
 
---- O SimpleUI está instalado e carregado? (ele cuida da biblioteca e da
---- tela inicial: o Repouso não abre nada por cima dele)
-function SimpleUI.present()
-    if SimpleUI.module() then return true end
-    for name in pairs(package.loaded) do
-        if type(name) == "string" and not name:find("^repouso")
-            and (name:find("^features/sui_") or name:find("^infra/sui_")
-            or name:lower():find("simpleui", 1, true)) then
-            return true
-        end
-    end
-    return false
-end
-
 --- Registra as ações. `getPlugin()` devolve a instância atual do Repouso.
 --- Retorna o número de ações registradas (0 se o SimpleUI não está presente).
 function SimpleUI.register(getPlugin)

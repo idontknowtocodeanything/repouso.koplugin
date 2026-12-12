@@ -1,6 +1,6 @@
 -- 3.5: contagem regressiva, resumo da manhã, meta da semana, modo viagem,
 -- exportar/importar, símbolos dos calendários, tempo do bloqueio e
--- blocos reaproveitados na tela acordada.
+-- blocos reaproveitados no painel.
 local T = require("testlib")
 local S = require("stubs")
 local V = require("repouso_view")
@@ -77,7 +77,7 @@ T.ok(all:find("máx 27° · mín 19° · chuva 70%", 1, true), "tempo de hoje")
 T.ok(all:find("Viagem · faltam 8 dias", 1, true), "contagem no alto")
 T.ok(Popup ~= nil, "janela")
 
-T.suite("meta da semana na proteção de tela")
+T.suite("meta da semana na tela de descanso")
 local orig_week = Extras.Stats.week
 Extras.Stats.week = function() return { total = 2 * 3600, days = {}, best = 0 } end
 Main._week_cache = nil
@@ -165,8 +165,8 @@ plug:setSetting("show_lock_time", nil)
 local lt, slow = plug:lockText()
 T.ok(lt == "bloqueio lento: 2,4 s" and slow, "lento: aparece mesmo desligado")
 local cl = plug:buildContext("standby")
-T.ok(cl.lock_text == lt and cl.lock_slow, "no contexto da tela acordada")
-T.eq(plug:buildContext("screensaver").lock_text, nil, "não na proteção de tela")
+T.ok(cl.lock_text == lt and cl.lock_slow, "no contexto do painel")
+T.eq(plug:buildContext("screensaver").lock_text, nil, "não na tela de descanso")
 local vl = V.build({ mode = "standby", now = now, events = {}, books = {}, lock_text = lt, lock_slow = true })
 local diag_hit
 for _, h in ipairs(vl.repouso_hits) do if h.action.diagnostic then diag_hit = true end end
@@ -202,7 +202,7 @@ T.ok(not freed and next(cache) ~= nil, "liberar a tela não solta o bloco guarda
 V.sweepCache(cache, true)
 T.ok(freed and next(cache) == nil, "tela fechando: solta tudo")
 local v3 = V.build({ mode = "screensaver", now = now, events = {}, books = books, show_covers = false })
-T.ok(v3 ~= nil, "sem cache (proteção de tela): monta normalmente")
+T.ok(v3 ~= nil, "sem cache (tela de descanso): monta normalmente")
 os.execute("rm -rf '" .. dir .. "'")
 
 T.suite("bloco reaproveitado não deixa área de toque velha")

@@ -121,7 +121,7 @@ local function readFileUrls(path)
     return urls, labels
 end
 
--- O arquivo é lido a cada minuto pela tela acordada: só relê quando muda.
+-- O arquivo é lido a cada minuto pelo painel: só relê quando muda.
 function CalendarStore.fileUrls(dir)
     local path = dir .. "/calendarios.txt"
     local a = lfs.attributes(path)

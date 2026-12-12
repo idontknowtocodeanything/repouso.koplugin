@@ -102,7 +102,7 @@ local top
 UI.getTopmostVisibleWidget = function() return top end
 plug.standby_screen = { name = "repouso_screen" }
 top = plug.standby_screen
-T.ok(not plug:popupOpen(), "só a tela de descanso: pode avisar")
+T.ok(not plug:popupOpen(), "só o painel: pode avisar")
 top = { name = "popup" }
 T.ok(plug:popupOpen(), "resumo da manhã aberto: espera")
 top = { covers_fullscreen = true, name = "ReaderUI" }

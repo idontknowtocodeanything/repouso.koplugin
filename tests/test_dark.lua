@@ -42,7 +42,7 @@ local function check(label, expect_bg, allowed)
     T.eq(bad, 0, label .. ": todos os textos com o fundo do tema")
 end
 
-T.suite("tela de descanso no escuro")
+T.suite("painel no escuro")
 local dark = V.palette(true)
 S.textboxes = {}
 V.build(ctx(true))

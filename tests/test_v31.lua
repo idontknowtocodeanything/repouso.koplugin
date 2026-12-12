@@ -291,7 +291,7 @@ T.ok(io.open(gone) == nil, "depois de um dia, limpa de novo")
 T.ok(plug:diagnosticText():find("Cache: ", 1, true), "tamanho no diagnóstico")
 
 
-T.suite("hora na proteção de tela")
+T.suite("hora na tela de descanso")
 local function allText(w, acc) acc = acc or {}
     if type(w) ~= "table" then return acc end
     if type(w.text) == "string" then acc[#acc + 1] = w.text end
@@ -328,8 +328,8 @@ end
 T.suite("aviso de atualização")
 local Up = require("repouso_updater")
 local real = io.open("NOVIDADES.md"):read("*a")
-local cut = Up.shorten("Hora na proteção de tela: com o Kindle bloqueado, a tela não muda e um relógio grande ficava parado.", 60)
-T.eq(cut, "Hora na proteção de tela: com o Kindle bloqueado, a tela…", "corta numa palavra inteira")
+local cut = Up.shorten("Hora na tela de descanso: com o Kindle bloqueado, a tela não muda e um relógio grande ficava parado.", 60)
+T.eq(cut, "Hora na tela de descanso: com o Kindle bloqueado, a tela…", "corta numa palavra inteira")
 T.ok(not cut:find("[\192-\255]…$"), "sem letra partida")
 T.eq(Up.shorten("curto", 60), "curto", "curto fica igual")
 local full = Up.changesSince(real, "3.0.1", 200, 0)
@@ -399,8 +399,8 @@ T.ok(not plug:notifyUpdateOnOpen(), "sem versão conhecida e verificado há pouc
 plug:setSetting("update_available", "9.0.0")
 T.ok(plug:notifyUpdateOnOpen(), "versão nova já conhecida: mostra o aviso")
 local ctxu = plug:buildContext("standby")
-T.eq(ctxu.update_text, "nova versão 9.0.0", "aviso no alto da tela acordada")
-T.eq(plug:buildContext("screensaver").update_text, nil, "não na proteção de tela")
+T.eq(ctxu.update_text, "nova versão 9.0.0", "aviso no alto do painel")
+T.eq(plug:buildContext("screensaver").update_text, nil, "não na tela de descanso")
 local vu = V.build({ mode = "standby", now = now, events = {}, books = {}, update_text = "nova versão 9.0.0" })
 local uhit
 for _, hb in ipairs(vu.repouso_hits or {}) do if hb.action and hb.action.update then uhit = hb end end
@@ -436,7 +436,7 @@ local kept_line = false
 for _, t in ipairs(allText(short)) do if t:find("próximo 22:30 Aula", 1, true) then kept_line = true end end
 T.ok(kept_line, "cabendo, fica como está")
 
-T.suite("3.3: bateria fraca na proteção de tela")
+T.suite("3.3: bateria fraca na tela de descanso")
 S.battery = 8
 local bl = table.concat(allText(V.build({ mode = "screensaver", now = now, events = {}, books = {}, show_battery = true })), "\n")
 T.ok(bl:find("Bateria 8% · carregue o Kindle", 1, true), "faixa com menos de 10%")
