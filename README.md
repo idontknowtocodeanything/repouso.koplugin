@@ -20,7 +20,7 @@ Cada um mostra as seções que você escolher. Pensado para o **Kindle Basic 3**
 - **Temas** claro, escuro, automático pelo horário ou pelo pôr do sol
 - **Faixa da semana** e **mês inteiro** num toque no relógio
 - **Seções separadas** para o painel e para a tela de descanso
-- **Painel com páginas** (Hoje, Semana, Tarefas, Leitura) e **modelos da tela de descanso** (Completa, Capa, Mínima)
+- **Painel com páginas** (Hoje, Semana, Tarefas) e **modelos da tela de descanso** (Completa, Capa, Mínima)
 - **Meta do ano** em livros, **gráfico das próximas 24 horas** e **tamanho da letra**
 - **Português, inglês e espanhol**
 - **CalDAV** com usuário e senha do Armazenamento em nuvem e, se quiser, **marcar tarefa do Mindwtr como feita**

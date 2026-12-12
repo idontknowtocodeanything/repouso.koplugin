@@ -1,5 +1,10 @@
 # Novidades do Repouso
 
+## 4.0.1
+- A página **Leitura** do painel saiu por enquanto: na 4.0.0 ela fechou o KOReader num Kindle Basic 3. O painel fica com Hoje, Semana e Tarefas até a causa ser achada. Os minutos da semana continuam na janela **Leitura da semana** (toque nas estatísticas no alto da tela).
+- Janela de um dia (toque num dia do mês): o título mostra a data inteira ("domingo, 13 de dezembro") e a lista traz só aquele dia, sem as linhas "sem eventos" dos outros dias.
+- O registro do plugin anota os passos ao trocar de página do painel, para achar onde algo trava.
+
 ## 4.0.0
 - **Painel com páginas**: Hoje, Semana, Tarefas e Leitura. Deslize o dedo para os lados ou toque nos nomes embaixo. Leitura mostra o livro, os minutos de cada um dos últimos 7 dias, as metas e o trecho do dia. Desligue em Tela e aparência › Painel.
 - **Modelos da tela de descanso** (Tela e aparência › Tela de descanso › Modelo): Completa (como antes), Capa (o livro em leitura em tamanho grande, com o progresso) e Mínima (data, hora do bloqueio, próximo compromisso e bateria; a mais rápida).

@@ -67,3 +67,29 @@ for _, pg in ipairs(many.pages) do T.ok(pg:getSize().h <= Popup.fixedBodyHeight(
 T.suite("janelas abertas do painel aparecem por cima")
 local Screen = require("repouso_screen")
 T.ok(not Screen.modal, "painel não é modal (caixas de texto e Wi-Fi ficam visíveis)")
+
+T.suite("janela de um dia (toque no mês)")
+local function allTexts(x, out, d)
+    out = out or {}; d = d or 0
+    if type(x) ~= "table" or d > 60 then return out end
+    if type(x) == "table" and x.widget then allTexts(x.widget, out, d + 1) end
+    if type(x.text) == "string" then out[#out + 1] = x.text end
+    for _, ch in ipairs(x) do allTexts(ch, out, d + 1) end
+    return out
+end
+local tomorrow_ev = { summary = "Limpar a liteira", start = now + 86400, finish = now + 86400 + 1800, calendar = "Pessoal" }
+local week_txt = table.concat(allTexts(Panels.agendaItems(plugin, w, c, { tomorrow_ev }, now)), "|")
+T.ok(week_txt:find("sem eventos", 1, true), "agenda da semana: dias livres aparecem")
+local day_txt = table.concat(allTexts(Panels.agendaItems(plugin, w, c, { tomorrow_ev }, now, nil, { single_day = true })), "|")
+T.ok(not day_txt:find("sem eventos", 1, true), "um dia só: sem as linhas dos outros dias")
+T.ok(day_txt:find("Limpar a liteira", 1, true), "um dia só: o evento aparece")
+local long = Popup:new{ title = "quarta-feira, 13 de dezembro", colors = c, fixed = true,
+    pages = Popup.paginate({}, Popup.fixedBodyHeight(), w, true) }
+local tw
+local function findTitle(x, d)
+    if type(x) ~= "table" or d > 60 or tw then return end
+    if x.text == "quarta-feira, 13 de dezembro" then tw = x; return end
+    for _, ch in ipairs(x) do findTitle(ch, d + 1) end
+end
+findTitle(long.frame, 0)
+T.ok(tw and tw.max_width > Popup.contentWidth() * 0.8, "sem subtítulo: título usa a largura toda")

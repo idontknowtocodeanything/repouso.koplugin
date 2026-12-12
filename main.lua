@@ -1071,20 +1071,26 @@ function Dashboard:pageData(ctx, page, now)
             ctx.task_list = sel
         end
     elseif page == "reading" then
+        local function step(name) pcall(Log.info, "página reading: " .. name) end
+        step("estatísticas")
         local okw, wk = pcall(Extras.Stats.week, {})
         ctx.reading_week = okw and wk or nil
         if not ctx.week_goal then
             local ok, wg = pcall(self.weekGoal, self, now); ctx.week_goal = ok and wg or nil
         end
+        step("metas")
         if not ctx.year_goal then ctx.year_goal = self:yearGoal(now, true) end
         if not ctx.quote then
+            step("trecho")
             local okq, q = pcall(Extras.Highlight.today, BookAdvisor.history(30), BookAdvisor.getMeta, BookAdvisor.dailyPick)
             if okq then ctx.quote = q end
         end
         if not ctx.current_book then
+            step("livro atual")
             local okc, cur = pcall(self.currentAndExclude, self)
             if okc then ctx.current_book = cur end
         end
+        step("dados prontos")
     end
 end
 

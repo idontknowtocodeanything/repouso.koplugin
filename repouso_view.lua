@@ -1529,7 +1529,10 @@ local function buildCoverTemplate(ctx, width, height)
 end
 
 --- Pontos das páginas do painel ("● ○ ○ ○"); o toque num ponto vai à página.
-DashboardView.PAGES = { "today", "week", "tasks", "reading" }
+-- "reading" fica fora por enquanto: na 4.0.0 a página Leitura fechou o
+-- KOReader num Kindle Basic 3 e a causa ainda não foi achada
+DashboardView.PAGES = { "today", "week", "tasks" }
+DashboardView.ALL_PAGES = { "today", "week", "tasks", "reading" }
 DashboardView.PAGE_TITLES = { today = "Hoje", week = "Semana", tasks = "Tarefas", reading = "Leitura" }
 local function pageDots(ctx, width)
     local pages = ctx.pages or DashboardView.PAGES
@@ -1638,8 +1641,13 @@ local function buildTasksPage(ctx, width, max_h)
 end
 
 --- Leitura: o livro atual, a semana em barras, as metas e o trecho do dia.
+local function readingStep(name)
+    pcall(function() require("repouso_log").info("página reading: " .. name) end)
+end
+
 local function buildReadingPage(ctx, width, max_h)
     local group = VerticalGroup:new{ align = "left" }
+    readingStep("desenho: capa")
     local mf = face(FACE_REGULAR, fsize(0.024, 8))
     local book = ctx.current_book
     if book then
@@ -1660,6 +1668,7 @@ local function buildReadingPage(ctx, width, max_h)
         table.insert(group, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
     end
     -- a semana em barras (minutos por dia)
+    readingStep("desenho: barras")
     local wk = ctx.reading_week
     if wk and wk.days and #wk.days == 7 then
         table.insert(group, sectionLabel(T("ÚLTIMOS 7 DIAS"), width))
@@ -1694,6 +1703,7 @@ local function buildReadingPage(ctx, width, max_h)
             (yg.done or 0) / math.max(1, yg.goal or 1))
     end
     if #goals > 0 then table.insert(group, goals) end
+    readingStep("desenho: trecho")
     local spare = max_h - group:getSize().h - Size.span.vertical_large * 2
     if spare > 0 then
         local okq, q = pcall(buildQuote, ctx, width, spare)

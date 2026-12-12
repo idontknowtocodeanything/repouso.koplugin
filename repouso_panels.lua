@@ -357,11 +357,13 @@ end
 ---------------------------------------------------------------------------
 -- Agenda
 ---------------------------------------------------------------------------
-function Panels.agendaItems(plugin, w, c, events, now, on_tap)
+--- `opts.single_day`: lista de um dia só (toque no mês), sem as linhas
+--- "sem eventos" dos outros dias da semana.
+function Panels.agendaItems(plugin, w, c, events, now, on_tap, opts)
     now = now or os.time()
     local items = {}
     local time_face, title_face, meta_face = bold(0.028), regular(0.029), regular(0.024)
-    local probe = text("Dia todo", time_face, c.text)
+    local probe = text(T("Dia todo"), time_face, c.text)
     local time_w = probe:getSize().w + Size.span.horizontal_default * 3
     local title_w = w - time_w
     local tags = plugin and (require("repouso_calendarstore").calendar_count or 0) > 1
@@ -375,13 +377,14 @@ function Panels.agendaItems(plugin, w, c, events, now, on_tap)
     local free_until = startOfDay(now) + 6 * 86400
     local next_free = startOfDay(now)
     local function freeDays(before)
+        if opts and opts.single_day then return end
         while next_free < before and next_free <= free_until do
             local diff = dayDiff(next_free, now)
             local dt = os.date("*t", next_free)
             local name = diff == 0 and T("Hoje") or diff == 1 and T("Amanhã") or WEEKDAYS[dt.wday]:gsub("^%l", string.upper)
             if #items > 0 then table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default }) end
             table.insert(items, LeftContainer:new{ dimen = Geom:new{ w = w, h = math.floor(regular(0.026).size * 1.7) },
-                text(name .. "  " .. os.date("%d-%m", next_free) .. " · sem eventos", regular(0.026), c.muted, w) })
+                text(name .. "  " .. os.date("%d-%m", next_free) .. T(" · sem eventos"), regular(0.026), c.muted, w) })
             next_free = startOfDay(next_free + 36 * 3600)
         end
     end
@@ -403,11 +406,11 @@ function Panels.agendaItems(plugin, w, c, events, now, on_tap)
                 dimen = Geom:new{ w = w, h = math.floor(bold(0.03).size * 1.9) }, head }, keep_with_next = true })
         end
         local tt
-        if e.all_day then tt = "Dia todo"
-        elseif e.start <= now and e.finish > now then tt = "Agora"
+        if e.all_day then tt = T("Dia todo")
+        elseif e.start <= now and e.finish > now then tt = T("Agora")
         else tt = os.date("%H:%M", e.start) end
         local meta = {}
-        if not e.all_day and (e.finish or e.start) > e.start then table.insert(meta, "até " .. os.date("%H:%M", e.finish)) end
+        if not e.all_day and (e.finish or e.start) > e.start then table.insert(meta, T("até ") .. os.date("%H:%M", e.finish)) end
         if e.location and e.location ~= "" then table.insert(meta, e.location) end
         if tags and e.calendar then table.insert(meta, e.calendar) end
         local right = VerticalGroup:new{ align = "left",
@@ -1104,7 +1107,7 @@ function Panels.showMonth(plugin, offset)
             end
             local p2 = Popup:new{
                 title = DashboardView.formatLongDate(d0 + 12 * 3600), colors = c, fixed = true,
-                pages = Popup.paginate(Panels.agendaItems(plugin, w, c, list, now), Popup.fixedBodyHeight(), w, true),
+                pages = Popup.paginate(Panels.agendaItems(plugin, w, c, list, now, nil, { single_day = true }), Popup.fixedBodyHeight(), w, true),
                 buttons = {
                     { text = "‹ " .. md.title, close = true, callback = function() Panels.showMonth(plugin, offset) end },
                     { text = T("Fechar"), close = true, callback = function() end },

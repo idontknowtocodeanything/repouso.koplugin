@@ -105,9 +105,12 @@ function Popup:build()
     local close_face = Font:getFace("cfont", math.floor(tface.size * 1.25))
     local close = TextWidget:new{ text = "×", face = close_face, fgcolor = c.text }
     local close_w = close:getSize().w + pad
+    -- sem subtítulo o título usa a largura toda (ex.: "domingo, 13 de dezembro")
+    local has_sub = self.subtitle and self.subtitle ~= ""
+    local title_max = has_sub and math.floor((cw - close_w) * 0.6) or math.max(10, cw - close_w - pad)
     local head = HorizontalGroup:new{ align = "center",
-        TextWidget:new{ text = self.title, face = tface, fgcolor = c.text, max_width = math.floor((cw - close_w) * 0.6) } }
-    if self.subtitle and self.subtitle ~= "" then
+        TextWidget:new{ text = self.title, face = tface, fgcolor = c.text, max_width = title_max } }
+    if has_sub then
         local used = head:getSize().w
         head = HorizontalGroup:new{ align = "center", head[1],
             TextWidget:new{ text = "  " .. self.subtitle, face = sface, fgcolor = c.muted,

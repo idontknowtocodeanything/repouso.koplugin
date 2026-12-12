@@ -207,8 +207,24 @@ function DashboardScreen:goPage(target)
     end
     if pages[idx] == self.page then return end
     self.page = pages[idx]
+    -- marcas no registro (arquivo, gravado na hora): se a página derrubar o
+    -- KOReader, o relatório mostra em que passo parou
+    local okl, Log = pcall(require, "repouso_log")
+    Log = okl and Log or nil
+    if Log then pcall(Log.info, "página " .. self.page .. ": montando") end
     self:render()
+    if Log then pcall(Log.info, "página " .. self.page .. ": montada") end
+    self._paint_note = self.page
     UIManager:setDirty(self, "full")
+end
+
+function DashboardScreen:paintTo(bb, x, y)
+    InputContainer.paintTo(self, bb, x, y)
+    if self._paint_note then
+        local page = self._paint_note
+        self._paint_note = nil
+        pcall(function() require("repouso_log").info("página " .. page .. ": pintada") end)
+    end
 end
 
 function DashboardScreen:onSwipePage(_, ges)

@@ -171,8 +171,9 @@ local fp = W.graphPoints({ hourly = flat }, now, 24)
 T.eq(fp[1].t, 0.5, "temperatura constante: no meio")
 
 T.suite("painel com páginas")
+T.ok(not table.concat(V.PAGES, ","):find("reading", 1, true), "página Leitura fora do painel por enquanto")
 for _, page in ipairs({ "week", "tasks", "reading" }) do
-    local v = V.build(ctx({ mode = "standby", page = page, pages = V.PAGES,
+    local v = V.build(ctx({ mode = "standby", page = page, pages = V.ALL_PAGES,
         task_list = { focus = { { title = "Revisar texto", due_text = "hoje" } }, today = {}, next = { { title = "Ler artigo" } } },
         reading_week = { total = 3600, best = 1800, days = (function()
             local d = {}
@@ -203,7 +204,7 @@ local scr = Screen:new{ plugin = fake, mode = "standby" }
 scr:onSwipePage(nil, { direction = "west" })
 T.eq(scr.page, "week", "deslizar para a esquerda: próxima página")
 scr:onSwipePage(nil, { direction = "east" }); scr:onSwipePage(nil, { direction = "east" })
-T.eq(scr.page, "reading", "para a direita a partir de Hoje: dá a volta")
+T.eq(scr.page, V.PAGES[#V.PAGES], "para a direita a partir de Hoje: dá a volta")
 T.eq(scr:onSwipePage(nil, { direction = "north" }), false, "para cima: não é nosso")
 scr:goPage("tasks")
 T.eq(built[#built], "tasks", "a montagem recebe a página")

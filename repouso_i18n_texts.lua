@@ -10,6 +10,8 @@ add({
 { "Amanhã", "Tomorrow", "Mañana" },
 { "Agora", "Now", "Ahora" },
 { "Dia todo", "All day", "Todo el día" },
+{ " · sem eventos", " · no events", " · sin eventos" },
+{ "até ", "until ", "hasta " },
 { "AGENDA", "AGENDA", "AGENDA" },
 { "+ %d eventos", "+ %d events", "+ %d eventos" },
 { "+ 1 evento", "+ 1 event", "+ 1 evento" },
