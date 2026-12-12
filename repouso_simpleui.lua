@@ -46,7 +46,7 @@ function SimpleUI.register(getPlugin)
             kind = "dialog", -- abre uma tela/janela por cima e deixa aberta
             execute = function()
                 local plugin = getPlugin()
-                if plugin then a.run(plugin) end
+                if plugin then require("repouso_safe").call("ação rápida " .. a.id, a.run, plugin) end
             end,
         })
         if ok then n = n + 1 end

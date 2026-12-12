@@ -1,7 +1,6 @@
 local _ = require("gettext")
 return {
-    name = "repouso",
     fullname = _("Repouso (dashboard)"),
     description = _([[Tela de descanso com relógio 24h, clima, eventos de calendário (.ics) e sugestões de próximas leituras, estatísticas e trecho do dia. Pode substituir a proteção de tela. Compatível com o SimpleUI.]]),
-    version = "2.5.0",
+    version = "2.5.1",
 }

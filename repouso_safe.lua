@@ -34,6 +34,40 @@ function Safe.call(where, fn, ...)
     return true
 end
 
+--- Como Safe.call, mas em erro devolve nil: para eventos do KOReader
+--- (suspender, acordar, abrir livro) que outros plugins também precisam receber.
+function Safe.quiet(where, fn, ...)
+    local res = { n = 0 }
+    local function pack(...) res = { n = select("#", ...), ... } end
+    pack(pcall(fn, ...))
+    if res[1] then return unpack(res, 2, res.n) end
+    report(where, res[2])
+    return nil
+end
+
+--- Protege os toques de um menu inteiro (callback e hold_callback de cada item).
+function Safe.menu(items, prefix)
+    for _, item in ipairs(items or {}) do
+        if type(item) == "table" then
+            local label = prefix .. " › " .. tostring(item.text or "item")
+            if type(item.callback) == "function" then item.callback = Safe.wrap(label, item.callback) end
+            if type(item.hold_callback) == "function" then item.hold_callback = Safe.wrap(label, item.hold_callback) end
+            if type(item.sub_item_table) == "table" then Safe.menu(item.sub_item_table, label) end
+        end
+    end
+    return items
+end
+
+--- Protege os botões de uma janela (lista de linhas de botões).
+function Safe.buttons(rows, prefix)
+    for _, row in ipairs(rows or {}) do
+        for _, b in ipairs(row) do
+            if type(b.callback) == "function" then b.callback = Safe.wrap(prefix .. " › " .. tostring(b.text), b.callback) end
+        end
+    end
+    return rows
+end
+
 --- Versão "embrulhada" de fn.
 function Safe.wrap(where, fn)
     if type(fn) ~= "function" then return fn end

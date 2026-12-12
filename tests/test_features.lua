@@ -23,6 +23,34 @@ S.infos = {}
 local okb = pcall(bt.buttons[#bt.buttons][1].callback)
 T.ok(okb and #S.infos == 1, "botão com erro mostra mensagem em vez de quebrar")
 
+T.suite("janelas de texto, menu e eventos protegidos")
+local Main = require("main")
+local plug = Main:new{ ui = { menu = { registerToMainMenu = function() end } } }
+pcall(function() plug:init() end)
+S.shown = {}
+plug:cityDialog(nil)
+local dlg = S.shown[#S.shown]
+T.ok(dlg and dlg.buttons, "janela da cidade aberta")
+dlg.getInputText = function() error("teclado quebrado") end
+S.infos = {}
+local okd = pcall(dlg.buttons[1][2].callback)
+T.ok(okd and #S.infos == 1, "erro no botão Buscar vira mensagem")
+local mi = {}
+plug:addToMainMenu(mi)
+local first = mi.repouso.sub_item_table[1]
+local orig_show = plug.showStandby
+plug.showStandby = function() error("tela quebrada") end
+S.infos = {}
+T.ok(pcall(first.callback, nil) and #S.infos == 1, "erro num item do menu vira mensagem")
+plug.showStandby = orig_show
+local orig_patch = Main.patchScreensaver
+Main.patchScreensaver = function() error("patch quebrado") end
+S.infos = {}
+local okr, ret = pcall(plug.onSuspend, plug)
+T.ok(okr and ret == nil, "erro ao suspender não fecha e não bloqueia o evento para outros plugins")
+Main.patchScreensaver = orig_patch
+S.infos = {}
+
 T.suite("meta diária e ritmo")
 T.eq(Extras.Stats.goalText(18 * 60, 30), "18 de 30 min hoje", "meta em andamento")
 T.eq(Extras.Stats.goalText(31 * 60, 30), "meta de 30 min cumprida", "meta cumprida")

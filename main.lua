@@ -156,6 +156,8 @@ end
 -- Cache de capas (Blitbuffers) dos livros sugeridos
 local cover_cache = {}
 
+local Safe = require("repouso_safe")
+
 local Dashboard = WidgetContainer:extend{
     name = "repouso",
     is_doc_only = false,
@@ -218,6 +220,7 @@ end
 -- Ciclo de vida
 ---------------------------------------------------------------------------
 function Dashboard:init()
+    pcall(function() logger.info("Repouso: versão", Updater.installed() or "?") end)
     loadSettings()
     pcall(CalendarStore.ensureDir, self:icsDir())
     self:onDispatcherRegisterActions()
@@ -1168,7 +1171,7 @@ function Dashboard:addUrlDialog(touchmenu)
         input = "",
         input_hint = "https://calendar.google.com/…/basic.ics",
         description = "Google Agenda: Configurações › Agenda › Endereço secreto no formato iCal.",
-        buttons = {{
+        buttons = Safe.buttons({{
             { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
             { text = "Adicionar", is_enter_default = true, callback = function()
                 local url = (dialog:getInputText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
@@ -1184,7 +1187,7 @@ function Dashboard:addUrlDialog(touchmenu)
                 if touchmenu then touchmenu:updateItems() end
                 self:refreshAll(false)
             end },
-        }},
+        }}, "Janela ".."URL do calendário (.ics)"),
     }
     UIManager:show(dialog)
     dialog:onShowKeyboard()
@@ -1253,7 +1256,7 @@ function Dashboard:cityDialog(touchmenu)
         title = "Cidade para o clima",
         input = self:getSetting("weather_city") or "",
         input_hint = "São Paulo",
-        buttons = {{
+        buttons = Safe.buttons({{
             { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
             { text = "Buscar", is_enter_default = true, callback = function()
                 local name = (dialog:getInputText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
@@ -1289,7 +1292,7 @@ function Dashboard:cityDialog(touchmenu)
                     search()
                 end
             end },
-        }},
+        }}, "Janela ".."Cidade para o clima"),
     }
     UIManager:show(dialog)
     dialog:onShowKeyboard()
@@ -1303,7 +1306,7 @@ function Dashboard:coordsDialog(touchmenu)
         title = "Coordenadas (latitude, longitude)",
         input = lat and string.format("%.4f, %.4f", lat, lon) or "",
         input_hint = "-23.5505, -46.6333",
-        buttons = {{
+        buttons = Safe.buttons({{
             { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
             { text = "Salvar", is_enter_default = true, callback = function()
                 local text = dialog:getInputText() or ""
@@ -1316,7 +1319,7 @@ function Dashboard:coordsDialog(touchmenu)
                 end
                 self:setCity({ name = string.format("%.2f, %.2f", a, b), lat = a, lon = b }, touchmenu)
             end },
-        }},
+        }}, "Janela ".."Coordenadas (latitude, longitude)"),
     }
     UIManager:show(dialog)
     dialog:onShowKeyboard()
@@ -1776,6 +1779,19 @@ function Dashboard:addToMainMenu(menu_items)
             },
         },
     }
+    Safe.menu(menu_items.repouso.sub_item_table, "Menu Repouso")
+end
+
+-- Eventos do KOReader protegidos: um erro aqui vira aviso, não fecha o programa.
+for _, name in ipairs({ "onReaderReady", "onFlushSettings", "onSuspend", "onCloseDocument", "onEndOfBook",
+                         "onResume", "onNetworkConnected", "onCloseWidget", "onDispatcherRegisterActions" }) do
+    local fn = Dashboard[name]
+    if type(fn) == "function" then
+        Dashboard[name] = function(...) return Safe.quiet("evento " .. name, fn, ...) end
+    end
+end
+for _, name in ipairs({ "onShowRepouso", "onShowRepousoAgenda", "onShowRepousoWeather", "onRefreshRepouso" }) do
+    Dashboard[name] = Safe.wrap("ação " .. name, Dashboard[name])
 end
 
 return Dashboard
