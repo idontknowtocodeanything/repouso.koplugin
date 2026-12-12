@@ -47,7 +47,7 @@ Há duas formas, que podem ser combinadas:
 - **Arquivo `calendarios.txt`**: crie `koreader/repouso/calendarios.txt` com uma URL por linha. É o jeito mais fácil de colocar URLs longas sem digitar no Kindle. Veja `exemplo/calendarios.txt`.
 
 **Etiquetas**: com mais de um calendário, cada evento mostra discretamente de qual calendário veio. O nome vem, nesta ordem:
-1. de um comentário curto logo acima da URL (`# UFSC`) ou da forma `UFSC | https://…`;
+1. de um comentário curto logo acima da URL (`# Trabalho`) ou da forma `Trabalho | https://…`;
 2. do nome do próprio calendário (`X-WR-CALNAME`);
 3. do nome do arquivo `.ics`.
 
@@ -78,7 +78,7 @@ O que o leitor de `.ics` entende:
 
 ## Clima
 
-1. **Repouso › Clima › Cidade** → digite o nome (ex.: "Florianópolis") → escolha na lista. Ou use **Coordenadas manuais…** (ex.: `-27.5954, -48.5480`).
+1. **Repouso › Clima › Cidade** → digite o nome (ex.: "São Paulo") → escolha na lista. Ou use **Coordenadas manuais…** (ex.: `-23.5505, -46.6333`).
 2. O plugin baixa a previsão na hora. Depois, **a cada 2 h** (configurável), ao acordar o aparelho ou conectar o Wi-Fi, desde que o Wi-Fi já esteja ligado.
 3. A previsão fica em `koreader/repouso/.cache/weather.json`, então a proteção de tela mostra o último dado mesmo offline. O canto direito indica quando foi a última atualização ("atualizado 21:10" ou "de 10 dez, 21:10").
 
@@ -100,7 +100,7 @@ Fica à esquerda das sugestões, separado por um filete, e mostra capa, título,
 Tudo em **Repouso › Seções e widgets**.
 
 - **Estatísticas de leitura**: a barra superior mostra o tempo lido hoje e quantos dias seguidos você leu ("lido hoje 42 min · 6 dias seguidos"). Os dados vêm do banco do plugin Estatísticas do KOReader (`settings/statistics.sqlite3`). Sem o plugin, nada aparece.
-- **Contagem regressiva**: a data mais próxima aparece à direita do rótulo AGENDA ("Defesa da tese · faltam 23 dias"). Duas fontes:
+- **Contagem regressiva**: a data mais próxima aparece à direita do rótulo AGENDA ("Viagem de férias · faltam 23 dias"). Duas fontes:
   - **Adicionar data…** no menu (título + data `AAAA-MM-DD`);
   - eventos do calendário com a palavra-chave **`#contagem`** no título ou na descrição (a palavra-chave pode ser trocada e não aparece na agenda). Assim, basta marcar o evento no Google Agenda.
 - **Trecho do dia**: um grifo seu, sorteado uma vez por dia entre os livros do histórico. Aparece no espaço que sobra. Nunca tira lugar da agenda: aparece quando a agenda está curta ou desligada.

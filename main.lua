@@ -916,7 +916,7 @@ function Dashboard:cityDialog(touchmenu)
     dialog = InputDialog:new{
         title = "Cidade para o clima",
         input = self:getSetting("weather_city") or "",
-        input_hint = "Florianópolis",
+        input_hint = "São Paulo",
         buttons = {{
             { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
             { text = "Buscar", is_enter_default = true, callback = function()
@@ -966,7 +966,7 @@ function Dashboard:coordsDialog(touchmenu)
     dialog = InputDialog:new{
         title = "Coordenadas (latitude, longitude)",
         input = lat and string.format("%.4f, %.4f", lat, lon) or "",
-        input_hint = "-27.5954, -48.5480",
+        input_hint = "-23.5505, -46.6333",
         buttons = {{
             { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
             { text = "Salvar", is_enter_default = true, callback = function()
@@ -975,7 +975,7 @@ function Dashboard:coordsDialog(touchmenu)
                 a, b = tonumber(a), tonumber(b)
                 UIManager:close(dialog)
                 if not a or not b or math.abs(a) > 90 or math.abs(b) > 180 then
-                    UIManager:show(InfoMessage:new{ text = "Coordenadas inválidas. Use: -27.5954, -48.5480" })
+                    UIManager:show(InfoMessage:new{ text = "Coordenadas inválidas. Use: -23.5505, -46.6333" })
                     return
                 end
                 self:setCity({ name = string.format("%.2f, %.2f", a, b), lat = a, lon = b }, touchmenu)
@@ -992,7 +992,7 @@ function Dashboard:addCountdownDialog(touchmenu)
     dialog = MultiInputDialog:new{
         title = "Nova contagem regressiva",
         fields = {
-            { text = "", hint = "Título (ex.: Defesa da tese)" },
+            { text = "", hint = "Título (ex.: Viagem de férias)" },
             { text = os.date("%Y-%m-%d", os.time() + 30 * 86400), hint = "Data AAAA-MM-DD" },
         },
         buttons = {{
@@ -1335,7 +1335,7 @@ function Dashboard:addToMainMenu(menu_items)
                         help_text = "Tempo lido hoje, dias seguidos de leitura e tempo restante do livro atual. Usa o banco do plugin Estatísticas do KOReader.",
                     }),
                     withText(self:toggle("show_calendar_tags"), "Etiqueta do calendário nos eventos", {
-                        help_text = "Com mais de um calendário, mostra de qual veio cada evento. O nome vem do comentário acima da URL no calendarios.txt (ex.: # UFSC) ou do próprio calendário.",
+                        help_text = "Com mais de um calendário, mostra de qual veio cada evento. O nome vem do comentário acima da URL no calendarios.txt (ex.: # Trabalho) ou do próprio calendário.",
                         separator = true,
                     }),
                     self:radio("section_order", "agenda", "Ordem: agenda em cima"),

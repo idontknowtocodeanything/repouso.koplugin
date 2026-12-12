@@ -9,21 +9,21 @@ local function baseCtx()
     local events = {}
     for i = 1, 9 do
         table.insert(events, { summary = "Evento número " .. i .. " com título comprido para cortar",
-            location = "UFSC", calendar = i % 2 == 0 and "UFSC" or "Pessoal",
+            location = "Trabalho", calendar = i % 2 == 0 and "Trabalho" or "Pessoal",
             start = at(11 + math.floor(i / 2), 8 + i), finish = at(11 + math.floor(i / 2), 9 + i) })
     end
     return {
         mode = "screensaver", now = now, events = events, days_ahead = 7, max_events = 8, show_location = true,
         books = {
-            { file = "/b/1.epub", title = "As Marés de Desterro", author_text = "Lia Moraes", reason = "Quero ler" },
-            { file = "/b/2.epub", title = "Concreto e Asfalto", author_text = "Rafael Teixeira", reason = "Mesmo autor" },
-            { file = "/b/3.epub", title = "O Inventário", author_text = "Ana Prates", reason = "Escolha do dia" },
+            { file = "/b/1.epub", title = "O Jardim de Inverno", author_text = "Clara Nunes Vale", reason = "Quero ler" },
+            { file = "/b/2.epub", title = "Mapas do Silêncio", author_text = "Tomás Ribeiro", reason = "Mesmo autor" },
+            { file = "/b/3.epub", title = "O Inventário", author_text = "Ana Lins", reason = "Escolha do dia" },
         },
-        current_book = { file = "/b/0.epub", title = "Ruas que Deslizam", author_text = "Marina Duarte",
+        current_book = { file = "/b/0.epub", title = "A Estação das Chuvas", author_text = "Helena Prado",
             percent = 0.62, left_text = "faltam ~2 h 10" },
         show_covers = true, getCover = function() return nil end,
         show_battery = true, clock_size = "medium", clock_bold = true,
-        show_weather = true, weather_city = "Florianópolis", forecast_days = 3,
+        show_weather = true, weather_city = "São Paulo", forecast_days = 3,
         weather = { fetched_at = at(11, 21), current = { temp = 24, feels = 26, humidity = 78, code = 2 },
             daily = { { date = at(11, 12), code = 2, tmax = 27, tmin = 19, pop = 40 },
                       { date = at(12, 12), code = 80, tmax = 28, tmin = 20, pop = 65 } } },

@@ -19,7 +19,7 @@ T.suite("contagem regressiva")
 T.eq(Extras.Countdown.parseDate("2027-02-30"), nil, "data inválida")
 T.ok(Extras.Countdown.parseDate("2027-02-28"), "data válida")
 T.eq(Extras.Countdown.daysUntil(os.time{ year = 2027, month = 1, day = 4 }, now), 23, "dias até a data")
-T.eq(Extras.Countdown.strip("Defesa #contagem da tese", "#contagem"), "Defesa da tese", "remove a palavra-chave")
+T.eq(Extras.Countdown.strip("Viagem #contagem de férias", "#contagem"), "Viagem de férias", "remove a palavra-chave")
 local c = Extras.Countdown.next(
     { { title = "Viagem", date = "2027-03-01" }, { title = "Passou", date = "2026-11-01" } },
     { { summary = "Defesa #contagem", start = os.time{ year = 2027, month = 1, day = 4, hour = 14 } } },

@@ -11,7 +11,7 @@ S.write(dir .. "/calendarios.txt", table.concat({
     "# Pessoal",
     "https://example.com/pessoal.ics",
     "",
-    "UFSC | " .. SECRET,
+    "Trabalho | " .. SECRET,
     "webcal://example.com/feriados.ics",
     "ftp://ignorado",
 }, "\r\n"))
@@ -20,9 +20,9 @@ T.suite("calendarios.txt")
 local urls, labels = Store.fileUrls(dir)
 T.list(urls, { "https://example.com/pessoal.ics", SECRET, "webcal://example.com/feriados.ics" }, "URLs válidas")
 T.eq(labels["https://example.com/pessoal.ics"], "Pessoal", "rótulo do comentário acima")
-T.eq(labels[SECRET], "UFSC", "rótulo com |")
+T.eq(labels[SECRET], "Trabalho", "rótulo com |")
 T.eq(labels["webcal://example.com/feriados.ics"], nil, "sem rótulo")
-T.eq(Store.describeUrl(SECRET, labels), "UFSC", "mensagem usa o rótulo")
+T.eq(Store.describeUrl(SECRET, labels), "Trabalho", "mensagem usa o rótulo")
 T.eq(Store.describeUrl("https://calendar.google.com/x/private-zz/basic.ics"), "calendar.google.com/…", "sem rótulo: só o host")
 
 T.suite("nomes e etiquetas")
@@ -33,14 +33,14 @@ local function ics(name, summary, when)
 end
 local soon = os.date("%Y%m%dT%H%M%S", os.time() + 3 * 3600)
 S.write(Store.cacheFileFor(dir, "https://example.com/pessoal.ics"), ics("Agenda X", "Treino", soon))
-S.write(Store.cacheFileFor(dir, SECRET), ics("Grupo UFSC", "Banca #contagem", soon))
+S.write(Store.cacheFileFor(dir, SECRET), ics("Grupo Trabalho", "Reunião #contagem", soon))
 S.write(dir .. "/aulas.ics", ics(nil, "Aula", soon))
 Store.invalidate()
 local evs = Store.upcoming(dir, urls, 7, os.time(), labels)
 local by = {}
 for _, e in ipairs(evs) do by[e.summary] = e.calendar end
 T.eq(by["Treino"], "Pessoal", "rótulo do calendarios.txt vence X-WR-CALNAME")
-T.eq(by["Banca #contagem"], "UFSC", "rótulo com |")
+T.eq(by["Reunião #contagem"], "Trabalho", "rótulo com |")
 T.eq(by["Aula"], "aulas", "arquivo local usa o nome do arquivo")
 T.eq(Store.calendar_count, 3, "três calendários")
 for _, e in ipairs(evs) do
@@ -50,4 +50,4 @@ end
 T.suite("eventos marcados para contagem")
 local tagged = Store.tagged(dir, urls, "#contagem", 366, os.time(), labels)
 T.eq(#tagged, 1, "um evento marcado")
-T.eq(tagged[1] and tagged[1].summary, "Banca #contagem", "o evento certo")
+T.eq(tagged[1] and tagged[1].summary, "Reunião #contagem", "o evento certo")

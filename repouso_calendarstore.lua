@@ -54,7 +54,7 @@ end
 
 --- URLs listadas em <dir>/calendarios.txt (uma por linha; # = comentário).
 --- Facilita colar URLs longas (ex.: endereço secreto do Google) pelo USB.
---- Rótulos: "UFSC | https://..." ou um comentário "# UFSC" logo acima da URL.
+--- Rótulos: "Trabalho | https://..." ou um comentário "# Trabalho" logo acima da URL.
 --- Devolve (lista_de_urls, rótulos[url]).
 function CalendarStore.fileUrls(dir)
     local urls, labels = {}, {}

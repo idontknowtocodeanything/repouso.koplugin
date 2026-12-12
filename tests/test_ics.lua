@@ -42,11 +42,11 @@ T.eq(Ics.weekday(Ics.daysFromCivil(2026, 12, 11)), 6, "11/12/2026 é sexta")
 T.eq(Ics.weekday(Ics.daysFromCivil(1970, 1, 1)), 5, "01/01/1970 é quinta")
 
 T.suite("eventos simples")
-local t = cal(vevent{ "UID:a", "SUMMARY:Banca\\, sala 3", "DTSTART:20261214T130000Z", "DTEND:20261214T150000Z" })
+local t = cal(vevent{ "UID:a", "SUMMARY:Reunião\\, sala 3", "DTSTART:20261214T130000Z", "DTEND:20261214T150000Z" })
 local evs = Ics.parse(t, "x")
 local occ = Ics.occurrences(evs, at(2026,12,1), at(2026,12,31))
 T.eq(#occ, 1, "um evento")
-T.eq(occ[1].summary, "Banca, sala 3", "escape de vírgula")
+T.eq(occ[1].summary, "Reunião, sala 3", "escape de vírgula")
 T.eq(occ[1].finish - occ[1].start, 7200, "duração 2h")
 T.list(utc(t, at(2026,12,1), at(2026,12,31)), { "2026-12-14 13:00" }, "UTC")
 
@@ -141,8 +141,8 @@ T.list(utc(cal(sp .. vevent{ "UID:z7", "SUMMARY:SP", "DTSTART;TZID=America/Sao_P
 
 T.suite("nome do calendário e cancelados")
 local _, meta = Ics.parse(cal(vevent{ "UID:q", "DTSTART:20261212T100000Z", "STATUS:CANCELLED" },
-    "X-WR-CALNAME:UFSC\r\n"))
-T.eq(meta.name, "UFSC", "X-WR-CALNAME")
+    "X-WR-CALNAME:Trabalho\r\n"))
+T.eq(meta.name, "Trabalho", "X-WR-CALNAME")
 T.eq(#Ics.occurrences(Ics.parse(cal(vevent{ "UID:q", "DTSTART:20261212T100000Z", "STATUS:CANCELLED" })),
     at(2026,12,1), at(2026,12,31)), 0, "evento cancelado some")
 
