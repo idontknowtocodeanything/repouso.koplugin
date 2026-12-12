@@ -1,5 +1,10 @@
 # Novidades do Repouso
 
+## 3.1.2
+- Aviso de nova versão numa janela com páginas: todas as novidades aparecem inteiras, sem cortar no meio da palavra e sem passar da tela.
+- Se a verificação automática falhar (Wi-Fi instável), tenta de novo em 2 horas, em vez de esperar até o dia seguinte.
+- A pasta temporária da atualização é apagada depois de instalar.
+
 ## 3.1.1
 - Hora na proteção de tela: com o Kindle bloqueado, a tela não muda e um relógio grande ficava parado. Agora a data fica em destaque com "bloqueado às 21:47" numa linha discreta (Tela e aparência › Aparência › Hora na proteção de tela: também "Só a data" ou o relógio de antes). Na tela de descanso acordada o relógio continua andando.
 

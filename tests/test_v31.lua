@@ -316,12 +316,52 @@ T.eq(plug:buildContext("screensaver").locked_clock, "lock", "chega ao contexto")
 local H = 800 - 36 - (36 + math.floor(36 * 0.11))
 for _, style in ipairs{ "lock", "none" } do
     for _, wx in ipairs{ false, true } do
-        local c = lctx(style, nil, wx)
-        c.today_line = "3 eventos hoje · próximo 14:00 Reunião de equipe com um nome bem comprido"
-        c.tasks_line, c.checklist_line = "3 tarefas para hoje", "Lista 1 de 3: Leite · Pão"
-        for i = 1, 9 do c.events[i] = { summary = "Evento " .. i, start = loc(2026, 12, 13, 8 + i), finish = loc(2026, 12, 13, 9 + i) } end
-        local v = V.build(c)
+        local lc2 = lctx(style, nil, wx)
+        lc2.today_line = "3 eventos hoje · próximo 14:00 Reunião de equipe com um nome bem comprido"
+        lc2.tasks_line, lc2.checklist_line = "3 tarefas para hoje", "Lista 1 de 3: Leite · Pão"
+        for i = 1, 9 do lc2.events[i] = { summary = "Evento " .. i, start = loc(2026, 12, 13, 8 + i), finish = loc(2026, 12, 13, 9 + i) } end
+        local v = V.build(lc2)
         T.ok(v[1][1][1]:getSize().h <= H, "cabe na tela (" .. style .. ", clima=" .. tostring(wx) .. ")")
     end
 end
+
+T.suite("aviso de atualização")
+local Up = require("repouso_updater")
+local real = io.open("NOVIDADES.md"):read("*a")
+local cut = Up.shorten("Hora na proteção de tela: com o Kindle bloqueado, a tela não muda e um relógio grande ficava parado.", 60)
+T.eq(cut, "Hora na proteção de tela: com o Kindle bloqueado, a tela…", "corta numa palavra inteira")
+T.ok(not cut:find("[\192-\255]…$"), "sem letra partida")
+T.eq(Up.shorten("curto", 60), "curto", "curto fica igual")
+local full = Up.changesSince(real, "3.0.1", 40, 0)
+T.ok(full:find("Versão 3.1.1", 1, true) and full:find("Versão 3.1.0", 1, true), "todas as versões novas")
+T.ok(not full:find("…", 1, true) or not full:find("e mais", 1, true), "na janela, sem cortar e sem resumir")
+T.ok(full:find("Na tela de descanso acordada o relógio continua andando", 1, true), "item longo inteiro")
+T.ok(not full:find("`", 1, true) and full:find("arquivo feriados.txt", 1, true), "sem crases do Markdown")
+-- janela com páginas: nenhuma página passa da altura
+local Popup = require("repouso_popup")
+local uw = Popup.contentWidth()
+local uitems = Panels.updateItems(uw, pc, Up.changesSince(real, "2.0.0", 40, 0))
+local pages = Popup.paginate(uitems, Popup.fixedBodyHeight(), uw, true)
+T.ok(#pages >= 2, "novidades longas viram páginas")
+local maxh = 0
+for _, pg in ipairs(pages) do maxh = math.max(maxh, pg:getSize().h) end
+T.ok(maxh <= Popup.fixedBodyHeight(), "nenhuma página passa da tela")
+T.ok(#Panels.updateItems(uw, pc, nil) == 3, "sem novidades: aviso e o lembrete")
+local shown
+local oldshow = require("ui/uimanager").show
+require("ui/uimanager").show = function(_, w) shown = w end
+plug:offerUpdate("9.9.9", "3.1.1", "Versão 9.9.9:\n• Teste")
+require("ui/uimanager").show = oldshow
+T.ok(shown and shown.title == "Nova versão 9.9.9" and #shown.buttons == 2 and shown.buttons[2].text == "Atualizar", "janela com Depois e Atualizar")
+-- falha na verificação automática: tenta de novo em 2 h, não em 20 h
+local UpdMod = package.loaded["repouso_updater"]
+local oldcheck = UpdMod.check
+UpdMod.check = function() return nil, "sem rede" end
+plug:setSetting("last_update_check", os.time() - 30 * 3600)
+plug:setSetting("last_update_try", nil)
+plug:checkUpdate(false)
+T.ok(os.time() - plug:getSetting("last_update_check") > 20 * 3600, "falha não conta como verificado")
+T.ok(os.time() - plug:getSetting("last_update_try") < 5, "anota a tentativa")
+UpdMod.check = oldcheck
+plug:setSetting("last_update_check", nil); plug:setSetting("last_update_try", nil)
 os.execute("rm -rf '" .. tmp .. "'")

@@ -90,6 +90,50 @@ local function colors(plugin)
 end
 
 ---------------------------------------------------------------------------
+-- Aviso de nova versão (com páginas: as novidades nunca passam da tela)
+---------------------------------------------------------------------------
+function Panels.updateItems(w, c, notes)
+    local items = {}
+    local tf, rf = bold(0.026), regular(0.025)
+    if not notes or notes == "" then
+        table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = rf, width = w, fgcolor = c.muted,
+            text = "Não foi possível baixar a lista de novidades. Elas ficam em Atualização e ajuda › Novidades desta versão depois de atualizar." })
+    else
+        for line in notes:gmatch("[^\n]+") do
+            if line:match("^Versão ") then
+                if #items > 0 then table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large * 2 }) end
+                table.insert(items, text((line:gsub(":$", "")), tf, c.text, w))
+            else
+                table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = rf, width = w, fgcolor = c.text, text = line })
+                table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default })
+            end
+        end
+    end
+    table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
+    table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = regular(0.022), width = w, fgcolor = c.muted,
+        text = "Calendários, tarefas e configurações são mantidos. Depois de atualizar, reinicie o KOReader." })
+    return items
+end
+
+function Panels.showUpdate(plugin, remote, installed, notes, on_install)
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local popup = Popup:new{
+        title = "Nova versão " .. tostring(remote),
+        subtitle = "instalada: " .. tostring(installed),
+        colors = c,
+        fixed = true,
+        pages = Popup.paginate(Panels.updateItems(w, c, notes), Popup.fixedBodyHeight(), w, true),
+        buttons = {
+            { text = "Depois", close = true, callback = function() end },
+            { text = "Atualizar", close = true, callback = function() if on_install then on_install() end end },
+        },
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+---------------------------------------------------------------------------
 -- Clima
 ---------------------------------------------------------------------------
 function Panels.weatherContent(plugin, w, c, data, now)

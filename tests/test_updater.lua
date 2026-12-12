@@ -60,6 +60,7 @@ T.eq(n, 4, "quatro arquivos (sem testes)")
 T.eq(S.read(dir .. "/main.lua"), "return {} -- novo", "main.lua substituído")
 T.eq(S.read(dir .. "/icons/sol.svg"), "<svg/>", "ícone criado")
 T.ok(not S.read(dir .. "/tests/test_x.lua"), "testes não baixados")
+T.ok(lfs.attributes(dir .. "/.update", "mode") == nil, "pasta temporária apagada")
 
 T.suite("falha não altera nada")
 local dir2 = S.dir .. "/plugin_falha"

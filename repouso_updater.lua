@@ -75,9 +75,21 @@ end
 
 --- Novidades das versões depois de `installed`, a partir de um NOVIDADES.md
 --- ("## 3.0.0" seguido de itens "- ..."). Texto curto (até `max_items`) ou nil.
-function Updater.changesSince(text, installed, max_items)
+--- Corta um item longo numa palavra inteira, sem partir letras acentuadas.
+function Updater.shorten(item, max_len)
+    if not max_len or max_len <= 0 or #item <= max_len then return item end
+    local cut = item:sub(1, max_len)
+    cut = cut:gsub("[\192-\255][\128-\191]*$", "") -- caractere UTF-8 incompleto no fim
+    local at_word = cut:match("^(.*%S)%s+%S*$")
+    if at_word and #at_word >= max_len * 0.6 then cut = at_word end
+    cut = cut:gsub("[%s,;:%.%-–(]+$", "")
+    return cut .. "…"
+end
+
+function Updater.changesSince(text, installed, max_items, max_len)
     if type(text) ~= "string" then return nil end
     max_items = max_items or 12
+    max_len = max_len or 160
     local out, n, current, more = {}, 0, nil, 0
     for line in text:gmatch("[^\n]+") do
         local v = line:match("^##%s*v?([%d%.]+)")
@@ -88,8 +100,8 @@ function Updater.changesSince(text, installed, max_items)
             local item = line:match("^%s*[-*]%s+(.+)")
             if item then
                 if n < max_items then
-                    if #item > 110 then item = item:sub(1, 107):gsub("[\128-\191]*$", ""):gsub("[\192-\255]$", "") .. "…" end
-                    out[#out + 1] = "• " .. item
+                    item = item:gsub("`", ""):gsub("%*%*", "") -- sem marcas de Markdown na tela
+                    out[#out + 1] = "• " .. Updater.shorten(item, max_len)
                     n = n + 1
                 else
                     more = more + 1
@@ -102,11 +114,12 @@ function Updater.changesSince(text, installed, max_items)
     return table.concat(out, "\n")
 end
 
---- Baixa o NOVIDADES.md do GitHub e devolve as novidades depois de `installed`.
+--- Baixa o NOVIDADES.md do GitHub e devolve as novidades depois de `installed`
+--- (a janela do aviso tem páginas: cabem todas, sem cortar os itens).
 function Updater.changes(installed, http)
     http = http or require("repouso_http")
     local text = http.get(Updater.rawUrl("NOVIDADES.md") .. "?t=" .. os.time())
-    return Updater.changesSince(text, installed)
+    return Updater.changesSince(text, installed, 40, 0)
 end
 
 --- Novidades da versão instalada (NOVIDADES.md local), para o menu.
@@ -197,6 +210,20 @@ function Updater.install(http, dir, lfs)
         if not ok then return nil, f .. ": " .. tostring(we) end
         os.remove(tmp .. "/" .. f)
     end
+    -- apaga a pasta temporária (as subpastas primeiro)
+    local dirs = {}
+    for _, f in ipairs(got) do
+        local sub = f:match("^(.*)/[^/]+$")
+        while sub do
+            dirs[sub] = true
+            sub = sub:match("^(.*)/[^/]+$")
+        end
+    end
+    local list = {}
+    for d in pairs(dirs) do list[#list + 1] = d end
+    table.sort(list, function(a, b) return #a > #b end)
+    for _, d in ipairs(list) do pcall(lfs.rmdir, tmp .. "/" .. d) end
+    pcall(lfs.rmdir, tmp)
     return version, #got
 end
 

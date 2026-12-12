@@ -1018,7 +1018,9 @@ function Dashboard:checkUpdate(interactive, done_cb)
         local ok, remote, err = pcall(Updater.check)
         if msg then UIManager:close(msg) end
         if not ok then remote, err = nil, remote end
-        self:setSetting("last_update_check", os.time())
+        -- só conta como verificado se deu certo; se falhou, tenta de novo em 2 h
+        self:setSetting("last_update_try", os.time())
+        if remote then self:setSetting("last_update_check", os.time()) end
         local installed = self:installedVersion()
         if remote then
             self:setSetting("update_available", remote)
@@ -1046,14 +1048,20 @@ end
 
 --- Alerta de nova versão, com botão para atualizar agora.
 function Dashboard:offerUpdate(remote, installed, notes)
-    local ConfirmBox = require("ui/widget/confirmbox")
-    UIManager:show(ConfirmBox:new{
-        text = string.format("Nova versão do Repouso disponível: %s\n(instalada: %s)\n\n%sAtualizar agora? Calendários e configurações são mantidos.",
-            remote, installed or self:installedVersion(), notes and (notes .. "\n\n") or ""),
-        ok_text = "Atualizar",
-        cancel_text = "Depois",
-        ok_callback = function() self:installUpdate() end,
-    })
+    local ok, err = pcall(require("repouso_panels").showUpdate, self, remote, installed or self:installedVersion(), notes,
+        function() self:installUpdate() end)
+    if not ok then
+        -- reserva: o aviso simples de antes, sem a lista de novidades
+        logger.warn("Repouso: janela de atualização:", err)
+        local ConfirmBox = require("ui/widget/confirmbox")
+        UIManager:show(ConfirmBox:new{
+            text = string.format("Nova versão do Repouso disponível: %s\n(instalada: %s)\n\nAtualizar agora? Calendários e configurações são mantidos.",
+                remote, installed or self:installedVersion()),
+            ok_text = "Atualizar",
+            cancel_text = "Depois",
+            ok_callback = function() self:installUpdate() end,
+        })
+    end
 end
 
 function Dashboard:installUpdate()
@@ -1084,7 +1092,9 @@ end
 --- Verificação automática: 1x por dia, só com Wi-Fi já conectado.
 function Dashboard:maybeCheckUpdate()
     if not self:getSetting("update_check") or not isConnected() then return end
-    if os.time() - (self:getSetting("last_update_check") or 0) < 20 * 3600 then return end
+    local now = os.time()
+    if now - (self:getSetting("last_update_check") or 0) < 20 * 3600 then return end
+    if now - (self:getSetting("last_update_try") or 0) < 2 * 3600 then return end
     pcall(self.checkUpdate, self, false)
 end
 
