@@ -234,28 +234,48 @@ function Countdown.strip(text, keyword)
 end
 
 --[[--
-Próxima contagem. `manual` = { {title=, date="AAAA-MM-DD"}, ... };
+Todas as contagens, da mais próxima para a mais distante.
+`manual` = { {title=, date="AAAA-MM-DD"}, ... };
 `tagged` = ocorrências de calendário já filtradas pela palavra-chave.
-Retorna { title, days, time } ou nil (só datas de hoje em diante).
+Cada item: { title, days, time, source = "manual"|"calendar", index (manual) }.
+Com `include_past`, as datas que já passaram vêm no fim (days < 0).
 ]]
-function Countdown.next(manual, tagged, keyword, now)
+function Countdown.all(manual, tagged, keyword, now, include_past)
     now = now or os.time()
-    local best
-    local function consider(title, t)
-        if not t then return end
-        local days = Countdown.daysUntil(t, now)
-        if days < 0 then return end
-        if not best or days < best.days then
-            best = { title = title, days = days, time = t }
+    local list, seen = {}, {}
+    for i, m in ipairs(manual or {}) do
+        local t = Countdown.parseDate(m.date)
+        if t then
+            local days = Countdown.daysUntil(t, now)
+            if days >= 0 or include_past then
+                table.insert(list, { title = m.title, days = days, time = t, source = "manual", index = i })
+            end
         end
     end
-    for _, m in ipairs(manual or {}) do
-        consider(m.title, Countdown.parseDate(m.date))
-    end
     for _, ev in ipairs(tagged or {}) do
-        consider(Countdown.strip(ev.summary, keyword), ev.start)
+        local title = Countdown.strip(ev.summary, keyword)
+        local days = Countdown.daysUntil(ev.start, now)
+        local key = title .. "@" .. os.date("%Y%m%d", ev.start)
+        if days >= 0 and not seen[key] then
+            seen[key] = true
+            table.insert(list, { title = title, days = days, time = ev.start, source = "calendar",
+                calendar = ev.calendar, all_day = ev.all_day })
+        end
     end
-    return best
+    table.sort(list, function(a, b)
+        if (a.days < 0) ~= (b.days < 0) then return a.days >= 0 end
+        if a.days ~= b.days then
+            if a.days < 0 then return a.days > b.days end
+            return a.days < b.days
+        end
+        return (a.title or "") < (b.title or "")
+    end)
+    return list
+end
+
+--- Próxima contagem (de hoje em diante) ou nil.
+function Countdown.next(manual, tagged, keyword, now)
+    return Countdown.all(manual, tagged, keyword, now)[1]
 end
 
 function Countdown.label(c)

@@ -1,0 +1,264 @@
+--[[--
+Janela (popup) no estilo do SimpleUI: cartão branco com cantos arredondados
+e borda fina, título em negrito com subtítulo discreto, botão de fechar,
+conteúdo com bastante respiro e botões planos do próprio KOReader no rodapé.
+
+Uso:
+    Popup:new{
+        title = "Agenda", subtitle = "próximos 14 dias",
+        pages = { widget1, widget2 },      -- ou content = widget
+        buttons = { { text = "Atualizar", callback = fn } },
+        dark = false,
+    }
+O conteúdo de cada página é montado por quem chama, com a largura
+`Popup.contentWidth()` e a altura `Popup.contentHeight()`.
+Toque fora do cartão ou no × fecha. ‹ › trocam de página.
+]]
+
+local Blitbuffer = require("ffi/blitbuffer")
+local CenterContainer = require("ui/widget/container/centercontainer")
+local Device = require("device")
+local Font = require("ui/font")
+local FrameContainer = require("ui/widget/container/framecontainer")
+local Geom = require("ui/geometry")
+local GestureRange = require("ui/gesturerange")
+local HorizontalGroup = require("ui/widget/horizontalgroup")
+local HorizontalSpan = require("ui/widget/horizontalspan")
+local InputContainer = require("ui/widget/container/inputcontainer")
+local LeftContainer = require("ui/widget/container/leftcontainer")
+local LineWidget = require("ui/widget/linewidget")
+local OverlapGroup = require("ui/widget/overlapgroup")
+local RightContainer = require("ui/widget/container/rightcontainer")
+local Size = require("ui/size")
+local TextWidget = require("ui/widget/textwidget")
+local UIManager = require("ui/uimanager")
+local VerticalGroup = require("ui/widget/verticalgroup")
+local VerticalSpan = require("ui/widget/verticalspan")
+local Screen = Device.screen
+
+local Popup = InputContainer:extend{
+    name = "repouso_popup",
+    modal = true,
+    title = "",
+    subtitle = nil,
+    pages = nil,
+    content = nil,
+    buttons = nil,     -- { {text=, callback=}, ... } (uma linha)
+    dark = false,
+    colors = nil,      -- paleta (DashboardView.palette)
+    page = 1,
+    on_close = nil,
+}
+
+local function short() return math.min(Screen:getWidth(), Screen:getHeight()) end
+
+function Popup.outerWidth()
+    return math.floor(Screen:getWidth() * 0.9)
+end
+
+function Popup.padding()
+    return math.floor(short() * 0.045)
+end
+
+function Popup.contentWidth()
+    return Popup.outerWidth() - 2 * Popup.padding() - 2 * Size.border.window
+end
+
+-- Altura útil do conteúdo: tela menos margens, título e rodapé.
+function Popup.contentHeight()
+    local sh = Screen:getHeight()
+    local title_h = math.floor(Popup.titleFace().size * 1.6) + Popup.padding() * 2
+    local footer_h = Size.item.height_default + Popup.padding()
+    return math.floor(sh * 0.86) - title_h - footer_h - 2 * Popup.padding()
+end
+
+function Popup.titleFace() return Font:getFace("NotoSans-Bold.ttf", math.floor(short() / Screen:scaleBySize(1) * 0.036 + 0.5)) end
+function Popup.subFace() return Font:getFace("cfont", math.floor(short() / Screen:scaleBySize(1) * 0.026 + 0.5)) end
+
+function Popup:init()
+    self.colors = self.colors or {
+        bg = Blitbuffer.COLOR_WHITE, text = Blitbuffer.COLOR_BLACK,
+        muted = Blitbuffer.COLOR_DARK_GRAY, line = Blitbuffer.COLOR_DARK_GRAY,
+    }
+    if not self.pages then self.pages = { self.content } end
+    self.dimen = Geom:new{ x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() }
+    if Device:isTouchDevice() then
+        self.ges_events = {
+            TapOutside = { GestureRange:new{ ges = "tap", range = self.dimen } },
+            SwipePage = { GestureRange:new{ ges = "swipe", range = self.dimen } },
+        }
+    end
+    if Device:hasKeys() then
+        self.key_events = { Close = { { Device.input.group.Back } } }
+    end
+    self:build()
+end
+
+function Popup:build()
+    local c = self.colors
+    local pad = Popup.padding()
+    local inner_w = Popup.outerWidth() - 2 * Size.border.window
+    local cw = Popup.contentWidth()
+
+    -- título + subtítulo à esquerda, × à direita
+    local tface, sface = Popup.titleFace(), Popup.subFace()
+    local close_face = Font:getFace("cfont", math.floor(tface.size * 1.25))
+    local close = TextWidget:new{ text = "×", face = close_face, fgcolor = c.text }
+    local close_w = close:getSize().w + pad
+    local head = HorizontalGroup:new{ align = "center",
+        TextWidget:new{ text = self.title, face = tface, fgcolor = c.text, max_width = math.floor((cw - close_w) * 0.6) } }
+    if self.subtitle and self.subtitle ~= "" then
+        local used = head:getSize().w
+        head = HorizontalGroup:new{ align = "center", head[1],
+            TextWidget:new{ text = "  " .. self.subtitle, face = sface, fgcolor = c.muted,
+                max_width = math.max(10, cw - close_w - used) } }
+    end
+    local title_h = math.floor(tface.size * 1.6)
+    self.close_box = { w = close_w + pad, h = title_h + 2 * pad } -- área generosa
+    local title_bar = FrameContainer:new{
+        bordersize = 0, margin = 0, padding = pad, padding_bottom = math.floor(pad * 0.6),
+        background = c.bg,
+        OverlapGroup:new{
+            dimen = Geom:new{ w = cw, h = title_h },
+            LeftContainer:new{ dimen = Geom:new{ w = cw, h = title_h }, head },
+            RightContainer:new{ dimen = Geom:new{ w = cw, h = title_h }, close },
+        },
+    }
+
+    local page = self.pages[self.page] or VerticalSpan:new{ width = 0 }
+    local body = FrameContainer:new{
+        bordersize = 0, margin = 0, background = c.bg,
+        padding = pad, padding_top = math.floor(pad * 0.6),
+        LeftContainer:new{ dimen = Geom:new{ w = cw, h = page:getSize().h }, page },
+    }
+
+    local vg = VerticalGroup:new{ align = "left",
+        title_bar,
+        LineWidget:new{ dimen = Geom:new{ w = inner_w, h = Size.line.thin }, background = c.line },
+        body,
+    }
+
+    -- rodapé: paginação numa linha própria (‹ 1 / 2 ›) e botões do chamador
+    local rows = {}
+    if #self.pages > 1 then
+        table.insert(rows, {
+            { text = "‹", enabled = self.page > 1, callback = function() self:goPage(self.page - 1) end },
+            { text = string.format("%d / %d", self.page, #self.pages), enabled = false, callback = function() end },
+            { text = "›", enabled = self.page < #self.pages, callback = function() self:goPage(self.page + 1) end },
+        })
+    end
+    local row = {}
+    for _, b in ipairs(self.buttons or {}) do
+        table.insert(row, { text = b.text, enabled = b.enabled ~= false, callback = function()
+            if b.close then self:close() end
+            b.callback(self)
+        end })
+    end
+    if #row > 0 then table.insert(rows, row) end
+    if #rows > 0 then
+        local ok, ButtonTable = pcall(require, "ui/widget/buttontable")
+        if ok then
+            table.insert(vg, LineWidget:new{ dimen = Geom:new{ w = inner_w, h = Size.line.thin }, background = c.line })
+            table.insert(vg, ButtonTable:new{
+                width = inner_w,
+                buttons = rows,
+                zero_sep = true,
+                show_parent = self,
+            })
+        end
+    end
+
+    self.frame = FrameContainer:new{
+        radius = Size.radius.window,
+        bordersize = Size.border.window,
+        color = c.text,
+        background = c.bg,
+        padding = 0,
+        margin = 0,
+        vg,
+    }
+    self[1] = CenterContainer:new{ dimen = self.dimen:copy(), self.frame }
+end
+
+function Popup:goPage(n)
+    if n < 1 or n > #self.pages or n == self.page then return end
+    self.page = n
+    self:build()
+    UIManager:setDirty(self, "ui")
+end
+
+function Popup:onShow()
+    UIManager:setDirty(self, "full")
+    return true
+end
+
+function Popup:close()
+    UIManager:close(self)
+end
+
+function Popup:onClose()
+    self:close()
+    return true
+end
+
+function Popup:onCloseWidget()
+    UIManager:setDirty(nil, "full")
+    if self.on_close then self.on_close() end
+end
+
+function Popup:onTapOutside(_, ges)
+    local f = self.frame and self.frame.dimen
+    local pos = ges and ges.pos
+    if not f or not pos then self:close() return true end
+    if pos.x < f.x or pos.x >= f.x + f.w or pos.y < f.y or pos.y >= f.y + f.h then
+        self:close() -- fora do cartão
+        return true
+    end
+    -- canto superior direito: ×
+    if self.close_box and pos.x >= f.x + f.w - self.close_box.w and pos.y < f.y + self.close_box.h then
+        self:close()
+        return true
+    end
+    return true
+end
+
+function Popup:onSwipePage(_, ges)
+    if #self.pages <= 1 or not ges then return false end
+    if ges.direction == "west" then self:goPage(self.page + 1) return true end
+    if ges.direction == "east" then self:goPage(self.page - 1) return true end
+    return false
+end
+
+--- Divide uma lista de widgets em páginas que caibam em `max_h`.
+--- `items` pode conter { widget, keep_with_next = true } para cabeçalhos.
+function Popup.paginate(items, max_h, width, _paging_reserved)
+    local pages, cur, used = {}, VerticalGroup:new{ align = "left" }, 0
+    local function flush()
+        if #cur > 0 then table.insert(pages, cur) end
+        cur, used = VerticalGroup:new{ align = "left" }, 0
+    end
+    local i = 1
+    while i <= #items do
+        local it = items[i]
+        local w = it.widget or it
+        local h = w:getSize().h
+        local extra = 0
+        if it.keep_with_next and items[i + 1] then
+            local nx = items[i + 1]
+            extra = (nx.widget or nx):getSize().h
+        end
+        if used > 0 and used + h + extra > max_h then flush() end
+        table.insert(cur, w)
+        used = used + h
+        i = i + 1
+    end
+    flush()
+    if #pages == 0 then table.insert(pages, VerticalGroup:new{ align = "left" }) end
+    -- com mais de uma página o rodapé ganha a linha "‹ 1 / 2 ›": refaz com essa altura a menos
+    if #pages > 1 and not _paging_reserved then
+        return Popup.paginate(items, max_h - Size.item.height_default, width, true)
+    end
+    return pages
+end
+
+return Popup

@@ -4,7 +4,7 @@ Tela de descanso interativa (aparelho acordado, ex.: num suporte carregando).
 * relógio atualizado a cada virada de minuto (refresh "ui", sem piscar)
 * refresh completo (com flash) a cada N minutos para limpar fantasmas do e-ink
 * opcionalmente impede a suspensão automática (sempre / só carregando)
-* toque num livro: abre o livro · toque na agenda: próximos 14 dias
+* toque num livro: abre o livro · agenda, clima ou contagem: abre a janela
 * toque em outro lugar: fecha · toque longo: atualiza calendários, clima e sugestões
 * a cada 30 min tenta atualizar clima/calendários (só com Wi-Fi já conectado)
 ]]
@@ -112,29 +112,23 @@ function DashboardScreen:onTick()
     end
 end
 
--- Área tocável (livro / agenda) sob o ponto, se houver.
+-- Área tocável (livro / agenda / clima / contagem) sob o ponto, se houver.
 function DashboardScreen:hitAt(pos)
     local view = self[1]
-    if not pos or not view or not view.repouso_hits then return nil end
-    for _, box in ipairs(view.repouso_hits) do
-        local r = box.hit
-        if r and pos.x >= r.x and pos.x < r.x + r.w and pos.y >= r.y and pos.y < r.y + r.h then
-            return box.action
-        end
-    end
-    return nil
+    return self.plugin.hitAt(view and view.repouso_hits, pos)
 end
 
 function DashboardScreen:onTapClose(_, ges)
     local action = (not self.static and self.plugin:getSetting("tap_actions"))
         and self:hitAt(ges and ges.pos) or nil
+    self.plugin.diag.last_tap = action and "tela de descanso: área tocada" or "tela de descanso: fora das áreas"
     if action and action.open then
-        local file = action.open
+        local plugin = self.plugin
         UIManager:close(self)
-        UIManager:nextTick(function() self.plugin:openBook(file) end)
+        UIManager:scheduleIn(0.2, function() plugin:runAction(action) end)
         return true
-    elseif action and action.week then
-        self.plugin:showWeek()
+    elseif action then
+        self.plugin:runAction(action) -- popup por cima da tela de descanso
         return true
     end
     UIManager:close(self)

@@ -48,8 +48,8 @@ local MONTHS_SHORT = { "jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago",
 --   COLOR_TEXT   destaque: relógio, temperatura, horários, eventos, títulos
 --   COLOR_MUTED  apoio: data, rótulos de seção, dias, autor, detalhes do clima
 --   COLOR_SUBTLE discreto: barra superior, atualização, chuva, motivo, avisos
--- No e-ink do Kindle Basic 3, cinzas mais claros que ~0x70 em letra pequena
--- ficam difíceis de ler: o nível "discreto" fica em 0x66.
+-- No e-ink do Kindle Basic 3, cinzas claros em letra pequena ficam difíceis
+-- de ler: os níveis de apoio ficam bem escuros (0x30 e 0x45).
 local function gray(v, fallback)
     local ok, c = pcall(function() return Blitbuffer.Color8(v) end)
     return ok and c or fallback
@@ -59,26 +59,52 @@ local COLOR_TEXT, COLOR_MUTED, COLOR_SUBTLE, COLOR_LINE, COLOR_CARD, COLOR_PLACE
 -- Paletas. A escura é a clara espelhada (mesmos contrastes sobre fundo preto).
 -- No tema "seguir o modo noturno" usamos a clara: o KOReader inverte a tela
 -- inteira e as capas (ImageWidget) são desinvertidas por ele.
+local dark_render = false -- o plugin está desenhando o tema escuro?
 local function applyPalette(dark)
+    dark_render = dark and true or false
     if dark then
         COLOR_BG = Blitbuffer.COLOR_BLACK
         COLOR_TEXT = Blitbuffer.COLOR_WHITE
-        COLOR_MUTED = gray(0xB7, Blitbuffer.COLOR_LIGHT_GRAY)
-        COLOR_SUBTLE = gray(0x99, Blitbuffer.COLOR_LIGHT_GRAY)
-        COLOR_LINE = gray(0x40, Blitbuffer.COLOR_DARK_GRAY)
+        COLOR_MUTED = gray(0xDD, Blitbuffer.COLOR_LIGHT_GRAY)
+        COLOR_SUBTLE = gray(0xC4, Blitbuffer.COLOR_LIGHT_GRAY)
+        COLOR_LINE = gray(0x77, Blitbuffer.COLOR_DARK_GRAY)
         COLOR_CARD = Blitbuffer.COLOR_BLACK
         COLOR_PLACEHOLDER = gray(0x33, Blitbuffer.COLOR_DARK_GRAY)
     else
         COLOR_BG = Blitbuffer.COLOR_WHITE
         COLOR_TEXT = Blitbuffer.COLOR_BLACK
-        COLOR_MUTED = gray(0x48, Blitbuffer.COLOR_DARK_GRAY)
-        COLOR_SUBTLE = gray(0x66, Blitbuffer.COLOR_DARK_GRAY)
-        COLOR_LINE = gray(0xC8, Blitbuffer.COLOR_LIGHT_GRAY)
+        COLOR_MUTED = gray(0x30, Blitbuffer.COLOR_DARK_GRAY)
+        COLOR_SUBTLE = gray(0x45, Blitbuffer.COLOR_DARK_GRAY)
+        COLOR_LINE = gray(0x99, Blitbuffer.COLOR_DARK_GRAY)
         COLOR_CARD = Blitbuffer.COLOR_WHITE
         COLOR_PLACEHOLDER = Blitbuffer.COLOR_LIGHT_GRAY
     end
 end
 applyPalette(false)
+
+--- Cores do tema (para os popups seguirem a mesma paleta).
+function DashboardView.palette(dark)
+    applyPalette(dark)
+    return { bg = COLOR_BG, text = COLOR_TEXT, muted = COLOR_MUTED, subtle = COLOR_SUBTLE,
+             line = COLOR_LINE, card = COLOR_CARD, placeholder = COLOR_PLACEHOLDER, dark = dark }
+end
+
+-- Pasta do plugin (para os ícones em icons/)
+local PLUGIN_DIR = (debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$")) or "."
+DashboardView.PLUGIN_DIR = PLUGIN_DIR
+
+--- Ícone SVG do plugin (icons/<name>.svg), quadrado de lado `size`.
+function DashboardView.icon(name, size)
+    local ok, IconWidget = pcall(require, "ui/widget/iconwidget")
+    if not ok then return nil end
+    local okw, w = pcall(IconWidget.new, IconWidget, {
+        file = PLUGIN_DIR .. "/icons/" .. name .. ".svg",
+        width = size, height = size,
+        alpha = true,
+        invert = dark_render or nil, -- tema escuro desenhado pelo plugin
+    })
+    return okw and w or nil
+end
 
 -- Faces padrão do KOReader (as mesmas usadas pelo SimpleUI e pelos menus)
 local FACE_REGULAR = "cfont"          -- NotoSans-Regular
@@ -253,10 +279,51 @@ local function buildClock(ctx, width, scales, align, date_ratio)
         max_width = width,
     }
     local Container = align == "left" and LeftContainer or CenterContainer
-    return VerticalGroup:new{
+    local group = VerticalGroup:new{
         align = align,
         Container:new{ dimen = Geom:new{ w = width, h = clock:getSize().h }, clock },
         Container:new{ dimen = Geom:new{ w = width, h = date:getSize().h }, date },
+    }
+    local chip = DashboardView.countdownChip(ctx.countdown, width)
+    if chip then
+        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default * 2 })
+        table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = chip:getSize().h },
+            hitbox(chip, { countdown = true }) })
+    end
+    return group
+end
+
+--[[ Contagem regressiva: um "chip" com borda fina e cantos arredondados,
+     no estilo dos botões do SimpleUI:  [ 23 dias  Viagem de férias ] ]]
+function DashboardView.countdownChip(c, max_w)
+    if type(c) ~= "table" or not c.days then return nil end
+    local num_face = face(FACE_BOLD, fsize(0.027, 9))
+    local txt_face = face(FACE_REGULAR, fsize(0.025, 8))
+    local num_text
+    if c.days == 0 then num_text = "Hoje"
+    elseif c.days == 1 then num_text = "Amanhã"
+    else num_text = string.format("%d dias", c.days) end
+    local pad = Size.padding.large
+    local gap = Size.span.horizontal_default
+    local border = Size.border.default
+    local num = TextWidget:new{ text = num_text, face = num_face, fgcolor = COLOR_TEXT }
+    local title_w = math.max(10, max_w - num:getSize().w - gap - 2 * pad - 2 * border)
+    local title = TextWidget:new{ text = c.title or "", face = txt_face, fgcolor = COLOR_MUTED, max_width = title_w }
+    local h = math.floor(num_face.size * 1.5)
+    return FrameContainer:new{
+        bordersize = border,
+        color = COLOR_MUTED,
+        radius = math.floor(h / 2),
+        padding = 0,
+        padding_left = pad, padding_right = pad,
+        margin = 0,
+        background = COLOR_BG,
+        HorizontalGroup:new{
+            align = "center",
+            CenterContainer:new{ dimen = Geom:new{ w = num:getSize().w, h = h }, num },
+            HorizontalSpan:new{ width = gap },
+            CenterContainer:new{ dimen = Geom:new{ w = title:getSize().w, h = h }, title },
+        },
     }
 end
 
@@ -307,7 +374,7 @@ end
 
 local function buildAgenda(ctx, width, max_height)
     local group = VerticalGroup:new{ align = "left" }
-    local label = sectionLabel("AGENDA", width, ctx.countdown)
+    local label = sectionLabel("AGENDA", width)
     table.insert(group, label)
     local used = label:getSize().h
     local row_face = face(FACE_REGULAR, fsize(0.03, 10))
@@ -681,20 +748,45 @@ local function buildWeatherPanel(ctx, width)
         end
     end
 
-    -- temperatura atual + condição
+    -- ícone + temperatura atual + condição
     local temp = TextWidget:new{ text = deg(cur.temp), face = face(FACE_BOLD, fsize(0.08, 20)), fgcolor = COLOR_TEXT }
     local gap = Size.span.horizontal_default * 2
-    local desc_w = math.max(20, width - temp:getSize().w - gap)
+    local icon_size = math.floor(temp:getSize().h * 0.72)
+    local icon = DashboardView.icon(Weather.icon(cur.code), icon_size)
+    local icon_w = icon and (icon_size + gap) or 0
+    local desc_w = math.max(20, width - temp:getSize().w - gap - icon_w)
     local desc_face = face(FACE_BOLD, fsize(0.025, 8))
+    local desc_text = Weather.describe(cur.code)
+    -- se a palavra mais longa não couber ao lado do número, a condição
+    -- desce para a linha de baixo (em vez de cortar "Parcialmente")
+    local longest = 0
+    for word in desc_text:gmatch("%S+") do
+        local probe_w = TextWidget:new{ text = word, face = desc_face }
+        longest = math.max(longest, probe_w:getSize().w)
+        probe_w:free()
+    end
+    local desc_below = longest > desc_w
+    if desc_below then desc_w = width end
     local desc = TextBoxWidget:new{
-        text = Weather.describe(cur.code), face = desc_face, width = desc_w,
+        text = desc_text, face = desc_face, width = desc_w,
         fgcolor = COLOR_TEXT, alignment = "left",
-        height = math.floor((1 + 0.3) * desc_face.size + 0.5) * 2,
+        height = (not desc_below) and math.floor((1 + 0.3) * desc_face.size + 0.5) * 2 or nil,
         height_overflow_show_ellipsis = true,
     }
-    table.insert(group, HorizontalGroup:new{
-        align = "center", temp, HorizontalSpan:new{ width = gap }, desc,
-    })
+    local trow = HorizontalGroup:new{ align = "center" }
+    if icon then
+        table.insert(trow, icon)
+        table.insert(trow, HorizontalSpan:new{ width = gap })
+    end
+    table.insert(trow, temp)
+    if desc_below then
+        table.insert(group, trow)
+        table.insert(group, desc)
+    else
+        table.insert(trow, HorizontalSpan:new{ width = gap })
+        table.insert(trow, desc)
+        table.insert(group, trow)
+    end
 
     -- detalhes de hoje, em duas linhas curtas
     local line1, line2 = {}, {}
@@ -743,6 +835,7 @@ local function buildHero(ctx, width)
         logger.warn("Repouso: erro ao montar clima:", panel)
         panel = TextWidget:new{ text = "Clima indisponível", face = face(FACE_REGULAR, fsize(0.024, 8)), fgcolor = COLOR_SUBTLE }
     end
+    panel = hitbox(panel, { weather = true })
     local h = math.max(clock:getSize().h, panel:getSize().h)
     return HorizontalGroup:new{
         align = "center",

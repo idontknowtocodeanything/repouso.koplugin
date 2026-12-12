@@ -5,21 +5,40 @@
 Plugin para KOReader, pensado para o **Kindle Basic 3** (8ª geração, 600×800, 167 ppi), com:
 
 - **Relógio 24h** grande, com a data por extenso em português
-- **Clima**: condição atual e previsão de até 5 dias (Open-Meteo, gratuito e sem chave de API)
+- **Clima**: condição atual com ícone e previsão de até 7 dias numa janela própria (Open-Meteo, gratuito e sem chave de API)
 - **Agenda**: próximos eventos de calendários `.ics` (arquivos locais e/ou URLs, como o endereço iCal secreto do Google Agenda)
 - **Lendo agora**: o livro atual, com capa e barra de progresso
 - **Próximas leituras**: sugestões com capa, baseadas no seu histórico
 - **Estatísticas**: tempo lido hoje, dias seguidos de leitura e tempo restante do livro atual
-- **Contagem regressiva** para datas importantes (manuais ou marcadas no calendário)
+- **Contagem regressiva** para datas importantes (manuais, escolhidas num calendário, ou marcadas na agenda)
 - **Trecho do dia**: um grifo seu, sorteado a cada dia entre os livros do histórico
 - **Proteção de tela**: a tela de repouso aparece quando o Kindle dorme
 - **Tela de descanso acordada**: o relógio é atualizado a cada minuto; ideal para deixar o aparelho num suporte carregando
+- **Janelas de toque** no estilo do SimpleUI: toque no clima, na agenda, na contagem ou num livro (também na proteção de tela)
 
 ![Prévia no Kindle Basic 3, tema claro](docs/preview-kindle.png) ![Prévia no Kindle Basic 3, tema escuro](docs/preview-kindle-escuro.png)
 
-*Prévia gerada a partir do próprio código de layout do plugin (`repouso_view.lua`), com as fontes Noto Sans do KOReader numa tela de 600×800. As capas e os eventos são exemplos.*
+![Janela do clima](docs/popup-clima.png) ![Janela da agenda](docs/popup-agenda.png) ![Janela das contagens](docs/popup-contagens.png)
+
+*Prévias geradas a partir do próprio código de layout do plugin (`repouso_view.lua`, `repouso_popup.lua`, `repouso_panels.lua`), com as fontes Noto Sans do KOReader numa tela de 600×800. As capas e os eventos são exemplos.*
 
 ## Instalação
+
+### Pela loja de plugins (Storefront)
+
+1. No KOReader, abra o **Storefront** e procure por **repouso**.
+2. Instale `repouso.koplugin` e reinicie o KOReader.
+
+O Storefront só oferece atualização quando existe uma *release* no GitHub com a tag da versão (`v2.2.0`, igual ao `_meta.lua`). Para não depender disso, o próprio plugin se atualiza (veja abaixo).
+
+### Atualização pelo próprio plugin
+
+- **Repouso › Atualizar plugin › Procurar atualização agora**: compara a versão instalada com a do repositório no GitHub. Se houver versão nova, o item vira **Instalar versão X agora**.
+- **Aviso automático** (ligado por padrão; **Avisar quando houver nova versão**): uma vez por dia, se o Wi-Fi já estiver conectado, o plugin verifica e mostra um aviso com os botões **Atualizar** e **Depois**. Cada versão é avisada uma vez só, e o menu continua mostrando "(X disponível)".
+- A instalação baixa só os arquivos do plugin (sem testes nem prévias) para uma pasta temporária e só substitui os instalados se tudo chegou inteiro. Se falhar, nada é alterado. Depois é preciso reiniciar o KOReader (o plugin oferece reiniciar na hora).
+- Calendários, `calendarios.txt` e configurações ficam fora da pasta do plugin e não são tocados.
+
+### Manualmente
 
 1. Conecte o Kindle via USB.
 2. Copie a pasta `repouso.koplugin` para `koreader/plugins/` (a pasta `tests/` é opcional e pode ser apagada).
@@ -82,7 +101,12 @@ O que o leitor de `.ics` entende:
 2. O plugin baixa a previsão na hora. Depois, **a cada 2 h** (configurável), ao acordar o aparelho ou conectar o Wi-Fi, desde que o Wi-Fi já esteja ligado.
 3. A previsão fica em `koreader/repouso/.cache/weather.json`, então a proteção de tela mostra o último dado mesmo offline. O canto direito indica quando foi a última atualização ("atualizado 21:10" ou "de 10 dez, 21:10").
 
-Com o clima ligado, o relógio vai para a esquerda e o clima para a direita, separados por um filete. O painel mostra temperatura, condição, máxima e mínima de hoje, chance de chuva, sensação térmica, umidade e até 4 colunas com os próximos dias. As colunas que não couberem são omitidas. Com o clima desligado, o relógio fica centralizado. Dados de [Open-Meteo](https://open-meteo.com) (CC BY 4.0). Você pode desligar o clima em **Clima › Mostrar clima**.
+Com o clima ligado, o relógio vai para a esquerda e o clima para a direita, separados por um filete. O painel mostra um ícone da condição, temperatura, máxima e mínima de hoje, chance de chuva, sensação térmica, umidade e até 4 colunas com os próximos dias. As colunas que não couberem são omitidas.
+
+**Previsão completa**: toque no painel do clima (ou **Repouso › Ver previsão do tempo**, ou **Clima › Ver previsão do tempo**). Abre uma janela com:
+- o tempo agora: ícone grande, temperatura atual, condição, mínima, máxima e chuva prevista do dia, sensação térmica, umidade e vento;
+- os próximos 7 dias, um por linha: dia, ícone, condição, chance de chuva (com o ícone de gota), **máxima** e mínima;
+- o botão **Atualizar** baixa a previsão de novo (com Wi-Fi). Com o clima desligado, o relógio fica centralizado. Dados de [Open-Meteo](https://open-meteo.com) (CC BY 4.0). Você pode desligar o clima em **Clima › Mostrar clima**.
 
 ## Lendo agora
 
@@ -92,7 +116,7 @@ Fica à esquerda das sugestões, separado por um filete, e mostra capa, título,
 - Na biblioteca, mostra o livro mais recente do histórico que ainda está em leitura (os terminados são ignorados).
 - O livro atual nunca aparece nas sugestões. As sugestões que não couberem ao lado dele são omitidas.
 - Com o plugin Estatísticas do KOReader ativo, mostra também o **tempo estimado para terminar** ("faltam ~2 h 10"), calculado pelo seu ritmo médio nesse livro.
-- Na tela de descanso acordada, toque no livro para abri-lo.
+- Toque no livro (na tela de descanso ou na proteção de tela) para abri-lo. O mesmo vale para as capas das próximas leituras.
 - Para desligar: **Próximas leituras › Mostrar livro atual**.
 
 ## Estatísticas, contagem regressiva e trecho do dia
@@ -100,9 +124,13 @@ Fica à esquerda das sugestões, separado por um filete, e mostra capa, título,
 Tudo em **Repouso › Seções e widgets**.
 
 - **Estatísticas de leitura**: a barra superior mostra o tempo lido hoje e quantos dias seguidos você leu ("lido hoje 42 min · 6 dias seguidos"). Os dados vêm do banco do plugin Estatísticas do KOReader (`settings/statistics.sqlite3`). Sem o plugin, nada aparece.
-- **Contagem regressiva**: a data mais próxima aparece à direita do rótulo AGENDA ("Viagem de férias · faltam 23 dias"). Duas fontes:
-  - **Adicionar data…** no menu (título + data `AAAA-MM-DD`);
-  - eventos do calendário com a palavra-chave **`#contagem`** no título ou na descrição (a palavra-chave pode ser trocada e não aparece na agenda). Assim, basta marcar o evento no Google Agenda.
+- **Contagem regressiva**: a data mais próxima aparece num selo logo abaixo da data ("23 dias  Viagem de férias", "Amanhã", "Hoje"). Toque no selo para abrir a janela **Contagens**, com todas as datas em ordem: número grande de dias, título, data por extenso e a origem. Nela:
+  - **Adicionar**: escolha a data num calendário (sem digitar `AAAA-MM-DD`) e depois o nome;
+  - toque numa contagem sua para **renomear**, **mudar a data** ou **remover**;
+  - **Limpar encerradas** apaga as datas que já passaram (elas aparecem no fim, marcadas como "encerrada");
+  - eventos do calendário com a palavra-chave **`#contagem`** no título ou na descrição também entram (a palavra-chave pode ser trocada e não aparece na agenda). Assim, basta marcar o evento no Google Agenda. Esses são editados no próprio calendário.
+
+  O menu fica em **Seções e widgets › Contagem regressiva**.
 - **Trecho do dia**: um grifo seu, sorteado uma vez por dia entre os livros do histórico. Aparece no espaço que sobra. Nunca tira lugar da agenda: aparece quando a agenda está curta ou desligada.
 - **Seções**: a agenda e os livros podem ser desligados, e a ordem pode ser invertida (livros em cima).
 
@@ -171,7 +199,14 @@ O plugin se mantém por cima de outros plugins que também interceptam a proteç
 - O relógio é atualizado na virada de cada minuto, com refresh "ui" (sem piscar).
 - Um refresh completo a cada 15 min limpa os fantasmas do e-ink (configurável).
 - **Manter acordado**: nunca, só carregando (padrão) ou sempre.
-- **Toque num livro**: abre o livro. **Toque na agenda**: mostra os próximos 14 dias. **Toque em outro lugar**: fecha. (Desligue em **Seções e widgets › Toques na tela de descanso** para que qualquer toque feche.)
+- **Toques** (desligue em **Seções e widgets › Toques na tela de descanso** para que qualquer toque só feche):
+  - **livro** (lendo agora ou próxima leitura): fecha a tela e abre o livro;
+  - **agenda**: abre a janela da agenda com os próximos 14 dias, agrupados por dia, com horário, local e calendário;
+  - **clima**: abre a previsão completa;
+  - **selo da contagem**: abre as contagens;
+  - **em outro lugar** (o relógio, por exemplo): fecha.
+- Na **proteção de tela**, o toque desbloqueia o aparelho como sempre. Se ele cair num livro, na agenda, no clima ou na contagem, a ação correspondente abre logo depois de desbloquear.
+- As janelas seguem o visual do SimpleUI: cantos arredondados, título em negrito, botões no rodapé, "×" para fechar. Toque fora da janela também fecha. Quando o conteúdo não cabe, use **‹ ›** ou deslize para o lado.
 - **Toque longo**: atualiza calendários, clima e sugestões.
 - A cada 30 min tenta atualizar clima e calendários, se o Wi-Fi estiver conectado.
 
@@ -182,7 +217,7 @@ O plugin foi feito para **conviver** com o SimpleUI, sem disputar as mesmas tela
 - **Não altera** o FileManager, a home, a barra de navegação inferior nem a barra superior do SimpleUI. A tela de repouso é uma tela cheia própria, por cima de tudo, e ao fechar o SimpleUI volta como estava.
 - **Visual alinhado**: fundo branco, Noto Sans (as fontes do KOReader), rótulos de seção em maiúsculas pequenas e cinza, separadores finos, capas com borda fina, bastante espaço em branco. Tudo em tons pensados para e-ink, e funciona com o modo noturno do KOReader.
 - **Capas**: vêm do mesmo cache do Navegador de capas usado pelo SimpleUI. Nada é indexado em dobro.
-- **Ações do Dispatcher**: `Repouso: tela de descanso` e `Repouso: atualizar calendários e clima`. Ficam em **Configurações › Gestos** e em qualquer atalho ou botão que aceite ações do KOReader, inclusive no SimpleUI, se a sua versão permitir atalhos com ações do sistema.
+- **Ações do Dispatcher**: `Repouso: tela de descanso`, `Repouso: atualizar calendários e clima`, `Repouso: agenda (14 dias)` e `Repouso: previsão do tempo`. Ficam em **Configurações › Gestos** e em qualquer atalho ou botão que aceite ações do KOReader, inclusive no SimpleUI, se a sua versão permitir atalhos com ações do sistema.
 - **API para outros plugins e patches** (`PluginShare.repouso`):
 
 ```lua
@@ -219,6 +254,10 @@ PluginShare.repouso.getSuggestions()       -- lista de livros sugeridos
 | `repouso_weather.lua` | Clima (Open-Meteo): previsão, cache e busca de cidade |
 | `repouso_http.lua` | Download HTTP/HTTPS e leitura de JSON |
 | `repouso_extras.lua` | Estatísticas de leitura, contagem regressiva e trecho do dia |
+| `repouso_popup.lua` | Janela no estilo do SimpleUI (título, páginas, botões) |
+| `repouso_panels.lua` | Conteúdo das janelas: previsão do tempo, agenda e contagens |
+| `icons/` | Ícones do clima (SVG) |
+| `repouso_updater.lua` | Verificação e instalação de novas versões a partir do GitHub |
 | `tests/` | Testes automáticos (não são necessários no Kindle) |
 
 As configurações ficam em `koreader/settings/repouso.lua`.
@@ -228,12 +267,12 @@ As configurações ficam em `koreader/settings/repouso.lua`.
 Os testes rodam fora do Kindle, com LuaJIT e luafilesystem, usando imitações dos módulos do KOReader:
 
 ```sh
-# na raiz do repositório (ou dentro da pasta repouso.koplugin)
+cd repouso.koplugin
 luajit tests/run_all.lua            # todos
 luajit tests/run_all.lua test_ics   # só um arquivo
 ```
 
-Eles cobrem: o leitor de `.ics` (repetições e fusos), os calendários e as etiquetas, as estatísticas, a contagem regressiva, o trecho do dia, a lista "Quero ler" e as sugestões, o layout (72 combinações de opções precisam caber em 600×800), a interceptação da proteção de tela e a migração. O GitHub Actions roda os testes em três fusos horários a cada mudança.
+Eles cobrem: o leitor de `.ics` (repetições e fusos), os calendários e as etiquetas, as estatísticas, a contagem regressiva, as janelas (clima, agenda, contagens), a atualização do plugin, o trecho do dia, a lista "Quero ler" e as sugestões, o layout (72 combinações de opções precisam caber em 600×800), a interceptação da proteção de tela e a migração. O GitHub Actions roda os testes em três fusos horários a cada mudança.
 
 ## Limitações conhecidas
 

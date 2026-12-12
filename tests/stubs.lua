@@ -49,7 +49,8 @@ P["ui/geometry"] = { new = function(_, o) o.copy = function(s) local n = {} for 
 P["ffi/blitbuffer"] = { COLOR_BLACK = 0, COLOR_WHITE = 255, COLOR_DARK_GRAY = 0x88, COLOR_LIGHT_GRAY = 0xCC,
     COLOR_GRAY = 0xAA, Color8 = function(v) return v end }
 P["ui/size"] = { span = { vertical_large = 10, vertical_default = 5, horizontal_default = 5 },
-    line = { thin = 1 }, border = { thin = 1 }, padding = { default = 5 } }
+    line = { thin = 1 }, border = { thin = 1, default = 1, window = 2 }, padding = { default = 5, large = 10, small = 2 },
+    radius = { window = 7, default = 2 }, item = { height_default = 30 } }
 P["ui/font"] = { getFace = function(_, name, size) return { name = name, size = size } end }
 local Screen = { getWidth = function() return S.screen_w or 600 end, getHeight = function() return S.screen_h or 800 end,
     scaleBySize = function(_, x) return x end }
@@ -81,17 +82,28 @@ P["ui/widget/horizontalspan"] = mk(function(s) return { w = s.width, h = 0 } end
 P["ui/widget/linewidget"] = mk()
 P["ui/widget/overlapgroup"] = mk()
 P["ui/widget/imagewidget"] = mk(function(s) return { w = s.width, h = s.height } end)
+S.icons = {}
+P["ui/widget/iconwidget"] = mk(function(s) return { w = s.width, h = s.height } end)
+local IconInit = P["ui/widget/iconwidget"]
+IconInit.init = function(s) table.insert(S.icons, s.file); S.last_icon = s end
+P["ui/widget/buttontable"] = mk(function(s) return { w = s.width, h = 40 } end)
+P["ui/widget/buttondialog"] = class{}
+P["ui/widget/inputdialog"] = class{ onShowKeyboard = function() end, getInputText = function(s) return s.input end }
+P["ui/widget/datetimewidget"] = class{}
 for _, n in ipairs{ "centercontainer", "leftcontainer", "rightcontainer" } do P["ui/widget/container/" .. n] = mk() end
 P["ui/widget/container/framecontainer"] = mk(function(s)
     if s.width then return { w = s.width, h = s.height } end
-    local z = childSize(s); local b = 2 * ((s.bordersize or 0) + (s.padding or 0) + (s.margin or 0))
-    return { w = z.w + b, h = z.h + b }
+    local z = childSize(s); local b = (s.bordersize or 0) + (s.margin or 0); local p = s.padding or 0
+    local w = z.w + 2 * b + (s.padding_left or p) + (s.padding_right or p)
+    local h = z.h + 2 * b + (s.padding_top or p) + (s.padding_bottom or p)
+    return { w = w, h = h }
 end)
 P["ui/widget/container/widgetcontainer"] = mk()
 P["ui/widget/container/inputcontainer"] = mk()
 P["ui/gesturerange"] = { new = function(_, o) return o end }
 P["ui/widget/screensaverwidget"] = class{}
-P["ui/widget/infomessage"] = class{}
+S.infos = {}
+P["ui/widget/infomessage"] = class{ init = function(s) table.insert(S.infos, s.text) end }
 P["ui/screensaver"] = { show = function() end }
 P["pluginshare"] = {}
 P["dispatcher"] = { registerAction = function() end }

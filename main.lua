@@ -38,6 +38,7 @@ local CalendarStore = require("repouso_calendarstore")
 local DashboardView = require("repouso_view")
 local Weather = require("repouso_weather")
 local Extras = require("repouso_extras")
+local Updater = require("repouso_updater")
 
 local DEFAULTS = {
     screensaver_enabled = true,
@@ -78,6 +79,7 @@ local DEFAULTS = {
     countdown_keyword = "#contagem",
     show_calendar_tags = true,  -- etiqueta do calendário em cada evento
     tap_actions = true,         -- tocar em livro abre; tocar na agenda mostra a semana
+    update_check = true,        -- procurar nova versão do plugin (1x por dia, com Wi-Fi)
 }
 
 local lfs = require("libs/libkoreader-lfs")
@@ -272,6 +274,12 @@ function Dashboard:onDispatcherRegisterActions()
         title = "Repouso: tela de descanso",
         general = true,
     })
+    Dispatcher:registerAction("repouso_agenda", {
+        category = "none", event = "ShowRepousoAgenda", title = "Repouso: agenda (14 dias)", general = true,
+    })
+    Dispatcher:registerAction("repouso_weather", {
+        category = "none", event = "ShowRepousoWeather", title = "Repouso: previsão do tempo", general = true,
+    })
     Dispatcher:registerAction("repouso_refresh", {
         category = "none",
         event = "RefreshRepouso",
@@ -284,6 +292,9 @@ function Dashboard:onShowRepouso()
     self:showStandby()
     return true
 end
+
+function Dashboard:onShowRepousoAgenda() self:showAgendaPopup(); return true end
+function Dashboard:onShowRepousoWeather() self:showWeatherPopup(); return true end
 
 function Dashboard:onRefreshRepouso()
     self:refreshAll(false)
@@ -507,7 +518,7 @@ function Dashboard:buildContext(mode)
         current_book = current,
         stats = stats,
         quote = quote,
-        countdown = countdown and Extras.Countdown.label(countdown) or nil,
+        countdown = countdown,
         dark = self:isDarkRender(),
         show_covers = self:getSetting("show_covers"),
         getCover = getCover,
@@ -559,8 +570,104 @@ function Dashboard:staleParts()
     return cal, wea
 end
 
+---------------------------------------------------------------------------
+-- Atualização do plugin
+---------------------------------------------------------------------------
+function Dashboard:installedVersion()
+    return Updater.installed() or "?"
+end
+
+--- Versão nova já encontrada (e ainda não instalada), ou nil.
+function Dashboard:pendingUpdate()
+    local v = self:getSetting("update_available")
+    if v and Updater.compare(v, self:installedVersion()) > 0 then return v end
+    return nil
+end
+
+--- Procura nova versão. interactive = mensagem com o resultado.
+function Dashboard:checkUpdate(interactive, done_cb)
+    local function run()
+        local msg
+        if interactive then
+            msg = InfoMessage:new{ text = "Procurando atualização…" }
+            UIManager:show(msg)
+            UIManager:forceRePaint()
+        end
+        local ok, remote, err = pcall(Updater.check)
+        if msg then UIManager:close(msg) end
+        if not ok then remote, err = nil, remote end
+        self:setSetting("last_update_check", os.time())
+        local installed = self:installedVersion()
+        if remote then
+            self:setSetting("update_available", remote)
+        end
+        if remote and Updater.compare(remote, installed) > 0 then
+            if interactive or self:getSetting("update_notified") ~= remote then
+                self:setSetting("update_notified", remote)
+                self:offerUpdate(remote, installed)
+            end
+        elseif interactive then
+            UIManager:show(InfoMessage:new{ text = remote
+                and string.format("O Repouso está atualizado (versão %s).", installed)
+                or ("Não foi possível verificar:\n" .. tostring(err)) })
+        end
+        if done_cb then done_cb(remote) end
+    end
+    if interactive then
+        local okn, NetworkMgr = pcall(require, "ui/network/manager")
+        if okn and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(run) else run() end
+    else
+        run()
+    end
+end
+
+--- Alerta de nova versão, com botão para atualizar agora.
+function Dashboard:offerUpdate(remote, installed)
+    local ConfirmBox = require("ui/widget/confirmbox")
+    UIManager:show(ConfirmBox:new{
+        text = string.format("Nova versão do Repouso disponível: %s\n(instalada: %s)\n\nAtualizar agora? Calendários e configurações são mantidos.",
+            remote, installed or self:installedVersion()),
+        ok_text = "Atualizar",
+        cancel_text = "Depois",
+        ok_callback = function() self:installUpdate() end,
+    })
+end
+
+function Dashboard:installUpdate()
+    local function run()
+        local msg = InfoMessage:new{ text = "Baixando a nova versão do Repouso…" }
+        UIManager:show(msg)
+        UIManager:forceRePaint()
+        local ok, version, count = pcall(Updater.install)
+        UIManager:close(msg)
+        if not ok or not version then
+            local err = ok and count or version
+            Dashboard.diag.last_error = "atualização: " .. tostring(err)
+            UIManager:show(InfoMessage:new{ text = "A atualização falhou e nada foi alterado.\n\n" .. tostring(err) })
+            return
+        end
+        self:setSetting("update_available", version)
+        local text = string.format("Repouso atualizado para a versão %s (%d arquivos).\nReinicie o KOReader para usar a nova versão.", version, count)
+        if UIManager.askForRestart then
+            UIManager:askForRestart(text)
+        else
+            UIManager:show(InfoMessage:new{ text = text })
+        end
+    end
+    local okn, NetworkMgr = pcall(require, "ui/network/manager")
+    if okn and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(run) else run() end
+end
+
+--- Verificação automática: 1x por dia, só com Wi-Fi já conectado.
+function Dashboard:maybeCheckUpdate()
+    if not self:getSetting("update_check") or not isConnected() then return end
+    if os.time() - (self:getSetting("last_update_check") or 0) < 20 * 3600 then return end
+    pcall(self.checkUpdate, self, false)
+end
+
 --- Atualização silenciosa: só se o Wi-Fi já estiver conectado.
 function Dashboard:autoRefresh(done_cb)
+    UIManager:scheduleIn(5, function() self:maybeCheckUpdate() end)
     local cal, wea = self:staleParts()
     if (cal or wea) and isConnected() then
         self:download(true, cal, wea, done_cb)
@@ -638,54 +745,127 @@ function Dashboard:showStandby()
     UIManager:show(self.standby_screen, "full")
 end
 
---- Abre um livro (a partir da tela de descanso).
+--- Abre um livro (a partir da tela de descanso ou da proteção de tela).
 function Dashboard:openBook(file)
-    local ReaderUI = require("apps/reader/readerui")
-    if self.ui and self.ui.document and self.ui.switchDocument then
-        if self.ui.document.file ~= file then self.ui:switchDocument(file) end
-    elseif ReaderUI.instance and ReaderUI.instance.switchDocument then
-        ReaderUI.instance:switchDocument(file)
-    else
-        ReaderUI:showReader(file)
+    Dashboard.diag.last_tap = "abrir " .. tostring(file and file:match("[^/]+$"))
+    if not file or lfs.attributes(file, "mode") ~= "file" then
+        UIManager:show(InfoMessage:new{ text = "Livro não encontrado:\n" .. tostring(file) })
+        return
     end
-end
-
---- Texto da visão "próximos 14 dias".
-function Dashboard:weekText(now)
-    now = now or os.time()
-    local d = os.date("*t", now)
-    d.hour, d.min, d.sec, d.isdst = 0, 0, 0, nil
-    local from = os.time(d)
-    local urls, labels = self:calendarUrls()
-    local ok, events = pcall(CalendarStore.between, self:icsDir(), urls, now, from + 14 * 86400, labels)
-    if not ok then return "Erro ao ler os calendários:\n" .. tostring(events) end
-    if #events == 0 then return "Nenhum evento nos próximos 14 dias." end
-    local keyword = self:getSetting("countdown_keyword")
-    local tags = (CalendarStore.calendar_count or 0) > 1
-    local lines, last = {}, nil
-    for _, e in ipairs(events) do
-        local day = DashboardView.dayLabel(math.max(e.start, from), now)
-        if day ~= last then
-            if last then table.insert(lines, "") end
-            table.insert(lines, day)
-            last = day
+    local ok, err = pcall(function()
+        local ReaderUI = require("apps/reader/readerui")
+        local reader = ReaderUI.instance
+        if reader and reader.document then
+            if reader.document.file == file then return end -- já está aberto
+            if reader.switchDocument then
+                reader:switchDocument(file)
+                return
+            end
+            reader:onClose()
         end
-        local time = e.all_day and "dia todo" or os.date("%H:%M", e.start)
-        if not e.all_day and e.finish > e.start then time = time .. "–" .. os.date("%H:%M", e.finish) end
-        local line = "  " .. time .. "  " .. Extras.Countdown.strip(e.summary, keyword)
-        if e.location and e.location ~= "" then line = line .. " · " .. e.location end
-        if tags and e.calendar then line = line .. "  [" .. e.calendar .. "]" end
-        table.insert(lines, line)
+        ReaderUI:showReader(file)
+    end)
+    if not ok then
+        Dashboard.diag.last_error = "abrir livro: " .. tostring(err)
+        logger.warn("Repouso: erro ao abrir livro", err)
+        UIManager:show(InfoMessage:new{ text = "Não foi possível abrir o livro:\n" .. tostring(err) })
     end
-    return table.concat(lines, "\n")
 end
 
-function Dashboard:showWeek()
-    local TextViewer = require("ui/widget/textviewer")
-    UIManager:show(TextViewer:new{
-        title = "Próximos 14 dias",
-        text = self:weekText(),
-    })
+--- Eventos entre dois instantes (palavra-chave da contagem removida).
+function Dashboard:eventsBetween(from, to)
+    local urls, labels = self:calendarUrls()
+    local ok, events = pcall(CalendarStore.between, self:icsDir(), urls, from, to, labels)
+    if not ok then
+        logger.warn("Repouso: agenda:", events)
+        return {}
+    end
+    local keyword = self:getSetting("countdown_keyword")
+    for _, e in ipairs(events) do e.summary = Extras.Countdown.strip(e.summary, keyword) end
+    return events
+end
+
+--- Baixa calendário e/ou clima ligando o Wi-Fi se preciso; depois chama done.
+function Dashboard:downloadInteractive(do_cal, do_weather, done)
+    local run = function() self:download(false, do_cal, do_weather, done) end
+    local ok, NetworkMgr = pcall(require, "ui/network/manager")
+    if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(run) else run() end
+end
+
+-- Popups
+function Dashboard:showWeatherPopup() return require("repouso_panels").showWeather(self) end
+function Dashboard:showAgendaPopup() return require("repouso_panels").showAgenda(self) end
+function Dashboard:showCountdownPopup() return require("repouso_panels").showCountdowns(self) end
+Dashboard.showWeek = Dashboard.showAgendaPopup
+
+--- Executa a ação de uma área tocada (livro, agenda, clima, contagem).
+function Dashboard:runAction(action)
+    if type(action) ~= "table" then return end
+    local ok, err = pcall(function()
+        if action.open then self:openBook(action.open)
+        elseif action.week then self:showAgendaPopup()
+        elseif action.weather then self:showWeatherPopup()
+        elseif action.countdown then self:showCountdownPopup() end
+    end)
+    if not ok then
+        Dashboard.diag.last_error = "toque: " .. tostring(err)
+        logger.warn("Repouso: erro no toque", err)
+        UIManager:show(InfoMessage:new{ text = "Erro:\n" .. tostring(err) })
+    end
+end
+
+--- Área tocável sob um ponto (a menor, se houver sobreposição).
+function Dashboard.hitAt(hits, pos)
+    if not hits or not pos then return nil end
+    local best, best_area
+    for _, box in ipairs(hits) do
+        local r = box.hit
+        if r and pos.x >= r.x and pos.x < r.x + r.w and pos.y >= r.y and pos.y < r.y + r.h then
+            local area = r.w * r.h
+            if not best_area or area < best_area then best, best_area = box.action, area end
+        end
+    end
+    return best
+end
+
+---------------------------------------------------------------------------
+-- Contagem regressiva
+---------------------------------------------------------------------------
+function Dashboard:countdownList(include_past)
+    local urls, labels = self:calendarUrls()
+    local keyword = self:getSetting("countdown_keyword")
+    local tagged = {}
+    local ok, res = pcall(CalendarStore.tagged, self:icsDir(), urls, keyword, 366, os.time(), labels)
+    if ok then tagged = res end
+    return Extras.Countdown.all(self:getSetting("countdowns"), tagged, keyword, os.time(), include_past)
+end
+
+function Dashboard:addCountdown(title, date)
+    local list = self:getSetting("countdowns")
+    table.insert(list, { title = title, date = date })
+    self:setSetting("countdowns", list)
+end
+
+function Dashboard:updateCountdown(index, fields)
+    local list = self:getSetting("countdowns")
+    if not list[index] then return end
+    for k, v in pairs(fields) do list[index][k] = v end
+    self:setSetting("countdowns", list)
+end
+
+function Dashboard:removeCountdown(index)
+    local list = self:getSetting("countdowns")
+    table.remove(list, index)
+    self:setSetting("countdowns", list)
+end
+
+function Dashboard:removePastCountdowns()
+    local keep = {}
+    for _, c in ipairs(self:getSetting("countdowns")) do
+        local t = Extras.Countdown.parseDate(c.date)
+        if t and Extras.Countdown.daysUntil(t) >= 0 then table.insert(keep, c) end
+    end
+    self:setSetting("countdowns", keep)
 end
 
 function Dashboard:showAsScreensaver(ss)
@@ -707,6 +887,21 @@ function Dashboard:showAsScreensaver(ss)
     }
     ss.screensaver_widget.modal = true
     ss.screensaver_widget.dithered = true
+    -- tocar num livro / na agenda / no clima ao desbloquear já abre o item
+    if self:getSetting("tap_actions") then
+        local widget, plugin = ss.screensaver_widget, self
+        local orig_tap = widget.onTap
+        widget.onTap = function(w, arg, ges)
+            local action = Dashboard.hitAt(view.repouso_hits, ges and ges.pos)
+            Dashboard.diag.last_tap = action and "proteção de tela: área tocada" or "proteção de tela: fora das áreas"
+            local r = orig_tap and orig_tap(w, arg, ges)
+            if action then
+                -- depois que a proteção fechar e a tela anterior voltar
+                UIManager:scheduleIn(0.3, function() plugin:runAction(action) end)
+            end
+            return r ~= false
+        end
+    end
     UIManager:show(ss.screensaver_widget, "full")
     -- garante que a tela seja pintada antes de o aparelho dormir
     pcall(UIManager.forceRePaint, UIManager)
@@ -781,6 +976,7 @@ function Dashboard:diagnosticText()
     else
         table.insert(lines, "Última suspensão: o Repouso não foi chamado desde que o KOReader abriu")
     end
+    if d.last_tap then table.insert(lines, "Último toque: " .. d.last_tap) end
     if d.last_error then table.insert(lines, "Último erro: " .. d.last_error) end
     return table.concat(lines, "\n")
 end
@@ -986,62 +1182,6 @@ function Dashboard:coordsDialog(touchmenu)
     dialog:onShowKeyboard()
 end
 
-function Dashboard:addCountdownDialog(touchmenu)
-    local MultiInputDialog = require("ui/widget/multiinputdialog")
-    local dialog
-    dialog = MultiInputDialog:new{
-        title = "Nova contagem regressiva",
-        fields = {
-            { text = "", hint = "Título (ex.: Viagem de férias)" },
-            { text = os.date("%Y-%m-%d", os.time() + 30 * 86400), hint = "Data AAAA-MM-DD" },
-        },
-        buttons = {{
-            { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
-            { text = "Salvar", is_enter_default = true, callback = function()
-                local f = dialog:getFields()
-                local title = (f[1] or ""):gsub("^%s+", ""):gsub("%s+$", "")
-                local date = (f[2] or ""):gsub("%s", "")
-                if not Extras.Countdown.parseDate(date) then
-                    UIManager:show(InfoMessage:new{ text = "Data inválida. Use AAAA-MM-DD, ex.: 2027-03-15" })
-                    return
-                end
-                UIManager:close(dialog)
-                local list = self:getSetting("countdowns")
-                table.insert(list, { title = title ~= "" and title or "Contagem", date = date })
-                self:setSetting("countdowns", list)
-                if touchmenu then touchmenu:updateItems() end
-            end },
-        }},
-    }
-    UIManager:show(dialog)
-    dialog:onShowKeyboard()
-end
-
-function Dashboard:countdownItems()
-    local items = {}
-    for i, c in ipairs(self:getSetting("countdowns")) do
-        table.insert(items, {
-            text = string.format("%s — %s", c.date or "?", c.title or ""),
-            keep_menu_open = true,
-            callback = function(touchmenu)
-                local ConfirmBox = require("ui/widget/confirmbox")
-                UIManager:show(ConfirmBox:new{
-                    text = "Remover esta contagem?\n\n" .. (c.title or ""),
-                    ok_text = "Remover",
-                    ok_callback = function()
-                        local list = self:getSetting("countdowns")
-                        table.remove(list, i)
-                        self:setSetting("countdowns", list)
-                        if touchmenu then touchmenu:backToUpperMenu() end
-                    end,
-                })
-            end,
-        })
-    end
-    if #items == 0 then table.insert(items, { text = "Nenhuma data cadastrada", enabled = false }) end
-    return items
-end
-
 function Dashboard:keywordDialog(touchmenu)
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
@@ -1074,6 +1214,50 @@ function Dashboard:addToMainMenu(menu_items)
                     if touchmenu then touchmenu:closeMenu() end
                     self:showStandby()
                 end,
+            },
+            {
+                text = "Ver agenda (14 dias)",
+                callback = function(tm)
+                    if tm then tm:closeMenu() end
+                    self:showAgendaPopup()
+                end,
+            },
+            {
+                text = "Ver previsão do tempo",
+                callback = function(tm)
+                    if tm then tm:closeMenu() end
+                    self:showWeatherPopup()
+                end,
+            },
+            {
+                text_func = function()
+                    local v = self:pendingUpdate()
+                    return v and string.format("Atualizar plugin (%s disponível)", v) or "Atualizar plugin"
+                end,
+                sub_item_table = {
+                    {
+                        text_func = function()
+                            local v = self:pendingUpdate()
+                            return v and string.format("Instalar versão %s agora", v) or "Procurar atualização agora"
+                        end,
+                        callback = function(tm)
+                            if tm then tm:closeMenu() end
+                            if self:pendingUpdate() then self:installUpdate() else self:checkUpdate(true) end
+                        end,
+                    },
+                    withText(self:toggle("update_check"), "Avisar quando houver nova versão", {
+                        help_text = "Uma vez por dia, com o Wi-Fi já conectado, o plugin verifica se há versão nova no GitHub e mostra um aviso com o botão Atualizar.",
+                    }),
+                    {
+                        text_func = function()
+                            local last = self:getSetting("last_update_check")
+                            return string.format("Instalada: %s%s", self:installedVersion(),
+                                last and (" · verificado " .. os.date("%d/%m %H:%M", last)) or "")
+                        end,
+                        enabled_func = function() return false end,
+                        callback = function() end,
+                    },
+                },
             },
             {
                 text = "Pré-visualizar proteção de tela",
@@ -1165,6 +1349,14 @@ function Dashboard:addToMainMenu(menu_items)
             {
                 text = "Clima",
                 sub_item_table = {
+                    {
+                        text = "Ver previsão do tempo",
+                        callback = function(tm)
+                            if tm then tm:closeMenu() end
+                            self:showWeatherPopup()
+                        end,
+                        separator = true,
+                    },
                     withText(self:toggle("show_weather"), "Mostrar clima"),
                     {
                         text_func = function()
@@ -1341,28 +1533,36 @@ function Dashboard:addToMainMenu(menu_items)
                     self:radio("section_order", "agenda", "Ordem: agenda em cima"),
                     withText(self:radio("section_order", "books", "Ordem: livros em cima"), "Ordem: livros em cima", { separator = true }),
                     withText(self:toggle("tap_actions"), "Toques na tela de descanso", {
-                        help_text = "Tocar num livro abre o livro; tocar na agenda mostra os próximos 14 dias; tocar em outro lugar fecha.",
+                        help_text = "Vale para a tela de descanso e para a proteção de tela: tocar num livro abre o livro; na agenda, no clima ou na contagem abre a janela correspondente; em outro lugar fecha.",
                     }),
                     {
                         text = "Contagem regressiva",
                         sub_item_table = {
-                            withText(self:toggle("show_countdown"), "Mostrar contagem regressiva", { separator = true }),
-                            {
-                                text = "Adicionar data…",
-                                keep_menu_open = true,
-                                callback = function(tm) self:addCountdownDialog(tm) end,
-                            },
                             {
                                 text_func = function()
-                                    return string.format("Datas cadastradas (%d)", #self:getSetting("countdowns"))
+                                    local n = #self:countdownList(false)
+                                    return n > 0 and string.format("Ver e editar contagens (%d)…", n) or "Ver e editar contagens…"
                                 end,
-                                sub_item_table_func = function() return self:countdownItems() end,
+                                callback = function(tm)
+                                    if tm then tm:closeMenu() end
+                                    self:showCountdownPopup()
+                                end,
                             },
+                            {
+                                text = "Adicionar contagem…",
+                                keep_menu_open = true,
+                                callback = function() require("repouso_panels").addCountdown(self) end,
+                                separator = true,
+                            },
+                            withText(self:toggle("show_countdown"), "Mostrar na tela (a mais próxima)", {
+                                help_text = "Mostra um selo sob a data: \"23 dias  Viagem\". Toque nele para ver todas.",
+                            }),
                             {
                                 text_func = function()
                                     local k = self:getSetting("countdown_keyword")
-                                    return "Palavra-chave nos eventos: " .. ((k and k ~= "") and k or "desligada")
+                                    return "Eventos da agenda com: " .. ((k and k ~= "") and k or "desligado")
                                 end,
+                                help_text = "Escreva esta palavra no título ou na descrição de um evento (ex.: no Google Agenda) e ele entra na contagem.",
                                 keep_menu_open = true,
                                 callback = function(tm) self:keywordDialog(tm) end,
                             },

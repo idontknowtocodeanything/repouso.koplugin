@@ -50,6 +50,27 @@ package.loaded["apps/reader/readerui"] = { instance = { repouso = d2 } }
 T.eq(suspend(), "REPOUSO", "acha a instância do leitor aberto")
 T.ok(d:diagnosticText():find("Interceptação: ativa", 1, true), "diagnóstico")
 
-T.suite("visão da semana")
-local text = d:weekText()
-T.ok(text:find("Nenhum evento", 1, true) or text:find("Hoje", 1, true), "texto da semana")
+T.suite("toque na proteção de tela")
+-- a proteção de tela de verdade fecha no toque (ScreenSaverWidget.onTap = onClose)
+local SSW = require("ui/widget/screensaverwidget")
+local closed = 0
+SSW.onTap = function() closed = closed + 1; return true end
+S.settings.screensaver_delay = nil
+Dashboard.current = d2
+local widget
+UI.show = function(_, w) if w.widget then widget = w end end
+SS:show()
+T.ok(widget and widget.onTap ~= SSW.onTap, "toque interceptado")
+local opened
+d2.runAction = function(_, a) opened = a end
+local hit
+for _, h in ipairs(widget.widget.repouso_hits) do if h.action.week then hit = h end end
+hit.hit = { x = 10, y = 300, w = 500, h = 100 }
+widget:onTap(nil, { pos = { x = 50, y = 350 } })
+T.eq(closed, 1, "a proteção fecha normalmente")
+S.runScheduled()
+T.ok(opened and opened.week, "e depois abre a agenda")
+opened = nil
+widget:onTap(nil, { pos = { x = 590, y = 5 } })
+S.runScheduled()
+T.eq(opened, nil, "toque fora das áreas só desbloqueia")

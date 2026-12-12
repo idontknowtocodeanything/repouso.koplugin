@@ -47,6 +47,22 @@ local SHORT = {
     [95] = "Trovoada", [96] = "Trovoada", [99] = "Trovoada",
 }
 
+-- Ícone (arquivo em icons/) para cada código WMO
+local ICONS = {
+    [0] = "sol", [1] = "sol", [2] = "parcial", [3] = "nublado",
+    [45] = "nevoa", [48] = "nevoa",
+    [51] = "garoa", [53] = "garoa", [55] = "garoa", [56] = "garoa", [57] = "garoa",
+    [61] = "chuva", [63] = "chuva", [65] = "chuva", [66] = "chuva", [67] = "chuva",
+    [71] = "neve", [73] = "neve", [75] = "neve", [77] = "neve",
+    [80] = "chuva", [81] = "chuva", [82] = "chuva", [85] = "neve", [86] = "neve",
+    [95] = "trovoada", [96] = "trovoada", [99] = "trovoada",
+}
+
+--- Nome do ícone (sem extensão) para um código WMO.
+function Weather.icon(code)
+    return ICONS[tonumber(code) or -1] or "nublado"
+end
+
 function Weather.describe(code, short)
     code = tonumber(code)
     if not code then return "" end
@@ -66,8 +82,8 @@ end
 function Weather.forecastUrl(lat, lon)
     return string.format("%s?latitude=%.4f&longitude=%.4f"
         .. "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m"
-        .. "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
-        .. "&timezone=auto&forecast_days=5", FORECAST_URL, lat, lon)
+        .. "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum"
+        .. "&timezone=auto&forecast_days=7", FORECAST_URL, lat, lon)
 end
 
 --- Converte a resposta do Open-Meteo numa tabela simples.
@@ -97,6 +113,7 @@ function Weather.parse(text, fetched_at)
                 tmax = num(d.temperature_2m_max and d.temperature_2m_max[i]),
                 tmin = num(d.temperature_2m_min and d.temperature_2m_min[i]),
                 pop = num(d.precipitation_probability_max and d.precipitation_probability_max[i]),
+                rain_mm = num(d.precipitation_sum and d.precipitation_sum[i]),
             })
         end
     end

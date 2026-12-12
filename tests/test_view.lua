@@ -27,7 +27,7 @@ local function baseCtx()
         weather = { fetched_at = at(11, 21), current = { temp = 24, feels = 26, humidity = 78, code = 2 },
             daily = { { date = at(11, 12), code = 2, tmax = 27, tmin = 19, pop = 40 },
                       { date = at(12, 12), code = 80, tmax = 28, tmin = 20, pop = 65 } } },
-        stats = { today_secs = 2520, streak = 6 }, countdown = "Defesa · faltam 23 dias", calendar_tags = true,
+        stats = { today_secs = 2520, streak = 6 }, countdown = { title = "Viagem de férias", days = 23 }, calendar_tags = true,
         quote = { text = "A cidade só se revela a quem aceita cair nela, de novo e de novo.", title = "Ruas" },
     }
 end
@@ -75,6 +75,13 @@ table.sort(opens)
 T.eq(opens[1], "/b/0.epub", "livro atual tocável")
 T.ok(#opens >= 2, "sugestões tocáveis")
 T.ok(week, "agenda tocável")
+local weather, countdown = false, false
+for _, h in ipairs(view.repouso_hits) do
+    if h.action.weather then weather = true end
+    if h.action.countdown then countdown = true end
+end
+T.ok(weather, "clima tocável")
+T.ok(countdown, "contagem tocável")
 
 T.suite("sem dados")
 local ctx = baseCtx()
@@ -82,6 +89,16 @@ ctx.events, ctx.books, ctx.current_book, ctx.weather, ctx.stats, ctx.quote, ctx.
 T.ok(contentHeight(V.build(ctx)) <= H, "tela vazia cabe")
 ctx.dark = true
 T.ok(V.build(ctx), "tema escuro monta")
+
+T.suite("ícones no tema escuro")
+local c2 = baseCtx(); c2.dark = true
+V.build(c2)
+T.ok(S.last_icon and S.last_icon.invert == true, "ícone invertido no tema escuro")
+c2.dark = false
+V.build(c2)
+T.ok(S.last_icon and not S.last_icon.invert, "ícone normal no tema claro")
+local c3 = baseCtx(); c3.weather.current.code = 2 -- "Parcialmente nublado"
+T.ok(contentHeight(V.build(c3)) <= H, "condição longa cabe")
 S.screen_w, S.screen_h = 800, 600
 T.ok(contentHeight(V.build(baseCtx())) <= 600 - 2 * 36, "paisagem cabe")
 S.screen_w, S.screen_h = nil, nil
