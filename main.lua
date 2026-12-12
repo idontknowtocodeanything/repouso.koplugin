@@ -799,26 +799,34 @@ function Dashboard:wizardText()
     return table.concat(lines, "\n")
 end
 
+-- A janela só volta depois de um passo começado nela (e por até 10 min):
+-- fechada sem "Pronto", ela não reaparece quando você mexe no menu.
+local WIZARD_RETURN_SECS = 600
+
 function Dashboard:startWizard()
     local ButtonDialog = require("ui/widget/buttondialog")
     self._wizard_active = true
+    self._wizard_step_at = nil
     local dialog
     local function step(fn)
         return function()
             UIManager:close(dialog)
+            self._wizard_step_at = os.time()
             Safe.call("configuração guiada", fn)
         end
     end
     dialog = ButtonDialog:new{
         title = "Configuração guiada\n\n" .. self:wizardText(),
         title_align = "left",
+        -- tocar fora ou voltar: encerra
+        tap_close_callback = function() self._wizard_active = false; self._wizard_step_at = nil end,
         buttons = Safe.buttons({
             { { text = "1. Cidade do clima", callback = step(function() self:cityDialog() end) } },
             { { text = "2. Calendário do Google (URL)", callback = step(function() self:addUrlDialog() end) } },
             { { text = "3. Tarefas do Mindwtr", callback = step(function() self:chooseMindwtrServer() end) } },
             { { text = "4. Fonte do clima", callback = step(function() self:wizardWeatherSource() end) } },
             { { text = "Pronto", callback = function()
-                self._wizard_active = false
+                self._wizard_active, self._wizard_step_at = false, nil
                 self:setSetting("wizard_done", true)
                 UIManager:close(dialog)
             end } },
@@ -829,7 +837,12 @@ end
 
 --- Volta para a configuração guiada depois de um passo (se ela estava aberta).
 function Dashboard:wizardNext()
-    if not self._wizard_active then return end
+    local at = self._wizard_step_at
+    if not (self._wizard_active and at and os.time() - at <= WIZARD_RETURN_SECS) then
+        self._wizard_active, self._wizard_step_at = false, nil
+        return
+    end
+    self._wizard_step_at = nil
     UIManager:scheduleIn(0.6, function()
         if self._wizard_active and not self._closed then Safe.call("configuração guiada", function() self:startWizard() end) end
     end)
@@ -848,6 +861,7 @@ function Dashboard:wizardWeatherSource()
     dialog = ButtonDialog:new{
         title = "Fonte do clima\n\nOpen-Meteo funciona sem chave. Pirate Weather precisa de uma chave gratuita (pirateweather.net); se ele falhar, o clima vem do Open-Meteo.",
         title_align = "left",
+        tap_close_callback = function() self._wizard_active = false; self._wizard_step_at = nil end,
         buttons = Safe.buttons({
             { { text = "Automática (Pirate Weather se houver chave)", callback = pick("auto") } },
             { { text = "Open-Meteo", callback = pick("openmeteo") } },
@@ -1251,7 +1265,8 @@ end
 function Dashboard:inFocusTime(now)
     if not self:getSetting("focus_mode") then return false end
     local from, to = tonumber(self:getSetting("focus_from")) or 20, tonumber(self:getSetting("focus_to")) or 23
-    if from == to then return true end
+    -- início igual ao fim não é "o dia todo": seria a tela sem agenda para sempre
+    if from == to then return false end
     local h = os.date("*t", now or os.time()).hour
     if from > to then return h >= from or h < to end
     return h >= from and h < to
@@ -2487,8 +2502,9 @@ function Dashboard:addToMainMenu(menu_items)
                     {
                     text_func = function()
                         if not self:getSetting("focus_mode") then return "Modo foco de leitura: desligado" end
-                        return string.format("Modo foco de leitura: %02d h às %02d h",
-                            tonumber(self:getSetting("focus_from")) or 20, tonumber(self:getSetting("focus_to")) or 23)
+                        local from, to = tonumber(self:getSetting("focus_from")) or 20, tonumber(self:getSetting("focus_to")) or 23
+                        if from == to then return string.format("Modo foco de leitura: início e fim às %02d h (sem efeito)", from) end
+                        return string.format("Modo foco de leitura: %02d h às %02d h", from, to)
                     end,
                     help_text = "No horário escolhido, a tela mostra só o relógio, o clima e os livros: sem agenda e sem tarefas. No alto aparece \"Hora de ler\".",
                     sub_item_table = {

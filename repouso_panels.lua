@@ -221,7 +221,7 @@ end
 ---------------------------------------------------------------------------
 -- Agenda
 ---------------------------------------------------------------------------
-function Panels.agendaItems(plugin, w, c, events, now)
+function Panels.agendaItems(plugin, w, c, events, now, on_tap)
     now = now or os.time()
     local items = {}
     local time_face, title_face, meta_face = bold(0.028), regular(0.029), regular(0.024)
@@ -262,25 +262,146 @@ function Panels.agendaItems(plugin, w, c, events, now)
             TextBoxWidget:new{ bgcolor = c.bg, text = e.summary or "", face = title_face, width = title_w, fgcolor = c.text } }
         if #meta > 0 then table.insert(right, text(table.concat(meta, " · "), meta_face, c.muted, title_w)) end
         local rh = right:getSize().h + Size.span.vertical_default * 2
-        table.insert(items, HorizontalGroup:new{ align = "top",
+        local row = HorizontalGroup:new{ align = "top",
             LeftContainer:new{ dimen = Geom:new{ w = time_w, h = math.floor(title_face.size * 1.35) }, text(tt, time_face, c.text) },
             VerticalGroup:new{ align = "left", right, VerticalSpan:new{ width = rh - right:getSize().h } },
-        })
+        }
+        if on_tap then
+            -- FrameContainer guarda a posição ao pintar: é a área do toque
+            local box = FrameContainer:new{ bordersize = 0, margin = 0, padding = 0, background = c.bg, row }
+            box.tap_callback = function() on_tap(e) end
+            row = box
+        end
+        table.insert(items, row)
     end
     return items
 end
 
-function Panels.showAgenda(plugin)
+local MONTHS = { "janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",
+    "agosto", "setembro", "outubro", "novembro", "dezembro" }
+
+--- Quando: "sexta-feira, 11 de dezembro · 22:30–23:30", "Dia todo · ...",
+--- "11 a 13 de dezembro (dia todo)", "11/12 22:30 até 12/12 01:00".
+function Panels.eventWhen(e)
+    local long = DashboardView.formatLongDate(e.start)
+    if e.all_day then
+        local last = (e.finish or e.start) - 1
+        if startOfDay(last) <= startOfDay(e.start) then return "Dia todo · " .. long end
+        local a, b = os.date("*t", e.start), os.date("*t", last)
+        if a.month == b.month and a.year == b.year then
+            return string.format("%d a %d de %s (dia todo)", a.day, b.day, MONTHS[b.month])
+        end
+        return string.format("%d de %s a %d de %s (dia todo)", a.day, MONTHS[a.month], b.day, MONTHS[b.month])
+    end
+    local finish = e.finish or e.start
+    if finish <= e.start then return long .. " · " .. os.date("%H:%M", e.start) end
+    if startOfDay(finish - 1) == startOfDay(e.start) then
+        return long .. " · " .. os.date("%H:%M", e.start) .. "–" .. os.date("%H:%M", finish)
+    end
+    return os.date("%d/%m %H:%M", e.start) .. " até " .. os.date("%d/%m %H:%M", finish)
+end
+
+local ENTITIES = { amp = "&", lt = "<", gt = ">", quot = '"', apos = "'", nbsp = " ", ["#39"] = "'" }
+
+--- Descrição legível: sem HTML, sem links (não abrem no Kindle) e sem o
+--- bloco de convite de reunião do Google; no máximo `max` bytes.
+function Panels.cleanDescription(t, max)
+    if type(t) ~= "string" or t == "" then return nil end
+    max = max or 1500
+    t = t:gsub("\r", "")
+    -- bloco "-::~:~::~:~..." do convite do Google Agenda (Meet, telefone)
+    t = t:gsub("%-::~[:~]*::%-.-%-::~[:~]*::%-", "")
+    t = t:gsub("%-::~[:~]*::%-.*$", "")
+    t = t:gsub("<[Bb][Rr]%s*/?>", "\n"):gsub("</?[Pp][^>]*>", "\n"):gsub("<li[^>]*>", "\n• ")
+    t = t:gsub("<[^>]+>", "")
+    t = t:gsub("&(#?%w+);", function(n) return ENTITIES[n] or ENTITIES[n:lower()] or ("&" .. n .. ";") end)
+    local lines = {}
+    for raw in (t .. "\n"):gmatch("([^\n]*)\n") do
+        local line = raw
+        local low = line:lower()
+        local meeting = low:find("meet.google", 1, true) or low:find("zoom.us", 1, true)
+            or low:find("teams.microsoft", 1, true) or low:find("google meet", 1, true)
+        if not meeting then
+            line = line:gsub("https?://%S+", ""):gsub("www%.%S+", ""):gsub("^%s+", ""):gsub("%s+$", "")
+            lines[#lines + 1] = line
+        end
+    end
+    t = table.concat(lines, "\n"):gsub("\n\n\n+", "\n\n"):gsub("^%s+", ""):gsub("%s+$", "")
+    if t == "" then return nil end
+    if #t > max then
+        t = t:sub(1, max):gsub("[\128-\191]*$", ""):gsub("[\192-\255]$", "") .. "…"
+    end
+    return t
+end
+
+--- Itens da janela de um evento da agenda.
+function Panels.eventDetailItems(w, c, e)
+    local items = {}
+    table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, text = e.summary or "(sem título)", face = bold(0.032), width = w, fgcolor = c.text })
+    table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default })
+    table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, text = Panels.eventWhen(e), face = regular(0.027), width = w, fgcolor = c.text })
+    local meta = {}
+    if e.location and e.location ~= "" then meta[#meta + 1] = "Local: " .. e.location end
+    if e.is_holiday then meta[#meta + 1] = "Feriado nacional"
+    elseif e.calendar and e.calendar ~= "" then meta[#meta + 1] = "Calendário: " .. e.calendar end
+    for _, m in ipairs(meta) do
+        table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, text = m, face = regular(0.025), width = w, fgcolor = c.muted })
+    end
+    local desc = Panels.cleanDescription(e.description)
+    if desc then
+        table.insert(items, hline(w, c))
+        -- parágrafos separados: a paginação pode quebrar entre eles
+        for para in (desc .. "\n\n"):gmatch("(.-)\n\n") do
+            if para ~= "" then
+                table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, text = para, face = regular(0.027), width = w, fgcolor = c.text })
+                table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default })
+            end
+        end
+    end
+    return items
+end
+
+--- Abre um item da agenda: tarefa do Mindwtr → detalhes da tarefa; evento → janela do evento.
+--- `page`: página da agenda para onde "‹ Agenda" volta.
+function Panels.showEvent(plugin, e, page)
+    local back = { text = "‹ Agenda", callback = function() Panels.showAgenda(plugin, page) end }
+    if e.is_task and e.task then
+        local _, fetched = require("repouso_mindwtr").load(plugin:icsDir())
+        return Panels.showTaskDetails(plugin, e.task, fetched, back)
+    end
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local popup = Popup:new{
+        title = e.is_holiday and "Feriado" or "Evento",
+        subtitle = e.is_holiday and nil or e.calendar,
+        colors = c,
+        fixed = true,
+        pages = Popup.paginate(Panels.eventDetailItems(w, c, e), Popup.fixedBodyHeight(), w, true),
+        buttons = {
+            { text = back.text, close = true, callback = back.callback },
+            { text = "Fechar", close = true, callback = function() end },
+        },
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+function Panels.showAgenda(plugin, page)
     local c = colors(plugin)
     local w = Popup.contentWidth()
     local now = os.time()
     local events = plugin:eventsBetween(now, startOfDay(now) + 14 * 86400)
-    local popup = Popup:new{
+    local popup
+    popup = Popup:new{
         title = "Agenda",
-        subtitle = "próximos 14 dias",
+        subtitle = "próximos 14 dias · toque num item",
         colors = c,
         fixed = true, -- sempre do mesmo tamanho, em todas as páginas
-        pages = Popup.paginate(Panels.agendaItems(plugin, w, c, events, now), Popup.fixedBodyHeight(), w, true),
+        pages = Popup.paginate(Panels.agendaItems(plugin, w, c, events, now, function(e)
+            local current = popup and popup.page
+            UIManager:close(popup)
+            Panels.showEvent(plugin, e, current)
+        end), Popup.fixedBodyHeight(), w, true),
         buttons = (function()
             local b = {}
             if plugin.mindwtrConfigured and plugin:mindwtrConfigured() then
@@ -294,6 +415,7 @@ function Panels.showAgenda(plugin)
         end)(),
     }
     UIManager:show(popup)
+    if page and page > 1 and popup.goPage then pcall(popup.goPage, popup, math.min(page, #popup.pages)) end
     return popup
 end
 
@@ -431,7 +553,7 @@ function Panels.taskDetailItems(w, c, it, d, now)
     return items
 end
 
-function Panels.showTaskDetails(plugin, it, fetched)
+function Panels.showTaskDetails(plugin, it, fetched, back)
     local Mindwtr = require("repouso_mindwtr")
     local c = colors(plugin)
     local w = Popup.contentWidth()
@@ -444,7 +566,8 @@ function Panels.showTaskDetails(plugin, it, fetched)
         fixed = true,
         pages = Popup.paginate(Panels.taskDetailItems(w, c, it, d, now), Popup.fixedBodyHeight(), w, true),
         buttons = {
-            { text = "‹ Tarefas", close = true, callback = function() Panels.showTasks(plugin) end },
+            back and { text = back.text, close = true, callback = back.callback }
+                or { text = "‹ Tarefas", close = true, callback = function() Panels.showTasks(plugin) end },
             { text = "Fechar", close = true, callback = function() end },
         },
     }

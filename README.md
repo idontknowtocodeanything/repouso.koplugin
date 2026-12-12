@@ -175,6 +175,8 @@ Título, autor, série e capa vêm do cache do **Navegador de capas** (coverbrow
 
 ## Agenda: hoje e lembretes
 
+**Detalhes de um item**: na janela da agenda, toque num evento para ver o título completo, o dia e o horário (início e fim), o local, o calendário e a descrição. A descrição vem sem HTML, sem links (eles não abrem no Kindle) e sem o bloco de convite do Google Meet, Zoom ou Teams. Uma tarefa do Mindwtr na agenda abre direto os detalhes da tarefa. **‹ Agenda** volta para a mesma página da agenda.
+
 **Feriados nacionais** (ligado por padrão; **Agenda e tarefas › Feriados nacionais na agenda**): os feriados do Brasil entram na agenda com a etiqueta **Feriado**, calculados no próprio Kindle, sem rede: Confraternização Universal, Carnaval, Sexta-feira Santa, Tiradentes, Dia do Trabalho, Corpus Christi, Independência, Nossa Senhora Aparecida, Finados, Proclamação da República, Consciência Negra e Natal. Se um calendário seu já traz o feriado (mesmo dia e nome parecido), ele não aparece duas vezes. Feriados não contam no "N eventos hoje".
 
 **Guarda-chuva no lembrete** (**Agenda e tarefas › Guarda-chuva no lembrete**): se o evento do lembrete tem local e a previsão em cache indica chuva (chance de 50% ou mais) até o fim dele, o lembrete termina com "· leve guarda-chuva".
@@ -208,7 +210,7 @@ O Repouso guarda só o nome e o endereço do servidor e a pasta. Usuário e senh
 
 Tarefas com data de início no futuro só aparecem quando a data chega, como no Mindwtr. Sob a data aparece a linha **"2 tarefas para hoje ›"**: tocar nela abre a janela de tarefas (o resumo dos eventos, logo acima, continua abrindo a agenda). Desligue em **Mostrar no resumo de hoje**.
 
-**Lista da tarefa em foco**: sob "N tarefas para hoje ›", uma linha com os itens que faltam da lista (checklist) da tarefa em foco, ou da primeira para hoje: "Lista 2 de 5: Leite · Pão · Café". Some quando a lista está completa. O toque abre as tarefas. Desligue em **Lista da tarefa em foco na tela**.
+**Lista da tarefa em foco**: sob "N tarefas para hoje ›", uma linha com os itens que faltam da lista (checklist): "Lista 2 de 5: Leite · Pão · Café". Entre as tarefas em foco, só contam as que têm itens pendentes; vale a de prazo mais próximo, depois a de prioridade maior no Mindwtr (urgente, alta, média, baixa), depois a ordem do Mindwtr. Sem lista nas tarefas em foco, vale a de uma tarefa para hoje. Com mais de uma lista, a linha mostra o nome da tarefa e quantas outras há: "Mercado 1/3 (+1 lista): Leite · Pão". Some quando as listas estão completas. O toque abre as tarefas. Desligue em **Lista da tarefa em foco na tela**.
 
 **Projetos**: botão **Projetos** na janela de tarefas (ou **Tarefas (Mindwtr) › Ver projetos**). Cada projeto ativo aparece com "4 de 9 feitas" e uma barra de progresso; toque num projeto para ver o que falta nele e, depois, os detalhes de cada tarefa. A contagem é feita no download (`.cache/mindwtr-projetos.txt`).
 
@@ -221,7 +223,7 @@ Tarefas com data de início no futuro só aparecem quando a data chega, como no 
 
 **Leitura da semana**: toque nas estatísticas no alto da tela ("18 de 30 min hoje · 6 dias seguidos") ou use **Repouso › Leitura da semana**. A janela mostra os minutos lidos em cada um dos últimos 7 dias, com barras, o total, a média por dia e em quantos dias a meta foi cumprida. Usa o banco do plugin Estatísticas do KOReader.
 
-**Modo foco de leitura** (**Livros e leitura › Modo foco de leitura**): no horário escolhido (por exemplo, das 20 h às 23 h), a tela mostra só o relógio, o clima e os livros, sem agenda e sem tarefas, e o alto da tela diz "Hora de ler".
+**Modo foco de leitura** (**Livros e leitura › Modo foco de leitura**): no horário escolhido (por exemplo, das 20 h às 23 h), a tela mostra só o relógio, o clima e os livros, sem agenda e sem tarefas, e o alto da tela diz "Hora de ler". Início e fim na mesma hora não têm efeito (o menu avisa).
 
 ## Formato de data
 
@@ -255,7 +257,7 @@ Se a tela de repouso não aparecer em alguma situação (por exemplo, com o livr
 
 **Bloqueio seguro.** Antes de mostrar a tela de repouso, o plugin a desenha fora da tela para pegar qualquer erro; se algo falhar, mostra uma versão simples ou, em último caso, a proteção padrão do KOReader. Cada etapa do bloqueio é anotada; se o aparelho reiniciar no meio, o próximo bloqueio liga sozinho o **Modo seguro da proteção de tela** (sem ícones e sem capas) e o diagnóstico mostra em que etapa parou. Desligue o modo seguro no menu quando quiser testar de novo. Os ícones do clima também podem ser desligados em **Clima › Ícones do clima**.
 
-**Proteção contra erros.** Os toques, os botões das janelas, as janelas de texto (cidade, coordenadas, URL), os itens do menu, as ações rápidas do SimpleUI, os gestos e o relógio da tela de descanso rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico. Ao abrir, o plugin anota a versão no `crash.log` ("Repouso: versão 3.0.0").
+**Proteção contra erros.** Os toques, os botões das janelas, as janelas de texto (cidade, coordenadas, URL), os itens do menu, as ações rápidas do SimpleUI, os gestos e o relógio da tela de descanso rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico. Ao abrir, o plugin anota a versão no `crash.log` ("Repouso: versão 3.0.1").
 
 **Estabilidade.** Downloads têm limite de 30 s no total (um servidor lento não prende a tela); os caches de calendário e clima são gravados por arquivo temporário (nunca ficam cortados se o aparelho dormir no meio); as capas nunca são liberadas enquanto podem estar na tela; tarefas em segundo plano e ações depois de desbloquear rodam protegidas; e as repetições dos calendários são calculadas depois de acordar, não na hora de bloquear.
 

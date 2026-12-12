@@ -1,5 +1,12 @@
 # Novidades do Repouso
 
+## 3.0.1
+- Itens da agenda abrem: toque num evento para ver título completo, horário, local, calendário e descrição (sem HTML nem links de reunião).
+- Tarefa do Mindwtr na agenda abre direto os detalhes da tarefa, com "‹ Agenda" para voltar.
+- Lista do foco com várias tarefas em foco: pula as sem lista ou completas e escolhe pelo prazo, depois pela prioridade; mostra o nome da tarefa e "+1 lista".
+- Correção: modo foco com início igual ao fim não deixa mais a tela sem agenda o dia todo.
+- Correção: a configuração guiada fechada sem "Pronto" não reaparece sozinha.
+
 ## 3.0.0
 - Lista da tarefa em foco na tela: "Lista 2 de 5: Leite · Pão", só com o que falta.
 - Projetos do Mindwtr: botão Projetos na janela de tarefas, com "4 de 9 feitas" e o que falta em cada um.

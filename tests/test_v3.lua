@@ -49,7 +49,10 @@ plug:setSetting("focus_mode", true)
 plug:setSetting("focus_from", 22); plug:setSetting("focus_to", 1)
 T.ok(plug:inFocusTime(loc(2026, 12, 12, 23)) and plug:inFocusTime(loc(2026, 12, 13, 0, 30)), "atravessa a meia-noite")
 T.ok(not plug:inFocusTime(loc(2026, 12, 13, 1)) and not plug:inFocusTime(loc(2026, 12, 12, 21)), "fora do horário")
-plug:setSetting("focus_from", 0); plug:setSetting("focus_to", 0) -- o dia todo
+do -- a hora atual inteira dentro do horário
+    local h = tonumber(os.date("%H"))
+    plug:setSetting("focus_from", h); plug:setSetting("focus_to", (h + 1) % 24)
+end
 local ctx = plug:buildContext("standby")
 T.ok(ctx.focus_mode and not ctx.show_agenda and ctx.tasks_line == nil and ctx.today_line == nil, "sem agenda e sem tarefas")
 local right

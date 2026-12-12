@@ -302,24 +302,64 @@ end
 -- quando muda o download ou a tarefa
 local list_memo = {}
 
---- Lista (checklist) da tarefa em foco — ou da primeira para hoje — para a
---- tela: "Lista 2 de 5: Leite · Pão · Café" (só itens pendentes), ou nil.
+local PRIORITY_RANK = { urgent = 4, high = 3, medium = 2, low = 1 }
+
+--- Lista (checklist) para a tela. Entre as tarefas em foco (ou, sem lista
+--- nelas, as para hoje), só as com itens pendentes; vale o prazo mais
+--- próximo, depois a prioridade do Mindwtr, depois a ordem do Mindwtr.
+--- Uma lista: "Lista 2 de 5: Leite · Pão"; mais de uma:
+--- "Mercado 2/5 (+1 lista): Leite · Pão". Ou nil.
 function Mindwtr.checklistLine(dir, sel, fetched)
     if not sel then return nil end
-    local it = (sel.focus and sel.focus[1]) or (sel.today and sel.today[1])
-    if not it or not it.order then return nil end
-    local key = tostring(fetched) .. ":" .. it.order .. ":" .. tostring(dir)
+    local orders = {}
+    for _, group in ipairs({ sel.focus or {}, sel.today or {} }) do
+        for _, it in ipairs(group) do if it.order then orders[#orders + 1] = it.order end end
+    end
+    if #orders == 0 then return nil end
+    local key = tostring(fetched) .. ":" .. tostring(dir) .. ":" .. table.concat(orders, ",")
     if list_memo.key == key then return list_memo.line end
-    local line
-    local d = Mindwtr.loadDetails(dir, it.order, fetched)
-    local cl = d and d.checklist
-    if cl and #cl > 0 then
-        local pending, done = {}, 0
-        for _, c in ipairs(cl) do
-            if c.done then done = done + 1 elseif #pending < 8 then pending[#pending + 1] = c.title end
+    local f = io.open(Mindwtr.detailsPath(dir), "rb")
+    local text = f and f:read("*a")
+    if f then f:close() end
+    local function candidates(group)
+        local out = {}
+        for _, it in ipairs(group or {}) do
+            local d = text and it.order and Mindwtr.parseDetails(text, it.order, fetched)
+            local cl = d and d.checklist
+            if cl and #cl > 0 then
+                local pending, done = {}, 0
+                for _, c in ipairs(cl) do
+                    if c.done then done = done + 1 elseif #pending < 8 then pending[#pending + 1] = c.title end
+                end
+                if #pending > 0 then
+                    out[#out + 1] = { it = it, pending = pending, done = done, total = #cl,
+                        rank = PRIORITY_RANK[d.priority] or 0 }
+                end
+            end
         end
-        if #pending > 0 then
-            line = string.format("Lista %d de %d: %s", done, #cl, table.concat(pending, " · "))
+        table.sort(out, function(a, b)
+            local da, db = a.it.due, b.it.due
+            if (da ~= nil) ~= (db ~= nil) then return da ~= nil end
+            if da and db and da ~= db then return da < db end
+            if a.rank ~= b.rank then return a.rank > b.rank end
+            return a.it.order < b.it.order
+        end)
+        return out
+    end
+    local list = candidates(sel.focus)
+    if #list == 0 then list = candidates(sel.today) end
+    local line
+    local top = list[1]
+    if top then
+        local items = table.concat(top.pending, " · ")
+        if #list == 1 then
+            line = string.format("Lista %d de %d: %s", top.done, top.total, items)
+        else
+            local title = tostring(top.it.title or "")
+            if #title > 28 then title = title:sub(1, 26):gsub("[\128-\191]*$", ""):gsub("[\192-\255]$", "") .. "…" end
+            -- o "+N" vem antes dos itens: uma linha longa é cortada no fim
+            line = string.format("%s %d/%d (+%d %s): %s", title, top.done, top.total,
+                #list - 1, #list == 2 and "lista" or "listas", items)
         end
     end
     list_memo.key, list_memo.line = key, line
@@ -390,6 +430,14 @@ local function startOfDay(now)
     return os.time{ year = t.year, month = t.month, day = t.day, hour = 0 }
 end
 
+--- Tarefa no formato das janelas (o mesmo de select): título, prazo, atraso...
+function Mindwtr.item(t, i, now)
+    local due, due_time = Mindwtr.parseDate(t.due)
+    return { title = t.title, project = t.project, status = t.status, due = due,
+        due_has_time = due_time, overdue = due and due < startOfDay(now or os.time()) or false, order = i,
+        focused = t.focused, start = t.start }
+end
+
 --- Separa as tarefas para hoje, no espírito da tela Foco do Mindwtr:
 --- foco (estrela), para hoje (vence hoje ou atrasada) e próximas ações.
 --- Tarefas com início no futuro (depois de hoje) ficam de fora.
@@ -401,10 +449,8 @@ function Mindwtr.select(tasks, now)
     for i, t in ipairs(tasks or {}) do
         local start = Mindwtr.parseDate(t.start)
         if not (start and start > eod) then
-            local due, due_time = Mindwtr.parseDate(t.due)
-            local item = { title = t.title, project = t.project, status = t.status, due = due,
-                due_has_time = due_time, overdue = due and due < sod or false, order = i,
-                focused = t.focused, start = t.start }
+            local item = Mindwtr.item(t, i, now)
+            local due = item.due
             if t.focused then table.insert(res.focus, item)
             elseif due and due <= eod then table.insert(res.today, item)
             elseif t.status == "next" then table.insert(res.next, item) end
@@ -419,14 +465,12 @@ end
 --- prazos primeiro, depois a ordem do Mindwtr).
 function Mindwtr.projectTasks(tasks, project, now)
     now = now or os.time()
-    local sod = startOfDay(now)
     local out = {}
     for i, t in ipairs(tasks or {}) do
         if t.project == project then
-            local due, due_time = Mindwtr.parseDate(t.due)
-            out[#out + 1] = { title = t.title, project = "", status = t.status, due = due,
-                due_has_time = due_time, overdue = due and due < sod or false, order = i,
-                focused = t.focused, start = t.start }
+            local it = Mindwtr.item(t, i, now)
+            it.project = ""
+            out[#out + 1] = it
         end
     end
     table.sort(out, function(a, b)
@@ -444,10 +488,11 @@ function Mindwtr.dueEvents(tasks, from, to, now)
     now = now or os.time()
     local sod = startOfDay(now)
     local out = {}
-    for _, t in ipairs(tasks or {}) do
+    for i, t in ipairs(tasks or {}) do
         local due, has_time = Mindwtr.parseDate(t.due)
         if due and due >= sod and due >= startOfDay(from) and due <= to then
-            local ev = { summary = t.title, calendar = "Tarefa", is_task = true }
+            -- `task`: para abrir os detalhes da tarefa ao tocar na agenda
+            local ev = { summary = t.title, calendar = "Tarefa", is_task = true, task = Mindwtr.item(t, i, now) }
             if has_time then
                 ev.start, ev.finish, ev.all_day = due, due, false
             else
