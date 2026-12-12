@@ -233,7 +233,7 @@ function Dashboard:init()
     -- podem interceptar a proteção de tela por cima da nossa: reaplica
     -- depois que todos os plugins terminaram de carregar
     UIManager:nextTick(function()
-        Dashboard.patchScreensaver()
+        pcall(Dashboard.patchScreensaver)
         -- ações rápidas do SimpleUI (Repouso, Agenda, Clima)
         local SUI = require("repouso_simpleui")
         local function reg() return SUI.register(function() return Dashboard.current end) end
@@ -334,7 +334,7 @@ function Dashboard.whenIdle(fn)
     if wait > 0 then
         UIManager:scheduleIn(wait + 1, function() Dashboard.whenIdle(fn) end)
     else
-        fn()
+        Safe.background("tarefa em segundo plano", fn)
     end
 end
 
@@ -351,6 +351,11 @@ end
 function Dashboard:warmCaches()
     if self._closed then return end
     local ok, err = pcall(function()
+        -- calendários: expande as repetições do dia agora, não na hora de bloquear
+        if self:getSetting("show_agenda") then
+            local urls, labels = self:calendarUrls()
+            CalendarStore.upcoming(self:icsDir(), urls, self:getSetting("days_ahead"), os.time(), labels)
+        end
         self:suggestions(false)
         if self:getSetting("show_quote") then
             Extras.Highlight.today(BookAdvisor.history(30), BookAdvisor.getMeta, BookAdvisor.dailyPick)
@@ -391,14 +396,17 @@ local function getCover(file)
     return c or nil
 end
 
-local function pruneCovers(books, allow_free)
+-- Tira do cache as capas que saíram da tela. NUNCA chama bb:free(): uma tela
+-- ainda aberta (proteção de tela, pré-visualização, tela de descanso) pode
+-- estar usando a imagem, e pintar uma imagem já liberada derruba o KOReader
+-- sem mensagem. As capas do BookInfoManager são liberadas pelo coletor de
+-- lixo (setAllocated(1)) quando nenhum widget as usa mais.
+local function pruneCovers(books, current)
     local keep = {}
     for _, b in ipairs(books) do keep[b.file] = true end
-    for file, bb in pairs(cover_cache) do
-        if not keep[file] then
-            if bb and allow_free then pcall(bb.free, bb) end
-            if allow_free or not bb then cover_cache[file] = nil end
-        end
+    if current and current.file then keep[current.file] = true end
+    for file in pairs(cover_cache) do
+        if not keep[file] then cover_cache[file] = nil end
     end
 end
 
@@ -533,8 +541,7 @@ function Dashboard:buildContext(mode)
     else
         current = nil
     end
-    -- não libera capas que ainda podem estar na tela de descanso aberta
-    pruneCovers(books, self.standby_screen == nil)
+    pruneCovers(books, current)
 
     local stats
     if self:getSetting("show_stats") then
@@ -724,7 +731,7 @@ function Dashboard:checkUpdate(interactive, done_cb)
     end
     if interactive then
         local okn, NetworkMgr = pcall(require, "ui/network/manager")
-        if okn and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(run) else run() end
+        if okn and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap("com Wi-Fi", run)) else Safe.call("sem Wi-Fi", run) end
     else
         run()
     end
@@ -764,7 +771,7 @@ function Dashboard:installUpdate()
         end
     end
     local okn, NetworkMgr = pcall(require, "ui/network/manager")
-    if okn and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(run) else run() end
+    if okn and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap("com Wi-Fi", run)) else Safe.call("sem Wi-Fi", run) end
 end
 
 --- Verificação automática: 1x por dia, só com Wi-Fi já conectado.
@@ -776,7 +783,7 @@ end
 
 --- Atualização silenciosa: só se o Wi-Fi já estiver conectado.
 function Dashboard:autoRefresh(done_cb)
-    UIManager:scheduleIn(5, function() self:maybeCheckUpdate() end)
+    UIManager:scheduleIn(5, function() Safe.background("verificar atualização", self.maybeCheckUpdate, self) end)
     local cal, wea = self:staleParts()
     if (cal or wea) and isConnected() then
         self:download(true, cal, wea, done_cb)
@@ -838,7 +845,7 @@ function Dashboard:refreshAll(silent, done_cb)
     end
     local ok, NetworkMgr = pcall(require, "ui/network/manager")
     if ok and NetworkMgr.runWhenOnline then
-        NetworkMgr:runWhenOnline(function() self:download(silent, true, true, done_cb) end)
+        NetworkMgr:runWhenOnline(function() Safe.background("download", self.download, self, silent, true, true, done_cb) end)
     else
         self:download(silent, true, true, done_cb)
     end
@@ -897,7 +904,7 @@ end
 function Dashboard:downloadInteractive(do_cal, do_weather, done)
     local run = function() self:download(false, do_cal, do_weather, done) end
     local ok, NetworkMgr = pcall(require, "ui/network/manager")
-    if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(run) else run() end
+    if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap("com Wi-Fi", run)) else Safe.call("sem Wi-Fi", run) end
 end
 
 -- Popups
@@ -1032,7 +1039,7 @@ function Dashboard:showAsScreensaver(ss)
             if action then
                 -- logo depois que a proteção fechar (sem espera fixa)
                 if action.open then Dashboard.markBusy(20) end
-                UIManager:nextTick(function() plugin:runAction(action) end)
+                UIManager:nextTick(function() Safe.call("toque na proteção de tela", plugin.runAction, plugin, action) end)
             end
             return r ~= false
         end
@@ -1287,7 +1294,7 @@ function Dashboard:cityDialog(touchmenu)
                 end
                 local ok, NetworkMgr = pcall(require, "ui/network/manager")
                 if ok and NetworkMgr.runWhenOnline then
-                    NetworkMgr:runWhenOnline(search)
+                    NetworkMgr:runWhenOnline(Safe.wrap("busca da cidade", search))
                 else
                     search()
                 end
@@ -1428,7 +1435,7 @@ function Dashboard:addToMainMenu(menu_items)
                         callback = function()
                             local ok, NetworkMgr = pcall(require, "ui/network/manager")
                             local run = function() self:download(false, true, false) end
-                            if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(run) else run() end
+                            if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap("com Wi-Fi", run)) else Safe.call("sem Wi-Fi", run) end
                         end,
                     },
                     {
@@ -1532,7 +1539,7 @@ function Dashboard:addToMainMenu(menu_items)
                         callback = function()
                             local ok, NetworkMgr = pcall(require, "ui/network/manager")
                             local run = function() self:download(false, false, true) end
-                            if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(run) else run() end
+                            if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap("com Wi-Fi", run)) else Safe.call("sem Wi-Fi", run) end
                         end,
                         separator = true,
                     },

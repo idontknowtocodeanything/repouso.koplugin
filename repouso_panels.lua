@@ -7,12 +7,10 @@ Cada função recebe a instância do plugin (main.lua) e mostra a janela.
 
 local Device = require("device")
 local Font = require("ui/font")
-local FrameContainer = require("ui/widget/container/framecontainer")
 local Geom = require("ui/geometry")
 local GestureRange = require("ui/gesturerange")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan = require("ui/widget/horizontalspan")
-local InfoMessage = require("ui/widget/infomessage")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local LeftContainer = require("ui/widget/container/leftcontainer")
 local CenterContainer = require("ui/widget/container/centercontainer")
@@ -33,9 +31,6 @@ local Panels = {}
 
 local WEEKDAYS = { "domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado" }
 local WD_SHORT = { "dom", "seg", "ter", "qua", "qui", "sex", "sáb" }
-local MONTHS = { "janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",
-                 "agosto", "setembro", "outubro", "novembro", "dezembro" }
-local MON_SHORT = { "jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez" }
 
 local function fsize(ratio)
     local short = math.min(Screen:getWidth(), Screen:getHeight())
@@ -101,7 +96,7 @@ function Panels.weatherContent(plugin, w, c, data, now)
     local Weather = require("repouso_weather")
     local g = VerticalGroup:new{ align = "left" }
     if not data then
-        table.insert(g, TextBoxWidget:new{
+        table.insert(g, TextBoxWidget:new{ bgcolor = c.bg,
             text = plugin:getSetting("weather_lat")
                 and "Ainda não há previsão. Conecte o Wi-Fi e toque em Atualizar."
                 or "Defina a cidade em Repouso › Clima › Cidade.",
@@ -229,7 +224,7 @@ function Panels.agendaItems(plugin, w, c, events, now)
     local tags = plugin and (require("repouso_calendarstore").calendar_count or 0) > 1
     local last
     if #events == 0 then
-        table.insert(items, TextBoxWidget:new{ text = "Nenhum evento nos próximos 14 dias.",
+        table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, text = "Nenhum evento nos próximos 14 dias.",
             face = regular(0.028), width = w, fgcolor = c.muted })
         return items
     end
@@ -257,7 +252,7 @@ function Panels.agendaItems(plugin, w, c, events, now)
         if e.location and e.location ~= "" then table.insert(meta, e.location) end
         if tags and e.calendar then table.insert(meta, e.calendar) end
         local right = VerticalGroup:new{ align = "left",
-            TextBoxWidget:new{ text = e.summary or "", face = title_face, width = title_w, fgcolor = c.text } }
+            TextBoxWidget:new{ bgcolor = c.bg, text = e.summary or "", face = title_face, width = title_w, fgcolor = c.text } }
         if #meta > 0 then table.insert(right, text(table.concat(meta, " · "), meta_face, c.muted, title_w)) end
         local rh = right:getSize().h + Size.span.vertical_default * 2
         table.insert(items, HorizontalGroup:new{ align = "top",
@@ -326,7 +321,7 @@ local STATUS = { reading = "em leitura", complete = "terminado", abandoned = "de
 
 function Panels.bookContent(w, c, info)
     local g = VerticalGroup:new{ align = "left" }
-    table.insert(g, TextBoxWidget:new{ text = info.title or "", face = bold(0.034), width = w, fgcolor = c.text })
+    table.insert(g, TextBoxWidget:new{ bgcolor = c.bg, text = info.title or "", face = bold(0.034), width = w, fgcolor = c.text })
     if info.author and info.author ~= "" then
         table.insert(g, text(info.author, regular(0.028), c.muted, w))
     end
@@ -340,7 +335,7 @@ function Panels.bookContent(w, c, info)
         table.insert(g, VerticalSpan:new{ width = Size.span.vertical_large })
         table.insert(g, sectionLabel("ÚLTIMO GRIFO", w, c))
         local qf = regular(0.027)
-        table.insert(g, TextBoxWidget:new{ text = "“" .. info.quote .. "”", face = qf, width = w, fgcolor = c.muted,
+        table.insert(g, TextBoxWidget:new{ bgcolor = c.bg, text = "“" .. info.quote .. "”", face = qf, width = w, fgcolor = c.muted,
             height = math.floor((1 + 0.3) * qf.size + 0.5) * 6, height_overflow_show_ellipsis = true })
     end
     return g

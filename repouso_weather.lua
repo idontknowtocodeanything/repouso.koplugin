@@ -172,10 +172,9 @@ function Weather.fetch(dir, lat, lon)
     local text, err = HttpClient.get(Weather.forecastUrl(lat, lon), "application/json")
     if not text then return nil, err end
     if not Weather.parse(text, os.time()) then return nil, "resposta inválida" end
-    local f = io.open(Weather.cachePath(dir), "wb")
-    if not f then return nil, "não foi possível gravar o cache" end
-    f:write(text)
-    f:close()
+    if not require("repouso_safe").writeFile(Weather.cachePath(dir), text) then
+        return nil, "não foi possível gravar o cache"
+    end
     Weather._sig = nil
     return true
 end

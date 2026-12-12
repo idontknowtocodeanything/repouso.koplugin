@@ -25,11 +25,7 @@ local function readFile(path)
 end
 
 local function writeFile(path, data)
-    local f = io.open(path, "wb")
-    if not f then return false end
-    f:write(data)
-    f:close()
-    return true
+    return require("repouso_safe").writeFile(path, data) -- atômico: nunca deixa um .ics cortado
 end
 
 local function mkdirp(path)

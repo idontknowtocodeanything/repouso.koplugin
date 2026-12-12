@@ -189,8 +189,10 @@ function DashboardScreen:onCloseWidget()
         require("pluginshare").pause_auto_suspend = false
         self._paused_autosuspend = false
     end
-    if self.plugin then self.plugin.standby_screen = nil end
+    if self.plugin and self.plugin.standby_screen == self then self.plugin.standby_screen = nil end
     if not self._skip_full_refresh then UIManager:setDirty(nil, "full") end
+    -- libera a última montagem (capas e textos) já ao fechar
+    if self[1] and self[1].free then pcall(self[1].free, self[1]) end
 end
 
 -- erros nos toques e no relógio não fecham o KOReader

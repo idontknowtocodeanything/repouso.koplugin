@@ -34,6 +34,20 @@ function Safe.call(where, fn, ...)
     return true
 end
 
+--- Para trabalho em segundo plano (downloads, pré-cálculo, temporizadores):
+--- em erro só anota no log e no diagnóstico, sem janela (pode estar bloqueado).
+function Safe.background(where, fn, ...)
+    local ok, err = pcall(fn, ...)
+    if ok then return end
+    local msg = tostring(where) .. ": " .. tostring(err)
+    Safe.last_error = msg
+    pcall(function() require("logger").warn("Repouso: erro em", msg) end)
+    pcall(function()
+        local main = package.loaded["main"]
+        if type(main) == "table" and main.diag then main.diag.last_error = msg end
+    end)
+end
+
 --- Como Safe.call, mas em erro devolve nil: para eventos do KOReader
 --- (suspender, acordar, abrir livro) que outros plugins também precisam receber.
 function Safe.quiet(where, fn, ...)
@@ -66,6 +80,20 @@ function Safe.buttons(rows, prefix)
         end
     end
     return rows
+end
+
+--- Grava um arquivo de forma atômica: escreve em "<path>.tmp" e renomeia.
+--- Se o aparelho dormir ou desligar no meio, o arquivo antigo continua inteiro.
+function Safe.writeFile(path, data)
+    local tmp = path .. ".tmp"
+    local f = io.open(tmp, "wb")
+    if not f then return false end
+    local ok = f:write(data)
+    local closed = f:close()
+    if not ok or not closed then os.remove(tmp) return false end
+    local renamed = os.rename(tmp, path)
+    if not renamed then os.remove(tmp) return false end
+    return true
 end
 
 --- Versão "embrulhada" de fn.

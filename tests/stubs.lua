@@ -82,6 +82,8 @@ P["ui/widget/textboxwidget"] = mk(function(s)
     local lines = math.max(1, math.ceil(textWidth(s.text, s.face.size) / s.width))
     return { w = s.width, h = math.floor(s.face.size * 1.3 * lines) }
 end)
+S.textboxes = {}
+P["ui/widget/textboxwidget"].init = function(s) table.insert(S.textboxes, s) end
 P["ui/widget/verticalgroup"] = mk(function(s) local w, h = 0, 0 for _, c in ipairs(s) do local z = c:getSize() w = math.max(w, z.w) h = h + z.h end return { w = w, h = h } end)
 P["ui/widget/horizontalgroup"] = mk(function(s) local w, h = 0, 0 for _, c in ipairs(s) do local z = c:getSize() h = math.max(h, z.h) w = w + z.w end return { w = w, h = h } end)
 P["ui/widget/verticalspan"] = mk(function(s) return { w = 0, h = s.width } end)
@@ -94,6 +96,7 @@ P["ui/widget/iconwidget"] = mk(function(s) return { w = s.width, h = s.height } 
 local IconInit = P["ui/widget/iconwidget"]
 IconInit.init = function(s) table.insert(S.icons, s.file); S.last_icon = s end
 P["ui/widget/buttontable"] = mk(function(s) return { w = s.width, h = 40 } end)
+P["ui/widget/buttontable"].init = function(s) S.last_button_rows = s.buttons end
 P["ui/widget/buttondialog"] = class{}
 P["ui/widget/inputdialog"] = class{ onShowKeyboard = function() end, getInputText = function(s) return s.input end }
 P["ui/widget/datetimewidget"] = class{}

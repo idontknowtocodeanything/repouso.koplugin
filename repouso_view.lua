@@ -26,7 +26,7 @@ local LineWidget = require("ui/widget/linewidget")
 local OverlapGroup = require("ui/widget/overlapgroup")
 local RightContainer = require("ui/widget/container/rightcontainer")
 local Size = require("ui/size")
-local TextBoxWidget = require("ui/widget/textboxwidget")
+local RawTextBoxWidget = require("ui/widget/textboxwidget")
 local TextWidget = require("ui/widget/textwidget")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local VerticalSpan = require("ui/widget/verticalspan")
@@ -55,6 +55,14 @@ local function gray(v, fallback)
     return ok and c or fallback
 end
 local COLOR_TEXT, COLOR_MUTED, COLOR_SUBTLE, COLOR_LINE, COLOR_CARD, COLOR_PLACEHOLDER, COLOR_BG
+
+-- O TextBoxWidget do KOReader desenha num buffer próprio pintado de branco
+-- (bgcolor padrão). No tema escuro isso vira um bloco branco atrás do texto:
+-- todo texto de várias linhas recebe o fundo do tema.
+local TextBoxWidget = { new = function(_, args)
+    if args.bgcolor == nil then args.bgcolor = COLOR_BG end
+    return RawTextBoxWidget:new(args)
+end }
 
 -- Paletas. A escura é a clara espelhada (mesmos contrastes sobre fundo preto).
 -- No tema "seguir o modo noturno" usamos a clara: o KOReader inverte a tela
@@ -461,6 +469,7 @@ local function coverWidget(book, w, h, ctx)
                 width = w - 2 * Size.border.thin - 2 * Size.padding.default,
                 alignment = "center",
                 fgcolor = COLOR_TEXT,
+                bgcolor = COLOR_PLACEHOLDER, -- mesmo fundo da capa sem imagem
                 height = h - 2 * Size.border.thin - 2 * Size.padding.default,
                 height_overflow_show_ellipsis = true,
             },
@@ -682,7 +691,6 @@ local function weatherUpdatedLabel(fetched_at, now)
     if startOfDay(fetched_at) == startOfDay(now) then
         return os.date("%H:%M", fetched_at)
     end
-    local d = os.date("*t", fetched_at)
     return os.date("%d-%m-%Y %H:%M", fetched_at)
 end
 

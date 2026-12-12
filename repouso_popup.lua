@@ -23,7 +23,6 @@ local FrameContainer = require("ui/widget/container/framecontainer")
 local Geom = require("ui/geometry")
 local GestureRange = require("ui/gesturerange")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
-local HorizontalSpan = require("ui/widget/horizontalspan")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local LeftContainer = require("ui/widget/container/leftcontainer")
 local LineWidget = require("ui/widget/linewidget")
@@ -171,12 +170,21 @@ function Popup:build()
         local ok, ButtonTable = pcall(require, "ui/widget/buttontable")
         if ok then
             table.insert(vg, LineWidget:new{ dimen = Geom:new{ w = inner_w, h = Size.line.thin }, background = c.line })
-            table.insert(vg, ButtonTable:new{
+            if c.dark then
+                -- o Button do KOReader tem fundo branco e texto preto fixos:
+                -- no tema escuro, fundo do tema (via `background`) e texto claro
+                for _, r in ipairs(rows) do
+                    for _, b in ipairs(r) do b.background = c.bg end
+                end
+            end
+            local bt = ButtonTable:new{
                 width = inner_w,
                 buttons = rows,
                 zero_sep = true,
                 show_parent = self,
-            })
+            }
+            if c.dark then Popup.darkenButtons(bt, c) end
+            table.insert(vg, bt)
         end
     end
 
@@ -190,6 +198,21 @@ function Popup:build()
         vg,
     }
     self[1] = CenterContainer:new{ dimen = self.dimen:copy(), self.frame }
+end
+
+--- Pinta o texto dos botões de uma ButtonTable com as cores do tema escuro.
+function Popup.darkenButtons(widget, c, depth)
+    depth = depth or 0
+    if type(widget) ~= "table" or depth > 12 then return end
+    if widget.label_widget and widget.frame then
+        local lw = widget.label_widget
+        lw.fgcolor = (widget.enabled == false) and c.line or c.text
+        if lw.bgcolor ~= nil then lw.bgcolor = c.bg end
+        widget.frame.background = c.bg
+        return
+    end
+    for _, child in ipairs(widget) do Popup.darkenButtons(child, c, depth + 1) end
+    if widget.container then Popup.darkenButtons(widget.container, c, depth + 1) end
 end
 
 function Popup:goPage(n)
@@ -249,7 +272,7 @@ end
 
 --- Divide uma lista de widgets em páginas que caibam em `max_h`.
 --- `items` pode conter { widget, keep_with_next = true } para cabeçalhos.
-function Popup.paginate(items, max_h, width, _paging_reserved)
+function Popup.paginate(items, max_h, width, paging_reserved)
     local pages, cur, used = {}, VerticalGroup:new{ align = "left" }, 0
     local function flush()
         if #cur > 0 then table.insert(pages, cur) end
@@ -273,7 +296,7 @@ function Popup.paginate(items, max_h, width, _paging_reserved)
     flush()
     if #pages == 0 then table.insert(pages, VerticalGroup:new{ align = "left" }) end
     -- com mais de uma página o rodapé ganha a linha "‹ 1 / 2 ›": refaz com essa altura a menos
-    if #pages > 1 and not _paging_reserved then
+    if #pages > 1 and not paging_reserved then
         return Popup.paginate(items, max_h - Size.item.height_default, width, true)
     end
     return pages
