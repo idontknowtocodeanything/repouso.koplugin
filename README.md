@@ -45,3 +45,7 @@ Cada um mostra as seções que você escolher. Pensado para o **Kindle Basic 3**
 Para atualizar depois: **Repouso › Atualização e ajuda › Atualizar plugin**. Calendários e configurações ficam fora da pasta do plugin e não são apagados.
 
 O guia completo, com todas as opções, está em [docs/manual.md](docs/manual.md). As mudanças de cada versão estão em [NOVIDADES.md](NOVIDADES.md).
+
+## Créditos
+
+Ícones: [Solar Icons](https://icon-sets.iconify.design/solar/), de 480 Design, sob a licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Os SVGs em `icons/` foram ajustados (cor preta e traço mais grosso para o e-ink).

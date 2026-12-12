@@ -131,7 +131,7 @@ O que o leitor de `.ics` entende:
 
 Com o clima ligado, o relógio vai para a esquerda e o clima para a direita, separados por um filete. O painel mostra, no alto, o ícone e a temperatura atual com a **máxima** e a **mínima** de hoje à direita; embaixo, a condição em negrito, a chuva (**"chuva às 15h (70%)"** quando há chuva provável nas próximas 12 h; senão a chance e os milímetros do dia) e umidade, sensação térmica; e, sob um filete, colunas com os próximos dias (dia, ícone, máxima/mínima e chuva). As colunas que não couberem são omitidas.
 
-**Previsão completa**: toque no painel do clima (ou **Repouso › Ver previsão do tempo**, ou **Clima › Ver previsão do tempo**). Abre uma janela com:
+**Previsão completa**: toque no painel do clima (ou **Repouso › Ver agora › Ver previsão do tempo**, ou **Clima › Ver previsão do tempo**). Abre uma janela com:
 - o tempo agora: ícone grande, temperatura atual, condição, mínima, máxima, chance e milímetros de chuva do dia, a hora da próxima chuva provável, sensação térmica, umidade e vento;
 - os próximos 7 dias, um por linha: dia, ícone, condição, chance de chuva (com o ícone de gota), **máxima** e mínima;
 - as **próximas horas**: de 2 em 2 horas nas próximas 12, com ícone, temperatura e chance de chuva;
@@ -254,7 +254,7 @@ Tarefas com data de início no futuro só aparecem quando a data chega, como no 
 
 ## Leitura da semana e modo foco
 
-**Leitura da semana**: toque nas estatísticas no alto da tela ("18 de 30 min hoje · 6 dias seguidos") ou use **Repouso › Leitura da semana**. A janela mostra os minutos lidos em cada um dos últimos 7 dias, com barras (um risco vertical marca a meta do dia), o total, a média por dia, em quantos dias a meta foi cumprida e os **livros terminados no mês** (os marcados como terminados no KOReader). Usa o banco do plugin Estatísticas do KOReader.
+**Leitura da semana**: toque nas estatísticas no alto da tela ("18 de 30 min hoje · 6 dias seguidos") ou use **Repouso › Ver agora › Leitura da semana**. A janela mostra os minutos lidos em cada um dos últimos 7 dias, com barras (um risco vertical marca a meta do dia), o total, a média por dia, em quantos dias a meta foi cumprida e os **livros terminados no mês** (os marcados como terminados no KOReader). Usa o banco do plugin Estatísticas do KOReader.
 
 **Modo foco de leitura** (**Livros e leitura › Modo foco de leitura**): no horário escolhido (por exemplo, das 20 h às 23 h), a tela mostra só o relógio, o clima e os livros, sem agenda e sem tarefas, e o alto da tela diz "Hora de ler". Início e fim na mesma hora não têm efeito (o menu avisa).
 
@@ -285,7 +285,7 @@ No escuro, os três níveis de cinza são espelhados (mesmo contraste sobre fund
 
 A primeira linha do diagnóstico é um resumo: "Resumo: tudo certo" ou o que precisa de atenção (outro plugin por cima, bloqueio lento, dados velhos, modo seguro, tela de emergência, pouca memória).
 
-Se a tela de descanso não aparecer em alguma situação (por exemplo, com o livro aberto), use **Repouso › Atualização e ajuda › Diagnóstico da tela de descanso** logo depois de acordar o aparelho. Ele mostra:
+Se a tela de descanso não aparecer em alguma situação (por exemplo, com o livro aberto), use **Repouso › Atualização e ajuda › Testes e diagnóstico › Diagnóstico da tela de descanso** logo depois de acordar o aparelho. Ele mostra:
 - se outro plugin está interceptando a tela de descanso;
 - onde foi a última suspensão (livro aberto ou biblioteca) e o resultado;
 - quanto tempo a tela levou para aparecer, por etapa (dados, montagem, desenho, tela): se o bloqueio parecer lento, é aqui que se vê onde está a demora;
@@ -293,7 +293,7 @@ Se a tela de descanso não aparecer em alguma situação (por exemplo, com o liv
 
 **Bloqueio seguro.** Antes de mostrar a tela de descanso, o plugin a desenha fora da tela para pegar qualquer erro, e é essa mesma imagem que vai para a tela (não desenha duas vezes); se algo falhar, mostra uma versão simples (sem capas e ícones); se ela também falhar, uma tela de emergência só com a data, a hora do bloqueio e a bateria; e, em último caso, a proteção padrão do KOReader. Cada etapa do bloqueio é anotada; se o aparelho reiniciar no meio, o próximo bloqueio liga sozinho o **Modo seguro da tela de descanso** (sem ícones e sem capas) e o diagnóstico mostra em que etapa parou. Desligue o modo seguro no menu quando quiser testar de novo. Os ícones do clima também podem ser desligados em **Clima › Ícones do clima**.
 
-**Proteção contra erros.** Os toques, os botões das janelas, as janelas de texto (cidade, coordenadas, URL), os itens do menu, as ações rápidas do SimpleUI, os gestos e o relógio do painel rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico. Ao abrir, o plugin anota a versão no `crash.log` ("Repouso: versão 4.0.2").
+**Proteção contra erros.** Os toques, os botões das janelas, as janelas de texto (cidade, coordenadas, URL), os itens do menu, as ações rápidas do SimpleUI, os gestos e o relógio do painel rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico. Ao abrir, o plugin anota a versão no `crash.log` ("Repouso: versão 4.1.0").
 
 **Estabilidade.** Downloads têm limite de 30 s no total (um servidor lento não prende a tela); os caches de calendário e clima são gravados por arquivo temporário (nunca ficam cortados se o aparelho dormir no meio); as capas nunca são liberadas enquanto podem estar na tela; tarefas em segundo plano e ações depois de desbloquear rodam protegidas; e as repetições dos calendários são calculadas depois de acordar, não na hora de bloquear.
 
@@ -320,7 +320,7 @@ O plugin se mantém por cima de outros plugins que também interceptam a tela de
 - **Capa**: o livro em leitura em tamanho grande, com título, autor, progresso, tempo restante, a data e "bloqueado às". Sem livro em leitura, usa a primeira sugestão; sem nenhum livro, vira a Mínima.
 - **Mínima**: o dia da semana grande, a data, "bloqueado às", o próximo compromisso de hoje (ou "Amanhã: …" à noite) e a bateria. É a mais rápida de montar.
 
-**Medir o desempenho.** **Atualização e ajuda › Medir o desempenho (10 vezes)** monta a tela de descanso 10 vezes com os seus dados e mostra a média, o melhor e o pior caso, a primeira montagem e a memória livre antes e depois. Acima de 2 segundos, sugere o que desligar.
+**Medir o desempenho.** **Atualização e ajuda › Testes e diagnóstico › Medir o desempenho (10 vezes)** monta a tela de descanso 10 vezes com os seus dados e mostra a média, o melhor e o pior caso, a primeira montagem e a memória livre antes e depois. Acima de 2 segundos, sugere o que desligar.
 
 ### Painel
 **Repouso › Abrir o painel**, um gesto ou um atalho do SimpleUI (veja abaixo).
@@ -352,12 +352,12 @@ O plugin se mantém por cima de outros plugins que também interceptam a tela de
 - **Modo viagem** (no topo do menu): sem clima e sem downloads automáticos de calendários, tarefas e atualizações. A tela mostra o que já está guardado; um toque longo no painel ainda atualiza tudo.
 - **Calendário de cada evento: nome ou símbolo** (**Agenda e tarefas**): com símbolos (● ◆ ▲ …), cada evento ocupa menos espaço e a legenda aparece ao lado de AGENDA.
 - **Tempo do bloqueio no canto** (**Painel**): mostra quanto a última tela de bloqueio levou para aparecer. Acima de 2 segundos, "bloqueio lento" aparece mesmo desligado; toque para ver o diagnóstico.
-- **Exportar e importar configurações** (**Atualização e ajuda**): grava e lê `koreader/repouso/repouso-config.lua`. O arquivo pode ter os endereços secretos dos calendários e a chave do clima (não compartilhe); senhas não vão para ele. Importar aceita só as opções conhecidas, com o tipo certo, e não executa nada do arquivo.
+- **Exportar e importar configurações** (**Atualização e ajuda › Cópia das configurações**): grava e lê `koreader/repouso/repouso-config.lua`. O arquivo pode ter os endereços secretos dos calendários e a chave do clima (não compartilhe); senhas não vão para ele. Importar aceita só as opções conhecidas, com o tipo certo, e não executa nada do arquivo.
 - **Faixa da semana** (**Agenda e tarefas**): os sete dias sob a data, com um ponto nos dias com evento. Toque nela, no relógio ou na data para ver o **mês inteiro**; toque num dia marcado para ver os eventos dele (‹ Anterior / Próximo › até 12 meses).
 - **Lembrete de tarefas** (**Agenda e tarefas**): tarefas do Mindwtr com hora também ganham o aviso "Em 10 min · Tarefa: …".
 - **Esconder eventos por palavra** (**Agenda e tarefas**): uma palavra por linha; eventos com ela no título somem da tela e das janelas (maiúsculas e acentos não importam).
-- **Reiniciar sozinho depois de atualizar** (**Atualização e ajuda › Atualização**): depois de instalar, pergunta se reinicia agora; se o painel estiver aberto e ninguém mexer, reinicia em 1 minuto. "Depois" cancela.
-- **Testar a velocidade do bloqueio** (**Atualização e ajuda**): monta a tela de descanso fora da tela e mostra o tempo de cada etapa.
+- **Reiniciar sozinho depois de atualizar** (**Atualização e ajuda › Atualizar plugin**): depois de instalar, pergunta se reinicia agora; se o painel estiver aberto e ninguém mexer, reinicia em 1 minuto. "Depois" cancela.
+- **Testar a velocidade do bloqueio** (**Atualização e ajuda › Testes e diagnóstico**): monta a tela de descanso fora da tela e mostra o tempo de cada etapa.
 - **Pouca memória**: com pouca memória livre (3% da RAM, entre 12 e 40 MB), as capas guardadas são descartadas. Se a memória continuar baixa, as telas ficam sem capas até ela voltar (com 10 MB de folga), em vez de decodificar tudo de novo a cada vez.
 - **Seções por uso** (**Tela e aparência › Seções e widgets**): **O que aparece no painel** e **O que aparece na tela de descanso** escolhem as seções de cada um (clima, agenda, faixa da semana, tarefas do dia, livros, estatísticas, meta da semana, trecho do dia). De início, a faixa da semana fica só no painel e a meta da semana só na tela de descanso. Por exemplo: o painel com agenda e tarefas, a tela de descanso só com o livro e o clima. Uma seção desligada no menu dela fica cinza nas duas listas (Tarefas do dia precisa também de **Resumo de hoje sob a data**; Meta da semana, da meta diária).
 - **Tela de descanso** (**Tela e aparência › Tela de descanso**): ordem própria das seções (igual à do painel, agenda em cima ou livros em cima) e **À noite, só livro e leitura**: no horário escolhido (de 21 h às 6 h, por padrão), esconde clima, agenda, faixa, contagem e tarefas.
@@ -375,7 +375,7 @@ O plugin foi feito para **conviver** com o SimpleUI, sem disputar as mesmas tela
 - **Não altera** o FileManager, a home, a barra de navegação inferior nem a barra superior do SimpleUI. A tela de descanso é uma tela cheia própria, por cima de tudo, e ao fechar o SimpleUI volta como estava.
 - **Visual alinhado**: fundo branco, Noto Sans (as fontes do KOReader), rótulos de seção em maiúsculas pequenas e cinza, separadores finos, capas com borda fina, bastante espaço em branco. Tudo em tons pensados para e-ink, e funciona com o modo noturno do KOReader.
 - **Capas**: vêm do mesmo cache do Navegador de capas usado pelo SimpleUI. Nada é indexado em dobro.
-- **Ações rápidas do SimpleUI**: o Repouso registra quatro ações na lista de ações rápidas do SimpleUI (pela API pública dele, `QA.register`): **Repouso** (abre o painel), **Agenda**, **Clima** e **Tarefas**. Para usar: SimpleUI › Ações rápidas (ou a barra inferior / um módulo da home) › adicionar → escolha "Repouso". O ícone e o nome podem ser trocados no próprio SimpleUI. Se não aparecerem, veja **Repouso › Atualização e ajuda › Diagnóstico da tela de descanso** ("Ações rápidas do SimpleUI: 4 registradas").
+- **Ações rápidas do SimpleUI**: o Repouso registra quatro ações na lista de ações rápidas do SimpleUI (pela API pública dele, `QA.register`): **Repouso** (abre o painel), **Agenda**, **Clima** e **Tarefas**. Para usar: SimpleUI › Ações rápidas (ou a barra inferior / um módulo da home) › adicionar → escolha "Repouso". O ícone e o nome podem ser trocados no próprio SimpleUI. Se não aparecerem, veja **Repouso › Atualização e ajuda › Testes e diagnóstico › Diagnóstico da tela de descanso** ("Ações rápidas do SimpleUI: 4 registradas").
 - **Ações do Dispatcher**: `Repouso: painel`, `Repouso: atualizar calendários e clima`, `Repouso: agenda (14 dias)` e `Repouso: previsão do tempo`. Ficam em **Configurações › Gestos** e em qualquer atalho ou botão que aceite ações do KOReader, inclusive no SimpleUI, se a sua versão permitir atalhos com ações do sistema.
 - **API para outros plugins e patches** (`PluginShare.repouso`):
 

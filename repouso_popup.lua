@@ -72,8 +72,16 @@ function Popup.contentHeight()
     return math.floor(sh * 0.86) - title_h - footer_h - 2 * Popup.padding()
 end
 
-function Popup.titleFace() return Font:getFace("NotoSans-Bold.ttf", math.floor(short() / Screen:scaleBySize(1) * 0.036 + 0.5)) end
-function Popup.subFace() return Font:getFace("cfont", math.floor(short() / Screen:scaleBySize(1) * 0.026 + 0.5)) end
+local function fontNames()
+    local ok, V = pcall(require, "repouso_view")
+    if ok and V and V.resolveFonts then
+        local ok2, r, b = pcall(V.resolveFonts)
+        if ok2 and r and b then return r, b end
+    end
+    return "NotoSans-Regular.ttf", "NotoSans-Bold.ttf"
+end
+function Popup.titleFace() return Font:getFace(select(2, fontNames()), math.floor(short() / Screen:scaleBySize(1) * 0.036 + 0.5)) end
+function Popup.subFace() return Font:getFace((fontNames()), math.floor(short() / Screen:scaleBySize(1) * 0.026 + 0.5)) end
 
 function Popup:init()
     self.colors = self.colors or {
@@ -148,7 +156,7 @@ function Popup:build()
 
     local vg = VerticalGroup:new{ align = "left",
         title_bar,
-        LineWidget:new{ dimen = Geom:new{ w = inner_w, h = Size.line.thin }, background = c.line },
+        LineWidget:new{ dimen = Geom:new{ w = inner_w, h = Size.line.thin }, background = c.bg },
         body,
     }
 
@@ -172,7 +180,7 @@ function Popup:build()
     if #rows > 0 then
         local ok, ButtonTable = pcall(require, "ui/widget/buttontable")
         if ok then
-            table.insert(vg, LineWidget:new{ dimen = Geom:new{ w = inner_w, h = Size.line.thin }, background = c.line })
+            table.insert(vg, LineWidget:new{ dimen = Geom:new{ w = inner_w, h = Size.line.thin }, background = c.bg })
             if c.dark then
                 -- o Button do KOReader tem fundo branco e texto preto fixos:
                 -- no tema escuro, fundo do tema (via `background`) e texto claro
@@ -187,6 +195,7 @@ function Popup:build()
                 show_parent = self,
             }
             if c.dark then Popup.darkenButtons(bt, c) end
+            Popup.hideRules(bt, c)
             table.insert(vg, bt)
         end
     end
@@ -204,6 +213,21 @@ function Popup:build()
 end
 
 --- Pinta o texto dos botões de uma ButtonTable com as cores do tema escuro.
+--- Sem filetes, como no SimpleUI: as linhas entre os botões do ButtonTable
+--- do KOReader ficam da cor do fundo (o espaço que ocupam continua igual).
+function Popup.hideRules(widget, c, depth)
+    depth = depth or 0
+    if type(widget) ~= "table" or depth > 12 then return end
+    local ok, LineWidget = pcall(require, "ui/widget/linewidget")
+    if ok and getmetatable(widget) == LineWidget then
+        widget.background = c.bg
+        return
+    end
+    if widget.label_widget then return end
+    for _, child in ipairs(widget) do Popup.hideRules(child, c, depth + 1) end
+    if widget.container and widget.container ~= widget[1] then Popup.hideRules(widget.container, c, depth + 1) end
+end
+
 function Popup.darkenButtons(widget, c, depth)
     depth = depth or 0
     if type(widget) ~= "table" or depth > 12 then return end

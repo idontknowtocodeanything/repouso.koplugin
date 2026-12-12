@@ -44,8 +44,13 @@ local function fsize(ratio)
     local short = math.min(Screen:getWidth(), Screen:getHeight())
     return math.max(8, math.floor(short / Screen:scaleBySize(1) * ratio + 0.5))
 end
-local function regular(r) return Font:getFace("cfont", fsize(r)) end
-local function bold(r) return Font:getFace("NotoSans-Bold.ttf", fsize(r)) end
+local function fontNames()
+    local ok, r, b = pcall(function() return DashboardView.resolveFonts() end)
+    if ok and r and b then return r, b end
+    return "NotoSans-Regular.ttf", "NotoSans-Bold.ttf"
+end
+local function regular(r) return Font:getFace((fontNames()), fsize(r)) end
+local function bold(r) return Font:getFace(select(2, fontNames()), fsize(r)) end
 
 local function startOfDay(t)
     local d = os.date("*t", t)
@@ -66,14 +71,14 @@ end
 local function hline(w, c)
     return CenterContainer:new{
         dimen = Geom:new{ w = w, h = Size.span.vertical_large * 2 },
-        LineWidget:new{ dimen = Geom:new{ w = w, h = Size.line.thin }, background = c.line },
+        LineWidget:new{ dimen = Geom:new{ w = w, h = Size.line.thin }, background = c.bg },
     }
 end
 
 local function sectionLabel(t, w, c)
-    local f = bold(0.024)
-    return LeftContainer:new{ dimen = Geom:new{ w = w, h = math.floor(f.size * 1.8) },
-        text(t, f, c.muted, w) }
+    local f = bold(0.021)
+    return LeftContainer:new{ dimen = Geom:new{ w = w, h = math.floor(f.size * 2.1) },
+        DashboardView.trackedText(t, f, c.text, w) }
 end
 
 -- Linha tocável dentro do popup
@@ -264,7 +269,7 @@ function Panels.weatherContent(plugin, w, c, data, now)
                 text(deg(d.tmax), bold(0.028), c.text), text(" / " .. deg(d.tmin), row_face, c.muted) }
             local ic = DashboardView.icon(Weather.icon(d.code), icon_s) or HorizontalSpan:new{ width = icon_s }
             if n > 1 then
-                table.insert(g, LineWidget:new{ dimen = Geom:new{ w = w, h = Size.line.thin }, background = c.line })
+                table.insert(g, LineWidget:new{ dimen = Geom:new{ w = w, h = Size.line.thin }, background = c.bg })
             end
             table.insert(g, HorizontalGroup:new{ align = "center",
                 LeftContainer:new{ dimen = Geom:new{ w = day_w, h = row_h },

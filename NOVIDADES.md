@@ -1,5 +1,12 @@
 # Novidades do Repouso
 
+## 4.1.0
+- **Visual no estilo do SimpleUI**: rótulos das seções em maiúsculas espaçadas ("PRÓXIMAS LEITURAS"), todo o texto em preto, menos linhas divisórias e mais respiro entre as seções. A fonte segue a da interface do KOReader (com a variante em negrito dela), então o painel combina com a tela inicial do SimpleUI.
+- **Barra de abas embaixo do painel**: ícone e nome de cada página (Hoje, Semana, Tarefas); a página atual fica em negrito com um traço em cima. Deslizar para os lados continua trocando de página.
+- **Ícones novos**, do pacote Solar (480 Design, licença CC BY 4.0): clima, abas e ações rápidas.
+- **Menu mais curto**: as janelas ficaram em **Ver agora** (agenda, tarefas, previsão e leitura da semana), e o menu principal cabe numa página só. Em **Atualização e ajuda**, as medições e o modo seguro foram para **Testes e diagnóstico**, e exportar/importar para **Cópia das configurações**.
+- Semana: os dias livres aparecem com a primeira letra maiúscula ("Dom, 13 dez · livre").
+
 ## 4.0.2
 - **Sem espaço vazio**: com a agenda escondida no painel, as tarefas do Mindwtr ocupam o meio da tela. A página Semana mostra também os dias livres (numa linha discreta) e, se sobrar espaço, os eventos da semana seguinte. A página Tarefas ganhou "Próximos prazos", "Aguardando" e o andamento dos projetos.
 - **Contagem regressiva removida** (painel, tela de descanso, menu e resumo da manhã). As contagens salvas são apagadas das configurações.

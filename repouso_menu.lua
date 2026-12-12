@@ -30,43 +30,40 @@ function Dashboard:addToMainMenu(menu_items)
                 end,
             },
             {
-                text = "Configuração guiada…",
-                help_text = "Cidade, calendários, tarefas do Mindwtr e fonte do clima, um passo de cada vez.",
-                callback = function(tm)
-                    if tm then tm:closeMenu() end
-                    self:startWizard()
-                end,
-                separator = true,
-            },
-            {
-                text = "Ver agenda (14 dias)",
-                callback = function(tm)
-                    if tm then tm:closeMenu() end
-                    self:showAgendaPopup()
-                end,
-            },
-            {
-                text = "Ver tarefas",
-                enabled_func = function() return self:mindwtrConfigured() end,
-                callback = function(tm)
-                    if tm then tm:closeMenu() end
-                    require("repouso_panels").showTasks(self)
-                end,
-            },
-            {
-                text = "Ver previsão do tempo",
-                callback = function(tm)
-                    if tm then tm:closeMenu() end
-                    self:showWeatherPopup()
-                end,
-            },
-            {
-                text = "Leitura da semana",
-                help_text = "Minutos lidos em cada um dos últimos 7 dias, total e média (plugin Estatísticas do KOReader). Também abre ao tocar nas estatísticas, no alto da tela.",
-                callback = function(tm)
-                    if tm then tm:closeMenu() end
-                    require("repouso_panels").showReadingWeek(self)
-                end,
+                text = "Ver agora",
+                help_text = "Agenda, tarefas, previsão do tempo e leitura da semana, cada uma na sua janela.",
+                sub_item_table = {
+                    {
+                        text = "Ver agenda (14 dias)",
+                        callback = function(tm)
+                            if tm then tm:closeMenu() end
+                            self:showAgendaPopup()
+                        end,
+                    },
+                    {
+                        text = "Ver tarefas",
+                        enabled_func = function() return self:mindwtrConfigured() end,
+                        callback = function(tm)
+                            if tm then tm:closeMenu() end
+                            require("repouso_panels").showTasks(self)
+                        end,
+                    },
+                    {
+                        text = "Ver previsão do tempo",
+                        callback = function(tm)
+                            if tm then tm:closeMenu() end
+                            self:showWeatherPopup()
+                        end,
+                    },
+                    {
+                        text = "Leitura da semana",
+                        help_text = "Minutos lidos em cada um dos últimos 7 dias, total e média (plugin Estatísticas do KOReader). Também abre ao tocar nas estatísticas, no alto da tela.",
+                        callback = function(tm)
+                            if tm then tm:closeMenu() end
+                            require("repouso_panels").showReadingWeek(self)
+                        end,
+                    },
+                },
             },
             withText(self:toggle("travel_mode"), "Modo viagem", {
                 help_text = "Sem clima e sem downloads automáticos (calendários, tarefas, atualização do plugin): a tela mostra relógio, agenda e livros com o que já está guardado, e a bateria dura mais longe do Wi-Fi. Um toque longo no painel ainda atualiza tudo.",
@@ -750,6 +747,15 @@ function Dashboard:addToMainMenu(menu_items)
                         },
                     },
                 },
+                separator = true,
+            },
+            {
+                text = "Configuração guiada…",
+                help_text = "Cidade, calendários, tarefas do Mindwtr e fonte do clima, um passo de cada vez.",
+                callback = function(tm)
+                    if tm then tm:closeMenu() end
+                    self:startWizard()
+                end,
             },
             {
                 text = "Atualização e ajuda",
@@ -788,10 +794,11 @@ function Dashboard:addToMainMenu(menu_items)
                         },
                     },
                     {
-                    text = "Novidades desta versão",
-                    keep_menu_open = true,
-                    callback = function() self:showNews() end,
-                },
+                        text = "Novidades desta versão",
+                        keep_menu_open = true,
+                        callback = function() self:showNews() end,
+                        separator = true,
+                    },
                     {
                         text = "Pré-visualizar tela de descanso",
                         callback = function(touchmenu)
@@ -807,42 +814,10 @@ function Dashboard:addToMainMenu(menu_items)
                         end,
                     },
                     {
-                        text = "Testar a velocidade do bloqueio",
-                        keep_menu_open = true,
-                        help_text = "Monta a tela de descanso fora da tela e mostra quanto tempo cada etapa levou, sem bloquear o aparelho.",
-                        callback = function() self:lockTestInteractive() end,
-                    },
-                    {
-                        text = "Medir o desempenho (10 vezes)",
-                        keep_menu_open = true,
-                        help_text = "Monta a tela de descanso 10 vezes com os seus dados reais e mostra a média, o melhor e o pior caso e a memória livre. Leva alguns segundos; nada muda na tela.",
-                        callback = function() self:lockBenchmarkInteractive() end,
-                    },
-                    {
-                        text = "Exportar configurações",
-                        keep_menu_open = true,
-                        help_text = "Salva as configurações em repouso/repouso-config.lua, para reinstalar ou trocar de Kindle. Senhas não vão para o arquivo.",
-                        callback = function() self:exportInteractive() end,
-                    },
-                    {
-                        text = "Importar configurações",
-                        keep_menu_open = true,
-                        help_text = "Lê repouso/repouso-config.lua (gerado por Exportar) e troca as configurações atuais pelas do arquivo.",
-                        callback = function() self:importInteractive() end,
-                    },
-                    {
                         text = "Testar configuração",
                         keep_menu_open = true,
                         help_text = "Liga o Wi-Fi e consulta cada calendário, o Mindwtr e o clima, dizendo o que funciona (✓) e o que precisa de ajuste (✗). Não muda os dados da tela.",
                         callback = function() self:testSetupInteractive() end,
-                    },
-                    {
-                        text = "Diagnóstico da tela de descanso",
-                        keep_menu_open = true,
-                        callback = function()
-                            Dashboard.patchScreensaver()
-                            UIManager:show(InfoMessage:new{ text = self:diagnosticText() })
-                        end,
                     },
                     {
                         text = "Registro do Repouso",
@@ -857,16 +832,60 @@ function Dashboard:addToMainMenu(menu_items)
                         callback = function() self:saveReport() end,
                     },
                     {
-                        text_func = function()
-                            local s = self:getSetting("safe_screensaver")
-                            return s and ("Modo seguro da tela de descanso (parou em: " .. tostring(s) .. ")")
-                                or "Modo seguro da tela de descanso"
-                        end,
-                        checked_func = function() return self:getSetting("safe_screensaver") and true or false end,
-                        help_text = "Mostra a tela de descanso sem ícones e sem capas. Liga sozinho se o aparelho reiniciar durante o bloqueio.",
-                        callback = function()
-                            self:setSetting("safe_screensaver", (not self:getSetting("safe_screensaver")) and "manual" or nil)
-                        end,
+                        text = "Testes e diagnóstico",
+                        help_text = "Para quando a tela de descanso demora ou não aparece: diagnóstico, medições e modo seguro.",
+                        sub_item_table = {
+                        {
+                            text = "Diagnóstico da tela de descanso",
+                            keep_menu_open = true,
+                            callback = function()
+                                Dashboard.patchScreensaver()
+                                UIManager:show(InfoMessage:new{ text = self:diagnosticText() })
+                            end,
+                        },
+                        {
+                            text = "Testar a velocidade do bloqueio",
+                            keep_menu_open = true,
+                            help_text = "Monta a tela de descanso fora da tela e mostra quanto tempo cada etapa levou, sem bloquear o aparelho.",
+                            callback = function() self:lockTestInteractive() end,
+                        },
+                        {
+                            text = "Medir o desempenho (10 vezes)",
+                            keep_menu_open = true,
+                            help_text = "Monta a tela de descanso 10 vezes com os seus dados reais e mostra a média, o melhor e o pior caso e a memória livre. Leva alguns segundos; nada muda na tela.",
+                            callback = function() self:lockBenchmarkInteractive() end,
+                        },
+                        {
+                            text_func = function()
+                                local s = self:getSetting("safe_screensaver")
+                                return s and ("Modo seguro da tela de descanso (parou em: " .. tostring(s) .. ")")
+                                    or "Modo seguro da tela de descanso"
+                            end,
+                            checked_func = function() return self:getSetting("safe_screensaver") and true or false end,
+                            help_text = "Mostra a tela de descanso sem ícones e sem capas. Liga sozinho se o aparelho reiniciar durante o bloqueio.",
+                            callback = function()
+                                self:setSetting("safe_screensaver", (not self:getSetting("safe_screensaver")) and "manual" or nil)
+                            end,
+                        },
+                        },
+                    },
+                    {
+                        text = "Cópia das configurações",
+                        help_text = "Exportar e importar as configurações (repouso/repouso-config.lua), para reinstalar ou trocar de Kindle.",
+                        sub_item_table = {
+                        {
+                            text = "Exportar configurações",
+                            keep_menu_open = true,
+                            help_text = "Salva as configurações em repouso/repouso-config.lua, para reinstalar ou trocar de Kindle. Senhas não vão para o arquivo.",
+                            callback = function() self:exportInteractive() end,
+                        },
+                        {
+                            text = "Importar configurações",
+                            keep_menu_open = true,
+                            help_text = "Lê repouso/repouso-config.lua (gerado por Exportar) e troca as configurações atuais pelas do arquivo.",
+                            callback = function() self:importInteractive() end,
+                        },
+                        },
                     },
                 },
             },

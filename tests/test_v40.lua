@@ -171,6 +171,7 @@ local fp = W.graphPoints({ hourly = flat }, now, 24)
 T.eq(fp[1].t, 0.5, "temperatura constante: no meio")
 
 T.suite("painel com páginas")
+local function navOn(v) local m = v.repouso_marks and v.repouso_marks.pages; return m and m.mark_text end
 T.ok(not table.concat(V.PAGES, ","):find("reading", 1, true), "página Leitura fora do painel por enquanto")
 for _, page in ipairs({ "week", "tasks", "reading" }) do
     local v = V.build(ctx({ mode = "standby", page = page, pages = V.ALL_PAGES,
@@ -181,17 +182,17 @@ for _, page in ipairs({ "week", "tasks", "reading" }) do
             return d end)() } }))
     local tx = textsOf(v)
     T.ok(fits(v), page .. ": cabe na tela")
-    T.ok(tx:find("● " .. V.PAGE_TITLES[page], 1, true), page .. ": ponto da página atual")
+    T.ok(navOn(v) == page and tx:find(V.PAGE_TITLES[page], 1, true), page .. ": aba da página atual")
     if page == "week" then T.ok(tx:find("Dentista", 1, true), "semana: evento de sexta") end
     if page == "tasks" then T.ok(tx:find("Revisar texto", 1, true) and tx:find("PRÓXIMAS AÇÕES", 1, true), "tarefas: foco e próximas") end
     if page == "reading" then T.ok(tx:find("ÚLTIMOS 7 DIAS", 1, true) and tx:find("A Estação", 1, true), "leitura: livro e semana") end
     local page_hits = 0
     for _, h in ipairs(v.repouso_hits or {}) do if h.action and h.action.page then page_hits = page_hits + 1 end end
-    T.eq(page_hits, 4, page .. ": quatro pontos tocáveis")
+    T.eq(page_hits, 4, page .. ": quatro abas tocáveis")
 end
 local today = V.build(ctx({ mode = "standby", pages = V.PAGES }))
-T.ok(textsOf(today):find("● Hoje", 1, true) and fits(today), "hoje: com os pontos embaixo e cabe")
-T.ok(not textsOf(V.build(ctx({ mode = "standby" }))):find("● Hoje", 1, true), "páginas desligadas: sem pontos")
+T.ok(navOn(today) == "today" and textsOf(today):find("Hoje", 1, true) and fits(today), "hoje: com as abas embaixo e cabe")
+T.ok(navOn(V.build(ctx({ mode = "standby" }))) == nil, "páginas desligadas: sem abas")
 local notasks = V.build(ctx({ mode = "standby", page = "tasks", pages = V.PAGES }))
 T.ok(textsOf(notasks):find("Configure o Mindwtr", 1, true), "tarefas sem Mindwtr: explica")
 -- a tela: deslizar troca de página
@@ -233,7 +234,7 @@ T.eq(table.concat(missing, " | "), "", "nenhum texto sem tradução")
 for _, p in ipairs(V.PAGES) do T.ok(I18n.DICT.en[V.PAGE_TITLES[p]], "página " .. p .. " traduzida") end
 I18n.setLanguage("en")
 local en = textsOf(V.build(ctx({ mode = "standby", pages = V.PAGES })))
-T.ok(en:find("UP NEXT", 1, true) and en:find("● Today", 1, true) and en:find("Wednesday, March 10", 1, true), "painel em inglês")
+T.ok(en:find("UP NEXT", 1, true) and en:find("Today", 1, true) and en:find("Wednesday, March 10", 1, true), "painel em inglês")
 T.ok(textsOf(V.build(ctx({ template = "minimal" }))):find("locked at 21:47", 1, true), "tela de descanso em inglês")
 I18n.setLanguage("es")
 local es = textsOf(V.build(ctx({ mode = "standby", pages = V.PAGES })))

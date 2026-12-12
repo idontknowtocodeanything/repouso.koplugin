@@ -90,7 +90,7 @@ local function applyPalette(dark)
     else
         COLOR_BG = Blitbuffer.COLOR_WHITE
         COLOR_TEXT = Blitbuffer.COLOR_BLACK
-        COLOR_MUTED = gray(0x22, Blitbuffer.COLOR_DARK_GRAY)
+        COLOR_MUTED = Blitbuffer.COLOR_BLACK -- SimpleUI: texto secundário também em preto
         COLOR_SUBTLE = gray(0x30, Blitbuffer.COLOR_DARK_GRAY)
         COLOR_LINE = gray(0x99, Blitbuffer.COLOR_DARK_GRAY)
         COLOR_CARD = Blitbuffer.COLOR_WHITE
@@ -126,8 +126,24 @@ function DashboardView.icon(name, size)
 end
 
 -- Faces padrão do KOReader (as mesmas usadas pelo SimpleUI e pelos menus)
-local FACE_REGULAR = "cfont"          -- NotoSans-Regular
+-- Fontes: a da interface do KOReader, quando ela tem negrito de verdade (o
+-- regular e o negrito ficam da mesma família, como no SimpleUI); senão,
+-- NotoSans nos dois. Resolvidas a cada montagem (a fonte pode mudar no menu).
+local FACE_REGULAR = "NotoSans-Regular.ttf"
 local FACE_BOLD = "NotoSans-Bold.ttf"
+function DashboardView.resolveFonts()
+    local reg, bold
+    pcall(function()
+        reg = Font.fontmap and Font.fontmap.cfont
+        bold = reg and Font.bold_font_variant and Font.bold_font_variant[reg]
+    end)
+    if type(reg) == "string" and type(bold) == "string" then
+        FACE_REGULAR, FACE_BOLD = reg, bold
+    else
+        FACE_REGULAR, FACE_BOLD = "NotoSans-Regular.ttf", "NotoSans-Bold.ttf"
+    end
+    return FACE_REGULAR, FACE_BOLD
+end
 
 local function face(name, size)
     return Font:getFace(name, size)
@@ -240,15 +256,49 @@ function DashboardView.dayLabel(t, now)
     return string.format("%s, %d %s", WEEKDAYS_SHORT[d.wday], d.day, MONTHS_SHORT[d.month])
 end
 
+-- Rótulos como no SimpleUI: só a primeira letra maiúscula ("Próximas leituras"),
+-- em negrito e na cor do texto. Os textos guardados continuam em maiúsculas.
+local LOWER_ACC = { ["Á"] = "á", ["À"] = "à", ["Â"] = "â", ["Ã"] = "ã", ["É"] = "é", ["Ê"] = "ê", ["Í"] = "í",
+    ["Ó"] = "ó", ["Ô"] = "ô", ["Õ"] = "õ", ["Ú"] = "ú", ["Ç"] = "ç", ["Ñ"] = "ñ", ["Ü"] = "ü" }
+local UPPER_ACC = {}
+for up, low in pairs(LOWER_ACC) do UPPER_ACC[low] = up end
+function DashboardView.sentence(s)
+    s = tostring(s or "")
+    if s:find("%l") then return s end -- já tem minúsculas: fica como está
+    s = s:lower():gsub("\195[\128-\159]", function(c) return LOWER_ACC[c] or c end)
+    local first, rest = s:match("^([%z\1-\127\194-\244][\128-\191]*)(.*)$")
+    if not first then return s end
+    first = UPPER_ACC[first] or first:upper()
+    return first .. rest
+end
+
+--- Rótulo em maiúsculas espaçadas, como o estilo "caps" do SimpleUI
+--- ("LENDO AGORA"): uma letra por TextWidget com um respiro depois de cada
+--- uma (TextWidget não tem espaçamento entre letras). Sem caber, texto simples.
+function DashboardView.trackedText(text, f, color, max_width)
+    local up = DashboardView.upper(text)
+    local track = math.max(1, math.floor(f.size * 0.10))
+    local chars = {}
+    for ch in up:gmatch("[%z\1-\127\194-\244][\128-\191]*") do chars[#chars + 1] = ch end
+    if #chars > 0 and #chars <= 40 then
+        local group = HorizontalGroup:new{ align = "center" }
+        for i, ch in ipairs(chars) do
+            group[#group + 1] = TextWidget:new{ text = ch, face = f, fgcolor = color, padding = 0 }
+            if i < #chars then group[#group + 1] = HorizontalSpan:new{ width = track } end
+        end
+        if not max_width or group:getSize().w <= max_width then
+            group.text = up -- o texto inteiro, para busca e testes
+            return group
+        end
+        group:free()
+    end
+    return TextWidget:new{ text = up, face = f, fgcolor = color, max_width = max_width }
+end
+
 local function sectionLabel(text, width, right_text)
-    local f = face(FACE_BOLD, fsize(0.026, 9))
-    local h = math.floor(f.size * 1.6)
-    local left = TextWidget:new{
-        text = text, -- já em maiúsculas (string.upper não trata UTF-8)
-        face = f,
-        fgcolor = COLOR_MUTED,
-        max_width = width,
-    }
+    local f = face(FACE_BOLD, fsize(0.021, 8))
+    local h = math.floor(f.size * 2.0)
+    local left = DashboardView.trackedText(text, f, COLOR_TEXT, width)
     if not right_text or right_text == "" then
         return LeftContainer:new{ dimen = Geom:new{ w = width, h = h }, left }
     end
@@ -269,14 +319,9 @@ local function sectionLabel(text, width, right_text)
     }
 end
 
+-- Entre os blocos, só espaço (SimpleUI: módulos separados por respiro, sem filetes)
 local function separator(width)
-    return CenterContainer:new{
-        dimen = Geom:new{ w = width, h = Size.span.vertical_large * 2 },
-        LineWidget:new{
-            dimen = Geom:new{ w = width, h = Size.line.thin },
-            background = COLOR_LINE,
-        },
-    }
+    return VerticalSpan:new{ width = Size.span.vertical_large * 2 }
 end
 
 ---------------------------------------------------------------------------
@@ -1038,7 +1083,7 @@ function buildBooks(ctx, width, max_height)
         HorizontalSpan:new{ width = gap },
         CenterContainer:new{
             dimen = Geom:new{ w = Size.line.thin, h = h },
-            LineWidget:new{ dimen = Geom:new{ w = Size.line.thin, h = math.floor(h * 0.9) }, background = COLOR_LINE },
+            LineWidget:new{ dimen = Geom:new{ w = Size.line.thin, h = math.floor(h * 0.9) }, background = COLOR_BG },
         },
         HorizontalSpan:new{ width = gap },
         right_col,
@@ -1167,11 +1212,10 @@ local function buildWeatherPanel(ctx, width)
     local w = ctx.weather
 
     -- linha de cabeçalho: CLIMA · cidade · hora da última atualização
-    local head_face = face(FACE_BOLD, fsize(0.022, 8))
     local sub = {}
     if ctx.weather_city and ctx.weather_city ~= "" then table.insert(sub, ctx.weather_city) end
     if w then table.insert(sub, weatherUpdatedLabel(w.fetched_at, ctx.now)) end
-    local label = TextWidget:new{ text = T("CLIMA"), face = head_face, fgcolor = COLOR_MUTED }
+    local label = DashboardView.trackedText(T("CLIMA"), face(FACE_BOLD, fsize(0.020, 8)), COLOR_TEXT)
     local hrow = HorizontalGroup:new{ align = "center", label }
     if #sub > 0 then
         table.insert(hrow, TextWidget:new{
@@ -1292,7 +1336,7 @@ local function buildWeatherPanel(ctx, width)
     local n = math.min(#days, math.max(0, math.floor(width / min_col)))
     if n > 0 then
         table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
-        table.insert(group, LineWidget:new{ dimen = Geom:new{ w = width, h = Size.line.thin }, background = COLOR_LINE })
+        table.insert(group, LineWidget:new{ dimen = Geom:new{ w = width, h = Size.line.thin }, background = COLOR_BG })
         table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
         local col_w = math.floor(width / n)
         local cols = HorizontalGroup:new{ align = "top" }
@@ -1324,7 +1368,7 @@ local function buildHero(ctx, width)
         align = "center",
         LeftContainer:new{ dimen = Geom:new{ w = left_w, h = h }, clock },
         HorizontalSpan:new{ width = gap },
-        LineWidget:new{ dimen = Geom:new{ w = Size.line.thin, h = math.floor(h * 0.85) }, background = COLOR_LINE },
+        LineWidget:new{ dimen = Geom:new{ w = Size.line.thin, h = math.floor(h * 0.85) }, background = COLOR_BG },
         HorizontalSpan:new{ width = gap },
         LeftContainer:new{ dimen = Geom:new{ w = right_w, h = h }, panel },
     }
@@ -1390,6 +1434,7 @@ ctx = {
 ]]
 function DashboardView.build(ctx)
     applyPalette(ctx.dark)
+    pcall(DashboardView.resolveFonts)
     DashboardView.icons_enabled = ctx.show_icons ~= false
     local fs = tonumber(ctx.font_scale)
     DashboardView.font_scale = (fs and fs >= 0.8 and fs <= 1.3) and fs or 1
@@ -1474,7 +1519,7 @@ local function buildMinimalTemplate(ctx, width, height)
     local next_text = ctx.tomorrow_text or DashboardView.nextEventText(ctx.events, now)
     if next_text and next_text ~= "" then
         table.insert(group, VerticalSpan:new{ width = gap * 2 })
-        table.insert(group, LineWidget:new{ dimen = Geom:new{ w = math.floor(width * 0.3), h = Size.line.thin }, background = COLOR_LINE })
+        table.insert(group, LineWidget:new{ dimen = Geom:new{ w = math.floor(width * 0.3), h = Size.line.thin }, background = COLOR_BG })
         table.insert(group, VerticalSpan:new{ width = gap * 2 })
         table.insert(group, mark("next", hitbox(centerLine(next_text, face(FACE_REGULAR, fsize(0.034, 11)), COLOR_TEXT, width), { week = true }), next_text))
     end
@@ -1526,19 +1571,35 @@ end
 DashboardView.PAGES = { "today", "week", "tasks" }
 DashboardView.ALL_PAGES = { "today", "week", "tasks", "reading" }
 DashboardView.PAGE_TITLES = { today = "Hoje", week = "Semana", tasks = "Tarefas", reading = "Leitura" }
+-- Barra de abas embaixo, como a barra de navegação do SimpleUI: ícone (Solar)
+-- e nome; a aba atual em negrito com um traço grosso em cima.
+local NAV_ICONS = { today = "nav_hoje", week = "nav_semana", tasks = "nav_tarefas", reading = "nav_leitura" }
 local function pageDots(ctx, width)
     local pages = ctx.pages or DashboardView.PAGES
-    local f = face(FACE_REGULAR, fsize(0.022, 8))
-    local bf = face(FACE_BOLD, fsize(0.022, 8))
-    local row = HorizontalGroup:new{ align = "center" }
+    local f = face(FACE_REGULAR, fsize(0.021, 8))
+    local bf = face(FACE_BOLD, fsize(0.021, 8))
+    local isz = math.floor(f.size * 1.25)
+    local bar_h = math.max(2, Size.line.thick or 2)
+    local row = HorizontalGroup:new{ align = "top" }
     local cell_w = math.floor(width / math.max(1, #pages))
-    for i, p in ipairs(pages) do
+    for _, p in ipairs(pages) do
         local cur = p == (ctx.page or "today")
-        local tw = TextWidget:new{ text = (cur and "● " or "○ ") .. T(DashboardView.PAGE_TITLES[p] or p),
-            face = cur and bf or f, fgcolor = cur and COLOR_TEXT or COLOR_MUTED, bold = cur or nil, max_width = cell_w }
-        table.insert(row, hitbox(CenterContainer:new{ dimen = Geom:new{ w = cell_w, h = math.floor(f.size * 2.2) }, tw }, { page = p }))
+        local tw = TextWidget:new{ text = T(DashboardView.PAGE_TITLES[p] or p),
+            face = cur and bf or f, fgcolor = cur and COLOR_TEXT or COLOR_SUBTLE, bold = cur or nil, max_width = cell_w }
+        local cell = VerticalGroup:new{ align = "center",
+            LineWidget:new{ dimen = Geom:new{ w = math.floor(cell_w * 0.5), h = bar_h }, background = cur and COLOR_TEXT or COLOR_BG },
+            VerticalSpan:new{ width = Size.span.vertical_default },
+        }
+        local icon = DashboardView.icon(NAV_ICONS[p] or "nav_hoje", isz)
+        if icon then table.insert(cell, icon) end
+        table.insert(cell, tw)
+        table.insert(row, hitbox(CenterContainer:new{ dimen = Geom:new{ w = cell_w, h = cell:getSize().h }, cell }, { page = p }))
     end
-    return mark("pages", row, ctx.page or "today")
+    local group = VerticalGroup:new{ align = "left",
+        LineWidget:new{ dimen = Geom:new{ w = width, h = Size.line.thin }, background = COLOR_BG },
+        row,
+    }
+    return mark("pages", group, ctx.page or "today")
 end
 DashboardView.pageDots = pageDots
 
@@ -1579,7 +1640,7 @@ local function buildWeekPage(ctx, width, max_h)
             if used + label_h * 3 > max_h then break end
             next_header = true
             table.insert(group, VerticalSpan:new{ width = Size.span.vertical_large })
-            table.insert(group, linesBox(T("SEMANA SEGUINTE"), face(FACE_BOLD, fsize(0.022, 8)), width, 1, COLOR_SUBTLE, nil, "left"))
+            table.insert(group, sectionLabel(T("SEMANA SEGUINTE"), width))
             used = used + label_h + Size.span.vertical_large
         end
         if list then
@@ -1595,7 +1656,7 @@ local function buildWeekPage(ctx, width, max_h)
         elseif i < 7 then
             if used + free_h > max_h then break end
             table.insert(group, LeftContainer:new{ dimen = Geom:new{ w = width, h = free_h },
-                TextWidget:new{ text = name .. "  ·  " .. T("livre"), face = ff, fgcolor = COLOR_SUBTLE, max_width = width } })
+                TextWidget:new{ text = DashboardView.sentence(name) .. "  ·  " .. T("livre"), face = ff, fgcolor = COLOR_SUBTLE, max_width = width } })
             used = used + free_h
         end
     end
