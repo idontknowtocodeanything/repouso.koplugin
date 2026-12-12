@@ -1,0 +1,8 @@
+# Copie este arquivo para koreader/repouso/calendarios.txt no Kindle.
+# Uma URL por linha. Linhas começando com # são ignoradas.
+#
+# Google Agenda: calendar.google.com > Configurações > (sua agenda) >
+# "Integrar agenda" > "Endereço secreto no formato iCal" > copiar.
+# Cole a URL abaixo, sem o # do começo:
+#
+# https://calendar.google.com/calendar/ical/SEU_EMAIL%40gmail.com/private-XXXXXXXXXXXX/basic.ics

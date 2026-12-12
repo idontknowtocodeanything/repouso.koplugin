@@ -1,0 +1,87 @@
+-- Layout: tudo cabe na tela em todas as combinações; áreas tocáveis; tema.
+local T = require("testlib")
+local S = require("stubs")
+local V = require("repouso_view")
+
+local now = os.time{ year = 2026, month = 12, day = 11, hour = 21, min = 47 }
+local function at(d, h) return os.time{ year = 2026, month = 12, day = d, hour = h, min = 0 } end
+local function baseCtx()
+    local events = {}
+    for i = 1, 9 do
+        table.insert(events, { summary = "Evento número " .. i .. " com título comprido para cortar",
+            location = "UFSC", calendar = i % 2 == 0 and "UFSC" or "Pessoal",
+            start = at(11 + math.floor(i / 2), 8 + i), finish = at(11 + math.floor(i / 2), 9 + i) })
+    end
+    return {
+        mode = "screensaver", now = now, events = events, days_ahead = 7, max_events = 8, show_location = true,
+        books = {
+            { file = "/b/1.epub", title = "As Marés de Desterro", author_text = "Lia Moraes", reason = "Quero ler" },
+            { file = "/b/2.epub", title = "Concreto e Asfalto", author_text = "Rafael Teixeira", reason = "Mesmo autor" },
+            { file = "/b/3.epub", title = "O Inventário", author_text = "Ana Prates", reason = "Escolha do dia" },
+        },
+        current_book = { file = "/b/0.epub", title = "Ruas que Deslizam", author_text = "Marina Duarte",
+            percent = 0.62, left_text = "faltam ~2 h 10" },
+        show_covers = true, getCover = function() return nil end,
+        show_battery = true, clock_size = "medium", clock_bold = true,
+        show_weather = true, weather_city = "Florianópolis", forecast_days = 3,
+        weather = { fetched_at = at(11, 21), current = { temp = 24, feels = 26, humidity = 78, code = 2 },
+            daily = { { date = at(11, 12), code = 2, tmax = 27, tmin = 19, pop = 40 },
+                      { date = at(12, 12), code = 80, tmax = 28, tmin = 20, pop = 65 } } },
+        stats = { today_secs = 2520, streak = 6 }, countdown = "Defesa · faltam 23 dias", calendar_tags = true,
+        quote = { text = "A cidade só se revela a quem aceita cair nela, de novo e de novo.", title = "Ruas" },
+    }
+end
+
+local function contentHeight(view)
+    local content = view[1][1][1]
+    return content:getSize().h
+end
+
+T.suite("cabe na tela")
+local H = 800 - 2 * math.floor(600 * 0.06)
+local count = 0
+for _, size in ipairs{ "small", "medium", "large" } do
+    for _, covers in ipairs{ true, false } do
+        for _, weather in ipairs{ true, false } do
+            for _, order in ipairs{ "agenda", "books" } do
+                for _, sections in ipairs{ { true, true }, { true, false }, { false, true } } do
+                    local ctx = baseCtx()
+                    ctx.clock_size, ctx.show_covers, ctx.show_weather, ctx.section_order = size, covers, weather, order
+                    ctx.show_agenda, ctx.show_books = sections[1], sections[2]
+                    local view = V.build(ctx)
+                    local h = contentHeight(view)
+                    count = count + 1
+                    if h > H then
+                        T.eq(h, H, string.format("altura (%s, capas=%s, clima=%s, %s, agenda=%s, livros=%s)",
+                            size, tostring(covers), tostring(weather), order, tostring(sections[1]), tostring(sections[2])))
+                    else
+                        T.ok(true)
+                    end
+                end
+            end
+        end
+    end
+end
+T.eq(count, 72, "72 combinações")
+
+T.suite("áreas tocáveis")
+local view = V.build(baseCtx())
+local opens, week = {}, false
+for _, h in ipairs(view.repouso_hits) do
+    if h.action.open then table.insert(opens, h.action.open) end
+    if h.action.week then week = true end
+end
+table.sort(opens)
+T.eq(opens[1], "/b/0.epub", "livro atual tocável")
+T.ok(#opens >= 2, "sugestões tocáveis")
+T.ok(week, "agenda tocável")
+
+T.suite("sem dados")
+local ctx = baseCtx()
+ctx.events, ctx.books, ctx.current_book, ctx.weather, ctx.stats, ctx.quote, ctx.countdown = {}, {}, nil, nil, nil, nil, nil
+T.ok(contentHeight(V.build(ctx)) <= H, "tela vazia cabe")
+ctx.dark = true
+T.ok(V.build(ctx), "tema escuro monta")
+S.screen_w, S.screen_h = 800, 600
+T.ok(contentHeight(V.build(baseCtx())) <= 600 - 2 * 36, "paisagem cabe")
+S.screen_w, S.screen_h = nil, nil

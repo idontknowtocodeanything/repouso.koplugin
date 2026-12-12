@@ -1,0 +1,179 @@
+--[[--
+Tela de descanso interativa (aparelho acordado, ex.: num suporte carregando).
+
+* relógio atualizado a cada virada de minuto (refresh "ui", sem piscar)
+* refresh completo (com flash) a cada N minutos para limpar fantasmas do e-ink
+* opcionalmente impede a suspensão automática (sempre / só carregando)
+* toque num livro: abre o livro · toque na agenda: próximos 14 dias
+* toque em outro lugar: fecha · toque longo: atualiza calendários, clima e sugestões
+* a cada 30 min tenta atualizar clima/calendários (só com Wi-Fi já conectado)
+]]
+
+local Device = require("device")
+local Geom = require("ui/geometry")
+local GestureRange = require("ui/gesturerange")
+local InputContainer = require("ui/widget/container/inputcontainer")
+local UIManager = require("ui/uimanager")
+local logger = require("logger")
+local Screen = Device.screen
+
+local DashboardScreen = InputContainer:extend{
+    name = "repouso_screen",
+    covers_fullscreen = true,
+    modal = true,
+    plugin = nil, -- instância do plugin (main.lua)
+    mode = "standby", -- "screensaver" na pré-visualização
+    static = false,   -- true: não atualiza o relógio (pré-visualização)
+}
+
+function DashboardScreen:init()
+    self.dimen = Geom:new{ x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() }
+    if Device:isTouchDevice() then
+        self.ges_events = {
+            TapClose = { GestureRange:new{ ges = "tap", range = self.dimen } },
+            HoldRefresh = { GestureRange:new{ ges = "hold", range = self.dimen } },
+        }
+    end
+    if Device:hasKeys() then
+        self.key_events = { Close = { { Device.input.group.Back } } }
+    end
+    self.ticks = 0
+    self._paused_autosuspend = false
+    self._tick = function() self:onTick() end
+    self:render()
+end
+
+function DashboardScreen:render()
+    if self[1] then
+        self[1]:free()
+        self[1] = nil
+    end
+    local ok, view = pcall(self.plugin.buildView, self.plugin, self.mode)
+    if not ok and self.static then error(view) end
+    if not ok then
+        logger.warn("Repouso: erro ao montar a tela:", view)
+        local TextWidget = require("ui/widget/textwidget")
+        local CenterContainer = require("ui/widget/container/centercontainer")
+        view = CenterContainer:new{
+            dimen = self.dimen:copy(),
+            TextWidget:new{ text = os.date("%H:%M"), face = require("ui/font"):getFace("cfont", 60) },
+        }
+    end
+    self[1] = view
+end
+
+function DashboardScreen:scheduleTick()
+    UIManager:unschedule(self._tick)
+    local sec = os.date("*t").sec
+    UIManager:scheduleIn(60 - sec + 0.2, self._tick)
+end
+
+function DashboardScreen:updateKeepAwake()
+    local mode = self.plugin:getSetting("keep_awake")
+    local want = false
+    if mode == "always" then
+        want = true
+    elseif mode == "charging" then
+        local ok, charging = pcall(function() return Device:getPowerDevice():isCharging() end)
+        want = ok and charging or false
+    end
+    if want ~= self._paused_autosuspend then
+        local PluginShare = require("pluginshare")
+        PluginShare.pause_auto_suspend = want
+        self._paused_autosuspend = want
+    end
+end
+
+function DashboardScreen:onShow()
+    if self.static then
+        UIManager:setDirty(self, "full")
+        return true
+    end
+    self:updateKeepAwake()
+    self:scheduleTick()
+    UIManager:setDirty(self, "full")
+    return true
+end
+
+function DashboardScreen:onTick()
+    self.ticks = self.ticks + 1
+    self:render()
+    local every = tonumber(self.plugin:getSetting("full_refresh_every")) or 15
+    local mode = (every > 0 and self.ticks % every == 0) and "full" or "ui"
+    UIManager:setDirty(self, mode)
+    self:updateKeepAwake()
+    self:scheduleTick()
+    -- a cada 30 min, atualiza clima/calendários se o Wi-Fi estiver conectado
+    if self.ticks % 30 == 0 then
+        self.plugin:autoRefresh(function()
+            self:render()
+            UIManager:setDirty(self, "ui")
+        end)
+    end
+end
+
+-- Área tocável (livro / agenda) sob o ponto, se houver.
+function DashboardScreen:hitAt(pos)
+    local view = self[1]
+    if not pos or not view or not view.repouso_hits then return nil end
+    for _, box in ipairs(view.repouso_hits) do
+        local r = box.hit
+        if r and pos.x >= r.x and pos.x < r.x + r.w and pos.y >= r.y and pos.y < r.y + r.h then
+            return box.action
+        end
+    end
+    return nil
+end
+
+function DashboardScreen:onTapClose(_, ges)
+    local action = (not self.static and self.plugin:getSetting("tap_actions"))
+        and self:hitAt(ges and ges.pos) or nil
+    if action and action.open then
+        local file = action.open
+        UIManager:close(self)
+        UIManager:nextTick(function() self.plugin:openBook(file) end)
+        return true
+    elseif action and action.week then
+        self.plugin:showWeek()
+        return true
+    end
+    UIManager:close(self)
+    return true
+end
+
+function DashboardScreen:onClose()
+    UIManager:close(self)
+    return true
+end
+
+function DashboardScreen:onHoldRefresh()
+    self.plugin:refreshAll(true, function()
+        self:render()
+        UIManager:setDirty(self, "full")
+    end)
+    return true
+end
+
+function DashboardScreen:onSuspend()
+    UIManager:unschedule(self._tick)
+end
+
+function DashboardScreen:onResume()
+    if self.static then return end
+    -- o relógio ficou parado durante a suspensão: redesenha já
+    self:render()
+    UIManager:setDirty(self, "full")
+    self:scheduleTick()
+end
+
+function DashboardScreen:onCloseWidget()
+    UIManager:unschedule(self._tick)
+    if self._paused_autosuspend then
+        require("pluginshare").pause_auto_suspend = false
+        self._paused_autosuspend = false
+    end
+    if self.plugin then self.plugin.standby_screen = nil end
+    UIManager:setDirty(nil, "full")
+end
+
+return DashboardScreen

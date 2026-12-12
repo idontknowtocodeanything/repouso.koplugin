@@ -1,0 +1,22 @@
+name: Repouso (testes)
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        tz: ["America/Sao_Paulo", "Europe/Berlin", "UTC"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar LuaJIT e luafilesystem
+        run: sudo apt-get update && sudo apt-get install -y luajit lua-filesystem
+      - name: Sintaxe
+        run: for f in *.lua tests/*.lua; do luajit -bl "$f" > /dev/null || exit 1; done
+      - name: Testes
+        env:
+          TZ: ${{ matrix.tz }}
+        run: luajit tests/run_all.lua

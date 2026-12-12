@@ -1,0 +1,37 @@
+-- Executa todos os testes:   cd repouso.koplugin && luajit tests/run_all.lua
+-- Um só:                     luajit tests/run_all.lua test_ics
+-- Precisa de luafilesystem. Cada arquivo roda num processo próprio.
+package.path = "./?.lua;./tests/?.lua;" .. package.path
+local FILES = { "test_ics", "test_store", "test_extras", "test_books", "test_view", "test_screensaver", "test_migration" }
+
+local one = arg and arg[1]
+if one then
+    local T = require("testlib")
+    local ok, err = xpcall(function() require(one) end, debug.traceback)
+    if not ok then
+        T.failed = T.failed + 1
+        print("ERRO em " .. one .. ": " .. tostring(err))
+    end
+    local okS, S = pcall(require, "stubs")
+    if okS and package.loaded["stubs"] and S.cleanup then S.cleanup() end
+    print(string.format("RESULTADO %d %d", T.passed, T.failed))
+    os.exit(T.failed == 0 and 0 or 1)
+end
+
+-- modo "todos": um processo por arquivo (estado do plugin isolado)
+local interp = arg and arg[-1] or "luajit"
+local total_ok, total_fail = 0, 0
+for _, f in ipairs(FILES) do
+    local p = io.popen(string.format("%s tests/run_all.lua %s 2>&1", interp, f))
+    local out = p:read("*a"); p:close()
+    local a, b = out:match("RESULTADO (%d+) (%d+)")
+    io.write((out:gsub("RESULTADO %d+ %d+\n?", "")))
+    if a then
+        total_ok, total_fail = total_ok + tonumber(a), total_fail + tonumber(b)
+    else
+        total_fail = total_fail + 1
+        print("  (processo terminou sem resultado: " .. f .. ")")
+    end
+end
+print(string.format("\n%d ok, %d falhas", total_ok, total_fail))
+os.exit(total_fail == 0 and 0 or 1)

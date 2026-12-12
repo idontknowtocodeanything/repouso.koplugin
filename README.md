@@ -1,0 +1,243 @@
+# Repouso — tela de descanso (dashboard) para KOReader
+
+> **Nome do plugin: `repouso.koplugin`.** Até a versão 1.x ele se chamava `dashboard.koplugin`. A loja de plugins identifica os plugins pelo nome da pasta e confundia o antigo com outro `dashboard.koplugin` (de outro autor), oferecendo uma "atualização" que substituiria este plugin pelo outro. Veja [Atualizando da versão `dashboard.koplugin`](#atualizando-da-versão-dashboardkoplugin).
+
+Plugin para KOReader, pensado para o **Kindle Basic 3** (8ª geração, 600×800, 167 ppi), com:
+
+- **Relógio 24h** grande, com a data por extenso em português
+- **Clima**: condição atual e previsão de até 5 dias (Open-Meteo, gratuito e sem chave de API)
+- **Agenda**: próximos eventos de calendários `.ics` (arquivos locais e/ou URLs, como o endereço iCal secreto do Google Agenda)
+- **Lendo agora**: o livro atual, com capa e barra de progresso
+- **Próximas leituras**: sugestões com capa, baseadas no seu histórico
+- **Estatísticas**: tempo lido hoje, dias seguidos de leitura e tempo restante do livro atual
+- **Contagem regressiva** para datas importantes (manuais ou marcadas no calendário)
+- **Trecho do dia**: um grifo seu, sorteado a cada dia entre os livros do histórico
+- **Proteção de tela**: a tela de repouso aparece quando o Kindle dorme
+- **Tela de descanso acordada**: o relógio é atualizado a cada minuto; ideal para deixar o aparelho num suporte carregando
+
+![Prévia no Kindle Basic 3, tema claro](docs/preview-kindle.png) ![Prévia no Kindle Basic 3, tema escuro](docs/preview-kindle-escuro.png)
+
+*Prévia gerada a partir do próprio código de layout do plugin (`repouso_view.lua`), com as fontes Noto Sans do KOReader numa tela de 600×800. As capas e os eventos são exemplos.*
+
+## Instalação
+
+1. Conecte o Kindle via USB.
+2. Copie a pasta `repouso.koplugin` para `koreader/plugins/` (a pasta `tests/` é opcional e pode ser apagada).
+3. (Opcional) Copie seus arquivos `.ics` e o `calendarios.txt` para `koreader/repouso/`. A pasta é criada sozinha na primeira execução.
+4. Reinicie o KOReader. O menu fica em **Ferramentas › Repouso (dashboard)** (com o SimpleUI, no menu onde ele agrupa os plugins).
+
+### Atualizando da versão `dashboard.koplugin`
+
+1. **Não use "Atualizar" na loja de plugins** para o antigo `dashboard.koplugin`: isso instala o plugin de outro autor.
+2. Apague a pasta `koreader/plugins/dashboard.koplugin` e copie a nova `repouso.koplugin`.
+3. Na primeira execução, o plugin copia sozinho as configurações (`settings/dashboard.lua` → `settings/repouso.lua`) e os calendários (`koreader/dashboard/` → `koreader/repouso/`). A cópia só acontece se o arquivo antigo for deste plugin.
+4. Gestos que usavam "Dashboard: tela de descanso" precisam ser configurados de novo com **"Repouso: tela de descanso"**.
+
+Os módulos internos também têm o prefixo `repouso_` (`repouso_weather.lua` etc.), para não colidir com módulos de mesmo nome de outros plugins.
+
+## Calendários
+
+Há duas formas, que podem ser combinadas:
+
+| Fonte | Como |
+|---|---|
+| Arquivos locais | Copie `*.ics` para `koreader/repouso/` |
+| URLs | **Repouso › Calendário › Adicionar URL…** (`https://`, `http://` ou `webcal://`) |
+
+- **Arquivo `calendarios.txt`**: crie `koreader/repouso/calendarios.txt` com uma URL por linha. É o jeito mais fácil de colocar URLs longas sem digitar no Kindle. Veja `exemplo/calendarios.txt`.
+
+**Etiquetas**: com mais de um calendário, cada evento mostra discretamente de qual calendário veio. O nome vem, nesta ordem:
+1. de um comentário curto logo acima da URL (`# UFSC`) ou da forma `UFSC | https://…`;
+2. do nome do próprio calendário (`X-WR-CALNAME`);
+3. do nome do arquivo `.ics`.
+
+A URL nunca aparece na tela nem nas mensagens de erro: só a etiqueta ou o domínio.
+
+**Visão da semana**: na tela de descanso acordada, toque na agenda para ver os próximos 14 dias.
+
+### Google Agenda (não precisa de chave de API)
+
+O Google não usa chave de API aqui: ele fornece uma **URL secreta**, que já contém o token de acesso.
+
+1. No computador, abra calendar.google.com › ⚙ **Configurações**.
+2. À esquerda, em *Configurações das minhas agendas*, clique na sua agenda › **Integrar agenda**.
+3. Copie o **Endereço secreto no formato iCal** (termina em `/basic.ics`).
+4. Conecte o Kindle via USB e crie `koreader/repouso/calendarios.txt` com essa URL numa linha.
+5. No Kindle: **Repouso › Calendário › Atualizar agora**.
+
+Repita os passos 2 a 4 para cada agenda (uma URL por linha). **Trate essa URL como uma senha**: quem tiver a URL vê sua agenda. Não a coloque em repositórios. Se ela vazar, use **Redefinir** na mesma tela do Google para gerar outra.
+- As URLs são baixadas para `koreader/repouso/.cache/`, então a agenda continua aparecendo offline.
+- **Atualização automática** (padrão: a cada 6 h): só acontece quando o Wi-Fi **já está** conectado, ao acordar o aparelho ou ao conectar. Não liga o Wi-Fi sozinha, para poupar bateria.
+- **Atualizar agora** (ou toque longo na tela de descanso) liga o Wi-Fi se for preciso.
+
+O que o leitor de `.ics` entende:
+- eventos de dia inteiro e com horário, `DURATION`, eventos cancelados;
+- **fusos horários**: UTC, `TZID` com as definições `VTIMEZONE` do próprio arquivo (inclusive horário de verão), e uma tabela embutida para quando o arquivo não traz a definição (fusos do Brasil, UTC, principais da Europa e dos EUA);
+- **repetições** (`RRULE`): diária, semanal, mensal e anual, com `INTERVAL`, `COUNT`, `UNTIL`, `WKST`, `BYDAY` com ordinal ("2ª terça", "última sexta"), `BYMONTHDAY` (inclusive "último dia do mês"), `BYMONTH`, `BYYEARDAY` e `BYSETPOS` ("último dia útil");
+- `RDATE`, `EXDATE` e ocorrências alteradas (`RECURRENCE-ID`).
+
+## Clima
+
+1. **Repouso › Clima › Cidade** → digite o nome (ex.: "Florianópolis") → escolha na lista. Ou use **Coordenadas manuais…** (ex.: `-27.5954, -48.5480`).
+2. O plugin baixa a previsão na hora. Depois, **a cada 2 h** (configurável), ao acordar o aparelho ou conectar o Wi-Fi, desde que o Wi-Fi já esteja ligado.
+3. A previsão fica em `koreader/repouso/.cache/weather.json`, então a proteção de tela mostra o último dado mesmo offline. O canto direito indica quando foi a última atualização ("atualizado 21:10" ou "de 10 dez, 21:10").
+
+Com o clima ligado, o relógio vai para a esquerda e o clima para a direita, separados por um filete. O painel mostra temperatura, condição, máxima e mínima de hoje, chance de chuva, sensação térmica, umidade e até 4 colunas com os próximos dias. As colunas que não couberem são omitidas. Com o clima desligado, o relógio fica centralizado. Dados de [Open-Meteo](https://open-meteo.com) (CC BY 4.0). Você pode desligar o clima em **Clima › Mostrar clima**.
+
+## Lendo agora
+
+Fica à esquerda das sugestões, separado por um filete, e mostra capa, título, autor e a porcentagem lida com uma barra de progresso.
+
+- Com um livro aberto, mostra esse livro e a página atual.
+- Na biblioteca, mostra o livro mais recente do histórico que ainda está em leitura (os terminados são ignorados).
+- O livro atual nunca aparece nas sugestões. As sugestões que não couberem ao lado dele são omitidas.
+- Com o plugin Estatísticas do KOReader ativo, mostra também o **tempo estimado para terminar** ("faltam ~2 h 10"), calculado pelo seu ritmo médio nesse livro.
+- Na tela de descanso acordada, toque no livro para abri-lo.
+- Para desligar: **Próximas leituras › Mostrar livro atual**.
+
+## Estatísticas, contagem regressiva e trecho do dia
+
+Tudo em **Repouso › Seções e widgets**.
+
+- **Estatísticas de leitura**: a barra superior mostra o tempo lido hoje e quantos dias seguidos você leu ("lido hoje 42 min · 6 dias seguidos"). Os dados vêm do banco do plugin Estatísticas do KOReader (`settings/statistics.sqlite3`). Sem o plugin, nada aparece.
+- **Contagem regressiva**: a data mais próxima aparece à direita do rótulo AGENDA ("Defesa da tese · faltam 23 dias"). Duas fontes:
+  - **Adicionar data…** no menu (título + data `AAAA-MM-DD`);
+  - eventos do calendário com a palavra-chave **`#contagem`** no título ou na descrição (a palavra-chave pode ser trocada e não aparece na agenda). Assim, basta marcar o evento no Google Agenda.
+- **Trecho do dia**: um grifo seu, sorteado uma vez por dia entre os livros do histórico. Aparece no espaço que sobra. Nunca tira lugar da agenda: aparece quando a agenda está curta ou desligada.
+- **Seções**: a agenda e os livros podem ser desligados, e a ordem pode ser invertida (livros em cima).
+
+O cálculo das sugestões e do trecho do dia leva alguns segundos num Kindle. Por isso ele é feito logo depois de abrir o KOReader, acordar o aparelho ou fechar um livro. Na hora de bloquear, a proteção de tela só lê o que já está pronto.
+
+## Sugestões de livros
+
+### Lista "Quero ler" do SimpleUI
+
+A primeira fonte das próximas leituras é a sua lista **"Quero ler" / To Be Read**, na ordem da própria lista. O plugin procura:
+
+1. a coleção escolhida em **Próximas leituras › Fonte das próximas leituras › Escolher coleção…**;
+2. a lista guardada nas configurações do SimpleUI (`settings.reader.lua`, chaves `simpleui…`, ou `settings/simpleui*.lua`, sob chaves como `tbr`, `to_be_read`, `quero_ler`);
+3. uma coleção do KOReader chamada "Quero ler", "To Be Read", "TBR", "Para ler", "A ler" ou "Want to read".
+
+Livros terminados ou abandonados saem da lista automaticamente. Em **Fonte das próximas leituras** você escolhe entre:
+- **Lista "Quero ler" + sugestões** (padrão): a lista primeiro, depois as sugestões automáticas para completar.
+- **Só a lista "Quero ler"**.
+- **Só sugestões automáticas**.
+
+O item **Lista: …** do mesmo menu mostra qual lista foi encontrada e os primeiros livros. Se aparecer "não encontrada", escolha a coleção usada pelo SimpleUI em **Escolher coleção…**.
+
+### Sugestões automáticas
+
+As sugestões são livros **nunca abertos** da pasta de livros (por padrão, a pasta inicial do KOReader), nesta ordem:
+
+1. **Próximo volume de uma série** que você leu (ex.: "Saga #2")
+2. **Mesmo autor** de um livro lido recentemente
+3. **Da sua coleção**: livros nas coleções/favoritos
+4. **Novo na biblioteca**: o arquivo adicionado mais recentemente
+5. **Escolha do dia**: um sorteio que fica igual durante o dia todo
+
+Título, autor, série e capa vêm do cache do **Navegador de capas** (coverbrowser), o mesmo que o SimpleUI usa. Se um livro ainda não estiver no cache, aparece um cartão com o título no lugar da capa. Abra a pasta uma vez no modo mosaico para indexar os livros. O livro aberto no momento nunca é sugerido. As sugestões são recalculadas ao fechar ou terminar um livro, ou a cada 6 h.
+
+## Modo escuro
+
+Em **Aparência**:
+
+| Tema | Comportamento |
+|---|---|
+| **Seguir o modo noturno** (padrão) | Claro normalmente, escuro quando o modo noturno do KOReader está ligado (o mesmo que o SimpleUI usa) |
+| **Sempre claro** | Claro mesmo com o modo noturno ligado |
+| **Sempre escuro** | Escuro mesmo com o modo noturno desligado (bom para a proteção de tela à noite) |
+
+No escuro, os três níveis de cinza são espelhados (mesmo contraste sobre fundo preto) e as capas mantêm as cores originais, sem inverter.
+
+## Modos
+
+### Proteção de tela
+**Repouso › Usar como proteção de tela** (ligado por padrão). Quando o Kindle dorme, a tela de repouso substitui a imagem do KOReader.
+
+> Com o aparelho suspenso, a tela e-ink não é redesenhada. Por isso o relógio mostra **a hora em que o aparelho dormiu**, e a barra superior diz "Em repouso". Para um relógio ao vivo, use a tela de descanso acordada.
+
+Se a tela de repouso não aparecer em alguma situação (por exemplo, com o livro aberto), use **Repouso › Diagnóstico da proteção de tela** logo depois de acordar o aparelho. Ele mostra:
+- se outro plugin está interceptando a proteção de tela;
+- onde foi a última suspensão (livro aberto ou biblioteca) e o resultado;
+- o último erro.
+
+**Pré-visualizar proteção de tela** mostra a tela exatamente como na suspensão, sem precisar bloquear o aparelho.
+
+O plugin se mantém por cima de outros plugins que também interceptam a proteção de tela (o KOReader carrega os plugins em ordem alfabética). Ele reaplica a interceptação depois que todos carregam, ao abrir um livro e antes de cada suspensão.
+
+### Tela de descanso (acordado)
+**Repouso › Abrir tela de descanso**, um gesto ou um atalho do SimpleUI (veja abaixo).
+
+- O relógio é atualizado na virada de cada minuto, com refresh "ui" (sem piscar).
+- Um refresh completo a cada 15 min limpa os fantasmas do e-ink (configurável).
+- **Manter acordado**: nunca, só carregando (padrão) ou sempre.
+- **Toque num livro**: abre o livro. **Toque na agenda**: mostra os próximos 14 dias. **Toque em outro lugar**: fecha. (Desligue em **Seções e widgets › Toques na tela de descanso** para que qualquer toque feche.)
+- **Toque longo**: atualiza calendários, clima e sugestões.
+- A cada 30 min tenta atualizar clima e calendários, se o Wi-Fi estiver conectado.
+
+## Compatibilidade com o SimpleUI
+
+O plugin foi feito para **conviver** com o SimpleUI, sem disputar as mesmas telas:
+
+- **Não altera** o FileManager, a home, a barra de navegação inferior nem a barra superior do SimpleUI. A tela de repouso é uma tela cheia própria, por cima de tudo, e ao fechar o SimpleUI volta como estava.
+- **Visual alinhado**: fundo branco, Noto Sans (as fontes do KOReader), rótulos de seção em maiúsculas pequenas e cinza, separadores finos, capas com borda fina, bastante espaço em branco. Tudo em tons pensados para e-ink, e funciona com o modo noturno do KOReader.
+- **Capas**: vêm do mesmo cache do Navegador de capas usado pelo SimpleUI. Nada é indexado em dobro.
+- **Ações do Dispatcher**: `Repouso: tela de descanso` e `Repouso: atualizar calendários e clima`. Ficam em **Configurações › Gestos** e em qualquer atalho ou botão que aceite ações do KOReader, inclusive no SimpleUI, se a sua versão permitir atalhos com ações do sistema.
+- **API para outros plugins e patches** (`PluginShare.repouso`):
+
+```lua
+local PluginShare = require("pluginshare")
+PluginShare.repouso.show()                 -- abre a tela de descanso
+PluginShare.repouso.build("standby")       -- widget de tela cheia
+PluginShare.repouso.getEvents()            -- lista de eventos
+PluginShare.repouso.getWeather()           -- previsão em cache
+PluginShare.repouso.getSuggestions()       -- lista de livros sugeridos
+```
+
+> A API interna do SimpleUI (para registrar módulos novos na home) não foi usada, porque não é documentada e muda entre versões. A integração usa só mecanismos públicos do KOReader, então continua funcionando quando o SimpleUI é atualizado.
+
+## Kindle Basic 3: observações
+
+- É preciso ter jailbreak e o KOReader instalado (KUAL ou atalho).
+- **Kindles com ofertas especiais (propaganda)**: nesses aparelhos o KOReader não controla a tela de suspensão, e o sistema mostra o anúncio. A tela de descanso acordada funciona normalmente. Para usar a proteção de tela, remova as ofertas especiais.
+- O modo **"desbloquear com gesto"** da proteção de tela do KOReader depende de um widget próprio do KOReader. Com essa opção ativa, o plugin mantém a proteção de tela padrão. Use "toque para sair" ou "sem atraso".
+- **Data e hora** vêm do relógio do sistema. Se o dia da semana ou a hora aparecerem errados, ajuste o fuso horário e a hora nas configurações do Kindle. O KOReader usa o horário do sistema.
+- Varredura de livros: no máximo 400 arquivos e 4 níveis de pastas, para não deixar o Kindle lento ao dormir.
+
+## Arquivos
+
+| Arquivo | Função |
+|---|---|
+| `_meta.lua` | Nome e descrição do plugin |
+| `main.lua` | Menu, configurações, proteção de tela, Dispatcher, atualização |
+| `repouso_view.lua` | Layout (relógio, clima, agenda, livros) e temas claro/escuro |
+| `repouso_screen.lua` | Tela de descanso interativa (relógio ao vivo) |
+| `repouso_icsparser.lua` | Leitor de iCalendar (sem dependências) |
+| `repouso_calendarstore.lua` | Leitura da pasta `.ics`, de `calendarios.txt` e download das URLs |
+| `repouso_bookadvisor.lua` | Livro atual e motor de sugestões |
+| `repouso_tbr.lua` | Lista "Quero ler" (SimpleUI / coleções) |
+| `repouso_weather.lua` | Clima (Open-Meteo): previsão, cache e busca de cidade |
+| `repouso_http.lua` | Download HTTP/HTTPS e leitura de JSON |
+| `repouso_extras.lua` | Estatísticas de leitura, contagem regressiva e trecho do dia |
+| `tests/` | Testes automáticos (não são necessários no Kindle) |
+
+As configurações ficam em `koreader/settings/repouso.lua`.
+
+## Testes
+
+Os testes rodam fora do Kindle, com LuaJIT e luafilesystem, usando imitações dos módulos do KOReader:
+
+```sh
+# na raiz do repositório (ou dentro da pasta repouso.koplugin)
+luajit tests/run_all.lua            # todos
+luajit tests/run_all.lua test_ics   # só um arquivo
+```
+
+Eles cobrem: o leitor de `.ics` (repetições e fusos), os calendários e as etiquetas, as estatísticas, a contagem regressiva, o trecho do dia, a lista "Quero ler" e as sugestões, o layout (72 combinações de opções precisam caber em 600×800), a interceptação da proteção de tela e a migração. O GitHub Actions roda os testes em três fusos horários a cada mudança.
+
+## Limitações conhecidas
+
+- `TZID` desconhecido e sem `VTIMEZONE` no arquivo é tratado como o fuso do aparelho.
+- `RRULE` com `BYWEEKNO`, `BYHOUR`, `BYMINUTE` ou `BYSECOND` não é suportado: aparece só a primeira ocorrência.
+- O tempo restante do livro é uma estimativa pelo seu ritmo médio e precisa de pelo menos 5 páginas registradas pelas Estatísticas.
+- Na proteção de tela, o relógio fica parado na hora em que o aparelho dormiu (limitação do e-ink suspenso).

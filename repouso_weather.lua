@@ -1,0 +1,172 @@
+--[[--
+Clima via Open-Meteo (https://open-meteo.com): gratuito, sem chave de API.
+
+* a previsão é baixada só com Wi-Fi conectado e guardada em
+  repouso/.cache/weather.json, então a proteção de tela mostra a última
+  previsão mesmo offline
+* a busca de cidade usa a API de geocodificação do Open-Meteo
+]]
+
+local HttpClient = require("repouso_http")
+local lfs = require("libs/libkoreader-lfs")
+local logger = require("logger")
+
+local Weather = {
+    _data = nil,
+    _sig = nil,
+}
+
+local FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+local GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search"
+
+-- Códigos WMO usados pelo Open-Meteo
+local CODES = {
+    [0] = "Céu limpo",
+    [1] = "Predominantemente limpo",
+    [2] = "Parcialmente nublado",
+    [3] = "Nublado",
+    [45] = "Nevoeiro", [48] = "Nevoeiro com geada",
+    [51] = "Garoa fraca", [53] = "Garoa", [55] = "Garoa forte",
+    [56] = "Garoa congelante", [57] = "Garoa congelante",
+    [61] = "Chuva fraca", [63] = "Chuva", [65] = "Chuva forte",
+    [66] = "Chuva congelante", [67] = "Chuva congelante",
+    [71] = "Neve fraca", [73] = "Neve", [75] = "Neve forte", [77] = "Grãos de neve",
+    [80] = "Pancadas fracas", [81] = "Pancadas de chuva", [82] = "Pancadas fortes",
+    [85] = "Pancadas de neve", [86] = "Pancadas de neve",
+    [95] = "Trovoadas", [96] = "Trovoadas com granizo", [99] = "Trovoadas com granizo",
+}
+
+-- Versões curtas para a previsão em colunas
+local SHORT = {
+    [0] = "Limpo", [1] = "Limpo", [2] = "Parc. nublado", [3] = "Nublado",
+    [45] = "Névoa", [48] = "Névoa",
+    [51] = "Garoa", [53] = "Garoa", [55] = "Garoa", [56] = "Garoa", [57] = "Garoa",
+    [61] = "Chuva", [63] = "Chuva", [65] = "Chuva", [66] = "Chuva", [67] = "Chuva",
+    [71] = "Neve", [73] = "Neve", [75] = "Neve", [77] = "Neve",
+    [80] = "Pancadas", [81] = "Pancadas", [82] = "Pancadas", [85] = "Neve", [86] = "Neve",
+    [95] = "Trovoada", [96] = "Trovoada", [99] = "Trovoada",
+}
+
+function Weather.describe(code, short)
+    code = tonumber(code)
+    if not code then return "" end
+    return (short and SHORT[code]) or CODES[code] or "—"
+end
+
+-- rapidjson devolve null como userdata: só aceita números
+local function num(v)
+    if type(v) == "number" then return v end
+    return nil
+end
+
+function Weather.cachePath(dir)
+    return dir .. "/.cache/weather.json"
+end
+
+function Weather.forecastUrl(lat, lon)
+    return string.format("%s?latitude=%.4f&longitude=%.4f"
+        .. "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m"
+        .. "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
+        .. "&timezone=auto&forecast_days=5", FORECAST_URL, lat, lon)
+end
+
+--- Converte a resposta do Open-Meteo numa tabela simples.
+function Weather.parse(text, fetched_at)
+    local raw = HttpClient.decodeJSON(text)
+    if type(raw) ~= "table" then return nil end
+    local cur = type(raw.current) == "table" and raw.current or {}
+    local data = {
+        fetched_at = fetched_at,
+        current = {
+            temp = num(cur.temperature_2m),
+            feels = num(cur.apparent_temperature),
+            humidity = num(cur.relative_humidity_2m),
+            code = num(cur.weather_code),
+            wind = num(cur.wind_speed_10m),
+        },
+        daily = {},
+    }
+    local d = type(raw.daily) == "table" and raw.daily or {}
+    local times = type(d.time) == "table" and d.time or {}
+    for i, date in ipairs(times) do
+        local y, m, dd = tostring(date):match("^(%d+)%-(%d+)%-(%d+)")
+        if y then
+            table.insert(data.daily, {
+                date = os.time{ year = tonumber(y), month = tonumber(m), day = tonumber(dd), hour = 12 },
+                code = num(d.weather_code and d.weather_code[i]),
+                tmax = num(d.temperature_2m_max and d.temperature_2m_max[i]),
+                tmin = num(d.temperature_2m_min and d.temperature_2m_min[i]),
+                pop = num(d.precipitation_probability_max and d.precipitation_probability_max[i]),
+            })
+        end
+    end
+    if not data.current.temp and #data.daily == 0 then return nil end
+    return data
+end
+
+--- Lê a previsão em cache (relê só se o arquivo mudou).
+function Weather.load(dir)
+    local path = Weather.cachePath(dir)
+    local attr = lfs.attributes(path)
+    if not attr or attr.mode ~= "file" then
+        Weather._data, Weather._sig = nil, nil
+        return nil
+    end
+    local sig = tostring(attr.modification) .. ":" .. tostring(attr.size)
+    if sig ~= Weather._sig then
+        local f = io.open(path, "rb")
+        local text = f and f:read("*a")
+        if f then f:close() end
+        Weather._data = Weather.parse(text, attr.modification)
+        Weather._sig = sig
+    end
+    return Weather._data
+end
+
+function Weather.age(dir)
+    local m = lfs.attributes(Weather.cachePath(dir), "modification")
+    return m and (os.time() - m) or math.huge
+end
+
+--- Baixa a previsão. Retorna true ou nil, erro.
+function Weather.fetch(dir, lat, lon)
+    if not lat or not lon then return nil, "cidade não definida" end
+    local text, err = HttpClient.get(Weather.forecastUrl(lat, lon), "application/json")
+    if not text then return nil, err end
+    if not Weather.parse(text, os.time()) then return nil, "resposta inválida" end
+    local f = io.open(Weather.cachePath(dir), "wb")
+    if not f then return nil, "não foi possível gravar o cache" end
+    f:write(text)
+    f:close()
+    Weather._sig = nil
+    return true
+end
+
+--- Busca cidades pelo nome. Retorna lista de { name, label, lat, lon }.
+function Weather.geocode(name)
+    local url = string.format("%s?name=%s&count=8&language=pt&format=json",
+        GEOCODE_URL, HttpClient.urlEncode(name))
+    local text, err = HttpClient.get(url, "application/json")
+    if not text then return nil, err end
+    local raw = HttpClient.decodeJSON(text)
+    local out = {}
+    if type(raw) == "table" and type(raw.results) == "table" then
+        for _, r in ipairs(raw.results) do
+            local lat, lon = num(r.latitude), num(r.longitude)
+            if lat and lon then
+                local parts = { r.name }
+                if type(r.admin1) == "string" then table.insert(parts, r.admin1) end
+                if type(r.country) == "string" then table.insert(parts, r.country) end
+                table.insert(out, { name = r.name, label = table.concat(parts, ", "), lat = lat, lon = lon })
+            end
+        end
+    end
+    if #out == 0 then logger.info("Repouso: nenhuma cidade para", name) end
+    return out
+end
+
+function Weather.invalidate()
+    Weather._data, Weather._sig = nil, nil
+end
+
+return Weather

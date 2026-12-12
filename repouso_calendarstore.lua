@@ -1,0 +1,226 @@
+--[[--
+Carrega calendários .ics de uma pasta local e de URLs (baixadas para cache).
+
+Pasta padrão: <koreader>/repouso/   (no Kindle: /mnt/us/koreader/repouso/)
+  * qualquer arquivo *.ics colocado ali é lido
+  * URLs (https://, http://, webcal://) são baixadas para repouso/.cache/
+]]
+
+local HttpClient = require("repouso_http")
+local IcsParser = require("repouso_icsparser")
+local lfs = require("libs/libkoreader-lfs")
+local logger = require("logger")
+
+local CalendarStore = {
+    _events = nil,      -- eventos brutos já interpretados
+    _signature = nil,   -- detecta mudanças nos arquivos
+}
+
+local function readFile(path)
+    local f = io.open(path, "rb")
+    if not f then return nil end
+    local data = f:read("*a")
+    f:close()
+    return data
+end
+
+local function writeFile(path, data)
+    local f = io.open(path, "wb")
+    if not f then return false end
+    f:write(data)
+    f:close()
+    return true
+end
+
+local function mkdirp(path)
+    if lfs.attributes(path, "mode") == "directory" then return true end
+    local parent = path:match("^(.*)/[^/]+/?$")
+    if parent and parent ~= "" then mkdirp(parent) end
+    return lfs.mkdir(path)
+end
+
+function CalendarStore.cacheDir(dir)
+    return dir .. "/.cache"
+end
+
+function CalendarStore.cacheFileFor(dir, url)
+    -- nome estável a partir da URL (hash simples, sem dependências)
+    local h = 5381
+    for i = 1, #url do
+        h = (h * 33 + url:byte(i)) % 4294967296
+    end
+    return string.format("%s/url_%08x.ics", CalendarStore.cacheDir(dir), h)
+end
+
+--- URLs listadas em <dir>/calendarios.txt (uma por linha; # = comentário).
+--- Facilita colar URLs longas (ex.: endereço secreto do Google) pelo USB.
+--- Rótulos: "UFSC | https://..." ou um comentário "# UFSC" logo acima da URL.
+--- Devolve (lista_de_urls, rótulos[url]).
+function CalendarStore.fileUrls(dir)
+    local urls, labels = {}, {}
+    local f = io.open(dir .. "/calendarios.txt", "rb")
+    if not f then return urls, labels end
+    local pending
+    for raw in f:lines() do
+        local line = raw:gsub("^\239\187\191", ""):gsub("\r", ""):gsub("^%s+", ""):gsub("%s+$", "")
+        if line == "" then
+            pending = nil
+        elseif line:sub(1, 1) == "#" then
+            local c = line:gsub("^#+%s*", "")
+            -- só comentários curtos viram rótulo (não frases de instrução)
+            if c ~= "" and #c <= 24 and not c:find("://", 1, true) then pending = c else pending = nil end
+        else
+            local label, url = line:match("^(.-)%s*|%s*(%S+)$")
+            if not url then url = line end
+            if label == "" then label = nil end
+            if url:match("^https?://") or url:match("^webcal://") then
+                table.insert(urls, url)
+                labels[url] = label or pending
+            end
+            pending = nil
+        end
+    end
+    f:close()
+    return urls, labels
+end
+
+--- Nome curto e seguro de uma URL para mensagens (sem o caminho secreto).
+function CalendarStore.describeUrl(url, labels)
+    if labels and labels[url] then return labels[url] end
+    local host = url:match("^%a+://([^/]+)") or "?"
+    return host .. "/…"
+end
+
+function CalendarStore.ensureDir(dir)
+    mkdirp(dir)
+    mkdirp(CalendarStore.cacheDir(dir))
+end
+
+-- Lista de {path, name} de todos os .ics a ler.
+local function sources(dir, urls, labels)
+    local list = {}
+    if lfs.attributes(dir, "mode") == "directory" then
+        for entry in lfs.dir(dir) do
+            if entry:lower():match("%.ics$") and entry:sub(1, 1) ~= "." then
+                table.insert(list, { path = dir .. "/" .. entry, file_name = (entry:gsub("%.[iI][cC][sS]$", "")) })
+            end
+        end
+    end
+    for _, url in ipairs(urls or {}) do
+        local path = CalendarStore.cacheFileFor(dir, url)
+        if lfs.attributes(path, "mode") == "file" then
+            table.insert(list, { path = path, label = labels and labels[url], url = true,
+                name = (labels and labels[url]) or nil })
+        end
+    end
+    table.sort(list, function(a, b) return a.path < b.path end)
+    return list
+end
+
+--- Ocorrências entre dois instantes quaisquer (ex.: visão da semana).
+function CalendarStore.between(dir, urls, from, to, labels)
+    CalendarStore.upcoming(dir, urls, 0, from, labels)
+    return IcsParser.occurrences(CalendarStore._events or {}, from, to)
+end
+
+--- Ocorrências (até `days` dias) dos eventos cujo título ou descrição
+--- contém `keyword` — usadas na contagem regressiva. Barato: só expande
+--- os eventos marcados.
+function CalendarStore.tagged(dir, urls, keyword, days, now, labels)
+    if not keyword or keyword == "" then return {} end
+    now = now or os.time()
+    CalendarStore.upcoming(dir, urls, 0, now, labels)
+    local kw = keyword:lower()
+    local marked = {}
+    for _, ev in ipairs(CalendarStore._events or {}) do
+        local text = ((ev.summary or "") .. "\n" .. (ev.description or "")):lower()
+        if text:find(kw, 1, true) then table.insert(marked, ev) end
+    end
+    if #marked == 0 then return {} end
+    return IcsParser.occurrences(marked, now - 86400, now + (days or 366) * 86400)
+end
+
+function CalendarStore.hasSources(dir, urls)
+    return #sources(dir, urls) > 0
+end
+
+--- Ocorrências entre agora (início do dia) e N dias à frente.
+function CalendarStore.upcoming(dir, urls, days_ahead, now, labels)
+    local list = sources(dir, urls, labels)
+    local sig = {}
+    for _, s in ipairs(list) do
+        local a = lfs.attributes(s.path) or {}
+        table.insert(sig, s.path .. ":" .. tostring(a.modification) .. ":" .. tostring(a.size))
+    end
+    for _, s in ipairs(list) do table.insert(sig, tostring(s.name)) end
+    sig = table.concat(sig, "|")
+    if sig ~= CalendarStore._signature or not CalendarStore._events then
+        local events, names = {}, {}
+        for _, s in ipairs(list) do
+            local ok, parsed, meta = pcall(IcsParser.parse, readFile(s.path))
+            if ok then
+                -- rótulo: o do calendarios.txt, senão X-WR-CALNAME, senão o arquivo
+                local name = s.name or (meta and meta.name) or s.file_name or "Calendário"
+                names[name] = true
+                for _, ev in ipairs(parsed) do
+                    ev.calendar = name
+                    table.insert(events, ev)
+                end
+            else
+                logger.warn("Repouso: erro ao ler", s.path, parsed)
+            end
+        end
+        local n = 0
+        for _ in pairs(names) do n = n + 1 end
+        CalendarStore._events = events
+        CalendarStore._signature = sig
+        CalendarStore.calendar_count = n
+    end
+    now = now or os.time()
+    local d = os.date("*t", now)
+    d.hour, d.min, d.sec = 0, 0, 0
+    d.isdst = nil
+    -- a partir de agora: eventos já terminados somem, os em andamento ficam
+    local to = os.time(d) + (days_ahead or 7) * 86400
+    return IcsParser.occurrences(CalendarStore._events, now, to)
+end
+
+function CalendarStore.invalidate()
+    CalendarStore._events = nil
+    CalendarStore._signature = nil
+    CalendarStore.calendar_count = nil
+end
+
+---------------------------------------------------------------------------
+-- Download
+---------------------------------------------------------------------------
+--- Baixa todas as URLs. Retorna (sucessos, lista_de_erros).
+function CalendarStore.downloadAll(dir, urls, labels)
+    CalendarStore.ensureDir(dir)
+    local okc, errors = 0, {}
+    for _, url in ipairs(urls or {}) do
+        local real = url:gsub("^webcal://", "https://")
+        local ok, data, err = pcall(HttpClient.get, real, "text/calendar, */*")
+        if ok and data and data:find("BEGIN:VCALENDAR", 1, true) then
+            if writeFile(CalendarStore.cacheFileFor(dir, url), data) then
+                okc = okc + 1
+            else
+                table.insert(errors, CalendarStore.describeUrl(url, labels) .. ": não foi possível gravar o cache")
+            end
+        else
+            local msg = (not ok and tostring(data)) or err or "resposta não é um calendário"
+            -- não mostra/registra a URL inteira: ela é secreta
+            table.insert(errors, CalendarStore.describeUrl(url, labels) .. ": " .. msg)
+            logger.warn("Repouso: falha ao baixar", CalendarStore.describeUrl(url, labels), msg)
+        end
+    end
+    CalendarStore.invalidate()
+    return okc, errors
+end
+
+function CalendarStore.removeCache(dir, url)
+    os.remove(CalendarStore.cacheFileFor(dir, url))
+    CalendarStore.invalidate()
+end
+
+return CalendarStore

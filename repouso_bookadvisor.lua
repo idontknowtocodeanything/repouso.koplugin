@@ -1,0 +1,485 @@
+--[[--
+Sugestões de próximos livros para o Dashboard.
+
+Fontes (todas opcionais e protegidas por pcall, para funcionar em várias
+versões do KOReader):
+  * Histórico de leitura (readhistory)
+  * Status do livro gravado no sidecar (.sdr): reading / complete / abandoned
+  * Coleções / Favoritos (readcollection)
+  * Metadados e capas do cache do Navegador de capas (coverbrowser →
+    bookinfomanager), o mesmo cache usado pelo SimpleUI para as capas
+  * Varredura limitada da pasta de livros
+
+Ordem das sugestões:
+  1. Próximo volume de uma série que você leu
+  2. Outro livro de um autor que você leu
+  3. Livros das suas coleções/favoritos ainda não lidos
+  4. Novos na biblioteca (mais recentes)
+  5. Escolha do dia (sorteio estável durante o dia)
+]]
+
+local lfs = require("libs/libkoreader-lfs")
+local logger = require("logger")
+
+local BookAdvisor = {
+    -- cache em nível de módulo: sobrevive à troca FileManager <-> Leitor
+    _cache = nil,
+    _cache_time = 0,
+    _cache_key = nil,
+}
+
+local CACHE_TTL = 6 * 3600
+
+local FALLBACK_EXT = {
+    epub = true, pdf = true, mobi = true, azw = true, azw3 = true, fb2 = true,
+    djvu = true, cbz = true, cbr = true, txt = true, docx = true, rtf = true,
+    html = true, htm = true, kepub = true, prc = true, chm = true, doc = true,
+}
+
+-- "/a//b/" -> "/a/b": evita o mesmo livro com dois caminhos diferentes
+local function normPath(p)
+    if type(p) ~= "string" then return p end
+    p = p:gsub("/+", "/")
+    if #p > 1 then p = p:gsub("/$", "") end
+    return p
+end
+BookAdvisor.normPath = normPath
+
+local function fileExists(path)
+    return path and lfs.attributes(path, "mode") == "file"
+end
+
+local function lower(s)
+    return s and s:lower() or nil
+end
+
+local function isBook(path)
+    local ok, DocumentRegistry = pcall(require, "document/documentregistry")
+    if ok and DocumentRegistry and DocumentRegistry.hasProvider then
+        local ok2, has = pcall(DocumentRegistry.hasProvider, DocumentRegistry, path)
+        if ok2 then return has end
+    end
+    local ext = path:match("%.([^%.]+)$")
+    return ext and FALLBACK_EXT[ext:lower()] or false
+end
+
+--- Status de leitura: "new", "reading", "complete" ou "abandoned".
+function BookAdvisor.getStatus(file)
+    local ok, DocSettings = pcall(require, "docsettings")
+    if not ok then return "new" end
+    if DocSettings.hasSidecarFile then
+        local ok2, has = pcall(DocSettings.hasSidecarFile, DocSettings, file)
+        if ok2 and not has then return "new" end
+    end
+    local ok3, ds = pcall(DocSettings.open, DocSettings, file)
+    if not ok3 or not ds then return "new" end
+    local summary = ds:readSetting("summary")
+    local status = summary and summary.status
+    if status == "complete" or status == "abandoned" or status == "reading" then
+        return status
+    end
+    if ds:readSetting("percent_finished") or ds:readSetting("last_xpointer")
+        or ds:readSetting("last_page") then
+        return "reading"
+    end
+    return "new"
+end
+
+local function getBookInfoManager()
+    local ok, BIM = pcall(require, "bookinfomanager")
+    if ok and type(BIM) == "table" and BIM.getBookInfo then return BIM end
+    return nil
+end
+
+local function titleFromFilename(file)
+    local name = file:match("([^/]+)$") or file
+    name = name:gsub("%.[^%.]+$", ""):gsub("_", " ")
+    local author, title = name:match("^(.-)%s+%-%s+(.+)$")
+    if author and title then return title, author end
+    return name, nil
+end
+
+--- Metadados básicos: title, authors (lista), series, series_index, has_cover.
+function BookAdvisor.getMeta(file)
+    local meta = { file = file }
+    local BIM = getBookInfoManager()
+    if BIM then
+        local ok, info = pcall(BIM.getBookInfo, BIM, file, false)
+        if ok and info then
+            meta.title = info.title
+            if info.authors then
+                meta.authors = {}
+                for a in tostring(info.authors):gmatch("[^\n]+") do
+                    table.insert(meta.authors, a)
+                end
+            end
+            meta.series = info.series
+            meta.series_index = tonumber(info.series_index)
+            meta.has_cover = info.has_cover and not info.ignore_cover
+        end
+    end
+    if not meta.title or meta.title == "" then
+        local t, a = titleFromFilename(file)
+        meta.title = t
+        if not meta.authors and a then meta.authors = { a } end
+    end
+    meta.author_text = meta.authors and table.concat(meta.authors, ", ") or nil
+    return meta
+end
+
+--- Capa (Blitbuffer) do cache do coverbrowser; o chamador passa a ser dono.
+function BookAdvisor.getCover(file)
+    local BIM = getBookInfoManager()
+    if not BIM then return nil end
+    local ok, info = pcall(BIM.getBookInfo, BIM, file, true)
+    if ok and info and info.has_cover and info.cover_bb and not info.ignore_cover then
+        return info.cover_bb
+    end
+    return nil
+end
+
+local function scanDir(root, max_files, max_depth)
+    local found = {}
+    local function walk(dir, depth)
+        if #found >= max_files or depth > max_depth then return end
+        local ok, iter, dir_obj = pcall(lfs.dir, dir)
+        if not ok then return end
+        for entry in iter, dir_obj do
+            if #found >= max_files then break end
+            if entry ~= "." and entry ~= ".." and entry:sub(1, 1) ~= "." then
+                local path = dir .. "/" .. entry
+                local mode = lfs.attributes(path, "mode")
+                if mode == "directory" then
+                    if not entry:match("%.sdr$") then walk(path, depth + 1) end
+                elseif mode == "file" and isBook(path) then
+                    table.insert(found, {
+                        file = path,
+                        mtime = lfs.attributes(path, "modification") or 0,
+                    })
+                end
+            end
+        end
+    end
+    walk(normPath(root), 0)
+    return found
+end
+
+local function collectionFiles()
+    local files = {}
+    local ok, ReadCollection = pcall(require, "readcollection")
+    if not ok or type(ReadCollection) ~= "table" then return files end
+    if type(ReadCollection.coll) == "table" then
+        -- API nova (2024+): coll[nome][arquivo] = { file=, order= }
+        for _, coll in pairs(ReadCollection.coll) do
+            if type(coll) == "table" then
+                for file in pairs(coll) do files[file] = true end
+            end
+        end
+    elseif ReadCollection.prepareList then
+        -- API antiga: somente "favorites"
+        local ok2, list = pcall(ReadCollection.prepareList, ReadCollection, "favorites")
+        if ok2 and type(list) == "table" then
+            for _, item in ipairs(list) do
+                if item.file then files[item.file] = true end
+            end
+        end
+    end
+    return files
+end
+
+local function historyEntries(limit)
+    local out = {}
+    local ok, ReadHistory = pcall(require, "readhistory")
+    if not ok or type(ReadHistory) ~= "table" or type(ReadHistory.hist) ~= "table" then
+        return out
+    end
+    for _, item in ipairs(ReadHistory.hist) do
+        if item.file and fileExists(item.file) then
+            table.insert(out, { file = item.file, time = item.time or 0 })
+            if #out >= limit then break end
+        end
+    end
+    return out
+end
+
+--- Entradas do histórico cujo arquivo ainda existe: { {file, time}, ... }.
+BookAdvisor.history = historyEntries
+
+-- Gerador pseudoaleatório determinístico (não mexe em math.random global).
+local function dailyPick(list, salt)
+    if #list == 0 then return nil end
+    local seed = tonumber(os.date("%Y%m%d")) + (salt or 0)
+    seed = (seed * 1103515245 + 12345) % 2147483648
+    return list[(seed % #list) + 1]
+end
+
+--- Escolha estável durante o dia (muda à meia-noite).
+BookAdvisor.dailyPick = dailyPick
+
+local function num(v) return type(v) == "number" and v or nil end
+
+--[[--
+Livro atual: o documento aberto (se houver) ou o mais recente do histórico
+ainda em leitura. Retorna { file, title, author_text, percent (0..1), page,
+pages, last_read } ou nil.
+]]
+function BookAdvisor.current(ui)
+    local file, percent, page, pages, last_read
+    if ui and ui.document and ui.document.file then
+        file = ui.document.file
+        last_read = os.time()
+        local ok_t, total = pcall(function() return ui.document:getPageCount() end)
+        local cur
+        local ok1, c1 = pcall(function() return ui:getCurrentPage() end)
+        if ok1 and num(c1) then
+            cur = c1
+        else
+            local ok2, c2 = pcall(function() return ui.document:getCurrentPage() end)
+            if ok2 and num(c2) then cur = c2 end
+        end
+        if ok_t and num(total) and total > 0 and cur then
+            page, pages = cur, total
+            percent = cur / total
+        end
+        if not percent and ui.doc_settings then
+            local ok3, pf = pcall(function() return ui.doc_settings:readSetting("percent_finished") end)
+            if ok3 then percent = num(pf) end
+        end
+    else
+        for _, h in ipairs(historyEntries(10)) do
+            if BookAdvisor.getStatus(h.file) == "reading" then
+                file, last_read = h.file, h.time
+                break
+            end
+        end
+        if not file then return nil end
+        local ok, DocSettings = pcall(require, "docsettings")
+        if ok then
+            local ok2, ds = pcall(DocSettings.open, DocSettings, file)
+            if ok2 and ds then
+                percent = num(ds:readSetting("percent_finished"))
+                pages = num(ds:readSetting("doc_pages"))
+                if percent and pages then page = math.max(1, math.floor(percent * pages + 0.5)) end
+            end
+        end
+    end
+    local meta = BookAdvisor.getMeta(file)
+    meta.percent = percent and math.max(0, math.min(1, percent)) or nil
+    meta.page, meta.pages, meta.last_read = page, pages, last_read
+    return meta
+end
+
+--[[--
+Calcula sugestões.
+opts = {
+    home_dir = "/mnt/us/documents",
+    count = 3,
+    exclude = { [arquivo_atual] = true },
+    max_scan = 400,
+}
+Retorna lista de { file, title, author_text, reason, ... }.
+]]
+function BookAdvisor.suggest(opts)
+    opts = opts or {}
+    local count = opts.count or 3
+    local key = table.concat({ opts.home_dir or "", count, opts.max_scan or 400,
+        opts.source or "auto", table.concat(opts.tbr or {}, "\n") }, "|")
+    local now = os.time()
+    if BookAdvisor._cache and BookAdvisor._cache_key == key
+        and now - BookAdvisor._cache_time < CACHE_TTL then
+        return BookAdvisor._filter(BookAdvisor._cache, opts.exclude, count)
+    end
+    -- na proteção de tela vale a última lista calculada, mesmo antiga:
+    -- varrer a pasta de livros na hora de bloquear deixa o bloqueio lento
+    if opts.allow_stale and BookAdvisor._last and BookAdvisor._last_key == key then
+        return BookAdvisor._filter(BookAdvisor._last, opts.exclude, count)
+    end
+
+    local ok, result = pcall(BookAdvisor._compute, opts)
+    if not ok then
+        logger.warn("Repouso: falha ao calcular sugestões:", result)
+        result = {}
+    end
+    BookAdvisor._cache = result
+    BookAdvisor._cache_time = now
+    BookAdvisor._cache_key = key
+    BookAdvisor._last, BookAdvisor._last_key = result, key
+    return BookAdvisor._filter(result, opts.exclude, count)
+end
+
+function BookAdvisor._filter(list, exclude, count)
+    local out = {}
+    for _, s in ipairs(list) do
+        if not (exclude and (exclude[s.file] or exclude[normPath(s.file)])) and fileExists(s.file) then
+            table.insert(out, s)
+            if #out >= count then break end
+        end
+    end
+    return out
+end
+
+--- Marca as sugestões como desatualizadas (a última lista continua
+--- disponível para `allow_stale` até o próximo cálculo).
+function BookAdvisor.invalidate()
+    BookAdvisor._cache = nil
+    BookAdvisor._cache_time = 0
+end
+
+--- A lista em cache ainda é válida?
+function BookAdvisor.isFresh()
+    return BookAdvisor._cache ~= nil and os.time() - BookAdvisor._cache_time < CACHE_TTL
+end
+
+function BookAdvisor._compute(opts)
+    -- calcula alguns a mais que o pedido, para o filtro de exclusão
+    local want = (opts.count or 3) + 2
+    local history = historyEntries(30)
+    local opened = {}
+    for _, h in ipairs(history) do opened[normPath(h.file)] = true end
+
+    -- candidatos: arquivos nunca abertos
+    local candidates = {}
+    local seen = {}
+    local function addCandidate(file, mtime)
+        file = normPath(file)
+        if seen[file] or opened[file] then return end
+        seen[file] = true
+        if BookAdvisor.getStatus(file) ~= "new" then return end
+        table.insert(candidates, { file = file, mtime = mtime or lfs.attributes(file, "modification") or 0 })
+    end
+
+    local in_collection = collectionFiles()
+    for file in pairs(in_collection) do
+        if fileExists(file) then addCandidate(file) end
+    end
+    if opts.home_dir and lfs.attributes(opts.home_dir, "mode") == "directory" then
+        for _, f in ipairs(scanDir(opts.home_dir, opts.max_scan or 400, 4)) do
+            addCandidate(f.file, f.mtime)
+        end
+    end
+
+    -- metadados dos candidatos
+    for _, c in ipairs(candidates) do
+        local m = BookAdvisor.getMeta(c.file)
+        for k, v in pairs(m) do c[k] = v end
+    end
+
+    -- gosto do leitor: séries e autores lidos recentemente
+    local read_series, read_authors = {}, {}
+    for i, h in ipairs(history) do
+        if i > 15 then break end
+        local m = BookAdvisor.getMeta(h.file)
+        local status = BookAdvisor.getStatus(h.file)
+        if status ~= "abandoned" then
+            if m.series and m.series ~= "" then
+                local s = lower(m.series)
+                local idx = m.series_index or 0
+                if not read_series[s] or idx > read_series[s].index then
+                    read_series[s] = { index = idx, name = m.series }
+                end
+            end
+            for _, a in ipairs(m.authors or {}) do
+                read_authors[lower(a)] = read_authors[lower(a)] or i
+            end
+        end
+    end
+
+    local picked, out = {}, {}
+    local function pick(c, reason)
+        local key = normPath(c.file)
+        if picked[key] or #out >= want then return end
+        picked[key] = true
+        c.reason = reason
+        table.insert(out, c)
+    end
+
+    -- 0. lista "Quero ler" (SimpleUI / coleção), na ordem da lista
+    if opts.source ~= "algo" then
+        for _, tbr_file in ipairs(opts.tbr or {}) do
+            local file = normPath(tbr_file)
+            if fileExists(file) then
+                local st = BookAdvisor.getStatus(file)
+                if st ~= "complete" and st ~= "abandoned" then
+                    local c = BookAdvisor.getMeta(file)
+                    c.mtime = lfs.attributes(file, "modification") or 0
+                    pick(c, "Quero ler")
+                end
+            end
+        end
+        if opts.source == "tbr" then return out end
+    end
+
+    -- 1. próximo volume da série
+    local series_best = {}
+    for _, c in ipairs(candidates) do
+        local s = lower(c.series)
+        local r = s and read_series[s]
+        if r then
+            local idx = c.series_index or math.huge
+            if idx > r.index then
+                local best = series_best[s]
+                if not best or idx < (best.series_index or math.huge) then
+                    series_best[s] = c
+                end
+            end
+        end
+    end
+    for _, c in pairs(series_best) do
+        local label = "Próximo da série"
+        if c.series_index and c.series_index ~= math.huge then
+            label = string.format("%s #%s", c.series, tostring(c.series_index):gsub("%.0$", ""))
+        end
+        pick(c, label)
+    end
+
+    -- 2. mesmo autor (prioriza autores lidos mais recentemente)
+    local by_author = {}
+    for _, c in ipairs(candidates) do
+        local best_rank
+        for _, a in ipairs(c.authors or {}) do
+            local rank = read_authors[lower(a)]
+            if rank and (not best_rank or rank < best_rank) then best_rank = rank end
+        end
+        if best_rank then table.insert(by_author, { c = c, rank = best_rank }) end
+    end
+    table.sort(by_author, function(a, b)
+        if a.rank ~= b.rank then return a.rank < b.rank end
+        return a.c.mtime > b.c.mtime
+    end)
+    for _, e in ipairs(by_author) do
+        if #out >= 2 then break end -- não deixa um autor dominar o painel
+        pick(e.c, "Mesmo autor")
+    end
+
+    -- 3. coleções / favoritos
+    for _, c in ipairs(candidates) do
+        if in_collection[c.file] then pick(c, "Da sua coleção") end
+    end
+
+    -- 4. novos na biblioteca
+    local recent = {}
+    for _, c in ipairs(candidates) do table.insert(recent, c) end
+    table.sort(recent, function(a, b) return a.mtime > b.mtime end)
+    if recent[1] then pick(recent[1], "Novo na biblioteca") end
+
+    -- 5. escolha do dia entre os restantes
+    local rest = {}
+    for _, c in ipairs(candidates) do
+        if not picked[normPath(c.file)] then table.insert(rest, c) end
+    end
+    local salt = 0
+    while #out < want and #rest > 0 do
+        local c = dailyPick(rest, salt)
+        pick(c, "Escolha do dia")
+        for i, r in ipairs(rest) do
+            if r == c then table.remove(rest, i) break end
+        end
+        salt = salt + 7
+    end
+    -- completa com os mais recentes, se ainda faltar
+    for _, c in ipairs(recent) do pick(c, "Novo na biblioteca") end
+
+    return out
+end
+
+return BookAdvisor

@@ -1,0 +1,160 @@
+-- Imitações mínimas dos módulos do KOReader usados pelo plugin.
+-- Os widgets só calculam tamanhos (com medidas aproximadas de texto); o
+-- sistema de arquivos é real (luafilesystem) dentro de uma pasta temporária.
+local lfs_ok, lfs = pcall(require, "lfs")
+assert(lfs_ok, "instale luafilesystem (luarocks install luafilesystem)")
+
+local S = {}
+TESTDIR = os.tmpname()
+os.remove(TESTDIR)
+lfs.mkdir(TESTDIR)
+lfs.mkdir(TESTDIR .. "/settings")
+S.dir = TESTDIR
+
+function S.write(path, data)
+    local dir = path:match("^(.*)/[^/]+$")
+    local acc = ""
+    for part in dir:gmatch("[^/]+") do
+        acc = acc .. "/" .. part
+        lfs.mkdir(acc)
+    end
+    local f = assert(io.open(path, "wb")); f:write(data); f:close()
+end
+function S.read(path)
+    local f = io.open(path, "rb"); if not f then return nil end
+    local d = f:read("*a"); f:close(); return d
+end
+function S.cleanup() os.execute("rm -rf '" .. TESTDIR .. "'") end
+
+local P = {}
+local function class(extra)
+    local C = extra or {}
+    C.__index = C
+    function C:extend(o)
+        o = o or {}
+        for k, v in pairs(self) do if o[k] == nil and k ~= "__index" then o[k] = v end end
+        o.__index = o
+        return o
+    end
+    function C:new(o) o = o or {}; setmetatable(o, self); if o.init then o:init() end; return o end
+    if not C.free then function C:free() end end
+    if not C.handleEvent then function C:handleEvent() return false end end
+    return C
+end
+S.class = class
+local function childSize(w) local c = w[1]; if c and c.getSize then return c:getSize() end; return { w = 0, h = 0 } end
+local function mk(getSize) local C = class{}; C.getSize = getSize or function(s) return s.dimen or childSize(s) end; return C end
+
+P["ui/geometry"] = { new = function(_, o) o.copy = function(s) local n = {} for k, v in pairs(s) do n[k] = v end return n end; return o end }
+P["ffi/blitbuffer"] = { COLOR_BLACK = 0, COLOR_WHITE = 255, COLOR_DARK_GRAY = 0x88, COLOR_LIGHT_GRAY = 0xCC,
+    COLOR_GRAY = 0xAA, Color8 = function(v) return v end }
+P["ui/size"] = { span = { vertical_large = 10, vertical_default = 5, horizontal_default = 5 },
+    line = { thin = 1 }, border = { thin = 1 }, padding = { default = 5 } }
+P["ui/font"] = { getFace = function(_, name, size) return { name = name, size = size } end }
+local Screen = { getWidth = function() return S.screen_w or 600 end, getHeight = function() return S.screen_h or 800 end,
+    scaleBySize = function(_, x) return x end }
+P["device"] = { screen = Screen, isTouchDevice = function() return true end, hasKeys = function() return false end,
+    input = { group = { Back = {} } },
+    getPowerDevice = function() return { getCapacity = function() return 82 end, isCharging = function() return false end } end }
+S.warnings = {}
+P["logger"] = { warn = function(...) table.insert(S.warnings, table.concat({ ... }, " ")) end,
+    dbg = function() end, info = function() end }
+-- texto: ~0,55 em de largura média por caractere (UTF-8 conta como 1)
+local function textWidth(text, size)
+    local n = #tostring(text):gsub("[\128-\191]", "")
+    return math.floor(n * size * 0.55)
+end
+P["ui/widget/textwidget"] = mk(function(s)
+    local w = textWidth(s.text, s.face.size)
+    if s.max_width then w = math.min(w, s.max_width) end
+    return { w = w, h = math.floor(s.face.size * 1.4) }
+end)
+P["ui/widget/textboxwidget"] = mk(function(s)
+    if s.height then return { w = s.width, h = s.height } end
+    local lines = math.max(1, math.ceil(textWidth(s.text, s.face.size) / s.width))
+    return { w = s.width, h = math.floor(s.face.size * 1.3 * lines) }
+end)
+P["ui/widget/verticalgroup"] = mk(function(s) local w, h = 0, 0 for _, c in ipairs(s) do local z = c:getSize() w = math.max(w, z.w) h = h + z.h end return { w = w, h = h } end)
+P["ui/widget/horizontalgroup"] = mk(function(s) local w, h = 0, 0 for _, c in ipairs(s) do local z = c:getSize() h = math.max(h, z.h) w = w + z.w end return { w = w, h = h } end)
+P["ui/widget/verticalspan"] = mk(function(s) return { w = 0, h = s.width } end)
+P["ui/widget/horizontalspan"] = mk(function(s) return { w = s.width, h = 0 } end)
+P["ui/widget/linewidget"] = mk()
+P["ui/widget/overlapgroup"] = mk()
+P["ui/widget/imagewidget"] = mk(function(s) return { w = s.width, h = s.height } end)
+for _, n in ipairs{ "centercontainer", "leftcontainer", "rightcontainer" } do P["ui/widget/container/" .. n] = mk() end
+P["ui/widget/container/framecontainer"] = mk(function(s)
+    if s.width then return { w = s.width, h = s.height } end
+    local z = childSize(s); local b = 2 * ((s.bordersize or 0) + (s.padding or 0) + (s.margin or 0))
+    return { w = z.w + b, h = z.h + b }
+end)
+P["ui/widget/container/widgetcontainer"] = mk()
+P["ui/widget/container/inputcontainer"] = mk()
+P["ui/gesturerange"] = { new = function(_, o) return o end }
+P["ui/widget/screensaverwidget"] = class{}
+P["ui/widget/infomessage"] = class{}
+P["ui/screensaver"] = { show = function() end }
+P["pluginshare"] = {}
+P["dispatcher"] = { registerAction = function() end }
+local scheduled = {}
+S.shown = {}
+P["ui/uimanager"] = {
+    show = function(_, w) table.insert(S.shown, w); if w.onShow then w:onShow() end end,
+    close = function(_, w) if w.onCloseWidget then w:onCloseWidget() end end,
+    setDirty = function() end, forceRePaint = function() end,
+    scheduleIn = function(_, _, f) table.insert(scheduled, f) end,
+    nextTick = function(_, f) table.insert(scheduled, f) end,
+    unschedule = function() end,
+}
+function S.runScheduled()
+    local list = {}
+    for i, f in ipairs(scheduled) do list[i] = f end
+    for i = #scheduled, 1, -1 do scheduled[i] = nil end
+    for _, f in ipairs(list) do f() end
+end
+P["datastorage"] = { getDataDir = function() return TESTDIR end, getSettingsDir = function() return TESTDIR .. "/settings" end }
+
+-- LuaSettings: guarda em memória, lê arquivos "return {...}"
+local LuaSettings = {}
+function LuaSettings:open(path)
+    local data = {}
+    local f = io.open(path, "rb")
+    if f then
+        local chunk = (loadstring or load)(f:read("*a")); f:close()
+        if chunk then local ok, t = pcall(chunk); if ok and type(t) == "table" then data = t end end
+    end
+    local o = { file = path, data = data }
+    function o:readSetting(k) return self.data[k] end
+    function o:saveSetting(k, v) self.data[k] = v end
+    function o:delSetting(k) self.data[k] = nil end
+    function o:flush() end
+    return o
+end
+P["luasettings"] = LuaSettings
+P["libs/libkoreader-lfs"] = lfs
+
+-- leitura: histórico, sidecars, coleções e capas configuráveis pelos testes
+S.history = {}
+S.sidecars = {}
+S.bookinfo = {}
+P["readhistory"] = { hist = S.history }
+P["docsettings"] = {
+    hasSidecarFile = function(_, f) return S.sidecars[f] ~= nil end,
+    open = function(_, f)
+        local data = S.sidecars[f] or {}
+        return { readSetting = function(_, k) return data[k] end }
+    end,
+}
+P["bookinfomanager"] = { getBookInfo = function(_, f) return S.bookinfo[f] end }
+P["readcollection"] = { coll = {} }
+S.collections = P["readcollection"].coll
+
+S.settings = { home_dir = TESTDIR .. "/books" }
+G_reader_settings = {
+    data = S.settings,
+    isTrue = function(_, k) return S.settings[k] == true end,
+    readSetting = function(_, k) return S.settings[k] end,
+}
+
+for k, v in pairs(P) do package.preload[k] = function() return v end end
+S.P = P
+return S

@@ -1,0 +1,1410 @@
+--[[--
+Repouso — tela de descanso (dashboard) para KOReader, pensado para o Kindle Basic 3.
+
+Nome único ("repouso") para não ser confundido pela loja de plugins com
+outros "dashboard.koplugin" e receber atualizações de outro repositório.
+
+* Relógio 24h com data em português
+* Próximos eventos de calendários .ics (arquivos locais e/ou URLs)
+* Sugestões de próximas leituras (série, autor, coleções, novidades)
+* Clima atual e previsão (Open-Meteo, sem chave de API)
+
+Dois modos:
+  1. Proteção de tela: substitui a imagem de suspensão do KOReader.
+  2. Tela de descanso: tela cheia com o aparelho acordado, relógio ao vivo.
+
+Compatibilidade com o SimpleUI:
+  * não altera o FileManager, a home, a barra inferior nem a barra superior
+    (o SimpleUI continua dono dessas telas)
+  * ações "Repouso" registradas no Dispatcher → pode ser usada em gestos e
+    em qualquer atalho que aceite ações do KOReader
+  * capas vêm do mesmo cache do Navegador de capas que o SimpleUI usa
+  * API em PluginShare.repouso para outros plugins/patches
+]]
+
+local Blitbuffer = require("ffi/blitbuffer")
+local DataStorage = require("datastorage")
+local Device = require("device")
+local Dispatcher = require("dispatcher")
+local InfoMessage = require("ui/widget/infomessage")
+local LuaSettings = require("luasettings")
+local UIManager = require("ui/uimanager")
+local WidgetContainer = require("ui/widget/container/widgetcontainer")
+local logger = require("logger")
+
+local BookAdvisor = require("repouso_bookadvisor")
+local TbrList = require("repouso_tbr")
+local CalendarStore = require("repouso_calendarstore")
+local DashboardView = require("repouso_view")
+local Weather = require("repouso_weather")
+local Extras = require("repouso_extras")
+
+local DEFAULTS = {
+    screensaver_enabled = true,
+    ics_dir = nil,              -- nil = <koreader>/repouso
+    ics_urls = {},
+    days_ahead = 7,
+    max_events = 8,
+    show_location = true,
+    auto_refresh_hours = 6,
+    last_fetch = 0,
+    books_dir = nil,            -- nil = pasta inicial (home) do KOReader
+    book_count = 3,
+    show_covers = true,
+    show_current = true,        -- widget "Lendo agora"
+    next_source = "auto",       -- "auto" (Quero ler + sugestões) | "tbr" (só Quero ler) | "algo"
+    tbr_collection = nil,       -- nil = detectar (SimpleUI / coleção "Quero ler")
+    theme = "auto",             -- "auto" (segue o modo noturno) | "light" | "dark"
+    max_scan = 400,
+    keep_awake = "charging",    -- "never" | "charging" | "always"
+    full_refresh_every = 15,    -- minutos
+    clock_size = "medium",
+    clock_bold = true,
+    show_battery = true,
+    show_weather = true,
+    weather_city = nil,         -- nome exibido
+    weather_lat = nil,
+    weather_lon = nil,
+    weather_refresh_hours = 2,
+    forecast_days = 3,          -- colunas de previsão (dias seguintes a hoje)
+    -- seções
+    show_agenda = true,
+    show_books = true,
+    section_order = "agenda",   -- "agenda" (agenda em cima) | "books" (livros em cima)
+    show_stats = true,          -- tempo lido hoje / sequência / tempo restante
+    show_quote = true,          -- trecho grifado do dia
+    show_countdown = true,
+    countdowns = {},            -- { {title=, date="AAAA-MM-DD"}, ... }
+    countdown_keyword = "#contagem",
+    show_calendar_tags = true,  -- etiqueta do calendário em cada evento
+    tap_actions = true,         -- tocar em livro abre; tocar na agenda mostra a semana
+}
+
+local lfs = require("libs/libkoreader-lfs")
+
+local function copyFile(from, to)
+    local fi = io.open(from, "rb")
+    if not fi then return false end
+    local data = fi:read("*a")
+    fi:close()
+    local fo = io.open(to, "wb")
+    if not fo then return false end
+    fo:write(data)
+    fo:close()
+    return true
+end
+
+--[[ Migração da versão que se chamava "dashboard.koplugin":
+     settings/dashboard.lua -> settings/repouso.lua
+     koreader/dashboard/ (calendarios.txt, *.ics, .cache) -> koreader/repouso/
+     Só migra se o arquivo antigo tiver chaves deste plugin (outro plugin
+     "dashboard" pode usar o mesmo nome de arquivo). ]]
+local OUR_KEYS = { "ics_urls", "next_source", "show_current", "book_count", "weather_lat", "keep_awake" }
+local function migrateFromDashboard()
+    local sdir = DataStorage:getSettingsDir()
+    local new_settings = sdir .. "/repouso.lua"
+    local old_settings = sdir .. "/dashboard.lua"
+    if lfs.attributes(new_settings, "mode") ~= "file" and lfs.attributes(old_settings, "mode") == "file" then
+        local ok, old = pcall(LuaSettings.open, LuaSettings, old_settings)
+        if ok and old and type(old.data) == "table" then
+            local ours = false
+            for _, k in ipairs(OUR_KEYS) do
+                if old.data[k] ~= nil then ours = true break end
+            end
+            if ours then
+                copyFile(old_settings, new_settings)
+                logger.info("Repouso: configurações migradas de dashboard.lua")
+            end
+        end
+    end
+    local ddir = DataStorage:getDataDir()
+    local old_dir, new_dir = ddir .. "/dashboard", ddir .. "/repouso"
+    if lfs.attributes(old_dir, "mode") == "directory" and lfs.attributes(new_dir, "mode") ~= "directory" then
+        lfs.mkdir(new_dir)
+        lfs.mkdir(new_dir .. "/.cache")
+        for _, sub in ipairs{ "", "/.cache" } do
+            local ok, iter, obj = pcall(lfs.dir, old_dir .. sub)
+            if ok then
+                for entry in iter, obj do
+                    local e = entry:lower()
+                    if e == "calendarios.txt" or e:match("%.ics$") or e == "weather.json" then
+                        copyFile(old_dir .. sub .. "/" .. entry, new_dir .. sub .. "/" .. entry)
+                    end
+                end
+            end
+        end
+        logger.info("Repouso: calendários migrados de koreader/dashboard/")
+    end
+end
+
+local settings -- LuaSettings compartilhado entre instâncias (FM e Leitor)
+local function loadSettings()
+    if not settings then
+        pcall(migrateFromDashboard)
+        settings = LuaSettings:open(DataStorage:getSettingsDir() .. "/repouso.lua")
+    end
+    return settings
+end
+
+-- Cache de capas (Blitbuffers) dos livros sugeridos
+local cover_cache = {}
+
+local Dashboard = WidgetContainer:extend{
+    name = "repouso",
+    is_doc_only = false,
+}
+
+---------------------------------------------------------------------------
+-- Configurações
+---------------------------------------------------------------------------
+function Dashboard:getSetting(key)
+    local v = loadSettings():readSetting(key)
+    if v == nil then
+        v = DEFAULTS[key]
+        if type(v) == "table" then v = {} end
+    end
+    return v
+end
+
+function Dashboard:setSetting(key, value)
+    if value == nil then
+        loadSettings():delSetting(key)
+    else
+        loadSettings():saveSetting(key, value)
+    end
+    settings:flush()
+end
+
+function Dashboard:icsDir()
+    return self:getSetting("ics_dir") or (DataStorage:getDataDir() .. "/repouso")
+end
+
+--- Todas as URLs: as do menu + as do arquivo calendarios.txt (sem repetir).
+function Dashboard:calendarUrls()
+    local all, seen = {}, {}
+    local from_file, labels = {}, {}
+    local ok, file_urls, file_labels = pcall(CalendarStore.fileUrls, self:icsDir())
+    if ok then from_file, labels = file_urls, file_labels or {} end
+    self._cal_labels = labels
+    for _, list in ipairs{ self:getSetting("ics_urls"), from_file } do
+        for _, u in ipairs(list) do
+            if not seen[u] then
+                seen[u] = true
+                table.insert(all, u)
+            end
+        end
+    end
+    return all, labels
+end
+
+function Dashboard:booksDir()
+    local dir = self:getSetting("books_dir")
+    if dir then return dir end
+    dir = G_reader_settings and G_reader_settings:readSetting("home_dir")
+    if dir then return dir end
+    local ok, fmu = pcall(require, "apps/filemanager/filemanagerutil")
+    if ok and fmu.getDefaultDir then return fmu.getDefaultDir() end
+    return Device.home_dir or "/mnt/us/documents"
+end
+
+---------------------------------------------------------------------------
+-- Ciclo de vida
+---------------------------------------------------------------------------
+function Dashboard:init()
+    loadSettings()
+    pcall(CalendarStore.ensureDir, self:icsDir())
+    self:onDispatcherRegisterActions()
+    if self.ui and self.ui.menu then
+        self.ui.menu:registerToMainMenu(self)
+    end
+    Dashboard.current = self
+    Dashboard.patchScreensaver()
+    -- outros plugins (ex.: SimpleUI, carregado depois por ordem alfabética)
+    -- podem interceptar a proteção de tela por cima da nossa: reaplica
+    -- depois que todos os plugins terminaram de carregar
+    UIManager:nextTick(function() Dashboard.patchScreensaver() end)
+    -- prepara sugestões e o trecho do dia com folga, longe da hora de bloquear
+    self:scheduleWarm(8)
+
+    local PluginShare = require("pluginshare")
+    PluginShare.repouso = {
+        -- abre a tela de descanso
+        show = function() if Dashboard.current then Dashboard.current:showStandby() end end,
+        -- devolve o widget de tela cheia (mode = "standby" | "screensaver")
+        build = function(mode) return Dashboard.current and Dashboard.current:buildView(mode) end,
+        -- dados crus, para quem quiser montar o próprio módulo/visual
+        getEvents = function() return Dashboard.current and Dashboard.current:buildContext("standby").events end,
+        getSuggestions = function() return Dashboard.current and Dashboard.current:buildContext("standby").books end,
+        getWeather = function() return Dashboard.current and Weather.load(Dashboard.current:icsDir()) end,
+    }
+end
+
+function Dashboard:onCloseWidget()
+    self._closed = true
+    if Dashboard.current == self then Dashboard.current = nil end
+end
+
+-- Momentos em que garantimos ficar por cima de outras interceptações
+function Dashboard:onReaderReady()
+    Dashboard.current = self
+    Dashboard.patchScreensaver()
+end
+function Dashboard:onFlushSettings() Dashboard.patchScreensaver() end
+function Dashboard:onSuspend() Dashboard.patchScreensaver() end
+
+--- Instância viva do plugin: a atual, ou a do leitor / biblioteca abertos.
+function Dashboard.findInstance()
+    local cur = Dashboard.current
+    if cur and not cur._closed then return cur end
+    for _, mod in ipairs{ "apps/reader/readerui", "apps/filemanager/filemanager" } do
+        local ok, App = pcall(require, mod)
+        local inst = ok and type(App) == "table" and App.instance
+        local plugin = inst and inst.repouso
+        if type(plugin) == "table" and not plugin._closed then return plugin end
+    end
+    return cur
+end
+
+function Dashboard:onDispatcherRegisterActions()
+    Dispatcher:registerAction("repouso_show", {
+        category = "none",
+        event = "ShowRepouso",
+        title = "Repouso: tela de descanso",
+        general = true,
+    })
+    Dispatcher:registerAction("repouso_refresh", {
+        category = "none",
+        event = "RefreshRepouso",
+        title = "Repouso: atualizar calendários e clima",
+        general = true,
+    })
+end
+
+function Dashboard:onShowRepouso()
+    self:showStandby()
+    return true
+end
+
+function Dashboard:onRefreshRepouso()
+    self:refreshAll(false)
+    return true
+end
+
+-- Livro terminado/fechado: as sugestões mudam
+function Dashboard:onCloseDocument() BookAdvisor.invalidate(); Dashboard.scheduleWarmAny(3) end
+function Dashboard:onEndOfBook() BookAdvisor.invalidate(); self:scheduleWarm(3) end
+
+function Dashboard:onResume()
+    UIManager:scheduleIn(3, function() self:autoRefresh() end)
+    self:scheduleWarm(6)
+end
+
+--[[ Pré-cálculo: varrer a pasta de livros e os grifos leva alguns segundos
+     num Kindle. Fazemos isso logo depois de abrir/acordar/fechar um livro,
+     para que a proteção de tela só leia o que já está pronto. ]]
+function Dashboard:warmCaches()
+    if self._closed then return end
+    local ok, err = pcall(function()
+        self:suggestions(false)
+        if self:getSetting("show_quote") then
+            Extras.Highlight.today(BookAdvisor.history(30), BookAdvisor.getMeta, BookAdvisor.dailyPick)
+        end
+    end)
+    if not ok then logger.warn("Repouso: pré-cálculo:", err) end
+end
+
+function Dashboard:scheduleWarm(secs)
+    if self._warm_fn then UIManager:unschedule(self._warm_fn) end
+    self._warm_fn = function() self._warm_fn = nil; self:warmCaches() end
+    UIManager:scheduleIn(secs or 5, self._warm_fn)
+end
+
+-- Ao fechar o livro a instância do leitor some: usa a que estiver viva depois.
+function Dashboard.scheduleWarmAny(secs)
+    UIManager:scheduleIn(secs or 3, function()
+        local p = Dashboard.findInstance()
+        if p then p:warmCaches() end
+    end)
+end
+
+function Dashboard:onNetworkConnected()
+    UIManager:scheduleIn(2, function() self:autoRefresh() end)
+end
+
+---------------------------------------------------------------------------
+-- Dados
+---------------------------------------------------------------------------
+local function getCover(file)
+    local c = cover_cache[file]
+    if c == nil then
+        c = BookAdvisor.getCover(file) or false
+        cover_cache[file] = c
+    end
+    return c or nil
+end
+
+local function pruneCovers(books, allow_free)
+    local keep = {}
+    for _, b in ipairs(books) do keep[b.file] = true end
+    for file, bb in pairs(cover_cache) do
+        if not keep[file] then
+            if bb and allow_free then pcall(bb.free, bb) end
+            if allow_free or not bb then cover_cache[file] = nil end
+        end
+    end
+end
+
+-- Arquivos a excluir das sugestões e o livro atual.
+function Dashboard:currentAndExclude()
+    local exclude = {}
+    if self.ui and self.ui.document and self.ui.document.file then
+        exclude[self.ui.document.file] = true
+    end
+    local current
+    if self:getSetting("show_current") then
+        local okc, cur = pcall(BookAdvisor.current, self.ui)
+        if okc and cur then
+            current = cur
+            exclude[cur.file] = true
+        elseif not okc then
+            logger.warn("Repouso: livro atual:", cur)
+        end
+    end
+    return current, exclude
+end
+
+--- Sugestões de leitura. `allow_stale`: aceita a última lista calculada.
+function Dashboard:suggestions(allow_stale, exclude)
+    if not exclude then
+        local _
+        _, exclude = self:currentAndExclude()
+    end
+    local tbr = {}
+    if self:getSetting("next_source") ~= "algo" then
+        local okt, files = pcall(TbrList.get, self:getSetting("tbr_collection"))
+        if okt and files then tbr = files end
+    end
+    return BookAdvisor.suggest{
+        home_dir = self:booksDir(),
+        count = self:getSetting("book_count"),
+        exclude = exclude,
+        max_scan = self:getSetting("max_scan"),
+        source = self:getSetting("next_source"),
+        tbr = tbr,
+        allow_stale = allow_stale,
+    }
+end
+
+-- partial_md5_checksum do livro (para achar o livro no banco de estatísticas)
+local function bookMd5(ui, file)
+    if ui and ui.doc_settings and ui.document and ui.document.file == file then
+        local ok, v = pcall(ui.doc_settings.readSetting, ui.doc_settings, "partial_md5_checksum")
+        if ok and v then return v end
+    end
+    local ok, DocSettings = pcall(require, "docsettings")
+    if ok then
+        local ok2, ds = pcall(DocSettings.open, DocSettings, file)
+        if ok2 and ds then
+            local v = ds:readSetting("partial_md5_checksum")
+            if v then return v end
+        end
+    end
+    local okU, util = pcall(require, "util")
+    if okU and util.partialMD5 then
+        local ok3, v = pcall(util.partialMD5, file)
+        if ok3 then return v end
+    end
+    return nil
+end
+
+function Dashboard:buildContext(mode)
+    local now = os.time()
+    local dir = self:icsDir()
+    local urls, labels = self:calendarUrls()
+    local days = self:getSetting("days_ahead")
+    local keyword = self:getSetting("countdown_keyword")
+
+    local events = {}
+    local hint
+    if self:getSetting("show_agenda") then
+        local ok, res = pcall(CalendarStore.upcoming, dir, urls, days, now, labels)
+        if ok then events = res else logger.warn("Repouso: calendário:", res) end
+        if #events == 0 and not CalendarStore.hasSources(dir, urls) then
+            hint = "Coloque arquivos .ics em " .. dir .. " ou adicione uma URL em Repouso › Calendário."
+        end
+        if keyword and keyword ~= "" then
+            for _, e in ipairs(events) do e.summary = Extras.Countdown.strip(e.summary, keyword) end
+        end
+    end
+
+    local current, exclude = self:currentAndExclude()
+    local books = {}
+    if self:getSetting("show_books") then
+        -- na proteção de tela não recalcula (lento): usa a última lista
+        books = self:suggestions(mode == "screensaver", exclude)
+    else
+        current = nil
+    end
+    -- não libera capas que ainda podem estar na tela de descanso aberta
+    pruneCovers(books, self.standby_screen == nil)
+
+    local stats
+    if self:getSetting("show_stats") then
+        local opts = {}
+        if current and current.page and current.pages then
+            opts.md5 = bookMd5(self.ui, current.file)
+            opts.page, opts.pages = current.page, current.pages
+        end
+        local oks, st = pcall(Extras.Stats.get, opts)
+        if oks then stats = st end
+        if current and stats and stats.left_secs then
+            current.left_text = "faltam ~" .. Extras.Stats.formatDuration(stats.left_secs)
+        end
+    end
+
+    local quote
+    if self:getSetting("show_quote") then
+        local okq, q = pcall(Extras.Highlight.today, BookAdvisor.history(30), BookAdvisor.getMeta, BookAdvisor.dailyPick)
+        if okq then quote = q end
+    end
+
+    local countdown
+    if self:getSetting("show_countdown") then
+        local tagged = {}
+        local okt, res = pcall(CalendarStore.tagged, dir, urls, keyword, 366, now, labels)
+        if okt then tagged = res end
+        countdown = Extras.Countdown.next(self:getSetting("countdowns"), tagged, keyword, now)
+    end
+
+    local weather, weather_hint
+    if self:getSetting("show_weather") then
+        if not self:getSetting("weather_lat") then
+            weather_hint = "Defina sua cidade em Repouso › Clima."
+        else
+            local okw, w = pcall(Weather.load, dir)
+            weather = okw and w or nil
+        end
+    end
+
+    return {
+        mode = mode,
+        now = now,
+        show_weather = self:getSetting("show_weather"),
+        weather = weather,
+        weather_hint = weather_hint,
+        weather_city = self:getSetting("weather_city"),
+        forecast_days = self:getSetting("forecast_days"),
+        show_agenda = self:getSetting("show_agenda"),
+        show_books = self:getSetting("show_books"),
+        section_order = self:getSetting("section_order"),
+        events = events,
+        calendar_empty_hint = hint,
+        calendar_tags = self:getSetting("show_calendar_tags") and (CalendarStore.calendar_count or 0) > 1,
+        days_ahead = days,
+        max_events = self:getSetting("max_events"),
+        show_location = self:getSetting("show_location"),
+        books = books,
+        current_book = current,
+        stats = stats,
+        quote = quote,
+        countdown = countdown and Extras.Countdown.label(countdown) or nil,
+        dark = self:isDarkRender(),
+        show_covers = self:getSetting("show_covers"),
+        getCover = getCover,
+        show_battery = self:getSetting("show_battery"),
+        clock_size = self:getSetting("clock_size"),
+        clock_bold = self:getSetting("clock_bold"),
+    }
+end
+
+--- O dashboard deve ser desenhado com cores invertidas?
+--- "auto": não (o modo noturno do KOReader já inverte a tela inteira).
+--- "dark": sim, a menos que o modo noturno já esteja invertendo.
+--- "light": só se o modo noturno estiver ligado (inversão dupla = claro).
+function Dashboard:isDarkRender()
+    local theme = self:getSetting("theme")
+    local night = G_reader_settings and G_reader_settings:isTrue("night_mode") or false
+    if theme == "dark" then return not night end
+    if theme == "light" then return night end
+    return false
+end
+
+function Dashboard:buildView(mode)
+    return DashboardView.build(self:buildContext(mode))
+end
+
+local function isConnected()
+    local ok, NetworkMgr = pcall(require, "ui/network/manager")
+    if not ok then return false end
+    local ok2, connected = pcall(NetworkMgr.isConnected, NetworkMgr)
+    return ok2 and connected
+end
+
+function Dashboard:weatherConfigured()
+    return self:getSetting("show_weather") and self:getSetting("weather_lat") ~= nil
+end
+
+-- O que está desatualizado? (calendários, clima)
+function Dashboard:staleParts()
+    local cal, wea = false, false
+    local hours = tonumber(self:getSetting("auto_refresh_hours")) or 0
+    if #self:calendarUrls() > 0 and hours > 0
+        and os.time() - (self:getSetting("last_fetch") or 0) >= hours * 3600 then
+        cal = true
+    end
+    local whours = tonumber(self:getSetting("weather_refresh_hours")) or 0
+    if self:weatherConfigured() and whours > 0 and Weather.age(self:icsDir()) >= whours * 3600 then
+        wea = true
+    end
+    return cal, wea
+end
+
+--- Atualização silenciosa: só se o Wi-Fi já estiver conectado.
+function Dashboard:autoRefresh(done_cb)
+    local cal, wea = self:staleParts()
+    if (cal or wea) and isConnected() then
+        self:download(true, cal, wea, done_cb)
+    elseif done_cb then
+        done_cb()
+    end
+end
+
+function Dashboard:download(silent, do_cal, do_weather, done_cb)
+    local urls = self:calendarUrls()
+    local msg
+    if not silent then
+        msg = InfoMessage:new{ text = "Atualizando…" }
+        UIManager:show(msg)
+        UIManager:forceRePaint()
+    end
+    local lines, has_error = {}, false
+    if do_cal and #urls > 0 then
+        local okc, errors = CalendarStore.downloadAll(self:icsDir(), urls, self._cal_labels)
+        if okc > 0 then self:setSetting("last_fetch", os.time()) end
+        table.insert(lines, string.format("Calendários: %d de %d atualizado(s).", okc, #urls))
+        for _, e in ipairs(errors) do
+            table.insert(lines, e)
+            has_error = true
+        end
+    end
+    if do_weather and self:weatherConfigured() then
+        CalendarStore.ensureDir(self:icsDir())
+        local ok, err = Weather.fetch(self:icsDir(), self:getSetting("weather_lat"), self:getSetting("weather_lon"))
+        if ok then
+            table.insert(lines, "Clima atualizado.")
+        else
+            table.insert(lines, "Clima: " .. tostring(err))
+            has_error = true
+        end
+    end
+    if msg then UIManager:close(msg) end
+    if not silent then
+        if #lines == 0 then
+            table.insert(lines, "Nada para atualizar: adicione um calendário ou defina a cidade.")
+        end
+        UIManager:show(InfoMessage:new{ text = table.concat(lines, "\n"), timeout = (not has_error) and 3 or nil })
+    end
+    if done_cb then done_cb() end
+end
+
+--- Recalcula sugestões e baixa calendários + clima.
+--- Interativo: liga o Wi-Fi se preciso. Silencioso: só se já conectado.
+function Dashboard:refreshAll(silent, done_cb)
+    BookAdvisor.invalidate()
+    CalendarStore.invalidate()
+    Weather.invalidate()
+    Extras.Highlight.invalidate()
+    self:scheduleWarm(1)
+    local need_net = #self:calendarUrls() > 0 or self:weatherConfigured()
+    if not need_net or (silent and not isConnected()) then
+        if done_cb then done_cb() end
+        return
+    end
+    local ok, NetworkMgr = pcall(require, "ui/network/manager")
+    if ok and NetworkMgr.runWhenOnline then
+        NetworkMgr:runWhenOnline(function() self:download(silent, true, true, done_cb) end)
+    else
+        self:download(silent, true, true, done_cb)
+    end
+end
+
+---------------------------------------------------------------------------
+-- Telas
+---------------------------------------------------------------------------
+function Dashboard:showStandby()
+    if self.standby_screen then return end
+    local DashboardScreen = require("repouso_screen")
+    self.standby_screen = DashboardScreen:new{ plugin = self }
+    UIManager:show(self.standby_screen, "full")
+end
+
+--- Abre um livro (a partir da tela de descanso).
+function Dashboard:openBook(file)
+    local ReaderUI = require("apps/reader/readerui")
+    if self.ui and self.ui.document and self.ui.switchDocument then
+        if self.ui.document.file ~= file then self.ui:switchDocument(file) end
+    elseif ReaderUI.instance and ReaderUI.instance.switchDocument then
+        ReaderUI.instance:switchDocument(file)
+    else
+        ReaderUI:showReader(file)
+    end
+end
+
+--- Texto da visão "próximos 14 dias".
+function Dashboard:weekText(now)
+    now = now or os.time()
+    local d = os.date("*t", now)
+    d.hour, d.min, d.sec, d.isdst = 0, 0, 0, nil
+    local from = os.time(d)
+    local urls, labels = self:calendarUrls()
+    local ok, events = pcall(CalendarStore.between, self:icsDir(), urls, now, from + 14 * 86400, labels)
+    if not ok then return "Erro ao ler os calendários:\n" .. tostring(events) end
+    if #events == 0 then return "Nenhum evento nos próximos 14 dias." end
+    local keyword = self:getSetting("countdown_keyword")
+    local tags = (CalendarStore.calendar_count or 0) > 1
+    local lines, last = {}, nil
+    for _, e in ipairs(events) do
+        local day = DashboardView.dayLabel(math.max(e.start, from), now)
+        if day ~= last then
+            if last then table.insert(lines, "") end
+            table.insert(lines, day)
+            last = day
+        end
+        local time = e.all_day and "dia todo" or os.date("%H:%M", e.start)
+        if not e.all_day and e.finish > e.start then time = time .. "–" .. os.date("%H:%M", e.finish) end
+        local line = "  " .. time .. "  " .. Extras.Countdown.strip(e.summary, keyword)
+        if e.location and e.location ~= "" then line = line .. " · " .. e.location end
+        if tags and e.calendar then line = line .. "  [" .. e.calendar .. "]" end
+        table.insert(lines, line)
+    end
+    return table.concat(lines, "\n")
+end
+
+function Dashboard:showWeek()
+    local TextViewer = require("ui/widget/textviewer")
+    UIManager:show(TextViewer:new{
+        title = "Próximos 14 dias",
+        text = self:weekText(),
+    })
+end
+
+function Dashboard:showAsScreensaver(ss)
+    Device.screen_saver_mode = true
+    local ScreenSaverWidget = require("ui/widget/screensaverwidget")
+    local ok, view = pcall(self.buildView, self, "screensaver")
+    if not ok then
+        -- segunda tentativa, mínima: sem livro atual e sem capas
+        Dashboard.diag.last_error = tostring(view)
+        logger.warn("Repouso: erro ao montar a proteção de tela, tentando versão simples:", view)
+        local ctx = self:buildContext("screensaver")
+        ctx.current_book, ctx.show_covers = nil, false
+        view = DashboardView.build(ctx)
+    end
+    ss.screensaver_widget = ScreenSaverWidget:new{
+        widget = view,
+        background = self:isDarkRender() and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_WHITE,
+        covers_fullscreen = true,
+    }
+    ss.screensaver_widget.modal = true
+    ss.screensaver_widget.dithered = true
+    UIManager:show(ss.screensaver_widget, "full")
+    -- garante que a tela seja pintada antes de o aparelho dormir
+    pcall(UIManager.forceRePaint, UIManager)
+end
+
+-- Diagnóstico da última suspensão (exibido no menu)
+Dashboard.diag = { last_call = nil, last_result = nil, last_error = nil, where = nil }
+
+--[[--
+Envolve Screensaver.show e garante que o nosso invólucro seja o mais externo.
+Se outro plugin envolver depois de nós, envolvemos de novo por cima: o nosso
+trata a suspensão e só repassa para os demais quando estiver desligado.
+]]
+function Dashboard.patchScreensaver()
+    local ok, Screensaver = pcall(require, "ui/screensaver")
+    if not ok or type(Screensaver) ~= "table" or type(Screensaver.show) ~= "function" then return end
+    if Screensaver.show == Dashboard._wrapper then return end
+    local inner = Screensaver.show
+    local wrapper
+    wrapper = function(ss, ...)
+        -- um invólucro nosso mais externo já decidiu repassar: este só repassa
+        if ss._repouso_passthrough then
+            return inner(ss, ...)
+        end
+        local diag = Dashboard.diag
+        diag.last_call = os.time()
+        local plugin = Dashboard.findInstance()
+        diag.where = plugin and plugin.ui and plugin.ui.document and "livro aberto" or "biblioteca"
+        -- "desbloquear com gesto" depende do widget de bloqueio do KOReader:
+        -- nesse caso preservamos o comportamento original.
+        local delay = G_reader_settings and G_reader_settings:readSetting("screensaver_delay")
+        if not plugin then
+            diag.last_result = "plugin não encontrado: proteção padrão"
+        elseif not plugin:getSetting("screensaver_enabled") then
+            diag.last_result = "desligada no menu: proteção padrão"
+        elseif delay == "gesture" then
+            diag.last_result = "modo \"desbloquear com gesto\": proteção padrão"
+        else
+            local ok2, err = pcall(plugin.showAsScreensaver, plugin, ss)
+            if ok2 then
+                diag.last_result = "tela de repouso exibida"
+                return
+            end
+            diag.last_error = tostring(err)
+            diag.last_result = "erro: proteção padrão"
+            logger.warn("Repouso: falha na proteção de tela, usando a padrão:", err)
+            ss.screensaver_widget = nil
+        end
+        ss._repouso_passthrough = true
+        local ok3, r1, r2 = pcall(inner, ss, ...)
+        ss._repouso_passthrough = nil
+        if not ok3 then error(r1, 0) end
+        return r1, r2
+    end
+    Dashboard._wrapper = wrapper
+    Screensaver.show = wrapper
+end
+
+function Dashboard:diagnosticText()
+    local ok, Screensaver = pcall(require, "ui/screensaver")
+    local d = Dashboard.diag
+    local lines = {}
+    table.insert(lines, "Interceptação: " .. ((ok and Screensaver.show == Dashboard._wrapper)
+        and "ativa (por cima de outros plugins)" or "outro plugin está por cima"))
+    table.insert(lines, "Proteção de tela no menu: " .. (self:getSetting("screensaver_enabled") and "ligada" or "desligada"))
+    local delay = G_reader_settings and G_reader_settings:readSetting("screensaver_delay")
+    table.insert(lines, "Desbloqueio do KOReader: " .. tostring(delay or "padrão")
+        .. (delay == "gesture" and " (incompatível: use outro)" or ""))
+    if d.last_call then
+        table.insert(lines, string.format("Última suspensão: %s (%s)", os.date("%d/%m %H:%M", d.last_call), d.where or "?"))
+        table.insert(lines, "Resultado: " .. tostring(d.last_result))
+    else
+        table.insert(lines, "Última suspensão: o Repouso não foi chamado desde que o KOReader abriu")
+    end
+    if d.last_error then table.insert(lines, "Último erro: " .. d.last_error) end
+    return table.concat(lines, "\n")
+end
+
+---------------------------------------------------------------------------
+-- Menu
+---------------------------------------------------------------------------
+function Dashboard:spin(touchmenu, key, title, min, max, step, info)
+    local SpinWidget = require("ui/widget/spinwidget")
+    UIManager:show(SpinWidget:new{
+        title_text = title,
+        info_text = info,
+        value = self:getSetting(key),
+        value_min = min,
+        value_max = max,
+        value_step = step or 1,
+        value_hold_step = (step or 1) * 5,
+        default_value = DEFAULTS[key],
+        ok_text = "Salvar",
+        callback = function(spin)
+            self:setSetting(key, spin.value)
+            BookAdvisor.invalidate()
+            if touchmenu then touchmenu:updateItems() end
+        end,
+    })
+end
+
+function Dashboard:toggle(key)
+    return {
+        checked_func = function() return self:getSetting(key) and true or false end,
+        callback = function()
+            self:setSetting(key, not self:getSetting(key))
+            BookAdvisor.invalidate()
+        end,
+    }
+end
+
+local function withText(item, text, extra)
+    item.text = text
+    for k, v in pairs(extra or {}) do item[k] = v end
+    return item
+end
+
+function Dashboard:addUrlDialog(touchmenu)
+    local InputDialog = require("ui/widget/inputdialog")
+    local dialog
+    dialog = InputDialog:new{
+        title = "URL do calendário (.ics)",
+        input = "",
+        input_hint = "https://calendar.google.com/…/basic.ics",
+        description = "Google Agenda: Configurações › Agenda › Endereço secreto no formato iCal.",
+        buttons = {{
+            { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
+            { text = "Adicionar", is_enter_default = true, callback = function()
+                local url = (dialog:getInputText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+                UIManager:close(dialog)
+                if not url:match("^https?://") and not url:match("^webcal://") then
+                    UIManager:show(InfoMessage:new{ text = "A URL deve começar com https://, http:// ou webcal://" })
+                    return
+                end
+                local urls = self:getSetting("ics_urls")
+                table.insert(urls, url)
+                self:setSetting("ics_urls", urls)
+                self:setSetting("last_fetch", 0)
+                if touchmenu then touchmenu:updateItems() end
+                self:refreshAll(false)
+            end },
+        }},
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard()
+end
+
+function Dashboard:urlItems()
+    local items = {}
+    for i, url in ipairs(self:getSetting("ics_urls")) do
+        table.insert(items, {
+            text = url,
+            keep_menu_open = true,
+            callback = function(touchmenu)
+                local ConfirmBox = require("ui/widget/confirmbox")
+                UIManager:show(ConfirmBox:new{
+                    text = "Remover este calendário?\n\n" .. url,
+                    ok_text = "Remover",
+                    ok_callback = function()
+                        local urls = self:getSetting("ics_urls")
+                        table.remove(urls, i)
+                        self:setSetting("ics_urls", urls)
+                        CalendarStore.removeCache(self:icsDir(), url)
+                        if touchmenu then touchmenu:backToUpperMenu() end
+                    end,
+                })
+            end,
+        })
+    end
+    local ok, file_urls, labels = pcall(CalendarStore.fileUrls, self:icsDir())
+    local in_menu = {}
+    for _, u in ipairs(self:getSetting("ics_urls")) do in_menu[u] = true end
+    for _, url in ipairs(ok and file_urls or {}) do
+        if not in_menu[url] then
+            local label = labels and labels[url]
+            table.insert(items, { text = "(calendarios.txt) " .. (label and (label .. " — ") or "") .. url, enabled = false })
+        end
+    end
+    if #items == 0 then
+        table.insert(items, { text = "Nenhuma URL cadastrada", enabled = false })
+    end
+    return items
+end
+
+function Dashboard:radio(key, value, text)
+    return {
+        text = text,
+        radio = true,
+        checked_func = function() return self:getSetting(key) == value end,
+        callback = function() self:setSetting(key, value) end,
+    }
+end
+
+function Dashboard:setCity(result, touchmenu)
+    self:setSetting("weather_city", result.name)
+    self:setSetting("weather_lat", result.lat)
+    self:setSetting("weather_lon", result.lon)
+    Weather.invalidate()
+    os.remove(Weather.cachePath(self:icsDir()))
+    if touchmenu then touchmenu:updateItems() end
+    self:download(false, false, true)
+end
+
+function Dashboard:cityDialog(touchmenu)
+    local InputDialog = require("ui/widget/inputdialog")
+    local dialog
+    dialog = InputDialog:new{
+        title = "Cidade para o clima",
+        input = self:getSetting("weather_city") or "",
+        input_hint = "Florianópolis",
+        buttons = {{
+            { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
+            { text = "Buscar", is_enter_default = true, callback = function()
+                local name = (dialog:getInputText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+                UIManager:close(dialog)
+                if name == "" then return end
+                local function search()
+                    local results, err = Weather.geocode(name)
+                    if not results then
+                        UIManager:show(InfoMessage:new{ text = "Erro na busca: " .. tostring(err) })
+                        return
+                    end
+                    if #results == 0 then
+                        UIManager:show(InfoMessage:new{ text = "Nenhuma cidade encontrada para \"" .. name .. "\"." })
+                        return
+                    end
+                    local ButtonDialog = require("ui/widget/buttondialog")
+                    local chooser
+                    local buttons = {}
+                    for _, r in ipairs(results) do
+                        table.insert(buttons, {{ text = r.label, callback = function()
+                            UIManager:close(chooser)
+                            self:setCity(r, touchmenu)
+                        end }})
+                    end
+                    table.insert(buttons, {{ text = "Cancelar", callback = function() UIManager:close(chooser) end }})
+                    chooser = ButtonDialog:new{ title = "Escolha a cidade", buttons = buttons }
+                    UIManager:show(chooser)
+                end
+                local ok, NetworkMgr = pcall(require, "ui/network/manager")
+                if ok and NetworkMgr.runWhenOnline then
+                    NetworkMgr:runWhenOnline(search)
+                else
+                    search()
+                end
+            end },
+        }},
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard()
+end
+
+function Dashboard:coordsDialog(touchmenu)
+    local InputDialog = require("ui/widget/inputdialog")
+    local dialog
+    local lat, lon = self:getSetting("weather_lat"), self:getSetting("weather_lon")
+    dialog = InputDialog:new{
+        title = "Coordenadas (latitude, longitude)",
+        input = lat and string.format("%.4f, %.4f", lat, lon) or "",
+        input_hint = "-27.5954, -48.5480",
+        buttons = {{
+            { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
+            { text = "Salvar", is_enter_default = true, callback = function()
+                local text = dialog:getInputText() or ""
+                local a, b = text:match("^%s*(%-?[%d%.]+)%s*[,;%s]%s*(%-?[%d%.]+)%s*$")
+                a, b = tonumber(a), tonumber(b)
+                UIManager:close(dialog)
+                if not a or not b or math.abs(a) > 90 or math.abs(b) > 180 then
+                    UIManager:show(InfoMessage:new{ text = "Coordenadas inválidas. Use: -27.5954, -48.5480" })
+                    return
+                end
+                self:setCity({ name = string.format("%.2f, %.2f", a, b), lat = a, lon = b }, touchmenu)
+            end },
+        }},
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard()
+end
+
+function Dashboard:addCountdownDialog(touchmenu)
+    local MultiInputDialog = require("ui/widget/multiinputdialog")
+    local dialog
+    dialog = MultiInputDialog:new{
+        title = "Nova contagem regressiva",
+        fields = {
+            { text = "", hint = "Título (ex.: Defesa da tese)" },
+            { text = os.date("%Y-%m-%d", os.time() + 30 * 86400), hint = "Data AAAA-MM-DD" },
+        },
+        buttons = {{
+            { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
+            { text = "Salvar", is_enter_default = true, callback = function()
+                local f = dialog:getFields()
+                local title = (f[1] or ""):gsub("^%s+", ""):gsub("%s+$", "")
+                local date = (f[2] or ""):gsub("%s", "")
+                if not Extras.Countdown.parseDate(date) then
+                    UIManager:show(InfoMessage:new{ text = "Data inválida. Use AAAA-MM-DD, ex.: 2027-03-15" })
+                    return
+                end
+                UIManager:close(dialog)
+                local list = self:getSetting("countdowns")
+                table.insert(list, { title = title ~= "" and title or "Contagem", date = date })
+                self:setSetting("countdowns", list)
+                if touchmenu then touchmenu:updateItems() end
+            end },
+        }},
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard()
+end
+
+function Dashboard:countdownItems()
+    local items = {}
+    for i, c in ipairs(self:getSetting("countdowns")) do
+        table.insert(items, {
+            text = string.format("%s — %s", c.date or "?", c.title or ""),
+            keep_menu_open = true,
+            callback = function(touchmenu)
+                local ConfirmBox = require("ui/widget/confirmbox")
+                UIManager:show(ConfirmBox:new{
+                    text = "Remover esta contagem?\n\n" .. (c.title or ""),
+                    ok_text = "Remover",
+                    ok_callback = function()
+                        local list = self:getSetting("countdowns")
+                        table.remove(list, i)
+                        self:setSetting("countdowns", list)
+                        if touchmenu then touchmenu:backToUpperMenu() end
+                    end,
+                })
+            end,
+        })
+    end
+    if #items == 0 then table.insert(items, { text = "Nenhuma data cadastrada", enabled = false }) end
+    return items
+end
+
+function Dashboard:keywordDialog(touchmenu)
+    local InputDialog = require("ui/widget/inputdialog")
+    local dialog
+    dialog = InputDialog:new{
+        title = "Palavra-chave nos eventos",
+        input = self:getSetting("countdown_keyword") or "",
+        description = "Eventos do calendário com esta palavra no título ou na descrição entram na contagem regressiva. A palavra não aparece na agenda. Vazio = desligado.",
+        buttons = {{
+            { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
+            { text = "Salvar", is_enter_default = true, callback = function()
+                local v = (dialog:getInputText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+                UIManager:close(dialog)
+                self:setSetting("countdown_keyword", v)
+                if touchmenu then touchmenu:updateItems() end
+            end },
+        }},
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard()
+end
+
+function Dashboard:addToMainMenu(menu_items)
+    menu_items.repouso = {
+        text = "Repouso (dashboard)",
+        sorting_hint = "tools",
+        sub_item_table = {
+            {
+                text = "Abrir tela de descanso",
+                callback = function(touchmenu)
+                    if touchmenu then touchmenu:closeMenu() end
+                    self:showStandby()
+                end,
+            },
+            {
+                text = "Pré-visualizar proteção de tela",
+                callback = function(touchmenu)
+                    if touchmenu then touchmenu:closeMenu() end
+                    local ok, err = pcall(function()
+                        local DashboardScreen = require("repouso_screen")
+                        self.standby_screen = DashboardScreen:new{ plugin = self, mode = "screensaver", static = true }
+                        UIManager:show(self.standby_screen, "full")
+                    end)
+                    if not ok then
+                        UIManager:show(InfoMessage:new{ text = "Erro ao montar a tela:\n\n" .. tostring(err) })
+                    end
+                end,
+            },
+            {
+                text = "Diagnóstico da proteção de tela",
+                keep_menu_open = true,
+                callback = function()
+                    Dashboard.patchScreensaver()
+                    UIManager:show(InfoMessage:new{ text = self:diagnosticText() })
+                end,
+            },
+            withText(self:toggle("screensaver_enabled"), "Usar como proteção de tela", {
+                help_text = "Mostra a tela de repouso quando o aparelho é suspenso. O relógio exibe a hora do momento em que o aparelho dormiu.",
+                separator = true,
+            }),
+            {
+                text = "Calendário",
+                sub_item_table = {
+                    {
+                        text = "Atualizar agora",
+                        keep_menu_open = true,
+                        callback = function()
+                            local ok, NetworkMgr = pcall(require, "ui/network/manager")
+                            local run = function() self:download(false, true, false) end
+                            if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(run) else run() end
+                        end,
+                    },
+                    {
+                        text = "Adicionar URL…",
+                        keep_menu_open = true,
+                        callback = function(touchmenu) self:addUrlDialog(touchmenu) end,
+                    },
+                    {
+                        text_func = function()
+                            return string.format("URLs de calendário (%d)", #self:calendarUrls())
+                        end,
+                        sub_item_table_func = function() return self:urlItems() end,
+                    },
+                    {
+                        text = "Pasta de arquivos .ics",
+                        keep_menu_open = true,
+                        callback = function()
+                            UIManager:show(InfoMessage:new{
+                                text = "Copie arquivos .ics para:\n\n" .. self:icsDir()
+                                    .. "\n\nNo Kindle via USB: koreader/repouso/"
+                                    .. "\n\nPara URLs (ex.: endereço secreto do Google Agenda), crie "
+                                    .. "calendarios.txt nessa pasta com uma URL por linha.",
+                            })
+                        end,
+                        separator = true,
+                    },
+                    {
+                        text_func = function() return string.format("Dias à frente: %d", self:getSetting("days_ahead")) end,
+                        keep_menu_open = true,
+                        callback = function(tm) self:spin(tm, "days_ahead", "Dias à frente", 1, 60) end,
+                    },
+                    {
+                        text_func = function() return string.format("Máximo de eventos: %d", self:getSetting("max_events")) end,
+                        keep_menu_open = true,
+                        callback = function(tm) self:spin(tm, "max_events", "Máximo de eventos", 1, 20) end,
+                    },
+                    {
+                        text_func = function()
+                            local h = self:getSetting("auto_refresh_hours")
+                            return h > 0 and string.format("Atualização automática: %d h", h)
+                                or "Atualização automática: desligada"
+                        end,
+                        keep_menu_open = true,
+                        callback = function(tm)
+                            self:spin(tm, "auto_refresh_hours", "Atualizar a cada (horas)", 0, 48, 1,
+                                "Só baixa quando o Wi-Fi já está conectado. 0 = desligado.")
+                        end,
+                    },
+                    withText(self:toggle("show_location"), "Mostrar local do evento"),
+                },
+            },
+            {
+                text = "Clima",
+                sub_item_table = {
+                    withText(self:toggle("show_weather"), "Mostrar clima"),
+                    {
+                        text_func = function()
+                            return "Cidade: " .. (self:getSetting("weather_city") or "não definida")
+                        end,
+                        keep_menu_open = true,
+                        callback = function(tm) self:cityDialog(tm) end,
+                    },
+                    {
+                        text = "Coordenadas manuais…",
+                        keep_menu_open = true,
+                        callback = function(tm) self:coordsDialog(tm) end,
+                    },
+                    {
+                        text = "Atualizar agora",
+                        keep_menu_open = true,
+                        enabled_func = function() return self:weatherConfigured() end,
+                        callback = function()
+                            local ok, NetworkMgr = pcall(require, "ui/network/manager")
+                            local run = function() self:download(false, false, true) end
+                            if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(run) else run() end
+                        end,
+                        separator = true,
+                    },
+                    {
+                        text_func = function()
+                            local h = self:getSetting("weather_refresh_hours")
+                            return h > 0 and string.format("Atualização automática: %d h", h)
+                                or "Atualização automática: desligada"
+                        end,
+                        keep_menu_open = true,
+                        callback = function(tm)
+                            self:spin(tm, "weather_refresh_hours", "Atualizar clima a cada (horas)", 0, 24, 1,
+                                "Só baixa quando o Wi-Fi já está conectado. 0 = desligado.")
+                        end,
+                    },
+                    {
+                        text_func = function() return string.format("Dias de previsão: %d", self:getSetting("forecast_days")) end,
+                        keep_menu_open = true,
+                        callback = function(tm) self:spin(tm, "forecast_days", "Dias de previsão (além de hoje)", 0, 4, 1,
+                            "Colunas que não couberem na tela são omitidas.") end,
+                    },
+                },
+            },
+            {
+                text = "Próximas leituras",
+                sub_item_table = {
+                    {
+                        text_func = function() return string.format("Quantidade: %d", self:getSetting("book_count")) end,
+                        keep_menu_open = true,
+                        callback = function(tm) self:spin(tm, "book_count", "Sugestões de livros", 1, 5) end,
+                    },
+                    {
+                        text = "Fonte das próximas leituras",
+                        sub_item_table = {
+                            self:radio("next_source", "auto", "Lista \"Quero ler\" + sugestões"),
+                            self:radio("next_source", "tbr", "Só a lista \"Quero ler\""),
+                            withText(self:radio("next_source", "algo", "Só sugestões automáticas"),
+                                "Só sugestões automáticas", { separator = true }),
+                            {
+                                text_func = function()
+                                    local files, label = TbrList.get(self:getSetting("tbr_collection"))
+                                    if not label then return "Lista \"Quero ler\": não encontrada" end
+                                    return string.format("Lista: %s (%d)", label, #files)
+                                end,
+                                keep_menu_open = true,
+                                callback = function()
+                                    local files, label = TbrList.get(self:getSetting("tbr_collection"))
+                                    local text
+                                    if label then
+                                        local names = {}
+                                        for i, f in ipairs(files) do
+                                            if i > 8 then table.insert(names, "…") break end
+                                            table.insert(names, (f:match("([^/]+)$") or f))
+                                        end
+                                        text = label .. "\n\n" .. table.concat(names, "\n")
+                                    else
+                                        text = "Nenhuma lista \"Quero ler\" encontrada.\n\n"
+                                            .. "Crie uma coleção chamada \"Quero ler\" (ou \"To Be Read\") "
+                                            .. "ou escolha uma coleção abaixo."
+                                    end
+                                    UIManager:show(InfoMessage:new{ text = text })
+                                end,
+                            },
+                            {
+                                text = "Escolher coleção…",
+                                sub_item_table_func = function()
+                                    local items = {
+                                        {
+                                            text = "Detectar automaticamente (SimpleUI)",
+                                            radio = true,
+                                            checked_func = function() return self:getSetting("tbr_collection") == nil end,
+                                            callback = function()
+                                                self:setSetting("tbr_collection", nil)
+                                                BookAdvisor.invalidate()
+                                            end,
+                                            separator = true,
+                                        },
+                                    }
+                                    for _, name in ipairs(TbrList.collectionNames()) do
+                                        table.insert(items, {
+                                            text = name == "favorites" and "Favoritos" or name,
+                                            radio = true,
+                                            checked_func = function() return self:getSetting("tbr_collection") == name end,
+                                            callback = function()
+                                                self:setSetting("tbr_collection", name)
+                                                BookAdvisor.invalidate()
+                                            end,
+                                        })
+                                    end
+                                    return items
+                                end,
+                            },
+                        },
+                    },
+                    withText(self:toggle("show_current"), "Mostrar livro atual (Lendo agora)", {
+                        help_text = "Mostra o livro aberto, ou o último em leitura, com a barra de progresso.",
+                    }),
+                    withText(self:toggle("show_covers"), "Mostrar capas", {
+                        help_text = "Usa o cache do Navegador de capas (o mesmo do SimpleUI). Livros sem capa no cache aparecem com o título.",
+                    }),
+                    {
+                        text_func = function() return "Pasta de livros: " .. self:booksDir() end,
+                        keep_menu_open = true,
+                        callback = function(tm)
+                            local PathChooser = require("ui/widget/pathchooser")
+                            UIManager:show(PathChooser:new{
+                                select_directory = true,
+                                select_file = false,
+                                path = self:booksDir(),
+                                onConfirm = function(path)
+                                    self:setSetting("books_dir", path)
+                                    BookAdvisor.invalidate()
+                                    if tm then tm:updateItems() end
+                                end,
+                            })
+                        end,
+                    },
+                    {
+                        text = "Usar a pasta inicial do KOReader",
+                        enabled_func = function() return self:getSetting("books_dir") ~= nil end,
+                        keep_menu_open = true,
+                        callback = function(tm)
+                            self:setSetting("books_dir", nil)
+                            BookAdvisor.invalidate()
+                            if tm then tm:updateItems() end
+                        end,
+                    },
+                    {
+                        text = "Recalcular sugestões",
+                        keep_menu_open = true,
+                        callback = function()
+                            BookAdvisor.invalidate()
+                            UIManager:show(InfoMessage:new{ text = "Sugestões serão recalculadas.", timeout = 2 })
+                        end,
+                    },
+                },
+            },
+            {
+                text = "Seções e widgets",
+                sub_item_table = {
+                    withText(self:toggle("show_agenda"), "Agenda"),
+                    withText(self:toggle("show_books"), "Livros (Lendo agora e próximas)"),
+                    withText(self:toggle("show_quote"), "Trecho grifado do dia", {
+                        help_text = "Um grifo por dia, escolhido entre os livros do histórico.",
+                    }),
+                    withText(self:toggle("show_stats"), "Estatísticas de leitura", {
+                        help_text = "Tempo lido hoje, dias seguidos de leitura e tempo restante do livro atual. Usa o banco do plugin Estatísticas do KOReader.",
+                    }),
+                    withText(self:toggle("show_calendar_tags"), "Etiqueta do calendário nos eventos", {
+                        help_text = "Com mais de um calendário, mostra de qual veio cada evento. O nome vem do comentário acima da URL no calendarios.txt (ex.: # UFSC) ou do próprio calendário.",
+                        separator = true,
+                    }),
+                    self:radio("section_order", "agenda", "Ordem: agenda em cima"),
+                    withText(self:radio("section_order", "books", "Ordem: livros em cima"), "Ordem: livros em cima", { separator = true }),
+                    withText(self:toggle("tap_actions"), "Toques na tela de descanso", {
+                        help_text = "Tocar num livro abre o livro; tocar na agenda mostra os próximos 14 dias; tocar em outro lugar fecha.",
+                    }),
+                    {
+                        text = "Contagem regressiva",
+                        sub_item_table = {
+                            withText(self:toggle("show_countdown"), "Mostrar contagem regressiva", { separator = true }),
+                            {
+                                text = "Adicionar data…",
+                                keep_menu_open = true,
+                                callback = function(tm) self:addCountdownDialog(tm) end,
+                            },
+                            {
+                                text_func = function()
+                                    return string.format("Datas cadastradas (%d)", #self:getSetting("countdowns"))
+                                end,
+                                sub_item_table_func = function() return self:countdownItems() end,
+                            },
+                            {
+                                text_func = function()
+                                    local k = self:getSetting("countdown_keyword")
+                                    return "Palavra-chave nos eventos: " .. ((k and k ~= "") and k or "desligada")
+                                end,
+                                keep_menu_open = true,
+                                callback = function(tm) self:keywordDialog(tm) end,
+                            },
+                        },
+                    },
+                },
+            },
+            {
+                text = "Aparência",
+                sub_item_table = {
+                    self:radio("theme", "auto", "Tema: seguir o modo noturno"),
+                    self:radio("theme", "light", "Tema: sempre claro"),
+                    withText(self:radio("theme", "dark", "Tema: sempre escuro"), "Tema: sempre escuro", { separator = true }),
+                    self:radio("clock_size", "small", "Relógio pequeno"),
+                    self:radio("clock_size", "medium", "Relógio médio"),
+                    withText(self:radio("clock_size", "large", "Relógio grande"), "Relógio grande", { separator = true }),
+                    withText(self:toggle("clock_bold"), "Relógio em negrito"),
+                    withText(self:toggle("show_battery"), "Mostrar bateria"),
+                },
+            },
+            {
+                text = "Tela de descanso (acordado)",
+                sub_item_table = {
+                    self:radio("keep_awake", "never", "Deixar suspender normalmente"),
+                    self:radio("keep_awake", "charging", "Manter acordado só carregando"),
+                    withText(self:radio("keep_awake", "always", "Manter sempre acordado"), "Manter sempre acordado", { separator = true }),
+                    {
+                        text_func = function()
+                            local n = self:getSetting("full_refresh_every")
+                            return n > 0 and string.format("Refresh completo a cada %d min", n)
+                                or "Refresh completo: desligado"
+                        end,
+                        keep_menu_open = true,
+                        callback = function(tm)
+                            self:spin(tm, "full_refresh_every", "Refresh completo (minutos)", 0, 120, 1,
+                                "Limpa o efeito fantasma do e-ink. 0 = nunca.")
+                        end,
+                    },
+                },
+            },
+        },
+    }
+end
+
+return Dashboard
