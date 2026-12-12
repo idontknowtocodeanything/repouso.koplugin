@@ -168,12 +168,24 @@ local one = { { focused = true, status = "next", due = "", start = "", project =
 require("repouso_safe").writeFile(Mindwtr.cachePath(pdir), Mindwtr.serialize(one, real_now))
 Mindwtr.invalidate()
 local ctx = plug:buildContext("standby")
-T.ok(ctx.today_line and ctx.today_line:find("1 tarefa", 1, true), "resumo de hoje mostra as tarefas")
+T.ok(ctx.tasks_line and ctx.tasks_line:find("1 tarefa", 1, true), "resumo de hoje mostra as tarefas")
+T.ok(not (ctx.today_line or ""):find("tarefa", 1, true), "tarefas em linha própria, fora do resumo dos eventos")
+local tview = plug:buildView("standby")
+local task_hit
+for _, hb in ipairs(tview.repouso_hits or {}) do if hb.action and hb.action.tasks then task_hit = hb end end
+T.ok(task_hit ~= nil, "botão das tarefas é tocável")
+local opened
+local Panels_ = require("repouso_panels")
+local orig_show = Panels_.showTasks
+Panels_.showTasks = function() opened = true end
+plug:runAction({ tasks = true })
+Panels_.showTasks = orig_show
+T.ok(opened, "toque no botão abre as tarefas (não a agenda)")
 local okv, view = pcall(plug.buildView, plug, "standby")
 T.ok(okv and view[1][1][1]:getSize().h <= 800 - 2 * math.floor(600 * 0.06), "a tela continua cabendo")
 plug:setSetting("mindwtr_today_line", false)
 ctx = plug:buildContext("standby")
-T.ok(not (ctx.today_line or ""):find("tarefa", 1, true), "pode ser desligado")
+T.ok(not ctx.tasks_line, "pode ser desligado")
 plug:setSetting("mindwtr_today_line", nil)
 plug:setSetting("mindwtr_url", nil)
 T.ok(not plug:mindwtrConfigured(), "sem endereço: integração desligada")

@@ -40,6 +40,7 @@ end
 T.suite("cabe na tela")
 local H = 800 - 2 * math.floor(600 * 0.06)
 local count = 0
+for _, tasks in ipairs{ false, true } do
 for _, size in ipairs{ "small", "medium", "large" } do
     for _, covers in ipairs{ true, false } do
         for _, weather in ipairs{ true, false } do
@@ -48,12 +49,16 @@ for _, size in ipairs{ "small", "medium", "large" } do
                     local ctx = baseCtx()
                     ctx.clock_size, ctx.show_covers, ctx.show_weather, ctx.section_order = size, covers, weather, order
                     ctx.show_agenda, ctx.show_books = sections[1], sections[2]
+                    if tasks then
+                        ctx.today_line = "3 eventos hoje · próximo 14:00 Reunião de equipe com um nome bem comprido"
+                        ctx.tasks_line = "3 tarefas para hoje"
+                    end
                     local view = V.build(ctx)
                     local h = contentHeight(view)
                     count = count + 1
                     if h > H then
-                        T.eq(h, H, string.format("altura (%s, capas=%s, clima=%s, %s, agenda=%s, livros=%s)",
-                            size, tostring(covers), tostring(weather), order, tostring(sections[1]), tostring(sections[2])))
+                        T.eq(h, H, string.format("altura (tarefas=%s, %s, capas=%s, clima=%s, %s, agenda=%s, livros=%s)",
+                            tostring(tasks), size, tostring(covers), tostring(weather), order, tostring(sections[1]), tostring(sections[2])))
                     else
                         T.ok(true)
                     end
@@ -62,7 +67,8 @@ for _, size in ipairs{ "small", "medium", "large" } do
         end
     end
 end
-T.eq(count, 72, "72 combinações")
+end
+T.eq(count, 144, "144 combinações (com e sem o botão das tarefas)")
 
 T.suite("áreas tocáveis")
 local view = V.build(baseCtx())
@@ -100,3 +106,29 @@ T.ok(contentHeight(V.build(c3)) <= H, "condição longa cabe")
 S.screen_w, S.screen_h = 800, 600
 T.ok(contentHeight(V.build(baseCtx())) <= 600 - 2 * 36, "paisagem cabe")
 S.screen_w, S.screen_h = nil, nil
+
+T.suite("cartões dos livros alinhados")
+local function titleBoxes(ctx, titles)
+    S.textboxes = {}
+    V.build(ctx)
+    local found = {}
+    for _, tb in ipairs(S.textboxes) do
+        for _, t in ipairs(titles) do if tb.text == t then found[t] = tb end end
+    end
+    return found
+end
+local short = baseCtx()
+short.show_covers = true
+short.current_book = { file = "/b/0.epub", title = "Neuromancer", author_text = "William Gibson", percent = 0.05, left_text = "~19 h" }
+short.books = { { file = "/b/9.epub", title = "Seremos dados", author_text = "Marcus Bruzzo", reason = "Quero ler" } }
+local fb = titleBoxes(short, { "Neuromancer", "Seremos dados" })
+T.ok(fb["Neuromancer"] and fb["Seremos dados"], "títulos desenhados")
+T.eq(fb["Neuromancer"].height, fb["Seremos dados"].height, "mesma altura de título nas duas colunas")
+local one_line = fb["Neuromancer"].height
+local mixed = baseCtx()
+mixed.show_covers = true
+mixed.current_book = short.current_book
+mixed.books = { { file = "/b/8.epub", title = "O Inventário das Pequenas Coisas que Ficaram", author_text = "Ana Lins", reason = "Quero ler" } }
+local fm = titleBoxes(mixed, { "Neuromancer", "O Inventário das Pequenas Coisas que Ficaram" })
+T.ok(one_line < fm["Neuromancer"].height, "títulos de uma linha não reservam duas (sem buraco antes do autor)")
+T.eq(fm["Neuromancer"].height, fm["O Inventário das Pequenas Coisas que Ficaram"].height, "título longo ao lado: todos com duas linhas, alinhados")

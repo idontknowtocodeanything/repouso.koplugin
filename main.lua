@@ -578,7 +578,7 @@ function Dashboard:buildContext(mode)
     end
 
     -- agenda: resumo de hoje, lembrete e "só hoje" na proteção de tela
-    local today_line, reminder, agenda_scale
+    local today_line, tasks_line, reminder, agenda_scale
     if self:getSetting("show_agenda") and #events > 0 then
         if self:getSetting("show_today_line") then today_line = Extras.Agenda.todayLine(events, now) end
         if mode == "standby" then reminder = Extras.Agenda.reminder(events, now, self:getSetting("reminder_min")) end
@@ -591,11 +591,8 @@ function Dashboard:buildContext(mode)
     if self:getSetting("show_today_line") and self:getSetting("mindwtr_today_line") and self:mindwtrConfigured() then
         local okt, tasks = pcall(Mindwtr.load, dir)
         local sel = okt and tasks and Mindwtr.select(tasks, now) or nil
-        local tt = Mindwtr.todayText(sel)
-        if tt then
-            -- primeiro as tarefas (curto); o resumo dos eventos vem depois
-            today_line = today_line and (tt:gsub(" para hoje$", "") .. " · " .. today_line) or tt
-        end
+        -- linha própria, em forma de botão: o toque abre a janela de tarefas
+        tasks_line = Mindwtr.todayText(sel)
     end
 
     local current, exclude = self:currentAndExclude()
@@ -678,6 +675,7 @@ function Dashboard:buildContext(mode)
         show_battery = self:getSetting("show_battery"),
         show_icons = self:getSetting("show_icons"),
         today_line = today_line,
+        tasks_line = tasks_line,
         reminder = reminder,
         agenda_scale = agenda_scale,
         daily_goal_min = self:getSetting("show_stats") and self:getSetting("daily_goal_min") or 0,
@@ -1009,6 +1007,7 @@ function Dashboard:runAction(action)
     if type(action) ~= "table" then return end
     local ok, err = pcall(function()
         if action.open then self:openBook(action.open)
+        elseif action.tasks then require("repouso_panels").showTasks(self)
         elseif action.week then self:showAgendaPopup()
         elseif action.weather then self:showWeatherPopup() end
     end)

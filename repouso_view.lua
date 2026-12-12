@@ -321,17 +321,35 @@ local function buildClock(ctx, width, scales, align, date_ratio)
         Container:new{ dimen = Geom:new{ w = width, h = clock:getSize().h }, clock },
         Container:new{ dimen = Geom:new{ w = width, h = date:getSize().h }, date },
     }
+    local has_tasks = ctx.tasks_line and ctx.tasks_line ~= ""
     -- "Hoje em uma linha": quantos eventos e qual o próximo (toque abre a agenda)
     if ctx.today_line and ctx.today_line ~= "" then
         local tf = face(FACE_REGULAR, fsize(0.026, 9))
         local line = TextBoxWidget:new{
             text = ctx.today_line, face = tf, width = width, fgcolor = COLOR_TEXT,
             alignment = align == "left" and "left" or "center",
-            height = math.floor((1 + 0.3) * tf.size + 0.5) * 2,
+            -- com o botão das tarefas embaixo, uma linha só (cabe na coluna do relógio)
+            height = math.floor((1 + 0.3) * tf.size + 0.5) * (has_tasks and 1 or 2),
             height_overflow_show_ellipsis = true,
         }
         table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
         table.insert(group, hitbox(line, { week = true }))
+    end
+    -- tarefas do Mindwtr: botão com borda, em negrito; o toque abre as tarefas
+    if has_tasks then
+        local bf = face(FACE_BOLD, fsize(0.028, 9))
+        local pad_h = Size.padding.default * 2
+        local label = TextWidget:new{ text = ctx.tasks_line .. "  ›", face = bf, fgcolor = COLOR_TEXT,
+            max_width = width - 2 * pad_h - 2 * Size.border.button }
+        local button = FrameContainer:new{
+            bordersize = Size.border.button, color = COLOR_TEXT, radius = Size.radius.button,
+            background = COLOR_BG, margin = 0,
+            padding = Size.padding.small, padding_left = pad_h, padding_right = pad_h,
+            label,
+        }
+        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
+        table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = button:getSize().h },
+            hitbox(button, { tasks = true }) })
     end
     return group
 end
@@ -522,7 +540,30 @@ local function progressLine(percent, width)
     return CenterContainer:new{ dimen = Geom:new{ w = width, h = lh }, row }
 end
 
-local function bookCard(book, card_w, cover_h, ctx)
+-- Quantas linhas o título ocupa (1 ou 2) na largura do cartão.
+local function titleLines(title, card_w)
+    local f = face(FACE_BOLD, fsize(0.026, 9))
+    local lh = math.floor((1 + 0.3) * f.size + 0.5)
+    local ok, tb = pcall(TextBoxWidget.new, TextBoxWidget, { text = title or "", face = f, width = card_w })
+    if not ok or not tb then return 2 end
+    local h = tb:getSize().h
+    if tb.free then pcall(tb.free, tb) end
+    return h > lh * 1.5 and 2 or 1
+end
+
+-- Linhas reservadas para os títulos de uma fileira: a do maior título, para
+-- que capas, títulos e autores fiquem na mesma altura em todos os cartões
+-- (sem um buraco sob títulos de uma linha só).
+local function rowTitleLines(list, card_w)
+    local n = 1
+    for _, b in ipairs(list) do
+        if n == 2 then break end
+        n = math.max(n, titleLines(b.title, card_w))
+    end
+    return n
+end
+
+local function bookCard(book, card_w, cover_h, ctx, title_lines)
     local title_face = face(FACE_BOLD, fsize(0.026, 9))
     local meta_face = face(FACE_REGULAR, fsize(0.023, 8))
     local cover_w = math.floor(cover_h * 2 / 3)
@@ -536,7 +577,7 @@ local function bookCard(book, card_w, cover_h, ctx)
         coverWidget(book, cover_w, cover_h, ctx),
     })
     table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
-    table.insert(group, linesBox(book.title, title_face, card_w, 2, COLOR_TEXT))
+    table.insert(group, linesBox(book.title, title_face, card_w, title_lines or 2, COLOR_TEXT))
     if book.author_text then
         table.insert(group, linesBox(book.author_text, meta_face, card_w, 1, COLOR_MUTED))
     end
@@ -608,10 +649,16 @@ local function buildBooks(ctx, width, max_height)
     local label_h = sectionLabel("X", width):getSize().h
     -- reserva espaço para título (2 linhas) + autor + motivo/progresso
     local meta_lines = (current and current.left_text) and 3 or 2
-    local text_h = math.floor(face(FACE_BOLD, fsize(0.026, 9)).size * 1.3 * 2
-        + face(FACE_REGULAR, fsize(0.023, 8)).size * 1.3 * meta_lines + Size.span.vertical_default)
-    local function coverHeight(card_w)
+    local function coverHeight(card_w, title_lines)
+        local text_h = math.floor(face(FACE_BOLD, fsize(0.026, 9)).size * 1.3 * (title_lines or 2)
+            + face(FACE_REGULAR, fsize(0.023, 8)).size * 1.3 * meta_lines + Size.span.vertical_default)
         return math.max(40, math.min(math.floor(card_w * 1.5), max_height - label_h - text_h))
+    end
+    -- centraliza só na horizontal (a fileira fica colada no rótulo, como à esquerda)
+    local function hcenter(widget, w)
+        local pad = math.max(0, math.floor((w - widget:getSize().w) / 2))
+        if pad == 0 then return widget end
+        return HorizontalGroup:new{ align = "top", HorizontalSpan:new{ width = pad }, widget }
     end
 
     if not current then
@@ -623,13 +670,14 @@ local function buildBooks(ctx, width, max_height)
         end
         local n = #books
         local card_w = math.floor((width - gap * (n - 1)) / n)
-        local cover_h = coverHeight(card_w)
+        local tl = rowTitleLines(books, card_w)
+        local cover_h = coverHeight(card_w, tl)
         local row = HorizontalGroup:new{ align = "top" }
         for i, b in ipairs(books) do
             if i > 1 then table.insert(row, HorizontalSpan:new{ width = gap }) end
-            table.insert(row, hitbox(bookCard(b, card_w, cover_h, ctx), { open = b.file }))
+            table.insert(row, hitbox(bookCard(b, card_w, cover_h, ctx, tl), { open = b.file }))
         end
-        table.insert(group, CenterContainer:new{ dimen = Geom:new{ w = width, h = row:getSize().h }, row })
+        table.insert(group, hcenter(row, width))
         return group
     end
 
@@ -645,13 +693,16 @@ local function buildBooks(ctx, width, max_height)
     else
         card_w = math.floor(width * 0.34)
     end
-    local cover_h = coverHeight(card_w)
+    local shown = { current }
+    for i = 1, k do shown[#shown + 1] = books[i] end
+    local tl = rowTitleLines(shown, card_w)
+    local cover_h = coverHeight(card_w, tl)
     local right_w = width - card_w - divider_w
 
     local left_col = VerticalGroup:new{
         align = "left",
         sectionLabel("LENDO AGORA", card_w),
-        hitbox(bookCard(current, card_w, cover_h, ctx), { open = current.file, current = true }),
+        hitbox(bookCard(current, card_w, cover_h, ctx, tl), { open = current.file, current = true }),
     }
     local right_col = VerticalGroup:new{ align = "left", sectionLabel("PRÓXIMAS LEITURAS", right_w) }
     if k == 0 then
@@ -660,9 +711,9 @@ local function buildBooks(ctx, width, max_height)
         local row = HorizontalGroup:new{ align = "top" }
         for i = 1, k do
             if i > 1 then table.insert(row, HorizontalSpan:new{ width = gap }) end
-            table.insert(row, hitbox(bookCard(books[i], card_w, cover_h, ctx), { open = books[i].file }))
+            table.insert(row, hitbox(bookCard(books[i], card_w, cover_h, ctx, tl), { open = books[i].file }))
         end
-        table.insert(right_col, CenterContainer:new{ dimen = Geom:new{ w = right_w, h = row:getSize().h }, row })
+        table.insert(right_col, hcenter(row, right_w))
     end
     local h = math.max(left_col:getSize().h, right_col:getSize().h)
     return HorizontalGroup:new{

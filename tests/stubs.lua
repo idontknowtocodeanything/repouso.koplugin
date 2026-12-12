@@ -56,8 +56,8 @@ P["ffi/blitbuffer"] = { COLOR_BLACK = 0, COLOR_WHITE = 255, COLOR_DARK_GRAY = 0x
     new = function(w, h) S.bb_created = (S.bb_created or 0) + 1
         return { w = w, h = h, free = function() S.bb_freed = (S.bb_freed or 0) + 1 end } end }
 P["ui/size"] = { span = { vertical_large = 10, vertical_default = 5, horizontal_default = 5 },
-    line = { thin = 1 }, border = { thin = 1, default = 1, window = 2 }, padding = { default = 5, large = 10, small = 2 },
-    radius = { window = 7, default = 2 }, item = { height_default = 30 } }
+    line = { thin = 1 }, border = { thin = 1, default = 1, window = 2, button = 2 }, padding = { default = 5, large = 10, small = 2 },
+    radius = { window = 7, default = 2, button = 15 }, item = { height_default = 30 } }
 P["ui/font"] = { getFace = function(_, name, size) return { name = name, size = size } end }
 local Screen = { getWidth = function() return S.screen_w or 600 end, getHeight = function() return S.screen_h or 800 end,
     scaleBySize = function(_, x) return x end }
