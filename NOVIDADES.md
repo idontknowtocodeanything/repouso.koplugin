@@ -1,5 +1,15 @@
 # Novidades do Repouso
 
+## 3.9.0
+- Faixa da semana, contagem regressiva e meta da semana entram nas listas "O que aparece no painel / na tela de descanso".
+- Tela de descanso com ordem própria das seções e a opção "À noite, só livro e leitura".
+- Painel: "CONTINUAR ›" abre o último livro; "atualizado 21:10" no canto, e o toque atualiza tudo.
+- Se a tela de descanso falhar duas vezes, aparece uma tela de emergência (data, hora do bloqueio e bateria) antes da imagem do KOReader.
+- Diagnóstico com um resumo de uma linha no topo.
+- Correção: "Tarefas do dia" ficava marcada sem aparecer quando o resumo de hoje estava desligado; agora fica cinza.
+- Correção: com pouca memória o tempo todo, as capas eram descartadas e decodificadas de novo a cada 10 minutos; agora as telas ficam sem capas até a memória voltar.
+- As opções "Fora da leitura" da 3.7.0 são apagadas das configurações; "Usar como tela de descanso" fica só em Tela e aparência › Tela de descanso.
+
 ## 3.8.0
 - Dois usos, com nomes claros: o **painel** é o que você abre (menu, gesto ou ação rápida do SimpleUI); a **tela de descanso** é o que aparece quando o Kindle bloqueia. Antes eram "tela de descanso" e "proteção de tela".
 - Cada um escolhe as próprias seções: Tela e aparência › Seções e widgets › "O que aparece no painel" e "O que aparece na tela de descanso" (clima, agenda, tarefas do dia, livros, estatísticas, trecho do dia).

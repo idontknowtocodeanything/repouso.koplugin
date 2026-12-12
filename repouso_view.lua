@@ -353,10 +353,13 @@ local function buildTopBar(ctx, width)
     -- versão nova do plugin: em negrito, o toque abre o aviso de atualização
     local right_text = ctx.stale_text or ctx.update_text or ctx.lock_text or (ctx.focus_mode and "Hora de ler")
         or (ctx.travel_mode and "Modo viagem")
-        or (ctx.mode == "screensaver" and "Em repouso" or "Toque para sair")
+        or (ctx.mode == "screensaver" and "Em repouso" or ctx.fresh_text or "Toque para sair")
     local right_update = not ctx.stale_text and ctx.update_text ~= nil
     -- bloqueio lento: em negrito, chama a atenção (o toque abre o diagnóstico)
     local right_lock = not ctx.stale_text and not right_update and ctx.lock_text ~= nil
+    -- no painel, "atualizado 21:10" (ou dados velhos): o toque atualiza tudo
+    local right_refresh = ctx.mode ~= "screensaver" and not right_update and not right_lock
+        and (right_text == ctx.stale_text or right_text == ctx.fresh_text) and right_text ~= nil
     local lock_bold = right_lock and ctx.lock_slow
     local h = small.size * 2
     return OverlapGroup:new{
@@ -386,6 +389,9 @@ local function buildTopBar(ctx, width)
                 end
                 if right_lock then
                     return hitbox(CenterContainer:new{ dimen = Geom:new{ w = tw:getSize().w, h = h }, tw }, { diagnostic = true })
+                end
+                if right_refresh then
+                    return hitbox(CenterContainer:new{ dimen = Geom:new{ w = tw:getSize().w, h = h }, tw }, { refresh = true })
                 end
                 return tw
             end)(),
@@ -892,7 +898,9 @@ local function buildBooks(ctx, width, max_height)
     if not ctx.show_covers then
         local group = VerticalGroup:new{ align = "left" }
         if current then
-            table.insert(group, sectionLabel("LENDO AGORA", width))
+            table.insert(group, ctx.continue_reading
+                and hitbox(sectionLabel("CONTINUAR ›", width), { open = current.file, current = true })
+                or sectionLabel("LENDO AGORA", width))
             local row = bookListRow({ title = current.title, author_text = current.author_text,
                 reason = current.percent and string.format("%d%%", math.floor(current.percent * 100 + 0.5)) or nil }, width)
             table.insert(group, hitbox(row, { open = current.file, current = true }))
@@ -962,7 +970,8 @@ local function buildBooks(ctx, width, max_height)
 
     local left_col = VerticalGroup:new{
         align = "left",
-        sectionLabel("LENDO AGORA", card_w),
+        ctx.continue_reading and hitbox(sectionLabel("CONTINUAR ›", card_w), { open = current.file, current = true })
+            or sectionLabel("LENDO AGORA", card_w),
         VerticalSpan:new{ width = label_gap },
         hitbox(bookCard(current, card_w, cover_h, ctx, tl), { open = current.file, current = true }),
     }
@@ -1350,6 +1359,28 @@ function DashboardView.build(ctx)
     local oks, sig = pcall(DashboardView.signature, result, ctx)
     result.repouso_sig = oks and sig or nil
     return result
+end
+
+--- Tela de emergência: só a data, a hora do bloqueio e a bateria, sem
+--- capas, ícones nem dados. Usada quando as outras versões falham.
+function DashboardView.buildMinimal(now, battery)
+    applyPalette(false)
+    now = now or os.time()
+    local sw, sh = Screen:getWidth(), Screen:getHeight()
+    local w = math.floor(sw * 0.88)
+    local group = VerticalGroup:new{ align = "center" }
+    local function line(text, f, color)
+        local tw = TextWidget:new{ text = text, face = f, fgcolor = color or COLOR_TEXT, max_width = w }
+        table.insert(group, tw)
+        table.insert(group, VerticalSpan:new{ width = math.floor(sh * 0.015) })
+    end
+    line(DashboardView.formatLongDate(now), face(FACE_BOLD, fsize(0.045, 14)))
+    line("bloqueado às " .. os.date("%H:%M", now), face(FACE_REGULAR, fsize(0.030, 10)), COLOR_MUTED)
+    if battery then line(string.format("Bateria %d%%", battery), face(FACE_REGULAR, fsize(0.026, 9)), COLOR_MUTED) end
+    local view = CenterContainer:new{ dimen = Geom:new{ w = sw, h = sh }, group }
+    view.repouso_hits = {}
+    view.repouso_marks = {}
+    return view
 end
 
 function DashboardView._build(ctx)

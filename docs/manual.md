@@ -10,11 +10,11 @@ Plugin para KOReader, pensado para o **Kindle Basic 3** (8ª geração, 600×800
 |---|---|---|
 | Quando | Você abre: **Repouso › Abrir o painel**, um gesto ou a ação rápida "Repouso" do SimpleUI | Sozinha, quando o Kindle bloqueia (no lugar da imagem do KOReader) |
 | Aparelho | Acordado: o relógio anda, a tela atualiza a cada minuto | Dormindo: a tela fica parada, mostra a hora do bloqueio |
-| Toques | Abrem agenda, clima, tarefas, mês, livros; toque longo atualiza | O primeiro toque desbloqueia; se cair num item, ele abre em seguida |
+| Toques | Abrem agenda, clima, tarefas, mês, livros; "atualizado 21:10" no canto (ou toque longo) atualiza; **CONTINUAR ›** abre o último livro | O primeiro toque desbloqueia; se cair num item, ele abre em seguida |
 | Fecha | Tocando fora das áreas ou abrindo um livro | Ao desbloquear |
 | Seções | **Tela e aparência › Seções e widgets › O que aparece no painel** | **… › O que aparece na tela de descanso** |
 
-O Repouso nunca abre sozinho com o Kindle acordado: o painel só aparece quando você pede. Para não usar a tela de descanso, desligue **Repouso › Usar como tela de descanso** (volta a imagem do KOReader).
+O Repouso nunca abre sozinho com o Kindle acordado: o painel só aparece quando você pede. Para não usar a tela de descanso, desligue **Tela e aparência › Tela de descanso › Usar como tela de descanso** (volta a imagem do KOReader).
 
 O que ele mostra:
 
@@ -268,9 +268,11 @@ No escuro, os três níveis de cinza são espelhados (mesmo contraste sobre fund
 ## Modos
 
 ### Tela de descanso
-**Repouso › Usar como tela de descanso** (ligado por padrão). Quando o Kindle dorme, a tela de descanso substitui a imagem do KOReader.
+**Tela e aparência › Tela de descanso › Usar como tela de descanso** (ligado por padrão). Quando o Kindle dorme, a tela de descanso substitui a imagem do KOReader.
 
 > Com o aparelho suspenso, a tela e-ink não é redesenhada. Por isso o relógio mostra **a hora em que o aparelho dormiu**, e a barra superior diz "Em repouso". Para um relógio ao vivo, use o painel.
+
+A primeira linha do diagnóstico é um resumo: "Resumo: tudo certo" ou o que precisa de atenção (outro plugin por cima, bloqueio lento, dados velhos, modo seguro, tela de emergência, pouca memória).
 
 Se a tela de descanso não aparecer em alguma situação (por exemplo, com o livro aberto), use **Repouso › Atualização e ajuda › Diagnóstico da tela de descanso** logo depois de acordar o aparelho. Ele mostra:
 - se outro plugin está interceptando a tela de descanso;
@@ -278,9 +280,9 @@ Se a tela de descanso não aparecer em alguma situação (por exemplo, com o liv
 - quanto tempo a tela levou para aparecer, por etapa (dados, montagem, desenho, tela): se o bloqueio parecer lento, é aqui que se vê onde está a demora;
 - o último erro.
 
-**Bloqueio seguro.** Antes de mostrar a tela de descanso, o plugin a desenha fora da tela para pegar qualquer erro, e é essa mesma imagem que vai para a tela (não desenha duas vezes); se algo falhar, mostra uma versão simples ou, em último caso, a proteção padrão do KOReader. Cada etapa do bloqueio é anotada; se o aparelho reiniciar no meio, o próximo bloqueio liga sozinho o **Modo seguro da tela de descanso** (sem ícones e sem capas) e o diagnóstico mostra em que etapa parou. Desligue o modo seguro no menu quando quiser testar de novo. Os ícones do clima também podem ser desligados em **Clima › Ícones do clima**.
+**Bloqueio seguro.** Antes de mostrar a tela de descanso, o plugin a desenha fora da tela para pegar qualquer erro, e é essa mesma imagem que vai para a tela (não desenha duas vezes); se algo falhar, mostra uma versão simples (sem capas e ícones); se ela também falhar, uma tela de emergência só com a data, a hora do bloqueio e a bateria; e, em último caso, a proteção padrão do KOReader. Cada etapa do bloqueio é anotada; se o aparelho reiniciar no meio, o próximo bloqueio liga sozinho o **Modo seguro da tela de descanso** (sem ícones e sem capas) e o diagnóstico mostra em que etapa parou. Desligue o modo seguro no menu quando quiser testar de novo. Os ícones do clima também podem ser desligados em **Clima › Ícones do clima**.
 
-**Proteção contra erros.** Os toques, os botões das janelas, as janelas de texto (cidade, coordenadas, URL), os itens do menu, as ações rápidas do SimpleUI, os gestos e o relógio do painel rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico. Ao abrir, o plugin anota a versão no `crash.log` ("Repouso: versão 3.8.0").
+**Proteção contra erros.** Os toques, os botões das janelas, as janelas de texto (cidade, coordenadas, URL), os itens do menu, as ações rápidas do SimpleUI, os gestos e o relógio do painel rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico. Ao abrir, o plugin anota a versão no `crash.log` ("Repouso: versão 3.9.0").
 
 **Estabilidade.** Downloads têm limite de 30 s no total (um servidor lento não prende a tela); os caches de calendário e clima são gravados por arquivo temporário (nunca ficam cortados se o aparelho dormir no meio); as capas nunca são liberadas enquanto podem estar na tela; tarefas em segundo plano e ações depois de desbloquear rodam protegidas; e as repetições dos calendários são calculadas depois de acordar, não na hora de bloquear.
 
@@ -334,8 +336,10 @@ O plugin se mantém por cima de outros plugins que também interceptam a tela de
 - **Esconder eventos por palavra** (**Agenda e tarefas**): uma palavra por linha; eventos com ela no título somem da tela e das janelas (maiúsculas e acentos não importam).
 - **Reiniciar sozinho depois de atualizar** (**Atualização e ajuda › Atualização**): depois de instalar, pergunta se reinicia agora; se o painel estiver aberto e ninguém mexer, reinicia em 1 minuto. "Depois" cancela.
 - **Testar a velocidade do bloqueio** (**Atualização e ajuda**): monta a tela de descanso fora da tela e mostra o tempo de cada etapa.
-- **Pouca memória**: com menos de 25 MB livres, as capas guardadas são descartadas (aparece no diagnóstico).
-- **Seções por uso** (**Tela e aparência › Seções e widgets**): **O que aparece no painel** e **O que aparece na tela de descanso** escolhem as seções de cada um (clima, agenda, tarefas do dia, livros, estatísticas, trecho do dia). Por exemplo: o painel com agenda e tarefas, a tela de descanso só com o livro e o clima. Uma seção desligada no menu dela fica cinza nas duas listas.
+- **Pouca memória**: com menos de 25 MB livres, as capas guardadas são descartadas. Se a memória continuar baixa, as telas ficam sem capas até ela voltar (com 10 MB de folga), em vez de decodificar tudo de novo a cada vez.
+- **Seções por uso** (**Tela e aparência › Seções e widgets**): **O que aparece no painel** e **O que aparece na tela de descanso** escolhem as seções de cada um (clima, agenda, faixa da semana, contagem regressiva, tarefas do dia, livros, estatísticas, meta da semana, trecho do dia). De início, a faixa da semana fica só no painel e a meta da semana só na tela de descanso. Por exemplo: o painel com agenda e tarefas, a tela de descanso só com o livro e o clima. Uma seção desligada no menu dela fica cinza nas duas listas (Tarefas do dia precisa também de **Resumo de hoje sob a data**; Meta da semana, da meta diária).
+- **Tela de descanso** (**Tela e aparência › Tela de descanso**): ordem própria das seções (igual à do painel, agenda em cima ou livros em cima) e **À noite, só livro e leitura**: no horário escolhido (de 21 h às 6 h, por padrão), esconde clima, agenda, faixa, contagem e tarefas.
+- **Painel**: **CONTINUAR ›** sobre o livro abre o último livro quando nenhum está aberto; no canto de cima, "atualizado 21:10" diz quando chegaram os dados e o toque atualiza tudo.
 
 ## Compatibilidade com o SimpleUI
 

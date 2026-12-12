@@ -125,6 +125,11 @@ local DEFAULTS = {
     hide_on_panel = nil,        -- { weather = true, ... }: seções escondidas só no painel
     hide_on_lock = nil,         -- ... e só na tela de descanso (bloqueado)
     auto_restart = true,        -- depois de atualizar, reinicia sozinho se estiver no painel
+    -- 3.9
+    lock_section_order = "same", -- tela de descanso: "same" (como no painel) | "agenda" | "books"
+    lock_by_time = false,       -- à noite, a tela de descanso mostra só livro e leitura
+    lock_night_from = 21,
+    lock_night_to = 6,
 }
 
 local lfs = require("libs/libkoreader-lfs")
@@ -291,9 +296,23 @@ end
 ---------------------------------------------------------------------------
 -- Ciclo de vida
 ---------------------------------------------------------------------------
+-- opções que saíram (3.7.0 "Fora da leitura"): apagadas uma vez
+local REMOVED_KEYS = { "open_on_close", "open_on_resume", "open_on_start", "screensaver_not_reading" }
+
+function Dashboard.cleanRemovedSettings()
+    local st = loadSettings()
+    local n = 0
+    for _, k in ipairs(REMOVED_KEYS) do
+        if st:readSetting(k) ~= nil then st:delSetting(k); n = n + 1 end
+    end
+    if n > 0 then st:flush() end
+    return n
+end
+
 function Dashboard:init()
     pcall(function() logger.info("Repouso: versão", Updater.installed() or "?") end)
     loadSettings()
+    pcall(Dashboard.cleanRemovedSettings)
     pcall(CalendarStore.ensureDir, self:icsDir())
     if not Log.dir then
         Log.setDir(self:icsDir())
@@ -657,30 +676,61 @@ end
 Dashboard.SECTIONS = {
     { key = "weather", master = "show_weather", text = "Clima" },
     { key = "agenda", master = "show_agenda", text = "Agenda" },
-    { key = "tasks", master = "mindwtr_today_line", text = "Tarefas do dia (Mindwtr)" },
+    { key = "week", master = "show_week_strip", needs = { "show_agenda" }, text = "Faixa da semana", lock_off = true },
+    { key = "countdown", text = "Contagem regressiva" },
+    { key = "tasks", master = "mindwtr_today_line", needs = { "show_today_line" }, text = "Tarefas do dia (Mindwtr)" },
     { key = "books", master = "show_books", text = "Livros (Lendo agora e próximas)" },
     { key = "stats", master = "show_stats", text = "Estatísticas de leitura" },
+    { key = "week_goal", master = "show_week_goal", needs = { "show_stats" }, goal = true, text = "Meta da semana", panel_off = true },
     { key = "quote", master = "show_quote", text = "Trecho grifado do dia" },
 }
-local SECTION_MASTER = {}
-for _, s in ipairs(Dashboard.SECTIONS) do SECTION_MASTER[s.key] = s.master end
+local SECTION_BY_KEY = {}
+for _, s in ipairs(Dashboard.SECTIONS) do SECTION_BY_KEY[s.key] = s end
+-- à noite (opção "tela de descanso pela hora"): só o livro e a leitura
+local NIGHT_HIDDEN = { weather = true, agenda = true, week = true, countdown = true, tasks = true }
 
 local function hiddenKey(mode) return mode == "screensaver" and "hide_on_lock" or "hide_on_panel" end
 
-function Dashboard:hiddenIn(mode, key)
-    local h = self:getSetting(hiddenKey(mode))
-    return type(h) == "table" and h[key] == true
+--- A seção está ligada no geral (no menu dela, com o que ela precisa)?
+function Dashboard:sectionEnabled(key)
+    local s = SECTION_BY_KEY[key]
+    if not s then return false end
+    if s.master and not self:getSetting(s.master) then return false end
+    for _, k in ipairs(s.needs or {}) do
+        if not self:getSetting(k) then return false end
+    end
+    if s.goal and (tonumber(self:getSetting("daily_goal_min")) or 0) <= 0 then return false end
+    return true
 end
 
-function Dashboard:shows(mode, key)
-    return (self:getSetting(SECTION_MASTER[key]) and not self:hiddenIn(mode, key)) and true or false
+function Dashboard:hiddenIn(mode, key)
+    local h = loadSettings():readSetting(hiddenKey(mode))
+    local v
+    if type(h) == "table" then v = h[key] end
+    if v == true or v == false then return v end
+    local s = SECTION_BY_KEY[key]
+    return (s and (mode == "screensaver" and s.lock_off or mode ~= "screensaver" and s.panel_off)) and true or false
+end
+
+function Dashboard:nightLock(now)
+    if not self:getSetting("lock_by_time") then return false end
+    local from, to = tonumber(self:getSetting("lock_night_from")) or 21, tonumber(self:getSetting("lock_night_to")) or 6
+    local h = os.date("*t", now or os.time()).hour
+    if from > to then return h >= from or h < to end
+    return h >= from and h < to
+end
+
+function Dashboard:shows(mode, key, now)
+    if not self:sectionEnabled(key) or self:hiddenIn(mode, key) then return false end
+    if mode == "screensaver" and NIGHT_HIDDEN[key] and self:nightLock(now) then return false end
+    return true
 end
 
 function Dashboard:setHiddenIn(mode, key, hidden)
     local h = {}
-    for k, v in pairs(self:getSetting(hiddenKey(mode)) or {}) do h[k] = v end
-    h[key] = hidden and true or nil
-    self:setSetting(hiddenKey(mode), next(h) and h or nil)
+    for k, v in pairs(loadSettings():readSetting(hiddenKey(mode)) or {}) do h[k] = v end
+    h[key] = hidden and true or false -- explícito: vale mesmo onde o padrão é esconder
+    self:setSetting(hiddenKey(mode), h)
 end
 
 function Dashboard:buildContext(mode)
@@ -691,7 +741,7 @@ function Dashboard:buildContext(mode)
 
     -- modo foco de leitura: no horário escolhido, só relógio, clima e livros
     local focus = self:inFocusTime(now)
-    local show_agenda = self:shows(mode, "agenda") and not focus
+    local show_agenda = self:shows(mode, "agenda", now) and not focus
     local events = {}
     local hint
     if show_agenda then
@@ -729,7 +779,7 @@ function Dashboard:buildContext(mode)
             end
         end
     end
-    local week_strip = (show_agenda and mode == "standby" and self:getSetting("show_week_strip")) and (function()
+    local week_strip = (show_agenda and self:shows(mode, "week", now)) and (function()
         local ok, ws = pcall(DashboardView.weekStrip, events, now)
         return ok and ws or nil
     end)() or nil
@@ -740,7 +790,7 @@ function Dashboard:buildContext(mode)
         end
     end
     -- tarefas do Mindwtr no resumo de hoje (só lê o cache; nada de rede aqui)
-    if not focus and self:getSetting("show_today_line") and self:shows(mode, "tasks") and self:mindwtrConfigured() then
+    if not focus and self:getSetting("show_today_line") and self:shows(mode, "tasks", now) and self:mindwtrConfigured() then
         local okt, tasks, fetched = pcall(Mindwtr.load, dir)
         local sel = okt and tasks and Mindwtr.select(tasks, now) or nil
         -- linha própria, em forma de botão: o toque abre a janela de tarefas
@@ -797,7 +847,7 @@ function Dashboard:buildContext(mode)
 
 
     local travel = self:getSetting("travel_mode")
-    local show_weather = self:shows(mode, "weather") and not travel
+    local show_weather = self:shows(mode, "weather", now) and not travel
     local weather, weather_hint
     if show_weather then
         if not self:getSetting("weather_lat") then
@@ -819,8 +869,9 @@ function Dashboard:buildContext(mode)
         show_weather = show_weather,
         travel_mode = travel,
         week_strip = week_strip,
-        countdown_text = (function() local ok, t = pcall(self.countdownText, self, now); return ok and t or nil end)(),
-        week_goal = (mode == "screensaver" and show_stats) and (function()
+        countdown_text = self:shows(mode, "countdown", now) and (function()
+            local ok, t = pcall(self.countdownText, self, now); return ok and t or nil end)() or nil,
+        week_goal = self:shows(mode, "week_goal", now) and (function()
             local ok, wg = pcall(self.weekGoal, self, now); return ok and wg or nil end)() or nil,
         calendar_symbols = self:getSetting("calendar_marker") == "symbol" and (function()
             local names = {}
@@ -841,7 +892,8 @@ function Dashboard:buildContext(mode)
         show_agenda = show_agenda,
         focus_mode = focus,
         show_books = show_books,
-        section_order = self:getSetting("section_order"),
+        section_order = (mode == "screensaver" and self:getSetting("lock_section_order") ~= "same")
+            and self:getSetting("lock_section_order") or self:getSetting("section_order"),
         events = events,
         calendar_empty_hint = hint,
         calendar_tags = self:getSetting("show_calendar_tags") and (CalendarStore.calendar_count or 0) > 1,
@@ -853,7 +905,10 @@ function Dashboard:buildContext(mode)
         stats = stats,
         quote = quote,
         dark = self:isDarkRender(),
-        show_covers = self:getSetting("show_covers"),
+        show_covers = self:getSetting("show_covers") and not Dashboard.low_memory,
+        continue_reading = mode == "standby" and not self:isReading() or nil,
+        fresh_text = mode == "standby" and (function()
+            local ok, t = pcall(self.freshText, self, now); return ok and t or nil end)() or nil,
         getCover = getCover,
         show_battery = self:getSetting("show_battery"),
         show_icons = self:getSetting("show_icons"),
@@ -1162,6 +1217,29 @@ end
 -- O que está desatualizado? (calendários, clima)
 --- "atualizado há 7 h" quando o dado mais velho (calendários por URL, clima,
 --- tarefas) passou do limite: o dobro do intervalo automático, no mínimo 6 h.
+--- "atualizado 21:10" (ou "atualizado 10/12"): o dado mais velho entre
+--- calendários por URL, tarefas e clima. nil sem nada que venha da rede.
+function Dashboard:freshText(now)
+    now = now or os.time()
+    local oldest
+    local function consider(t)
+        t = tonumber(t) or 0
+        if not oldest or t < oldest then oldest = t end
+    end
+    if #self:calendarUrls() > 0 then consider(self:getSetting("last_fetch")) end
+    if self:mindwtrConfigured() then consider(self:getSetting("mindwtr_last")) end
+    if self:weatherConfigured() and not self:getSetting("travel_mode") then
+        local age = Weather.age(self:icsDir())
+        consider(age == math.huge and 0 or (now - age))
+    end
+    if not oldest then return nil end
+    if oldest <= 0 then return "atualizar agora" end
+    if os.date("%Y-%m-%d", oldest) == os.date("%Y-%m-%d", now) then
+        return "atualizado " .. os.date("%H:%M", oldest)
+    end
+    return "atualizado " .. os.date("%d/%m", oldest)
+end
+
 function Dashboard:staleText(now)
     now = now or os.time()
     if self:getSetting("travel_mode") then return nil end
@@ -1974,6 +2052,14 @@ function Dashboard:runAction(action)
         elseif action.update then self:checkUpdate(true)
         elseif action.countdown then self:showCountdowns()
         elseif action.month then require("repouso_panels").showMonth(self, 0)
+        elseif action.refresh then
+            local scr = self.standby_screen
+            self:refreshAll(false, function()
+                if scr and self.standby_screen == scr and scr.render then
+                    scr:render()
+                    UIManager:setDirty(scr, "full")
+                end
+            end)
         elseif action.diagnostic then UIManager:show(InfoMessage:new{ text = self:diagnosticText() })
         elseif action.event then require("repouso_panels").showEvent(self, action.event)
         elseif action.task then
@@ -2101,13 +2187,33 @@ function Dashboard:showAsScreensaver(ss)
         ctx.current_book, ctx.show_covers, ctx.show_icons = nil, false, false
         return DashboardView.build(ctx)
     end
+    -- último recurso antes da imagem do KOReader: data, hora do bloqueio e bateria
+    local function minimalPaint(err)
+        Dashboard.diag.last_error = tostring(err)
+        Dashboard.diag.minimal = true
+        Log.warn("bloqueio: versão simples também falhou, usando a de emergência: " .. tostring(err))
+        self:markStep("montando (emergência)")
+        local cap
+        pcall(function() local pd = Device:getPowerDevice(); cap = pd and pd:getCapacity() end)
+        bg = Blitbuffer.COLOR_WHITE
+        local v = DashboardView.buildMinimal(os.time(), cap)
+        lap("emergência")
+        return v, Dashboard.prepaint(v, bg)
+    end
+    local function simpleOrMinimal()
+        local ok, v, p = pcall(function()
+            local sv = simpleView()
+            return sv, Dashboard.prepaint(sv, bg)
+        end)
+        if ok then return v, p end
+        return minimalPaint(v)
+    end
+    Dashboard.diag.minimal = nil
     self:markStep("montando")
     local view, painted
     if unfinished then
-        view = simpleView()
-        lap("montagem")
-        painted = Dashboard.prepaint(view, bg)
-        lap("desenho")
+        view, painted = simpleOrMinimal()
+        lap("montagem e desenho")
     else
         local ok, err = pcall(function()
             local ctx = self:buildContext("screensaver")
@@ -2123,8 +2229,7 @@ function Dashboard:showAsScreensaver(ss)
             logger.warn("Repouso: erro ao montar a tela de descanso, tentando versão simples:", err)
             Log.warn("bloqueio: erro ao montar, usando a versão simples: " .. tostring(err))
             self:markStep("montando (simples)")
-            view = simpleView()
-            painted = Dashboard.prepaint(view, bg)
+            view, painted = simpleOrMinimal()
             lap("versão simples")
         end
     end
@@ -2238,7 +2343,7 @@ function Dashboard.patchScreensaver()
         else
             local ok2, err = pcall(plugin.showAsScreensaver, plugin, ss)
             if ok2 then
-                diag.last_result = "tela de repouso exibida"
+                diag.last_result = diag.minimal and "tela de emergência exibida (a normal falhou)" or "tela de repouso exibida"
                 Log.info("bloqueio (" .. diag.where .. "): tela de repouso"
                     .. (diag.safe_mode and " em modo seguro" or "")
                     .. (diag.timing and (" em " .. diag.timing) or ""))
@@ -2376,9 +2481,30 @@ end
 
 --- Pouca memória: solta as capas guardadas (o coletor de lixo libera as que
 --- nenhuma tela usa) e recolhe o lixo do Lua. true se precisou agir.
-function Dashboard.relieveMemory(meminfo, limit_mb)
+function Dashboard.relieveMemory(meminfo, limit_mb, now)
     local avail = Dashboard.memAvailableKB(meminfo)
-    if not avail or avail / 1024 >= (limit_mb or 25) then return false end
+    limit_mb = limit_mb or 25
+    now = now or os.time()
+    if not avail then return false end
+    if avail / 1024 >= limit_mb then
+        -- memória voltou (com folga): capas de novo
+        if Dashboard.low_memory and avail / 1024 >= limit_mb + 10 then
+            Dashboard.low_memory = nil
+            Log.info("memória recuperada: capas de volta")
+        end
+        return false
+    end
+    -- já liberou há pouco e não adiantou: para de decodificar capas (sem vaivém)
+    if Dashboard._relieved_at and now - Dashboard._relieved_at < 1800 then
+        if not Dashboard.low_memory then
+            Dashboard.low_memory = true
+            Log.warn("memória continua baixa: telas sem capas até ela voltar")
+        end
+        for k in pairs(cover_cache) do cover_cache[k] = nil end
+        for k in pairs(scaled_cache) do scaled_cache[k] = nil end
+        return false
+    end
+    Dashboard._relieved_at = now
     for k in pairs(cover_cache) do cover_cache[k] = nil end
     for k in pairs(scaled_cache) do scaled_cache[k] = nil end
     collectgarbage("collect")
@@ -2413,10 +2539,39 @@ function Dashboard.memoryText(meminfo)
     return table.concat(parts, " · ")
 end
 
+--- Uma linha no topo do diagnóstico: "tudo certo" ou o que precisa de atenção.
+function Dashboard:diagnosticSummary()
+    local ok, Screensaver = pcall(require, "ui/screensaver")
+    local d = Dashboard.diag
+    local issues = {}
+    local function add(t) issues[#issues + 1] = t end
+    if self:getSetting("screensaver_enabled") then
+        if ok and Screensaver.show ~= Dashboard._wrapper then add("outro plugin está por cima da tela de descanso") end
+        local delay = G_reader_settings and G_reader_settings:readSetting("screensaver_delay")
+        if delay == "gesture" then add("desbloqueio com gesto não é compatível") end
+    end
+    if d.safe_mode then add("modo seguro ligado (o aparelho reiniciou no bloqueio)") end
+    if d.minimal then add("o último bloqueio usou a tela de emergência") end
+    if d.last_result and tostring(d.last_result):find("erro", 1, true) then add("o último bloqueio falhou") end
+    local slow = tonumber(self:getSetting("lock_slow_ms")) or 2000
+    if d.timing_ms and d.timing_ms > slow then add(string.format("bloqueio lento (%.1f s)", d.timing_ms / 1000):gsub("%.", ",", 1)) end
+    local okst, stale = pcall(self.staleText, self)
+    if okst and stale then add("dados " .. stale) end
+    if d.mindwtr_error then add("erro nas tarefas do Mindwtr") end
+    if Dashboard.low_memory then add("pouca memória (capas desligadas)") end
+    if #issues == 0 then return "Resumo: tudo certo" end
+    return "Resumo: " .. table.concat(issues, "; ")
+end
+
 function Dashboard:diagnosticText()
     local ok, Screensaver = pcall(require, "ui/screensaver")
     local d = Dashboard.diag
     local lines = {}
+    do
+        local oks, sum = pcall(self.diagnosticSummary, self)
+        table.insert(lines, oks and sum or "Resumo: indisponível")
+        table.insert(lines, "")
+    end
     table.insert(lines, "Interceptação: " .. ((ok and Screensaver.show == Dashboard._wrapper)
         and "ativa (por cima de outros plugins)" or "outro plugin está por cima"))
     table.insert(lines, "Tela de descanso no menu: " .. (self:getSetting("screensaver_enabled") and "ligada" or "desligada"))
@@ -2486,7 +2641,7 @@ function Dashboard:sectionsMenu(mode, title, extra)
     for _, s in ipairs(Dashboard.SECTIONS) do
         items[#items + 1] = {
             text = s.text,
-            enabled_func = function() return self:getSetting(s.master) and true or false end,
+            enabled_func = function() return self:sectionEnabled(s.key) end,
             checked_func = function() return self:shows(mode, s.key) end,
             callback = function()
                 self:setHiddenIn(mode, s.key, not self:hiddenIn(mode, s.key))
@@ -2497,8 +2652,8 @@ function Dashboard:sectionsMenu(mode, title, extra)
     local item = {
         text = title,
         help_text = mode == "screensaver"
-            and "O que a tela de descanso mostra com o Kindle bloqueado. Uma seção cinza está desligada para os dois (logo abaixo, ou no menu dela)."
-            or "O que o painel mostra quando você o abre (menu, gesto ou ação rápida do SimpleUI). Uma seção cinza está desligada para os dois.",
+            and "O que a tela de descanso mostra com o Kindle bloqueado. Uma seção cinza está desligada para os dois: ligue no menu dela (Tarefas do dia precisa também de Agenda e tarefas › Resumo de hoje sob a data; Meta da semana, da meta diária)."
+            or "O que o painel mostra quando você o abre (menu, gesto ou ação rápida do SimpleUI). Uma seção cinza está desligada para os dois: ligue no menu dela (Tarefas do dia precisa também de Agenda e tarefas › Resumo de hoje sob a data; Meta da semana, da meta diária).",
         sub_item_table = items,
     }
     for k, v in pairs(extra or {}) do item[k] = v end
@@ -3329,9 +3484,6 @@ function Dashboard:addToMainMenu(menu_items)
                 help_text = "Sem clima e sem downloads automáticos (calendários, tarefas, atualização do plugin): a tela mostra relógio, agenda e livros com o que já está guardado, e a bateria dura mais longe do Wi-Fi. Um toque longo no painel ainda atualiza tudo.",
                 separator = true,
             }),
-            withText(self:toggle("screensaver_enabled"), "Usar como tela de descanso", {
-                help_text = "Quando o Kindle bloqueia, mostra a tela de descanso do Repouso no lugar da imagem do KOReader. A hora mostrada é a do bloqueio.",
-            }),
             {
                 text = "Agenda e tarefas",
                 sub_item_table = {
@@ -3873,7 +4025,7 @@ function Dashboard:addToMainMenu(menu_items)
                         help_text = "A tela que aparece quando o Kindle bloqueia. As seções ficam em Seções e widgets › O que aparece na tela de descanso.",
                         sub_item_table = {
                             withText(self:toggle("screensaver_enabled"), "Usar como tela de descanso", {
-                                help_text = "Desligado, o Kindle volta a bloquear com a imagem do KOReader.",
+                                help_text = "Quando o Kindle bloqueia, mostra a tela de descanso do Repouso no lugar da imagem do KOReader. Desligado, volta a imagem do KOReader.",
                                 separator = true,
                             }),
                             {
@@ -3889,8 +4041,30 @@ function Dashboard:addToMainMenu(menu_items)
                                 },
                             },
                             withText(self:toggle("show_week_goal"), "Meta da semana", {
-                                help_text = "Com a meta diária ligada, a tela de descanso mostra \"Semana: 3 h 10 de 3 h 30\" com uma barrinha (últimos 7 dias contra 7 vezes a meta).",
+                                help_text = "Com a meta diária ligada, \"Semana: 3 h 10 de 3 h 30\" com uma barrinha (últimos 7 dias contra 7 vezes a meta). De início só na tela de descanso; escolha onde em Seções e widgets.",
+                                separator = true,
                             }),
+                            self:radio("lock_section_order", "same", "Ordem: igual à do painel"),
+                            self:radio("lock_section_order", "agenda", "Ordem: agenda em cima"),
+                            withText(self:radio("lock_section_order", "books", "Ordem: livros em cima"), "Ordem: livros em cima", { separator = true }),
+                            withText(self:toggle("lock_by_time"), "À noite, só livro e leitura", {
+                                help_text = "No horário escolhido abaixo, a tela de descanso esconde clima, agenda, faixa da semana, contagem e tarefas: fica o livro, as estatísticas, a meta e o trecho do dia. De dia, tudo o que você escolheu.",
+                            }),
+                            {
+                                text_func = function()
+                                    return string.format("Noite: das %d h às %d h", tonumber(self:getSetting("lock_night_from")) or 21, tonumber(self:getSetting("lock_night_to")) or 6)
+                                end,
+                                enabled_func = function() return self:getSetting("lock_by_time") and true or false end,
+                                sub_item_table = {
+                                    self:radio("lock_night_from", 19, "Começa às 19 h"),
+                                    self:radio("lock_night_from", 20, "Começa às 20 h"),
+                                    self:radio("lock_night_from", 21, "Começa às 21 h"),
+                                    withText(self:radio("lock_night_from", 22, "Começa às 22 h"), "Começa às 22 h", { separator = true }),
+                                    self:radio("lock_night_to", 5, "Termina às 5 h"),
+                                    self:radio("lock_night_to", 6, "Termina às 6 h"),
+                                    self:radio("lock_night_to", 7, "Termina às 7 h"),
+                                },
+                            },
                         },
                     },
                     {

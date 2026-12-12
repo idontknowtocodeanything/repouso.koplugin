@@ -34,7 +34,12 @@ V.build = function(ctx) if ctx.current_book then error("falha simulada") end ret
 T.eq(suspend(), "REPOUSO", "erro no Lendo agora: versão simples ainda aparece")
 T.ok(tostring(Dashboard.diag.last_error):find("falha simulada", 1, true), "erro registrado")
 V.build = function() error("tudo quebrado") end
+T.eq(suspend(), "REPOUSO", "erro nas duas versões: tela de emergência")
+T.ok(Dashboard.diag.minimal and Dashboard.diag.last_result:find("emergência", 1, true), "diagnóstico conta a emergência")
+local orig_min = V.buildMinimal
+V.buildMinimal = function() error("nem a emergência") end
 T.eq(suspend(), "OUTRO", "erro total: repassa para os outros")
+V.buildMinimal = orig_min
 V.build = orig
 S.settings.screensaver_delay = "gesture"
 T.eq(suspend(), "OUTRO", "desbloqueio por gesto: não intercepta")
