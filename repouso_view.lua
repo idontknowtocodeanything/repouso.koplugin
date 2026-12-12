@@ -60,6 +60,7 @@ local COLOR_TEXT, COLOR_MUTED, COLOR_SUBTLE, COLOR_LINE, COLOR_CARD, COLOR_PLACE
 -- No tema "seguir o modo noturno" usamos a clara: o KOReader inverte a tela
 -- inteira e as capas (ImageWidget) são desinvertidas por ele.
 local dark_render = false -- o plugin está desenhando o tema escuro?
+DashboardView.icons_enabled = true
 local function applyPalette(dark)
     dark_render = dark and true or false
     if dark then
@@ -95,12 +96,14 @@ DashboardView.PLUGIN_DIR = PLUGIN_DIR
 
 --- Ícone SVG do plugin (icons/<name>.svg), quadrado de lado `size`.
 function DashboardView.icon(name, size)
+    if not DashboardView.icons_enabled then return nil end
     local ok, IconWidget = pcall(require, "ui/widget/iconwidget")
     if not ok then return nil end
     local okw, w = pcall(IconWidget.new, IconWidget, {
         file = PLUGIN_DIR .. "/icons/" .. name .. ".svg",
         width = size, height = size,
-        alpha = true,
+        -- sem canal alfa: o ícone é desenhado sobre fundo sólido (caminho
+        -- mais simples e mais seguro na proteção de tela com dithering)
         invert = dark_render or nil, -- tema escuro desenhado pelo plugin
     })
     return okw and w or nil
@@ -906,6 +909,7 @@ ctx = {
 ]]
 function DashboardView.build(ctx)
     applyPalette(ctx.dark)
+    DashboardView.icons_enabled = ctx.show_icons ~= false
     current_hits = {}
     local hits = current_hits
     local ok_build, result = pcall(DashboardView._build, ctx)

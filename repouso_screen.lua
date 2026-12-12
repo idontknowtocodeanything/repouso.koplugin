@@ -105,10 +105,11 @@ function DashboardScreen:onTick()
     self:scheduleTick()
     -- a cada 30 min, atualiza clima/calendários se o Wi-Fi estiver conectado
     if self.ticks % 30 == 0 then
-        self.plugin:autoRefresh(function()
+        self.plugin.whenIdle(function() self.plugin:autoRefresh(function()
+            if self.plugin.standby_screen ~= self then return end -- já fechada
             self:render()
             UIManager:setDirty(self, "ui")
-        end)
+        end) end)
     end
 end
 
@@ -123,9 +124,13 @@ function DashboardScreen:onTapClose(_, ges)
         and self:hitAt(ges and ges.pos) or nil
     self.plugin.diag.last_tap = action and "tela de descanso: área tocada" or "tela de descanso: fora das áreas"
     if action and action.open then
+        -- abre o livro já: sem redesenhar a biblioteca inteira com flash
+        -- antes (o leitor desenha a tela dele em seguida)
         local plugin = self.plugin
+        self._skip_full_refresh = true
+        plugin.markBusy(20)
         UIManager:close(self)
-        UIManager:scheduleIn(0.2, function() plugin:runAction(action) end)
+        plugin:runAction(action)
         return true
     elseif action then
         self.plugin:runAction(action) -- popup por cima da tela de descanso
@@ -167,7 +172,7 @@ function DashboardScreen:onCloseWidget()
         self._paused_autosuspend = false
     end
     if self.plugin then self.plugin.standby_screen = nil end
-    UIManager:setDirty(nil, "full")
+    if not self._skip_full_refresh then UIManager:setDirty(nil, "full") end
 end
 
 return DashboardScreen

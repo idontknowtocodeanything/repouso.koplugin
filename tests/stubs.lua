@@ -39,6 +39,11 @@ local function class(extra)
     function C:new(o) o = o or {}; setmetatable(o, self); if o.init then o:init() end; return o end
     if not C.free then function C:free() end end
     if not C.handleEvent then function C:handleEvent() return false end end
+    -- pintura simulada: percorre os filhos (detecta erros de pintura)
+    if not C.paintTo then function C:paintTo(bb, x, y)
+        if S.paint_error then error(S.paint_error) end
+        for _, c in ipairs(self) do if type(c) == "table" and c.paintTo then c:paintTo(bb, x, y) end end
+    end end
     return C
 end
 S.class = class
@@ -47,7 +52,9 @@ local function mk(getSize) local C = class{}; C.getSize = getSize or function(s)
 
 P["ui/geometry"] = { new = function(_, o) o.copy = function(s) local n = {} for k, v in pairs(s) do n[k] = v end return n end; return o end }
 P["ffi/blitbuffer"] = { COLOR_BLACK = 0, COLOR_WHITE = 255, COLOR_DARK_GRAY = 0x88, COLOR_LIGHT_GRAY = 0xCC,
-    COLOR_GRAY = 0xAA, Color8 = function(v) return v end }
+    COLOR_GRAY = 0xAA, Color8 = function(v) return v end,
+    new = function(w, h) S.bb_created = (S.bb_created or 0) + 1
+        return { w = w, h = h, free = function() S.bb_freed = (S.bb_freed or 0) + 1 end } end }
 P["ui/size"] = { span = { vertical_large = 10, vertical_default = 5, horizontal_default = 5 },
     line = { thin = 1 }, border = { thin = 1, default = 1, window = 2 }, padding = { default = 5, large = 10, small = 2 },
     radius = { window = 7, default = 2 }, item = { height_default = 30 } }

@@ -1,0 +1,28 @@
+-- Ações rápidas do SimpleUI (API pública QA.register).
+local T = require("testlib")
+require("stubs")
+local SUI = require("repouso_simpleui")
+
+T.suite("sem SimpleUI")
+package.loaded["features/sui_quickactions"] = nil
+T.eq(SUI.register(function() end), 0, "nada a registrar")
+
+T.suite("com SimpleUI")
+local reg, invalidated = {}, false
+package.loaded["features/sui_quickactions"] = { register = function(d) reg[d.id] = d end }
+package.loaded["infra/sui_config"] = { invalidateTabsCache = function() invalidated = true end }
+local calls = {}
+local plugin = {
+    showStandby = function() calls[#calls + 1] = "standby" end,
+    showAgendaPopup = function() calls[#calls + 1] = "agenda" end,
+    showWeatherPopup = function() calls[#calls + 1] = "weather" end,
+}
+T.eq(SUI.register(function() return plugin end), 3, "três ações")
+T.ok(reg.repouso_standby and reg.repouso_agenda and reg.repouso_weather, "ids estáveis")
+T.eq(reg.repouso_standby.label, "Repouso", "rótulo")
+T.eq(reg.repouso_standby.kind, "dialog", "abre por cima")
+T.ok(reg.repouso_standby.icon:match("/icons/repouso%.svg$"), "ícone do plugin")
+local f = io.open(reg.repouso_agenda.icon, "r"); T.ok(f ~= nil, "arquivo do ícone existe"); if f then f:close() end
+reg.repouso_standby.execute({}); reg.repouso_agenda.execute({}); reg.repouso_weather.execute({})
+T.eq(table.concat(calls, ","), "standby,agenda,weather", "executa as ações")
+T.ok(invalidated, "cache de abas do SimpleUI invalidado")

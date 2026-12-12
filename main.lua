@@ -80,6 +80,7 @@ local DEFAULTS = {
     show_calendar_tags = true,  -- etiqueta do calendário em cada evento
     tap_actions = true,         -- tocar em livro abre; tocar na agenda mostra a semana
     update_check = true,        -- procurar nova versão do plugin (1x por dia, com Wi-Fi)
+    show_icons = true,          -- ícones do clima
 }
 
 local lfs = require("libs/libkoreader-lfs")
@@ -224,7 +225,15 @@ function Dashboard:init()
     -- outros plugins (ex.: SimpleUI, carregado depois por ordem alfabética)
     -- podem interceptar a proteção de tela por cima da nossa: reaplica
     -- depois que todos os plugins terminaram de carregar
-    UIManager:nextTick(function() Dashboard.patchScreensaver() end)
+    UIManager:nextTick(function()
+        Dashboard.patchScreensaver()
+        -- ações rápidas do SimpleUI (Repouso, Agenda, Clima)
+        local SUI = require("repouso_simpleui")
+        local function reg() return SUI.register(function() return Dashboard.current end) end
+        local ok, n = pcall(reg)
+        -- se o SimpleUI ainda não carregou o módulo, tenta de novo um pouco depois
+        if not (ok and n > 0) then UIManager:scheduleIn(3, function() pcall(reg) end) end
+    end)
     -- prepara sugestões e o trecho do dia com folga, longe da hora de bloquear
     self:scheduleWarm(8)
 
@@ -248,6 +257,7 @@ end
 
 -- Momentos em que garantimos ficar por cima de outras interceptações
 function Dashboard:onReaderReady()
+    Dashboard.markBusy(8) -- o leitor ainda está paginando
     Dashboard.current = self
     Dashboard.patchScreensaver()
 end
@@ -305,8 +315,26 @@ end
 function Dashboard:onCloseDocument() BookAdvisor.invalidate(); Dashboard.scheduleWarmAny(3) end
 function Dashboard:onEndOfBook() BookAdvisor.invalidate(); self:scheduleWarm(3) end
 
+--[[ Trabalho em segundo plano (download, sugestões) trava a tela por alguns
+     segundos num Kindle. Enquanto o usuário interage (acabou de acordar,
+     está abrindo um livro), esse trabalho espera. ]]
+Dashboard.busy_until = 0
+function Dashboard.markBusy(secs)
+    Dashboard.busy_until = math.max(Dashboard.busy_until, os.time() + (secs or 15))
+end
+function Dashboard.whenIdle(fn)
+    local wait = Dashboard.busy_until - os.time()
+    if wait > 0 then
+        UIManager:scheduleIn(wait + 1, function() Dashboard.whenIdle(fn) end)
+    else
+        fn()
+    end
+end
+
 function Dashboard:onResume()
-    UIManager:scheduleIn(3, function() self:autoRefresh() end)
+    -- o primeiro toque depois de acordar (ex.: abrir um livro) vem antes
+    Dashboard.markBusy(10)
+    UIManager:scheduleIn(3, function() Dashboard.whenIdle(function() self:autoRefresh() end) end)
     self:scheduleWarm(6)
 end
 
@@ -326,20 +354,22 @@ end
 
 function Dashboard:scheduleWarm(secs)
     if self._warm_fn then UIManager:unschedule(self._warm_fn) end
-    self._warm_fn = function() self._warm_fn = nil; self:warmCaches() end
+    self._warm_fn = function() self._warm_fn = nil; Dashboard.whenIdle(function() self:warmCaches() end) end
     UIManager:scheduleIn(secs or 5, self._warm_fn)
 end
 
 -- Ao fechar o livro a instância do leitor some: usa a que estiver viva depois.
 function Dashboard.scheduleWarmAny(secs)
     UIManager:scheduleIn(secs or 3, function()
-        local p = Dashboard.findInstance()
-        if p then p:warmCaches() end
+        Dashboard.whenIdle(function()
+            local p = Dashboard.findInstance()
+            if p then p:warmCaches() end
+        end)
     end)
 end
 
 function Dashboard:onNetworkConnected()
-    UIManager:scheduleIn(2, function() self:autoRefresh() end)
+    UIManager:scheduleIn(2, function() Dashboard.whenIdle(function() self:autoRefresh() end) end)
 end
 
 ---------------------------------------------------------------------------
@@ -466,8 +496,15 @@ function Dashboard:buildContext(mode)
             opts.md5 = bookMd5(self.ui, current.file)
             opts.page, opts.pages = current.page, current.pages
         end
-        local oks, st = pcall(Extras.Stats.get, opts)
-        if oks then stats = st end
+        local key = tostring(opts.md5) .. ":" .. tostring(opts.page)
+        local cache = self._stats_cache
+        if cache and cache.key == key and os.time() - cache.at < 120 then
+            stats = cache.stats
+        else
+            local oks, st = pcall(Extras.Stats.get, opts)
+            if oks then stats = st end
+            self._stats_cache = { key = key, at = os.time(), stats = stats }
+        end
         if current and stats and stats.left_secs then
             current.left_text = "faltam ~" .. Extras.Stats.formatDuration(stats.left_secs)
         end
@@ -523,6 +560,7 @@ function Dashboard:buildContext(mode)
         show_covers = self:getSetting("show_covers"),
         getCover = getCover,
         show_battery = self:getSetting("show_battery"),
+        show_icons = self:getSetting("show_icons"),
         clock_size = self:getSetting("clock_size"),
         clock_bold = self:getSetting("clock_bold"),
     }
@@ -752,6 +790,7 @@ function Dashboard:openBook(file)
         UIManager:show(InfoMessage:new{ text = "Livro não encontrado:\n" .. tostring(file) })
         return
     end
+    Dashboard.markBusy(20)
     local ok, err = pcall(function()
         local ReaderUI = require("apps/reader/readerui")
         local reader = ReaderUI.instance
@@ -868,18 +907,82 @@ function Dashboard:removePastCountdowns()
     self:setSetting("countdowns", keep)
 end
 
+---------------------------------------------------------------------------
+-- Marcas da suspensão: cada etapa da proteção de tela grava onde está.
+-- Se o aparelho reiniciar no meio, a próxima suspensão vê a etapa
+-- incompleta e usa o modo seguro (sem ícones e sem capas).
+---------------------------------------------------------------------------
+function Dashboard:stepFile()
+    return CalendarStore.cacheDir(self:icsDir()) .. "/suspensao.txt"
+end
+
+function Dashboard:markStep(step)
+    pcall(function()
+        CalendarStore.ensureDir(self:icsDir())
+        lfs.mkdir(CalendarStore.cacheDir(self:icsDir()))
+        local f = io.open(self:stepFile(), "w")
+        if f then f:write(step); f:close() end
+    end)
+end
+
+--- Etapa em que a última suspensão parou, se não terminou ("ok").
+function Dashboard:unfinishedStep()
+    local f = io.open(self:stepFile(), "r")
+    if not f then return nil end
+    local step = f:read("*l")
+    f:close()
+    if step and step ~= "" and step ~= "ok" then return step end
+    return nil
+end
+
+--- Pinta a tela numa área fora da tela, para pegar erros antes de mostrar.
+local function trialPaint(view)
+    local Screen = Device.screen
+    local bb = Blitbuffer.new(Screen:getWidth(), Screen:getHeight(), Screen.bb and Screen.bb:getType() or nil)
+    local ok, err = pcall(view.paintTo, view, bb, 0, 0)
+    bb:free()
+    if not ok then error(err, 0) end
+end
+
 function Dashboard:showAsScreensaver(ss)
-    Device.screen_saver_mode = true
     local ScreenSaverWidget = require("ui/widget/screensaverwidget")
-    local ok, view = pcall(self.buildView, self, "screensaver")
-    if not ok then
-        -- segunda tentativa, mínima: sem livro atual e sem capas
-        Dashboard.diag.last_error = tostring(view)
-        logger.warn("Repouso: erro ao montar a proteção de tela, tentando versão simples:", view)
-        local ctx = self:buildContext("screensaver")
-        ctx.current_book, ctx.show_covers = nil, false
-        view = DashboardView.build(ctx)
+    local unfinished = self:unfinishedStep()
+    if unfinished then
+        -- fica ligado até ser desligado no menu
+        self:setSetting("safe_screensaver", unfinished)
+        logger.warn("Repouso: a última suspensão parou em", unfinished, "- usando modo seguro")
     end
+    unfinished = self:getSetting("safe_screensaver")
+    Dashboard.diag.safe_mode = unfinished or nil
+    local function simpleView()
+        local ctx = self:buildContext("screensaver")
+        ctx.current_book, ctx.show_covers, ctx.show_icons = nil, false, false
+        return DashboardView.build(ctx)
+    end
+    self:markStep("montando")
+    local view
+    if unfinished then
+        view = simpleView()
+        self:markStep("testando (modo seguro)")
+        trialPaint(view)
+    else
+        local ok, err = pcall(function()
+            view = self:buildView("screensaver")
+            self:markStep("testando")
+            trialPaint(view)
+        end)
+        if not ok then
+            -- segunda tentativa, mínima: sem livro atual, capas e ícones
+            Dashboard.diag.last_error = tostring(err)
+            logger.warn("Repouso: erro ao montar a proteção de tela, tentando versão simples:", err)
+            self:markStep("montando (simples)")
+            view = simpleView()
+            self:markStep("testando (simples)")
+            trialPaint(view)
+        end
+    end
+    Device.screen_saver_mode = true
+    self:markStep("exibindo")
     ss.screensaver_widget = ScreenSaverWidget:new{
         widget = view,
         background = self:isDarkRender() and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_WHITE,
@@ -896,8 +999,9 @@ function Dashboard:showAsScreensaver(ss)
             Dashboard.diag.last_tap = action and "proteção de tela: área tocada" or "proteção de tela: fora das áreas"
             local r = orig_tap and orig_tap(w, arg, ges)
             if action then
-                -- depois que a proteção fechar e a tela anterior voltar
-                UIManager:scheduleIn(0.3, function() plugin:runAction(action) end)
+                -- logo depois que a proteção fechar (sem espera fixa)
+                if action.open then Dashboard.markBusy(20) end
+                UIManager:nextTick(function() plugin:runAction(action) end)
             end
             return r ~= false
         end
@@ -905,6 +1009,7 @@ function Dashboard:showAsScreensaver(ss)
     UIManager:show(ss.screensaver_widget, "full")
     -- garante que a tela seja pintada antes de o aparelho dormir
     pcall(UIManager.forceRePaint, UIManager)
+    self:markStep("ok")
 end
 
 -- Diagnóstico da última suspensão (exibido no menu)
@@ -970,6 +1075,13 @@ function Dashboard:diagnosticText()
     local delay = G_reader_settings and G_reader_settings:readSetting("screensaver_delay")
     table.insert(lines, "Desbloqueio do KOReader: " .. tostring(delay or "padrão")
         .. (delay == "gesture" and " (incompatível: use outro)" or ""))
+    local SUI = package.loaded["repouso_simpleui"]
+    table.insert(lines, "Ações rápidas do SimpleUI: " .. ((SUI and (SUI.registered or 0) > 0)
+        and string.format("%d registradas", SUI.registered) or "SimpleUI não encontrado"))
+    if d.safe_mode then
+        table.insert(lines, "Modo seguro: a suspensão anterior parou em \"" .. d.safe_mode
+            .. "\" (o aparelho reiniciou?). A tela foi mostrada sem ícones e sem capas.")
+    end
     if d.last_call then
         table.insert(lines, string.format("Última suspensão: %s (%s)", os.date("%d-%m-%Y %H:%M", d.last_call), d.where or "?"))
         table.insert(lines, "Resultado: " .. tostring(d.last_result))
@@ -1281,6 +1393,18 @@ function Dashboard:addToMainMenu(menu_items)
                     UIManager:show(InfoMessage:new{ text = self:diagnosticText() })
                 end,
             },
+            {
+                text_func = function()
+                    local s = self:getSetting("safe_screensaver")
+                    return s and ("Modo seguro da proteção de tela (parou em: " .. tostring(s) .. ")")
+                        or "Modo seguro da proteção de tela"
+                end,
+                checked_func = function() return self:getSetting("safe_screensaver") and true or false end,
+                help_text = "Mostra a proteção de tela sem ícones e sem capas. Liga sozinho se o aparelho reiniciar durante o bloqueio.",
+                callback = function()
+                    self:setSetting("safe_screensaver", (not self:getSetting("safe_screensaver")) and "manual" or nil)
+                end,
+            },
             withText(self:toggle("screensaver_enabled"), "Usar como proteção de tela", {
                 help_text = "Mostra a tela de repouso quando o aparelho é suspenso. O relógio exibe a hora do momento em que o aparelho dormiu.",
                 separator = true,
@@ -1358,6 +1482,7 @@ function Dashboard:addToMainMenu(menu_items)
                         separator = true,
                     },
                     withText(self:toggle("show_weather"), "Mostrar clima"),
+                    withText(self:toggle("show_icons"), "Ícones do clima"),
                     {
                         text_func = function()
                             return "Cidade: " .. (self:getSetting("weather_city") or "não definida")

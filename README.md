@@ -134,6 +134,8 @@ Tudo em **Repouso › Seções e widgets**.
 - **Trecho do dia**: um grifo seu, sorteado uma vez por dia entre os livros do histórico. Aparece no espaço que sobra. Nunca tira lugar da agenda: aparece quando a agenda está curta ou desligada.
 - **Seções**: a agenda e os livros podem ser desligados, e a ordem pode ser invertida (livros em cima).
 
+**Fluidez.** O relógio da tela de descanso é redesenhado a cada minuto sem refazer contas: as repetições dos calendários são expandidas uma vez por dia (ou quando um arquivo muda) e as estatísticas são lidas no máximo a cada 2 minutos. Downloads e o cálculo das sugestões esperam enquanto você interage: logo depois de acordar o aparelho ou ao abrir um livro, eles ficam para depois. Tocar num livro abre o livro direto, sem redesenhar a biblioteca antes.
+
 O cálculo das sugestões e do trecho do dia leva alguns segundos num Kindle. Por isso ele é feito logo depois de abrir o KOReader, acordar o aparelho ou fechar um livro. Na hora de bloquear, a proteção de tela só lê o que já está pronto.
 
 ## Sugestões de livros
@@ -193,6 +195,8 @@ Se a tela de repouso não aparecer em alguma situação (por exemplo, com o livr
 - onde foi a última suspensão (livro aberto ou biblioteca) e o resultado;
 - o último erro.
 
+**Bloqueio seguro.** Antes de mostrar a tela de repouso, o plugin a desenha fora da tela para pegar qualquer erro; se algo falhar, mostra uma versão simples ou, em último caso, a proteção padrão do KOReader. Cada etapa do bloqueio é anotada; se o aparelho reiniciar no meio, o próximo bloqueio liga sozinho o **Modo seguro da proteção de tela** (sem ícones e sem capas) e o diagnóstico mostra em que etapa parou. Desligue o modo seguro no menu quando quiser testar de novo. Os ícones do clima também podem ser desligados em **Clima › Ícones do clima**.
+
 **Pré-visualizar proteção de tela** mostra a tela exatamente como na suspensão, sem precisar bloquear o aparelho.
 
 O plugin se mantém por cima de outros plugins que também interceptam a proteção de tela (o KOReader carrega os plugins em ordem alfabética). Ele reaplica a interceptação depois que todos carregam, ao abrir um livro e antes de cada suspensão.
@@ -221,6 +225,7 @@ O plugin foi feito para **conviver** com o SimpleUI, sem disputar as mesmas tela
 - **Não altera** o FileManager, a home, a barra de navegação inferior nem a barra superior do SimpleUI. A tela de repouso é uma tela cheia própria, por cima de tudo, e ao fechar o SimpleUI volta como estava.
 - **Visual alinhado**: fundo branco, Noto Sans (as fontes do KOReader), rótulos de seção em maiúsculas pequenas e cinza, separadores finos, capas com borda fina, bastante espaço em branco. Tudo em tons pensados para e-ink, e funciona com o modo noturno do KOReader.
 - **Capas**: vêm do mesmo cache do Navegador de capas usado pelo SimpleUI. Nada é indexado em dobro.
+- **Ações rápidas do SimpleUI**: o Repouso registra três ações na lista de ações rápidas do SimpleUI (pela API pública dele, `QA.register`): **Repouso** (abre a tela de descanso), **Agenda** e **Clima**. Para usar: SimpleUI › Ações rápidas (ou a barra inferior / um módulo da home) › adicionar → escolha "Repouso". O ícone e o nome podem ser trocados no próprio SimpleUI. Se não aparecerem, veja **Repouso › Diagnóstico da proteção de tela** ("Ações rápidas do SimpleUI: 3 registradas").
 - **Ações do Dispatcher**: `Repouso: tela de descanso`, `Repouso: atualizar calendários e clima`, `Repouso: agenda (14 dias)` e `Repouso: previsão do tempo`. Ficam em **Configurações › Gestos** e em qualquer atalho ou botão que aceite ações do KOReader, inclusive no SimpleUI, se a sua versão permitir atalhos com ações do sistema.
 - **API para outros plugins e patches** (`PluginShare.repouso`):
 
@@ -261,6 +266,7 @@ PluginShare.repouso.getSuggestions()       -- lista de livros sugeridos
 | `repouso_popup.lua` | Janela no estilo do SimpleUI (título, páginas, botões) |
 | `repouso_panels.lua` | Conteúdo das janelas: previsão do tempo, agenda e contagens |
 | `icons/` | Ícones do clima (SVG) |
+| `repouso_simpleui.lua` | Ações rápidas do SimpleUI (Repouso, Agenda, Clima) |
 | `repouso_updater.lua` | Verificação e instalação de novas versões a partir do GitHub |
 | `tests/` | Testes automáticos (não são necessários no Kindle) |
 

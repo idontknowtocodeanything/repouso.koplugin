@@ -74,3 +74,38 @@ opened = nil
 widget:onTap(nil, { pos = { x = 590, y = 5 } })
 S.runScheduled()
 T.eq(opened, nil, "toque fora das áreas só desbloqueia")
+
+T.suite("bloqueio seguro")
+UI.show = function(_, w) if w.widget then table.insert(shown, "REPOUSO") end end
+d2:setSetting("safe_screensaver", nil)
+os.remove(d2:stepFile())
+T.eq(suspend(), "REPOUSO", "bloqueio normal")
+local f = io.open(d2:stepFile()); T.eq(f and f:read("*l"), "ok", "etapa final gravada"); if f then f:close() end
+S.bb_created, S.bb_freed = 0, 0
+suspend()
+T.ok(S.bb_created > 0 and S.bb_created == S.bb_freed, "ensaio fora da tela libera a memória")
+-- erro na pintura (não na montagem): versão simples
+local V2 = require("repouso_view")
+local orig2 = V2.build
+V2.build = function(ctx)
+    local v = orig2(ctx)
+    if ctx.show_covers ~= false then v.paintTo = function() error("pintura quebrada") end end
+    return v
+end
+T.eq(suspend(), "REPOUSO", "erro na pintura: versão simples aparece")
+T.ok(tostring(Dashboard.diag.last_error):find("pintura quebrada", 1, true), "erro de pintura registrado")
+V2.build = orig2
+-- o aparelho reiniciou no meio do bloqueio anterior
+local w = io.open(d2:stepFile(), "w"); w:write("exibindo"); w:close()
+local seen
+V2.build = function(ctx) seen = ctx; return orig2(ctx) end
+T.eq(suspend(), "REPOUSO", "depois de reiniciar, ainda mostra a tela")
+T.ok(seen and seen.show_icons == false and seen.show_covers == false, "modo seguro: sem ícones e sem capas")
+T.eq(d2:getSetting("safe_screensaver"), "exibindo", "modo seguro fica ligado")
+suspend()
+T.ok(seen.show_icons == false, "e continua nas próximas")
+T.ok(d2:diagnosticText():find("Modo seguro", 1, true), "diagnóstico avisa")
+d2:setSetting("safe_screensaver", nil)
+suspend()
+T.ok(seen.show_icons ~= false, "desligado no menu: volta ao normal")
+V2.build = orig2

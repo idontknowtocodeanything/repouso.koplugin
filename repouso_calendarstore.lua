@@ -118,9 +118,29 @@ local function sources(dir, urls, labels)
 end
 
 --- Ocorrências entre dois instantes quaisquer (ex.: visão da semana).
+local memo = {}
+local function memoized(key, fn)
+    key = tostring(CalendarStore._signature) .. "#" .. key
+    local hit = memo[key]
+    if not hit then
+        hit = fn()
+        local n = 0
+        for _ in pairs(memo) do n = n + 1 end
+        if n > 12 then memo = {} end -- troca de dia, outro intervalo
+        memo[key] = hit
+    end
+    -- cópia rasa: quem recebe pode reordenar/remover sem estragar a memória
+    local copy = {}
+    for i, v in ipairs(hit) do copy[i] = v end
+    return copy
+end
+CalendarStore._memo_clear = function() memo = {} end
+
 function CalendarStore.between(dir, urls, from, to, labels)
     CalendarStore.upcoming(dir, urls, 0, from, labels)
-    return IcsParser.occurrences(CalendarStore._events or {}, from, to)
+    return memoized("between:" .. from .. ":" .. to, function()
+        return IcsParser.occurrences(CalendarStore._events or {}, from, to)
+    end)
 end
 
 --- Ocorrências (até `days` dias) dos eventos cujo título ou descrição
@@ -137,7 +157,10 @@ function CalendarStore.tagged(dir, urls, keyword, days, now, labels)
         if text:find(kw, 1, true) then table.insert(marked, ev) end
     end
     if #marked == 0 then return {} end
-    return IcsParser.occurrences(marked, now - 86400, now + (days or 366) * 86400)
+    local day = os.date("%Y%m%d", now)
+    return memoized("tagged:" .. kw .. ":" .. day .. ":" .. tostring(days), function()
+        return IcsParser.occurrences(marked, now - 86400, now + (days or 366) * 86400)
+    end)
 end
 
 function CalendarStore.hasSources(dir, urls)
@@ -182,10 +205,23 @@ function CalendarStore.upcoming(dir, urls, days_ahead, now, labels)
     d.isdst = nil
     -- a partir de agora: eventos já terminados somem, os em andamento ficam
     local to = os.time(d) + (days_ahead or 7) * 86400
-    return IcsParser.occurrences(CalendarStore._events, now, to)
+    -- expande o dia inteiro uma vez e filtra o que já terminou a cada chamada
+    local day_start = os.time(d)
+    local all = memoized("upcoming:" .. day_start .. ":" .. to, function()
+        return IcsParser.occurrences(CalendarStore._events, day_start, to)
+    end)
+    local out = {}
+    for _, o in ipairs(all) do
+        -- mesmo critério do parser: termina depois de agora
+        if math.max(o.finish or o.start, o.start + 1) > now then
+            out[#out + 1] = o
+        end
+    end
+    return out
 end
 
 function CalendarStore.invalidate()
+    memo = {}
     CalendarStore._events = nil
     CalendarStore._signature = nil
     CalendarStore.calendar_count = nil
