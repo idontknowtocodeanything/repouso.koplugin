@@ -49,7 +49,8 @@ local MONTHS_SHORT = { "jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago",
 --   COLOR_MUTED  apoio: data, rótulos de seção, dias, autor, detalhes do clima
 --   COLOR_SUBTLE discreto: barra superior, atualização, chuva, motivo, avisos
 -- No e-ink do Kindle Basic 3, cinzas claros em letra pequena ficam difíceis
--- de ler: os níveis de apoio ficam bem escuros (0x30 e 0x45).
+-- de ler: os níveis de apoio ficam bem escuros (0x22 e 0x30); a barra do
+-- alto usa o nível do meio, quase preto, em letra um pouco maior.
 local function gray(v, fallback)
     local ok, c = pcall(function() return Blitbuffer.Color8(v) end)
     return ok and c or fallback
@@ -74,16 +75,16 @@ local function applyPalette(dark)
     if dark then
         COLOR_BG = Blitbuffer.COLOR_BLACK
         COLOR_TEXT = Blitbuffer.COLOR_WHITE
-        COLOR_MUTED = gray(0xDD, Blitbuffer.COLOR_LIGHT_GRAY)
-        COLOR_SUBTLE = gray(0xC4, Blitbuffer.COLOR_LIGHT_GRAY)
+        COLOR_MUTED = gray(0xE6, Blitbuffer.COLOR_LIGHT_GRAY)
+        COLOR_SUBTLE = gray(0xD6, Blitbuffer.COLOR_LIGHT_GRAY)
         COLOR_LINE = gray(0x77, Blitbuffer.COLOR_DARK_GRAY)
         COLOR_CARD = Blitbuffer.COLOR_BLACK
         COLOR_PLACEHOLDER = gray(0x33, Blitbuffer.COLOR_DARK_GRAY)
     else
         COLOR_BG = Blitbuffer.COLOR_WHITE
         COLOR_TEXT = Blitbuffer.COLOR_BLACK
-        COLOR_MUTED = gray(0x30, Blitbuffer.COLOR_DARK_GRAY)
-        COLOR_SUBTLE = gray(0x45, Blitbuffer.COLOR_DARK_GRAY)
+        COLOR_MUTED = gray(0x22, Blitbuffer.COLOR_DARK_GRAY)
+        COLOR_SUBTLE = gray(0x30, Blitbuffer.COLOR_DARK_GRAY)
         COLOR_LINE = gray(0x99, Blitbuffer.COLOR_DARK_GRAY)
         COLOR_CARD = Blitbuffer.COLOR_WHITE
         COLOR_PLACEHOLDER = Blitbuffer.COLOR_LIGHT_GRAY
@@ -266,7 +267,7 @@ end
 -- Barra superior (estilo da top bar do SimpleUI)
 ---------------------------------------------------------------------------
 local function buildTopBar(ctx, width)
-    local small = face(FACE_REGULAR, fsize(0.024, 8))
+    local small = face(FACE_REGULAR, fsize(0.025, 8))
     -- lembrete: um evento começa em poucos minutos (tela acordada)
     if ctx.reminder then
         local h = small.size * 2
@@ -314,7 +315,7 @@ local function buildTopBar(ctx, width)
         if (st.streak or 0) >= 2 then table.insert(stat_parts, string.format("%d dias seguidos", st.streak)) end
     end
     -- o texto inteiro, sem abreviar; se não couber, sai primeiro a sequência
-    local left_max = math.floor(width * 0.74)
+    local left_max = math.floor(width * 0.70)
     local left_text = ""
     local min_keep = battery_text and 0 or math.min(1, #stat_parts)
     for keep = #stat_parts, min_keep, -1 do
@@ -328,15 +329,17 @@ local function buildTopBar(ctx, width)
         if fits then break end
     end
     -- dados velhos (sem Wi-Fi há horas) aparecem no lugar do texto padrão
-    local right_text = ctx.stale_text or (ctx.focus_mode and "Hora de ler")
+    -- versão nova do plugin: em negrito, o toque abre o aviso de atualização
+    local right_text = ctx.stale_text or ctx.update_text or (ctx.focus_mode and "Hora de ler")
         or (ctx.mode == "screensaver" and "Em repouso" or "Toque para sair")
+    local right_update = not ctx.stale_text and ctx.update_text ~= nil
     local h = small.size * 2
     return OverlapGroup:new{
         dimen = Geom:new{ w = width, h = h },
         LeftContainer:new{
             dimen = Geom:new{ w = width, h = h },
             (function()
-                local tw = TextWidget:new{ text = left_text, face = small, fgcolor = battery_low and COLOR_TEXT or COLOR_SUBTLE,
+                local tw = TextWidget:new{ text = left_text, face = small, fgcolor = battery_low and COLOR_TEXT or COLOR_MUTED,
                     bold = battery_low, max_width = left_max }
                 -- com estatísticas, o toque abre a leitura da semana
                 if #stat_parts > 0 then
@@ -347,8 +350,16 @@ local function buildTopBar(ctx, width)
         },
         RightContainer:new{
             dimen = Geom:new{ w = width, h = h },
-            TextWidget:new{ text = right_text, face = small, fgcolor = ctx.stale_text and COLOR_MUTED or COLOR_SUBTLE,
-                            max_width = math.floor(width * 0.24) },
+            (function()
+                local tw = TextWidget:new{ text = right_text,
+                    face = right_update and face(FACE_BOLD, fsize(0.025, 8)) or small,
+                    fgcolor = (ctx.stale_text or right_update) and COLOR_TEXT or COLOR_MUTED,
+                    bold = right_update or nil, max_width = math.floor(width * 0.28) }
+                if right_update then
+                    return hitbox(CenterContainer:new{ dimen = Geom:new{ w = tw:getSize().w, h = h }, tw }, { update = true })
+                end
+                return tw
+            end)(),
         },
     }
 end
@@ -414,8 +425,16 @@ local function buildClock(ctx, width, scales, align, date_ratio)
     -- "Hoje em uma linha": quantos eventos e qual o próximo (toque abre a agenda)
     if ctx.today_line and ctx.today_line ~= "" then
         local tf = face(FACE_REGULAR, fsize(0.026, 9))
+        -- numa linha só, "próximo" sai antes de cortar o nome do evento
+        local today_text = ctx.today_line
+        local lines_allowed = has_tasks and 1 or 2
+        local probe = TextWidget:new{ text = today_text, face = tf }
+        if probe:getSize().w > width * lines_allowed then
+            today_text = today_text:gsub(" · próximo ", " · ", 1)
+        end
+        probe:free()
         local line = TextBoxWidget:new{
-            text = ctx.today_line, face = tf, width = width, fgcolor = COLOR_TEXT,
+            text = today_text, face = tf, width = width, fgcolor = COLOR_TEXT,
             alignment = align == "left" and "left" or "center",
             -- com o botão das tarefas embaixo, uma linha só (cabe na coluna do relógio)
             height = math.floor((1 + 0.3) * tf.size + 0.5) * (has_tasks and 1 or 2),

@@ -292,6 +292,11 @@ function Dashboard:init()
         self.ui.menu:registerToMainMenu(self)
     end
     Dashboard.current = self
+    -- ao abrir o KOReader com internet: avisa de versão nova (uma vez por sessão)
+    if not Dashboard._start_notice then
+        Dashboard._start_notice = true
+        self:scheduleUpdateNotice(15)
+    end
     Dashboard.patchScreensaver()
     -- outros plugins (ex.: SimpleUI, carregado depois por ordem alfabética)
     -- podem interceptar a proteção de tela por cima da nossa: reaplica
@@ -725,6 +730,10 @@ function Dashboard:buildContext(mode)
         checklist_line = checklist_line,
         tasks_late = tasks_late,
         stale_text = (function() local ok, t = pcall(self.staleText, self, now); return ok and t or nil end)(),
+        update_text = (mode == "standby" and self:getSetting("update_check")) and (function()
+            local ok, v = pcall(self.pendingUpdate, self)
+            return ok and v and ("nova versão " .. v) or nil
+        end)() or nil,
         reminder = reminder,
         agenda_scale = agenda_scale,
         daily_goal_min = self:getSetting("show_stats") and self:getSetting("daily_goal_min") or 0,
@@ -1007,7 +1016,10 @@ function Dashboard:pendingUpdate()
 end
 
 --- Procura nova versão. interactive = mensagem com o resultado.
-function Dashboard:checkUpdate(interactive, done_cb)
+--- opts.notify: mostra o aviso mesmo que esta versão já tenha sido avisada
+--- (ao abrir o plugin), mas só uma vez por sessão do KOReader.
+function Dashboard:checkUpdate(interactive, done_cb, opts)
+    opts = opts or {}
     local function run()
         local msg
         if interactive then
@@ -1026,8 +1038,10 @@ function Dashboard:checkUpdate(interactive, done_cb)
             self:setSetting("update_available", remote)
         end
         if remote and Updater.compare(remote, installed) > 0 then
-            if interactive or self:getSetting("update_notified") ~= remote then
+            local again = opts.notify and Dashboard._update_shown ~= remote
+            if interactive or again or self:getSetting("update_notified") ~= remote then
                 self:setSetting("update_notified", remote)
+                Dashboard._update_shown = remote
                 local okc, notes = pcall(Updater.changes, installed, nil, sha)
                 self:offerUpdate(remote, installed, okc and notes or nil)
             end
@@ -1087,6 +1101,30 @@ function Dashboard:installUpdate()
     end
     local okn, NetworkMgr = pcall(require, "ui/network/manager")
     if okn and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap("com Wi-Fi", run)) else Safe.call("sem Wi-Fi", run) end
+end
+
+--[[ Ao abrir o plugin (tela de descanso, início do KOReader) com internet:
+     avisa da versão nova, uma vez por sessão. Já sabendo de uma versão nova,
+     mostra o aviso (com as novidades); senão, verifica se faz mais de 1 hora. ]]
+function Dashboard:notifyUpdateOnOpen()
+    if not self:getSetting("update_check") or not isConnected() then return false end
+    local pending = self:pendingUpdate()
+    if pending then
+        if Dashboard._update_shown == pending then return false end
+    elseif os.time() - (self:getSetting("last_update_try") or 0) < 3600 then
+        return false
+    end
+    self:checkUpdate(false, nil, { notify = true })
+    return true
+end
+
+function Dashboard:scheduleUpdateNotice(delay)
+    UIManager:scheduleIn(delay or 3, function()
+        Dashboard.whenIdle(function()
+            if self._closed then return end
+            Safe.background("aviso de atualização", self.notifyUpdateOnOpen, self)
+        end)
+    end)
 end
 
 --- Verificação automática: 1x por dia, só com Wi-Fi já conectado.
@@ -1257,6 +1295,7 @@ function Dashboard:showStandby()
     local DashboardScreen = require("repouso_screen")
     self.standby_screen = DashboardScreen:new{ plugin = self }
     UIManager:show(self.standby_screen, "full")
+    self:scheduleUpdateNotice(3)
 end
 
 --- Abre um livro (a partir da tela de descanso ou da proteção de tela).
@@ -1634,6 +1673,7 @@ function Dashboard:runAction(action)
         if action.open then self:openBook(action.open)
         elseif action.tasks then require("repouso_panels").showTasks(self)
         elseif action.reading then require("repouso_panels").showReadingWeek(self)
+        elseif action.update then self:checkUpdate(true)
         elseif action.week then self:showAgendaPopup()
         elseif action.weather then self:showWeatherPopup() end
     end)

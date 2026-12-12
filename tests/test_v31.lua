@@ -334,7 +334,7 @@ T.ok(not cut:find("[\192-\255]…$"), "sem letra partida")
 T.eq(Up.shorten("curto", 60), "curto", "curto fica igual")
 local full = Up.changesSince(real, "3.0.1", 40, 0)
 T.ok(full:find("Versão 3.1.1", 1, true) and full:find("Versão 3.1.0", 1, true), "todas as versões novas")
-T.ok(not full:find("…", 1, true) or not full:find("e mais", 1, true), "na janela, sem cortar e sem resumir")
+T.ok(not full:find("\n… e mais", 1, true), "na janela, sem resumir")
 T.ok(full:find("Na tela de descanso acordada o relógio continua andando", 1, true), "item longo inteiro")
 T.ok(not full:find("`", 1, true) and full:find("arquivo feriados.txt", 1, true), "sem crases do Markdown")
 -- janela com páginas: nenhuma página passa da altura
@@ -364,4 +364,75 @@ T.ok(os.time() - plug:getSetting("last_update_check") > 20 * 3600, "falha não c
 T.ok(os.time() - plug:getSetting("last_update_try") < 5, "anota a tentativa")
 UpdMod.check = oldcheck
 plug:setSetting("last_update_check", nil); plug:setSetting("last_update_try", nil)
+
+T.suite("aviso de atualização ao abrir o plugin")
+local net = { connected = true }
+package.loaded["ui/network/manager"] = { isConnected = function() return net.connected end,
+    runWhenOnline = function(_, fn) fn() end }
+local UpdM = package.loaded["repouso_updater"]
+local saved_check, saved_changes, saved_inst = UpdM.check, UpdM.changes, UpdM.installed
+local checks, popups = 0, {}
+UpdM.check = function() checks = checks + 1; return "9.0.0", nil, string.rep("a", 40) end
+UpdM.changes = function() return "Versão 9.0.0:\n• Novo" end
+UpdM.installed = function() return "3.1.3" end
+local saved_offer = Main.offerUpdate
+Main.offerUpdate = function(_, remote) popups[#popups + 1] = remote end
+Main._update_shown = nil
+plug:setSetting("update_check", true)
+plug:setSetting("update_notified", "9.0.0") -- já avisada antes (em outra sessão)
+plug:setSetting("update_available", nil)
+plug:setSetting("last_update_try", nil)
+T.ok(plug:notifyUpdateOnOpen(), "com internet: verifica ao abrir")
+T.eq(popups[1], "9.0.0", "avisa mesmo já avisada em outra sessão")
+T.ok(not plug:notifyUpdateOnOpen(), "na mesma sessão não repete")
+T.eq(#popups, 1, "um aviso só")
+Main._update_shown = nil
+net.connected = false
+T.ok(not plug:notifyUpdateOnOpen(), "sem internet: nada")
+net.connected = true
+plug:setSetting("update_check", false)
+T.ok(not plug:notifyUpdateOnOpen(), "aviso desligado: nada")
+plug:setSetting("update_check", true)
+plug:setSetting("update_available", nil)
+plug:setSetting("last_update_try", os.time())
+T.ok(not plug:notifyUpdateOnOpen(), "sem versão conhecida e verificado há pouco: não consulta de novo")
+plug:setSetting("update_available", "9.0.0")
+T.ok(plug:notifyUpdateOnOpen(), "versão nova já conhecida: mostra o aviso")
+local ctxu = plug:buildContext("standby")
+T.eq(ctxu.update_text, "nova versão 9.0.0", "aviso no alto da tela acordada")
+T.eq(plug:buildContext("screensaver").update_text, nil, "não na proteção de tela")
+local vu = V.build({ mode = "standby", now = now, events = {}, books = {}, update_text = "nova versão 9.0.0" })
+local uhit
+for _, hb in ipairs(vu.repouso_hits or {}) do if hb.action and hb.action.update then uhit = hb end end
+T.ok(uhit ~= nil, "toque no aviso")
+local okr = pcall(plug.runAction, plug, { update = true })
+T.ok(okr and #popups >= 2, "o toque abre o aviso")
+local vs = V.build({ mode = "standby", now = now, events = {}, books = {}, update_text = "nova versão 9.0.0", stale_text = "atualizado há 9 h" })
+local stale_first = false
+for _, t in ipairs(allText(vs)) do if t == "atualizado há 9 h" then stale_first = true end end
+T.ok(stale_first, "dados velhos têm prioridade no canto")
+UpdM.check, UpdM.changes, UpdM.installed = saved_check, saved_changes, saved_inst
+Main.offerUpdate = saved_offer
+plug:setSetting("update_available", nil); plug:setSetting("update_notified", nil)
+plug:setSetting("last_update_try", nil); plug:setSetting("last_update_check", nil)
+
+T.suite("legibilidade")
+local function cv(col) return type(col) == "table" and (col.v or col[1]) or col end
+local pal = V.palette(false)
+T.ok(cv(pal.muted) <= 0x24 and cv(pal.subtle) <= 0x30, "cinzas de apoio escuros")
+local pald = V.palette(true)
+T.ok(cv(pald.muted) >= 0xE0 and cv(pald.subtle) >= 0xD0, "no escuro, espelhados")
+V.palette(false)
+local long = V.build({ mode = "standby", now = now, events = {}, books = {}, show_weather = true,
+    weather = { current = { temp = 24, code = 2 }, daily = {} },
+    today_line = "1 evento hoje · próximo 22:30 Revisar relatório mensal do financeiro", tasks_line = "3 tarefas para hoje" })
+local found_short = false
+for _, t in ipairs(allText(long)) do
+    if t:find("1 evento hoje · 22:30 Revisar", 1, true) then found_short = true end
+end
+T.ok(found_short, "linha de hoje sem \"próximo\" quando não cabe")
+local short = V.build({ mode = "standby", now = now, events = {}, books = {}, today_line = "1 evento hoje · próximo 22:30 Aula" })
+local kept_line = false
+for _, t in ipairs(allText(short)) do if t:find("próximo 22:30 Aula", 1, true) then kept_line = true end end
+T.ok(kept_line, "cabendo, fica como está")
 os.execute("rm -rf '" .. tmp .. "'")

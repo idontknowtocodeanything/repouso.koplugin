@@ -1,5 +1,11 @@
 # Novidades do Repouso
 
+## 3.2.0
+- Aviso de nova versão ao abrir: com internet, abrir a tela do Repouso (ou o KOReader) avisa na hora se há versão nova, com as novidades, uma vez por sessão.
+- "nova versão 3.2.1" em negrito no canto da tela acordada enquanto houver atualização; toque para ver e instalar.
+- Barra do alto (bateria, leitura, "Em repouso") mais escura e em letra um pouco maior; os demais textos de apoio (datas, etiquetas, autores) também ficaram mais escuros.
+- Resumo de hoje numa linha só: tira o "próximo" antes de cortar o nome do evento ("1 evento hoje · 22:30 Revisar relatório…").
+
 ## 3.1.3
 - Atualização sempre de uma versão só: o plugin baixa todos os arquivos do mesmo commit do GitHub. Antes, nos primeiros minutos depois de uma versão nova, o cache do GitHub podia entregar arquivos da versão anterior misturados.
 - O aviso de nova versão aparece na hora, sem esperar o cache do GitHub.
