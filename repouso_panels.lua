@@ -125,7 +125,11 @@ function Panels.weatherContent(plugin, w, c, data, now)
         table.insert(l1, "mín " .. deg(today.tmin))
         table.insert(l1, "máx " .. deg(today.tmax))
         if today.pop then table.insert(l1, string.format("chuva %d%%", today.pop)) end
+        if today.rain_mm and today.rain_mm >= 1 then
+            table.insert(l1, string.format("%d mm", math.floor(today.rain_mm + 0.5)))
+        end
     end
+    local rain_at = Weather.rainText(data, now)
     if cur.feels then table.insert(l2, "sensação " .. deg(cur.feels)) end
     if cur.humidity then table.insert(l2, string.format("umidade %d%%", math.floor(cur.humidity + 0.5))) end
     if cur.wind then table.insert(l2, string.format("vento %d km/h", math.floor(cur.wind + 0.5))) end
@@ -134,6 +138,7 @@ function Panels.weatherContent(plugin, w, c, data, now)
     for _, l in ipairs{ l1, l2 } do
         if #l > 0 then table.insert(col, text(table.concat(l, " · "), regular(0.027), c.muted, right_w)) end
     end
+    if rain_at then table.insert(col, text(rain_at, bold(0.027), c.text, right_w)) end
     if l3 then table.insert(col, text(l3, regular(0.027), c.muted, right_w)) end
     local block = HorizontalGroup:new{ align = "center" }
     if icon then

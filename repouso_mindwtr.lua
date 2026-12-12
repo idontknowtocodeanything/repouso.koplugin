@@ -333,6 +333,48 @@ function Mindwtr.select(tasks, now)
     return res
 end
 
+--- Tarefas com prazo entre `from` e `to`, no formato de evento da agenda
+--- (calendar = "Tarefa"). Atrasadas ficam de fora: já aparecem nas tarefas.
+function Mindwtr.dueEvents(tasks, from, to, now)
+    now = now or os.time()
+    local sod = startOfDay(now)
+    local out = {}
+    for _, t in ipairs(tasks or {}) do
+        local due, has_time = Mindwtr.parseDate(t.due)
+        if due and due >= sod and due >= startOfDay(from) and due <= to then
+            local ev = { summary = t.title, calendar = "Tarefa", is_task = true }
+            if has_time then
+                ev.start, ev.finish, ev.all_day = due, due, false
+            else
+                local d0 = startOfDay(due)
+                ev.start, ev.finish, ev.all_day = d0, d0 + 86400, true
+            end
+            table.insert(out, ev)
+        end
+    end
+    return out
+end
+
+--- Junta eventos e tarefas em ordem (no mesmo dia, "dia todo" primeiro).
+function Mindwtr.mergeEvents(events, extra)
+    if not extra or #extra == 0 then return events end
+    local all = {}
+    for _, e in ipairs(events or {}) do all[#all + 1] = e end
+    for _, e in ipairs(extra) do all[#all + 1] = e end
+    local function key(e)
+        return e.all_day and startOfDay(e.start) or e.start
+    end
+    for i, e in ipairs(all) do e._order = i end
+    table.sort(all, function(a, b)
+        local ka, kb = key(a), key(b)
+        if ka ~= kb then return ka < kb end
+        if (a.all_day and true or false) ~= (b.all_day and true or false) then return a.all_day and true or false end
+        return a._order < b._order
+    end)
+    for _, e in ipairs(all) do e._order = nil end
+    return all
+end
+
 --- "atrasada · 10-12" | "hoje 14:00" | "hoje" | "15-12"
 function Mindwtr.dueLabel(item, now)
     if not item.due then return nil end

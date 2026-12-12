@@ -94,6 +94,7 @@ local DEFAULTS = {
     mindwtr_user = nil,
     mindwtr_pass = nil,
     mindwtr_today_line = true,  -- "2 tarefas para hoje" no resumo de hoje
+    mindwtr_in_agenda = true,   -- tarefas com prazo também aparecem na agenda
     mindwtr_last = 0,           -- último download bem-sucedido
 }
 
@@ -395,7 +396,10 @@ end
 function Dashboard:onResume()
     -- o primeiro toque depois de acordar (ex.: abrir um livro) vem antes
     Dashboard.markBusy(10)
-    UIManager:scheduleIn(3, function() Dashboard.whenIdle(function() self:autoRefresh() end) end)
+    -- (a instância do leitor pode ter fechado até lá: aí não faz nada)
+    UIManager:scheduleIn(3, function() Dashboard.whenIdle(function()
+        if not self._closed then self:autoRefresh() end
+    end) end)
     self:scheduleWarm(6)
 end
 
@@ -436,7 +440,9 @@ function Dashboard.scheduleWarmAny(secs)
 end
 
 function Dashboard:onNetworkConnected()
-    UIManager:scheduleIn(2, function() Dashboard.whenIdle(function() self:autoRefresh() end) end)
+    UIManager:scheduleIn(2, function() Dashboard.whenIdle(function()
+        if not self._closed then self:autoRefresh() end
+    end) end)
 end
 
 ---------------------------------------------------------------------------
@@ -582,6 +588,12 @@ function Dashboard:buildContext(mode)
     if self:getSetting("show_agenda") and #events > 0 then
         if self:getSetting("show_today_line") then today_line = Extras.Agenda.todayLine(events, now) end
         if mode == "standby" then reminder = Extras.Agenda.reminder(events, now, self:getSetting("reminder_min")) end
+    end
+    -- tarefas com prazo entram na agenda depois do resumo (não contam como eventos)
+    if self:getSetting("show_agenda") then
+        events = self:withTaskEvents(events, now, now + (tonumber(days) or 7) * 86400, now)
+    end
+    if self:getSetting("show_agenda") and #events > 0 then
         if mode == "screensaver" and self:getSetting("screensaver_today_only") then
             events = Extras.Agenda.today(events, now)
             agenda_scale = 1.2
@@ -676,6 +688,7 @@ function Dashboard:buildContext(mode)
         show_icons = self:getSetting("show_icons"),
         today_line = today_line,
         tasks_line = tasks_line,
+        stale_text = (function() local ok, t = pcall(self.staleText, self, now); return ok and t or nil end)(),
         reminder = reminder,
         agenda_scale = agenda_scale,
         daily_goal_min = self:getSetting("show_stats") and self:getSetting("daily_goal_min") or 0,
@@ -735,6 +748,32 @@ function Dashboard:weatherConfigured()
 end
 
 -- O que está desatualizado? (calendários, clima)
+--- "atualizado há 7 h" quando o dado mais velho (calendários por URL, clima,
+--- tarefas) passou do limite: o dobro do intervalo automático, no mínimo 6 h.
+function Dashboard:staleText(now)
+    now = now or os.time()
+    local oldest
+    local function consider(t)
+        t = tonumber(t) or 0
+        if not oldest or t < oldest then oldest = t end
+    end
+    if #self:calendarUrls() > 0 then consider(self:getSetting("last_fetch")) end
+    if self:mindwtrConfigured() then consider(self:getSetting("mindwtr_last")) end
+    if self:weatherConfigured() then
+        local age = Weather.age(self:icsDir())
+        consider(age == math.huge and 0 or (now - age))
+    end
+    if not oldest then return nil end
+    local hours = tonumber(self:getSetting("auto_refresh_hours")) or 0
+    local limit = math.max(6 * 3600, 2 * hours * 3600)
+    local age = now - oldest
+    if age < limit then return nil end
+    if oldest <= 0 then return "não atualizado" end
+    local h = math.floor(age / 3600)
+    if h < 48 then return string.format("atualizado há %d h", h) end
+    return string.format("atualizado há %d dias", math.floor(h / 24))
+end
+
 function Dashboard:staleParts()
     local cal, wea = false, false
     local hours = tonumber(self:getSetting("auto_refresh_hours")) or 0
@@ -883,6 +922,8 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb)
         local src_url, src_user, src_pass = self:mindwtrSource()
         if src_url then
             okm, n = Mindwtr.fetch(self:icsDir(), src_url, src_user, src_pass)
+            -- o data.json decodificado pode ser grande: devolve a memória já
+            collectgarbage("collect")
         else
             okm, n = nil, src_user
         end
@@ -985,9 +1026,24 @@ function Dashboard:eventsBetween(from, to)
     local ok, events = pcall(CalendarStore.between, self:icsDir(), urls, from, to, labels)
     if not ok then
         logger.warn("Repouso: agenda:", events)
-        return {}
+        events = {}
     end
-    return events
+    return self:withTaskEvents(events, from, to)
+end
+
+--- Acrescenta as tarefas do Mindwtr com prazo no período (só lê o cache).
+function Dashboard:withTaskEvents(events, from, to, now)
+    if not (self:getSetting("mindwtr_in_agenda") and self:mindwtrConfigured()) then return events end
+    local ok, merged = pcall(function()
+        local tasks = Mindwtr.load(self:icsDir())
+        if not tasks then return events end
+        return Mindwtr.mergeEvents(events, Mindwtr.dueEvents(tasks, from, to, now or os.time()))
+    end)
+    if not ok then
+        logger.warn("Repouso: tarefas na agenda:", merged)
+        return events
+    end
+    return merged
 end
 
 --- Baixa calendário e/ou clima ligando o Wi-Fi se preciso; depois chama done.
@@ -1200,6 +1256,71 @@ function Dashboard.patchScreensaver()
 end
 
 --- Janela com as últimas linhas do registro do plugin.
+-- Configurações que entram no relatório (nada de endereços, senhas ou local)
+local REPORT_KEYS = { "screensaver_enabled", "theme", "night_from", "night_to", "keep_awake",
+    "full_refresh_every", "clock_size", "show_battery", "show_agenda", "days_ahead", "max_events",
+    "auto_refresh_hours", "show_today_line", "reminder_min", "screensaver_today_only", "show_calendar_tags",
+    "show_weather", "weather_refresh_hours", "forecast_days", "show_icons", "show_books", "book_count",
+    "show_covers", "show_current", "next_source", "max_scan", "section_order", "show_stats", "show_pace",
+    "daily_goal_min", "show_quote", "tap_actions", "update_check", "mindwtr_today_line", "mindwtr_in_agenda" }
+
+--- Tira de um texto o que não deve sair do Kindle: endereços viram só o servidor.
+function Dashboard.redact(text)
+    text = tostring(text or "")
+    text = text:gsub("(%a+://)[^%s/]*@", "%1") -- usuário:senha@ em URLs
+    text = text:gsub("(%a+://[^%s/?#]+)[^%s]*", "%1/…")
+    return text
+end
+
+--- Texto do relatório: versão, aparelho, memória, configurações, diagnóstico e registro.
+function Dashboard:reportText()
+    local out = {}
+    local function add(l) out[#out + 1] = l end
+    add("Relatório do Repouso " .. tostring(self:installedVersion()) .. " · " .. os.date("%d-%m-%Y %H:%M"))
+    local okm, model = pcall(function() return Device.model end)
+    add("Aparelho: " .. tostring(okm and model or "?"))
+    local okv, ver = pcall(function() return require("version"):getCurrentRevision() end)
+    if okv and ver then add("KOReader: " .. tostring(ver)) end
+    add(string.format("Memória Lua: %.1f MB", collectgarbage("count") / 1024))
+    local okb, bat = pcall(function() return Device:getPowerDevice():getCapacity() end)
+    if okb and bat then add("Bateria: " .. tostring(bat) .. "%") end
+    add("")
+    add("== Configurações")
+    for _, k in ipairs(REPORT_KEYS) do add(k .. " = " .. tostring(self:getSetting(k))) end
+    add("calendários por URL = " .. #self:calendarUrls())
+    add("clima configurado = " .. tostring(self:weatherConfigured()))
+    add("Mindwtr = " .. (self:mindwtrCloudRef() and "servidor do KOReader"
+        or (self:mindwtrConfigured() and "configuração manual" or "desligado")))
+    add("")
+    add("== Diagnóstico")
+    local okd, diag = pcall(self.diagnosticText, self)
+    add(okd and diag or ("erro ao montar o diagnóstico: " .. tostring(diag)))
+    add("")
+    add("== Registro (mais recente por último)")
+    for _, l in ipairs(Log.tail(Log.MAX_LINES)) do add(l) end
+    local text = Dashboard.redact(table.concat(out, "\n"))
+    local city = self:getSetting("weather_city")
+    if type(city) == "string" and #city >= 3 then
+        local esc = city:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
+        text = text:gsub(esc, "(cidade)")
+    end
+    return text .. "\n"
+end
+
+--- Grava o relatório em <pasta do Repouso>/repouso-relatorio.txt (para mandar por USB).
+function Dashboard:saveReport()
+    local dir = self:icsDir()
+    CalendarStore.ensureDir(dir)
+    local path = dir .. "/repouso-relatorio.txt"
+    local ok = Safe.writeFile(path, self:reportText())
+    Log.info(ok and "relatório salvo" or "relatório: falha ao gravar")
+    UIManager:show(InfoMessage:new{
+        text = ok and ("Relatório salvo em:\n" .. path .. "\n\nLigue o Kindle no computador pelo USB e copie o arquivo.")
+            or "Não foi possível gravar o relatório.",
+    })
+    return ok, path
+end
+
 function Dashboard:showLog()
     local lines = Log.tail(80)
     local text = #lines > 0 and table.concat(lines, "\n") or "O registro está vazio."
@@ -1218,6 +1339,10 @@ function Dashboard:showLog()
                 UIManager:close(viewer)
                 Log.clear()
                 Log.info("registro apagado pelo usuário")
+            end },
+            { text = "Salvar relatório", callback = function()
+                UIManager:close(viewer)
+                self:saveReport()
             end },
             { text = "Fechar", callback = function() UIManager:close(viewer) end },
         }}, "Registro"),
@@ -1727,6 +1852,12 @@ function Dashboard:addToMainMenu(menu_items)
                 callback = function() self:showLog() end,
             },
             {
+                text = "Salvar relatório para enviar",
+                keep_menu_open = true,
+                help_text = "Grava versão, aparelho, memória, configurações, diagnóstico e registro em koreader/repouso/repouso-relatorio.txt. Endereços de calendário e do WebDAV aparecem só com o nome do servidor; senhas e a cidade não entram.",
+                callback = function() self:saveReport() end,
+            },
+            {
                 text_func = function()
                     local s = self:getSetting("safe_screensaver")
                     return s and ("Modo seguro da proteção de tela (parou em: " .. tostring(s) .. ")")
@@ -1884,6 +2015,9 @@ function Dashboard:addToMainMenu(menu_items)
                             },
                         },
                     },
+                    withText(self:toggle("mindwtr_in_agenda"), "Tarefas com prazo na agenda", {
+                        help_text = "As tarefas com prazo hoje ou nos próximos dias aparecem na agenda, com a etiqueta \"Tarefa\". As atrasadas ficam só na janela de tarefas.",
+                    }),
                     withText(self:toggle("mindwtr_today_line"), "Mostrar no resumo de hoje", {
                         help_text = "Acrescenta \"2 tarefas para hoje\" (foco e prazos de hoje) à linha sob a data.",
                     }),

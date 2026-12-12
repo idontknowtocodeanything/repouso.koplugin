@@ -103,10 +103,10 @@ O que o leitor de `.ics` entende:
 2. O plugin baixa a previsão na hora. Depois, **a cada 2 h** (configurável), ao acordar o aparelho ou conectar o Wi-Fi, desde que o Wi-Fi já esteja ligado.
 3. A previsão fica em `koreader/repouso/.cache/weather.json`, então a proteção de tela mostra o último dado mesmo offline. O canto direito indica quando foi a última atualização ("atualizado 21:10" ou, se for de outro dia, "10-12-2026 21:10").
 
-Com o clima ligado, o relógio vai para a esquerda e o clima para a direita, separados por um filete. O painel mostra, no alto, o ícone e a temperatura atual com a **máxima** e a **mínima** de hoje à direita; embaixo, a condição em negrito, chance de chuva e umidade, sensação térmica e vento; e, sob um filete, colunas com os próximos dias (dia, ícone, máxima/mínima e chuva). As colunas que não couberem são omitidas.
+Com o clima ligado, o relógio vai para a esquerda e o clima para a direita, separados por um filete. O painel mostra, no alto, o ícone e a temperatura atual com a **máxima** e a **mínima** de hoje à direita; embaixo, a condição em negrito, a chuva (**"chuva às 15h (70%)"** quando há chuva provável nas próximas 12 h; senão a chance e os milímetros do dia) e umidade, sensação térmica; e, sob um filete, colunas com os próximos dias (dia, ícone, máxima/mínima e chuva). As colunas que não couberem são omitidas.
 
 **Previsão completa**: toque no painel do clima (ou **Repouso › Ver previsão do tempo**, ou **Clima › Ver previsão do tempo**). Abre uma janela com:
-- o tempo agora: ícone grande, temperatura atual, condição, mínima, máxima e chuva prevista do dia, sensação térmica, umidade e vento;
+- o tempo agora: ícone grande, temperatura atual, condição, mínima, máxima, chance e milímetros de chuva do dia, a hora da próxima chuva provável, sensação térmica, umidade e vento;
 - os próximos 7 dias, um por linha: dia, ícone, condição, chance de chuva (com o ícone de gota), **máxima** e mínima;
 - o horário do nascer e do pôr do sol ("sol 06:12 às 18:40");
 - o botão **Atualizar** baixa a previsão de novo (com Wi-Fi). Com o clima desligado, o relógio fica centralizado. Dados de [Open-Meteo](https://open-meteo.com) (CC BY 4.0). Você pode desligar o clima em **Clima › Mostrar clima**.
@@ -165,7 +165,7 @@ As sugestões são livros **nunca abertos** da pasta de livros (por padrão, a p
 4. **Novo na biblioteca**: o arquivo adicionado mais recentemente
 5. **Escolha do dia**: um sorteio que fica igual durante o dia todo
 
-Título, autor, série e capa vêm do cache do **Navegador de capas** (coverbrowser), o mesmo que o SimpleUI usa. Se um livro ainda não estiver no cache, aparece um cartão com o título no lugar da capa. Abra a pasta uma vez no modo mosaico para indexar os livros. O livro aberto no momento nunca é sugerido. As sugestões são recalculadas ao fechar ou terminar um livro, ou a cada 6 h.
+Título, autor, série e capa vêm do cache do **Navegador de capas** (coverbrowser), o mesmo que o SimpleUI usa. Se um livro ainda não estiver no cache, aparece um cartão com o título e o autor no lugar da capa. Abra a pasta uma vez no modo mosaico para indexar os livros. O livro aberto no momento nunca é sugerido. As sugestões são recalculadas ao fechar ou terminar um livro, ou a cada 6 h.
 
 ## Agenda: hoje e lembretes
 
@@ -197,6 +197,8 @@ O Repouso guarda só o nome e o endereço do servidor e a pasta. Usuário e senh
 **Detalhes**: toque numa tarefa para abrir a descrição, a lista de itens (feitos e pendentes), prazo, início, projeto, contextos, etiquetas, local, prioridade, energia, tempo estimado, responsável e repetição. **‹ Tarefas** volta para a lista. Os detalhes ficam num arquivo à parte (`.cache/mindwtr-detalhes.txt`), lido só ao tocar: a proteção de tela continua leve.
 
 Tarefas com data de início no futuro só aparecem quando a data chega, como no Mindwtr. Sob a data aparece a linha **"2 tarefas para hoje ›"**: tocar nela abre a janela de tarefas (o resumo dos eventos, logo acima, continua abrindo a agenda). Desligue em **Mostrar no resumo de hoje**.
+
+**Tarefas na agenda**: as tarefas com prazo hoje ou nos próximos dias também entram na agenda (na tela e na janela), com a etiqueta **Tarefa**: as sem hora como "Dia todo", as com hora no horário. As atrasadas ficam só na janela de tarefas, e as tarefas não contam no "3 eventos hoje". Desligue em **Tarefas com prazo na agenda**. A contagem é refeita a cada vez que a tela é montada (a cada minuto na tela de descanso e ao acordar), sem rede.
 
 - **Criptografia**: com a criptografia da sincronização ligada no Mindwtr, o arquivo vira `data.enc.json` e o Kindle não consegue ler. O plugin avisa; para usar, desligue a criptografia da sincronização.
 - O download reduz o arquivo a uma lista pequena (`.cache/mindwtr.txt`). A proteção de tela só lê essa lista, sem rede e sem processar JSON na hora de bloquear.
@@ -233,11 +235,15 @@ Se a tela de repouso não aparecer em alguma situação (por exemplo, com o livr
 
 **Bloqueio seguro.** Antes de mostrar a tela de repouso, o plugin a desenha fora da tela para pegar qualquer erro; se algo falhar, mostra uma versão simples ou, em último caso, a proteção padrão do KOReader. Cada etapa do bloqueio é anotada; se o aparelho reiniciar no meio, o próximo bloqueio liga sozinho o **Modo seguro da proteção de tela** (sem ícones e sem capas) e o diagnóstico mostra em que etapa parou. Desligue o modo seguro no menu quando quiser testar de novo. Os ícones do clima também podem ser desligados em **Clima › Ícones do clima**.
 
-**Proteção contra erros.** Os toques, os botões das janelas, as janelas de texto (cidade, coordenadas, URL), os itens do menu, as ações rápidas do SimpleUI, os gestos e o relógio da tela de descanso rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico. Ao abrir, o plugin anota a versão no `crash.log` ("Repouso: versão 2.8.2").
+**Proteção contra erros.** Os toques, os botões das janelas, as janelas de texto (cidade, coordenadas, URL), os itens do menu, as ações rápidas do SimpleUI, os gestos e o relógio da tela de descanso rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico. Ao abrir, o plugin anota a versão no `crash.log` ("Repouso: versão 2.9.0").
 
 **Estabilidade.** Downloads têm limite de 30 s no total (um servidor lento não prende a tela); os caches de calendário e clima são gravados por arquivo temporário (nunca ficam cortados se o aparelho dormir no meio); as capas nunca são liberadas enquanto podem estar na tela; tarefas em segundo plano e ações depois de desbloquear rodam protegidas; e as repetições dos calendários são calculadas depois de acordar, não na hora de bloquear.
 
 **Registro do Repouso.** **Repouso › Registro do Repouso** mostra os últimos eventos do plugin: início (com a versão e o aparelho), cada bloqueio, atualizações e erros. O arquivo fica em `koreader/repouso/.cache/repouso.log` (as últimas 200 linhas); mande-o junto com o `crash.log` se algo der errado.
+
+**Relatório para enviar.** **Repouso › Salvar relatório para enviar** (ou o botão **Salvar relatório** no registro) grava `koreader/repouso/repouso-relatorio.txt` com a versão, o aparelho, a memória em uso, as configurações, o diagnóstico e o registro. Ligue o Kindle no computador pelo USB e mande esse arquivo em vez de fotos. Endereços de calendário e do WebDAV aparecem só com o nome do servidor; senhas, a cidade e a pasta de livros não entram.
+
+**Dados desatualizados.** Se calendários por URL, clima ou tarefas ficarem sem atualizar por mais que o dobro do intervalo automático (no mínimo 6 h), o canto superior direito troca "Em repouso" por **"atualizado há 7 h"** (ou "há 2 dias"). É o sinal de que falta Wi-Fi.
 
 **Pré-visualizar proteção de tela** mostra a tela exatamente como na suspensão, sem precisar bloquear o aparelho.
 
@@ -326,7 +332,7 @@ luajit tests/run_all.lua            # todos
 luajit tests/run_all.lua test_ics   # só um arquivo
 ```
 
-Eles cobrem: o leitor de `.ics` (repetições e fusos), os calendários e as etiquetas, as estatísticas, as janelas (clima e agenda, inclusive o tamanho fixo da agenda), a atualização do plugin, a meta diária, o resumo de hoje, os lembretes, o tema pelo pôr do sol, os detalhes do livro ("Hoje não" / "Nunca"), a proteção contra erros, a ausência de variáveis globais esquecidas (o tipo de erro que fechava o KOReader na 2.3), o tema escuro sem blocos brancos, as tarefas do Mindwtr (endereço, datas com fuso, criptografia, senha errada, servidores do Armazenamento em nuvem, navegação de pastas e detalhes das tarefas), o registro do plugin, as capas nunca liberadas enquanto estão na tela, o trecho do dia, a lista "Quero ler" e as sugestões, o layout (144 combinações de opções, com e sem o botão das tarefas, precisam caber em 600×800; capas e títulos das duas colunas alinhados), a interceptação da proteção de tela e a migração. O GitHub Actions roda os testes em três fusos horários a cada mudança.
+Eles cobrem: o leitor de `.ics` (repetições e fusos), os calendários e as etiquetas, as estatísticas, as janelas (clima e agenda, inclusive o tamanho fixo da agenda), a atualização do plugin, a meta diária, o resumo de hoje, os lembretes, o tema pelo pôr do sol, os detalhes do livro ("Hoje não" / "Nunca"), a proteção contra erros, a ausência de variáveis globais esquecidas (o tipo de erro que fechava o KOReader na 2.3), o tema escuro sem blocos brancos, as tarefas do Mindwtr (endereço, datas com fuso, criptografia, senha errada, servidores do Armazenamento em nuvem, navegação de pastas e detalhes das tarefas), o registro do plugin, o relatório sem dados privados, o aviso de dados desatualizados, a chuva por hora, as tarefas na agenda, as capas nunca liberadas enquanto estão na tela, o trecho do dia, a lista "Quero ler" e as sugestões, o layout (144 combinações de opções, com e sem o botão das tarefas, precisam caber em 600×800; capas e títulos das duas colunas alinhados), a interceptação da proteção de tela e a migração. O GitHub Actions roda os testes em três fusos horários a cada mudança.
 
 ## Limitações conhecidas
 

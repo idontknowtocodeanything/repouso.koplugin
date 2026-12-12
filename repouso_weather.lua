@@ -83,6 +83,7 @@ function Weather.forecastUrl(lat, lon)
     return string.format("%s?latitude=%.4f&longitude=%.4f"
         .. "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m"
         .. "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset"
+        .. "&hourly=precipitation_probability,precipitation&forecast_hours=24"
         .. "&timezone=auto&forecast_days=7", FORECAST_URL, lat, lon)
 end
 
@@ -138,8 +139,49 @@ function Weather.parse(text, fetched_at)
             })
         end
     end
+    -- próximas 24 horas: só chance e volume de chuva (para "chuva às 15h")
+    data.hourly = {}
+    local h = type(raw.hourly) == "table" and raw.hourly or {}
+    local htimes = type(h.time) == "table" and h.time or {}
+    for i, t in ipairs(htimes) do
+        if i > 48 then break end
+        local epoch = Weather.parseLocalTime(t)
+        if epoch then
+            table.insert(data.hourly, {
+                time = epoch,
+                pop = num(h.precipitation_probability and h.precipitation_probability[i]),
+                mm = num(h.precipitation and h.precipitation[i]),
+            })
+        end
+    end
     if not data.current.temp and #data.daily == 0 then return nil end
     return data
+end
+
+--- Próxima hora com chuva provável (chance >= limite ou >= 0,5 mm) nas
+--- próximas `within` horas: epoch da hora e chance, ou nil.
+--- A hora em curso conta (devolve a própria hora: "chuva agora").
+function Weather.nextRain(data, now, threshold, within)
+    now = now or os.time()
+    threshold = threshold or 50
+    local limit = now + (within or 12) * 3600
+    for _, hr in ipairs(data and data.hourly or {}) do
+        if hr.time + 3600 > now and hr.time <= limit then
+            if (hr.pop and hr.pop >= threshold) or (hr.mm and hr.mm >= 0.5) then
+                return hr.time, hr.pop
+            end
+        end
+    end
+    return nil
+end
+
+--- "chuva agora" | "chuva às 15h" (ou nil).
+function Weather.rainText(data, now)
+    local t, pop = Weather.nextRain(data, now)
+    if not t then return nil end
+    local txt = (t <= (now or os.time())) and "chuva agora" or ("chuva às " .. os.date("%H", t) .. "h")
+    if pop then txt = txt .. string.format(" (%d%%)", pop) end
+    return txt
 end
 
 --- Lê a previsão em cache (relê só se o arquivo mudou).

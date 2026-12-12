@@ -271,7 +271,8 @@ local function buildTopBar(ctx, width)
         left_text = left_text:gsub(" · carregando", " +", 1) -- economiza espaço
         left_text = left_text ~= "" and (left_text .. " · " .. stxt) or stxt
     end
-    local right_text = ctx.mode == "screensaver" and "Em repouso" or "Toque para sair"
+    -- dados velhos (sem Wi-Fi há horas) aparecem no lugar do texto padrão
+    local right_text = ctx.stale_text or (ctx.mode == "screensaver" and "Em repouso" or "Toque para sair")
     local h = small.size * 2
     return OverlapGroup:new{
         dimen = Geom:new{ w = width, h = h },
@@ -282,7 +283,7 @@ local function buildTopBar(ctx, width)
         },
         RightContainer:new{
             dimen = Geom:new{ w = width, h = h },
-            TextWidget:new{ text = right_text, face = small, fgcolor = COLOR_SUBTLE,
+            TextWidget:new{ text = right_text, face = small, fgcolor = ctx.stale_text and COLOR_MUTED or COLOR_SUBTLE,
                             max_width = math.floor(width * 0.24) },
         },
     }
@@ -472,18 +473,35 @@ local function coverWidget(book, w, h, ctx)
     end
     if not inner then
         -- placeholder tipográfico, como no SimpleUI quando falta capa
-        inner = CenterContainer:new{
-            dimen = Geom:new{ w = w - 2 * Size.border.thin, h = h - 2 * Size.border.thin },
+        -- título (e autor, se couber) centralizados no lugar da capa
+        local inner_w = w - 2 * Size.border.thin - 2 * Size.padding.default
+        local inner_h = h - 2 * Size.border.thin - 2 * Size.padding.default
+        local author_face = face(FACE_REGULAR, fsize(0.017, 7))
+        local author_h = book.author_text and math.floor((1 + 0.3) * author_face.size + 0.5) or 0
+        local show_author = author_h > 0 and inner_h > author_h * 4
+        local ph = VerticalGroup:new{ align = "center",
             TextBoxWidget:new{
                 text = book.title or "",
                 face = face(FACE_BOLD, fsize(0.019, 7)),
-                width = w - 2 * Size.border.thin - 2 * Size.padding.default,
+                width = inner_w,
                 alignment = "center",
                 fgcolor = COLOR_TEXT,
                 bgcolor = COLOR_PLACEHOLDER, -- mesmo fundo da capa sem imagem
-                height = h - 2 * Size.border.thin - 2 * Size.padding.default,
+                height = inner_h - (show_author and (author_h + Size.span.vertical_default) or 0),
                 height_overflow_show_ellipsis = true,
             },
+        }
+        if show_author then
+            table.insert(ph, VerticalSpan:new{ width = Size.span.vertical_default })
+            table.insert(ph, TextBoxWidget:new{
+                text = book.author_text, face = author_face, width = inner_w, alignment = "center",
+                fgcolor = COLOR_MUTED, bgcolor = COLOR_PLACEHOLDER, height = author_h,
+                height_overflow_show_ellipsis = true,
+            })
+        end
+        inner = CenterContainer:new{
+            dimen = Geom:new{ w = w - 2 * Size.border.thin, h = h - 2 * Size.border.thin },
+            ph,
         }
     end
     return FrameContainer:new{
@@ -855,11 +873,20 @@ local function buildWeatherPanel(ctx, width)
     if not minmax_inline and today_fc and today_fc.tmax then
         table.insert(lines, { deg(today_fc.tmax) .. " / " .. deg(today_fc.tmin) })
     end
+    -- 1ª linha: a chuva (hora prevista nas próximas 12 h, ou chance e volume do dia)
+    -- 2ª: sensação e umidade (o vento fica na janela do clima)
     local l1, l2 = {}, {}
-    if today_fc and today_fc.pop then table.insert(l1, string.format("chuva %d%%", today_fc.pop)) end
-    if cur.humidity then table.insert(l1, string.format("umidade %d%%", math.floor(cur.humidity + 0.5))) end
+    local rain_at = Weather.rainText and Weather.rainText(w, ctx.now)
+    if rain_at then
+        table.insert(l1, rain_at)
+    elseif today_fc and today_fc.pop then
+        table.insert(l1, string.format("chuva %d%%", today_fc.pop))
+        if today_fc.rain_mm and today_fc.rain_mm >= 1 then
+            table.insert(l1, string.format("%d mm", math.floor(today_fc.rain_mm + 0.5)))
+        end
+    end
     if cur.feels then table.insert(l2, "sensação " .. deg(cur.feels)) end
-    if cur.wind then table.insert(l2, string.format("vento %d km/h", math.floor(cur.wind + 0.5))) end
+    if cur.humidity then table.insert(l2, string.format("umidade %d%%", math.floor(cur.humidity + 0.5))) end
     table.insert(lines, l1)
     table.insert(lines, l2)
     for _, l in ipairs(lines) do
