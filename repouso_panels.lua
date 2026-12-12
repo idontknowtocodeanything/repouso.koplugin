@@ -928,6 +928,130 @@ function Panels.showReadingWeek(plugin)
 end
 
 ---------------------------------------------------------------------------
+-- O mês num calendário pequeno (toque no relógio)
+---------------------------------------------------------------------------
+--- Dados do mês `offset` (0 = este): { year, month, first, days, first_wday, marks = { [dia] = n } }.
+function Panels.monthData(events, now, offset)
+    local t = os.date("*t", now)
+    local y, m = t.year, t.month + (offset or 0)
+    while m > 12 do m = m - 12; y = y + 1 end
+    while m < 1 do m = m + 12; y = y - 1 end
+    local first = os.time{ year = y, month = m, day = 1, hour = 12 }
+    local days = tonumber(os.date("*t", os.time{ year = y, month = m + 1, day = 0, hour = 12 }).day)
+    local marks = {}
+    for _, e in ipairs(events or {}) do
+        -- cada dia que o evento ocupa (eventos de vários dias marcam todos)
+        local last = math.max(e.finish or e.start, e.start + 1) - 1
+        local d = os.date("*t", e.start)
+        d.hour, d.min, d.sec, d.isdst = 12, 0, 0, nil
+        for _ = 1, 40 do
+            local tt = os.time(d)
+            if startOfDay(tt) > last then break end
+            if d.year == y and d.month == m then marks[d.day] = (marks[d.day] or 0) + 1 end
+            d = os.date("*t", tt + 86400)
+            d.hour, d.min, d.sec, d.isdst = 12, 0, 0, nil
+        end
+    end
+    return { year = y, month = m, first = first, days = days,
+        first_wday = tonumber(os.date("%w", first)), marks = marks,
+        today = (t.year == y and t.month == m) and t.day or nil,
+        title = (MONTHS[m]:gsub("^%l", string.upper)) .. " " .. y }
+end
+
+function Panels.monthItems(w, c, md, on_day)
+    local items = {}
+    local col = math.floor(w / 7)
+    local hf, df, bf = bold(0.022), regular(0.028), bold(0.028)
+    local cell_h = math.floor(df.size * 2.4)
+    local head = HorizontalGroup:new{ align = "center" }
+    for _, l in ipairs({ "D", "S", "T", "Q", "Q", "S", "S" }) do
+        table.insert(head, CenterContainer:new{ dimen = Geom:new{ w = col, h = math.floor(hf.size * 2) }, text(l, hf, c.muted) })
+    end
+    table.insert(items, head)
+    local row = HorizontalGroup:new{ align = "center" }
+    for _ = 1, md.first_wday do table.insert(row, HorizontalSpan:new{ width = col }) end
+    local filled = md.first_wday
+    for day = 1, md.days do
+        local has = md.marks[day]
+        local past = md.today and day < md.today
+        local is_today = md.today == day
+        local num = text(tostring(day), (has or is_today) and bf or df,
+            is_today and c.bg or (past and c.muted or c.text))
+        local dot = text(has and "•" or " ", bf, is_today and c.bg or c.text)
+        local inner = VerticalGroup:new{ align = "center", num,
+            CenterContainer:new{ dimen = Geom:new{ w = col, h = math.floor(dot:getSize().h * 0.6) }, dot } }
+        local cell = CenterContainer:new{ dimen = Geom:new{ w = col, h = cell_h }, inner }
+        if is_today then
+            cell = FrameContainer:new{ bordersize = 0, margin = 0, padding = 0, background = c.text,
+                radius = Size.radius.default, cell }
+        end
+        if has and on_day then
+            table.insert(row, TapRow:new{ callback = function() on_day(day) end, cell })
+        else
+            table.insert(row, cell)
+        end
+        filled = filled + 1
+        if filled % 7 == 0 then
+            table.insert(items, row)
+            row = HorizontalGroup:new{ align = "center" }
+        end
+    end
+    if filled % 7 ~= 0 then table.insert(items, row) end
+    table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default })
+    table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, text = "• dias com evento (de hoje em diante) · toque num dia para ver",
+        face = regular(0.022), width = w, fgcolor = c.muted })
+    return items
+end
+
+function Panels.showMonth(plugin, offset)
+    offset = math.max(0, math.min(12, offset or 0))
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local now = os.time()
+    local md0 = Panels.monthData({}, now, offset)
+    local from = math.max(startOfDay(now), startOfDay(md0.first))
+    local to = os.time{ year = md0.year, month = md0.month + 1, day = 1, hour = 0 } - 1
+    local events = {}
+    if to > from then
+        local ok, ev = pcall(plugin.eventsBetween, plugin, from, to)
+        if ok and ev then events = ev end
+    end
+    local md = Panels.monthData(events, now, offset)
+    local popup
+    popup = Popup:new{
+        title = md.title,
+        colors = c,
+        fixed = true,
+        pages = Popup.paginate(Panels.monthItems(w, c, md, function(day)
+            UIManager:close(popup)
+            local d0 = os.time{ year = md.year, month = md.month, day = day, hour = 0 }
+            local list = {}
+            for _, e in ipairs(events) do
+                if e.start < d0 + 86400 and math.max(e.finish or e.start, e.start + 1) > d0 then list[#list + 1] = e end
+            end
+            local p2 = Popup:new{
+                title = DashboardView.formatLongDate(d0 + 12 * 3600), colors = c, fixed = true,
+                pages = Popup.paginate(Panels.agendaItems(plugin, w, c, list, now), Popup.fixedBodyHeight(), w, true),
+                buttons = {
+                    { text = "‹ " .. md.title, close = true, callback = function() Panels.showMonth(plugin, offset) end },
+                    { text = "Fechar", close = true, callback = function() end },
+                },
+            }
+            UIManager:show(p2)
+        end), Popup.fixedBodyHeight(), w, true),
+        buttons = (function()
+            local b = {}
+            if offset > 0 then b[#b + 1] = { text = "‹ Anterior", close = true, callback = function() Panels.showMonth(plugin, offset - 1) end } end
+            if offset < 12 then b[#b + 1] = { text = "Próximo ›", close = true, callback = function() Panels.showMonth(plugin, offset + 1) end } end
+            b[#b + 1] = { text = "Fechar", close = true, callback = function() end }
+            return b
+        end)(),
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+---------------------------------------------------------------------------
 -- Resumo da manhã: o dia em letras grandes
 ---------------------------------------------------------------------------
 function Panels.morningItems(w, c, data)

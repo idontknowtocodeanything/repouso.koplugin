@@ -150,6 +150,8 @@ function DashboardScreen:onTick()
     end
     self:updateKeepAwake()
     self:scheduleTick()
+    -- a cada 10 min, confere a memória (aparelhos antigos com pouca RAM)
+    if self.ticks % 10 == 0 and self.plugin.relieveMemory then pcall(self.plugin.relieveMemory) end
     -- a cada 30 min, atualiza clima/calendários se o Wi-Fi estiver conectado
     if self.ticks % 30 == 0 then
         self.plugin.whenIdle(function() self.plugin:autoRefresh(function()

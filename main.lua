@@ -118,6 +118,16 @@ local DEFAULTS = {
     calendar_marker = "name",   -- "name" (nome do calendário) | "symbol" (●, ◆, ▲…)
     show_lock_time = false,     -- tempo do último bloqueio no canto da tela acordada
     lock_slow_ms = 2000,        -- acima disso, o aviso aparece mesmo desligado
+    -- 3.7
+    show_week_strip = true,     -- tela acordada: os 7 dias com um ponto onde há evento
+    task_reminder = true,       -- lembrete "Em 10 min" também para tarefas com hora
+    hide_words = nil,           -- texto: palavras que escondem eventos da tela ("aniversário, …")
+    auto_restart = true,        -- depois de atualizar, reinicia sozinho se estiver na tela de descanso
+    -- painel pessoal fora da leitura
+    open_on_close = false,      -- ao fechar o livro, abre a tela de descanso
+    open_on_resume = false,     -- ao acordar sem livro aberto, abre a tela de descanso
+    open_on_start = false,      -- ao abrir o KOReader na biblioteca, abre a tela de descanso
+    screensaver_not_reading = false, -- proteção de tela do Repouso só sem livro aberto
 }
 
 local lfs = require("libs/libkoreader-lfs")
@@ -321,6 +331,11 @@ function Dashboard:init()
     end)
     -- prepara sugestões e o trecho do dia com folga, longe da hora de bloquear
     self:scheduleWarm(8)
+    -- KOReader aberto na biblioteca (sem livro): painel pessoal, uma vez por sessão
+    if not Dashboard._start_open and not (self.ui and self.ui.document) then
+        Dashboard._start_open = true
+        if self:getSetting("open_on_start") then Dashboard.openWhenNotReading(2, "open_on_start") end
+    end
 
     local PluginShare = require("pluginshare")
     PluginShare.repouso = {
@@ -400,9 +415,25 @@ function Dashboard:onRefreshRepouso()
     return true
 end
 
+--- Abre a tela de descanso daqui a pouco, se ninguém estiver lendo (a instância
+--- da biblioteca é a que fica viva depois de fechar o livro).
+function Dashboard.openWhenNotReading(secs, setting)
+    UIManager:scheduleIn(secs or 1.5, function()
+        local p = Dashboard.findInstance()
+        if not p or p._closed or p.standby_screen then return end
+        if setting and not p:getSetting(setting) then return end
+        if p:isReading() then return end
+        -- com o SimpleUI, a biblioteca e a tela inicial são dele: não abre por cima
+        if require("repouso_simpleui").present() then return end
+        Safe.call("abrir a tela de descanso", p.showStandby, p)
+    end)
+end
+
 -- Livro terminado/fechado: as sugestões mudam
 function Dashboard:onCloseDocument()
     BookAdvisor.invalidate(); Dashboard.scheduleWarmAny(3)
+    -- fora da leitura, o painel pessoal (abrir outro livro não conta: ele reabre o leitor)
+    if self:getSetting("open_on_close") then Dashboard.openWhenNotReading(1.5, "open_on_close") end
     if Dashboard._update_deferred then
         Dashboard._update_deferred = nil
         local inst = Dashboard.findInstance()
@@ -430,6 +461,9 @@ end
 function Dashboard:onResume()
     -- o primeiro toque depois de acordar (ex.: abrir um livro) vem antes
     Dashboard.markBusy(10)
+    if self:getSetting("open_on_resume") and not self:isReading() then
+        Dashboard.openWhenNotReading(1, "open_on_resume")
+    end
     -- (a instância do leitor pode ter fechado até lá: aí não faz nada)
     UIManager:scheduleIn(3, function() Dashboard.whenIdle(function()
         if not self._closed then self:autoRefresh() end
@@ -444,6 +478,7 @@ function Dashboard:warmCaches()
     if self._closed then return end
     -- relê a lista "para ler" aqui (fora do bloqueio): coleções podem ter mudado
     Dashboard._tbr_memo = nil
+    pcall(Dashboard.relieveMemory)
     local ok, err = pcall(function()
         if self:mindwtrConfigured() then pcall(Mindwtr.load, self:icsDir()) end
         -- calendários: expande as repetições do dia agora, não na hora de bloquear
@@ -679,7 +714,20 @@ function Dashboard:buildContext(mode)
         local to = now + (tonumber(days) or 7) * 86400
         events = self:withHolidays(events, now, to)
         events = self:withTaskEvents(events, now, to, now)
+        -- tarefa do Mindwtr com hora: o mesmo lembrete dos eventos
+        if mode == "standby" and not reminder and self:getSetting("task_reminder") then
+            local tasks_only = {}
+            for _, e in ipairs(events) do if e.is_task and not e.all_day then tasks_only[#tasks_only + 1] = e end end
+            local okr, _, tev = pcall(Extras.Agenda.reminder, tasks_only, now, self:getSetting("reminder_min"))
+            if okr and tev then
+                reminder = string.format("Em %d min · Tarefa: %s", math.max(1, math.ceil((tev.start - now) / 60)), tev.summary or "")
+            end
+        end
     end
+    local week_strip = (show_agenda and mode == "standby" and self:getSetting("show_week_strip")) and (function()
+        local ok, ws = pcall(DashboardView.weekStrip, events, now)
+        return ok and ws or nil
+    end)() or nil
     if show_agenda and #events > 0 then
         if mode == "screensaver" and self:getSetting("screensaver_today_only") then
             events = Extras.Agenda.today(events, now)
@@ -762,6 +810,7 @@ function Dashboard:buildContext(mode)
         now = now,
         show_weather = self:getSetting("show_weather") and not travel,
         travel_mode = travel,
+        week_strip = week_strip,
         countdown_text = (function() local ok, t = pcall(self.countdownText, self, now); return ok and t or nil end)(),
         week_goal = mode == "screensaver" and (function()
             local ok, wg = pcall(self.weekGoal, self, now); return ok and wg or nil end)() or nil,
@@ -914,7 +963,10 @@ function Dashboard:lockText()
     local ms = Dashboard.diag.timing_ms
     if not ms then return nil end
     local slow = ms >= (tonumber(self:getSetting("lock_slow_ms")) or 2000)
-    if not slow and not self:getSetting("show_lock_time") then return nil end
+    local show = self:getSetting("show_lock_time")
+    -- o aviso automático de bloqueio lento some depois de 3 horas
+    if slow and not show and os.time() - (Dashboard.diag.timing_at or 0) > 3 * 3600 then return nil end
+    if not slow and not show then return nil end
     local secs = string.format("%.1f", ms / 1000):gsub("%.", ",")
     return (slow and "bloqueio lento: " or "bloqueio ") .. secs .. " s", slow
 end
@@ -1237,7 +1289,9 @@ function Dashboard:installUpdate()
         end
         self:setSetting("update_available", version)
         local text = string.format("Repouso atualizado para a versão %s (%d arquivos).\nReinicie o KOReader para usar a nova versão.", version, count)
-        if UIManager.askForRestart then
+        if self:getSetting("auto_restart") and self.standby_screen and UIManager.restartKOReader then
+            self:offerRestart(text, 60)
+        elseif UIManager.askForRestart then
             UIManager:askForRestart(text)
         else
             UIManager:show(InfoMessage:new{ text = text })
@@ -1245,6 +1299,32 @@ function Dashboard:installUpdate()
     end
     local okn, NetworkMgr = pcall(require, "ui/network/manager")
     if okn and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap("com Wi-Fi", run)) else Safe.call("sem Wi-Fi", run) end
+end
+
+--- Na tela de descanso (ninguém lendo): reinicia sozinho em `secs`, a menos
+--- que a pessoa toque em "Depois" ou feche a janela.
+function Dashboard:offerRestart(text, secs)
+    local ConfirmBox = require("ui/widget/confirmbox")
+    local closed = false
+    local box = ConfirmBox:new{
+        text = text .. string.format("\n\nReiniciando sozinho em %d segundos.", secs),
+        ok_text = "Reiniciar agora",
+        cancel_text = "Depois",
+        ok_callback = function() UIManager:restartKOReader() end,
+    }
+    local orig_close = box.onCloseWidget
+    box.onCloseWidget = function(w, ...)
+        closed = true
+        if orig_close then return orig_close(w, ...) end
+    end
+    UIManager:show(box)
+    UIManager:scheduleIn(secs, function()
+        if closed or self:isReading() or not self.standby_screen then return end
+        Log.info("atualização: reiniciando sozinho na tela de descanso")
+        UIManager:close(box)
+        UIManager:restartKOReader()
+    end)
+    return box
 end
 
 --[[ Ao abrir o plugin (tela de descanso, início do KOReader) com internet:
@@ -1535,6 +1615,31 @@ end
 --[[ Regras por calendário só para a tela de descanso (a janela da agenda
      continua mostrando tudo): "weekdays" esconde no sábado e no domingo,
      "hide" nunca mostra. Os nomes vistos ficam guardados para o menu. ]]
+--- Palavras do menu, já comparáveis (minúsculas, sem acento).
+function Dashboard:hideWords()
+    local out = {}
+    for w in tostring(self:getSetting("hide_words") or ""):gmatch("[^,;\n]+") do
+        local n = Mindwtr.normTitle(w)
+        if n ~= "" then out[#out + 1] = n end
+    end
+    return out
+end
+
+--- Tira da tela os eventos cujo título tem alguma das palavras.
+function Dashboard.hideByWords(events, words)
+    if not words or #words == 0 then return events end
+    local kept = {}
+    for _, e in ipairs(events) do
+        local t = " " .. Mindwtr.normTitle(e.summary) .. " "
+        local hide = false
+        for _, w in ipairs(words) do
+            if t:find(w, 1, true) then hide = true; break end
+        end
+        if not hide then kept[#kept + 1] = e end
+    end
+    return kept
+end
+
 function Dashboard:filterCalendars(events, now)
     local ok, out = pcall(function()
         local known = self:getSetting("known_calendars") or {}
@@ -1548,6 +1653,7 @@ function Dashboard:filterCalendars(events, now)
             end
         end
         if changed then self:setSetting("known_calendars", known) end
+        events = Dashboard.hideByWords(events, self:hideWords())
         local rules = self:getSetting("calendar_rules")
         if type(rules) ~= "table" or next(rules) == nil then return events end
         local wday = os.date("*t", now).wday
@@ -1859,6 +1965,7 @@ function Dashboard:runAction(action)
         elseif action.reading then require("repouso_panels").showReadingWeek(self)
         elseif action.update then self:checkUpdate(true)
         elseif action.countdown then self:showCountdowns()
+        elseif action.month then require("repouso_panels").showMonth(self, 0)
         elseif action.diagnostic then UIManager:show(InfoMessage:new{ text = self:diagnosticText() })
         elseif action.event then require("repouso_panels").showEvent(self, action.event)
         elseif action.task then
@@ -2046,7 +2153,37 @@ function Dashboard:showAsScreensaver(ss)
     lap("tela")
     self:markStep("ok")
     Dashboard.diag.timing_ms = nowMs() - t0
+    Dashboard.diag.timing_at = os.time()
     Dashboard.diag.timing = Dashboard.timingText(timing, Dashboard.diag.timing_ms)
+end
+
+--- Monta a proteção de tela fora da tela e mede, sem bloquear o aparelho.
+function Dashboard:lockTest()
+    local t0 = nowMs()
+    local timing, last = {}, t0
+    local function lap(name) local t = nowMs(); timing[#timing + 1] = { name, t - last }; last = t end
+    local ctx = self:buildContext("screensaver")
+    lap("dados")
+    local view = DashboardView.build(ctx)
+    lap("montagem")
+    local painted = Dashboard.prepaint(view, self:isDarkRender() and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_WHITE)
+    lap("desenho")
+    pcall(painted.free, painted)
+    if view.free then pcall(view.free, view) end
+    return Dashboard.timingText(timing, nowMs() - t0)
+end
+
+function Dashboard:lockTestInteractive()
+    local ok, res = pcall(self.lockTest, self)
+    local text
+    if ok then
+        text = "Proteção de tela montada em " .. res
+            .. ".\n\nAo bloquear de verdade soma-se a atualização da tela (cerca de meio segundo no e-ink)."
+        Log.info("teste do bloqueio: " .. res)
+    else
+        text = "Erro ao montar a proteção de tela:\n" .. tostring(res)
+    end
+    UIManager:show(InfoMessage:new{ text = text })
 end
 
 --- "bloqueio: 420 ms (dados 120 · montagem 90 · desenho 60 · tela 150)"
@@ -2090,6 +2227,8 @@ function Dashboard.patchScreensaver()
             diag.last_result = "desligada no menu: proteção padrão"
         elseif delay == "gesture" then
             diag.last_result = "modo \"desbloquear com gesto\": proteção padrão"
+        elseif plugin:getSetting("screensaver_not_reading") and diag.where == "livro aberto" then
+            diag.last_result = "livro aberto: proteção padrão do KOReader (opção \"só fora da leitura\")"
         else
             local ok2, err = pcall(plugin.showAsScreensaver, plugin, ss)
             if ok2 then
@@ -2214,6 +2353,37 @@ function Dashboard:showLog()
 end
 
 --- "112 MB livres de 256 MB · plugin 1,4 MB" (ou só a parte do Lua, fora do Linux).
+--- Memória disponível em kB (MemAvailable, ou livre + buffers + cache).
+function Dashboard.memAvailableKB(meminfo)
+    local text = meminfo
+    if not text then
+        local f = io.open("/proc/meminfo", "r")
+        if f then text = f:read("*a"); f:close() end
+    end
+    if not text then return nil end
+    local avail = tonumber(text:match("MemAvailable:%s*(%d+)"))
+    if avail then return avail end
+    local free = tonumber(text:match("MemFree:%s*(%d+)"))
+    if not free then return nil end
+    return free + (tonumber(text:match("Buffers:%s*(%d+)")) or 0) + (tonumber(text:match("\nCached:%s*(%d+)")) or 0)
+end
+
+--- Pouca memória: solta as capas guardadas (o coletor de lixo libera as que
+--- nenhuma tela usa) e recolhe o lixo do Lua. true se precisou agir.
+function Dashboard.relieveMemory(meminfo, limit_mb)
+    local avail = Dashboard.memAvailableKB(meminfo)
+    if not avail or avail / 1024 >= (limit_mb or 25) then return false end
+    for k in pairs(cover_cache) do cover_cache[k] = nil end
+    for k in pairs(scaled_cache) do scaled_cache[k] = nil end
+    collectgarbage("collect")
+    Dashboard.diag.memory_relief = (Dashboard.diag.memory_relief or 0) + 1
+    if not Dashboard._mem_logged then
+        Dashboard._mem_logged = true
+        Log.warn(string.format("pouca memória (%d MB livres): capas guardadas liberadas", math.floor(avail / 1024)))
+    end
+    return true
+end
+
 function Dashboard.memoryText(meminfo)
     local text = meminfo
     if not text then
@@ -2824,6 +2994,28 @@ function Dashboard:countdownFromEvent(e)
     return ok, err
 end
 
+function Dashboard:editHideWords(touchmenu)
+    local InputDialog = require("ui/widget/inputdialog")
+    local dialog
+    dialog = InputDialog:new{
+        title = "Esconder eventos com estas palavras",
+        description = "Separe com vírgulas. Maiúsculas e acentos não importam.",
+        input = self:getSetting("hide_words") or "",
+        input_hint = "aniversário, folga",
+        buttons = Safe.buttons({{
+            { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
+            { text = "Salvar", is_enter_default = true, callback = function()
+                local txt = (dialog:getInputText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+                UIManager:close(dialog)
+                self:setSetting("hide_words", txt ~= "" and txt:sub(1, 1000) or nil)
+                if touchmenu then touchmenu:updateItems() end
+            end },
+        }}, "Janela esconder eventos"),
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard()
+end
+
 function Dashboard:countdownMenu()
     local function within(n, txt) return self:radio("countdown_days", n, txt) end
     local now = os.time()
@@ -2932,7 +3124,7 @@ end
 -- Não vão: senhas, estado interno (últimos downloads, avisos já mostrados).
 local EXPORT_EXTRA = { "ics_dir", "books_dir", "tbr_collection", "weather_city", "weather_lat", "weather_lon",
     "pirate_key", "mindwtr_cloud", "mindwtr_folder", "mindwtr_url", "mindwtr_user", "countdowns",
-    "holiday_state", "never_suggest", "calendar_rules" }
+    "holiday_state", "never_suggest", "calendar_rules", "hide_words" }
 local EXPORT_SKIP = { last_fetch = true, mindwtr_last = true, mindwtr_pass = true }
 
 function Dashboard.exportKeys()
@@ -3052,6 +3244,8 @@ function Dashboard:importInteractive()
 end
 
 function Dashboard:addToMainMenu(menu_items)
+    -- com o SimpleUI, as opções de abrir sozinho ficam desligadas (a tela é dele)
+    local function noSimpleUI() return not require("repouso_simpleui").present() end
     menu_items.repouso = {
         text = "Repouso (dashboard)",
         sorting_hint = "tools",
@@ -3108,8 +3302,30 @@ function Dashboard:addToMainMenu(menu_items)
             }),
             withText(self:toggle("screensaver_enabled"), "Usar como proteção de tela", {
                 help_text = "Mostra a tela de repouso quando o aparelho é suspenso. O relógio exibe a hora do momento em que o aparelho dormiu.",
-                separator = true,
             }),
+            {
+                text = "Fora da leitura",
+                help_text = "Use o Repouso como painel pessoal (agenda, tarefas, clima) quando não estiver lendo: ele abre sozinho e, se quiser, a proteção de tela do livro continua a do KOReader. Com o SimpleUI instalado, o Repouso não abre por cima dele: use a ação rápida \"Repouso\" na tela inicial ou na barra do SimpleUI.",
+                separator = true,
+                sub_item_table = {
+                    withText(self:toggle("open_on_close"), "Abrir ao fechar o livro", {
+                        enabled_func = noSimpleUI,
+                        help_text = "Fechou o livro: a tela de descanso abre no lugar da biblioteca. Abrir outro livro direto não conta.",
+                    }),
+                    withText(self:toggle("open_on_resume"), "Abrir ao acordar sem livro aberto", {
+                        enabled_func = noSimpleUI,
+                        help_text = "Acordou o Kindle na biblioteca: a tela de descanso abre na hora. Com um livro aberto, volta para o livro como sempre.",
+                    }),
+                    withText(self:toggle("open_on_start"), "Abrir ao iniciar o KOReader na biblioteca", {
+                        enabled_func = noSimpleUI,
+                        help_text = "Se o KOReader começar na biblioteca (sem reabrir o último livro), a tela de descanso abre logo.",
+                        separator = true,
+                    }),
+                    withText(self:toggle("screensaver_not_reading"), "Proteção de tela só fora da leitura", {
+                        help_text = "Com um livro aberto, o Kindle bloqueia com a proteção de tela do KOReader (a capa, por exemplo). Sem livro, com a tela do Repouso.",
+                    }),
+                },
+            },
             {
                 text = "Agenda e tarefas",
                 sub_item_table = {
@@ -3189,6 +3405,12 @@ function Dashboard:addToMainMenu(menu_items)
                                     self:radio("reminder_min", 60, "1 hora"),
                                 },
                             },
+                            withText(self:toggle("task_reminder"), "Lembrete também para tarefas com hora", {
+                                help_text = "Tarefas do Mindwtr com prazo e horário ganham a mesma faixa: \"Em 10 min · Tarefa: Ligar para o banco\". Eventos da agenda têm preferência.",
+                            }),
+                            withText(self:toggle("show_week_strip"), "Faixa da semana sob a data", {
+                                help_text = "Na tela de descanso acordada, os próximos 7 dias com um ponto nos dias que têm evento. Toque para abrir a agenda.",
+                            }),
                             withText(self:toggle("screensaver_today_only"), "Proteção de tela: só a agenda de hoje", {
                                 help_text = "Ao bloquear, mostra só os eventos de hoje, com letras maiores.",
                             }),
@@ -3289,6 +3511,15 @@ function Dashboard:addToMainMenu(menu_items)
                     {
                         text = "Feriados",
                         sub_item_table_func = function() return self:holidayMenu() end,
+                    },
+                    {
+                        text_func = function()
+                            local n = #self:hideWords()
+                            return n > 0 and string.format("Esconder eventos por palavra (%d)", n) or "Esconder eventos por palavra"
+                        end,
+                        keep_menu_open = true,
+                        help_text = "Eventos cujo título tem uma destas palavras somem da tela de descanso e da proteção de tela (ex.: aniversário, folga). A janela \"Ver agenda\" continua mostrando tudo.",
+                        callback = function(tm) self:editHideWords(tm) end,
                     },
                     {
                         text = "Contagem regressiva",
@@ -3694,6 +3925,9 @@ function Dashboard:addToMainMenu(menu_items)
                                     if self:pendingUpdate() then self:installUpdate() else self:checkUpdate(true) end
                                 end,
                             },
+                            withText(self:toggle("auto_restart"), "Reiniciar sozinho depois de atualizar", {
+                                help_text = "Se a atualização terminar com a tela de descanso aberta, o KOReader reinicia sozinho em 60 segundos (toque em Depois para cancelar). Com um livro aberto, só pergunta.",
+                            }),
                             withText(self:toggle("update_check"), "Avisar quando houver nova versão", {
                                 help_text = "Uma vez por dia, com o Wi-Fi já conectado, o plugin verifica se há versão nova no GitHub e mostra um aviso com o botão Atualizar.",
                             }),
@@ -3726,6 +3960,12 @@ function Dashboard:addToMainMenu(menu_items)
                                 UIManager:show(InfoMessage:new{ text = "Erro ao montar a tela:\n\n" .. tostring(err) })
                             end
                         end,
+                    },
+                    {
+                        text = "Testar a velocidade do bloqueio",
+                        keep_menu_open = true,
+                        help_text = "Monta a proteção de tela fora da tela e mostra quanto tempo cada etapa levou, sem bloquear o aparelho.",
+                        callback = function() self:lockTestInteractive() end,
                     },
                     {
                         text = "Exportar configurações",

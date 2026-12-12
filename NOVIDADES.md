@@ -1,5 +1,17 @@
 # Novidades do Repouso
 
+## 3.7.0
+- Painel pessoal fora da leitura (menu "Fora da leitura", tudo desligado de início): abrir a tela de descanso ao fechar o livro, ao acordar sem livro aberto ou ao iniciar o KOReader na biblioteca. Com o SimpleUI instalado essas opções ficam desligadas para não cobrir a tela dele; use a ação rápida "Repouso" do SimpleUI.
+- "Proteção de tela só fora da leitura": com um livro aberto, o Kindle mostra a proteção de tela normal do KOReader (ou a do SimpleUI).
+- Faixa da semana sob a data: os sete dias, com um ponto nos dias que têm evento.
+- Toque no relógio ou na data para ver o mês inteiro; toque num dia marcado para ver os eventos dele.
+- Lembrete "Em 10 min" também para tarefas do Mindwtr com hora.
+- Esconder eventos por palavra (Agenda e tarefas), por exemplo "aniversário" ou "plantão".
+- Depois de atualizar, o plugin oferece reiniciar o KOReader e reinicia sozinho em 1 minuto se a tela de descanso estiver aberta e ninguém mexer (dá para desligar).
+- "Testar a velocidade do bloqueio" (Atualização e ajuda) mostra o tempo de cada etapa sem bloquear o aparelho.
+- Com pouca memória livre, as capas guardadas são descartadas antes que o Kindle fique lento.
+- O aviso automático "bloqueio lento" some depois de 3 horas.
+
 ## 3.6.0
 - Contagem regressiva sem digitar datas: "Nova contagem…" abre as rodinhas da data e depois pede o nome (uma vez ou todo ano). Cada contagem aparece no menu; toque para apagar.
 - "Contar os dias" na janela de um evento da agenda cria a contagem com um toque.

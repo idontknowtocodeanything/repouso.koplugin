@@ -418,7 +418,7 @@ local function buildClock(ctx, width, scales, align, date_ratio)
             face = dface,
             width = width, fgcolor = COLOR_TEXT, alignment = align == "left" and "left" or "center",
         }
-        table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = date:getSize().h }, date })
+        table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = date:getSize().h }, hitbox(date, { month = true }) })
         if lock_style == "lock" then
             local lbl = TextWidget:new{ text = "bloqueado às " .. os.date("%H:%M", now),
                 face = face(FACE_REGULAR, fsize(0.026, 9)), fgcolor = COLOR_MUTED, max_width = width }
@@ -440,8 +440,9 @@ local function buildClock(ctx, width, scales, align, date_ratio)
             clock:free()
             size = math.floor(size * 0.9)
         end
-        table.insert(group, mark("clock", Container:new{ dimen = Geom:new{ w = width, h = clock:getSize().h }, clock },
-            clock.text, size .. ":" .. clock_face))
+        -- toque no relógio: o mês num calendário pequeno
+        table.insert(group, mark("clock", Container:new{ dimen = Geom:new{ w = width, h = clock:getSize().h },
+            hitbox(clock, { month = true }) }, clock.text, size .. ":" .. clock_face))
         local date = TextWidget:new{
             text = DashboardView.formatLongDate(now),
             face = face(FACE_REGULAR, fsize(date_ratio or 0.036, 10)),
@@ -449,6 +450,25 @@ local function buildClock(ctx, width, scales, align, date_ratio)
             max_width = width,
         }
         table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = date:getSize().h }, date })
+    end
+    -- a semana: sete dias com um ponto onde há evento (toque abre a agenda)
+    if ctx.week_strip and #ctx.week_strip == 7 then
+        local lf = face(FACE_REGULAR, fsize(0.020, 8))
+        local bf = face(FACE_BOLD, fsize(0.020, 8))
+        local col_w = math.floor(math.min(width / 7, fsize(0.020, 8) * 3.2))
+        local row = HorizontalGroup:new{ align = "top" }
+        for _, d in ipairs(ctx.week_strip) do
+            local lbl = TextWidget:new{ text = d.label, face = d.today and bf or lf,
+                fgcolor = d.today and COLOR_TEXT or COLOR_MUTED, bold = d.today or nil, max_width = col_w }
+            local dot = TextWidget:new{ text = d.has and "•" or " ", face = bf, fgcolor = COLOR_TEXT }
+            table.insert(row, VerticalGroup:new{ align = "center",
+                CenterContainer:new{ dimen = Geom:new{ w = col_w, h = lbl:getSize().h }, lbl },
+                CenterContainer:new{ dimen = Geom:new{ w = col_w, h = math.floor(dot:getSize().h * 0.7) }, dot },
+            })
+        end
+        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
+        table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = row:getSize().h },
+            mark("week", hitbox(row, { week = true }), DashboardView.weekStripText(ctx.week_strip)) })
     end
     -- contagem regressiva: "Viagem · faltam 12 dias"
     if ctx.countdown_text and ctx.countdown_text ~= "" then
@@ -565,6 +585,40 @@ local function eventRow(ev, ctx, width, row_face, time_w)
         table.insert(row, RightContainer:new{ dimen = Geom:new{ w = tag_w, h = h }, tag })
     end
     return row, h
+end
+
+--- Faixa da semana como texto (para saber se mudou de um minuto para o outro).
+function DashboardView.weekStripText(strip)
+    local parts = {}
+    for _, d in ipairs(strip or {}) do parts[#parts + 1] = d.label .. (d.today and "*" or "") .. (d.has and "." or "") end
+    return table.concat(parts, " ")
+end
+
+--- Os próximos 7 dias a partir de hoje: { label = "sáb", today, has }.
+local WD = { "dom", "seg", "ter", "qua", "qui", "sex", "sáb" }
+function DashboardView.weekStrip(events, now)
+    local d = os.date("*t", now)
+    d.hour, d.min, d.sec, d.isdst = 12, 0, 0, nil
+    local noon = os.time(d)
+    local has = {}
+    for _, ev in ipairs(events or {}) do
+        local s = ev.start
+        local f = math.max(ev.finish or s, s + 1) - 1
+        local t = s
+        local guard = 0
+        while t <= f and guard < 8 do
+            has[os.date("%Y-%m-%d", t)] = true
+            t = t + 86400
+            guard = guard + 1
+        end
+        has[os.date("%Y-%m-%d", f)] = true
+    end
+    local out = {}
+    for i = 0, 6 do
+        local t = noon + i * 86400
+        out[#out + 1] = { label = WD[tonumber(os.date("%w", t)) + 1], today = i == 0, has = has[os.date("%Y-%m-%d", t)] or false }
+    end
+    return out
 end
 
 --- Legenda dos símbolos: "● Pessoal  ◆ Trabalho" (só os que aparecem).

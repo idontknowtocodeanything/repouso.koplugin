@@ -13,6 +13,7 @@ Plugin para KOReader que transforma a tela de descanso e a proteção de tela nu
 - **Contagem regressiva** ("Viagem · faltam 12 dias") e **resumo da manhã** com o dia em letras grandes
 - **Janelas de toque**: clima, agenda, evento, tarefa, projetos e leitura da semana, também a partir da proteção de tela
 - **Temas** claro, escuro, automático pelo horário ou pelo pôr do sol
+- **Painel pessoal fora da leitura**: faixa da semana, mês inteiro num toque e abertura automática ao fechar o livro (desligada com o SimpleUI)
 - **Modo viagem** (sem clima nem downloads) e **modo foco de leitura**
 - **Atualização pelo próprio plugin**, com as novidades antes de instalar
 - **Exportar e importar** as configurações

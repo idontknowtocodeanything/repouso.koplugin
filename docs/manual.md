@@ -268,7 +268,7 @@ Se a tela de repouso não aparecer em alguma situação (por exemplo, com o livr
 
 **Bloqueio seguro.** Antes de mostrar a tela de repouso, o plugin a desenha fora da tela para pegar qualquer erro, e é essa mesma imagem que vai para a tela (não desenha duas vezes); se algo falhar, mostra uma versão simples ou, em último caso, a proteção padrão do KOReader. Cada etapa do bloqueio é anotada; se o aparelho reiniciar no meio, o próximo bloqueio liga sozinho o **Modo seguro da proteção de tela** (sem ícones e sem capas) e o diagnóstico mostra em que etapa parou. Desligue o modo seguro no menu quando quiser testar de novo. Os ícones do clima também podem ser desligados em **Clima › Ícones do clima**.
 
-**Proteção contra erros.** Os toques, os botões das janelas, as janelas de texto (cidade, coordenadas, URL), os itens do menu, as ações rápidas do SimpleUI, os gestos e o relógio da tela de descanso rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico. Ao abrir, o plugin anota a versão no `crash.log` ("Repouso: versão 3.6.0").
+**Proteção contra erros.** Os toques, os botões das janelas, as janelas de texto (cidade, coordenadas, URL), os itens do menu, as ações rápidas do SimpleUI, os gestos e o relógio da tela de descanso rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico. Ao abrir, o plugin anota a versão no `crash.log` ("Repouso: versão 3.7.0").
 
 **Estabilidade.** Downloads têm limite de 30 s no total (um servidor lento não prende a tela); os caches de calendário e clima são gravados por arquivo temporário (nunca ficam cortados se o aparelho dormir no meio); as capas nunca são liberadas enquanto podem estar na tela; tarefas em segundo plano e ações depois de desbloquear rodam protegidas; e as repetições dos calendários são calculadas depois de acordar, não na hora de bloquear.
 
@@ -317,6 +317,23 @@ O plugin se mantém por cima de outros plugins que também interceptam a proteç
 - **Calendário de cada evento: nome ou símbolo** (**Agenda e tarefas**): com símbolos (● ◆ ▲ …), cada evento ocupa menos espaço e a legenda aparece ao lado de AGENDA.
 - **Tempo do bloqueio no canto** (**Tela de descanso**): mostra quanto a última tela de bloqueio levou para aparecer. Acima de 2 segundos, "bloqueio lento" aparece mesmo desligado; toque para ver o diagnóstico.
 - **Exportar e importar configurações** (**Atualização e ajuda**): grava e lê `koreader/repouso/repouso-config.lua`. O arquivo pode ter os endereços secretos dos calendários e a chave do clima (não compartilhe); senhas não vão para ele. Importar aceita só as opções conhecidas, com o tipo certo, e não executa nada do arquivo.
+- **Faixa da semana** (**Agenda e tarefas**): os sete dias sob a data, com um ponto nos dias com evento. Toque nela, no relógio ou na data para ver o **mês inteiro**; toque num dia marcado para ver os eventos dele (‹ Anterior / Próximo › até 12 meses).
+- **Lembrete de tarefas** (**Agenda e tarefas**): tarefas do Mindwtr com hora também ganham o aviso "Em 10 min · Tarefa: …".
+- **Esconder eventos por palavra** (**Agenda e tarefas**): uma palavra por linha; eventos com ela no título somem da tela e das janelas (maiúsculas e acentos não importam).
+- **Reiniciar sozinho depois de atualizar** (**Atualização e ajuda › Atualização**): depois de instalar, pergunta se reinicia agora; se a tela de descanso estiver aberta e ninguém mexer, reinicia em 1 minuto. "Depois" cancela.
+- **Testar a velocidade do bloqueio** (**Atualização e ajuda**): monta a proteção de tela fora da tela e mostra o tempo de cada etapa.
+- **Pouca memória**: com menos de 25 MB livres, as capas guardadas são descartadas (aparece no diagnóstico).
+
+## Fora da leitura (painel pessoal)
+
+Menu **Repouso › Fora da leitura**. Tudo vem desligado:
+
+- **Abrir ao fechar o livro**: alguns segundos depois de fechar um livro, abre a tela de descanso (se você não abriu outro).
+- **Abrir ao acordar sem livro aberto**: ao ligar o Kindle na biblioteca, mostra a tela de descanso; com um livro aberto, volta para o livro.
+- **Abrir ao iniciar o KOReader na biblioteca**: uma vez por sessão.
+- **Proteção de tela só fora da leitura**: com um livro aberto, a proteção de tela normal do KOReader (ou a do SimpleUI) aparece no lugar do Repouso.
+
+**Com o SimpleUI instalado**, as três opções de abrir ficam desligadas e cinzas, para não cobrir a home do SimpleUI. Use a ação rápida **Repouso** do SimpleUI (ou um gesto) para abrir o painel quando quiser.
 
 ## Compatibilidade com o SimpleUI
 

@@ -160,7 +160,7 @@ Main.diag.timing_ms = 640
 T.eq(plug:lockText(), nil, "desligado e rápido: nada")
 plug:setSetting("show_lock_time", true)
 T.eq(plug:lockText(), "bloqueio 0,6 s", "ligado: mostra")
-Main.diag.timing_ms = 2400
+Main.diag.timing_ms = 2400; Main.diag.timing_at = os.time()
 plug:setSetting("show_lock_time", nil)
 local lt, slow = plug:lockText()
 T.ok(lt == "bloqueio lento: 2,4 s" and slow, "lento: aparece mesmo desligado")
