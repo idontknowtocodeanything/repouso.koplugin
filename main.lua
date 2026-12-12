@@ -1830,6 +1830,7 @@ function Dashboard:addToMainMenu(menu_items)
                     {
                         text = "Ver tarefas",
                         enabled_func = function() return self:mindwtrConfigured() end,
+                        help_text = "Toque numa tarefa para ver a descrição, a lista de itens, contextos, etiquetas e prioridade.",
                         callback = function(tm)
                             if tm then tm:closeMenu() end
                             require("repouso_panels").showTasks(self)

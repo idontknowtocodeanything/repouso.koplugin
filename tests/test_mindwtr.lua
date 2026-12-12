@@ -280,3 +280,82 @@ Mindwtr.cloudServers = orig_cs
 plug:setSetting("mindwtr_cloud", nil)
 plug:setSetting("mindwtr_folder", nil)
 T.ok(not plug:mindwtrConfigured(), "desligado de novo")
+
+T.suite("detalhes da tarefa")
+local rich = Mindwtr.reduce({ tasks = {
+    { id = "a", title = "Sem nada", status = "next" },
+    { id = "b", title = "Completa", status = "next", isFocusedToday = true, dueDate = "2026-12-12",
+      description = "Primeira linha\r\ncom \\ barra\tTAB\n\nSegundo parágrafo ação",
+      checklist = { { title = "passo 1", isCompleted = true }, { title = "passo\n2" }, { isCompleted = true }, "x" },
+      contexts = { "@casa", "@telefone" }, tags = { "#urgente" }, location = "Centro",
+      priority = "high", energyLevel = "low", timeEstimate = "custom:90", assignedTo = "Rui",
+      recurrence = { rule = "weekly" } },
+    { id = "c", title = "Longa", status = "next", description = string.rep("ação ", 2000) },
+} })
+T.ok(rich[1].details == nil, "tarefa simples não tem detalhes")
+local det = rich[2].details
+T.eq(#det.checklist, 2, "lista sem itens inválidos")
+T.eq(det.contexts, "@casa @telefone", "contextos")
+T.eq(det.recurrence, "weekly", "repetição")
+T.ok(#rich[3].details.description <= 4000 + 3, "descrição longa é cortada")
+T.ok(rich[3].details.description:match("…$") and not rich[3].details.description:find("[\195][^\128-\191]"), "corte não parte acentos")
+local dtext = Mindwtr.serializeDetails(rich, 1797000000)
+local nlines = 0
+for _ in dtext:gmatch("\n") do nlines = nlines + 1 end
+T.ok(not dtext:find("\r", 1, true), "sem CR no arquivo")
+local back_d = Mindwtr.parseDetails(dtext, 2, 1797000000)
+T.eq(back_d.description, "Primeira linha\ncom \\ barra\tTAB\n\nSegundo parágrafo ação", "descrição volta igual (quebras, TAB, barra)")
+T.eq(back_d.checklist[1].done, true, "item feito")
+T.eq(back_d.checklist[2].title, "passo 2", "item da lista")
+T.eq(back_d.estimate, "custom:90", "tempo estimado")
+T.ok(Mindwtr.parseDetails(dtext, 1, 1797000000) == nil, "tarefa sem detalhes")
+T.ok(Mindwtr.parseDetails(dtext, 2, 1797000001) == nil, "detalhes de outro download são ignorados")
+T.ok(Mindwtr.parseDetails("lixo", 2) == nil, "arquivo estranho não derruba")
+T.ok(Mindwtr.parseDetails(dtext, 22, 1797000000) == nil, "nº 22 não confunde com 2")
+
+-- o download grava os detalhes com a mesma marca da lista
+HttpClient.decodeJSON = function() return { tasks = { { id = "b", title = "Com descrição", status = "next", description = "Texto" } } } end
+local okd = Mindwtr.fetch(dir, "https://dav.exemplo/m", "", "", fakeHttp({ ["https://dav.exemplo/m/data.json"] = { "X" } }))
+HttpClient.decodeJSON = orig_decode
+local dl, dfetched = Mindwtr.load(dir)
+T.ok(okd and dl and #dl == 1, "download com detalhes")
+T.eq((Mindwtr.loadDetails(dir, 1, dfetched) or {}).description, "Texto", "detalhes lidos do mesmo download")
+
+local now_d = loc(2026, 12, 12, 9)
+local sel_d = Mindwtr.select(Mindwtr.deserialize(Mindwtr.serialize(rich, 1797000000)), now_d)
+local it_b = sel_d.focus[1]
+T.eq(it_b.title, "Completa", "tarefa em foco")
+S.textboxes = {}
+local ditems = Panels.taskDetailItems(w, c, it_b, back_d, now_d)
+local alltext = {}
+for _, tb in ipairs(S.textboxes) do table.insert(alltext, tb.text) end
+alltext = table.concat(alltext, "\n")
+for _, want in ipairs({ "Em foco", "Próxima ação", "Prazo: 12-12-2026", "@casa", "#urgente", "Prioridade: alta",
+    "Energia: pouca", "Tempo estimado: 1h30", "Responsável: Rui", "Repete: toda semana", "✓ passo 1", "○ passo 2",
+    "Segundo parágrafo" }) do
+    T.ok(alltext:find(want, 1, true), "detalhe: " .. want)
+end
+local dark_ok = true
+for _, tb in ipairs(S.textboxes) do if tb.bgcolor ~= c.bg then dark_ok = false end end
+T.ok(dark_ok, "detalhes no fundo do tema escuro")
+local long_items = Panels.taskDetailItems(w, c, sel_d.next[#sel_d.next], Mindwtr.parseDetails(dtext, 3, 1797000000), now_d)
+local pgs = Popup.paginate(long_items, Popup.fixedBodyHeight(), w, true)
+T.ok(#pgs > 1, "descrição longa vira várias páginas")
+for _, pg in ipairs(pgs) do T.ok(pg:getSize().h <= Popup.fixedBodyHeight(), "página de detalhes cabe") end
+T.eq(#Panels.taskDetailItems(w, c, sel_d.next[1], nil, now_d) > 0, true, "sem arquivo de detalhes: janela ainda abre")
+
+-- toque numa tarefa abre os detalhes
+local tapped
+local titems = Panels.taskItems(w, c, sel_d, now_d, nil, function(it) tapped = it end)
+local target
+for _, x in ipairs(titems) do if x.tap_callback then target = x break end end
+T.ok(target ~= nil, "tarefas são tocáveis")
+local pop = Popup:new{ title = "Tarefas", colors = c, pages = { require("ui/widget/verticalgroup"):new{ target } } }
+pop.frame = pop.frame or {}
+pop.frame.dimen = { x = 0, y = 0, w = 600, h = 800 }
+target.dimen = { x = 20, y = 100, w = 500, h = 40 }
+pop:onTapOutside(nil, { pos = { x = 50, y = 110 } })
+T.ok(tapped and tapped.title == "Completa", "toque chama a tarefa certa")
+tapped = nil
+pop:onTapOutside(nil, { pos = { x = 50, y = 400 } })
+T.ok(tapped == nil, "toque fora da tarefa não abre nada")

@@ -260,6 +260,15 @@ function Popup:onTapOutside(_, ges)
         self:close()
         return true
     end
+    -- itens tocáveis da página (ex.: uma tarefa): têm tap_callback e dimen (da pintura)
+    local page = self.pages and self.pages[self.page]
+    for _, w in ipairs(page or {}) do
+        local d = type(w) == "table" and w.tap_callback and w.dimen
+        if d and d.x and pos.x >= d.x and pos.x < d.x + d.w and pos.y >= d.y and pos.y < d.y + d.h then
+            w.tap_callback()
+            return true
+        end
+    end
     return true
 end
 

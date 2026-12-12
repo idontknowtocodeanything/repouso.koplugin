@@ -68,6 +68,60 @@ local function clean(s)
     return (tostring(s or ""):gsub("[\t\r\n]+", " "):gsub("^%s+", ""):gsub("%s+$", ""))
 end
 
+local DESC_MAX, CHECK_MAX = 4000, 60
+
+--- Corta um texto UTF-8 sem partir um caractere no meio.
+local function cutUtf8(s, max)
+    if #s <= max then return s end
+    s = s:sub(1, max)
+    -- tira um caractere multibyte incompleto no fim
+    local i = #s
+    while i > 0 and s:byte(i) >= 0x80 and s:byte(i) < 0xC0 do i = i - 1 end
+    if i > 0 and s:byte(i) >= 0xC0 then
+        local need = s:byte(i) >= 0xF0 and 4 or (s:byte(i) >= 0xE0 and 3 or 2)
+        if #s - i + 1 < need then s = s:sub(1, i - 1) end
+    end
+    return s .. "…"
+end
+
+local function strList(v)
+    local out = {}
+    if type(v) == "table" then
+        for _, x in ipairs(v) do if type(x) == "string" and clean(x) ~= "" then table.insert(out, clean(x)) end end
+    end
+    return out
+end
+
+--- Detalhes de uma tarefa (para a janela de detalhes; não vão para a proteção de tela).
+function Mindwtr.taskDetails(t)
+    local d = {}
+    if type(t.description) == "string" then
+        local desc = t.description:gsub("\r\n?", "\n"):gsub("^%s+", ""):gsub("%s+$", "")
+        if desc ~= "" then d.description = cutUtf8(desc, DESC_MAX) end
+    end
+    if type(t.checklist) == "table" then
+        local list = {}
+        for _, c in ipairs(t.checklist) do
+            if #list >= CHECK_MAX then break end
+            if type(c) == "table" and type(c.title) == "string" and clean(c.title) ~= "" then
+                table.insert(list, { done = c.isCompleted == true, title = clean(c.title) })
+            end
+        end
+        if #list > 0 then d.checklist = list end
+    end
+    local ctx, tags = strList(t.contexts), strList(t.tags)
+    if #ctx > 0 then d.contexts = table.concat(ctx, " ") end
+    if #tags > 0 then d.tags = table.concat(tags, " ") end
+    for key, field in pairs({ location = "location", priority = "priority", energy = "energyLevel",
+        estimate = "timeEstimate", assigned = "assignedTo" }) do
+        if type(t[field]) == "string" and clean(t[field]) ~= "" then d[key] = clean(t[field]) end
+    end
+    local rec = t.recurrence
+    if type(rec) == "table" then rec = rec.rule end
+    if type(rec) == "string" and rec ~= "" then d.recurrence = rec end
+    return next(d) and d or nil
+end
+
 --- Reduz o AppData do Mindwtr às tarefas ativas. Devolve lista ou nil, erro.
 function Mindwtr.reduce(data)
     if type(data) ~= "table" or type(data.tasks) ~= "table" then
@@ -83,6 +137,7 @@ function Mindwtr.reduce(data)
             and not t.deletedAt and not t.purgedAt and not t.completedAt
             and not t.cancelledAt and not t.archivedAt then
             table.insert(out, {
+                details = Mindwtr.taskDetails(t),
                 title = clean(t.title),
                 status = t.status,
                 focused = t.isFocusedToday == true,
@@ -124,6 +179,70 @@ function Mindwtr.deserialize(text)
         end
     end
     return tasks, tonumber(fetched)
+end
+
+-- Detalhes: arquivo à parte (.cache/mindwtr-detalhes.txt), lido só ao tocar
+-- numa tarefa. Linhas "<nº da tarefa>\t<campo>\t<valor>", valor escapado.
+local DETAILS_HEADER = "mindwtrd1"
+
+function Mindwtr.detailsPath(dir) return dir .. "/.cache/mindwtr-detalhes.txt" end
+
+local function esc(v)
+    return (tostring(v):gsub("\\", "\\\\"):gsub("\n", "\\n"):gsub("\t", "\\t"):gsub("\r", ""))
+end
+local UNESC = { n = "\n", t = "\t", ["\\"] = "\\" }
+local function unesc(v)
+    return (v:gsub("\\(.)", function(ch) return UNESC[ch] or ch end))
+end
+
+function Mindwtr.serializeDetails(tasks, fetched_at)
+    local lines = { DETAILS_HEADER .. "\t" .. tostring(math.floor(fetched_at or os.time())) }
+    for i, t in ipairs(tasks) do
+        local d = t.details
+        if d then
+            for _, key in ipairs({ "description", "contexts", "tags", "location", "priority", "energy",
+                "estimate", "assigned", "recurrence" }) do
+                if d[key] then table.insert(lines, i .. "\t" .. key .. "\t" .. esc(d[key])) end
+            end
+            for _, c in ipairs(d.checklist or {}) do
+                table.insert(lines, i .. "\tcheck\t" .. (c.done and "1" or "0") .. esc(c.title))
+            end
+        end
+    end
+    return table.concat(lines, "\n") .. "\n"
+end
+
+--- Detalhes da tarefa nº `index` (ordem do cache), ou nil.
+--- `fetched` (opcional) garante que o arquivo é do mesmo download da lista.
+function Mindwtr.parseDetails(text, index, fetched)
+    if type(text) ~= "string" then return nil end
+    local head, stamp = text:match("^([^\t\n]*)\t(%d+)\n")
+    if head ~= DETAILS_HEADER then return nil end
+    if fetched and tonumber(stamp) ~= tonumber(fetched) then return nil end
+    local want = tostring(index) .. "\t"
+    local d
+    for line in text:gmatch("[^\n]+") do
+        if line:sub(1, #want) == want then
+            local key, val = line:match("^%d+\t([%w]+)\t(.*)$")
+            if key then
+                d = d or {}
+                if key == "check" then
+                    d.checklist = d.checklist or {}
+                    table.insert(d.checklist, { done = val:sub(1, 1) == "1", title = unesc(val:sub(2)) })
+                else
+                    d[key] = unesc(val)
+                end
+            end
+        end
+    end
+    return d
+end
+
+function Mindwtr.loadDetails(dir, index, fetched)
+    local f = io.open(Mindwtr.detailsPath(dir), "rb")
+    if not f then return nil end
+    local text = f:read("*a"); f:close()
+    return Mindwtr.parseDetails(text, index, fetched)
 end
 
 local memo = { path = nil, mtime = nil, tasks = nil, fetched = nil }
@@ -174,7 +293,10 @@ function Mindwtr.fetch(dir, raw_url, user, pass, http)
         if not okl then okl, lfs = pcall(require, "lfs") end
         if okl and lfs.attributes(cache_dir, "mode") ~= "directory" then lfs.mkdir(cache_dir) end
     end)
-    if not Safe.writeFile(Mindwtr.cachePath(dir), Mindwtr.serialize(tasks, os.time())) then
+    local stamp = os.time()
+    -- detalhes primeiro: a lista só muda depois que os detalhes do mesmo download estão gravados
+    Safe.writeFile(Mindwtr.detailsPath(dir), Mindwtr.serializeDetails(tasks, stamp))
+    if not Safe.writeFile(Mindwtr.cachePath(dir), Mindwtr.serialize(tasks, stamp)) then
         return nil, "não foi possível gravar o cache das tarefas"
     end
     Mindwtr.invalidate()
@@ -199,7 +321,8 @@ function Mindwtr.select(tasks, now)
         if not (start and start > eod) then
             local due, due_time = Mindwtr.parseDate(t.due)
             local item = { title = t.title, project = t.project, status = t.status, due = due,
-                due_has_time = due_time, overdue = due and due < sod or false, order = i }
+                due_has_time = due_time, overdue = due and due < sod or false, order = i,
+                focused = t.focused, start = t.start }
             if t.focused then table.insert(res.focus, item)
             elseif due and due <= eod then table.insert(res.today, item)
             elseif t.status == "next" then table.insert(res.next, item) end

@@ -7,6 +7,7 @@ Cada função recebe a instância do plugin (main.lua) e mostra a janela.
 
 local Device = require("device")
 local Font = require("ui/font")
+local FrameContainer = require("ui/widget/container/framecontainer")
 local Geom = require("ui/geometry")
 local GestureRange = require("ui/gesturerange")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
@@ -294,7 +295,7 @@ end
 -- Tarefas do Mindwtr (só leitura)
 ---------------------------------------------------------------------------
 --- Itens da janela de tarefas. `sel` vem de Mindwtr.select (ou nil: sem dados).
-function Panels.taskItems(w, c, sel, now, hint)
+function Panels.taskItems(w, c, sel, now, hint, on_tap)
     local Mindwtr = require("repouso_mindwtr")
     now = now or os.time()
     local items = {}
@@ -319,10 +320,14 @@ function Panels.taskItems(w, c, sel, now, hint)
                 it.overdue and c.text or c.muted, title_w))
         end
         local rh = right:getSize().h + Size.span.vertical_default * 2
-        table.insert(items, HorizontalGroup:new{ align = "top",
+        local line = HorizontalGroup:new{ align = "top",
             LeftContainer:new{ dimen = Geom:new{ w = mark_w, h = math.floor(title_face.size * 1.35) }, text(mark, mark_face, c.text) },
             VerticalGroup:new{ align = "left", right, VerticalSpan:new{ width = rh - right:getSize().h } },
-        })
+        }
+        -- FrameContainer guarda a posição ao pintar (dimen): é a área do toque
+        local box = FrameContainer:new{ bordersize = 0, margin = 0, padding = 0, background = c.bg, line }
+        if on_tap then box.tap_callback = function() on_tap(it) end end
+        table.insert(items, box)
     end
     local function section(label, list, mark)
         if #list == 0 then return end
@@ -340,6 +345,106 @@ function Panels.taskItems(w, c, sel, now, hint)
     return items
 end
 
+local STATUS_PT = { inbox = "Caixa de entrada", next = "Próxima ação", waiting = "Aguardando", someday = "Algum dia" }
+local PRIORITY_PT = { low = "baixa", medium = "média", high = "alta", urgent = "urgente" }
+local ENERGY_PT = { low = "pouca", medium = "média", high = "muita" }
+local RECURRENCE_PT = { daily = "todo dia", weekly = "toda semana", monthly = "todo mês", yearly = "todo ano" }
+
+local function estimatePt(v)
+    local m = v and v:match("^custom:(%d+)$")
+    if m then
+        m = tonumber(m)
+        return m >= 60 and string.format("%dh%02d", math.floor(m / 60), m % 60) or (m .. " min")
+    end
+    return v and (v:gsub("hr", " h"):gsub("min", " min"))
+end
+
+--- Itens da janela de detalhes de uma tarefa (`it` de Mindwtr.select, `d` de loadDetails).
+function Panels.taskDetailItems(w, c, it, d, now)
+    local Mindwtr = require("repouso_mindwtr")
+    d = d or {}
+    local items = {}
+    local face, meta_face = regular(0.028), regular(0.025)
+    table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, text = it.title, face = bold(0.032), width = w, fgcolor = c.text })
+    table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default })
+    local meta = {}
+    local function add(label, value) if value and value ~= "" then table.insert(meta, label .. ": " .. value) end end
+    if it.focused then table.insert(meta, "★ Em foco hoje") end
+    add("Situação", STATUS_PT[it.status] or it.status)
+    if it.due then
+        local due = os.date(it.due_has_time and "%d-%m-%Y %H:%M" or "%d-%m-%Y", it.due)
+        add("Prazo", due .. (it.overdue and " (atrasada)" or ""))
+    end
+    local start, start_time = Mindwtr.parseDate(it.start)
+    if start then add("Início", os.date(start_time and "%d-%m-%Y %H:%M" or "%d-%m-%Y", start)) end
+    add("Projeto", it.project)
+    add("Contextos", d.contexts)
+    add("Etiquetas", d.tags)
+    add("Local", d.location)
+    add("Prioridade", d.priority and (PRIORITY_PT[d.priority] or d.priority))
+    add("Energia", d.energy and (ENERGY_PT[d.energy] or d.energy))
+    add("Tempo estimado", estimatePt(d.estimate))
+    add("Responsável", d.assigned)
+    add("Repete", d.recurrence and (RECURRENCE_PT[d.recurrence] or d.recurrence))
+    for _, m in ipairs(meta) do
+        table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, text = m, face = meta_face, width = w, fgcolor = c.muted })
+    end
+    if d.checklist then
+        table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
+        local done = 0
+        for _, ch in ipairs(d.checklist) do if ch.done then done = done + 1 end end
+        table.insert(items, { widget = sectionLabel(string.format("LISTA %d/%d", done, #d.checklist), w, c), keep_with_next = true })
+        for _, ch in ipairs(d.checklist) do
+            table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = face, width = w,
+                fgcolor = ch.done and c.muted or c.text, text = (ch.done and "✓ " or "○ ") .. ch.title })
+        end
+    end
+    if d.description then
+        table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
+        table.insert(items, { widget = sectionLabel("DESCRIÇÃO", w, c), keep_with_next = true })
+        -- um bloco por parágrafo (e parágrafos longos em pedaços) para a paginação
+        for raw in (d.description .. "\n"):gmatch("(.-)\n") do
+            local para = raw
+            if para:match("%S") then
+                while #para > 700 do
+                    local cut = para:find("%s", 600) or #para
+                    table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, text = para:sub(1, cut), face = face, width = w, fgcolor = c.text })
+                    para = para:sub(cut + 1)
+                end
+                if para:match("%S") then
+                    table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, text = para, face = face, width = w, fgcolor = c.text })
+                end
+            end
+        end
+    end
+    if not d.checklist and not d.description then
+        table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
+        table.insert(items, text("Sem descrição nem lista.", meta_face, c.muted, w))
+    end
+    return items
+end
+
+function Panels.showTaskDetails(plugin, it, fetched)
+    local Mindwtr = require("repouso_mindwtr")
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local now = os.time()
+    local d = Mindwtr.loadDetails(plugin:icsDir(), it.order, fetched)
+    local popup = Popup:new{
+        title = "Tarefa",
+        subtitle = "Mindwtr",
+        colors = c,
+        fixed = true,
+        pages = Popup.paginate(Panels.taskDetailItems(w, c, it, d, now), Popup.fixedBodyHeight(), w, true),
+        buttons = {
+            { text = "‹ Tarefas", close = true, callback = function() Panels.showTasks(plugin) end },
+            { text = "Fechar", close = true, callback = function() end },
+        },
+    }
+    UIManager:show(popup)
+    return popup
+end
+
 function Panels.showTasks(plugin)
     local Mindwtr = require("repouso_mindwtr")
     local c = colors(plugin)
@@ -354,13 +459,17 @@ function Panels.showTasks(plugin)
         hint = "Erro na última atualização: " .. plugin.diag.mindwtr_error
     end
     local sub = "Mindwtr"
+    local popup
     if fetched then sub = sub .. " · atualizado " .. os.date("%d-%m-%Y %H:%M", fetched) end
-    local popup = Popup:new{
+    popup = Popup:new{
         title = "Tarefas",
         subtitle = sub,
         colors = c,
         fixed = true,
-        pages = Popup.paginate(Panels.taskItems(w, c, sel, now, hint), Popup.fixedBodyHeight(), w, true),
+        pages = Popup.paginate(Panels.taskItems(w, c, sel, now, hint, function(it)
+            UIManager:close(popup)
+            Panels.showTaskDetails(plugin, it, fetched)
+        end), Popup.fixedBodyHeight(), w, true),
         buttons = {
             { text = "Agenda", close = true, callback = function() Panels.showAgenda(plugin) end },
             { text = "Atualizar", close = true, callback = function()
