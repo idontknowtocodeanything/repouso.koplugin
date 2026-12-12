@@ -249,7 +249,7 @@ function Panels.agendaItems(plugin, w, c, events, now)
         elseif e.start <= now and e.finish > now then tt = "Agora"
         else tt = os.date("%H:%M", e.start) end
         local meta = {}
-        if not e.all_day and e.finish > e.start then table.insert(meta, "até " .. os.date("%H:%M", e.finish)) end
+        if not e.all_day and (e.finish or e.start) > e.start then table.insert(meta, "até " .. os.date("%H:%M", e.finish)) end
         if e.location and e.location ~= "" then table.insert(meta, e.location) end
         if tags and e.calendar then table.insert(meta, e.calendar) end
         local right = VerticalGroup:new{ align = "left",

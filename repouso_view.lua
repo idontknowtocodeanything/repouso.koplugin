@@ -335,21 +335,14 @@ local function buildClock(ctx, width, scales, align, date_ratio)
         table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
         table.insert(group, hitbox(line, { week = true }))
     end
-    -- tarefas do Mindwtr: botão com borda, em negrito; o toque abre as tarefas
+    -- tarefas do Mindwtr: texto do mesmo tamanho, sem negrito nem borda; o toque abre as tarefas
     if has_tasks then
-        local bf = face(FACE_BOLD, fsize(0.028, 9))
-        local pad_h = Size.padding.default * 2
-        local label = TextWidget:new{ text = ctx.tasks_line .. "  ›", face = bf, fgcolor = COLOR_TEXT,
-            max_width = width - 2 * pad_h - 2 * Size.border.button }
-        local button = FrameContainer:new{
-            bordersize = Size.border.button, color = COLOR_TEXT, radius = Size.radius.button,
-            background = COLOR_BG, margin = 0,
-            padding = Size.padding.small, padding_left = pad_h, padding_right = pad_h,
-            label,
-        }
-        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
-        table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = button:getSize().h },
-            hitbox(button, { tasks = true }) })
+        local bf = face(FACE_REGULAR, fsize(0.028, 9))
+        local label = TextWidget:new{ text = ctx.tasks_line .. "  ›", face = bf, fgcolor = COLOR_TEXT, max_width = width }
+        -- área de toque um pouco mais alta que o texto
+        local h = label:getSize().h + 2 * Size.padding.small
+        table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = h },
+            hitbox(Container:new{ dimen = Geom:new{ w = math.min(width, label:getSize().w + Size.padding.default), h = h }, label }, { tasks = true }) })
     end
     return group
 end
@@ -362,7 +355,7 @@ local function eventRow(ev, ctx, width, row_face, time_w)
     local time_text
     if ev.all_day then
         time_text = "Dia todo"
-    elseif ev.start <= now and ev.finish > now then
+    elseif ev.start <= now and (ev.finish or ev.start) > now then
         time_text = "Agora"
     else
         time_text = os.date("%H:%M", ev.start)
@@ -754,12 +747,17 @@ local function forecastColumn(day, label, col_w)
     local Weather = require("repouso_weather")
     local small = face(FACE_REGULAR, fsize(0.022, 8))
     local bold = face(FACE_BOLD, fsize(0.022, 8))
-    local group = VerticalGroup:new{
-        align = "center",
-        centeredLine(label, bold, COLOR_MUTED, col_w),
-        centeredLine(Weather.describe(day.code, true), small, COLOR_MUTED, col_w),
-        centeredLine(deg(day.tmax) .. " / " .. deg(day.tmin), bold, COLOR_TEXT, col_w),
-    }
+    local group = VerticalGroup:new{ align = "center", centeredLine(label, bold, COLOR_MUTED, col_w) }
+    -- ícone pequeno no lugar do nome da condição (que cortava em colunas estreitas);
+    -- sem ícones, volta o texto curto
+    local isz = math.floor(bold.size * 1.8)
+    local icon = DashboardView.icon(Weather.icon(day.code), isz)
+    if icon then
+        table.insert(group, CenterContainer:new{ dimen = Geom:new{ w = col_w, h = isz + Size.span.vertical_default }, icon })
+    else
+        table.insert(group, centeredLine(Weather.describe(day.code, true), small, COLOR_MUTED, col_w))
+    end
+    table.insert(group, centeredLine(deg(day.tmax) .. " / " .. deg(day.tmin), bold, COLOR_TEXT, col_w))
     if day.pop then
         table.insert(group, centeredLine(string.format("chuva %d%%", day.pop), small, COLOR_SUBTLE, col_w))
     end
@@ -772,12 +770,11 @@ local function buildWeatherPanel(ctx, width)
     local w = ctx.weather
 
     -- linha de cabeçalho: CLIMA · cidade · hora da última atualização
-    local head = { "CLIMA" }
     local head_face = face(FACE_BOLD, fsize(0.022, 8))
     local sub = {}
     if ctx.weather_city and ctx.weather_city ~= "" then table.insert(sub, ctx.weather_city) end
     if w then table.insert(sub, weatherUpdatedLabel(w.fetched_at, ctx.now)) end
-    local label = TextWidget:new{ text = head[1], face = head_face, fgcolor = COLOR_MUTED }
+    local label = TextWidget:new{ text = "CLIMA", face = head_face, fgcolor = COLOR_MUTED }
     local hrow = HorizontalGroup:new{ align = "center", label }
     if #sub > 0 then
         table.insert(hrow, TextWidget:new{
@@ -809,55 +806,63 @@ local function buildWeatherPanel(ctx, width)
         end
     end
 
-    -- ícone + temperatura atual + condição
+    -- 1ª linha: ícone + temperatura atual à esquerda; máxima e mínima de hoje à direita
     local temp = TextWidget:new{ text = deg(cur.temp), face = face(FACE_BOLD, fsize(0.08, 20)), fgcolor = COLOR_TEXT }
     local gap = Size.span.horizontal_default * 2
     local icon_size = math.floor(temp:getSize().h * 0.72)
     local icon = DashboardView.icon(Weather.icon(cur.code), icon_size)
-    local icon_w = icon and (icon_size + gap) or 0
-    local desc_w = math.max(20, width - temp:getSize().w - gap - icon_w)
+    local left = HorizontalGroup:new{ align = "center" }
+    if icon then
+        table.insert(left, icon)
+        table.insert(left, HorizontalSpan:new{ width = gap })
+    end
+    table.insert(left, temp)
+    local minmax_inline = false
+    local row_h = left:getSize().h
+    local top_row = left
+    if today_fc and today_fc.tmax then
+        local mm_face = face(FACE_REGULAR, fsize(0.023, 8))
+        local mm_bold = face(FACE_BOLD, fsize(0.023, 8))
+        local function mmLine(lbl, v)
+            return HorizontalGroup:new{ align = "center",
+                TextWidget:new{ text = lbl .. " ", face = mm_face, fgcolor = COLOR_MUTED },
+                TextWidget:new{ text = deg(v), face = mm_bold, fgcolor = COLOR_TEXT } }
+        end
+        local mm = VerticalGroup:new{ align = "right", mmLine("máx", today_fc.tmax), mmLine("mín", today_fc.tmin) }
+        if left:getSize().w + gap + mm:getSize().w <= width then
+            minmax_inline = true
+            row_h = math.max(row_h, mm:getSize().h)
+            top_row = OverlapGroup:new{
+                dimen = Geom:new{ w = width, h = row_h },
+                LeftContainer:new{ dimen = Geom:new{ w = width, h = row_h }, left },
+                RightContainer:new{ dimen = Geom:new{ w = width, h = row_h }, mm },
+            }
+        end
+    end
+    table.insert(group, top_row)
+
+    -- 2ª: a condição, em negrito, na largura toda (até 2 linhas)
     local desc_face = face(FACE_BOLD, fsize(0.025, 8))
     local desc_text = Weather.describe(cur.code)
-    -- se a palavra mais longa não couber ao lado do número, a condição
-    -- desce para a linha de baixo (em vez de cortar "Parcialmente")
-    local longest = 0
-    for word in desc_text:gmatch("%S+") do
-        local probe_w = TextWidget:new{ text = word, face = desc_face }
-        longest = math.max(longest, probe_w:getSize().w)
-        probe_w:free()
-    end
-    local desc_below = longest > desc_w
-    if desc_below then desc_w = width end
-    local desc = TextBoxWidget:new{
-        text = desc_text, face = desc_face, width = desc_w,
-        fgcolor = COLOR_TEXT, alignment = "left",
-        height = (not desc_below) and math.floor((1 + 0.3) * desc_face.size + 0.5) * 2 or nil,
-        height_overflow_show_ellipsis = true,
-    }
-    local trow = HorizontalGroup:new{ align = "center" }
-    if icon then
-        table.insert(trow, icon)
-        table.insert(trow, HorizontalSpan:new{ width = gap })
-    end
-    table.insert(trow, temp)
-    if desc_below then
-        table.insert(group, trow)
-        table.insert(group, desc)
-    else
-        table.insert(trow, HorizontalSpan:new{ width = gap })
-        table.insert(trow, desc)
-        table.insert(group, trow)
+    if desc_text ~= "" then
+        table.insert(group, TextBoxWidget:new{
+            text = desc_text, face = desc_face, width = width, fgcolor = COLOR_TEXT, alignment = "left",
+        })
     end
 
-    -- detalhes de hoje, em duas linhas curtas
-    local line1, line2 = {}, {}
-    if today_fc and today_fc.tmax then
-        table.insert(line1, deg(today_fc.tmax) .. " / " .. deg(today_fc.tmin))
+    -- detalhes em linhas curtas: chuva e umidade; sensação e vento
+    local lines = {}
+    if not minmax_inline and today_fc and today_fc.tmax then
+        table.insert(lines, { deg(today_fc.tmax) .. " / " .. deg(today_fc.tmin) })
     end
-    if today_fc and today_fc.pop then table.insert(line1, string.format("chuva %d%%", today_fc.pop)) end
-    if cur.feels then table.insert(line2, "sensação " .. deg(cur.feels)) end
-    if cur.humidity then table.insert(line2, string.format("umidade %d%%", math.floor(cur.humidity + 0.5))) end
-    for _, l in ipairs{ line1, line2 } do
+    local l1, l2 = {}, {}
+    if today_fc and today_fc.pop then table.insert(l1, string.format("chuva %d%%", today_fc.pop)) end
+    if cur.humidity then table.insert(l1, string.format("umidade %d%%", math.floor(cur.humidity + 0.5))) end
+    if cur.feels then table.insert(l2, "sensação " .. deg(cur.feels)) end
+    if cur.wind then table.insert(l2, string.format("vento %d km/h", math.floor(cur.wind + 0.5))) end
+    table.insert(lines, l1)
+    table.insert(lines, l2)
+    for _, l in ipairs(lines) do
         if #l > 0 then
             table.insert(group, TextWidget:new{
                 text = table.concat(l, " · "), face = small, fgcolor = COLOR_MUTED, max_width = width,
@@ -865,12 +870,14 @@ local function buildWeatherPanel(ctx, width)
         end
     end
 
-    -- previsão dos próximos dias (só as colunas que cabem com folga)
+    -- previsão dos próximos dias (só as colunas que cabem com folga), sob um filete
     local probe = TextWidget:new{ text = "chuva 99%", face = small }
     local min_col = probe:getSize().w + 2
     probe:free()
     local n = math.min(#days, math.max(0, math.floor(width / min_col)))
     if n > 0 then
+        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
+        table.insert(group, LineWidget:new{ dimen = Geom:new{ w = width, h = Size.line.thin }, background = COLOR_LINE })
         table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
         local col_w = math.floor(width / n)
         local cols = HorizontalGroup:new{ align = "top" }
@@ -1042,6 +1049,16 @@ function DashboardView._build(ctx)
         end
     end
     local function filler() add(VerticalSpan:new{ width = math.max(0, spare) }) end
+    -- livros centralizados na vertical entre o filete de cima e a margem de baixo:
+    -- a sobra é dividida descontando o respiro que o filete já tem embaixo
+    local function centeredBooks()
+        add(separator(width))
+        local free = math.max(0, spare)
+        local above = math.max(0, math.floor((free - Size.span.vertical_large) / 2))
+        add(VerticalSpan:new{ width = above })
+        add(books)
+        add(VerticalSpan:new{ width = free - above })
+    end
 
     if ctx.section_order == "books" and books then
         -- livros em cima, agenda embaixo
@@ -1050,11 +1067,13 @@ function DashboardView._build(ctx)
         addQuote()
         filler()
     elseif agenda and books then
-        -- agenda em cima; livros empurrados para baixo
+        -- agenda em cima; livros centralizados no espaço que sobra embaixo
         add(separator(width)); add(agenda)
-        filler()
         addQuote()
-        add(separator(width)); add(books)
+        centeredBooks()
+    elseif books then
+        addQuote()
+        centeredBooks()
     else
         local only = agenda or books
         if only then add(separator(width)); add(only) end

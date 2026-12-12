@@ -132,3 +132,21 @@ mixed.books = { { file = "/b/8.epub", title = "O Inventário das Pequenas Coisas
 local fm = titleBoxes(mixed, { "Neuromancer", "O Inventário das Pequenas Coisas que Ficaram" })
 T.ok(one_line < fm["Neuromancer"].height, "títulos de uma linha não reservam duas (sem buraco antes do autor)")
 T.eq(fm["Neuromancer"].height, fm["O Inventário das Pequenas Coisas que Ficaram"].height, "título longo ao lado: todos com duas linhas, alinhados")
+
+T.suite("clima e resumo com dados incompletos não quebram a tela")
+local weird = {
+    { current = {}, daily = {} },
+    { current = { temp = 24.6, code = 999 }, daily = { { date = now, tmax = 30 } } },
+    { current = { temp = -3, feels = -9, humidity = 101.6, wind = 80.4, code = 95 },
+      daily = { { date = now, tmax = 2, tmin = -5, pop = 100 }, { date = now + 86400, code = 71, tmax = 1, tmin = -8, pop = 90 },
+                { date = now + 2 * 86400 }, { date = now + 3 * 86400, code = 0, tmax = 10, tmin = 0 } } },
+}
+for i, wdata in ipairs(weird) do
+    local ctx = baseCtx()
+    ctx.show_weather, ctx.weather, ctx.weather_city = true, wdata, "Uma cidade com nome bem comprido mesmo"
+    ctx.today_line = string.rep("evento ", 40)
+    ctx.tasks_line = string.rep("tarefa ", 30)
+    local ok, view = pcall(V.build, ctx)
+    T.ok(ok, "clima estranho " .. i .. (ok and "" or (": " .. tostring(view))))
+    if ok then T.ok(contentHeight(view) <= H, "clima estranho " .. i .. " cabe") end
+end
