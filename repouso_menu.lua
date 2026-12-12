@@ -238,9 +238,6 @@ function Dashboard:addToMainMenu(menu_items)
                             withText(self:toggle("mindwtr_checklist_line"), "Lista da tarefa em foco na tela", {
                                 help_text = "Sob \"N tarefas para hoje\", os itens que faltam da lista (checklist) da tarefa em foco — ou da primeira para hoje: \"Lista 2 de 5: Leite · Pão\".",
                             }),
-                            withText(self:toggle("mindwtr_write"), "Permitir marcar tarefas como feitas", {
-                                help_text = "Desligado de início: o Repouso só lê o Mindwtr. Ligado, a janela de uma tarefa ganha o botão \"Feita ✓\": o plugin baixa o data.json, marca a tarefa como feita e grava de volta no servidor WebDAV, só se ninguém mudou o arquivo nesse meio-tempo. Faça uma cópia de segurança no Mindwtr antes de usar pela primeira vez.",
-                            }),
                             withText(self:toggle("mindwtr_today_line"), "Mostrar no resumo de hoje", {
                                 help_text = "Acrescenta \"2 tarefas para hoje\" (foco e prazos de hoje) à linha sob a data.",
                             }),
@@ -273,11 +270,6 @@ function Dashboard:addToMainMenu(menu_items)
                     withText(self:toggle("hide_declined"), "Esconder convites recusados", {
                         help_text = "Google Agenda: o endereço iCal secreto traz também os convites que você recusou. Com esta opção eles somem da tela e das janelas. O plugin reconhece a sua resposta pelo nome do calendário principal (o seu e-mail); nada é enviado.",
                     }),
-                    {
-                        text = "Contagem regressiva",
-                        help_text = "\"Viagem · faltam 12 dias\" sob a data, no painel e na tela de descanso. Crie com \"Nova contagem…\" (data e nome) ou abrindo um evento na agenda e tocando em \"Contar os dias\". Toque numa contagem do menu para apagar.",
-                        sub_item_table_func = function() return self:countdownMenu() end,
-                    },
                     {
                         text_func = function()
                             return "Calendário de cada evento: " .. (self:getSetting("calendar_marker") == "symbol" and "símbolo" or "nome")
@@ -698,7 +690,7 @@ function Dashboard:addToMainMenu(menu_items)
                             self:radio("lock_section_order", "agenda", "Ordem: agenda em cima"),
                             withText(self:radio("lock_section_order", "books", "Ordem: livros em cima"), "Ordem: livros em cima", { separator = true }),
                             withText(self:toggle("lock_by_time"), "À noite, só livro e leitura", {
-                                help_text = "No horário escolhido abaixo, a tela de descanso esconde clima, agenda, faixa da semana, contagem e tarefas: fica o livro, as estatísticas, a meta e o trecho do dia. De dia, tudo o que você escolheu.",
+                                help_text = "No horário escolhido abaixo, a tela de descanso esconde clima, agenda, faixa da semana e tarefas: fica o livro, as estatísticas, a meta e o trecho do dia. De dia, tudo o que você escolheu.",
                             }),
                             {
                                 text_func = function()

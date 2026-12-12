@@ -535,10 +535,6 @@ function Panels.showEvent(plugin, e, page)
         pages = Popup.paginate(Panels.eventDetailItems(w, c, e), Popup.fixedBodyHeight(), w, true),
         buttons = (function()
             local b = { { text = back.text, close = true, callback = back.callback } }
-            -- evento de amanhã em diante: vira contagem regressiva com um toque
-            if e.start and e.start >= startOfDay(os.time()) + 86400 and plugin.countdownFromEvent then
-                b[#b + 1] = { text = T("Contar os dias"), close = true, callback = function() plugin:countdownFromEvent(e) end }
-            end
             b[#b + 1] = { text = T("Fechar"), close = true, callback = function() end }
             return b
         end)(),
@@ -736,7 +732,7 @@ function Panels.showTaskDetails(plugin, it, fetched, back)
                     or { text = T("‹ Tarefas"), close = true, callback = function() Panels.showTasks(plugin) end },
             }
             -- marcar como feita: só com a opção ligada (grava no Mindwtr)
-            if plugin.getSetting and plugin:getSetting("mindwtr_write") and plugin.completeTaskInteractive then
+            if plugin.taskWriteOn and plugin:taskWriteOn() and plugin.completeTaskInteractive then
                 table.insert(b, { text = T("Feita ✓"), close = true, callback = function() plugin:completeTaskInteractive(it) end })
             end
             table.insert(b, { text = T("Fechar"), close = true, callback = function() end })
@@ -1140,10 +1136,6 @@ function Panels.morningItems(w, c, data)
     local big, mid = bold(0.034), regular(0.031)
     local function para(t, f, color)
         table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, text = t, face = f, width = w, fgcolor = color or c.text })
-    end
-    if data.countdown then
-        para(data.countdown, big)
-        table.insert(items, hline(w, c))
     end
     table.insert(items, sectionLabel(T("HOJE"), w, c))
     if #(data.events or {}) == 0 then

@@ -257,3 +257,29 @@ T.ok(table.concat(top, "|"):find("Screen and appearance", 1, true), "menu em ing
 I18n.setLanguage("pt")
 T.eq(V.upper("Amanhã, sáb"), "AMANHÃ, SÁB", "maiúsculas com acento")
 T.eq(V.upper("miércoles"), "MIÉRCOLES", "espanhol")
+
+T.suite("4.0.2: sem espaço vazio no painel")
+local M = require("repouso_mindwtr")
+local base402 = os.time{ year = 2027, month = 3, day = 10, hour = 12 }
+local list = {
+    { title = "Foco", status = "next", focused = true, due = "", start = "" },
+    { title = "Prazo depois", status = "inbox", due = "2027-03-14", start = "" },
+    { title = "Prazo antes", status = "someday", due = "2027-03-12", start = "" },
+    { title = "Esperando", status = "waiting", due = "", start = "" },
+    { title = "Próxima", status = "next", due = "", start = "" },
+}
+local sel = M.select(list, base402)
+M.selectMore(list, sel, base402)
+T.eq(#sel.later, 2, "prazos depois de hoje")
+T.eq(sel.later[1].title, "Prazo antes", "por data")
+T.eq(#sel.waiting, 1, "aguardando")
+local wk = V.build(ctx({ mode = "standby", page = "week", pages = V.PAGES }))
+local wt = textsOf(wk)
+T.ok(wt:find("livre", 1, true), "semana: dias livres numa linha")
+T.ok(fits(wk), "semana cabe")
+local fill = V.build(ctx({ mode = "standby", show_agenda = false, pages = V.PAGES,
+    fill_tasks = { focus = { { title = "Revisar texto", due_text = "hoje" } }, today = {}, next = {} } }))
+T.ok(textsOf(fill):find("Revisar texto", 1, true) and fits(fill), "sem agenda: tarefas no meio")
+local tp = V.build(ctx({ mode = "standby", page = "tasks", pages = V.PAGES, task_list = { focus = {}, today = {}, next = {},
+    later = { { title = "Enviar parecer", due_text = "19-03" } }, waiting = {}, projects = { { title = "Tese", done = 7, total = 9 } } } }))
+T.ok(textsOf(tp):find("PRÓXIMOS PRAZOS", 1, true) and textsOf(tp):find("Tese · 7 de 9 feitas", 1, true), "tarefas: prazos e projetos")

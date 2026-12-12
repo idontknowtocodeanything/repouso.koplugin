@@ -1,5 +1,10 @@
 # Novidades do Repouso
 
+## 4.0.2
+- **Sem espaço vazio**: com a agenda escondida no painel, as tarefas do Mindwtr ocupam o meio da tela. A página Semana mostra também os dias livres (numa linha discreta) e, se sobrar espaço, os eventos da semana seguinte. A página Tarefas ganhou "Próximos prazos", "Aguardando" e o andamento dos projetos.
+- **Contagem regressiva removida** (painel, tela de descanso, menu e resumo da manhã). As contagens salvas são apagadas das configurações.
+- **Marcar tarefa como feita desligado por enquanto**: na 4.0.1 fechou o KOReader num Kindle Basic 3. O botão "Feita ✓" e a opção do menu voltam quando a causa for achada.
+
 ## 4.0.1
 - A página **Leitura** do painel saiu por enquanto: na 4.0.0 ela fechou o KOReader num Kindle Basic 3. O painel fica com Hoje, Semana e Tarefas até a causa ser achada. Os minutos da semana continuam na janela **Leitura da semana** (toque nas estatísticas no alto da tela).
 - Janela de um dia (toque num dia do mês): o título mostra a data inteira ("domingo, 13 de dezembro") e a lista traz só aquele dia, sem as linhas "sem eventos" dos outros dias.

@@ -506,6 +506,24 @@ function Mindwtr.item(t, i, now)
         focused = t.focused, start = t.start }
 end
 
+--- Para a página Tarefas: além de foco/hoje/próximas, as tarefas com prazo
+--- depois de hoje (por data) e as que aguardam alguém.
+function Mindwtr.selectMore(tasks, sel, now)
+    now = now or os.time()
+    local eod = startOfDay(now) + 86400 - 1
+    sel.later, sel.waiting = {}, {}
+    for i, t in ipairs(tasks or {}) do
+        local start = Mindwtr.parseDate(t.start)
+        if not (start and start > eod) and not t.focused and t.status ~= "next" then
+            local item = Mindwtr.item(t, i, now)
+            if t.status == "waiting" then table.insert(sel.waiting, item)
+            elseif item.due and item.due > eod then table.insert(sel.later, item) end
+        end
+    end
+    table.sort(sel.later, function(a, b) if a.due ~= b.due then return a.due < b.due end return a.order < b.order end)
+    return sel
+end
+
 --- Separa as tarefas para hoje, no espírito da tela Foco do Mindwtr:
 --- foco (estrela), para hoje (vence hoje ou atrasada) e próximas ações.
 --- Tarefas com início no futuro (depois de hoje) ficam de fora.

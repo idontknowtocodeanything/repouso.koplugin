@@ -114,8 +114,6 @@ local DEFAULTS = {
     focus_to = 23,
     mindwtr_last = 0,           -- último download bem-sucedido
     -- 3.5
-    countdowns = nil,           -- texto: "DD/MM/AAAA Nome" por linha (também repouso/contagem.txt)
-    countdown_days = 90,        -- mostra a contagem quando faltam até N dias (0 = sempre)
     morning_summary = true,     -- resumo do dia na primeira tela da manhã
     show_week_goal = true,      -- tela de descanso: leitura da semana contra a meta
     travel_mode = false,        -- sem clima e sem downloads automáticos
@@ -257,7 +255,8 @@ end
 -- Ciclo de vida
 ---------------------------------------------------------------------------
 -- opções que saíram (3.7.0 "Fora da leitura"): apagadas uma vez
-local REMOVED_KEYS = { "open_on_close", "open_on_resume", "open_on_start", "screensaver_not_reading" }
+local REMOVED_KEYS = { "open_on_close", "open_on_resume", "open_on_start", "screensaver_not_reading",
+    "countdowns", "countdown_days" } -- a contagem regressiva saiu na 4.0.2
 
 function Dashboard.cleanRemovedSettings()
     local st = loadSettings()
@@ -659,7 +658,6 @@ Dashboard.SECTIONS = {
     { key = "weather", master = "show_weather", text = "Clima" },
     { key = "agenda", master = "show_agenda", text = "Agenda" },
     { key = "week", master = "show_week_strip", needs = { "show_agenda" }, text = "Faixa da semana", lock_off = true },
-    { key = "countdown", text = "Contagem regressiva" },
     { key = "tasks", master = "mindwtr_today_line", needs = { "show_today_line" }, text = "Tarefas do dia (Mindwtr)" },
     { key = "books", master = "show_books", text = "Livros (Lendo agora e próximas)" },
     { key = "stats", master = "show_stats", text = "Estatísticas de leitura" },
@@ -671,7 +669,7 @@ Dashboard.FONT_SCALES = { small = 0.9, medium = 1, large = 1.12 }
 local SECTION_BY_KEY = {}
 for _, s in ipairs(Dashboard.SECTIONS) do SECTION_BY_KEY[s.key] = s end
 -- à noite (opção "tela de descanso pela hora"): só o livro e a leitura
-local NIGHT_HIDDEN = { weather = true, agenda = true, week = true, countdown = true, tasks = true }
+local NIGHT_HIDDEN = { weather = true, agenda = true, week = true, tasks = true }
 
 local function hiddenKey(mode) return mode == "screensaver" and "hide_on_lock" or "hide_on_panel" end
 
@@ -854,8 +852,6 @@ function Dashboard:buildContext(mode)
         show_weather = show_weather,
         travel_mode = travel,
         week_strip = week_strip,
-        countdown_text = self:shows(mode, "countdown", now) and (function()
-            local ok, t = pcall(self.countdownText, self, now); return ok and t or nil end)() or nil,
         week_goal = self:shows(mode, "week_goal", now) and (function()
             local ok, wg = pcall(self.weekGoal, self, now); return ok and wg or nil end)() or nil,
         year_goal = self:shows(mode, "year_goal", now) and (function()
@@ -877,6 +873,18 @@ function Dashboard:buildContext(mode)
         weather_city = self:getSetting("weather_city"),
         forecast_days = self:getSetting("forecast_days"),
         show_agenda = show_agenda,
+        -- painel sem agenda (escondida no painel): as tarefas ocupam o meio
+        fill_tasks = (mode == "standby" and not show_agenda and not focus) and (function()
+            if not (self:mindwtrConfigured() and self:shows(mode, "tasks", now)) then return nil end
+            local okt, tasks = pcall(Mindwtr.load, dir)
+            if not (okt and tasks) then return nil end
+            local sel = Mindwtr.select(tasks, now)
+            pcall(Mindwtr.selectMore, tasks, sel, now)
+            for _, group in ipairs({ sel.focus, sel.today, sel.next, sel.later or {}, sel.waiting or {} }) do
+                for _, it in ipairs(group) do it.due_text = Mindwtr.dueLabel(it, now) end
+            end
+            return sel
+        end)() or nil,
         focus_mode = focus,
         show_books = show_books,
         section_order = (mode == "screensaver" and self:getSetting("lock_section_order") ~= "same")
@@ -964,33 +972,8 @@ function Dashboard:isDarkRender()
 end
 
 ---------------------------------------------------------------------------
--- 3.5: contagem regressiva, meta da semana, símbolos, tempo do bloqueio
+-- 3.5: meta da semana, símbolos, tempo do bloqueio
 ---------------------------------------------------------------------------
---- Contagens do menu e do arquivo repouso/contagem.txt (lido só quando muda).
-local countdown_memo = {}
-function Dashboard:countdownList()
-    local Countdown = Extras.Countdown
-    local list = Countdown.parse(self:getSetting("countdowns") or "")
-    local path = self:icsDir() .. "/contagem.txt"
-    local a = lfs.attributes(path)
-    if a then
-        local sig = path .. ":" .. tostring(a.modification) .. ":" .. tostring(a.size)
-        if countdown_memo.sig ~= sig then
-            local f = io.open(path, "r")
-            local text = f and f:read("*a") or ""
-            if f then f:close() end
-            countdown_memo = { sig = sig, list = Countdown.parse(text:sub(1, 20000)) }
-        end
-        for _, it in ipairs(countdown_memo.list) do list[#list + 1] = it end
-    end
-    return list
-end
-
-function Dashboard:countdownText(now)
-    local within = tonumber(self:getSetting("countdown_days")) or 90
-    return Extras.Countdown.nearestText(self:countdownList(), now, within > 0 and within or nil)
-end
-
 --- Leitura dos últimos 7 dias contra 7× a meta diária (guardada por 10 min).
 function Dashboard:weekGoal(now)
     local goal = tonumber(self:getSetting("daily_goal_min")) or 0
@@ -1054,19 +1037,25 @@ function Dashboard:pageData(ctx, page, now)
         local events = {}
         if self:sectionEnabled("agenda") then
             local urls, labels = self:calendarUrls()
-            local ok, res = pcall(CalendarStore.upcoming, self:icsDir(), urls, 7, now, labels)
+            local ok, res = pcall(CalendarStore.upcoming, self:icsDir(), urls, 14, now, labels)
             if ok then events = self:dropSyncedEvents(res) end
             events = self:filterCalendars(events, now)
-            events = self:withHolidays(events, now, now + 7 * 86400)
-            events = self:withTaskEvents(events, now, now + 7 * 86400, now)
+            events = self:withHolidays(events, now, now + 14 * 86400)
+            events = self:withTaskEvents(events, now, now + 14 * 86400, now)
         end
         ctx.events = events
     elseif page == "tasks" then
         if self:mindwtrConfigured() then
             local okt, tasks = pcall(Mindwtr.load, self:icsDir())
             local sel = okt and tasks and Mindwtr.select(tasks, now) or { focus = {}, today = {}, next = {} }
-            for _, group in ipairs({ sel.focus, sel.today, sel.next }) do
+            if okt and tasks then pcall(Mindwtr.selectMore, tasks, sel, now) end
+            for _, group in ipairs({ sel.focus, sel.today, sel.next, sel.later or {}, sel.waiting or {} }) do
                 for _, it in ipairs(group) do it.due_text = Mindwtr.dueLabel(it, now) end
+            end
+            local okp, projects = pcall(Mindwtr.loadProjects, self:icsDir())
+            sel.projects = {}
+            for _, pr in ipairs(okp and projects or {}) do
+                if (pr.open or 0) > 0 or (pr.total or 0) > (pr.done or 0) then sel.projects[#sel.projects + 1] = pr end
             end
             ctx.task_list = sel
         end
@@ -2205,8 +2194,15 @@ function Dashboard:testSetupInteractive()
 end
 
 --- Marca uma tarefa do Mindwtr como feita (pergunta antes; precisa de Wi-Fi).
+-- 4.0.2: marcar como feita fica desligado (fechou o KOReader num Kindle
+-- Basic 3 na 4.0.1); volta quando a causa for achada no crash.log
+Dashboard.TASK_WRITE = false
+function Dashboard:taskWriteOn()
+    return Dashboard.TASK_WRITE == true and self:getSetting("mindwtr_write") == true
+end
+
 function Dashboard:completeTaskInteractive(item)
-    if not self:getSetting("mindwtr_write") then return end
+    if not self:taskWriteOn() then return end
     local ConfirmBox = require("ui/widget/confirmbox")
     UIManager:show(ConfirmBox:new{
         text = "Marcar como feita no Mindwtr?\n\n" .. tostring(item and item.title or ""),
@@ -2257,9 +2253,9 @@ function Dashboard:runAction(action)
     local ok, err = pcall(function()
         if action.open then self:openBook(action.open)
         elseif action.tasks then require("repouso_panels").showTasks(self)
+        elseif action.projects then require("repouso_panels").showProjects(self)
         elseif action.reading then require("repouso_panels").showReadingWeek(self)
         elseif action.update then self:checkUpdate(true)
-        elseif action.countdown then self:showCountdowns()
         elseif action.month then require("repouso_panels").showMonth(self, 0)
         elseif action.refresh then
             local scr = self.standby_screen
@@ -2999,165 +2995,6 @@ function Dashboard:coordsDialog(touchmenu)
     dialog:onShowKeyboard()
 end
 
----------------------------------------------------------------------------
--- 3.5: contagem regressiva (menu e janela)
----------------------------------------------------------------------------
-function Dashboard:countdownLines(now)
-    now = now or os.time()
-    local out = {}
-    for _, u in ipairs(Extras.Countdown.upcoming(self:countdownList(), now)) do
-        local t = Extras.Countdown.dateOf(u.item, now)
-        out[#out + 1] = string.format("%s  (%s)", Extras.Countdown.text(u.item, now), os.date("%d-%m-%Y", t))
-    end
-    return out
-end
-
-function Dashboard:showCountdowns()
-    local lines = self:countdownLines()
-    local text = #lines > 0 and table.concat(lines, "\n")
-        or "Nenhuma contagem. Crie em Repouso › Agenda e tarefas › Contagem regressiva."
-    UIManager:show(InfoMessage:new{ text = text })
-end
-
---- Contagens criadas pelo menu (sem as do arquivo contagem.txt).
-function Dashboard:countdownItems()
-    return Extras.Countdown.parse(self:getSetting("countdowns") or "")
-end
-
-function Dashboard:saveCountdownItems(items)
-    local lines = {}
-    for _, it in ipairs(items) do lines[#lines + 1] = Extras.Countdown.format(it) end
-    self:setSetting("countdowns", #lines > 0 and table.concat(lines, "\n") or nil)
-end
-
---- Acrescenta uma contagem (`year` nil = todo ano). true ou nil, motivo.
-function Dashboard:addCountdown(day, month, year, name)
-    name = tostring(name or ""):gsub("[\r\n]+", " "):gsub("^%s+", ""):gsub("%s+$", "")
-    if name == "" then return nil, "falta o nome" end
-    local probe = Extras.Countdown.parse(Extras.Countdown.format({ day = day, month = month, year = year, name = name }))
-    if #probe ~= 1 then return nil, "data inválida" end
-    if not Extras.Countdown.daysTo(probe[1], os.time()) then return nil, "essa data já passou" end
-    local items = self:countdownItems()
-    for _, it in ipairs(items) do
-        if it.day == day and it.month == month and it.year == year and it.name == name then return true end
-    end
-    if #items >= 30 then return nil, "limite de 30 contagens" end
-    items[#items + 1] = probe[1]
-    self:saveCountdownItems(items)
-    Log.info("contagem criada")
-    return true
-end
-
-function Dashboard:removeCountdown(index)
-    local items = self:countdownItems()
-    if not items[index] then return false end
-    table.remove(items, index)
-    self:saveCountdownItems(items)
-    return true
-end
-
--- Remonta o submenu aberto (itens criados/apagados aparecem na hora).
-function Dashboard:refreshCountdownMenu(tm)
-    if not tm then return end
-    local ok = pcall(function()
-        local list = tm.item_table
-        local fresh = self:countdownMenu()
-        for i = #list, 1, -1 do list[i] = nil end
-        for i, it in ipairs(fresh) do list[i] = it end
-        tm:updateItems()
-    end)
-    if not ok then pcall(tm.closeMenu, tm) end
-end
-
---- Pede o nome e se repete todo ano, depois salva.
-function Dashboard:askCountdownName(day, month, year, tm, default_name)
-    local InputDialog = require("ui/widget/inputdialog")
-    local dialog
-    local function save(yearly)
-        local name = dialog:getInputText()
-        UIManager:close(dialog)
-        local ok, err = self:addCountdown(day, month, (not yearly) and year or nil, name)
-        if not ok then
-            UIManager:show(InfoMessage:new{ text = "Não foi possível criar a contagem: " .. tostring(err) .. "." })
-            return
-        end
-        self:refreshCountdownMenu(tm)
-    end
-    dialog = InputDialog:new{
-        title = string.format("Contagem até %02d/%02d/%04d", day, month, year),
-        input = default_name or "",
-        input_hint = "Viagem, prova, aniversário…",
-        buttons = Safe.buttons({{
-            { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
-            { text = "Todo ano", callback = function() save(true) end },
-            { text = "Salvar", is_enter_default = true, callback = function() save(false) end },
-        }}, "Janela nome da contagem"),
-    }
-    UIManager:show(dialog)
-    dialog:onShowKeyboard()
-end
-
---- Nova contagem: escolhe a data nas rodinhas e depois o nome.
-function Dashboard:newCountdown(tm)
-    local t = os.date("*t", os.time() + 30 * 86400)
-    local ok = pcall(function()
-        local DateTimeWidget = require("ui/widget/datetimewidget")
-        UIManager:show(DateTimeWidget:new{
-            is_date = true, -- versões antigas do KOReader
-            year = t.year, month = t.month, day = t.day,
-            title_text = "Data da contagem",
-            ok_text = "Próximo",
-            callback = function(time)
-                local y, m, d = tonumber(time and time.year), tonumber(time and time.month), tonumber(time and time.day)
-                if not (y and m and d) then
-                    UIManager:show(InfoMessage:new{ text = "Não foi possível ler a data." })
-                    return
-                end
-                self:askCountdownName(d, m, y, tm)
-            end,
-        })
-    end)
-    if not ok then
-        -- sem o seletor de data: digita "DD/MM/AAAA Nome"
-        local InputDialog = require("ui/widget/inputdialog")
-        local dialog
-        dialog = InputDialog:new{
-            title = "Nova contagem",
-            input_hint = "20/01/2027 Viagem",
-            buttons = Safe.buttons({{
-                { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
-                { text = "Salvar", is_enter_default = true, callback = function()
-                    local it = Extras.Countdown.parse(dialog:getInputText())[1]
-                    UIManager:close(dialog)
-                    local done, err = false, "formato"
-                    if it then done, err = self:addCountdown(it.day, it.month, it.year, it.name) end
-                    if not done then
-                        UIManager:show(InfoMessage:new{ text = "Use DD/MM/AAAA Nome (" .. tostring(err or "formato") .. ")." })
-                    else
-                        self:refreshCountdownMenu(tm)
-                    end
-                end },
-            }}, "Janela nova contagem"),
-        }
-        UIManager:show(dialog)
-        dialog:onShowKeyboard()
-    end
-end
-
---- Contagem a partir de um evento da agenda ("Contar os dias").
-function Dashboard:countdownFromEvent(e)
-    if not e or not e.start then return nil, "evento sem data" end
-    local t = os.date("*t", e.start)
-    local ok, err = self:addCountdown(t.day, t.month, t.year, e.summary or "Evento")
-    if ok then
-        UIManager:show(InfoMessage:new{ text = "Contagem criada: " .. tostring(Extras.Countdown.text(
-            { day = t.day, month = t.month, year = t.year, name = e.summary or "Evento" }, os.time())), timeout = 3 })
-    else
-        UIManager:show(InfoMessage:new{ text = "Não foi possível criar a contagem: " .. tostring(err) .. "." })
-    end
-    return ok, err
-end
-
 function Dashboard:editHideWords(touchmenu)
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
@@ -3178,52 +3015,6 @@ function Dashboard:editHideWords(touchmenu)
     }
     UIManager:show(dialog)
     dialog:onShowKeyboard()
-end
-
-function Dashboard:countdownMenu()
-    local function within(n, txt) return self:radio("countdown_days", n, txt) end
-    local now = os.time()
-    local menu = {
-        {
-            text = "Nova contagem…",
-            keep_menu_open = true,
-            help_text = "Escolha a data e dê um nome. Também dá para criar a partir de um evento: abra o evento na agenda e toque em \"Contar os dias\".",
-            callback = function(tm) self:newCountdown(tm) end,
-            separator = true,
-        },
-    }
-    for i, it in ipairs(self:countdownItems()) do
-        local txt = Extras.Countdown.text(it, now) or (it.name .. " · já passou")
-        menu[#menu + 1] = {
-            text = txt .. (it.year and "" or " · todo ano"),
-            keep_menu_open = true,
-            callback = function(tm)
-                local ConfirmBox = require("ui/widget/confirmbox")
-                UIManager:show(ConfirmBox:new{
-                    text = "Apagar a contagem \"" .. it.name .. "\"?",
-                    ok_text = "Apagar",
-                    ok_callback = function()
-                        self:removeCountdown(i)
-                        self:refreshCountdownMenu(tm)
-                    end,
-                })
-            end,
-        }
-    end
-    local from_file = #self:countdownList() - #self:countdownItems()
-    if from_file > 0 then
-        menu[#menu + 1] = {
-            text = string.format("%d do arquivo contagem.txt", from_file),
-            enabled_func = function() return false end,
-            callback = function() end,
-        }
-    end
-    menu[#menu].separator = true
-    table.insert(menu, within(30, "Mostrar quando faltar até 30 dias"))
-    table.insert(menu, within(90, "Mostrar quando faltar até 90 dias"))
-    table.insert(menu, within(365, "Mostrar quando faltar até 1 ano"))
-    table.insert(menu, within(0, "Mostrar sempre a próxima"))
-    return menu
 end
 
 ---------------------------------------------------------------------------
@@ -3262,8 +3053,6 @@ function Dashboard:morningData(now)
             data.rain = okr and rain or nil
         end
     end
-    local okc, cd = pcall(self.countdownText, self, now)
-    data.countdown = okc and cd or nil
     return data
 end
 
@@ -3287,7 +3076,7 @@ end
 -- O que vai para o arquivo: preferências, cidade, calendários e regras.
 -- Não vão: senhas, estado interno (últimos downloads, avisos já mostrados).
 local EXPORT_EXTRA = { "ics_dir", "books_dir", "tbr_collection", "weather_city", "weather_lat", "weather_lon",
-    "pirate_key", "mindwtr_cloud", "mindwtr_folder", "mindwtr_url", "mindwtr_user", "countdowns",
+    "pirate_key", "mindwtr_cloud", "mindwtr_folder", "mindwtr_url", "mindwtr_user",
     "holiday_state", "never_suggest", "calendar_rules", "hide_words", "hide_on_panel", "hide_on_lock" }
 local EXPORT_SKIP = { last_fetch = true, mindwtr_last = true, mindwtr_pass = true, battery_log = true }
 

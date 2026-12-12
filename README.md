@@ -15,7 +15,7 @@ Cada um mostra as seções que você escolher. Pensado para o **Kindle Basic 3**
 - **Tarefas do Mindwtr** (WebDAV): foco, prazos de hoje, listas e projetos
 - **Livros**: o que você está lendo, com capa e progresso, e sugestões das próximas leituras (lista "Quero ler" do SimpleUI ou do histórico)
 - **Estatísticas de leitura**: meta diária, dias seguidos, tempo para terminar o livro e a meta da semana na tela de descanso
-- **Contagem regressiva** ("Viagem · faltam 12 dias") e **resumo da manhã** com o dia em letras grandes
+- **Resumo da manhã** com o dia em letras grandes
 - **Janelas de toque**: clima, agenda, evento, tarefa, projetos e leitura da semana, também a partir da tela de descanso
 - **Temas** claro, escuro, automático pelo horário ou pelo pôr do sol
 - **Faixa da semana** e **mês inteiro** num toque no relógio

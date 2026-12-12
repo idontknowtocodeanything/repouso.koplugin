@@ -179,5 +179,8 @@ local function buttons()
 end
 T.ok(not buttons():find("Feita", 1, true), "desligado: só lê")
 plug:setSetting("mindwtr_write", true)
-T.ok(buttons():find("Feita", 1, true), "ligado: botão Feita")
+T.ok(not buttons():find("Feita", 1, true), "4.0.2: desligado mesmo com a opção antiga ligada")
+Main.TASK_WRITE = true
+T.ok(buttons():find("Feita", 1, true), "quando voltar: botão Feita")
+Main.TASK_WRITE = false
 plug:setSetting("mindwtr_write", false)

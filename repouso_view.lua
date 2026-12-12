@@ -514,14 +514,6 @@ local function buildClock(ctx, width, scales, align, date_ratio)
         table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = row:getSize().h },
             mark("week", hitbox(row, { week = true }), DashboardView.weekStripText(ctx.week_strip)) })
     end
-    -- contagem regressiva: "Viagem · faltam 12 dias"
-    if ctx.countdown_text and ctx.countdown_text ~= "" then
-        local cd = TextWidget:new{ text = ctx.countdown_text, face = face(FACE_BOLD, fsize(0.026, 9)),
-            fgcolor = COLOR_TEXT, max_width = width, bold = true }
-        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
-        table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = cd:getSize().h },
-            hitbox(cd, { countdown = true }) })
-    end
     -- à noite, na tela de descanso: "Amanhã: 08:00 Reunião"
     if ctx.tomorrow_text and ctx.tomorrow_text ~= "" then
         local tt = TextWidget:new{ text = ctx.tomorrow_text, face = face(FACE_REGULAR, fsize(0.026, 9)),
@@ -1562,52 +1554,66 @@ end
 local function buildWeekPage(ctx, width, max_h)
     local group = VerticalGroup:new{ align = "left" }
     local rf = face(FACE_REGULAR, fsize(0.026, 9))
+    local ff = face(FACE_REGULAR, fsize(0.024, 8))
     local time_w = TextWidget:new{ text = T("Dia todo") .. "  ", face = rf, bold = true }:getSize().w
-    local by_day, order = {}, {}
+    local by_day = {}
     local today = startOfDay(ctx.now)
     for _, ev in ipairs(ctx.events or {}) do
         local d = math.max(today, startOfDay(ev.start))
-        if d < today + 7 * 86400 then
-            if not by_day[d] then by_day[d] = {}; order[#order + 1] = d end
+        if d < today + 14 * 86400 then
+            by_day[d] = by_day[d] or {}
             table.insert(by_day[d], ev)
         end
     end
-    table.sort(order)
     local used = 0
     local label_h = sectionLabel("X", width):getSize().h
-    if #order == 0 then
-        table.insert(group, TextBoxWidget:new{ text = T("Nada nos próximos 7 dias."), face = rf, width = width, fgcolor = COLOR_SUBTLE })
-        return group
-    end
-    for _, d in ipairs(order) do
-        if used + label_h * 2 > max_h then break end
-        table.insert(group, sectionLabel(DashboardView.upper(DashboardView.dayLabel(d + 12 * 3600, ctx.now)), width))
-        used = used + label_h
-        for _, ev in ipairs(by_day[d]) do
-            local row, h = eventRow(ev, ctx, width, rf, time_w)
-            if used + h > max_h then break end
-            table.insert(group, hitbox(row, { event = ev }))
-            used = used + h
+    local free_h = math.floor(ff.size * 1.8)
+    -- os 7 dias sempre aparecem (os livres numa linha discreta); com espaço
+    -- sobrando, seguem os dias com eventos da semana seguinte
+    local next_header = false
+    for i = 0, 13 do
+        local d = startOfDay(today + i * 86400 + 12 * 3600)
+        local list = by_day[d]
+        local name = DashboardView.upper(DashboardView.dayLabel(d + 12 * 3600, ctx.now))
+        if i >= 7 and list and not next_header then
+            if used + label_h * 3 > max_h then break end
+            next_header = true
+            table.insert(group, VerticalSpan:new{ width = Size.span.vertical_large })
+            table.insert(group, linesBox(T("SEMANA SEGUINTE"), face(FACE_BOLD, fsize(0.022, 8)), width, 1, COLOR_SUBTLE, nil, "left"))
+            used = used + label_h + Size.span.vertical_large
+        end
+        if list then
+            if used + label_h * 2 > max_h then break end
+            table.insert(group, sectionLabel(name, width))
+            used = used + label_h
+            for _, ev in ipairs(list) do
+                local row, h = eventRow(ev, ctx, width, rf, time_w)
+                if used + h > max_h then break end
+                table.insert(group, hitbox(row, { event = ev }))
+                used = used + h
+            end
+        elseif i < 7 then
+            if used + free_h > max_h then break end
+            table.insert(group, LeftContainer:new{ dimen = Geom:new{ w = width, h = free_h },
+                TextWidget:new{ text = name .. "  ·  " .. T("livre"), face = ff, fgcolor = COLOR_SUBTLE, max_width = width } })
+            used = used + free_h
         end
     end
     return group
 end
 
---- Tarefas: foco, para hoje e próximas (o toque abre a tarefa).
-local function buildTasksPage(ctx, width, max_h)
-    local group = VerticalGroup:new{ align = "left" }
+local TASK_PARTS = {
+    { "focus", "FOCO" }, { "today", "PARA HOJE" }, { "next", "PRÓXIMAS AÇÕES" },
+    { "later", "PRÓXIMOS PRAZOS" }, { "waiting", "AGUARDANDO" },
+}
+
+--- Linhas de tarefas por grupo até `max_h`; `tap` = cada linha abre a tarefa.
+local function taskRows(group, sel, width, max_h, parts, tap)
     local rf = face(FACE_REGULAR, fsize(0.027, 9))
     local sf = face(FACE_REGULAR, fsize(0.022, 8))
-    local sel = ctx.task_list
-    if not sel then
-        table.insert(group, TextBoxWidget:new{ text = T("Configure o Mindwtr em Repouso › Agenda e tarefas para ver suas tarefas aqui."),
-            face = rf, width = width, fgcolor = COLOR_SUBTLE })
-        return group
-    end
-    local used = 0
+    local used, any = 0, false
     local label_h = sectionLabel("X", width):getSize().h
-    local any = false
-    for _, part in ipairs({ { "focus", "FOCO" }, { "today", "PARA HOJE" }, { "next", "PRÓXIMAS AÇÕES" } }) do
+    for _, part in ipairs(parts) do
         local list = sel[part[1]] or {}
         if #list > 0 and used + label_h * 2 <= max_h then
             any = true
@@ -1629,14 +1635,53 @@ local function buildTasksPage(ctx, width, max_h)
                         TextWidget:new{ text = "□  " .. (it.title or ""), face = rf, fgcolor = COLOR_TEXT, max_width = width - due_w } },
                 }
                 if due_widget then table.insert(row, RightContainer:new{ dimen = Geom:new{ w = due_w, h = h }, due_widget }) end
-                table.insert(group, hitbox(row, { task = it }))
+                table.insert(group, tap and hitbox(row, { task = it }) or row)
                 used = used + h
             end
+        end
+    end
+    return used, any
+end
+
+--- Tarefas: foco, para hoje, próximas, prazos, aguardando e projetos.
+local function buildTasksPage(ctx, width, max_h)
+    local group = VerticalGroup:new{ align = "left" }
+    local rf = face(FACE_REGULAR, fsize(0.027, 9))
+    local sel = ctx.task_list
+    if not sel then
+        table.insert(group, TextBoxWidget:new{ text = T("Configure o Mindwtr em Repouso › Agenda e tarefas para ver suas tarefas aqui."),
+            face = rf, width = width, fgcolor = COLOR_SUBTLE })
+        return group
+    end
+    local used, any = taskRows(group, sel, width, max_h, TASK_PARTS, true)
+    -- projetos ativos com o andamento, no espaço que sobrar
+    local projects = sel.projects or {}
+    local label_h = sectionLabel("X", width):getSize().h
+    local pf = face(FACE_REGULAR, fsize(0.025, 9))
+    local ph = math.floor(pf.size * 1.7)
+    if #projects > 0 and used + label_h + ph <= max_h then
+        any = true
+        table.insert(group, sectionLabel(T("PROJETOS"), width))
+        used = used + label_h
+        for _, pr in ipairs(projects) do
+            if used + ph > max_h then break end
+            local txt = string.format(T("%s · %d de %d feitas"), pr.title or "", pr.done or 0, pr.total or 0)
+            table.insert(group, hitbox(LeftContainer:new{ dimen = Geom:new{ w = width, h = ph },
+                TextWidget:new{ text = txt, face = pf, fgcolor = COLOR_TEXT, max_width = width } }, { projects = true }))
+            used = used + ph
         end
     end
     if not any then
         table.insert(group, TextBoxWidget:new{ text = T("Nenhuma tarefa para hoje."), face = rf, width = width, fgcolor = COLOR_SUBTLE })
     end
+    return group
+end
+
+--- Painel sem agenda: as tarefas ocupam o meio (o toque abre a janela de tarefas).
+local function buildTasksFill(ctx, width, max_h)
+    local group = VerticalGroup:new{ align = "left" }
+    local _, any = taskRows(group, ctx.fill_tasks, width, max_h, TASK_PARTS, false)
+    if not any then return nil end
     return group
 end
 
@@ -1784,6 +1829,11 @@ function DashboardView._buildFull(ctx)
     end
     local show_agenda = ctx.show_agenda ~= false
     local show_books = ctx.show_books ~= false
+    -- sem agenda, as tarefas do Mindwtr ocupam o meio (em vez de um vazio)
+    local agenda_builder, agenda_action = buildAgenda, { week = true }
+    if not show_agenda and ctx.fill_tasks then
+        show_agenda, agenda_builder, agenda_action = true, buildTasksFill, { tasks = true }
+    end
 
     local sep_h = Size.span.vertical_large * 2
     local top = buildTopBar(ctx, width)
@@ -1795,7 +1845,8 @@ function DashboardView._buildFull(ctx)
 
     local books
     if show_books then
-        local share = show_agenda and 0.53 or 0.75
+        -- tarefas no lugar da agenda: os livros mantêm o tamanho de sem agenda
+        local share = (show_agenda and agenda_builder == buildAgenda) and 0.53 or 0.75
         books = cachedBooks(ctx, width, math.floor(avail * share))
     end
     local books_h = books and books:getSize().h or 0
@@ -1804,9 +1855,11 @@ function DashboardView._buildFull(ctx)
     local quote_reserve = 0
     local agenda
     if show_agenda then
-        local ok, res = pcall(buildAgenda, ctx, width, avail - books_h - quote_reserve)
-        if ok then
-            agenda = hitbox(res, { week = true })
+        local ok, res = pcall(agenda_builder, ctx, width, avail - books_h - quote_reserve)
+        if ok and res == nil then
+            agenda = nil
+        elseif ok then
+            agenda = hitbox(res, agenda_action)
         else
             logger.warn("Repouso: erro ao montar agenda:", res)
             agenda = sectionLabel(T("AGENDA INDISPONÍVEL"), width)

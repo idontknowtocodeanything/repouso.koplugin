@@ -1,11 +1,10 @@
--- 3.5: contagem regressiva, resumo da manhã, meta da semana, modo viagem,
+-- 3.5: resumo da manhã, meta da semana, modo viagem,
 -- exportar/importar, símbolos dos calendários, tempo do bloqueio e
 -- blocos reaproveitados no painel.
 local T = require("testlib")
 local S = require("stubs")
 local V = require("repouso_view")
 local Extras = require("repouso_extras")
-local Countdown = Extras.Countdown
 
 local function loc(y, m, d, H, M) return os.time{ year = y, month = m, day = d, hour = H or 0, min = M or 0, sec = 0 } end
 local now = loc(2026, 12, 12, 9)
@@ -15,34 +14,12 @@ local Main = require("main")
 local plug = Main:new{ ui = { menu = { registerToMainMenu = function() end } } }
 plug:setSetting("ics_dir", dir)
 
-T.suite("contagem regressiva")
-local list = Countdown.parse("20/12/2026 Viagem\n# comentário\n15/03 Aniversário da Ana\n31/02/2027 Data errada\nlixo\n12/12 Hoje mesmo\n01/01/2020 Passou")
-T.eq(#list, 4, "linhas válidas (data errada e lixo saem)")
-T.eq(Countdown.text(list[1], now), "Viagem · faltam 8 dias", "uma vez")
-T.eq(Countdown.text(list[3], now), "Hoje mesmo · é hoje", "hoje")
-T.eq(Countdown.text({ day = 13, month = 12, name = "X" }, now), "X · amanhã", "amanhã")
-T.eq(Countdown.daysTo(list[2], now), 93, "todo ano: a próxima (março de 2027)")
-T.eq(Countdown.text(list[4], now), nil, "a que já passou some")
-T.eq(Countdown.nearestText(list, now), "Hoje mesmo · é hoje", "a mais próxima")
-T.eq(Countdown.nearestText({ list[2] }, now, 30), nil, "longe demais: não aparece")
-T.eq(Countdown.nearestText({ list[2] }, now, 365), "Aniversário da Ana · faltam 93 dias", "dentro do limite")
-local dash = Countdown.parse("20-12-2026 - Prova")
-T.eq(dash[1] and dash[1].name, "Prova", "aceita traços")
--- arquivo contagem.txt + menu
+T.suite("contagem regressiva removida (4.0.2)")
+T.eq(Extras.Countdown, nil, "módulo saiu")
+T.eq(plug.countdownText, nil, "sem texto na tela")
 plug:setSetting("countdowns", "25/12 Natal")
-S.write(dir .. "/contagem.txt", "20/12/2026 Viagem\n")
-T.eq(#plug:countdownList(), 2, "menu + arquivo")
-T.eq(plug:countdownText(now), "Viagem · faltam 8 dias", "texto na tela")
-local lines = plug:countdownLines(now)
-T.ok(lines[1]:find("20-12-2026", 1, true), "janela com a data")
-local v = V.build({ mode = "standby", now = now, events = {}, books = {}, countdown_text = "Viagem · faltam 8 dias" })
-local found
-for _, h in ipairs(v.repouso_hits) do if h.action.countdown then found = true end end
-T.ok(found, "na tela, tocável")
-S.infos = {}
-plug:runAction({ countdown = true })
-T.ok(S.infos[#S.infos] and S.infos[#S.infos]:find("Natal", 1, true), "o toque mostra todas")
-plug:setSetting("countdowns", nil); os.remove(dir .. "/contagem.txt")
+T.eq(plug:buildContext("standby").countdown_text, nil, "configuração antiga não aparece")
+plug:setSetting("countdowns", nil)
 
 T.suite("resumo da manhã")
 local P = require("repouso_panels")
@@ -62,7 +39,7 @@ P.showMorning = orig_show
 local Popup = require("repouso_popup")
 local c = V.palette(false)
 local items = P.morningItems(400, c, { events = {}, tasks = { { title = "Leite", overdue = true } },
-    today = { tmax = 27, tmin = 19, pop = 70, code = 61 }, rain = "chuva às 15h (70%)", countdown = "Viagem · faltam 8 dias" })
+    today = { tmax = 27, tmin = 19, pop = 70, code = 61 }, rain = "chuva às 15h (70%)" })
 local texts = {}
 for _, it in ipairs(items) do
     local function walk(w) if type(w) ~= "table" then return end
@@ -74,7 +51,6 @@ local all = table.concat(texts, "\n")
 T.ok(all:find("Dia livre", 1, true), "sem eventos: dia livre")
 T.ok(all:find("! Leite", 1, true), "tarefa atrasada marcada")
 T.ok(all:find("máx 27° · mín 19° · chuva 70%", 1, true), "tempo de hoje")
-T.ok(all:find("Viagem · faltam 8 dias", 1, true), "contagem no alto")
 T.ok(Popup ~= nil, "janela")
 
 T.suite("meta da semana na tela de descanso")
