@@ -599,13 +599,15 @@ end
 local function coverWidget(book, w, h, ctx)
     local ImageWidget = require("ui/widget/imagewidget")
     local inner
-    local bb = ctx.show_covers and ctx.getCover and ctx.getCover(book.file)
+    local iw, ih = math.floor(w - 2 * Size.border.thin), math.floor(h - 2 * Size.border.thin)
+    -- a capa já vem reduzida ao tamanho (e guardada): não reduz a cada minuto
+    local bb = ctx.show_covers and ctx.getCover and ctx.getCover(book.file, iw, ih)
     if bb then
         local ok, img = pcall(ImageWidget.new, ImageWidget, {
             image = bb,
             image_disposable = false, -- o cache de capas é dono do blitbuffer
-            width = w - 2 * Size.border.thin,
-            height = h - 2 * Size.border.thin,
+            width = iw,
+            height = ih,
             scale_factor = 0, -- ajusta mantendo a proporção
         })
         if ok then inner = img end

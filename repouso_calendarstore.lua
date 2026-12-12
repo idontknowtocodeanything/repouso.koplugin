@@ -92,9 +92,10 @@ end
 --- Facilita colar URLs longas (ex.: endereço secreto do Google) pelo USB.
 --- Rótulos: "Trabalho | https://..." ou um comentário "# Trabalho" logo acima da URL.
 --- Devolve (lista_de_urls, rótulos[url]).
-function CalendarStore.fileUrls(dir)
+local urls_memo = {}
+local function readFileUrls(path)
     local urls, labels = {}, {}
-    local f = io.open(dir .. "/calendarios.txt", "rb")
+    local f = io.open(path, "rb")
     if not f then return urls, labels end
     local pending
     for raw in f:lines() do
@@ -117,6 +118,23 @@ function CalendarStore.fileUrls(dir)
         end
     end
     f:close()
+    return urls, labels
+end
+
+-- O arquivo é lido a cada minuto pela tela acordada: só relê quando muda.
+function CalendarStore.fileUrls(dir)
+    local path = dir .. "/calendarios.txt"
+    local a = lfs.attributes(path)
+    if not a then urls_memo = {}; return {}, {} end
+    local sig = path .. ":" .. tostring(a.modification) .. ":" .. tostring(a.size)
+    if urls_memo.sig ~= sig then
+        local urls, labels = readFileUrls(path)
+        urls_memo = { sig = sig, urls = urls, labels = labels }
+    end
+    -- cópias: quem recebe pode alterar sem estragar a memória
+    local urls, labels = {}, {}
+    for i, u in ipairs(urls_memo.urls) do urls[i] = u end
+    for k, v in pairs(urls_memo.labels) do labels[k] = v end
     return urls, labels
 end
 
@@ -211,6 +229,9 @@ function CalendarStore.upcoming(dir, urls, days_ahead, now, labels)
         end
         local n = 0
         for _ in pairs(names) do n = n + 1 end
+        -- só o que ainda pode aparecer: eventos únicos já passados saem
+        local okp, kept = pcall(IcsParser.dropPast, events, (now or os.time()) - 2 * 86400)
+        if okp then events = kept end
         CalendarStore._events = events
         CalendarStore._signature = sig
         CalendarStore.calendar_count = n

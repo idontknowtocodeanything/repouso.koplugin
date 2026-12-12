@@ -784,6 +784,29 @@ local function expand(ev, from, to, out, overridden)
     end, nil, untilFn)
 end
 
+--[[--
+Tira da lista os eventos únicos que já terminaram antes de `before`.
+Com anos de histórico (exportação do Google), isso libera memória e deixa
+a expansão diária bem mais curta. Ficam sempre: eventos que se repetem,
+com datas extras (RDATE) e instâncias alteradas (RECURRENCE-ID), que podem
+esconder uma ocorrência futura.
+]]
+function IcsParser.dropPast(events, before)
+    local out = {}
+    local far = before + 400 * 366 * DAY_SECS
+    for _, ev in ipairs(events) do
+        local keep = true
+        if not ev.recurrence_id and not (ev.rrule and not ev.rrule.unsupported)
+            and #(ev.rdates or {}) == 0 and ev.start then
+            local tmp = {}
+            local ok = pcall(expand, ev, before, far, tmp, nil)
+            keep = not ok or #tmp > 0
+        end
+        if keep then out[#out + 1] = ev end
+    end
+    return out
+end
+
 --- Expande uma lista de eventos brutos para ocorrências em [from, to].
 function IcsParser.occurrences(events, from, to)
     local out = {}

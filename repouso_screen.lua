@@ -106,6 +106,12 @@ function DashboardScreen:onShow()
     return true
 end
 
+--- Há uma janela (clima, agenda, menu) por cima da tela de descanso?
+function DashboardScreen:isCovered()
+    local ok, top = pcall(function() return UIManager:getTopmostVisibleWidget() end)
+    return ok and top ~= nil and top ~= self
+end
+
 function DashboardScreen:onTick()
     self.ticks = self.ticks + 1
     self:render()
@@ -116,10 +122,21 @@ function DashboardScreen:onTick()
     if self._dark ~= nil and dark ~= self._dark then mode = "full" end
     self._dark = dark
     local rect = self:clockOnlyRect(mode)
-    if rect then
+    if self:isCovered() then
+        -- a montagem nova fica pronta para quando a janela fechar (o KOReader
+        -- redesenha o que estava por baixo); atualizar o e-ink agora só
+        -- piscaria a janela aberta e gastaria bateria
+        self.skipped_refreshes = (self.skipped_refreshes or 0) + 1
+        self._stale_outside = true
+    elseif self._stale_outside and mode == "ui" then
+        -- depois de uma janela: atualiza a tela toda uma vez, sem piscar
+        self._stale_outside = nil
+        UIManager:setDirty(self, "ui")
+    elseif rect then
         -- só os dígitos mudaram: atualiza só a faixa do relógio (menos e-ink, menos bateria)
         UIManager:setDirty(self, function() return "ui", rect end)
     else
+        self._stale_outside = nil
         UIManager:setDirty(self, mode)
     end
     self:updateKeepAwake()

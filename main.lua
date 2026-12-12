@@ -433,6 +433,8 @@ end
      para que a proteção de tela só leia o que já está pronto. ]]
 function Dashboard:warmCaches()
     if self._closed then return end
+    -- relê a lista "para ler" aqui (fora do bloqueio): coleções podem ter mudado
+    Dashboard._tbr_memo = nil
     local ok, err = pcall(function()
         if self:mindwtrConfigured() then pcall(Mindwtr.load, self:icsDir()) end
         -- calendários: expande as repetições do dia agora, não na hora de bloquear
@@ -473,13 +475,39 @@ end
 ---------------------------------------------------------------------------
 -- Dados
 ---------------------------------------------------------------------------
-local function getCover(file)
+-- Capas já reduzidas ao tamanho da tela, por livro e tamanho: a tela acordada
+-- é montada a cada minuto e reduzir cada capa de novo custa no Kindle.
+local scaled_cache = {}
+
+--- Tamanho que cabe em w×h mantendo a proporção; um dos lados fica exato.
+local function fitSize(bw, bh, w, h)
+    if w / bw <= h / bh then
+        return w, math.max(1, math.min(h, math.floor(bh * w / bw + 0.5)))
+    end
+    return math.max(1, math.min(w, math.floor(bw * h / bh + 0.5))), h
+end
+Dashboard._fitSize = fitSize
+
+local function getCover(file, w, h)
     local c = cover_cache[file]
     if c == nil then
         c = BookAdvisor.getCover(file) or false
         cover_cache[file] = c
     end
-    return c or nil
+    if not c or not w or not h then return c or nil end
+    local key = file .. "|" .. w .. "x" .. h
+    local sc = scaled_cache[key]
+    if sc and sc.src == c then return sc.bb end
+    local ok, scaled = pcall(function()
+        local bw, bh = c:getWidth(), c:getHeight()
+        local nw, nh = fitSize(bw, bh, w, h)
+        if nw == bw and nh == bh then return c end
+        local RenderImage = require("ui/renderimage")
+        return RenderImage:scaleBlitBuffer(c, nw, nh)
+    end)
+    if not ok or not scaled then return c end
+    scaled_cache[key] = { src = c, bb = scaled }
+    return scaled
 end
 
 -- Tira do cache as capas que saíram da tela. NUNCA chama bb:free(): uma tela
@@ -493,6 +521,9 @@ local function pruneCovers(books, current)
     if current and current.file then keep[current.file] = true end
     for file in pairs(cover_cache) do
         if not keep[file] then cover_cache[file] = nil end
+    end
+    for key in pairs(scaled_cache) do
+        if not keep[key:match("^(.*)|[^|]*$")] then scaled_cache[key] = nil end
     end
 end
 
@@ -560,7 +591,9 @@ function Dashboard:suggestions(allow_stale, exclude)
         -- e configurações de outros plugins na hora de mostrar a tela)
         local coll = self:getSetting("tbr_collection")
         local memo = Dashboard._tbr_memo
-        if allow_stale and memo and memo.coll == coll and os.time() - memo.at < 1800 then
+        -- na tela acordada (a cada minuto) também: ler as configurações do
+        -- SimpleUI e as coleções toda hora custa; 10 min de folga bastam
+        if memo and memo.coll == coll and os.time() - memo.at < (allow_stale and 1800 or 600) then
             tbr = memo.files
         else
             local okt, files = pcall(TbrList.get, coll)
@@ -1300,6 +1333,7 @@ end
 --- Interativo: liga o Wi-Fi se preciso. Silencioso: só se já conectado.
 function Dashboard:refreshAll(silent, done_cb)
     BookAdvisor.invalidate()
+    Dashboard._tbr_memo = nil
     CalendarStore.invalidate()
     Weather.invalidate()
     Extras.Highlight.invalidate()

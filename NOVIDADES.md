@@ -1,5 +1,10 @@
 # Novidades do Repouso
 
+## 3.4.0
+- Menos trabalho a cada minuto na tela acordada: capas reduzidas uma vez só, calendarios.txt e a lista "para ler" relidos só quando mudam.
+- Com o clima, a agenda ou um menu aberto por cima, o relógio não pisca mais a janela a cada minuto; a tela atualiza quando a janela fecha.
+- Calendários grandes ocupam menos memória: eventos únicos que já passaram saem da lista (os que se repetem ficam).
+
 ## 3.3.1
 - Bloqueio mais rápido: a tela de repouso é desenhada uma vez só (antes era desenhada duas vezes, uma delas só para testar).
 - As estatísticas de leitura não varrem mais o histórico inteiro a cada bloqueio: o que só muda uma vez por dia fica guardado.
