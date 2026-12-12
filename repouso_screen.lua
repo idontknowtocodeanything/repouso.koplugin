@@ -217,6 +217,16 @@ end
 function DashboardScreen:onHoldRefresh(_, ges)
     -- toque longo num livro: detalhes (abrir, não sugerir hoje / nunca)
     local action = (not self.static) and self:hitAt(ges and ges.pos) or nil
+    -- toque longo no relógio ou na data: claro ↔ escuro
+    if action and action.month and self.plugin.toggleTheme then
+        local dark = self.plugin:toggleTheme()
+        self:render()
+        UIManager:setDirty(self, "full")
+        UIManager:show(require("ui/widget/infomessage"):new{
+            text = dark and "Tema escuro (o automático volta em Tela e aparência › Aparência)."
+                or "Tema claro (o automático volta em Tela e aparência › Aparência).", timeout = 3 })
+        return true
+    end
     if action and action.open then
         require("repouso_panels").showBook(self.plugin, action.open, action.current, function()
             if self.plugin.standby_screen == self then

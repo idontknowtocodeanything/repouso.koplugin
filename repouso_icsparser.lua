@@ -664,14 +664,27 @@ function IcsParser.parse(text, calendar_name)
                 ev.recurrence_id = parseValue(value, params)
             elseif name == "STATUS" then
                 ev.status = value:upper()
+            elseif name == "ATTENDEE" then
+                -- quem recusou o convite (para esconder os recusados pelo dono)
+                local ps = params.PARTSTAT
+                local mail = value:match("^[Mm][Aa][Ii][Ll][Tt][Oo]:(.+)$")
+                if mail and ps and ps:upper() == "DECLINED" then
+                    ev.declined_by = ev.declined_by or {}
+                    ev.declined_by[mail:lower():gsub("%s", "")] = true
+                end
             end
         elseif name == "X-WR-CALNAME" and #stack == 1 then
             meta.name = oneLine(unescape(value))
         end
     end
+    -- dono do calendário: no Google, o calendário principal tem o e-mail como nome
+    local owner = meta.name and meta.name:lower():match("^%s*([^@%s]+@[^@%s]+%.[^@%s]+)%s*$")
+    meta.owner = owner
     -- converte tudo para epoch agora que os fusos do arquivo são conhecidos
     for _, e in ipairs(events) do
         e.zones = zones
+        if owner and e.declined_by and e.declined_by[owner] then e.declined = true end
+        e.declined_by = nil
         local exset = {}
         for _, x in ipairs(e.exdates) do
             if x.kind == "date" or e.start.kind == "date" then
@@ -738,6 +751,7 @@ local function expand(ev, from, to, out, overridden)
                 start = s,
                 finish = f,
                 all_day = all_day,
+                declined = ev.declined,
             })
         end
     end

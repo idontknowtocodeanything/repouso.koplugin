@@ -482,15 +482,17 @@ function Panels.showEvent(plugin, e, page)
     return popup
 end
 
-function Panels.showAgenda(plugin, page)
+function Panels.showAgenda(plugin, page, opts)
+    opts = opts or {}
+    local days = opts.days or 14
     local c = colors(plugin)
     local w = Popup.contentWidth()
     local now = os.time()
-    local events = plugin:eventsBetween(now, startOfDay(now) + 14 * 86400)
+    local events = plugin:eventsBetween(now, startOfDay(now) + days * 86400)
     local popup
     popup = Popup:new{
-        title = "Agenda",
-        subtitle = "próximos 14 dias · toque num item",
+        title = opts.title or "Agenda",
+        subtitle = string.format("próximos %d dias · toque num item", days),
         colors = c,
         fixed = true, -- sempre do mesmo tamanho, em todas as páginas
         pages = Popup.paginate(Panels.agendaItems(plugin, w, c, events, now, function(e)
@@ -500,7 +502,9 @@ function Panels.showAgenda(plugin, page)
         end), Popup.fixedBodyHeight(), w, true),
         buttons = (function()
             local b = {}
-            if plugin.mindwtrConfigured and plugin:mindwtrConfigured() then
+            if opts.back then
+                table.insert(b, { text = opts.back.text, close = true, callback = opts.back.callback })
+            elseif plugin.mindwtrConfigured and plugin:mindwtrConfigured() then
                 table.insert(b, { text = "Tarefas", close = true, callback = function() Panels.showTasks(plugin) end })
             end
             table.insert(b, { text = "Atualizar", close = true, callback = function()
@@ -1043,6 +1047,11 @@ function Panels.showMonth(plugin, offset)
             local b = {}
             if offset > 0 then b[#b + 1] = { text = "‹ Anterior", close = true, callback = function() Panels.showMonth(plugin, offset - 1) end } end
             if offset < 12 then b[#b + 1] = { text = "Próximo ›", close = true, callback = function() Panels.showMonth(plugin, offset + 1) end } end
+            -- os 7 dias em lista, sem tocar dia por dia
+            b[#b + 1] = { text = "Semana", close = true, callback = function()
+                Panels.showAgenda(plugin, nil, { days = 7, title = "Semana",
+                    back = { text = "‹ Mês", callback = function() Panels.showMonth(plugin, offset) end } })
+            end }
             b[#b + 1] = { text = "Fechar", close = true, callback = function() end }
             return b
         end)(),

@@ -10,7 +10,7 @@ Plugin para KOReader, pensado para o **Kindle Basic 3** (8ª geração, 600×800
 |---|---|---|
 | Quando | Você abre: **Repouso › Abrir o painel**, um gesto ou a ação rápida "Repouso" do SimpleUI | Sozinha, quando o Kindle bloqueia (no lugar da imagem do KOReader) |
 | Aparelho | Acordado: o relógio anda, a tela atualiza a cada minuto | Dormindo: a tela fica parada, mostra a hora do bloqueio |
-| Toques | Abrem agenda, clima, tarefas, mês, livros; "atualizado 21:10" no canto (ou toque longo) atualiza; **CONTINUAR ›** abre o último livro | O primeiro toque desbloqueia; se cair num item, ele abre em seguida |
+| Toques | Abrem agenda, clima, tarefas, mês, livros; "atualizado 21:10" no canto (ou toque longo) atualiza; toque longo no relógio troca o tema; **CONTINUAR ›** abre o último livro | O primeiro toque desbloqueia; se cair num item, ele abre em seguida |
 | Fecha | Tocando fora das áreas ou abrindo um livro | Ao desbloquear |
 | Seções | **Tela e aparência › Seções e widgets › O que aparece no painel** | **… › O que aparece na tela de descanso** |
 
@@ -282,7 +282,7 @@ Se a tela de descanso não aparecer em alguma situação (por exemplo, com o liv
 
 **Bloqueio seguro.** Antes de mostrar a tela de descanso, o plugin a desenha fora da tela para pegar qualquer erro, e é essa mesma imagem que vai para a tela (não desenha duas vezes); se algo falhar, mostra uma versão simples (sem capas e ícones); se ela também falhar, uma tela de emergência só com a data, a hora do bloqueio e a bateria; e, em último caso, a proteção padrão do KOReader. Cada etapa do bloqueio é anotada; se o aparelho reiniciar no meio, o próximo bloqueio liga sozinho o **Modo seguro da tela de descanso** (sem ícones e sem capas) e o diagnóstico mostra em que etapa parou. Desligue o modo seguro no menu quando quiser testar de novo. Os ícones do clima também podem ser desligados em **Clima › Ícones do clima**.
 
-**Proteção contra erros.** Os toques, os botões das janelas, as janelas de texto (cidade, coordenadas, URL), os itens do menu, as ações rápidas do SimpleUI, os gestos e o relógio do painel rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico. Ao abrir, o plugin anota a versão no `crash.log` ("Repouso: versão 3.9.0").
+**Proteção contra erros.** Os toques, os botões das janelas, as janelas de texto (cidade, coordenadas, URL), os itens do menu, as ações rápidas do SimpleUI, os gestos e o relógio do painel rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico. Ao abrir, o plugin anota a versão no `crash.log` ("Repouso: versão 3.10.0").
 
 **Estabilidade.** Downloads têm limite de 30 s no total (um servidor lento não prende a tela); os caches de calendário e clima são gravados por arquivo temporário (nunca ficam cortados se o aparelho dormir no meio); as capas nunca são liberadas enquanto podem estar na tela; tarefas em segundo plano e ações depois de desbloquear rodam protegidas; e as repetições dos calendários são calculadas depois de acordar, não na hora de bloquear.
 
@@ -339,7 +339,12 @@ O plugin se mantém por cima de outros plugins que também interceptam a tela de
 - **Pouca memória**: com menos de 25 MB livres, as capas guardadas são descartadas. Se a memória continuar baixa, as telas ficam sem capas até ela voltar (com 10 MB de folga), em vez de decodificar tudo de novo a cada vez.
 - **Seções por uso** (**Tela e aparência › Seções e widgets**): **O que aparece no painel** e **O que aparece na tela de descanso** escolhem as seções de cada um (clima, agenda, faixa da semana, contagem regressiva, tarefas do dia, livros, estatísticas, meta da semana, trecho do dia). De início, a faixa da semana fica só no painel e a meta da semana só na tela de descanso. Por exemplo: o painel com agenda e tarefas, a tela de descanso só com o livro e o clima. Uma seção desligada no menu dela fica cinza nas duas listas (Tarefas do dia precisa também de **Resumo de hoje sob a data**; Meta da semana, da meta diária).
 - **Tela de descanso** (**Tela e aparência › Tela de descanso**): ordem própria das seções (igual à do painel, agenda em cima ou livros em cima) e **À noite, só livro e leitura**: no horário escolhido (de 21 h às 6 h, por padrão), esconde clima, agenda, faixa, contagem e tarefas.
-- **Painel**: **CONTINUAR ›** sobre o livro abre o último livro quando nenhum está aberto; no canto de cima, "atualizado 21:10" diz quando chegaram os dados e o toque atualiza tudo.
+- **À noite, o primeiro compromisso** (**Tela e aparência › Tela de descanso**): com "À noite, só livro e leitura", uma linha discreta "Amanhã: 08:00 Reunião" (depois da meia-noite, "Hoje: …"; sem nada marcado, "agenda livre").
+- **Bateria em dias** (**Tela de descanso**): "Bateria 86% · ~22 dias", pelo ritmo de descarga desde a última recarga (amostras guardadas ao acordar). Aparece depois de 12 horas fora da tomada.
+- **Esconder convites recusados** (**Agenda e tarefas**, ligado): no Google Agenda, o endereço iCal secreto traz também os convites que você recusou. O plugin reconhece a sua resposta pelo nome do calendário principal (o seu e-mail) e esconde esses eventos da tela e das janelas. Outros calendários não mudam.
+- **Mês e semana**: na janela do mês, **Semana** mostra os próximos 7 dias em lista; **‹ Mês** volta.
+- **Tema no toque longo**: no painel, um toque longo no relógio ou na data troca entre claro e escuro (fixo). O automático volta em **Tela e aparência › Aparência**.
+- **Painel**: **CONTINUAR ›** sobre o livro abre o último livro quando nenhum está aberto; no canto de cima, "atualizado 21:10" diz quando chegaram os dados e o toque atualiza tudo (sem internet, avisa que os dados continuam os mesmos). Ao acordar o Kindle com o Wi-Fi ligado, dados velhos são atualizados sozinhos.
 
 ## Compatibilidade com o SimpleUI
 
@@ -376,7 +381,8 @@ PluginShare.repouso.getSuggestions()       -- lista de livros sugeridos
 | Arquivo | Função |
 |---|---|
 | `_meta.lua` | Nome e descrição do plugin |
-| `main.lua` | Menu, configurações, tela de descanso, Dispatcher, atualização |
+| `main.lua` | Configurações, tela de descanso, Dispatcher, atualização |
+| `repouso_menu.lua` | O menu do plugin |
 | `repouso_view.lua` | Layout (relógio, clima, agenda, livros) e temas claro/escuro |
 | `repouso_screen.lua` | Painel interativo (relógio ao vivo) |
 | `repouso_icsparser.lua` | Leitor de iCalendar (sem dependências) |

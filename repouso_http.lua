@@ -29,7 +29,7 @@ function HttpClient.request(url, opts, redirects)
     -- o sink do socketutil faz valer o tempo TOTAL (30 s); com ltn12.sink.table
     -- só vale o tempo entre blocos, e um servidor lento prenderia a tela sem fim
     local sink_fn = (ok_su and socketutil.table_sink) and socketutil.table_sink(sink) or ltn12.sink.table(sink)
-    local h = { ["User-Agent"] = "KOReader-Repouso/3.9", ["Accept"] = opts.accept or "*/*" }
+    local h = { ["User-Agent"] = "KOReader-Repouso/3.10", ["Accept"] = opts.accept or "*/*" }
     for k, v in pairs(opts.headers or {}) do h[k] = v end
     if opts.body then h["Content-Length"] = tostring(#opts.body) end
     local ok_req, res_or_err, code, headers = pcall(requester.request, {

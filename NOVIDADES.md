@@ -1,5 +1,15 @@
 # Novidades do Repouso
 
+## 3.10.0
+- Convites que você recusou no Google Agenda somem da tela e das janelas (dá para desligar em Agenda e tarefas).
+- À noite, a tela de descanso mostra o primeiro compromisso: "Amanhã: 08:00 Reunião".
+- Bateria em dias na tela de descanso: "Bateria 86% · ~22 dias", pelo ritmo desde a última recarga.
+- Janela do mês com o botão Semana (os próximos 7 dias em lista).
+- No painel, toque longo no relógio troca entre claro e escuro.
+- Tocar em "atualizado 21:10" sem internet agora avisa que os dados continuam os mesmos.
+- Correção: o rótulo "CONTINUAR ›" / "LENDO AGORA" podia ficar trocado depois de abrir o painel de dentro de um livro.
+- Testes da virada da meia-noite no painel. O menu foi para um arquivo próprio (repouso_menu.lua), sem mudar nada no uso.
+
 ## 3.9.0
 - Faixa da semana, contagem regressiva e meta da semana entram nas listas "O que aparece no painel / na tela de descanso".
 - Tela de descanso com ordem própria das seções e a opção "À noite, só livro e leitura".

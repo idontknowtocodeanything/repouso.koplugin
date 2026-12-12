@@ -319,6 +319,9 @@ local function buildTopBar(ctx, width)
                 else
                     battery_text = string.format("Bateria %d%%", cap)
                 end
+                if ctx.battery_days and not (ok3 and charging) then
+                    battery_text = battery_text .. string.format(" · ~%d %s", ctx.battery_days, ctx.battery_days == 1 and "dia" or "dias")
+                end
             end
         end
     end
@@ -483,6 +486,14 @@ local function buildClock(ctx, width, scales, align, date_ratio)
         table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
         table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = cd:getSize().h },
             hitbox(cd, { countdown = true }) })
+    end
+    -- à noite, na tela de descanso: "Amanhã: 08:00 Reunião"
+    if ctx.tomorrow_text and ctx.tomorrow_text ~= "" then
+        local tt = TextWidget:new{ text = ctx.tomorrow_text, face = face(FACE_REGULAR, fsize(0.026, 9)),
+            fgcolor = COLOR_TEXT, max_width = width }
+        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
+        table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = tt:getSize().h },
+            mark("tomorrow", hitbox(tt, { week = true }), ctx.tomorrow_text) })
     end
     local has_tasks = ctx.tasks_line and ctx.tasks_line ~= ""
     -- "Hoje em uma linha": quantos eventos e qual o próximo (toque abre a agenda)
@@ -1016,7 +1027,7 @@ end
 --- Chave de tudo o que o bloco dos livros mostra; igual = mesmo desenho.
 function DashboardView.booksKey(ctx, width, max_height)
     local parts = { tostring(width), tostring(max_height), tostring(ctx.show_covers), tostring(ctx.dark),
-        tostring(ctx.show_icons), bookKey(ctx.current_book), tostring(Screen:getWidth()), tostring(Screen:getHeight()) }
+        tostring(ctx.show_icons), tostring(ctx.continue_reading), bookKey(ctx.current_book), tostring(Screen:getWidth()), tostring(Screen:getHeight()) }
     for _, b in ipairs(ctx.books or {}) do parts[#parts + 1] = bookKey(b) end
     return table.concat(parts, "\1")
 end
