@@ -1,5 +1,9 @@
 # Novidades do Repouso
 
+## 3.1.3
+- Atualização sempre de uma versão só: o plugin baixa todos os arquivos do mesmo commit do GitHub. Antes, nos primeiros minutos depois de uma versão nova, o cache do GitHub podia entregar arquivos da versão anterior misturados.
+- O aviso de nova versão aparece na hora, sem esperar o cache do GitHub.
+
 ## 3.1.2
 - Aviso de nova versão numa janela com páginas: todas as novidades aparecem inteiras, sem cortar no meio da palavra e sem passar da tela.
 - Se a verificação automática falhar (Wi-Fi instável), tenta de novo em 2 horas, em vez de esperar até o dia seguinte.

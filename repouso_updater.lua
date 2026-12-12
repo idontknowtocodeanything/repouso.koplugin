@@ -1,7 +1,8 @@
 --[[--
 Atualização do próprio plugin a partir do repositório no GitHub.
 
-- check(): lê o `_meta.lua` do ramo principal e compara com a versão instalada.
+- check(): lê o `_meta.lua` do commit atual do ramo principal e compara com a
+  versão instalada.
 - install(): baixa os arquivos do plugin (lista vinda da árvore do repositório),
   grava tudo numa pasta temporária e só então substitui os arquivos instalados.
   Testes, prévias e a configuração do GitHub não são baixados.
@@ -59,8 +60,22 @@ function Updater.installed(dir)
     return Updater.parseVersion(readFile((dir or PLUGIN_DIR) .. "/_meta.lua"))
 end
 
-function Updater.rawUrl(path)
-    return string.format("https://raw.githubusercontent.com/%s/%s/%s", Updater.REPO, Updater.BRANCH, path)
+--- Endereço de um arquivo no GitHub. `ref`: o commit (padrão: o ramo principal).
+--- Pelo commit o endereço nunca muda, e o cache do GitHub não mistura versões.
+function Updater.rawUrl(path, ref)
+    return string.format("https://raw.githubusercontent.com/%s/%s/%s", Updater.REPO, ref or Updater.BRANCH, path)
+end
+
+--- Commit atual do ramo principal (40 caracteres hexadecimais) ou (nil, erro).
+--- O cache do raw.githubusercontent.com leva até 5 min para ver uma versão
+--- nova e ignora "?t=": baixar pelo commit garante arquivos todos da mesma versão.
+function Updater.headSha(http)
+    http = http or require("repouso_http")
+    local url = string.format("https://api.github.com/repos/%s/commits/%s", Updater.REPO, Updater.BRANCH)
+    local text, err = http.get(url, "application/vnd.github.sha")
+    local sha = type(text) == "string" and text:match("^%s*(%x+)%s*$")
+    if sha and #sha == 40 then return sha:lower() end
+    return nil, err or "commit não encontrado"
 end
 
 --- Arquivos que fazem parte do plugin instalado.
@@ -116,9 +131,9 @@ end
 
 --- Baixa o NOVIDADES.md do GitHub e devolve as novidades depois de `installed`
 --- (a janela do aviso tem páginas: cabem todas, sem cortar os itens).
-function Updater.changes(installed, http)
+function Updater.changes(installed, http, ref)
     http = http or require("repouso_http")
-    local text = http.get(Updater.rawUrl("NOVIDADES.md") .. "?t=" .. os.time())
+    local text = http.get(ref and Updater.rawUrl("NOVIDADES.md", ref) or (Updater.rawUrl("NOVIDADES.md") .. "?t=" .. os.time()))
     return Updater.changesSince(text, installed, 40, 0)
 end
 
@@ -127,21 +142,27 @@ function Updater.localChanges()
     return readFile(PLUGIN_DIR .. "/NOVIDADES.md")
 end
 
---- Versão disponível no GitHub. Retorna (versão, erro).
+--- Versão disponível no GitHub. Retorna (versão, erro, commit).
+--- Pelo commit atual (sempre fresco); se a API do GitHub não responder, pelo ramo.
 function Updater.check(http)
     http = http or require("repouso_http")
-    -- o parâmetro evita uma cópia antiga em cache
-    local text, err = http.get(Updater.rawUrl("_meta.lua") .. "?t=" .. os.time())
+    local sha = Updater.headSha(http)
+    local text, err
+    if sha then text, err = http.get(Updater.rawUrl("_meta.lua", sha)) end
+    if not text then
+        sha = nil
+        text, err = http.get(Updater.rawUrl("_meta.lua") .. "?t=" .. os.time())
+    end
     if not text then return nil, err end
     local v = Updater.parseVersion(text)
     if not v then return nil, "versão não encontrada" end
-    return v
+    return v, nil, sha
 end
 
 --- Lista de arquivos do plugin no ramo principal.
-function Updater.fileList(http)
+function Updater.fileList(http, ref)
     http = http or require("repouso_http")
-    local url = string.format("https://api.github.com/repos/%s/git/trees/%s?recursive=1", Updater.REPO, Updater.BRANCH)
+    local url = string.format("https://api.github.com/repos/%s/git/trees/%s?recursive=1", Updater.REPO, ref or Updater.BRANCH)
     local text, err = http.get(url, "application/vnd.github+json")
     if not text then return nil, err end
     local data = http.decodeJSON(text)
@@ -169,7 +190,9 @@ function Updater.install(http, dir, lfs)
     http = http or require("repouso_http")
     dir = dir or PLUGIN_DIR
     lfs = lfs or require("libs/libkoreader-lfs")
-    local files, err = Updater.fileList(http)
+    -- tudo do mesmo commit: lista e arquivos nunca de versões diferentes
+    local ref = Updater.headSha(http)
+    local files, err = Updater.fileList(http, ref)
     if not files then return nil, err end
     local has_meta, has_main = false, false
     for _, f in ipairs(files) do
@@ -183,7 +206,7 @@ function Updater.install(http, dir, lfs)
     mkdirs(lfs, tmp)
     local got = {}
     for _, f in ipairs(files) do
-        local data, e = http.get(Updater.rawUrl(f))
+        local data, e = http.get(Updater.rawUrl(f, ref))
         if not data then return nil, f .. ": " .. tostring(e) end
         if f:match("%.lua$") and loadstring and not loadstring(data, f) then
             return nil, f .. ": arquivo inválido"

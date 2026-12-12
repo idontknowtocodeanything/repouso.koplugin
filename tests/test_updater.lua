@@ -44,7 +44,8 @@ local fake = {
 
 T.suite("verificar")
 T.eq(Updater.check(fake), "9.0.0", "versão remota")
-T.ok(requested[1]:match("^https://raw%.githubusercontent%.com/.-/main/_meta%.lua%?t=%d+$"), "lê o _meta.lua do ramo principal")
+T.ok(requested[1]:match("^https://api%.github%.com/repos/.-/commits/main$"), "pergunta o commit atual")
+T.ok(requested[2]:match("^https://raw%.githubusercontent%.com/.-/main/_meta%.lua%?t=%d+$"), "sem commit (API fora): lê o _meta.lua do ramo principal")
 local v, err = Updater.check({ get = function() return nil, "sem rede" end })
 T.ok(v == nil and err == "sem rede", "erro de rede")
 
@@ -86,3 +87,42 @@ d:setSetting("update_available", "99.0.0")
 T.eq(d:pendingUpdate(), "99.0.0", "versão pendente")
 d:setSetting("update_available", "0.1.0")
 T.eq(d:pendingUpdate(), nil, "versão antiga não conta")
+
+T.suite("tudo do mesmo commit (cache do GitHub)")
+local SHA = string.rep("ab12", 10)
+local OLD = { ["_meta.lua"] = 'version = "1.0.0"', ["main.lua"] = "return {} -- velho" }
+local NEW = { ["_meta.lua"] = 'version = "9.1.0"', ["main.lua"] = "return {} -- novo do commit" }
+local urls = {}
+local pinned = {
+    get = function(url, accept)
+        urls[#urls + 1] = url
+        if url:match("/commits/main$") then
+            return accept == "application/vnd.github.sha" and (SHA .. "\n") or nil
+        end
+        if url:match("/git/trees/") then return url:match("/git/trees/" .. SHA) and "TREE" or "TREE-RAMO" end
+        local ref, path = url:match("raw%.githubusercontent%.com/[^/]+/[^/]+/([^/]+)/([^?]+)")
+        -- o ramo ainda devolve a versão velha (cache); o commit, a nova
+        if ref == SHA then return NEW[path] end
+        if ref == "main" then return OLD[path] end
+    end,
+    decodeJSON = function(t)
+        if t == "TREE" then return { tree = { { path = "_meta.lua", type = "blob" }, { path = "main.lua", type = "blob" } } } end
+    end,
+}
+local v2, _, sha2 = Updater.check(pinned)
+T.eq(v2, "9.1.0", "versão nova mesmo com o ramo em cache")
+T.eq(sha2, SHA, "devolve o commit")
+local dir3 = S.dir .. "/plugin_commit"
+lfs.mkdir(dir3)
+S.write(dir3 .. "/main.lua", "antigo")
+urls = {}
+local v3, n3 = Updater.install(pinned, dir3, lfs)
+T.ok(v3 == "9.1.0" and n3 == 2, "instala pelo commit")
+T.eq(S.read(dir3 .. "/main.lua"), "return {} -- novo do commit", "main.lua da mesma versão do _meta.lua")
+local mixed = false
+for _, u in ipairs(urls) do if u:find("/main/", 1, true) then mixed = true end end
+T.ok(not mixed, "nenhum arquivo pelo ramo")
+T.eq(Updater.headSha({ get = function() return "<html>" end }), nil, "resposta estranha: sem commit")
+T.eq(Updater.headSha({ get = function() return nil, "HTTP 403", 403 end }), nil, "limite da API: sem commit")
+T.ok(Updater.changes("1.0.0", { get = function(u) return u:find(SHA, 1, true) and "## 9.1.0\n- Novo" or nil end }, SHA):find("Novo", 1, true),
+    "novidades do mesmo commit")

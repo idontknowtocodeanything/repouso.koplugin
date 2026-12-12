@@ -1015,7 +1015,7 @@ function Dashboard:checkUpdate(interactive, done_cb)
             UIManager:show(msg)
             UIManager:forceRePaint()
         end
-        local ok, remote, err = pcall(Updater.check)
+        local ok, remote, err, sha = pcall(Updater.check)
         if msg then UIManager:close(msg) end
         if not ok then remote, err = nil, remote end
         -- só conta como verificado se deu certo; se falhou, tenta de novo em 2 h
@@ -1028,7 +1028,7 @@ function Dashboard:checkUpdate(interactive, done_cb)
         if remote and Updater.compare(remote, installed) > 0 then
             if interactive or self:getSetting("update_notified") ~= remote then
                 self:setSetting("update_notified", remote)
-                local okc, notes = pcall(Updater.changes, installed)
+                local okc, notes = pcall(Updater.changes, installed, nil, sha)
                 self:offerUpdate(remote, installed, okc and notes or nil)
             end
         elseif interactive then
