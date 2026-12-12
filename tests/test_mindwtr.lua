@@ -177,3 +177,106 @@ T.ok(not (ctx.today_line or ""):find("tarefa", 1, true), "pode ser desligado")
 plug:setSetting("mindwtr_today_line", nil)
 plug:setSetting("mindwtr_url", nil)
 T.ok(not plug:mindwtrConfigured(), "sem endereço: integração desligada")
+
+T.suite("servidor do Armazenamento em nuvem do KOReader")
+T.eq(Mindwtr.encodePath("/Minha pasta/ação"), "/Minha%20pasta/a%C3%A7%C3%A3o", "caminho codificado, barras mantidas")
+T.eq(Mindwtr.normFolder(""), "/", "raiz")
+T.eq(Mindwtr.normFolder("mindwtr//"), "/mindwtr", "pasta normalizada")
+T.eq(Mindwtr.joinUrl("https://dav.exemplo/dav/", "/Minha pasta"), "https://dav.exemplo/dav/Minha%20pasta/", "endereço + pasta")
+T.eq(Mindwtr.joinUrl("https://dav.exemplo/dav", "/"), "https://dav.exemplo/dav/", "endereço na raiz")
+T.eq(Mindwtr.dataUrl(Mindwtr.joinUrl("https://dav.exemplo/dav", "/m")), "https://dav.exemplo/dav/m/data.json", "data.json da pasta escolhida")
+
+local cs_path = S.dir .. "/settings/cloudstorage.lua"
+T.eq(#Mindwtr.cloudServers(cs_path), 0, "sem arquivo: nenhum servidor")
+S.write(cs_path, [[return { cs_servers = {
+  { name = "Casa", type = "webdav", address = "https://dav.exemplo/remote.php/dav/files/ana", username = "ana", password = "pw", url = "/Livros" },
+  { name = "Caixa", type = "dropbox", password = "x", url = "/" },
+  { name = "Errado", type = "webdav", address = "ftp://x" },
+  "lixo",
+} }]])
+local servers = Mindwtr.cloudServers(cs_path)
+T.eq(#servers, 1, "só os WebDAV válidos")
+T.eq(servers[1].folder, "/Livros", "pasta do servidor")
+T.eq(servers[1].username, "ana", "usuário lido do KOReader")
+S.write(cs_path .. ".ruim", "isto não é lua {{{")
+T.eq(#Mindwtr.cloudServers(cs_path .. ".ruim"), 0, "arquivo corrompido não derruba")
+T.eq(Mindwtr.findCloud({ name = "Antigo", address = servers[1].address }, servers), servers[1], "acha pelo endereço se o nome mudou")
+T.ok(Mindwtr.findCloud({ name = "Casa", address = "https://outro" }, servers) == nil, "endereço diferente não confunde")
+
+local xml = [[<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:">
+ <d:response><d:href>/remote.php/dav/files/ana/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>
+ <d:response><d:href>/remote.php/dav/files/ana/mindwtr/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>
+ <d:response><d:href>/remote.php/dav/files/ana/Minha%20pasta/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>
+ <d:response><d:href>/remote.php/dav/files/ana/A&amp;B/</d:href><d:propstat><d:prop><d:resourcetype><d:collection></d:collection></d:resourcetype></d:prop></d:propstat></d:response>
+ <d:response><d:href>/remote.php/dav/files/ana/data.json</d:href><d:propstat><d:prop><d:resourcetype/></d:prop></d:propstat></d:response>
+ <d:response><d:href>/remote.php/dav/files/ana/livro.epub</d:href><d:propstat><d:prop><d:resourcetype></d:resourcetype></d:prop></d:propstat></d:response>
+</d:multistatus>]]
+local folders, has_data, has_enc = Mindwtr.parsePropfind(xml, "https://dav.exemplo/remote.php/dav/files/ana/")
+T.eq(table.concat(folders, "|"), "A&B|mindwtr|Minha pasta", "subpastas, sem a pasta atual")
+T.ok(has_data and not has_enc, "data.json reconhecido")
+local f2 = Mindwtr.parsePropfind([[<D:multistatus xmlns:D="DAV:"><D:response><D:href>https://dav.exemplo/x/</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat></D:response><D:response><D:href>https://dav.exemplo/x/y/</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat></D:response></D:multistatus>]], "https://dav.exemplo/x/")
+T.eq(table.concat(f2, "|"), "y", "href com endereço completo e prefixo D:")
+T.eq(#Mindwtr.parsePropfind("", "https://x/"), 0, "resposta vazia")
+
+local req_seen
+local fake_dav = { request = function(url, opts)
+    req_seen = { url = url, opts = opts }
+    if url:find("proibida") then return nil, "HTTP 401", 401 end
+    return xml
+end }
+local lf, lhas = Mindwtr.listFolder("https://dav.exemplo/remote.php/dav/files/ana", "ana", "pw", "/", fake_dav)
+T.ok(lf and #lf == 3 and lhas, "lista a pasta")
+T.eq(req_seen.opts.method, "PROPFIND", "usa PROPFIND")
+T.eq(req_seen.opts.headers.Depth, "1", "só um nível")
+T.eq(req_seen.opts.headers.Authorization, "Basic " .. HttpClient.base64("ana:pw"), "credenciais do KOReader")
+local lnil, lerr = Mindwtr.listFolder("https://dav.exemplo/proibida", "ana", "x", "/", fake_dav)
+T.ok(lnil == nil and lerr:find("senha", 1, true), "senha recusada na listagem")
+
+T.suite("plugin usando o servidor do KOReader")
+plug:setSetting("mindwtr_cloud", { name = "Casa", address = servers[1].address })
+plug:setSetting("mindwtr_folder", "/mindwtr")
+local orig_cs = Mindwtr.cloudServers
+Mindwtr.cloudServers = function() return orig_cs(cs_path) end
+T.ok(plug:mindwtrConfigured(), "servidor do KOReader liga a integração")
+local su, suser, spass = plug:mindwtrSource()
+T.eq(su, servers[1].address .. "/mindwtr/", "endereço da pasta escolhida")
+T.ok(suser == "ana" and spass == "pw", "usuário e senha vêm do Armazenamento em nuvem")
+T.ok(plug:getSetting("mindwtr_pass") == nil, "senha não é copiada para o Repouso")
+Mindwtr.cloudServers = function() return {} end
+local snil, serr = plug:mindwtrSource()
+T.ok(snil == nil and serr:find("Armazenamento em nuvem", 1, true), "servidor apagado no KOReader: erro claro")
+Mindwtr.cloudServers = function() return orig_cs(cs_path) end
+
+local orig_list = Mindwtr.listFolder
+Mindwtr.listFolder = function() return { "mindwtr", "Outra" }, true, false end
+S.shown = {}
+plug:setSetting("mindwtr_cloud", nil)
+plug:browseMindwtrFolder(servers[1], "/", nil)
+local dlg = S.shown[#S.shown]
+T.ok(dlg and dlg.buttons and dlg.title:find("data.json", 1, true), "janela de pastas aberta")
+T.eq(dlg.buttons[1][1].text, "✓ Usar esta pasta", "pasta com data.json marcada")
+T.eq(dlg.buttons[2][1].text, "mindwtr/", "raiz: sem \"pasta acima\"")
+dlg.buttons[1][1].callback()
+local ref = plug:getSetting("mindwtr_cloud")
+T.ok(ref and ref.name == "Casa" and ref.password == nil, "servidor guardado sem senha")
+T.eq(plug:getSetting("mindwtr_folder"), "/", "pasta guardada")
+Mindwtr.listFolder = function() return nil, "HTTP 500" end
+S.shown = {}
+plug:browseMindwtrFolder(servers[1], "/mindwtr", nil)
+T.ok(S.shown[#S.shown] and S.shown[#S.shown].input == "/mindwtr", "listagem falhou: pede o caminho")
+Mindwtr.listFolder = function()
+    local many = {}
+    for i = 1, 20 do many[i] = string.format("p%02d", i) end
+    return many, false, false
+end
+S.shown = {}
+plug:browseMindwtrFolder(servers[1], "/a", nil, 3)
+dlg = S.shown[#S.shown]
+T.ok(dlg.title:find("(3/3)", 1, true), "paginação das pastas")
+T.eq(dlg.buttons[2][1].text, "‹ Pasta acima", "subpasta: pode subir")
+Mindwtr.listFolder = orig_list
+Mindwtr.cloudServers = orig_cs
+plug:setSetting("mindwtr_cloud", nil)
+plug:setSetting("mindwtr_folder", nil)
+T.ok(not plug:mindwtrConfigured(), "desligado de novo")

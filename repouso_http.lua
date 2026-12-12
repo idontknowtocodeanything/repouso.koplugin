@@ -1,14 +1,16 @@
 --[[--
-GET HTTP/HTTPS simples, com timeout do KOReader e redirecionamentos.
+HTTP/HTTPS simples (GET e PROPFIND), com timeout do KOReader e redirecionamentos.
 ]]
 
 local HttpClient = {}
 
 local function hostOf(u) return (tostring(u):match("^%a+://([^/?#]+)") or ""):lower() end
 
---- GET. `extra_headers` (opcional) vai junto, ex.: Authorization do WebDAV;
---- num redirecionamento para OUTRO servidor ele é descartado (não vaza a senha).
-function HttpClient.get(url, accept, redirects, extra_headers)
+--- Pedido HTTP. opts: method ("GET"), accept, headers (ex.: Authorization do
+--- WebDAV), body (texto). Aceita 200 e 207 (PROPFIND). Num redirecionamento
+--- para OUTRO servidor os cabeçalhos extras são descartados (não vaza a senha).
+function HttpClient.request(url, opts, redirects)
+    opts = opts or {}
     redirects = redirects or 0
     local ltn12 = require("ltn12")
     require("socket")
@@ -27,15 +29,15 @@ function HttpClient.get(url, accept, redirects, extra_headers)
     -- o sink do socketutil faz valer o tempo TOTAL (30 s); com ltn12.sink.table
     -- só vale o tempo entre blocos, e um servidor lento prenderia a tela sem fim
     local sink_fn = (ok_su and socketutil.table_sink) and socketutil.table_sink(sink) or ltn12.sink.table(sink)
+    local h = { ["User-Agent"] = "KOReader-Repouso/2.7", ["Accept"] = opts.accept or "*/*" }
+    for k, v in pairs(opts.headers or {}) do h[k] = v end
+    if opts.body then h["Content-Length"] = tostring(#opts.body) end
     local ok_req, res_or_err, code, headers = pcall(requester.request, {
         url = url,
-        method = "GET",
+        method = opts.method or "GET",
         sink = sink_fn,
-        headers = (function()
-            local h = { ["User-Agent"] = "KOReader-Repouso/2.6", ["Accept"] = accept or "*/*" }
-            for k, v in pairs(extra_headers or {}) do h[k] = v end
-            return h
-        end)(),
+        source = opts.body and ltn12.source.string(opts.body) or nil,
+        headers = h,
         redirect = false,
     })
     if ok_su then socketutil:reset_timeout() end
@@ -44,13 +46,21 @@ function HttpClient.get(url, accept, redirects, extra_headers)
     code = tonumber(code)
     local location = headers and (headers.location or headers.Location)
     if code and code >= 300 and code < 400 and location and redirects < 5 then
-        local keep = extra_headers and hostOf(location) == hostOf(url) and extra_headers or nil
-        return HttpClient.get(location, accept, redirects + 1, keep)
+        local same = hostOf(location) == hostOf(url)
+        local next_opts = {}
+        for k, v in pairs(opts) do next_opts[k] = v end
+        if not same then next_opts.headers = nil end
+        return HttpClient.request(location, next_opts, redirects + 1)
     end
-    if code ~= 200 then
+    if code ~= 200 and code ~= 207 then
         return nil, "HTTP " .. tostring(code), code
     end
     return table.concat(sink)
+end
+
+--- GET (atalho de request).
+function HttpClient.get(url, accept, redirects, extra_headers)
+    return HttpClient.request(url, { accept = accept, headers = extra_headers }, redirects)
 end
 
 --- Base64 (para a autenticação básica do WebDAV), sem dependências.

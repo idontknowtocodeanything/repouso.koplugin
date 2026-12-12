@@ -179,9 +179,15 @@ Em **Repouso › Calendário**:
 
 O [Mindwtr](https://github.com/dongdongbh/Mindwtr) é um app de tarefas no estilo GTD. Se você sincroniza o Mindwtr por **WebDAV**, o Repouso lê as mesmas tarefas. **Só leitura**: o Kindle nunca altera nada no WebDAV.
 
-1. **Repouso › Tarefas (Mindwtr) › Pasta WebDAV…**: a mesma pasta configurada na sincronização do Mindwtr (o plugin lê `<pasta>/data.json`; um endereço terminado em `.json` também serve).
-2. **Usuário…** e **Senha…** do WebDAV. Se o servidor oferecer, use uma senha de aplicativo. Ela fica gravada no Kindle, em `koreader/settings/repouso.lua`.
+**Com o servidor do KOReader (recomendado).** Se o mesmo WebDAV já está em **Ferramentas › Armazenamento em nuvem**:
+
+1. **Repouso › Tarefas (Mindwtr) › Servidor do KOReader…** e escolha o servidor.
+2. Navegue até a pasta do Mindwtr. A pasta certa mostra "data.json do Mindwtr encontrado aqui" e o botão **✓ Usar esta pasta**. Se a listagem não funcionar no seu servidor, use **Digitar caminho…**.
 3. **Atualizar tarefas agora** (ou toque longo na tela de descanso). Depois, as tarefas são atualizadas junto com os calendários.
+
+O Repouso guarda só o nome e o endereço do servidor e a pasta. Usuário e senha continuam só no Armazenamento em nuvem e são lidos na hora de baixar: trocar a senha lá vale também aqui. Se o servidor for apagado ou mudar de endereço, o diagnóstico avisa.
+
+**À mão.** Em **Configurar à mão**: **Pasta WebDAV…** (a mesma pasta configurada na sincronização do Mindwtr; o plugin lê `<pasta>/data.json`, e um endereço terminado em `.json` também serve), **Usuário…** e **Senha…** (use uma senha de aplicativo se o servidor oferecer; ela fica gravada em `koreader/settings/repouso.lua`). Só vale quando nenhum servidor do KOReader está escolhido.
 
 **Janela "Tarefas"**: botão **Tarefas** na janela da agenda, **Repouso › Tarefas (Mindwtr) › Ver tarefas**, a ação rápida **Tarefas** do SimpleUI ou um gesto. Ela mostra:
 - **Foco**: as tarefas com estrela no Mindwtr;
@@ -225,7 +231,7 @@ Se a tela de repouso não aparecer em alguma situação (por exemplo, com o livr
 
 **Bloqueio seguro.** Antes de mostrar a tela de repouso, o plugin a desenha fora da tela para pegar qualquer erro; se algo falhar, mostra uma versão simples ou, em último caso, a proteção padrão do KOReader. Cada etapa do bloqueio é anotada; se o aparelho reiniciar no meio, o próximo bloqueio liga sozinho o **Modo seguro da proteção de tela** (sem ícones e sem capas) e o diagnóstico mostra em que etapa parou. Desligue o modo seguro no menu quando quiser testar de novo. Os ícones do clima também podem ser desligados em **Clima › Ícones do clima**.
 
-**Proteção contra erros.** Os toques, os botões das janelas, as janelas de texto (cidade, coordenadas, URL), os itens do menu, as ações rápidas do SimpleUI, os gestos e o relógio da tela de descanso rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico. Ao abrir, o plugin anota a versão no `crash.log` ("Repouso: versão 2.6.0").
+**Proteção contra erros.** Os toques, os botões das janelas, as janelas de texto (cidade, coordenadas, URL), os itens do menu, as ações rápidas do SimpleUI, os gestos e o relógio da tela de descanso rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico. Ao abrir, o plugin anota a versão no `crash.log` ("Repouso: versão 2.7.0").
 
 **Estabilidade.** Downloads têm limite de 30 s no total (um servidor lento não prende a tela); os caches de calendário e clima são gravados por arquivo temporário (nunca ficam cortados se o aparelho dormir no meio); as capas nunca são liberadas enquanto podem estar na tela; tarefas em segundo plano e ações depois de desbloquear rodam protegidas; e as repetições dos calendários são calculadas depois de acordar, não na hora de bloquear.
 
@@ -318,7 +324,7 @@ luajit tests/run_all.lua            # todos
 luajit tests/run_all.lua test_ics   # só um arquivo
 ```
 
-Eles cobrem: o leitor de `.ics` (repetições e fusos), os calendários e as etiquetas, as estatísticas, as janelas (clima e agenda, inclusive o tamanho fixo da agenda), a atualização do plugin, a meta diária, o resumo de hoje, os lembretes, o tema pelo pôr do sol, os detalhes do livro ("Hoje não" / "Nunca"), a proteção contra erros, a ausência de variáveis globais esquecidas (o tipo de erro que fechava o KOReader na 2.3), o tema escuro sem blocos brancos, as tarefas do Mindwtr (endereço, datas com fuso, criptografia, senha errada), o registro do plugin, as capas nunca liberadas enquanto estão na tela, o trecho do dia, a lista "Quero ler" e as sugestões, o layout (72 combinações de opções precisam caber em 600×800), a interceptação da proteção de tela e a migração. O GitHub Actions roda os testes em três fusos horários a cada mudança.
+Eles cobrem: o leitor de `.ics` (repetições e fusos), os calendários e as etiquetas, as estatísticas, as janelas (clima e agenda, inclusive o tamanho fixo da agenda), a atualização do plugin, a meta diária, o resumo de hoje, os lembretes, o tema pelo pôr do sol, os detalhes do livro ("Hoje não" / "Nunca"), a proteção contra erros, a ausência de variáveis globais esquecidas (o tipo de erro que fechava o KOReader na 2.3), o tema escuro sem blocos brancos, as tarefas do Mindwtr (endereço, datas com fuso, criptografia, senha errada, servidores do Armazenamento em nuvem e navegação de pastas), o registro do plugin, as capas nunca liberadas enquanto estão na tela, o trecho do dia, a lista "Quero ler" e as sugestões, o layout (72 combinações de opções precisam caber em 600×800), a interceptação da proteção de tela e a migração. O GitHub Actions roda os testes em três fusos horários a cada mudança.
 
 ## Limitações conhecidas
 

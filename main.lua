@@ -88,7 +88,9 @@ local DEFAULTS = {
     screensaver_today_only = false, -- proteção de tela: só a agenda de hoje, letras maiores
     show_pace = true,           -- "termina em ~N dias" no livro atual
     -- tarefas do Mindwtr (sincronização WebDAV, só leitura)
-    mindwtr_url = nil,          -- pasta WebDAV do Mindwtr (ou endereço do data.json)
+    mindwtr_cloud = nil,        -- servidor do Armazenamento em nuvem: { name, address } (sem senha)
+    mindwtr_folder = nil,       -- pasta do Mindwtr nesse servidor ("/mindwtr")
+    mindwtr_url = nil,          -- configuração manual: pasta WebDAV do Mindwtr (ou endereço do data.json)
     mindwtr_user = nil,
     mindwtr_pass = nil,
     mindwtr_today_line = true,  -- "2 tarefas para hoje" no resumo de hoje
@@ -192,9 +194,36 @@ function Dashboard:setSetting(key, value)
     settings:flush()
 end
 
+--- Servidor escolhido no Armazenamento em nuvem do KOReader (ou nil).
+function Dashboard:mindwtrCloudRef()
+    local ref = self:getSetting("mindwtr_cloud")
+    if type(ref) == "table" and type(ref.address) == "string" and ref.address:match("^https?://") then
+        return ref
+    end
+end
+
 function Dashboard:mindwtrConfigured()
+    if self:mindwtrCloudRef() then return true end
     local u = self:getSetting("mindwtr_url")
     return type(u) == "string" and u:match("^https?://") ~= nil
+end
+
+--- Endereço, usuário e senha para baixar as tarefas (ou nil, erro).
+--- Com um servidor do Armazenamento em nuvem, usuário e senha são lidos de lá
+--- na hora: trocar a senha no KOReader vale também para o Repouso.
+function Dashboard:mindwtrSource()
+    local ref = self:mindwtrCloudRef()
+    if ref then
+        local srv = Mindwtr.findCloud(ref, Mindwtr.cloudServers())
+        if not srv then
+            return nil, "o servidor \"" .. tostring(ref.name or ref.address)
+                .. "\" não está mais no Armazenamento em nuvem do KOReader"
+        end
+        return Mindwtr.joinUrl(srv.address, self:getSetting("mindwtr_folder") or srv.folder), srv.username, srv.password
+    end
+    local u = self:getSetting("mindwtr_url")
+    if type(u) ~= "string" or not u:match("^https?://") then return nil, "endereço WebDAV não definido" end
+    return u, self:getSetting("mindwtr_user"), self:getSetting("mindwtr_pass")
 end
 
 function Dashboard:icsDir()
@@ -852,8 +881,13 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb)
     end
     if do_cal and self:mindwtrConfigured() then
         CalendarStore.ensureDir(self:icsDir())
-        local okm, n = Mindwtr.fetch(self:icsDir(), self:getSetting("mindwtr_url"),
-            self:getSetting("mindwtr_user"), self:getSetting("mindwtr_pass"))
+        local okm, n
+        local src_url, src_user, src_pass = self:mindwtrSource()
+        if src_url then
+            okm, n = Mindwtr.fetch(self:icsDir(), src_url, src_user, src_pass)
+        else
+            okm, n = nil, src_user
+        end
         if okm then
             self:setSetting("mindwtr_last", os.time())
             Dashboard.diag.mindwtr_error = nil
@@ -1437,6 +1471,151 @@ function Dashboard:textSettingDialog(key, title, hint, is_password, touchmenu)
     dialog:onShowKeyboard()
 end
 
+--- Liga o Mindwtr a um servidor do Armazenamento em nuvem e a uma pasta dele.
+function Dashboard:useMindwtrCloud(srv, folder, touchmenu)
+    self:setSetting("mindwtr_cloud", { name = srv.name, address = srv.address })
+    self:setSetting("mindwtr_folder", Mindwtr.normFolder(folder))
+    self:setSetting("mindwtr_last", 0) -- baixa de novo na próxima atualização
+    Dashboard.diag.mindwtr_error = nil
+    Mindwtr.invalidate()
+    Log.info("Mindwtr: servidor do Armazenamento em nuvem escolhido")
+    if touchmenu then touchmenu:updateItems() end
+    UIManager:show(InfoMessage:new{
+        text = "Tarefas ligadas a " .. srv.name .. " · " .. Mindwtr.normFolder(folder)
+            .. ".\n\nToque em \"Atualizar tarefas agora\" para baixar.",
+        timeout = 4,
+    })
+end
+
+--- Digitar o caminho da pasta (quando a listagem do servidor não funciona).
+function Dashboard:mindwtrFolderDialog(srv, folder, touchmenu, note)
+    local InputDialog = require("ui/widget/inputdialog")
+    local dialog
+    dialog = InputDialog:new{
+        title = "Pasta do Mindwtr em " .. srv.name,
+        description = note,
+        input = Mindwtr.normFolder(folder),
+        input_hint = "/mindwtr",
+        buttons = Safe.buttons({{
+            { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
+            { text = "Usar", is_enter_default = true, callback = function()
+                local v = dialog:getInputText() or ""
+                UIManager:close(dialog)
+                self:useMindwtrCloud(srv, v, touchmenu)
+            end },
+        }}, "Janela pasta do Mindwtr"),
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard()
+end
+
+local FOLDERS_PER_PAGE = 8
+
+--- Navega pelas pastas do servidor (PROPFIND, só leitura).
+function Dashboard:browseMindwtrFolder(srv, folder, touchmenu, page)
+    folder = Mindwtr.normFolder(folder)
+    page = page or 1
+    local folders, has_data, has_enc = Mindwtr.listFolder(srv.address, srv.username, srv.password, folder)
+    if not folders then
+        Log.warn("Mindwtr: listagem de pastas falhou: " .. tostring(has_data))
+        self:mindwtrFolderDialog(srv, folder, touchmenu,
+            "Não foi possível listar as pastas (" .. tostring(has_data) .. "). Digite o caminho.")
+        return
+    end
+    local ButtonDialog = require("ui/widget/buttondialog")
+    local chooser
+    local function go(fn) return function() UIManager:close(chooser); fn() end end
+    local buttons = {}
+    table.insert(buttons, {{ text = (has_data and "✓ " or "") .. "Usar esta pasta", callback = go(function()
+        self:useMindwtrCloud(srv, folder, touchmenu)
+    end) }})
+    if folder ~= "/" then
+        local parent = folder:match("^(.*)/[^/]+$")
+        table.insert(buttons, {{ text = "‹ Pasta acima", callback = go(function()
+            self:browseMindwtrFolder(srv, parent, touchmenu)
+        end) }})
+    end
+    local pages = math.max(1, math.ceil(#folders / FOLDERS_PER_PAGE))
+    if page > pages then page = pages end
+    for i = (page - 1) * FOLDERS_PER_PAGE + 1, math.min(#folders, page * FOLDERS_PER_PAGE) do
+        local name = folders[i]
+        table.insert(buttons, {{ text = name .. "/", callback = go(function()
+            self:browseMindwtrFolder(srv, (folder == "/" and "" or folder) .. "/" .. name, touchmenu)
+        end) }})
+    end
+    if pages > 1 then
+        local row = {}
+        if page > 1 then
+            table.insert(row, { text = "‹ Anteriores", callback = go(function()
+                self:browseMindwtrFolder(srv, folder, touchmenu, page - 1)
+            end) })
+        end
+        if page < pages then
+            table.insert(row, { text = "Próximas ›", callback = go(function()
+                self:browseMindwtrFolder(srv, folder, touchmenu, page + 1)
+            end) })
+        end
+        table.insert(buttons, row)
+    end
+    table.insert(buttons, {
+        { text = "Digitar caminho…", callback = go(function() self:mindwtrFolderDialog(srv, folder, touchmenu) end) },
+        { text = "Cancelar", callback = function() UIManager:close(chooser) end },
+    })
+    local status = has_data and "data.json do Mindwtr encontrado aqui"
+        or (has_enc and "aqui há data.enc.json: desligue a criptografia da sincronização no Mindwtr")
+        or "sem data.json nesta pasta"
+    chooser = ButtonDialog:new{
+        title = srv.name .. " · " .. folder
+            .. (pages > 1 and string.format(" (%d/%d)", page, pages) or "") .. "\n" .. status,
+        buttons = Safe.buttons(buttons, "Pastas do WebDAV"),
+    }
+    UIManager:show(chooser)
+end
+
+--- Escolhe um servidor WebDAV já cadastrado no Armazenamento em nuvem do KOReader.
+function Dashboard:chooseMindwtrServer(touchmenu)
+    local servers = Mindwtr.cloudServers()
+    local ref = self:mindwtrCloudRef()
+    if #servers == 0 and not ref then
+        UIManager:show(InfoMessage:new{
+            text = "Nenhum servidor WebDAV no Armazenamento em nuvem do KOReader.\n\n"
+                .. "Cadastre em Ferramentas › Armazenamento em nuvem › + › WebDAV, "
+                .. "ou use \"Configurar à mão\".",
+        })
+        return
+    end
+    local ButtonDialog = require("ui/widget/buttondialog")
+    local chooser
+    local buttons = {}
+    for _, srv in ipairs(servers) do
+        local host = srv.address:match("^%a+://([^/]+)") or srv.address
+        local mark = (ref and Mindwtr.findCloud(ref, { srv })) and "✓ " or ""
+        table.insert(buttons, {{ text = mark .. srv.name .. " (" .. host .. ")", callback = function()
+            UIManager:close(chooser)
+            local start = (ref and Mindwtr.findCloud(ref, { srv }) and self:getSetting("mindwtr_folder")) or srv.folder
+            local browse = Safe.wrap("pastas do WebDAV", function() self:browseMindwtrFolder(srv, start, touchmenu) end)
+            local ok, NetworkMgr = pcall(require, "ui/network/manager")
+            if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(browse) else browse() end
+        end }})
+    end
+    if ref then
+        table.insert(buttons, {{ text = "Não usar servidor do KOReader (configurar à mão)", callback = function()
+            UIManager:close(chooser)
+            self:setSetting("mindwtr_cloud", nil)
+            self:setSetting("mindwtr_folder", nil)
+            self:setSetting("mindwtr_last", 0)
+            Mindwtr.invalidate()
+            if touchmenu then touchmenu:updateItems() end
+        end }})
+    end
+    table.insert(buttons, {{ text = "Cancelar", callback = function() UIManager:close(chooser) end }})
+    chooser = ButtonDialog:new{
+        title = "Servidor WebDAV do Mindwtr\n(Armazenamento em nuvem do KOReader)",
+        buttons = Safe.buttons(buttons, "Servidores WebDAV"),
+    }
+    UIManager:show(chooser)
+end
+
 function Dashboard:coordsDialog(touchmenu)
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
@@ -1659,32 +1838,51 @@ function Dashboard:addToMainMenu(menu_items)
                     },
                     {
                         text_func = function()
-                            local u = self:getSetting("mindwtr_url")
-                            return (type(u) == "string" and u ~= "") and ("Pasta WebDAV: " .. u) or "Pasta WebDAV…"
+                            local ref = self:mindwtrCloudRef()
+                            if ref then
+                                return "Servidor: " .. tostring(ref.name or ref.address) .. " · " .. tostring(self:getSetting("mindwtr_folder") or "/")
+                            end
+                            return "Servidor do KOReader…"
                         end,
                         keep_menu_open = true,
-                        help_text = "A mesma pasta WebDAV configurada na sincronização do Mindwtr (o plugin lê <pasta>/data.json). Só leitura: o Kindle nunca altera suas tarefas.",
-                        callback = function(tm)
-                            self:textSettingDialog("mindwtr_url", "Pasta WebDAV do Mindwtr", "https://servidor/remote.php/dav/files/voce/mindwtr", false, tm)
-                        end,
+                        help_text = "Usa um servidor WebDAV já cadastrado em Ferramentas › Armazenamento em nuvem e deixa você navegar até a pasta do Mindwtr. Usuário e senha continuam só no Armazenamento em nuvem.",
+                        callback = function(tm) self:chooseMindwtrServer(tm) end,
                     },
                     {
-                        text_func = function()
-                            local u = self:getSetting("mindwtr_user")
-                            return (type(u) == "string" and u ~= "") and ("Usuário: " .. u) or "Usuário…"
-                        end,
-                        keep_menu_open = true,
-                        callback = function(tm) self:textSettingDialog("mindwtr_user", "Usuário do WebDAV", "", false, tm) end,
-                    },
-                    {
-                        text_func = function()
-                            local p = self:getSetting("mindwtr_pass")
-                            return (type(p) == "string" and p ~= "") and "Senha: ••••••" or "Senha…"
-                        end,
-                        keep_menu_open = true,
-                        help_text = "Use uma senha de aplicativo do seu servidor WebDAV, se ele oferecer. Ela fica gravada no Kindle, em koreader/settings/repouso.lua.",
-                        callback = function(tm) self:textSettingDialog("mindwtr_pass", "Senha do WebDAV", "", true, tm) end,
+                        text = "Configurar à mão",
+                        enabled_func = function() return not self:mindwtrCloudRef() end,
+                        help_text = "Sem o Armazenamento em nuvem: digite a pasta WebDAV, o usuário e a senha. Ignorado quando há um servidor do KOReader escolhido.",
                         separator = true,
+                        sub_item_table = {
+                            {
+                                text_func = function()
+                                    local u = self:getSetting("mindwtr_url")
+                                    return (type(u) == "string" and u ~= "") and ("Pasta WebDAV: " .. u) or "Pasta WebDAV…"
+                                end,
+                                keep_menu_open = true,
+                                help_text = "A mesma pasta WebDAV configurada na sincronização do Mindwtr (o plugin lê <pasta>/data.json). Só leitura: o Kindle nunca altera suas tarefas.",
+                                callback = function(tm)
+                                    self:textSettingDialog("mindwtr_url", "Pasta WebDAV do Mindwtr", "https://servidor/remote.php/dav/files/voce/mindwtr", false, tm)
+                                end,
+                            },
+                            {
+                                text_func = function()
+                                    local u = self:getSetting("mindwtr_user")
+                                    return (type(u) == "string" and u ~= "") and ("Usuário: " .. u) or "Usuário…"
+                                end,
+                                keep_menu_open = true,
+                                callback = function(tm) self:textSettingDialog("mindwtr_user", "Usuário do WebDAV", "", false, tm) end,
+                            },
+                            {
+                                text_func = function()
+                                    local p = self:getSetting("mindwtr_pass")
+                                    return (type(p) == "string" and p ~= "") and "Senha: ••••••" or "Senha…"
+                                end,
+                                keep_menu_open = true,
+                                help_text = "Use uma senha de aplicativo do seu servidor WebDAV, se ele oferecer. Ela fica gravada no Kindle, em koreader/settings/repouso.lua.",
+                                callback = function(tm) self:textSettingDialog("mindwtr_pass", "Senha do WebDAV", "", true, tm) end,
+                            },
+                        },
                     },
                     withText(self:toggle("mindwtr_today_line"), "Mostrar no resumo de hoje", {
                         help_text = "Acrescenta \"2 tarefas para hoje\" (foco e prazos de hoje) à linha sob a data.",

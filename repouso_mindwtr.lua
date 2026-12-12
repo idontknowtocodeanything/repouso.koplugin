@@ -228,4 +228,137 @@ function Mindwtr.todayText(sel)
     return n == 1 and "1 tarefa para hoje" or (n .. " tarefas para hoje")
 end
 
+-- ---------------------------------------------------------------------------
+-- Servidores do "Armazenamento em nuvem" do KOReader (plugin cloudstorage).
+-- Só LEITURA de koreader/settings/cloudstorage.lua: o Repouso guarda apenas o
+-- nome e o endereço do servidor escolhido, nunca uma cópia da senha.
+-- ---------------------------------------------------------------------------
+
+local function trimSlashes(s)
+    return (tostring(s or ""):gsub("^/+", ""):gsub("/+$", ""))
+end
+
+local function urlDecode(s)
+    return (s:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end))
+end
+
+local ENTITIES = { amp = "&", lt = "<", gt = ">", quot = '"', apos = "'" }
+local function xmlUnescape(s)
+    return (s:gsub("&(#?)(%w+);", function(num, name)
+        if num == "#" then
+            local n = tonumber(name) or tonumber(name:match("^x(%x+)$") or "", 16)
+            return (n and n < 128) and string.char(n) or nil
+        end
+        return ENTITIES[name]
+    end))
+end
+
+--- "/Minha pasta/mindwtr" → "/Minha%20pasta/mindwtr" (as barras ficam).
+function Mindwtr.encodePath(p)
+    return (tostring(p or ""):gsub("[^%w%-%._~/]", function(c) return string.format("%%%02X", c:byte()) end))
+end
+
+--- Caminho de pasta normalizado: "/" ou "/a/b".
+function Mindwtr.normFolder(p)
+    local t = trimSlashes(p)
+    return t == "" and "/" or ("/" .. t)
+end
+
+--- Endereço do servidor + pasta → URL da pasta (terminada em "/").
+function Mindwtr.joinUrl(address, folder)
+    local base = tostring(address or ""):gsub("/+$", "")
+    local p = trimSlashes(folder)
+    if p == "" then return base .. "/" end
+    return base .. "/" .. Mindwtr.encodePath(p) .. "/"
+end
+
+function Mindwtr.cloudSettingsPath()
+    local ok, DataStorage = pcall(require, "datastorage")
+    if not ok or not DataStorage then return nil end
+    return DataStorage:getSettingsDir() .. "/cloudstorage.lua"
+end
+
+--- Servidores WebDAV cadastrados no Armazenamento em nuvem (lista vazia se
+--- não houver nenhum, se o arquivo faltar ou não puder ser lido).
+function Mindwtr.cloudServers(path)
+    path = path or Mindwtr.cloudSettingsPath()
+    if not path then return {} end
+    local f = io.open(path, "rb")
+    if not f then return {} end
+    f:close()
+    local ok, list = pcall(function()
+        return require("luasettings"):open(path):readSetting("cs_servers")
+    end)
+    local out = {}
+    if not ok or type(list) ~= "table" then return out end
+    for _, srv in ipairs(list) do
+        if type(srv) == "table" and srv.type == "webdav" and type(srv.address) == "string"
+            and srv.address:match("^https?://") then
+            table.insert(out, {
+                name = (type(srv.name) == "string" and srv.name ~= "") and srv.name or srv.address,
+                address = srv.address,
+                username = type(srv.username) == "string" and srv.username or nil,
+                password = type(srv.password) == "string" and srv.password or nil,
+                folder = Mindwtr.normFolder(type(srv.url) == "string" and srv.url or ""),
+            })
+        end
+    end
+    return out
+end
+
+--- Acha o servidor guardado ({name, address}): mesmo nome e endereço; senão,
+--- só o endereço (o nome pode ter sido trocado no KOReader).
+function Mindwtr.findCloud(ref, servers)
+    if type(ref) ~= "table" then return nil end
+    for _, s in ipairs(servers or {}) do
+        if s.name == ref.name and s.address == ref.address then return s end
+    end
+    for _, s in ipairs(servers or {}) do
+        if s.address == ref.address then return s end
+    end
+    return nil
+end
+
+--- Resposta do PROPFIND → subpastas (ordenadas), se há data.json e data.enc.json.
+function Mindwtr.parsePropfind(xml, request_url)
+    local req_path = trimSlashes(urlDecode(tostring(request_url or ""):match("^%a+://[^/]*(.*)$") or ""))
+    local folders, has_data, has_enc, seen = {}, false, false, {}
+    for item in tostring(xml or ""):gmatch("<[%w:]*response[%s>].-</[%w:]*response>") do
+        local href = item:match("<[%w:]*href[^>]*>%s*(.-)%s*</[%w:]*href>")
+        if href then
+            href = urlDecode(xmlUnescape(href))
+            local path = trimSlashes(href:match("^%a+://[^/]*(.*)$") or href)
+            local name = path:match("([^/]+)$") or ""
+            local is_dir = item:find("<[%w:]*collection%s*/>") or item:find("<[%w:]*collection>%s*</[%w:]*collection>")
+            if is_dir then
+                if path ~= req_path and name ~= "" and not seen[name] then
+                    seen[name] = true
+                    table.insert(folders, name)
+                end
+            elseif name == "data.json" then has_data = true
+            elseif name == "data.enc.json" then has_enc = true end
+        end
+    end
+    table.sort(folders, function(a, b) return a:lower() < b:lower() end)
+    return folders, has_data, has_enc
+end
+
+local PROPFIND_BODY = '<?xml version="1.0" encoding="utf-8"?>'
+    .. '<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>'
+
+--- Lista uma pasta do servidor WebDAV. folders, has_data, has_enc ou nil, erro.
+function Mindwtr.listFolder(address, user, pass, folder, http)
+    http = http or HttpClient
+    local url = Mindwtr.joinUrl(address, folder)
+    local headers = { Depth = "1", ["Content-Type"] = "application/xml; charset=utf-8" }
+    if user and user ~= "" then headers.Authorization = HttpClient.basicAuth(user, pass).Authorization end
+    local text, err, code = http.request(url, { method = "PROPFIND", accept = "application/xml", headers = headers, body = PROPFIND_BODY })
+    if not text then
+        if code == 401 or code == 403 then return nil, "usuário ou senha do WebDAV recusados (HTTP " .. code .. ")" end
+        if code == 404 then return nil, "pasta não encontrada no servidor" end
+        return nil, tostring(err)
+    end
+    return Mindwtr.parsePropfind(text, url)
+end
+
 return Mindwtr
