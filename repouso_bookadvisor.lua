@@ -205,6 +205,32 @@ end
 --- Entradas do histórico cujo arquivo ainda existe: { {file, time}, ... }.
 BookAdvisor.history = historyEntries
 
+--[[ Livros terminados no mês: abertos neste mês (histórico) e marcados como
+     "terminado" no sidecar com data deste mês. Só olha o que foi aberto no
+     mês, para não abrir centenas de sidecars no Kindle. ]]
+function BookAdvisor.finishedThisMonth(now, history)
+    now = now or os.time()
+    local t = os.date("*t", now)
+    local month_start = os.time{ year = t.year, month = t.month, day = 1, hour = 0 }
+    local ym = os.date("%Y-%m", now)
+    local ok, DocSettings = pcall(require, "docsettings")
+    if not ok then return {} end
+    local out = {}
+    for i, item in ipairs(history or historyEntries(200)) do
+        if i > 200 then break end
+        if (item.time or 0) >= month_start then
+            local ok2, ds = pcall(DocSettings.open, DocSettings, item.file)
+            local summary = ok2 and ds and ds:readSetting("summary")
+            if type(summary) == "table" and summary.status == "complete"
+                and tostring(summary.modified or ""):sub(1, 7) == ym then
+                local okm, meta = pcall(BookAdvisor.getMeta, item.file)
+                out[#out + 1] = okm and meta.title or (item.file:match("([^/]+)$") or item.file)
+            end
+        end
+    end
+    return out
+end
+
 -- Gerador pseudoaleatório determinístico (não mexe em math.random global).
 local function dailyPick(list, salt)
     if #list == 0 then return nil end

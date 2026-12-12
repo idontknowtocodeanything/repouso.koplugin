@@ -102,7 +102,7 @@ end
 function Weather.forecastUrl(lat, lon)
     return string.format("%s?latitude=%.4f&longitude=%.4f"
         .. "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m"
-        .. "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset"
+        .. "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset,uv_index_max"
         .. "&hourly=precipitation_probability,precipitation&forecast_hours=24"
         .. "&timezone=auto&forecast_days=7", FORECAST_URL, lat, lon)
 end
@@ -122,6 +122,54 @@ function Weather.sunTimes(data, now)
         if d.sunrise and d.sunset and os.date("%Y%m%d", d.sunrise) == today then
             return d.sunrise, d.sunset
         end
+    end
+    return nil
+end
+
+local function dayOf(data, now, offset)
+    local want = os.date("%Y%m%d", (now or os.time()) + (offset or 0) * 86400)
+    for _, d in ipairs(data and data.daily or {}) do
+        if d.date and os.date("%Y%m%d", d.date) == want then return d end
+    end
+end
+
+--- Índice UV → nível em palavras (escala da OMS).
+function Weather.uvLevel(uv)
+    uv = tonumber(uv)
+    if not uv then return nil end
+    if uv < 3 then return "baixo" elseif uv < 6 then return "moderado"
+    elseif uv < 8 then return "alto" elseif uv < 11 then return "muito alto" end
+    return "extremo"
+end
+
+--- "UV muito alto hoje (9)" quando o índice de hoje passa de `min` (padrão 8).
+function Weather.uvText(data, now, min)
+    local d = dayOf(data, now, 0)
+    local uv = d and tonumber(d.uv)
+    if not uv or uv < (min or 8) then return nil end
+    return string.format("UV %s hoje (%d)", Weather.uvLevel(uv), math.floor(uv + 0.5))
+end
+
+--[[ Aviso de temperatura: calor quando a máxima de hoje chega a `hot`; frio
+     quando a mínima de hoje (de manhã) ou a de amanhã (à tarde e à noite)
+     fica em `cold` ou menos. Devolve o texto ou nil. ]]
+function Weather.alert(data, now, hot, cold)
+    now = now or os.time()
+    hot, cold = tonumber(hot) or 35, tonumber(cold) or 8
+    local today, tomorrow = dayOf(data, now, 0), dayOf(data, now, 1)
+    local hour = os.date("*t", now).hour
+    local function r(v) return math.floor(v + 0.5) end
+    if today and today.tmax and today.tmax >= hot and hour < 18 then
+        return string.format("Calor forte hoje: até %d°", r(today.tmax))
+    end
+    if today and today.tmin and today.tmin <= cold and hour < 12 then
+        return string.format("Frio hoje: mínima de %d°", r(today.tmin))
+    end
+    if tomorrow and tomorrow.tmin and tomorrow.tmin <= cold and hour >= 12 then
+        return string.format("Frio amanhã cedo: %d°", r(tomorrow.tmin))
+    end
+    if tomorrow and tomorrow.tmax and tomorrow.tmax >= hot and hour >= 18 then
+        return string.format("Calor forte amanhã: até %d°", r(tomorrow.tmax))
     end
     return nil
 end
@@ -185,6 +233,7 @@ function Weather.parsePirate(raw, fetched_at)
                 tmin = num(d.temperatureMin) or num(d.temperatureLow),
                 pop = pct(d.precipProbability),
                 rain_mm = acc and acc * 10 or nil,
+                uv = num(d.uvIndex),
                 sunrise = num(d.sunriseTime),
                 sunset = num(d.sunsetTime),
             })
@@ -235,6 +284,7 @@ function Weather.parse(text, fetched_at)
                 rain_mm = num(d.precipitation_sum and d.precipitation_sum[i]),
                 sunrise = Weather.parseLocalTime(d.sunrise and d.sunrise[i]),
                 sunset = Weather.parseLocalTime(d.sunset and d.sunset[i]),
+                uv = num(d.uv_index_max and d.uv_index_max[i]),
             })
         end
     end

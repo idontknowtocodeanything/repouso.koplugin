@@ -1,5 +1,19 @@
 # Novidades do Repouso
 
+## 3.1.0
+- Feriados do seu estado (Agenda e tarefas › Feriados › Estado) e da sua cidade, num arquivo `feriados.txt` ("23/03 Aniversário da cidade").
+- Calendários na tela: esconda um calendário no fim de semana (ex.: Trabalho) ou sempre; a janela da agenda continua com tudo.
+- Prazo dos projetos do Mindwtr: "faltam 8 dias", "vence hoje" ou "atrasado há 3 dias".
+- Tarefas atrasadas contadas e em destaque: "4 tarefas para hoje · 1 atrasada".
+- Aviso de calor e frio no painel do clima ("Calor forte hoje: até 36°"), com limites ajustáveis; sem ele, UV muito alto.
+- Índice UV na janela do clima ("UV 9 (muito alto)").
+- "agora: Aula (termina em 20 min)" no resumo de hoje.
+- Dias livres na agenda da semana: "Quarta 16-12 · sem eventos".
+- Leitura da semana: risco da meta em cada barra e os livros terminados no mês.
+- Testar configuração: confere calendários, Mindwtr e clima e diz o que precisa de ajuste, sem mexer na tela.
+- Menos bateria: o lembrete e o resumo de hoje também se atualizam só na faixa deles.
+- Cache mais limpo: cópias de calendários removidos e arquivos temporários esquecidos são apagados (uma vez por dia); o diagnóstico mostra o tamanho do cache.
+
 ## 3.0.1
 - Itens da agenda abrem: toque num evento para ver título completo, horário, local, calendário e descrição (sem HTML nem links de reunião).
 - Tarefa do Mindwtr na agenda abre direto os detalhes da tarefa, com "‹ Agenda" para voltar.

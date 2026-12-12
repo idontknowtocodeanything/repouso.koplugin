@@ -47,11 +47,14 @@ function DashboardScreen:init()
 end
 
 function DashboardScreen:render()
-    -- guarda a assinatura e onde estava o relógio na montagem anterior
+    -- guarda a assinatura e onde estavam as faixas marcadas na montagem anterior
     local old = self[1]
     self._prev_sig = old and old.repouso_sig or nil
-    local mark = old and old.repouso_clock
-    self._prev_rect = mark and mark.rect or nil
+    local prev = {}
+    for id, m in pairs(old and old.repouso_marks or {}) do
+        if m.rect then prev[id] = { rect = m.rect, text = m.mark_text } end
+    end
+    self._prev_marks = prev
     if self[1] then
         self[1]:free()
         self[1] = nil
@@ -131,13 +134,24 @@ function DashboardScreen:onTick()
     end
 end
 
---- Faixa do relógio a atualizar, se nada além dos dígitos mudou; senão nil.
+--- Faixa a atualizar quando só o relógio (e talvez o lembrete ou o resumo
+--- de hoje) mudou: junta as faixas que mudaram. Senão nil (tela toda).
 function DashboardScreen:clockOnlyRect(mode)
     if mode ~= "ui" or not self.plugin:getSetting("partial_clock") then return nil end
-    local view, r = self[1], self._prev_rect
-    if not (view and r and view.repouso_sig and view.repouso_sig == self._prev_sig) then return nil end
+    local view, prev = self[1], self._prev_marks
+    if not (view and prev and prev.clock and view.repouso_sig and view.repouso_sig == self._prev_sig) then return nil end
+    local top, bottom
+    for id, m in pairs(view.repouso_marks or {}) do
+        local p = prev[id]
+        if not p then return nil end -- faixa nova: tela toda
+        if id == "clock" or p.text ~= m.mark_text then
+            top = math.min(top or p.rect.y, p.rect.y)
+            bottom = math.max(bottom or 0, p.rect.y + p.rect.h)
+        end
+    end
+    if not top then return nil end
     -- a largura toda da tela: "9:59" e "10:00" têm larguras diferentes
-    return Geom:new{ x = 0, y = r.y, w = self.dimen.w, h = r.h }
+    return Geom:new{ x = 0, y = top, w = self.dimen.w, h = bottom - top }
 end
 
 -- Área tocável (livro / agenda / clima) sob o ponto, se houver.

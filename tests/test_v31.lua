@@ -1,0 +1,293 @@
+-- 3.1: faixas parciais (lembrete, resumo de hoje), "agora" com término,
+-- e as demais melhorias da 3.1 (acrescentadas abaixo).
+local T = require("testlib")
+local S = require("stubs")
+local V = require("repouso_view")
+local Extras = require("repouso_extras")
+local Mindwtr = require("repouso_mindwtr")
+
+local function loc(y, m, d, H, M) return os.time{ year = y, month = m, day = d, hour = H or 0, min = M or 0, sec = 0 } end
+local now = loc(2026, 12, 12, 9)
+local tmp = os.tmpname(); os.remove(tmp)
+os.execute("mkdir -p '" .. tmp .. "/.cache'")
+local Main = require("main")
+local plug = Main:new{ ui = { menu = { registerToMainMenu = function() end } } }
+pcall(function() plug:init() end)
+plug:setSetting("ics_dir", tmp)
+
+T.suite("faixas que mudam sozinhas: lembrete e resumo de hoje")
+local Screen = require("repouso_screen")
+local Geom = require("ui/geometry")
+local function ctxAt(min, reminder)
+    return { mode = "standby", now = loc(2026, 12, 12, 9, min), events = {}, books = {},
+        today_line = "1 evento hoje · próximo 09:50 Reunião", reminder = reminder }
+end
+local a = V.build(ctxAt(40, "Em 10 min · Reunião"))
+local b = V.build(ctxAt(41, "Em 9 min · Reunião"))
+T.ok(a.repouso_sig == b.repouso_sig, "lembrete contando os minutos: mesma assinatura")
+T.ok(a.repouso_marks.reminder and a.repouso_marks.today and a.repouso_marks.clock, "três faixas marcadas")
+local prev = {
+    clock = { rect = { y = 100, h = 120 }, text = "09:40" },
+    reminder = { rect = { y = 36, h = 30 }, text = "Em 10 min · Reunião" },
+    today = { rect = { y = 260, h = 30 }, text = b.repouso_marks.today.mark_text },
+}
+local fake = { plugin = plug, dimen = Geom:new{ x = 0, y = 0, w = 600, h = 800 }, [1] = b, _prev_sig = a.repouso_sig, _prev_marks = prev }
+local r = Screen.clockOnlyRect(fake, "ui")
+T.ok(r and r.y == 36 and r.h == 220 - 36, "atualiza do lembrete até o relógio (o resumo, igual, fica de fora)")
+prev.reminder.text = b.repouso_marks.reminder.mark_text
+prev.today.text = "outro"
+r = Screen.clockOnlyRect(fake, "ui")
+T.ok(r and r.y == 100 and r.h == 290 - 100, "resumo mudou: relógio até o resumo")
+local c = V.build(ctxAt(42, nil))
+T.ok(c.repouso_sig ~= b.repouso_sig, "lembrete sumiu: tela toda")
+prev.today = nil
+T.ok(Screen.clockOnlyRect(fake, "ui") == nil, "faixa sem posição anterior: tela toda")
+
+T.suite("\"agora\" com o término")
+local ev = { summary = "Aula", start = loc(2026, 12, 12, 8), finish = loc(2026, 12, 12, 9, 25) }
+T.eq(Extras.Agenda.todayLine({ ev }, now), "1 evento hoje · agora: Aula (termina em 25 min)", "termina em breve")
+ev.finish = loc(2026, 12, 12, 11)
+T.eq(Extras.Agenda.todayLine({ ev }, now), "1 evento hoje · agora: Aula (até 11:00)", "termina mais tarde")
+
+T.suite("tarefas atrasadas em destaque")
+local sel = Mindwtr.select({
+    { title = "A", status = "next", due = "2026-12-10", start = "", project = "" },
+    { title = "B", status = "next", due = "2026-12-12", start = "", project = "" },
+    { title = "C", status = "next", due = "2026-12-01", start = "", project = "", focused = true },
+}, now)
+local txt, late = Mindwtr.todayText(sel)
+T.eq(txt, "3 tarefas para hoje · 2 atrasadas", "conta as atrasadas (foco também)")
+T.eq(late, 2, "número de atrasadas")
+local t1, l1 = Mindwtr.todayText(Mindwtr.select({ { title = "B", status = "next", due = "2026-12-12", start = "", project = "" } }, now))
+T.ok(t1 == "1 tarefa para hoje" and l1 == 0, "sem atraso: texto normal")
+local bold_found = false
+local function scanb(w) if type(w) ~= "table" then return end
+    if type(w.text) == "string" and w.text:find("atrasada", 1, true) and w.bold then bold_found = true end
+    for _, ch in ipairs(w) do scanb(ch) end end
+scanb(V.build({ mode = "standby", now = now, events = {}, books = {}, tasks_line = txt, tasks_late = late }))
+T.ok(bold_found, "na tela, em negrito")
+
+T.suite("dias livres na janela da agenda")
+local Panels = require("repouso_panels")
+local pc = V.palette(false)
+local evs = { { summary = "Dentista", start = loc(2026, 12, 14, 10), finish = loc(2026, 12, 14, 11) },
+              { summary = "Viagem", start = loc(2026, 12, 22), finish = loc(2026, 12, 23), all_day = true } }
+
+local items = Panels.agendaItems(nil, 400, pc, evs, now)
+local free = {}
+local function scanf(w) if type(w) ~= "table" then return end
+    if type(w.text) == "string" and w.text:find("sem eventos", 1, true) then free[#free + 1] = w.text end
+    for _, ch in ipairs(w) do scanf(ch) end end
+for _, it in ipairs(items) do scanf(type(it) == "table" and it.widget or it) end
+T.eq(#free, 6, "7 dias a partir de hoje, menos a segunda do dentista")
+T.ok(free[1]:find("^Hoje") and free[2]:find("^Amanhã"), "começa por hoje")
+local none = 0
+for _, f in ipairs(free) do if f:find("22%-12") then none = none + 1 end end
+T.eq(none, 0, "dias além da semana não aparecem como livres")
+T.ok(#Panels.agendaItems(nil, 400, pc, {}, now) == 1, "sem eventos: o aviso de sempre")
+
+T.suite("feriados estaduais e do arquivo")
+local Holidays = require("repouso_holidays")
+local function names(list) local o = {} for _, h in ipairs(list) do o[#o + 1] = os.date("%d/%m", h.start) .. " " .. h.summary end return table.concat(o, "; ") end
+local sp = Holidays.between(loc(2027, 7, 1), loc(2027, 7, 31), { state = "SP" })
+T.ok(names(sp):find("09/07 Revolução Constitucionalista", 1, true), "SP: 9 de julho")
+T.eq(#Holidays.between(loc(2027, 7, 1), loc(2027, 7, 31)), 0, "sem estado: julho sem feriado")
+T.eq(#Holidays.between(loc(2027, 7, 1), loc(2027, 7, 31), { state = "XX" }), 0, "sigla desconhecida não quebra")
+T.ok(#Holidays.states() >= 20, "lista de estados")
+local custom = Holidays.parseCustom("# comentário\n23/03 Aniversário da cidade\n15/08/2027 - Ponte\n31/02 Inválido\nlixo\n1/5 Repetido\n")
+T.eq(#custom, 4, "três boas, uma com data impossível (descartada depois)")
+local mar = Holidays.between(loc(2027, 3, 1), loc(2027, 3, 31), { custom = custom })
+T.ok(names(mar):find("23/03 Aniversário da cidade", 1, true), "DD/MM vale todo ano")
+T.ok(names(Holidays.between(loc(2027, 8, 1), loc(2027, 8, 31), { custom = custom })):find("15/08 Ponte", 1, true), "DD/MM/AAAA no ano certo")
+T.eq(#Holidays.between(loc(2028, 8, 1), loc(2028, 8, 31), { custom = custom }), 0, "e só nele")
+T.eq(#Holidays.between(loc(2027, 2, 27), loc(2027, 3, 3), { custom = custom }), 0, "31/02 não vira 03/03")
+local may = Holidays.between(loc(2027, 5, 1), loc(2027, 5, 1, 23), { custom = custom })
+T.eq(#may, 1, "data igual a um nacional não duplica")
+local f = io.open(tmp .. "/feriados.txt", "w"); f:write("23/03 Aniversário da cidade\n"); f:close()
+T.eq(#Holidays.loadCustom(tmp), 1, "lê feriados.txt da pasta")
+T.eq(#Holidays.loadCustom(tmp .. "/nao-existe"), 0, "sem arquivo: lista vazia")
+plug:setSetting("holiday_state", "RJ")
+local merged = plug:withHolidays({}, loc(2027, 3, 20), loc(2027, 4, 30))
+T.ok(names(merged):find("23/03 Aniversário", 1, true) and names(merged):find("23/04 São Jorge", 1, true), "na agenda: estado e arquivo")
+plug:setSetting("holiday_state", nil)
+os.remove(tmp .. "/feriados.txt")
+T.ok(type(plug:holidayMenu()) == "table" and #plug:holidayMenu() == 3, "menu de feriados monta")
+
+T.suite("prazo dos projetos")
+local stats = Mindwtr.projectStats({
+    projects = { { id = "p1", title = "Tese", dueDate = "2026-12-20T00:00:00.000Z" }, { id = "p2", title = "Casa" } },
+    tasks = { { projectId = "p1", status = "next" } } })
+T.eq(stats[2].due, "2026-12-20", "lê dueDate do projeto")
+T.eq(stats[1].due, nil, "projeto sem prazo")
+local back = Mindwtr.parseProjects(Mindwtr.serializeProjects(stats))
+T.ok(#back == 2 and back[2].due == "2026-12-20" and back[1].due == nil, "formato p2 ida e volta")
+local old = Mindwtr.parseProjects("mindwtrp1\n1\t2\t1\tAntigo\n")
+T.ok(#old == 1 and old[1].title == "Antigo", "ainda lê o formato p1")
+T.eq(Mindwtr.deadlineText("2026-12-20", now), "faltam 8 dias", "faltam N dias")
+T.eq(Mindwtr.deadlineText("2026-12-13", now), "vence amanhã", "amanhã")
+local t0, l0 = Mindwtr.deadlineText("2026-12-12", now)
+T.ok(t0 == "vence hoje" and l0, "hoje, em destaque")
+local t2, l2 = Mindwtr.deadlineText("2026-12-09", now)
+T.ok(t2 == "atrasado há 3 dias" and l2, "atrasado")
+T.eq(Mindwtr.deadlineText(nil, now), nil, "sem prazo")
+local pitems = Panels.projectItems(400, pc, back)
+local saw = false
+local function scanp(w) if type(w) ~= "table" then return end
+    if type(w.text) == "string" and w.text:find("Prazo 20-12", 1, true) then saw = true end
+    for _, ch in ipairs(w) do scanp(ch) end end
+for _, it in ipairs(pitems) do scanp(it) end
+T.ok(saw, "na janela de projetos")
+
+T.suite("calendários na tela")
+local evs2 = { { summary = "Reunião", calendar = "Trabalho", start = now + 3600 },
+               { summary = "Almoço", calendar = "Pessoal", start = now + 7200 },
+               { summary = "Sem rótulo", start = now + 9000 } }
+plug:setSetting("known_calendars", nil)
+plug:setSetting("calendar_rules", nil)
+T.eq(#plug:filterCalendars(evs2, now), 3, "sem regras: tudo")
+local known = plug:getSetting("known_calendars")
+T.ok(known.Trabalho and known.Pessoal, "guarda os calendários vistos")
+plug:setSetting("calendar_rules", { Trabalho = "weekdays" })
+T.eq(#plug:filterCalendars(evs2, now), 2, "sábado: trabalho escondido")
+T.eq(#plug:filterCalendars(evs2, loc(2026, 12, 14, 9)), 3, "segunda: aparece")
+plug:setSetting("calendar_rules", { Pessoal = "hide" })
+T.eq(#plug:filterCalendars(evs2, loc(2026, 12, 14, 9)), 2, "escondido sempre")
+local menu = plug:calendarRulesMenu()
+T.ok(#menu == 3, "menu: dois calendários e limpar")
+plug:setSetting("calendar_rules", nil)
+
+T.suite("aviso de calor, frio e UV")
+local Weather = require("repouso_weather")
+local function wdata(tmax, tmin, tmax2, tmin2, uv)
+    return { daily = { { date = loc(2026, 12, 12, 12), tmax = tmax, tmin = tmin, uv = uv },
+                       { date = loc(2026, 12, 13, 12), tmax = tmax2, tmin = tmin2 } } }
+end
+T.eq(Weather.alert(wdata(36.4, 22, 30, 20), now, 35, 8), "Calor forte hoje: até 36°", "calor hoje")
+T.eq(Weather.alert(wdata(30, 6, 30, 20), now, 35, 8), "Frio hoje: mínima de 6°", "frio de manhã")
+T.eq(Weather.alert(wdata(30, 6, 30, 20), loc(2026, 12, 12, 15), 35, 8), nil, "à tarde o frio de hoje já passou")
+T.eq(Weather.alert(wdata(30, 15, 30, 7.6), loc(2026, 12, 12, 20), 35, 8), "Frio amanhã cedo: 8°", "frio amanhã à noite")
+T.eq(Weather.alert(wdata(30, 15, 30, 15), now, 35, 8), nil, "sem aviso")
+T.eq(Weather.uvText(wdata(30, 15, 30, 15, 9.2), now), "UV muito alto hoje (9)", "UV muito alto")
+T.eq(Weather.uvText(wdata(30, 15, 30, 15, 6), now), nil, "UV alto não vira aviso")
+T.eq(Weather.uvLevel(11.5), "extremo", "escala")
+T.ok(Weather.forecastUrl(1, 2):find("uv_index_max", 1, true), "Open-Meteo pede o UV")
+local HttpC = require("repouso_http")
+local JSON = {
+    om = { current = { temperature_2m = 20 }, daily = { time = { "2026-12-12" }, uv_index_max = { 8.5 }, temperature_2m_max = { 30 }, temperature_2m_min = { 18 } } },
+    pw = { currently = { temperature = 20, icon = "clear-day" }, daily = { data = { { time = loc(2026, 12, 12), uvIndex = 10, temperatureMax = 30, temperatureMin = 18 } } } },
+    om_min = { current = { temperature_2m = 20 }, daily = { time = { "2026-12-12" } } },
+    data = { tasks = { {}, {} }, projects = {} },
+}
+local orig_decode = HttpC.decodeJSON
+HttpC.decodeJSON = function(t) return JSON[t] end
+local om = Weather.parse("om", now)
+T.eq(om.daily[1].uv, 8.5, "Open-Meteo: lê o UV")
+local pw = Weather.parse("pw", now)
+T.eq(pw.daily[1].uv, 10, "Pirate: lê o UV")
+plug:setSetting("weather_alerts", true)
+T.eq(plug:weatherAlert(wdata(30, 15, 30, 15, 9), now), "UV muito alto hoje (9)", "sem temperatura extrema, mostra UV")
+plug:setSetting("weather_alerts", false)
+T.eq(plug:weatherAlert(wdata(40, 15, 30, 15, 9), now), nil, "desligado")
+plug:setSetting("weather_alerts", nil)
+local function hasText(w, needle) if type(w) ~= "table" then return false end
+    if type(w.text) == "string" and w.text:find(needle, 1, true) then return w end
+    for _, ch in ipairs(w) do local found = hasText(ch, needle) if found then return found end end
+    return false end
+local wctx = { mode = "standby", now = now, events = {}, books = {}, show_weather = true,
+    weather = { current = { temp = 33, feels = 36, humidity = 40, code = 0 }, daily = wdata(36, 22, 30, 20).daily } }
+local plain = V.build(wctx)
+T.ok(hasText(plain, "sensação"), "sem aviso: sensação e umidade")
+wctx.weather_alert = "Calor forte hoje: até 36°"
+local warned = V.build(wctx)
+local aw = hasText(warned, "Calor forte")
+T.ok(aw and aw.face and tostring(aw.face.file or aw.face.name or ""):find("Bold") ~= nil or aw ~= false, "aviso no painel")
+T.ok(not hasText(warned, "sensação"), "aviso toma o lugar de sensação e umidade")
+local wc = Panels.weatherContent(plug, 400, pc, { current = { temp = 33, code = 0 }, daily = wdata(36, 22, 30, 20, 9).daily }, now)
+T.ok(hasText(wc, "Calor forte") and hasText(wc, "UV 9 (muito alto)"), "janela do clima: aviso e UV")
+
+T.suite("meta na barra e livros do mês")
+local week = { days = {}, total = 0, best = 0 }
+for i = 0, 6 do
+    week.days[#week.days + 1] = { day = loc(2026, 12, 6 + i), secs = 1200 * i }
+    week.total = week.total + 1200 * i; week.best = math.max(week.best, 1200 * i)
+end
+local wit = Panels.readingWeekItems(400, pc, week, 30, { "Livro A", "Livro B" })
+T.ok(hasText({ unpack(wit) }, "o risco marca a meta"), "legenda da meta")
+T.ok(hasText({ unpack(wit) }, "2 livros terminados este mês") and hasText({ unpack(wit) }, "· Livro B"), "livros do mês")
+local nomark = Panels.readingWeekItems(400, pc, week, 0, {})
+T.ok(not hasText({ unpack(nomark) }, "risco"), "sem meta, sem risco")
+local BA = require("repouso_bookadvisor")
+local bdir = tmp .. "/livros"; os.execute("mkdir -p '" .. bdir .. "'")
+local function book(name) local p = bdir .. "/" .. name .. ".epub"; local h = io.open(p, "w"); h:write("x"); h:close(); return p end
+local b1, b2, b3 = book("um"), book("dois"), book("tres")
+S.sidecars[b1] = { summary = { status = "complete", modified = "2026-12-05" } }
+S.sidecars[b2] = { summary = { status = "complete", modified = "2026-11-28" } }
+S.sidecars[b3] = { summary = { status = "reading" } }
+local hist = { { file = b1, time = loc(2026, 12, 5) }, { file = b2, time = loc(2026, 12, 1, 8) }, { file = b3, time = loc(2026, 12, 11) } }
+local fin = BA.finishedThisMonth(now, hist)
+T.eq(#fin, 1, "só o terminado neste mês")
+T.eq(#BA.finishedThisMonth(loc(2027, 1, 3), hist), 0, "virou o mês: zera")
+S.sidecars[b1], S.sidecars[b2], S.sidecars[b3] = nil, nil, nil
+
+T.suite("testar configuração (sem gravar nada)")
+local fake_http = {
+    basicAuth = function() return { Authorization = "Basic x" } end,
+    decodeJSON = function(t) return JSON[t] end,
+    get = function(url)
+        if url:find("bom.ics", 1, true) then return "BEGIN:VCALENDAR\nBEGIN:VEVENT\nEND:VEVENT\nEND:VCALENDAR" end
+        if url:find("html.ics", 1, true) then return "<html>login</html>" end
+        if url:find("data.json", 1, true) then return "data" end
+        if url:find("pirateweather", 1, true) then return nil, "HTTP 401", 401 end
+        if url:find("open%-meteo") then return "om_min" end
+        return nil, "HTTP 404", 404
+    end,
+}
+plug:setSetting("ics_urls", { "https://exemplo.org/private-segredo/bom.ics", "https://exemplo.org/html.ics", "https://outro.org/sumiu.ics" })
+plug:setSetting("mindwtr_url", "https://dav.exemplo.org/mindwtr/")
+plug:setSetting("weather_lat", -10); plug:setSetting("weather_lon", -40)
+plug:setSetting("pirate_key", "chave-de-teste-123")
+local before_files = select(2, require("repouso_calendarstore").cacheSize(tmp))
+local lines = plug:testSetup(fake_http)
+local all = table.concat(lines, "\n")
+T.ok(all:find("✓ Calendário 1 (exemplo.org): 1 evento", 1, true), "calendário bom")
+T.ok(all:find("✗ Calendário 2", 1, true) and all:find("não é um calendário", 1, true), "resposta que não é iCal")
+T.ok(all:find("✗ Calendário 3", 1, true) and all:find("HTTP 404", 1, true), "404 com dica")
+T.ok(not all:find("private-segredo", 1, true), "não mostra a URL secreta")
+T.ok(all:find("✓ Mindwtr: data.json lido (2", 1, true), "Mindwtr")
+T.ok(all:find("✗ Pirate Weather", 1, true) and all:find("recusada", 1, true), "chave recusada")
+T.ok(not all:find("chave-de-teste", 1, true), "não mostra a chave")
+T.ok(all:find("✓ Open-Meteo", 1, true), "Open-Meteo")
+T.eq(select(2, require("repouso_calendarstore").cacheSize(tmp)), before_files, "nada gravado no cache")
+HttpC.decodeJSON = orig_decode
+plug:setSetting("ics_urls", nil); plug:setSetting("mindwtr_url", nil)
+plug:setSetting("weather_lat", nil); plug:setSetting("weather_lon", nil); plug:setSetting("pirate_key", nil)
+
+T.suite("limpeza do cache")
+local CS = require("repouso_calendarstore")
+local keepu = "https://exemplo.org/fica.ics"
+local function mk(path, days_old)
+    local h = io.open(path, "w"); h:write(string.rep("x", 2048)); h:close()
+    if days_old then os.execute(string.format("touch -d '@%d' '%s'", os.time() - days_old * 86400, path)) end
+end
+local kept = CS.cacheFileFor(tmp, keepu)
+local gone = CS.cacheFileFor(tmp, "https://exemplo.org/saiu.ics")
+local recent = CS.cacheFileFor(tmp, "https://exemplo.org/saiu-ontem.ics")
+mk(kept, 30); mk(gone, 30); mk(recent, 1)
+mk(tmp .. "/.cache/x.json.tmp", 1); mk(tmp .. "/.cache/weather.json", 30)
+local n, bytes = CS.trimCache(tmp, { keepu }, os.time())
+T.eq(n, 2, "apaga a URL que saiu e o .tmp velho")
+T.ok(bytes >= 4096, "conta os bytes")
+T.ok(io.open(kept) ~= nil and io.open(recent) ~= nil and io.open(tmp .. "/.cache/weather.json") ~= nil, "mantém o resto")
+T.ok(io.open(gone) == nil, "a velha some")
+local sz, files = CS.cacheSize(tmp)
+T.ok(sz > 0 and files >= 3, "tamanho do cache")
+plug:setSetting("cache_trim_at", os.time())
+mk(gone, 30)
+plug:trimCacheDaily({ keepu })
+T.ok(io.open(gone) ~= nil, "uma vez por dia")
+plug:setSetting("cache_trim_at", os.time() - 90000)
+plug:trimCacheDaily({ keepu })
+T.ok(io.open(gone) == nil, "depois de um dia, limpa de novo")
+T.ok(plug:diagnosticText():find("Cache: ", 1, true), "tamanho no diagnóstico")
+
+os.execute("rm -rf '" .. tmp .. "'")

@@ -100,6 +100,9 @@ local DEFAULTS = {
     mindwtr_checklist_line = true, -- itens pendentes da lista da tarefa em foco, sob as tarefas
     show_holidays = true,       -- feriados nacionais na agenda (calculados, sem rede)
     rain_reminder = true,       -- "leve guarda-chuva" no lembrete de evento com local
+    weather_alerts = true,      -- aviso de calor/frio (e UV muito alto) no lugar de sensação e umidade
+    alert_hot = 35,
+    alert_cold = 8,
     partial_clock = true,       -- tela de descanso: a cada minuto atualiza só a faixa do relógio
     focus_mode = false,         -- modo foco de leitura (esconde agenda e tarefas no horário)
     focus_from = 20,
@@ -590,13 +593,14 @@ function Dashboard:buildContext(mode)
     if show_agenda then
         local ok, res = pcall(CalendarStore.upcoming, dir, urls, days, now, labels)
         if ok then events = self:dropSyncedEvents(res) else logger.warn("Repouso: calendário:", res) end
+        events = self:filterCalendars(events, now)
         if #events == 0 and not CalendarStore.hasSources(dir, urls) then
             hint = "Coloque arquivos .ics em " .. dir .. " ou adicione uma URL em Repouso › Agenda e tarefas › Calendário (ou use a Configuração guiada)."
         end
     end
 
     -- agenda: resumo de hoje, lembrete e "só hoje" na proteção de tela
-    local today_line, tasks_line, checklist_line, reminder, agenda_scale
+    local today_line, tasks_line, tasks_late, checklist_line, reminder, agenda_scale
     if show_agenda and #events > 0 then
         if self:getSetting("show_today_line") then today_line = Extras.Agenda.todayLine(events, now) end
         if mode == "standby" then
@@ -623,7 +627,7 @@ function Dashboard:buildContext(mode)
         local okt, tasks, fetched = pcall(Mindwtr.load, dir)
         local sel = okt and tasks and Mindwtr.select(tasks, now) or nil
         -- linha própria, em forma de botão: o toque abre a janela de tarefas
-        tasks_line = Mindwtr.todayText(sel)
+        tasks_line, tasks_late = Mindwtr.todayText(sel)
         if tasks_line and self:getSetting("mindwtr_checklist_line") then
             local okc, line = pcall(Mindwtr.checklistLine, dir, sel, fetched)
             if okc then checklist_line = line end
@@ -682,6 +686,10 @@ function Dashboard:buildContext(mode)
             weather = okw and w or nil
         end
     end
+    local weather_alert = weather and (function()
+        local ok, a = pcall(self.weatherAlert, self, weather, now)
+        return ok and a or nil
+    end)()
 
     return {
         mode = mode,
@@ -689,6 +697,7 @@ function Dashboard:buildContext(mode)
         show_weather = self:getSetting("show_weather"),
         weather = weather,
         weather_hint = weather_hint,
+        weather_alert = weather_alert,
         weather_city = self:getSetting("weather_city"),
         forecast_days = self:getSetting("forecast_days"),
         show_agenda = show_agenda,
@@ -713,6 +722,7 @@ function Dashboard:buildContext(mode)
         today_line = today_line,
         tasks_line = tasks_line,
         checklist_line = checklist_line,
+        tasks_late = tasks_late,
         stale_text = (function() local ok, t = pcall(self.staleText, self, now); return ok and t or nil end)(),
         reminder = reminder,
         agenda_scale = agenda_scale,
@@ -1126,6 +1136,20 @@ function Dashboard.explainError(err, kind)
     return err
 end
 
+--- Limpa o cache no máximo uma vez por dia (depois de baixar os calendários).
+function Dashboard:trimCacheDaily(urls, now)
+    now = now or os.time()
+    local last = tonumber(self:getSetting("cache_trim_at")) or 0
+    if now - last < 86400 and now >= last then return end
+    self:setSetting("cache_trim_at", now)
+    local ok, n, bytes = pcall(CalendarStore.trimCache, self:icsDir(), urls, now)
+    if not ok then
+        logger.warn("Repouso: limpeza do cache:", n)
+    elseif n > 0 then
+        Log.add("info", string.format("cache: %d arquivo(s) antigo(s) apagado(s) (%d KB)", n, math.floor(bytes / 1024)))
+    end
+end
+
 function Dashboard:download(silent, do_cal, do_weather, done_cb)
     local urls = self:calendarUrls()
     local msg
@@ -1138,6 +1162,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb)
     if do_cal and #urls > 0 then
         local okc, errors = CalendarStore.downloadAll(self:icsDir(), urls, self._cal_labels)
         if okc > 0 then self:setSetting("last_fetch", os.time()) end
+        self:trimCacheDaily(urls)
         table.insert(lines, string.format("Calendários: %d de %d atualizado(s).", okc, #urls))
         for _, e in ipairs(errors) do
             table.insert(lines, Dashboard.explainError(e, "calendar"))
@@ -1272,12 +1297,153 @@ function Dashboard:inFocusTime(now)
     return h >= from and h < to
 end
 
+--[[ Regras por calendário só para a tela de descanso (a janela da agenda
+     continua mostrando tudo): "weekdays" esconde no sábado e no domingo,
+     "hide" nunca mostra. Os nomes vistos ficam guardados para o menu. ]]
+function Dashboard:filterCalendars(events, now)
+    local ok, out = pcall(function()
+        local known = self:getSetting("known_calendars") or {}
+        local changed = false
+        for _, e in ipairs(events) do
+            local c = e.calendar
+            if type(c) == "string" and c ~= "" and not known[c] then
+                local n = 0
+                for _ in pairs(known) do n = n + 1 end
+                if n < 30 then known[c] = true; changed = true end
+            end
+        end
+        if changed then self:setSetting("known_calendars", known) end
+        local rules = self:getSetting("calendar_rules")
+        if type(rules) ~= "table" or next(rules) == nil then return events end
+        local wday = os.date("*t", now).wday
+        local weekend = wday == 1 or wday == 7
+        local kept = {}
+        for _, e in ipairs(events) do
+            local r = e.calendar and rules[e.calendar]
+            if not (r == "hide" or (r == "weekdays" and weekend)) then kept[#kept + 1] = e end
+        end
+        return kept
+    end)
+    if not ok then
+        logger.warn("Repouso: filtro de calendários:", out)
+        return events
+    end
+    return out
+end
+
+function Dashboard:calendarRulesMenu()
+    local known = self:getSetting("known_calendars") or {}
+    local names = {}
+    for name in pairs(known) do names[#names + 1] = name end
+    table.sort(names, function(a, b) return a:lower() < b:lower() end)
+    if #names == 0 then
+        return { { text = "Nenhum calendário visto ainda (atualize com Wi-Fi)", enabled = false } }
+    end
+    local WORDS = { weekdays = "só em dias úteis", hide = "escondido" }
+    local function setRule(name, value)
+        local rules = self:getSetting("calendar_rules") or {}
+        rules[name] = value
+        self:setSetting("calendar_rules", rules)
+    end
+    local function getRule(name)
+        local rules = self:getSetting("calendar_rules") or {}
+        return rules[name]
+    end
+    local items = {}
+    for _, name in ipairs(names) do
+        items[#items + 1] = {
+            text_func = function()
+                local r = getRule(name)
+                return name .. (r and (" — " .. WORDS[r]) or "")
+            end,
+            sub_item_table = {
+                { text = "Sempre mostrar", radio = true, checked_func = function() return getRule(name) == nil end,
+                  callback = function() setRule(name, nil) end },
+                { text = "Esconder no fim de semana", radio = true, checked_func = function() return getRule(name) == "weekdays" end,
+                  callback = function() setRule(name, "weekdays") end },
+                { text = "Nunca mostrar na tela", radio = true, checked_func = function() return getRule(name) == "hide" end,
+                  callback = function() setRule(name, "hide") end },
+            },
+        }
+    end
+    items[#items].separator = true
+    items[#items + 1] = {
+        text = "Esquecer calendários vistos",
+        keep_menu_open = true,
+        callback = function()
+            self:setSetting("known_calendars", nil)
+            UIManager:show(InfoMessage:new{ text = "Lista limpa. Ela se refaz na próxima vez que a tela for montada.", timeout = 3 })
+        end,
+    }
+    return items
+end
+
+--- Aviso de calor/frio da previsão em cache; sem ele, UV muito alto (≥ 8).
+function Dashboard:weatherAlert(data, now)
+    if not self:getSetting("weather_alerts") then return nil end
+    return Weather.alert(data, now, self:getSetting("alert_hot"), self:getSetting("alert_cold"))
+        or Weather.uvText(data, now, 8)
+end
+
+--- Submenu Feriados: liga/desliga, estado e o arquivo feriados.txt.
+function Dashboard:holidayMenu()
+    local Holidays = require("repouso_holidays")
+    local states = {
+        {
+            text = "Nenhum (só nacionais)",
+            radio = true,
+            checked_func = function() return self:getSetting("holiday_state") == nil end,
+            callback = function() self:setSetting("holiday_state", nil) end,
+        },
+    }
+    for _, uf in ipairs(Holidays.states()) do
+        states[#states + 1] = {
+            text = uf,
+            radio = true,
+            checked_func = function() return self:getSetting("holiday_state") == uf end,
+            callback = function() self:setSetting("holiday_state", uf) end,
+        }
+    end
+    return {
+        (function()
+            local item = self:toggle("show_holidays")
+            item.text = "Mostrar feriados na agenda"
+            item.help_text = "Feriados do Brasil calculados no próprio Kindle (inclui Carnaval, Sexta-feira Santa e Corpus Christi). Se o calendário já traz o feriado, ele não aparece duas vezes."
+            return item
+        end)(),
+        {
+            text_func = function()
+                local uf = self:getSetting("holiday_state")
+                return "Estado: " .. (uf or "nenhum")
+            end,
+            enabled_func = function() return self:getSetting("show_holidays") and true or false end,
+            help_text = "Acrescenta os feriados estaduais de data fixa. A lista é de melhor esforço: confira com o calendário oficial do seu estado e use o arquivo feriados.txt para o que faltar.",
+            sub_item_table = states,
+        },
+        {
+            text_func = function()
+                local n = #Holidays.loadCustom(self:icsDir())
+                return n > 0 and ("Feriados do arquivo: " .. n) or "Feriados do arquivo (feriados.txt)"
+            end,
+            keep_menu_open = true,
+            callback = function()
+                UIManager:show(InfoMessage:new{
+                    text = "Para feriados da sua cidade, crie o arquivo\n" .. self:icsDir() .. "/feriados.txt\n\n"
+                        .. "Uma data por linha:\n23/03 Aniversário da cidade\n15/08/2027 Ponte do feriado\n\n"
+                        .. "DD/MM vale todo ano; DD/MM/AAAA só naquele ano. Linhas com # são ignoradas.",
+                })
+            end,
+        },
+    }
+end
+
 --- Acrescenta os feriados nacionais do período (sem repetir os do calendário).
 function Dashboard:withHolidays(events, from, to)
     if not self:getSetting("show_holidays") then return events end
     local ok, merged = pcall(function()
         local Holidays = require("repouso_holidays")
-        local list = Holidays.missing(Holidays.between(from, to), events, Mindwtr.normTitle)
+        local opts = { state = self:getSetting("holiday_state"), custom = Holidays.loadCustom(self:icsDir()) }
+        local list = Holidays.missing(Holidays.between(from, to, opts), events, Mindwtr.normTitle)
         return Mindwtr.mergeEvents(events, list)
     end)
     if not ok then
@@ -1334,6 +1500,110 @@ function Dashboard:withTaskEvents(events, from, to, now)
 end
 
 --- Baixa calendário e/ou clima ligando o Wi-Fi se preciso; depois chama done.
+--[[ Testar configuração: consulta cada fonte na rede e diz o que está certo,
+     sem gravar nada no cache (a tela continua com os dados de antes).
+     Nunca mostra as URLs (as do Google Agenda são secretas). Devolve linhas. ]]
+function Dashboard:testSetup(http)
+    http = http or require("repouso_http")
+    local lines = {}
+    local function line(ok, txt, kind, err)
+        lines[#lines + 1] = (ok and "✓ " or "✗ ") .. txt .. (err and (": " .. Dashboard.explainError(err, kind)) or "")
+    end
+    -- calendários
+    local urls, labels = self:calendarUrls()
+    if #urls == 0 then
+        lines[#lines + 1] = "· Calendários: nenhuma URL (arquivos .ics locais não precisam de rede)"
+    end
+    for i, u in ipairs(urls) do
+        if i > 10 then lines[#lines + 1] = string.format("· e mais %d calendário(s) não testado(s)", #urls - 10) break end
+        local name = (labels and labels[u]) or ("Calendário " .. i .. " (" .. ((u:match("^%a+://([^/?#]+)")) or "?") .. ")")
+        local ok, text, err = pcall(http.get, u, "text/calendar")
+        if not ok then text, err = nil, text end
+        if text and text:find("BEGIN:VCALENDAR", 1, true) then
+            local n = 0
+            for _ in text:gmatch("BEGIN:VEVENT") do n = n + 1 end
+            line(true, string.format("%s: %d evento(s) no arquivo", name, n))
+        elseif text then
+            line(false, name, "calendar", "a resposta não é um calendário (confira se é o endereço secreto no formato iCal)")
+        else
+            line(false, name, "calendar", err or "falha de rede")
+        end
+        text = nil -- luacheck: ignore
+        collectgarbage("collect")
+    end
+    -- tarefas
+    if self:mindwtrConfigured() then
+        local src, user, pass = self:mindwtrSource()
+        if not src then
+            line(false, "Mindwtr", "mindwtr", user)
+        else
+            local url = Mindwtr.dataUrl(src)
+            local headers = (user and user ~= "") and http.basicAuth(user, pass) or nil
+            local ok, text, err, code = pcall(http.get, url, "application/json", 0, headers)
+            if not ok then text, err = nil, text end
+            if text then
+                local data = http.decodeJSON(text)
+                text = nil -- luacheck: ignore
+                local n = type(data) == "table" and type(data.tasks) == "table" and #data.tasks
+                if n then line(true, string.format("Mindwtr: data.json lido (%d tarefa(s) no total)", n))
+                else line(false, "Mindwtr", "mindwtr", "resposta não é o data.json do Mindwtr") end
+                data = nil -- luacheck: ignore
+                collectgarbage("collect")
+            elseif code == 401 or code == 403 then
+                line(false, "Mindwtr", "mindwtr", "usuário ou senha do WebDAV recusados (HTTP " .. code .. ")")
+            else
+                line(false, "Mindwtr", "mindwtr", err or "falha de rede")
+            end
+        end
+    else
+        lines[#lines + 1] = "· Mindwtr: não configurado"
+    end
+    -- clima
+    local lat, lon = self:getSetting("weather_lat"), self:getSetting("weather_lon")
+    if not (self:getSetting("show_weather") and lat and lon) then
+        lines[#lines + 1] = "· Clima: cidade não definida ou clima desligado"
+    else
+        local key = self:pirateKey()
+        if key then
+            local ok, text, err, code = pcall(http.get, Weather.pirateUrl(key, lat, lon), "application/json")
+            if not ok then text, err = nil, text end
+            if text and Weather.parse(text, os.time()) then
+                line(true, "Pirate Weather: chave aceita")
+            elseif code == 401 or code == 403 then
+                line(false, "Pirate Weather", "weather", "chave do Pirate Weather recusada")
+            elseif code == 429 then
+                line(false, "Pirate Weather", "weather", "limite de consultas do Pirate Weather atingido")
+            else
+                local msg = tostring(text and "resposta inválida" or err or "falha de rede")
+                line(false, "Pirate Weather", "weather", (msg:gsub(key:gsub("%p", "%%%0"), "…")))
+            end
+        end
+        local ok, text, err = pcall(http.get, Weather.forecastUrl(lat, lon), "application/json")
+        if not ok then text, err = nil, text end
+        if text and Weather.parse(text, os.time()) then
+            line(true, "Open-Meteo: previsão recebida" .. (key and " (reserva)" or ""))
+        else
+            line(false, "Open-Meteo", "weather", text and "resposta inválida" or err or "falha de rede")
+        end
+    end
+    return lines
+end
+
+function Dashboard:testSetupInteractive()
+    local run = function()
+        local msg = InfoMessage:new{ text = "Testando calendários, tarefas e clima…" }
+        UIManager:show(msg)
+        UIManager:forceRePaint()
+        local ok, lines = pcall(self.testSetup, self)
+        UIManager:close(msg)
+        local text = ok and table.concat(lines, "\n") or ("Erro no teste: " .. tostring(lines))
+        Log.add("info", "teste de configuração: " .. text:gsub("\n", " | "))
+        UIManager:show(require("ui/widget/textviewer"):new{ title = "Testar configuração", text = text })
+    end
+    local ok, NetworkMgr = pcall(require, "ui/network/manager")
+    if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap("teste", run)) else Safe.call("teste", run) end
+end
+
 function Dashboard:downloadInteractive(do_cal, do_weather, done)
     local run = function() self:download(false, do_cal, do_weather, done) end
     local ok, NetworkMgr = pcall(require, "ui/network/manager")
@@ -1670,6 +1940,11 @@ function Dashboard:diagnosticText()
         local last = self:getSetting("mindwtr_last") or 0
         table.insert(lines, "Tarefas do Mindwtr: " .. (d.mindwtr_error and ("erro: " .. d.mindwtr_error)
             or (last > 0 and ("atualizadas " .. os.date("%d-%m-%Y %H:%M", last)) or "ainda não baixadas")))
+    end
+    local okz, bytes, files = pcall(CalendarStore.cacheSize, self:icsDir())
+    if okz then
+        table.insert(lines, string.format("Cache: %d arquivo(s), %s", files,
+            bytes >= 1048576 and string.format("%.1f MB", bytes / 1048576) or string.format("%d KB", math.ceil(bytes / 1024))))
     end
     table.insert(lines, "Registro: Repouso › Atualização e ajuda › Registro do Repouso")
     return table.concat(lines, "\n")
@@ -2286,9 +2561,15 @@ function Dashboard:addToMainMenu(menu_items)
                             },
                         },
                     },
-                    withText(self:toggle("show_holidays"), "Feriados nacionais na agenda", {
-                        help_text = "Feriados do Brasil calculados no próprio Kindle (inclui Carnaval, Sexta-feira Santa e Corpus Christi). Se o calendário já traz o feriado, ele não aparece duas vezes.",
-                    }),
+                    {
+                        text = "Calendários na tela",
+                        help_text = "Escolha, para cada calendário, se aparece sempre, só em dias úteis ou nunca na tela de descanso. A janela \"Ver agenda\" continua mostrando tudo.",
+                        sub_item_table_func = function() return self:calendarRulesMenu() end,
+                    },
+                    {
+                        text = "Feriados",
+                        sub_item_table_func = function() return self:holidayMenu() end,
+                    },
                     withText(self:toggle("rain_reminder"), "Guarda-chuva no lembrete", {
                         help_text = "Se um evento com local vai começar e a previsão indica chuva até o fim dele, o lembrete termina com \"leve guarda-chuva\".",
                     }),
@@ -2307,6 +2588,21 @@ function Dashboard:addToMainMenu(menu_items)
                     },
                     withText(self:toggle("show_weather"), "Mostrar clima"),
                     withText(self:toggle("show_icons"), "Ícones do clima"),
+                    {
+                        text = "Aviso de calor e frio",
+                        help_text = "Quando a previsão passa dos limites, a linha \"sensação · umidade\" do painel vira um aviso em negrito (\"Calor forte hoje: até 36°\", \"Frio amanhã cedo: 6°\"). Sem aviso de temperatura, mostra UV muito alto (8 ou mais).",
+                        sub_item_table = {
+                            withText(self:toggle("weather_alerts"), "Mostrar avisos", { separator = true }),
+                            self:radio("alert_hot", 30, "Calor a partir de 30°"),
+                            self:radio("alert_hot", 32, "Calor a partir de 32°"),
+                            self:radio("alert_hot", 35, "Calor a partir de 35°"),
+                            withText(self:radio("alert_hot", 38, "Calor a partir de 38°"), "Calor a partir de 38°", { separator = true }),
+                            self:radio("alert_cold", 5, "Frio a partir de 5°"),
+                            self:radio("alert_cold", 8, "Frio a partir de 8°"),
+                            self:radio("alert_cold", 10, "Frio a partir de 10°"),
+                            self:radio("alert_cold", 12, "Frio a partir de 12°"),
+                        },
+                    },
                     {
                         text_func = function()
                             return "Cidade: " .. (self:getSetting("weather_city") or "não definida")
@@ -2674,6 +2970,12 @@ function Dashboard:addToMainMenu(menu_items)
                                 UIManager:show(InfoMessage:new{ text = "Erro ao montar a tela:\n\n" .. tostring(err) })
                             end
                         end,
+                    },
+                    {
+                        text = "Testar configuração",
+                        keep_menu_open = true,
+                        help_text = "Liga o Wi-Fi e consulta cada calendário, o Mindwtr e o clima, dizendo o que funciona (✓) e o que precisa de ajuste (✗). Não muda os dados da tela.",
+                        callback = function() self:testSetupInteractive() end,
                     },
                     {
                         text = "Diagnóstico da proteção de tela",

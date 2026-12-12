@@ -1,0 +1,9 @@
+# Feriados da sua cidade (ou qualquer data que queira ver como feriado).
+# Copie para koreader/repouso/feriados.txt e troque os exemplos.
+# Uma data por linha:
+#   DD/MM Nome         -> todo ano
+#   DD/MM/AAAA Nome    -> só naquele ano
+# Linhas que começam com # são ignoradas.
+
+# 23/03 Aniversário da cidade
+# 15/08/2027 Ponte do feriado

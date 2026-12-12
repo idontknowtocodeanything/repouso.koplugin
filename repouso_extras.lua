@@ -285,7 +285,14 @@ function Agenda.todayLine(events, now)
     if not nxt then
         for _, e in ipairs(list) do
             if not e.all_day then
-                return string.format("%s · agora: %s", count, e.summary or "")
+                local left = (e.finish or 0) - now
+                local ends = ""
+                if left > 0 and left <= 3600 then
+                    ends = string.format(" (termina em %d min)", math.max(1, math.ceil(left / 60)))
+                elseif left > 3600 then
+                    ends = " (até " .. os.date("%H:%M", e.finish) .. ")"
+                end
+                return string.format("%s · agora: %s%s", count, e.summary or "", ends)
             end
         end
         return count .. " (dia todo)"

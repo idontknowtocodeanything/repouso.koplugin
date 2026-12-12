@@ -163,7 +163,9 @@ function Mindwtr.projectStats(data)
     for _, p in ipairs(data.projects) do
         if type(p) == "table" and p.id and type(p.title) == "string" and not p.deletedAt
             and not p.completedAt and p.status ~= "archived" and p.status ~= "completed" then
-            local e = { title = clean(p.title), done = 0, total = 0, open = 0 }
+            local due = p.dueDate or p.deadline or p.targetDate
+            due = type(due) == "string" and due:match("^(%d%d%d%d%-%d%d%-%d%d)") or nil
+            local e = { title = clean(p.title), done = 0, total = 0, open = 0, due = due }
             if e.title ~= "" then by_id[p.id] = e; list[#list + 1] = e end
         end
     end
@@ -182,20 +184,44 @@ function Mindwtr.projectStats(data)
 end
 
 function Mindwtr.serializeProjects(list)
-    local lines = { "mindwtrp1" }
+    local lines = { "mindwtrp2" }
     for _, e in ipairs(list or {}) do
-        lines[#lines + 1] = string.format("%d\t%d\t%d\t%s", e.done, e.total, e.open, clean(e.title))
+        lines[#lines + 1] = string.format("%d\t%d\t%d\t%s\t%s", e.done, e.total, e.open,
+            type(e.due) == "string" and e.due:match("^%d%d%d%d%-%d%d%-%d%d$") or "-", clean(e.title))
     end
     return table.concat(lines, "\n") .. "\n"
 end
 
 function Mindwtr.parseProjects(text)
-    if type(text) ~= "string" or not text:match("^mindwtrp1\n") then return {} end
+    if type(text) ~= "string" then return {} end
     local out = {}
-    for d, t, o, title in text:gmatch("\n(%d+)\t(%d+)\t(%d+)\t([^\n]+)") do
-        out[#out + 1] = { done = tonumber(d), total = tonumber(t), open = tonumber(o), title = title }
+    if text:match("^mindwtrp2\n") then
+        for d, t, o, due, title in text:gmatch("\n(%d+)\t(%d+)\t(%d+)\t([%d%-]+)\t([^\n]+)") do
+            out[#out + 1] = { done = tonumber(d), total = tonumber(t), open = tonumber(o), title = title,
+                due = due:match("^%d%d%d%d%-%d%d%-%d%d$") }
+        end
+    elseif text:match("^mindwtrp1\n") then
+        for d, t, o, title in text:gmatch("\n(%d+)\t(%d+)\t(%d+)\t([^\n]+)") do
+            out[#out + 1] = { done = tonumber(d), total = tonumber(t), open = tonumber(o), title = title }
+        end
     end
     return out
+end
+
+--- Prazo de um projeto ("AAAA-MM-DD"): texto e se está atrasado.
+function Mindwtr.deadlineText(due, now)
+    local t = Mindwtr.parseDate(due)
+    if not t then return nil end
+    local n = os.date("*t", now or os.time())
+    local today = os.time{ year = n.year, month = n.month, day = n.day, hour = 12 }
+    local d = os.date("*t", t)
+    local days = math.floor((os.time{ year = d.year, month = d.month, day = d.day, hour = 12 } - today) / 86400 + 0.5)
+    if days < 0 then
+        return days == -1 and "prazo venceu ontem" or string.format("atrasado há %d dias", -days), true
+    elseif days == 0 then return "vence hoje", true
+    elseif days == 1 then return "vence amanhã", false
+    end
+    return string.format("faltam %d dias", days), false
 end
 
 function Mindwtr.loadProjects(dir)
@@ -588,10 +614,18 @@ function Mindwtr.dueLabel(item, now)
 end
 
 --- Trecho para o resumo de hoje: "2 tarefas para hoje" (ou nil).
+--- "3 tarefas para hoje" ou "3 tarefas para hoje · 1 atrasada"; o segundo
+--- valor é o número de atrasadas (a tela destaca em negrito).
 function Mindwtr.todayText(sel)
     local n = sel and sel.count_today or 0
     if n <= 0 then return nil end
-    return n == 1 and "1 tarefa para hoje" or (n .. " tarefas para hoje")
+    local late = 0
+    for _, group in ipairs({ sel.focus or {}, sel.today or {} }) do
+        for _, it in ipairs(group) do if it.overdue then late = late + 1 end end
+    end
+    local txt = n == 1 and "1 tarefa para hoje" or (n .. " tarefas para hoje")
+    if late > 0 then txt = txt .. (late == 1 and " · 1 atrasada" or (" · " .. late .. " atrasadas")) end
+    return txt, late
 end
 
 -- ---------------------------------------------------------------------------

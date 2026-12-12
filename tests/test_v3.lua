@@ -137,7 +137,7 @@ for i = 0, 6 do
     week.best = math.max(week.best, secs)
 end
 local okw, witems = pcall(Panels.readingWeekItems, 400, c, week, 30)
-T.ok(okw and #witems == 10, "resumo, meta, espaço e 7 dias")
+T.ok(okw and #witems == 11, "resumo, meta, espaço, 7 dias e a legenda da meta")
 local txts = {}
 for _, tb in ipairs(S.textboxes) do txts[#txts + 1] = tb.text end
 T.ok(table.concat(txts, "|"):find("2 h na semana", 1, true), "total da semana")
@@ -190,7 +190,10 @@ T.ok(V.build(base).repouso_sig ~= v2.repouso_sig, "evento mudou: assinatura muda
 local Screen = require("repouso_screen")
 local Geom = require("ui/geometry")
 local fake = { plugin = plug, dimen = Geom:new{ x = 0, y = 0, w = 600, h = 800 }, [1] = v2,
-    _prev_sig = v1.repouso_sig, _prev_rect = { x = 36, y = 90, w = 260, h = 110 } }
+    _prev_sig = v1.repouso_sig, _prev_marks = { clock = { rect = { x = 36, y = 90, w = 260, h = 110 }, text = "09:41" } } }
+for id, m in pairs(v2.repouso_marks) do
+    if id ~= "clock" then fake._prev_marks[id] = { rect = { x = 36, y = 300, w = 260, h = 30 }, text = m.mark_text } end
+end
 local r = Screen.clockOnlyRect(fake, "ui")
 T.ok(r and r.x == 0 and r.w == 600 and r.y == 90 and r.h == 110, "faixa do relógio na largura toda")
 T.ok(Screen.clockOnlyRect(fake, "full") == nil, "refresh completo continua completo")

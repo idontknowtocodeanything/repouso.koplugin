@@ -148,32 +148,40 @@ function HitBox:paintAt(x, y) -- usado pelo renderizador de prévias
     if self[1].paintAt then self[1]:paintAt(x, y) end
 end
 
--- Marca do relógio: guarda onde ele foi desenhado, para a tela de descanso
--- atualizar só essa faixa do e-ink quando nada mais mudou
-local ClockMark = WidgetContainer:extend{ rect = nil }
-function ClockMark:getSize() return self[1]:getSize() end
-function ClockMark:paintTo(bb, x, y)
+-- Marcas de faixas que mudam sozinhas (relógio, lembrete, resumo de hoje):
+-- guardam onde foram desenhadas e o texto, para a tela de descanso
+-- atualizar no e-ink só a faixa que mudou quando o resto é igual
+local Mark = WidgetContainer:extend{ rect = nil, mark_id = nil, mark_text = nil, mark_extra = nil }
+function Mark:getSize() return self[1]:getSize() end
+function Mark:paintTo(bb, x, y)
     local s = self[1]:getSize()
     self.rect = { x = x, y = y, w = s.w, h = s.h }
     self[1]:paintTo(bb, x, y)
 end
-function ClockMark:paintAt(x, y)
+function Mark:paintAt(x, y)
     local s = self[1]:getSize()
     self.rect = { x = x, y = y, w = s.w, h = s.h }
     if self[1].paintAt then self[1]:paintAt(x, y) end
 end
-local current_clock
+local current_marks
 
---- Assinatura do que está na tela, menos o relógio: textos (agenda, livros,
---- clima, barra) e o tamanho do relógio. Igual de um minuto para o outro =
---- só os dígitos mudaram.
+local function mark(id, widget, text, extra)
+    if not current_marks then return widget end
+    local m = Mark:new{ mark_id = id, mark_text = text, mark_extra = extra, widget }
+    current_marks[id] = m
+    return m
+end
+
+--- Assinatura do que está na tela, menos as faixas marcadas (só entram o
+--- nome delas e o tamanho do relógio): textos da agenda, livros, clima e
+--- barra. Igual de um minuto para o outro = só as faixas marcadas mudaram.
 function DashboardView.signature(widget, ctx)
     local parts, seen = {}, {}
     local function walk(w, depth)
         if type(w) ~= "table" or seen[w] or depth > 40 then return end
         seen[w] = true
-        if w._repouso_clock then
-            parts[#parts + 1] = "@" .. tostring(w.face and w.face.size)
+        if w.mark_id then
+            parts[#parts + 1] = "@" .. w.mark_id .. ":" .. tostring(w.mark_extra)
             return
         end
         if type(w.text) == "string" then parts[#parts + 1] = w.text end
@@ -271,7 +279,7 @@ local function buildTopBar(ctx, width)
                 TextWidget:new{ text = ctx.reminder, face = bf, fgcolor = COLOR_BG, bold = true,
                     max_width = width - 2 * Size.padding.default } },
         }
-        return hitbox(bar, { week = true })
+        return mark("reminder", hitbox(bar, { week = true }), ctx.reminder)
     end
     local battery_text, battery_low = nil, false
     if ctx.show_battery then
@@ -366,7 +374,7 @@ local function buildClock(ctx, width, scales, align, date_ratio)
         clock:free()
         size = math.floor(size * 0.9)
     end
-    clock._repouso_clock = true
+
     local date = TextWidget:new{
         text = DashboardView.formatLongDate(now),
         face = face(FACE_REGULAR, fsize(date_ratio or 0.036, 10)),
@@ -376,14 +384,8 @@ local function buildClock(ctx, width, scales, align, date_ratio)
     local Container = align == "left" and LeftContainer or CenterContainer
     local group = VerticalGroup:new{
         align = align,
-        (function()
-            local box = Container:new{ dimen = Geom:new{ w = width, h = clock:getSize().h }, clock }
-            if current_hits then
-                current_clock = ClockMark:new{ box }
-                return current_clock
-            end
-            return box
-        end)(),
+        mark("clock", Container:new{ dimen = Geom:new{ w = width, h = clock:getSize().h }, clock },
+            clock.text, size .. ":" .. clock_face),
         Container:new{ dimen = Geom:new{ w = width, h = date:getSize().h }, date },
     }
     local has_tasks = ctx.tasks_line and ctx.tasks_line ~= ""
@@ -398,12 +400,14 @@ local function buildClock(ctx, width, scales, align, date_ratio)
             height_overflow_show_ellipsis = true,
         }
         table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
-        table.insert(group, hitbox(line, { week = true }))
+        table.insert(group, mark("today", hitbox(line, { week = true }), ctx.today_line))
     end
     -- tarefas do Mindwtr: texto do mesmo tamanho, sem negrito nem borda; o toque abre as tarefas
     if has_tasks then
-        local bf = face(FACE_REGULAR, fsize(0.028, 9))
-        local label = TextWidget:new{ text = ctx.tasks_line .. "  ›", face = bf, fgcolor = COLOR_TEXT, max_width = width }
+        -- com tarefa atrasada, em negrito (o resto do tempo, texto normal)
+        local late = (tonumber(ctx.tasks_late) or 0) > 0
+        local bf = face(late and FACE_BOLD or FACE_REGULAR, fsize(0.028, 9))
+        local label = TextWidget:new{ text = ctx.tasks_line .. "  ›", face = bf, fgcolor = COLOR_TEXT, max_width = width, bold = late or nil }
         -- área de toque um pouco mais alta que o texto
         local h = label:getSize().h + 2 * Size.padding.small
         table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = h },
@@ -961,8 +965,12 @@ local function buildWeatherPanel(ctx, width)
             table.insert(l1, string.format("%d mm", math.floor(today_fc.rain_mm + 0.5)))
         end
     end
-    if cur.feels then table.insert(l2, "sensação " .. deg(cur.feels)) end
-    if cur.humidity then table.insert(l2, string.format("umidade %d%%", math.floor(cur.humidity + 0.5))) end
+    -- aviso de calor/frio (ou UV muito alto) toma o lugar de sensação e umidade
+    local alert = ctx.weather_alert
+    if not alert then
+        if cur.feels then table.insert(l2, "sensação " .. deg(cur.feels)) end
+        if cur.humidity then table.insert(l2, string.format("umidade %d%%", math.floor(cur.humidity + 0.5))) end
+    end
     table.insert(lines, l1)
     table.insert(lines, l2)
     for _, l in ipairs(lines) do
@@ -971,6 +979,11 @@ local function buildWeatherPanel(ctx, width)
                 text = table.concat(l, " · "), face = small, fgcolor = COLOR_MUTED, max_width = width,
             })
         end
+    end
+    if alert then
+        table.insert(group, TextWidget:new{
+            text = alert, face = face(FACE_BOLD, fsize(0.022, 8)), fgcolor = COLOR_TEXT, max_width = width,
+        })
     end
 
     -- previsão dos próximos dias (só as colunas que cabem com folga), sob um filete
@@ -1079,15 +1092,14 @@ function DashboardView.build(ctx)
     applyPalette(ctx.dark)
     DashboardView.icons_enabled = ctx.show_icons ~= false
     current_hits = {}
-    current_clock = nil
-    local hits = current_hits
+    current_marks = {}
+    local hits, marks = current_hits, current_marks
     local ok_build, result = pcall(DashboardView._build, ctx)
-    current_hits = nil
-    local clock_mark = current_clock
-    current_clock = nil
+    current_hits, current_marks = nil, nil
     if not ok_build then error(result, 0) end
     result.repouso_hits = hits
-    result.repouso_clock = clock_mark
+    result.repouso_marks = marks
+    result.repouso_clock = marks.clock
     local oks, sig = pcall(DashboardView.signature, result, ctx)
     result.repouso_sig = oks and sig or nil
     return result

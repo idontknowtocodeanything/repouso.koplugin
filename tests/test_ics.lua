@@ -100,7 +100,7 @@ local rec = (vevent{ "UID:r1", "SUMMARY:Grupo", "DTSTART;TZID=America/Sao_Paulo:
     .. vevent{ "UID:r1", "SUMMARY:Grupo (adiado)", "RECURRENCE-ID;TZID=America/Sao_Paulo:20261215T190000",
         "DTSTART;TZID=America/Sao_Paulo:20261216T190000" }
 local list = {}
-for _, o in ipairs(Ics.occurrences(Ics.parse(cal(rec)), at(2026,12,1), at(2026,12,23))) do
+for _, o in ipairs(Ics.occurrences(Ics.parse(cal(rec)), at(2026,12,1), at(2026,12,24))) do
     table.insert(list, os.date("!%m-%d %H:%M", o.start) .. " " .. o.summary)
 end
 T.list(list, { "12-01 22:00 Grupo", "12-10 22:00 Grupo", "12-16 22:00 Grupo (adiado)", "12-22 22:00 Grupo" },

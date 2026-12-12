@@ -77,7 +77,7 @@ local names = {}
 for _, it in ipairs(sel.next) do names[#names + 1] = it.title end
 T.eq(table.concat(names, "|"), "Ler artigo", "próximas ações sem as de início futuro")
 T.eq(sel.count_today, 4, "contagem para o resumo")
-T.eq(Mindwtr.todayText(sel), "4 tarefas para hoje", "texto do resumo")
+T.eq(Mindwtr.todayText(sel), "4 tarefas para hoje · 1 atrasada", "texto do resumo (com a atrasada)")
 T.eq(Mindwtr.todayText({ count_today = 1 }), "1 tarefa para hoje", "singular")
 T.eq(Mindwtr.todayText({ count_today = 0 }), nil, "nada para hoje")
 local later = Mindwtr.select(back, loc(2026, 12, 21, 9))

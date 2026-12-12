@@ -133,11 +133,20 @@ function Panels.weatherContent(plugin, w, c, data, now)
     if cur.feels then table.insert(l2, "sensação " .. deg(cur.feels)) end
     if cur.humidity then table.insert(l2, string.format("umidade %d%%", math.floor(cur.humidity + 0.5))) end
     if cur.wind then table.insert(l2, string.format("vento %d km/h", math.floor(cur.wind + 0.5))) end
+    local alert
+    if plugin and plugin.getSetting and plugin:getSetting("weather_alerts") then
+        alert = Weather.alert(data, now, plugin:getSetting("alert_hot"), plugin:getSetting("alert_cold"))
+    end
     local rise, set = Weather.sunTimes(data, now)
     local l3 = rise and set and string.format("sol %s às %s", os.date("%H:%M", rise), os.date("%H:%M", set)) or nil
+    if today and today.uv then
+        local uv = string.format("UV %d (%s)", math.floor(today.uv + 0.5), Weather.uvLevel(today.uv))
+        l3 = l3 and (l3 .. " · " .. uv) or uv
+    end
     for _, l in ipairs{ l1, l2 } do
         if #l > 0 then table.insert(col, text(table.concat(l, " · "), regular(0.027), c.muted, right_w)) end
     end
+    if alert then table.insert(col, text(alert, bold(0.027), c.text, right_w)) end
     if rain_at then table.insert(col, text(rain_at, bold(0.027), c.text, right_w)) end
     if l3 then table.insert(col, text(l3, regular(0.027), c.muted, right_w)) end
     local block = HorizontalGroup:new{ align = "center" }
@@ -235,11 +244,27 @@ function Panels.agendaItems(plugin, w, c, events, now, on_tap)
             face = regular(0.028), width = w, fgcolor = c.muted })
         return items
     end
+    -- dias livres da próxima semana: uma linha discreta "sem eventos"
+    local free_until = startOfDay(now) + 6 * 86400
+    local next_free = startOfDay(now)
+    local function freeDays(before)
+        while next_free < before and next_free <= free_until do
+            local diff = dayDiff(next_free, now)
+            local dt = os.date("*t", next_free)
+            local name = diff == 0 and "Hoje" or diff == 1 and "Amanhã" or WEEKDAYS[dt.wday]:gsub("^%l", string.upper)
+            if #items > 0 then table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default }) end
+            table.insert(items, LeftContainer:new{ dimen = Geom:new{ w = w, h = math.floor(regular(0.026).size * 1.7) },
+                text(name .. "  " .. os.date("%d-%m", next_free) .. " · sem eventos", regular(0.026), c.muted, w) })
+            next_free = startOfDay(next_free + 36 * 3600)
+        end
+    end
     for _, e in ipairs(events) do
         local day_t = math.max(e.start, startOfDay(now))
         local key = os.date("%Y%m%d", day_t)
         if key ~= last then
             last = key
+            freeDays(startOfDay(day_t))
+            if startOfDay(day_t) >= next_free then next_free = startOfDay(startOfDay(day_t) + 36 * 3600) end
             local diff = dayDiff(day_t, now)
             local dt = os.date("*t", day_t)
             local name = diff == 0 and "Hoje" or diff == 1 and "Amanhã" or WEEKDAYS[dt.wday]:gsub("^%l", string.upper)
@@ -274,6 +299,7 @@ function Panels.agendaItems(plugin, w, c, events, now, on_tap)
         end
         table.insert(items, row)
     end
+    freeDays(free_until + 1)
     return items
 end
 
@@ -614,15 +640,31 @@ function Panels.showTasks(plugin)
 end
 
 -- Barra de progresso: parte cheia (texto) e o resto (filete)
-local function bar(w, frac, c)
+--- Barra de progresso; `mark` (0..1) desenha um risco vertical (a meta).
+local function bar(w, frac, c, mark)
     frac = math.max(0, math.min(1, frac or 0))
     local full = math.floor(w * frac + 0.5)
     local h = math.max(Size.line.thick or 2, Screen:scaleBySize(6))
+    local tick_w = math.max(2, Screen:scaleBySize(2))
+    local tick_h = h * 3
+    local tick_x = mark and math.max(0, math.min(w - tick_w, math.floor(w * mark + 0.5) - math.floor(tick_w / 2)))
     local g = HorizontalGroup:new{ align = "center" }
-    if full > 0 then table.insert(g, LineWidget:new{ dimen = Geom:new{ w = full, h = h }, background = c.text }) end
-    if w - full > 0 then
-        table.insert(g, CenterContainer:new{ dimen = Geom:new{ w = w - full, h = h },
-            LineWidget:new{ dimen = Geom:new{ w = w - full, h = Size.line.thin }, background = c.line } })
+    local function seg(x0, x1)
+        local len = x1 - x0
+        if len <= 0 then return end
+        local filled = math.max(0, math.min(len, full - x0))
+        if filled > 0 then table.insert(g, LineWidget:new{ dimen = Geom:new{ w = filled, h = h }, background = c.text }) end
+        if len - filled > 0 then
+            table.insert(g, CenterContainer:new{ dimen = Geom:new{ w = len - filled, h = mark and tick_h or h },
+                LineWidget:new{ dimen = Geom:new{ w = len - filled, h = Size.line.thin }, background = c.line } })
+        end
+    end
+    if tick_x then
+        seg(0, tick_x)
+        table.insert(g, LineWidget:new{ dimen = Geom:new{ w = tick_w, h = tick_h }, background = c.text })
+        seg(tick_x + tick_w, w)
+    else
+        seg(0, w)
     end
     return g
 end
@@ -645,8 +687,15 @@ function Panels.projectItems(w, c, list, on_tap)
             HorizontalSpan:new{ width = math.max(0, w - title:getSize().w - right:getSize().w) }, right }
         local g = VerticalGroup:new{ align = "left", head,
             VerticalSpan:new{ width = Size.span.vertical_default },
-            bar(w, e.total > 0 and e.done / e.total or 0, c),
-            VerticalSpan:new{ width = Size.span.vertical_large * 2 } }
+            bar(w, e.total > 0 and e.done / e.total or 0, c) }
+        local Mindwtr = require("repouso_mindwtr")
+        local dl, late = Mindwtr.deadlineText(e.due, os.time())
+        if dl then
+            table.insert(g, VerticalSpan:new{ width = Size.span.vertical_default })
+            table.insert(g, text("Prazo " .. os.date("%d-%m", Mindwtr.parseDate(e.due)) .. " · " .. dl,
+                late and bold(0.022) or regular(0.022), late and c.text or c.muted, w))
+        end
+        table.insert(g, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
         local box = FrameContainer:new{ bordersize = 0, margin = 0, padding = 0, background = c.bg, g }
         if on_tap then box.tap_callback = function() on_tap(e) end end
         table.insert(items, box)
@@ -707,7 +756,7 @@ end
 ---------------------------------------------------------------------------
 -- Leitura da semana (estatísticas do KOReader)
 ---------------------------------------------------------------------------
-function Panels.readingWeekItems(w, c, week, goal_min)
+function Panels.readingWeekItems(w, c, week, goal_min, finished)
     local Stats = require("repouso_extras").Stats
     local items = {}
     if not week then
@@ -740,10 +789,26 @@ function Panels.readingWeekItems(w, c, week, goal_min)
         local h = math.floor(lf.size * 1.9)
         table.insert(items, HorizontalGroup:new{ align = "center",
             LeftContainer:new{ dimen = Geom:new{ w = label_w, h = h }, text(label, is_today and bold(0.026) or lf, c.text) },
-            LeftContainer:new{ dimen = Geom:new{ w = bar_w, h = h }, bar(bar_w, d.secs / best, c) },
+            LeftContainer:new{ dimen = Geom:new{ w = bar_w, h = h },
+                bar(bar_w, d.secs / best, c, goal_min > 0 and goal_min * 60 / best or nil) },
             RightContainer:new{ dimen = Geom:new{ w = val_w, h = h },
                 text(d.secs > 0 and Stats.formatDuration(d.secs) or "—", vf, d.secs > 0 and c.text or c.muted) },
         })
+    end
+    if goal_min > 0 then
+        table.insert(items, text("o risco marca a meta do dia", regular(0.022), c.muted, w))
+    end
+    if finished and #finished > 0 then
+        table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
+        table.insert(items, text(#finished == 1 and "1 livro terminado este mês" or (#finished .. " livros terminados este mês"),
+            bold(0.026), c.text, w))
+        for i, title in ipairs(finished) do
+            if i > 8 then
+                table.insert(items, text(string.format("e mais %d", #finished - 8), regular(0.024), c.muted, w))
+                break
+            end
+            table.insert(items, text("· " .. title, regular(0.024), c.text, w))
+        end
     end
     return items
 end
@@ -753,13 +818,15 @@ function Panels.showReadingWeek(plugin)
     local c = colors(plugin)
     local w = Popup.contentWidth()
     local ok, week = pcall(Stats.week)
+    local okf, finished = pcall(function() return require("repouso_bookadvisor").finishedThisMonth(os.time()) end)
     local popup = Popup:new{
         title = "Leitura da semana",
         subtitle = "últimos 7 dias",
         colors = c,
         fixed = true,
         pages = Popup.paginate(Panels.readingWeekItems(w, c, ok and week or nil,
-            plugin:getSetting("show_stats") and plugin:getSetting("daily_goal_min") or 0), Popup.fixedBodyHeight(), w, true),
+            plugin:getSetting("show_stats") and plugin:getSetting("daily_goal_min") or 0,
+            okf and finished or nil), Popup.fixedBodyHeight(), w, true),
         buttons = { { text = "Fechar", close = true, callback = function() end } },
     }
     UIManager:show(popup)

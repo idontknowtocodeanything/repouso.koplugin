@@ -48,6 +48,46 @@ function CalendarStore.cacheFileFor(dir, url)
     return string.format("%s/url_%08x.ics", CalendarStore.cacheDir(dir), h)
 end
 
+--[[ Limpeza do cache: apaga cópias de calendários cujas URLs saíram da lista
+     (e que não mudam há 7 dias, por segurança) e arquivos .tmp esquecidos há
+     mais de 1 hora. Devolve (arquivos apagados, bytes liberados). ]]
+function CalendarStore.trimCache(dir, urls, now)
+    now = now or os.time()
+    local cache = CalendarStore.cacheDir(dir)
+    if lfs.attributes(cache, "mode") ~= "directory" then return 0, 0 end
+    local keep = {}
+    for _, u in ipairs(urls or {}) do keep[CalendarStore.cacheFileFor(dir, u):match("[^/]+$")] = true end
+    local victims = {}
+    for entry in lfs.dir(cache) do
+        local path = cache .. "/" .. entry
+        local attr = lfs.attributes(path)
+        if attr and attr.mode == "file" then
+            local age = now - (attr.modification or now)
+            if (entry:match("^url_%x+%.ics$") and not keep[entry] and age > 7 * 86400)
+                or (entry:match("%.tmp$") and age > 3600) then
+                victims[#victims + 1] = { path = path, size = attr.size or 0 }
+            end
+        end
+    end
+    local n, bytes = 0, 0
+    for _, v in ipairs(victims) do
+        if os.remove(v.path) then n, bytes = n + 1, bytes + v.size end
+    end
+    return n, bytes
+end
+
+--- Tamanho do cache: (bytes, arquivos).
+function CalendarStore.cacheSize(dir)
+    local cache = CalendarStore.cacheDir(dir)
+    if lfs.attributes(cache, "mode") ~= "directory" then return 0, 0 end
+    local bytes, n = 0, 0
+    for entry in lfs.dir(cache) do
+        local attr = lfs.attributes(cache .. "/" .. entry)
+        if attr and attr.mode == "file" then bytes, n = bytes + (attr.size or 0), n + 1 end
+    end
+    return bytes, n
+end
+
 --- URLs listadas em <dir>/calendarios.txt (uma por linha; # = comentário).
 --- Facilita colar URLs longas (ex.: endereço secreto do Google) pelo USB.
 --- Rótulos: "Trabalho | https://..." ou um comentário "# Trabalho" logo acima da URL.

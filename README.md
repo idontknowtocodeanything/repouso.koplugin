@@ -115,6 +115,8 @@ Com o clima ligado, o relógio vai para a esquerda e o clima para a direita, sep
 - o horário do nascer e do pôr do sol ("sol 06:12 às 18:40");
 - o botão **Atualizar** baixa a previsão de novo (com Wi-Fi). Com o clima desligado, o relógio fica centralizado. Dados de [Open-Meteo](https://open-meteo.com) (CC BY 4.0). Você pode desligar o clima em **Clima › Mostrar clima**.
 
+**Aviso de calor e frio** (**Clima › Aviso de calor e frio**): quando a máxima de hoje chega ao limite de calor (padrão 35°) ou a mínima fica no limite de frio (padrão 8°; de manhã olha hoje, à tarde e à noite olha amanhã cedo), a linha "sensação · umidade" do painel vira um aviso em negrito, como "Calor forte hoje: até 36°" ou "Frio amanhã cedo: 6°". Sem aviso de temperatura, aparece "UV muito alto hoje (9)" quando o índice UV do dia é 8 ou mais. A janela do clima mostra o aviso e o índice UV de hoje ao lado do nascer e do pôr do sol.
+
 **Pirate Weather (opcional).** Em **Clima › Fonte** escolha entre **Automática** (padrão: Pirate Weather se houver chave, senão Open-Meteo), **Open-Meteo** ou **Pirate Weather**. A chave gratuita, criada em [pirateweather.net](https://pirateweather.net), é digitada em **Clima › Fonte › Chave do Pirate Weather…** (o campo esconde o texto e a chave salva nunca é mostrada) ou fica na primeira linha de `koreader/repouso/pirateweather.txt` (linhas com `#` são ignoradas). Se o Pirate Weather falhar (chave recusada, limite de consultas, servidor fora do ar), o plugin baixa do Open-Meteo na mesma hora e avisa. A chave não entra no registro, nos avisos nem no relatório. A janela do clima diz "Pirate Weather" quando os dados vieram dele.
 
 ## Lendo agora
@@ -177,13 +179,19 @@ Título, autor, série e capa vêm do cache do **Navegador de capas** (coverbrow
 
 **Detalhes de um item**: na janela da agenda, toque num evento para ver o título completo, o dia e o horário (início e fim), o local, o calendário e a descrição. A descrição vem sem HTML, sem links (eles não abrem no Kindle) e sem o bloco de convite do Google Meet, Zoom ou Teams. Uma tarefa do Mindwtr na agenda abre direto os detalhes da tarefa. **‹ Agenda** volta para a mesma página da agenda.
 
-**Feriados nacionais** (ligado por padrão; **Agenda e tarefas › Feriados nacionais na agenda**): os feriados do Brasil entram na agenda com a etiqueta **Feriado**, calculados no próprio Kindle, sem rede: Confraternização Universal, Carnaval, Sexta-feira Santa, Tiradentes, Dia do Trabalho, Corpus Christi, Independência, Nossa Senhora Aparecida, Finados, Proclamação da República, Consciência Negra e Natal. Se um calendário seu já traz o feriado (mesmo dia e nome parecido), ele não aparece duas vezes. Feriados não contam no "N eventos hoje".
+**Feriados** (ligado por padrão; **Agenda e tarefas › Feriados**): os feriados do Brasil entram na agenda com a etiqueta **Feriado**, calculados no próprio Kindle, sem rede: Confraternização Universal, Carnaval, Sexta-feira Santa, Tiradentes, Dia do Trabalho, Corpus Christi, Independência, Nossa Senhora Aparecida, Finados, Proclamação da República, Consciência Negra e Natal. Se um calendário seu já traz o feriado (mesmo dia e nome parecido), ele não aparece duas vezes. Feriados não contam no "N eventos hoje".
+- **Estado**: escolha a sigla para somar os feriados estaduais de data fixa (ex.: SP 9 de julho, RJ São Jorge, RS Revolução Farroupilha). A lista é de melhor esforço e deixa de fora estados com feriado móvel ou incerto: confira com o calendário oficial e complete com o arquivo abaixo.
+- **Arquivo `feriados.txt`**: crie `koreader/repouso/feriados.txt` com uma data por linha: `23/03 Aniversário da cidade` (todo ano) ou `15/08/2027 Ponte` (só naquele ano). Linhas com `#` são ignoradas. Veja `exemplo/feriados.txt`.
+
+**Calendários na tela** (**Agenda e tarefas › Calendários na tela**): para cada calendário já visto, escolha **Sempre mostrar**, **Esconder no fim de semana** (bom para o calendário do trabalho) ou **Nunca mostrar na tela**. Vale só para a tela de descanso e a proteção de tela: a janela **Ver agenda** continua mostrando tudo.
+
+**Dias livres**: na janela da agenda, os dias sem nada nos próximos 7 dias aparecem discretos ("Quarta 16-12 · sem eventos"), para ver de relance quando a semana está livre.
 
 **Guarda-chuva no lembrete** (**Agenda e tarefas › Guarda-chuva no lembrete**): se o evento do lembrete tem local e a previsão em cache indica chuva (chance de 50% ou mais) até o fim dele, o lembrete termina com "· leve guarda-chuva".
 
 Em **Repouso › Agenda e tarefas › Calendário**:
 
-- **Resumo de hoje sob a data**: uma linha sob a data por extenso, como "3 eventos hoje · próximo 14:00 Reunião", "agora: Aula" ou "1 evento hoje (dia todo)". Some quando não há nada no dia.
+- **Resumo de hoje sob a data**: uma linha sob a data por extenso, como "3 eventos hoje · próximo 14:00 Reunião", "agora: Aula (termina em 20 min)" (ou "(até 15:30)" quando falta mais de uma hora) ou "1 evento hoje (dia todo)". Some quando não há nada no dia.
 - **Lembrete antes do evento** (desligado, 5, 15, 30 ou 60 min; padrão 15): na tela de descanso acordada, uma faixa preta no topo avisa "Em 10 min · Reunião · Sala 2". Toque nela para abrir a agenda.
 - **Proteção de tela: só a agenda de hoje**: a proteção de tela mostra só os eventos de hoje, em letra maior.
 
@@ -208,11 +216,11 @@ O Repouso guarda só o nome e o endereço do servidor e a pasta. Usuário e senh
 
 **Detalhes**: toque numa tarefa para abrir a descrição, a lista de itens (feitos e pendentes), prazo, início, projeto, contextos, etiquetas, local, prioridade, energia, tempo estimado, responsável e repetição. **‹ Tarefas** volta para a lista. Os detalhes ficam num arquivo à parte (`.cache/mindwtr-detalhes.txt`), lido só ao tocar: a proteção de tela continua leve.
 
-Tarefas com data de início no futuro só aparecem quando a data chega, como no Mindwtr. Sob a data aparece a linha **"2 tarefas para hoje ›"**: tocar nela abre a janela de tarefas (o resumo dos eventos, logo acima, continua abrindo a agenda). Desligue em **Mostrar no resumo de hoje**.
+Tarefas com data de início no futuro só aparecem quando a data chega, como no Mindwtr. Sob a data aparece a linha **"2 tarefas para hoje ›"** (com "· 1 atrasada" e o rótulo em negrito quando há atrasadas): tocar nela abre a janela de tarefas (o resumo dos eventos, logo acima, continua abrindo a agenda). Desligue em **Mostrar no resumo de hoje**.
 
 **Lista da tarefa em foco**: sob "N tarefas para hoje ›", uma linha com os itens que faltam da lista (checklist): "Lista 2 de 5: Leite · Pão · Café". Entre as tarefas em foco, só contam as que têm itens pendentes; vale a de prazo mais próximo, depois a de prioridade maior no Mindwtr (urgente, alta, média, baixa), depois a ordem do Mindwtr. Sem lista nas tarefas em foco, vale a de uma tarefa para hoje. Com mais de uma lista, a linha mostra o nome da tarefa e quantas outras há: "Mercado 1/3 (+1 lista): Leite · Pão". Some quando as listas estão completas. O toque abre as tarefas. Desligue em **Lista da tarefa em foco na tela**.
 
-**Projetos**: botão **Projetos** na janela de tarefas (ou **Tarefas (Mindwtr) › Ver projetos**). Cada projeto ativo aparece com "4 de 9 feitas" e uma barra de progresso; toque num projeto para ver o que falta nele e, depois, os detalhes de cada tarefa. A contagem é feita no download (`.cache/mindwtr-projetos.txt`).
+**Projetos**: botão **Projetos** na janela de tarefas (ou **Tarefas (Mindwtr) › Ver projetos**). Cada projeto ativo aparece com "4 de 9 feitas" e uma barra de progresso e, se tiver prazo no Mindwtr, "Prazo 20-12 · faltam 8 dias" (em negrito quando vence hoje ou está atrasado); toque num projeto para ver o que falta nele e, depois, os detalhes de cada tarefa. A contagem é feita no download (`.cache/mindwtr-projetos.txt`).
 
 **Tarefas na agenda**: as tarefas com prazo hoje ou nos próximos dias também entram na agenda (na tela e na janela), com a etiqueta **Tarefa**: as sem hora como "Dia todo", as com hora no horário. As atrasadas ficam só na janela de tarefas, e as tarefas não contam no "3 eventos hoje". **A tarefa do Mindwtr tem prioridade**: quando o Mindwtr sincroniza as tarefas com o Google Agenda, a cópia que chega pelo calendário (mesmo dia e mesmo título, sem diferenciar maiúsculas, acentos e símbolos como ☐) sai da agenda e do "N eventos hoje", e fica só a tarefa. Com **Tarefas com prazo na agenda** desligado, o calendário fica como está. Desligue em **Tarefas com prazo na agenda**. A contagem é refeita a cada vez que a tela é montada (a cada minuto na tela de descanso e ao acordar), sem rede.
 
@@ -221,7 +229,7 @@ Tarefas com data de início no futuro só aparecem quando a data chega, como no 
 
 ## Leitura da semana e modo foco
 
-**Leitura da semana**: toque nas estatísticas no alto da tela ("18 de 30 min hoje · 6 dias seguidos") ou use **Repouso › Leitura da semana**. A janela mostra os minutos lidos em cada um dos últimos 7 dias, com barras, o total, a média por dia e em quantos dias a meta foi cumprida. Usa o banco do plugin Estatísticas do KOReader.
+**Leitura da semana**: toque nas estatísticas no alto da tela ("18 de 30 min hoje · 6 dias seguidos") ou use **Repouso › Leitura da semana**. A janela mostra os minutos lidos em cada um dos últimos 7 dias, com barras (um risco vertical marca a meta do dia), o total, a média por dia, em quantos dias a meta foi cumprida e os **livros terminados no mês** (os marcados como terminados no KOReader). Usa o banco do plugin Estatísticas do KOReader.
 
 **Modo foco de leitura** (**Livros e leitura › Modo foco de leitura**): no horário escolhido (por exemplo, das 20 h às 23 h), a tela mostra só o relógio, o clima e os livros, sem agenda e sem tarefas, e o alto da tela diz "Hora de ler". Início e fim na mesma hora não têm efeito (o menu avisa).
 
@@ -257,9 +265,13 @@ Se a tela de repouso não aparecer em alguma situação (por exemplo, com o livr
 
 **Bloqueio seguro.** Antes de mostrar a tela de repouso, o plugin a desenha fora da tela para pegar qualquer erro; se algo falhar, mostra uma versão simples ou, em último caso, a proteção padrão do KOReader. Cada etapa do bloqueio é anotada; se o aparelho reiniciar no meio, o próximo bloqueio liga sozinho o **Modo seguro da proteção de tela** (sem ícones e sem capas) e o diagnóstico mostra em que etapa parou. Desligue o modo seguro no menu quando quiser testar de novo. Os ícones do clima também podem ser desligados em **Clima › Ícones do clima**.
 
-**Proteção contra erros.** Os toques, os botões das janelas, as janelas de texto (cidade, coordenadas, URL), os itens do menu, as ações rápidas do SimpleUI, os gestos e o relógio da tela de descanso rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico. Ao abrir, o plugin anota a versão no `crash.log` ("Repouso: versão 3.0.1").
+**Proteção contra erros.** Os toques, os botões das janelas, as janelas de texto (cidade, coordenadas, URL), os itens do menu, as ações rápidas do SimpleUI, os gestos e o relógio da tela de descanso rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico. Ao abrir, o plugin anota a versão no `crash.log` ("Repouso: versão 3.1.0").
 
 **Estabilidade.** Downloads têm limite de 30 s no total (um servidor lento não prende a tela); os caches de calendário e clima são gravados por arquivo temporário (nunca ficam cortados se o aparelho dormir no meio); as capas nunca são liberadas enquanto podem estar na tela; tarefas em segundo plano e ações depois de desbloquear rodam protegidas; e as repetições dos calendários são calculadas depois de acordar, não na hora de bloquear.
+
+**Testar configuração.** **Repouso › Atualização e ajuda › Testar configuração** liga o Wi-Fi e consulta cada calendário, o Mindwtr e o clima, com ✓ para o que funciona e ✗ com a solução para o que não funciona ("Calendário 2: HTTP 404 → o endereço não existe mais: confira a URL"). Não grava nada: a tela continua com os dados de antes. As URLs e a chave do clima não aparecem no resultado.
+
+**Limpeza do cache.** Uma vez por dia, depois de baixar os calendários, o plugin apaga as cópias de calendários que saíram da lista (há mais de 7 dias) e arquivos temporários esquecidos. O diagnóstico mostra o tamanho do cache.
 
 **Registro do Repouso.** **Repouso › Atualização e ajuda › Registro do Repouso** mostra os últimos eventos do plugin: início (com a versão e o aparelho), cada bloqueio, atualizações e erros. O arquivo fica em `koreader/repouso/.cache/repouso.log` (as últimas 200 linhas); mande-o junto com o `crash.log` se algo der errado.
 
@@ -343,7 +355,7 @@ PluginShare.repouso.getSuggestions()       -- lista de livros sugeridos
 | `repouso_updater.lua` | Verificação e instalação de novas versões a partir do GitHub |
 | `repouso_safe.lua` | Proteção contra erros nos toques, botões e relógio; gravação atômica |
 | `repouso_mindwtr.lua` | Tarefas do Mindwtr pelo WebDAV (só leitura) |
-| `repouso_holidays.lua` | Feriados nacionais do Brasil (calculados, com a Páscoa) |
+| `repouso_holidays.lua` | Feriados do Brasil (nacionais calculados com a Páscoa, estaduais e `feriados.txt`) |
 | `repouso_log.lua` | Registro próprio do plugin (`.cache/repouso.log`) |
 | `tests/` | Testes automáticos (não são necessários no Kindle) |
 
