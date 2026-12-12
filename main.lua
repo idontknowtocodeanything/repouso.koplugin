@@ -100,6 +100,7 @@ local DEFAULTS = {
     mindwtr_checklist_line = true, -- itens pendentes da lista da tarefa em foco, sob as tarefas
     show_holidays = true,       -- feriados nacionais na agenda (calculados, sem rede)
     rain_reminder = true,       -- "leve guarda-chuva" no lembrete de evento com local
+    locked_clock = "lock",      -- proteção de tela: "lock" (bloqueado às), "none" (sem hora), "clock"
     weather_alerts = true,      -- aviso de calor/frio (e UV muito alto) no lugar de sensação e umidade
     alert_hot = 35,
     alert_cold = 8,
@@ -728,6 +729,7 @@ function Dashboard:buildContext(mode)
         agenda_scale = agenda_scale,
         daily_goal_min = self:getSetting("show_stats") and self:getSetting("daily_goal_min") or 0,
         clock_size = self:getSetting("clock_size"),
+        locked_clock = self:getSetting("locked_clock"),
         clock_bold = self:getSetting("clock_bold"),
     }
 end
@@ -2891,6 +2893,18 @@ function Dashboard:addToMainMenu(menu_items)
                             self:radio("clock_size", "medium", "Relógio médio"),
                             withText(self:radio("clock_size", "large", "Relógio grande"), "Relógio grande", { separator = true }),
                             withText(self:toggle("clock_bold"), "Relógio em negrito"),
+                            {
+                                text_func = function()
+                                    local v = self:getSetting("locked_clock")
+                                    return "Hora na proteção de tela: " .. (v == "clock" and "relógio" or v == "none" and "sem hora" or "bloqueado às")
+                                end,
+                                help_text = "Com o Kindle bloqueado, o aparelho dorme e a tela não muda: um relógio grande ficaria parado na hora do bloqueio. \"Bloqueado às\" mostra a data em destaque e \"bloqueado às 21:47\" numa linha discreta. Na tela de descanso acordada o relógio continua andando.",
+                                sub_item_table = {
+                                    self:radio("locked_clock", "lock", "Data e \"bloqueado às 21:47\" (recomendado)"),
+                                    self:radio("locked_clock", "none", "Só a data"),
+                                    self:radio("locked_clock", "clock", "Relógio grande (fica parado)"),
+                                },
+                            },
                             withText(self:toggle("show_battery"), "Mostrar bateria"),
                         },
                     },

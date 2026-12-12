@@ -360,34 +360,56 @@ local function buildClock(ctx, width, scales, align, date_ratio)
     local now = ctx.now
     scales = scales or { small = 0.15, medium = 0.19, large = 0.23 }
     align = align or "center"
-    local size = fsize(scales[ctx.clock_size] or scales.medium, 30)
-    local clock_face = ctx.clock_bold and FACE_BOLD or FACE_REGULAR
-    local clock
-    -- encolhe se não couber (telas estreitas / rotação / coluna do clima)
-    for i = 1, 8 do
-        clock = TextWidget:new{
-            text = os.date("%H:%M", now),
-            face = face(clock_face, size),
-            fgcolor = COLOR_TEXT,
-        }
-        if i == 8 or clock:getSize().w <= width * 0.97 then break end
-        clock:free()
-        size = math.floor(size * 0.9)
-    end
-
-    local date = TextWidget:new{
-        text = DashboardView.formatLongDate(now),
-        face = face(FACE_REGULAR, fsize(date_ratio or 0.036, 10)),
-        fgcolor = COLOR_MUTED,
-        max_width = width,
-    }
+    -- bloqueado, o Kindle dorme e a hora não anda: "bloqueado às", sem relógio ou o relógio de sempre
+    local lock_style = ctx.mode == "screensaver" and ctx.locked_clock or "clock"
+    if lock_style ~= "lock" and lock_style ~= "none" then lock_style = "clock" end
     local Container = align == "left" and LeftContainer or CenterContainer
-    local group = VerticalGroup:new{
-        align = align,
-        mark("clock", Container:new{ dimen = Geom:new{ w = width, h = clock:getSize().h }, clock },
-            clock.text, size .. ":" .. clock_face),
-        Container:new{ dimen = Geom:new{ w = width, h = date:getSize().h }, date },
-    }
+    local group = VerticalGroup:new{ align = align }
+    if lock_style ~= "clock" then
+        -- a data vira o título; com "lock", a hora do bloqueio vai numa linha discreta
+        local dface = face(FACE_BOLD, fsize((date_ratio or 0.036) * 1.6, 12))
+        local dtext = DashboardView.formatLongDate(now)
+        -- se não cabe numa linha, quebra depois da vírgula ("sexta-feira," / "11 de dezembro")
+        local probe = TextWidget:new{ text = dtext, face = dface }
+        if probe:getSize().w > width then dtext = dtext:gsub(", ", ",\n", 1) end
+        probe:free()
+        local date = TextBoxWidget:new{
+            text = dtext,
+            face = dface,
+            width = width, fgcolor = COLOR_TEXT, alignment = align == "left" and "left" or "center",
+        }
+        table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = date:getSize().h }, date })
+        if lock_style == "lock" then
+            local lbl = TextWidget:new{ text = "bloqueado às " .. os.date("%H:%M", now),
+                face = face(FACE_REGULAR, fsize(0.026, 9)), fgcolor = COLOR_MUTED, max_width = width }
+            table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
+            table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = lbl:getSize().h }, lbl })
+        end
+    else
+        local size = fsize(scales[ctx.clock_size] or scales.medium, 30)
+        local clock_face = ctx.clock_bold and FACE_BOLD or FACE_REGULAR
+        local clock
+        -- encolhe se não couber (telas estreitas / rotação / coluna do clima)
+        for i = 1, 8 do
+            clock = TextWidget:new{
+                text = os.date("%H:%M", now),
+                face = face(clock_face, size),
+                fgcolor = COLOR_TEXT,
+            }
+            if i == 8 or clock:getSize().w <= width * 0.97 then break end
+            clock:free()
+            size = math.floor(size * 0.9)
+        end
+        table.insert(group, mark("clock", Container:new{ dimen = Geom:new{ w = width, h = clock:getSize().h }, clock },
+            clock.text, size .. ":" .. clock_face))
+        local date = TextWidget:new{
+            text = DashboardView.formatLongDate(now),
+            face = face(FACE_REGULAR, fsize(date_ratio or 0.036, 10)),
+            fgcolor = COLOR_MUTED,
+            max_width = width,
+        }
+        table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = date:getSize().h }, date })
+    end
     local has_tasks = ctx.tasks_line and ctx.tasks_line ~= ""
     -- "Hoje em uma linha": quantos eventos e qual o próximo (toque abre a agenda)
     if ctx.today_line and ctx.today_line ~= "" then
@@ -1085,6 +1107,7 @@ ctx = {
     show_covers, show_battery, show_location, clock_bold, calendar_tags,
     show_agenda, show_books (nil = true), section_order = "agenda" | "books",
     clock_size = "small"|"medium"|"large",
+    locked_clock = "lock"|"none"|"clock" (só no modo screensaver),
     days_ahead, max_events, calendar_empty_hint,
 }
 ]]

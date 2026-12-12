@@ -265,7 +265,7 @@ Se a tela de repouso não aparecer em alguma situação (por exemplo, com o livr
 
 **Bloqueio seguro.** Antes de mostrar a tela de repouso, o plugin a desenha fora da tela para pegar qualquer erro; se algo falhar, mostra uma versão simples ou, em último caso, a proteção padrão do KOReader. Cada etapa do bloqueio é anotada; se o aparelho reiniciar no meio, o próximo bloqueio liga sozinho o **Modo seguro da proteção de tela** (sem ícones e sem capas) e o diagnóstico mostra em que etapa parou. Desligue o modo seguro no menu quando quiser testar de novo. Os ícones do clima também podem ser desligados em **Clima › Ícones do clima**.
 
-**Proteção contra erros.** Os toques, os botões das janelas, as janelas de texto (cidade, coordenadas, URL), os itens do menu, as ações rápidas do SimpleUI, os gestos e o relógio da tela de descanso rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico. Ao abrir, o plugin anota a versão no `crash.log` ("Repouso: versão 3.1.0").
+**Proteção contra erros.** Os toques, os botões das janelas, as janelas de texto (cidade, coordenadas, URL), os itens do menu, as ações rápidas do SimpleUI, os gestos e o relógio da tela de descanso rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico. Ao abrir, o plugin anota a versão no `crash.log` ("Repouso: versão 3.1.1").
 
 **Estabilidade.** Downloads têm limite de 30 s no total (um servidor lento não prende a tela); os caches de calendário e clima são gravados por arquivo temporário (nunca ficam cortados se o aparelho dormir no meio); as capas nunca são liberadas enquanto podem estar na tela; tarefas em segundo plano e ações depois de desbloquear rodam protegidas; e as repetições dos calendários são calculadas depois de acordar, não na hora de bloquear.
 
@@ -284,6 +284,8 @@ Se a tela de repouso não aparecer em alguma situação (por exemplo, com o livr
 **Pré-visualizar proteção de tela** mostra a tela exatamente como na suspensão, sem precisar bloquear o aparelho.
 
 O plugin se mantém por cima de outros plugins que também interceptam a proteção de tela (o KOReader carrega os plugins em ordem alfabética). Ele reaplica a interceptação depois que todos carregam, ao abrir um livro e antes de cada suspensão.
+
+**Hora na proteção de tela.** Bloqueado, o Kindle dorme e a tela fica parada (é isso que faz a bateria durar semanas), então a hora não anda. Por padrão, a proteção de tela mostra a data em destaque e "bloqueado às 21:47" numa linha discreta, para não parecer a hora atual. Em **Tela e aparência › Aparência › Hora na proteção de tela** escolha também **Só a data** ou **Relógio grande (fica parado)**. A tela de descanso acordada sempre mostra o relógio andando.
 
 ### Tela de descanso (acordado)
 **Repouso › Abrir tela de descanso**, um gesto ou um atalho do SimpleUI (veja abaixo).

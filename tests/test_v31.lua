@@ -290,4 +290,38 @@ plug:trimCacheDaily({ keepu })
 T.ok(io.open(gone) == nil, "depois de um dia, limpa de novo")
 T.ok(plug:diagnosticText():find("Cache: ", 1, true), "tamanho no diagnóstico")
 
+
+T.suite("hora na proteção de tela")
+local function allText(w, acc) acc = acc or {}
+    if type(w) ~= "table" then return acc end
+    if type(w.text) == "string" then acc[#acc + 1] = w.text end
+    for _, ch in ipairs(w) do allText(ch, acc) end
+    return acc end
+local function joined(ctx) return table.concat(allText(V.build(ctx)), "\n") end
+local lctx = function(style, mode, weather)
+    return { mode = mode or "screensaver", now = loc(2026, 12, 12, 21, 47), events = {}, books = {}, locked_clock = style,
+        show_weather = weather, weather = weather and { current = { temp = 24, code = 2 }, daily = {} } or nil }
+end
+for _, wx in ipairs{ false, true } do
+    local lk = joined(lctx("lock", nil, wx))
+    T.ok(lk:find("bloqueado às 21:47", 1, true) and not lk:find("\n21:47", 1, true), "bloqueado às, sem relógio grande (clima=" .. tostring(wx) .. ")")
+    local nn = joined(lctx("none", nil, wx))
+    T.ok(not nn:find("21:47", 1, true) and nn:find("dezembro", 1, true), "só a data (clima=" .. tostring(wx) .. ")")
+    T.ok(joined(lctx("clock", nil, wx)):find("\n21:47", 1, true) ~= nil or joined(lctx("clock", nil, wx)):find("^21:47") ~= nil, "relógio de sempre")
+end
+T.ok(not joined(lctx("lock", "standby")):find("bloqueado", 1, true), "acordado: o relógio continua andando")
+T.ok(joined(lctx(nil)):find("21:47", 1, true) and not joined(lctx(nil)):find("bloqueado", 1, true), "sem a opção na tela: relógio (padrão vem do plugin)")
+T.eq(plug:getSetting("locked_clock"), "lock", "padrão do plugin: bloqueado às")
+T.eq(plug:buildContext("screensaver").locked_clock, "lock", "chega ao contexto")
+local H = 800 - 36 - (36 + math.floor(36 * 0.11))
+for _, style in ipairs{ "lock", "none" } do
+    for _, wx in ipairs{ false, true } do
+        local c = lctx(style, nil, wx)
+        c.today_line = "3 eventos hoje · próximo 14:00 Reunião de equipe com um nome bem comprido"
+        c.tasks_line, c.checklist_line = "3 tarefas para hoje", "Lista 1 de 3: Leite · Pão"
+        for i = 1, 9 do c.events[i] = { summary = "Evento " .. i, start = loc(2026, 12, 13, 8 + i), finish = loc(2026, 12, 13, 9 + i) } end
+        local v = V.build(c)
+        T.ok(v[1][1][1]:getSize().h <= H, "cabe na tela (" .. style .. ", clima=" .. tostring(wx) .. ")")
+    end
+end
 os.execute("rm -rf '" .. tmp .. "'")
