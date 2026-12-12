@@ -47,6 +47,11 @@ function DashboardScreen:init()
 end
 
 function DashboardScreen:render()
+    -- guarda a assinatura e onde estava o relógio na montagem anterior
+    local old = self[1]
+    self._prev_sig = old and old.repouso_sig or nil
+    local mark = old and old.repouso_clock
+    self._prev_rect = mark and mark.rect or nil
     if self[1] then
         self[1]:free()
         self[1] = nil
@@ -107,7 +112,13 @@ function DashboardScreen:onTick()
     local dark = self.plugin:isDarkRender()
     if self._dark ~= nil and dark ~= self._dark then mode = "full" end
     self._dark = dark
-    UIManager:setDirty(self, mode)
+    local rect = self:clockOnlyRect(mode)
+    if rect then
+        -- só os dígitos mudaram: atualiza só a faixa do relógio (menos e-ink, menos bateria)
+        UIManager:setDirty(self, function() return "ui", rect end)
+    else
+        UIManager:setDirty(self, mode)
+    end
     self:updateKeepAwake()
     self:scheduleTick()
     -- a cada 30 min, atualiza clima/calendários se o Wi-Fi estiver conectado
@@ -118,6 +129,15 @@ function DashboardScreen:onTick()
             UIManager:setDirty(self, "ui")
         end) end)
     end
+end
+
+--- Faixa do relógio a atualizar, se nada além dos dígitos mudou; senão nil.
+function DashboardScreen:clockOnlyRect(mode)
+    if mode ~= "ui" or not self.plugin:getSetting("partial_clock") then return nil end
+    local view, r = self[1], self._prev_rect
+    if not (view and r and view.repouso_sig and view.repouso_sig == self._prev_sig) then return nil end
+    -- a largura toda da tela: "9:59" e "10:00" têm larguras diferentes
+    return Geom:new{ x = 0, y = r.y, w = self.dimen.w, h = r.h }
 end
 
 -- Área tocável (livro / agenda / clima) sob o ponto, se houver.

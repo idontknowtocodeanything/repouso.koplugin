@@ -65,9 +65,22 @@ local ICONS = {
     [1000] = "nublado", [1001] = "trovoada", [1002] = "neve", [1003] = "chuva",
 }
 
---- Nome do ícone (sem extensão) para um código WMO.
-function Weather.icon(code)
-    return ICONS[tonumber(code) or -1] or "nublado"
+-- de noite, céu limpo vira lua
+local NIGHT = { sol = "lua", parcial = "parcial-noite" }
+
+--- Nome do ícone (sem extensão) para um código WMO; `night` troca sol por lua.
+function Weather.icon(code, night)
+    local name = ICONS[tonumber(code) or -1] or "nublado"
+    return night and NIGHT[name] or name
+end
+
+--- Está de noite agora? Usa o nascer/pôr do sol da previsão; sem ele, 18h–6h.
+function Weather.isNight(data, now)
+    now = now or os.time()
+    local rise, set = Weather.sunTimes(data, now)
+    if rise and set then return now < rise or now >= set end
+    local h = os.date("*t", now).hour
+    return h >= 18 or h < 6
 end
 
 function Weather.describe(code, short)

@@ -17,10 +17,13 @@ Plugin para KOReader, pensado para o **Kindle Basic 3** (8ª geração, 600×800
 - **Proteção de tela**: a tela de repouso aparece quando o Kindle dorme
 - **Tela de descanso acordada**: o relógio é atualizado a cada minuto; ideal para deixar o aparelho num suporte carregando
 - **Janelas de toque** no estilo do SimpleUI: toque no clima, na agenda ou num livro (também na proteção de tela)
+- **Projetos e lista do foco** (Mindwtr), **leitura da semana**, **feriados nacionais**, **modo foco de leitura** e **guarda-chuva no lembrete** (novidades da 3.0, veja [Novidades](NOVIDADES.md))
+
+**Primeiro uso:** **Repouso › Configuração guiada…** leva por cidade, calendários, tarefas do Mindwtr e fonte do clima, um passo de cada vez. O menu é organizado em grupos: **Agenda e tarefas**, **Clima**, **Livros e leitura**, **Tela e aparência** e **Atualização e ajuda**; no topo ficam os atalhos (tela de descanso, agenda, tarefas, previsão, leitura da semana).
 
 ![Prévia no Kindle Basic 3, tema claro](docs/preview-kindle.png) ![Prévia no Kindle Basic 3, tema escuro](docs/preview-kindle-escuro.png)
 
-![Janela do clima](docs/popup-clima.png) ![Janela da agenda](docs/popup-agenda.png) ![Janela de tarefas](docs/popup-tarefas.png) ![Detalhes de uma tarefa](docs/popup-tarefa-detalhes.png)
+![Janela do clima](docs/popup-clima.png) ![Janela da agenda](docs/popup-agenda.png) ![Janela de tarefas](docs/popup-tarefas.png) ![Detalhes de uma tarefa](docs/popup-tarefa-detalhes.png) ![Projetos do Mindwtr](docs/popup-projetos.png) ![Leitura da semana](docs/popup-semana.png)
 
 *Prévias geradas a partir do próprio código de layout do plugin (`repouso_view.lua`, `repouso_popup.lua`, `repouso_panels.lua`), com as fontes Noto Sans do KOReader numa tela de 600×800. As capas e os eventos são exemplos.*
 
@@ -35,7 +38,8 @@ O Storefront só oferece atualização quando existe uma *release* no GitHub com
 
 ### Atualização pelo próprio plugin
 
-- **Repouso › Atualizar plugin › Procurar atualização agora**: compara a versão instalada com a do repositório no GitHub. Se houver versão nova, o item vira **Instalar versão X agora**.
+- **Repouso › Atualização e ajuda › Atualizar plugin › Procurar atualização agora**: compara a versão instalada com a do repositório no GitHub. Se houver versão nova, o item vira **Instalar versão X agora**.
+- Antes de atualizar, o aviso mostra as **novidades** da nova versão (do arquivo `NOVIDADES.md`). As da versão instalada ficam em **Atualização e ajuda › Novidades desta versão**.
 - **Aviso automático** (ligado por padrão; **Avisar quando houver nova versão**): uma vez por dia, se o Wi-Fi já estiver conectado, o plugin verifica e mostra um aviso com os botões **Atualizar** e **Depois**. Cada versão é avisada uma vez só, e o menu continua mostrando "(X disponível)".
 - A instalação baixa só os arquivos do plugin (sem testes nem prévias) para uma pasta temporária e só substitui os instalados se tudo chegou inteiro. Se falhar, nada é alterado. Depois é preciso reiniciar o KOReader (o plugin oferece reiniciar na hora).
 - Calendários, `calendarios.txt` e configurações ficam fora da pasta do plugin e não são tocados.
@@ -63,7 +67,7 @@ Há duas formas, que podem ser combinadas:
 | Fonte | Como |
 |---|---|
 | Arquivos locais | Copie `*.ics` para `koreader/repouso/` |
-| URLs | **Repouso › Calendário › Adicionar URL…** (`https://`, `http://` ou `webcal://`) |
+| URLs | **Repouso › Agenda e tarefas › Calendário › Adicionar URL…** (`https://`, `http://` ou `webcal://`) |
 
 - **Arquivo `calendarios.txt`**: crie `koreader/repouso/calendarios.txt` com uma URL por linha. É o jeito mais fácil de colocar URLs longas sem digitar no Kindle. Veja `exemplo/calendarios.txt`.
 
@@ -84,7 +88,7 @@ O Google não usa chave de API aqui: ele fornece uma **URL secreta**, que já co
 2. À esquerda, em *Configurações das minhas agendas*, clique na sua agenda › **Integrar agenda**.
 3. Copie o **Endereço secreto no formato iCal** (termina em `/basic.ics`).
 4. Conecte o Kindle via USB e crie `koreader/repouso/calendarios.txt` com essa URL numa linha.
-5. No Kindle: **Repouso › Calendário › Atualizar agora**.
+5. No Kindle: **Repouso › Agenda e tarefas › Calendário › Atualizar agora**.
 
 Repita os passos 2 a 4 para cada agenda (uma URL por linha). **Trate essa URL como uma senha**: quem tiver a URL vê sua agenda. Não a coloque em repositórios. Se ela vazar, use **Redefinir** na mesma tela do Google para gerar outra.
 - As URLs são baixadas para `koreader/repouso/.cache/`, então a agenda continua aparecendo offline.
@@ -122,12 +126,12 @@ Fica à esquerda das sugestões, separado por um filete, e mostra capa, título,
 - O livro atual nunca aparece nas sugestões. As sugestões que não couberem ao lado dele são omitidas.
 - Com o plugin Estatísticas do KOReader ativo, mostra também o **tempo estimado para terminar** ("faltam ~2 h 10"), calculado pelo seu ritmo médio nesse livro.
 - Toque no livro (na tela de descanso ou na proteção de tela) para abri-lo. O mesmo vale para as capas das próximas leituras.
-- **Toque longo num livro** (na tela de descanso) abre os detalhes: título, autor, porcentagem lida, situação e seu último grifo nele, com os botões **Abrir**, **Hoje não** (some das sugestões até amanhã) e **Nunca** (não sugere mais). Para desfazer: **Próximas leituras › Voltar a sugerir os livros marcados "Nunca"**.
-- Para desligar: **Próximas leituras › Mostrar livro atual**.
+- **Toque longo num livro** (na tela de descanso) abre os detalhes: título, autor, porcentagem lida, situação e seu último grifo nele, com os botões **Abrir**, **Hoje não** (some das sugestões até amanhã) e **Nunca** (não sugere mais). Para desfazer: **Livros e leitura › Próximas leituras › Voltar a sugerir os livros marcados "Nunca"**.
+- Para desligar: **Livros e leitura › Próximas leituras › Mostrar livro atual**.
 
 ## Estatísticas e trecho do dia
 
-Tudo em **Repouso › Seções e widgets**.
+Tudo em **Repouso › Tela e aparência › Seções e widgets**.
 
 - **Estatísticas de leitura**: a barra superior mostra o tempo lido hoje e quantos dias seguidos você leu ("lido hoje 42 min · 6 dias seguidos"). Os dados vêm do banco do plugin Estatísticas do KOReader (`settings/statistics.sqlite3`). Sem o plugin, nada aparece.
 - **Meta diária de leitura** (desligada, 15, 30, 45 ou 60 min; padrão 30): troca o "lido hoje" por "18 de 30 min hoje" e, depois, "meta de 30 min cumprida".
@@ -146,7 +150,7 @@ O cálculo das sugestões e do trecho do dia leva alguns segundos num Kindle. Po
 
 A primeira fonte das próximas leituras é a sua lista **"Quero ler" / To Be Read**, na ordem da própria lista. O plugin procura:
 
-1. a coleção escolhida em **Próximas leituras › Fonte das próximas leituras › Escolher coleção…**;
+1. a coleção escolhida em **Livros e leitura › Próximas leituras › Fonte das próximas leituras › Escolher coleção…**;
 2. a lista guardada nas configurações do SimpleUI (`settings.reader.lua`, chaves `simpleui…`, ou `settings/simpleui*.lua`, sob chaves como `tbr`, `to_be_read`, `quero_ler`);
 3. uma coleção do KOReader chamada "Quero ler", "To Be Read", "TBR", "Para ler", "A ler" ou "Want to read".
 
@@ -171,7 +175,11 @@ Título, autor, série e capa vêm do cache do **Navegador de capas** (coverbrow
 
 ## Agenda: hoje e lembretes
 
-Em **Repouso › Calendário**:
+**Feriados nacionais** (ligado por padrão; **Agenda e tarefas › Feriados nacionais na agenda**): os feriados do Brasil entram na agenda com a etiqueta **Feriado**, calculados no próprio Kindle, sem rede: Confraternização Universal, Carnaval, Sexta-feira Santa, Tiradentes, Dia do Trabalho, Corpus Christi, Independência, Nossa Senhora Aparecida, Finados, Proclamação da República, Consciência Negra e Natal. Se um calendário seu já traz o feriado (mesmo dia e nome parecido), ele não aparece duas vezes. Feriados não contam no "N eventos hoje".
+
+**Guarda-chuva no lembrete** (**Agenda e tarefas › Guarda-chuva no lembrete**): se o evento do lembrete tem local e a previsão em cache indica chuva (chance de 50% ou mais) até o fim dele, o lembrete termina com "· leve guarda-chuva".
+
+Em **Repouso › Agenda e tarefas › Calendário**:
 
 - **Resumo de hoje sob a data**: uma linha sob a data por extenso, como "3 eventos hoje · próximo 14:00 Reunião", "agora: Aula" ou "1 evento hoje (dia todo)". Some quando não há nada no dia.
 - **Lembrete antes do evento** (desligado, 5, 15, 30 ou 60 min; padrão 15): na tela de descanso acordada, uma faixa preta no topo avisa "Em 10 min · Reunião · Sala 2". Toque nela para abrir a agenda.
@@ -183,7 +191,7 @@ O [Mindwtr](https://github.com/dongdongbh/Mindwtr) é um app de tarefas no estil
 
 **Com o servidor do KOReader (recomendado).** Se o mesmo WebDAV já está em **Ferramentas › Armazenamento em nuvem**:
 
-1. **Repouso › Tarefas (Mindwtr) › Servidor do KOReader…** e escolha o servidor.
+1. **Repouso › Agenda e tarefas › Tarefas (Mindwtr) › Servidor do KOReader…** e escolha o servidor.
 2. Navegue até a pasta do Mindwtr. A pasta certa mostra "data.json do Mindwtr encontrado aqui" e o botão **✓ Usar esta pasta**. Se a listagem não funcionar no seu servidor, use **Digitar caminho…**.
 3. **Atualizar tarefas agora** (ou toque longo na tela de descanso). Depois, as tarefas são atualizadas junto com os calendários.
 
@@ -191,7 +199,7 @@ O Repouso guarda só o nome e o endereço do servidor e a pasta. Usuário e senh
 
 **À mão.** Em **Configurar à mão**: **Pasta WebDAV…** (a mesma pasta configurada na sincronização do Mindwtr; o plugin lê `<pasta>/data.json`, e um endereço terminado em `.json` também serve), **Usuário…** e **Senha…** (use uma senha de aplicativo se o servidor oferecer; ela fica gravada em `koreader/settings/repouso.lua`). Só vale quando nenhum servidor do KOReader está escolhido.
 
-**Janela "Tarefas"**: botão **Tarefas** na janela da agenda, **Repouso › Tarefas (Mindwtr) › Ver tarefas**, a ação rápida **Tarefas** do SimpleUI ou um gesto. Ela mostra:
+**Janela "Tarefas"**: botão **Tarefas** na janela da agenda, **Repouso › Agenda e tarefas › Tarefas (Mindwtr) › Ver tarefas**, a ação rápida **Tarefas** do SimpleUI ou um gesto. Ela mostra:
 - **Foco**: as tarefas com estrela no Mindwtr;
 - **Para hoje**: as que vencem hoje (com a hora, se houver) e as **atrasadas**, em negrito;
 - **Próximas ações**: as tarefas com situação "próxima".
@@ -200,10 +208,20 @@ O Repouso guarda só o nome e o endereço do servidor e a pasta. Usuário e senh
 
 Tarefas com data de início no futuro só aparecem quando a data chega, como no Mindwtr. Sob a data aparece a linha **"2 tarefas para hoje ›"**: tocar nela abre a janela de tarefas (o resumo dos eventos, logo acima, continua abrindo a agenda). Desligue em **Mostrar no resumo de hoje**.
 
+**Lista da tarefa em foco**: sob "N tarefas para hoje ›", uma linha com os itens que faltam da lista (checklist) da tarefa em foco, ou da primeira para hoje: "Lista 2 de 5: Leite · Pão · Café". Some quando a lista está completa. O toque abre as tarefas. Desligue em **Lista da tarefa em foco na tela**.
+
+**Projetos**: botão **Projetos** na janela de tarefas (ou **Tarefas (Mindwtr) › Ver projetos**). Cada projeto ativo aparece com "4 de 9 feitas" e uma barra de progresso; toque num projeto para ver o que falta nele e, depois, os detalhes de cada tarefa. A contagem é feita no download (`.cache/mindwtr-projetos.txt`).
+
 **Tarefas na agenda**: as tarefas com prazo hoje ou nos próximos dias também entram na agenda (na tela e na janela), com a etiqueta **Tarefa**: as sem hora como "Dia todo", as com hora no horário. As atrasadas ficam só na janela de tarefas, e as tarefas não contam no "3 eventos hoje". **A tarefa do Mindwtr tem prioridade**: quando o Mindwtr sincroniza as tarefas com o Google Agenda, a cópia que chega pelo calendário (mesmo dia e mesmo título, sem diferenciar maiúsculas, acentos e símbolos como ☐) sai da agenda e do "N eventos hoje", e fica só a tarefa. Com **Tarefas com prazo na agenda** desligado, o calendário fica como está. Desligue em **Tarefas com prazo na agenda**. A contagem é refeita a cada vez que a tela é montada (a cada minuto na tela de descanso e ao acordar), sem rede.
 
 - **Criptografia**: com a criptografia da sincronização ligada no Mindwtr, o arquivo vira `data.enc.json` e o Kindle não consegue ler. O plugin avisa; para usar, desligue a criptografia da sincronização.
 - O download reduz o arquivo a uma lista pequena (`.cache/mindwtr.txt`). A proteção de tela só lê essa lista, sem rede e sem processar JSON na hora de bloquear.
+
+## Leitura da semana e modo foco
+
+**Leitura da semana**: toque nas estatísticas no alto da tela ("18 de 30 min hoje · 6 dias seguidos") ou use **Repouso › Leitura da semana**. A janela mostra os minutos lidos em cada um dos últimos 7 dias, com barras, o total, a média por dia e em quantos dias a meta foi cumprida. Usa o banco do plugin Estatísticas do KOReader.
+
+**Modo foco de leitura** (**Livros e leitura › Modo foco de leitura**): no horário escolhido (por exemplo, das 20 h às 23 h), a tela mostra só o relógio, o clima e os livros, sem agenda e sem tarefas, e o alto da tela diz "Hora de ler".
 
 ## Formato de data
 
@@ -211,7 +229,7 @@ Datas numéricas aparecem sempre como **DD-MM-AAAA** (ex.: `03-01-2027`): na jan
 
 ## Modo escuro
 
-Em **Aparência**:
+Em **Repouso › Tela e aparência › Aparência**:
 
 | Tema | Comportamento |
 |---|---|
@@ -230,20 +248,22 @@ No escuro, os três níveis de cinza são espelhados (mesmo contraste sobre fund
 
 > Com o aparelho suspenso, a tela e-ink não é redesenhada. Por isso o relógio mostra **a hora em que o aparelho dormiu**, e a barra superior diz "Em repouso". Para um relógio ao vivo, use a tela de descanso acordada.
 
-Se a tela de repouso não aparecer em alguma situação (por exemplo, com o livro aberto), use **Repouso › Diagnóstico da proteção de tela** logo depois de acordar o aparelho. Ele mostra:
+Se a tela de repouso não aparecer em alguma situação (por exemplo, com o livro aberto), use **Repouso › Atualização e ajuda › Diagnóstico da proteção de tela** logo depois de acordar o aparelho. Ele mostra:
 - se outro plugin está interceptando a proteção de tela;
 - onde foi a última suspensão (livro aberto ou biblioteca) e o resultado;
 - o último erro.
 
 **Bloqueio seguro.** Antes de mostrar a tela de repouso, o plugin a desenha fora da tela para pegar qualquer erro; se algo falhar, mostra uma versão simples ou, em último caso, a proteção padrão do KOReader. Cada etapa do bloqueio é anotada; se o aparelho reiniciar no meio, o próximo bloqueio liga sozinho o **Modo seguro da proteção de tela** (sem ícones e sem capas) e o diagnóstico mostra em que etapa parou. Desligue o modo seguro no menu quando quiser testar de novo. Os ícones do clima também podem ser desligados em **Clima › Ícones do clima**.
 
-**Proteção contra erros.** Os toques, os botões das janelas, as janelas de texto (cidade, coordenadas, URL), os itens do menu, as ações rápidas do SimpleUI, os gestos e o relógio da tela de descanso rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico. Ao abrir, o plugin anota a versão no `crash.log` ("Repouso: versão 2.10.0").
+**Proteção contra erros.** Os toques, os botões das janelas, as janelas de texto (cidade, coordenadas, URL), os itens do menu, as ações rápidas do SimpleUI, os gestos e o relógio da tela de descanso rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico. Ao abrir, o plugin anota a versão no `crash.log` ("Repouso: versão 3.0.0").
 
 **Estabilidade.** Downloads têm limite de 30 s no total (um servidor lento não prende a tela); os caches de calendário e clima são gravados por arquivo temporário (nunca ficam cortados se o aparelho dormir no meio); as capas nunca são liberadas enquanto podem estar na tela; tarefas em segundo plano e ações depois de desbloquear rodam protegidas; e as repetições dos calendários são calculadas depois de acordar, não na hora de bloquear.
 
-**Registro do Repouso.** **Repouso › Registro do Repouso** mostra os últimos eventos do plugin: início (com a versão e o aparelho), cada bloqueio, atualizações e erros. O arquivo fica em `koreader/repouso/.cache/repouso.log` (as últimas 200 linhas); mande-o junto com o `crash.log` se algo der errado.
+**Registro do Repouso.** **Repouso › Atualização e ajuda › Registro do Repouso** mostra os últimos eventos do plugin: início (com a versão e o aparelho), cada bloqueio, atualizações e erros. O arquivo fica em `koreader/repouso/.cache/repouso.log` (as últimas 200 linhas); mande-o junto com o `crash.log` se algo der errado.
 
-**Relatório para enviar.** **Repouso › Salvar relatório para enviar** (ou o botão **Salvar relatório** no registro) grava `koreader/repouso/repouso-relatorio.txt` com a versão, o aparelho, a memória em uso, as configurações, o diagnóstico e o registro. Ligue o Kindle no computador pelo USB e mande esse arquivo em vez de fotos. Endereços de calendário e do WebDAV aparecem só com o nome do servidor; senhas, a cidade e a pasta de livros não entram.
+**Erros com a solução.** As mensagens de atualização dizem o que fazer: "HTTP 403 → a URL secreta pode ter mudado: copie de novo nas configurações do Google Agenda", "timeout → conexão lenta: chegue mais perto do roteador", "certificate → confira a data e a hora do Kindle" e outras.
+
+**Relatório para enviar.** **Repouso › Atualização e ajuda › Salvar relatório para enviar** (ou o botão **Salvar relatório** no registro) grava `koreader/repouso/repouso-relatorio.txt` com a versão, o aparelho, a memória em uso, as configurações, o diagnóstico e o registro. Ligue o Kindle no computador pelo USB e mande esse arquivo em vez de fotos. Endereços de calendário e do WebDAV aparecem só com o nome do servidor; senhas, a cidade e a pasta de livros não entram.
 
 **Dados desatualizados.** Se calendários por URL, clima ou tarefas ficarem sem atualizar por mais que o dobro do intervalo automático (no mínimo 6 h), o canto superior direito troca "Em repouso" por **"atualizado há 7 h"** (ou "há 2 dias"). É o sinal de que falta Wi-Fi.
 
@@ -256,8 +276,10 @@ O plugin se mantém por cima de outros plugins que também interceptam a proteç
 
 - O relógio é atualizado na virada de cada minuto, com refresh "ui" (sem piscar).
 - Um refresh completo a cada 15 min limpa os fantasmas do e-ink (configurável).
+- **Atualizar só o relógio a cada minuto** (ligado; **Tela e aparência › Tela de descanso (acordado)**): quando só os números da hora mudam, o e-ink atualiza apenas a faixa do relógio, com menos piscadas e menos bateria. Se a agenda, as tarefas, o clima ou a bateria mudarem, a tela toda é redesenhada.
+- **Ícones noturnos**: depois do pôr do sol (pela previsão; sem ela, das 18 h às 6 h), céu limpo e parcialmente nublado aparecem com a lua.
 - **Manter acordado**: nunca, só carregando (padrão) ou sempre.
-- **Toques** (desligue em **Seções e widgets › Toques na tela de descanso** para que qualquer toque só feche):
+- **Toques** (desligue em **Tela e aparência › Seções e widgets › Toques na tela de descanso** para que qualquer toque só feche):
   - **livro** (lendo agora ou próxima leitura): fecha a tela e abre o livro;
   - **agenda**: abre a janela da agenda com os próximos 14 dias, agrupados por dia, com horário, local e calendário;
   - **clima**: abre a previsão completa;
@@ -274,7 +296,7 @@ O plugin foi feito para **conviver** com o SimpleUI, sem disputar as mesmas tela
 - **Não altera** o FileManager, a home, a barra de navegação inferior nem a barra superior do SimpleUI. A tela de repouso é uma tela cheia própria, por cima de tudo, e ao fechar o SimpleUI volta como estava.
 - **Visual alinhado**: fundo branco, Noto Sans (as fontes do KOReader), rótulos de seção em maiúsculas pequenas e cinza, separadores finos, capas com borda fina, bastante espaço em branco. Tudo em tons pensados para e-ink, e funciona com o modo noturno do KOReader.
 - **Capas**: vêm do mesmo cache do Navegador de capas usado pelo SimpleUI. Nada é indexado em dobro.
-- **Ações rápidas do SimpleUI**: o Repouso registra quatro ações na lista de ações rápidas do SimpleUI (pela API pública dele, `QA.register`): **Repouso** (abre a tela de descanso), **Agenda**, **Clima** e **Tarefas**. Para usar: SimpleUI › Ações rápidas (ou a barra inferior / um módulo da home) › adicionar → escolha "Repouso". O ícone e o nome podem ser trocados no próprio SimpleUI. Se não aparecerem, veja **Repouso › Diagnóstico da proteção de tela** ("Ações rápidas do SimpleUI: 4 registradas").
+- **Ações rápidas do SimpleUI**: o Repouso registra quatro ações na lista de ações rápidas do SimpleUI (pela API pública dele, `QA.register`): **Repouso** (abre a tela de descanso), **Agenda**, **Clima** e **Tarefas**. Para usar: SimpleUI › Ações rápidas (ou a barra inferior / um módulo da home) › adicionar → escolha "Repouso". O ícone e o nome podem ser trocados no próprio SimpleUI. Se não aparecerem, veja **Repouso › Atualização e ajuda › Diagnóstico da proteção de tela** ("Ações rápidas do SimpleUI: 4 registradas").
 - **Ações do Dispatcher**: `Repouso: tela de descanso`, `Repouso: atualizar calendários e clima`, `Repouso: agenda (14 dias)` e `Repouso: previsão do tempo`. Ficam em **Configurações › Gestos** e em qualquer atalho ou botão que aceite ações do KOReader, inclusive no SimpleUI, se a sua versão permitir atalhos com ações do sistema.
 - **API para outros plugins e patches** (`PluginShare.repouso`):
 
@@ -319,6 +341,7 @@ PluginShare.repouso.getSuggestions()       -- lista de livros sugeridos
 | `repouso_updater.lua` | Verificação e instalação de novas versões a partir do GitHub |
 | `repouso_safe.lua` | Proteção contra erros nos toques, botões e relógio; gravação atômica |
 | `repouso_mindwtr.lua` | Tarefas do Mindwtr pelo WebDAV (só leitura) |
+| `repouso_holidays.lua` | Feriados nacionais do Brasil (calculados, com a Páscoa) |
 | `repouso_log.lua` | Registro próprio do plugin (`.cache/repouso.log`) |
 | `tests/` | Testes automáticos (não são necessários no Kindle) |
 

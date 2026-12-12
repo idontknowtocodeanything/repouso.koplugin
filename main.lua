@@ -97,6 +97,13 @@ local DEFAULTS = {
     mindwtr_pass = nil,
     mindwtr_today_line = true,  -- "2 tarefas para hoje" no resumo de hoje
     mindwtr_in_agenda = true,   -- tarefas com prazo também aparecem na agenda
+    mindwtr_checklist_line = true, -- itens pendentes da lista da tarefa em foco, sob as tarefas
+    show_holidays = true,       -- feriados nacionais na agenda (calculados, sem rede)
+    rain_reminder = true,       -- "leve guarda-chuva" no lembrete de evento com local
+    partial_clock = true,       -- tela de descanso: a cada minuto atualiza só a faixa do relógio
+    focus_mode = false,         -- modo foco de leitura (esconde agenda e tarefas no horário)
+    focus_from = 20,
+    focus_to = 23,
     mindwtr_last = 0,           -- último download bem-sucedido
 }
 
@@ -575,38 +582,52 @@ function Dashboard:buildContext(mode)
     local urls, labels = self:calendarUrls()
     local days = self:getSetting("days_ahead")
 
+    -- modo foco de leitura: no horário escolhido, só relógio, clima e livros
+    local focus = self:inFocusTime(now)
+    local show_agenda = self:getSetting("show_agenda") and not focus
     local events = {}
     local hint
-    if self:getSetting("show_agenda") then
+    if show_agenda then
         local ok, res = pcall(CalendarStore.upcoming, dir, urls, days, now, labels)
         if ok then events = self:dropSyncedEvents(res) else logger.warn("Repouso: calendário:", res) end
         if #events == 0 and not CalendarStore.hasSources(dir, urls) then
-            hint = "Coloque arquivos .ics em " .. dir .. " ou adicione uma URL em Repouso › Calendário."
+            hint = "Coloque arquivos .ics em " .. dir .. " ou adicione uma URL em Repouso › Agenda e tarefas › Calendário (ou use a Configuração guiada)."
         end
     end
 
     -- agenda: resumo de hoje, lembrete e "só hoje" na proteção de tela
-    local today_line, tasks_line, reminder, agenda_scale
-    if self:getSetting("show_agenda") and #events > 0 then
+    local today_line, tasks_line, checklist_line, reminder, agenda_scale
+    if show_agenda and #events > 0 then
         if self:getSetting("show_today_line") then today_line = Extras.Agenda.todayLine(events, now) end
-        if mode == "standby" then reminder = Extras.Agenda.reminder(events, now, self:getSetting("reminder_min")) end
+        if mode == "standby" then
+            local rev
+            reminder, rev = Extras.Agenda.reminder(events, now, self:getSetting("reminder_min"))
+            local okr, extra = pcall(self.rainReminder, self, rev, now)
+            if okr and extra then reminder = reminder .. extra end
+        end
     end
-    -- tarefas com prazo entram na agenda depois do resumo (não contam como eventos)
-    if self:getSetting("show_agenda") then
-        events = self:withTaskEvents(events, now, now + (tonumber(days) or 7) * 86400, now)
+    -- feriados e tarefas com prazo entram na agenda depois do resumo (não contam como eventos)
+    if show_agenda then
+        local to = now + (tonumber(days) or 7) * 86400
+        events = self:withHolidays(events, now, to)
+        events = self:withTaskEvents(events, now, to, now)
     end
-    if self:getSetting("show_agenda") and #events > 0 then
+    if show_agenda and #events > 0 then
         if mode == "screensaver" and self:getSetting("screensaver_today_only") then
             events = Extras.Agenda.today(events, now)
             agenda_scale = 1.2
         end
     end
     -- tarefas do Mindwtr no resumo de hoje (só lê o cache; nada de rede aqui)
-    if self:getSetting("show_today_line") and self:getSetting("mindwtr_today_line") and self:mindwtrConfigured() then
-        local okt, tasks = pcall(Mindwtr.load, dir)
+    if not focus and self:getSetting("show_today_line") and self:getSetting("mindwtr_today_line") and self:mindwtrConfigured() then
+        local okt, tasks, fetched = pcall(Mindwtr.load, dir)
         local sel = okt and tasks and Mindwtr.select(tasks, now) or nil
         -- linha própria, em forma de botão: o toque abre a janela de tarefas
         tasks_line = Mindwtr.todayText(sel)
+        if tasks_line and self:getSetting("mindwtr_checklist_line") then
+            local okc, line = pcall(Mindwtr.checklistLine, dir, sel, fetched)
+            if okc then checklist_line = line end
+        end
     end
 
     local current, exclude = self:currentAndExclude()
@@ -670,7 +691,8 @@ function Dashboard:buildContext(mode)
         weather_hint = weather_hint,
         weather_city = self:getSetting("weather_city"),
         forecast_days = self:getSetting("forecast_days"),
-        show_agenda = self:getSetting("show_agenda"),
+        show_agenda = show_agenda,
+        focus_mode = focus,
         show_books = self:getSetting("show_books"),
         section_order = self:getSetting("section_order"),
         events = events,
@@ -690,6 +712,7 @@ function Dashboard:buildContext(mode)
         show_icons = self:getSetting("show_icons"),
         today_line = today_line,
         tasks_line = tasks_line,
+        checklist_line = checklist_line,
         stale_text = (function() local ok, t = pcall(self.staleText, self, now); return ok and t or nil end)(),
         reminder = reminder,
         agenda_scale = agenda_scale,
@@ -754,6 +777,105 @@ function Dashboard:pirateKey()
     return ok and fk or nil
 end
 
+---------------------------------------------------------------------------
+-- Configuração guiada: uma janela com os 4 passos e o estado de cada um.
+-- Cada passo abre o diálogo de sempre; ao terminar, a janela volta.
+---------------------------------------------------------------------------
+function Dashboard:wizardText()
+    local mark = function(ok) return ok and "✓" or "○" end
+    local city = self:getSetting("weather_city")
+    local n_cal = #self:calendarUrls()
+    local ref = self:mindwtrCloudRef()
+    local lines = {
+        "Toque num passo para configurar. Dá para pular qualquer um.",
+        "",
+        string.format("%s 1. Cidade do clima: %s", mark(city), city or "não definida"),
+        string.format("%s 2. Calendários: %s", mark(n_cal > 0),
+            n_cal > 0 and (n_cal == 1 and "1 calendário" or (n_cal .. " calendários")) or "nenhum"),
+        string.format("%s 3. Tarefas do Mindwtr: %s", mark(self:mindwtrConfigured()),
+            ref and tostring(ref.name or ref.address) or (self:mindwtrConfigured() and "configuração manual" or "não configuradas")),
+        string.format("%s 4. Fonte do clima: %s", mark(true), self:weatherSourceText()),
+    }
+    return table.concat(lines, "\n")
+end
+
+function Dashboard:startWizard()
+    local ButtonDialog = require("ui/widget/buttondialog")
+    self._wizard_active = true
+    local dialog
+    local function step(fn)
+        return function()
+            UIManager:close(dialog)
+            Safe.call("configuração guiada", fn)
+        end
+    end
+    dialog = ButtonDialog:new{
+        title = "Configuração guiada\n\n" .. self:wizardText(),
+        title_align = "left",
+        buttons = Safe.buttons({
+            { { text = "1. Cidade do clima", callback = step(function() self:cityDialog() end) } },
+            { { text = "2. Calendário do Google (URL)", callback = step(function() self:addUrlDialog() end) } },
+            { { text = "3. Tarefas do Mindwtr", callback = step(function() self:chooseMindwtrServer() end) } },
+            { { text = "4. Fonte do clima", callback = step(function() self:wizardWeatherSource() end) } },
+            { { text = "Pronto", callback = function()
+                self._wizard_active = false
+                self:setSetting("wizard_done", true)
+                UIManager:close(dialog)
+            end } },
+        }, "Configuração guiada"),
+    }
+    UIManager:show(dialog)
+end
+
+--- Volta para a configuração guiada depois de um passo (se ela estava aberta).
+function Dashboard:wizardNext()
+    if not self._wizard_active then return end
+    UIManager:scheduleIn(0.6, function()
+        if self._wizard_active and not self._closed then Safe.call("configuração guiada", function() self:startWizard() end) end
+    end)
+end
+
+function Dashboard:wizardWeatherSource()
+    local ButtonDialog = require("ui/widget/buttondialog")
+    local dialog
+    local function pick(value)
+        return function()
+            UIManager:close(dialog)
+            self:setSetting("weather_provider", value)
+            self:wizardNext()
+        end
+    end
+    dialog = ButtonDialog:new{
+        title = "Fonte do clima\n\nOpen-Meteo funciona sem chave. Pirate Weather precisa de uma chave gratuita (pirateweather.net); se ele falhar, o clima vem do Open-Meteo.",
+        title_align = "left",
+        buttons = Safe.buttons({
+            { { text = "Automática (Pirate Weather se houver chave)", callback = pick("auto") } },
+            { { text = "Open-Meteo", callback = pick("openmeteo") } },
+            { { text = "Pirate Weather", callback = pick("pirate") } },
+            { { text = "Digitar chave do Pirate Weather…", callback = function()
+                UIManager:close(dialog)
+                self:pirateKeyDialog()
+            end } },
+            { { text = "‹ Voltar", callback = function()
+                UIManager:close(dialog)
+                self:wizardNext()
+            end } },
+        }, "Fonte do clima"),
+    }
+    UIManager:show(dialog)
+end
+
+--- Novidades da versão instalada (NOVIDADES.md).
+function Dashboard:showNews()
+    local text = Updater.localChanges()
+    if not text then
+        UIManager:show(InfoMessage:new{ text = "Arquivo de novidades não encontrado." })
+        return
+    end
+    local TextViewer = require("ui/widget/textviewer")
+    UIManager:show(TextViewer:new{ title = "Novidades do Repouso", text = text:gsub("\r", "") })
+end
+
 --- Diálogo da chave do Pirate Weather (nunca mostra a chave salva).
 function Dashboard:pirateKeyDialog(touchmenu)
     local InputDialog = require("ui/widget/inputdialog")
@@ -780,6 +902,7 @@ function Dashboard:pirateKeyDialog(touchmenu)
                 self:setSetting("pirate_key", k)
                 Log.info("clima: chave do Pirate Weather salva")
                 if touchmenu then touchmenu:updateItems() end
+                self:wizardNext()
             end },
         }}, "Janela chave do Pirate Weather"),
     }
@@ -877,7 +1000,8 @@ function Dashboard:checkUpdate(interactive, done_cb)
         if remote and Updater.compare(remote, installed) > 0 then
             if interactive or self:getSetting("update_notified") ~= remote then
                 self:setSetting("update_notified", remote)
-                self:offerUpdate(remote, installed)
+                local okc, notes = pcall(Updater.changes, installed)
+                self:offerUpdate(remote, installed, okc and notes or nil)
             end
         elseif interactive then
             UIManager:show(InfoMessage:new{ text = remote
@@ -895,11 +1019,11 @@ function Dashboard:checkUpdate(interactive, done_cb)
 end
 
 --- Alerta de nova versão, com botão para atualizar agora.
-function Dashboard:offerUpdate(remote, installed)
+function Dashboard:offerUpdate(remote, installed, notes)
     local ConfirmBox = require("ui/widget/confirmbox")
     UIManager:show(ConfirmBox:new{
-        text = string.format("Nova versão do Repouso disponível: %s\n(instalada: %s)\n\nAtualizar agora? Calendários e configurações são mantidos.",
-            remote, installed or self:installedVersion()),
+        text = string.format("Nova versão do Repouso disponível: %s\n(instalada: %s)\n\n%sAtualizar agora? Calendários e configurações são mantidos.",
+            remote, installed or self:installedVersion(), notes and (notes .. "\n\n") or ""),
         ok_text = "Atualizar",
         cancel_text = "Depois",
         ok_callback = function() self:installUpdate() end,
@@ -949,6 +1073,45 @@ function Dashboard:autoRefresh(done_cb)
     end
 end
 
+-- O que fazer para cada tipo de erro (o mais específico primeiro)
+local FIXES = {
+    { "chave do Pirate Weather recusada", "confira a chave em Clima › Fonte" },
+    { "limite de consultas", "aumente o intervalo em Clima › Atualização automática" },
+    { "usuário ou senha", "confira o usuário e a senha em Armazenamento em nuvem" },
+    { "cidade não definida", "escolha a cidade em Repouso › Clima › Cidade" },
+    { "endereço WebDAV não definido", "escolha o servidor em Repouso › Agenda e tarefas › Tarefas (Mindwtr)" },
+    { "HTTP 40[13]", { calendar = "a URL secreta pode ter mudado: copie de novo nas configurações do Google Agenda",
+        default = "acesso recusado pelo servidor" } },
+    { "HTTP 404", { mindwtr = "confira a pasta do Mindwtr (precisa ter o data.json)",
+        default = "o endereço não existe mais: confira a URL" } },
+    { "HTTP 429", "muitas consultas: tente mais tarde" },
+    { "HTTP 5%d%d", "servidor fora do ar: tente mais tarde" },
+    { "[Tt]imeout", "conexão lenta: chegue mais perto do roteador e tente de novo" },
+    { "[Cc]ertificate", "confira a data e a hora do Kindle (o certificado depende delas)" },
+    { "[Hh]andshake", "confira a data e a hora do Kindle (o certificado depende delas)" },
+    { "host not found", "sem internet: confira o Wi-Fi" },
+    { "[Nn]ame or service not known", "sem internet: confira o Wi-Fi" },
+    { "[Nn]etwork is unreachable", "sem internet: confira o Wi-Fi" },
+    { "[Cc]onnection refused", "o servidor recusou a conexão: confira o endereço" },
+    { "falha de rede", "sem internet: confira o Wi-Fi" },
+    { "não foi possível gravar", "o Kindle pode estar sem espaço: apague arquivos que não usa" },
+}
+
+--- Acrescenta ao erro o que o usuário pode fazer ("… → confira o Wi-Fi").
+--- `kind`: "calendar" | "mindwtr" | "weather".
+function Dashboard.explainError(err, kind)
+    err = tostring(err or "")
+    for _, f in ipairs(FIXES) do
+        if err:find(f[1]) then
+            local fix = f[2]
+            if type(fix) == "table" then fix = fix[kind] or fix.default end
+            if fix and not err:find(fix, 1, true) then return err .. " → " .. fix end
+            return err
+        end
+    end
+    return err
+end
+
 function Dashboard:download(silent, do_cal, do_weather, done_cb)
     local urls = self:calendarUrls()
     local msg
@@ -963,7 +1126,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb)
         if okc > 0 then self:setSetting("last_fetch", os.time()) end
         table.insert(lines, string.format("Calendários: %d de %d atualizado(s).", okc, #urls))
         for _, e in ipairs(errors) do
-            table.insert(lines, e)
+            table.insert(lines, Dashboard.explainError(e, "calendar"))
             has_error = true
         end
     end
@@ -983,8 +1146,8 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb)
             Dashboard.diag.mindwtr_error = nil
             table.insert(lines, string.format("Tarefas do Mindwtr: %d ativa(s).", n or 0))
         else
-            Dashboard.diag.mindwtr_error = tostring(n)
-            table.insert(lines, "Tarefas do Mindwtr: " .. tostring(n))
+            Dashboard.diag.mindwtr_error = Dashboard.explainError(n, "mindwtr")
+            table.insert(lines, "Tarefas do Mindwtr: " .. Dashboard.diag.mindwtr_error)
             has_error = true
         end
     end
@@ -993,10 +1156,10 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb)
         local ok, err = Weather.fetch(self:icsDir(), self:getSetting("weather_lat"), self:getSetting("weather_lon"),
             { key = self:pirateKey() })
         if ok then
-            table.insert(lines, err and ("Clima atualizado (" .. tostring(err) .. ").") or "Clima atualizado.")
+            table.insert(lines, err and ("Clima atualizado (" .. Dashboard.explainError(err, "weather") .. ").") or "Clima atualizado.")
             if err then has_error = true end
         else
-            table.insert(lines, "Clima: " .. tostring(err))
+            table.insert(lines, "Clima: " .. Dashboard.explainError(err, "weather"))
             has_error = true
         end
     end
@@ -1081,7 +1244,46 @@ function Dashboard:eventsBetween(from, to)
         logger.warn("Repouso: agenda:", events)
         events = {}
     end
-    return self:withTaskEvents(self:dropSyncedEvents(events), from, to)
+    return self:withTaskEvents(self:withHolidays(self:dropSyncedEvents(events), from, to), from, to)
+end
+
+--- Modo foco de leitura: agora está no horário escolhido?
+function Dashboard:inFocusTime(now)
+    if not self:getSetting("focus_mode") then return false end
+    local from, to = tonumber(self:getSetting("focus_from")) or 20, tonumber(self:getSetting("focus_to")) or 23
+    if from == to then return true end
+    local h = os.date("*t", now or os.time()).hour
+    if from > to then return h >= from or h < to end
+    return h >= from and h < to
+end
+
+--- Acrescenta os feriados nacionais do período (sem repetir os do calendário).
+function Dashboard:withHolidays(events, from, to)
+    if not self:getSetting("show_holidays") then return events end
+    local ok, merged = pcall(function()
+        local Holidays = require("repouso_holidays")
+        local list = Holidays.missing(Holidays.between(from, to), events, Mindwtr.normTitle)
+        return Mindwtr.mergeEvents(events, list)
+    end)
+    if not ok then
+        logger.warn("Repouso: feriados:", merged)
+        return events
+    end
+    return merged
+end
+
+--- " · chuva às 15h, leve guarda-chuva" para o lembrete de um evento com
+--- local, se a previsão em cache indica chuva até o fim do evento.
+function Dashboard:rainReminder(ev, now)
+    if not (ev and ev.location and ev.location ~= "" and self:getSetting("rain_reminder")) then return nil end
+    if not self:getSetting("show_weather") then return nil end
+    local data = Weather.load(self:icsDir())
+    if not data then return nil end
+    local finish = math.max(ev.finish or 0, ev.start + 3600)
+    local hours = math.ceil((finish - now) / 3600)
+    local t = Weather.nextRain(data, now, 50, math.max(1, hours))
+    if not t or t > finish then return nil end
+    return " · leve guarda-chuva"
 end
 
 --- Tira os eventos do calendário que são tarefas do Mindwtr sincronizadas
@@ -1134,6 +1336,7 @@ function Dashboard:runAction(action)
     local ok, err = pcall(function()
         if action.open then self:openBook(action.open)
         elseif action.tasks then require("repouso_panels").showTasks(self)
+        elseif action.reading then require("repouso_panels").showReadingWeek(self)
         elseif action.week then self:showAgendaPopup()
         elseif action.weather then self:showWeatherPopup() end
     end)
@@ -1453,7 +1656,7 @@ function Dashboard:diagnosticText()
         table.insert(lines, "Tarefas do Mindwtr: " .. (d.mindwtr_error and ("erro: " .. d.mindwtr_error)
             or (last > 0 and ("atualizadas " .. os.date("%d-%m-%Y %H:%M", last)) or "ainda não baixadas")))
     end
-    table.insert(lines, "Registro: Repouso › Registro do Repouso")
+    table.insert(lines, "Registro: Repouso › Atualização e ajuda › Registro do Repouso")
     return table.concat(lines, "\n")
 end
 
@@ -1519,6 +1722,7 @@ function Dashboard:addUrlDialog(touchmenu)
                 self:setSetting("last_fetch", 0)
                 if touchmenu then touchmenu:updateItems() end
                 self:refreshAll(false)
+                self:wizardNext()
             end },
         }}, "Janela ".."URL do calendário (.ics)"),
     }
@@ -1580,6 +1784,7 @@ function Dashboard:setCity(result, touchmenu)
     os.remove(Weather.cachePath(self:icsDir()))
     if touchmenu then touchmenu:updateItems() end
     self:download(false, false, true)
+    self:wizardNext()
 end
 
 function Dashboard:cityDialog(touchmenu)
@@ -1675,6 +1880,7 @@ function Dashboard:useMindwtrCloud(srv, folder, touchmenu)
     Mindwtr.invalidate()
     Log.info("Mindwtr: servidor do Armazenamento em nuvem escolhido")
     if touchmenu then touchmenu:updateItems() end
+    self:wizardNext()
     UIManager:show(InfoMessage:new{
         text = "Tarefas ligadas a " .. srv.name .. " · " .. Mindwtr.normFolder(folder)
             .. ".\n\nToque em \"Atualizar tarefas agora\" para baixar.",
@@ -1851,10 +2057,27 @@ function Dashboard:addToMainMenu(menu_items)
                 end,
             },
             {
+                text = "Configuração guiada…",
+                help_text = "Cidade, calendários, tarefas do Mindwtr e fonte do clima, um passo de cada vez.",
+                callback = function(tm)
+                    if tm then tm:closeMenu() end
+                    self:startWizard()
+                end,
+                separator = true,
+            },
+            {
                 text = "Ver agenda (14 dias)",
                 callback = function(tm)
                     if tm then tm:closeMenu() end
                     self:showAgendaPopup()
+                end,
+            },
+            {
+                text = "Ver tarefas",
+                enabled_func = function() return self:mindwtrConfigured() end,
+                callback = function(tm)
+                    if tm then tm:closeMenu() end
+                    require("repouso_panels").showTasks(self)
                 end,
             },
             {
@@ -1865,239 +2088,195 @@ function Dashboard:addToMainMenu(menu_items)
                 end,
             },
             {
-                text_func = function()
-                    local v = self:pendingUpdate()
-                    return v and string.format("Atualizar plugin (%s disponível)", v) or "Atualizar plugin"
+                text = "Leitura da semana",
+                help_text = "Minutos lidos em cada um dos últimos 7 dias, total e média (plugin Estatísticas do KOReader). Também abre ao tocar nas estatísticas, no alto da tela.",
+                callback = function(tm)
+                    if tm then tm:closeMenu() end
+                    require("repouso_panels").showReadingWeek(self)
                 end,
-                sub_item_table = {
-                    {
-                        text_func = function()
-                            local v = self:pendingUpdate()
-                            return v and string.format("Instalar versão %s agora", v) or "Procurar atualização agora"
-                        end,
-                        callback = function(tm)
-                            if tm then tm:closeMenu() end
-                            if self:pendingUpdate() then self:installUpdate() else self:checkUpdate(true) end
-                        end,
-                    },
-                    withText(self:toggle("update_check"), "Avisar quando houver nova versão", {
-                        help_text = "Uma vez por dia, com o Wi-Fi já conectado, o plugin verifica se há versão nova no GitHub e mostra um aviso com o botão Atualizar.",
-                    }),
-                    {
-                        text_func = function()
-                            local last = self:getSetting("last_update_check")
-                            return string.format("Instalada: %s%s", self:installedVersion(),
-                                last and (" · verificado " .. os.date("%d-%m-%Y %H:%M", last)) or "")
-                        end,
-                        enabled_func = function() return false end,
-                        callback = function() end,
-                    },
-                },
-            },
-            {
-                text = "Pré-visualizar proteção de tela",
-                callback = function(touchmenu)
-                    if touchmenu then touchmenu:closeMenu() end
-                    local ok, err = pcall(function()
-                        local DashboardScreen = require("repouso_screen")
-                        self.standby_screen = DashboardScreen:new{ plugin = self, mode = "screensaver", static = true }
-                        UIManager:show(self.standby_screen, "full")
-                    end)
-                    if not ok then
-                        UIManager:show(InfoMessage:new{ text = "Erro ao montar a tela:\n\n" .. tostring(err) })
-                    end
-                end,
-            },
-            {
-                text = "Diagnóstico da proteção de tela",
-                keep_menu_open = true,
-                callback = function()
-                    Dashboard.patchScreensaver()
-                    UIManager:show(InfoMessage:new{ text = self:diagnosticText() })
-                end,
-            },
-            {
-                text = "Registro do Repouso",
-                keep_menu_open = true,
-                help_text = "Últimos eventos do plugin (início, bloqueios, atualizações e erros). Fica em koreader/repouso/.cache/repouso.log: mande esse arquivo junto com o crash.log se algo der errado.",
-                callback = function() self:showLog() end,
-            },
-            {
-                text = "Salvar relatório para enviar",
-                keep_menu_open = true,
-                help_text = "Grava versão, aparelho, memória, configurações, diagnóstico e registro em koreader/repouso/repouso-relatorio.txt. Endereços de calendário e do WebDAV aparecem só com o nome do servidor; senhas e a cidade não entram.",
-                callback = function() self:saveReport() end,
-            },
-            {
-                text_func = function()
-                    local s = self:getSetting("safe_screensaver")
-                    return s and ("Modo seguro da proteção de tela (parou em: " .. tostring(s) .. ")")
-                        or "Modo seguro da proteção de tela"
-                end,
-                checked_func = function() return self:getSetting("safe_screensaver") and true or false end,
-                help_text = "Mostra a proteção de tela sem ícones e sem capas. Liga sozinho se o aparelho reiniciar durante o bloqueio.",
-                callback = function()
-                    self:setSetting("safe_screensaver", (not self:getSetting("safe_screensaver")) and "manual" or nil)
-                end,
+                separator = true,
             },
             withText(self:toggle("screensaver_enabled"), "Usar como proteção de tela", {
                 help_text = "Mostra a tela de repouso quando o aparelho é suspenso. O relógio exibe a hora do momento em que o aparelho dormiu.",
                 separator = true,
             }),
             {
-                text = "Calendário",
+                text = "Agenda e tarefas",
                 sub_item_table = {
                     {
-                        text = "Atualizar agora",
-                        keep_menu_open = true,
-                        callback = function()
-                            local ok, NetworkMgr = pcall(require, "ui/network/manager")
-                            local run = function() self:download(false, true, false) end
-                            if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap("com Wi-Fi", run)) else Safe.call("sem Wi-Fi", run) end
-                        end,
-                    },
-                    {
-                        text = "Adicionar URL…",
-                        keep_menu_open = true,
-                        callback = function(touchmenu) self:addUrlDialog(touchmenu) end,
-                    },
-                    {
-                        text_func = function()
-                            return string.format("URLs de calendário (%d)", #self:calendarUrls())
-                        end,
-                        sub_item_table_func = function() return self:urlItems() end,
-                    },
-                    {
-                        text = "Pasta de arquivos .ics",
-                        keep_menu_open = true,
-                        callback = function()
-                            UIManager:show(InfoMessage:new{
-                                text = "Copie arquivos .ics para:\n\n" .. self:icsDir()
-                                    .. "\n\nNo Kindle via USB: koreader/repouso/"
-                                    .. "\n\nPara URLs (ex.: endereço secreto do Google Agenda), crie "
-                                    .. "calendarios.txt nessa pasta com uma URL por linha.",
-                            })
-                        end,
-                        separator = true,
-                    },
-                    {
-                        text_func = function() return string.format("Dias à frente: %d", self:getSetting("days_ahead")) end,
-                        keep_menu_open = true,
-                        callback = function(tm) self:spin(tm, "days_ahead", "Dias à frente", 1, 60) end,
-                    },
-                    {
-                        text_func = function() return string.format("Máximo de eventos: %d", self:getSetting("max_events")) end,
-                        keep_menu_open = true,
-                        callback = function(tm) self:spin(tm, "max_events", "Máximo de eventos", 1, 20) end,
-                    },
-                    {
-                        text_func = function()
-                            local h = self:getSetting("auto_refresh_hours")
-                            return h > 0 and string.format("Atualização automática: %d h", h)
-                                or "Atualização automática: desligada"
-                        end,
-                        keep_menu_open = true,
-                        callback = function(tm)
-                            self:spin(tm, "auto_refresh_hours", "Atualizar a cada (horas)", 0, 48, 1,
-                                "Só baixa quando o Wi-Fi já está conectado. 0 = desligado.")
-                        end,
-                    },
-                    withText(self:toggle("show_location"), "Mostrar local do evento"),
-                    withText(self:toggle("show_today_line"), "Resumo de hoje sob a data", {
-                        help_text = "Uma linha com quantos eventos há hoje e qual é o próximo: \"3 eventos hoje · próximo 14:00 Reunião\". Toque nela para abrir a agenda.",
-                    }),
-                    {
-                        text_func = function()
-                            local m = tonumber(self:getSetting("reminder_min")) or 0
-                            return m > 0 and string.format("Lembrete antes do evento: %d min", m) or "Lembrete antes do evento: desligado"
-                        end,
-                        help_text = "Na tela de descanso acordada, uma faixa no topo avisa quando um evento com horário vai começar.",
-                        sub_item_table = {
-                            self:radio("reminder_min", 0, "Desligado"),
-                            self:radio("reminder_min", 5, "5 min"),
-                            self:radio("reminder_min", 15, "15 min"),
-                            self:radio("reminder_min", 30, "30 min"),
-                            self:radio("reminder_min", 60, "1 hora"),
-                        },
-                    },
-                    withText(self:toggle("screensaver_today_only"), "Proteção de tela: só a agenda de hoje", {
-                        help_text = "Ao bloquear, mostra só os eventos de hoje, com letras maiores.",
-                    }),
-                },
-            },
-            {
-                text = "Tarefas (Mindwtr)",
-                sub_item_table = {
-                    {
-                        text = "Ver tarefas",
-                        enabled_func = function() return self:mindwtrConfigured() end,
-                        help_text = "Toque numa tarefa para ver a descrição, a lista de itens, contextos, etiquetas e prioridade.",
-                        callback = function(tm)
-                            if tm then tm:closeMenu() end
-                            require("repouso_panels").showTasks(self)
-                        end,
-                        separator = true,
-                    },
-                    {
-                        text_func = function()
-                            local ref = self:mindwtrCloudRef()
-                            if ref then
-                                return "Servidor: " .. tostring(ref.name or ref.address) .. " · " .. tostring(self:getSetting("mindwtr_folder") or "/")
-                            end
-                            return "Servidor do KOReader…"
-                        end,
-                        keep_menu_open = true,
-                        help_text = "Usa um servidor WebDAV já cadastrado em Ferramentas › Armazenamento em nuvem e deixa você navegar até a pasta do Mindwtr. Usuário e senha continuam só no Armazenamento em nuvem.",
-                        callback = function(tm) self:chooseMindwtrServer(tm) end,
-                    },
-                    {
-                        text = "Configurar à mão",
-                        enabled_func = function() return not self:mindwtrCloudRef() end,
-                        help_text = "Sem o Armazenamento em nuvem: digite a pasta WebDAV, o usuário e a senha. Ignorado quando há um servidor do KOReader escolhido.",
-                        separator = true,
+                        text = "Calendário",
                         sub_item_table = {
                             {
+                                text = "Atualizar agora",
+                                keep_menu_open = true,
+                                callback = function()
+                                    local ok, NetworkMgr = pcall(require, "ui/network/manager")
+                                    local run = function() self:download(false, true, false) end
+                                    if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap("com Wi-Fi", run)) else Safe.call("sem Wi-Fi", run) end
+                                end,
+                            },
+                            {
+                                text = "Adicionar URL…",
+                                keep_menu_open = true,
+                                callback = function(touchmenu) self:addUrlDialog(touchmenu) end,
+                            },
+                            {
                                 text_func = function()
-                                    local u = self:getSetting("mindwtr_url")
-                                    return (type(u) == "string" and u ~= "") and ("Pasta WebDAV: " .. u) or "Pasta WebDAV…"
+                                    return string.format("URLs de calendário (%d)", #self:calendarUrls())
+                                end,
+                                sub_item_table_func = function() return self:urlItems() end,
+                            },
+                            {
+                                text = "Pasta de arquivos .ics",
+                                keep_menu_open = true,
+                                callback = function()
+                                    UIManager:show(InfoMessage:new{
+                                        text = "Copie arquivos .ics para:\n\n" .. self:icsDir()
+                                            .. "\n\nNo Kindle via USB: koreader/repouso/"
+                                            .. "\n\nPara URLs (ex.: endereço secreto do Google Agenda), crie "
+                                            .. "calendarios.txt nessa pasta com uma URL por linha.",
+                                    })
+                                end,
+                                separator = true,
+                            },
+                            {
+                                text_func = function() return string.format("Dias à frente: %d", self:getSetting("days_ahead")) end,
+                                keep_menu_open = true,
+                                callback = function(tm) self:spin(tm, "days_ahead", "Dias à frente", 1, 60) end,
+                            },
+                            {
+                                text_func = function() return string.format("Máximo de eventos: %d", self:getSetting("max_events")) end,
+                                keep_menu_open = true,
+                                callback = function(tm) self:spin(tm, "max_events", "Máximo de eventos", 1, 20) end,
+                            },
+                            {
+                                text_func = function()
+                                    local h = self:getSetting("auto_refresh_hours")
+                                    return h > 0 and string.format("Atualização automática: %d h", h)
+                                        or "Atualização automática: desligada"
                                 end,
                                 keep_menu_open = true,
-                                help_text = "A mesma pasta WebDAV configurada na sincronização do Mindwtr (o plugin lê <pasta>/data.json). Só leitura: o Kindle nunca altera suas tarefas.",
                                 callback = function(tm)
-                                    self:textSettingDialog("mindwtr_url", "Pasta WebDAV do Mindwtr", "https://servidor/remote.php/dav/files/voce/mindwtr", false, tm)
+                                    self:spin(tm, "auto_refresh_hours", "Atualizar a cada (horas)", 0, 48, 1,
+                                        "Só baixa quando o Wi-Fi já está conectado. 0 = desligado.")
                                 end,
+                            },
+                            withText(self:toggle("show_location"), "Mostrar local do evento"),
+                            withText(self:toggle("show_today_line"), "Resumo de hoje sob a data", {
+                                help_text = "Uma linha com quantos eventos há hoje e qual é o próximo: \"3 eventos hoje · próximo 14:00 Reunião\". Toque nela para abrir a agenda.",
+                            }),
+                            {
+                                text_func = function()
+                                    local m = tonumber(self:getSetting("reminder_min")) or 0
+                                    return m > 0 and string.format("Lembrete antes do evento: %d min", m) or "Lembrete antes do evento: desligado"
+                                end,
+                                help_text = "Na tela de descanso acordada, uma faixa no topo avisa quando um evento com horário vai começar.",
+                                sub_item_table = {
+                                    self:radio("reminder_min", 0, "Desligado"),
+                                    self:radio("reminder_min", 5, "5 min"),
+                                    self:radio("reminder_min", 15, "15 min"),
+                                    self:radio("reminder_min", 30, "30 min"),
+                                    self:radio("reminder_min", 60, "1 hora"),
+                                },
+                            },
+                            withText(self:toggle("screensaver_today_only"), "Proteção de tela: só a agenda de hoje", {
+                                help_text = "Ao bloquear, mostra só os eventos de hoje, com letras maiores.",
+                            }),
+                        },
+                    },
+                    {
+                        text = "Tarefas (Mindwtr)",
+                        sub_item_table = {
+                            {
+                                text = "Ver tarefas",
+                                enabled_func = function() return self:mindwtrConfigured() end,
+                                help_text = "Toque numa tarefa para ver a descrição, a lista de itens, contextos, etiquetas e prioridade.",
+                                callback = function(tm)
+                                    if tm then tm:closeMenu() end
+                                    require("repouso_panels").showTasks(self)
+                                end,
+                                separator = true,
                             },
                             {
                                 text_func = function()
-                                    local u = self:getSetting("mindwtr_user")
-                                    return (type(u) == "string" and u ~= "") and ("Usuário: " .. u) or "Usuário…"
+                                    local ref = self:mindwtrCloudRef()
+                                    if ref then
+                                        return "Servidor: " .. tostring(ref.name or ref.address) .. " · " .. tostring(self:getSetting("mindwtr_folder") or "/")
+                                    end
+                                    return "Servidor do KOReader…"
                                 end,
                                 keep_menu_open = true,
-                                callback = function(tm) self:textSettingDialog("mindwtr_user", "Usuário do WebDAV", "", false, tm) end,
+                                help_text = "Usa um servidor WebDAV já cadastrado em Ferramentas › Armazenamento em nuvem e deixa você navegar até a pasta do Mindwtr. Usuário e senha continuam só no Armazenamento em nuvem.",
+                                callback = function(tm) self:chooseMindwtrServer(tm) end,
                             },
                             {
-                                text_func = function()
-                                    local p = self:getSetting("mindwtr_pass")
-                                    return (type(p) == "string" and p ~= "") and "Senha: ••••••" or "Senha…"
+                                text = "Configurar à mão",
+                                enabled_func = function() return not self:mindwtrCloudRef() end,
+                                help_text = "Sem o Armazenamento em nuvem: digite a pasta WebDAV, o usuário e a senha. Ignorado quando há um servidor do KOReader escolhido.",
+                                separator = true,
+                                sub_item_table = {
+                                    {
+                                        text_func = function()
+                                            local u = self:getSetting("mindwtr_url")
+                                            return (type(u) == "string" and u ~= "") and ("Pasta WebDAV: " .. u) or "Pasta WebDAV…"
+                                        end,
+                                        keep_menu_open = true,
+                                        help_text = "A mesma pasta WebDAV configurada na sincronização do Mindwtr (o plugin lê <pasta>/data.json). Só leitura: o Kindle nunca altera suas tarefas.",
+                                        callback = function(tm)
+                                            self:textSettingDialog("mindwtr_url", "Pasta WebDAV do Mindwtr", "https://servidor/remote.php/dav/files/voce/mindwtr", false, tm)
+                                        end,
+                                    },
+                                    {
+                                        text_func = function()
+                                            local u = self:getSetting("mindwtr_user")
+                                            return (type(u) == "string" and u ~= "") and ("Usuário: " .. u) or "Usuário…"
+                                        end,
+                                        keep_menu_open = true,
+                                        callback = function(tm) self:textSettingDialog("mindwtr_user", "Usuário do WebDAV", "", false, tm) end,
+                                    },
+                                    {
+                                        text_func = function()
+                                            local p = self:getSetting("mindwtr_pass")
+                                            return (type(p) == "string" and p ~= "") and "Senha: ••••••" or "Senha…"
+                                        end,
+                                        keep_menu_open = true,
+                                        help_text = "Use uma senha de aplicativo do seu servidor WebDAV, se ele oferecer. Ela fica gravada no Kindle, em koreader/settings/repouso.lua.",
+                                        callback = function(tm) self:textSettingDialog("mindwtr_pass", "Senha do WebDAV", "", true, tm) end,
+                                    },
+                                },
+                            },
+                            withText(self:toggle("mindwtr_in_agenda"), "Tarefas com prazo na agenda", {
+                                help_text = "As tarefas com prazo hoje ou nos próximos dias aparecem na agenda, com a etiqueta \"Tarefa\". As atrasadas ficam só na janela de tarefas.",
+                            }),
+                            {
+                                text = "Ver projetos",
+                                enabled_func = function() return self:mindwtrConfigured() end,
+                                help_text = "Cada projeto ativo com quantas tarefas já foram feitas; toque num projeto para ver o que falta.",
+                                callback = function(tm)
+                                    if tm then tm:closeMenu() end
+                                    require("repouso_panels").showProjects(self)
                                 end,
+                            },
+                            withText(self:toggle("mindwtr_checklist_line"), "Lista da tarefa em foco na tela", {
+                                help_text = "Sob \"N tarefas para hoje\", os itens que faltam da lista (checklist) da tarefa em foco — ou da primeira para hoje: \"Lista 2 de 5: Leite · Pão\".",
+                            }),
+                            withText(self:toggle("mindwtr_today_line"), "Mostrar no resumo de hoje", {
+                                help_text = "Acrescenta \"2 tarefas para hoje\" (foco e prazos de hoje) à linha sob a data.",
+                            }),
+                            {
+                                text = "Atualizar tarefas agora",
+                                enabled_func = function() return self:mindwtrConfigured() end,
                                 keep_menu_open = true,
-                                help_text = "Use uma senha de aplicativo do seu servidor WebDAV, se ele oferecer. Ela fica gravada no Kindle, em koreader/settings/repouso.lua.",
-                                callback = function(tm) self:textSettingDialog("mindwtr_pass", "Senha do WebDAV", "", true, tm) end,
+                                callback = function() self:downloadInteractive(true, false) end,
                             },
                         },
                     },
-                    withText(self:toggle("mindwtr_in_agenda"), "Tarefas com prazo na agenda", {
-                        help_text = "As tarefas com prazo hoje ou nos próximos dias aparecem na agenda, com a etiqueta \"Tarefa\". As atrasadas ficam só na janela de tarefas.",
+                    withText(self:toggle("show_holidays"), "Feriados nacionais na agenda", {
+                        help_text = "Feriados do Brasil calculados no próprio Kindle (inclui Carnaval, Sexta-feira Santa e Corpus Christi). Se o calendário já traz o feriado, ele não aparece duas vezes.",
                     }),
-                    withText(self:toggle("mindwtr_today_line"), "Mostrar no resumo de hoje", {
-                        help_text = "Acrescenta \"2 tarefas para hoje\" (foco e prazos de hoje) à linha sob a data.",
+                    withText(self:toggle("rain_reminder"), "Guarda-chuva no lembrete", {
+                        help_text = "Se um evento com local vai começar e a previsão indica chuva até o fim dele, o lembrete termina com \"leve guarda-chuva\".",
                     }),
-                    {
-                        text = "Atualizar tarefas agora",
-                        enabled_func = function() return self:mindwtrConfigured() end,
-                        keep_menu_open = true,
-                        callback = function() self:downloadInteractive(true, false) end,
-                    },
                 },
             },
             {
@@ -2176,222 +2355,340 @@ function Dashboard:addToMainMenu(menu_items)
                 },
             },
             {
-                text = "Próximas leituras",
+                text = "Livros e leitura",
                 sub_item_table = {
                     {
-                        text_func = function()
-                            local n = 0
-                            for _ in pairs(self:getSetting("never_suggest") or {}) do n = n + 1 end
-                            return n > 0 and string.format("Voltar a sugerir os %d livro(s) marcados \"Nunca\"", n)
-                                or "Nenhum livro marcado \"Nunca\""
-                        end,
-                        help_text = "Na tela de descanso, toque longo numa capa abre os detalhes do livro, com \"Hoje não\" e \"Nunca\".",
-                        enabled_func = function() return next(self:getSetting("never_suggest") or {}) ~= nil end,
-                        keep_menu_open = true,
-                        callback = function(tm) self:clearNeverSuggest(); if tm then tm:updateItems() end end,
-                        separator = true,
-                    },
-                    {
-                        text_func = function() return string.format("Quantidade: %d", self:getSetting("book_count")) end,
-                        keep_menu_open = true,
-                        callback = function(tm) self:spin(tm, "book_count", "Sugestões de livros", 1, 5) end,
-                    },
-                    {
-                        text = "Fonte das próximas leituras",
+                        text = "Próximas leituras",
                         sub_item_table = {
-                            self:radio("next_source", "auto", "Lista \"Quero ler\" + sugestões"),
-                            self:radio("next_source", "tbr", "Só a lista \"Quero ler\""),
-                            withText(self:radio("next_source", "algo", "Só sugestões automáticas"),
-                                "Só sugestões automáticas", { separator = true }),
                             {
                                 text_func = function()
-                                    local files, label = TbrList.get(self:getSetting("tbr_collection"))
-                                    if not label then return "Lista \"Quero ler\": não encontrada" end
-                                    return string.format("Lista: %s (%d)", label, #files)
+                                    local n = 0
+                                    for _ in pairs(self:getSetting("never_suggest") or {}) do n = n + 1 end
+                                    return n > 0 and string.format("Voltar a sugerir os %d livro(s) marcados \"Nunca\"", n)
+                                        or "Nenhum livro marcado \"Nunca\""
                                 end,
+                                help_text = "Na tela de descanso, toque longo numa capa abre os detalhes do livro, com \"Hoje não\" e \"Nunca\".",
+                                enabled_func = function() return next(self:getSetting("never_suggest") or {}) ~= nil end,
                                 keep_menu_open = true,
-                                callback = function()
-                                    local files, label = TbrList.get(self:getSetting("tbr_collection"))
-                                    local text
-                                    if label then
-                                        local names = {}
-                                        for i, f in ipairs(files) do
-                                            if i > 8 then table.insert(names, "…") break end
-                                            table.insert(names, (f:match("([^/]+)$") or f))
-                                        end
-                                        text = label .. "\n\n" .. table.concat(names, "\n")
-                                    else
-                                        text = "Nenhuma lista \"Quero ler\" encontrada.\n\n"
-                                            .. "Crie uma coleção chamada \"Quero ler\" (ou \"To Be Read\") "
-                                            .. "ou escolha uma coleção abaixo."
-                                    end
-                                    UIManager:show(InfoMessage:new{ text = text })
+                                callback = function(tm) self:clearNeverSuggest(); if tm then tm:updateItems() end end,
+                                separator = true,
+                            },
+                            {
+                                text_func = function() return string.format("Quantidade: %d", self:getSetting("book_count")) end,
+                                keep_menu_open = true,
+                                callback = function(tm) self:spin(tm, "book_count", "Sugestões de livros", 1, 5) end,
+                            },
+                            {
+                                text = "Fonte das próximas leituras",
+                                sub_item_table = {
+                                    self:radio("next_source", "auto", "Lista \"Quero ler\" + sugestões"),
+                                    self:radio("next_source", "tbr", "Só a lista \"Quero ler\""),
+                                    withText(self:radio("next_source", "algo", "Só sugestões automáticas"),
+                                        "Só sugestões automáticas", { separator = true }),
+                                    {
+                                        text_func = function()
+                                            local files, label = TbrList.get(self:getSetting("tbr_collection"))
+                                            if not label then return "Lista \"Quero ler\": não encontrada" end
+                                            return string.format("Lista: %s (%d)", label, #files)
+                                        end,
+                                        keep_menu_open = true,
+                                        callback = function()
+                                            local files, label = TbrList.get(self:getSetting("tbr_collection"))
+                                            local text
+                                            if label then
+                                                local names = {}
+                                                for i, f in ipairs(files) do
+                                                    if i > 8 then table.insert(names, "…") break end
+                                                    table.insert(names, (f:match("([^/]+)$") or f))
+                                                end
+                                                text = label .. "\n\n" .. table.concat(names, "\n")
+                                            else
+                                                text = "Nenhuma lista \"Quero ler\" encontrada.\n\n"
+                                                    .. "Crie uma coleção chamada \"Quero ler\" (ou \"To Be Read\") "
+                                                    .. "ou escolha uma coleção abaixo."
+                                            end
+                                            UIManager:show(InfoMessage:new{ text = text })
+                                        end,
+                                    },
+                                    {
+                                        text = "Escolher coleção…",
+                                        sub_item_table_func = function()
+                                            local items = {
+                                                {
+                                                    text = "Detectar automaticamente (SimpleUI)",
+                                                    radio = true,
+                                                    checked_func = function() return self:getSetting("tbr_collection") == nil end,
+                                                    callback = function()
+                                                        self:setSetting("tbr_collection", nil)
+                                                        BookAdvisor.invalidate()
+                                                    end,
+                                                    separator = true,
+                                                },
+                                            }
+                                            for _, name in ipairs(TbrList.collectionNames()) do
+                                                table.insert(items, {
+                                                    text = name == "favorites" and "Favoritos" or name,
+                                                    radio = true,
+                                                    checked_func = function() return self:getSetting("tbr_collection") == name end,
+                                                    callback = function()
+                                                        self:setSetting("tbr_collection", name)
+                                                        BookAdvisor.invalidate()
+                                                    end,
+                                                })
+                                            end
+                                            return items
+                                        end,
+                                    },
+                                },
+                            },
+                            withText(self:toggle("show_current"), "Mostrar livro atual (Lendo agora)", {
+                                help_text = "Mostra o livro aberto, ou o último em leitura, com a barra de progresso.",
+                            }),
+                            withText(self:toggle("show_covers"), "Mostrar capas", {
+                                help_text = "Usa o cache do Navegador de capas (o mesmo do SimpleUI). Livros sem capa no cache aparecem com o título.",
+                            }),
+                            {
+                                text_func = function() return "Pasta de livros: " .. self:booksDir() end,
+                                keep_menu_open = true,
+                                callback = function(tm)
+                                    local PathChooser = require("ui/widget/pathchooser")
+                                    UIManager:show(PathChooser:new{
+                                        select_directory = true,
+                                        select_file = false,
+                                        path = self:booksDir(),
+                                        onConfirm = function(path)
+                                            self:setSetting("books_dir", path)
+                                            BookAdvisor.invalidate()
+                                            if tm then tm:updateItems() end
+                                        end,
+                                    })
                                 end,
                             },
                             {
-                                text = "Escolher coleção…",
-                                sub_item_table_func = function()
-                                    local items = {
-                                        {
-                                            text = "Detectar automaticamente (SimpleUI)",
-                                            radio = true,
-                                            checked_func = function() return self:getSetting("tbr_collection") == nil end,
-                                            callback = function()
-                                                self:setSetting("tbr_collection", nil)
-                                                BookAdvisor.invalidate()
-                                            end,
-                                            separator = true,
-                                        },
-                                    }
-                                    for _, name in ipairs(TbrList.collectionNames()) do
-                                        table.insert(items, {
-                                            text = name == "favorites" and "Favoritos" or name,
-                                            radio = true,
-                                            checked_func = function() return self:getSetting("tbr_collection") == name end,
-                                            callback = function()
-                                                self:setSetting("tbr_collection", name)
-                                                BookAdvisor.invalidate()
-                                            end,
-                                        })
-                                    end
-                                    return items
-                                end,
-                            },
-                        },
-                    },
-                    withText(self:toggle("show_current"), "Mostrar livro atual (Lendo agora)", {
-                        help_text = "Mostra o livro aberto, ou o último em leitura, com a barra de progresso.",
-                    }),
-                    withText(self:toggle("show_covers"), "Mostrar capas", {
-                        help_text = "Usa o cache do Navegador de capas (o mesmo do SimpleUI). Livros sem capa no cache aparecem com o título.",
-                    }),
-                    {
-                        text_func = function() return "Pasta de livros: " .. self:booksDir() end,
-                        keep_menu_open = true,
-                        callback = function(tm)
-                            local PathChooser = require("ui/widget/pathchooser")
-                            UIManager:show(PathChooser:new{
-                                select_directory = true,
-                                select_file = false,
-                                path = self:booksDir(),
-                                onConfirm = function(path)
-                                    self:setSetting("books_dir", path)
+                                text = "Usar a pasta inicial do KOReader",
+                                enabled_func = function() return self:getSetting("books_dir") ~= nil end,
+                                keep_menu_open = true,
+                                callback = function(tm)
+                                    self:setSetting("books_dir", nil)
                                     BookAdvisor.invalidate()
                                     if tm then tm:updateItems() end
                                 end,
-                            })
+                            },
+                            {
+                                text = "Recalcular sugestões",
+                                keep_menu_open = true,
+                                callback = function()
+                                    BookAdvisor.invalidate()
+                                    UIManager:show(InfoMessage:new{ text = "Sugestões serão recalculadas.", timeout = 2 })
+                                end,
+                            },
+                        },
+                    },
+                    {
+                    text_func = function()
+                        if not self:getSetting("focus_mode") then return "Modo foco de leitura: desligado" end
+                        return string.format("Modo foco de leitura: %02d h às %02d h",
+                            tonumber(self:getSetting("focus_from")) or 20, tonumber(self:getSetting("focus_to")) or 23)
+                    end,
+                    help_text = "No horário escolhido, a tela mostra só o relógio, o clima e os livros: sem agenda e sem tarefas. No alto aparece \"Hora de ler\".",
+                    sub_item_table = {
+                        withText(self:toggle("focus_mode"), "Ligado", { separator = true }),
+                        self:radio("focus_from", 19, "Começa às 19 h"),
+                        self:radio("focus_from", 20, "Começa às 20 h"),
+                        self:radio("focus_from", 21, "Começa às 21 h"),
+                        withText(self:radio("focus_from", 22, "Começa às 22 h"), "Começa às 22 h", { separator = true }),
+                        self:radio("focus_to", 22, "Termina às 22 h"),
+                        self:radio("focus_to", 23, "Termina às 23 h"),
+                        self:radio("focus_to", 0, "Termina à meia-noite"),
+                        self:radio("focus_to", 1, "Termina à 1 h"),
+                    },
+                },
+                },
+            },
+            {
+                text = "Tela e aparência",
+                sub_item_table = {
+                    {
+                        text = "Seções e widgets",
+                        sub_item_table = {
+                            withText(self:toggle("show_agenda"), "Agenda"),
+                            withText(self:toggle("show_books"), "Livros (Lendo agora e próximas)"),
+                            withText(self:toggle("show_quote"), "Trecho grifado do dia", {
+                                help_text = "Um grifo por dia, escolhido entre os livros do histórico.",
+                            }),
+                            withText(self:toggle("show_stats"), "Estatísticas de leitura", {
+                                help_text = "Tempo lido hoje, dias seguidos de leitura e tempo restante do livro atual. Usa o banco do plugin Estatísticas do KOReader.",
+                            }),
+                            {
+                                text_func = function()
+                                    local g = tonumber(self:getSetting("daily_goal_min")) or 0
+                                    return g > 0 and string.format("Meta diária de leitura: %d min", g) or "Meta diária de leitura: desligada"
+                                end,
+                                sub_item_table = {
+                                    self:radio("daily_goal_min", 0, "Desligada"),
+                                    self:radio("daily_goal_min", 15, "15 min"),
+                                    self:radio("daily_goal_min", 30, "30 min"),
+                                    self:radio("daily_goal_min", 45, "45 min"),
+                                    self:radio("daily_goal_min", 60, "1 hora"),
+                                },
+                            },
+                            withText(self:toggle("show_pace"), "Previsão de término do livro", {
+                                help_text = "No livro atual: em quantos dias você termina, pela média de leitura das últimas duas semanas.",
+                            }),
+                            withText(self:toggle("show_calendar_tags"), "Etiqueta do calendário nos eventos", {
+                                help_text = "Com mais de um calendário, mostra de qual veio cada evento. O nome vem do comentário acima da URL no calendarios.txt (ex.: # Trabalho) ou do próprio calendário.",
+                                separator = true,
+                            }),
+                            self:radio("section_order", "agenda", "Ordem: agenda em cima"),
+                            withText(self:radio("section_order", "books", "Ordem: livros em cima"), "Ordem: livros em cima", { separator = true }),
+                            withText(self:toggle("tap_actions"), "Toques na tela de descanso", {
+                                help_text = "Vale para a tela de descanso e para a proteção de tela: tocar num livro abre o livro; na agenda ou no clima abre a janela correspondente; em outro lugar fecha.",
+                            }),
+                        },
+                    },
+                    {
+                        text = "Aparência",
+                        sub_item_table = {
+                            self:radio("theme", "auto", "Tema: seguir o modo noturno"),
+                            self:radio("theme", "light", "Tema: sempre claro"),
+                            self:radio("theme", "dark", "Tema: sempre escuro"),
+                            withText(self:radio("theme", "sun", "Tema: escuro do pôr ao nascer do sol"), "Tema: escuro do pôr ao nascer do sol", {
+                                help_text = "Usa os horários do sol da previsão do tempo (precisa da cidade em Clima). Sem previsão, escurece das 18h às 6h.",
+                            }),
+                            withText(self:radio("theme", "night_hours", "Tema: escuro em horário fixo"), "Tema: escuro em horário fixo", {
+                                help_text = "Escuro entre o início e o fim escolhidos abaixo.",
+                            }),
+                            {
+                                text_func = function()
+                                    return string.format("Horário escuro: %02d h às %02d h",
+                                        tonumber(self:getSetting("night_from")) or 21, tonumber(self:getSetting("night_to")) or 7)
+                                end,
+                                enabled_func = function() return self:getSetting("theme") == "night_hours" end,
+                                separator = true,
+                                sub_item_table = {
+                                    self:radio("night_from", 19, "Começa às 19 h"),
+                                    self:radio("night_from", 20, "Começa às 20 h"),
+                                    self:radio("night_from", 21, "Começa às 21 h"),
+                                    withText(self:radio("night_from", 22, "Começa às 22 h"), "Começa às 22 h", { separator = true }),
+                                    self:radio("night_to", 6, "Termina às 6 h"),
+                                    self:radio("night_to", 7, "Termina às 7 h"),
+                                    self:radio("night_to", 8, "Termina às 8 h"),
+                                },
+                            },
+                            self:radio("clock_size", "small", "Relógio pequeno"),
+                            self:radio("clock_size", "medium", "Relógio médio"),
+                            withText(self:radio("clock_size", "large", "Relógio grande"), "Relógio grande", { separator = true }),
+                            withText(self:toggle("clock_bold"), "Relógio em negrito"),
+                            withText(self:toggle("show_battery"), "Mostrar bateria"),
+                        },
+                    },
+                    {
+                        text = "Tela de descanso (acordado)",
+                        sub_item_table = {
+                            self:radio("keep_awake", "never", "Deixar suspender normalmente"),
+                            self:radio("keep_awake", "charging", "Manter acordado só carregando"),
+                            withText(self:radio("keep_awake", "always", "Manter sempre acordado"), "Manter sempre acordado", { separator = true }),
+                            withText(self:toggle("partial_clock"), "Atualizar só o relógio a cada minuto", {
+                                help_text = "Quando só os números da hora mudam, o e-ink atualiza apenas a faixa do relógio: menos piscadas e menos bateria. Agenda, clima e livros novos redesenham a tela toda.",
+                            }),
+                            {
+                                text_func = function()
+                                    local n = self:getSetting("full_refresh_every")
+                                    return n > 0 and string.format("Refresh completo a cada %d min", n)
+                                        or "Refresh completo: desligado"
+                                end,
+                                keep_menu_open = true,
+                                callback = function(tm)
+                                    self:spin(tm, "full_refresh_every", "Refresh completo (minutos)", 0, 120, 1,
+                                        "Limpa o efeito fantasma do e-ink. 0 = nunca.")
+                                end,
+                            },
+                        },
+                    },
+                },
+            },
+            {
+                text = "Atualização e ajuda",
+                sub_item_table = {
+                    {
+                        text_func = function()
+                            local v = self:pendingUpdate()
+                            return v and string.format("Atualizar plugin (%s disponível)", v) or "Atualizar plugin"
+                        end,
+                        sub_item_table = {
+                            {
+                                text_func = function()
+                                    local v = self:pendingUpdate()
+                                    return v and string.format("Instalar versão %s agora", v) or "Procurar atualização agora"
+                                end,
+                                callback = function(tm)
+                                    if tm then tm:closeMenu() end
+                                    if self:pendingUpdate() then self:installUpdate() else self:checkUpdate(true) end
+                                end,
+                            },
+                            withText(self:toggle("update_check"), "Avisar quando houver nova versão", {
+                                help_text = "Uma vez por dia, com o Wi-Fi já conectado, o plugin verifica se há versão nova no GitHub e mostra um aviso com o botão Atualizar.",
+                            }),
+                            {
+                                text_func = function()
+                                    local last = self:getSetting("last_update_check")
+                                    return string.format("Instalada: %s%s", self:installedVersion(),
+                                        last and (" · verificado " .. os.date("%d-%m-%Y %H:%M", last)) or "")
+                                end,
+                                enabled_func = function() return false end,
+                                callback = function() end,
+                            },
+                        },
+                    },
+                    {
+                    text = "Novidades desta versão",
+                    keep_menu_open = true,
+                    callback = function() self:showNews() end,
+                },
+                    {
+                        text = "Pré-visualizar proteção de tela",
+                        callback = function(touchmenu)
+                            if touchmenu then touchmenu:closeMenu() end
+                            local ok, err = pcall(function()
+                                local DashboardScreen = require("repouso_screen")
+                                self.standby_screen = DashboardScreen:new{ plugin = self, mode = "screensaver", static = true }
+                                UIManager:show(self.standby_screen, "full")
+                            end)
+                            if not ok then
+                                UIManager:show(InfoMessage:new{ text = "Erro ao montar a tela:\n\n" .. tostring(err) })
+                            end
                         end,
                     },
                     {
-                        text = "Usar a pasta inicial do KOReader",
-                        enabled_func = function() return self:getSetting("books_dir") ~= nil end,
-                        keep_menu_open = true,
-                        callback = function(tm)
-                            self:setSetting("books_dir", nil)
-                            BookAdvisor.invalidate()
-                            if tm then tm:updateItems() end
-                        end,
-                    },
-                    {
-                        text = "Recalcular sugestões",
+                        text = "Diagnóstico da proteção de tela",
                         keep_menu_open = true,
                         callback = function()
-                            BookAdvisor.invalidate()
-                            UIManager:show(InfoMessage:new{ text = "Sugestões serão recalculadas.", timeout = 2 })
+                            Dashboard.patchScreensaver()
+                            UIManager:show(InfoMessage:new{ text = self:diagnosticText() })
                         end,
                     },
-                },
-            },
-            {
-                text = "Seções e widgets",
-                sub_item_table = {
-                    withText(self:toggle("show_agenda"), "Agenda"),
-                    withText(self:toggle("show_books"), "Livros (Lendo agora e próximas)"),
-                    withText(self:toggle("show_quote"), "Trecho grifado do dia", {
-                        help_text = "Um grifo por dia, escolhido entre os livros do histórico.",
-                    }),
-                    withText(self:toggle("show_stats"), "Estatísticas de leitura", {
-                        help_text = "Tempo lido hoje, dias seguidos de leitura e tempo restante do livro atual. Usa o banco do plugin Estatísticas do KOReader.",
-                    }),
                     {
-                        text_func = function()
-                            local g = tonumber(self:getSetting("daily_goal_min")) or 0
-                            return g > 0 and string.format("Meta diária de leitura: %d min", g) or "Meta diária de leitura: desligada"
-                        end,
-                        sub_item_table = {
-                            self:radio("daily_goal_min", 0, "Desligada"),
-                            self:radio("daily_goal_min", 15, "15 min"),
-                            self:radio("daily_goal_min", 30, "30 min"),
-                            self:radio("daily_goal_min", 45, "45 min"),
-                            self:radio("daily_goal_min", 60, "1 hora"),
-                        },
-                    },
-                    withText(self:toggle("show_pace"), "Previsão de término do livro", {
-                        help_text = "No livro atual: em quantos dias você termina, pela média de leitura das últimas duas semanas.",
-                    }),
-                    withText(self:toggle("show_calendar_tags"), "Etiqueta do calendário nos eventos", {
-                        help_text = "Com mais de um calendário, mostra de qual veio cada evento. O nome vem do comentário acima da URL no calendarios.txt (ex.: # Trabalho) ou do próprio calendário.",
-                        separator = true,
-                    }),
-                    self:radio("section_order", "agenda", "Ordem: agenda em cima"),
-                    withText(self:radio("section_order", "books", "Ordem: livros em cima"), "Ordem: livros em cima", { separator = true }),
-                    withText(self:toggle("tap_actions"), "Toques na tela de descanso", {
-                        help_text = "Vale para a tela de descanso e para a proteção de tela: tocar num livro abre o livro; na agenda ou no clima abre a janela correspondente; em outro lugar fecha.",
-                    }),
-                },
-            },
-            {
-                text = "Aparência",
-                sub_item_table = {
-                    self:radio("theme", "auto", "Tema: seguir o modo noturno"),
-                    self:radio("theme", "light", "Tema: sempre claro"),
-                    self:radio("theme", "dark", "Tema: sempre escuro"),
-                    withText(self:radio("theme", "sun", "Tema: escuro do pôr ao nascer do sol"), "Tema: escuro do pôr ao nascer do sol", {
-                        help_text = "Usa os horários do sol da previsão do tempo (precisa da cidade em Clima). Sem previsão, escurece das 18h às 6h.",
-                    }),
-                    withText(self:radio("theme", "night_hours", "Tema: escuro em horário fixo"), "Tema: escuro em horário fixo", {
-                        help_text = "Escuro entre o início e o fim escolhidos abaixo.",
-                    }),
-                    {
-                        text_func = function()
-                            return string.format("Horário escuro: %02d h às %02d h",
-                                tonumber(self:getSetting("night_from")) or 21, tonumber(self:getSetting("night_to")) or 7)
-                        end,
-                        enabled_func = function() return self:getSetting("theme") == "night_hours" end,
-                        separator = true,
-                        sub_item_table = {
-                            self:radio("night_from", 19, "Começa às 19 h"),
-                            self:radio("night_from", 20, "Começa às 20 h"),
-                            self:radio("night_from", 21, "Começa às 21 h"),
-                            withText(self:radio("night_from", 22, "Começa às 22 h"), "Começa às 22 h", { separator = true }),
-                            self:radio("night_to", 6, "Termina às 6 h"),
-                            self:radio("night_to", 7, "Termina às 7 h"),
-                            self:radio("night_to", 8, "Termina às 8 h"),
-                        },
-                    },
-                    self:radio("clock_size", "small", "Relógio pequeno"),
-                    self:radio("clock_size", "medium", "Relógio médio"),
-                    withText(self:radio("clock_size", "large", "Relógio grande"), "Relógio grande", { separator = true }),
-                    withText(self:toggle("clock_bold"), "Relógio em negrito"),
-                    withText(self:toggle("show_battery"), "Mostrar bateria"),
-                },
-            },
-            {
-                text = "Tela de descanso (acordado)",
-                sub_item_table = {
-                    self:radio("keep_awake", "never", "Deixar suspender normalmente"),
-                    self:radio("keep_awake", "charging", "Manter acordado só carregando"),
-                    withText(self:radio("keep_awake", "always", "Manter sempre acordado"), "Manter sempre acordado", { separator = true }),
-                    {
-                        text_func = function()
-                            local n = self:getSetting("full_refresh_every")
-                            return n > 0 and string.format("Refresh completo a cada %d min", n)
-                                or "Refresh completo: desligado"
-                        end,
+                        text = "Registro do Repouso",
                         keep_menu_open = true,
-                        callback = function(tm)
-                            self:spin(tm, "full_refresh_every", "Refresh completo (minutos)", 0, 120, 1,
-                                "Limpa o efeito fantasma do e-ink. 0 = nunca.")
+                        help_text = "Últimos eventos do plugin (início, bloqueios, atualizações e erros). Fica em koreader/repouso/.cache/repouso.log: mande esse arquivo junto com o crash.log se algo der errado.",
+                        callback = function() self:showLog() end,
+                    },
+                    {
+                        text = "Salvar relatório para enviar",
+                        keep_menu_open = true,
+                        help_text = "Grava versão, aparelho, memória, configurações, diagnóstico e registro em koreader/repouso/repouso-relatorio.txt. Endereços de calendário e do WebDAV aparecem só com o nome do servidor; senhas e a cidade não entram.",
+                        callback = function() self:saveReport() end,
+                    },
+                    {
+                        text_func = function()
+                            local s = self:getSetting("safe_screensaver")
+                            return s and ("Modo seguro da proteção de tela (parou em: " .. tostring(s) .. ")")
+                                or "Modo seguro da proteção de tela"
+                        end,
+                        checked_func = function() return self:getSetting("safe_screensaver") and true or false end,
+                        help_text = "Mostra a proteção de tela sem ícones e sem capas. Liga sozinho se o aparelho reiniciar durante o bloqueio.",
+                        callback = function()
+                            self:setSetting("safe_screensaver", (not self:getSetting("safe_screensaver")) and "manual" or nil)
                         end,
                     },
                 },

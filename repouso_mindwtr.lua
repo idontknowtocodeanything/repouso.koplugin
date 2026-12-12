@@ -151,6 +151,59 @@ function Mindwtr.reduce(data)
 end
 
 function Mindwtr.cachePath(dir) return dir .. "/.cache/mindwtr.txt" end
+function Mindwtr.projectsPath(dir) return dir .. "/.cache/mindwtr-projetos.txt" end
+
+local DONE = { done = true, completed = true }
+
+--- Progresso de cada projeto ativo: { title, done, total, open } em ordem de nome.
+--- Conta as tarefas concluídas (não as apagadas, canceladas nem arquivadas sem conclusão).
+function Mindwtr.projectStats(data)
+    if type(data) ~= "table" or type(data.projects) ~= "table" then return {} end
+    local by_id, list = {}, {}
+    for _, p in ipairs(data.projects) do
+        if type(p) == "table" and p.id and type(p.title) == "string" and not p.deletedAt
+            and not p.completedAt and p.status ~= "archived" and p.status ~= "completed" then
+            local e = { title = clean(p.title), done = 0, total = 0, open = 0 }
+            if e.title ~= "" then by_id[p.id] = e; list[#list + 1] = e end
+        end
+    end
+    for _, t in ipairs(type(data.tasks) == "table" and data.tasks or {}) do
+        local e = type(t) == "table" and t.projectId and by_id[t.projectId]
+        if e and not t.deletedAt and not t.purgedAt and not t.cancelledAt then
+            if t.completedAt or DONE[t.status] then
+                e.done, e.total = e.done + 1, e.total + 1
+            elseif ACTIVE[t.status] and not t.archivedAt then
+                e.open, e.total = e.open + 1, e.total + 1
+            end
+        end
+    end
+    table.sort(list, function(a, b) return a.title:lower() < b.title:lower() end)
+    return list
+end
+
+function Mindwtr.serializeProjects(list)
+    local lines = { "mindwtrp1" }
+    for _, e in ipairs(list or {}) do
+        lines[#lines + 1] = string.format("%d\t%d\t%d\t%s", e.done, e.total, e.open, clean(e.title))
+    end
+    return table.concat(lines, "\n") .. "\n"
+end
+
+function Mindwtr.parseProjects(text)
+    if type(text) ~= "string" or not text:match("^mindwtrp1\n") then return {} end
+    local out = {}
+    for d, t, o, title in text:gmatch("\n(%d+)\t(%d+)\t(%d+)\t([^\n]+)") do
+        out[#out + 1] = { done = tonumber(d), total = tonumber(t), open = tonumber(o), title = title }
+    end
+    return out
+end
+
+function Mindwtr.loadProjects(dir)
+    local f = io.open(Mindwtr.projectsPath(dir), "rb")
+    if not f then return {} end
+    local text = f:read("*a"); f:close()
+    return Mindwtr.parseProjects(text)
+end
 
 --- Serializa a lista reduzida (uma tarefa por linha, campos separados por TAB).
 function Mindwtr.serialize(tasks, fetched_at)
@@ -245,6 +298,34 @@ function Mindwtr.loadDetails(dir, index, fetched)
     return Mindwtr.parseDetails(text, index, fetched)
 end
 
+-- a linha da lista é montada a cada minuto: lê o arquivo de detalhes só
+-- quando muda o download ou a tarefa
+local list_memo = {}
+
+--- Lista (checklist) da tarefa em foco — ou da primeira para hoje — para a
+--- tela: "Lista 2 de 5: Leite · Pão · Café" (só itens pendentes), ou nil.
+function Mindwtr.checklistLine(dir, sel, fetched)
+    if not sel then return nil end
+    local it = (sel.focus and sel.focus[1]) or (sel.today and sel.today[1])
+    if not it or not it.order then return nil end
+    local key = tostring(fetched) .. ":" .. it.order .. ":" .. tostring(dir)
+    if list_memo.key == key then return list_memo.line end
+    local line
+    local d = Mindwtr.loadDetails(dir, it.order, fetched)
+    local cl = d and d.checklist
+    if cl and #cl > 0 then
+        local pending, done = {}, 0
+        for _, c in ipairs(cl) do
+            if c.done then done = done + 1 elseif #pending < 8 then pending[#pending + 1] = c.title end
+        end
+        if #pending > 0 then
+            line = string.format("Lista %d de %d: %s", done, #cl, table.concat(pending, " · "))
+        end
+    end
+    list_memo.key, list_memo.line = key, line
+    return line
+end
+
 local memo = { path = nil, mtime = nil, tasks = nil, fetched = nil }
 function Mindwtr.invalidate() memo.path = nil end
 
@@ -296,6 +377,7 @@ function Mindwtr.fetch(dir, raw_url, user, pass, http)
     local stamp = os.time()
     -- detalhes primeiro: a lista só muda depois que os detalhes do mesmo download estão gravados
     Safe.writeFile(Mindwtr.detailsPath(dir), Mindwtr.serializeDetails(tasks, stamp))
+    pcall(function() Safe.writeFile(Mindwtr.projectsPath(dir), Mindwtr.serializeProjects(Mindwtr.projectStats(data))) end)
     if not Safe.writeFile(Mindwtr.cachePath(dir), Mindwtr.serialize(tasks, stamp)) then
         return nil, "não foi possível gravar o cache das tarefas"
     end
@@ -331,6 +413,29 @@ function Mindwtr.select(tasks, now)
     table.sort(res.today, function(a, b) if a.due ~= b.due then return a.due < b.due end return a.order < b.order end)
     res.count_today = #res.focus + #res.today
     return res
+end
+
+--- Tarefas ativas de um projeto, no formato de Mindwtr.select (foco e
+--- prazos primeiro, depois a ordem do Mindwtr).
+function Mindwtr.projectTasks(tasks, project, now)
+    now = now or os.time()
+    local sod = startOfDay(now)
+    local out = {}
+    for i, t in ipairs(tasks or {}) do
+        if t.project == project then
+            local due, due_time = Mindwtr.parseDate(t.due)
+            out[#out + 1] = { title = t.title, project = "", status = t.status, due = due,
+                due_has_time = due_time, overdue = due and due < sod or false, order = i,
+                focused = t.focused, start = t.start }
+        end
+    end
+    table.sort(out, function(a, b)
+        if (a.focused and true or false) ~= (b.focused and true or false) then return a.focused and true or false end
+        if (a.due ~= nil) ~= (b.due ~= nil) then return a.due ~= nil end
+        if a.due and b.due and a.due ~= b.due then return a.due < b.due end
+        return a.order < b.order
+    end)
+    return out
 end
 
 --- Tarefas com prazo entre `from` e `to`, no formato de evento da agenda

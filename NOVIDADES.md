@@ -1,0 +1,27 @@
+# Novidades do Repouso
+
+## 3.0.0
+- Lista da tarefa em foco na tela: "Lista 2 de 5: Leite · Pão", só com o que falta.
+- Projetos do Mindwtr: botão Projetos na janela de tarefas, com "4 de 9 feitas" e o que falta em cada um.
+- Leitura da semana: minutos por dia, total e meta cumprida; toque nas estatísticas no alto da tela.
+- Feriados nacionais na agenda, calculados no Kindle (sem repetir os que o calendário já traz).
+- Modo foco de leitura: no horário escolhido, só relógio, clima e livros ("Hora de ler").
+- Guarda-chuva no lembrete: avisa se vai chover durante um evento com local.
+- Ícones noturnos: lua no lugar do sol depois do pôr do sol.
+- Menos bateria: a cada minuto, o e-ink atualiza só a faixa do relógio quando nada mais mudou.
+- Configuração guiada: cidade, calendários, Mindwtr e fonte do clima, passo a passo.
+- Menu reorganizado em grupos: Agenda e tarefas, Clima, Livros e leitura, Tela e aparência, Atualização e ajuda.
+- Erros com a solução: "HTTP 403 → a URL secreta pode ter mudado…".
+- As novidades aparecem antes de atualizar o plugin.
+
+## 2.10.0
+- Pirate Weather como fonte opcional do clima, com volta automática ao Open-Meteo.
+- Tarefas do Mindwtr têm prioridade sobre as cópias sincronizadas no Google Agenda.
+- Bateria na tomada aparece como "Carregando 19%".
+
+## 2.9.1
+- Margem de baixo igual à de cima; mais respiro entre os rótulos e as capas.
+- Capas crescem quando sobra espaço.
+
+## 2.9.0
+- Tarefas com prazo na agenda, chuva por hora, relatório para enviar, aviso de dados antigos.

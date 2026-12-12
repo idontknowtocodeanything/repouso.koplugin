@@ -113,7 +113,7 @@ function Panels.weatherContent(plugin, w, c, data, now)
     -- bloco do momento: ícone grande | temperatura + condição + detalhes
     local big = math.floor(w * 0.2)
     local gap = Size.span.horizontal_default * 2
-    local icon = DashboardView.icon(Weather.icon(cur.code), big)
+    local icon = DashboardView.icon(Weather.icon(cur.code, Weather.isNight(data, now)), big)
     local right_w = w - (icon and (big + gap * 2) or 0)
     local temp = text(deg(cur.temp), bold(0.075), c.text)
     local col = VerticalGroup:new{ align = "left",
@@ -344,6 +344,7 @@ function Panels.taskItems(w, c, sel, now, hint, on_tap)
     section("FOCO", sel.focus, "★")
     section("PARA HOJE", sel.today, "•")
     section("PRÓXIMAS AÇÕES", sel.next, "›")
+    if sel.list then section(sel.list_label or "TAREFAS", sel.list, "›") end
     if #items == 0 then
         table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = regular(0.028), width = w, fgcolor = c.muted,
             text = "Nada em foco, para hoje ou nas próximas ações." })
@@ -460,7 +461,7 @@ function Panels.showTasks(plugin)
     local sel = tasks and Mindwtr.select(tasks, now) or nil
     local hint
     if not plugin:mindwtrConfigured() then
-        hint = "Defina o endereço WebDAV do Mindwtr em Repouso › Tarefas (Mindwtr)."
+        hint = "Escolha o servidor do Mindwtr em Repouso › Agenda e tarefas › Tarefas (Mindwtr)."
     elseif plugin.diag and plugin.diag.mindwtr_error then
         hint = "Erro na última atualização: " .. plugin.diag.mindwtr_error
     end
@@ -477,12 +478,166 @@ function Panels.showTasks(plugin)
             Panels.showTaskDetails(plugin, it, fetched)
         end), Popup.fixedBodyHeight(), w, true),
         buttons = {
+            { text = "Projetos", close = true, callback = function() Panels.showProjects(plugin) end },
             { text = "Agenda", close = true, callback = function() Panels.showAgenda(plugin) end },
             { text = "Atualizar", close = true, callback = function()
                 plugin:downloadInteractive(true, false, function() Panels.showTasks(plugin) end)
             end },
             { text = "Fechar", close = true, callback = function() end },
         },
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+-- Barra de progresso: parte cheia (texto) e o resto (filete)
+local function bar(w, frac, c)
+    frac = math.max(0, math.min(1, frac or 0))
+    local full = math.floor(w * frac + 0.5)
+    local h = math.max(Size.line.thick or 2, Screen:scaleBySize(6))
+    local g = HorizontalGroup:new{ align = "center" }
+    if full > 0 then table.insert(g, LineWidget:new{ dimen = Geom:new{ w = full, h = h }, background = c.text }) end
+    if w - full > 0 then
+        table.insert(g, CenterContainer:new{ dimen = Geom:new{ w = w - full, h = h },
+            LineWidget:new{ dimen = Geom:new{ w = w - full, h = Size.line.thin }, background = c.line } })
+    end
+    return g
+end
+Panels.bar = bar
+
+--- Itens da janela de projetos: nome, "4 de 9 feitas" e barra; toque abre as tarefas.
+function Panels.projectItems(w, c, list, on_tap)
+    local items = {}
+    if not list or #list == 0 then
+        table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = regular(0.028), width = w, fgcolor = c.muted,
+            text = "Nenhum projeto ativo. Os projetos aparecem depois de atualizar as tarefas com Wi-Fi." })
+        return items
+    end
+    local tf, mf = bold(0.028), regular(0.024)
+    for _, e in ipairs(list) do
+        local count = e.total > 0 and string.format("%d de %d feitas", e.done, e.total) or "sem tarefas"
+        local right = text(count, mf, c.muted)
+        local title = text(e.title, tf, c.text, w - right:getSize().w - Size.span.horizontal_default * 2)
+        local head = HorizontalGroup:new{ align = "center", title,
+            HorizontalSpan:new{ width = math.max(0, w - title:getSize().w - right:getSize().w) }, right }
+        local g = VerticalGroup:new{ align = "left", head,
+            VerticalSpan:new{ width = Size.span.vertical_default },
+            bar(w, e.total > 0 and e.done / e.total or 0, c),
+            VerticalSpan:new{ width = Size.span.vertical_large * 2 } }
+        local box = FrameContainer:new{ bordersize = 0, margin = 0, padding = 0, background = c.bg, g }
+        if on_tap then box.tap_callback = function() on_tap(e) end end
+        table.insert(items, box)
+    end
+    return items
+end
+
+function Panels.showProjects(plugin)
+    local Mindwtr = require("repouso_mindwtr")
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local list = Mindwtr.loadProjects(plugin:icsDir())
+    local popup
+    popup = Popup:new{
+        title = "Projetos",
+        subtitle = "Mindwtr · " .. (#list == 1 and "1 ativo" or (#list .. " ativos")),
+        colors = c,
+        fixed = true,
+        pages = Popup.paginate(Panels.projectItems(w, c, list, function(e)
+            UIManager:close(popup)
+            Panels.showProject(plugin, e)
+        end), Popup.fixedBodyHeight(), w, true),
+        buttons = {
+            { text = "‹ Tarefas", close = true, callback = function() Panels.showTasks(plugin) end },
+            { text = "Fechar", close = true, callback = function() end },
+        },
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+function Panels.showProject(plugin, e)
+    local Mindwtr = require("repouso_mindwtr")
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local now = os.time()
+    local tasks, fetched = Mindwtr.load(plugin:icsDir())
+    local sel = { focus = {}, today = {}, next = {}, list = Mindwtr.projectTasks(tasks, e.title, now), list_label = "A FAZER" }
+    local popup
+    popup = Popup:new{
+        title = e.title,
+        subtitle = e.total > 0 and string.format("%d de %d feitas", e.done, e.total) or "Mindwtr",
+        colors = c,
+        fixed = true,
+        pages = Popup.paginate(Panels.taskItems(w, c, sel, now, nil, function(it)
+            UIManager:close(popup)
+            Panels.showTaskDetails(plugin, it, fetched)
+        end), Popup.fixedBodyHeight(), w, true),
+        buttons = {
+            { text = "‹ Projetos", close = true, callback = function() Panels.showProjects(plugin) end },
+            { text = "Fechar", close = true, callback = function() end },
+        },
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+---------------------------------------------------------------------------
+-- Leitura da semana (estatísticas do KOReader)
+---------------------------------------------------------------------------
+function Panels.readingWeekItems(w, c, week, goal_min)
+    local Stats = require("repouso_extras").Stats
+    local items = {}
+    if not week then
+        table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = regular(0.028), width = w, fgcolor = c.muted,
+            text = "Sem estatísticas: ative o plugin Estatísticas do KOReader e leia um pouco." })
+        return items
+    end
+    local total = week.total or 0
+    local summary = total > 0 and (Stats.formatDuration(total) .. " na semana · média "
+        .. Stats.formatDuration(math.floor(total / 7)) .. " por dia") or "Nenhuma leitura nos últimos 7 dias."
+    table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = bold(0.028), width = w, fgcolor = c.text, text = summary })
+    goal_min = tonumber(goal_min) or 0
+    if goal_min > 0 then
+        local hit = 0
+        for _, d in ipairs(week.days) do if d.secs >= goal_min * 60 then hit = hit + 1 end end
+        table.insert(items, text(string.format("meta de %d min cumprida em %d de 7 dias", goal_min, hit), regular(0.024), c.muted, w))
+    end
+    table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
+    local lf, vf = regular(0.026), regular(0.024)
+    local label_w = math.max(text("sáb 30", lf, c.text):getSize().w, text("hoje", bold(0.026), c.text):getSize().w)
+        + Size.span.horizontal_default * 3
+    local val_w = text("10 h 59 min", vf, c.text):getSize().w + Size.span.horizontal_default
+    local bar_w = w - label_w - val_w
+    local best = math.max(week.best or 0, goal_min * 60, 1)
+    local today = os.date("%Y%m%d")
+    for _, d in ipairs(week.days) do
+        local t = os.date("*t", d.day)
+        local is_today = os.date("%Y%m%d", d.day) == today
+        local label = is_today and "hoje" or (WD_SHORT[t.wday] .. " " .. t.day)
+        local h = math.floor(lf.size * 1.9)
+        table.insert(items, HorizontalGroup:new{ align = "center",
+            LeftContainer:new{ dimen = Geom:new{ w = label_w, h = h }, text(label, is_today and bold(0.026) or lf, c.text) },
+            LeftContainer:new{ dimen = Geom:new{ w = bar_w, h = h }, bar(bar_w, d.secs / best, c) },
+            RightContainer:new{ dimen = Geom:new{ w = val_w, h = h },
+                text(d.secs > 0 and Stats.formatDuration(d.secs) or "—", vf, d.secs > 0 and c.text or c.muted) },
+        })
+    end
+    return items
+end
+
+function Panels.showReadingWeek(plugin)
+    local Stats = require("repouso_extras").Stats
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local ok, week = pcall(Stats.week)
+    local popup = Popup:new{
+        title = "Leitura da semana",
+        subtitle = "últimos 7 dias",
+        colors = c,
+        fixed = true,
+        pages = Popup.paginate(Panels.readingWeekItems(w, c, ok and week or nil,
+            plugin:getSetting("show_stats") and plugin:getSetting("daily_goal_min") or 0), Popup.fixedBodyHeight(), w, true),
+        buttons = { { text = "Fechar", close = true, callback = function() end } },
     }
     UIManager:show(popup)
     return popup

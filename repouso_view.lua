@@ -148,6 +148,43 @@ function HitBox:paintAt(x, y) -- usado pelo renderizador de prévias
     if self[1].paintAt then self[1]:paintAt(x, y) end
 end
 
+-- Marca do relógio: guarda onde ele foi desenhado, para a tela de descanso
+-- atualizar só essa faixa do e-ink quando nada mais mudou
+local ClockMark = WidgetContainer:extend{ rect = nil }
+function ClockMark:getSize() return self[1]:getSize() end
+function ClockMark:paintTo(bb, x, y)
+    local s = self[1]:getSize()
+    self.rect = { x = x, y = y, w = s.w, h = s.h }
+    self[1]:paintTo(bb, x, y)
+end
+function ClockMark:paintAt(x, y)
+    local s = self[1]:getSize()
+    self.rect = { x = x, y = y, w = s.w, h = s.h }
+    if self[1].paintAt then self[1]:paintAt(x, y) end
+end
+local current_clock
+
+--- Assinatura do que está na tela, menos o relógio: textos (agenda, livros,
+--- clima, barra) e o tamanho do relógio. Igual de um minuto para o outro =
+--- só os dígitos mudaram.
+function DashboardView.signature(widget, ctx)
+    local parts, seen = {}, {}
+    local function walk(w, depth)
+        if type(w) ~= "table" or seen[w] or depth > 40 then return end
+        seen[w] = true
+        if w._repouso_clock then
+            parts[#parts + 1] = "@" .. tostring(w.face and w.face.size)
+            return
+        end
+        if type(w.text) == "string" then parts[#parts + 1] = w.text end
+        if type(w.file) == "string" then parts[#parts + 1] = w.file end -- ícones (dia/noite)
+        for _, c in ipairs(w) do walk(c, depth + 1) end
+    end
+    walk(widget, 0)
+    parts[#parts + 1] = tostring(ctx and ctx.dark)
+    return table.concat(parts, "\1")
+end
+
 local current_hits -- lista preenchida durante build()
 local function hitbox(widget, action)
     if not current_hits then return widget end
@@ -283,14 +320,22 @@ local function buildTopBar(ctx, width)
         if fits then break end
     end
     -- dados velhos (sem Wi-Fi há horas) aparecem no lugar do texto padrão
-    local right_text = ctx.stale_text or (ctx.mode == "screensaver" and "Em repouso" or "Toque para sair")
+    local right_text = ctx.stale_text or (ctx.focus_mode and "Hora de ler")
+        or (ctx.mode == "screensaver" and "Em repouso" or "Toque para sair")
     local h = small.size * 2
     return OverlapGroup:new{
         dimen = Geom:new{ w = width, h = h },
         LeftContainer:new{
             dimen = Geom:new{ w = width, h = h },
-            TextWidget:new{ text = left_text, face = small, fgcolor = battery_low and COLOR_TEXT or COLOR_SUBTLE,
-                            bold = battery_low, max_width = left_max },
+            (function()
+                local tw = TextWidget:new{ text = left_text, face = small, fgcolor = battery_low and COLOR_TEXT or COLOR_SUBTLE,
+                    bold = battery_low, max_width = left_max }
+                -- com estatísticas, o toque abre a leitura da semana
+                if #stat_parts > 0 then
+                    return hitbox(CenterContainer:new{ dimen = Geom:new{ w = tw:getSize().w, h = h }, tw }, { reading = true })
+                end
+                return tw
+            end)(),
         },
         RightContainer:new{
             dimen = Geom:new{ w = width, h = h },
@@ -321,6 +366,7 @@ local function buildClock(ctx, width, scales, align, date_ratio)
         clock:free()
         size = math.floor(size * 0.9)
     end
+    clock._repouso_clock = true
     local date = TextWidget:new{
         text = DashboardView.formatLongDate(now),
         face = face(FACE_REGULAR, fsize(date_ratio or 0.036, 10)),
@@ -330,7 +376,14 @@ local function buildClock(ctx, width, scales, align, date_ratio)
     local Container = align == "left" and LeftContainer or CenterContainer
     local group = VerticalGroup:new{
         align = align,
-        Container:new{ dimen = Geom:new{ w = width, h = clock:getSize().h }, clock },
+        (function()
+            local box = Container:new{ dimen = Geom:new{ w = width, h = clock:getSize().h }, clock }
+            if current_hits then
+                current_clock = ClockMark:new{ box }
+                return current_clock
+            end
+            return box
+        end)(),
         Container:new{ dimen = Geom:new{ w = width, h = date:getSize().h }, date },
     }
     local has_tasks = ctx.tasks_line and ctx.tasks_line ~= ""
@@ -355,6 +408,13 @@ local function buildClock(ctx, width, scales, align, date_ratio)
         local h = label:getSize().h + 2 * Size.padding.small
         table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = h },
             hitbox(Container:new{ dimen = Geom:new{ w = math.min(width, label:getSize().w + Size.padding.default), h = h }, label }, { tasks = true }) })
+        -- lista (checklist) da tarefa em foco: só os itens pendentes, numa linha
+        if ctx.checklist_line and ctx.checklist_line ~= "" then
+            local lf = face(FACE_REGULAR, fsize(0.022, 8))
+            local list = TextWidget:new{ text = ctx.checklist_line, face = lf, fgcolor = COLOR_MUTED, max_width = width }
+            table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = list:getSize().h },
+                hitbox(list, { tasks = true }) })
+        end
     end
     return group
 end
@@ -844,7 +904,7 @@ local function buildWeatherPanel(ctx, width)
     local temp = TextWidget:new{ text = deg(cur.temp), face = face(FACE_BOLD, fsize(0.08, 20)), fgcolor = COLOR_TEXT }
     local gap = Size.span.horizontal_default * 2
     local icon_size = math.floor(temp:getSize().h * 0.72)
-    local icon = DashboardView.icon(Weather.icon(cur.code), icon_size)
+    local icon = DashboardView.icon(Weather.icon(cur.code, Weather.isNight(ctx.weather, ctx.now)), icon_size)
     local left = HorizontalGroup:new{ align = "center" }
     if icon then
         table.insert(left, icon)
@@ -1019,11 +1079,17 @@ function DashboardView.build(ctx)
     applyPalette(ctx.dark)
     DashboardView.icons_enabled = ctx.show_icons ~= false
     current_hits = {}
+    current_clock = nil
     local hits = current_hits
     local ok_build, result = pcall(DashboardView._build, ctx)
     current_hits = nil
+    local clock_mark = current_clock
+    current_clock = nil
     if not ok_build then error(result, 0) end
     result.repouso_hits = hits
+    result.repouso_clock = clock_mark
+    local oks, sig = pcall(DashboardView.signature, result, ctx)
+    result.repouso_sig = oks and sig or nil
     return result
 end
 

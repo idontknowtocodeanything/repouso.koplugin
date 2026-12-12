@@ -70,7 +70,48 @@ function Updater.wanted(path)
     if path:match("^[%w_%-]+%.lua$") then return true end
     if path:match("^icons/[%w_%-]+%.svg$") then return true end
     if path:match("^exemplo/[%w_%-%.]+$") then return true end
-    return path == "README.md"
+    return path == "README.md" or path == "NOVIDADES.md"
+end
+
+--- Novidades das versões depois de `installed`, a partir de um NOVIDADES.md
+--- ("## 3.0.0" seguido de itens "- ..."). Texto curto (até `max_items`) ou nil.
+function Updater.changesSince(text, installed, max_items)
+    if type(text) ~= "string" then return nil end
+    max_items = max_items or 12
+    local out, n, current, more = {}, 0, nil, 0
+    for line in text:gmatch("[^\n]+") do
+        local v = line:match("^##%s*v?([%d%.]+)")
+        if v then
+            current = Updater.compare(v, installed) > 0 and v or nil
+            if current then out[#out + 1] = "Versão " .. v .. ":" end
+        elseif current then
+            local item = line:match("^%s*[-*]%s+(.+)")
+            if item then
+                if n < max_items then
+                    if #item > 110 then item = item:sub(1, 107):gsub("[\128-\191]*$", ""):gsub("[\192-\255]$", "") .. "…" end
+                    out[#out + 1] = "• " .. item
+                    n = n + 1
+                else
+                    more = more + 1
+                end
+            end
+        end
+    end
+    if n == 0 then return nil end
+    if more > 0 then out[#out + 1] = string.format("… e mais %d", more) end
+    return table.concat(out, "\n")
+end
+
+--- Baixa o NOVIDADES.md do GitHub e devolve as novidades depois de `installed`.
+function Updater.changes(installed, http)
+    http = http or require("repouso_http")
+    local text = http.get(Updater.rawUrl("NOVIDADES.md") .. "?t=" .. os.time())
+    return Updater.changesSince(text, installed)
+end
+
+--- Novidades da versão instalada (NOVIDADES.md local), para o menu.
+function Updater.localChanges()
+    return readFile(PLUGIN_DIR .. "/NOVIDADES.md")
 end
 
 --- Versão disponível no GitHub. Retorna (versão, erro).

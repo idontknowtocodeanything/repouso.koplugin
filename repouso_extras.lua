@@ -118,6 +118,40 @@ function Stats.get(opts)
     return res
 end
 
+--- Minutos lidos em cada um dos últimos 7 dias (o último é hoje):
+--- { days = { { day = epoch, secs = n }, ... }, total, best } ou nil.
+function Stats.week(opts)
+    opts = opts or {}
+    local now = opts.now or os.time()
+    local conn = openDb(opts.db_path)
+    if not conn then return nil end
+    local res
+    local ok, err = pcall(function()
+        local first = startOfDay(now) - 6 * DAY
+        local rows = conn:exec(string.format(
+            "SELECT date(start_time, 'unixepoch', 'localtime'), sum(duration) FROM page_stat_data"
+            .. " WHERE start_time >= %d GROUP BY 1", first))
+        local by_day = {}
+        if rows and rows[1] then
+            for i, d in ipairs(rows[1]) do by_day[tostring(d)] = n(rows[2] and rows[2][i]) end
+        end
+        res = { days = {}, total = 0, best = 0 }
+        for i = 0, 6 do
+            local t = startOfDay(first + i * DAY + 12 * 3600)
+            local secs = by_day[dayKey(t)] or 0
+            res.days[#res.days + 1] = { day = t, secs = secs }
+            res.total = res.total + secs
+            if secs > res.best then res.best = secs end
+        end
+    end)
+    pcall(conn.close, conn)
+    if not ok then
+        logger.warn("Repouso: semana de leitura:", err)
+        return nil
+    end
+    return res
+end
+
 --- Dias para terminar o livro no ritmo atual (nil se não há dados).
 function Stats.daysToFinish(left_secs, avg_daily_secs)
     if not left_secs or not avg_daily_secs or avg_daily_secs < 300 then return nil end
@@ -269,7 +303,7 @@ function Agenda.reminder(events, now, minutes)
             local m = math.max(1, math.ceil((e.start - now) / 60))
             local txt = string.format("Em %d min · %s", m, e.summary or "")
             if e.location and e.location ~= "" then txt = txt .. " · " .. e.location end
-            return txt
+            return txt, e
         end
     end
     return nil
