@@ -82,8 +82,27 @@ end
 function Weather.forecastUrl(lat, lon)
     return string.format("%s?latitude=%.4f&longitude=%.4f"
         .. "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m"
-        .. "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum"
+        .. "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset"
         .. "&timezone=auto&forecast_days=7", FORECAST_URL, lat, lon)
+end
+
+--- "2026-12-11T05:21" (hora local, timezone=auto) → epoch, ou nil.
+function Weather.parseLocalTime(s)
+    local y, m, d, hh, mm = tostring(s or ""):match("^(%d+)%-(%d+)%-(%d+)T(%d+):(%d+)")
+    if not y then return nil end
+    return os.time{ year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = tonumber(hh), min = tonumber(mm) }
+end
+
+--- Nascer e pôr do sol de hoje a partir da previsão em cache: (sunrise, sunset) ou nil.
+function Weather.sunTimes(data, now)
+    now = now or os.time()
+    local today = os.date("%Y%m%d", now)
+    for _, d in ipairs(data and data.daily or {}) do
+        if d.sunrise and d.sunset and os.date("%Y%m%d", d.sunrise) == today then
+            return d.sunrise, d.sunset
+        end
+    end
+    return nil
 end
 
 --- Converte a resposta do Open-Meteo numa tabela simples.
@@ -114,6 +133,8 @@ function Weather.parse(text, fetched_at)
                 tmin = num(d.temperature_2m_min and d.temperature_2m_min[i]),
                 pop = num(d.precipitation_probability_max and d.precipitation_probability_max[i]),
                 rain_mm = num(d.precipitation_sum and d.precipitation_sum[i]),
+                sunrise = Weather.parseLocalTime(d.sunrise and d.sunrise[i]),
+                sunset = Weather.parseLocalTime(d.sunset and d.sunset[i]),
             })
         end
     end

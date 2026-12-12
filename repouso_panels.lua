@@ -79,7 +79,7 @@ function TapRow:init()
     self.ges_events = { Tap = { GestureRange:new{ ges = "tap", range = function() return self.dimen end } } }
 end
 function TapRow:onTap()
-    if self.callback then self.callback() end
+    if self.callback then require("repouso_safe").call("toque na linha", self.callback) end
     return true
 end
 function TapRow:getSize() return self[1]:getSize() end
@@ -133,9 +133,12 @@ function Panels.weatherContent(plugin, w, c, data, now)
     if cur.feels then table.insert(l2, "sensação " .. deg(cur.feels)) end
     if cur.humidity then table.insert(l2, string.format("umidade %d%%", math.floor(cur.humidity + 0.5))) end
     if cur.wind then table.insert(l2, string.format("vento %d km/h", math.floor(cur.wind + 0.5))) end
+    local rise, set = Weather.sunTimes(data, now)
+    local l3 = rise and set and string.format("sol %s às %s", os.date("%H:%M", rise), os.date("%H:%M", set)) or nil
     for _, l in ipairs{ l1, l2 } do
         if #l > 0 then table.insert(col, text(table.concat(l, " · "), regular(0.027), c.muted, right_w)) end
     end
+    if l3 then table.insert(col, text(l3, regular(0.027), c.muted, right_w)) end
     local block = HorizontalGroup:new{ align = "center" }
     if icon then
         table.insert(block, icon)
@@ -282,6 +285,95 @@ function Panels.showAgenda(plugin)
             end },
             { text = "Fechar", close = true, callback = function() end },
         },
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+---------------------------------------------------------------------------
+-- Livro (toque longo): detalhes, abrir, não sugerir
+---------------------------------------------------------------------------
+--- Dados do livro para a janela: title, author, percent, status, quote.
+function Panels.bookInfo(file)
+    local BookAdvisor = require("repouso_bookadvisor")
+    local info = { file = file }
+    local okm, meta = pcall(BookAdvisor.getMeta, file)
+    meta = okm and meta or {}
+    info.title = meta.title or (file:match("([^/]+)$") or file)
+    info.author = meta.authors and table.concat(meta.authors, ", ") or nil
+    local okd, DocSettings = pcall(require, "docsettings")
+    if okd then
+        local has = true
+        if DocSettings.hasSidecarFile then
+            local okh, h = pcall(DocSettings.hasSidecarFile, DocSettings, file)
+            has = not okh or h
+        end
+        if has then
+            local oko, ds = pcall(DocSettings.open, DocSettings, file)
+            if oko and ds then
+                info.percent = tonumber(ds:readSetting("percent_finished"))
+                local summary = ds:readSetting("summary")
+                info.status = type(summary) == "table" and summary.status or nil
+                local okq, texts = pcall(require("repouso_extras").Highlight.fromDocSettings, ds)
+                if okq and texts and #texts > 0 then info.quote = texts[#texts] end
+            end
+        end
+    end
+    return info
+end
+
+local STATUS = { reading = "em leitura", complete = "terminado", abandoned = "deixado de lado" }
+
+function Panels.bookContent(w, c, info)
+    local g = VerticalGroup:new{ align = "left" }
+    table.insert(g, TextBoxWidget:new{ text = info.title or "", face = bold(0.034), width = w, fgcolor = c.text })
+    if info.author and info.author ~= "" then
+        table.insert(g, text(info.author, regular(0.028), c.muted, w))
+    end
+    table.insert(g, VerticalSpan:new{ width = Size.span.vertical_large })
+    local st = {}
+    if info.percent then table.insert(st, string.format("%d%% lido", math.floor(info.percent * 100 + 0.5))) end
+    if info.status and STATUS[info.status] then table.insert(st, STATUS[info.status])
+    elseif not info.percent then table.insert(st, "ainda não começado") end
+    table.insert(g, text(table.concat(st, " · "), regular(0.028), c.text, w))
+    if info.quote then
+        table.insert(g, VerticalSpan:new{ width = Size.span.vertical_large })
+        table.insert(g, sectionLabel("ÚLTIMO GRIFO", w, c))
+        local qf = regular(0.027)
+        table.insert(g, TextBoxWidget:new{ text = "“" .. info.quote .. "”", face = qf, width = w, fgcolor = c.muted,
+            height = math.floor((1 + 0.3) * qf.size + 0.5) * 6, height_overflow_show_ellipsis = true })
+    end
+    return g
+end
+
+--- Janela do livro. is_current: o livro em leitura (sem "não sugerir").
+function Panels.showBook(plugin, file, is_current, on_change)
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local info = Panels.bookInfo(file)
+    local buttons = {
+        { text = "Abrir", close = true, callback = function()
+            if plugin.standby_screen then
+                plugin.standby_screen._skip_full_refresh = true
+                UIManager:close(plugin.standby_screen)
+            end
+            plugin:openBook(file)
+        end },
+    }
+    if not is_current then
+        table.insert(buttons, { text = "Hoje não", close = true, callback = function()
+            plugin:skipBook(file, false); if on_change then on_change() end
+        end })
+        table.insert(buttons, { text = "Nunca", close = true, callback = function()
+            plugin:skipBook(file, true); if on_change then on_change() end
+        end })
+    end
+    table.insert(buttons, { text = "Fechar", close = true, callback = function() end })
+    local popup = Popup:new{
+        title = is_current and "Lendo agora" or "Próxima leitura",
+        colors = c,
+        pages = Popup.paginate({ Panels.bookContent(w, c, info) }, Popup.contentHeight(), w),
+        buttons = buttons,
     }
     UIManager:show(popup)
     return popup

@@ -9,7 +9,9 @@ Plugin para KOReader, pensado para o **Kindle Basic 3** (8ª geração, 600×800
 - **Agenda**: próximos eventos de calendários `.ics` (arquivos locais e/ou URLs, como o endereço iCal secreto do Google Agenda)
 - **Lendo agora**: o livro atual, com capa e barra de progresso
 - **Próximas leituras**: sugestões com capa, baseadas no seu histórico
-- **Estatísticas**: tempo lido hoje, dias seguidos de leitura e tempo restante do livro atual
+- **Estatísticas**: meta diária de leitura, dias seguidos e previsão de término do livro atual
+- **Hoje em uma linha**: "3 eventos hoje · próximo 14:00 Reunião" logo abaixo da data
+- **Lembrete de evento**: uma faixa avisa "Em 10 min · Reunião" na tela de descanso
 - **Trecho do dia**: um grifo seu, sorteado a cada dia entre os livros do histórico
 - **Proteção de tela**: a tela de repouso aparece quando o Kindle dorme
 - **Tela de descanso acordada**: o relógio é atualizado a cada minuto; ideal para deixar o aparelho num suporte carregando
@@ -105,6 +107,7 @@ Com o clima ligado, o relógio vai para a esquerda e o clima para a direita, sep
 **Previsão completa**: toque no painel do clima (ou **Repouso › Ver previsão do tempo**, ou **Clima › Ver previsão do tempo**). Abre uma janela com:
 - o tempo agora: ícone grande, temperatura atual, condição, mínima, máxima e chuva prevista do dia, sensação térmica, umidade e vento;
 - os próximos 7 dias, um por linha: dia, ícone, condição, chance de chuva (com o ícone de gota), **máxima** e mínima;
+- o horário do nascer e do pôr do sol ("sol 06:12 às 18:40");
 - o botão **Atualizar** baixa a previsão de novo (com Wi-Fi). Com o clima desligado, o relógio fica centralizado. Dados de [Open-Meteo](https://open-meteo.com) (CC BY 4.0). Você pode desligar o clima em **Clima › Mostrar clima**.
 
 ## Lendo agora
@@ -116,6 +119,7 @@ Fica à esquerda das sugestões, separado por um filete, e mostra capa, título,
 - O livro atual nunca aparece nas sugestões. As sugestões que não couberem ao lado dele são omitidas.
 - Com o plugin Estatísticas do KOReader ativo, mostra também o **tempo estimado para terminar** ("faltam ~2 h 10"), calculado pelo seu ritmo médio nesse livro.
 - Toque no livro (na tela de descanso ou na proteção de tela) para abri-lo. O mesmo vale para as capas das próximas leituras.
+- **Toque longo num livro** (na tela de descanso) abre os detalhes: título, autor, porcentagem lida, situação e seu último grifo nele, com os botões **Abrir**, **Hoje não** (some das sugestões até amanhã) e **Nunca** (não sugere mais). Para desfazer: **Próximas leituras › Voltar a sugerir os livros marcados "Nunca"**.
 - Para desligar: **Próximas leituras › Mostrar livro atual**.
 
 ## Estatísticas e trecho do dia
@@ -123,6 +127,9 @@ Fica à esquerda das sugestões, separado por um filete, e mostra capa, título,
 Tudo em **Repouso › Seções e widgets**.
 
 - **Estatísticas de leitura**: a barra superior mostra o tempo lido hoje e quantos dias seguidos você leu ("lido hoje 42 min · 6 dias seguidos"). Os dados vêm do banco do plugin Estatísticas do KOReader (`settings/statistics.sqlite3`). Sem o plugin, nada aparece.
+- **Meta diária de leitura** (desligada, 15, 30, 45 ou 60 min; padrão 30): troca o "lido hoje" por "18 de 30 min hoje" e, depois, "meta de 30 min cumprida".
+- **Previsão de término do livro**: junto do tempo restante, quantos dias faltam no seu ritmo das últimas 2 semanas ("~2 h 10 · 4 dias" ou "acaba hoje").
+- **Bateria fraca**: abaixo de 15% e fora da tomada, a barra superior pede " · carregue" em negrito.
 - **Trecho do dia**: um grifo seu, sorteado uma vez por dia entre os livros do histórico. Aparece no espaço que sobra. Nunca tira lugar da agenda: aparece quando a agenda está curta ou desligada.
 - **Seções**: a agenda e os livros podem ser desligados, e a ordem pode ser invertida (livros em cima).
 
@@ -159,6 +166,14 @@ As sugestões são livros **nunca abertos** da pasta de livros (por padrão, a p
 
 Título, autor, série e capa vêm do cache do **Navegador de capas** (coverbrowser), o mesmo que o SimpleUI usa. Se um livro ainda não estiver no cache, aparece um cartão com o título no lugar da capa. Abra a pasta uma vez no modo mosaico para indexar os livros. O livro aberto no momento nunca é sugerido. As sugestões são recalculadas ao fechar ou terminar um livro, ou a cada 6 h.
 
+## Agenda: hoje e lembretes
+
+Em **Repouso › Calendário**:
+
+- **Resumo de hoje sob a data**: uma linha sob a data por extenso, como "3 eventos hoje · próximo 14:00 Reunião", "agora: Aula" ou "1 evento hoje (dia todo)". Some quando não há nada no dia.
+- **Lembrete antes do evento** (desligado, 5, 15, 30 ou 60 min; padrão 15): na tela de descanso acordada, uma faixa preta no topo avisa "Em 10 min · Reunião · Sala 2". Toque nela para abrir a agenda.
+- **Proteção de tela: só a agenda de hoje**: a proteção de tela mostra só os eventos de hoje, em letra maior.
+
 ## Formato de data
 
 Datas numéricas aparecem sempre como **DD-MM-AAAA** (ex.: `03-01-2027`): na janela da agenda, na hora da última atualização do clima, no diagnóstico e no menu de atualização.
@@ -172,6 +187,8 @@ Em **Aparência**:
 | **Seguir o modo noturno** (padrão) | Claro normalmente, escuro quando o modo noturno do KOReader está ligado (o mesmo que o SimpleUI usa) |
 | **Sempre claro** | Claro mesmo com o modo noturno ligado |
 | **Sempre escuro** | Escuro mesmo com o modo noturno desligado (bom para a proteção de tela à noite) |
+| **Escuro do pôr ao nascer do sol** | Usa o nascer e o pôr do sol da previsão do tempo da sua cidade (sem previsão, escurece das 18h às 6h) |
+| **Escuro em horário fixo** | Escuro entre as horas escolhidas em **Horário escuro** (padrão 21 h às 7 h) |
 
 No escuro, os três níveis de cinza são espelhados (mesmo contraste sobre fundo preto) e as capas mantêm as cores originais, sem inverter.
 
@@ -188,6 +205,8 @@ Se a tela de repouso não aparecer em alguma situação (por exemplo, com o livr
 - o último erro.
 
 **Bloqueio seguro.** Antes de mostrar a tela de repouso, o plugin a desenha fora da tela para pegar qualquer erro; se algo falhar, mostra uma versão simples ou, em último caso, a proteção padrão do KOReader. Cada etapa do bloqueio é anotada; se o aparelho reiniciar no meio, o próximo bloqueio liga sozinho o **Modo seguro da proteção de tela** (sem ícones e sem capas) e o diagnóstico mostra em que etapa parou. Desligue o modo seguro no menu quando quiser testar de novo. Os ícones do clima também podem ser desligados em **Clima › Ícones do clima**.
+
+**Proteção contra erros.** Os toques, os botões das janelas e o relógio da tela de descanso rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico.
 
 **Pré-visualizar proteção de tela** mostra a tela exatamente como na suspensão, sem precisar bloquear o aparelho.
 
@@ -206,7 +225,7 @@ O plugin se mantém por cima de outros plugins que também interceptam a proteç
   - **em outro lugar** (o relógio, por exemplo): fecha.
 - Na **proteção de tela**, o toque desbloqueia o aparelho como sempre. Se ele cair num livro, na agenda ou no clima, a ação correspondente abre logo depois de desbloquear.
 - As janelas seguem o visual do SimpleUI: cantos arredondados, título em negrito, botões no rodapé, "×" para fechar. Toque fora da janela também fecha. Quando o conteúdo não cabe, use **‹ ›** ou deslize para o lado. A janela da agenda tem sempre o mesmo tamanho, em todas as páginas.
-- **Toque longo**: atualiza calendários, clima e sugestões.
+- **Toque longo**: num livro, abre os detalhes do livro; em outro lugar, atualiza calendários, clima e sugestões.
 - A cada 30 min tenta atualizar clima e calendários, se o Wi-Fi estiver conectado.
 
 ## Compatibilidade com o SimpleUI
@@ -253,12 +272,13 @@ PluginShare.repouso.getSuggestions()       -- lista de livros sugeridos
 | `repouso_tbr.lua` | Lista "Quero ler" (SimpleUI / coleções) |
 | `repouso_weather.lua` | Clima (Open-Meteo): previsão, cache e busca de cidade |
 | `repouso_http.lua` | Download HTTP/HTTPS e leitura de JSON |
-| `repouso_extras.lua` | Estatísticas de leitura e trecho do dia |
+| `repouso_extras.lua` | Estatísticas de leitura, meta diária, resumo de hoje, lembretes e trecho do dia |
 | `repouso_popup.lua` | Janela no estilo do SimpleUI (título, páginas, botões) |
-| `repouso_panels.lua` | Conteúdo das janelas: previsão do tempo e agenda |
+| `repouso_panels.lua` | Conteúdo das janelas: previsão do tempo, agenda e detalhes do livro |
 | `icons/` | Ícones do clima (SVG) |
 | `repouso_simpleui.lua` | Ações rápidas do SimpleUI (Repouso, Agenda, Clima) |
 | `repouso_updater.lua` | Verificação e instalação de novas versões a partir do GitHub |
+| `repouso_safe.lua` | Proteção contra erros nos toques, botões e relógio |
 | `tests/` | Testes automáticos (não são necessários no Kindle) |
 
 As configurações ficam em `koreader/settings/repouso.lua`.
@@ -273,7 +293,7 @@ luajit tests/run_all.lua            # todos
 luajit tests/run_all.lua test_ics   # só um arquivo
 ```
 
-Eles cobrem: o leitor de `.ics` (repetições e fusos), os calendários e as etiquetas, as estatísticas, as janelas (clima e agenda, inclusive o tamanho fixo da agenda), a atualização do plugin, o trecho do dia, a lista "Quero ler" e as sugestões, o layout (72 combinações de opções precisam caber em 600×800), a interceptação da proteção de tela e a migração. O GitHub Actions roda os testes em três fusos horários a cada mudança.
+Eles cobrem: o leitor de `.ics` (repetições e fusos), os calendários e as etiquetas, as estatísticas, as janelas (clima e agenda, inclusive o tamanho fixo da agenda), a atualização do plugin, a meta diária, o resumo de hoje, os lembretes, o tema pelo pôr do sol, os detalhes do livro ("Hoje não" / "Nunca"), a proteção contra erros, o trecho do dia, a lista "Quero ler" e as sugestões, o layout (72 combinações de opções precisam caber em 600×800), a interceptação da proteção de tela e a migração. O GitHub Actions roda os testes em três fusos horários a cada mudança.
 
 ## Limitações conhecidas
 

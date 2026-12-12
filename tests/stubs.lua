@@ -63,7 +63,7 @@ local Screen = { getWidth = function() return S.screen_w or 600 end, getHeight =
     scaleBySize = function(_, x) return x end }
 P["device"] = { screen = Screen, isTouchDevice = function() return true end, hasKeys = function() return false end,
     input = { group = { Back = {} } },
-    getPowerDevice = function() return { getCapacity = function() return 82 end, isCharging = function() return false end } end }
+    getPowerDevice = function() return { getCapacity = function() return S.battery or 82 end, isCharging = function() return S.charging or false end } end }
 S.warnings = {}
 P["logger"] = { warn = function(...) table.insert(S.warnings, table.concat({ ... }, " ")) end,
     dbg = function() end, info = function() end }

@@ -34,6 +34,7 @@ local TextWidget = require("ui/widget/textwidget")
 local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local VerticalSpan = require("ui/widget/verticalspan")
+local Safe = require("repouso_safe")
 local Screen = Device.screen
 
 local Popup = InputContainer:extend{
@@ -160,10 +161,10 @@ function Popup:build()
     end
     local row = {}
     for _, b in ipairs(self.buttons or {}) do
-        table.insert(row, { text = b.text, enabled = b.enabled ~= false, callback = function()
+        table.insert(row, { text = b.text, enabled = b.enabled ~= false, callback = Safe.wrap("botão " .. tostring(b.text), function()
             if b.close then self:close() end
             b.callback(self)
-        end })
+        end) })
     end
     if #row > 0 then table.insert(rows, row) end
     if #rows > 0 then
@@ -277,5 +278,7 @@ function Popup.paginate(items, max_h, width, _paging_reserved)
     end
     return pages
 end
+
+Safe.methods(Popup, { "onTapOutside", "onSwipePage" }, "janela: ")
 
 return Popup

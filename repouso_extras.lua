@@ -92,6 +92,9 @@ function Stats.get(opts)
             for _, d in ipairs(rows[1]) do days[tostring(d)] = true end
         end
         res.streak = Stats.streak(days, now)
+        -- ritmo: média diária das últimas 2 semanas (para "termina em ~N dias")
+        res.avg_daily_secs = math.floor(n(conn:rowexec(string.format(
+            "SELECT sum(duration) FROM page_stat_data WHERE start_time >= %d", today - 14 * DAY))) / 14)
         if opts.md5 and opts.page and opts.pages and opts.pages > opts.page then
             local md5 = tostring(opts.md5):gsub("[^%x]", "")
             local id = conn:rowexec(string.format("SELECT id FROM book WHERE md5 = '%s'", md5))
@@ -113,6 +116,21 @@ function Stats.get(opts)
     end
     Stats._cache, Stats._cache_key = res, key
     return res
+end
+
+--- Dias para terminar o livro no ritmo atual (nil se não há dados).
+function Stats.daysToFinish(left_secs, avg_daily_secs)
+    if not left_secs or not avg_daily_secs or avg_daily_secs < 300 then return nil end
+    return math.max(1, math.ceil(left_secs / avg_daily_secs))
+end
+
+--- Texto da meta diária: "18 de 30 min hoje" / "meta de 30 min cumprida".
+function Stats.goalText(today_secs, goal_min)
+    goal_min = tonumber(goal_min) or 0
+    if goal_min <= 0 then return nil end
+    local done = math.floor((today_secs or 0) / 60)
+    if done >= goal_min then return string.format("meta de %d min cumprida", goal_min) end
+    return string.format("%d de %d min hoje", done, goal_min)
 end
 
 --- "1 h 25 min", "40 min", "< 1 min".
@@ -201,4 +219,60 @@ end
 
 function Highlight.invalidate() Highlight._day = nil end
 
-return { Stats = Stats, Highlight = Highlight }
+---------------------------------------------------------------------------
+-- Agenda: resumo do dia, lembrete e filtro "só hoje"
+---------------------------------------------------------------------------
+local Agenda = {}
+
+--- Eventos de hoje ainda não terminados.
+function Agenda.today(events, now)
+    now = now or os.time()
+    local d = os.date("*t", now)
+    local tomorrow = os.time{ year = d.year, month = d.month, day = d.day + 1, hour = 0 }
+    local out = {}
+    for _, e in ipairs(events or {}) do
+        if e.start < tomorrow and math.max(e.finish or e.start, e.start + 1) > now then
+            out[#out + 1] = e
+        end
+    end
+    return out
+end
+
+--- "3 eventos hoje · próximo 14:00 Reunião" (nil sem eventos hoje).
+function Agenda.todayLine(events, now)
+    now = now or os.time()
+    local list = Agenda.today(events, now)
+    if #list == 0 then return nil end
+    local count = #list == 1 and "1 evento hoje" or string.format("%d eventos hoje", #list)
+    local nxt
+    for _, e in ipairs(list) do
+        if not e.all_day and e.start >= now then nxt = e break end
+    end
+    if not nxt then
+        for _, e in ipairs(list) do
+            if not e.all_day then
+                return string.format("%s · agora: %s", count, e.summary or "")
+            end
+        end
+        return count .. " (dia todo)"
+    end
+    return string.format("%s · próximo %s %s", count, os.date("%H:%M", nxt.start), nxt.summary or "")
+end
+
+--- Lembrete de um evento com hora que começa em até `minutes` minutos.
+function Agenda.reminder(events, now, minutes)
+    now = now or os.time()
+    minutes = tonumber(minutes) or 15
+    if minutes <= 0 then return nil end
+    for _, e in ipairs(events or {}) do
+        if not e.all_day and e.start >= now and e.start - now <= minutes * 60 then
+            local m = math.max(1, math.ceil((e.start - now) / 60))
+            local txt = string.format("Em %d min · %s", m, e.summary or "")
+            if e.location and e.location ~= "" then txt = txt .. " · " .. e.location end
+            return txt
+        end
+    end
+    return nil
+end
+
+return { Stats = Stats, Highlight = Highlight, Agenda = Agenda }

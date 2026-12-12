@@ -214,7 +214,22 @@ end
 ---------------------------------------------------------------------------
 local function buildTopBar(ctx, width)
     local small = face(FACE_REGULAR, fsize(0.024, 8))
+    -- lembrete: um evento começa em poucos minutos (tela acordada)
+    if ctx.reminder then
+        local h = small.size * 2
+        local bf = face(FACE_BOLD, fsize(0.024, 8))
+        local bar = FrameContainer:new{
+            bordersize = 0, margin = 0, padding = 0,
+            padding_left = Size.padding.default, padding_right = Size.padding.default,
+            background = COLOR_TEXT, radius = Size.radius.default,
+            LeftContainer:new{ dimen = Geom:new{ w = width - 2 * Size.padding.default, h = h },
+                TextWidget:new{ text = ctx.reminder, face = bf, fgcolor = COLOR_BG, bold = true,
+                    max_width = width - 2 * Size.padding.default } },
+        }
+        return hitbox(bar, { week = true })
+    end
     local left_text = ""
+    local battery_low = false
     if ctx.show_battery then
         local ok, powerd = pcall(function() return Device:getPowerDevice() end)
         if ok and powerd then
@@ -222,16 +237,27 @@ local function buildTopBar(ctx, width)
             local ok3, charging = pcall(powerd.isCharging, powerd)
             if ok2 and cap then
                 left_text = string.format("Bateria %d%%", cap)
-                if ok3 and charging then left_text = left_text .. " · carregando" end
+                if ok3 and charging then
+                    left_text = left_text .. " · carregando"
+                elseif cap < 15 then
+                    -- bateria baixa: aviso em destaque, para carregar antes de dormir
+                    left_text = left_text .. " · carregue"
+                    battery_low = true
+                end
             end
         end
     end
     -- estatísticas de leitura (plugin Estatísticas do KOReader)
     local st = ctx.stats
-    if st and ((st.today_secs or 0) > 0 or (st.streak or 0) >= 2) then
+    if st and ((st.today_secs or 0) > 0 or (st.streak or 0) >= 2 or (ctx.daily_goal_min or 0) > 0) then
         local Stats = require("repouso_extras").Stats
         local parts = {}
-        if (st.today_secs or 0) > 0 then table.insert(parts, "lido hoje " .. Stats.formatDuration(st.today_secs)) end
+        local goal = Stats.goalText(st.today_secs, ctx.daily_goal_min)
+        if goal then
+            table.insert(parts, goal)
+        elseif (st.today_secs or 0) > 0 then
+            table.insert(parts, "lido hoje " .. Stats.formatDuration(st.today_secs))
+        end
         if (st.streak or 0) >= 2 then table.insert(parts, string.format("%d dias seguidos", st.streak)) end
         local stxt = table.concat(parts, " · ")
         left_text = left_text:gsub(" · carregando", " +", 1) -- economiza espaço
@@ -243,8 +269,8 @@ local function buildTopBar(ctx, width)
         dimen = Geom:new{ w = width, h = h },
         LeftContainer:new{
             dimen = Geom:new{ w = width, h = h },
-            TextWidget:new{ text = left_text, face = small, fgcolor = COLOR_SUBTLE,
-                            max_width = math.floor(width * 0.74) },
+            TextWidget:new{ text = left_text, face = small, fgcolor = battery_low and COLOR_TEXT or COLOR_SUBTLE,
+                            bold = battery_low, max_width = math.floor(width * 0.74) },
         },
         RightContainer:new{
             dimen = Geom:new{ w = width, h = h },
@@ -287,6 +313,18 @@ local function buildClock(ctx, width, scales, align, date_ratio)
         Container:new{ dimen = Geom:new{ w = width, h = clock:getSize().h }, clock },
         Container:new{ dimen = Geom:new{ w = width, h = date:getSize().h }, date },
     }
+    -- "Hoje em uma linha": quantos eventos e qual o próximo (toque abre a agenda)
+    if ctx.today_line and ctx.today_line ~= "" then
+        local tf = face(FACE_REGULAR, fsize(0.026, 9))
+        local line = TextBoxWidget:new{
+            text = ctx.today_line, face = tf, width = width, fgcolor = COLOR_TEXT,
+            alignment = align == "left" and "left" or "center",
+            height = math.floor((1 + 0.3) * tf.size + 0.5) * 2,
+            height_overflow_show_ellipsis = true,
+        }
+        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
+        table.insert(group, hitbox(line, { week = true }))
+    end
     return group
 end
 
@@ -340,9 +378,10 @@ local function buildAgenda(ctx, width, max_height)
     local label = sectionLabel("AGENDA", width)
     table.insert(group, label)
     local used = label:getSize().h
-    local row_face = face(FACE_REGULAR, fsize(0.03, 10))
-    local day_face = face(FACE_BOLD, fsize(0.028, 9))
-    local msg_face = face(FACE_REGULAR, fsize(0.028, 9))
+    local k = ctx.agenda_scale or 1 -- letras maiores na agenda só de hoje
+    local row_face = face(FACE_REGULAR, fsize(0.03 * k, 10))
+    local day_face = face(FACE_BOLD, fsize(0.028 * k, 9))
+    local msg_face = face(FACE_REGULAR, fsize(0.028 * k, 9))
 
     local events = ctx.events or {}
     if #events == 0 then
@@ -548,7 +587,7 @@ local function buildBooks(ctx, width, max_height)
             table.insert(group, sectionLabel("LENDO AGORA", width))
             local row = bookListRow({ title = current.title, author_text = current.author_text,
                 reason = current.percent and string.format("%d%%", math.floor(current.percent * 100 + 0.5)) or nil }, width)
-            table.insert(group, hitbox(row, { open = current.file }))
+            table.insert(group, hitbox(row, { open = current.file, current = true }))
         end
         table.insert(group, sectionLabel("PRÓXIMAS LEITURAS", width))
         if #books == 0 then table.insert(group, emptyBooksText(width)) end
@@ -603,7 +642,7 @@ local function buildBooks(ctx, width, max_height)
     local left_col = VerticalGroup:new{
         align = "left",
         sectionLabel("LENDO AGORA", card_w),
-        hitbox(bookCard(current, card_w, cover_h, ctx), { open = current.file }),
+        hitbox(bookCard(current, card_w, cover_h, ctx), { open = current.file, current = true }),
     }
     local right_col = VerticalGroup:new{ align = "left", sectionLabel("PRÓXIMAS LEITURAS", right_w) }
     if k == 0 then

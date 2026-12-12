@@ -103,6 +103,10 @@ function DashboardScreen:onTick()
     self:render()
     local every = tonumber(self.plugin:getSetting("full_refresh_every")) or 15
     local mode = (every > 0 and self.ticks % every == 0) and "full" or "ui"
+    -- o tema automático trocou (pôr do sol, horário): redesenho completo
+    local dark = self.plugin:isDarkRender()
+    if self._dark ~= nil and dark ~= self._dark then mode = "full" end
+    self._dark = dark
     UIManager:setDirty(self, mode)
     self:updateKeepAwake()
     self:scheduleTick()
@@ -148,7 +152,18 @@ function DashboardScreen:onClose()
     return true
 end
 
-function DashboardScreen:onHoldRefresh()
+function DashboardScreen:onHoldRefresh(_, ges)
+    -- toque longo num livro: detalhes (abrir, não sugerir hoje / nunca)
+    local action = (not self.static) and self:hitAt(ges and ges.pos) or nil
+    if action and action.open then
+        require("repouso_panels").showBook(self.plugin, action.open, action.current, function()
+            if self.plugin.standby_screen == self then
+                self:render()
+                UIManager:setDirty(self, "ui")
+            end
+        end)
+        return true
+    end
     self.plugin:refreshAll(true, function()
         self:render()
         UIManager:setDirty(self, "full")
@@ -176,6 +191,18 @@ function DashboardScreen:onCloseWidget()
     end
     if self.plugin then self.plugin.standby_screen = nil end
     if not self._skip_full_refresh then UIManager:setDirty(nil, "full") end
+end
+
+-- erros nos toques e no relógio não fecham o KOReader
+local Safe = require("repouso_safe")
+Safe.methods(DashboardScreen, { "onTapClose", "onHoldRefresh" }, "tela de descanso: ")
+local tick = DashboardScreen.onTick
+DashboardScreen.onTick = function(self)
+    local ok, err = pcall(tick, self)
+    if not ok then
+        require("logger").warn("Repouso: relógio:", err)
+        pcall(self.scheduleTick, self) -- o relógio continua
+    end
 end
 
 return DashboardScreen

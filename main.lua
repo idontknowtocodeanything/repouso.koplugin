@@ -55,7 +55,9 @@ local DEFAULTS = {
     show_current = true,        -- widget "Lendo agora"
     next_source = "auto",       -- "auto" (Quero ler + sugestões) | "tbr" (só Quero ler) | "algo"
     tbr_collection = nil,       -- nil = detectar (SimpleUI / coleção "Quero ler")
-    theme = "auto",             -- "auto" (segue o modo noturno) | "light" | "dark"
+    theme = "auto",             -- "auto" (segue o modo noturno) | "light" | "dark" | "sun" | "night_hours"
+    night_from = 21,            -- tema escuro em horário fixo: início
+    night_to = 7,               -- ... e fim
     max_scan = 400,
     keep_awake = "charging",    -- "never" | "charging" | "always"
     full_refresh_every = 15,    -- minutos
@@ -78,6 +80,11 @@ local DEFAULTS = {
     tap_actions = true,         -- tocar em livro abre; tocar na agenda mostra a semana
     update_check = true,        -- procurar nova versão do plugin (1x por dia, com Wi-Fi)
     show_icons = true,          -- ícones do clima
+    daily_goal_min = 30,        -- meta diária de leitura (0 = desligada)
+    show_today_line = true,     -- "3 eventos hoje · próximo 14:00 ..." sob a data
+    reminder_min = 15,          -- lembrete antes de eventos (tela acordada; 0 = desligado)
+    screensaver_today_only = false, -- proteção de tela: só a agenda de hoje, letras maiores
+    show_pace = true,           -- "termina em ~N dias" no livro atual
 }
 
 local lfs = require("libs/libkoreader-lfs")
@@ -393,8 +400,41 @@ local function pruneCovers(books, allow_free)
 end
 
 -- Arquivos a excluir das sugestões e o livro atual.
+--- Livros que o usuário pediu para não sugerir (hoje / nunca).
+function Dashboard:skippedBooks()
+    local out = {}
+    for f in pairs(self:getSetting("never_suggest") or {}) do out[f] = true end
+    local today = self:getSetting("skip_today")
+    if type(today) == "table" and today.day == os.date("%Y-%m-%d") then
+        for _, f in ipairs(today.files or {}) do out[f] = true end
+    end
+    return out
+end
+
+function Dashboard:skipBook(file, forever)
+    if forever then
+        local never = self:getSetting("never_suggest") or {}
+        never[file] = true
+        self:setSetting("never_suggest", never)
+    else
+        local day = os.date("%Y-%m-%d")
+        local today = self:getSetting("skip_today")
+        if type(today) ~= "table" or today.day ~= day then today = { day = day, files = {} } end
+        table.insert(today.files, file)
+        self:setSetting("skip_today", today)
+    end
+    -- a lista nova é calculada em segundo plano, sem travar a tela
+    BookAdvisor.invalidate()
+    self:scheduleWarm(2)
+end
+
+function Dashboard:clearNeverSuggest()
+    self:setSetting("never_suggest", nil)
+    BookAdvisor.invalidate()
+end
+
 function Dashboard:currentAndExclude()
-    local exclude = {}
+    local exclude = self:skippedBooks()
     if self.ui and self.ui.document and self.ui.document.file then
         exclude[self.ui.document.file] = true
     end
@@ -471,6 +511,17 @@ function Dashboard:buildContext(mode)
         end
     end
 
+    -- agenda: resumo de hoje, lembrete e "só hoje" na proteção de tela
+    local today_line, reminder, agenda_scale
+    if self:getSetting("show_agenda") and #events > 0 then
+        if self:getSetting("show_today_line") then today_line = Extras.Agenda.todayLine(events, now) end
+        if mode == "standby" then reminder = Extras.Agenda.reminder(events, now, self:getSetting("reminder_min")) end
+        if mode == "screensaver" and self:getSetting("screensaver_today_only") then
+            events = Extras.Agenda.today(events, now)
+            agenda_scale = 1.2
+        end
+    end
+
     local current, exclude = self:currentAndExclude()
     local books = {}
     if self:getSetting("show_books") then
@@ -500,6 +551,11 @@ function Dashboard:buildContext(mode)
         end
         if current and stats and stats.left_secs then
             current.left_text = "faltam ~" .. Extras.Stats.formatDuration(stats.left_secs)
+            local days_left = self:getSetting("show_pace") and Extras.Stats.daysToFinish(stats.left_secs, stats.avg_daily_secs)
+            if days_left then
+                current.left_text = "~" .. Extras.Stats.formatDuration(stats.left_secs)
+                    .. (days_left == 1 and " · acaba hoje" or string.format(" · %d dias", days_left))
+            end
         end
     end
 
@@ -546,6 +602,10 @@ function Dashboard:buildContext(mode)
         getCover = getCover,
         show_battery = self:getSetting("show_battery"),
         show_icons = self:getSetting("show_icons"),
+        today_line = today_line,
+        reminder = reminder,
+        agenda_scale = agenda_scale,
+        daily_goal_min = self:getSetting("show_stats") and self:getSetting("daily_goal_min") or 0,
         clock_size = self:getSetting("clock_size"),
         clock_bold = self:getSetting("clock_bold"),
     }
@@ -555,12 +615,35 @@ end
 --- "auto": não (o modo noturno do KOReader já inverte a tela inteira).
 --- "dark": sim, a menos que o modo noturno já esteja invertendo.
 --- "light": só se o modo noturno estiver ligado (inversão dupla = claro).
+--- O tema escuro deveria estar ligado agora? (temas automáticos)
+function Dashboard:wantsDark(now)
+    now = now or os.time()
+    local theme = self:getSetting("theme")
+    if theme == "dark" then return true end
+    if theme == "night_hours" or theme == "sun" then
+        local from, to = tonumber(self:getSetting("night_from")) or 21, tonumber(self:getSetting("night_to")) or 7
+        if theme == "sun" then
+            local okw, data = pcall(Weather.load, self:icsDir())
+            local rise, set = Weather.sunTimes(okw and data or nil, now)
+            if rise and set then return now < rise or now >= set end
+            from, to = 18, 6 -- sem previsão em cache: horário aproximado
+        end
+        local h = os.date("*t", now).hour
+        if from > to then return h >= from or h < to end
+        return h >= from and h < to
+    end
+    return false
+end
+
 function Dashboard:isDarkRender()
     local theme = self:getSetting("theme")
     local night = G_reader_settings and G_reader_settings:isTrue("night_mode") or false
-    if theme == "dark" then return not night end
+    if theme == "auto" or theme == nil then return false end
     if theme == "light" then return night end
-    return false
+    -- escuro (fixo ou automático): se o modo noturno do KOReader já inverte
+    -- a tela, o plugin desenha claro para o resultado continuar escuro
+    local want = self:wantsDark()
+    return want ~= night
 end
 
 function Dashboard:buildView(mode)
@@ -938,7 +1021,9 @@ function Dashboard:showAsScreensaver(ss)
         local widget, plugin = ss.screensaver_widget, self
         local orig_tap = widget.onTap
         widget.onTap = function(w, arg, ges)
-            local action = Dashboard.hitAt(view.repouso_hits, ges and ges.pos)
+            -- descobrir a área tocada é protegido; desbloquear acontece sempre
+            local okh, action = pcall(Dashboard.hitAt, view.repouso_hits, ges and ges.pos)
+            if not okh then action = nil end
             Dashboard.diag.last_tap = action and "proteção de tela: área tocada" or "proteção de tela: fora das áreas"
             local r = orig_tap and orig_tap(w, arg, ges)
             if action then
@@ -1390,6 +1475,26 @@ function Dashboard:addToMainMenu(menu_items)
                         end,
                     },
                     withText(self:toggle("show_location"), "Mostrar local do evento"),
+                    withText(self:toggle("show_today_line"), "Resumo de hoje sob a data", {
+                        help_text = "Uma linha com quantos eventos há hoje e qual é o próximo: \"3 eventos hoje · próximo 14:00 Reunião\". Toque nela para abrir a agenda.",
+                    }),
+                    {
+                        text_func = function()
+                            local m = tonumber(self:getSetting("reminder_min")) or 0
+                            return m > 0 and string.format("Lembrete antes do evento: %d min", m) or "Lembrete antes do evento: desligado"
+                        end,
+                        help_text = "Na tela de descanso acordada, uma faixa no topo avisa quando um evento com horário vai começar.",
+                        sub_item_table = {
+                            self:radio("reminder_min", 0, "Desligado"),
+                            self:radio("reminder_min", 5, "5 min"),
+                            self:radio("reminder_min", 15, "15 min"),
+                            self:radio("reminder_min", 30, "30 min"),
+                            self:radio("reminder_min", 60, "1 hora"),
+                        },
+                    },
+                    withText(self:toggle("screensaver_today_only"), "Proteção de tela: só a agenda de hoje", {
+                        help_text = "Ao bloquear, mostra só os eventos de hoje, com letras maiores.",
+                    }),
                 },
             },
             {
@@ -1451,6 +1556,19 @@ function Dashboard:addToMainMenu(menu_items)
             {
                 text = "Próximas leituras",
                 sub_item_table = {
+                    {
+                        text_func = function()
+                            local n = 0
+                            for _ in pairs(self:getSetting("never_suggest") or {}) do n = n + 1 end
+                            return n > 0 and string.format("Voltar a sugerir os %d livro(s) marcados \"Nunca\"", n)
+                                or "Nenhum livro marcado \"Nunca\""
+                        end,
+                        help_text = "Na tela de descanso, toque longo numa capa abre os detalhes do livro, com \"Hoje não\" e \"Nunca\".",
+                        enabled_func = function() return next(self:getSetting("never_suggest") or {}) ~= nil end,
+                        keep_menu_open = true,
+                        callback = function(tm) self:clearNeverSuggest(); if tm then tm:updateItems() end end,
+                        separator = true,
+                    },
                     {
                         text_func = function() return string.format("Quantidade: %d", self:getSetting("book_count")) end,
                         keep_menu_open = true,
@@ -1573,6 +1691,22 @@ function Dashboard:addToMainMenu(menu_items)
                     withText(self:toggle("show_stats"), "Estatísticas de leitura", {
                         help_text = "Tempo lido hoje, dias seguidos de leitura e tempo restante do livro atual. Usa o banco do plugin Estatísticas do KOReader.",
                     }),
+                    {
+                        text_func = function()
+                            local g = tonumber(self:getSetting("daily_goal_min")) or 0
+                            return g > 0 and string.format("Meta diária de leitura: %d min", g) or "Meta diária de leitura: desligada"
+                        end,
+                        sub_item_table = {
+                            self:radio("daily_goal_min", 0, "Desligada"),
+                            self:radio("daily_goal_min", 15, "15 min"),
+                            self:radio("daily_goal_min", 30, "30 min"),
+                            self:radio("daily_goal_min", 45, "45 min"),
+                            self:radio("daily_goal_min", 60, "1 hora"),
+                        },
+                    },
+                    withText(self:toggle("show_pace"), "Previsão de término do livro", {
+                        help_text = "No livro atual: em quantos dias você termina, pela média de leitura das últimas duas semanas.",
+                    }),
                     withText(self:toggle("show_calendar_tags"), "Etiqueta do calendário nos eventos", {
                         help_text = "Com mais de um calendário, mostra de qual veio cada evento. O nome vem do comentário acima da URL no calendarios.txt (ex.: # Trabalho) ou do próprio calendário.",
                         separator = true,
@@ -1589,7 +1723,30 @@ function Dashboard:addToMainMenu(menu_items)
                 sub_item_table = {
                     self:radio("theme", "auto", "Tema: seguir o modo noturno"),
                     self:radio("theme", "light", "Tema: sempre claro"),
-                    withText(self:radio("theme", "dark", "Tema: sempre escuro"), "Tema: sempre escuro", { separator = true }),
+                    self:radio("theme", "dark", "Tema: sempre escuro"),
+                    withText(self:radio("theme", "sun", "Tema: escuro do pôr ao nascer do sol"), "Tema: escuro do pôr ao nascer do sol", {
+                        help_text = "Usa os horários do sol da previsão do tempo (precisa da cidade em Clima). Sem previsão, escurece das 18h às 6h.",
+                    }),
+                    withText(self:radio("theme", "night_hours", "Tema: escuro em horário fixo"), "Tema: escuro em horário fixo", {
+                        help_text = "Escuro entre o início e o fim escolhidos abaixo.",
+                    }),
+                    {
+                        text_func = function()
+                            return string.format("Horário escuro: %02d h às %02d h",
+                                tonumber(self:getSetting("night_from")) or 21, tonumber(self:getSetting("night_to")) or 7)
+                        end,
+                        enabled_func = function() return self:getSetting("theme") == "night_hours" end,
+                        separator = true,
+                        sub_item_table = {
+                            self:radio("night_from", 19, "Começa às 19 h"),
+                            self:radio("night_from", 20, "Começa às 20 h"),
+                            self:radio("night_from", 21, "Começa às 21 h"),
+                            withText(self:radio("night_from", 22, "Começa às 22 h"), "Começa às 22 h", { separator = true }),
+                            self:radio("night_to", 6, "Termina às 6 h"),
+                            self:radio("night_to", 7, "Termina às 7 h"),
+                            self:radio("night_to", 8, "Termina às 8 h"),
+                        },
+                    },
                     self:radio("clock_size", "small", "Relógio pequeno"),
                     self:radio("clock_size", "medium", "Relógio médio"),
                     withText(self:radio("clock_size", "large", "Relógio grande"), "Relógio grande", { separator = true }),
