@@ -310,8 +310,8 @@ end
 local function intList(s, lo, hi)
     if not s then return nil end
     local list = {}
-    for n in s:gmatch("[%+%-]?%d+") do
-        n = tonumber(n)
+    for raw in s:gmatch("[%+%-]?%d+") do
+        local n = tonumber(raw)
         if n and n ~= 0 and math.abs(n) >= lo and math.abs(n) <= hi then
             table.insert(list, n)
         end

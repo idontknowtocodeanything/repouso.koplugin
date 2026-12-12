@@ -1,0 +1,231 @@
+--[[--
+Tarefas do Mindwtr (app de GTD), lidas da sincronização WebDAV. SÓ LEITURA:
+o plugin nunca escreve no WebDAV.
+
+O Mindwtr guarda tudo em `data.json` na pasta WebDAV configurada nele
+(`<pasta>/data.json`). Com a criptografia da sincronização ligada o arquivo
+vira `data.enc.json`, que o Kindle não consegue ler.
+
+Para a proteção de tela não processar JSON na hora de bloquear, o download
+já reduz o arquivo a uma lista pequena (título, situação, datas, foco e
+projeto), gravada de forma atômica em `.cache/mindwtr.txt`.
+]]
+
+local HttpClient = require("repouso_http")
+local Ics = require("repouso_icsparser")
+
+local Mindwtr = {}
+
+local ACTIVE = { inbox = true, next = true, waiting = true, someday = true }
+local CACHE_HEADER = "mindwtr1"
+
+--- Endereço do data.json a partir do que o usuário digitou (igual ao Mindwtr):
+--- uma pasta ganha "/data.json"; um endereço terminado em .json fica como está.
+function Mindwtr.dataUrl(raw)
+    raw = tostring(raw or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if raw == "" then return nil end
+    local path, suffix = raw:match("^([^?#]*)(.*)$")
+    path = path:gsub("/+$", "")
+    if not path:lower():match("%.json$") then path = path .. "/data.json" end
+    return path .. suffix
+end
+
+--- data.json → data.enc.json (para reconhecer a criptografia ligada).
+function Mindwtr.encryptedUrl(data_url)
+    return (data_url:gsub("%.json([?#]?.*)$", ".enc.json%1"))
+end
+
+--- Data ISO do Mindwtr → epoch local e se tem hora.
+--- "2026-12-12" | "2026-12-12T14:00[:00[.000]]" | ...Z | ...-03:00
+function Mindwtr.parseDate(s)
+    if type(s) ~= "string" then return nil end
+    local y, m, d, rest = s:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)(.*)$")
+    if not y then return nil end
+    local H, M, S, tail = rest:match("^[T ](%d%d):(%d%d):?(%d?%d?)(.*)$")
+    if not H then
+        local dt = Ics.parseDateTime(y .. m .. d)
+        return dt and dt.time, false
+    end
+    if S == "" then S = "00" end
+    tail = tail:gsub("^%.%d+", "")
+    local base = y .. m .. d .. "T" .. H .. M .. string.format("%02d", tonumber(S) or 0)
+    if tail == "Z" or tail == "z" then
+        local dt = Ics.parseDateTime(base .. "Z")
+        return dt and dt.time, true
+    end
+    local sign, oh, om = tail:match("^([%+%-])(%d%d):?(%d%d)$")
+    if sign then
+        local dt = Ics.parseDateTime(base .. "Z")
+        if not dt then return nil end
+        local off = (tonumber(oh) * 3600 + tonumber(om) * 60) * (sign == "+" and 1 or -1)
+        return dt.time - off, true
+    end
+    local dt = Ics.parseDateTime(base) -- hora local ("flutuante")
+    return dt and dt.time, true
+end
+
+local function clean(s)
+    return (tostring(s or ""):gsub("[\t\r\n]+", " "):gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+--- Reduz o AppData do Mindwtr às tarefas ativas. Devolve lista ou nil, erro.
+function Mindwtr.reduce(data)
+    if type(data) ~= "table" or type(data.tasks) ~= "table" then
+        return nil, "o arquivo não parece ser do Mindwtr (sem lista de tarefas)"
+    end
+    local projects = {}
+    for _, p in ipairs(type(data.projects) == "table" and data.projects or {}) do
+        if type(p) == "table" and p.id and not p.deletedAt then projects[p.id] = clean(p.title) end
+    end
+    local out = {}
+    for _, t in ipairs(data.tasks) do
+        if type(t) == "table" and type(t.title) == "string" and ACTIVE[t.status]
+            and not t.deletedAt and not t.purgedAt and not t.completedAt
+            and not t.cancelledAt and not t.archivedAt then
+            table.insert(out, {
+                title = clean(t.title),
+                status = t.status,
+                focused = t.isFocusedToday == true,
+                due = type(t.dueDate) == "string" and t.dueDate or "",
+                start = type(t.startTime) == "string" and t.startTime or "",
+                project = t.projectId and projects[t.projectId] or "",
+            })
+        end
+    end
+    return out
+end
+
+function Mindwtr.cachePath(dir) return dir .. "/.cache/mindwtr.txt" end
+
+--- Serializa a lista reduzida (uma tarefa por linha, campos separados por TAB).
+function Mindwtr.serialize(tasks, fetched_at)
+    local lines = { CACHE_HEADER .. "\t" .. tostring(math.floor(fetched_at or os.time())) }
+    for _, t in ipairs(tasks) do
+        table.insert(lines, table.concat({ t.focused and "1" or "0", t.status, clean(t.due), clean(t.start),
+            clean(t.project), clean(t.title) }, "\t"))
+    end
+    return table.concat(lines, "\n") .. "\n"
+end
+
+function Mindwtr.deserialize(text)
+    if type(text) ~= "string" then return nil end
+    local head, fetched = text:match("^([^\t\n]*)\t(%d+)\n")
+    if head ~= CACHE_HEADER then return nil end
+    local tasks = {}
+    local first = true
+    for line in text:gmatch("[^\n]+") do
+        if first then first = false
+        else
+            local f, st, due, start, proj, title = line:match("^([01])\t([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t(.*)$")
+            if f and title ~= "" then
+                table.insert(tasks, { focused = f == "1", status = st, due = due, start = start,
+                    project = proj, title = title })
+            end
+        end
+    end
+    return tasks, tonumber(fetched)
+end
+
+local memo = { path = nil, mtime = nil, tasks = nil, fetched = nil }
+function Mindwtr.invalidate() memo.path = nil end
+
+--- Lista em cache (sem rede), com memória pela data do arquivo.
+function Mindwtr.load(dir)
+    local path = Mindwtr.cachePath(dir)
+    local ok, lfs = pcall(require, "libs/libkoreader-lfs")
+    if not ok then ok, lfs = pcall(require, "lfs") end
+    local mtime = ok and lfs.attributes(path, "modification") or nil
+    if not mtime then return nil end
+    if memo.path == path and memo.mtime == mtime then return memo.tasks, memo.fetched end
+    local f = io.open(path, "rb")
+    if not f then return nil end
+    local text = f:read("*a"); f:close()
+    local tasks, fetched = Mindwtr.deserialize(text)
+    memo.path, memo.mtime, memo.tasks, memo.fetched = path, mtime, tasks, fetched
+    return tasks, fetched
+end
+
+--- Baixa o data.json do WebDAV e grava a lista reduzida. true ou nil, erro.
+function Mindwtr.fetch(dir, raw_url, user, pass, http)
+    http = http or HttpClient
+    local url = Mindwtr.dataUrl(raw_url)
+    if not url then return nil, "endereço WebDAV não definido" end
+    local headers = (user and user ~= "") and HttpClient.basicAuth(user, pass) or nil
+    local text, err, code = http.get(url, "application/json", 0, headers)
+    if not text then
+        if code == 401 or code == 403 then return nil, "usuário ou senha do WebDAV recusados (HTTP " .. code .. ")" end
+        if code == 404 then
+            local enc = http.get(Mindwtr.encryptedUrl(url), "*/*", 0, headers)
+            if enc then
+                return nil, "a sincronização do Mindwtr está criptografada (data.enc.json): o Kindle não consegue ler. Desligue a criptografia da sincronização no Mindwtr para usar aqui."
+            end
+            return nil, "data.json não encontrado nesse endereço (confira a pasta WebDAV do Mindwtr)"
+        end
+        return nil, tostring(err)
+    end
+    local data = HttpClient.decodeJSON(text)
+    if type(data) ~= "table" then return nil, "resposta não é JSON (o endereço é a pasta do Mindwtr?)" end
+    local tasks, rerr = Mindwtr.reduce(data)
+    if not tasks then return nil, rerr end
+    local Safe = require("repouso_safe")
+    local cache_dir = dir .. "/.cache"
+    pcall(function()
+        local okl, lfs = pcall(require, "libs/libkoreader-lfs")
+        if not okl then okl, lfs = pcall(require, "lfs") end
+        if okl and lfs.attributes(cache_dir, "mode") ~= "directory" then lfs.mkdir(cache_dir) end
+    end)
+    if not Safe.writeFile(Mindwtr.cachePath(dir), Mindwtr.serialize(tasks, os.time())) then
+        return nil, "não foi possível gravar o cache das tarefas"
+    end
+    Mindwtr.invalidate()
+    return true, #tasks
+end
+
+local function startOfDay(now)
+    local t = os.date("*t", now)
+    return os.time{ year = t.year, month = t.month, day = t.day, hour = 0 }
+end
+
+--- Separa as tarefas para hoje, no espírito da tela Foco do Mindwtr:
+--- foco (estrela), para hoje (vence hoje ou atrasada) e próximas ações.
+--- Tarefas com início no futuro (depois de hoje) ficam de fora.
+function Mindwtr.select(tasks, now)
+    now = now or os.time()
+    local sod = startOfDay(now)
+    local eod = sod + 86400 - 1
+    local res = { focus = {}, today = {}, next = {} }
+    for i, t in ipairs(tasks or {}) do
+        local start = Mindwtr.parseDate(t.start)
+        if not (start and start > eod) then
+            local due, due_time = Mindwtr.parseDate(t.due)
+            local item = { title = t.title, project = t.project, status = t.status, due = due,
+                due_has_time = due_time, overdue = due and due < sod or false, order = i }
+            if t.focused then table.insert(res.focus, item)
+            elseif due and due <= eod then table.insert(res.today, item)
+            elseif t.status == "next" then table.insert(res.next, item) end
+        end
+    end
+    table.sort(res.today, function(a, b) if a.due ~= b.due then return a.due < b.due end return a.order < b.order end)
+    res.count_today = #res.focus + #res.today
+    return res
+end
+
+--- "atrasada · 10-12" | "hoje 14:00" | "hoje" | "15-12"
+function Mindwtr.dueLabel(item, now)
+    if not item.due then return nil end
+    local sod = startOfDay(now or os.time())
+    if item.due < sod then return "atrasada · " .. os.date("%d-%m", item.due) end
+    if item.due < sod + 86400 then
+        return item.due_has_time and ("hoje " .. os.date("%H:%M", item.due)) or "hoje"
+    end
+    return os.date("%d-%m", item.due)
+end
+
+--- Trecho para o resumo de hoje: "2 tarefas para hoje" (ou nil).
+function Mindwtr.todayText(sel)
+    local n = sel and sel.count_today or 0
+    if n <= 0 then return nil end
+    return n == 1 and "1 tarefa para hoje" or (n .. " tarefas para hoje")
+end
+
+return Mindwtr

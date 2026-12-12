@@ -8,9 +8,14 @@ uma mensagem na tela e uma linha no diagnóstico, e o KOReader continua.
 
 local Safe = { last_error = nil }
 
+local function toLog(msg)
+    pcall(function() require("repouso_log").err(msg) end)
+end
+
 local function report(where, err)
     local msg = tostring(where) .. ": " .. tostring(err)
     Safe.last_error = msg
+    toLog(msg)
     pcall(function() require("logger").warn("Repouso: erro em", msg) end)
     pcall(function()
         local main = package.loaded["main"]
@@ -41,6 +46,7 @@ function Safe.background(where, fn, ...)
     if ok then return end
     local msg = tostring(where) .. ": " .. tostring(err)
     Safe.last_error = msg
+    toLog(msg)
     pcall(function() require("logger").warn("Repouso: erro em", msg) end)
     pcall(function()
         local main = package.loaded["main"]

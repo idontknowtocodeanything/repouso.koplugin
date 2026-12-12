@@ -4,7 +4,11 @@ GET HTTP/HTTPS simples, com timeout do KOReader e redirecionamentos.
 
 local HttpClient = {}
 
-function HttpClient.get(url, accept, redirects)
+local function hostOf(u) return (tostring(u):match("^%a+://([^/?#]+)") or ""):lower() end
+
+--- GET. `extra_headers` (opcional) vai junto, ex.: Authorization do WebDAV;
+--- num redirecionamento para OUTRO servidor ele é descartado (não vaza a senha).
+function HttpClient.get(url, accept, redirects, extra_headers)
     redirects = redirects or 0
     local ltn12 = require("ltn12")
     require("socket")
@@ -27,7 +31,11 @@ function HttpClient.get(url, accept, redirects)
         url = url,
         method = "GET",
         sink = sink_fn,
-        headers = { ["User-Agent"] = "KOReader-Repouso/2.5", ["Accept"] = accept or "*/*" },
+        headers = (function()
+            local h = { ["User-Agent"] = "KOReader-Repouso/2.6", ["Accept"] = accept or "*/*" }
+            for k, v in pairs(extra_headers or {}) do h[k] = v end
+            return h
+        end)(),
         redirect = false,
     })
     if ok_su then socketutil:reset_timeout() end
@@ -36,12 +44,33 @@ function HttpClient.get(url, accept, redirects)
     code = tonumber(code)
     local location = headers and (headers.location or headers.Location)
     if code and code >= 300 and code < 400 and location and redirects < 5 then
-        return HttpClient.get(location, accept, redirects + 1)
+        local keep = extra_headers and hostOf(location) == hostOf(url) and extra_headers or nil
+        return HttpClient.get(location, accept, redirects + 1, keep)
     end
     if code ~= 200 then
-        return nil, "HTTP " .. tostring(code)
+        return nil, "HTTP " .. tostring(code), code
     end
     return table.concat(sink)
+end
+
+--- Base64 (para a autenticação básica do WebDAV), sem dependências.
+local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+function HttpClient.base64(data)
+    return ((data:gsub(".", function(x)
+        local r, b = "", x:byte()
+        for i = 8, 1, -1 do r = r .. (b % 2 ^ i - b % 2 ^ (i - 1) > 0 and "1" or "0") end
+        return r
+    end) .. "0000"):gsub("%d%d%d?%d?%d?%d?", function(x)
+        if #x < 6 then return "" end
+        local c = 0
+        for i = 1, 6 do c = c + (x:sub(i, i) == "1" and 2 ^ (6 - i) or 0) end
+        return B64:sub(c + 1, c + 1)
+    end) .. ({ "", "==", "=" })[#data % 3 + 1])
+end
+
+--- Cabeçalho Authorization: Basic para usuário e senha.
+function HttpClient.basicAuth(user, pass)
+    return { Authorization = "Basic " .. HttpClient.base64(tostring(user or "") .. ":" .. tostring(pass or "")) }
 end
 
 --- Decodifica JSON com o módulo disponível no KOReader.

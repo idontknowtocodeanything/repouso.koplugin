@@ -274,9 +274,97 @@ function Panels.showAgenda(plugin)
         colors = c,
         fixed = true, -- sempre do mesmo tamanho, em todas as páginas
         pages = Popup.paginate(Panels.agendaItems(plugin, w, c, events, now), Popup.fixedBodyHeight(), w, true),
-        buttons = {
-            { text = "Atualizar", close = true, callback = function()
+        buttons = (function()
+            local b = {}
+            if plugin.mindwtrConfigured and plugin:mindwtrConfigured() then
+                table.insert(b, { text = "Tarefas", close = true, callback = function() Panels.showTasks(plugin) end })
+            end
+            table.insert(b, { text = "Atualizar", close = true, callback = function()
                 plugin:downloadInteractive(true, false, function() Panels.showAgenda(plugin) end)
+            end })
+            table.insert(b, { text = "Fechar", close = true, callback = function() end })
+            return b
+        end)(),
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+---------------------------------------------------------------------------
+-- Tarefas do Mindwtr (só leitura)
+---------------------------------------------------------------------------
+--- Itens da janela de tarefas. `sel` vem de Mindwtr.select (ou nil: sem dados).
+function Panels.taskItems(w, c, sel, now, hint)
+    local Mindwtr = require("repouso_mindwtr")
+    now = now or os.time()
+    local items = {}
+    local title_face, meta_face, mark_face = regular(0.029), regular(0.024), bold(0.028)
+    local mark_w = text("★", mark_face, c.text):getSize().w + Size.span.horizontal_default * 2
+    local title_w = w - mark_w
+    if not sel then
+        table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = regular(0.028), width = w, fgcolor = c.muted,
+            text = hint or "Ainda não há tarefas. Conecte o Wi-Fi e toque em Atualizar." })
+        return items
+    end
+    local function row(mark, it)
+        local meta = {}
+        local due = Mindwtr.dueLabel(it, now)
+        if due then table.insert(meta, due) end
+        if it.project and it.project ~= "" then table.insert(meta, it.project) end
+        if it.status == "waiting" then table.insert(meta, "aguardando") end
+        local right = VerticalGroup:new{ align = "left",
+            TextBoxWidget:new{ bgcolor = c.bg, text = it.title, face = title_face, width = title_w, fgcolor = c.text } }
+        if #meta > 0 then
+            table.insert(right, text(table.concat(meta, " · "), it.overdue and bold(0.024) or meta_face,
+                it.overdue and c.text or c.muted, title_w))
+        end
+        local rh = right:getSize().h + Size.span.vertical_default * 2
+        table.insert(items, HorizontalGroup:new{ align = "top",
+            LeftContainer:new{ dimen = Geom:new{ w = mark_w, h = math.floor(title_face.size * 1.35) }, text(mark, mark_face, c.text) },
+            VerticalGroup:new{ align = "left", right, VerticalSpan:new{ width = rh - right:getSize().h } },
+        })
+    end
+    local function section(label, list, mark)
+        if #list == 0 then return end
+        if #items > 0 then table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large }) end
+        table.insert(items, { widget = sectionLabel(label, w, c), keep_with_next = true })
+        for _, it in ipairs(list) do row(mark, it) end
+    end
+    section("FOCO", sel.focus, "★")
+    section("PARA HOJE", sel.today, "•")
+    section("PRÓXIMAS AÇÕES", sel.next, "›")
+    if #items == 0 then
+        table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = regular(0.028), width = w, fgcolor = c.muted,
+            text = "Nada em foco, para hoje ou nas próximas ações." })
+    end
+    return items
+end
+
+function Panels.showTasks(plugin)
+    local Mindwtr = require("repouso_mindwtr")
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local now = os.time()
+    local tasks, fetched = Mindwtr.load(plugin:icsDir())
+    local sel = tasks and Mindwtr.select(tasks, now) or nil
+    local hint
+    if not plugin:mindwtrConfigured() then
+        hint = "Defina o endereço WebDAV do Mindwtr em Repouso › Tarefas (Mindwtr)."
+    elseif plugin.diag and plugin.diag.mindwtr_error then
+        hint = "Erro na última atualização: " .. plugin.diag.mindwtr_error
+    end
+    local sub = "Mindwtr"
+    if fetched then sub = sub .. " · atualizado " .. os.date("%d-%m-%Y %H:%M", fetched) end
+    local popup = Popup:new{
+        title = "Tarefas",
+        subtitle = sub,
+        colors = c,
+        fixed = true,
+        pages = Popup.paginate(Panels.taskItems(w, c, sel, now, hint), Popup.fixedBodyHeight(), w, true),
+        buttons = {
+            { text = "Agenda", close = true, callback = function() Panels.showAgenda(plugin) end },
+            { text = "Atualizar", close = true, callback = function()
+                plugin:downloadInteractive(true, false, function() Panels.showTasks(plugin) end)
             end },
             { text = "Fechar", close = true, callback = function() end },
         },

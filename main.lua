@@ -39,6 +39,8 @@ local DashboardView = require("repouso_view")
 local Weather = require("repouso_weather")
 local Extras = require("repouso_extras")
 local Updater = require("repouso_updater")
+local Mindwtr = require("repouso_mindwtr")
+local Log = require("repouso_log")
 
 local DEFAULTS = {
     screensaver_enabled = true,
@@ -85,6 +87,12 @@ local DEFAULTS = {
     reminder_min = 15,          -- lembrete antes de eventos (tela acordada; 0 = desligado)
     screensaver_today_only = false, -- proteção de tela: só a agenda de hoje, letras maiores
     show_pace = true,           -- "termina em ~N dias" no livro atual
+    -- tarefas do Mindwtr (sincronização WebDAV, só leitura)
+    mindwtr_url = nil,          -- pasta WebDAV do Mindwtr (ou endereço do data.json)
+    mindwtr_user = nil,
+    mindwtr_pass = nil,
+    mindwtr_today_line = true,  -- "2 tarefas para hoje" no resumo de hoje
+    mindwtr_last = 0,           -- último download bem-sucedido
 }
 
 local lfs = require("libs/libkoreader-lfs")
@@ -184,6 +192,11 @@ function Dashboard:setSetting(key, value)
     settings:flush()
 end
 
+function Dashboard:mindwtrConfigured()
+    local u = self:getSetting("mindwtr_url")
+    return type(u) == "string" and u:match("^https?://") ~= nil
+end
+
 function Dashboard:icsDir()
     return self:getSetting("ics_dir") or (DataStorage:getDataDir() .. "/repouso")
 end
@@ -223,6 +236,14 @@ function Dashboard:init()
     pcall(function() logger.info("Repouso: versão", Updater.installed() or "?") end)
     loadSettings()
     pcall(CalendarStore.ensureDir, self:icsDir())
+    if not Log.dir then
+        Log.setDir(self:icsDir())
+        pcall(function()
+            local model = Device.model or (Device.getDeviceModel and Device:getDeviceModel()) or "?"
+            Log.info("início: Repouso " .. tostring(Updater.installed() or "?") .. " · " .. tostring(model)
+                .. (self:getSetting("safe_screensaver") and " · modo seguro ligado" or ""))
+        end)
+    end
     self:onDispatcherRegisterActions()
     if self.ui and self.ui.menu then
         self.ui.menu:registerToMainMenu(self)
@@ -297,6 +318,9 @@ function Dashboard:onDispatcherRegisterActions()
     Dispatcher:registerAction("repouso_weather", {
         category = "none", event = "ShowRepousoWeather", title = "Repouso: previsão do tempo", general = true,
     })
+    Dispatcher:registerAction("repouso_tasks", {
+        category = "none", event = "ShowRepousoTasks", title = "Repouso: tarefas do Mindwtr", general = true,
+    })
     Dispatcher:registerAction("repouso_refresh", {
         category = "none",
         event = "RefreshRepouso",
@@ -312,6 +336,7 @@ end
 
 function Dashboard:onShowRepousoAgenda() self:showAgendaPopup(); return true end
 function Dashboard:onShowRepousoWeather() self:showWeatherPopup(); return true end
+function Dashboard:onShowRepousoTasks() require("repouso_panels").showTasks(self); return true end
 
 function Dashboard:onRefreshRepouso()
     self:refreshAll(false)
@@ -351,6 +376,7 @@ end
 function Dashboard:warmCaches()
     if self._closed then return end
     local ok, err = pcall(function()
+        if self:mindwtrConfigured() then pcall(Mindwtr.load, self:icsDir()) end
         -- calendários: expande as repetições do dia agora, não na hora de bloquear
         if self:getSetting("show_agenda") then
             local urls, labels = self:calendarUrls()
@@ -532,6 +558,16 @@ function Dashboard:buildContext(mode)
             agenda_scale = 1.2
         end
     end
+    -- tarefas do Mindwtr no resumo de hoje (só lê o cache; nada de rede aqui)
+    if self:getSetting("show_today_line") and self:getSetting("mindwtr_today_line") and self:mindwtrConfigured() then
+        local okt, tasks = pcall(Mindwtr.load, dir)
+        local sel = okt and tasks and Mindwtr.select(tasks, now) or nil
+        local tt = Mindwtr.todayText(sel)
+        if tt then
+            -- primeiro as tarefas (curto); o resumo dos eventos vem depois
+            today_line = today_line and (tt:gsub(" para hoje$", "") .. " · " .. today_line) or tt
+        end
+    end
 
     local current, exclude = self:currentAndExclude()
     local books = {}
@@ -679,6 +715,10 @@ function Dashboard:staleParts()
         and os.time() - (self:getSetting("last_fetch") or 0) >= hours * 3600 then
         cal = true
     end
+    if self:mindwtrConfigured() and hours > 0
+        and os.time() - (self:getSetting("mindwtr_last") or 0) >= hours * 3600 then
+        cal = true
+    end
     local whours = tonumber(self:getSetting("weather_refresh_hours")) or 0
     if self:weatherConfigured() and whours > 0 and Weather.age(self:icsDir()) >= whours * 3600 then
         wea = true
@@ -810,6 +850,20 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb)
             has_error = true
         end
     end
+    if do_cal and self:mindwtrConfigured() then
+        CalendarStore.ensureDir(self:icsDir())
+        local okm, n = Mindwtr.fetch(self:icsDir(), self:getSetting("mindwtr_url"),
+            self:getSetting("mindwtr_user"), self:getSetting("mindwtr_pass"))
+        if okm then
+            self:setSetting("mindwtr_last", os.time())
+            Dashboard.diag.mindwtr_error = nil
+            table.insert(lines, string.format("Tarefas do Mindwtr: %d ativa(s).", n or 0))
+        else
+            Dashboard.diag.mindwtr_error = tostring(n)
+            table.insert(lines, "Tarefas do Mindwtr: " .. tostring(n))
+            has_error = true
+        end
+    end
     if do_weather and self:weatherConfigured() then
         CalendarStore.ensureDir(self:icsDir())
         local ok, err = Weather.fetch(self:icsDir(), self:getSetting("weather_lat"), self:getSetting("weather_lon"))
@@ -821,9 +875,12 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb)
         end
     end
     if msg then UIManager:close(msg) end
+    if #lines > 0 then
+        Log.add(has_error and "aviso" or "info", (silent and "atualização automática: " or "atualização: ") .. table.concat(lines, " "))
+    end
     if not silent then
         if #lines == 0 then
-            table.insert(lines, "Nada para atualizar: adicione um calendário ou defina a cidade.")
+            table.insert(lines, "Nada para atualizar: adicione um calendário, defina a cidade ou o WebDAV do Mindwtr.")
         end
         UIManager:show(InfoMessage:new{ text = table.concat(lines, "\n"), timeout = (not has_error) and 3 or nil })
     end
@@ -838,7 +895,8 @@ function Dashboard:refreshAll(silent, done_cb)
     Weather.invalidate()
     Extras.Highlight.invalidate()
     self:scheduleWarm(1)
-    local need_net = #self:calendarUrls() > 0 or self:weatherConfigured()
+    Mindwtr.invalidate()
+    local need_net = #self:calendarUrls() > 0 or self:weatherConfigured() or self:mindwtrConfigured()
     if not need_net or (silent and not isConnected()) then
         if done_cb then done_cb() end
         return
@@ -987,6 +1045,7 @@ function Dashboard:showAsScreensaver(ss)
         -- fica ligado até ser desligado no menu
         self:setSetting("safe_screensaver", unfinished)
         logger.warn("Repouso: a última suspensão parou em", unfinished, "- usando modo seguro")
+        Log.warn("a última suspensão parou em \"" .. tostring(unfinished) .. "\": modo seguro ligado")
     end
     unfinished = self:getSetting("safe_screensaver")
     Dashboard.diag.safe_mode = unfinished or nil
@@ -1011,6 +1070,7 @@ function Dashboard:showAsScreensaver(ss)
             -- segunda tentativa, mínima: sem livro atual, capas e ícones
             Dashboard.diag.last_error = tostring(err)
             logger.warn("Repouso: erro ao montar a proteção de tela, tentando versão simples:", err)
+            Log.warn("bloqueio: erro ao montar, usando a versão simples: " .. tostring(err))
             self:markStep("montando (simples)")
             view = simpleView()
             self:markStep("testando (simples)")
@@ -1086,10 +1146,13 @@ function Dashboard.patchScreensaver()
             local ok2, err = pcall(plugin.showAsScreensaver, plugin, ss)
             if ok2 then
                 diag.last_result = "tela de repouso exibida"
+                Log.info("bloqueio (" .. diag.where .. "): tela de repouso"
+                    .. (diag.safe_mode and " em modo seguro" or ""))
                 return
             end
             diag.last_error = tostring(err)
             diag.last_result = "erro: proteção padrão"
+            Log.err("bloqueio: falhou, usando a proteção padrão: " .. tostring(err))
             logger.warn("Repouso: falha na proteção de tela, usando a padrão:", err)
             ss.screensaver_widget = nil
         end
@@ -1101,6 +1164,34 @@ function Dashboard.patchScreensaver()
     end
     Dashboard._wrapper = wrapper
     Screensaver.show = wrapper
+end
+
+--- Janela com as últimas linhas do registro do plugin.
+function Dashboard:showLog()
+    local lines = Log.tail(80)
+    local text = #lines > 0 and table.concat(lines, "\n") or "O registro está vazio."
+    local ok, TextViewer = pcall(require, "ui/widget/textviewer")
+    if not ok then
+        UIManager:show(InfoMessage:new{ text = text })
+        return
+    end
+    local viewer
+    viewer = TextViewer:new{
+        title = "Registro do Repouso",
+        text = text,
+        justified = false,
+        buttons_table = Safe.buttons({{
+            { text = "Apagar registro", callback = function()
+                UIManager:close(viewer)
+                Log.clear()
+                Log.info("registro apagado pelo usuário")
+            end },
+            { text = "Fechar", callback = function() UIManager:close(viewer) end },
+        }}, "Registro"),
+    }
+    UIManager:show(viewer)
+    -- mostra o fim (os eventos mais recentes)
+    pcall(function() if viewer.scroll_text_w and viewer.scroll_text_w.scrollToBottom then viewer.scroll_text_w:scrollToBottom() end end)
 end
 
 function Dashboard:diagnosticText()
@@ -1128,6 +1219,12 @@ function Dashboard:diagnosticText()
     end
     if d.last_tap then table.insert(lines, "Último toque: " .. d.last_tap) end
     if d.last_error then table.insert(lines, "Último erro: " .. d.last_error) end
+    if self:mindwtrConfigured() then
+        local last = self:getSetting("mindwtr_last") or 0
+        table.insert(lines, "Tarefas do Mindwtr: " .. (d.mindwtr_error and ("erro: " .. d.mindwtr_error)
+            or (last > 0 and ("atualizadas " .. os.date("%d-%m-%Y %H:%M", last)) or "ainda não baixadas")))
+    end
+    table.insert(lines, "Registro: Repouso › Registro do Repouso")
     return table.concat(lines, "\n")
 end
 
@@ -1305,6 +1402,41 @@ function Dashboard:cityDialog(touchmenu)
     dialog:onShowKeyboard()
 end
 
+--- Janela de texto para uma configuração (endereço, usuário, senha).
+function Dashboard:textSettingDialog(key, title, hint, is_password, touchmenu)
+    local InputDialog = require("ui/widget/inputdialog")
+    local dialog
+    local current = self:getSetting(key)
+    dialog = InputDialog:new{
+        title = title,
+        input = (not is_password and type(current) == "string") and current or "",
+        input_hint = hint,
+        text_type = is_password and "password" or nil,
+        buttons = Safe.buttons({{
+            { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
+            { text = "Apagar", callback = function()
+                UIManager:close(dialog)
+                self:setSetting(key, nil)
+                Mindwtr.invalidate()
+                if touchmenu then touchmenu:updateItems() end
+            end },
+            { text = "Salvar", is_enter_default = true, callback = function()
+                local v = (dialog:getInputText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+                UIManager:close(dialog)
+                if key == "mindwtr_url" and v ~= "" and not v:match("^https?://") then
+                    UIManager:show(InfoMessage:new{ text = "O endereço deve começar com https:// (ou http://)." })
+                    return
+                end
+                self:setSetting(key, v ~= "" and v or nil)
+                self:setSetting("mindwtr_last", 0) -- baixa de novo na próxima atualização
+                if touchmenu then touchmenu:updateItems() end
+            end },
+        }}, "Janela " .. title),
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard()
+end
+
 function Dashboard:coordsDialog(touchmenu)
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
@@ -1411,6 +1543,12 @@ function Dashboard:addToMainMenu(menu_items)
                 end,
             },
             {
+                text = "Registro do Repouso",
+                keep_menu_open = true,
+                help_text = "Últimos eventos do plugin (início, bloqueios, atualizações e erros). Fica em koreader/repouso/.cache/repouso.log: mande esse arquivo junto com o crash.log se algo der errado.",
+                callback = function() self:showLog() end,
+            },
+            {
                 text_func = function()
                     local s = self:getSetting("safe_screensaver")
                     return s and ("Modo seguro da proteção de tela (parou em: " .. tostring(s) .. ")")
@@ -1505,6 +1643,58 @@ function Dashboard:addToMainMenu(menu_items)
                     withText(self:toggle("screensaver_today_only"), "Proteção de tela: só a agenda de hoje", {
                         help_text = "Ao bloquear, mostra só os eventos de hoje, com letras maiores.",
                     }),
+                },
+            },
+            {
+                text = "Tarefas (Mindwtr)",
+                sub_item_table = {
+                    {
+                        text = "Ver tarefas",
+                        enabled_func = function() return self:mindwtrConfigured() end,
+                        callback = function(tm)
+                            if tm then tm:closeMenu() end
+                            require("repouso_panels").showTasks(self)
+                        end,
+                        separator = true,
+                    },
+                    {
+                        text_func = function()
+                            local u = self:getSetting("mindwtr_url")
+                            return (type(u) == "string" and u ~= "") and ("Pasta WebDAV: " .. u) or "Pasta WebDAV…"
+                        end,
+                        keep_menu_open = true,
+                        help_text = "A mesma pasta WebDAV configurada na sincronização do Mindwtr (o plugin lê <pasta>/data.json). Só leitura: o Kindle nunca altera suas tarefas.",
+                        callback = function(tm)
+                            self:textSettingDialog("mindwtr_url", "Pasta WebDAV do Mindwtr", "https://servidor/remote.php/dav/files/voce/mindwtr", false, tm)
+                        end,
+                    },
+                    {
+                        text_func = function()
+                            local u = self:getSetting("mindwtr_user")
+                            return (type(u) == "string" and u ~= "") and ("Usuário: " .. u) or "Usuário…"
+                        end,
+                        keep_menu_open = true,
+                        callback = function(tm) self:textSettingDialog("mindwtr_user", "Usuário do WebDAV", "", false, tm) end,
+                    },
+                    {
+                        text_func = function()
+                            local p = self:getSetting("mindwtr_pass")
+                            return (type(p) == "string" and p ~= "") and "Senha: ••••••" or "Senha…"
+                        end,
+                        keep_menu_open = true,
+                        help_text = "Use uma senha de aplicativo do seu servidor WebDAV, se ele oferecer. Ela fica gravada no Kindle, em koreader/settings/repouso.lua.",
+                        callback = function(tm) self:textSettingDialog("mindwtr_pass", "Senha do WebDAV", "", true, tm) end,
+                        separator = true,
+                    },
+                    withText(self:toggle("mindwtr_today_line"), "Mostrar no resumo de hoje", {
+                        help_text = "Acrescenta \"2 tarefas para hoje\" (foco e prazos de hoje) à linha sob a data.",
+                    }),
+                    {
+                        text = "Atualizar tarefas agora",
+                        enabled_func = function() return self:mindwtrConfigured() end,
+                        keep_menu_open = true,
+                        callback = function() self:downloadInteractive(true, false) end,
+                    },
                 },
             },
             {
@@ -1797,7 +1987,7 @@ for _, name in ipairs({ "onReaderReady", "onFlushSettings", "onSuspend", "onClos
         Dashboard[name] = function(...) return Safe.quiet("evento " .. name, fn, ...) end
     end
 end
-for _, name in ipairs({ "onShowRepouso", "onShowRepousoAgenda", "onShowRepousoWeather", "onRefreshRepouso" }) do
+for _, name in ipairs({ "onShowRepouso", "onShowRepousoAgenda", "onShowRepousoWeather", "onShowRepousoTasks", "onRefreshRepouso" }) do
     Dashboard[name] = Safe.wrap("ação " .. name, Dashboard[name])
 end
 
