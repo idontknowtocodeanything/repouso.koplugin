@@ -287,47 +287,7 @@ local function buildClock(ctx, width, scales, align, date_ratio)
         Container:new{ dimen = Geom:new{ w = width, h = clock:getSize().h }, clock },
         Container:new{ dimen = Geom:new{ w = width, h = date:getSize().h }, date },
     }
-    local chip = DashboardView.countdownChip(ctx.countdown, width)
-    if chip then
-        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default * 2 })
-        table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = chip:getSize().h },
-            hitbox(chip, { countdown = true }) })
-    end
     return group
-end
-
---[[ Contagem regressiva: um "chip" com borda fina e cantos arredondados,
-     no estilo dos botões do SimpleUI:  [ 23 dias  Viagem de férias ] ]]
-function DashboardView.countdownChip(c, max_w)
-    if type(c) ~= "table" or not c.days then return nil end
-    local num_face = face(FACE_BOLD, fsize(0.027, 9))
-    local txt_face = face(FACE_REGULAR, fsize(0.025, 8))
-    local num_text
-    if c.days == 0 then num_text = "Hoje"
-    elseif c.days == 1 then num_text = "Amanhã"
-    else num_text = string.format("%d dias", c.days) end
-    local pad = Size.padding.large
-    local gap = Size.span.horizontal_default
-    local border = Size.border.default
-    local num = TextWidget:new{ text = num_text, face = num_face, fgcolor = COLOR_TEXT }
-    local title_w = math.max(10, max_w - num:getSize().w - gap - 2 * pad - 2 * border)
-    local title = TextWidget:new{ text = c.title or "", face = txt_face, fgcolor = COLOR_MUTED, max_width = title_w }
-    local h = math.floor(num_face.size * 1.5)
-    return FrameContainer:new{
-        bordersize = border,
-        color = COLOR_MUTED,
-        radius = math.floor(h / 2),
-        padding = 0,
-        padding_left = pad, padding_right = pad,
-        margin = 0,
-        background = COLOR_BG,
-        HorizontalGroup:new{
-            align = "center",
-            CenterContainer:new{ dimen = Geom:new{ w = num:getSize().w, h = h }, num },
-            HorizontalSpan:new{ width = gap },
-            CenterContainer:new{ dimen = Geom:new{ w = title:getSize().w, h = h }, title },
-        },
-    }
 end
 
 ---------------------------------------------------------------------------
@@ -899,7 +859,7 @@ ctx = {
     now = os.time(),
     events = { ocorrências },
     books = { sugestões },
-    current_book, stats, quote, countdown (texto),
+    current_book, stats, quote,
     getCover = function(file) -> Blitbuffer|nil,
     show_covers, show_battery, show_location, clock_bold, calendar_tags,
     show_agenda, show_books (nil = true), section_order = "agenda" | "books",

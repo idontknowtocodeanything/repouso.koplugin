@@ -126,10 +126,21 @@ function Popup:build()
     }
 
     local page = self.pages[self.page] or VerticalSpan:new{ width = 0 }
+    -- altura do corpo: fixa (janela sempre do mesmo tamanho) ou a da maior
+    -- página, para a janela não encolher ao virar a página
+    local body_h = 0
+    if self.fixed then
+        body_h = Popup.fixedBodyHeight()
+    else
+        for _, p in ipairs(self.pages) do body_h = math.max(body_h, p:getSize().h) end
+    end
+    local page_h = page:getSize().h
     local body = FrameContainer:new{
         bordersize = 0, margin = 0, background = c.bg,
         padding = pad, padding_top = math.floor(pad * 0.6),
-        LeftContainer:new{ dimen = Geom:new{ w = cw, h = page:getSize().h }, page },
+        LeftContainer:new{ dimen = Geom:new{ w = cw, h = body_h },
+            VerticalGroup:new{ align = "left", page,
+                VerticalSpan:new{ width = math.max(0, body_h - page_h) } } },
     }
 
     local vg = VerticalGroup:new{ align = "left",
@@ -140,7 +151,7 @@ function Popup:build()
 
     -- rodapé: paginação numa linha própria (‹ 1 / 2 ›) e botões do chamador
     local rows = {}
-    if #self.pages > 1 then
+    if #self.pages > 1 or self.fixed then
         table.insert(rows, {
             { text = "‹", enabled = self.page > 1, callback = function() self:goPage(self.page - 1) end },
             { text = string.format("%d / %d", self.page, #self.pages), enabled = false, callback = function() end },
@@ -184,7 +195,13 @@ function Popup:goPage(n)
     if n < 1 or n > #self.pages or n == self.page then return end
     self.page = n
     self:build()
-    UIManager:setDirty(self, "ui")
+    -- redesenha também o que está por baixo: nada da página anterior sobra
+    UIManager:setDirty("all", "ui")
+end
+
+--- Altura do corpo nas janelas de tamanho fixo (já descontada a linha "‹ 1 / 2 ›").
+function Popup.fixedBodyHeight()
+    return Popup.contentHeight() - Size.item.height_default
 end
 
 function Popup:onShow()

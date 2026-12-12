@@ -1,4 +1,4 @@
--- Popups: clima, agenda e contagem regressiva.
+-- Popups: clima e agenda.
 local T = require("testlib")
 local S = require("stubs")
 local Popup = require("repouso_popup")
@@ -9,7 +9,7 @@ local c = V.palette(false)
 local now = os.time{ year = 2026, month = 12, day = 11, hour = 21 }
 local function day(d) return os.time{ year = 2026, month = 12, day = d, hour = 12 } end
 local plugin = {
-    settings = { countdown_keyword = "#contagem", weather_lat = -23.5 },
+    settings = { weather_lat = -23.5 },
     getSetting = function(self, k) return self.settings[k] end,
     isDarkRender = function() return false end,
 }
@@ -48,33 +48,22 @@ T.ok(#apages > 1, "muitos eventos: várias páginas")
 for _, pg in ipairs(apages) do T.ok(pg:getSize().h <= Popup.contentHeight(), "página cabe") end
 T.eq(#Panels.agendaItems(plugin, w, c, {}, now), 1, "vazia: uma mensagem")
 
-T.suite("contagem regressiva")
-local Extras = require("repouso_extras")
-local list = Extras.Countdown.all(
-    { { title = "Viagem", date = "2027-01-03" }, { title = "Passou", date = "2026-11-01" } },
-    { { summary = "Prova #contagem", start = day(20), calendar = "Trabalho" } },
-    "#contagem", now, true)
-T.eq(#list, 3, "manuais, da agenda e encerradas")
-T.eq(list[1].title, "Prova", "a mais próxima primeiro")
-T.eq(list[3].days < 0, true, "encerradas no fim")
-local tapped
-local rows = Panels.countdownRows(plugin, w, c, list, function(it) tapped = it end)
-T.ok(#rows >= 3, "linhas")
-local row
-for _, r in ipairs(rows) do if r.callback then row = r break end end
-row:onTap()
-T.eq(tapped and tapped.title, "Prova", "toque na linha")
-T.eq(#Panels.countdownRows(plugin, w, c, {}, function() end), 1, "vazia: explicação")
-T.eq(Panels.longDate(os.time{ year = 2027, month = 1, day = 3, hour = 12 }), "domingo, 03-01-2027", "data DD-MM-AAAA")
+T.suite("agenda de tamanho fixo")
+local UIm = require("ui/uimanager")
+local function frameHeight(p) return p.frame:getSize().h end
+local many = Popup:new{ title = "Agenda", colors = c, fixed = true,
+    pages = Popup.paginate(items, Popup.fixedBodyHeight(), w, true) }
+T.ok(#many.pages > 1, "várias páginas")
+local h1 = frameHeight(many)
+many:goPage(2)
+T.eq(frameHeight(many), h1, "página 2 do mesmo tamanho")
+many:goPage(#many.pages)
+T.eq(frameHeight(many), h1, "última página do mesmo tamanho")
+local few = Popup:new{ title = "Agenda", colors = c, fixed = true,
+    pages = Popup.paginate(Panels.agendaItems(plugin, w, c, { events[1] }, now), Popup.fixedBodyHeight(), w, true) }
+T.eq(frameHeight(few), h1, "com um evento só, mesmo tamanho")
+for _, pg in ipairs(many.pages) do T.ok(pg:getSize().h <= Popup.fixedBodyHeight(), "página cabe no corpo fixo") end
 
-T.suite("data DD-MM-AAAA")
-local S2 = require("stubs")
-local P2 = require("repouso_panels")
-local chosen
-local popup, dw, mw, yw = P2.pickDate("Data", os.time{ year = 2027, month = 1, day = 31, hour = 12 }, function(t) chosen = t end)
-local row = popup.pages[1][2][1]
-T.ok(row[1] == dw and row[3] == mw and row[5] == yw, "ordem dia – mês – ano")
-mw.value = 2; mw.picker_updated_callback(2)
-T.eq(dw:getValue(), 28, "dia ajustado ao mês")
-for _, b in ipairs(popup.buttons) do if b.text == "Escolher" then b.callback(popup) end end
-T.eq(os.date("%d-%m-%Y", chosen), "28-02-2027", "data escolhida")
+T.suite("janelas abertas da tela de descanso aparecem por cima")
+local Screen = require("repouso_screen")
+T.ok(not Screen.modal, "tela de descanso não é modal (caixas de texto e Wi-Fi ficam visíveis)")

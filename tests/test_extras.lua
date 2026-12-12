@@ -15,25 +15,6 @@ T.eq(Extras.Stats.formatDuration(42 * 60), "42 min", "minutos")
 T.eq(Extras.Stats.formatDuration(2 * 3600 + 10 * 60), "2 h 10", "horas e minutos")
 T.eq(Extras.Stats.get{ db_path = S.dir .. "/nao-existe.sqlite3" }, nil, "sem banco: nil")
 
-T.suite("contagem regressiva")
-T.eq(Extras.Countdown.parseDate("2027-02-30"), nil, "data inválida")
-T.ok(Extras.Countdown.parseDate("2027-02-28"), "data válida")
-T.eq(Extras.Countdown.parseDate("28-02-2027"), Extras.Countdown.parseDate("2027-02-28"), "DD-MM-AAAA")
-T.eq(Extras.Countdown.parseDate("28/02/2027"), Extras.Countdown.parseDate("2027-02-28"), "DD/MM/AAAA")
-T.eq(Extras.Countdown.parseDate("30-02-2027"), nil, "DD-MM-AAAA inválida")
-T.eq(Extras.Countdown.formatDate(os.time{ year = 2027, month = 1, day = 3, hour = 12 }), "03-01-2027", "formato DD-MM-AAAA")
-T.eq(Extras.Countdown.daysUntil(os.time{ year = 2027, month = 1, day = 4 }, now), 23, "dias até a data")
-T.eq(Extras.Countdown.strip("Viagem #contagem de férias", "#contagem"), "Viagem de férias", "remove a palavra-chave")
-local c = Extras.Countdown.next(
-    { { title = "Viagem", date = "01-03-2027" }, { title = "Passou", date = "2026-11-01" } },
-    { { summary = "Defesa #contagem", start = os.time{ year = 2027, month = 1, day = 4, hour = 14 } } },
-    "#contagem", now)
-T.eq(c and c.title, "Defesa", "a mais próxima vence; datas passadas ignoradas")
-T.eq(Extras.Countdown.label(c), "Defesa · faltam 23 dias", "rótulo")
-T.eq(Extras.Countdown.label{ title = "X", days = 0 }, "X · é hoje", "hoje")
-T.eq(Extras.Countdown.label{ title = "X", days = 1 }, "X · amanhã", "amanhã")
-T.eq(Extras.Countdown.next({}, {}, "#c", now), nil, "nada cadastrado")
-
 T.suite("trecho do dia")
 local B = S.dir .. "/books/"
 local function ds(data) return { readSetting = function(_, k) return data[k] end } end

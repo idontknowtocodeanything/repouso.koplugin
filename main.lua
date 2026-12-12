@@ -74,9 +74,6 @@ local DEFAULTS = {
     section_order = "agenda",   -- "agenda" (agenda em cima) | "books" (livros em cima)
     show_stats = true,          -- tempo lido hoje / sequência / tempo restante
     show_quote = true,          -- trecho grifado do dia
-    show_countdown = true,
-    countdowns = {},            -- { {title=, date="DD-MM-AAAA"}, ... }
-    countdown_keyword = "#contagem",
     show_calendar_tags = true,  -- etiqueta do calendário em cada evento
     tap_actions = true,         -- tocar em livro abre; tocar na agenda mostra a semana
     update_check = true,        -- procurar nova versão do plugin (1x por dia, com Wi-Fi)
@@ -463,7 +460,6 @@ function Dashboard:buildContext(mode)
     local dir = self:icsDir()
     local urls, labels = self:calendarUrls()
     local days = self:getSetting("days_ahead")
-    local keyword = self:getSetting("countdown_keyword")
 
     local events = {}
     local hint
@@ -472,9 +468,6 @@ function Dashboard:buildContext(mode)
         if ok then events = res else logger.warn("Repouso: calendário:", res) end
         if #events == 0 and not CalendarStore.hasSources(dir, urls) then
             hint = "Coloque arquivos .ics em " .. dir .. " ou adicione uma URL em Repouso › Calendário."
-        end
-        if keyword and keyword ~= "" then
-            for _, e in ipairs(events) do e.summary = Extras.Countdown.strip(e.summary, keyword) end
         end
     end
 
@@ -516,13 +509,6 @@ function Dashboard:buildContext(mode)
         if okq then quote = q end
     end
 
-    local countdown
-    if self:getSetting("show_countdown") then
-        local tagged = {}
-        local okt, res = pcall(CalendarStore.tagged, dir, urls, keyword, 366, now, labels)
-        if okt then tagged = res end
-        countdown = Extras.Countdown.next(self:getSetting("countdowns"), tagged, keyword, now)
-    end
 
     local weather, weather_hint
     if self:getSetting("show_weather") then
@@ -555,7 +541,6 @@ function Dashboard:buildContext(mode)
         current_book = current,
         stats = stats,
         quote = quote,
-        countdown = countdown,
         dark = self:isDarkRender(),
         show_covers = self:getSetting("show_covers"),
         getCover = getCover,
@@ -811,7 +796,7 @@ function Dashboard:openBook(file)
     end
 end
 
---- Eventos entre dois instantes (palavra-chave da contagem removida).
+--- Eventos entre dois instantes.
 function Dashboard:eventsBetween(from, to)
     local urls, labels = self:calendarUrls()
     local ok, events = pcall(CalendarStore.between, self:icsDir(), urls, from, to, labels)
@@ -819,8 +804,6 @@ function Dashboard:eventsBetween(from, to)
         logger.warn("Repouso: agenda:", events)
         return {}
     end
-    local keyword = self:getSetting("countdown_keyword")
-    for _, e in ipairs(events) do e.summary = Extras.Countdown.strip(e.summary, keyword) end
     return events
 end
 
@@ -834,17 +817,15 @@ end
 -- Popups
 function Dashboard:showWeatherPopup() return require("repouso_panels").showWeather(self) end
 function Dashboard:showAgendaPopup() return require("repouso_panels").showAgenda(self) end
-function Dashboard:showCountdownPopup() return require("repouso_panels").showCountdowns(self) end
 Dashboard.showWeek = Dashboard.showAgendaPopup
 
---- Executa a ação de uma área tocada (livro, agenda, clima, contagem).
+--- Executa a ação de uma área tocada (livro, agenda, clima).
 function Dashboard:runAction(action)
     if type(action) ~= "table" then return end
     local ok, err = pcall(function()
         if action.open then self:openBook(action.open)
         elseif action.week then self:showAgendaPopup()
-        elseif action.weather then self:showWeatherPopup()
-        elseif action.countdown then self:showCountdownPopup() end
+        elseif action.weather then self:showWeatherPopup() end
     end)
     if not ok then
         Dashboard.diag.last_error = "toque: " .. tostring(err)
@@ -867,45 +848,7 @@ function Dashboard.hitAt(hits, pos)
     return best
 end
 
----------------------------------------------------------------------------
--- Contagem regressiva
----------------------------------------------------------------------------
-function Dashboard:countdownList(include_past)
-    local urls, labels = self:calendarUrls()
-    local keyword = self:getSetting("countdown_keyword")
-    local tagged = {}
-    local ok, res = pcall(CalendarStore.tagged, self:icsDir(), urls, keyword, 366, os.time(), labels)
-    if ok then tagged = res end
-    return Extras.Countdown.all(self:getSetting("countdowns"), tagged, keyword, os.time(), include_past)
-end
 
-function Dashboard:addCountdown(title, date)
-    local list = self:getSetting("countdowns")
-    table.insert(list, { title = title, date = date })
-    self:setSetting("countdowns", list)
-end
-
-function Dashboard:updateCountdown(index, fields)
-    local list = self:getSetting("countdowns")
-    if not list[index] then return end
-    for k, v in pairs(fields) do list[index][k] = v end
-    self:setSetting("countdowns", list)
-end
-
-function Dashboard:removeCountdown(index)
-    local list = self:getSetting("countdowns")
-    table.remove(list, index)
-    self:setSetting("countdowns", list)
-end
-
-function Dashboard:removePastCountdowns()
-    local keep = {}
-    for _, c in ipairs(self:getSetting("countdowns")) do
-        local t = Extras.Countdown.parseDate(c.date)
-        if t and Extras.Countdown.daysUntil(t) >= 0 then table.insert(keep, c) end
-    end
-    self:setSetting("countdowns", keep)
-end
 
 ---------------------------------------------------------------------------
 -- Marcas da suspensão: cada etapa da proteção de tela grava onde está.
@@ -1294,27 +1237,6 @@ function Dashboard:coordsDialog(touchmenu)
     dialog:onShowKeyboard()
 end
 
-function Dashboard:keywordDialog(touchmenu)
-    local InputDialog = require("ui/widget/inputdialog")
-    local dialog
-    dialog = InputDialog:new{
-        title = "Palavra-chave nos eventos",
-        input = self:getSetting("countdown_keyword") or "",
-        description = "Eventos do calendário com esta palavra no título ou na descrição entram na contagem regressiva. A palavra não aparece na agenda. Vazio = desligado.",
-        buttons = {{
-            { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
-            { text = "Salvar", is_enter_default = true, callback = function()
-                local v = (dialog:getInputText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
-                UIManager:close(dialog)
-                self:setSetting("countdown_keyword", v)
-                if touchmenu then touchmenu:updateItems() end
-            end },
-        }},
-    }
-    UIManager:show(dialog)
-    dialog:onShowKeyboard()
-end
-
 function Dashboard:addToMainMenu(menu_items)
     menu_items.repouso = {
         text = "Repouso (dashboard)",
@@ -1658,41 +1580,8 @@ function Dashboard:addToMainMenu(menu_items)
                     self:radio("section_order", "agenda", "Ordem: agenda em cima"),
                     withText(self:radio("section_order", "books", "Ordem: livros em cima"), "Ordem: livros em cima", { separator = true }),
                     withText(self:toggle("tap_actions"), "Toques na tela de descanso", {
-                        help_text = "Vale para a tela de descanso e para a proteção de tela: tocar num livro abre o livro; na agenda, no clima ou na contagem abre a janela correspondente; em outro lugar fecha.",
+                        help_text = "Vale para a tela de descanso e para a proteção de tela: tocar num livro abre o livro; na agenda ou no clima abre a janela correspondente; em outro lugar fecha.",
                     }),
-                    {
-                        text = "Contagem regressiva",
-                        sub_item_table = {
-                            {
-                                text_func = function()
-                                    local n = #self:countdownList(false)
-                                    return n > 0 and string.format("Ver e editar contagens (%d)…", n) or "Ver e editar contagens…"
-                                end,
-                                callback = function(tm)
-                                    if tm then tm:closeMenu() end
-                                    self:showCountdownPopup()
-                                end,
-                            },
-                            {
-                                text = "Adicionar contagem…",
-                                keep_menu_open = true,
-                                callback = function() require("repouso_panels").addCountdown(self) end,
-                                separator = true,
-                            },
-                            withText(self:toggle("show_countdown"), "Mostrar na tela (a mais próxima)", {
-                                help_text = "Mostra um selo sob a data: \"23 dias  Viagem\". Toque nele para ver todas.",
-                            }),
-                            {
-                                text_func = function()
-                                    local k = self:getSetting("countdown_keyword")
-                                    return "Eventos da agenda com: " .. ((k and k ~= "") and k or "desligado")
-                                end,
-                                help_text = "Escreva esta palavra no título ou na descrição de um evento (ex.: no Google Agenda) e ele entra na contagem.",
-                                keep_menu_open = true,
-                                callback = function(tm) self:keywordDialog(tm) end,
-                            },
-                        },
-                    },
                 },
             },
             {

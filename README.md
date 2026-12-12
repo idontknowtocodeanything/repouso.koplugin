@@ -10,15 +10,14 @@ Plugin para KOReader, pensado para o **Kindle Basic 3** (8ª geração, 600×800
 - **Lendo agora**: o livro atual, com capa e barra de progresso
 - **Próximas leituras**: sugestões com capa, baseadas no seu histórico
 - **Estatísticas**: tempo lido hoje, dias seguidos de leitura e tempo restante do livro atual
-- **Contagem regressiva** para datas importantes (manuais, escolhidas num calendário, ou marcadas na agenda)
 - **Trecho do dia**: um grifo seu, sorteado a cada dia entre os livros do histórico
 - **Proteção de tela**: a tela de repouso aparece quando o Kindle dorme
 - **Tela de descanso acordada**: o relógio é atualizado a cada minuto; ideal para deixar o aparelho num suporte carregando
-- **Janelas de toque** no estilo do SimpleUI: toque no clima, na agenda, na contagem ou num livro (também na proteção de tela)
+- **Janelas de toque** no estilo do SimpleUI: toque no clima, na agenda ou num livro (também na proteção de tela)
 
 ![Prévia no Kindle Basic 3, tema claro](docs/preview-kindle.png) ![Prévia no Kindle Basic 3, tema escuro](docs/preview-kindle-escuro.png)
 
-![Janela do clima](docs/popup-clima.png) ![Janela da agenda](docs/popup-agenda.png) ![Janela das contagens](docs/popup-contagens.png)
+![Janela do clima](docs/popup-clima.png) ![Janela da agenda](docs/popup-agenda.png)
 
 *Prévias geradas a partir do próprio código de layout do plugin (`repouso_view.lua`, `repouso_popup.lua`, `repouso_panels.lua`), com as fontes Noto Sans do KOReader numa tela de 600×800. As capas e os eventos são exemplos.*
 
@@ -119,18 +118,11 @@ Fica à esquerda das sugestões, separado por um filete, e mostra capa, título,
 - Toque no livro (na tela de descanso ou na proteção de tela) para abri-lo. O mesmo vale para as capas das próximas leituras.
 - Para desligar: **Próximas leituras › Mostrar livro atual**.
 
-## Estatísticas, contagem regressiva e trecho do dia
+## Estatísticas e trecho do dia
 
 Tudo em **Repouso › Seções e widgets**.
 
 - **Estatísticas de leitura**: a barra superior mostra o tempo lido hoje e quantos dias seguidos você leu ("lido hoje 42 min · 6 dias seguidos"). Os dados vêm do banco do plugin Estatísticas do KOReader (`settings/statistics.sqlite3`). Sem o plugin, nada aparece.
-- **Contagem regressiva**: a data mais próxima aparece num selo logo abaixo da data ("23 dias  Viagem de férias", "Amanhã", "Hoje"). Toque no selo para abrir a janela **Contagens**, com todas as datas em ordem: número grande de dias, título, data por extenso e a origem. Nela:
-  - **Adicionar**: escolha a data em seletores na ordem **dia – mês – ano** e depois o nome;
-  - toque numa contagem sua para **renomear**, **mudar a data** ou **remover**;
-  - **Limpar encerradas** apaga as datas que já passaram (elas aparecem no fim, marcadas como "encerrada");
-  - eventos do calendário com a palavra-chave **`#contagem`** no título ou na descrição também entram (a palavra-chave pode ser trocada e não aparece na agenda). Assim, basta marcar o evento no Google Agenda. Esses são editados no próprio calendário.
-
-  O menu fica em **Seções e widgets › Contagem regressiva**.
 - **Trecho do dia**: um grifo seu, sorteado uma vez por dia entre os livros do histórico. Aparece no espaço que sobra. Nunca tira lugar da agenda: aparece quando a agenda está curta ou desligada.
 - **Seções**: a agenda e os livros podem ser desligados, e a ordem pode ser invertida (livros em cima).
 
@@ -169,7 +161,7 @@ Título, autor, série e capa vêm do cache do **Navegador de capas** (coverbrow
 
 ## Formato de data
 
-Datas numéricas aparecem sempre como **DD-MM-AAAA** (ex.: `03-01-2027`): nas janelas da agenda e das contagens, na hora da última atualização do clima, no diagnóstico e no menu de atualização. O seletor de data também segue a ordem dia – mês – ano (o seletor padrão do KOReader usa ano – mês – dia, por isso o plugin tem o seu). As contagens criadas em versões anteriores (`AAAA-MM-DD`) continuam valendo.
+Datas numéricas aparecem sempre como **DD-MM-AAAA** (ex.: `03-01-2027`): na janela da agenda, na hora da última atualização do clima, no diagnóstico e no menu de atualização.
 
 ## Modo escuro
 
@@ -211,10 +203,9 @@ O plugin se mantém por cima de outros plugins que também interceptam a proteç
   - **livro** (lendo agora ou próxima leitura): fecha a tela e abre o livro;
   - **agenda**: abre a janela da agenda com os próximos 14 dias, agrupados por dia, com horário, local e calendário;
   - **clima**: abre a previsão completa;
-  - **selo da contagem**: abre as contagens;
   - **em outro lugar** (o relógio, por exemplo): fecha.
-- Na **proteção de tela**, o toque desbloqueia o aparelho como sempre. Se ele cair num livro, na agenda, no clima ou na contagem, a ação correspondente abre logo depois de desbloquear.
-- As janelas seguem o visual do SimpleUI: cantos arredondados, título em negrito, botões no rodapé, "×" para fechar. Toque fora da janela também fecha. Quando o conteúdo não cabe, use **‹ ›** ou deslize para o lado.
+- Na **proteção de tela**, o toque desbloqueia o aparelho como sempre. Se ele cair num livro, na agenda ou no clima, a ação correspondente abre logo depois de desbloquear.
+- As janelas seguem o visual do SimpleUI: cantos arredondados, título em negrito, botões no rodapé, "×" para fechar. Toque fora da janela também fecha. Quando o conteúdo não cabe, use **‹ ›** ou deslize para o lado. A janela da agenda tem sempre o mesmo tamanho, em todas as páginas.
 - **Toque longo**: atualiza calendários, clima e sugestões.
 - A cada 30 min tenta atualizar clima e calendários, se o Wi-Fi estiver conectado.
 
@@ -262,9 +253,9 @@ PluginShare.repouso.getSuggestions()       -- lista de livros sugeridos
 | `repouso_tbr.lua` | Lista "Quero ler" (SimpleUI / coleções) |
 | `repouso_weather.lua` | Clima (Open-Meteo): previsão, cache e busca de cidade |
 | `repouso_http.lua` | Download HTTP/HTTPS e leitura de JSON |
-| `repouso_extras.lua` | Estatísticas de leitura, contagem regressiva e trecho do dia |
+| `repouso_extras.lua` | Estatísticas de leitura e trecho do dia |
 | `repouso_popup.lua` | Janela no estilo do SimpleUI (título, páginas, botões) |
-| `repouso_panels.lua` | Conteúdo das janelas: previsão do tempo, agenda e contagens |
+| `repouso_panels.lua` | Conteúdo das janelas: previsão do tempo e agenda |
 | `icons/` | Ícones do clima (SVG) |
 | `repouso_simpleui.lua` | Ações rápidas do SimpleUI (Repouso, Agenda, Clima) |
 | `repouso_updater.lua` | Verificação e instalação de novas versões a partir do GitHub |
@@ -282,7 +273,7 @@ luajit tests/run_all.lua            # todos
 luajit tests/run_all.lua test_ics   # só um arquivo
 ```
 
-Eles cobrem: o leitor de `.ics` (repetições e fusos), os calendários e as etiquetas, as estatísticas, a contagem regressiva, as janelas (clima, agenda, contagens), a atualização do plugin, o trecho do dia, a lista "Quero ler" e as sugestões, o layout (72 combinações de opções precisam caber em 600×800), a interceptação da proteção de tela e a migração. O GitHub Actions roda os testes em três fusos horários a cada mudança.
+Eles cobrem: o leitor de `.ics` (repetições e fusos), os calendários e as etiquetas, as estatísticas, as janelas (clima e agenda, inclusive o tamanho fixo da agenda), a atualização do plugin, o trecho do dia, a lista "Quero ler" e as sugestões, o layout (72 combinações de opções precisam caber em 600×800), a interceptação da proteção de tela e a migração. O GitHub Actions roda os testes em três fusos horários a cada mudança.
 
 ## Limitações conhecidas
 

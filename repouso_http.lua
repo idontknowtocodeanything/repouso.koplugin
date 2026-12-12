@@ -24,7 +24,7 @@ function HttpClient.get(url, accept, redirects)
         url = url,
         method = "GET",
         sink = ltn12.sink.table(sink),
-        headers = { ["User-Agent"] = "KOReader-Repouso/2.3", ["Accept"] = accept or "*/*" },
+        headers = { ["User-Agent"] = "KOReader-Repouso/2.4", ["Accept"] = accept or "*/*" },
         redirect = false,
     })
     if ok_su then socketutil:reset_timeout() end

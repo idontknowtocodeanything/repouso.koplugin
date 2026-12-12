@@ -19,9 +19,9 @@ local PLUGIN_DIR = (debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$")) or "."
 SimpleUI.ACTIONS = {
     { id = "repouso_standby", label = "Repouso", icon = "repouso",
       run = function(p) p:showStandby() end },
-    { id = "repouso_agenda", label = "Agenda", icon = "agenda",
+    { id = "repouso_agenda", label = "Agenda", icon = "qa_agenda",
       run = function(p) p:showAgendaPopup() end },
-    { id = "repouso_weather", label = "Clima", icon = "parcial",
+    { id = "repouso_weather", label = "Clima", icon = "qa_clima",
       run = function(p) p:showWeatherPopup() end },
 }
 

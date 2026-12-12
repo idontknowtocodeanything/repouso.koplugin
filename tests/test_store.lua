@@ -47,7 +47,3 @@ for _, e in ipairs(evs) do
     T.ok(not tostring(e.calendar):find("private", 1, true), "etiqueta nunca mostra a URL secreta")
 end
 
-T.suite("eventos marcados para contagem")
-local tagged = Store.tagged(dir, urls, "#contagem", 366, os.time(), labels)
-T.eq(#tagged, 1, "um evento marcado")
-T.eq(tagged[1] and tagged[1].summary, "Reunião #contagem", "o evento certo")

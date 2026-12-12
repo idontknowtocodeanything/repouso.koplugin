@@ -143,26 +143,6 @@ function CalendarStore.between(dir, urls, from, to, labels)
     end)
 end
 
---- Ocorrências (até `days` dias) dos eventos cujo título ou descrição
---- contém `keyword` — usadas na contagem regressiva. Barato: só expande
---- os eventos marcados.
-function CalendarStore.tagged(dir, urls, keyword, days, now, labels)
-    if not keyword or keyword == "" then return {} end
-    now = now or os.time()
-    CalendarStore.upcoming(dir, urls, 0, now, labels)
-    local kw = keyword:lower()
-    local marked = {}
-    for _, ev in ipairs(CalendarStore._events or {}) do
-        local text = ((ev.summary or "") .. "\n" .. (ev.description or "")):lower()
-        if text:find(kw, 1, true) then table.insert(marked, ev) end
-    end
-    if #marked == 0 then return {} end
-    local day = os.date("%Y%m%d", now)
-    return memoized("tagged:" .. kw .. ":" .. day .. ":" .. tostring(days), function()
-        return IcsParser.occurrences(marked, now - 86400, now + (days or 366) * 86400)
-    end)
-end
-
 function CalendarStore.hasSources(dir, urls)
     return #sources(dir, urls) > 0
 end

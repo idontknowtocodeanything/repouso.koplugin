@@ -4,7 +4,7 @@ Tela de descanso interativa (aparelho acordado, ex.: num suporte carregando).
 * relógio atualizado a cada virada de minuto (refresh "ui", sem piscar)
 * refresh completo (com flash) a cada N minutos para limpar fantasmas do e-ink
 * opcionalmente impede a suspensão automática (sempre / só carregando)
-* toque num livro: abre o livro · agenda, clima ou contagem: abre a janela
+* toque num livro: abre o livro · agenda ou clima: abre a janela
 * toque em outro lugar: fecha · toque longo: atualiza calendários, clima e sugestões
 * a cada 30 min tenta atualizar clima/calendários (só com Wi-Fi já conectado)
 ]]
@@ -20,7 +20,10 @@ local Screen = Device.screen
 local DashboardScreen = InputContainer:extend{
     name = "repouso_screen",
     covers_fullscreen = true,
-    modal = true,
+    -- NÃO modal: o KOReader coloca janelas comuns (teclado + caixa de texto,
+    -- "ligar o Wi-Fi?", menus) por baixo das modais; com a tela modal elas
+    -- ficavam escondidas atrás dela e o aparelho parecia travado
+    modal = false,
     plugin = nil, -- instância do plugin (main.lua)
     mode = "standby", -- "screensaver" na pré-visualização
     static = false,   -- true: não atualiza o relógio (pré-visualização)
@@ -113,7 +116,7 @@ function DashboardScreen:onTick()
     end
 end
 
--- Área tocável (livro / agenda / clima / contagem) sob o ponto, se houver.
+-- Área tocável (livro / agenda / clima) sob o ponto, se houver.
 function DashboardScreen:hitAt(pos)
     local view = self[1]
     return self.plugin.hitAt(view and view.repouso_hits, pos)

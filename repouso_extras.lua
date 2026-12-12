@@ -3,7 +3,6 @@ Dados extras da tela de repouso:
   * Stats      — tempo lido hoje, sequência de dias e tempo restante do livro
                  atual, a partir do banco do plugin Estatísticas do KOReader
   * Highlight  — um trecho grifado por dia, tirado dos livros do histórico
-  * Countdown  — contagem regressiva (datas manuais + eventos marcados)
 
 Tudo é opcional e tolerante a falhas: sem o banco, sem grifos ou sem datas,
 a função devolve nil e a seção não aparece.
@@ -202,98 +201,4 @@ end
 
 function Highlight.invalidate() Highlight._day = nil end
 
----------------------------------------------------------------------------
--- Contagem regressiva
----------------------------------------------------------------------------
-local Countdown = {}
-
---- "DD-MM-AAAA" (também DD/MM/AAAA, DD.MM.AAAA) ou "AAAA-MM-DD" das versões
---- anteriores → epoch da meia-noite local, ou nil.
-function Countdown.parseDate(s)
-    s = tostring(s or "")
-    local d, m, y = s:match("^%s*(%d%d?)[%-/%.](%d%d?)[%-/%.](%d%d%d%d)%s*$")
-    if not d then
-        y, m, d = s:match("^%s*(%d%d%d%d)%-(%d%d?)%-(%d%d?)%s*$")
-    end
-    if not y then return nil end
-    y, m, d = tonumber(y), tonumber(m), tonumber(d)
-    if m < 1 or m > 12 or d < 1 or d > 31 then return nil end
-    local t = os.time{ year = y, month = m, day = d, hour = 0, min = 0, sec = 0 }
-    if os.date("*t", t).day ~= d then return nil end
-    return t
-end
-
---- Data no formato do plugin: DD-MM-AAAA.
-function Countdown.formatDate(t)
-    return os.date("%d-%m-%Y", t)
-end
-
---- Dias inteiros entre hoje e `t` (0 = hoje).
-function Countdown.daysUntil(t, now)
-    local a = startOfDay(now) + 12 * 3600
-    local b = startOfDay(t) + 12 * 3600
-    return math.floor((b - a) / DAY + 0.5)
-end
-
---- Remove a palavra-chave (ex.: "#contagem") de um título.
-function Countdown.strip(text, keyword)
-    if not text or not keyword or keyword == "" then return text end
-    local esc = keyword:gsub("([%^%$%(%)%%%.%[%]%*%+%-%?])", "%%%1")
-    local out = text:gsub("%s*" .. esc .. "%s*", " "):gsub("^%s+", ""):gsub("%s+$", "")
-    return out
-end
-
---[[--
-Todas as contagens, da mais próxima para a mais distante.
-`manual` = { {title=, date="AAAA-MM-DD"}, ... };
-`tagged` = ocorrências de calendário já filtradas pela palavra-chave.
-Cada item: { title, days, time, source = "manual"|"calendar", index (manual) }.
-Com `include_past`, as datas que já passaram vêm no fim (days < 0).
-]]
-function Countdown.all(manual, tagged, keyword, now, include_past)
-    now = now or os.time()
-    local list, seen = {}, {}
-    for i, m in ipairs(manual or {}) do
-        local t = Countdown.parseDate(m.date)
-        if t then
-            local days = Countdown.daysUntil(t, now)
-            if days >= 0 or include_past then
-                table.insert(list, { title = m.title, days = days, time = t, source = "manual", index = i })
-            end
-        end
-    end
-    for _, ev in ipairs(tagged or {}) do
-        local title = Countdown.strip(ev.summary, keyword)
-        local days = Countdown.daysUntil(ev.start, now)
-        local key = title .. "@" .. os.date("%Y%m%d", ev.start)
-        if days >= 0 and not seen[key] then
-            seen[key] = true
-            table.insert(list, { title = title, days = days, time = ev.start, source = "calendar",
-                calendar = ev.calendar, all_day = ev.all_day })
-        end
-    end
-    table.sort(list, function(a, b)
-        if (a.days < 0) ~= (b.days < 0) then return a.days >= 0 end
-        if a.days ~= b.days then
-            if a.days < 0 then return a.days > b.days end
-            return a.days < b.days
-        end
-        return (a.title or "") < (b.title or "")
-    end)
-    return list
-end
-
---- Próxima contagem (de hoje em diante) ou nil.
-function Countdown.next(manual, tagged, keyword, now)
-    return Countdown.all(manual, tagged, keyword, now)[1]
-end
-
-function Countdown.label(c)
-    if not c then return nil end
-    local title = c.title and c.title ~= "" and c.title or "Contagem"
-    if c.days == 0 then return title .. " · é hoje" end
-    if c.days == 1 then return title .. " · amanhã" end
-    return string.format("%s · faltam %d dias", title, c.days)
-end
-
-return { Stats = Stats, Highlight = Highlight, Countdown = Countdown }
+return { Stats = Stats, Highlight = Highlight }
