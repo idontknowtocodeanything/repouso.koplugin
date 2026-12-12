@@ -237,6 +237,7 @@ function DashboardScreen:onHoldRefresh(_, ges)
         return true
     end
     self.plugin:refreshAll(true, function()
+        if self.plugin.standby_screen ~= self then return end -- fechado enquanto baixava
         self:render()
         UIManager:setDirty(self, "full")
     end)

@@ -485,6 +485,10 @@ function Dashboard:warmCaches()
         if self:getSetting("show_agenda") then
             local urls, labels = self:calendarUrls()
             CalendarStore.upcoming(self:icsDir(), urls, self:getSetting("days_ahead"), os.time(), labels)
+            -- agenda de 1 dia com "Amanhã" à noite: prepara também os 2 dias
+            if Dashboard.agendaDays(self, 2) ~= tonumber(self:getSetting("days_ahead")) and self:getSetting("lock_by_time") then
+                CalendarStore.upcoming(self:icsDir(), urls, 2, os.time(), labels)
+            end
         end
         self:suggestions(false)
         if self:getSetting("show_quote") then
@@ -1235,6 +1239,11 @@ end
 --- tarefas) passou do limite: o dobro do intervalo automático, no mínimo 6 h.
 --- À noite, na tela de descanso: o primeiro compromisso do próximo dia.
 --- Depois da meia-noite (antes do meio-dia) o "próximo dia" é hoje.
+--- Dias a expandir: os da agenda (para usar o mesmo cache), no mínimo `min`.
+function Dashboard.agendaDays(self, min)
+    return math.max(min or 1, tonumber(self:getSetting("days_ahead")) or 7)
+end
+
 function Dashboard:tomorrowText(now)
     now = now or os.time()
     local d = os.date("*t", now)
@@ -1250,7 +1259,9 @@ function Dashboard:tomorrowText(now)
     nd.hour, nd.min, nd.sec, nd.isdst = 0, 0, 0, nil
     local day_end = os.time(nd)
     local urls, labels = self:calendarUrls()
-    local ok, evs = pcall(CalendarStore.upcoming, self:icsDir(), urls, 2, now, labels)
+    -- os mesmos dias da agenda: reaproveita as repetições já expandidas (na
+    -- hora de bloquear, expandir de novo deixaria o bloqueio lento)
+    local ok, evs = pcall(CalendarStore.upcoming, self:icsDir(), urls, Dashboard.agendaDays(self, 2), now, labels)
     if not ok then return nil end
     evs = self:filterCalendars(self:dropSyncedEvents(evs), now)
     local timed, allday
@@ -1272,7 +1283,8 @@ function Dashboard.addBatterySample(log, now, cap, charging)
     log = type(log) == "table" and log or {}
     if charging then return {} end
     local last = log[#log]
-    if last and cap > last[2] then log = {} ; last = nil end
+    -- subiu mais que o ruído do sensor (±1–2%): recarregou, recomeça
+    if last and cap > last[2] + 2 then log = {} ; last = nil end
     if last and now - last[1] < 3600 then return log end
     log[#log + 1] = { now, cap }
     while #log > 30 do table.remove(log, 1) end
@@ -1308,9 +1320,11 @@ end
 --- Toque longo no relógio do painel: claro ↔ escuro (fixo; o automático
 --- volta em Tela e aparência › Aparência).
 function Dashboard:toggleTheme()
-    local dark = self:wantsDark()
-    self:setSetting("theme", dark and "light" or "dark")
-    return not dark
+    -- o que se vê: o desenho do plugin, invertido de novo pelo modo noturno
+    local night = G_reader_settings and G_reader_settings:isTrue("night_mode") or false
+    local visible_dark = self:isDarkRender() ~= night
+    self:setSetting("theme", visible_dark and "light" or "dark")
+    return not visible_dark
 end
 
 --- "atualizado 21:10" (ou "atualizado 10/12"): o dado mais velho entre
@@ -2174,6 +2188,7 @@ function Dashboard:runAction(action)
             -- sem Wi-Fi (recusou ligar, ou não há rede): diz que os dados continuam os mesmos
             UIManager:scheduleIn(45, function()
                 if finished or isConnected() then return end
+                if scr and self.standby_screen ~= scr then return end -- já saiu do painel
                 local okf, ft = pcall(self.freshText, self)
                 UIManager:show(InfoMessage:new{
                     text = "Sem internet: " .. ((okf and ft) and ft:gsub("^atualizado", "dados de") or "nada foi atualizado") .. ".",
@@ -3370,7 +3385,7 @@ function Dashboard:morningData(now)
     local data = { now = now, events = {}, tasks = {} }
     if self:shows("standby", "agenda") then
         local urls, labels = self:calendarUrls()
-        local ok, evs = pcall(CalendarStore.upcoming, self:icsDir(), urls, 1, now, labels)
+        local ok, evs = pcall(CalendarStore.upcoming, self:icsDir(), urls, Dashboard.agendaDays(self, 1), now, labels)
         if ok then
             evs = self:filterCalendars(self:dropSyncedEvents(evs), now)
             local d = os.date("*t", now); d.hour, d.min, d.sec, d.isdst = 0, 0, 0, nil
@@ -3543,7 +3558,27 @@ function Dashboard:importInteractive()
     })
 end
 
-require("repouso_menu")(Dashboard)
+-- o menu fica em repouso_menu.lua; se faltar (instalação manual incompleta),
+-- o plugin continua funcionando e o menu explica como resolver
+Dashboard._menu_error = nil
+do
+    local ok, err = pcall(function() require("repouso_menu")(Dashboard) end)
+    if not ok then
+        Dashboard._menu_error = tostring(err)
+        logger.warn("Repouso: menu não carregou:", err)
+        function Dashboard:addToMainMenu(menu_items)
+            menu_items.repouso = {
+                text = "Repouso (dashboard)",
+                sub_item_table = {
+                    { text = "Abrir o painel", callback = function() self:showStandby() end },
+                    { text = "Menu incompleto: reinstale o plugin", keep_menu_open = true, callback = function()
+                        UIManager:show(InfoMessage:new{ text = "O arquivo repouso_menu.lua não carregou. Copie de novo a pasta repouso.koplugin inteira.\n\n" .. tostring(Dashboard._menu_error) })
+                    end },
+                },
+            }
+        end
+    end
+end
 
 -- Eventos do KOReader protegidos: um erro aqui vira aviso, não fecha o programa.
 for _, name in ipairs({ "onReaderReady", "onFlushSettings", "onSuspend", "onCloseDocument", "onEndOfBook",

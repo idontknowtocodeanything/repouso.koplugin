@@ -1,5 +1,12 @@
 # Novidades do Repouso
 
+## 3.10.1
+- Bloqueio mais rápido à noite: a linha "Amanhã: …" e o resumo da manhã reaproveitam a agenda já calculada, em vez de refazer as repetições dos calendários na hora de bloquear.
+- Bateria em dias: oscilações de 1–2% do sensor não zeram mais a conta (só uma recarga de verdade).
+- Toque longo no relógio com o modo noturno do KOReader ligado: o primeiro toque já troca o tema.
+- Toque longo para atualizar: se o painel fechar durante o download, ele não é redesenhado à toa; o aviso "Sem internet" também não aparece depois de sair do painel.
+- Se o arquivo do menu faltar (instalação manual incompleta), o plugin continua funcionando e o menu explica como resolver.
+
 ## 3.10.0
 - Convites que você recusou no Google Agenda somem da tela e das janelas (dá para desligar em Agenda e tarefas).
 - À noite, a tela de descanso mostra o primeiro compromisso: "Amanhã: 08:00 Reunião".
