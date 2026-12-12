@@ -207,15 +207,25 @@ function Highlight.invalidate() Highlight._day = nil end
 ---------------------------------------------------------------------------
 local Countdown = {}
 
---- "AAAA-MM-DD" → epoch da meia-noite local, ou nil.
+--- "DD-MM-AAAA" (também DD/MM/AAAA, DD.MM.AAAA) ou "AAAA-MM-DD" das versões
+--- anteriores → epoch da meia-noite local, ou nil.
 function Countdown.parseDate(s)
-    local y, m, d = tostring(s or ""):match("^%s*(%d%d%d%d)%-(%d%d?)%-(%d%d?)%s*$")
+    s = tostring(s or "")
+    local d, m, y = s:match("^%s*(%d%d?)[%-/%.](%d%d?)[%-/%.](%d%d%d%d)%s*$")
+    if not d then
+        y, m, d = s:match("^%s*(%d%d%d%d)%-(%d%d?)%-(%d%d?)%s*$")
+    end
     if not y then return nil end
     y, m, d = tonumber(y), tonumber(m), tonumber(d)
     if m < 1 or m > 12 or d < 1 or d > 31 then return nil end
     local t = os.time{ year = y, month = m, day = d, hour = 0, min = 0, sec = 0 }
     if os.date("*t", t).day ~= d then return nil end
     return t
+end
+
+--- Data no formato do plugin: DD-MM-AAAA.
+function Countdown.formatDate(t)
+    return os.date("%d-%m-%Y", t)
 end
 
 --- Dias inteiros entre hoje e `t` (0 = hoje).

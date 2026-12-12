@@ -194,7 +194,7 @@ function Panels.showWeather(plugin)
     local data = Weather.load(plugin:icsDir())
     local sub = {}
     if plugin:getSetting("weather_city") then table.insert(sub, plugin:getSetting("weather_city")) end
-    if data and data.fetched_at then table.insert(sub, "atualizado " .. os.date("%d/%m %H:%M", data.fetched_at)) end
+    if data and data.fetched_at then table.insert(sub, "atualizado " .. os.date("%d-%m-%Y %H:%M", data.fetched_at)) end
     local content = Panels.weatherContent(plugin, w, c, data)
     local popup
     popup = Popup:new{
@@ -240,7 +240,7 @@ function Panels.agendaItems(plugin, w, c, events, now)
             local name = diff == 0 and "Hoje" or diff == 1 and "Amanhã" or WEEKDAYS[dt.wday]:gsub("^%l", string.upper)
             local head = HorizontalGroup:new{ align = "center",
                 text(name, bold(0.03), c.text),
-                text(string.format("  %d de %s", dt.day, MONTHS[dt.month]), regular(0.026), c.muted) }
+                text("  " .. os.date("%d-%m-%Y", day_t), regular(0.026), c.muted) }
             if #items > 0 then table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large }) end
             table.insert(items, { widget = LeftContainer:new{
                 dimen = Geom:new{ w = w, h = math.floor(bold(0.03).size * 1.9) }, head }, keep_with_next = true })
@@ -292,7 +292,7 @@ end
 ---------------------------------------------------------------------------
 local function longDate(t)
     local d = os.date("*t", t)
-    return string.format("%s, %d de %s de %d", WEEKDAYS[d.wday], d.day, MONTHS[d.month], d.year)
+    return string.format("%s, %s", WEEKDAYS[d.wday], os.date("%d-%m-%Y", t))
 end
 Panels.longDate = longDate
 
@@ -380,18 +380,67 @@ function Panels.showCountdowns(plugin)
 end
 
 -- Escolhe a data num seletor (sem digitar) e depois o nome.
+--- Seletor de data na ordem dia – mês – ano (DD-MM-AAAA).
+--- O DateTimeWidget do KOReader mostra sempre ano – mês – dia; por isso a
+--- janela é montada aqui com os mesmos seletores numéricos.
 function Panels.pickDate(title, initial, callback)
-    local DateTimeWidget = require("ui/widget/datetimewidget")
     local d = os.date("*t", initial or (os.time() + 30 * 86400))
-    UIManager:show(DateTimeWidget:new{
-        year = d.year, month = d.month, day = d.day,
-        year_min = os.date("*t").year, year_max = os.date("*t").year + 20,
-        title_text = title,
-        ok_text = "Escolher",
-        callback = function(t)
-            callback(os.time{ year = t.year, month = t.month, day = t.day, hour = 12 })
-        end,
-    })
+    local ok, NumberPickerWidget = pcall(require, "ui/widget/numberpickerwidget")
+    if not ok then
+        local DateTimeWidget = require("ui/widget/datetimewidget")
+        UIManager:show(DateTimeWidget:new{
+            year = d.year, month = d.month, day = d.day,
+            year_min = os.date("*t").year, year_max = os.date("*t").year + 20,
+            title_text = title, ok_text = "Escolher",
+            callback = function(t) callback(os.time{ year = t.year, month = t.month, day = t.day, hour = 12 }) end,
+        })
+        return
+    end
+    local c = DashboardView.palette(false)
+    local Screen = Device.screen
+    local pw = math.floor(math.min(Screen:getWidth(), Screen:getHeight()) * 0.2)
+    local this_year = os.date("*t").year
+    local popup = Popup:new{ title = title, subtitle = "dia – mês – ano", colors = c, pages = { VerticalSpan:new{ width = 0 } } }
+    local day_w, month_w, year_w
+    local function clampDay()
+        local max = day_w:getDaysInMonth(month_w:getValue(), year_w:getValue())
+        if day_w:getValue() > max then
+            day_w.value = max
+            day_w:update()
+        end
+    end
+    year_w = NumberPickerWidget:new{ show_parent = popup, value = math.max(d.year, this_year),
+        value_min = this_year, value_max = this_year + 20, value_step = 1, value_hold_step = 4,
+        width = pw, picker_updated_callback = function() clampDay() end }
+    month_w = NumberPickerWidget:new{ show_parent = popup, value = d.month, value_min = 1, value_max = 12,
+        value_step = 1, value_hold_step = 3, wrap = true, width = pw,
+        picker_updated_callback = function() clampDay() end }
+    day_w = NumberPickerWidget:new{ show_parent = popup, value = d.day, value_min = 1, value_max = 31,
+        value_step = 1, value_hold_step = 3, wrap = true, width = pw,
+        date_month = month_w, date_year = year_w }
+    local sep_face = Font:getFace("NotoSans-Bold.ttf", fsize(0.04))
+    local function sep() return text("–", sep_face, c.text) end
+    local function label(t) return CenterContainer:new{ dimen = Geom:new{ w = pw, h = regular(0.024).size * 2 },
+        text(t, regular(0.024), c.muted) } end
+    local sep_w = sep():getSize().w
+    local labels = HorizontalGroup:new{ align = "center", label("dia"), HorizontalSpan:new{ width = sep_w },
+        label("mês"), HorizontalSpan:new{ width = sep_w }, label("ano") }
+    local pickers = HorizontalGroup:new{ align = "center", day_w, sep(), month_w, sep(), year_w }
+    local w = Popup.contentWidth()
+    local content = VerticalGroup:new{ align = "center",
+        CenterContainer:new{ dimen = Geom:new{ w = w, h = labels:getSize().h }, labels },
+        CenterContainer:new{ dimen = Geom:new{ w = w, h = pickers:getSize().h }, pickers },
+    }
+    popup.pages = { content }
+    popup.buttons = {
+        { text = "Cancelar", close = true, callback = function() end },
+        { text = "Escolher", close = true, callback = function()
+            callback(os.time{ year = year_w:getValue(), month = month_w:getValue(), day = day_w:getValue(), hour = 12 })
+        end },
+    }
+    popup:build()
+    UIManager:show(popup)
+    return popup, day_w, month_w, year_w
 end
 
 function Panels.askTitle(title, initial, callback)
@@ -417,7 +466,7 @@ end
 function Panels.addCountdown(plugin, done)
     Panels.pickDate("Data da contagem", nil, function(t)
         Panels.askTitle("Nome da contagem", "", function(name)
-            plugin:addCountdown(name, os.date("%Y-%m-%d", t))
+            plugin:addCountdown(name, Extras.Countdown.formatDate(t))
             if done then done() end
         end)
     end)
@@ -442,7 +491,7 @@ function Panels.editCountdown(plugin, index, done)
             { text = "Mudar data", callback = function()
                 UIManager:close(dialog)
                 Panels.pickDate("Nova data", Extras.Countdown.parseDate(item.date), function(t)
-                    plugin:updateCountdown(index, { date = os.date("%Y-%m-%d", t) }); if done then done() end
+                    plugin:updateCountdown(index, { date = Extras.Countdown.formatDate(t) }); if done then done() end
                 end)
             end }},
             {{ text = "Remover", callback = function()

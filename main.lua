@@ -75,7 +75,7 @@ local DEFAULTS = {
     show_stats = true,          -- tempo lido hoje / sequência / tempo restante
     show_quote = true,          -- trecho grifado do dia
     show_countdown = true,
-    countdowns = {},            -- { {title=, date="AAAA-MM-DD"}, ... }
+    countdowns = {},            -- { {title=, date="DD-MM-AAAA"}, ... }
     countdown_keyword = "#contagem",
     show_calendar_tags = true,  -- etiqueta do calendário em cada evento
     tap_actions = true,         -- tocar em livro abre; tocar na agenda mostra a semana
@@ -971,7 +971,7 @@ function Dashboard:diagnosticText()
     table.insert(lines, "Desbloqueio do KOReader: " .. tostring(delay or "padrão")
         .. (delay == "gesture" and " (incompatível: use outro)" or ""))
     if d.last_call then
-        table.insert(lines, string.format("Última suspensão: %s (%s)", os.date("%d/%m %H:%M", d.last_call), d.where or "?"))
+        table.insert(lines, string.format("Última suspensão: %s (%s)", os.date("%d-%m-%Y %H:%M", d.last_call), d.where or "?"))
         table.insert(lines, "Resultado: " .. tostring(d.last_result))
     else
         table.insert(lines, "Última suspensão: o Repouso não foi chamado desde que o KOReader abriu")
@@ -1252,7 +1252,7 @@ function Dashboard:addToMainMenu(menu_items)
                         text_func = function()
                             local last = self:getSetting("last_update_check")
                             return string.format("Instalada: %s%s", self:installedVersion(),
-                                last and (" · verificado " .. os.date("%d/%m %H:%M", last)) or "")
+                                last and (" · verificado " .. os.date("%d-%m-%Y %H:%M", last)) or "")
                         end,
                         enabled_func = function() return false end,
                         callback = function() end,

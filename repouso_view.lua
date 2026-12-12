@@ -681,7 +681,7 @@ local function weatherUpdatedLabel(fetched_at, now)
         return os.date("%H:%M", fetched_at)
     end
     local d = os.date("*t", fetched_at)
-    return string.format("%d %s, %s", d.day, MONTHS_SHORT[d.month], os.date("%H:%M", fetched_at))
+    return os.date("%d-%m-%Y %H:%M", fetched_at)
 end
 
 local function centeredLine(text, f, color, col_w)

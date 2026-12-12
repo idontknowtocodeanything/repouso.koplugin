@@ -99,7 +99,7 @@ O que o leitor de `.ics` entende:
 
 1. **Repouso › Clima › Cidade** → digite o nome (ex.: "São Paulo") → escolha na lista. Ou use **Coordenadas manuais…** (ex.: `-23.5505, -46.6333`).
 2. O plugin baixa a previsão na hora. Depois, **a cada 2 h** (configurável), ao acordar o aparelho ou conectar o Wi-Fi, desde que o Wi-Fi já esteja ligado.
-3. A previsão fica em `koreader/repouso/.cache/weather.json`, então a proteção de tela mostra o último dado mesmo offline. O canto direito indica quando foi a última atualização ("atualizado 21:10" ou "de 10 dez, 21:10").
+3. A previsão fica em `koreader/repouso/.cache/weather.json`, então a proteção de tela mostra o último dado mesmo offline. O canto direito indica quando foi a última atualização ("atualizado 21:10" ou, se for de outro dia, "10-12-2026 21:10").
 
 Com o clima ligado, o relógio vai para a esquerda e o clima para a direita, separados por um filete. O painel mostra um ícone da condição, temperatura, máxima e mínima de hoje, chance de chuva, sensação térmica, umidade e até 4 colunas com os próximos dias. As colunas que não couberem são omitidas.
 
@@ -125,7 +125,7 @@ Tudo em **Repouso › Seções e widgets**.
 
 - **Estatísticas de leitura**: a barra superior mostra o tempo lido hoje e quantos dias seguidos você leu ("lido hoje 42 min · 6 dias seguidos"). Os dados vêm do banco do plugin Estatísticas do KOReader (`settings/statistics.sqlite3`). Sem o plugin, nada aparece.
 - **Contagem regressiva**: a data mais próxima aparece num selo logo abaixo da data ("23 dias  Viagem de férias", "Amanhã", "Hoje"). Toque no selo para abrir a janela **Contagens**, com todas as datas em ordem: número grande de dias, título, data por extenso e a origem. Nela:
-  - **Adicionar**: escolha a data num calendário (sem digitar `AAAA-MM-DD`) e depois o nome;
+  - **Adicionar**: escolha a data em seletores na ordem **dia – mês – ano** e depois o nome;
   - toque numa contagem sua para **renomear**, **mudar a data** ou **remover**;
   - **Limpar encerradas** apaga as datas que já passaram (elas aparecem no fim, marcadas como "encerrada");
   - eventos do calendário com a palavra-chave **`#contagem`** no título ou na descrição também entram (a palavra-chave pode ser trocada e não aparece na agenda). Assim, basta marcar o evento no Google Agenda. Esses são editados no próprio calendário.
@@ -164,6 +164,10 @@ As sugestões são livros **nunca abertos** da pasta de livros (por padrão, a p
 5. **Escolha do dia**: um sorteio que fica igual durante o dia todo
 
 Título, autor, série e capa vêm do cache do **Navegador de capas** (coverbrowser), o mesmo que o SimpleUI usa. Se um livro ainda não estiver no cache, aparece um cartão com o título no lugar da capa. Abra a pasta uma vez no modo mosaico para indexar os livros. O livro aberto no momento nunca é sugerido. As sugestões são recalculadas ao fechar ou terminar um livro, ou a cada 6 h.
+
+## Formato de data
+
+Datas numéricas aparecem sempre como **DD-MM-AAAA** (ex.: `03-01-2027`): nas janelas da agenda e das contagens, na hora da última atualização do clima, no diagnóstico e no menu de atualização. O seletor de data também segue a ordem dia – mês – ano (o seletor padrão do KOReader usa ano – mês – dia, por isso o plugin tem o seu). As contagens criadas em versões anteriores (`AAAA-MM-DD`) continuam valendo.
 
 ## Modo escuro
 

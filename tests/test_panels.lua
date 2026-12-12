@@ -65,4 +65,16 @@ for _, r in ipairs(rows) do if r.callback then row = r break end end
 row:onTap()
 T.eq(tapped and tapped.title, "Prova", "toque na linha")
 T.eq(#Panels.countdownRows(plugin, w, c, {}, function() end), 1, "vazia: explicação")
-T.eq(Panels.longDate(os.time{ year = 2027, month = 1, day = 3, hour = 12 }), "domingo, 3 de janeiro de 2027", "data por extenso")
+T.eq(Panels.longDate(os.time{ year = 2027, month = 1, day = 3, hour = 12 }), "domingo, 03-01-2027", "data DD-MM-AAAA")
+
+T.suite("data DD-MM-AAAA")
+local S2 = require("stubs")
+local P2 = require("repouso_panels")
+local chosen
+local popup, dw, mw, yw = P2.pickDate("Data", os.time{ year = 2027, month = 1, day = 31, hour = 12 }, function(t) chosen = t end)
+local row = popup.pages[1][2][1]
+T.ok(row[1] == dw and row[3] == mw and row[5] == yw, "ordem dia – mês – ano")
+mw.value = 2; mw.picker_updated_callback(2)
+T.eq(dw:getValue(), 28, "dia ajustado ao mês")
+for _, b in ipairs(popup.buttons) do if b.text == "Escolher" then b.callback(popup) end end
+T.eq(os.date("%d-%m-%Y", chosen), "28-02-2027", "data escolhida")

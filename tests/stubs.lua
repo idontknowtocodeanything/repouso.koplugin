@@ -90,6 +90,15 @@ P["ui/widget/buttontable"] = mk(function(s) return { w = s.width, h = 40 } end)
 P["ui/widget/buttondialog"] = class{}
 P["ui/widget/inputdialog"] = class{ onShowKeyboard = function() end, getInputText = function(s) return s.input end }
 P["ui/widget/datetimewidget"] = class{}
+P["ui/widget/numberpickerwidget"] = mk(function(s) return { w = s.width or 100, h = 120 } end)
+do
+    local NP = P["ui/widget/numberpickerwidget"]
+    function NP:getValue() return self.value end
+    function NP:update() end
+    function NP:getDaysInMonth(m, y)
+        return os.date("*t", os.time{ year = y, month = m + 1, day = 0, hour = 12 }).day
+    end
+end
 for _, n in ipairs{ "centercontainer", "leftcontainer", "rightcontainer" } do P["ui/widget/container/" .. n] = mk() end
 P["ui/widget/container/framecontainer"] = mk(function(s)
     if s.width then return { w = s.width, h = s.height } end
