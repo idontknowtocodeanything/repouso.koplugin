@@ -657,7 +657,9 @@ local function buildBooks(ctx, width, max_height)
     end
 
     local gap = Size.span.horizontal_default * 3
-    local label_h = sectionLabel("X", width):getSize().h
+    -- respiro entre o rótulo da seção e as capas
+    local label_gap = Size.span.vertical_default * 2
+    local label_h = sectionLabel("X", width):getSize().h + label_gap
     -- reserva espaço para título (2 linhas) + autor + motivo/progresso
     local meta_lines = (current and current.left_text) and 3 or 2
     local function coverHeight(card_w, title_lines)
@@ -679,6 +681,7 @@ local function buildBooks(ctx, width, max_height)
             table.insert(group, emptyBooksText(width))
             return group
         end
+        table.insert(group, VerticalSpan:new{ width = label_gap })
         local n = #books
         local card_w = math.floor((width - gap * (n - 1)) / n)
         local tl = rowTitleLines(books, card_w)
@@ -713,9 +716,11 @@ local function buildBooks(ctx, width, max_height)
     local left_col = VerticalGroup:new{
         align = "left",
         sectionLabel("LENDO AGORA", card_w),
+        VerticalSpan:new{ width = label_gap },
         hitbox(bookCard(current, card_w, cover_h, ctx, tl), { open = current.file, current = true }),
     }
-    local right_col = VerticalGroup:new{ align = "left", sectionLabel("PRÓXIMAS LEITURAS", right_w) }
+    local right_col = VerticalGroup:new{ align = "left", sectionLabel("PRÓXIMAS LEITURAS", right_w),
+        VerticalSpan:new{ width = label_gap } }
     if k == 0 then
         table.insert(right_col, emptyBooksText(right_w))
     else
@@ -1014,8 +1019,12 @@ end
 function DashboardView._build(ctx)
     local sw, sh = Screen:getWidth(), Screen:getHeight()
     local margin = math.floor(math.min(sw, sh) * 0.06)
+    -- embaixo, um pouco mais: o texto da barra de cima já fica alguns pixels
+    -- abaixo da margem (centralizado na barra); assim a tinta fica à mesma
+    -- distância da borda em cima e embaixo
+    local margin_b = margin + math.floor(margin * 0.11)
     local width = sw - 2 * margin
-    local height = sh - 2 * margin
+    local height = sh - margin - margin_b
     local show_agenda = ctx.show_agenda ~= false
     local show_books = ctx.show_books ~= false
 
@@ -1061,6 +1070,16 @@ function DashboardView._build(ctx)
         end
     end
 
+    -- sobrou espaço (agenda curta): as capas crescem até a proporção do cartão
+    if books and spare > Size.span.vertical_large and ctx.show_covers then
+        local okb, nb = pcall(buildBooks, ctx, width, books_h + spare)
+        if okb and nb and nb:getSize().h <= books_h + spare then
+            if books.free then pcall(books.free, books) end
+            spare = spare - (nb:getSize().h - books_h)
+            books = nb
+        end
+    end
+
     local content = VerticalGroup:new{
         align = "left",
         top,
@@ -1076,15 +1095,12 @@ function DashboardView._build(ctx)
         end
     end
     local function filler() add(VerticalSpan:new{ width = math.max(0, spare) }) end
-    -- livros centralizados na vertical entre o filete de cima e a margem de baixo:
-    -- a sobra é dividida descontando o respiro que o filete já tem embaixo
-    local function centeredBooks()
+    -- livros encostados na margem de baixo (a mesma distância da borda que a
+    -- barra de cima tem): a sobra fica entre a agenda e o filete dos livros
+    local function bottomBooks()
+        filler()
         add(separator(width))
-        local free = math.max(0, spare)
-        local above = math.max(0, math.floor((free - Size.span.vertical_large) / 2))
-        add(VerticalSpan:new{ width = above })
         add(books)
-        add(VerticalSpan:new{ width = free - above })
     end
 
     if ctx.section_order == "books" and books then
@@ -1097,10 +1113,10 @@ function DashboardView._build(ctx)
         -- agenda em cima; livros centralizados no espaço que sobra embaixo
         add(separator(width)); add(agenda)
         addQuote()
-        centeredBooks()
+        bottomBooks()
     elseif books then
         addQuote()
-        centeredBooks()
+        bottomBooks()
     else
         local only = agenda or books
         if only then add(separator(width)); add(only) end
@@ -1113,10 +1129,12 @@ function DashboardView._build(ctx)
         height = sh,
         bordersize = 0,
         padding = 0,
+        padding_top = 0,
         margin = 0,
         background = COLOR_BG,
         CenterContainer:new{
-            dimen = Geom:new{ w = sw, h = sh },
+            -- área de altura `height`: `margin` em cima e `margin_b` embaixo
+            dimen = Geom:new{ w = sw, h = sh - (margin_b - margin) },
             LeftContainer:new{
                 dimen = Geom:new{ w = width, h = height },
                 content,

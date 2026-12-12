@@ -86,7 +86,7 @@ local function ctx()
         today_line = Extras.Agenda.todayLine(evs, now), reminder = Extras.Agenda.reminder(evs, now, 15) }
 end
 local view = V.build(ctx())
-local H = 800 - 2 * math.floor(600 * 0.06)
+local H = 800 - 36 - (36 + math.floor(36 * 0.11))
 T.ok(view[1][1][1]:getSize().h <= H, "cabe na tela com resumo e lembrete")
 local week_hits = 0
 for _, h in ipairs(view.repouso_hits) do if h.action.week then week_hits = week_hits + 1 end end

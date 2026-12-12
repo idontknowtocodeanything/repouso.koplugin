@@ -1037,7 +1037,8 @@ function Dashboard:withTaskEvents(events, from, to, now)
     local ok, merged = pcall(function()
         local tasks = Mindwtr.load(self:icsDir())
         if not tasks then return events end
-        return Mindwtr.mergeEvents(events, Mindwtr.dueEvents(tasks, from, to, now or os.time()))
+        local due = Mindwtr.withoutDuplicates(Mindwtr.dueEvents(tasks, from, to, now or os.time()), events)
+        return Mindwtr.mergeEvents(events, due)
     end)
     if not ok then
         logger.warn("Repouso: tarefas na agenda:", merged)

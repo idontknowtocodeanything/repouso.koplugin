@@ -38,7 +38,7 @@ local function contentHeight(view)
 end
 
 T.suite("cabe na tela")
-local H = 800 - 2 * math.floor(600 * 0.06)
+local H = 800 - 36 - (36 + math.floor(36 * 0.11))
 local count = 0
 for _, tasks in ipairs{ false, true } do
 for _, size in ipairs{ "small", "medium", "large" } do
@@ -104,7 +104,7 @@ T.ok(S.last_icon and not S.last_icon.invert, "ícone normal no tema claro")
 local c3 = baseCtx(); c3.weather.current.code = 2 -- "Parcialmente nublado"
 T.ok(contentHeight(V.build(c3)) <= H, "condição longa cabe")
 S.screen_w, S.screen_h = 800, 600
-T.ok(contentHeight(V.build(baseCtx())) <= 600 - 2 * 36, "paisagem cabe")
+T.ok(contentHeight(V.build(baseCtx())) <= 600 - 36 - 39, "paisagem cabe")
 S.screen_w, S.screen_h = nil, nil
 
 T.suite("cartões dos livros alinhados")

@@ -182,7 +182,7 @@ plug:runAction({ tasks = true })
 Panels_.showTasks = orig_show
 T.ok(opened, "toque no botão abre as tarefas (não a agenda)")
 local okv, view = pcall(plug.buildView, plug, "standby")
-T.ok(okv and view[1][1][1]:getSize().h <= 800 - 2 * math.floor(600 * 0.06), "a tela continua cabendo")
+T.ok(okv and view[1][1][1]:getSize().h <= 800 - 36 - 39, "a tela continua cabendo")
 plug:setSetting("mindwtr_today_line", false)
 ctx = plug:buildContext("standby")
 T.ok(not ctx.tasks_line, "pode ser desligado")

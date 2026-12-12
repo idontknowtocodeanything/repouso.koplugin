@@ -355,6 +355,25 @@ function Mindwtr.dueEvents(tasks, from, to, now)
     return out
 end
 
+local function normTitle(t)
+    return (tostring(t or ""):lower():gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
+end
+
+--- Tira as tarefas que já estão no calendário (mesmo título no mesmo dia):
+--- acontece quando o calendário assina a agenda exportada pelo Mindwtr.
+function Mindwtr.withoutDuplicates(task_events, events)
+    if not task_events or #task_events == 0 or not events or #events == 0 then return task_events end
+    local seen = {}
+    for _, e in ipairs(events) do
+        if e.start then seen[os.date("%Y%m%d", e.start) .. "|" .. normTitle(e.summary)] = true end
+    end
+    local out = {}
+    for _, t in ipairs(task_events) do
+        if not seen[os.date("%Y%m%d", t.start) .. "|" .. normTitle(t.summary)] then out[#out + 1] = t end
+    end
+    return out
+end
+
 --- Junta eventos e tarefas em ordem (no mesmo dia, "dia todo" primeiro).
 function Mindwtr.mergeEvents(events, extra)
     if not extra or #extra == 0 then return events end
