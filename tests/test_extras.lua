@@ -61,3 +61,14 @@ Extras.Stats._cache_key = nil
 Extras.Stats.get{ db_path = db, md5 = "x' OR 1=1 --", page = 1, pages = 9 }
 for _, q in ipairs(queries) do if q:find("OR 1=1", 1, true) then injected = true end end
 T.ok(not injected, "md5 é higienizado antes de ir para o SQL")
+
+T.suite("estatísticas: bloqueio rápido")
+Extras.Stats._cache_key = nil
+Extras.Stats.get{ db_path = db, md5 = "abc123", page = 100, pages = 120 }
+queries = {}
+Extras.Stats._cache_key = nil
+local st2 = Extras.Stats.get{ db_path = db, md5 = "abc123", page = 110, pages = 120 }
+T.eq(#queries, 1, "página nova: só a consulta do tempo de hoje")
+T.eq(st2 and st2.left_secs, 10 * 90, "tempo restante segue a página atual")
+T.eq(st2 and st2.streak, 2, "dias seguidos do cache do dia")
+T.eq(st2 and st2.avg_daily_secs, math.floor((1500 + 1500) / 14), "ritmo = 2 semanas anteriores + hoje")

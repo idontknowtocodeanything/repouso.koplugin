@@ -54,7 +54,8 @@ P["ui/geometry"] = { new = function(_, o) o.copy = function(s) local n = {} for 
 P["ffi/blitbuffer"] = { COLOR_BLACK = 0, COLOR_WHITE = 255, COLOR_DARK_GRAY = 0x88, COLOR_LIGHT_GRAY = 0xCC,
     COLOR_GRAY = 0xAA, Color8 = function(v) return v end,
     new = function(w, h) S.bb_created = (S.bb_created or 0) + 1
-        return { w = w, h = h, free = function() S.bb_freed = (S.bb_freed or 0) + 1 end } end }
+        return { w = w, h = h, fill = function(b, c) b.filled = c end,
+            free = function() S.bb_freed = (S.bb_freed or 0) + 1 end } end }
 P["ui/size"] = { span = { vertical_large = 10, vertical_default = 5, horizontal_default = 5 },
     line = { thin = 1 }, border = { thin = 1, default = 1, window = 2, button = 2 }, padding = { default = 5, large = 10, small = 2 },
     radius = { window = 7, default = 2, button = 15 }, item = { height_default = 30 } }
@@ -121,6 +122,7 @@ P["ui/widget/container/widgetcontainer"] = mk()
 P["ui/widget/container/inputcontainer"] = mk()
 P["ui/gesturerange"] = { new = function(_, o) return o end }
 P["ui/widget/screensaverwidget"] = class{}
+P["ui/widget/widget"] = mk()
 S.infos = {}
 P["ui/widget/infomessage"] = class{ init = function(s) table.insert(S.infos, s.text) end }
 P["ui/screensaver"] = { show = function() end }

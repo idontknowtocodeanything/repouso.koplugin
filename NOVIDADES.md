@@ -1,5 +1,11 @@
 # Novidades do Repouso
 
+## 3.3.1
+- Bloqueio mais rápido: a tela de repouso é desenhada uma vez só (antes era desenhada duas vezes, uma delas só para testar).
+- As estatísticas de leitura não varrem mais o histórico inteiro a cada bloqueio: o que só muda uma vez por dia fica guardado.
+- A lista "para ler" é reaproveitada no bloqueio, sem ler as coleções de novo.
+- Diagnóstico mostra quanto tempo a última tela de bloqueio levou para aparecer, etapa por etapa.
+
 ## 3.3.0
 - Bateria abaixo de 10% na proteção de tela: faixa preta "Bateria 8% · carregue o Kindle" no alto.
 - Toque num evento da agenda, direto na tela, para ver os detalhes (o resto da agenda continua abrindo a semana).

@@ -556,8 +556,17 @@ function Dashboard:suggestions(allow_stale, exclude)
     end
     local tbr = {}
     if self:getSetting("next_source") ~= "algo" then
-        local okt, files = pcall(TbrList.get, self:getSetting("tbr_collection"))
-        if okt and files then tbr = files end
+        -- no bloqueio reaproveita a lista lida há pouco (evita ler coleções
+        -- e configurações de outros plugins na hora de mostrar a tela)
+        local coll = self:getSetting("tbr_collection")
+        local memo = Dashboard._tbr_memo
+        if allow_stale and memo and memo.coll == coll and os.time() - memo.at < 1800 then
+            tbr = memo.files
+        else
+            local okt, files = pcall(TbrList.get, coll)
+            if okt and files then tbr = files end
+            Dashboard._tbr_memo = { coll = coll, at = os.time(), files = tbr }
+        end
     end
     return BookAdvisor.suggest{
         home_dir = self:booksDir(),
@@ -1737,8 +1746,12 @@ end
 
 function Dashboard:markStep(step)
     pcall(function()
-        CalendarStore.ensureDir(self:icsDir())
-        lfs.mkdir(CalendarStore.cacheDir(self:icsDir()))
+        -- as pastas só precisam ser criadas uma vez por sessão
+        if not Dashboard._step_dir_ok then
+            CalendarStore.ensureDir(self:icsDir())
+            lfs.mkdir(CalendarStore.cacheDir(self:icsDir()))
+            Dashboard._step_dir_ok = true
+        end
         local f = io.open(self:stepFile(), "w")
         if f then f:write(step); f:close() end
     end)
@@ -1754,17 +1767,55 @@ function Dashboard:unfinishedStep()
     return nil
 end
 
---- Pinta a tela numa área fora da tela, para pegar erros antes de mostrar.
-local function trialPaint(view)
+-- Relógio em milissegundos para medir o bloqueio (tempo real, não de CPU).
+local function nowMs()
+    local ok, socket = pcall(require, "socket")
+    if ok and type(socket) == "table" and socket.gettime then return socket.gettime() * 1000 end
+    return os.clock() * 1000
+end
+Dashboard.nowMs = nowMs
+
+--[[--
+Pinta a tela uma única vez numa imagem fora da tela. Um erro aparece aqui,
+antes de mostrar qualquer coisa; e a imagem pronta é o que vai para a tela,
+em vez de pintar tudo de novo (antes a tela era desenhada duas vezes).
+]]
+function Dashboard.prepaint(view, bg)
     local Screen = Device.screen
-    local bb = Blitbuffer.new(Screen:getWidth(), Screen:getHeight(), Screen.bb and Screen.bb:getType() or nil)
-    local ok, err = pcall(view.paintTo, view, bb, 0, 0)
-    bb:free()
-    if not ok then error(err, 0) end
+    local w, h = Screen:getWidth(), Screen:getHeight()
+    local bb = Blitbuffer.new(w, h, Screen.bb and Screen.bb:getType() or nil)
+    local ok, err = pcall(function()
+        bb:fill(bg or Blitbuffer.COLOR_WHITE)
+        view:paintTo(bb, 0, 0)
+    end)
+    if not ok then bb:free(); error(err, 0) end
+    local Widget = require("ui/widget/widget")
+    local Geom = require("ui/geometry")
+    local pw = Widget:new{ dimen = Geom:new{ x = 0, y = 0, w = w, h = h }, bb = bb,
+        repouso_hits = view.repouso_hits }
+    function pw:getSize() return self.dimen end
+    function pw:paintTo(target, x, y)
+        if not self.bb then return end
+        self.dimen.x, self.dimen.y = x, y
+        target:blitFrom(self.bb, x, y, 0, 0, self.dimen.w, self.dimen.h)
+    end
+    function pw:free()
+        if self.bb then self.bb:free(); self.bb = nil end
+    end
+    pw.onCloseWidget = pw.free
+    return pw
 end
 
 function Dashboard:showAsScreensaver(ss)
     local ScreenSaverWidget = require("ui/widget/screensaverwidget")
+    local t0 = nowMs()
+    local timing = {}
+    Dashboard.diag.timing = nil
+    local function lap(name)
+        local t = nowMs()
+        table.insert(timing, { name, t - (timing.last or t0) })
+        timing.last = t
+    end
     local unfinished = self:unfinishedStep()
     if unfinished then
         -- fica ligado até ser desligado no menu
@@ -1774,22 +1825,27 @@ function Dashboard:showAsScreensaver(ss)
     end
     unfinished = self:getSetting("safe_screensaver")
     Dashboard.diag.safe_mode = unfinished or nil
+    local bg = self:isDarkRender() and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_WHITE
     local function simpleView()
         local ctx = self:buildContext("screensaver")
         ctx.current_book, ctx.show_covers, ctx.show_icons = nil, false, false
         return DashboardView.build(ctx)
     end
     self:markStep("montando")
-    local view
+    local view, painted
     if unfinished then
         view = simpleView()
-        self:markStep("testando (modo seguro)")
-        trialPaint(view)
+        lap("montagem")
+        painted = Dashboard.prepaint(view, bg)
+        lap("desenho")
     else
         local ok, err = pcall(function()
-            view = self:buildView("screensaver")
-            self:markStep("testando")
-            trialPaint(view)
+            local ctx = self:buildContext("screensaver")
+            lap("dados")
+            view = DashboardView.build(ctx)
+            lap("montagem")
+            painted = Dashboard.prepaint(view, bg)
+            lap("desenho")
         end)
         if not ok then
             -- segunda tentativa, mínima: sem livro atual, capas e ícones
@@ -1798,15 +1854,15 @@ function Dashboard:showAsScreensaver(ss)
             Log.warn("bloqueio: erro ao montar, usando a versão simples: " .. tostring(err))
             self:markStep("montando (simples)")
             view = simpleView()
-            self:markStep("testando (simples)")
-            trialPaint(view)
+            painted = Dashboard.prepaint(view, bg)
+            lap("versão simples")
         end
     end
     Device.screen_saver_mode = true
     self:markStep("exibindo")
     ss.screensaver_widget = ScreenSaverWidget:new{
-        widget = view,
-        background = self:isDarkRender() and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_WHITE,
+        widget = painted,
+        background = bg,
         covers_fullscreen = true,
     }
     ss.screensaver_widget.modal = true
@@ -1832,7 +1888,18 @@ function Dashboard:showAsScreensaver(ss)
     UIManager:show(ss.screensaver_widget, "full")
     -- garante que a tela seja pintada antes de o aparelho dormir
     pcall(UIManager.forceRePaint, UIManager)
+    lap("tela")
     self:markStep("ok")
+    Dashboard.diag.timing = Dashboard.timingText(timing, nowMs() - t0)
+end
+
+--- "bloqueio: 420 ms (dados 120 · montagem 90 · desenho 60 · tela 150)"
+function Dashboard.timingText(timing, total)
+    local parts = {}
+    for _, p in ipairs(timing) do
+        table.insert(parts, string.format("%s %d", p[1], math.floor(p[2] + 0.5)))
+    end
+    return string.format("%d ms (%s)", math.floor(total + 0.5), table.concat(parts, " · "))
 end
 
 -- Diagnóstico da última suspensão (exibido no menu)
@@ -1872,7 +1939,8 @@ function Dashboard.patchScreensaver()
             if ok2 then
                 diag.last_result = "tela de repouso exibida"
                 Log.info("bloqueio (" .. diag.where .. "): tela de repouso"
-                    .. (diag.safe_mode and " em modo seguro" or ""))
+                    .. (diag.safe_mode and " em modo seguro" or "")
+                    .. (diag.timing and (" em " .. diag.timing) or ""))
                 return
             end
             diag.last_error = tostring(err)
@@ -2033,6 +2101,7 @@ function Dashboard:diagnosticText()
     if d.last_call then
         table.insert(lines, string.format("Última suspensão: %s (%s)", os.date("%d-%m-%Y %H:%M", d.last_call), d.where or "?"))
         table.insert(lines, "Resultado: " .. tostring(d.last_result))
+        if d.timing then table.insert(lines, "Tempo para mostrar: " .. d.timing) end
     else
         table.insert(lines, "Última suspensão: o Repouso não foi chamado desde que o KOReader abriu")
     end

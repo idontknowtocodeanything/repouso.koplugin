@@ -82,8 +82,19 @@ os.remove(d2:stepFile())
 T.eq(suspend(), "REPOUSO", "bloqueio normal")
 local f = io.open(d2:stepFile()); T.eq(f and f:read("*l"), "ok", "etapa final gravada"); if f then f:close() end
 S.bb_created, S.bb_freed = 0, 0
+local ssw
+UI.show = function(_, w) if w.widget then ssw = w; table.insert(shown, "REPOUSO") end end
 suspend()
-T.ok(S.bb_created > 0 and S.bb_created == S.bb_freed, "ensaio fora da tela libera a memória")
+T.eq(S.bb_created, 1, "a tela é desenhada uma vez só, fora da tela")
+T.ok(ssw and ssw.widget.bb and ssw.widget.bb.filled == 255, "a imagem pronta (com o fundo) vai para a tela")
+local painted_to
+ssw.widget:paintTo({ blitFrom = function(_, src) painted_to = src end }, 0, 0)
+T.ok(painted_to == ssw.widget.bb, "pintar copia a imagem, sem desenhar de novo")
+ssw.widget:onCloseWidget()
+T.eq(S.bb_freed, 1, "ao desbloquear a memória da imagem é liberada")
+ssw.widget:paintTo({ blitFrom = function() error("não devia pintar") end }, 0, 0)
+T.ok(Dashboard.diag.timing and Dashboard.diag.timing:find("^%d+ ms %(dados"), "tempo de cada etapa medido")
+T.ok(d2:diagnosticText():find("Tempo para mostrar:", 1, true), "tempo aparece no diagnóstico")
 -- erro na pintura (não na montagem): versão simples
 local V2 = require("repouso_view")
 local orig2 = V2.build

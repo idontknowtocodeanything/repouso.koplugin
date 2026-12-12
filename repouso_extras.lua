@@ -23,7 +23,7 @@ local function dayKey(t) return os.date("%Y-%m-%d", t or os.time()) end
 ---------------------------------------------------------------------------
 -- Estatísticas de leitura
 ---------------------------------------------------------------------------
-local Stats = { _cache = nil, _cache_key = nil }
+local Stats = { _cache = nil, _cache_key = nil, _books = {} }
 
 function Stats.dbPath()
     local ok, DataStorage = pcall(require, "datastorage")
@@ -74,38 +74,59 @@ Retorna { today_secs, streak, left_secs } ou nil.
 function Stats.get(opts)
     opts = opts or {}
     local now = opts.now or os.time()
-    local key = table.concat({ dayKey(now), math.floor(now / 600), tostring(opts.md5), tostring(opts.page) }, "|")
+    local day = dayKey(now)
+    local key = table.concat({ day, math.floor(now / 600), tostring(opts.md5), tostring(opts.page) }, "|")
     if Stats._cache_key == key then return Stats._cache end
     local conn = openDb(opts.db_path)
     if not conn then return nil end
+    -- O que só muda uma vez por dia (dias com leitura, soma das 2 semanas
+    -- anteriores) e o total de cada livro ficam guardados: no bloqueio sobra
+    -- uma consulta curta (o tempo de hoje), em vez de varrer 400 dias.
+    if not Stats._day or Stats._day.key ~= day or Stats._day.db ~= opts.db_path then
+        Stats._day, Stats._books = nil, {}
+    end
     local res = {}
     local ok, err = pcall(function()
         local today = startOfDay(now)
         res.today_secs = n(conn:rowexec(string.format(
             "SELECT sum(duration) FROM page_stat_data WHERE start_time >= %d", today)))
-        local since = today - 400 * DAY
-        local rows = conn:exec(string.format(
-            "SELECT DISTINCT date(start_time, 'unixepoch', 'localtime') FROM page_stat_data WHERE start_time >= %d",
-            since))
-        local days = {}
-        if rows and rows[1] then
-            for _, d in ipairs(rows[1]) do days[tostring(d)] = true end
+        local d = Stats._day
+        if not d then
+            local rows = conn:exec(string.format(
+                "SELECT DISTINCT date(start_time, 'unixepoch', 'localtime') FROM page_stat_data WHERE start_time >= %d AND start_time < %d",
+                today - 400 * DAY, today))
+            local days = {}
+            if rows and rows[1] then
+                for _, dd in ipairs(rows[1]) do days[tostring(dd)] = true end
+            end
+            local before = n(conn:rowexec(string.format(
+                "SELECT sum(duration) FROM page_stat_data WHERE start_time >= %d AND start_time < %d",
+                today - 14 * DAY, today)))
+            d = { key = day, db = opts.db_path, days = days, before = before }
+            Stats._day = d
         end
+        local days = {}
+        for k in pairs(d.days) do days[k] = true end
+        if res.today_secs > 0 then days[day] = true end
         res.streak = Stats.streak(days, now)
         -- ritmo: média diária das últimas 2 semanas (para "termina em ~N dias")
-        res.avg_daily_secs = math.floor(n(conn:rowexec(string.format(
-            "SELECT sum(duration) FROM page_stat_data WHERE start_time >= %d", today - 14 * DAY))) / 14)
+        res.avg_daily_secs = math.floor((d.before + res.today_secs) / 14)
         if opts.md5 and opts.page and opts.pages and opts.pages > opts.page then
             local md5 = tostring(opts.md5):gsub("[^%x]", "")
-            local id = conn:rowexec(string.format("SELECT id FROM book WHERE md5 = '%s'", md5))
-            if id then
-                local total = n(conn:rowexec(string.format(
-                    "SELECT sum(duration) FROM page_stat_data WHERE id_book = %d", n(id))))
-                local pages_read = n(conn:rowexec(string.format(
-                    "SELECT count(DISTINCT page) FROM page_stat_data WHERE id_book = %d", n(id))))
-                if pages_read >= 5 and total > 0 then
-                    res.left_secs = math.floor(total / pages_read * (opts.pages - opts.page))
+            local b = Stats._books[md5]
+            if not b or now - b.at > 1800 then
+                b = { at = now }
+                local id = conn:rowexec(string.format("SELECT id FROM book WHERE md5 = '%s'", md5))
+                if id then
+                    b.total = n(conn:rowexec(string.format(
+                        "SELECT sum(duration) FROM page_stat_data WHERE id_book = %d", n(id))))
+                    b.pages_read = n(conn:rowexec(string.format(
+                        "SELECT count(DISTINCT page) FROM page_stat_data WHERE id_book = %d", n(id))))
                 end
+                Stats._books[md5] = b
+            end
+            if b.pages_read and b.pages_read >= 5 and b.total > 0 then
+                res.left_secs = math.floor(b.total / b.pages_read * (opts.pages - opts.page))
             end
         end
     end)
