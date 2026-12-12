@@ -123,6 +123,7 @@ P["ui/widget/container/inputcontainer"] = mk()
 P["ui/gesturerange"] = { new = function(_, o) return o end }
 P["ui/widget/screensaverwidget"] = class{}
 P["ui/widget/widget"] = mk()
+P["ui/widget/confirmbox"] = class{}
 S.infos = {}
 P["ui/widget/infomessage"] = class{ init = function(s) table.insert(S.infos, s.text) end }
 P["ui/screensaver"] = { show = function() end }

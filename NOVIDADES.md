@@ -1,5 +1,10 @@
 # Novidades do Repouso
 
+## 3.6.0
+- Contagem regressiva sem digitar datas: "Nova contagem…" abre as rodinhas da data e depois pede o nome (uma vez ou todo ano). Cada contagem aparece no menu; toque para apagar.
+- "Contar os dias" na janela de um evento da agenda cria a contagem com um toque.
+- O aviso de nova versão não abre mais por cima do resumo da manhã ou de outra janela: espera ela fechar.
+
 ## 3.5.0
 - Contagem regressiva: "Viagem · faltam 12 dias" sob a data (Agenda e tarefas › Contagem regressiva, ou o arquivo contagem.txt). Toque para ver todas.
 - Resumo da manhã: a primeira tela de descanso do dia, entre 5 h e 11 h, mostra os eventos, as tarefas e o tempo de hoje em letras grandes.

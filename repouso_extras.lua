@@ -368,6 +368,14 @@ function Countdown.parse(text)
     return out
 end
 
+--- "20/01/2027 Viagem" ou "15/03 Aniversário" (o inverso de parse).
+function Countdown.format(item)
+    if item.year then
+        return string.format("%02d/%02d/%04d %s", item.day, item.month, item.year, item.name)
+    end
+    return string.format("%02d/%02d %s", item.day, item.month, item.name)
+end
+
 --- Data (meio-dia local) da próxima ocorrência a partir de hoje, ou nil (já passou).
 function Countdown.dateOf(item, now)
     local today = startOfDay(now)

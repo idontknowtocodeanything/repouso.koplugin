@@ -468,10 +468,15 @@ function Panels.showEvent(plugin, e, page)
         colors = c,
         fixed = true,
         pages = Popup.paginate(Panels.eventDetailItems(w, c, e), Popup.fixedBodyHeight(), w, true),
-        buttons = {
-            { text = back.text, close = true, callback = back.callback },
-            { text = "Fechar", close = true, callback = function() end },
-        },
+        buttons = (function()
+            local b = { { text = back.text, close = true, callback = back.callback } }
+            -- evento de amanhã em diante: vira contagem regressiva com um toque
+            if e.start and e.start >= startOfDay(os.time()) + 86400 and plugin.countdownFromEvent then
+                b[#b + 1] = { text = "Contar os dias", close = true, callback = function() plugin:countdownFromEvent(e) end }
+            end
+            b[#b + 1] = { text = "Fechar", close = true, callback = function() end }
+            return b
+        end)(),
     }
     UIManager:show(popup)
     return popup

@@ -1277,10 +1277,23 @@ function Dashboard:notifyUpdateOnOpen()
     return true
 end
 
-function Dashboard:scheduleUpdateNotice(delay)
+--- Há uma janela do usuário aberta (resumo da manhã, clima, menu…)?
+function Dashboard:popupOpen()
+    local ok, top = pcall(function() return UIManager:getTopmostVisibleWidget() end)
+    if not ok or not top then return false end
+    return top ~= self.standby_screen and top.name ~= "repouso_screen" and top.covers_fullscreen ~= true
+end
+
+function Dashboard:scheduleUpdateNotice(delay, tries)
+    tries = tries or 0
     UIManager:scheduleIn(delay or 3, function()
         Dashboard.whenIdle(function()
             if self._closed then return end
+            -- não abre por cima de outra janela: espera ela fechar (até ~10 min)
+            if tries < 20 and self:popupOpen() then
+                self:scheduleUpdateNotice(30, tries + 1)
+                return
+            end
             Safe.background("aviso de atualização", self.notifyUpdateOnOpen, self)
         end)
     end)
@@ -2672,52 +2685,189 @@ function Dashboard:showCountdowns()
     UIManager:show(InfoMessage:new{ text = text })
 end
 
-function Dashboard:editCountdowns(touchmenu)
+--- Contagens criadas pelo menu (sem as do arquivo contagem.txt).
+function Dashboard:countdownItems()
+    return Extras.Countdown.parse(self:getSetting("countdowns") or "")
+end
+
+function Dashboard:saveCountdownItems(items)
+    local lines = {}
+    for _, it in ipairs(items) do lines[#lines + 1] = Extras.Countdown.format(it) end
+    self:setSetting("countdowns", #lines > 0 and table.concat(lines, "\n") or nil)
+end
+
+--- Acrescenta uma contagem (`year` nil = todo ano). true ou nil, motivo.
+function Dashboard:addCountdown(day, month, year, name)
+    name = tostring(name or ""):gsub("[\r\n]+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+    if name == "" then return nil, "falta o nome" end
+    local probe = Extras.Countdown.parse(Extras.Countdown.format({ day = day, month = month, year = year, name = name }))
+    if #probe ~= 1 then return nil, "data inválida" end
+    if not Extras.Countdown.daysTo(probe[1], os.time()) then return nil, "essa data já passou" end
+    local items = self:countdownItems()
+    for _, it in ipairs(items) do
+        if it.day == day and it.month == month and it.year == year and it.name == name then return true end
+    end
+    if #items >= 30 then return nil, "limite de 30 contagens" end
+    items[#items + 1] = probe[1]
+    self:saveCountdownItems(items)
+    Log.info("contagem criada")
+    return true
+end
+
+function Dashboard:removeCountdown(index)
+    local items = self:countdownItems()
+    if not items[index] then return false end
+    table.remove(items, index)
+    self:saveCountdownItems(items)
+    return true
+end
+
+-- Remonta o submenu aberto (itens criados/apagados aparecem na hora).
+function Dashboard:refreshCountdownMenu(tm)
+    if not tm then return end
+    local ok = pcall(function()
+        local list = tm.item_table
+        local fresh = self:countdownMenu()
+        for i = #list, 1, -1 do list[i] = nil end
+        for i, it in ipairs(fresh) do list[i] = it end
+        tm:updateItems()
+    end)
+    if not ok then pcall(tm.closeMenu, tm) end
+end
+
+--- Pede o nome e se repete todo ano, depois salva.
+function Dashboard:askCountdownName(day, month, year, tm, default_name)
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
+    local function save(yearly)
+        local name = dialog:getInputText()
+        UIManager:close(dialog)
+        local ok, err = self:addCountdown(day, month, (not yearly) and year or nil, name)
+        if not ok then
+            UIManager:show(InfoMessage:new{ text = "Não foi possível criar a contagem: " .. tostring(err) .. "." })
+            return
+        end
+        self:refreshCountdownMenu(tm)
+    end
     dialog = InputDialog:new{
-        title = "Contagem regressiva",
-        description = "Uma por linha: 20/01/2027 Viagem (uma vez) ou 15/03 Aniversário (todo ano).",
-        input = self:getSetting("countdowns") or "",
-        allow_newline = true,
+        title = string.format("Contagem até %02d/%02d/%04d", day, month, year),
+        input = default_name or "",
+        input_hint = "Viagem, prova, aniversário…",
         buttons = Safe.buttons({{
             { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
-            { text = "Salvar", is_enter_default = false, callback = function()
-                local txt = dialog:getInputText() or ""
-                UIManager:close(dialog)
-                local n = #Extras.Countdown.parse(txt)
-                self:setSetting("countdowns", txt ~= "" and txt:sub(1, 4000) or nil)
-                if touchmenu then touchmenu:updateItems() end
-                if txt ~= "" and n == 0 then
-                    UIManager:show(InfoMessage:new{ text = "Nenhuma data reconhecida. Use DD/MM/AAAA Nome." })
-                end
-            end },
-        }}, "Janela contagem regressiva"),
+            { text = "Todo ano", callback = function() save(true) end },
+            { text = "Salvar", is_enter_default = true, callback = function() save(false) end },
+        }}, "Janela nome da contagem"),
     }
     UIManager:show(dialog)
     dialog:onShowKeyboard()
 end
 
+--- Nova contagem: escolhe a data nas rodinhas e depois o nome.
+function Dashboard:newCountdown(tm)
+    local t = os.date("*t", os.time() + 30 * 86400)
+    local ok = pcall(function()
+        local DateTimeWidget = require("ui/widget/datetimewidget")
+        UIManager:show(DateTimeWidget:new{
+            is_date = true, -- versões antigas do KOReader
+            year = t.year, month = t.month, day = t.day,
+            title_text = "Data da contagem",
+            ok_text = "Próximo",
+            callback = function(time)
+                local y, m, d = tonumber(time and time.year), tonumber(time and time.month), tonumber(time and time.day)
+                if not (y and m and d) then
+                    UIManager:show(InfoMessage:new{ text = "Não foi possível ler a data." })
+                    return
+                end
+                self:askCountdownName(d, m, y, tm)
+            end,
+        })
+    end)
+    if not ok then
+        -- sem o seletor de data: digita "DD/MM/AAAA Nome"
+        local InputDialog = require("ui/widget/inputdialog")
+        local dialog
+        dialog = InputDialog:new{
+            title = "Nova contagem",
+            input_hint = "20/01/2027 Viagem",
+            buttons = Safe.buttons({{
+                { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
+                { text = "Salvar", is_enter_default = true, callback = function()
+                    local it = Extras.Countdown.parse(dialog:getInputText())[1]
+                    UIManager:close(dialog)
+                    local done, err = false, "formato"
+                    if it then done, err = self:addCountdown(it.day, it.month, it.year, it.name) end
+                    if not done then
+                        UIManager:show(InfoMessage:new{ text = "Use DD/MM/AAAA Nome (" .. tostring(err or "formato") .. ")." })
+                    else
+                        self:refreshCountdownMenu(tm)
+                    end
+                end },
+            }}, "Janela nova contagem"),
+        }
+        UIManager:show(dialog)
+        dialog:onShowKeyboard()
+    end
+end
+
+--- Contagem a partir de um evento da agenda ("Contar os dias").
+function Dashboard:countdownFromEvent(e)
+    if not e or not e.start then return nil, "evento sem data" end
+    local t = os.date("*t", e.start)
+    local ok, err = self:addCountdown(t.day, t.month, t.year, e.summary or "Evento")
+    if ok then
+        UIManager:show(InfoMessage:new{ text = "Contagem criada: " .. tostring(Extras.Countdown.text(
+            { day = t.day, month = t.month, year = t.year, name = e.summary or "Evento" }, os.time())), timeout = 3 })
+    else
+        UIManager:show(InfoMessage:new{ text = "Não foi possível criar a contagem: " .. tostring(err) .. "." })
+    end
+    return ok, err
+end
+
 function Dashboard:countdownMenu()
     local function within(n, txt) return self:radio("countdown_days", n, txt) end
-    return {
+    local now = os.time()
+    local menu = {
         {
-            text = "Editar contagens…",
+            text = "Nova contagem…",
             keep_menu_open = true,
-            help_text = "Também lê repouso/contagem.txt (mesmo formato), útil para colar pelo USB.",
-            callback = function(tm) self:editCountdowns(tm) end,
-        },
-        {
-            text = "Ver contagens",
-            keep_menu_open = true,
-            callback = function() self:showCountdowns() end,
+            help_text = "Escolha a data e dê um nome. Também dá para criar a partir de um evento: abra o evento na agenda e toque em \"Contar os dias\".",
+            callback = function(tm) self:newCountdown(tm) end,
             separator = true,
         },
-        within(30, "Mostrar quando faltar até 30 dias"),
-        within(90, "Mostrar quando faltar até 90 dias"),
-        within(365, "Mostrar quando faltar até 1 ano"),
-        within(0, "Mostrar sempre a próxima"),
     }
+    for i, it in ipairs(self:countdownItems()) do
+        local txt = Extras.Countdown.text(it, now) or (it.name .. " · já passou")
+        menu[#menu + 1] = {
+            text = txt .. (it.year and "" or " · todo ano"),
+            keep_menu_open = true,
+            callback = function(tm)
+                local ConfirmBox = require("ui/widget/confirmbox")
+                UIManager:show(ConfirmBox:new{
+                    text = "Apagar a contagem \"" .. it.name .. "\"?",
+                    ok_text = "Apagar",
+                    ok_callback = function()
+                        self:removeCountdown(i)
+                        self:refreshCountdownMenu(tm)
+                    end,
+                })
+            end,
+        }
+    end
+    local from_file = #self:countdownList() - #self:countdownItems()
+    if from_file > 0 then
+        menu[#menu + 1] = {
+            text = string.format("%d do arquivo contagem.txt", from_file),
+            enabled_func = function() return false end,
+            callback = function() end,
+        }
+    end
+    menu[#menu].separator = true
+    table.insert(menu, within(30, "Mostrar quando faltar até 30 dias"))
+    table.insert(menu, within(90, "Mostrar quando faltar até 90 dias"))
+    table.insert(menu, within(365, "Mostrar quando faltar até 1 ano"))
+    table.insert(menu, within(0, "Mostrar sempre a próxima"))
+    return menu
 end
 
 ---------------------------------------------------------------------------
@@ -3142,7 +3292,7 @@ function Dashboard:addToMainMenu(menu_items)
                     },
                     {
                         text = "Contagem regressiva",
-                        help_text = "\"Viagem · faltam 12 dias\" sob a data, na tela de descanso e na proteção de tela. Mostra a mais próxima; toque nela para ver todas.",
+                        help_text = "\"Viagem · faltam 12 dias\" sob a data, na tela de descanso e na proteção de tela. Crie com \"Nova contagem…\" (data e nome) ou abrindo um evento na agenda e tocando em \"Contar os dias\". Toque numa contagem do menu para apagar.",
                         sub_item_table_func = function() return self:countdownMenu() end,
                     },
                     {
