@@ -700,6 +700,13 @@ function IcsParser.parse(text, calendar_name)
         end
     end
     meta.zones = zones
+    -- repetições que o plugin não sabe expandir (BYWEEKNO, por hora...): o
+    -- evento aparece só na primeira data; o diagnóstico conta quantos são
+    local unsupported = 0
+    for _, e in ipairs(events) do
+        if e.rrule and e.rrule.unsupported then unsupported = unsupported + 1 end
+    end
+    meta.unsupported = unsupported
     return events, meta
 end
 

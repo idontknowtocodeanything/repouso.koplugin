@@ -12,7 +12,7 @@ Cada um mostra as seções que você escolher. Pensado para o **Kindle Basic 3**
 - **Relógio e data** por extenso; na tela de descanso, "bloqueado às 21:47"
 - **Agenda** de calendários `.ics` (arquivos ou URLs, como o endereço iCal secreto do Google Agenda), com feriados nacionais, lembrete "Em 10 min · Reunião" e resumo "3 eventos hoje · próximo 14:00"
 - **Clima** atual, previsão de vários dias e das próximas horas, avisos de calor, frio e UV (Open-Meteo, sem chave; ou Pirate Weather)
-- **Tarefas do Mindwtr** (WebDAV, só leitura): foco, prazos de hoje, listas e projetos
+- **Tarefas do Mindwtr** (WebDAV): foco, prazos de hoje, listas e projetos
 - **Livros**: o que você está lendo, com capa e progresso, e sugestões das próximas leituras (lista "Quero ler" do SimpleUI ou do histórico)
 - **Estatísticas de leitura**: meta diária, dias seguidos, tempo para terminar o livro e a meta da semana na tela de descanso
 - **Contagem regressiva** ("Viagem · faltam 12 dias") e **resumo da manhã** com o dia em letras grandes
@@ -20,6 +20,10 @@ Cada um mostra as seções que você escolher. Pensado para o **Kindle Basic 3**
 - **Temas** claro, escuro, automático pelo horário ou pelo pôr do sol
 - **Faixa da semana** e **mês inteiro** num toque no relógio
 - **Seções separadas** para o painel e para a tela de descanso
+- **Painel com páginas** (Hoje, Semana, Tarefas, Leitura) e **modelos da tela de descanso** (Completa, Capa, Mínima)
+- **Meta do ano** em livros, **gráfico das próximas 24 horas** e **tamanho da letra**
+- **Português, inglês e espanhol**
+- **CalDAV** com usuário e senha do Armazenamento em nuvem e, se quiser, **marcar tarefa do Mindwtr como feita**
 - **Modo viagem** (sem clima nem downloads) e **modo foco de leitura**
 - **Atualização pelo próprio plugin**, com as novidades antes de instalar
 - **Exportar e importar** as configurações

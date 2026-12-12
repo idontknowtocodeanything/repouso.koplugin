@@ -33,6 +33,13 @@ local VerticalSpan = require("ui/widget/verticalspan")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local logger = require("logger")
 local Screen = Device.screen
+-- traduções (inglês e espanhol); sem o arquivo, o texto fica em português
+local T, I18n
+do
+    local ok, mod = pcall(require, "repouso_i18n")
+    I18n = ok and type(mod) == "table" and mod or nil
+    T = I18n and I18n.T or function(s) return s end
+end
 
 local DashboardView = {}
 
@@ -127,10 +134,13 @@ local function face(name, size)
 end
 
 -- Tamanho de fonte (pt KOReader) proporcional ao lado menor da tela.
+-- tamanho da letra escolhido no menu (pequena 0,9 · média 1 · grande 1,12)
+DashboardView.font_scale = 1
 local function fsize(ratio, min)
     local short = math.min(Screen:getWidth(), Screen:getHeight())
     local base = short / Screen:scaleBySize(1)
-    return math.max(min or 8, math.floor(base * ratio + 0.5))
+    local scale = DashboardView.font_scale or 1
+    return math.max(min or 8, math.floor(base * ratio * scale + 0.5))
 end
 
 -- Área tocável: repassa tudo ao filho e anota onde foi pintada.
@@ -210,6 +220,7 @@ local function startOfDay(t)
 end
 
 function DashboardView.formatLongDate(t)
+    if I18n and I18n.lang ~= "pt" then return I18n.longDate(t) end
     local d = os.date("*t", t)
     return string.format("%s, %d de %s", WEEKDAYS[d.wday], d.day, MONTHS[d.month])
 end
@@ -218,9 +229,14 @@ function DashboardView.dayLabel(t, now)
     local today = startOfDay(now)
     local day = startOfDay(t)
     local diff = math.floor((day - today) / 86400 + 0.5)
-    if diff <= 0 then return "Hoje" end
-    if diff == 1 then return "Amanhã" end
+    if diff <= 0 then return T("Hoje") end
+    if diff == 1 then return T("Amanhã") end
     local d = os.date("*t", t)
+    if I18n and I18n.lang ~= "pt" then
+        local wd, mo = I18n.names("WEEKDAYS_SHORT")[d.wday], I18n.names("MONTHS_SHORT")[d.month]
+        if I18n.lang == "en" then return string.format("%s, %s %d", wd, mo, d.day) end
+        return string.format("%s, %d %s", wd, d.day, mo)
+    end
     return string.format("%s, %d %s", WEEKDAYS_SHORT[d.wday], d.day, MONTHS_SHORT[d.month])
 end
 
@@ -286,7 +302,7 @@ local function buildTopBar(ctx, width)
         local okc, cap = pcall(function() return powerd:getCapacity() end)
         local okg, charging = pcall(function() return powerd:isCharging() end)
         if okp and okc and tonumber(cap) and cap < 10 and not (okg and charging) then
-            return blackBar(string.format("Bateria %d%% · carregue o Kindle", cap))
+            return blackBar(string.format(T("Bateria %d%% · carregue o Kindle"), cap))
         end
     end
     -- lembrete: um evento começa em poucos minutos (painel)
@@ -311,16 +327,16 @@ local function buildTopBar(ctx, width)
             local ok3, charging = pcall(powerd.isCharging, powerd)
             if ok2 and cap then
                 if ok3 and charging then
-                    battery_text = string.format("Carregando %d%%", cap)
+                    battery_text = string.format(T("Carregando %d%%"), cap)
                 elseif cap < 15 then
                     -- bateria baixa: aviso em destaque, para carregar antes de dormir
-                    battery_text = string.format("Bateria %d%% · carregue", cap)
+                    battery_text = string.format(T("Bateria %d%% · carregue"), cap)
                     battery_low = true
                 else
-                    battery_text = string.format("Bateria %d%%", cap)
+                    battery_text = string.format(T("Bateria %d%%"), cap)
                 end
                 if ctx.battery_days and not (ok3 and charging) then
-                    battery_text = battery_text .. string.format(" · ~%d %s", ctx.battery_days, ctx.battery_days == 1 and "dia" or "dias")
+                    battery_text = battery_text .. string.format(" · ~%d %s", ctx.battery_days, ctx.battery_days == 1 and T("dia") or T("dias"))
                 end
             end
         end
@@ -334,9 +350,9 @@ local function buildTopBar(ctx, width)
         if goal then
             table.insert(stat_parts, goal)
         elseif (st.today_secs or 0) > 0 then
-            table.insert(stat_parts, "lido hoje " .. Stats.formatDuration(st.today_secs))
+            table.insert(stat_parts, T("lido hoje ") .. Stats.formatDuration(st.today_secs))
         end
-        if (st.streak or 0) >= 2 then table.insert(stat_parts, string.format("%d dias seguidos", st.streak)) end
+        if (st.streak or 0) >= 2 then table.insert(stat_parts, string.format(T("%d dias seguidos"), st.streak)) end
     end
     -- o texto inteiro, sem abreviar; se não couber, sai primeiro a sequência
     local left_max = math.floor(width * 0.70)
@@ -354,9 +370,9 @@ local function buildTopBar(ctx, width)
     end
     -- dados velhos (sem Wi-Fi há horas) aparecem no lugar do texto padrão
     -- versão nova do plugin: em negrito, o toque abre o aviso de atualização
-    local right_text = ctx.stale_text or ctx.update_text or ctx.lock_text or (ctx.focus_mode and "Hora de ler")
-        or (ctx.travel_mode and "Modo viagem")
-        or (ctx.mode == "screensaver" and "Em repouso" or ctx.fresh_text or "Toque para sair")
+    local right_text = ctx.stale_text or ctx.update_text or ctx.lock_text or (ctx.focus_mode and T("Hora de ler"))
+        or (ctx.travel_mode and T("Modo viagem"))
+        or (ctx.mode == "screensaver" and T("Em repouso") or ctx.fresh_text or T("Toque para sair"))
     local right_update = not ctx.stale_text and ctx.update_text ~= nil
     -- bloqueio lento: em negrito, chama a atenção (o toque abre o diagnóstico)
     local right_lock = not ctx.stale_text and not right_update and ctx.lock_text ~= nil
@@ -402,6 +418,25 @@ local function buildTopBar(ctx, width)
     }
 end
 
+--- Texto pequeno com uma barra de progresso embaixo (metas da semana e do ano).
+local function goalBar(group, Container, width, txt, frac, action)
+    local wf = face(FACE_REGULAR, fsize(0.022, 8))
+    local lbl = TextWidget:new{ text = txt, face = wf, fgcolor = COLOR_MUTED, max_width = width }
+    local bar_w = math.floor(math.min(width, math.max(lbl:getSize().w, width * 0.6)))
+    local bar_h = math.max(3, Screen:scaleBySize(4))
+    frac = math.max(0, math.min(1, tonumber(frac) or 0))
+    local done = math.floor(bar_w * frac + 0.5)
+    local bar = HorizontalGroup:new{ align = "center" }
+    if done > 0 then table.insert(bar, LineWidget:new{ dimen = Geom:new{ w = done, h = bar_h }, background = COLOR_TEXT }) end
+    if bar_w - done > 0 then table.insert(bar, LineWidget:new{ dimen = Geom:new{ w = bar_w - done, h = bar_h }, background = COLOR_LINE }) end
+    local block = VerticalGroup:new{ align = "left",
+        Container:new{ dimen = Geom:new{ w = width, h = lbl:getSize().h }, lbl },
+        Container:new{ dimen = Geom:new{ w = width, h = bar_h + Size.padding.small }, bar },
+    }
+    table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
+    table.insert(group, action and hitbox(block, action) or block)
+end
+
 ---------------------------------------------------------------------------
 -- Relógio 24h + data
 ---------------------------------------------------------------------------
@@ -429,7 +464,7 @@ local function buildClock(ctx, width, scales, align, date_ratio)
         }
         table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = date:getSize().h }, hitbox(date, { month = true }) })
         if lock_style == "lock" then
-            local lbl = TextWidget:new{ text = "bloqueado às " .. os.date("%H:%M", now),
+            local lbl = TextWidget:new{ text = T("bloqueado às ") .. os.date("%H:%M", now),
                 face = face(FACE_REGULAR, fsize(0.026, 9)), fgcolor = COLOR_MUTED, max_width = width }
             table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
             table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = lbl:getSize().h }, lbl })
@@ -540,19 +575,14 @@ local function buildClock(ctx, width, scales, align, date_ratio)
     if ctx.week_goal then
         local wg = ctx.week_goal
         local Stats = require("repouso_extras").Stats
-        local wf = face(FACE_REGULAR, fsize(0.022, 8))
-        local txt = string.format("Semana: %s de %s", Stats.formatDuration(wg.secs), Stats.formatDuration(wg.goal_secs))
-        local lbl = TextWidget:new{ text = txt, face = wf, fgcolor = COLOR_MUTED, max_width = width }
-        local bar_w = math.floor(math.min(width, math.max(lbl:getSize().w, width * 0.6)))
-        local bar_h = math.max(3, Screen:scaleBySize(4))
-        local frac = math.max(0, math.min(1, wg.secs / math.max(1, wg.goal_secs)))
-        local done = math.floor(bar_w * frac + 0.5)
-        local bar = HorizontalGroup:new{ align = "center" }
-        if done > 0 then table.insert(bar, LineWidget:new{ dimen = Geom:new{ w = done, h = bar_h }, background = COLOR_TEXT }) end
-        if bar_w - done > 0 then table.insert(bar, LineWidget:new{ dimen = Geom:new{ w = bar_w - done, h = bar_h }, background = COLOR_LINE }) end
-        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
-        table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = lbl:getSize().h }, lbl })
-        table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = bar_h + Size.padding.small }, bar })
+        local txt = string.format(T("Semana: %s de %s"), Stats.formatDuration(wg.secs), Stats.formatDuration(wg.goal_secs))
+        goalBar(group, Container, width, txt, wg.secs / math.max(1, wg.goal_secs))
+    end
+    -- livros terminados no ano contra a meta anual
+    if ctx.year_goal then
+        local yg = ctx.year_goal
+        local txt = string.format(T("%d: %d de %d livros"), yg.year or os.date("*t", now).year, yg.done or 0, yg.goal or 0)
+        goalBar(group, Container, width, txt, (yg.done or 0) / math.max(1, yg.goal or 1), { reading = true })
     end
     return group
 end
@@ -564,9 +594,9 @@ local function eventRow(ev, ctx, width, row_face, time_w)
     local now = ctx.now
     local time_text
     if ev.all_day then
-        time_text = "Dia todo"
+        time_text = T("Dia todo")
     elseif ev.start <= now and (ev.finish or ev.start) > now then
-        time_text = "Agora"
+        time_text = T("Agora")
     else
         time_text = os.date("%H:%M", ev.start)
     end
@@ -612,7 +642,7 @@ function DashboardView.weekStripText(strip)
 end
 
 --- Os próximos 7 dias a partir de hoje: { label = "sáb", today, has }.
-local WD = { "dom", "seg", "ter", "qua", "qui", "sex", "sáb" }
+local WD_PT = { "dom", "seg", "ter", "qua", "qui", "sex", "sáb" }
 function DashboardView.weekStrip(events, now)
     local d = os.date("*t", now)
     d.hour, d.min, d.sec, d.isdst = 12, 0, 0, nil
@@ -633,7 +663,7 @@ function DashboardView.weekStrip(events, now)
     local out = {}
     for i = 0, 6 do
         local t = noon + i * 86400
-        out[#out + 1] = { label = WD[tonumber(os.date("%w", t)) + 1], today = i == 0, has = has[os.date("%Y-%m-%d", t)] or false }
+        out[#out + 1] = { label = ((I18n and I18n.lang ~= "pt") and I18n.names("WEEKDAYS_SHORT") or WD_PT)[tonumber(os.date("%w", t)) + 1], today = i == 0, has = has[os.date("%Y-%m-%d", t)] or false }
     end
     return out
 end
@@ -656,7 +686,7 @@ end
 local function buildAgenda(ctx, width, max_height)
     local group = VerticalGroup:new{ align = "left" }
     local legend = ctx.calendar_tags and DashboardView.symbolLegend(ctx.events, ctx.calendar_symbols)
-    local label = sectionLabel("AGENDA", width, legend)
+    local label = sectionLabel(T("AGENDA"), width, legend)
     table.insert(group, label)
     local used = label:getSize().h
     local k = ctx.agenda_scale or 1 -- letras maiores na agenda só de hoje
@@ -667,14 +697,14 @@ local function buildAgenda(ctx, width, max_height)
     local events = ctx.events or {}
     if #events == 0 then
         local text = ctx.calendar_empty_hint
-            or string.format("Nenhum evento nos próximos %d dias.", ctx.days_ahead or 7)
+            or string.format(T("Nenhum evento nos próximos %d dias."), ctx.days_ahead or 7)
         table.insert(group, TextBoxWidget:new{
             text = text, face = msg_face, width = width, fgcolor = COLOR_SUBTLE,
         })
         return group
     end
 
-    local time_w = TextWidget:new{ text = "Dia todo  ", face = row_face, bold = true }
+    local time_w = TextWidget:new{ text = T("Dia todo") .. "  ", face = row_face, bold = true }
     local time_width = time_w:getSize().w
     time_w:free()
 
@@ -698,7 +728,7 @@ local function buildAgenda(ctx, width, max_height)
             local remaining = #events - shown
             if remaining > 0 and used + row_face.size * 1.6 <= max_height then
                 table.insert(group, TextWidget:new{
-                    text = string.format("+ %d evento%s", remaining, remaining > 1 and "s" or ""),
+                    text = remaining > 1 and string.format(T("+ %d eventos"), remaining) or T("+ 1 evento"),
                     face = msg_face, fgcolor = COLOR_SUBTLE,
                 })
             end
@@ -860,7 +890,7 @@ local function bookCard(book, card_w, cover_h, ctx, title_lines)
         if book.percent then
             table.insert(group, progressLine(book.percent, card_w))
         else
-            table.insert(group, linesBox("em leitura", meta_face, card_w, 1, COLOR_SUBTLE))
+            table.insert(group, linesBox(T("em leitura"), meta_face, card_w, 1, COLOR_SUBTLE))
         end
         if book.left_text then
             table.insert(group, linesBox(book.left_text, meta_face, card_w, 1, COLOR_SUBTLE))
@@ -892,13 +922,14 @@ end
 
 local function emptyBooksText(width)
     return TextBoxWidget:new{
-        text = "Sem sugestões por enquanto. Adicione livros à sua pasta de livros.",
+        text = T("Sem sugestões por enquanto. Adicione livros à sua pasta de livros."),
         face = face(FACE_REGULAR, fsize(0.028, 9)),
         width = width, fgcolor = COLOR_SUBTLE,
     }
 end
 
-local function buildBooks(ctx, width, max_height)
+local buildBooks
+function buildBooks(ctx, width, max_height)
     local books = ctx.books or {}
     local current = ctx.current_book
     if current then
@@ -910,18 +941,26 @@ local function buildBooks(ctx, width, max_height)
         local group = VerticalGroup:new{ align = "left" }
         if current then
             table.insert(group, ctx.continue_reading
-                and hitbox(sectionLabel("CONTINUAR ›", width), { open = current.file, current = true })
-                or sectionLabel("LENDO AGORA", width))
+                and hitbox(sectionLabel(T("CONTINUAR ›"), width), { open = current.file, current = true })
+                or sectionLabel(T("LENDO AGORA"), width))
             local row = bookListRow({ title = current.title, author_text = current.author_text,
                 reason = current.percent and string.format("%d%%", math.floor(current.percent * 100 + 0.5)) or nil }, width)
             table.insert(group, hitbox(row, { open = current.file, current = true }))
         end
-        table.insert(group, sectionLabel("PRÓXIMAS LEITURAS", width))
+        table.insert(group, sectionLabel(T("PRÓXIMAS LEITURAS"), width))
         if #books == 0 then table.insert(group, emptyBooksText(width)) end
         for _, b in ipairs(books) do table.insert(group, hitbox(bookListRow(b, width), { open = b.file })) end
         return group
     end
 
+    -- capas pequenas demais (letra grande, tela cheia): a lista sem capas lê melhor
+    local min_cover = math.floor(math.min(Screen:getWidth(), Screen:getHeight()) * 0.09)
+    local function tooSmall(h)
+        return h < min_cover and not ctx._covers_fallback
+    end
+    local function asList()
+        return buildBooks(setmetatable({ show_covers = false, _covers_fallback = true }, { __index = ctx }), width, max_height)
+    end
     local gap = Size.span.horizontal_default * 3
     -- respiro entre o rótulo da seção e as capas
     local label_gap = Size.span.vertical_default * 2
@@ -942,7 +981,7 @@ local function buildBooks(ctx, width, max_height)
 
     if not current then
         local group = VerticalGroup:new{ align = "left" }
-        table.insert(group, sectionLabel("PRÓXIMAS LEITURAS", width))
+        table.insert(group, sectionLabel(T("PRÓXIMAS LEITURAS"), width))
         if #books == 0 then
             table.insert(group, emptyBooksText(width))
             return group
@@ -952,6 +991,7 @@ local function buildBooks(ctx, width, max_height)
         local card_w = math.floor((width - gap * (n - 1)) / n)
         local tl = rowTitleLines(books, card_w)
         local cover_h = coverHeight(card_w, tl)
+        if tooSmall(math.min(cover_h, math.floor(card_w * 1.5))) then return asList() end
         local row = HorizontalGroup:new{ align = "top" }
         for i, b in ipairs(books) do
             if i > 1 then table.insert(row, HorizontalSpan:new{ width = gap }) end
@@ -977,16 +1017,17 @@ local function buildBooks(ctx, width, max_height)
     for i = 1, k do shown[#shown + 1] = books[i] end
     local tl = rowTitleLines(shown, card_w)
     local cover_h = coverHeight(card_w, tl)
+    if tooSmall(math.min(cover_h, math.floor(card_w * 1.5))) then return asList() end
     local right_w = width - card_w - divider_w
 
     local left_col = VerticalGroup:new{
         align = "left",
-        ctx.continue_reading and hitbox(sectionLabel("CONTINUAR ›", card_w), { open = current.file, current = true })
-            or sectionLabel("LENDO AGORA", card_w),
+        ctx.continue_reading and hitbox(sectionLabel(T("CONTINUAR ›"), card_w), { open = current.file, current = true })
+            or sectionLabel(T("LENDO AGORA"), card_w),
         VerticalSpan:new{ width = label_gap },
         hitbox(bookCard(current, card_w, cover_h, ctx, tl), { open = current.file, current = true }),
     }
-    local right_col = VerticalGroup:new{ align = "left", sectionLabel("PRÓXIMAS LEITURAS", right_w),
+    local right_col = VerticalGroup:new{ align = "left", sectionLabel(T("PRÓXIMAS LEITURAS"), right_w),
         VerticalSpan:new{ width = label_gap } }
     if k == 0 then
         table.insert(right_col, emptyBooksText(right_w))
@@ -1123,7 +1164,7 @@ local function forecastColumn(day, label, col_w)
     end
     table.insert(group, centeredLine(deg(day.tmax) .. " / " .. deg(day.tmin), bold, COLOR_TEXT, col_w))
     if day.pop then
-        table.insert(group, centeredLine(string.format("chuva %d%%", day.pop), small, COLOR_SUBTLE, col_w))
+        table.insert(group, centeredLine(string.format(T("chuva %d%%"), day.pop), small, COLOR_SUBTLE, col_w))
     end
     return group
 end
@@ -1138,7 +1179,7 @@ local function buildWeatherPanel(ctx, width)
     local sub = {}
     if ctx.weather_city and ctx.weather_city ~= "" then table.insert(sub, ctx.weather_city) end
     if w then table.insert(sub, weatherUpdatedLabel(w.fetched_at, ctx.now)) end
-    local label = TextWidget:new{ text = "CLIMA", face = head_face, fgcolor = COLOR_MUTED }
+    local label = TextWidget:new{ text = T("CLIMA"), face = head_face, fgcolor = COLOR_MUTED }
     local hrow = HorizontalGroup:new{ align = "center", label }
     if #sub > 0 then
         table.insert(hrow, TextWidget:new{
@@ -1151,7 +1192,7 @@ local function buildWeatherPanel(ctx, width)
     if not w then
         table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
         table.insert(group, TextBoxWidget:new{
-            text = ctx.weather_hint or "Sem previsão ainda. Conecte o Wi-Fi e atualize.",
+            text = ctx.weather_hint or T("Sem previsão ainda. Conecte o Wi-Fi e atualize."),
             face = face(FACE_REGULAR, fsize(0.024, 8)),
             width = width, fgcolor = COLOR_SUBTLE,
         })
@@ -1192,7 +1233,7 @@ local function buildWeatherPanel(ctx, width)
                 TextWidget:new{ text = lbl .. " ", face = mm_face, fgcolor = COLOR_MUTED },
                 TextWidget:new{ text = deg(v), face = mm_bold, fgcolor = COLOR_TEXT } }
         end
-        local mm = VerticalGroup:new{ align = "right", mmLine("máx", today_fc.tmax), mmLine("mín", today_fc.tmin) }
+        local mm = VerticalGroup:new{ align = "right", mmLine(T("máx"), today_fc.tmax), mmLine(T("mín"), today_fc.tmin) }
         if left:getSize().w + gap + mm:getSize().w <= width then
             minmax_inline = true
             row_h = math.max(row_h, mm:getSize().h)
@@ -1226,7 +1267,7 @@ local function buildWeatherPanel(ctx, width)
     if rain_at then
         table.insert(l1, rain_at)
     elseif today_fc and today_fc.pop then
-        table.insert(l1, string.format("chuva %d%%", today_fc.pop))
+        table.insert(l1, string.format(T("chuva %d%%"), today_fc.pop))
         if today_fc.rain_mm and today_fc.rain_mm >= 1 then
             table.insert(l1, string.format("%d mm", math.floor(today_fc.rain_mm + 0.5)))
         end
@@ -1234,8 +1275,8 @@ local function buildWeatherPanel(ctx, width)
     -- aviso de calor/frio (ou UV muito alto) toma o lugar de sensação e umidade
     local alert = ctx.weather_alert
     if not alert then
-        if cur.feels then table.insert(l2, "sensação " .. deg(cur.feels)) end
-        if cur.humidity then table.insert(l2, string.format("umidade %d%%", math.floor(cur.humidity + 0.5))) end
+        if cur.feels then table.insert(l2, T("sensação ") .. deg(cur.feels)) end
+        if cur.humidity then table.insert(l2, string.format(T("umidade %d%%"), math.floor(cur.humidity + 0.5))) end
     end
     table.insert(lines, l1)
     table.insert(lines, l2)
@@ -1283,7 +1324,7 @@ local function buildHero(ctx, width)
     local ok, panel = pcall(buildWeatherPanel, ctx, right_w)
     if not ok then
         logger.warn("Repouso: erro ao montar clima:", panel)
-        panel = TextWidget:new{ text = "Clima indisponível", face = face(FACE_REGULAR, fsize(0.024, 8)), fgcolor = COLOR_SUBTLE }
+        panel = TextWidget:new{ text = T("Clima indisponível"), face = face(FACE_REGULAR, fsize(0.024, 8)), fgcolor = COLOR_SUBTLE }
     end
     panel = hitbox(panel, { weather = true })
     local h = math.max(clock:getSize().h, panel:getSize().h)
@@ -1328,7 +1369,7 @@ local function buildQuote(ctx, width, max_height)
     local src = q.title or ""
     if q.author and q.author ~= "" then src = src .. " — " .. q.author end
     local group = VerticalGroup:new{ align = "left" }
-    if with_label then table.insert(group, sectionLabel("TRECHO DO DIA", width)) end
+    if with_label then table.insert(group, sectionLabel(T("TRECHO DO DIA"), width)) end
     table.insert(group, box)
     table.insert(group, LeftContainer:new{
         dimen = Geom:new{ w = width, h = src_h },
@@ -1358,6 +1399,8 @@ ctx = {
 function DashboardView.build(ctx)
     applyPalette(ctx.dark)
     DashboardView.icons_enabled = ctx.show_icons ~= false
+    local fs = tonumber(ctx.font_scale)
+    DashboardView.font_scale = (fs and fs >= 0.8 and fs <= 1.3) and fs or 1
     current_hits = {}
     current_marks = {}
     local hits, marks = current_hits, current_marks
@@ -1386,15 +1429,332 @@ function DashboardView.buildMinimal(now, battery)
         table.insert(group, VerticalSpan:new{ width = math.floor(sh * 0.015) })
     end
     line(DashboardView.formatLongDate(now), face(FACE_BOLD, fsize(0.045, 14)))
-    line("bloqueado às " .. os.date("%H:%M", now), face(FACE_REGULAR, fsize(0.030, 10)), COLOR_MUTED)
-    if battery then line(string.format("Bateria %d%%", battery), face(FACE_REGULAR, fsize(0.026, 9)), COLOR_MUTED) end
+    line(T("bloqueado às ") .. os.date("%H:%M", now), face(FACE_REGULAR, fsize(0.030, 10)), COLOR_MUTED)
+    if battery then line(string.format(T("Bateria %d%%"), battery), face(FACE_REGULAR, fsize(0.026, 9)), COLOR_MUTED) end
     local view = CenterContainer:new{ dimen = Geom:new{ w = sw, h = sh }, group }
     view.repouso_hits = {}
     view.repouso_marks = {}
     return view
 end
 
+---------------------------------------------------------------------------
+-- 4.0: modelos da tela de descanso (Capa, Mínima) e páginas do painel
+---------------------------------------------------------------------------
+local function screenFrame(content, sw, sh, margin, margin_b, width, height)
+    return FrameContainer:new{
+        width = sw, height = sh, bordersize = 0, padding = 0, margin = 0, background = COLOR_BG,
+        CenterContainer:new{
+            dimen = Geom:new{ w = sw, h = sh - (margin_b - margin) },
+            LeftContainer:new{ dimen = Geom:new{ w = width, h = height }, content },
+        },
+    }
+end
+
+local function centerLine(text, f, color, width, bold)
+    local tw = TextWidget:new{ text = text, face = f, fgcolor = color or COLOR_TEXT, max_width = width, bold = bold }
+    return CenterContainer:new{ dimen = Geom:new{ w = width, h = tw:getSize().h }, tw }
+end
+
+--- Primeiro evento ainda por vir (ou em andamento) hoje: "14:00 Reunião".
+function DashboardView.nextEventText(events, now)
+    local eod = startOfDay(now) + 86400
+    for _, ev in ipairs(events or {}) do
+        if not ev.all_day and (ev.finish or ev.start) > now and ev.start < eod then
+            return os.date("%H:%M", ev.start) .. " " .. (ev.summary or "")
+        end
+    end
+    return nil
+end
+
+--- Mínima: a data grande, a hora do bloqueio, o próximo compromisso e a bateria.
+local function buildMinimalTemplate(ctx, width, height)
+    local now = ctx.now
+    local group = VerticalGroup:new{ align = "center" }
+    local gap = math.floor(height * 0.025)
+    local wd = DashboardView.formatLongDate(now)
+    local comma = wd:find(",")
+    local day_name = comma and wd:sub(1, comma - 1) or wd
+    local rest = comma and wd:sub(comma + 2) or ""
+    table.insert(group, hitbox(centerLine(day_name, face(FACE_BOLD, fsize(0.075, 20)), COLOR_TEXT, width), { month = true }))
+    if rest ~= "" then table.insert(group, centerLine(rest, face(FACE_REGULAR, fsize(0.045, 14)), COLOR_MUTED, width)) end
+    table.insert(group, VerticalSpan:new{ width = gap })
+    table.insert(group, centerLine(T("bloqueado às ") .. os.date("%H:%M", now), face(FACE_REGULAR, fsize(0.030, 10)), COLOR_MUTED, width))
+    local next_text = ctx.tomorrow_text or DashboardView.nextEventText(ctx.events, now)
+    if next_text and next_text ~= "" then
+        table.insert(group, VerticalSpan:new{ width = gap * 2 })
+        table.insert(group, LineWidget:new{ dimen = Geom:new{ w = math.floor(width * 0.3), h = Size.line.thin }, background = COLOR_LINE })
+        table.insert(group, VerticalSpan:new{ width = gap * 2 })
+        table.insert(group, mark("next", hitbox(centerLine(next_text, face(FACE_REGULAR, fsize(0.034, 11)), COLOR_TEXT, width), { week = true }), next_text))
+    end
+    if ctx.show_battery then
+        local okp, cap = pcall(function() return Device:getPowerDevice():getCapacity() end)
+        if okp and tonumber(cap) then
+            local txt = string.format(T("Bateria %d%%"), cap)
+            if ctx.battery_days then txt = txt .. string.format(" · ~%d %s", ctx.battery_days, ctx.battery_days == 1 and T("dia") or T("dias")) end
+            table.insert(group, VerticalSpan:new{ width = gap * 2 })
+            table.insert(group, centerLine(txt, face(FACE_REGULAR, fsize(0.024, 8)), cap < 15 and COLOR_TEXT or COLOR_MUTED, width, cap < 15 or nil))
+        end
+    end
+    return CenterContainer:new{ dimen = Geom:new{ w = width, h = height }, group }
+end
+
+--- Capa: o livro em leitura em tamanho grande, com título, progresso e a data.
+local function buildCoverTemplate(ctx, width, height)
+    local book = ctx.current_book or (ctx.books and ctx.books[1])
+    if not book then return nil end
+    local top = buildTopBar(ctx, width)
+    local tf = face(FACE_BOLD, fsize(0.034, 11))
+    local mf = face(FACE_REGULAR, fsize(0.026, 9))
+    local date = DashboardView.formatLongDate(ctx.now) .. " · " .. T("bloqueado às ") .. os.date("%H:%M", ctx.now)
+    -- texto embaixo: título (2 linhas), autor, progresso, faltam, data
+    local text_h = math.floor(tf.size * 1.3) * 2 + math.floor(mf.size * 1.4) * 4 + Size.span.vertical_large * 3
+    local cover_h = math.max(60, height - top:getSize().h - text_h - Size.span.vertical_large * 2)
+    local cover_w = math.floor(cover_h * 2 / 3)
+    if cover_w > width then cover_w = width; cover_h = math.floor(width * 3 / 2) end
+    local group = VerticalGroup:new{ align = "center",
+        top,
+        VerticalSpan:new{ width = Size.span.vertical_large },
+        hitbox(CenterContainer:new{ dimen = Geom:new{ w = width, h = cover_h }, coverWidget(book, cover_w, cover_h, ctx) },
+            { open = book.file, current = ctx.current_book ~= nil }),
+        VerticalSpan:new{ width = Size.span.vertical_large },
+        linesBox(book.title, tf, width, 2, COLOR_TEXT),
+    }
+    if book.author_text then table.insert(group, linesBox(book.author_text, mf, width, 1, COLOR_MUTED)) end
+    if ctx.current_book and book.percent then table.insert(group, progressLine(book.percent, width)) end
+    if ctx.current_book and book.left_text then table.insert(group, linesBox(book.left_text, mf, width, 1, COLOR_SUBTLE)) end
+    table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
+    table.insert(group, linesBox(date, mf, width, 1, COLOR_MUTED))
+    if ctx.tomorrow_text then table.insert(group, linesBox(ctx.tomorrow_text, mf, width, 1, COLOR_TEXT)) end
+    return group
+end
+
+--- Pontos das páginas do painel ("● ○ ○ ○"); o toque num ponto vai à página.
+DashboardView.PAGES = { "today", "week", "tasks", "reading" }
+DashboardView.PAGE_TITLES = { today = "Hoje", week = "Semana", tasks = "Tarefas", reading = "Leitura" }
+local function pageDots(ctx, width)
+    local pages = ctx.pages or DashboardView.PAGES
+    local f = face(FACE_REGULAR, fsize(0.022, 8))
+    local bf = face(FACE_BOLD, fsize(0.022, 8))
+    local row = HorizontalGroup:new{ align = "center" }
+    local cell_w = math.floor(width / math.max(1, #pages))
+    for i, p in ipairs(pages) do
+        local cur = p == (ctx.page or "today")
+        local tw = TextWidget:new{ text = (cur and "● " or "○ ") .. T(DashboardView.PAGE_TITLES[p] or p),
+            face = cur and bf or f, fgcolor = cur and COLOR_TEXT or COLOR_MUTED, bold = cur or nil, max_width = cell_w }
+        table.insert(row, hitbox(CenterContainer:new{ dimen = Geom:new{ w = cell_w, h = math.floor(f.size * 2.2) }, tw }, { page = p }))
+    end
+    return mark("pages", row, ctx.page or "today")
+end
+DashboardView.pageDots = pageDots
+
+local ACCENTS = { ["á"] = "Á", ["à"] = "À", ["â"] = "Â", ["ã"] = "Ã", ["é"] = "É", ["ê"] = "Ê", ["í"] = "Í",
+    ["ó"] = "Ó", ["ô"] = "Ô", ["õ"] = "Õ", ["ú"] = "Ú", ["ç"] = "Ç", ["ñ"] = "Ñ", ["ü"] = "Ü" }
+--- Maiúsculas também nas letras acentuadas ("amanhã" → "AMANHÃ").
+function DashboardView.upper(s)
+    s = tostring(s or ""):upper()
+    return (s:gsub("\195[\128-\191]", function(c) return ACCENTS[c] or c end))
+end
+
+--- Semana: os próximos 7 dias, um bloco por dia.
+local function buildWeekPage(ctx, width, max_h)
+    local group = VerticalGroup:new{ align = "left" }
+    local rf = face(FACE_REGULAR, fsize(0.026, 9))
+    local time_w = TextWidget:new{ text = T("Dia todo") .. "  ", face = rf, bold = true }:getSize().w
+    local by_day, order = {}, {}
+    local today = startOfDay(ctx.now)
+    for _, ev in ipairs(ctx.events or {}) do
+        local d = math.max(today, startOfDay(ev.start))
+        if d < today + 7 * 86400 then
+            if not by_day[d] then by_day[d] = {}; order[#order + 1] = d end
+            table.insert(by_day[d], ev)
+        end
+    end
+    table.sort(order)
+    local used = 0
+    local label_h = sectionLabel("X", width):getSize().h
+    if #order == 0 then
+        table.insert(group, TextBoxWidget:new{ text = T("Nada nos próximos 7 dias."), face = rf, width = width, fgcolor = COLOR_SUBTLE })
+        return group
+    end
+    for _, d in ipairs(order) do
+        if used + label_h * 2 > max_h then break end
+        table.insert(group, sectionLabel(DashboardView.upper(DashboardView.dayLabel(d + 12 * 3600, ctx.now)), width))
+        used = used + label_h
+        for _, ev in ipairs(by_day[d]) do
+            local row, h = eventRow(ev, ctx, width, rf, time_w)
+            if used + h > max_h then break end
+            table.insert(group, hitbox(row, { event = ev }))
+            used = used + h
+        end
+    end
+    return group
+end
+
+--- Tarefas: foco, para hoje e próximas (o toque abre a tarefa).
+local function buildTasksPage(ctx, width, max_h)
+    local group = VerticalGroup:new{ align = "left" }
+    local rf = face(FACE_REGULAR, fsize(0.027, 9))
+    local sf = face(FACE_REGULAR, fsize(0.022, 8))
+    local sel = ctx.task_list
+    if not sel then
+        table.insert(group, TextBoxWidget:new{ text = T("Configure o Mindwtr em Repouso › Agenda e tarefas para ver suas tarefas aqui."),
+            face = rf, width = width, fgcolor = COLOR_SUBTLE })
+        return group
+    end
+    local used = 0
+    local label_h = sectionLabel("X", width):getSize().h
+    local any = false
+    for _, part in ipairs({ { "focus", "FOCO" }, { "today", "PARA HOJE" }, { "next", "PRÓXIMAS AÇÕES" } }) do
+        local list = sel[part[1]] or {}
+        if #list > 0 and used + label_h * 2 <= max_h then
+            any = true
+            table.insert(group, sectionLabel(T(part[2]), width))
+            used = used + label_h
+            for _, it in ipairs(list) do
+                local h = math.floor(rf.size * 1.7)
+                if used + h > max_h then break end
+                local due = it.due_text
+                local due_w = 0
+                local due_widget
+                if due then
+                    due_widget = TextWidget:new{ text = "  " .. due, face = sf, fgcolor = it.overdue and COLOR_TEXT or COLOR_SUBTLE,
+                        bold = it.overdue or nil, max_width = math.floor(width * 0.35) }
+                    due_w = due_widget:getSize().w
+                end
+                local row = HorizontalGroup:new{ align = "center",
+                    LeftContainer:new{ dimen = Geom:new{ w = width - due_w, h = h },
+                        TextWidget:new{ text = "□  " .. (it.title or ""), face = rf, fgcolor = COLOR_TEXT, max_width = width - due_w } },
+                }
+                if due_widget then table.insert(row, RightContainer:new{ dimen = Geom:new{ w = due_w, h = h }, due_widget }) end
+                table.insert(group, hitbox(row, { task = it }))
+                used = used + h
+            end
+        end
+    end
+    if not any then
+        table.insert(group, TextBoxWidget:new{ text = T("Nenhuma tarefa para hoje."), face = rf, width = width, fgcolor = COLOR_SUBTLE })
+    end
+    return group
+end
+
+--- Leitura: o livro atual, a semana em barras, as metas e o trecho do dia.
+local function buildReadingPage(ctx, width, max_h)
+    local group = VerticalGroup:new{ align = "left" }
+    local mf = face(FACE_REGULAR, fsize(0.024, 8))
+    local book = ctx.current_book
+    if book then
+        local cover_h = math.floor(max_h * 0.30)
+        local cover_w = math.floor(cover_h * 2 / 3)
+        local text_w = width - cover_w - Size.span.horizontal_default * 3
+        local info = VerticalGroup:new{ align = "left",
+            linesBox(book.title, face(FACE_BOLD, fsize(0.030, 10)), text_w, 2, COLOR_TEXT, nil, "left"),
+        }
+        if book.author_text then table.insert(info, linesBox(book.author_text, mf, text_w, 1, COLOR_MUTED, nil, "left")) end
+        if book.percent then table.insert(info, progressLine(book.percent, text_w)) end
+        if book.left_text then table.insert(info, linesBox(book.left_text, mf, text_w, 1, COLOR_SUBTLE, nil, "left")) end
+        table.insert(group, hitbox(HorizontalGroup:new{ align = "top",
+            coverWidget(book, cover_w, cover_h, ctx),
+            HorizontalSpan:new{ width = Size.span.horizontal_default * 3 },
+            info,
+        }, { open = book.file, current = true }))
+        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
+    end
+    -- a semana em barras (minutos por dia)
+    local wk = ctx.reading_week
+    if wk and wk.days and #wk.days == 7 then
+        table.insert(group, sectionLabel(T("ÚLTIMOS 7 DIAS"), width))
+        local Stats = require("repouso_extras").Stats
+        local bar_max_h = math.floor(max_h * 0.18)
+        local col_w = math.floor(width / 7)
+        local row = HorizontalGroup:new{ align = "bottom" }
+        local best = math.max(1, wk.best or 1)
+        local wds = (I18n and I18n.lang ~= "pt") and I18n.names("WEEKDAYS_SHORT") or WD_PT
+        for _, d in ipairs(wk.days) do
+            local bh = math.max(Size.line.thick or 2, math.floor(bar_max_h * (d.secs or 0) / best))
+            local col = VerticalGroup:new{ align = "center",
+                centerLine((d.secs or 0) > 0 and Stats.formatDuration(d.secs) or "", face(FACE_REGULAR, fsize(0.018, 7)), COLOR_MUTED, col_w),
+                LineWidget:new{ dimen = Geom:new{ w = math.floor(col_w * 0.5), h = bh }, background = (d.secs or 0) > 0 and COLOR_TEXT or COLOR_LINE },
+                centerLine(wds[tonumber(os.date("%w", d.day)) + 1] or "", face(FACE_REGULAR, fsize(0.020, 8)), COLOR_MUTED, col_w),
+            }
+            table.insert(row, col)
+        end
+        table.insert(group, hitbox(row, { reading = true }))
+        table.insert(group, linesBox(string.format(T("Total: %s"), Stats.formatDuration(wk.total or 0)), mf, width, 1, COLOR_MUTED, nil, "left"))
+        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_large })
+    end
+    local goals = VerticalGroup:new{ align = "left" }
+    if ctx.week_goal then
+        local Stats = require("repouso_extras").Stats
+        goalBar(goals, LeftContainer, width, string.format(T("Semana: %s de %s"), Stats.formatDuration(ctx.week_goal.secs),
+            Stats.formatDuration(ctx.week_goal.goal_secs)), ctx.week_goal.secs / math.max(1, ctx.week_goal.goal_secs))
+    end
+    if ctx.year_goal then
+        local yg = ctx.year_goal
+        goalBar(goals, LeftContainer, width, string.format(T("%d: %d de %d livros"), yg.year or 0, yg.done or 0, yg.goal or 0),
+            (yg.done or 0) / math.max(1, yg.goal or 1))
+    end
+    if #goals > 0 then table.insert(group, goals) end
+    local spare = max_h - group:getSize().h - Size.span.vertical_large * 2
+    if spare > 0 then
+        local okq, q = pcall(buildQuote, ctx, width, spare)
+        if okq and q then
+            table.insert(group, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
+            table.insert(group, q)
+        end
+    end
+    if #group == 0 then
+        table.insert(group, TextBoxWidget:new{ text = T("Abra um livro para ver sua leitura aqui."), face = mf, width = width, fgcolor = COLOR_SUBTLE })
+    end
+    return group
+end
+
+local PAGE_BUILDERS = { week = buildWeekPage, tasks = buildTasksPage, reading = buildReadingPage }
+
+local function buildPage(ctx, width, height)
+    local top = buildTopBar(ctx, width)
+    local dots = pageDots(ctx, width)
+    local title_f = face(FACE_BOLD, fsize(0.045, 14))
+    local title = TextWidget:new{ text = T(DashboardView.PAGE_TITLES[ctx.page] or ""), face = title_f, fgcolor = COLOR_TEXT, max_width = width }
+    local fixed = top:getSize().h + title:getSize().h + dots:getSize().h + Size.span.vertical_large * 4
+    local ok, body = pcall(PAGE_BUILDERS[ctx.page], ctx, width, height - fixed)
+    if not ok then
+        logger.warn("Repouso: erro ao montar página:", body)
+        body = TextWidget:new{ text = T("Esta página não abriu."), face = face(FACE_REGULAR, fsize(0.026, 9)), fgcolor = COLOR_SUBTLE }
+    end
+    local spare = math.max(0, height - fixed - body:getSize().h)
+    return VerticalGroup:new{ align = "left",
+        top,
+        VerticalSpan:new{ width = Size.span.vertical_large },
+        title,
+        VerticalSpan:new{ width = Size.span.vertical_large },
+        body,
+        VerticalSpan:new{ width = spare + Size.span.vertical_large },
+        dots,
+    }
+end
+
 function DashboardView._build(ctx)
+    local sw, sh = Screen:getWidth(), Screen:getHeight()
+    local margin = math.floor(math.min(sw, sh) * 0.06)
+    local margin_b = margin + math.floor(margin * 0.11)
+    local width = sw - 2 * margin
+    local height = sh - margin - margin_b
+    if ctx.mode == "screensaver" and (ctx.template == "minimal" or ctx.template == "cover") then
+        local content
+        if ctx.template == "cover" then
+            local ok, res = pcall(buildCoverTemplate, ctx, width, height)
+            if ok then content = res else logger.warn("Repouso: modelo capa:", res) end
+        end
+        content = content or buildMinimalTemplate(ctx, width, height)
+        return screenFrame(content, sw, sh, margin, margin_b, width, height)
+    end
+    if ctx.mode == "standby" and ctx.page and PAGE_BUILDERS[ctx.page] then
+        return screenFrame(buildPage(ctx, width, height), sw, sh, margin, margin_b, width, height)
+    end
+    return DashboardView._buildFull(ctx)
+end
+
+function DashboardView._buildFull(ctx)
     local sw, sh = Screen:getWidth(), Screen:getHeight()
     local margin = math.floor(math.min(sw, sh) * 0.06)
     -- embaixo, um pouco mais: o texto da barra de cima já fica alguns pixels
@@ -1403,6 +1763,15 @@ function DashboardView._build(ctx)
     local margin_b = margin + math.floor(margin * 0.11)
     local width = sw - 2 * margin
     local height = sh - margin - margin_b
+    -- painel com páginas: os pontos ficam embaixo e tiram a altura deles
+    local dots
+    if ctx.mode == "standby" and ctx.pages then
+        local okd, d = pcall(pageDots, ctx, width)
+        if okd then
+            dots = d
+            height = height - d:getSize().h - Size.span.vertical_default
+        end
+    end
     local show_agenda = ctx.show_agenda ~= false
     local show_books = ctx.show_books ~= false
 
@@ -1430,7 +1799,7 @@ function DashboardView._build(ctx)
             agenda = hitbox(res, { week = true })
         else
             logger.warn("Repouso: erro ao montar agenda:", res)
-            agenda = sectionLabel("AGENDA INDISPONÍVEL", width)
+            agenda = sectionLabel(T("AGENDA INDISPONÍVEL"), width)
         end
     end
     local agenda_h = agenda and agenda:getSize().h or 0
@@ -1500,6 +1869,11 @@ function DashboardView._build(ctx)
         if only then add(separator(width)); add(only) end
         addQuote()
         filler()
+    end
+    if dots then
+        add(VerticalSpan:new{ width = Size.span.vertical_default })
+        add(dots)
+        height = height + dots:getSize().h + Size.span.vertical_default
     end
 
     return FrameContainer:new{

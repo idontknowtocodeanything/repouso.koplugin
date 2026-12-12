@@ -27,6 +27,7 @@ local DashboardScreen = InputContainer:extend{
     plugin = nil, -- instância do plugin (main.lua)
     mode = "standby", -- "screensaver" na pré-visualização
     static = false,   -- true: não atualiza o relógio (pré-visualização)
+    page = "today",   -- página do painel: today | week | tasks | reading
 }
 
 function DashboardScreen:init()
@@ -35,6 +36,7 @@ function DashboardScreen:init()
         self.ges_events = {
             TapClose = { GestureRange:new{ ges = "tap", range = self.dimen } },
             HoldRefresh = { GestureRange:new{ ges = "hold", range = self.dimen } },
+            SwipePage = { GestureRange:new{ ges = "swipe", range = self.dimen } },
         }
     end
     if Device:hasKeys() then
@@ -67,7 +69,7 @@ function DashboardScreen:render()
         self[1]:free()
         self[1] = nil
     end
-    local ok, view = pcall(self.plugin.buildView, self.plugin, self.mode, cache and { section_cache = cache } or nil)
+    local ok, view = pcall(self.plugin.buildView, self.plugin, self.mode, { section_cache = cache, page = self.page })
     if cache then pcall(DashboardView.sweepCache, cache, not ok) end
     if not ok and self.static then error(view) end
     if not ok then
@@ -188,10 +190,42 @@ function DashboardScreen:hitAt(pos)
     return self.plugin.hitAt(view and view.repouso_hits, pos)
 end
 
+--- Páginas do painel ligadas? (desligadas: só a página de hoje, como antes)
+function DashboardScreen:pagesOn()
+    return not self.static and self.mode == "standby" and self.plugin:getSetting("panel_pages") ~= false
+end
+
+--- Vai para outra página ("week", "tasks"...) ou anda +1/-1.
+function DashboardScreen:goPage(target)
+    local pages = require("repouso_view").PAGES
+    local idx = 1
+    for i, p in ipairs(pages) do if p == self.page then idx = i end end
+    if type(target) == "number" then
+        idx = (idx - 1 + target) % #pages + 1
+    else
+        for i, p in ipairs(pages) do if p == target then idx = i end end
+    end
+    if pages[idx] == self.page then return end
+    self.page = pages[idx]
+    self:render()
+    UIManager:setDirty(self, "full")
+end
+
+function DashboardScreen:onSwipePage(_, ges)
+    if not self:pagesOn() or not ges then return false end
+    if ges.direction == "west" then self:goPage(1); return true end
+    if ges.direction == "east" then self:goPage(-1); return true end
+    return false -- para cima/baixo: o KOReader segue com os gestos dele
+end
+
 function DashboardScreen:onTapClose(_, ges)
     local action = (not self.static and self.plugin:getSetting("tap_actions"))
         and self:hitAt(ges and ges.pos) or nil
     self.plugin.diag.last_tap = action and "painel: área tocada" or "painel: fora das áreas"
+    if action and action.page then
+        self:goPage(action.page)
+        return true
+    end
     if action and action.open then
         -- abre o livro já: sem redesenhar a biblioteca inteira com flash
         -- antes (o leitor desenha a tela dele em seguida)
@@ -271,7 +305,7 @@ end
 
 -- erros nos toques e no relógio não fecham o KOReader
 local Safe = require("repouso_safe")
-Safe.methods(DashboardScreen, { "onTapClose", "onHoldRefresh" }, "painel: ")
+Safe.methods(DashboardScreen, { "onTapClose", "onHoldRefresh", "onSwipePage" }, "painel: ")
 local tick = DashboardScreen.onTick
 DashboardScreen.onTick = function(self)
     local ok, err = pcall(tick, self)

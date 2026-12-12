@@ -16,6 +16,7 @@ local InputContainer = require("ui/widget/container/inputcontainer")
 local LeftContainer = require("ui/widget/container/leftcontainer")
 local CenterContainer = require("ui/widget/container/centercontainer")
 local RightContainer = require("ui/widget/container/rightcontainer")
+local OverlapGroup = require("ui/widget/overlapgroup")
 local LineWidget = require("ui/widget/linewidget")
 local Size = require("ui/size")
 local TextBoxWidget = require("ui/widget/textboxwidget")
@@ -24,6 +25,12 @@ local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local VerticalSpan = require("ui/widget/verticalspan")
 local Screen = Device.screen
+local logger = require("logger")
+local T
+do
+    local ok, I18n = pcall(require, "repouso_i18n")
+    T = ok and type(I18n) == "table" and I18n.T or function(x) return x end
+end
 
 local Popup = require("repouso_popup")
 local DashboardView = require("repouso_view")
@@ -125,8 +132,8 @@ function Panels.showUpdate(plugin, remote, installed, notes, on_install)
         fixed = true,
         pages = Popup.paginate(Panels.updateItems(w, c, notes), Popup.fixedBodyHeight(), w, true),
         buttons = {
-            { text = "Depois", close = true, callback = function() end },
-            { text = "Atualizar", close = true, callback = function() if on_install then on_install() end end },
+            { text = T("Depois"), close = true, callback = function() end },
+            { text = T("Atualizar"), close = true, callback = function() if on_install then on_install() end end },
         },
     }
     UIManager:show(popup)
@@ -166,23 +173,23 @@ function Panels.weatherContent(plugin, w, c, data, now)
     }
     local l1, l2 = {}, {}
     if today then
-        table.insert(l1, "mín " .. deg(today.tmin))
-        table.insert(l1, "máx " .. deg(today.tmax))
-        if today.pop then table.insert(l1, string.format("chuva %d%%", today.pop)) end
+        table.insert(l1, T("mín ") .. deg(today.tmin))
+        table.insert(l1, T("máx ") .. deg(today.tmax))
+        if today.pop then table.insert(l1, string.format(T("chuva %d%%"), today.pop)) end
         if today.rain_mm and today.rain_mm >= 1 then
             table.insert(l1, string.format("%d mm", math.floor(today.rain_mm + 0.5)))
         end
     end
     local rain_at = Weather.rainText(data, now)
-    if cur.feels then table.insert(l2, "sensação " .. deg(cur.feels)) end
-    if cur.humidity then table.insert(l2, string.format("umidade %d%%", math.floor(cur.humidity + 0.5))) end
-    if cur.wind then table.insert(l2, string.format("vento %d km/h", math.floor(cur.wind + 0.5))) end
+    if cur.feels then table.insert(l2, T("sensação ") .. deg(cur.feels)) end
+    if cur.humidity then table.insert(l2, string.format(T("umidade %d%%"), math.floor(cur.humidity + 0.5))) end
+    if cur.wind then table.insert(l2, string.format(T("vento %d km/h"), math.floor(cur.wind + 0.5))) end
     local alert
     if plugin and plugin.getSetting and plugin:getSetting("weather_alerts") then
         alert = Weather.alert(data, now, plugin:getSetting("alert_hot"), plugin:getSetting("alert_cold"))
     end
     local rise, set = Weather.sunTimes(data, now)
-    local l3 = rise and set and string.format("sol %s às %s", os.date("%H:%M", rise), os.date("%H:%M", set)) or nil
+    local l3 = rise and set and string.format(T("sol %s às %s"), os.date("%H:%M", rise), os.date("%H:%M", set)) or nil
     if today and today.uv then
         local uv = string.format("UV %d (%s)", math.floor(today.uv + 0.5), Weather.uvLevel(today.uv))
         l3 = l3 and (l3 .. " · " .. uv) or uv
@@ -204,7 +211,7 @@ function Panels.weatherContent(plugin, w, c, data, now)
     -- próximas horas: de 2 em 2 horas, uma coluna por hora (só com a previsão nova)
     local hours = Weather.nextHours(data, now, 6, 2)
     if #hours >= 3 then
-        table.insert(g, sectionLabel("PRÓXIMAS HORAS", w, c))
+        table.insert(g, sectionLabel(T("PRÓXIMAS HORAS"), w, c))
         local col_w = math.floor(w / #hours)
         local hf, tf = regular(0.024), bold(0.026)
         local isz = math.floor(hf.size * 1.8)
@@ -222,7 +229,16 @@ function Panels.weatherContent(plugin, w, c, data, now)
         table.insert(g, VerticalSpan:new{ width = Size.span.vertical_default })
         table.insert(g, hline(w, c))
     end
-    table.insert(g, sectionLabel("PRÓXIMOS DIAS", w, c))
+    -- gráfico das próximas 24 h: temperatura (pontos) e chance de chuva (barras)
+    local okg, graph = pcall(Panels.hourGraph, data, now, w, c)
+    if okg and graph then
+        table.insert(g, graph)
+        table.insert(g, VerticalSpan:new{ width = Size.span.vertical_default })
+        table.insert(g, hline(w, c))
+    elseif not okg then
+        logger.warn("Repouso: gráfico do clima:", graph)
+    end
+    table.insert(g, sectionLabel(T("PRÓXIMOS DIAS"), w, c))
 
     -- uma linha por dia: dia | ícone | condição | gota + chuva | máx / mín
     local row_face, small = regular(0.028), regular(0.024)
@@ -238,7 +254,7 @@ function Panels.weatherContent(plugin, w, c, data, now)
         if diff >= 0 then
             n = n + 1
             local dt = os.date("*t", d.date)
-            local label = diff == 0 and "Hoje" or diff == 1 and "Amanhã"
+            local label = diff == 0 and T("Hoje") or diff == 1 and T("Amanhã")
                 or string.format("%s %d", WD_SHORT[dt.wday], dt.day)
             local drop = DashboardView.icon("gota", math.floor(small.size * 1.2))
             local rain = HorizontalGroup:new{ align = "center" }
@@ -265,6 +281,52 @@ function Panels.weatherContent(plugin, w, c, data, now)
     return g
 end
 
+--- Gráfico das próximas 24 horas (nil sem a previsão por hora).
+function Panels.hourGraph(data, now, w, c)
+    local Weather = require("repouso_weather")
+    local pts, lo, hi = Weather.graphPoints(data, now or os.time(), 24)
+    if #pts < 12 then return nil end
+    local g = VerticalGroup:new{ align = "left" }
+    local lf = regular(0.022)
+    -- rótulo e legenda na mesma linha (cabe na 1ª página da janela)
+    local head = sectionLabel(T("PRÓXIMAS 24 HORAS"), w, c)
+    local legend = text(string.format(T("%s a %s · barras: chuva"), deg(lo), deg(hi)), lf, c.muted, math.floor(w * 0.5))
+    table.insert(g, OverlapGroup:new{ dimen = Geom:new{ w = w, h = head:getSize().h }, head,
+        RightContainer:new{ dimen = Geom:new{ w = w, h = head:getSize().h }, legend } })
+    local col_w = math.floor(w / #pts)
+    local temp_h = math.floor(w * 0.11)
+    local rain_h = math.floor(w * 0.06)
+    local dot = math.max(4, math.floor(col_w * 0.45))
+    local cols = HorizontalGroup:new{ align = "top" }
+    for _, p in ipairs(pts) do
+        local y = math.floor((1 - p.t) * (temp_h - dot) + 0.5)
+        local bh = math.floor(rain_h * math.max(0, math.min(100, p.pop)) / 100 + 0.5)
+        local col = VerticalGroup:new{ align = "center",
+            VerticalSpan:new{ width = y },
+            LineWidget:new{ dimen = Geom:new{ w = dot, h = dot }, background = c.text },
+            VerticalSpan:new{ width = temp_h - dot - y + Size.span.vertical_default },
+            VerticalSpan:new{ width = rain_h - bh },
+        }
+        if bh > 0 then
+            table.insert(col, LineWidget:new{ dimen = Geom:new{ w = math.max(2, col_w - 2), h = bh }, background = c.muted })
+        end
+        table.insert(col, LineWidget:new{ dimen = Geom:new{ w = col_w, h = Size.line.thin }, background = c.line })
+        table.insert(cols, CenterContainer:new{ dimen = Geom:new{ w = col_w, h = col:getSize().h }, col })
+    end
+    table.insert(g, cols)
+    -- horas embaixo, de 6 em 6
+    local labels = HorizontalGroup:new{ align = "top" }
+    local i = 1
+    while i <= #pts do
+        local span = math.min(6, #pts - i + 1)
+        table.insert(labels, LeftContainer:new{ dimen = Geom:new{ w = col_w * span, h = math.floor(lf.size * 1.5) },
+            text(os.date("%H", pts[i].time) .. "h", lf, c.muted, col_w * span) })
+        i = i + 6
+    end
+    table.insert(g, labels)
+    return g
+end
+
 function Panels.showWeather(plugin)
     local Weather = require("repouso_weather")
     local c = colors(plugin)
@@ -272,20 +334,20 @@ function Panels.showWeather(plugin)
     local data = Weather.load(plugin:icsDir())
     local sub = {}
     if plugin:getSetting("weather_city") then table.insert(sub, plugin:getSetting("weather_city")) end
-    if data and data.fetched_at then table.insert(sub, "atualizado " .. os.date("%d-%m-%Y %H:%M", data.fetched_at)) end
+    if data and data.fetched_at then table.insert(sub, T("atualizado ") .. os.date("%d-%m-%Y %H:%M", data.fetched_at)) end
     if data and data.source == "pirate" then table.insert(sub, "Pirate Weather") end
     local content = Panels.weatherContent(plugin, w, c, data)
     local popup
     popup = Popup:new{
-        title = "Clima",
+        title = T("Clima"),
         subtitle = table.concat(sub, " · "),
         colors = c,
         pages = Popup.paginate(content, Popup.contentHeight(), w),
         buttons = {
-            { text = "Atualizar", enabled = plugin:weatherConfigured(), close = true, callback = function()
+            { text = T("Atualizar"), enabled = plugin:weatherConfigured(), close = true, callback = function()
                 plugin:downloadInteractive(false, true, function() Panels.showWeather(plugin) end)
             end },
-            { text = "Fechar", close = true, callback = function() end },
+            { text = T("Fechar"), close = true, callback = function() end },
         },
     }
     UIManager:show(popup)
@@ -305,7 +367,7 @@ function Panels.agendaItems(plugin, w, c, events, now, on_tap)
     local tags = plugin and (require("repouso_calendarstore").calendar_count or 0) > 1
     local last
     if #events == 0 then
-        table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, text = "Nenhum evento nos próximos 14 dias.",
+        table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, text = T("Nenhum evento nos próximos 14 dias."),
             face = regular(0.028), width = w, fgcolor = c.muted })
         return items
     end
@@ -316,7 +378,7 @@ function Panels.agendaItems(plugin, w, c, events, now, on_tap)
         while next_free < before and next_free <= free_until do
             local diff = dayDiff(next_free, now)
             local dt = os.date("*t", next_free)
-            local name = diff == 0 and "Hoje" or diff == 1 and "Amanhã" or WEEKDAYS[dt.wday]:gsub("^%l", string.upper)
+            local name = diff == 0 and T("Hoje") or diff == 1 and T("Amanhã") or WEEKDAYS[dt.wday]:gsub("^%l", string.upper)
             if #items > 0 then table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default }) end
             table.insert(items, LeftContainer:new{ dimen = Geom:new{ w = w, h = math.floor(regular(0.026).size * 1.7) },
                 text(name .. "  " .. os.date("%d-%m", next_free) .. " · sem eventos", regular(0.026), c.muted, w) })
@@ -332,7 +394,7 @@ function Panels.agendaItems(plugin, w, c, events, now, on_tap)
             if startOfDay(day_t) >= next_free then next_free = startOfDay(startOfDay(day_t) + 36 * 3600) end
             local diff = dayDiff(day_t, now)
             local dt = os.date("*t", day_t)
-            local name = diff == 0 and "Hoje" or diff == 1 and "Amanhã" or WEEKDAYS[dt.wday]:gsub("^%l", string.upper)
+            local name = diff == 0 and T("Hoje") or diff == 1 and T("Amanhã") or WEEKDAYS[dt.wday]:gsub("^%l", string.upper)
             local head = HorizontalGroup:new{ align = "center",
                 text(name, bold(0.03), c.text),
                 text("  " .. os.date("%d-%m-%Y", day_t), regular(0.026), c.muted) }
@@ -455,7 +517,7 @@ end
 --- Abre um item da agenda: tarefa do Mindwtr → detalhes da tarefa; evento → janela do evento.
 --- `page`: página da agenda para onde "‹ Agenda" volta.
 function Panels.showEvent(plugin, e, page)
-    local back = { text = "‹ Agenda", callback = function() Panels.showAgenda(plugin, page) end }
+    local back = { text = T("‹ Agenda"), callback = function() Panels.showAgenda(plugin, page) end }
     if e.is_task and e.task then
         local _, fetched = require("repouso_mindwtr").load(plugin:icsDir())
         return Panels.showTaskDetails(plugin, e.task, fetched, back)
@@ -472,9 +534,9 @@ function Panels.showEvent(plugin, e, page)
             local b = { { text = back.text, close = true, callback = back.callback } }
             -- evento de amanhã em diante: vira contagem regressiva com um toque
             if e.start and e.start >= startOfDay(os.time()) + 86400 and plugin.countdownFromEvent then
-                b[#b + 1] = { text = "Contar os dias", close = true, callback = function() plugin:countdownFromEvent(e) end }
+                b[#b + 1] = { text = T("Contar os dias"), close = true, callback = function() plugin:countdownFromEvent(e) end }
             end
-            b[#b + 1] = { text = "Fechar", close = true, callback = function() end }
+            b[#b + 1] = { text = T("Fechar"), close = true, callback = function() end }
             return b
         end)(),
     }
@@ -505,12 +567,12 @@ function Panels.showAgenda(plugin, page, opts)
             if opts.back then
                 table.insert(b, { text = opts.back.text, close = true, callback = opts.back.callback })
             elseif plugin.mindwtrConfigured and plugin:mindwtrConfigured() then
-                table.insert(b, { text = "Tarefas", close = true, callback = function() Panels.showTasks(plugin) end })
+                table.insert(b, { text = T("Tarefas"), close = true, callback = function() Panels.showTasks(plugin) end })
             end
-            table.insert(b, { text = "Atualizar", close = true, callback = function()
+            table.insert(b, { text = T("Atualizar"), close = true, callback = function()
                 plugin:downloadInteractive(true, false, function() Panels.showAgenda(plugin) end)
             end })
-            table.insert(b, { text = "Fechar", close = true, callback = function() end })
+            table.insert(b, { text = T("Fechar"), close = true, callback = function() end })
             return b
         end)(),
     }
@@ -630,7 +692,7 @@ function Panels.taskDetailItems(w, c, it, d, now)
     end
     if d.description then
         table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
-        table.insert(items, { widget = sectionLabel("DESCRIÇÃO", w, c), keep_with_next = true })
+        table.insert(items, { widget = sectionLabel(T("DESCRIÇÃO"), w, c), keep_with_next = true })
         -- um bloco por parágrafo (e parágrafos longos em pedaços) para a paginação
         for raw in (d.description .. "\n"):gmatch("(.-)\n") do
             local para = raw
@@ -660,16 +722,23 @@ function Panels.showTaskDetails(plugin, it, fetched, back)
     local now = os.time()
     local d = Mindwtr.loadDetails(plugin:icsDir(), it.order, fetched)
     local popup = Popup:new{
-        title = "Tarefa",
+        title = T("Tarefa"),
         subtitle = "Mindwtr",
         colors = c,
         fixed = true,
         pages = Popup.paginate(Panels.taskDetailItems(w, c, it, d, now), Popup.fixedBodyHeight(), w, true),
-        buttons = {
-            back and { text = back.text, close = true, callback = back.callback }
-                or { text = "‹ Tarefas", close = true, callback = function() Panels.showTasks(plugin) end },
-            { text = "Fechar", close = true, callback = function() end },
-        },
+        buttons = (function()
+            local b = {
+                back and { text = back.text, close = true, callback = back.callback }
+                    or { text = T("‹ Tarefas"), close = true, callback = function() Panels.showTasks(plugin) end },
+            }
+            -- marcar como feita: só com a opção ligada (grava no Mindwtr)
+            if plugin.getSetting and plugin:getSetting("mindwtr_write") and plugin.completeTaskInteractive then
+                table.insert(b, { text = T("Feita ✓"), close = true, callback = function() plugin:completeTaskInteractive(it) end })
+            end
+            table.insert(b, { text = T("Fechar"), close = true, callback = function() end })
+            return b
+        end)(),
     }
     UIManager:show(popup)
     return popup
@@ -692,7 +761,7 @@ function Panels.showTasks(plugin)
     local popup
     if fetched then sub = sub .. " · atualizado " .. os.date("%d-%m-%Y %H:%M", fetched) end
     popup = Popup:new{
-        title = "Tarefas",
+        title = T("Tarefas"),
         subtitle = sub,
         colors = c,
         fixed = true,
@@ -701,12 +770,12 @@ function Panels.showTasks(plugin)
             Panels.showTaskDetails(plugin, it, fetched)
         end), Popup.fixedBodyHeight(), w, true),
         buttons = {
-            { text = "Projetos", close = true, callback = function() Panels.showProjects(plugin) end },
-            { text = "Agenda", close = true, callback = function() Panels.showAgenda(plugin) end },
-            { text = "Atualizar", close = true, callback = function()
+            { text = T("Projetos"), close = true, callback = function() Panels.showProjects(plugin) end },
+            { text = T("Agenda"), close = true, callback = function() Panels.showAgenda(plugin) end },
+            { text = T("Atualizar"), close = true, callback = function()
                 plugin:downloadInteractive(true, false, function() Panels.showTasks(plugin) end)
             end },
-            { text = "Fechar", close = true, callback = function() end },
+            { text = T("Fechar"), close = true, callback = function() end },
         },
     }
     UIManager:show(popup)
@@ -808,7 +877,7 @@ function Panels.showProjects(plugin)
     local list = Mindwtr.loadProjects(plugin:icsDir())
     local popup
     popup = Popup:new{
-        title = "Projetos",
+        title = T("Projetos"),
         subtitle = "Mindwtr · " .. (#list == 1 and "1 ativo" or (#list .. " ativos")),
         colors = c,
         fixed = true,
@@ -817,8 +886,8 @@ function Panels.showProjects(plugin)
             Panels.showProject(plugin, e)
         end), Popup.fixedBodyHeight(), w, true),
         buttons = {
-            { text = "‹ Tarefas", close = true, callback = function() Panels.showTasks(plugin) end },
-            { text = "Fechar", close = true, callback = function() end },
+            { text = T("‹ Tarefas"), close = true, callback = function() Panels.showTasks(plugin) end },
+            { text = T("Fechar"), close = true, callback = function() end },
         },
     }
     UIManager:show(popup)
@@ -843,8 +912,8 @@ function Panels.showProject(plugin, e)
             Panels.showTaskDetails(plugin, it, fetched)
         end), Popup.fixedBodyHeight(), w, true),
         buttons = {
-            { text = "‹ Projetos", close = true, callback = function() Panels.showProjects(plugin) end },
-            { text = "Fechar", close = true, callback = function() end },
+            { text = T("‹ Projetos"), close = true, callback = function() Panels.showProjects(plugin) end },
+            { text = T("Fechar"), close = true, callback = function() end },
         },
     }
     UIManager:show(popup)
@@ -918,14 +987,14 @@ function Panels.showReadingWeek(plugin)
     local ok, week = pcall(Stats.week)
     local okf, finished = pcall(function() return require("repouso_bookadvisor").finishedThisMonth(os.time()) end)
     local popup = Popup:new{
-        title = "Leitura da semana",
-        subtitle = "últimos 7 dias",
+        title = T("Leitura da semana"),
+        subtitle = T("últimos 7 dias"),
         colors = c,
         fixed = true,
         pages = Popup.paginate(Panels.readingWeekItems(w, c, ok and week or nil,
             plugin:getSetting("show_stats") and plugin:getSetting("daily_goal_min") or 0,
             okf and finished or nil), Popup.fixedBodyHeight(), w, true),
-        buttons = { { text = "Fechar", close = true, callback = function() end } },
+        buttons = { { text = T("Fechar"), close = true, callback = function() end } },
     }
     UIManager:show(popup)
     return popup
@@ -1038,21 +1107,21 @@ function Panels.showMonth(plugin, offset)
                 pages = Popup.paginate(Panels.agendaItems(plugin, w, c, list, now), Popup.fixedBodyHeight(), w, true),
                 buttons = {
                     { text = "‹ " .. md.title, close = true, callback = function() Panels.showMonth(plugin, offset) end },
-                    { text = "Fechar", close = true, callback = function() end },
+                    { text = T("Fechar"), close = true, callback = function() end },
                 },
             }
             UIManager:show(p2)
         end), Popup.fixedBodyHeight(), w, true),
         buttons = (function()
             local b = {}
-            if offset > 0 then b[#b + 1] = { text = "‹ Anterior", close = true, callback = function() Panels.showMonth(plugin, offset - 1) end } end
-            if offset < 12 then b[#b + 1] = { text = "Próximo ›", close = true, callback = function() Panels.showMonth(plugin, offset + 1) end } end
+            if offset > 0 then b[#b + 1] = { text = T("‹ Anterior"), close = true, callback = function() Panels.showMonth(plugin, offset - 1) end } end
+            if offset < 12 then b[#b + 1] = { text = T("Próximo ›"), close = true, callback = function() Panels.showMonth(plugin, offset + 1) end } end
             -- os 7 dias em lista, sem tocar dia por dia
-            b[#b + 1] = { text = "Semana", close = true, callback = function()
-                Panels.showAgenda(plugin, nil, { days = 7, title = "Semana",
-                    back = { text = "‹ Mês", callback = function() Panels.showMonth(plugin, offset) end } })
+            b[#b + 1] = { text = T("Semana"), close = true, callback = function()
+                Panels.showAgenda(plugin, nil, { days = 7, title = T("Semana"),
+                    back = { text = T("‹ Mês"), callback = function() Panels.showMonth(plugin, offset) end } })
             end }
-            b[#b + 1] = { text = "Fechar", close = true, callback = function() end }
+            b[#b + 1] = { text = T("Fechar"), close = true, callback = function() end }
             return b
         end)(),
     }
@@ -1073,7 +1142,7 @@ function Panels.morningItems(w, c, data)
         para(data.countdown, big)
         table.insert(items, hline(w, c))
     end
-    table.insert(items, sectionLabel("HOJE", w, c))
+    table.insert(items, sectionLabel(T("HOJE"), w, c))
     if #(data.events or {}) == 0 then
         para("Dia livre: nenhum evento hoje.", mid, c.muted)
     end
@@ -1084,7 +1153,7 @@ function Panels.morningItems(w, c, data)
     end
     if #(data.tasks or {}) > 0 then
         table.insert(items, hline(w, c))
-        table.insert(items, sectionLabel("TAREFAS", w, c))
+        table.insert(items, sectionLabel(T("TAREFAS"), w, c))
         for i, it in ipairs(data.tasks) do
             if i > 6 then para(string.format("… e mais %d", #data.tasks - 6), mid, c.muted) break end
             para((it.overdue and "! " or "• ") .. (it.title or ""), mid)
@@ -1093,12 +1162,12 @@ function Panels.morningItems(w, c, data)
     local d = data.today
     if d or data.rain then
         table.insert(items, hline(w, c))
-        table.insert(items, sectionLabel("TEMPO", w, c))
+        table.insert(items, sectionLabel(T("TEMPO"), w, c))
         if d then
             local parts = {}
-            if d.tmax then parts[#parts + 1] = "máx " .. deg(d.tmax) end
-            if d.tmin then parts[#parts + 1] = "mín " .. deg(d.tmin) end
-            if d.pop then parts[#parts + 1] = string.format("chuva %d%%", math.floor(d.pop + 0.5)) end
+            if d.tmax then parts[#parts + 1] = T("máx ") .. deg(d.tmax) end
+            if d.tmin then parts[#parts + 1] = T("mín ") .. deg(d.tmin) end
+            if d.pop then parts[#parts + 1] = string.format(T("chuva %d%%"), math.floor(d.pop + 0.5)) end
             if #parts > 0 then para(table.concat(parts, " · "), big) end
             if d.code then para(require("repouso_weather").describe(d.code), mid, c.muted) end
         end
@@ -1111,12 +1180,12 @@ function Panels.showMorning(plugin, data)
     local c = colors(plugin)
     local w = Popup.contentWidth()
     local popup = Popup:new{
-        title = "Bom dia",
+        title = T("Bom dia"),
         subtitle = DashboardView.formatLongDate(data.now or os.time()),
         colors = c,
         fixed = true,
         pages = Popup.paginate(Panels.morningItems(w, c, data), Popup.fixedBodyHeight(), w, true),
-        buttons = { { text = "Fechar", close = true, callback = function() end } },
+        buttons = { { text = T("Fechar"), close = true, callback = function() end } },
     }
     UIManager:show(popup)
     return popup
@@ -1170,7 +1239,7 @@ function Panels.bookContent(w, c, info)
     table.insert(g, text(table.concat(st, " · "), regular(0.028), c.text, w))
     if info.quote then
         table.insert(g, VerticalSpan:new{ width = Size.span.vertical_large })
-        table.insert(g, sectionLabel("ÚLTIMO GRIFO", w, c))
+        table.insert(g, sectionLabel(T("ÚLTIMO GRIFO"), w, c))
         local qf = regular(0.027)
         table.insert(g, TextBoxWidget:new{ bgcolor = c.bg, text = "“" .. info.quote .. "”", face = qf, width = w, fgcolor = c.muted,
             height = math.floor((1 + 0.3) * qf.size + 0.5) * 6, height_overflow_show_ellipsis = true })
@@ -1184,7 +1253,7 @@ function Panels.showBook(plugin, file, is_current, on_change)
     local w = Popup.contentWidth()
     local info = Panels.bookInfo(file)
     local buttons = {
-        { text = "Abrir", close = true, callback = function()
+        { text = T("Abrir"), close = true, callback = function()
             if plugin.standby_screen then
                 plugin.standby_screen._skip_full_refresh = true
                 UIManager:close(plugin.standby_screen)
@@ -1193,14 +1262,14 @@ function Panels.showBook(plugin, file, is_current, on_change)
         end },
     }
     if not is_current then
-        table.insert(buttons, { text = "Hoje não", close = true, callback = function()
+        table.insert(buttons, { text = T("Hoje não"), close = true, callback = function()
             plugin:skipBook(file, false); if on_change then on_change() end
         end })
-        table.insert(buttons, { text = "Nunca", close = true, callback = function()
+        table.insert(buttons, { text = T("Nunca"), close = true, callback = function()
             plugin:skipBook(file, true); if on_change then on_change() end
         end })
     end
-    table.insert(buttons, { text = "Fechar", close = true, callback = function() end })
+    table.insert(buttons, { text = T("Fechar"), close = true, callback = function() end })
     local popup = Popup:new{
         title = is_current and "Lendo agora" or "Próxima leitura",
         colors = c,

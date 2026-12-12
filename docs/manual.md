@@ -68,7 +68,7 @@ O Storefront só oferece atualização quando existe uma *release* no GitHub com
 
 1. **Não use "Atualizar" na loja de plugins** para o antigo `dashboard.koplugin`: isso instala o plugin de outro autor.
 2. Apague a pasta `koreader/plugins/dashboard.koplugin` e copie a nova `repouso.koplugin`.
-3. Na primeira execução, o plugin copia sozinho as configurações (`settings/dashboard.lua` → `settings/repouso.lua`) e os calendários (`koreader/dashboard/` → `koreader/repouso/`). A cópia só acontece se o arquivo antigo for deste plugin.
+3. A partir da versão 4.0 o plugin não copia mais as configurações e os calendários da pasta antiga: copie à mão `calendarios.txt` e os `.ics` de `koreader/dashboard/` para `koreader/repouso/` (ou instale a 3.10.1 primeiro, que copia sozinha).
 4. Gestos que usavam "Dashboard: tela de descanso" precisam ser configurados de novo com **"Repouso: painel"**.
 
 Os módulos internos também têm o prefixo `repouso_` (`repouso_weather.lua` etc.), para não colidir com módulos de mesmo nome de outros plugins.
@@ -81,6 +81,7 @@ Há duas formas, que podem ser combinadas:
 |---|---|
 | Arquivos locais | Copie `*.ics` para `koreader/repouso/` |
 | URLs | **Repouso › Agenda e tarefas › Calendário › Adicionar URL…** (`https://`, `http://` ou `webcal://`) |
+| CalDAV com senha | A mesma janela ou o `calendarios.txt`, com `caldav ` antes do endereço (veja abaixo) |
 
 - **Arquivo `calendarios.txt`**: crie `koreader/repouso/calendarios.txt` com uma URL por linha. É o jeito mais fácil de colocar URLs longas sem digitar no Kindle. Veja `exemplo/calendarios.txt`.
 
@@ -92,6 +93,14 @@ Há duas formas, que podem ser combinadas:
 A URL nunca aparece na tela nem nas mensagens de erro: só a etiqueta ou o domínio.
 
 **Visão da semana**: no painel, toque na agenda para ver os próximos 14 dias. Tocar num evento da tela abre direto os detalhes dele.
+
+### CalDAV com usuário e senha (Nextcloud, Fastmail, iCloud…)
+
+1. Cadastre o servidor em **Ferramentas › Armazenamento em nuvem** do KOReader como WebDAV, com o endereço, o usuário e a senha (de preferência uma senha de aplicativo).
+2. Adicione o calendário com `caldav ` antes do endereço da coleção, no menu ou no `calendarios.txt`:
+   `caldav https://nuvem.exemplo.com/remote.php/dav/calendars/ana/pessoal/` (com etiqueta: `Pessoal | caldav https://…`).
+
+O plugin acha o servidor pelo endereço (o mesmo domínio; entre vários, o mais parecido) e lê usuário e senha de lá na hora; o Repouso não guarda cópia da senha. Ele pede ao servidor só os eventos das últimas 2 semanas ao próximo ano (`REPORT` do CalDAV); se o servidor não aceitar, baixa o calendário inteiro. Sem servidor cadastrado, a atualização diz o que falta. Esta função foi testada com respostas simuladas de servidores CalDAV, não com cada serviço: se o seu não funcionar, mande o relatório (Atualização e ajuda › Salvar relatório).
 
 ### Google Agenda (não precisa de chave de API)
 
@@ -211,7 +220,9 @@ Em **Repouso › Agenda e tarefas › Calendário**:
 
 ## Tarefas do Mindwtr
 
-O [Mindwtr](https://github.com/dongdongbh/Mindwtr) é um app de tarefas no estilo GTD. Se você sincroniza o Mindwtr por **WebDAV**, o Repouso lê as mesmas tarefas. **Só leitura**: o Kindle nunca altera nada no WebDAV.
+O [Mindwtr](https://github.com/dongdongbh/Mindwtr) é um app de tarefas no estilo GTD. Se você sincroniza o Mindwtr por **WebDAV**, o Repouso lê as mesmas tarefas. De início é **só leitura**: o Kindle não altera nada no WebDAV.
+
+**Marcar como feita (opcional, 4.0).** Com **Tarefas (Mindwtr) › Permitir marcar tarefas como feitas** ligado, a janela de uma tarefa ganha o botão **Feita ✓**. Depois de confirmar, o plugin baixa o `data.json`, marca só aquela tarefa como feita (com a data de conclusão e de atualização, que a sincronização do Mindwtr usa) e grava de volta **só se o arquivo não mudou no servidor nesse meio-tempo** (cabeçalho `If-Match` com o `ETag`). Se o servidor não informar a versão do arquivo, se houver duas tarefas ativas com o mesmo nome, ou se outro aparelho sincronizou no meio, nada é gravado e a mensagem diz o motivo. Faça uma cópia de segurança no Mindwtr antes de usar pela primeira vez. Foi testado com um servidor simulado, não com cada servidor WebDAV.
 
 **Com o servidor do KOReader (recomendado).** Se o mesmo WebDAV já está em **Ferramentas › Armazenamento em nuvem**:
 
@@ -282,7 +293,7 @@ Se a tela de descanso não aparecer em alguma situação (por exemplo, com o liv
 
 **Bloqueio seguro.** Antes de mostrar a tela de descanso, o plugin a desenha fora da tela para pegar qualquer erro, e é essa mesma imagem que vai para a tela (não desenha duas vezes); se algo falhar, mostra uma versão simples (sem capas e ícones); se ela também falhar, uma tela de emergência só com a data, a hora do bloqueio e a bateria; e, em último caso, a proteção padrão do KOReader. Cada etapa do bloqueio é anotada; se o aparelho reiniciar no meio, o próximo bloqueio liga sozinho o **Modo seguro da tela de descanso** (sem ícones e sem capas) e o diagnóstico mostra em que etapa parou. Desligue o modo seguro no menu quando quiser testar de novo. Os ícones do clima também podem ser desligados em **Clima › Ícones do clima**.
 
-**Proteção contra erros.** Os toques, os botões das janelas, as janelas de texto (cidade, coordenadas, URL), os itens do menu, as ações rápidas do SimpleUI, os gestos e o relógio do painel rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico. Ao abrir, o plugin anota a versão no `crash.log` ("Repouso: versão 3.10.1").
+**Proteção contra erros.** Os toques, os botões das janelas, as janelas de texto (cidade, coordenadas, URL), os itens do menu, as ações rápidas do SimpleUI, os gestos e o relógio do painel rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico. Ao abrir, o plugin anota a versão no `crash.log` ("Repouso: versão 4.0.0").
 
 **Estabilidade.** Downloads têm limite de 30 s no total (um servidor lento não prende a tela); os caches de calendário e clima são gravados por arquivo temporário (nunca ficam cortados se o aparelho dormir no meio); as capas nunca são liberadas enquanto podem estar na tela; tarefas em segundo plano e ações depois de desbloquear rodam protegidas; e as repetições dos calendários são calculadas depois de acordar, não na hora de bloquear.
 
@@ -304,9 +315,17 @@ O plugin se mantém por cima de outros plugins que também interceptam a tela de
 
 **Hora na tela de descanso.** Bloqueado, o Kindle dorme e a tela fica parada (é isso que faz a bateria durar semanas), então a hora não anda. Por padrão, a tela de descanso mostra a data em destaque e "bloqueado às 21:47" numa linha discreta, para não parecer a hora atual. Em **Tela e aparência › Aparência › Hora na tela de descanso** escolha também **Só a data** ou **Relógio grande (fica parado)**. O painel sempre mostra o relógio andando.
 
+**Modelo** (4.0, **Tela e aparência › Tela de descanso › Modelo**):
+- **Completa**: tudo o que você escolheu em Seções e widgets (como antes).
+- **Capa**: o livro em leitura em tamanho grande, com título, autor, progresso, tempo restante, a data e "bloqueado às". Sem livro em leitura, usa a primeira sugestão; sem nenhum livro, vira a Mínima.
+- **Mínima**: o dia da semana grande, a data, "bloqueado às", o próximo compromisso de hoje (ou "Amanhã: …" à noite) e a bateria. É a mais rápida de montar.
+
+**Medir o desempenho.** **Atualização e ajuda › Medir o desempenho (10 vezes)** monta a tela de descanso 10 vezes com os seus dados e mostra a média, o melhor e o pior caso, a primeira montagem e a memória livre antes e depois. Acima de 2 segundos, sugere o que desligar.
+
 ### Painel
 **Repouso › Abrir o painel**, um gesto ou um atalho do SimpleUI (veja abaixo).
 
+- **Páginas** (4.0, ligado; **Tela e aparência › Painel › Páginas**): **Hoje** (o painel de sempre), **Semana** (os próximos 7 dias, um bloco por dia), **Tarefas** (foco, para hoje e próximas ações do Mindwtr; o toque abre a tarefa) e **Leitura** (o livro atual, os minutos de cada um dos últimos 7 dias, as metas da semana e do ano e o trecho do dia). Deslize para a esquerda ou para a direita, ou toque nos nomes embaixo. Desligado, o painel tem só a página de hoje, sem os nomes embaixo.
 - O relógio é atualizado na virada de cada minuto, com refresh "ui" (sem piscar).
 - Um refresh completo a cada 15 min limpa os fantasmas do e-ink (configurável).
 - **Atualizar só o relógio a cada minuto** (ligado; **Tela e aparência › Painel**): quando só os números da hora mudam, o e-ink atualiza apenas a faixa do relógio, com menos piscadas e menos bateria. Se a agenda, as tarefas, o clima ou a bateria mudarem, a tela toda é redesenhada.
@@ -327,6 +346,10 @@ O plugin se mantém por cima de outros plugins que também interceptam a tela de
 - **Contagem regressiva** (**Agenda e tarefas › Contagem regressiva**): **Nova contagem…** abre as rodinhas da data e depois pede o nome (**Salvar** = uma vez; **Todo ano** = repete). Ou abra um evento na agenda e toque em **Contar os dias**. Toque numa contagem do menu para apagar. A mais próxima aparece sob a data ("Viagem · faltam 12 dias") quando faltam até 90 dias (dá para mudar para 30 dias, 1 ano ou sempre); toque nela na tela para ver todas. Quem preferir pode listar datas em `koreader/repouso/contagem.txt` (`20/01/2027 Viagem` ou `15/03 Aniversário`).
 - **Resumo da manhã** (**Tela e aparência › Painel**): a primeira vez que o painel abre no dia, entre 5 h e 11 h, mostra por cima os eventos, as tarefas e o tempo de hoje em letras grandes.
 - **Meta da semana na tela de descanso**: com a meta diária ligada, "Semana: 3 h 10 de 3 h 30" com uma barrinha (últimos 7 dias contra 7 vezes a meta).
+- **Meta do ano** (4.0, **Seções e widgets › Meta do ano**): "2026: 17 de 24 livros", com uma barrinha. Conta os livros marcados como terminados neste ano entre os abertos neste ano (até 400 do histórico). A contagem é feita fora do bloqueio, no máximo uma vez por hora.
+- **Gráfico das próximas 24 horas** (4.0): na janela do clima, sob as próximas horas, a temperatura hora a hora (pontos) e a chance de chuva (barras). Precisa da previsão por hora (Open-Meteo ou Pirate Weather, baixada de novo depois de atualizar o plugin).
+- **Tamanho da letra** (4.0, **Tela e aparência › Aparência**): pequena, média ou grande, em todos os textos do painel e da tela de descanso. Com letra grande e pouco espaço, os livros aparecem em lista, sem capas.
+- **Idioma** (4.0, **Tela e aparência › Aparência › Idioma / Language**): as telas, as janelas, os nomes dos dias e meses, as condições do tempo e os principais itens do menu em português, inglês ou espanhol. "O do KOReader" segue o idioma do KOReader (português para pt, espanhol para es, inglês para os outros). Quem já usava o plugin antes da 4.0 continua em português. As explicações longas do menu e algumas mensagens continuam em português.
 - **Modo viagem** (no topo do menu): sem clima e sem downloads automáticos de calendários, tarefas e atualizações. A tela mostra o que já está guardado; um toque longo no painel ainda atualiza tudo.
 - **Calendário de cada evento: nome ou símbolo** (**Agenda e tarefas**): com símbolos (● ◆ ▲ …), cada evento ocupa menos espaço e a legenda aparece ao lado de AGENDA.
 - **Tempo do bloqueio no canto** (**Painel**): mostra quanto a última tela de bloqueio levou para aparecer. Acima de 2 segundos, "bloqueio lento" aparece mesmo desligado; toque para ver o diagnóstico.
@@ -336,7 +359,7 @@ O plugin se mantém por cima de outros plugins que também interceptam a tela de
 - **Esconder eventos por palavra** (**Agenda e tarefas**): uma palavra por linha; eventos com ela no título somem da tela e das janelas (maiúsculas e acentos não importam).
 - **Reiniciar sozinho depois de atualizar** (**Atualização e ajuda › Atualização**): depois de instalar, pergunta se reinicia agora; se o painel estiver aberto e ninguém mexer, reinicia em 1 minuto. "Depois" cancela.
 - **Testar a velocidade do bloqueio** (**Atualização e ajuda**): monta a tela de descanso fora da tela e mostra o tempo de cada etapa.
-- **Pouca memória**: com menos de 25 MB livres, as capas guardadas são descartadas. Se a memória continuar baixa, as telas ficam sem capas até ela voltar (com 10 MB de folga), em vez de decodificar tudo de novo a cada vez.
+- **Pouca memória**: com pouca memória livre (3% da RAM, entre 12 e 40 MB), as capas guardadas são descartadas. Se a memória continuar baixa, as telas ficam sem capas até ela voltar (com 10 MB de folga), em vez de decodificar tudo de novo a cada vez.
 - **Seções por uso** (**Tela e aparência › Seções e widgets**): **O que aparece no painel** e **O que aparece na tela de descanso** escolhem as seções de cada um (clima, agenda, faixa da semana, contagem regressiva, tarefas do dia, livros, estatísticas, meta da semana, trecho do dia). De início, a faixa da semana fica só no painel e a meta da semana só na tela de descanso. Por exemplo: o painel com agenda e tarefas, a tela de descanso só com o livro e o clima. Uma seção desligada no menu dela fica cinza nas duas listas (Tarefas do dia precisa também de **Resumo de hoje sob a data**; Meta da semana, da meta diária).
 - **Tela de descanso** (**Tela e aparência › Tela de descanso**): ordem própria das seções (igual à do painel, agenda em cima ou livros em cima) e **À noite, só livro e leitura**: no horário escolhido (de 21 h às 6 h, por padrão), esconde clima, agenda, faixa, contagem e tarefas.
 - **À noite, o primeiro compromisso** (**Tela e aparência › Tela de descanso**): com "À noite, só livro e leitura", uma linha discreta "Amanhã: 08:00 Reunião" (depois da meia-noite, "Hoje: …"; sem nada marcado, "agenda livre").
@@ -383,6 +406,10 @@ PluginShare.repouso.getSuggestions()       -- lista de livros sugeridos
 | `_meta.lua` | Nome e descrição do plugin |
 | `main.lua` | Configurações, tela de descanso, Dispatcher, atualização |
 | `repouso_menu.lua` | O menu do plugin |
+| `repouso_lock.lua` | Tela de descanso: interceptação, bloqueio seguro, diagnóstico e medição do desempenho |
+| `repouso_caldav.lua` | Calendários CalDAV com usuário e senha do Armazenamento em nuvem |
+| `repouso_i18n.lua` | Idioma (português, inglês, espanhol), nomes de dias e meses |
+| `repouso_i18n_texts.lua` | Textos traduzidos |
 | `repouso_view.lua` | Layout (relógio, clima, agenda, livros) e temas claro/escuro |
 | `repouso_screen.lua` | Painel interativo (relógio ao vivo) |
 | `repouso_icsparser.lua` | Leitor de iCalendar (sem dependências) |
@@ -398,7 +425,7 @@ PluginShare.repouso.getSuggestions()       -- lista de livros sugeridos
 | `repouso_simpleui.lua` | Ações rápidas do SimpleUI (Repouso, Agenda, Clima, Tarefas) |
 | `repouso_updater.lua` | Verificação e instalação de novas versões a partir do GitHub |
 | `repouso_safe.lua` | Proteção contra erros nos toques, botões e relógio; gravação atômica |
-| `repouso_mindwtr.lua` | Tarefas do Mindwtr pelo WebDAV (só leitura) |
+| `repouso_mindwtr.lua` | Tarefas do Mindwtr pelo WebDAV (leitura; marcar como feita é opcional) |
 | `repouso_holidays.lua` | Feriados do Brasil (nacionais calculados com a Páscoa, estaduais e `feriados.txt`) |
 | `repouso_log.lua` | Registro próprio do plugin (`.cache/repouso.log`) |
 | `tests/` | Testes automáticos (não são necessários no Kindle) |
@@ -415,11 +442,12 @@ luajit tests/run_all.lua            # todos
 luajit tests/run_all.lua test_ics   # só um arquivo
 ```
 
-Eles cobrem: o leitor de `.ics` (repetições e fusos), os calendários e as etiquetas, as estatísticas, as janelas (clima e agenda, inclusive o tamanho fixo da agenda), a atualização do plugin, a meta diária, o resumo de hoje, os lembretes, o tema pelo pôr do sol, os detalhes do livro ("Hoje não" / "Nunca"), a proteção contra erros, a ausência de variáveis globais esquecidas (o tipo de erro que fechava o KOReader na 2.3), o tema escuro sem blocos brancos, as tarefas do Mindwtr (endereço, datas com fuso, criptografia, senha errada, servidores do Armazenamento em nuvem, navegação de pastas e detalhes das tarefas), o registro do plugin, o relatório sem dados privados, o aviso de dados desatualizados, a chuva por hora, as tarefas na agenda, as capas nunca liberadas enquanto estão na tela, o trecho do dia, a lista "Quero ler" e as sugestões, o layout (144 combinações de opções, com e sem o botão das tarefas, precisam caber em 600×800; capas e títulos das duas colunas alinhados), a interceptação da tela de descanso e a migração. O GitHub Actions roda os testes em três fusos horários a cada mudança.
+Eles cobrem: o leitor de `.ics` (repetições e fusos), os calendários e as etiquetas, as estatísticas, as janelas (clima e agenda, inclusive o tamanho fixo da agenda), a atualização do plugin, a meta diária, o resumo de hoje, os lembretes, o tema pelo pôr do sol, os detalhes do livro ("Hoje não" / "Nunca"), a proteção contra erros, a ausência de variáveis globais esquecidas (o tipo de erro que fechava o KOReader na 2.3), o tema escuro sem blocos brancos, as tarefas do Mindwtr (endereço, datas com fuso, criptografia, senha errada, servidores do Armazenamento em nuvem, navegação de pastas e detalhes das tarefas), o registro do plugin, o relatório sem dados privados, o aviso de dados desatualizados, a chuva por hora, as tarefas na agenda, as capas nunca liberadas enquanto estão na tela, o trecho do dia, a lista "Quero ler" e as sugestões, o layout (144 combinações de opções, com e sem o botão das tarefas, precisam caber em 600×800; capas e títulos das duas colunas alinhados), a interceptação da tela de descanso, os modelos da tela de descanso, as páginas do painel, o tamanho da letra, as metas, o gráfico do clima, o CalDAV e o "marcar como feita" com servidores simulados, as traduções (todo texto marcado tem inglês e espanhol) e os calendários difíceis (última sexta do mês, último dia útil, horário de verão de outro país). O GitHub Actions roda os testes em três fusos horários a cada mudança.
 
 ## Limitações conhecidas
 
 - `TZID` desconhecido e sem `VTIMEZONE` no arquivo é tratado como o fuso do aparelho.
-- `RRULE` com `BYWEEKNO`, `BYHOUR`, `BYMINUTE` ou `BYSECOND` não é suportado: aparece só a primeira ocorrência.
+- `RRULE` com `BYWEEKNO`, `BYHOUR`, `BYMINUTE`, `BYSECOND` ou repetição por hora/minuto não é suportado: aparece só a primeira ocorrência. O diagnóstico mostra quantos eventos estão nessa situação.
+- CalDAV e "marcar como feita" foram testados com respostas simuladas, não com cada servidor.
 - O tempo restante do livro é uma estimativa pelo seu ritmo médio e precisa de pelo menos 5 páginas registradas pelas Estatísticas.
 - Na tela de descanso, o relógio fica parado na hora em que o aparelho dormiu (limitação do e-ink suspenso).

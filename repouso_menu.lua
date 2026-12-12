@@ -199,7 +199,7 @@ function Dashboard:addToMainMenu(menu_items)
                                             return (type(u) == "string" and u ~= "") and ("Pasta WebDAV: " .. u) or "Pasta WebDAV…"
                                         end,
                                         keep_menu_open = true,
-                                        help_text = "A mesma pasta WebDAV configurada na sincronização do Mindwtr (o plugin lê <pasta>/data.json). Só leitura: o Kindle nunca altera suas tarefas.",
+                                        help_text = "A mesma pasta WebDAV configurada na sincronização do Mindwtr (o plugin lê <pasta>/data.json). De início só leitura: o Kindle só altera uma tarefa se você ligar \"Permitir marcar tarefas como feitas\".",
                                         callback = function(tm)
                                             self:textSettingDialog("mindwtr_url", "Pasta WebDAV do Mindwtr", "https://servidor/remote.php/dav/files/voce/mindwtr", false, tm)
                                         end,
@@ -237,6 +237,9 @@ function Dashboard:addToMainMenu(menu_items)
                             },
                             withText(self:toggle("mindwtr_checklist_line"), "Lista da tarefa em foco na tela", {
                                 help_text = "Sob \"N tarefas para hoje\", os itens que faltam da lista (checklist) da tarefa em foco — ou da primeira para hoje: \"Lista 2 de 5: Leite · Pão\".",
+                            }),
+                            withText(self:toggle("mindwtr_write"), "Permitir marcar tarefas como feitas", {
+                                help_text = "Desligado de início: o Repouso só lê o Mindwtr. Ligado, a janela de uma tarefa ganha o botão \"Feita ✓\": o plugin baixa o data.json, marca a tarefa como feita e grava de volta no servidor WebDAV, só se ninguém mudou o arquivo nesse meio-tempo. Faça uma cópia de segurança no Mindwtr antes de usar pela primeira vez.",
                             }),
                             withText(self:toggle("mindwtr_today_line"), "Mostrar no resumo de hoje", {
                                 help_text = "Acrescenta \"2 tarefas para hoje\" (foco e prazos de hoje) à linha sob a data.",
@@ -561,6 +564,18 @@ function Dashboard:addToMainMenu(menu_items)
                                     self:radio("daily_goal_min", 60, "1 hora"),
                                 },
                             },
+                            {
+                                text_func = function()
+                                    local g = tonumber(self:getSetting("year_goal")) or 0
+                                    return g > 0 and string.format("Meta do ano: %d livros", g) or "Meta do ano: desligada"
+                                end,
+                                keep_menu_open = true,
+                                callback = function(tm)
+                                    self:spin(tm, "year_goal", "Livros por ano", 0, 200, 1,
+                                        "Conta os livros marcados como terminados neste ano (abertos neste ano). 0 = desligada.")
+                                    Dashboard._year_cache = nil
+                                end,
+                            },
                             withText(self:toggle("show_pace"), "Previsão de término do livro", {
                                 help_text = "No livro atual: em quantos dias você termina, pela média de leitura das últimas duas semanas.",
                             }),
@@ -608,7 +623,39 @@ function Dashboard:addToMainMenu(menu_items)
                             self:radio("clock_size", "medium", "Relógio médio"),
                             withText(self:radio("clock_size", "large", "Relógio grande"), "Relógio grande", { separator = true }),
                             withText(self:toggle("clock_bold"), "Relógio em negrito"),
-                            withText(self:toggle("show_battery"), "Mostrar bateria"),
+                            withText(self:toggle("show_battery"), "Mostrar bateria", { separator = true }),
+                            {
+                                text_func = function()
+                                    local v = self:getSetting("font_size")
+                                    return "Tamanho da letra: " .. (v == "small" and "pequena" or v == "large" and "grande" or "média")
+                                end,
+                                help_text = "Muda o tamanho de todos os textos do painel e da tela de descanso (o relógio acompanha).",
+                                sub_item_table = {
+                                    self:radio("font_size", "small", "Pequena"),
+                                    self:radio("font_size", "medium", "Média"),
+                                    self:radio("font_size", "large", "Grande"),
+                                },
+                            },
+                            {
+                                text_func = function()
+                                    local v = self:getSetting("language")
+                                    return "Idioma / Language: " .. (v == "pt" and "português" or v == "en" and "English" or v == "es" and "español" or "o do KOReader")
+                                end,
+                                help_text = "As telas, as janelas e os principais itens do menu em português, inglês ou espanhol. As explicações longas do menu continuam em português.",
+                                sub_item_table = (function()
+                                    local items = {}
+                                    for _, it in ipairs({ { "auto", "O do KOReader / KOReader's" }, { "pt", "Português" }, { "en", "English" }, { "es", "Español" } }) do
+                                        local item = self:radio("language", it[1], it[2])
+                                        local base = item.callback
+                                        item.callback = function()
+                                            base()
+                                            pcall(Dashboard.applyLanguage)
+                                        end
+                                        items[#items + 1] = item
+                                    end
+                                    return items
+                                end)(),
+                            },
                         },
                     },
                     {
@@ -619,6 +666,18 @@ function Dashboard:addToMainMenu(menu_items)
                                 help_text = "Quando o Kindle bloqueia, mostra a tela de descanso do Repouso no lugar da imagem do KOReader. Desligado, volta a imagem do KOReader.",
                                 separator = true,
                             }),
+                            {
+                                text_func = function()
+                                    local v = self:getSetting("lock_template")
+                                    return "Modelo: " .. (v == "cover" and "capa" or v == "minimal" and "mínima" or "completa")
+                                end,
+                                help_text = "Completa: tudo o que você escolheu em Seções e widgets. Capa: o livro em leitura em tamanho grande, com o progresso e a data. Mínima: só a data, a hora do bloqueio, o próximo compromisso e a bateria (a mais rápida).",
+                                sub_item_table = {
+                                    self:radio("lock_template", "full", "Completa"),
+                                    self:radio("lock_template", "cover", "Capa do livro"),
+                                    self:radio("lock_template", "minimal", "Mínima"),
+                                },
+                            },
                             {
                                 text_func = function()
                                     local v = self:getSetting("locked_clock")
@@ -672,6 +731,9 @@ function Dashboard:addToMainMenu(menu_items)
                             self:radio("keep_awake", "never", "Deixar suspender normalmente"),
                             self:radio("keep_awake", "charging", "Manter acordado só carregando"),
                             withText(self:radio("keep_awake", "always", "Manter sempre acordado"), "Manter sempre acordado", { separator = true }),
+                            withText(self:toggle("panel_pages"), "Páginas: Hoje, Semana, Tarefas, Leitura", {
+                                help_text = "Deslize o dedo para os lados no painel para trocar de página, ou toque nos nomes embaixo. Desligado, o painel tem só a página de hoje.",
+                            }),
                             withText(self:toggle("morning_summary"), "Resumo da manhã", {
                                 help_text = "A primeira vez que o painel abre no dia, entre 5 h e 11 h, mostra por cima os eventos, as tarefas e o tempo de hoje em letras grandes. Toque para fechar.",
                             }),
@@ -759,6 +821,12 @@ function Dashboard:addToMainMenu(menu_items)
                         callback = function() self:lockTestInteractive() end,
                     },
                     {
+                        text = "Medir o desempenho (10 vezes)",
+                        keep_menu_open = true,
+                        help_text = "Monta a tela de descanso 10 vezes com os seus dados reais e mostra a média, o melhor e o pior caso e a memória livre. Leva alguns segundos; nada muda na tela.",
+                        callback = function() self:lockBenchmarkInteractive() end,
+                    },
+                    {
                         text = "Exportar configurações",
                         keep_menu_open = true,
                         help_text = "Salva as configurações em repouso/repouso-config.lua, para reinstalar ou trocar de Kindle. Senhas não vão para o arquivo.",
@@ -812,6 +880,20 @@ function Dashboard:addToMainMenu(menu_items)
             },
         },
     }
+    -- inglês/espanhol: traduz os itens que estão no dicionário (o resto fica em português)
+    pcall(function()
+        local I18n = require("repouso_i18n")
+        if I18n.lang == "pt" then return end
+        local function tr(items, depth)
+            for _, item in ipairs(items or {}) do
+                if type(item) == "table" and depth < 8 then
+                    if type(item.text) == "string" then item.text = I18n.T(item.text) end
+                    if type(item.sub_item_table) == "table" then tr(item.sub_item_table, depth + 1) end
+                end
+            end
+        end
+        tr(menu_items.repouso.sub_item_table, 0)
+    end)
     Safe.menu(menu_items.repouso.sub_item_table, "Menu Repouso")
 end
 

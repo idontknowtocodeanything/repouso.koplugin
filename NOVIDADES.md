@@ -1,5 +1,18 @@
 # Novidades do Repouso
 
+## 4.0.0
+- **Painel com páginas**: Hoje, Semana, Tarefas e Leitura. Deslize o dedo para os lados ou toque nos nomes embaixo. Leitura mostra o livro, os minutos de cada um dos últimos 7 dias, as metas e o trecho do dia. Desligue em Tela e aparência › Painel.
+- **Modelos da tela de descanso** (Tela e aparência › Tela de descanso › Modelo): Completa (como antes), Capa (o livro em leitura em tamanho grande, com o progresso) e Mínima (data, hora do bloqueio, próximo compromisso e bateria; a mais rápida).
+- **Meta do ano**: "2026: 17 de 24 livros", com uma barrinha (Seções e widgets › Meta do ano).
+- **Gráfico das próximas 24 horas** na janela do clima: temperatura e chance de chuva hora a hora.
+- **Tamanho da letra**: pequena, média ou grande (Tela e aparência › Aparência). Com letra grande e pouco espaço, os livros aparecem em lista, sem capas.
+- **Inglês e espanhol**: as telas, as janelas e os principais itens do menu seguem o idioma do KOReader (ou o escolhido em Aparência › Idioma). Quem já usava o plugin continua em português. As explicações longas do menu ficam em português.
+- **Calendários CalDAV** (Nextcloud, Fastmail…): escreva `caldav ` antes do endereço do calendário; usuário e senha vêm do servidor de mesmo endereço no Armazenamento em nuvem do KOReader.
+- **Marcar tarefa do Mindwtr como feita** (desligado de início): com a opção ligada, a janela da tarefa ganha o botão "Feita ✓". O plugin só grava se o arquivo não mudou no servidor nesse meio-tempo.
+- **Medir o desempenho**: monta a tela de descanso 10 vezes e mostra a média, o melhor e o pior caso e a memória livre.
+- O diagnóstico conta os eventos com repetições que o plugin não sabe expandir (aparecem só na primeira data).
+- Limpeza: saiu a cópia automática da pasta antiga `koreader/dashboard/` (quem vem da versão `dashboard.koplugin` instala a 3.10.1 antes, ou copia à mão); o limite de pouca memória agora é 3% da RAM (entre 12 e 40 MB); a tela de descanso foi para um arquivo próprio (`repouso_lock.lua`), e se ele faltar o plugin continua funcionando.
+
 ## 3.10.1
 - Bloqueio mais rápido à noite: a linha "Amanhã: …" e o resumo da manhã reaproveitam a agenda já calculada, em vez de refazer as repetições dos calendários na hora de bloquear.
 - Bateria em dias: oscilações de 1–2% do sensor não zeram mais a conta (só uma recarga de verdade).

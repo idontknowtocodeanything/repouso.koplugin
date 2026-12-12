@@ -231,6 +231,30 @@ function BookAdvisor.finishedThisMonth(now, history)
     return out
 end
 
+--[[ Livros terminados no ano: abertos neste ano (histórico, até 400) e
+     marcados como "terminado" com data deste ano. ]]
+function BookAdvisor.finishedThisYear(now, history)
+    now = now or os.time()
+    local t = os.date("*t", now)
+    local year_start = os.time{ year = t.year, month = 1, day = 1, hour = 0 }
+    local y = os.date("%Y", now)
+    local ok, DocSettings = pcall(require, "docsettings")
+    if not ok then return 0 end
+    local n = 0
+    for i, item in ipairs(history or historyEntries(400)) do
+        if i > 400 then break end
+        if (item.time or 0) >= year_start then
+            local ok2, ds = pcall(DocSettings.open, DocSettings, item.file)
+            local summary = ok2 and ds and ds:readSetting("summary")
+            if type(summary) == "table" and summary.status == "complete"
+                and tostring(summary.modified or ""):sub(1, 4) == y then
+                n = n + 1
+            end
+        end
+    end
+    return n
+end
+
 -- Gerador pseudoaleatório determinístico (não mexe em math.random global).
 local function dailyPick(list, salt)
     if #list == 0 then return nil end

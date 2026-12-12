@@ -182,7 +182,7 @@ P["bookinfomanager"] = { getBookInfo = function(_, f) return S.bookinfo[f] end }
 P["readcollection"] = { coll = {} }
 S.collections = P["readcollection"].coll
 
-S.settings = { home_dir = TESTDIR .. "/books" }
+S.settings = { home_dir = TESTDIR .. "/books", language = "pt_BR" }
 G_reader_settings = {
     data = S.settings,
     isTrue = function(_, k) return S.settings[k] == true end,

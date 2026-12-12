@@ -18,6 +18,12 @@ local Weather = {
     _sig = nil,
 }
 
+local T
+do
+    local ok, I18n = pcall(require, "repouso_i18n")
+    T = ok and type(I18n) == "table" and I18n.T or function(x) return x end
+end
+
 local FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 local GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search"
 local PIRATE_URL = "https://api.pirateweather.net/forecast/"
@@ -94,7 +100,7 @@ end
 function Weather.describe(code, short)
     code = tonumber(code)
     if not code then return "" end
-    return (short and SHORT[code]) or CODES[code] or "—"
+    return T((short and SHORT[code]) or CODES[code] or "—")
 end
 
 -- rapidjson devolve null como userdata: só aceita números
@@ -157,6 +163,24 @@ function Weather.nextHours(data, now, n, step)
     return out
 end
 
+--- Pontos do gráfico de 24 h: { {time, temp, pop, t = 0..1}, ... }, mín, máx.
+--- t é a temperatura na escala do gráfico (0 = a mínima, 1 = a máxima).
+function Weather.graphPoints(data, now, hours)
+    local list = Weather.nextHours(data, now, hours or 24, 1)
+    local lo, hi
+    for _, h in ipairs(list) do
+        lo = math.min(lo or h.temp, h.temp)
+        hi = math.max(hi or h.temp, h.temp)
+    end
+    local out = {}
+    for _, h in ipairs(list) do
+        local span = (hi or 0) - (lo or 0)
+        out[#out + 1] = { time = h.time, temp = h.temp, pop = tonumber(h.pop) or 0,
+            t = span > 0 and (h.temp - lo) / span or 0.5 }
+    end
+    return out, lo, hi
+end
+
 --- Índice UV → nível em palavras (escala da OMS).
 function Weather.uvLevel(uv)
     uv = tonumber(uv)
@@ -184,16 +208,16 @@ function Weather.alert(data, now, hot, cold)
     local hour = os.date("*t", now).hour
     local function r(v) return math.floor(v + 0.5) end
     if today and today.tmax and today.tmax >= hot and hour < 18 then
-        return string.format("Calor forte hoje: até %d°", r(today.tmax))
+        return string.format(T("Calor forte hoje: até %d°"), r(today.tmax))
     end
     if today and today.tmin and today.tmin <= cold and hour < 12 then
-        return string.format("Frio hoje: mínima de %d°", r(today.tmin))
+        return string.format(T("Frio hoje: mínima de %d°"), r(today.tmin))
     end
     if tomorrow and tomorrow.tmin and tomorrow.tmin <= cold and hour >= 12 then
-        return string.format("Frio amanhã cedo: %d°", r(tomorrow.tmin))
+        return string.format(T("Frio amanhã cedo: %d°"), r(tomorrow.tmin))
     end
     if tomorrow and tomorrow.tmax and tomorrow.tmax >= hot and hour >= 18 then
-        return string.format("Calor forte amanhã: até %d°", r(tomorrow.tmax))
+        return string.format(T("Calor forte amanhã: até %d°"), r(tomorrow.tmax))
     end
     return nil
 end
@@ -336,7 +360,7 @@ end
 
 --- Próxima hora com chuva provável (chance >= limite ou >= 0,5 mm) nas
 --- próximas `within` horas: epoch da hora e chance, ou nil.
---- A hora em curso conta (devolve a própria hora: "chuva agora").
+--- A hora em curso conta (devolve a própria hora: T("chuva agora")).
 function Weather.nextRain(data, now, threshold, within)
     now = now or os.time()
     threshold = threshold or 50
@@ -351,11 +375,11 @@ function Weather.nextRain(data, now, threshold, within)
     return nil
 end
 
---- "chuva agora" | "chuva às 15h" (ou nil).
+--- T("chuva agora") | "chuva às 15h" (ou nil).
 function Weather.rainText(data, now)
     local t, pop = Weather.nextRain(data, now)
     if not t then return nil end
-    local txt = (t <= (now or os.time())) and "chuva agora" or ("chuva às " .. os.date("%H", t) .. "h")
+    local txt = (t <= (now or os.time())) and T("chuva agora") or (T("chuva às ") .. os.date("%H", t) .. "h")
     if pop then txt = txt .. string.format(" (%d%%)", pop) end
     return txt
 end

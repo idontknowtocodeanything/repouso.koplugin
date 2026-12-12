@@ -9,6 +9,11 @@ a função devolve nil e a seção não aparece.
 ]]
 
 local logger = require("logger")
+local T
+do
+    local ok, I18n = pcall(require, "repouso_i18n")
+    T = ok and type(I18n) == "table" and I18n.T or function(x) return x end
+end
 
 local DAY = 86400
 
@@ -184,8 +189,8 @@ function Stats.goalText(today_secs, goal_min)
     goal_min = tonumber(goal_min) or 0
     if goal_min <= 0 then return nil end
     local done = math.floor((today_secs or 0) / 60)
-    if done >= goal_min then return string.format("meta de %d min cumprida", goal_min) end
-    return string.format("%d de %d min hoje", done, goal_min)
+    if done >= goal_min then return string.format(T("meta de %d min cumprida"), goal_min) end
+    return string.format(T("%d de %d min hoje"), done, goal_min)
 end
 
 --- "1 h 25 min", "40 min", "< 1 min".
@@ -298,7 +303,7 @@ function Agenda.todayLine(events, now)
     now = now or os.time()
     local list = Agenda.today(events, now)
     if #list == 0 then return nil end
-    local count = #list == 1 and "1 evento hoje" or string.format("%d eventos hoje", #list)
+    local count = #list == 1 and T("1 evento hoje") or string.format(T("%d eventos hoje"), #list)
     local nxt
     for _, e in ipairs(list) do
         if not e.all_day and e.start >= now then nxt = e break end
@@ -309,16 +314,16 @@ function Agenda.todayLine(events, now)
                 local left = (e.finish or 0) - now
                 local ends = ""
                 if left > 0 and left <= 3600 then
-                    ends = string.format(" (termina em %d min)", math.max(1, math.ceil(left / 60)))
+                    ends = string.format(T(" (termina em %d min)"), math.max(1, math.ceil(left / 60)))
                 elseif left > 3600 then
-                    ends = " (até " .. os.date("%H:%M", e.finish) .. ")"
+                    ends = T(" (até ") .. os.date("%H:%M", e.finish) .. ")"
                 end
-                return string.format("%s · agora: %s%s", count, e.summary or "", ends)
+                return string.format(T("%s · agora: %s%s"), count, e.summary or "", ends)
             end
         end
-        return count .. " (dia todo)"
+        return count .. T(" (dia todo)")
     end
-    return string.format("%s · próximo %s %s", count, os.date("%H:%M", nxt.start), nxt.summary or "")
+    return string.format(T("%s · próximo %s %s"), count, os.date("%H:%M", nxt.start), nxt.summary or "")
 end
 
 --- Lembrete de um evento com hora que começa em até `minutes` minutos.

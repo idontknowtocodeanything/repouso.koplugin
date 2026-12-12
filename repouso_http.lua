@@ -7,7 +7,8 @@ local HttpClient = {}
 local function hostOf(u) return (tostring(u):match("^%a+://([^/?#]+)") or ""):lower() end
 
 --- Pedido HTTP. opts: method ("GET"), accept, headers (ex.: Authorization do
---- WebDAV), body (texto). Aceita 200 e 207 (PROPFIND). Num redirecionamento
+--- WebDAV), body (texto), ok_codes (outros códigos aceitos, ex.: 201 e 204
+--- num PUT). Aceita 200 e 207 (PROPFIND). Devolve corpo, nil, código, cabeçalhos. Num redirecionamento
 --- para OUTRO servidor os cabeçalhos extras são descartados (não vaza a senha).
 function HttpClient.request(url, opts, redirects)
     opts = opts or {}
@@ -29,7 +30,7 @@ function HttpClient.request(url, opts, redirects)
     -- o sink do socketutil faz valer o tempo TOTAL (30 s); com ltn12.sink.table
     -- só vale o tempo entre blocos, e um servidor lento prenderia a tela sem fim
     local sink_fn = (ok_su and socketutil.table_sink) and socketutil.table_sink(sink) or ltn12.sink.table(sink)
-    local h = { ["User-Agent"] = "KOReader-Repouso/3.10", ["Accept"] = opts.accept or "*/*" }
+    local h = { ["User-Agent"] = "KOReader-Repouso/4.0", ["Accept"] = opts.accept or "*/*" }
     for k, v in pairs(opts.headers or {}) do h[k] = v end
     if opts.body then h["Content-Length"] = tostring(#opts.body) end
     local ok_req, res_or_err, code, headers = pcall(requester.request, {
@@ -52,10 +53,13 @@ function HttpClient.request(url, opts, redirects)
         if not same then next_opts.headers = nil end
         return HttpClient.request(location, next_opts, redirects + 1)
     end
-    if code ~= 200 and code ~= 207 then
-        return nil, "HTTP " .. tostring(code), code
+    local accepted = code == 200 or code == 207
+    for _, c in ipairs(opts.ok_codes or {}) do if code == c then accepted = true end end
+    if not accepted then
+        return nil, "HTTP " .. tostring(code), code, headers
     end
-    return table.concat(sink)
+    -- o 4º valor são os cabeçalhos da resposta (ETag para gravar com segurança)
+    return table.concat(sink), nil, code, headers
 end
 
 --- GET (atalho de request).
@@ -81,6 +85,21 @@ end
 --- Cabeçalho Authorization: Basic para usuário e senha.
 function HttpClient.basicAuth(user, pass)
     return { Authorization = "Basic " .. HttpClient.base64(tostring(user or "") .. ":" .. tostring(pass or "")) }
+end
+
+--- Codifica JSON (rapidjson do KOReader; nil se não houver).
+function HttpClient.encodeJSON(data)
+    local ok, rapidjson = pcall(require, "rapidjson")
+    if ok and rapidjson and rapidjson.encode then
+        local ok2, text = pcall(rapidjson.encode, data)
+        if ok2 and type(text) == "string" then return text end
+    end
+    local ok3, json = pcall(require, "json")
+    if ok3 and json and json.encode then
+        local ok4, text = pcall(json.encode, data)
+        if ok4 and type(text) == "string" then return text end
+    end
+    return nil
 end
 
 --- Decodifica JSON com o módulo disponível no KOReader.

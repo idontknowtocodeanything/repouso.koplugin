@@ -11,6 +11,11 @@ já reduz o arquivo a uma lista pequena (título, situação, datas, foco e
 projeto), gravada de forma atômica em `.cache/mindwtr.txt`.
 ]]
 
+local T
+do
+    local ok, I18n = pcall(require, "repouso_i18n")
+    T = ok and type(I18n) == "table" and I18n.T or function(x) return x end
+end
 local HttpClient = require("repouso_http")
 local Ics = require("repouso_icsparser")
 
@@ -496,7 +501,7 @@ end
 --- Tarefa no formato das janelas (o mesmo de select): título, prazo, atraso...
 function Mindwtr.item(t, i, now)
     local due, due_time = Mindwtr.parseDate(t.due)
-    return { title = t.title, project = t.project, status = t.status, due = due,
+    return { title = t.title, project = t.project, status = t.status, due = due, due_raw = t.due,
         due_has_time = due_time, overdue = due and due < startOfDay(now or os.time()) or false, order = i,
         focused = t.focused, start = t.start }
 end
@@ -643,9 +648,9 @@ end
 function Mindwtr.dueLabel(item, now)
     if not item.due then return nil end
     local sod = startOfDay(now or os.time())
-    if item.due < sod then return "atrasada · " .. os.date("%d-%m", item.due) end
+    if item.due < sod then return T("atrasada · ") .. os.date("%d-%m", item.due) end
     if item.due < sod + 86400 then
-        return item.due_has_time and ("hoje " .. os.date("%H:%M", item.due)) or "hoje"
+        return item.due_has_time and (T("hoje ") .. os.date("%H:%M", item.due)) or T("hoje")
     end
     return os.date("%d-%m", item.due)
 end
@@ -660,8 +665,8 @@ function Mindwtr.todayText(sel)
     for _, group in ipairs({ sel.focus or {}, sel.today or {} }) do
         for _, it in ipairs(group) do if it.overdue then late = late + 1 end end
     end
-    local txt = n == 1 and "1 tarefa para hoje" or (n .. " tarefas para hoje")
-    if late > 0 then txt = txt .. (late == 1 and " · 1 atrasada" or (" · " .. late .. " atrasadas")) end
+    local txt = n == 1 and T("1 tarefa para hoje") or string.format(T("%d tarefas para hoje"), n)
+    if late > 0 then txt = txt .. (late == 1 and T(" · 1 atrasada") or string.format(T(" · %d atrasadas"), late)) end
     return txt, late
 end
 
@@ -707,6 +712,78 @@ function Mindwtr.joinUrl(address, folder)
     local p = trimSlashes(folder)
     if p == "" then return base .. "/" end
     return base .. "/" .. Mindwtr.encodePath(p) .. "/"
+end
+
+-- ---------------------------------------------------------------------------
+-- 4.0: marcar uma tarefa como feita (desligado de início; grava no data.json)
+-- ---------------------------------------------------------------------------
+local function isoNow(now)
+    return os.date("!%Y-%m-%dT%H:%M:%S.000Z", now or os.time())
+end
+Mindwtr.isoNow = isoNow
+
+--- Acha a tarefa ativa no AppData pelo título e prazo (o cache não guarda o id).
+--- Devolve a tabela da tarefa ou nil, motivo.
+function Mindwtr.findTask(data, item)
+    if type(data) ~= "table" or type(data.tasks) ~= "table" then return nil, "o arquivo não é do Mindwtr" end
+    local want_title = clean(item and item.title or "")
+    local want_due = item and item.due_raw
+    local found = {}
+    for _, t in ipairs(data.tasks) do
+        if type(t) == "table" and type(t.title) == "string" and ACTIVE[t.status]
+            and not t.deletedAt and not t.purgedAt and not t.completedAt and not t.cancelledAt and not t.archivedAt
+            and clean(t.title) == want_title
+            and (want_due == nil or (type(t.dueDate) == "string" and t.dueDate or "") == want_due) then
+            found[#found + 1] = t
+        end
+    end
+    if #found == 0 then return nil, "a tarefa não está mais ativa no Mindwtr (já foi feita ou mudou de nome?)" end
+    if #found > 1 then return nil, "há mais de uma tarefa com esse nome: marque no próprio Mindwtr" end
+    return found[1]
+end
+
+--- Marca como feita no AppData (em memória). Devolve true ou nil, motivo.
+function Mindwtr.markDone(data, item, now)
+    local t, err = Mindwtr.findTask(data, item)
+    if not t then return nil, err end
+    local stamp = isoNow(now)
+    t.status = "done"
+    t.completedAt = stamp
+    t.updatedAt = stamp
+    if t.isFocusedToday then t.isFocusedToday = false end
+    return true
+end
+
+--- Baixa o data.json, marca a tarefa e grava de volta só se ninguém mudou o
+--- arquivo nesse meio-tempo (If-Match com o ETag). true ou nil, motivo.
+function Mindwtr.completeTask(raw_url, user, pass, item, http, now)
+    http = http or HttpClient
+    local url = Mindwtr.dataUrl(raw_url)
+    if not url then return nil, "endereço WebDAV não definido" end
+    local auth = (user and user ~= "") and HttpClient.basicAuth(user, pass) or {}
+    local text, err, code, headers = http.request(url, { accept = "application/json", headers = auth })
+    if not text then
+        if code == 401 or code == 403 then return nil, "usuário ou senha do WebDAV recusados (HTTP " .. code .. ")" end
+        return nil, tostring(err)
+    end
+    local etag = headers and (headers.etag or headers.ETag or headers.Etag)
+    if not etag then
+        return nil, "o servidor não informa a versão do arquivo (ETag): para não apagar mudanças feitas em outro aparelho, nada foi gravado"
+    end
+    local data = HttpClient.decodeJSON(text)
+    if type(data) ~= "table" then return nil, "resposta não é JSON" end
+    local ok, merr = Mindwtr.markDone(data, item, now)
+    if not ok then return nil, merr end
+    local body = HttpClient.encodeJSON(data)
+    if not body then return nil, "não foi possível montar o arquivo" end
+    local put_headers = { ["Content-Type"] = "application/json", ["If-Match"] = etag }
+    for k, v in pairs(auth) do put_headers[k] = v end
+    local res, perr, pcode = http.request(url, { method = "PUT", headers = put_headers, body = body, ok_codes = { 201, 204 } })
+    if not res then
+        if pcode == 412 then return nil, "o arquivo mudou no servidor enquanto isso (outro aparelho sincronizou): atualize e tente de novo" end
+        return nil, tostring(perr)
+    end
+    return true
 end
 
 function Mindwtr.cloudSettingsPath()

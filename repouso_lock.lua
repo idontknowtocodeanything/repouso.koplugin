@@ -1,0 +1,346 @@
+--[[--
+Tela de descanso (Kindle bloqueado): interceptação da proteção de tela do
+KOReader, montagem com proteção contra erros, modo seguro, tela de
+emergência, medição do tempo e diagnóstico. Fica fora do main.lua para que
+o caminho do bloqueio seja pequeno e fácil de revisar.
+]]
+local Blitbuffer = require("ffi/blitbuffer")
+local CalendarStore = require("repouso_calendarstore")
+local DashboardView = require("repouso_view")
+local Device = require("device")
+local InfoMessage = require("ui/widget/infomessage")
+local Log = require("repouso_log")
+local Safe = require("repouso_safe")
+local UIManager = require("ui/uimanager")
+local lfs = require("libs/libkoreader-lfs")
+local logger = require("logger")
+
+return function(Dashboard)
+
+---------------------------------------------------------------------------
+-- Marcas da suspensão: cada etapa da tela de descanso grava onde está.
+-- Se o aparelho reiniciar no meio, a próxima suspensão vê a etapa
+-- incompleta e usa o modo seguro (sem ícones e sem capas).
+---------------------------------------------------------------------------
+function Dashboard:stepFile()
+    return CalendarStore.cacheDir(self:icsDir()) .. "/suspensao.txt"
+end
+
+function Dashboard:markStep(step)
+    pcall(function()
+        -- as pastas só precisam ser criadas uma vez por sessão
+        if not Dashboard._step_dir_ok then
+            CalendarStore.ensureDir(self:icsDir())
+            lfs.mkdir(CalendarStore.cacheDir(self:icsDir()))
+            Dashboard._step_dir_ok = true
+        end
+        local f = io.open(self:stepFile(), "w")
+        if f then f:write(step); f:close() end
+    end)
+end
+
+--- Etapa em que a última suspensão parou, se não terminou ("ok").
+function Dashboard:unfinishedStep()
+    local f = io.open(self:stepFile(), "r")
+    if not f then return nil end
+    local step = f:read("*l")
+    f:close()
+    if step and step ~= "" and step ~= "ok" then return step end
+    return nil
+end
+
+-- Relógio em milissegundos para medir o bloqueio (tempo real, não de CPU).
+local function nowMs()
+    local ok, socket = pcall(require, "socket")
+    if ok and type(socket) == "table" and socket.gettime then return socket.gettime() * 1000 end
+    return os.clock() * 1000
+end
+Dashboard.nowMs = nowMs
+
+--[[--
+Pinta a tela uma única vez numa imagem fora da tela. Um erro aparece aqui,
+antes de mostrar qualquer coisa; e a imagem pronta é o que vai para a tela,
+em vez de pintar tudo de novo (antes a tela era desenhada duas vezes).
+]]
+function Dashboard.prepaint(view, bg)
+    local Screen = Device.screen
+    local w, h = Screen:getWidth(), Screen:getHeight()
+    local bb = Blitbuffer.new(w, h, Screen.bb and Screen.bb:getType() or nil)
+    local ok, err = pcall(function()
+        bb:fill(bg or Blitbuffer.COLOR_WHITE)
+        view:paintTo(bb, 0, 0)
+    end)
+    if not ok then bb:free(); error(err, 0) end
+    local Widget = require("ui/widget/widget")
+    local Geom = require("ui/geometry")
+    local pw = Widget:new{ dimen = Geom:new{ x = 0, y = 0, w = w, h = h }, bb = bb,
+        repouso_hits = view.repouso_hits }
+    function pw:getSize() return self.dimen end
+    function pw:paintTo(target, x, y)
+        if not self.bb then return end
+        self.dimen.x, self.dimen.y = x, y
+        target:blitFrom(self.bb, x, y, 0, 0, self.dimen.w, self.dimen.h)
+    end
+    function pw:free()
+        if self.bb then self.bb:free(); self.bb = nil end
+    end
+    pw.onCloseWidget = pw.free
+    return pw
+end
+
+function Dashboard:showAsScreensaver(ss)
+    local ScreenSaverWidget = require("ui/widget/screensaverwidget")
+    local t0 = nowMs()
+    local timing = {}
+    Dashboard.diag.timing, Dashboard.diag.timing_ms = nil, nil
+    local function lap(name)
+        local t = nowMs()
+        table.insert(timing, { name, t - (timing.last or t0) })
+        timing.last = t
+    end
+    local unfinished = self:unfinishedStep()
+    if unfinished then
+        -- fica ligado até ser desligado no menu
+        self:setSetting("safe_screensaver", unfinished)
+        logger.warn("Repouso: a última suspensão parou em", unfinished, "- usando modo seguro")
+        Log.warn("a última suspensão parou em \"" .. tostring(unfinished) .. "\": modo seguro ligado")
+    end
+    unfinished = self:getSetting("safe_screensaver")
+    Dashboard.diag.safe_mode = unfinished or nil
+    local bg = self:isDarkRender() and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_WHITE
+    local function simpleView()
+        local ctx = self:buildContext("screensaver")
+        ctx.current_book, ctx.show_covers, ctx.show_icons = nil, false, false
+        return DashboardView.build(ctx)
+    end
+    -- último recurso antes da imagem do KOReader: data, hora do bloqueio e bateria
+    local function minimalPaint(err)
+        Dashboard.diag.last_error = tostring(err)
+        Dashboard.diag.minimal = true
+        Log.warn("bloqueio: versão simples também falhou, usando a de emergência: " .. tostring(err))
+        self:markStep("montando (emergência)")
+        local cap
+        pcall(function() local pd = Device:getPowerDevice(); cap = pd and pd:getCapacity() end)
+        bg = Blitbuffer.COLOR_WHITE
+        local v = DashboardView.buildMinimal(os.time(), cap)
+        lap("emergência")
+        return v, Dashboard.prepaint(v, bg)
+    end
+    local function simpleOrMinimal()
+        local ok, v, p = pcall(function()
+            local sv = simpleView()
+            return sv, Dashboard.prepaint(sv, bg)
+        end)
+        if ok then return v, p end
+        return minimalPaint(v)
+    end
+    Dashboard.diag.minimal = nil
+    self:markStep("montando")
+    local view, painted
+    if unfinished then
+        view, painted = simpleOrMinimal()
+        lap("montagem e desenho")
+    else
+        local ok, err = pcall(function()
+            local ctx = self:buildContext("screensaver")
+            lap("dados")
+            view = DashboardView.build(ctx)
+            lap("montagem")
+            painted = Dashboard.prepaint(view, bg)
+            lap("desenho")
+        end)
+        if not ok then
+            -- segunda tentativa, mínima: sem livro atual, capas e ícones
+            Dashboard.diag.last_error = tostring(err)
+            logger.warn("Repouso: erro ao montar a tela de descanso, tentando versão simples:", err)
+            Log.warn("bloqueio: erro ao montar, usando a versão simples: " .. tostring(err))
+            self:markStep("montando (simples)")
+            view, painted = simpleOrMinimal()
+            lap("versão simples")
+        end
+    end
+    Device.screen_saver_mode = true
+    self:markStep("exibindo")
+    ss.screensaver_widget = ScreenSaverWidget:new{
+        widget = painted,
+        background = bg,
+        covers_fullscreen = true,
+    }
+    ss.screensaver_widget.modal = true
+    ss.screensaver_widget.dithered = true
+    -- tocar num livro / na agenda / no clima ao desbloquear já abre o item
+    if self:getSetting("tap_actions") then
+        local widget, plugin = ss.screensaver_widget, self
+        local orig_tap = widget.onTap
+        widget.onTap = function(w, arg, ges)
+            -- descobrir a área tocada é protegido; desbloquear acontece sempre
+            local okh, action = pcall(Dashboard.hitAt, view.repouso_hits, ges and ges.pos)
+            if not okh then action = nil end
+            Dashboard.diag.last_tap = action and "tela de descanso: área tocada" or "tela de descanso: fora das áreas"
+            local r = orig_tap and orig_tap(w, arg, ges)
+            if action then
+                -- logo depois que a proteção fechar (sem espera fixa)
+                if action.open then Dashboard.markBusy(20) end
+                UIManager:nextTick(function() Safe.call("toque na tela de descanso", plugin.runAction, plugin, action) end)
+            end
+            return r ~= false
+        end
+    end
+    UIManager:show(ss.screensaver_widget, "full")
+    -- garante que a tela seja pintada antes de o aparelho dormir
+    pcall(UIManager.forceRePaint, UIManager)
+    lap("tela")
+    self:markStep("ok")
+    Dashboard.diag.timing_ms = nowMs() - t0
+    Dashboard.diag.timing_at = os.time()
+    Dashboard.diag.timing = Dashboard.timingText(timing, Dashboard.diag.timing_ms)
+end
+
+--- Monta a tela de descanso fora da tela e mede, sem bloquear o aparelho.
+function Dashboard:lockTest()
+    local t0 = nowMs()
+    local timing, last = {}, t0
+    local function lap(name) local t = nowMs(); timing[#timing + 1] = { name, t - last }; last = t end
+    local ctx = self:buildContext("screensaver")
+    lap("dados")
+    local view = DashboardView.build(ctx)
+    lap("montagem")
+    local painted = Dashboard.prepaint(view, self:isDarkRender() and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_WHITE)
+    lap("desenho")
+    pcall(painted.free, painted)
+    if view.free then pcall(view.free, view) end
+    return Dashboard.timingText(timing, nowMs() - t0)
+end
+
+function Dashboard:lockTestInteractive()
+    local ok, res = pcall(self.lockTest, self)
+    local text
+    if ok then
+        text = "Tela de descanso montada em " .. res
+            .. ".\n\nAo bloquear de verdade soma-se a atualização da tela (cerca de meio segundo no e-ink)."
+        Log.info("teste do bloqueio: " .. res)
+    else
+        text = "Erro ao montar a tela de descanso:\n" .. tostring(res)
+    end
+    UIManager:show(InfoMessage:new{ text = text })
+end
+
+--- Monta a tela de descanso `n` vezes com os dados reais: média, melhor e
+--- pior caso, e quanto de memória sobrou. Nada aparece na tela.
+function Dashboard:lockBenchmark(n)
+    n = n or 10
+    local times = {}
+    local before = Dashboard.memAvailableKB and Dashboard.memAvailableKB() or nil
+    for i = 1, n do
+        local t0 = nowMs()
+        local ctx = self:buildContext("screensaver")
+        local view = DashboardView.build(ctx)
+        local painted = Dashboard.prepaint(view, self:isDarkRender() and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_WHITE)
+        pcall(painted.free, painted)
+        if view.free then pcall(view.free, view) end
+        times[i] = nowMs() - t0
+    end
+    collectgarbage("collect")
+    local after = Dashboard.memAvailableKB and Dashboard.memAvailableKB() or nil
+    local sum, best, worst = 0, math.huge, 0
+    for _, t in ipairs(times) do
+        sum = sum + t
+        best = math.min(best, t)
+        worst = math.max(worst, t)
+    end
+    return { n = n, avg = sum / n, best = best, worst = worst, first = times[1],
+        mem_before = before, mem_after = after }
+end
+
+function Dashboard.benchmarkText(r)
+    local lines = {
+        string.format("%d montagens da tela de descanso:", r.n),
+        string.format("média %d ms · melhor %d ms · pior %d ms", math.floor(r.avg + 0.5), math.floor(r.best + 0.5), math.floor(r.worst + 0.5)),
+        string.format("primeira %d ms (as seguintes reaproveitam o que já foi calculado)", math.floor(r.first + 0.5)),
+    }
+    if r.mem_before and r.mem_after then
+        lines[#lines + 1] = string.format("memória livre: %d MB antes, %d MB depois", math.floor(r.mem_before / 1024), math.floor(r.mem_after / 1024))
+    end
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = r.worst > 2000 and "Lento: experimente desligar as capas ou os ícones do clima, ou o modelo Mínima."
+        or "Tudo certo: ao bloquear soma-se cerca de meio segundo da atualização do e-ink."
+    return table.concat(lines, "\n")
+end
+
+function Dashboard:lockBenchmarkInteractive()
+    UIManager:show(InfoMessage:new{ text = "Medindo a tela de descanso (10 vezes)…", timeout = 1 })
+    UIManager:scheduleIn(1.2, function()
+        local ok, r = pcall(self.lockBenchmark, self, 10)
+        local text = ok and Dashboard.benchmarkText(r) or ("Erro ao medir:\n" .. tostring(r))
+        if ok then Log.info(string.format("desempenho: média %d ms, pior %d ms", math.floor(r.avg + 0.5), math.floor(r.worst + 0.5))) end
+        UIManager:show(InfoMessage:new{ text = text })
+    end)
+end
+
+--- "bloqueio: 420 ms (dados 120 · montagem 90 · desenho 60 · tela 150)"
+function Dashboard.timingText(timing, total)
+    local parts = {}
+    for _, p in ipairs(timing) do
+        table.insert(parts, string.format("%s %d", p[1], math.floor(p[2] + 0.5)))
+    end
+    return string.format("%d ms (%s)", math.floor(total + 0.5), table.concat(parts, " · "))
+end
+
+-- Diagnóstico da última suspensão (exibido no menu)
+Dashboard.diag = { last_call = nil, last_result = nil, last_error = nil, where = nil }
+
+--[[--
+Envolve Screensaver.show e garante que o nosso invólucro seja o mais externo.
+Se outro plugin envolver depois de nós, envolvemos de novo por cima: o nosso
+trata a suspensão e só repassa para os demais quando estiver desligado.
+]]
+function Dashboard.patchScreensaver()
+    local ok, Screensaver = pcall(require, "ui/screensaver")
+    if not ok or type(Screensaver) ~= "table" or type(Screensaver.show) ~= "function" then return end
+    if Screensaver.show == Dashboard._wrapper then return end
+    local inner = Screensaver.show
+    local wrapper
+    wrapper = function(ss, ...)
+        -- um invólucro nosso mais externo já decidiu repassar: este só repassa
+        if ss._repouso_passthrough then
+            return inner(ss, ...)
+        end
+        local diag = Dashboard.diag
+        diag.last_call = os.time()
+        local plugin = Dashboard.findInstance()
+        diag.where = plugin and plugin.ui and plugin.ui.document and "livro aberto" or "biblioteca"
+        -- "desbloquear com gesto" depende do widget de bloqueio do KOReader:
+        -- nesse caso preservamos o comportamento original.
+        local delay = G_reader_settings and G_reader_settings:readSetting("screensaver_delay")
+        if not plugin then
+            diag.last_result = "plugin não encontrado: proteção padrão"
+        elseif not plugin:getSetting("screensaver_enabled") then
+            diag.last_result = "desligada no menu: proteção padrão"
+        elseif delay == "gesture" then
+            diag.last_result = "modo \"desbloquear com gesto\": proteção padrão"
+        else
+            local ok2, err = pcall(plugin.showAsScreensaver, plugin, ss)
+            if ok2 then
+                diag.last_result = diag.minimal and "tela de emergência exibida (a normal falhou)" or "tela de repouso exibida"
+                Log.info("bloqueio (" .. diag.where .. "): tela de repouso"
+                    .. (diag.safe_mode and " em modo seguro" or "")
+                    .. (diag.timing and (" em " .. diag.timing) or ""))
+                return
+            end
+            diag.last_error = tostring(err)
+            diag.last_result = "erro: proteção padrão"
+            Log.err("bloqueio: falhou, usando a proteção padrão: " .. tostring(err))
+            logger.warn("Repouso: falha na tela de descanso, usando a padrão:", err)
+            ss.screensaver_widget = nil
+        end
+        ss._repouso_passthrough = true
+        local ok3, r1, r2 = pcall(inner, ss, ...)
+        ss._repouso_passthrough = nil
+        if not ok3 then error(r1, 0) end
+        return r1, r2
+    end
+    Dashboard._wrapper = wrapper
+    Screensaver.show = wrapper
+end
+
+end

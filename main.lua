@@ -22,7 +22,6 @@ Compatibilidade com o SimpleUI:
   * API em PluginShare.repouso para outros plugins/patches
 ]]
 
-local Blitbuffer = require("ffi/blitbuffer")
 local DataStorage = require("datastorage")
 local Device = require("device")
 local Dispatcher = require("dispatcher")
@@ -41,6 +40,11 @@ local Extras = require("repouso_extras")
 local Updater = require("repouso_updater")
 local Mindwtr = require("repouso_mindwtr")
 local Log = require("repouso_log")
+local T
+do
+    local ok, I18n = pcall(require, "repouso_i18n")
+    T = ok and type(I18n) == "table" and I18n.T or function(x) return x end
+end
 
 local DEFAULTS = {
     screensaver_enabled = true,
@@ -135,69 +139,20 @@ local DEFAULTS = {
     show_tomorrow = true,       -- à noite, na tela de descanso: "Amanhã: 08:00 Reunião"
     show_battery_days = true,   -- "~12 dias" ao lado da bateria na tela de descanso
     battery_log = nil,          -- { {t, cap}, ... } amostras ao acordar (fora da tomada)
+    -- 4.0
+    lock_template = "full",     -- tela de descanso: "full" (completa) | "cover" (capa) | "minimal"
+    font_size = "medium",       -- "small" | "medium" | "large"
+    year_goal = 0,              -- livros por ano (0 = sem meta)
+    panel_pages = true,         -- painel com páginas: Hoje, Semana, Tarefas, Leitura
+    language = "auto",          -- "auto" (o do KOReader) | "pt" | "en" | "es"
+    mindwtr_write = false,      -- permite marcar tarefas como feitas (grava no Mindwtr)
 }
 
 local lfs = require("libs/libkoreader-lfs")
 
-local function copyFile(from, to)
-    local fi = io.open(from, "rb")
-    if not fi then return false end
-    local data = fi:read("*a")
-    fi:close()
-    local fo = io.open(to, "wb")
-    if not fo then return false end
-    fo:write(data)
-    fo:close()
-    return true
-end
-
---[[ Migração da versão que se chamava "dashboard.koplugin":
-     settings/dashboard.lua -> settings/repouso.lua
-     koreader/dashboard/ (calendarios.txt, *.ics, .cache) -> koreader/repouso/
-     Só migra se o arquivo antigo tiver chaves deste plugin (outro plugin
-     "dashboard" pode usar o mesmo nome de arquivo). ]]
-local OUR_KEYS = { "ics_urls", "next_source", "show_current", "book_count", "weather_lat", "keep_awake" }
-local function migrateFromDashboard()
-    local sdir = DataStorage:getSettingsDir()
-    local new_settings = sdir .. "/repouso.lua"
-    local old_settings = sdir .. "/dashboard.lua"
-    if lfs.attributes(new_settings, "mode") ~= "file" and lfs.attributes(old_settings, "mode") == "file" then
-        local ok, old = pcall(LuaSettings.open, LuaSettings, old_settings)
-        if ok and old and type(old.data) == "table" then
-            local ours = false
-            for _, k in ipairs(OUR_KEYS) do
-                if old.data[k] ~= nil then ours = true break end
-            end
-            if ours then
-                copyFile(old_settings, new_settings)
-                logger.info("Repouso: configurações migradas de dashboard.lua")
-            end
-        end
-    end
-    local ddir = DataStorage:getDataDir()
-    local old_dir, new_dir = ddir .. "/dashboard", ddir .. "/repouso"
-    if lfs.attributes(old_dir, "mode") == "directory" and lfs.attributes(new_dir, "mode") ~= "directory" then
-        lfs.mkdir(new_dir)
-        lfs.mkdir(new_dir .. "/.cache")
-        for _, sub in ipairs{ "", "/.cache" } do
-            local ok, iter, obj = pcall(lfs.dir, old_dir .. sub)
-            if ok then
-                for entry in iter, obj do
-                    local e = entry:lower()
-                    if e == "calendarios.txt" or e:match("%.ics$") or e == "weather.json" then
-                        copyFile(old_dir .. sub .. "/" .. entry, new_dir .. sub .. "/" .. entry)
-                    end
-                end
-            end
-        end
-        logger.info("Repouso: calendários migrados de koreader/dashboard/")
-    end
-end
-
 local settings -- LuaSettings compartilhado entre instâncias (FM e Leitor)
 local function loadSettings()
     if not settings then
-        pcall(migrateFromDashboard)
         settings = LuaSettings:open(DataStorage:getSettingsDir() .. "/repouso.lua")
     end
     return settings
@@ -314,10 +269,24 @@ function Dashboard.cleanRemovedSettings()
     return n
 end
 
+--- Idioma das telas. Quem já usava o plugin antes da 4.0 continua em
+--- português (mesmo com o KOReader em inglês); instalações novas seguem o KOReader.
+function Dashboard.applyLanguage()
+    local s = loadSettings()
+    if s:readSetting("language") == nil then
+        local had = false
+        for k in pairs(s.data or {}) do if k ~= "language" then had = true; break end end
+        if had then s:saveSetting("language", "pt"); pcall(s.flush, s) end
+    end
+    local ok, I18n = pcall(require, "repouso_i18n")
+    if ok and I18n then I18n.setLanguage(Dashboard.getSetting(Dashboard, "language")) end
+end
+
 function Dashboard:init()
     pcall(function() logger.info("Repouso: versão", Updater.installed() or "?") end)
     loadSettings()
     pcall(Dashboard.cleanRemovedSettings)
+    pcall(Dashboard.applyLanguage)
     pcall(CalendarStore.ensureDir, self:icsDir())
     if not Log.dir then
         Log.setDir(self:icsDir())
@@ -491,6 +460,7 @@ function Dashboard:warmCaches()
             end
         end
         self:suggestions(false)
+        pcall(self.yearGoal, self, os.time(), true)
         if self:getSetting("show_quote") then
             Extras.Highlight.today(BookAdvisor.history(30), BookAdvisor.getMeta, BookAdvisor.dailyPick)
         end
@@ -694,8 +664,10 @@ Dashboard.SECTIONS = {
     { key = "books", master = "show_books", text = "Livros (Lendo agora e próximas)" },
     { key = "stats", master = "show_stats", text = "Estatísticas de leitura" },
     { key = "week_goal", master = "show_week_goal", needs = { "show_stats" }, goal = true, text = "Meta da semana", panel_off = true },
+    { key = "year_goal", yearly = true, text = "Meta do ano (livros)" },
     { key = "quote", master = "show_quote", text = "Trecho grifado do dia" },
 }
+Dashboard.FONT_SCALES = { small = 0.9, medium = 1, large = 1.12 }
 local SECTION_BY_KEY = {}
 for _, s in ipairs(Dashboard.SECTIONS) do SECTION_BY_KEY[s.key] = s end
 -- à noite (opção "tela de descanso pela hora"): só o livro e a leitura
@@ -712,6 +684,7 @@ function Dashboard:sectionEnabled(key)
         if not self:getSetting(k) then return false end
     end
     if s.goal and (tonumber(self:getSetting("daily_goal_min")) or 0) <= 0 then return false end
+    if s.yearly and (tonumber(self:getSetting("year_goal")) or 0) <= 0 then return false end
     return true
 end
 
@@ -885,6 +858,8 @@ function Dashboard:buildContext(mode)
             local ok, t = pcall(self.countdownText, self, now); return ok and t or nil end)() or nil,
         week_goal = self:shows(mode, "week_goal", now) and (function()
             local ok, wg = pcall(self.weekGoal, self, now); return ok and wg or nil end)() or nil,
+        year_goal = self:shows(mode, "year_goal", now) and (function()
+            local ok, yg = pcall(self.yearGoal, self, now, mode ~= "screensaver"); return ok and yg or nil end)() or nil,
         calendar_symbols = self:getSetting("calendar_marker") == "symbol" and (function()
             local names = {}
             for n in pairs(self:getSetting("known_calendars") or {}) do names[n] = true end
@@ -946,6 +921,8 @@ function Dashboard:buildContext(mode)
         agenda_scale = agenda_scale,
         daily_goal_min = show_stats and self:getSetting("daily_goal_min") or 0,
         clock_size = self:getSetting("clock_size"),
+        font_scale = Dashboard.FONT_SCALES[self:getSetting("font_size")] or 1,
+        template = mode == "screensaver" and self:getSetting("lock_template") or nil,
         locked_clock = self:getSetting("locked_clock"),
         clock_bold = self:getSetting("clock_bold"),
     }
@@ -1054,9 +1031,75 @@ function Dashboard:lockText()
     return (slow and "bloqueio lento: " or "bloqueio ") .. secs .. " s", slow
 end
 
+--- Livros terminados no ano contra a meta (contados fora do bloqueio, 1×/hora).
+function Dashboard:yearGoal(now, compute)
+    local goal = tonumber(self:getSetting("year_goal")) or 0
+    if goal <= 0 then return nil end
+    local year = os.date("*t", now).year
+    local c = Dashboard._year_cache
+    local fresh = c and c.year == year and now >= c.at and now - c.at < 3600
+    if not fresh and compute then
+        local ok, n = pcall(BookAdvisor.finishedThisYear, now)
+        c = { at = now, year = year, done = ok and tonumber(n) or (c and c.year == year and c.done) or 0 }
+        Dashboard._year_cache = c
+    end
+    if not (c and c.year == year) then return nil end
+    return { year = year, done = c.done, goal = goal }
+end
+
+
+--- Dados só das páginas Semana, Tarefas e Leitura do painel.
+function Dashboard:pageData(ctx, page, now)
+    if page == "week" then
+        local events = {}
+        if self:sectionEnabled("agenda") then
+            local urls, labels = self:calendarUrls()
+            local ok, res = pcall(CalendarStore.upcoming, self:icsDir(), urls, 7, now, labels)
+            if ok then events = self:dropSyncedEvents(res) end
+            events = self:filterCalendars(events, now)
+            events = self:withHolidays(events, now, now + 7 * 86400)
+            events = self:withTaskEvents(events, now, now + 7 * 86400, now)
+        end
+        ctx.events = events
+    elseif page == "tasks" then
+        if self:mindwtrConfigured() then
+            local okt, tasks = pcall(Mindwtr.load, self:icsDir())
+            local sel = okt and tasks and Mindwtr.select(tasks, now) or { focus = {}, today = {}, next = {} }
+            for _, group in ipairs({ sel.focus, sel.today, sel.next }) do
+                for _, it in ipairs(group) do it.due_text = Mindwtr.dueLabel(it, now) end
+            end
+            ctx.task_list = sel
+        end
+    elseif page == "reading" then
+        local okw, wk = pcall(Extras.Stats.week, {})
+        ctx.reading_week = okw and wk or nil
+        if not ctx.week_goal then
+            local ok, wg = pcall(self.weekGoal, self, now); ctx.week_goal = ok and wg or nil
+        end
+        if not ctx.year_goal then ctx.year_goal = self:yearGoal(now, true) end
+        if not ctx.quote then
+            local okq, q = pcall(Extras.Highlight.today, BookAdvisor.history(30), BookAdvisor.getMeta, BookAdvisor.dailyPick)
+            if okq then ctx.quote = q end
+        end
+        if not ctx.current_book then
+            local okc, cur = pcall(self.currentAndExclude, self)
+            if okc then ctx.current_book = cur end
+        end
+    end
+end
+
 function Dashboard:buildView(mode, opts)
     local ctx = self:buildContext(mode)
     ctx.section_cache = opts and opts.section_cache or nil
+    if mode == "standby" and self:getSetting("panel_pages") ~= false then
+        ctx.pages = DashboardView.PAGES
+        local page = opts and opts.page or "today"
+        if page ~= "today" then
+            ctx.page = page
+            local ok, err = pcall(self.pageData, self, ctx, page, ctx.now)
+            if not ok then logger.warn("Repouso: página " .. tostring(page) .. ":", err) end
+        end
+    end
     return DashboardView.build(ctx)
 end
 
@@ -1273,9 +1316,10 @@ function Dashboard:tomorrowText(now)
             allday = allday or e
         end
     end
+    label = T(label)
     if timed then return string.format("%s: %s %s", label, os.date("%H:%M", timed.start), timed.summary or "") end
     if allday then return string.format("%s: %s", label, allday.summary or "") end
-    return label .. ": agenda livre"
+    return label .. T(": agenda livre")
 end
 
 --- Amostras de bateria ao acordar (fora da tomada). Recarregou: recomeça.
@@ -1343,11 +1387,11 @@ function Dashboard:freshText(now)
         consider(age == math.huge and 0 or (now - age))
     end
     if not oldest then return nil end
-    if oldest <= 0 then return "atualizar agora" end
+    if oldest <= 0 then return T("atualizar agora") end
     if os.date("%Y-%m-%d", oldest) == os.date("%Y-%m-%d", now) then
-        return "atualizado " .. os.date("%H:%M", oldest)
+        return T("atualizado ") .. os.date("%H:%M", oldest)
     end
-    return "atualizado " .. os.date("%d/%m", oldest)
+    return T("atualizado ") .. os.date("%d/%m", oldest)
 end
 
 function Dashboard:staleText(now)
@@ -2154,6 +2198,42 @@ function Dashboard:testSetupInteractive()
     if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap("teste", run)) else Safe.call("teste", run) end
 end
 
+--- Marca uma tarefa do Mindwtr como feita (pergunta antes; precisa de Wi-Fi).
+function Dashboard:completeTaskInteractive(item)
+    if not self:getSetting("mindwtr_write") then return end
+    local ConfirmBox = require("ui/widget/confirmbox")
+    UIManager:show(ConfirmBox:new{
+        text = "Marcar como feita no Mindwtr?\n\n" .. tostring(item and item.title or ""),
+        ok_text = "Marcar",
+        ok_callback = function()
+            local function run()
+                local url, user, pass = self:mindwtrSource()
+                if not url then
+                    UIManager:show(InfoMessage:new{ text = "Não foi possível: " .. tostring(user) })
+                    return
+                end
+                local ok, err = Mindwtr.completeTask(url, user, pass, item)
+                collectgarbage("collect")
+                if ok then
+                    Log.info("Mindwtr: tarefa marcada como feita")
+                    UIManager:show(InfoMessage:new{ text = "Feita. Atualizando as tarefas…", timeout = 2 })
+                    -- baixa de novo para a lista refletir a mudança
+                    pcall(Mindwtr.fetch, self:icsDir(), url, user, pass)
+                    if self.standby_screen and self.standby_screen.render then
+                        self.standby_screen:render()
+                        UIManager:setDirty(self.standby_screen, "ui")
+                    end
+                else
+                    Log.info("Mindwtr: não marcou: " .. tostring(err))
+                    UIManager:show(InfoMessage:new{ text = "Nada foi gravado: " .. tostring(err) })
+                end
+            end
+            local ok, NetworkMgr = pcall(require, "ui/network/manager")
+            if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap("tarefa feita", run)) else Safe.call("tarefa feita", run) end
+        end,
+    })
+end
+
 function Dashboard:downloadInteractive(do_cal, do_weather, done)
     local run = function() self:download(false, do_cal, do_weather, done) end
     local ok, NetworkMgr = pcall(require, "ui/network/manager")
@@ -2225,278 +2305,20 @@ end
 
 
 
----------------------------------------------------------------------------
--- Marcas da suspensão: cada etapa da tela de descanso grava onde está.
--- Se o aparelho reiniciar no meio, a próxima suspensão vê a etapa
--- incompleta e usa o modo seguro (sem ícones e sem capas).
----------------------------------------------------------------------------
-function Dashboard:stepFile()
-    return CalendarStore.cacheDir(self:icsDir()) .. "/suspensao.txt"
-end
-
-function Dashboard:markStep(step)
-    pcall(function()
-        -- as pastas só precisam ser criadas uma vez por sessão
-        if not Dashboard._step_dir_ok then
-            CalendarStore.ensureDir(self:icsDir())
-            lfs.mkdir(CalendarStore.cacheDir(self:icsDir()))
-            Dashboard._step_dir_ok = true
+-- tela de descanso: repouso_lock.lua. Se não carregar, o Kindle bloqueia com a
+-- imagem do KOReader e o resto do plugin continua funcionando.
+do
+    local ok, err = pcall(function() require("repouso_lock")(Dashboard) end)
+    if not ok then
+        logger.warn("Repouso: tela de descanso não carregou:", err)
+        Dashboard.diag = Dashboard.diag or {}
+        Dashboard.diag.last_error = "repouso_lock.lua: " .. tostring(err)
+        Dashboard.patchScreensaver = function() end
+        Dashboard.lockTestInteractive = function()
+            UIManager:show(InfoMessage:new{ text = "A tela de descanso não carregou: reinstale o plugin.\n\n" .. tostring(err) })
         end
-        local f = io.open(self:stepFile(), "w")
-        if f then f:write(step); f:close() end
-    end)
-end
-
---- Etapa em que a última suspensão parou, se não terminou ("ok").
-function Dashboard:unfinishedStep()
-    local f = io.open(self:stepFile(), "r")
-    if not f then return nil end
-    local step = f:read("*l")
-    f:close()
-    if step and step ~= "" and step ~= "ok" then return step end
-    return nil
-end
-
--- Relógio em milissegundos para medir o bloqueio (tempo real, não de CPU).
-local function nowMs()
-    local ok, socket = pcall(require, "socket")
-    if ok and type(socket) == "table" and socket.gettime then return socket.gettime() * 1000 end
-    return os.clock() * 1000
-end
-Dashboard.nowMs = nowMs
-
---[[--
-Pinta a tela uma única vez numa imagem fora da tela. Um erro aparece aqui,
-antes de mostrar qualquer coisa; e a imagem pronta é o que vai para a tela,
-em vez de pintar tudo de novo (antes a tela era desenhada duas vezes).
-]]
-function Dashboard.prepaint(view, bg)
-    local Screen = Device.screen
-    local w, h = Screen:getWidth(), Screen:getHeight()
-    local bb = Blitbuffer.new(w, h, Screen.bb and Screen.bb:getType() or nil)
-    local ok, err = pcall(function()
-        bb:fill(bg or Blitbuffer.COLOR_WHITE)
-        view:paintTo(bb, 0, 0)
-    end)
-    if not ok then bb:free(); error(err, 0) end
-    local Widget = require("ui/widget/widget")
-    local Geom = require("ui/geometry")
-    local pw = Widget:new{ dimen = Geom:new{ x = 0, y = 0, w = w, h = h }, bb = bb,
-        repouso_hits = view.repouso_hits }
-    function pw:getSize() return self.dimen end
-    function pw:paintTo(target, x, y)
-        if not self.bb then return end
-        self.dimen.x, self.dimen.y = x, y
-        target:blitFrom(self.bb, x, y, 0, 0, self.dimen.w, self.dimen.h)
+        Dashboard._lock_error = tostring(err)
     end
-    function pw:free()
-        if self.bb then self.bb:free(); self.bb = nil end
-    end
-    pw.onCloseWidget = pw.free
-    return pw
-end
-
-function Dashboard:showAsScreensaver(ss)
-    local ScreenSaverWidget = require("ui/widget/screensaverwidget")
-    local t0 = nowMs()
-    local timing = {}
-    Dashboard.diag.timing, Dashboard.diag.timing_ms = nil, nil
-    local function lap(name)
-        local t = nowMs()
-        table.insert(timing, { name, t - (timing.last or t0) })
-        timing.last = t
-    end
-    local unfinished = self:unfinishedStep()
-    if unfinished then
-        -- fica ligado até ser desligado no menu
-        self:setSetting("safe_screensaver", unfinished)
-        logger.warn("Repouso: a última suspensão parou em", unfinished, "- usando modo seguro")
-        Log.warn("a última suspensão parou em \"" .. tostring(unfinished) .. "\": modo seguro ligado")
-    end
-    unfinished = self:getSetting("safe_screensaver")
-    Dashboard.diag.safe_mode = unfinished or nil
-    local bg = self:isDarkRender() and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_WHITE
-    local function simpleView()
-        local ctx = self:buildContext("screensaver")
-        ctx.current_book, ctx.show_covers, ctx.show_icons = nil, false, false
-        return DashboardView.build(ctx)
-    end
-    -- último recurso antes da imagem do KOReader: data, hora do bloqueio e bateria
-    local function minimalPaint(err)
-        Dashboard.diag.last_error = tostring(err)
-        Dashboard.diag.minimal = true
-        Log.warn("bloqueio: versão simples também falhou, usando a de emergência: " .. tostring(err))
-        self:markStep("montando (emergência)")
-        local cap
-        pcall(function() local pd = Device:getPowerDevice(); cap = pd and pd:getCapacity() end)
-        bg = Blitbuffer.COLOR_WHITE
-        local v = DashboardView.buildMinimal(os.time(), cap)
-        lap("emergência")
-        return v, Dashboard.prepaint(v, bg)
-    end
-    local function simpleOrMinimal()
-        local ok, v, p = pcall(function()
-            local sv = simpleView()
-            return sv, Dashboard.prepaint(sv, bg)
-        end)
-        if ok then return v, p end
-        return minimalPaint(v)
-    end
-    Dashboard.diag.minimal = nil
-    self:markStep("montando")
-    local view, painted
-    if unfinished then
-        view, painted = simpleOrMinimal()
-        lap("montagem e desenho")
-    else
-        local ok, err = pcall(function()
-            local ctx = self:buildContext("screensaver")
-            lap("dados")
-            view = DashboardView.build(ctx)
-            lap("montagem")
-            painted = Dashboard.prepaint(view, bg)
-            lap("desenho")
-        end)
-        if not ok then
-            -- segunda tentativa, mínima: sem livro atual, capas e ícones
-            Dashboard.diag.last_error = tostring(err)
-            logger.warn("Repouso: erro ao montar a tela de descanso, tentando versão simples:", err)
-            Log.warn("bloqueio: erro ao montar, usando a versão simples: " .. tostring(err))
-            self:markStep("montando (simples)")
-            view, painted = simpleOrMinimal()
-            lap("versão simples")
-        end
-    end
-    Device.screen_saver_mode = true
-    self:markStep("exibindo")
-    ss.screensaver_widget = ScreenSaverWidget:new{
-        widget = painted,
-        background = bg,
-        covers_fullscreen = true,
-    }
-    ss.screensaver_widget.modal = true
-    ss.screensaver_widget.dithered = true
-    -- tocar num livro / na agenda / no clima ao desbloquear já abre o item
-    if self:getSetting("tap_actions") then
-        local widget, plugin = ss.screensaver_widget, self
-        local orig_tap = widget.onTap
-        widget.onTap = function(w, arg, ges)
-            -- descobrir a área tocada é protegido; desbloquear acontece sempre
-            local okh, action = pcall(Dashboard.hitAt, view.repouso_hits, ges and ges.pos)
-            if not okh then action = nil end
-            Dashboard.diag.last_tap = action and "tela de descanso: área tocada" or "tela de descanso: fora das áreas"
-            local r = orig_tap and orig_tap(w, arg, ges)
-            if action then
-                -- logo depois que a proteção fechar (sem espera fixa)
-                if action.open then Dashboard.markBusy(20) end
-                UIManager:nextTick(function() Safe.call("toque na tela de descanso", plugin.runAction, plugin, action) end)
-            end
-            return r ~= false
-        end
-    end
-    UIManager:show(ss.screensaver_widget, "full")
-    -- garante que a tela seja pintada antes de o aparelho dormir
-    pcall(UIManager.forceRePaint, UIManager)
-    lap("tela")
-    self:markStep("ok")
-    Dashboard.diag.timing_ms = nowMs() - t0
-    Dashboard.diag.timing_at = os.time()
-    Dashboard.diag.timing = Dashboard.timingText(timing, Dashboard.diag.timing_ms)
-end
-
---- Monta a tela de descanso fora da tela e mede, sem bloquear o aparelho.
-function Dashboard:lockTest()
-    local t0 = nowMs()
-    local timing, last = {}, t0
-    local function lap(name) local t = nowMs(); timing[#timing + 1] = { name, t - last }; last = t end
-    local ctx = self:buildContext("screensaver")
-    lap("dados")
-    local view = DashboardView.build(ctx)
-    lap("montagem")
-    local painted = Dashboard.prepaint(view, self:isDarkRender() and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_WHITE)
-    lap("desenho")
-    pcall(painted.free, painted)
-    if view.free then pcall(view.free, view) end
-    return Dashboard.timingText(timing, nowMs() - t0)
-end
-
-function Dashboard:lockTestInteractive()
-    local ok, res = pcall(self.lockTest, self)
-    local text
-    if ok then
-        text = "Tela de descanso montada em " .. res
-            .. ".\n\nAo bloquear de verdade soma-se a atualização da tela (cerca de meio segundo no e-ink)."
-        Log.info("teste do bloqueio: " .. res)
-    else
-        text = "Erro ao montar a tela de descanso:\n" .. tostring(res)
-    end
-    UIManager:show(InfoMessage:new{ text = text })
-end
-
---- "bloqueio: 420 ms (dados 120 · montagem 90 · desenho 60 · tela 150)"
-function Dashboard.timingText(timing, total)
-    local parts = {}
-    for _, p in ipairs(timing) do
-        table.insert(parts, string.format("%s %d", p[1], math.floor(p[2] + 0.5)))
-    end
-    return string.format("%d ms (%s)", math.floor(total + 0.5), table.concat(parts, " · "))
-end
-
--- Diagnóstico da última suspensão (exibido no menu)
-Dashboard.diag = { last_call = nil, last_result = nil, last_error = nil, where = nil }
-
---[[--
-Envolve Screensaver.show e garante que o nosso invólucro seja o mais externo.
-Se outro plugin envolver depois de nós, envolvemos de novo por cima: o nosso
-trata a suspensão e só repassa para os demais quando estiver desligado.
-]]
-function Dashboard.patchScreensaver()
-    local ok, Screensaver = pcall(require, "ui/screensaver")
-    if not ok or type(Screensaver) ~= "table" or type(Screensaver.show) ~= "function" then return end
-    if Screensaver.show == Dashboard._wrapper then return end
-    local inner = Screensaver.show
-    local wrapper
-    wrapper = function(ss, ...)
-        -- um invólucro nosso mais externo já decidiu repassar: este só repassa
-        if ss._repouso_passthrough then
-            return inner(ss, ...)
-        end
-        local diag = Dashboard.diag
-        diag.last_call = os.time()
-        local plugin = Dashboard.findInstance()
-        diag.where = plugin and plugin.ui and plugin.ui.document and "livro aberto" or "biblioteca"
-        -- "desbloquear com gesto" depende do widget de bloqueio do KOReader:
-        -- nesse caso preservamos o comportamento original.
-        local delay = G_reader_settings and G_reader_settings:readSetting("screensaver_delay")
-        if not plugin then
-            diag.last_result = "plugin não encontrado: proteção padrão"
-        elseif not plugin:getSetting("screensaver_enabled") then
-            diag.last_result = "desligada no menu: proteção padrão"
-        elseif delay == "gesture" then
-            diag.last_result = "modo \"desbloquear com gesto\": proteção padrão"
-        else
-            local ok2, err = pcall(plugin.showAsScreensaver, plugin, ss)
-            if ok2 then
-                diag.last_result = diag.minimal and "tela de emergência exibida (a normal falhou)" or "tela de repouso exibida"
-                Log.info("bloqueio (" .. diag.where .. "): tela de repouso"
-                    .. (diag.safe_mode and " em modo seguro" or "")
-                    .. (diag.timing and (" em " .. diag.timing) or ""))
-                return
-            end
-            diag.last_error = tostring(err)
-            diag.last_result = "erro: proteção padrão"
-            Log.err("bloqueio: falhou, usando a proteção padrão: " .. tostring(err))
-            logger.warn("Repouso: falha na tela de descanso, usando a padrão:", err)
-            ss.screensaver_widget = nil
-        end
-        ss._repouso_passthrough = true
-        local ok3, r1, r2 = pcall(inner, ss, ...)
-        ss._repouso_passthrough = nil
-        if not ok3 then error(r1, 0) end
-        return r1, r2
-    end
-    Dashboard._wrapper = wrapper
-    Screensaver.show = wrapper
 end
 
 --- Janela com as últimas linhas do registro do plugin.
@@ -2615,9 +2437,20 @@ end
 
 --- Pouca memória: solta as capas guardadas (o coletor de lixo libera as que
 --- nenhuma tela usa) e recolhe o lixo do Lua. true se precisou agir.
+--- Limite de "pouca memória": 3% da RAM (entre 12 e 40 MB; 25 MB sem saber).
+function Dashboard.memoryLimitMB(meminfo)
+    local total = meminfo and tonumber(meminfo:match("MemTotal:%s*(%d+)"))
+    if not total then return 25 end
+    return math.max(12, math.min(40, math.floor(total / 1024 * 0.03 + 0.5)))
+end
+
 function Dashboard.relieveMemory(meminfo, limit_mb, now)
+    if not meminfo then
+        local f = io.open("/proc/meminfo", "r")
+        if f then meminfo = f:read("*a"); f:close() end
+    end
     local avail = Dashboard.memAvailableKB(meminfo)
-    limit_mb = limit_mb or 25
+    limit_mb = limit_mb or Dashboard.memoryLimitMB(meminfo)
     now = now or os.time()
     if not avail then return false end
     if avail / 1024 >= limit_mb then
@@ -2679,6 +2512,7 @@ function Dashboard:diagnosticSummary()
     local d = Dashboard.diag
     local issues = {}
     local function add(t) issues[#issues + 1] = t end
+    if Dashboard._lock_error then add("a tela de descanso não carregou: reinstale o plugin") end
     if self:getSetting("screensaver_enabled") then
         if ok and Screensaver.show ~= Dashboard._wrapper then add("outro plugin está por cima da tela de descanso") end
         local delay = G_reader_settings and G_reader_settings:readSetting("screensaver_delay")
@@ -2739,6 +2573,10 @@ function Dashboard:diagnosticText()
     if okm and mem then table.insert(lines, "Memória: " .. mem) end
     local okz, bytes, files = pcall(CalendarStore.cacheSize, self:icsDir())
     if okz then
+        local un = CalendarStore.unsupported_count or 0
+        if un > 0 then
+            table.insert(lines, string.format("Calendários: %d evento(s) com repetição que o plugin não expande (aparecem só na primeira data)", un))
+        end
         table.insert(lines, string.format("Cache: %d arquivo(s), %s", files,
             bytes >= 1048576 and string.format("%.1f MB", bytes / 1048576) or string.format("%d KB", math.ceil(bytes / 1024))))
     end
@@ -2812,15 +2650,20 @@ function Dashboard:addUrlDialog(touchmenu)
         title = "URL do calendário (.ics)",
         input = "",
         input_hint = "https://calendar.google.com/…/basic.ics",
-        description = "Google Agenda: Configurações › Agenda › Endereço secreto no formato iCal.",
+        description = "Google Agenda: Configurações › Agenda › Endereço secreto no formato iCal.\nCalDAV (Nextcloud, Fastmail…): escreva \"caldav \" antes do endereço do calendário; usuário e senha vêm do servidor de mesmo endereço no Armazenamento em nuvem.",
         buttons = Safe.buttons({{
             { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
             { text = "Adicionar", is_enter_default = true, callback = function()
                 local url = (dialog:getInputText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
                 UIManager:close(dialog)
-                if not url:match("^https?://") and not url:match("^webcal://") then
-                    UIManager:show(InfoMessage:new{ text = "A URL deve começar com https://, http:// ou webcal://" })
+                local CalDav = require("repouso_caldav")
+                url = CalDav.normalize(url) or url
+                if not url:match("^https?://") and not url:match("^webcal://") and not CalDav.isCalDav(url) then
+                    UIManager:show(InfoMessage:new{ text = "A URL deve começar com https://, http://, webcal:// ou \"caldav https://\"" })
                     return
+                end
+                if CalDav.isCalDav(url) and not CalDav.findServer(url, Mindwtr.cloudServers()) then
+                    UIManager:show(InfoMessage:new{ text = "Adicionado. Falta cadastrar o servidor (endereço, usuário e senha) em Armazenamento em nuvem do KOReader, como WebDAV, com o mesmo endereço do calendário." })
                 end
                 local urls = self:getSetting("ics_urls")
                 table.insert(urls, url)
