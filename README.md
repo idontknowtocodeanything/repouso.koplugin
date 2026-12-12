@@ -5,7 +5,7 @@
 Plugin para KOReader, pensado para o **Kindle Basic 3** (8ª geração, 600×800, 167 ppi), com:
 
 - **Relógio 24h** grande, com a data por extenso em português
-- **Clima**: condição atual com ícone e previsão de até 7 dias numa janela própria (Open-Meteo, gratuito e sem chave de API)
+- **Clima**: condição atual com ícone e previsão de até 7 dias numa janela própria (Open-Meteo, gratuito e sem chave de API; ou Pirate Weather, com chave gratuita)
 - **Agenda**: próximos eventos de calendários `.ics` (arquivos locais e/ou URLs, como o endereço iCal secreto do Google Agenda)
 - **Lendo agora**: o livro atual, com capa e barra de progresso
 - **Próximas leituras**: sugestões com capa, baseadas no seu histórico
@@ -111,6 +111,8 @@ Com o clima ligado, o relógio vai para a esquerda e o clima para a direita, sep
 - o horário do nascer e do pôr do sol ("sol 06:12 às 18:40");
 - o botão **Atualizar** baixa a previsão de novo (com Wi-Fi). Com o clima desligado, o relógio fica centralizado. Dados de [Open-Meteo](https://open-meteo.com) (CC BY 4.0). Você pode desligar o clima em **Clima › Mostrar clima**.
 
+**Pirate Weather (opcional).** Em **Clima › Fonte** escolha entre **Automática** (padrão: Pirate Weather se houver chave, senão Open-Meteo), **Open-Meteo** ou **Pirate Weather**. A chave gratuita, criada em [pirateweather.net](https://pirateweather.net), é digitada em **Clima › Fonte › Chave do Pirate Weather…** (o campo esconde o texto e a chave salva nunca é mostrada) ou fica na primeira linha de `koreader/repouso/pirateweather.txt` (linhas com `#` são ignoradas). Se o Pirate Weather falhar (chave recusada, limite de consultas, servidor fora do ar), o plugin baixa do Open-Meteo na mesma hora e avisa. A chave não entra no registro, nos avisos nem no relatório. A janela do clima diz "Pirate Weather" quando os dados vieram dele.
+
 ## Lendo agora
 
 Fica à esquerda das sugestões, separado por um filete, e mostra capa, título, autor e a porcentagem lida com uma barra de progresso.
@@ -130,7 +132,7 @@ Tudo em **Repouso › Seções e widgets**.
 - **Estatísticas de leitura**: a barra superior mostra o tempo lido hoje e quantos dias seguidos você leu ("lido hoje 42 min · 6 dias seguidos"). Os dados vêm do banco do plugin Estatísticas do KOReader (`settings/statistics.sqlite3`). Sem o plugin, nada aparece.
 - **Meta diária de leitura** (desligada, 15, 30, 45 ou 60 min; padrão 30): troca o "lido hoje" por "18 de 30 min hoje" e, depois, "meta de 30 min cumprida".
 - **Previsão de término do livro**: junto do tempo restante, quantos dias faltam no seu ritmo das últimas 2 semanas ("~2 h 10 · 4 dias" ou "acaba hoje").
-- **Bateria fraca**: abaixo de 15% e fora da tomada, a barra superior pede " · carregue" em negrito.
+- **Bateria**: na tomada, a barra superior mostra "Carregando 19%" por extenso; se faltar espaço, a sequência de dias sai antes. **Bateria fraca**: abaixo de 15% e fora da tomada, ela pede " · carregue" em negrito.
 - **Trecho do dia**: um grifo seu, sorteado uma vez por dia entre os livros do histórico. Aparece no espaço que sobra. Nunca tira lugar da agenda: aparece quando a agenda está curta ou desligada.
 - **Seções**: a agenda e os livros podem ser desligados, e a ordem pode ser invertida (livros em cima).
 
@@ -198,7 +200,7 @@ O Repouso guarda só o nome e o endereço do servidor e a pasta. Usuário e senh
 
 Tarefas com data de início no futuro só aparecem quando a data chega, como no Mindwtr. Sob a data aparece a linha **"2 tarefas para hoje ›"**: tocar nela abre a janela de tarefas (o resumo dos eventos, logo acima, continua abrindo a agenda). Desligue em **Mostrar no resumo de hoje**.
 
-**Tarefas na agenda**: as tarefas com prazo hoje ou nos próximos dias também entram na agenda (na tela e na janela), com a etiqueta **Tarefa**: as sem hora como "Dia todo", as com hora no horário. As atrasadas ficam só na janela de tarefas, e as tarefas não contam no "3 eventos hoje". Se a mesma coisa já está na agenda como evento (mesmo dia e mesmo título), a tarefa não aparece de novo. Desligue em **Tarefas com prazo na agenda**. A contagem é refeita a cada vez que a tela é montada (a cada minuto na tela de descanso e ao acordar), sem rede.
+**Tarefas na agenda**: as tarefas com prazo hoje ou nos próximos dias também entram na agenda (na tela e na janela), com a etiqueta **Tarefa**: as sem hora como "Dia todo", as com hora no horário. As atrasadas ficam só na janela de tarefas, e as tarefas não contam no "3 eventos hoje". **A tarefa do Mindwtr tem prioridade**: quando o Mindwtr sincroniza as tarefas com o Google Agenda, a cópia que chega pelo calendário (mesmo dia e mesmo título, sem diferenciar maiúsculas, acentos e símbolos como ☐) sai da agenda e do "N eventos hoje", e fica só a tarefa. Com **Tarefas com prazo na agenda** desligado, o calendário fica como está. Desligue em **Tarefas com prazo na agenda**. A contagem é refeita a cada vez que a tela é montada (a cada minuto na tela de descanso e ao acordar), sem rede.
 
 - **Criptografia**: com a criptografia da sincronização ligada no Mindwtr, o arquivo vira `data.enc.json` e o Kindle não consegue ler. O plugin avisa; para usar, desligue a criptografia da sincronização.
 - O download reduz o arquivo a uma lista pequena (`.cache/mindwtr.txt`). A proteção de tela só lê essa lista, sem rede e sem processar JSON na hora de bloquear.
@@ -235,7 +237,7 @@ Se a tela de repouso não aparecer em alguma situação (por exemplo, com o livr
 
 **Bloqueio seguro.** Antes de mostrar a tela de repouso, o plugin a desenha fora da tela para pegar qualquer erro; se algo falhar, mostra uma versão simples ou, em último caso, a proteção padrão do KOReader. Cada etapa do bloqueio é anotada; se o aparelho reiniciar no meio, o próximo bloqueio liga sozinho o **Modo seguro da proteção de tela** (sem ícones e sem capas) e o diagnóstico mostra em que etapa parou. Desligue o modo seguro no menu quando quiser testar de novo. Os ícones do clima também podem ser desligados em **Clima › Ícones do clima**.
 
-**Proteção contra erros.** Os toques, os botões das janelas, as janelas de texto (cidade, coordenadas, URL), os itens do menu, as ações rápidas do SimpleUI, os gestos e o relógio da tela de descanso rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico. Ao abrir, o plugin anota a versão no `crash.log` ("Repouso: versão 2.9.1").
+**Proteção contra erros.** Os toques, os botões das janelas, as janelas de texto (cidade, coordenadas, URL), os itens do menu, as ações rápidas do SimpleUI, os gestos e o relógio da tela de descanso rodam protegidos: se algo der errado, aparece "Repouso: algo deu errado, mas nada foi perdido." em vez de o KOReader fechar, e o erro fica no diagnóstico. Ao abrir, o plugin anota a versão no `crash.log` ("Repouso: versão 2.10.0").
 
 **Estabilidade.** Downloads têm limite de 30 s no total (um servidor lento não prende a tela); os caches de calendário e clima são gravados por arquivo temporário (nunca ficam cortados se o aparelho dormir no meio); as capas nunca são liberadas enquanto podem estar na tela; tarefas em segundo plano e ações depois de desbloquear rodam protegidas; e as repetições dos calendários são calculadas depois de acordar, não na hora de bloquear.
 
@@ -307,7 +309,7 @@ PluginShare.repouso.getSuggestions()       -- lista de livros sugeridos
 | `repouso_calendarstore.lua` | Leitura da pasta `.ics`, de `calendarios.txt` e download das URLs |
 | `repouso_bookadvisor.lua` | Livro atual e motor de sugestões |
 | `repouso_tbr.lua` | Lista "Quero ler" (SimpleUI / coleções) |
-| `repouso_weather.lua` | Clima (Open-Meteo): previsão, cache e busca de cidade |
+| `repouso_weather.lua` | Clima (Open-Meteo ou Pirate Weather): previsão, cache e busca de cidade |
 | `repouso_http.lua` | Download HTTP/HTTPS e leitura de JSON |
 | `repouso_extras.lua` | Estatísticas de leitura, meta diária, resumo de hoje, lembretes e trecho do dia |
 | `repouso_popup.lua` | Janela no estilo do SimpleUI (título, páginas, botões) |

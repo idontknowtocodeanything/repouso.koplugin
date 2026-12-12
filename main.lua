@@ -7,7 +7,7 @@ outros "dashboard.koplugin" e receber atualizações de outro repositório.
 * Relógio 24h com data em português
 * Próximos eventos de calendários .ics (arquivos locais e/ou URLs)
 * Sugestões de próximas leituras (série, autor, coleções, novidades)
-* Clima atual e previsão (Open-Meteo, sem chave de API)
+* Clima atual e previsão (Open-Meteo, sem chave; ou Pirate Weather, com chave)
 
 Dois modos:
   1. Proteção de tela: substitui a imagem de suspensão do KOReader.
@@ -71,6 +71,8 @@ local DEFAULTS = {
     weather_lat = nil,
     weather_lon = nil,
     weather_refresh_hours = 2,
+    weather_provider = "auto",  -- "auto" (Pirate Weather se houver chave) | "openmeteo" | "pirate"
+    pirate_key = nil,           -- digitada no Kindle; ou em repouso/pirateweather.txt
     forecast_days = 3,          -- colunas de previsão (dias seguintes a hoje)
     -- seções
     show_agenda = true,
@@ -577,7 +579,7 @@ function Dashboard:buildContext(mode)
     local hint
     if self:getSetting("show_agenda") then
         local ok, res = pcall(CalendarStore.upcoming, dir, urls, days, now, labels)
-        if ok then events = res else logger.warn("Repouso: calendário:", res) end
+        if ok then events = self:dropSyncedEvents(res) else logger.warn("Repouso: calendário:", res) end
         if #events == 0 and not CalendarStore.hasSources(dir, urls) then
             hint = "Coloque arquivos .ics em " .. dir .. " ou adicione uma URL em Repouso › Calendário."
         end
@@ -741,6 +743,55 @@ local function isConnected()
     if not ok then return false end
     local ok2, connected = pcall(NetworkMgr.isConnected, NetworkMgr)
     return ok2 and connected
+end
+
+--- Chave do Pirate Weather a usar agora (menu ou arquivo), ou nil (Open-Meteo).
+function Dashboard:pirateKey()
+    if self:getSetting("weather_provider") == "openmeteo" then return nil end
+    local k = Weather.cleanKey(self:getSetting("pirate_key"))
+    if k then return k end
+    local ok, fk = pcall(Weather.keyFromFile, self:icsDir())
+    return ok and fk or nil
+end
+
+--- Diálogo da chave do Pirate Weather (nunca mostra a chave salva).
+function Dashboard:pirateKeyDialog(touchmenu)
+    local InputDialog = require("ui/widget/inputdialog")
+    local dialog
+    dialog = InputDialog:new{
+        title = "Chave do Pirate Weather",
+        input = "",
+        input_hint = self:getSetting("pirate_key") and "chave salva (digite para trocar)" or "chave gratuita de pirateweather.net",
+        text_type = "password",
+        buttons = Safe.buttons({{
+            { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
+            { text = "Apagar", callback = function()
+                UIManager:close(dialog)
+                self:setSetting("pirate_key", nil)
+                if touchmenu then touchmenu:updateItems() end
+            end },
+            { text = "Salvar", is_enter_default = true, callback = function()
+                local k = Weather.cleanKey(dialog:getInputText())
+                UIManager:close(dialog)
+                if not k then
+                    UIManager:show(InfoMessage:new{ text = "Chave inválida: use só letras, números, - e _." })
+                    return
+                end
+                self:setSetting("pirate_key", k)
+                Log.info("clima: chave do Pirate Weather salva")
+                if touchmenu then touchmenu:updateItems() end
+            end },
+        }}, "Janela chave do Pirate Weather"),
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard()
+end
+
+function Dashboard:weatherSourceText()
+    local p = self:getSetting("weather_provider")
+    if p == "openmeteo" then return "Open-Meteo" end
+    if self:pirateKey() then return "Pirate Weather" end
+    return p == "pirate" and "Pirate Weather (sem chave: Open-Meteo)" or "Open-Meteo"
 end
 
 function Dashboard:weatherConfigured()
@@ -939,9 +990,11 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb)
     end
     if do_weather and self:weatherConfigured() then
         CalendarStore.ensureDir(self:icsDir())
-        local ok, err = Weather.fetch(self:icsDir(), self:getSetting("weather_lat"), self:getSetting("weather_lon"))
+        local ok, err = Weather.fetch(self:icsDir(), self:getSetting("weather_lat"), self:getSetting("weather_lon"),
+            { key = self:pirateKey() })
         if ok then
-            table.insert(lines, "Clima atualizado.")
+            table.insert(lines, err and ("Clima atualizado (" .. tostring(err) .. ").") or "Clima atualizado.")
+            if err then has_error = true end
         else
             table.insert(lines, "Clima: " .. tostring(err))
             has_error = true
@@ -1028,7 +1081,24 @@ function Dashboard:eventsBetween(from, to)
         logger.warn("Repouso: agenda:", events)
         events = {}
     end
-    return self:withTaskEvents(events, from, to)
+    return self:withTaskEvents(self:dropSyncedEvents(events), from, to)
+end
+
+--- Tira os eventos do calendário que são tarefas do Mindwtr sincronizadas
+--- com o Google Agenda: a tarefa (do Mindwtr) é a que aparece.
+function Dashboard:dropSyncedEvents(events)
+    if not (events and #events > 0 and self:getSetting("mindwtr_in_agenda") and self:mindwtrConfigured()) then
+        return events
+    end
+    local ok, res = pcall(function()
+        local tasks = Mindwtr.load(self:icsDir())
+        return tasks and Mindwtr.dropSynced(events, tasks) or events
+    end)
+    if not ok then
+        logger.warn("Repouso: tarefas sincronizadas:", res)
+        return events
+    end
+    return res
 end
 
 --- Acrescenta as tarefas do Mindwtr com prazo no período (só lê o cache).
@@ -1037,8 +1107,7 @@ function Dashboard:withTaskEvents(events, from, to, now)
     local ok, merged = pcall(function()
         local tasks = Mindwtr.load(self:icsDir())
         if not tasks then return events end
-        local due = Mindwtr.withoutDuplicates(Mindwtr.dueEvents(tasks, from, to, now or os.time()), events)
-        return Mindwtr.mergeEvents(events, due)
+        return Mindwtr.mergeEvents(events, Mindwtr.dueEvents(tasks, from, to, now or os.time()))
     end)
     if not ok then
         logger.warn("Repouso: tarefas na agenda:", merged)
@@ -1261,7 +1330,7 @@ end
 local REPORT_KEYS = { "screensaver_enabled", "theme", "night_from", "night_to", "keep_awake",
     "full_refresh_every", "clock_size", "show_battery", "show_agenda", "days_ahead", "max_events",
     "auto_refresh_hours", "show_today_line", "reminder_min", "screensaver_today_only", "show_calendar_tags",
-    "show_weather", "weather_refresh_hours", "forecast_days", "show_icons", "show_books", "book_count",
+    "show_weather", "weather_provider", "weather_refresh_hours", "forecast_days", "show_icons", "show_books", "book_count",
     "show_covers", "show_current", "next_source", "max_scan", "section_order", "show_stats", "show_pace",
     "daily_goal_min", "show_quote", "tap_actions", "update_check", "mindwtr_today_line", "mindwtr_in_agenda" }
 
@@ -1290,6 +1359,7 @@ function Dashboard:reportText()
     for _, k in ipairs(REPORT_KEYS) do add(k .. " = " .. tostring(self:getSetting(k))) end
     add("calendários por URL = " .. #self:calendarUrls())
     add("clima configurado = " .. tostring(self:weatherConfigured()))
+    add("fonte do clima = " .. self:weatherSourceText())
     add("Mindwtr = " .. (self:mindwtrCloudRef() and "servidor do KOReader"
         or (self:mindwtrConfigured() and "configuração manual" or "desligado")))
     add("")
@@ -2054,6 +2124,25 @@ function Dashboard:addToMainMenu(menu_items)
                         text = "Coordenadas manuais…",
                         keep_menu_open = true,
                         callback = function(tm) self:coordsDialog(tm) end,
+                    },
+                    {
+                        text_func = function() return "Fonte: " .. self:weatherSourceText() end,
+                        sub_item_table = {
+                            self:radio("weather_provider", "auto", "Automática (Pirate Weather se houver chave)"),
+                            self:radio("weather_provider", "openmeteo", "Open-Meteo (sem chave)"),
+                            self:radio("weather_provider", "pirate", "Pirate Weather"),
+                            {
+                                text_func = function()
+                                    if self:getSetting("pirate_key") then return "Chave do Pirate Weather: salva" end
+                                    local ok, fk = pcall(Weather.keyFromFile, self:icsDir())
+                                    return (ok and fk) and "Chave do Pirate Weather: no arquivo" or "Chave do Pirate Weather…"
+                                end,
+                                help_text = "Chave gratuita em pirateweather.net. Também pode ficar na primeira linha de repouso/pirateweather.txt. Se o Pirate Weather falhar, o clima vem do Open-Meteo.",
+                                keep_menu_open = true,
+                                separator = true,
+                                callback = function(tm) self:pirateKeyDialog(tm) end,
+                            },
+                        },
                     },
                     {
                         text = "Atualizar agora",

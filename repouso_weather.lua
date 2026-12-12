@@ -1,5 +1,7 @@
 --[[--
 Clima via Open-Meteo (https://open-meteo.com): gratuito, sem chave de API.
+Opcional: Pirate Weather (https://pirateweather.net), com chave gratuita;
+se ele falhar, o plugin baixa do Open-Meteo.
 
 * a previsão é baixada só com Wi-Fi conectado e guardada em
   repouso/.cache/weather.json, então a proteção de tela mostra a última
@@ -18,6 +20,7 @@ local Weather = {
 
 local FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 local GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search"
+local PIRATE_URL = "https://api.pirateweather.net/forecast/"
 
 -- Códigos WMO usados pelo Open-Meteo
 local CODES = {
@@ -34,6 +37,8 @@ local CODES = {
     [80] = "Pancadas fracas", [81] = "Pancadas de chuva", [82] = "Pancadas fortes",
     [85] = "Pancadas de neve", [86] = "Pancadas de neve",
     [95] = "Trovoadas", [96] = "Trovoadas com granizo", [99] = "Trovoadas com granizo",
+    -- códigos próprios (não WMO), usados pelo Pirate Weather
+    [1000] = "Ventania", [1001] = "Tornado", [1002] = "Chuva e neve", [1003] = "Granizo",
 }
 
 -- Versões curtas para a previsão em colunas
@@ -45,6 +50,7 @@ local SHORT = {
     [71] = "Neve", [73] = "Neve", [75] = "Neve", [77] = "Neve",
     [80] = "Pancadas", [81] = "Pancadas", [82] = "Pancadas", [85] = "Neve", [86] = "Neve",
     [95] = "Trovoada", [96] = "Trovoada", [99] = "Trovoada",
+    [1000] = "Vento", [1001] = "Tornado", [1002] = "Chuva/neve", [1003] = "Granizo",
 }
 
 -- Ícone (arquivo em icons/) para cada código WMO
@@ -56,6 +62,7 @@ local ICONS = {
     [71] = "neve", [73] = "neve", [75] = "neve", [77] = "neve",
     [80] = "chuva", [81] = "chuva", [82] = "chuva", [85] = "neve", [86] = "neve",
     [95] = "trovoada", [96] = "trovoada", [99] = "trovoada",
+    [1000] = "nublado", [1001] = "trovoada", [1002] = "neve", [1003] = "chuva",
 }
 
 --- Nome do ícone (sem extensão) para um código WMO.
@@ -106,13 +113,92 @@ function Weather.sunTimes(data, now)
     return nil
 end
 
---- Converte a resposta do Open-Meteo numa tabela simples.
+--- Ícone do Pirate Weather (formato Dark Sky) → código usado pelo plugin.
+function Weather.pirateCode(icon, intensity)
+    icon = tostring(icon or "")
+    if icon == "clear-day" or icon == "clear-night" then return 0 end
+    if icon:find("^partly%-cloudy") then return 2 end
+    if icon == "cloudy" then return 3 end
+    if icon == "fog" or icon == "haze" or icon == "smoke" then return 45 end
+    if icon == "drizzle" then return 53 end
+    if icon == "rain" then
+        intensity = num(intensity) or 0
+        if intensity >= 7.6 then return 65 elseif intensity >= 2.5 then return 63 end
+        return 61
+    end
+    if icon == "snow" then return 73 end
+    if icon == "sleet" or icon == "mixed" then return 1002 end
+    if icon == "hail" then return 1003 end
+    if icon == "thunderstorm" then return 95 end
+    if icon == "wind" then return 1000 end
+    if icon == "tornado" then return 1001 end
+    return nil
+end
+
+local function pct(v)
+    v = num(v)
+    return v and math.floor(v * 100 + 0.5) or nil
+end
+
+local function list(t)
+    return type(t) == "table" and type(t.data) == "table" and t.data or {}
+end
+
+--- Resposta do Pirate Weather (units=ca: °C, km/h, mm/h; acumulado em cm).
+function Weather.parsePirate(raw, fetched_at)
+    local cur = type(raw.currently) == "table" and raw.currently or {}
+    local data = {
+        fetched_at = fetched_at,
+        source = "pirate",
+        current = {
+            temp = num(cur.temperature),
+            feels = num(cur.apparentTemperature),
+            humidity = pct(cur.humidity),
+            code = Weather.pirateCode(cur.icon, cur.precipIntensity),
+            wind = num(cur.windSpeed),
+        },
+        daily = {},
+        hourly = {},
+    }
+    for _, d in ipairs(list(raw.daily)) do
+        local t = type(d) == "table" and num(d.time)
+        if t then
+            local acc = num(d.precipAccumulation)
+            table.insert(data.daily, {
+                -- meia-noite local da cidade; meio-dia evita escorregar de dia
+                date = t + 12 * 3600,
+                code = Weather.pirateCode(d.icon, d.precipIntensityMax or d.precipIntensity),
+                tmax = num(d.temperatureMax) or num(d.temperatureHigh),
+                tmin = num(d.temperatureMin) or num(d.temperatureLow),
+                pop = pct(d.precipProbability),
+                rain_mm = acc and acc * 10 or nil,
+                sunrise = num(d.sunriseTime),
+                sunset = num(d.sunsetTime),
+            })
+        end
+    end
+    for i, h in ipairs(list(raw.hourly)) do
+        if i > 48 then break end
+        local t = type(h) == "table" and num(h.time)
+        if t then
+            table.insert(data.hourly, { time = t, pop = pct(h.precipProbability), mm = num(h.precipIntensity) })
+        end
+    end
+    if not data.current.temp and #data.daily == 0 then return nil end
+    return data
+end
+
+--- Converte a resposta do Open-Meteo (ou do Pirate Weather) numa tabela simples.
 function Weather.parse(text, fetched_at)
     local raw = HttpClient.decodeJSON(text)
     if type(raw) ~= "table" then return nil end
+    if type(raw.currently) == "table" or (type(raw.daily) == "table" and type(raw.daily.data) == "table") then
+        return Weather.parsePirate(raw, fetched_at)
+    end
     local cur = type(raw.current) == "table" and raw.current or {}
     local data = {
         fetched_at = fetched_at,
+        source = "openmeteo",
         current = {
             temp = num(cur.temperature_2m),
             feels = num(cur.apparent_temperature),
@@ -208,17 +294,80 @@ function Weather.age(dir)
     return m and (os.time() - m) or math.huge
 end
 
---- Baixa a previsão. Retorna true ou nil, erro.
-function Weather.fetch(dir, lat, lon)
-    if not lat or not lon then return nil, "cidade não definida" end
-    local text, err = HttpClient.get(Weather.forecastUrl(lat, lon), "application/json")
-    if not text then return nil, err end
-    if not Weather.parse(text, os.time()) then return nil, "resposta inválida" end
+function Weather.pirateUrl(key, lat, lon)
+    return string.format("%s%s/%.4f,%.4f?units=ca&exclude=minutely,alerts",
+        PIRATE_URL, HttpClient.urlEncode(key), lat, lon)
+end
+
+--- Chave limpa (uma linha, sem espaços) ou nil.
+function Weather.cleanKey(k)
+    if type(k) ~= "string" then return nil end
+    k = k:match("^%s*([%w%-_]+)%s*$")
+    if not k or #k < 8 or #k > 128 then return nil end
+    return k
+end
+
+--- Primeira linha útil de <dir>/pirateweather.txt (opcional), ou nil.
+function Weather.keyFromFile(dir)
+    local f = io.open(dir .. "/pirateweather.txt", "rb")
+    if not f then return nil end
+    local text = f:read(4096) or ""
+    f:close()
+    for line in text:gmatch("[^\r\n]+") do
+        if not line:match("^%s*#") then
+            local k = Weather.cleanKey(line)
+            if k then return k end
+        end
+    end
+    return nil
+end
+
+-- a chave nunca sai em mensagens nem no registro
+local function scrub(msg, key)
+    msg = tostring(msg or "")
+    if key and key ~= "" then
+        local esc = key:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
+        msg = msg:gsub(esc, "…")
+    end
+    return msg
+end
+
+local function save(dir, text)
     if not require("repouso_safe").writeFile(Weather.cachePath(dir), text) then
         return nil, "não foi possível gravar o cache"
     end
     Weather._sig = nil
     return true
+end
+
+--- Baixa a previsão. Retorna true (e um aviso, se precisou trocar de fonte)
+--- ou nil, erro. opts.key: chave do Pirate Weather (sem chave: Open-Meteo).
+function Weather.fetch(dir, lat, lon, opts, http)
+    http = http or HttpClient
+    if not lat or not lon then return nil, "cidade não definida" end
+    local key = Weather.cleanKey(opts and opts.key)
+    local note
+    if key then
+        local text, err, code = http.get(Weather.pirateUrl(key, lat, lon), "application/json")
+        if text and Weather.parse(text, os.time()) then
+            return save(dir, text)
+        end
+        if code == 401 or code == 403 then
+            note = "chave do Pirate Weather recusada"
+        elseif code == 429 then
+            note = "limite de consultas do Pirate Weather atingido"
+        else
+            note = "Pirate Weather: " .. (text and "resposta inválida" or scrub(err, key))
+        end
+        note = note .. "; usado o Open-Meteo"
+        logger.warn("Repouso:", note)
+    end
+    local text, err = http.get(Weather.forecastUrl(lat, lon), "application/json")
+    if not text then return nil, (note and (note .. "; ") or "") .. tostring(err) end
+    if not Weather.parse(text, os.time()) then return nil, "resposta inválida" end
+    local ok, werr = save(dir, text)
+    if not ok then return nil, werr end
+    return true, note
 end
 
 --- Busca cidades pelo nome. Retorna lista de { name, label, lat, lon }.

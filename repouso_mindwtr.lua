@@ -355,21 +355,53 @@ function Mindwtr.dueEvents(tasks, from, to, now)
     return out
 end
 
-local function normTitle(t)
-    return (tostring(t or ""):lower():gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
+-- letras acentuadas (UTF-8) → sem acento, para comparar títulos
+local FOLD = {
+    ["á"] = "a", ["à"] = "a", ["â"] = "a", ["ã"] = "a", ["ä"] = "a",
+    ["Á"] = "a", ["À"] = "a", ["Â"] = "a", ["Ã"] = "a", ["Ä"] = "a",
+    ["é"] = "e", ["è"] = "e", ["ê"] = "e", ["ë"] = "e", ["É"] = "e", ["È"] = "e", ["Ê"] = "e", ["Ë"] = "e",
+    ["í"] = "i", ["ì"] = "i", ["î"] = "i", ["ï"] = "i", ["Í"] = "i", ["Ì"] = "i", ["Î"] = "i", ["Ï"] = "i",
+    ["ó"] = "o", ["ò"] = "o", ["ô"] = "o", ["õ"] = "o", ["ö"] = "o",
+    ["Ó"] = "o", ["Ò"] = "o", ["Ô"] = "o", ["Õ"] = "o", ["Ö"] = "o",
+    ["ú"] = "u", ["ù"] = "u", ["û"] = "u", ["ü"] = "u", ["Ú"] = "u", ["Ù"] = "u", ["Û"] = "u", ["Ü"] = "u",
+    ["ç"] = "c", ["Ç"] = "c", ["ñ"] = "n", ["Ñ"] = "n",
+}
+
+--- Título comparável: minúsculo, sem acento, sem símbolos nas pontas
+--- (☐, ✓, -, [ ]...) e com espaços simples.
+function Mindwtr.normTitle(t)
+    t = tostring(t or ""):gsub("[\xC3][\x80-\xBF]", FOLD):lower()
+    t = t:gsub("%s+", " ")
+    t = t:gsub("^[^%w]+", ""):gsub("[^%w]+$", "")
+    return t
 end
 
---- Tira as tarefas que já estão no calendário (mesmo título no mesmo dia):
---- acontece quando o calendário assina a agenda exportada pelo Mindwtr.
-function Mindwtr.withoutDuplicates(task_events, events)
-    if not task_events or #task_events == 0 or not events or #events == 0 then return task_events end
-    local seen = {}
-    for _, e in ipairs(events) do
-        if e.start then seen[os.date("%Y%m%d", e.start) .. "|" .. normTitle(e.summary)] = true end
+--- Chaves "dia|título" das tarefas com prazo (qualquer data).
+function Mindwtr.dueKeys(tasks)
+    local keys, n = {}, 0
+    for _, t in ipairs(tasks or {}) do
+        local due = Mindwtr.parseDate(t.due)
+        local title = due and Mindwtr.normTitle(t.title)
+        if title and title ~= "" then
+            keys[os.date("%Y%m%d", due) .. "|" .. title] = true
+            n = n + 1
+        end
     end
+    return keys, n
+end
+
+--- Tira do calendário os eventos que são tarefas do Mindwtr (mesmo título no
+--- mesmo dia): o Mindwtr sincroniza as tarefas com o Google Agenda, e a
+--- versão que vale é a do Mindwtr (com prazo, projeto e detalhes).
+function Mindwtr.dropSynced(events, tasks)
+    if not events or #events == 0 then return events end
+    local keys, n = Mindwtr.dueKeys(tasks)
+    if n == 0 then return events end
     local out = {}
-    for _, t in ipairs(task_events) do
-        if not seen[os.date("%Y%m%d", t.start) .. "|" .. normTitle(t.summary)] then out[#out + 1] = t end
+    for _, e in ipairs(events) do
+        local synced = not e.is_task and e.start
+            and keys[os.date("%Y%m%d", e.start) .. "|" .. Mindwtr.normTitle(e.summary)]
+        if not synced then out[#out + 1] = e end
     end
     return out
 end

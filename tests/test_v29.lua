@@ -136,16 +136,6 @@ Mindwtr.invalidate()
 T.ok(plug:buildContext("standby").tasks_line:find("2 tarefas", 1, true), "recontagem na montagem seguinte")
 plug:setSetting("mindwtr_url", nil)
 
-T.suite("tarefa que já está no calendário não aparece duas vezes")
-local evd = { { summary = "Orientação: revisão do artigo", start = loc(2026, 12, 16), finish = loc(2026, 12, 17), all_day = true } }
-local td = Mindwtr.dueEvents({ { title = "Orientação:  Revisão do artigo ", status = "next", due = "2026-12-16", start = "" },
-    { title = "Outra coisa", status = "next", due = "2026-12-16", start = "" },
-    { title = "Orientação: revisão do artigo", status = "next", due = "2026-12-17", start = "" } }, now, now + 7 * 86400, now)
-local kept = Mindwtr.withoutDuplicates(td, evd)
-T.eq(#kept, 2, "mesmo título no mesmo dia sai; outro dia fica")
-T.eq(kept[1].summary, "Outra coisa", "tarefa diferente fica")
-T.eq(#Mindwtr.withoutDuplicates(td, {}), 3, "sem eventos: todas ficam")
-
 T.suite("margens e respiro dos livros")
 local Vb = require("repouso_view")
 local view = Vb.build({ mode = "screensaver", now = now, events = {}, show_covers = true,

@@ -236,40 +236,51 @@ local function buildTopBar(ctx, width)
         }
         return hitbox(bar, { week = true })
     end
-    local left_text = ""
-    local battery_low = false
+    local battery_text, battery_low = nil, false
     if ctx.show_battery then
         local ok, powerd = pcall(function() return Device:getPowerDevice() end)
         if ok and powerd then
             local ok2, cap = pcall(powerd.getCapacity, powerd)
             local ok3, charging = pcall(powerd.isCharging, powerd)
             if ok2 and cap then
-                left_text = string.format("Bateria %d%%", cap)
                 if ok3 and charging then
-                    left_text = left_text .. " · carregando"
+                    battery_text = string.format("Carregando %d%%", cap)
                 elseif cap < 15 then
                     -- bateria baixa: aviso em destaque, para carregar antes de dormir
-                    left_text = left_text .. " · carregue"
+                    battery_text = string.format("Bateria %d%% · carregue", cap)
                     battery_low = true
+                else
+                    battery_text = string.format("Bateria %d%%", cap)
                 end
             end
         end
     end
     -- estatísticas de leitura (plugin Estatísticas do KOReader)
+    local stat_parts = {}
     local st = ctx.stats
     if st and ((st.today_secs or 0) > 0 or (st.streak or 0) >= 2 or (ctx.daily_goal_min or 0) > 0) then
         local Stats = require("repouso_extras").Stats
-        local parts = {}
         local goal = Stats.goalText(st.today_secs, ctx.daily_goal_min)
         if goal then
-            table.insert(parts, goal)
+            table.insert(stat_parts, goal)
         elseif (st.today_secs or 0) > 0 then
-            table.insert(parts, "lido hoje " .. Stats.formatDuration(st.today_secs))
+            table.insert(stat_parts, "lido hoje " .. Stats.formatDuration(st.today_secs))
         end
-        if (st.streak or 0) >= 2 then table.insert(parts, string.format("%d dias seguidos", st.streak)) end
-        local stxt = table.concat(parts, " · ")
-        left_text = left_text:gsub(" · carregando", " +", 1) -- economiza espaço
-        left_text = left_text ~= "" and (left_text .. " · " .. stxt) or stxt
+        if (st.streak or 0) >= 2 then table.insert(stat_parts, string.format("%d dias seguidos", st.streak)) end
+    end
+    -- o texto inteiro, sem abreviar; se não couber, sai primeiro a sequência
+    local left_max = math.floor(width * 0.74)
+    local left_text = ""
+    local min_keep = battery_text and 0 or math.min(1, #stat_parts)
+    for keep = #stat_parts, min_keep, -1 do
+        local parts = { battery_text }
+        for i = 1, keep do parts[#parts + 1] = stat_parts[i] end
+        left_text = table.concat(parts, " · ")
+        if keep == min_keep then break end
+        local probe = TextWidget:new{ text = left_text, face = small, bold = battery_low }
+        local fits = probe:getSize().w <= left_max
+        probe:free()
+        if fits then break end
     end
     -- dados velhos (sem Wi-Fi há horas) aparecem no lugar do texto padrão
     local right_text = ctx.stale_text or (ctx.mode == "screensaver" and "Em repouso" or "Toque para sair")
@@ -279,7 +290,7 @@ local function buildTopBar(ctx, width)
         LeftContainer:new{
             dimen = Geom:new{ w = width, h = h },
             TextWidget:new{ text = left_text, face = small, fgcolor = battery_low and COLOR_TEXT or COLOR_SUBTLE,
-                            bold = battery_low, max_width = math.floor(width * 0.74) },
+                            bold = battery_low, max_width = left_max },
         },
         RightContainer:new{
             dimen = Geom:new{ w = width, h = h },
