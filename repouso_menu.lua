@@ -31,7 +31,7 @@ function Dashboard:addToMainMenu(menu_items)
             },
             {
                 text = "Ver agora",
-                help_text = "Agenda, tarefas, previsão do tempo, leitura da semana e nota do livro, cada uma na sua janela.",
+                help_text = "Agenda, tarefas, previsão do tempo, notícias, leitura da semana e nota do livro, cada uma na sua janela.",
                 sub_item_table = {
                     {
                         text = "Ver agenda (14 dias)",
@@ -53,6 +53,14 @@ function Dashboard:addToMainMenu(menu_items)
                         callback = function(tm)
                             if tm then tm:closeMenu() end
                             self:showWeatherPopup()
+                        end,
+                    },
+                    {
+                        text = "Notícias",
+                        help_text = "Manchetes dos grupos de feeds escolhidos (botão Grupos na janela). A lista de feeds vem do plugin RSS Reader (os feeds locais dele) ou de repouso/feeds.txt. Baixa com o Wi-Fi já ligado, no máximo a cada 3 horas, e funciona sem internet com o que já foi baixado. Com o RSS Reader instalado, \"Ler artigo\" abre a notícia inteira no KOReader.",
+                        callback = function(tm)
+                            if tm then tm:closeMenu() end
+                            require("repouso_panels").showNews(self)
                         end,
                     },
                     {

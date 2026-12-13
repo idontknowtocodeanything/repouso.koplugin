@@ -17,8 +17,9 @@ local plugin = {
     showAgendaPopup = function() calls[#calls + 1] = "agenda" end,
     showWeatherPopup = function() calls[#calls + 1] = "weather" end,
 }
-T.eq(SUI.register(function() return plugin end), 4, "quatro ações")
-T.ok(reg.repouso_standby and reg.repouso_agenda and reg.repouso_weather and reg.repouso_tasks, "ids estáveis")
+T.eq(SUI.register(function() return plugin end), 5, "cinco ações")
+T.ok(reg.repouso_standby and reg.repouso_agenda and reg.repouso_weather and reg.repouso_tasks and reg.repouso_news, "ids estáveis")
+local fn = io.open(reg.repouso_news.icon, "r"); T.ok(fn ~= nil, "ícone das notícias existe"); if fn then fn:close() end
 T.eq(reg.repouso_standby.label, "Repouso", "rótulo")
 T.eq(reg.repouso_standby.kind, "dialog", "abre por cima")
 T.ok(reg.repouso_standby.icon:match("/icons/repouso%.svg$"), "ícone do plugin")

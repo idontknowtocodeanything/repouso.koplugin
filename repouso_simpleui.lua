@@ -23,6 +23,8 @@ SimpleUI.ACTIONS = {
       run = function(p) p:showAgendaPopup() end },
     { id = "repouso_weather", label = "Clima", icon = "qa_clima",
       run = function(p) p:showWeatherPopup() end },
+    { id = "repouso_news", label = "Notícias", icon = "qa_noticias",
+      run = function(p) require("repouso_panels").showNews(p) end },
     { id = "repouso_tasks", label = "Tarefas", icon = "qa_tarefas",
       run = function(p) require("repouso_panels").showTasks(p) end },
 }

@@ -1,0 +1,13 @@
+# Feeds de notícias do Repouso (reserva): copie para koreader/repouso/feeds.txt
+# Só é usado se o plugin RSS Reader não estiver instalado: com ele, o Repouso
+# usa a lista dele (os feeds locais, em rssreader_local_defaults.lua).
+#
+# "# Nome" abre um grupo. Cada linha: "Título | URL" ou só a URL.
+# Depois escolha os grupos em Repouso › Ver agora › Notícias › Grupos.
+
+# Ciência
+Agência FAPESP | https://agencia.fapesp.br/rss/
+Nature | https://www.nature.com/nature.rss
+
+# Tecnologia
+Ars Technica | https://arstechnica.com/rss

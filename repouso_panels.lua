@@ -1387,4 +1387,204 @@ function Panels.showBookNote(plugin, file)
     return popup
 end
 
+---------------------------------------------------------------------------
+-- Notícias (RSS): manchetes guardadas, detalhe e escolha dos grupos
+---------------------------------------------------------------------------
+--- Itens da lista de notícias. hint: texto quando não há o que mostrar.
+function Panels.newsItems(w, c, data, now, hint, on_tap)
+    local RSS = require("repouso_rss")
+    local items = {}
+    local tf, mf = regular(0.026), regular(0.022)
+    local list = data and data.items or {}
+    if #list == 0 then
+        table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, text = hint or T("Ainda sem notícias. Conecte o Wi-Fi e toque em Atualizar."),
+            face = regular(0.026), width = w, fgcolor = c.muted })
+        return items
+    end
+    local last_day
+    for _, it in ipairs(list) do
+        local day = it.time and os.date("%Y-%m-%d", it.time) or "?"
+        if day ~= last_day then
+            last_day = day
+            local label
+            if not it.time then label = T("SEM DATA")
+            elseif day == os.date("%Y-%m-%d", now) then label = T("HOJE")
+            elseif day == os.date("%Y-%m-%d", now - 86400) then label = T("ONTEM")
+            else label = os.date("%d-%m-%Y", it.time) end
+            if #items > 0 then table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large }) end
+            table.insert(items, { widget = sectionLabel(label, w, c), keep_with_next = true })
+        end
+        local g = VerticalGroup:new{ align = "left", cappedBox(it.title, tf, w, c.text, c.bg, 3) }
+        local meta = { it.feed }
+        local ago = it.time and (it.time > now - 86400 and RSS.ago(it.time, now) or os.date("%H:%M", it.time))
+        if ago then table.insert(meta, ago) end
+        table.insert(g, text(table.concat(meta, " · "), mf, c.muted, w))
+        table.insert(g, VerticalSpan:new{ width = Size.span.vertical_default * 2 })
+        local box = FrameContainer:new{ bordersize = 0, margin = 0, padding = 0, background = c.bg, g }
+        if on_tap then box.tap_callback = function() on_tap(it) end end
+        table.insert(items, box)
+    end
+    return items
+end
+
+function Panels.showNews(plugin)
+    local RSS = require("repouso_rss")
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local now = os.time()
+    local data = RSS.load(plugin:icsDir())
+    local groups, source = RSS.groups(plugin:icsDir())
+    local chosen = plugin:getSetting("news_groups")
+    -- só as manchetes dos grupos escolhidos agora
+    local want = {}
+    for _, t in ipairs(type(chosen) == "table" and chosen or {}) do want[t] = true end
+    local shown = data and { fetched_at = data.fetched_at, items = {} } or nil
+    for _, it in ipairs(data and data.items or {}) do
+        if want[it.group] then table.insert(shown.items, it) end
+    end
+    local hint
+    if #groups == 0 then
+        hint = T("Nenhum feed encontrado. As notícias usam a lista do plugin RSS Reader (os feeds locais dele) ou o arquivo repouso/feeds.txt, com uma URL por linha.")
+    elseif not plugin:newsConfigured() then
+        hint = T("Escolha em Grupos quais grupos de feeds aparecem aqui.")
+    elseif plugin.diag and plugin.diag.news_error and not (shown and #shown.items > 0) then
+        hint = T("Erro na última atualização: ") .. plugin.diag.news_error
+    end
+    local sub = source == "rssreader" and "RSS Reader" or "RSS"
+    if shown and shown.fetched_at and shown.fetched_at > 0 then
+        sub = sub .. " · " .. T("atualizado") .. " " .. os.date("%d-%m %H:%M", shown.fetched_at)
+    end
+    local popup
+    popup = Popup:new{
+        title = T("Notícias"),
+        subtitle = sub,
+        colors = c,
+        fixed = true,
+        pages = Popup.paginate(Panels.newsItems(w, c, shown, now, hint, function(it)
+            UIManager:close(popup)
+            Panels.showNewsItem(plugin, it)
+        end), Popup.fixedBodyHeight(), w, true),
+        buttons = {
+            { text = T("Grupos"), close = true, enabled = #groups > 0, callback = function() Panels.showNewsGroups(plugin) end },
+            { text = T("Atualizar"), close = true, enabled = plugin:newsConfigured(), callback = function()
+                plugin:refreshNewsInteractive(function() Panels.showNews(plugin) end)
+            end },
+            { text = T("Fechar"), close = true, callback = function() end },
+        },
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+--- Itens do detalhe de uma notícia.
+function Panels.newsItemContent(w, c, it, now)
+    local RSS = require("repouso_rss")
+    local items = {}
+    table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, text = it.title or "", face = bold(0.030), width = w, fgcolor = c.text })
+    local meta = { it.feed }
+    if it.time then table.insert(meta, os.date("%d-%m-%Y %H:%M", it.time) .. " (" .. RSS.ago(it.time, now) .. ")") end
+    table.insert(items, text(table.concat(meta, " · "), regular(0.022), c.muted, w))
+    table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
+    if it.summary then
+        for para in (it.summary .. "\n"):gmatch("([^\n]*)\n") do
+            if para:match("%S") then
+                table.insert(items, cappedBox(para, regular(0.026), w, c.text, c.bg, 14))
+                table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default })
+            end
+        end
+    else
+        table.insert(items, text(T("O feed não traz resumo desta notícia."), regular(0.024), c.muted, w))
+    end
+    return items
+end
+
+function Panels.showNewsItem(plugin, it)
+    local RSS = require("repouso_rss")
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local buttons = { { text = T("‹ Notícias"), close = true, callback = function() Panels.showNews(plugin) end } }
+    local api = it.link and RSS.readerApi()
+    if api then
+        table.insert(buttons, { text = T("Ler artigo"), close = true, callback = function()
+            -- o RSS Reader baixa, limpa e abre o artigo no KOReader (liga o Wi-Fi se preciso)
+            local ok, err = pcall(api.openSanitized, it.link, it.title)
+            if not ok then
+                UIManager:show(require("ui/widget/infomessage"):new{ text = T("Não foi possível abrir o artigo: ") .. tostring(err) })
+            end
+        end })
+    end
+    table.insert(buttons, { text = T("Fechar"), close = true, callback = function() end })
+    local popup = Popup:new{
+        title = T("Notícia"),
+        subtitle = it.group,
+        colors = c,
+        fixed = true,
+        pages = Popup.paginate(Panels.newsItemContent(w, c, it, os.time()), Popup.fixedBodyHeight(), w, true),
+        buttons = buttons,
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+--- Escolha dos grupos: toque para ligar/desligar (✓).
+function Panels.newsGroupItems(w, c, groups, chosen, on_toggle)
+    local items = {}
+    local on = {}
+    for _, t in ipairs(type(chosen) == "table" and chosen or {}) do on[t] = true end
+    local tf, mf = regular(0.027), regular(0.022)
+    table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = mf, width = w, fgcolor = c.muted,
+        text = T("Só os grupos marcados são baixados (com o Wi-Fi ligado, no máximo a cada 3 horas) e aparecem nas notícias.") })
+    table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
+    for _, g in ipairs(groups) do
+        local mark = on[g.title] and "✓" or "○"
+        local names = {}
+        for i, fd in ipairs(g.feeds) do if i <= 4 then table.insert(names, fd.title) end end
+        if #g.feeds > 4 then table.insert(names, string.format("+%d", #g.feeds - 4)) end
+        local vg = VerticalGroup:new{ align = "left",
+            text(mark .. "  " .. g.title, on[g.title] and bold(0.027) or tf, c.text, w),
+            cappedBox(table.concat(names, ", "), mf, w, c.muted, c.bg, 2),
+            VerticalSpan:new{ width = Size.span.vertical_default * 2 },
+        }
+        local box = FrameContainer:new{ bordersize = 0, margin = 0, padding = 0, background = c.bg, vg }
+        box.tap_callback = function() on_toggle(g.title) end
+        table.insert(items, box)
+    end
+    return items
+end
+
+function Panels.showNewsGroups(plugin, page)
+    local RSS = require("repouso_rss")
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local groups, source = RSS.groups(plugin:icsDir())
+    local popup
+    local function toggle(title)
+        local cur = plugin:getSetting("news_groups")
+        local list, found = {}, false
+        for _, t in ipairs(type(cur) == "table" and cur or {}) do
+            if t == title then found = true else table.insert(list, t) end
+        end
+        if not found then table.insert(list, title) end
+        plugin:setSetting("news_groups", #list > 0 and list or nil)
+        local p = popup and popup.page
+        UIManager:close(popup)
+        Panels.showNewsGroups(plugin, p)
+    end
+    local pages = Popup.paginate(Panels.newsGroupItems(w, c, groups, plugin:getSetting("news_groups"), toggle),
+        Popup.fixedBodyHeight(), w, true)
+    popup = Popup:new{
+        title = T("Grupos de notícias"),
+        subtitle = source == "rssreader" and "RSS Reader" or "feeds.txt",
+        colors = c,
+        fixed = true,
+        page = (page and page >= 1 and page <= #pages) and page or 1,
+        pages = pages,
+        buttons = {
+            { text = T("‹ Notícias"), close = true, callback = function() Panels.showNews(plugin) end },
+        },
+    }
+    UIManager:show(popup)
+    return popup
+end
+
 return Panels

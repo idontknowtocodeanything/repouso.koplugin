@@ -227,5 +227,22 @@ add({
 { "A nota ainda não tem grifos.", "The note has no highlights yet.", "La nota aún no tiene subrayados." },
 { "Ainda não há nota do Tomedown para este livro. Exporte os grifos no Tomedown e tente de novo.", "There is no Tomedown note for this book yet. Export the highlights in Tomedown and try again.", "Todavía no hay nota de Tomedown para este libro. Exporta los subrayados en Tomedown y vuelve a intentarlo." },
 { "Pasta do Tomedown não encontrada. Instale o plugin Tomedown e exporte os grifos de um livro.", "Tomedown folder not found. Install the Tomedown plugin and export a book's highlights.", "No se encontró la carpeta de Tomedown. Instala el plugin Tomedown y exporta los subrayados de un libro." },
+-- notícias (RSS)
+{ "Notícias", "News", "Noticias" },
+{ "Notícia", "News item", "Noticia" },
+{ "‹ Notícias", "‹ News", "‹ Noticias" },
+{ "Grupos", "Groups", "Grupos" },
+{ "Grupos de notícias", "News groups", "Grupos de noticias" },
+{ "Ler artigo", "Read article", "Leer artículo" },
+{ "atualizado", "updated", "actualizado" },
+{ "ONTEM", "YESTERDAY", "AYER" },
+{ "SEM DATA", "NO DATE", "SIN FECHA" },
+{ "Ainda sem notícias. Conecte o Wi-Fi e toque em Atualizar.", "No news yet. Connect to Wi-Fi and tap Refresh.", "Aún no hay noticias. Conecta el Wi-Fi y toca Actualizar." },
+{ "Nenhum feed encontrado. As notícias usam a lista do plugin RSS Reader (os feeds locais dele) ou o arquivo repouso/feeds.txt, com uma URL por linha.", "No feeds found. News uses the RSS Reader plugin's list (its local feeds) or the file repouso/feeds.txt, one URL per line.", "No se encontraron feeds. Las noticias usan la lista del plugin RSS Reader (sus feeds locales) o el archivo repouso/feeds.txt, una URL por línea." },
+{ "Escolha em Grupos quais grupos de feeds aparecem aqui.", "Choose in Groups which feed groups appear here.", "Elige en Grupos qué grupos de feeds aparecen aquí." },
+{ "Erro na última atualização: ", "Error in the last update: ", "Error en la última actualización: " },
+{ "O feed não traz resumo desta notícia.", "The feed has no summary for this item.", "El feed no trae resumen de esta noticia." },
+{ "Não foi possível abrir o artigo: ", "Could not open the article: ", "No se pudo abrir el artículo: " },
+{ "Só os grupos marcados são baixados (com o Wi-Fi ligado, no máximo a cada 3 horas) e aparecem nas notícias.", "Only the checked groups are downloaded (with Wi-Fi on, at most every 3 hours) and shown in the news.", "Solo los grupos marcados se descargan (con el Wi-Fi encendido, como mucho cada 3 horas) y aparecen en las noticias." },
 })
 end

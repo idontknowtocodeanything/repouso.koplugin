@@ -21,6 +21,7 @@ T.eq(#files, 0, "sem lista")
 S.collections["Quero ler"] = { [B .. "sub/Bruno - Outro.pdf"] = { order = 2 }, [B .. "Carla - Novo.epub"] = { order = 1 } }
 files, label = Tbr.get(nil)
 T.eq(#files, 2, "coleção detectada pelo nome")
+T.eq(label, "Coleção: Quero ler", "nome da coleção")
 T.eq(files[1] and files[1]:match("[^/]+$"), "Carla - Novo.epub", "respeita a ordem da coleção")
 for _, n in ipairs{ "To Be Read", "TBR", "Quero Ler", "para ler" } do
     T.ok(Tbr._isCollectionName(n), "nome reconhecido: " .. n)

@@ -24,7 +24,9 @@ function HttpClient.request(url, opts, redirects)
         requester = require("socket.http")
     end
     if ok_su then
-        socketutil:set_timeout(socketutil.LARGE_BLOCK_TIMEOUT, socketutil.LARGE_TOTAL_TIMEOUT)
+        -- opts.timeout = { entre blocos, total } (ex.: feeds, mais curtos)
+        local to = type(opts.timeout) == "table" and opts.timeout or nil
+        socketutil:set_timeout(to and to[1] or socketutil.LARGE_BLOCK_TIMEOUT, to and to[2] or socketutil.LARGE_TOTAL_TIMEOUT)
     end
     local sink = {}
     -- o sink do socketutil faz valer o tempo TOTAL (30 s); com ltn12.sink.table
@@ -62,9 +64,9 @@ function HttpClient.request(url, opts, redirects)
     return table.concat(sink), nil, code, headers
 end
 
---- GET (atalho de request).
-function HttpClient.get(url, accept, redirects, extra_headers)
-    return HttpClient.request(url, { accept = accept, headers = extra_headers }, redirects)
+--- GET (atalho de request). timeout: { entre blocos, total } opcional.
+function HttpClient.get(url, accept, redirects, extra_headers, timeout)
+    return HttpClient.request(url, { accept = accept, headers = extra_headers, timeout = timeout }, redirects)
 end
 
 --- Base64 (para a autenticação básica do WebDAV), sem dependências.

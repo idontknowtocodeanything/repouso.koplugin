@@ -1,5 +1,11 @@
 # Novidades do Repouso
 
+## 4.6.0
+- **Notícias (RSS)**: em **Ver agora › Notícias**, as manchetes dos grupos de feeds que você escolher (botão **Grupos**), separadas por dia, com o feed e a hora; toque numa para ler o resumo. A lista de feeds é a do plugin **RSS Reader**, com os mesmos grupos (sem ele, `repouso/feeds.txt`). Com o RSS Reader, **Ler artigo** abre a notícia inteira no KOReader.
+- As notícias baixam no **Atualizar** da janela e, sozinhas, só com o Wi-Fi já ligado, no máximo a cada 3 horas e um feed por vez (a tela não trava). O que já foi baixado fica para ler sem internet. Também nas Ações rápidas do SimpleUI e nos gestos.
+- O ensaio do primeiro bloqueio (4.5.0) não se repete mais a cada download: só quando muda uma configuração ou o dia.
+- Saiu o arquivo de exemplo da contagem regressiva (a função saiu na 4.0.2).
+
 ## 4.5.1
 - Correção: na janela da nota do livro, cada grifo reservava espaço para nove linhas, mesmo curto, e a nota se espalhava por muitas páginas. Agora cada grifo ocupa só as linhas do texto. O último grifo nos detalhes do livro também deixou de reservar seis linhas vazias.
 

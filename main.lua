@@ -40,6 +40,7 @@ local Extras = require("repouso_extras")
 local Updater = require("repouso_updater")
 local Mindwtr = require("repouso_mindwtr")
 local Log = require("repouso_log")
+local RSS = require("repouso_rss")
 local T
 do
     local ok, I18n = pcall(require, "repouso_i18n")
@@ -181,7 +182,11 @@ function Dashboard:getSetting(key)
 end
 
 function Dashboard:setSetting(key, value)
-    Dashboard._settings_gen = (Dashboard._settings_gen or 0) + 1
+    -- carimbos de tempo (downloads, bateria) não mudam a tela: não pedem novo ensaio
+    if not (key:match("_last$") or key:match("^last_") or key:match("_at$") or key:match("battery")
+            or key:match("^update_") or key:match("_day$") or key == "holiday_state" or key == "safe_screensaver") then
+        Dashboard._settings_gen = (Dashboard._settings_gen or 0) + 1
+    end
     if value == nil then
         loadSettings():delSetting(key)
     else
@@ -378,6 +383,9 @@ function Dashboard:onDispatcherRegisterActions()
     Dispatcher:registerAction("repouso_weather", {
         category = "none", event = "ShowRepousoWeather", title = "Repouso: previsão do tempo", general = true,
     })
+    Dispatcher:registerAction("repouso_news", {
+        category = "none", event = "ShowRepousoNews", title = "Repouso: notícias (RSS)", general = true,
+    })
     Dispatcher:registerAction("repouso_tasks", {
         category = "none", event = "ShowRepousoTasks", title = "Repouso: tarefas do Mindwtr", general = true,
     })
@@ -396,6 +404,7 @@ end
 
 function Dashboard:onShowRepousoAgenda() self:showAgendaPopup(); return true end
 function Dashboard:onShowRepousoWeather() self:showWeatherPopup(); return true end
+function Dashboard:onShowRepousoNews() require("repouso_panels").showNews(self); return true end
 function Dashboard:onShowRepousoTasks() require("repouso_panels").showTasks(self); return true end
 
 function Dashboard:onRefreshRepouso()
@@ -1284,6 +1293,64 @@ function Dashboard:weatherConfigured()
     return self:getSetting("show_weather") and self:getSetting("weather_lat") ~= nil
 end
 
+--- Notícias: feeds dos grupos escolhidos (lista vazia = desligado).
+function Dashboard:newsFeeds()
+    local ok, groups = pcall(RSS.groups, self:icsDir())
+    if not ok then return {} end
+    return RSS.selectedFeeds(groups, self:getSetting("news_groups"))
+end
+function Dashboard:newsConfigured()
+    local g = self:getSetting("news_groups")
+    return type(g) == "table" and #g > 0
+end
+function Dashboard:newsStale(now)
+    return os.difftime(now or os.time(), tonumber(self:getSetting("news_last")) or 0) >= RSS.STALE_SECS
+end
+
+function Dashboard:newsSummary(n, errors, total)
+    local line = string.format("Notícias: %d de %d feed(s).", n, total)
+    if #errors > 0 then
+        Dashboard.diag.news_error = Dashboard.explainError(errors[1], "news")
+        line = line .. " " .. Dashboard.diag.news_error .. (#errors > 1 and string.format(" (+%d)", #errors - 1) or "")
+    else
+        Dashboard.diag.news_error = nil
+    end
+    return line, #errors > 0 and n == 0
+end
+
+--- Baixa as notícias agora (o usuário pediu). Devolve a linha do resumo e se houve erro.
+function Dashboard:fetchNews()
+    local feeds = self:newsFeeds()
+    if #feeds == 0 then return nil end
+    CalendarStore.ensureDir(self:icsDir())
+    local okf, n, errors = pcall(RSS.fetch, self:icsDir(), feeds)
+    if not okf then return "Notícias: " .. tostring(n), true end
+    self:setSetting("news_last", os.time())
+    return self:newsSummary(n, errors, #feeds)
+end
+
+--- Atualização automática: um feed por vez, com pausa entre eles e esperando
+--- o usuário parar de mexer (Dashboard.whenIdle), para a tela não travar.
+function Dashboard:fetchNewsInBackground()
+    if Dashboard._news_running then return end
+    local feeds = self:newsFeeds()
+    if #feeds == 0 then return end
+    CalendarStore.ensureDir(self:icsDir())
+    Dashboard._news_running = true
+    self:setSetting("news_last", os.time()) -- não começa de novo enquanto baixa
+    local ok, err = pcall(RSS.fetch, self:icsDir(), feeds, nil, nil, function(fn)
+        UIManager:scheduleIn(0.5, function() Dashboard.whenIdle(fn) end)
+    end, function(n, errors)
+        Dashboard._news_running = nil
+        local line, failed = self:newsSummary(n, errors, #feeds)
+        Log.add(failed and "aviso" or "info", "atualização automática: " .. line)
+    end)
+    if not ok then
+        Dashboard._news_running = nil
+        Log.add("aviso", "notícias: " .. tostring(err))
+    end
+end
+
 -- O que está desatualizado? (calendários, clima)
 --- "atualizado há 7 h" quando o dado mais velho (calendários por URL, clima,
 --- tarefas) passou do limite: o dobro do intervalo automático, no mínimo 6 h.
@@ -1645,8 +1712,9 @@ function Dashboard:autoRefresh(done_cb)
     end
     UIManager:scheduleIn(5, function() Safe.background("verificar atualização", self.maybeCheckUpdate, self) end)
     local cal, wea = self:staleParts()
-    if (cal or wea) and isConnected() then
-        self:download(true, cal, wea, done_cb)
+    local news = self:newsConfigured() and self:newsStale()
+    if (cal or wea or news) and isConnected() then
+        self:download(true, cal, wea, done_cb, news)
     elseif done_cb then
         done_cb()
     end
@@ -1705,7 +1773,7 @@ function Dashboard:trimCacheDaily(urls, now)
     end
 end
 
-function Dashboard:download(silent, do_cal, do_weather, done_cb)
+function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
     local urls = self:calendarUrls()
     local msg
     if not silent then
@@ -1757,6 +1825,17 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb)
             has_error = true
         end
     end
+    -- notícias: no "atualizar" do usuário sempre (agora); no automático, a
+    -- cada 3 h e aos poucos, em segundo plano
+    if (do_news or (do_cal and (not silent or self:newsStale()))) and self:newsConfigured() then
+        if silent then
+            self:fetchNewsInBackground()
+        else
+            local line, err = self:fetchNews()
+            if line then table.insert(lines, line) end
+            if err then has_error = true end
+        end
+    end
     if msg then UIManager:close(msg) end
     if #lines > 0 then
         Log.add(has_error and "aviso" or "info", (silent and "atualização automática: " or "atualização: ") .. table.concat(lines, " "))
@@ -1780,7 +1859,8 @@ function Dashboard:refreshAll(silent, done_cb)
     Extras.Highlight.invalidate()
     self:scheduleWarm(1)
     Mindwtr.invalidate()
-    local need_net = #self:calendarUrls() > 0 or self:weatherConfigured() or self:mindwtrConfigured()
+    RSS.invalidate()
+    local need_net = #self:calendarUrls() > 0 or self:weatherConfigured() or self:mindwtrConfigured() or self:newsConfigured()
     if not need_net or (silent and not isConnected()) then
         if done_cb then done_cb() end
         return
@@ -2205,6 +2285,22 @@ function Dashboard:testSetupInteractive()
     if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap("teste", run)) else Safe.call("teste", run) end
 end
 
+--- "Atualizar" das notícias: liga o Wi-Fi se preciso e baixa só as notícias.
+function Dashboard:refreshNewsInteractive(done)
+    local run = function()
+        local msg = InfoMessage:new{ text = "Baixando notícias…" }
+        UIManager:show(msg)
+        UIManager:forceRePaint()
+        local line, err = self:fetchNews()
+        UIManager:close(msg)
+        if line then Log.add(err and "aviso" or "info", "atualização: " .. line) end
+        if err and line then UIManager:show(InfoMessage:new{ text = line }) end
+        if done then done() end
+    end
+    local ok, NetworkMgr = pcall(require, "ui/network/manager")
+    if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap("notícias", run)) else Safe.call("notícias", run) end
+end
+
 function Dashboard:downloadInteractive(do_cal, do_weather, done)
     local run = function() self:download(false, do_cal, do_weather, done) end
     local ok, NetworkMgr = pcall(require, "ui/network/manager")
@@ -2537,6 +2633,11 @@ function Dashboard:diagnosticText()
     if self:mindwtrConfigured() then
         local last = self:getSetting("mindwtr_last") or 0
         table.insert(lines, "Tarefas do Mindwtr: " .. (d.mindwtr_error and ("erro: " .. d.mindwtr_error)
+            or (last > 0 and ("atualizadas " .. os.date("%d-%m-%Y %H:%M", last)) or "ainda não baixadas")))
+    end
+    if self:newsConfigured() then
+        local last = tonumber(self:getSetting("news_last")) or 0
+        table.insert(lines, "Notícias: " .. (d.news_error and ("erro: " .. d.news_error)
             or (last > 0 and ("atualizadas " .. os.date("%d-%m-%Y %H:%M", last)) or "ainda não baixadas")))
     end
     local okv, kover = pcall(function() return require("version"):getCurrentRevision() end)
@@ -3196,7 +3297,7 @@ for _, name in ipairs({ "onReaderReady", "onFlushSettings", "onSuspend", "onClos
         Dashboard[name] = function(...) return Safe.quiet("evento " .. name, fn, ...) end
     end
 end
-for _, name in ipairs({ "onShowRepouso", "onShowRepousoAgenda", "onShowRepousoWeather", "onShowRepousoTasks", "onRefreshRepouso" }) do
+for _, name in ipairs({ "onShowRepouso", "onShowRepousoAgenda", "onShowRepousoWeather", "onShowRepousoTasks", "onShowRepousoNews", "onRefreshRepouso" }) do
     Dashboard[name] = Safe.wrap("ação " .. name, Dashboard[name])
 end
 

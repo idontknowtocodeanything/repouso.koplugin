@@ -31,7 +31,7 @@ O que ele mostra:
 - **Janelas de toque** no estilo do SimpleUI: toque no clima, na agenda ou num livro (também na tela de descanso)
 - **Projetos e lista do foco** (Mindwtr), **leitura da semana**, **feriados nacionais**, **modo foco de leitura** e **guarda-chuva no lembrete** (novidades da 3.0, veja [Novidades](../NOVIDADES.md))
 
-**Primeiro uso:** **Repouso › Configuração guiada…** leva por cidade, calendários, tarefas do Mindwtr e fonte do clima, um passo de cada vez. O menu é organizado em grupos: **Agenda e tarefas**, **Clima**, **Livros e leitura**, **Tela e aparência** e **Atualização e ajuda**; no topo ficam os atalhos (painel, agenda, tarefas, previsão, leitura da semana, nota do livro).
+**Primeiro uso:** **Repouso › Configuração guiada…** leva por cidade, calendários, tarefas do Mindwtr e fonte do clima, um passo de cada vez. O menu é organizado em grupos: **Agenda e tarefas**, **Clima**, **Livros e leitura**, **Tela e aparência** e **Atualização e ajuda**; no topo ficam os atalhos (painel, agenda, tarefas, previsão, notícias, leitura da semana, nota do livro).
 
 ![Prévia no Kindle Basic 3, tema claro](preview-kindle.png) ![Prévia no Kindle Basic 3, tema escuro](preview-kindle-escuro.png)
 
@@ -257,6 +257,17 @@ Tarefas com data de início no futuro só aparecem quando a data chega, como no 
 - **Criptografia**: com a criptografia da sincronização ligada no Mindwtr, o arquivo vira `data.enc.json` e o Kindle não consegue ler. O plugin avisa; para usar, desligue a criptografia da sincronização.
 - O download reduz o arquivo a uma lista pequena (`.cache/mindwtr.txt`). A tela de descanso só lê essa lista, sem rede e sem processar JSON na hora de bloquear.
 
+## Notícias (RSS)
+
+**Ver agora › Notícias** (4.6.0) mostra as manchetes dos grupos de feeds que você escolher, das mais novas para as mais antigas, separadas por dia ("HOJE", "ONTEM"), com o nome do feed e a hora. Tocar numa manchete abre o resumo que o feed traz.
+
+- **De onde vêm os feeds**: da lista do plugin **RSS Reader** (os feeds locais dele, em `rssreader_local_defaults.lua`), com os mesmos grupos. Assim não há duas listas para manter. Sem o RSS Reader, de `koreader/repouso/feeds.txt` (modelo em `exemplo/feeds.txt`: `# Grupo` e, em cada linha, `Título | URL` ou só a URL).
+- **Grupos**: o botão **Grupos** na janela liga e desliga cada grupo (✓). Só os grupos marcados são baixados e aparecem; sem nenhum marcado, nada é baixado.
+- **Quando baixa**: no **Atualizar** da janela (liga o Wi-Fi se preciso) e no toque longo do painel; sozinho, só com o Wi-Fi já ligado e no máximo a cada 3 horas, um feed por vez e esperando você parar de mexer, para a tela não travar. O modo viagem desliga o automático. Cada feed tem até 20 segundos; um feed fora do ar mantém as manchetes da vez anterior.
+- **Sem internet**: guarda até 6 manchetes por feed (150 no total) em `repouso/.cache/news.txt`, e a janela mostra o que já foi baixado.
+- **Ler artigo**: com o RSS Reader instalado, o botão abre a notícia inteira no KOReader pelo próprio RSS Reader (que baixa a página, limpa e abre; precisa de Wi-Fi).
+- Também abre pelas **Ações rápidas do SimpleUI** (Notícias) e pelo gesto **Repouso: notícias (RSS)**.
+
 ## Leitura da semana e modo foco
 
 **Leitura da semana**: toque nas estatísticas no alto da tela ("faltam 12 min para a meta · 6 dias seguidos") ou use **Repouso › Ver agora › Leitura da semana**. A janela mostra os minutos lidos em cada um dos últimos 7 dias, com barras (um risco vertical marca a meta do dia), o total, a média por dia, em quantos dias a meta foi cumprida e os **livros terminados no mês** (os marcados como terminados no KOReader). Usa o banco do plugin Estatísticas do KOReader.
@@ -431,6 +442,7 @@ PluginShare.repouso.getSuggestions()       -- lista de livros sugeridos
 | `repouso_safe.lua` | Proteção contra erros nos toques, botões e relógio; gravação atômica |
 | `repouso_mindwtr.lua` | Tarefas do Mindwtr pelo WebDAV (só leitura) |
 | `repouso_notes.lua` | Nota do livro: lê a nota em Markdown do Tomedown (só leitura) |
+| `repouso_rss.lua` | Notícias: lista de feeds do RSS Reader (ou feeds.txt), leitura de RSS/Atom e cache |
 | `repouso_holidays.lua` | Feriados do Brasil (nacionais calculados com a Páscoa, estaduais e `feriados.txt`) |
 | `repouso_log.lua` | Registro próprio do plugin (`.cache/repouso.log`) |
 | `tests/` | Testes automáticos (não são necessários no Kindle) |
@@ -447,7 +459,7 @@ luajit tests/run_all.lua            # todos
 luajit tests/run_all.lua test_ics   # só um arquivo
 ```
 
-Eles cobrem: o leitor de `.ics` (repetições e fusos), os calendários e as etiquetas, as estatísticas, as janelas (clima e agenda, inclusive o tamanho fixo da agenda), a atualização do plugin, a meta diária, o resumo de hoje, os lembretes, o tema pelo pôr do sol, os detalhes do livro ("Hoje não" / "Nunca"), a proteção contra erros, a ausência de variáveis globais esquecidas (o tipo de erro que fechava o KOReader na 2.3), o tema escuro sem blocos brancos, as tarefas do Mindwtr (endereço, datas com fuso, criptografia, senha errada, servidores do Armazenamento em nuvem, navegação de pastas e detalhes das tarefas), o registro do plugin, o relatório sem dados privados, o aviso de dados desatualizados, a chuva por hora, as tarefas na agenda, as capas nunca liberadas enquanto estão na tela, o trecho do dia, a lista "Quero ler" e as sugestões, o layout (144 combinações de opções, com e sem o botão das tarefas, precisam caber em 600×800; capas e títulos das duas colunas alinhados), a interceptação da tela de descanso, os modelos da tela de descanso, as páginas do painel, o tamanho da letra, as metas, o gráfico do clima, o CalDAV com servidores simulados, a nota do livro do Tomedown, o ensaio do primeiro bloqueio, as traduções (todo texto marcado tem inglês e espanhol) e os calendários difíceis (última sexta do mês, último dia útil, horário de verão de outro país). O GitHub Actions roda os testes em três fusos horários a cada mudança.
+Eles cobrem: o leitor de `.ics` (repetições e fusos), os calendários e as etiquetas, as estatísticas, as janelas (clima e agenda, inclusive o tamanho fixo da agenda), a atualização do plugin, a meta diária, o resumo de hoje, os lembretes, o tema pelo pôr do sol, os detalhes do livro ("Hoje não" / "Nunca"), a proteção contra erros, a ausência de variáveis globais esquecidas (o tipo de erro que fechava o KOReader na 2.3), o tema escuro sem blocos brancos, as tarefas do Mindwtr (endereço, datas com fuso, criptografia, senha errada, servidores do Armazenamento em nuvem, navegação de pastas e detalhes das tarefas), o registro do plugin, o relatório sem dados privados, o aviso de dados desatualizados, a chuva por hora, as tarefas na agenda, as capas nunca liberadas enquanto estão na tela, o trecho do dia, a lista "Quero ler" e as sugestões, o layout (144 combinações de opções, com e sem o botão das tarefas, precisam caber em 600×800; capas e títulos das duas colunas alinhados), a interceptação da tela de descanso, os modelos da tela de descanso, as páginas do painel, o tamanho da letra, as metas, o gráfico do clima, o CalDAV com servidores simulados, a nota do livro do Tomedown, as notícias (RSS, Atom, datas com fuso, feed fora do ar, lista do RSS Reader rodando sem acesso a nada), o ensaio do primeiro bloqueio, as traduções (todo texto marcado tem inglês e espanhol) e os calendários difíceis (última sexta do mês, último dia útil, horário de verão de outro país). O GitHub Actions roda os testes em três fusos horários a cada mudança.
 
 ## Limitações conhecidas
 
