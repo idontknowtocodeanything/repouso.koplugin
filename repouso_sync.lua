@@ -4,13 +4,10 @@ com as mensagens de erro explicadas.
 Carregado por main.lua: require("repouso_sync")(Dashboard, shared).
 ]]
 return function(Dashboard, shared)
-local BookAdvisor = shared.BookAdvisor
 local CalendarStore = shared.CalendarStore
-local Extras = shared.Extras
 local InfoMessage = shared.InfoMessage
 local Log = shared.Log
 local Mindwtr = shared.Mindwtr
-local RSS = shared.RSS
 local Safe = shared.Safe
 local UIManager = shared.UIManager
 local Updater = shared.Updater
@@ -173,6 +170,12 @@ function Dashboard:offerRestart(text, secs)
     UIManager:show(box)
     UIManager:scheduleIn(secs, function()
         if closed or self:isReading() or not self.standby_screen then return end
+        -- bloqueado: não reinicia; a janela continua aberta e reaparece ao
+        -- desbloquear, para a pessoa escolher "Reiniciar agora" ou "Depois"
+        if Dashboard._suspended then
+            Log.info("atualização: reinício sozinho cancelado (aparelho bloqueado)")
+            return
+        end
         Log.info("atualização: reiniciando sozinho no painel")
         UIManager:close(box)
         UIManager:restartKOReader()
@@ -236,6 +239,8 @@ end
 function Dashboard:maybeCheckUpdate()
     if not self:getSetting("update_check") or not isConnected() then return end
     if self:getSetting("travel_mode") then return end
+    -- 5.4: economia de bateria ligada: procura só na tomada
+    if not self:canDoExtraNetwork() then return end
     local now = os.time()
     if now - (self:getSetting("last_update_check") or 0) < 20 * 3600 then return end
     if now - (self:getSetting("last_update_try") or 0) < 2 * 3600 then return end
@@ -498,14 +503,8 @@ Dashboard.USER_TIMEOUT = { 8, 20 }
 --- Recalcula sugestões e baixa calendários + clima.
 --- Interativo: liga o Wi-Fi se preciso. Silencioso: só se já conectado.
 function Dashboard:refreshAll(silent, done_cb)
-    BookAdvisor.invalidate()
-    Dashboard._tbr_memo = nil
-    CalendarStore.invalidate()
-    Weather.invalidate()
-    Extras.Highlight.invalidate()
+    Dashboard.invalidateCaches()
     self:scheduleWarm(1)
-    Mindwtr.invalidate()
-    RSS.invalidate()
     local need_net = #self:calendarUrls() > 0 or self:weatherConfigured() or self:mindwtrConfigured() or self:newsConfigured()
     if not need_net or (silent and not isConnected()) then
         if done_cb then done_cb() end

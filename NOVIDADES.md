@@ -1,5 +1,22 @@
 # Novidades do Repouso
 
+## 5.4.0
+Versão de polimento: código reorganizado, correções e o plugin inteiro traduzido.
+- **Bloquear com um livro aberto e pouca memória**: quando sobra pouca memória livre (menos que o dobro do limite de "pouca memória"), aquele bloqueio sai sem capas, que é o passo que mais pesa. O painel continua com capas e, sem livro aberto, o bloqueio volta ao normal. O **Diagnóstico** avisa quando isso aconteceu.
+- **Economia de bateria ligada: rede extra só na tomada**. Procurar nova versão e baixar o texto completo das notícias esperam o Kindle estar carregando. Calendários, clima e tarefas continuam como antes.
+- **Tarefas avisam quando a fila não foi enviada**: se o Mindwtr recusar o que ficou esperando o Wi-Fi, a janela Tarefas diz "N não enviada(s)" (em vez de "esperando o Wi-Fi") e mostra o erro. Ações descartadas, porque a tarefa mudou ou sumiu no Mindwtr, também aparecem.
+- **Menu e janelas em inglês e espanhol por inteiro**: antes, os itens que mostram um valor ("Dias de previsão: 3", "Calor a partir de 35°"), os submenus montados na hora (feriados) e algumas mensagens das janelas ficavam em português.
+- **Configurações estragadas não quebram mais nada**: um valor do tipo errado no arquivo de configurações (editado à mão, importado ou de uma versão antiga) vale como o padrão. Antes, isso podia quebrar a agenda, a tela de descanso e partes do menu.
+- **Correções**:
+  - **Guardar notícias por** era ignorado: as notícias eram guardadas pelo prazo padrão.
+  - Coleções com nome em maiúsculas acentuadas ("PRÓXIMAS LEITURAS") não eram reconhecidas como lista "Quero ler".
+  - Importar configurações agora também recalcula o grifo do dia e as notícias.
+  - O aviso "Sem internet" não aparece mais por cima da tela de descanso, e o reinício automático depois de atualizar não acontece com o Kindle bloqueado (a janela fica esperando a sua escolha).
+  - O pré-cálculo para o bloqueio não roda com o Kindle bloqueado nem depois de o leitor fechar.
+  - A janela de um projeto sem contagem de tarefas não dá mais erro.
+- **Código dividido em partes menores**: `main.lua`, o desenho das telas, as janelas, o menu e o Mindwtr foram separados em arquivos por assunto (o maior caiu de 2.700 para 1.300 linhas). O comportamento não muda; a atualização pelo plugin instala os arquivos novos sozinha.
+- Testes novos percorrem cada item do menu e cada janela (vazio, configurado, tema escuro, inglês, configurações e caches estragados).
+
 ## 5.3.1
 Correções de travamentos e de lentidão.
 - **Bloquear com um livro aberto**: a tela de descanso agora só usa o que já está pronto. Antes, em alguns casos (lista de sugestões ou grifo do dia ainda não calculados, primeiro bloqueio do dia), ela varria a pasta de livros ou abria os arquivos de até 25 livros na hora de bloquear. Com um livro aberto, e pouca memória livre, isso atrasava o bloqueio ou travava o Kindle. Agora, sem lista pronta, aparece a última calculada (ou nenhuma), e o cálculo é feito ao acordar.

@@ -106,6 +106,16 @@ function Dashboard:showAsScreensaver(ss)
     end)
     -- pouca memória (livro grande aberto): solta o que dá antes de montar
     pcall(Dashboard.relieveMemory)
+    -- 5.4: livro aberto e memória apertada: este bloqueio sai sem capas
+    Dashboard.tight_memory = nil
+    if self:isReading() then
+        local okm, tight, mb = pcall(Dashboard.memoryTight)
+        if okm and tight then
+            Dashboard.tight_memory = true
+            Dashboard.diag.tight_memory = mb
+            Log.info(string.format("bloqueio com livro aberto e %s MB livres: sem capas desta vez", tostring(mb)))
+        end
+    end
     local timing = {}
     Dashboard.diag.timing, Dashboard.diag.timing_ms = nil, nil
     local function lap(name)
@@ -145,7 +155,8 @@ function Dashboard:showAsScreensaver(ss)
                 local cur = require("repouso_bookadvisor").current(self.ui)
                 if cur and cur.title then book = { title = cur.title, author = cur.author_text, file = cur.file } end
             end)
-            if book and book.file and self:getSetting("show_covers") ~= false and not Dashboard.low_memory then
+            if book and book.file and self:getSetting("show_covers") ~= false and not Dashboard.low_memory
+                and not Dashboard.tight_memory then
                 -- capa nova, direto do cache de capas do KOReader (como a tela
                 -- de descanso do próprio KOReader), sem passar pelo cache do painel
                 pcall(function()

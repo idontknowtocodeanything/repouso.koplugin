@@ -174,6 +174,19 @@ function Dashboard.relieveMemory(meminfo, limit_mb, now)
     return true
 end
 
+--- 5.4: memória apertada para o bloqueio com um livro aberto: menos que o
+--- dobro do limite de "pouca memória". Nesse bloqueio as capas ficam de fora
+--- (decodificar uma capa grande é o passo que mais pede memória).
+function Dashboard.memoryTight(meminfo)
+    if not meminfo then
+        local f = io.open("/proc/meminfo", "r")
+        if f then meminfo = f:read("*a"); f:close() end
+    end
+    local avail = Dashboard.memAvailableKB(meminfo)
+    if not avail then return false end
+    return avail / 1024 < 2 * Dashboard.memoryLimitMB(meminfo), math.floor(avail / 1024)
+end
+
 function Dashboard.memoryText(meminfo)
     local text = meminfo
     if not text then
@@ -218,6 +231,9 @@ function Dashboard:diagnosticSummary()
     if okst and stale then add("dados " .. stale) end
     if d.mindwtr_error then add("erro nas tarefas do Mindwtr") end
     if Dashboard.low_memory then add("pouca memória (capas desligadas)") end
+    if Dashboard.tight_memory and not Dashboard.low_memory then
+        add(string.format("último bloqueio sem capas (livro aberto, %s MB livres)", tostring(d.tight_memory or "?")))
+    end
     if #issues == 0 then return "Resumo: tudo certo" end
     return "Resumo: " .. table.concat(issues, "; ")
 end

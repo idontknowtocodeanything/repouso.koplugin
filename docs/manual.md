@@ -385,7 +385,7 @@ O plugin se mantém por cima de outros plugins que também interceptam a tela de
 - **Reading Insights** (4.7, **Seções e widgets › Usar o Reading Insights**, ligado de início): se o plugin Reading Insights estiver instalado, tocar nos cartões de leitura abre a janela dele; a meta do ano vem dele quando a do Repouso está em 0; e a contagem de livros terminados no ano é a mesma que ele mostra (lida do cache dele, só quando o arquivo muda). Só leitura: o Repouso não muda nada no Reading Insights. Se a janela dele falhar, abre a do Repouso. Sem o plugin, nada muda.
 - **Gráfico das próximas 24 horas** (4.0): na janela do clima, sob as próximas horas, a temperatura hora a hora (pontos) e a chance de chuva (barras). Precisa da previsão por hora (Open-Meteo ou Pirate Weather, baixada de novo depois de atualizar o plugin).
 - **Tamanho da letra** (4.0, **Tela e aparência › Aparência**): pequena, média ou grande, em todos os textos do painel e da tela de descanso. Com letra grande e pouco espaço, os livros aparecem em lista, sem capas.
-- **Idioma** (4.0, **Tela e aparência › Aparência › Idioma / Language**): as telas, as janelas, os nomes dos dias e meses, as condições do tempo e os principais itens do menu em português, inglês ou espanhol. "O do KOReader" segue o idioma do KOReader (português para pt, espanhol para es, inglês para os outros). Quem já usava o plugin antes da 4.0 continua em português. As explicações longas do menu e algumas mensagens continuam em português.
+- **Idioma** (4.0, **Tela e aparência › Aparência › Idioma / Language**): as telas, as janelas, os nomes dos dias e meses, as condições do tempo e os principais itens do menu em português, inglês ou espanhol. "O do KOReader" segue o idioma do KOReader (português para pt, espanhol para es, inglês para os outros). Quem já usava o plugin antes da 4.0 continua em português. Desde a 5.4, o menu inteiro e as janelas também; as explicações longas do menu (ajuda ao segurar um item) continuam em português.
 - **Modo viagem** (no topo do menu): sem clima e sem downloads automáticos de calendários, tarefas e atualizações. A tela mostra o que já está guardado; um toque longo no painel ainda atualiza tudo.
 - **Calendário de cada evento: nome ou símbolo** (**Agenda e tarefas**): com símbolos (● ◆ ▲ …), cada evento ocupa menos espaço e a legenda aparece ao lado de AGENDA.
 - **Tempo do bloqueio no canto** (**Painel**): mostra quanto a última tela de bloqueio levou para aparecer. Acima de 2 segundos, "bloqueio lento" aparece mesmo desligado; toque para ver o diagnóstico.
@@ -449,12 +449,15 @@ A cada atualização (5.2 em diante), o Repouso guarda a versão instalada numa 
 |---|---|
 | `_meta.lua` | Nome e descrição do plugin |
 | `main.lua` | Configurações, tela de descanso, Dispatcher, atualização |
-| `repouso_menu.lua` | O menu do plugin |
+| `repouso_menu.lua` | O menu do plugin (partes em `repouso_menu_main.lua`, `repouso_menu_looks.lua` e `repouso_menu_help.lua`) |
+| `repouso_battery.lua`, `repouso_looks.lua`, `repouso_news.lua`, `repouso_wizard.lua`, `repouso_events.lua`, `repouso_reading.lua`, `repouso_checks.lua`, `repouso_actions.lua` | Partes do `main.lua` por assunto (5.4): bateria, modelos e tema, notícias, configuração guiada, eventos, leitura, testes de configuração e toques |
 | `repouso_lock.lua` | Tela de descanso: interceptação, bloqueio seguro, diagnóstico e medição do desempenho |
 | `repouso_caldav.lua` | Calendários CalDAV com usuário e senha do Armazenamento em nuvem |
 | `repouso_i18n.lua` | Idioma (português, inglês, espanhol), nomes de dias e meses |
-| `repouso_i18n_texts.lua` | Textos traduzidos |
+| `repouso_i18n_texts.lua` | Textos traduzidos (telas e janelas) |
+| `repouso_i18n_menu.lua` | Textos traduzidos do menu (5.4) |
 | `repouso_view.lua` | Layout (relógio, clima, agenda, livros) e temas claro/escuro |
+| `repouso_view_weather.lua`, `repouso_view_lock.lua`, `repouso_view_pages.lua` | Partes do layout: bloco do clima, modelos da tela de descanso, páginas do painel (5.4) |
 | `repouso_screen.lua` | Painel interativo (relógio ao vivo) |
 | `repouso_icsparser.lua` | Leitor de iCalendar (sem dependências) |
 | `repouso_calendarstore.lua` | Leitura da pasta `.ics`, de `calendarios.txt` e download das URLs |
@@ -464,12 +467,12 @@ A cada atualização (5.2 em diante), o Repouso guarda a versão instalada numa 
 | `repouso_http.lua` | Download HTTP/HTTPS e leitura de JSON |
 | `repouso_extras.lua` | Estatísticas de leitura, meta diária, resumo de hoje, lembretes e trecho do dia |
 | `repouso_popup.lua` | Janela no estilo do SimpleUI (título, páginas, botões) |
-| `repouso_panels.lua` | Conteúdo das janelas: previsão do tempo, agenda e detalhes do livro |
+| `repouso_panels.lua` | Conteúdo das janelas: previsão do tempo, agenda e detalhes do livro (partes em `repouso_panels_tasks.lua`, `repouso_panels_reading.lua` e `repouso_panels_news.lua`) |
 | `icons/` | Ícones do clima (SVG) |
 | `repouso_simpleui.lua` | Ações rápidas do SimpleUI (Repouso, Agenda, Clima, Tarefas) |
 | `repouso_updater.lua` | Verificação e instalação de novas versões a partir do GitHub |
 | `repouso_safe.lua` | Proteção contra erros nos toques, botões e relógio; gravação atômica |
-| `repouso_mindwtr.lua` | Tarefas do Mindwtr pelo WebDAV (ler, feita, amanhã, nova) |
+| `repouso_mindwtr.lua` | Tarefas do Mindwtr pelo WebDAV (leitura; gravação de feita, amanhã e nova em `repouso_mindwtr_write.lua`) |
 | `repouso_saved.lua` | Notícias salvas: notas em Markdown (para ler depois e para o Obsidian) |
 | `repouso_mwqueue.lua` | Fila do Mindwtr: mudanças feitas sem Wi-Fi, enviadas quando conectar |
 | `repouso_notes.lua` | Nota do livro: lê a nota em Markdown do Tomedown (só leitura) |
@@ -513,3 +516,10 @@ KOREADER_SRC=~/koreader luajit tests/run_all.lua test_koreader_api
 - Depois de uma falha, o que é automático espera alguns minutos antes de tentar de novo. Conectar o Wi-Fi de novo libera na hora. O **Diagnóstico** mostra quando isso está acontecendo.
 - **Tarefas › Atualizar** baixa só as tarefas do Mindwtr. **Agenda › Atualizar** baixa calendários e tarefas. O **Atualizar** do menu baixa tudo, notícias incluídas.
 - Ao bloquear, a tela de descanso só usa dados já prontos (sugestões, grifo do dia, estatísticas), calculados ao acordar ou ao abrir um livro.
+
+## Polimento (5.4)
+
+- **Livro aberto e pouca memória**: se, ao bloquear com um livro aberto, a memória livre estiver abaixo do dobro do limite de "pouca memória" (3% da RAM, entre 12 e 40 MB), aquele bloqueio sai sem capas. O painel não muda. O **Diagnóstico** mostra "último bloqueio sem capas".
+- **Economia de bateria**: com ela ligada, procurar nova versão e baixar o texto completo das notícias só acontecem com o Kindle na tomada.
+- **Fila do Mindwtr**: se o envio do que esperava o Wi-Fi falhar, a janela Tarefas mostra "N não enviada(s)" e o erro; o Repouso tenta de novo na próxima conexão.
+- **Configurações**: um valor de tipo errado no arquivo de configurações vale como o padrão daquele ajuste. Um número guardado como texto ("30") é aceito.

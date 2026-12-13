@@ -29,11 +29,15 @@ local COLLECTION_NAMES = {
 local KEY_HINTS = { "tbr", "toberead", "to_be_read", "wanttoread", "want_to_read",
                     "queroler", "quero_ler", "readinglist", "reading_list" }
 
+-- lower() não mexe nas maiúsculas acentuadas (UTF-8), então elas entram no mapa
+local ACCENTS = { ["á"]="a", ["à"]="a", ["â"]="a", ["ã"]="a", ["é"]="e", ["ê"]="e",
+                  ["í"]="i", ["ó"]="o", ["ô"]="o", ["õ"]="o", ["ú"]="u", ["ü"]="u", ["ç"]="c",
+                  ["Á"]="a", ["À"]="a", ["Â"]="a", ["Ã"]="a", ["É"]="e", ["Ê"]="e",
+                  ["Í"]="i", ["Ó"]="o", ["Ô"]="o", ["Õ"]="o", ["Ú"]="u", ["Ü"]="u", ["Ç"]="c" }
+
 local function normalize(s)
     s = tostring(s or ""):lower()
-    local map = { ["á"]="a", ["à"]="a", ["â"]="a", ["ã"]="a", ["é"]="e", ["ê"]="e",
-                  ["í"]="i", ["ó"]="o", ["ô"]="o", ["õ"]="o", ["ú"]="u", ["ç"]="c" }
-    for k, v in pairs(map) do s = s:gsub(k, v) end
+    for k, v in pairs(ACCENTS) do s = s:gsub(k, v) end
     return (s:gsub("[^%w]", ""))
 end
 

@@ -1,0 +1,188 @@
+--[[--
+Testar configuração: confere calendários, clima, Mindwtr, notícias e o que é local, sem gravar nada.
+Carregado por main.lua: require("repouso_checks")(Dashboard, shared).
+]]
+return function(Dashboard, shared)
+local InfoMessage = shared.InfoMessage
+local Log = shared.Log
+local Mindwtr = shared.Mindwtr
+local Safe = shared.Safe
+local UIManager = shared.UIManager
+local Updater = shared.Updater
+local Weather = shared.Weather
+
+--- Baixa calendário e/ou clima ligando o Wi-Fi se preciso; depois chama done.
+--[[ Testar configuração: consulta cada fonte na rede e diz o que está certo,
+     sem gravar nada no cache (a tela continua com os dados de antes).
+     Nunca mostra as URLs (as do Google Agenda são secretas). Devolve linhas. ]]
+function Dashboard:testSetup(http)
+    http = http or require("repouso_http")
+    local lines = {}
+    local function line(ok, txt, kind, err)
+        lines[#lines + 1] = (ok and "✓ " or "✗ ") .. txt .. (err and (": " .. Dashboard.explainError(err, kind)) or "")
+    end
+    -- calendários
+    local urls, labels = self:calendarUrls()
+    if #urls == 0 then
+        lines[#lines + 1] = "· Calendários: nenhuma URL (arquivos .ics locais não precisam de rede)"
+    end
+    for i, u in ipairs(urls) do
+        if i > 10 then lines[#lines + 1] = string.format("· e mais %d calendário(s) não testado(s)", #urls - 10) break end
+        local name = (labels and labels[u]) or ("Calendário " .. i .. " (" .. ((u:match("^%a+://([^/?#]+)")) or "?") .. ")")
+        local ok, text, err = pcall(http.get, u, "text/calendar")
+        if not ok then text, err = nil, text end
+        if text and text:find("BEGIN:VCALENDAR", 1, true) then
+            local n = 0
+            for _ in text:gmatch("BEGIN:VEVENT") do n = n + 1 end
+            line(true, string.format("%s: %d evento(s) no arquivo", name, n))
+        elseif text then
+            line(false, name, "calendar", "a resposta não é um calendário (confira se é o endereço secreto no formato iCal)")
+        else
+            line(false, name, "calendar", err or "falha de rede")
+        end
+        text = nil -- luacheck: ignore
+        collectgarbage("collect")
+    end
+    -- tarefas
+    if self:mindwtrConfigured() then
+        local src, user, pass = self:mindwtrSource()
+        if not src then
+            line(false, "Mindwtr", "mindwtr", user)
+        else
+            local url = Mindwtr.dataUrl(src)
+            local headers = (user and user ~= "") and http.basicAuth(user, pass) or nil
+            local ok, text, err, code, resp_headers
+            if http.request then
+                ok, text, err, code, resp_headers = pcall(http.request, url, { accept = "application/json", headers = headers })
+            else
+                ok, text, err, code = pcall(http.get, url, "application/json", 0, headers)
+            end
+            if not ok then text, err = nil, text end
+            if text then
+                local data = http.decodeJSON(text)
+                text = nil -- luacheck: ignore
+                local n = type(data) == "table" and type(data.tasks) == "table" and #data.tasks
+                if n then line(true, string.format("Mindwtr: data.json lido (%d tarefa(s) no total)", n))
+                else line(false, "Mindwtr", "mindwtr", "resposta não é o data.json do Mindwtr") end
+                data = nil -- luacheck: ignore
+                collectgarbage("collect")
+                -- 5.2: Feita, Amanhã e + Nova vão conseguir gravar? (sem gravar nada)
+                if n and http.request then
+                    local okw, lines_w = pcall(Dashboard.mindwtrWriteCheck, http, url, headers, resp_headers)
+                    for _, l in ipairs(okw and lines_w or {}) do lines[#lines + 1] = l end
+                end
+            elseif code == 401 or code == 403 then
+                line(false, "Mindwtr", "mindwtr", "usuário ou senha do WebDAV recusados (HTTP " .. code .. ")")
+            else
+                line(false, "Mindwtr", "mindwtr", err or "falha de rede")
+            end
+        end
+    else
+        lines[#lines + 1] = "· Mindwtr: não configurado"
+    end
+    -- clima
+    local lat, lon = self:getSetting("weather_lat"), self:getSetting("weather_lon")
+    if not (self:getSetting("show_weather") and lat and lon) then
+        lines[#lines + 1] = "· Clima: cidade não definida ou clima desligado"
+    else
+        local key = self:pirateKey()
+        if key then
+            local ok, text, err, code = pcall(http.get, Weather.pirateUrl(key, lat, lon), "application/json")
+            if not ok then text, err = nil, text end
+            if text and Weather.parse(text, os.time()) then
+                line(true, "Pirate Weather: chave aceita")
+            elseif code == 401 or code == 403 then
+                line(false, "Pirate Weather", "weather", "chave do Pirate Weather recusada")
+            elseif code == 429 then
+                line(false, "Pirate Weather", "weather", "limite de consultas do Pirate Weather atingido")
+            else
+                local msg = tostring(text and "resposta inválida" or err or "falha de rede")
+                line(false, "Pirate Weather", "weather", (msg:gsub(key:gsub("%p", "%%%0"), "…")))
+            end
+        end
+        local ok, text, err = pcall(http.get, Weather.forecastUrl(lat, lon), "application/json")
+        if not ok then text, err = nil, text end
+        if text and Weather.parse(text, os.time()) then
+            line(true, "Open-Meteo: previsão recebida" .. (key and " (reserva)" or ""))
+        else
+            line(false, "Open-Meteo", "weather", text and "resposta inválida" or err or "falha de rede")
+        end
+    end
+    return lines
+end
+
+--- 5.2: o servidor do Mindwtr aceita gravar? Pergunta com OPTIONS (não
+--- grava nada) e confere o ETag, que protege contra gravar por cima.
+function Dashboard.mindwtrWriteCheck(http, url, auth, get_headers)
+    local out = {}
+    local _, _, code, h = http.request(url, { method = "OPTIONS", headers = auth, ok_codes = { 200, 204 } })
+    local allow = h and (h.allow or h.Allow)
+    if type(allow) == "string" and allow ~= "" then
+        if allow:upper():find("PUT", 1, true) then
+            out[#out + 1] = "✓ Mindwtr: o servidor aceita gravação (Feita, Amanhã e + Nova)"
+        else
+            out[#out + 1] = "✗ Mindwtr: o servidor não aceita gravação nessa pasta (só leitura): Feita, Amanhã e + Nova não vão funcionar"
+        end
+    elseif code == 401 or code == 403 then
+        out[#out + 1] = "✗ Mindwtr: usuário sem permissão para gravar"
+    else
+        out[#out + 1] = "· Mindwtr: o servidor não diz se aceita gravação; Feita, Amanhã e + Nova avisam se não der"
+    end
+    local etag = get_headers and (get_headers.etag or get_headers.ETag or get_headers.Etag)
+    if etag then
+        out[#out + 1] = "✓ Mindwtr: gravação protegida contra mudanças feitas ao mesmo tempo (ETag)"
+    else
+        out[#out + 1] = "· Mindwtr: o servidor não manda ETag; evite marcar tarefas no Kindle enquanto o Mindwtr sincroniza"
+    end
+    return out
+end
+
+--- 5.2: o que não depende de rede: pasta das notícias salvas e grifos.
+function Dashboard:testLocal()
+    local lines = {}
+    local okS, Saved = pcall(require, "repouso_saved")
+    if okS then
+        local ok, dir, err = pcall(Saved.writable, self)
+        if ok and dir then
+            lines[#lines + 1] = "✓ Notícias salvas: a pasta aceita gravar (" .. (dir:match("([^/]+)$") or dir) .. ")"
+        else
+            lines[#lines + 1] = "✗ Notícias salvas: " .. tostring(ok and err or dir)
+        end
+    end
+    if self:usesLockTemplate("quote") or self:getSetting("show_quote") then
+        local okq, q = pcall(self.todayQuote, self)
+        if okq and q and q.text then
+            local snip = q.text
+            if #snip > 60 then snip = snip:sub(1, 60):gsub("[\192-\255][\128-\191]*$", "") .. "…" end
+            lines[#lines + 1] = "✓ Grifo do dia: “" .. snip .. "”"
+        else
+            lines[#lines + 1] = "· Grifo do dia: nenhum grifo nos livros recentes; a tela de descanso mostra a Mínima"
+        end
+    end
+    local okU, prev = pcall(Updater.backupVersion)
+    prev = okU and prev or nil
+    lines[#lines + 1] = prev and ("✓ Versão anterior guardada: " .. prev .. " (dá para voltar sem internet)")
+        or "· Versão anterior: será guardada na próxima atualização"
+    return lines
+end
+
+function Dashboard:testSetupInteractive()
+    local run = function()
+        local msg = InfoMessage:new{ text = "Testando calendários, tarefas, clima e pastas…" }
+        UIManager:show(msg)
+        UIManager:forceRePaint()
+        local ok, lines = pcall(self.testSetup, self)
+        if ok then
+            local okl, extra = pcall(self.testLocal, self)
+            for _, l in ipairs(okl and extra or {}) do lines[#lines + 1] = l end
+        end
+        UIManager:close(msg)
+        local text = ok and table.concat(lines, "\n") or ("Erro no teste: " .. tostring(lines))
+        Log.add("info", "teste de configuração: " .. text:gsub("\n", " | "))
+        UIManager:show(require("ui/widget/textviewer"):new{ title = "Testar configuração", text = text })
+    end
+    local ok, NetworkMgr = pcall(require, "ui/network/manager")
+    if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap("teste", run)) else Safe.call("teste", run) end
+end
+
+end

@@ -32,7 +32,7 @@ Cada um mostra as seções que você escolher. Pensado para o **Kindle Basic 3**
 - **Modo viagem** (sem clima nem downloads) e **modo foco de leitura**
 - **Atualização pelo próprio plugin**, com as novidades antes de instalar e **volta à versão anterior** sem internet
 - **Exportar e importar** as configurações
-- **Economia de bateria** no painel: relógio de 5 em 5 minutos, menos refresh completo, nada de rede em segundo plano e o Wi-Fi ligado só para baixar desligado depois (sempre ou automática com pouca bateria)
+- **Economia de bateria** no painel: relógio de 5 em 5 minutos, menos refresh completo, nada de rede em segundo plano, nova versão e textos completos só na tomada e o Wi-Fi ligado só para baixar desligado depois (sempre ou automática com pouca bateria)
 - Leve para o Kindle: dados guardados em cache, só o relógio é atualizado a cada minuto e nenhum erro fecha o KOReader
 
 ## Imagens

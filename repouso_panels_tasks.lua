@@ -1,0 +1,468 @@
+--[[--
+Janelas das tarefas do Mindwtr: lista, detalhes, Feita/Amanhã/+ Nova, projetos.
+Carregado por repouso_panels.lua: require("repouso_panels_tasks")(Panels, P).
+]]
+return function(Panels, P)
+local FrameContainer = P.FrameContainer
+local Geom = P.Geom
+local HorizontalGroup = P.HorizontalGroup
+local HorizontalSpan = P.HorizontalSpan
+local LeftContainer = P.LeftContainer
+local Popup = P.Popup
+local Size = P.Size
+local T = P.T
+local TextBoxWidget = P.TextBoxWidget
+local UIManager = P.UIManager
+local VerticalGroup = P.VerticalGroup
+local VerticalSpan = P.VerticalSpan
+local bar = P.bar
+local bold = P.bold
+local colors = P.colors
+local regular = P.regular
+local sectionLabel = P.sectionLabel
+local text = P.text
+
+--- Itens da janela de tarefas. `sel` vem de Mindwtr.select (ou nil: sem dados).
+function Panels.taskItems(w, c, sel, now, hint, on_tap)
+    local Mindwtr = require("repouso_mindwtr")
+    now = now or os.time()
+    local items = {}
+    local title_face, meta_face, mark_face = regular(0.029), regular(0.024), bold(0.028)
+    local mark_w = text("★", mark_face, c.text):getSize().w + Size.span.horizontal_default * 2
+    local title_w = w - mark_w
+    if not sel then
+        table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = regular(0.028), width = w, fgcolor = c.muted,
+            text = hint or "Ainda não há tarefas. Conecte o Wi-Fi e toque em Atualizar." })
+        return items
+    end
+    local function row(mark, it)
+        local meta = {}
+        local due = Mindwtr.dueLabel(it, now)
+        if due then table.insert(meta, due) end
+        if it.project and it.project ~= "" then table.insert(meta, it.project) end
+        if it.status == "waiting" then table.insert(meta, "aguardando") end
+        local right = VerticalGroup:new{ align = "left",
+            TextBoxWidget:new{ bgcolor = c.bg, text = it.title, face = title_face, width = title_w, fgcolor = c.text } }
+        if #meta > 0 then
+            table.insert(right, text(table.concat(meta, " · "), it.overdue and bold(0.024) or meta_face,
+                it.overdue and c.text or c.muted, title_w))
+        end
+        local rh = right:getSize().h + Size.span.vertical_default * 2
+        local line = HorizontalGroup:new{ align = "top",
+            LeftContainer:new{ dimen = Geom:new{ w = mark_w, h = math.floor(title_face.size * 1.35) }, text(mark, mark_face, c.text) },
+            VerticalGroup:new{ align = "left", right, VerticalSpan:new{ width = rh - right:getSize().h } },
+        }
+        -- FrameContainer guarda a posição ao pintar (dimen): é a área do toque
+        local box = FrameContainer:new{ bordersize = 0, margin = 0, padding = 0, background = c.bg, line }
+        if on_tap then box.tap_callback = function() on_tap(it) end end
+        table.insert(items, box)
+    end
+    local function section(label, list, mark)
+        if #list == 0 then return end
+        if #items > 0 then table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large }) end
+        table.insert(items, { widget = sectionLabel(label, w, c), keep_with_next = true })
+        for _, it in ipairs(list) do row(mark, it) end
+    end
+    section("FOCO", sel.focus, "★")
+    section("PARA HOJE", sel.today, "•")
+    section("PRÓXIMAS AÇÕES", sel.next, "›")
+    if sel.list then section(sel.list_label or "TAREFAS", sel.list, "›") end
+    if #items == 0 then
+        table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = regular(0.028), width = w, fgcolor = c.muted,
+            text = T("Nada em foco, para hoje ou nas próximas ações.") })
+    end
+    return items
+end
+
+local STATUS_PT = { inbox = "Caixa de entrada", next = "Próxima ação", waiting = "Aguardando", someday = "Algum dia" }
+
+local PRIORITY_PT = { low = "baixa", medium = "média", high = "alta", urgent = "urgente" }
+
+local ENERGY_PT = { low = "pouca", medium = "média", high = "muita" }
+
+local RECURRENCE_PT = { daily = "todo dia", weekly = "toda semana", monthly = "todo mês", yearly = "todo ano" }
+
+local function estimatePt(v)
+    local m = v and v:match("^custom:(%d+)$")
+    if m then
+        m = tonumber(m)
+        return m >= 60 and string.format("%dh%02d", math.floor(m / 60), m % 60) or (m .. " min")
+    end
+    return v and (v:gsub("hr", " h"):gsub("min", " min"))
+end
+
+--- Itens da janela de detalhes de uma tarefa (`it` de Mindwtr.select, `d` de loadDetails).
+function Panels.taskDetailItems(w, c, it, d, now)
+    local Mindwtr = require("repouso_mindwtr")
+    d = d or {}
+    local items = {}
+    local face, meta_face = regular(0.028), regular(0.025)
+    table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, text = it.title, face = bold(0.032), width = w, fgcolor = c.text })
+    table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default })
+    local meta = {}
+    local function add(label, value) if value and value ~= "" then table.insert(meta, label .. ": " .. value) end end
+    if it.focused then table.insert(meta, "★ Em foco hoje") end
+    add("Situação", STATUS_PT[it.status] or it.status)
+    if it.due then
+        local due = os.date(it.due_has_time and "%d-%m-%Y %H:%M" or "%d-%m-%Y", it.due)
+        add("Prazo", due .. (it.overdue and " (atrasada)" or ""))
+    end
+    local start, start_time = Mindwtr.parseDate(it.start)
+    if start then add("Início", os.date(start_time and "%d-%m-%Y %H:%M" or "%d-%m-%Y", start)) end
+    add("Projeto", it.project)
+    add("Contextos", d.contexts)
+    add("Etiquetas", d.tags)
+    add("Local", d.location)
+    add("Prioridade", d.priority and (PRIORITY_PT[d.priority] or d.priority))
+    add("Energia", d.energy and (ENERGY_PT[d.energy] or d.energy))
+    add("Tempo estimado", estimatePt(d.estimate))
+    add("Responsável", d.assigned)
+    add("Repete", d.recurrence and (RECURRENCE_PT[d.recurrence] or d.recurrence))
+    for _, m in ipairs(meta) do
+        table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, text = m, face = meta_face, width = w, fgcolor = c.muted })
+    end
+    if d.checklist then
+        table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
+        local done = 0
+        for _, ch in ipairs(d.checklist) do if ch.done then done = done + 1 end end
+        table.insert(items, { widget = sectionLabel(string.format("LISTA %d/%d", done, #d.checklist), w, c), keep_with_next = true })
+        for _, ch in ipairs(d.checklist) do
+            table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = face, width = w,
+                fgcolor = ch.done and c.muted or c.text, text = (ch.done and "✓ " or "○ ") .. ch.title })
+        end
+    end
+    if d.description then
+        table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
+        table.insert(items, { widget = sectionLabel(T("DESCRIÇÃO"), w, c), keep_with_next = true })
+        -- um bloco por parágrafo (e parágrafos longos em pedaços) para a paginação
+        for raw in (d.description .. "\n"):gmatch("(.-)\n") do
+            local para = raw
+            if para:match("%S") then
+                while #para > 700 do
+                    local cut = para:find("%s", 600) or #para
+                    table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, text = para:sub(1, cut), face = face, width = w, fgcolor = c.text })
+                    para = para:sub(cut + 1)
+                end
+                if para:match("%S") then
+                    table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, text = para, face = face, width = w, fgcolor = c.text })
+                end
+            end
+        end
+    end
+    if not d.checklist and not d.description then
+        table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
+        table.insert(items, text(T("Sem descrição nem lista."), meta_face, c.muted, w))
+    end
+    return items
+end
+
+function Panels.showTaskDetails(plugin, it, fetched, back)
+    local Mindwtr = require("repouso_mindwtr")
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local now = os.time()
+    local d = Mindwtr.loadDetails(plugin:icsDir(), it.order, fetched)
+    local popup = Popup:new{
+        title = T("Tarefa"),
+        subtitle = "Mindwtr",
+        colors = c,
+        fixed = true,
+        pages = Popup.paginate(Panels.taskDetailItems(w, c, it, d, now), Popup.fixedBodyHeight(), w, true),
+        buttons = (function()
+            local b = {
+                back and { text = back.text, close = true, callback = back.callback }
+                    or { text = T("‹ Tarefas"), close = true, callback = function() Panels.showTasks(plugin) end },
+            }
+            local pending = d and d.id and require("repouso_mwqueue").pending(plugin, d.id)
+            if pending then
+                -- 5.2: já tem uma mudança esperando o Wi-Fi
+                table.insert(b, { text = pending == "complete" and T("Feita: esperando o Wi-Fi") or T("Amanhã: esperando o Wi-Fi"),
+                    enabled = false, callback = function() end })
+            elseif d and d.id and plugin.mindwtrConfigured and plugin:mindwtrConfigured() then
+                table.insert(b, { text = T("Feita ✓"), close = true, callback = function()
+                    Panels.confirmTaskDone(plugin, it, d.id)
+                end })
+                table.insert(b, { text = T("Amanhã"), close = true, callback = function()
+                    Panels.confirmTaskPostpone(plugin, it, d.id)
+                end })
+            else
+                table.insert(b, { text = T("Fechar"), close = true, callback = function() end })
+            end
+            return b
+        end)(),
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+--- Marca a tarefa como feita no Mindwtr (pergunta antes; liga o Wi-Fi se preciso).
+--- Grava uma mudança no Mindwtr (liga o Wi-Fi se preciso): `write(dir,
+--- url, user, pass)` devolve true ou nil, motivo. Mostra o resultado,
+--- redesenha o painel e volta para as tarefas.
+function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued)
+    local InfoMessage = require("ui/widget/infomessage")
+    -- 5.2: sem Wi-Fi, dá para deixar na fila e enviar quando conectar
+    local okw, NM = pcall(require, "ui/network/manager")
+    local online = okw and NM.isConnected and NM:isConnected()
+    if queued and not online then
+        local ConfirmBox = require("ui/widget/confirmbox")
+        UIManager:show(ConfirmBox:new{
+            text = T("Sem Wi-Fi agora. Enviar ao Mindwtr quando o Wi-Fi conectar, ou ligar o Wi-Fi já?"),
+            ok_text = T("Enviar depois"),
+            cancel_text = T("Ligar Wi-Fi"),
+            dismissable = false,
+            ok_callback = require("repouso_safe").later("Mindwtr: fila", function()
+                local ok, err = require("repouso_mwqueue").push(plugin, queued.op, queued.id, queued.title)
+                require("repouso_log")[ok and "info" or "warn"]("Mindwtr: " .. label .. ": " .. (ok and "na fila" or tostring(err)))
+                UIManager:show(InfoMessage:new{ timeout = ok and 4 or 6,
+                    text = ok and T("Guardado: vai para o Mindwtr quando o Wi-Fi conectar.") or (fail_text .. tostring(err)) })
+                Panels.showTasks(plugin)
+            end),
+            cancel_callback = require("repouso_safe").later("Mindwtr: ligar Wi-Fi", function()
+                Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text)
+            end),
+        })
+        return
+    end
+    local run = function()
+        local msg = InfoMessage:new{ text = T("Gravando no Mindwtr…") }
+        UIManager:show(msg)
+        UIManager:forceRePaint()
+        local url, user, pass = plugin:mindwtrSource()
+        local okc, ok, err = pcall(write, plugin:icsDir(), url, user, pass)
+        UIManager:close(msg)
+        if not okc then ok, err = nil, tostring(ok) end
+        require("repouso_log")[ok and "info" or "warn"]("Mindwtr: " .. label .. ": " .. (ok and "ok" or tostring(err)))
+        UIManager:show(InfoMessage:new{ text = ok and ok_text or (fail_text .. tostring(err)), timeout = ok and 3 or 6 })
+        if ok and plugin.standby_screen and plugin.standby_screen.render then
+            pcall(plugin.standby_screen.render, plugin.standby_screen)
+            UIManager:setDirty(plugin.standby_screen, "ui")
+        end
+        Panels.showTasks(plugin)
+    end
+    local okn, NetworkMgr = pcall(require, "ui/network/manager")
+    local Safe = require("repouso_safe")
+    if okn and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap(label, run))
+    else Safe.call(label, run) end
+end
+
+function Panels.confirmTaskDone(plugin, it, id)
+    local ConfirmBox = require("ui/widget/confirmbox")
+    UIManager:show(ConfirmBox:new{
+        text = T("Marcar como feita no Mindwtr?") .. "\n\n" .. tostring(it.title or ""),
+        ok_text = T("Feita"),
+        ok_callback = require("repouso_safe").later("marcar como feita", function()
+            Panels.mindwtrWrite(plugin, "marcar como feita", function(dir, url, user, pass)
+                return require("repouso_mindwtr").complete(dir, url, user, pass, id)
+            end, T("Feita! A tarefa sai da lista e o Mindwtr recebe na próxima sincronização."), T("Não deu para marcar: "),
+                { op = "complete", id = id, title = it.title })
+        end),
+    })
+end
+
+function Panels.confirmTaskPostpone(plugin, it, id)
+    local ConfirmBox = require("ui/widget/confirmbox")
+    UIManager:show(ConfirmBox:new{
+        text = T("Adiar para amanhã no Mindwtr?") .. "\n\n" .. tostring(it.title or ""),
+        ok_text = T("Amanhã"),
+        ok_callback = require("repouso_safe").later("adiar para amanhã", function()
+            Panels.mindwtrWrite(plugin, "adiar para amanhã", function(dir, url, user, pass)
+                return require("repouso_mindwtr").postpone(dir, url, user, pass, id)
+            end, T("Adiada para amanhã. O Mindwtr recebe na próxima sincronização."), T("Não deu para adiar: "),
+                { op = "postpone", id = id, title = it.title })
+        end),
+    })
+end
+
+--- Nova tarefa na Caixa de entrada do Mindwtr, pelo teclado.
+function Panels.newTaskDialog(plugin)
+    local InputDialog = require("ui/widget/inputdialog")
+    local Safe = require("repouso_safe")
+    local dialog
+    dialog = InputDialog:new{
+        title = T("Nova tarefa"),
+        input = "",
+        input_hint = T("O que precisa ser feito?"),
+        description = T("Vai para a Caixa de entrada do Mindwtr."),
+        buttons = Safe.buttons({{
+            { text = T("Cancelar"), id = "close", callback = function() UIManager:close(dialog) end },
+            { text = T("Adicionar"), is_enter_default = true, callback = function()
+                local title = (dialog:getInputText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+                UIManager:close(dialog)
+                if title == "" then return end
+                Panels.mindwtrWrite(plugin, "nova tarefa", function(dir, url, user, pass)
+                    return require("repouso_mindwtr").add(dir, url, user, pass, title)
+                end, T("Tarefa adicionada à Caixa de entrada."), T("Não deu para adicionar: "),
+                    { op = "add", title = title })
+            end },
+        }}, "Janela nova tarefa"),
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard()
+    return dialog
+end
+
+function Panels.showTasks(plugin)
+    local Mindwtr = require("repouso_mindwtr")
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local now = os.time()
+    local tasks, fetched = Mindwtr.load(plugin:icsDir())
+    local sel = tasks and Mindwtr.select(tasks, now) or nil
+    local hint
+    if not plugin:mindwtrConfigured() then
+        hint = T("Escolha o servidor do Mindwtr em Repouso › Agenda e tarefas › Tarefas (Mindwtr).")
+    elseif plugin.diag and plugin.diag.mindwtr_error then
+        hint = T("Erro na última atualização: ") .. plugin.diag.mindwtr_error
+    end
+    local sub = "Mindwtr"
+    local popup
+    if fetched then sub = sub .. " · " .. T("atualizado") .. " " .. os.date("%d-%m-%Y %H:%M", fetched) end
+    local waiting = #require("repouso_mwqueue").list(plugin)
+    -- 5.4: fila com erro ao enviar (não é falta de Wi-Fi): diz isso, discreto
+    local qerr = plugin.diag and plugin.diag.mindwtr_queue_error
+    if waiting > 0 and qerr then
+        sub = sub .. " · " .. string.format(T("%d não enviada(s)"), waiting)
+        hint = hint or (T("Não consegui enviar ao Mindwtr o que ficou na fila; tento de novo na próxima conexão. Erro: ") .. qerr)
+    elseif waiting > 0 then
+        sub = sub .. " · " .. string.format(T("%d esperando o Wi-Fi"), waiting)
+    end
+    local dropped = plugin.diag and plugin.diag.mindwtr_queue_dropped
+    if dropped and not hint then
+        hint = string.format(T("%d ação(ões) da fila descartada(s): a tarefa mudou ou sumiu no Mindwtr."), dropped)
+    end
+    popup = Popup:new{
+        title = T("Tarefas"),
+        subtitle = sub,
+        colors = c,
+        fixed = true,
+        pages = Popup.paginate(Panels.taskItems(w, c, sel, now, hint, function(it)
+            UIManager:close(popup)
+            Panels.showTaskDetails(plugin, it, fetched)
+        end), Popup.fixedBodyHeight(), w, true),
+        buttons = {
+            { text = T("+ Nova"), close = true, enabled = plugin:mindwtrConfigured() and true or false,
+                callback = function() Panels.newTaskDialog(plugin) end },
+            { text = T("Projetos"), close = true, callback = function() Panels.showProjects(plugin) end },
+            { text = T("Agenda"), close = true, callback = function() Panels.showAgenda(plugin) end },
+            { text = T("Atualizar"), close = true, callback = function()
+                plugin:downloadInteractive("mindwtr", false, function() Panels.showTasks(plugin) end)
+            end },
+        },
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+--- Itens da janela de projetos: nome, "4 de 9 feitas" e barra; toque abre as tarefas.
+function Panels.projectItems(w, c, list, on_tap)
+    local items = {}
+    if not list or #list == 0 then
+        table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = regular(0.028), width = w, fgcolor = c.muted,
+            text = T("Nenhum projeto ativo. Os projetos aparecem depois de atualizar as tarefas com Wi-Fi.") })
+        return items
+    end
+    local tf, mf = bold(0.028), regular(0.024)
+    local Mindwtr = require("repouso_mindwtr")
+    local function ctxText(contexts, max)
+        local parts = {}
+        for _, x in ipairs(Mindwtr.contextList(contexts)) do
+            if #parts >= (max or 6) then break end
+            parts[#parts + 1] = x.name .. " " .. x.n
+        end
+        return #parts > 0 and table.concat(parts, " · ") or nil
+    end
+    -- total de tarefas abertas por contexto, somando os projetos
+    local all = {}
+    for _, e in ipairs(list) do
+        for name, n in pairs(e.contexts or {}) do all[name] = (all[name] or 0) + n end
+    end
+    local all_txt = ctxText(all, 8)
+    if all_txt then
+        table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = regular(0.024), width = w, fgcolor = c.muted,
+            text = T("Contextos: ") .. all_txt })
+        table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
+    end
+    for _, e in ipairs(list) do
+        local count = e.total > 0 and string.format(T("%d de %d feitas"), e.done, e.total) or T("sem tarefas")
+        local right = text(count, mf, c.muted)
+        local title = text(e.title, tf, c.text, w - right:getSize().w - Size.span.horizontal_default * 2)
+        local head = HorizontalGroup:new{ align = "center", title,
+            HorizontalSpan:new{ width = math.max(0, w - title:getSize().w - right:getSize().w) }, right }
+        local g = VerticalGroup:new{ align = "left", head,
+            VerticalSpan:new{ width = Size.span.vertical_default },
+            bar(w, e.total > 0 and e.done / e.total or 0, c) }
+        local cx = ctxText(e.contexts, 5)
+        if cx then
+            table.insert(g, VerticalSpan:new{ width = Size.span.vertical_default })
+            table.insert(g, text(cx, regular(0.022), c.muted, w))
+        end
+        local dl, late = Mindwtr.deadlineText(e.due, os.time())
+        if dl then
+            table.insert(g, VerticalSpan:new{ width = Size.span.vertical_default })
+            table.insert(g, text("Prazo " .. os.date("%d-%m", Mindwtr.parseDate(e.due)) .. " · " .. dl,
+                late and bold(0.022) or regular(0.022), late and c.text or c.muted, w))
+        end
+        table.insert(g, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
+        local box = FrameContainer:new{ bordersize = 0, margin = 0, padding = 0, background = c.bg, g }
+        if on_tap then box.tap_callback = function() on_tap(e) end end
+        table.insert(items, box)
+    end
+    return items
+end
+
+function Panels.showProjects(plugin)
+    local Mindwtr = require("repouso_mindwtr")
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local list = Mindwtr.loadProjects(plugin:icsDir())
+    local popup
+    popup = Popup:new{
+        title = T("Projetos"),
+        subtitle = "Mindwtr · " .. (#list == 1 and T("1 ativo") or string.format(T("%d ativos"), #list)),
+        colors = c,
+        fixed = true,
+        pages = Popup.paginate(Panels.projectItems(w, c, list, function(e)
+            UIManager:close(popup)
+            Panels.showProject(plugin, e)
+        end), Popup.fixedBodyHeight(), w, true),
+        buttons = {
+            { text = T("‹ Tarefas"), close = true, callback = function() Panels.showTasks(plugin) end },
+            { text = T("Fechar"), close = true, callback = function() end },
+        },
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+function Panels.showProject(plugin, e)
+    local Mindwtr = require("repouso_mindwtr")
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local now = os.time()
+    local tasks, fetched = Mindwtr.load(plugin:icsDir())
+    local sel = { focus = {}, today = {}, next = {}, list = Mindwtr.projectTasks(tasks, e.title, now), list_label = "A FAZER" }
+    local popup
+    popup = Popup:new{
+        title = e.title or "Projeto",
+        subtitle = (tonumber(e.total) or 0) > 0 and string.format(T("%d de %d feitas"), tonumber(e.done) or 0, e.total) or "Mindwtr",
+        colors = c,
+        fixed = true,
+        pages = Popup.paginate(Panels.taskItems(w, c, sel, now, nil, function(it)
+            UIManager:close(popup)
+            Panels.showTaskDetails(plugin, it, fetched)
+        end), Popup.fixedBodyHeight(), w, true),
+        buttons = {
+            { text = T("‹ Projetos"), close = true, callback = function() Panels.showProjects(plugin) end },
+            { text = T("Fechar"), close = true, callback = function() end },
+        },
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+---------------------------------------------------------------------------
+-- Leitura da semana (estatísticas do KOReader)
+---------------------------------------------------------------------------
+
+end

@@ -1,0 +1,171 @@
+--[[--
+Ações: toques nas áreas da tela, janelas (clima, agenda), atualizar pedido pelo usuário e o resumo da manhã.
+Carregado por main.lua: require("repouso_actions")(Dashboard, shared).
+]]
+return function(Dashboard, shared)
+local CalendarStore = shared.CalendarStore
+local Extras = shared.Extras
+local InfoMessage = shared.InfoMessage
+local Mindwtr = shared.Mindwtr
+local Safe = shared.Safe
+local T = shared.T
+local UIManager = shared.UIManager
+local Weather = shared.Weather
+local isConnected = shared.isConnected
+local logger = shared.logger
+local wifiOn = shared.wifiOn
+
+function Dashboard:downloadInteractive(do_cal, do_weather, done)
+    local was_on = wifiOn()
+    local run = function()
+        self:download(false, do_cal, do_weather, function()
+            self:saverWifiOff(was_on)
+            if done then done() end
+        end)
+    end
+    local ok, NetworkMgr = pcall(require, "ui/network/manager")
+    if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap("com Wi-Fi", run)) else Safe.call("sem Wi-Fi", run) end
+end
+
+-- Popups
+function Dashboard:showWeatherPopup() return require("repouso_panels").showWeather(self) end
+
+function Dashboard:showAgendaPopup() return require("repouso_panels").showAgenda(self) end
+
+Dashboard.showWeek = Dashboard.showAgendaPopup
+
+--- Executa a ação de uma área tocada (livro, agenda, clima).
+function Dashboard:runAction(action)
+    if type(action) ~= "table" then return end
+    local ok, err = pcall(function()
+        if action.open then self:openBook(action.open)
+        elseif action.tasks then require("repouso_panels").showTasks(self)
+        elseif action.projects then require("repouso_panels").showProjects(self)
+        elseif action.reading then
+            -- cada cartão abre a sua janela: Hoje, Média diária (semana), Sequência.
+            -- Com o Reading Insights instalado, a janela equivalente dele; senão
+            -- (ou se falhar), a do Repouso.
+            local kind = type(action.reading) == "string" and action.reading or "week"
+            local RI_POPUP = { today = "ReadingInsightsPopup", week = "ReadingHeatmapPopup", streak = "ReadingStreakPopup",
+                year = "ReadingShelfPopup" }
+            local opened = false
+            if self:getSetting("reading_insights") ~= false then
+                local okr, res = pcall(function() return require("repouso_ri").open(self.ui, RI_POPUP[kind]) end)
+                opened = okr and res == true
+            end
+            if not opened then
+                local Panels = require("repouso_panels")
+                if kind == "today" then Panels.showReadingToday(self)
+                elseif kind == "streak" then Panels.showStreak(self)
+                else Panels.showReadingWeek(self) end
+            end
+        elseif action.quote then
+            -- 5.3: toque no trecho do dia: o próximo grifo (até a meia-noite)
+            self:nextQuote()
+            if self.standby_screen and self.standby_screen.render then
+                self.standby_screen:render()
+                UIManager:setDirty(self.standby_screen, "ui")
+            end
+        elseif action.update then self:checkUpdate(true)
+        elseif action.month then require("repouso_panels").showMonth(self, 0)
+        elseif action.refresh then
+            local scr = self.standby_screen
+            local finished = false
+            self:refreshAll(false, function()
+                finished = true
+                if scr and self.standby_screen == scr and scr.render then
+                    scr:render()
+                    UIManager:setDirty(scr, "full")
+                end
+            end)
+            -- sem Wi-Fi (recusou ligar, ou não há rede): diz que os dados continuam os mesmos
+            UIManager:scheduleIn(45, function()
+                if finished or Dashboard._suspended or isConnected() then return end
+                if scr and self.standby_screen ~= scr then return end -- já saiu do painel
+                local okf, ft = pcall(self.freshText, self)
+                UIManager:show(InfoMessage:new{
+                    text = T("Sem internet: ") .. ((okf and ft) and ft:gsub("^atualizado", "dados de") or T("nada foi atualizado")) .. ".",
+                    timeout = 4 })
+            end)
+        elseif action.diagnostic then UIManager:show(InfoMessage:new{ text = self:diagnosticText() })
+        elseif action.event then require("repouso_panels").showEvent(self, action.event)
+        elseif action.task then
+            local _, fetched = Mindwtr.load(self:icsDir())
+            require("repouso_panels").showTaskDetails(self, action.task, fetched)
+        elseif action.news_item then require("repouso_panels").showNewsItem(self, action.news_item)
+        elseif action.news then require("repouso_panels").showNews(self)
+        elseif action.week then self:showAgendaPopup()
+        elseif action.weather then self:showWeatherPopup() end
+    end)
+    if not ok then
+        Dashboard.diag.last_error = "toque: " .. tostring(err)
+        logger.warn("Repouso: erro no toque", err)
+        UIManager:show(InfoMessage:new{ text = "Erro:\n" .. tostring(err) })
+    end
+end
+
+--- Área tocável sob um ponto (a menor, se houver sobreposição).
+function Dashboard.hitAt(hits, pos)
+    if not hits or not pos then return nil end
+    local best, best_area
+    for _, box in ipairs(hits) do
+        local r = box.hit
+        if r and pos.x >= r.x and pos.x < r.x + r.w and pos.y >= r.y and pos.y < r.y + r.h then
+            local area = r.w * r.h
+            if not best_area or area < best_area then best, best_area = box.action, area end
+        end
+    end
+    return best
+end
+
+function Dashboard:morningData(now)
+    now = now or os.time()
+    local data = { now = now, events = {}, tasks = {} }
+    if self:shows("standby", "agenda") then
+        local urls, labels = self:calendarUrls()
+        local ok, evs = pcall(CalendarStore.upcoming, self:icsDir(), urls, Dashboard.agendaDays(self, 1), now, labels)
+        if ok then
+            evs = self:filterCalendars(self:dropSyncedEvents(evs), now)
+            local d = os.date("*t", now); d.hour, d.min, d.sec, d.isdst = 0, 0, 0, nil
+            local sod = os.time(d)
+            evs = self:withHolidays(evs, sod, sod + 86400 - 1)
+            data.events = Extras.Agenda.today(evs, now)
+        end
+    end
+    if self:mindwtrConfigured() then
+        local okt, tasks = pcall(Mindwtr.load, self:icsDir())
+        local sel = okt and tasks and Mindwtr.select(tasks, now) or nil
+        if sel then
+            for _, group in ipairs({ sel.focus, sel.today }) do
+                for _, it in ipairs(group or {}) do data.tasks[#data.tasks + 1] = it end
+            end
+        end
+    end
+    if self:shows("standby", "weather") and not self:getSetting("travel_mode") then
+        local okw, w = pcall(Weather.load, self:icsDir())
+        if okw and w then
+            for _, day in ipairs(w.daily or {}) do
+                if os.date("%Y-%m-%d", day.date) == os.date("%Y-%m-%d", now) then data.today = day end
+            end
+            local okr, rain = pcall(Weather.rainText, w, now)
+            data.rain = okr and rain or nil
+        end
+    end
+    return data
+end
+
+--- Aparece só uma vez por dia, de manhã, no painel.
+function Dashboard:maybeMorning(now)
+    now = now or os.time()
+    if not self:getSetting("morning_summary") then return false end
+    local h = os.date("*t", now).hour
+    if h < 5 or h >= 11 then return false end
+    local today = os.date("%Y-%m-%d", now)
+    if self:getSetting("morning_shown_day") == today then return false end
+    self:setSetting("morning_shown_day", today)
+    local ok, err = pcall(require("repouso_panels").showMorning, self, self:morningData(now))
+    if not ok then logger.warn("Repouso: resumo da manhã:", err) end
+    return ok
+end
+
+end

@@ -25,6 +25,33 @@ function I18n.T(s)
     return d and d[s] or s
 end
 
+--- Texto montado na hora ("Rótulo: valor"): traduz inteiro, senão rótulo e valor
+--- separadamente. Números e nomes que não estão no dicionário ficam como estão.
+-- com números: "Calor a partir de 30°" procura "Calor a partir de %d°"
+-- devolve o texto traduzido e se havia tradução (mesmo que igual ao português)
+local function withNumbers(s)
+    local d = I18n.DICT[I18n.lang]
+    if not d then return s, false end
+    if d[s] then return d[s], true end
+    local nums = {}
+    local key = s:gsub("%d+", function(n) nums[#nums + 1] = n; return "%d" end)
+    local t = #nums > 0 and d[key]
+    if not t then return s, false end
+    local i = 0
+    return (t:gsub("%%d", function() i = i + 1; return nums[i] or "" end)), true
+end
+
+function I18n.dynamic(s)
+    if type(s) ~= "string" or I18n.lang == "pt" then return s end
+    local whole, found = withNumbers(s)
+    if found then return whole end
+    local label, value = s:match("^(.-): (.*)$")
+    if not label then return s end
+    local tl, known = withNumbers(label)
+    if not known then return s end
+    return tl .. ": " .. (withNumbers(value))
+end
+
 --- "pt", "en" ou "es" a partir de um código do KOReader ("pt_BR", "en", "es_AR"...).
 --- Outros idiomas usam inglês.
 function I18n.fromCode(code)
@@ -89,5 +116,6 @@ end
 
 -- os textos traduzidos ficam num arquivo à parte (falha nele não derruba nada)
 pcall(function() require("repouso_i18n_texts")(add) end)
+pcall(function() require("repouso_i18n_menu")(add) end)
 
 return I18n

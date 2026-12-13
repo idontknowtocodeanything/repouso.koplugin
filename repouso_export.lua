@@ -3,15 +3,12 @@ Exportar e importar as configurações.
 Carregado por main.lua: require("repouso_export")(Dashboard, shared).
 ]]
 return function(Dashboard, shared)
-local BookAdvisor = shared.BookAdvisor
 local CalendarStore = shared.CalendarStore
 local DEFAULTS = shared.DEFAULTS
 local InfoMessage = shared.InfoMessage
 local Log = shared.Log
-local Mindwtr = shared.Mindwtr
 local Safe = shared.Safe
 local UIManager = shared.UIManager
-local Weather = shared.Weather
 local loadSettings = shared.loadSettings
 
 ---------------------------------------------------------------------------
@@ -96,11 +93,7 @@ function Dashboard:importSettings(text)
             n = n + 1
         end
     end
-    BookAdvisor.invalidate()
-    CalendarStore.invalidate()
-    Weather.invalidate()
-    Mindwtr.invalidate()
-    Dashboard._tbr_memo = nil
+    Dashboard.invalidateCaches()
     return n
 end
 
