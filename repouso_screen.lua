@@ -147,6 +147,9 @@ function DashboardScreen:onShow()
     end
     self:scheduleTick()
     self:updateKeepAwake()
+    if self.mode == "standby" and self.plugin and self.plugin.panelBattery then
+        pcall(self.plugin.panelBattery, self.plugin, "open")
+    end
     UIManager:setDirty(self, "full")
     return true
 end
@@ -390,6 +393,9 @@ end
 
 function DashboardScreen:onCloseWidget()
     UIManager:unschedule(self._tick)
+    if self.mode == "standby" and not self.static and self.plugin and self.plugin.panelBattery then
+        pcall(self.plugin.panelBattery, self.plugin, "close")
+    end
     if self._paused_autosuspend then
         require("pluginshare").pause_auto_suspend = false
         self._paused_autosuspend = false

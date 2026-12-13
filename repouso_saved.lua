@@ -1,0 +1,229 @@
+--[[--
+Notícias salvas para ler depois (5.1).
+
+"Salvar" na janela da notícia grava uma nota em Markdown, com propriedades
+no formato do Obsidian (title, source, url, published, saved, tags), numa
+pasta escolhida: por padrão koreader/repouso/salvas; pode ser uma pasta do
+cofre do Obsidian sincronizada com o Kindle (Syncthing, cabo...).
+
+A nota é o próprio "ler depois": a lista das salvas lê os arquivos .md, que
+continuam legíveis sem internet mesmo depois que a notícia sai do feed.
+O Repouso só apaga uma nota quando você pede (botão Apagar, com confirmação).
+]]
+local lfs = require("libs/libkoreader-lfs")
+
+local Saved = {}
+
+Saved.MAX = 200          -- entradas na lista das salvas (as notas continuam na pasta)
+Saved.NAME_MAX = 80      -- bytes do título no nome do arquivo
+
+local function dataDir()
+    local ok, DataStorage = pcall(require, "datastorage")
+    return ok and DataStorage:getDataDir() or "."
+end
+
+function Saved.defaultDir()
+    return dataDir() .. "/repouso/salvas"
+end
+
+function Saved.dir(plugin)
+    local d = plugin and plugin:getSetting("news_save_dir")
+    if type(d) == "string" and d ~= "" then return (d:gsub("/+$", "")) end
+    return Saved.defaultDir()
+end
+
+--- Corta um texto em até `n` bytes sem partir um caractere UTF-8.
+local function cutUtf8(s, n)
+    if #s <= n then return s end
+    local i = n
+    while i > 0 do
+        local b = s:byte(i + 1)
+        if not b or b < 0x80 or b >= 0xC0 then break end
+        i = i - 1
+    end
+    return s:sub(1, i)
+end
+
+--- Nome de arquivo seguro (FAT do Kindle e Obsidian): "AAAA-MM-DD Título.md".
+function Saved.fileName(it, now)
+    local title = tostring(it and it.title or "")
+    title = title:gsub("[%c/\\:%*%?\"<>|#%^%[%]]", " "):gsub("%s+", " "):gsub("^[%s%.]+", ""):gsub("[%s%.]+$", "")
+    title = cutUtf8(title, Saved.NAME_MAX):gsub("[%s%.]+$", "")
+    if title == "" then title = "Notícia" end
+    return os.date("%Y-%m-%d", tonumber(it and it.time) or now or os.time()) .. " " .. title .. ".md"
+end
+
+local function yamlString(s)
+    s = tostring(s or ""):gsub("[%c]", " ")
+    return '"' .. s:gsub("\\", "\\\\"):gsub('"', '\\"') .. '"'
+end
+
+local function isoDate(t)
+    return t and os.date("%Y-%m-%dT%H:%M", t) or nil
+end
+
+--- Texto da nota em Markdown.
+function Saved.markdown(it, body, full, now)
+    local out = { "---" }
+    out[#out + 1] = "title: " .. yamlString(it.title)
+    if it.feed and it.feed ~= "" then out[#out + 1] = "source: " .. yamlString(it.feed) end
+    if it.link and it.link ~= "" then out[#out + 1] = "url: " .. yamlString(it.link) end
+    if it.time then out[#out + 1] = "published: " .. isoDate(tonumber(it.time)) end
+    out[#out + 1] = "saved: " .. isoDate(now or os.time())
+    out[#out + 1] = "tags:"
+    out[#out + 1] = "  - noticia"
+    out[#out + 1] = "---"
+    out[#out + 1] = ""
+    out[#out + 1] = "# " .. tostring(it.title or ""):gsub("[%c]", " ")
+    out[#out + 1] = ""
+    for raw in tostring(body or ""):gmatch("[^\n]+") do
+        local para = raw:gsub("^%s+", ""):gsub("%s+$", "")
+        if para ~= "" then
+            out[#out + 1] = para
+            out[#out + 1] = ""
+        end
+    end
+    if not full then
+        out[#out + 1] = "_Só o resumo: o texto completo não foi baixado._"
+        out[#out + 1] = ""
+    end
+    if it.link and it.link ~= "" then
+        out[#out + 1] = "[Notícia original](" .. it.link:gsub("[%s%)]", function(ch) return string.format("%%%02X", ch:byte()) end) .. ")"
+    end
+    return table.concat(out, "\n") .. "\n"
+end
+
+--- Texto para ler de volta: sem as propriedades, o título e o link.
+function Saved.bodyOf(text)
+    text = tostring(text or ""):gsub("\r\n", "\n")
+    local rest = text:match("^%-%-%-\n.-\n%-%-%-\n(.*)$") or text
+    local title, paras, full = nil, {}, true
+    for raw in rest:gmatch("[^\n]+") do
+        local line = raw:gsub("%s+$", "")
+        local is_link = line:match("^%[Notícia original%]%(") ~= nil -- o link fica de fora do texto
+        if not title and line:match("^# ") then
+            title = line:sub(3)
+        elseif line == "_Só o resumo: o texto completo não foi baixado._" then
+            full = false
+        elseif line ~= "" and not is_link then
+            paras[#paras + 1] = line
+        end
+    end
+    return table.concat(paras, "\n"), title, full
+end
+
+local function mkdirs(path)
+    if lfs.attributes(path, "mode") == "directory" then return true end
+    local cur = path:sub(1, 1) == "/" and "" or "."
+    for part in path:gmatch("[^/]+") do
+        cur = cur .. "/" .. part
+        if lfs.attributes(cur, "mode") ~= "directory" then
+            local ok, err = lfs.mkdir(cur)
+            if not ok and lfs.attributes(cur, "mode") ~= "directory" then return nil, err end
+        end
+    end
+    return true
+end
+
+local function writeFile(path, data)
+    local tmp = path .. ".tmp"
+    local f, err = io.open(tmp, "wb")
+    if not f then return nil, err end
+    local ok, werr = f:write(data)
+    f:close()
+    if not ok then os.remove(tmp); return nil, werr end
+    os.remove(path)
+    local okr, rerr = os.rename(tmp, path)
+    if not okr then os.remove(tmp); return nil, rerr end
+    return true
+end
+
+local function index(plugin)
+    local cur = plugin:getSetting("news_saved")
+    return type(cur) == "table" and cur or {}
+end
+
+local function keyOf(it)
+    return require("repouso_rss").newsKey(it)
+end
+
+function Saved.entry(plugin, it)
+    local key = keyOf(it)
+    if key == "" then return nil end
+    for _, e in ipairs(index(plugin)) do
+        if e.key == key then return e end
+    end
+end
+
+function Saved.isSaved(plugin, it)
+    local e = Saved.entry(plugin, it)
+    return e ~= nil and lfs.attributes(e.path or "", "mode") == "file"
+end
+
+--- Grava a nota e põe na lista. Devolve o caminho, ou nil e o motivo.
+function Saved.save(plugin, it, body, full, now)
+    now = now or os.time()
+    local key = keyOf(it)
+    if key == "" or not it.title then return nil, "notícia sem título" end
+    local dir = Saved.dir(plugin)
+    local okd, derr = mkdirs(dir)
+    if not okd then return nil, "não deu para criar a pasta: " .. tostring(derr) end
+    local old = Saved.entry(plugin, it)
+    -- a nota antiga foi apagada ou movida por fora: grava uma nova na pasta atual
+    if old and lfs.attributes(old.path or "", "mode") ~= "file" then old = nil end
+    local path = old and old.path or (dir .. "/" .. Saved.fileName(it, now))
+    if not old and lfs.attributes(path, "mode") then
+        -- outra notícia com o mesmo título no mesmo dia
+        local base = path:sub(1, -4)
+        for n = 2, 99 do
+            path = string.format("%s (%d).md", base, n)
+            if not lfs.attributes(path, "mode") then break end
+        end
+    end
+    local okw, werr = writeFile(path, Saved.markdown(it, body, full, now))
+    if not okw then return nil, "não deu para gravar: " .. tostring(werr) end
+    local list = { { key = key, path = path, title = it.title, feed = it.feed, time = it.time, saved = now } }
+    for _, e in ipairs(index(plugin)) do
+        if e.key ~= key and #list < Saved.MAX then list[#list + 1] = e end
+    end
+    plugin:setSetting("news_saved", list)
+    return path
+end
+
+--- As salvas cujo arquivo ainda existe, da mais recente para a mais antiga.
+--- Notas apagadas ou movidas por fora saem da lista.
+function Saved.list(plugin)
+    local out, changed = {}, false
+    for _, e in ipairs(index(plugin)) do
+        if type(e) == "table" and e.path and lfs.attributes(e.path, "mode") == "file" then
+            out[#out + 1] = e
+        else
+            changed = true
+        end
+    end
+    if changed then plugin:setSetting("news_saved", #out > 0 and out or nil) end
+    return out
+end
+
+function Saved.read(e)
+    local f = e and e.path and io.open(e.path, "rb")
+    if not f then return nil end
+    local text = f:read("*a")
+    f:close()
+    return Saved.bodyOf(text)
+end
+
+--- Apaga a nota (só pelo botão Apagar, com confirmação) e tira da lista.
+function Saved.remove(plugin, key)
+    local list = {}
+    for _, e in ipairs(index(plugin)) do
+        if e.key == key then
+            if e.path then os.remove(e.path) end
+        else
+            list[#list + 1] = e
+        end
+    end
+    plugin:setSetting("news_saved", #list > 0 and list or nil)
+end
+
+return Saved

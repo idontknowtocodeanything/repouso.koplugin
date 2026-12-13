@@ -153,7 +153,7 @@ local DEFAULTS = {
     show_battery_days = true,   -- "~12 dias" ao lado da bateria na tela de descanso
     battery_log = nil,          -- { {t, cap}, ... } amostras ao acordar (fora da tomada)
     -- 4.0
-    lock_template = "full",     -- tela de descanso: "full" (completa) | "cover" (capa) | "minimal"
+    lock_template = "full",     -- tela de descanso: "full" (completa) | "cover" (capa) | "minimal" | "quote" (grifo do dia)
     font_size = "medium",       -- "small" | "medium" | "large"
     year_goal = 0,              -- livros por ano (0 = sem meta)
     lock_hint = true,           -- 4.8: tela de descanso com o rodapé "Bloqueado · como voltar"
@@ -407,6 +407,8 @@ end
 function Dashboard:onFlushSettings() Dashboard.patchScreensaver() end
 function Dashboard:onSuspend()
     Dashboard._suspended = true -- downloads automáticos em andamento param na próxima etapa
+    -- painel aberto ao bloquear: o tempo dormindo não conta como painel
+    if Dashboard._panel_open then pcall(self.panelBattery, self, "close") end
     Dashboard.patchScreensaver()
     pcall(Dashboard.releaseFrameworkFlag)
 end
@@ -500,6 +502,7 @@ end
 
 function Dashboard:onResume()
     Dashboard._suspended = nil
+    if self.standby_screen and not self.standby_screen.static then pcall(self.panelBattery, self, "open") end
     -- sem framework: o Kindle derrubou o serviço "framework iniciado" ao
     -- dormir; sem ele o próximo bloqueio não chega ao KOReader
     if Dashboard.noFramework() then
@@ -539,7 +542,7 @@ function Dashboard:warmCaches()
         end
         self:suggestions(false)
         pcall(self.yearGoal, self, os.time(), true)
-        if self:getSetting("show_quote") then
+        if self:getSetting("show_quote") or self:getSetting("lock_template") == "quote" then
             Extras.Highlight.today(BookAdvisor.history(30), BookAdvisor.getMeta, BookAdvisor.dailyPick)
         end
     end)
@@ -928,7 +931,7 @@ function Dashboard:buildContext(mode)
     end
 
     local quote
-    if self:shows(mode, "quote") then
+    if self:shows(mode, "quote") or (mode == "screensaver" and self:getSetting("lock_template") == "quote") then
         local okq, q = pcall(Extras.Highlight.today, BookAdvisor.history(30), BookAdvisor.getMeta, BookAdvisor.dailyPick)
         if okq then quote = q end
     end
@@ -1663,11 +1666,110 @@ function Dashboard:recordBattery(now)
     local cap = powerd:getCapacity()
     local charging = powerd.isCharging and powerd:isCharging() or false
     if type(cap) ~= "number" then return end
+    -- recarregou: o consumo do painel também recomeça
+    if charging and self:getSetting("battery_panel") then self:setSetting("battery_panel", nil) end
     local before = self:getSetting("battery_log")
     local log = Dashboard.addBatterySample(before, now or os.time(), cap, charging)
     if #log ~= #(before or {}) or (log[#log] or {})[1] ~= ((before or {})[#(before or {})] or {})[1] then
         self:setSetting("battery_log", #log > 0 and log or nil)
     end
+end
+
+--- 5.1: consumo do painel. Ao abrir, guarda a bateria; ao fechar, soma o
+--- tempo aberto e a queda (só fora da tomada). Zera ao recarregar.
+function Dashboard:panelBattery(event, now)
+    now = now or os.time()
+    local ok, cap, charging = pcall(function()
+        local powerd = Device:getPowerDevice()
+        return powerd:getCapacity(), powerd.isCharging and powerd:isCharging() or false
+    end)
+    if not ok or type(cap) ~= "number" then return end
+    if event == "open" then
+        Dashboard._panel_open = { t = now, cap = cap, charging = charging }
+        return
+    end
+    local o = Dashboard._panel_open
+    Dashboard._panel_open = nil
+    if not o or o.charging or charging then return end
+    local secs = now - o.t
+    -- subiu (ligou na tomada no meio) ou durou quase nada: não conta
+    if secs < 60 or secs > 7 * 86400 or cap > o.cap + 2 then return end
+    local acc = self:getSetting("battery_panel")
+    acc = type(acc) == "table" and acc or {}
+    self:setSetting("battery_panel", {
+        secs = (tonumber(acc.secs) or 0) + secs,
+        drop = (tonumber(acc.drop) or 0) + math.max(0, o.cap - cap),
+        n = (tonumber(acc.n) or 0) + 1,
+    })
+end
+
+local function plural(n, one, many) return n == 1 and one or many end
+
+--- Texto da janela da bateria (linhas { text, muted }). Sem nada do aparelho:
+--- tudo vem dos argumentos, para poder testar.
+function Dashboard.batteryReport(log, cap, charging, panel, saver)
+    local out = {}
+    local function add(t, muted) out[#out + 1] = { text = t, muted = muted } end
+    if type(cap) == "number" then
+        add(string.format(T("Bateria %d%%"), cap) .. " · " .. (charging and T("na tomada") or T("fora da tomada")))
+    end
+    log = type(log) == "table" and log or {}
+    local days = not charging and Dashboard.batteryDays(log, cap) or nil
+    if charging then
+        add(T("Carregando: a previsão recomeça quando sair da tomada."), true)
+    elseif days then
+        add(string.format(T("Dura ainda cerca de %d %s."), days, plural(days, T("dia"), T("dias"))))
+    else
+        add(T("Ainda sem dados para prever: precisa de 12 h fora da tomada e 2% de queda."), true)
+    end
+    if #log >= 2 then
+        local first, last = log[1], log[#log]
+        local span = last[1] - first[1]
+        if span >= 12 * 3600 and first[2] > last[2] then
+            local per_day = (first[2] - last[2]) / (span / 86400)
+            add(string.format(T("Ritmo desde a última recarga: %.1f%% por dia (de %d%% para %d%% em %.1f dias)."),
+                per_day, first[2], last[2], span / 86400))
+        end
+    end
+    panel = type(panel) == "table" and panel or nil
+    local secs = panel and tonumber(panel.secs) or 0
+    if secs >= 600 then
+        local drop = tonumber(panel.drop) or 0
+        local h, m = math.floor(secs / 3600), math.floor(secs % 3600 / 60)
+        add(string.format(T("Painel aberto desde a última recarga: %d h %02d min, gastou %d%% (cerca de %.1f%% por hora)."),
+            h, m, drop, drop / (secs / 3600)))
+    else
+        add(T("Consumo do painel: aparece depois de 10 minutos de painel aberto fora da tomada."), true)
+    end
+    if saver then add(saver, true) end
+    -- nível ao fim de cada dia (as últimas amostras de até 7 dias)
+    local by_day, order = {}, {}
+    for _, smp in ipairs(log) do
+        local d = os.date("%d-%m", smp[1])
+        if not by_day[d] then order[#order + 1] = d end
+        by_day[d] = smp[2]
+    end
+    if #order >= 2 then
+        local parts = {}
+        for i = math.max(1, #order - 6), #order do parts[#parts + 1] = string.format("%s: %d%%", order[i], by_day[order[i]]) end
+        add(T("Por dia: ") .. table.concat(parts, " · "), true)
+    end
+    return out
+end
+
+function Dashboard:batteryLines()
+    local cap, charging
+    pcall(function()
+        local powerd = Device:getPowerDevice()
+        cap = powerd:getCapacity()
+        charging = powerd.isCharging and powerd:isCharging() or false
+    end)
+    local m = self:getSetting("battery_saver")
+    local saver = T("Economia de bateria: ") .. (self:batterySaverOn() and T("ligada agora")
+        or m == "off" and T("desligada")
+        or m == "on" and T("ligada")
+        or string.format(T("automática (liga com até %d%%)"), tonumber(self:getSetting("battery_saver_below")) or 20))
+    return Dashboard.batteryReport(self:getSetting("battery_log"), cap, charging, self:getSetting("battery_panel"), saver)
 end
 
 --- Toque longo no relógio do painel: claro ↔ escuro (fixo; o automático

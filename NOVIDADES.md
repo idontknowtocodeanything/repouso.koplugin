@@ -1,5 +1,15 @@
 # Novidades do Repouso
 
+## 5.1.0
+- **Salvar notícias para ler depois**: na janela da notícia, **Salvar** grava a notícia como uma nota em Markdown, com título, fonte, link e datas nas propriedades (no formato do Obsidian) e a etiqueta `noticia`.
+  - A pasta é escolhida em Avançado › Notícias › Pasta das notícias salvas. Padrão: `koreader/repouso/salvas`. Escolha uma pasta do cofre do Obsidian sincronizada com o Kindle (por Syncthing, por exemplo) para as notas aparecerem lá.
+  - **Salvas** (na janela das Notícias e em Ver agora › Notícias salvas) lista as notas e abre cada uma na mesma janela de leitura, sem internet, mesmo depois que a notícia saiu do feed. **Apagar** remove a nota, com confirmação. O Repouso não apaga nenhuma nota sozinho.
+- **Janela da bateria** (Ver agora › Bateria, ou Economia de bateria › Ver consumo da bateria):
+  - quanto a bateria ainda dura e o ritmo desde a última recarga;
+  - quanto o painel gastou aberto (tempo e porcentagem, fora da tomada; o tempo com o Kindle bloqueado não conta);
+  - o nível ao fim de cada dia e o estado da economia de bateria.
+- **Tela de descanso "Grifo do dia"** (Tela e aparência › Tela de descanso › Modelo): um trecho que você grifou, em letra grande no meio da tela, com a data e a hora do bloqueio em cima e o livro embaixo. A letra é a maior que deixa o trecho inteiro caber. Sem grifos ainda, mostra a mínima. O grifo é escolhido antes do bloqueio, para o bloqueio continuar rápido.
+
 ## 5.0.0
 - **Menu mais curto**: em cima ficam só o essencial: Abrir o painel, Ver agora, Configuração guiada, Usar como tela de descanso, Economia de bateria, Modo viagem e Tema. Agenda e tarefas, Clima, Livros e leitura, Notícias e Tela e aparência foram para **Avançado**. Atualização e ajuda continua no fim. Nenhum ajuste mudou de valor, só de lugar.
 - **Tarefas do Mindwtr**:

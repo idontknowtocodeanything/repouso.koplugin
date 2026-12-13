@@ -1822,11 +1822,110 @@ function Panels.showNews(plugin)
             { text = T("Atualizar"), close = true, enabled = plugin:newsConfigured(), callback = function()
                 plugin:refreshNewsInteractive(function() Panels.showNews(plugin) end)
             end },
+            { text = T("Salvas"), close = true, callback = function() Panels.showSaved(plugin) end },
+        },
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+--- 5.1: janela da bateria (previsão, ritmo, consumo do painel, por dia).
+function Panels.showBattery(plugin)
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local ok, lines = pcall(plugin.batteryLines, plugin)
+    local items = {}
+    for i, ln in ipairs(ok and lines or {}) do
+        local f = i == 1 and bold(0.032) or regular(ln.muted and 0.023 or 0.027)
+        table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = f, width = w,
+            fgcolor = ln.muted and c.muted or c.text, text = ln.text })
+        table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
+    end
+    local popup
+    popup = Popup:new{
+        title = T("Bateria"),
+        colors = c,
+        fixed = true,
+        pages = Popup.paginate(items, Popup.fixedBodyHeight(), w, true),
+        buttons = {
             { text = T("Fechar"), close = true, callback = function() end },
         },
     }
     UIManager:show(popup)
     return popup
+end
+
+--- 5.1: lista das notícias salvas (notas .md na pasta escolhida).
+function Panels.savedItems(w, c, list, on_tap)
+    local items = {}
+    local tf, mf = regular(0.027), regular(0.022)
+    if #list == 0 then
+        table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = mf, width = w, fgcolor = c.muted,
+            text = T("Nenhuma notícia salva. Na janela de uma notícia, toque em Salvar: ela vira uma nota em Markdown, para ler depois sem internet ou no Obsidian.") })
+        return items
+    end
+    for _, e in ipairs(list) do
+        local meta = {}
+        if e.feed and e.feed ~= "" then meta[#meta + 1] = e.feed end
+        if tonumber(e.saved) then meta[#meta + 1] = T("salva") .. " " .. os.date("%d-%m", tonumber(e.saved)) end
+        local vg = VerticalGroup:new{ align = "left",
+            cappedBox(tostring(e.title or ""), tf, w, c.text, c.bg, 3),
+            text(table.concat(meta, " · "), mf, c.muted, w),
+            VerticalSpan:new{ width = Size.span.vertical_default * 2 },
+        }
+        local box = FrameContainer:new{ bordersize = 0, margin = 0, padding = 0, background = c.bg, vg }
+        box.tap_callback = function() on_tap(e) end
+        table.insert(items, box)
+    end
+    return items
+end
+
+function Panels.showSaved(plugin)
+    local Saved = require("repouso_saved")
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local list = Saved.list(plugin)
+    local popup
+    popup = Popup:new{
+        title = T("Notícias salvas"),
+        subtitle = string.format(T("%d nota(s)"), #list),
+        colors = c,
+        fixed = true,
+        pages = Popup.paginate(Panels.savedItems(w, c, list, function(e)
+            UIManager:close(popup)
+            Panels.showSavedItem(plugin, e)
+        end), Popup.fixedBodyHeight(), w, true),
+        buttons = {
+            { text = T("‹ Notícias"), close = true, callback = function() Panels.showNews(plugin) end },
+        },
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+function Panels.showSavedItem(plugin, e)
+    local body, title, full = require("repouso_saved").read(e)
+    if not body then
+        local InfoMessage = require("ui/widget/infomessage")
+        UIManager:show(InfoMessage:new{ text = T("A nota não foi encontrada (apagada ou movida).") })
+        return Panels.showSaved(plugin)
+    end
+    local it = { title = title or e.title, feed = e.feed, time = e.time, key = e.key }
+    return Panels.showNewsText(plugin, it, body, full, e)
+end
+
+function Panels.confirmSavedRemove(plugin, e, pop)
+    local ConfirmBox = require("ui/widget/confirmbox")
+    UIManager:show(ConfirmBox:new{
+        text = T("Apagar esta nota da pasta das salvas?") .. "\n\n" .. tostring(e.title or ""),
+        ok_text = T("Apagar"),
+        cancel_text = T("Cancelar"),
+        ok_callback = function()
+            require("repouso_saved").remove(plugin, e.key)
+            if pop then UIManager:close(pop) end
+            Panels.showSaved(plugin)
+        end,
+    })
 end
 
 --- Tamanhos da letra na leitura das notícias (fração do lado menor da tela).
@@ -1970,30 +2069,39 @@ function Panels.newsNeighbors(plugin, it)
     return nil, nil
 end
 
-function Panels.showNewsText(plugin, it, body, full)
+function Panels.showNewsText(plugin, it, body, full, saved_entry)
     local c = colors(plugin)
     local w = Popup.contentWidth()
     -- duas linhas de botões: notícias (anterior, lista, próxima) e letra
     local page_h = Popup.fixedBodyHeight(1)
-    pcall(Panels.markNewsRead, plugin, it)
+    if not saved_entry then pcall(Panels.markNewsRead, plugin, it) end
     local function pagesFor()
         return Popup.paginate(Panels.newsItemContent(w, c, it, os.time(), body, full, Panels.newsFontIndex(plugin), page_h,
             Panels.newsStyle(plugin)), page_h, w, true)
     end
-    local prev_it, next_it = Panels.newsNeighbors(plugin, it)
-    local function open(other)
-        return function() require("repouso_safe").call("notícia", Panels.showNewsItem, plugin, other) end
+    local nav
+    if saved_entry then
+        -- lendo uma salva: volta à lista das salvas; Apagar pede confirmação
+        nav = {
+            { text = T("‹ Salvas"), close = true, callback = function() Panels.showSaved(plugin) end },
+            { text = T("Apagar"), close = false, callback = function(pop) Panels.confirmSavedRemove(plugin, saved_entry, pop) end },
+        }
+    else
+        local prev_it, next_it = Panels.newsNeighbors(plugin, it)
+        local function open(other)
+            return function() require("repouso_safe").call("notícia", Panels.showNewsItem, plugin, other) end
+        end
+        nav = {
+            { text = T("‹ Anterior"), close = true, enabled = prev_it ~= nil, callback = prev_it and open(prev_it) or function() end },
+            { text = T("Lista"), close = true, callback = function() Panels.showNews(plugin) end },
+            { text = T("Próxima ›"), close = true, enabled = next_it ~= nil, callback = next_it and open(next_it) or function() end },
+        }
     end
-    local nav = {
-        { text = T("‹ Anterior"), close = true, enabled = prev_it ~= nil, callback = prev_it and open(prev_it) or function() end },
-        { text = T("Lista"), close = true, callback = function() Panels.showNews(plugin) end },
-        { text = T("Próxima ›"), close = true, enabled = next_it ~= nil, callback = next_it and open(next_it) or function() end },
-    }
     -- a leitura é só aqui, na janela: A− / A+ mudam a letra (fica guardada)
     local smaller = { text = "A−", close = false }
     local bigger = { text = "A+", close = false }
     local tools = { smaller, bigger }
-    if not full and it.link then
+    if not full and it.link and not saved_entry then
         -- sem Wi-Fi agora: liga e carrega o texto completo
         table.insert(tools, { text = T("Completo"), close = true, callback = function()
             it.tried = nil
@@ -2013,6 +2121,24 @@ function Panels.showNewsText(plugin, it, body, full)
     end
     setEnabled()
     local popup
+    if not saved_entry then
+        -- 5.1: salvar para ler depois (nota em Markdown, também para o Obsidian)
+        local Saved = require("repouso_saved")
+        local done = Saved.isSaved(plugin, it)
+        local save = { text = done and T("Salva ✓") or T("Salvar"), enabled = not done, close = false }
+        save.callback = function()
+            local InfoMessage = require("ui/widget/infomessage")
+            local path, err = Saved.save(plugin, it, body, full)
+            if path then
+                save.text, save.enabled = T("Salva ✓"), false
+                if popup then popup:build(); UIManager:setDirty("all", "ui") end
+                UIManager:show(InfoMessage:new{ text = T("Salva em ") .. Saved.dir(plugin), timeout = 3 })
+            else
+                UIManager:show(InfoMessage:new{ text = T("Não deu para salvar: ") .. tostring(err) })
+            end
+        end
+        table.insert(tools, save)
+    end
     local function resize(delta)
         local cur = Panels.newsFontIndex(plugin)
         local i = math.max(1, math.min(#Panels.NEWS_FONTS, cur + delta))

@@ -1747,6 +1747,56 @@ local function buildCoverTemplate(ctx, width, height)
     return group
 end
 
+--- 5.1: grifo do dia. Um trecho grifado em letra grande no meio da tela,
+--- com a data e a hora do bloqueio em cima e o livro embaixo. A letra é a
+--- maior que deixa o trecho inteiro caber; trecho enorme: a menor, com "…".
+DashboardView.QUOTE_SIZES = { 0.052, 0.046, 0.040, 0.035, 0.031, 0.028 }
+local function buildQuoteTemplate(ctx, width, height)
+    local q = ctx.quote
+    if not (q and q.text and q.text ~= "") then return nil end
+    local now = ctx.now
+    local top = VerticalGroup:new{ align = "center" }
+    table.insert(top, centerLine(DashboardView.formatLongDate(now), face(FACE_BOLD, fsize(0.036, 12)), COLOR_TEXT, width))
+    if ctx.locked_clock == "clock" then
+        table.insert(top, centerLine(os.date("%H:%M", now), face(FACE_BOLD, fsize(0.070, 20)), COLOR_TEXT, width))
+    elseif ctx.locked_clock ~= "none" then
+        table.insert(top, centerLine(T("bloqueado às ") .. os.date("%H:%M", now), face(FACE_REGULAR, fsize(0.026, 9)), COLOR_MUTED, width))
+    end
+    local sf = face(FACE_REGULAR, fsize(0.026, 9))
+    local src = q.title or ""
+    if q.author and q.author ~= "" then src = (src ~= "" and (src .. " — ") or "") .. q.author end
+    local src_h = src ~= "" and math.floor(sf.size * 1.5) * 2 or 0
+    local gap = math.floor(height * 0.04)
+    local inner = math.floor(width * 0.9)
+    local avail = height - top:getSize().h - src_h - gap * 3
+    if avail < 40 then return nil end
+    local text = "“" .. q.text .. "”"
+    local box
+    for _, r in ipairs(DashboardView.QUOTE_SIZES) do
+        local qf = face(FACE_REGULAR, fsize(r, 10))
+        local b = TextBoxWidget:new{ text = text, face = qf, width = inner, alignment = "center", fgcolor = COLOR_TEXT }
+        if b:getSize().h <= avail then box = b; break end
+        b:free()
+    end
+    if not box then
+        local qf = face(FACE_REGULAR, fsize(DashboardView.QUOTE_SIZES[#DashboardView.QUOTE_SIZES], 10))
+        local lh = math.floor((1 + 0.3) * qf.size + 0.5)
+        box = linesBox(text, qf, inner, math.max(1, math.floor(avail / lh)), COLOR_TEXT)
+    end
+    local group = VerticalGroup:new{ align = "center",
+        top,
+        VerticalSpan:new{ width = gap },
+        CenterContainer:new{ dimen = Geom:new{ w = width, h = avail + gap }, box },
+    }
+    if src ~= "" then table.insert(group, linesBox(src, sf, inner, 2, COLOR_MUTED)) end
+    if ctx.tomorrow_text then
+        table.insert(group, VerticalSpan:new{ width = math.floor(gap / 2) })
+        table.insert(group, linesBox(ctx.tomorrow_text, sf, width, 1, COLOR_TEXT))
+    end
+    return group
+end
+DashboardView._buildQuoteTemplate = buildQuoteTemplate
+
 --- Pontos das páginas do painel ("● ○ ○ ○"); o toque num ponto vai à página.
 -- (a página Leitura saiu na 4.5.0: cartões, barras da semana e a janela
 -- "Leitura da semana" mostram o mesmo sem uma página a mais)
@@ -2142,7 +2192,7 @@ function DashboardView._build(ctx)
     local margin, margin_b, foot_gap = DashboardView.footerMetrics(ctx)
     local width = sw - 2 * margin
     local height = sh - margin - margin_b
-    if ctx.mode == "screensaver" and (ctx.template == "minimal" or ctx.template == "cover") then
+    if ctx.mode == "screensaver" and (ctx.template == "minimal" or ctx.template == "cover" or ctx.template == "quote") then
         local content
         local footer
         local okf, f = pcall(lockFooter, ctx, width)
@@ -2151,6 +2201,11 @@ function DashboardView._build(ctx)
         if ctx.template == "cover" then
             local ok, res = pcall(buildCoverTemplate, ctx, width, height - foot_h)
             if ok then content = res else logger.warn("Repouso: modelo capa:", res) end
+        end
+        if ctx.template == "quote" then
+            -- sem grifo nenhum ainda: cai na mínima
+            local ok, res = pcall(buildQuoteTemplate, ctx, width, height - foot_h)
+            if ok then content = res else logger.warn("Repouso: modelo grifo:", res) end
         end
         content = content or buildMinimalTemplate(ctx, width, height - foot_h)
         if footer then

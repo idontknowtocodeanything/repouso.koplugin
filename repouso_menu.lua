@@ -84,7 +84,7 @@ function Dashboard.organizeMenu(self, list)
         if by[name] then advanced[#advanced + 1] = by[name] end
     end
     if #news > 0 then
-        advanced[#advanced + 1] = { text = "Notícias", help_text = "Por quanto tempo guardar, texto completo, letra e espaço da leitura.", sub_item_table = news }
+        advanced[#advanced + 1] = { text = "Notícias", help_text = "Por quanto tempo guardar, texto completo, letra e espaço da leitura, e a pasta das notícias salvas.", sub_item_table = news }
     end
     if by["Tela e aparência"] then
         by["Tela e aparência"].separator = nil
@@ -150,10 +150,58 @@ function Dashboard:addToMainMenu(menu_items)
                     },
                     {
                         text = "Notícias",
-                        help_text = "Manchetes dos grupos de feeds escolhidos (botão Grupos na janela). A lista de feeds vem do plugin RSS Reader (os feeds locais dele) ou de repouso/feeds.txt. Baixa com o Wi-Fi já ligado, no máximo a cada 3 horas, e funciona sem internet com o que já foi baixado. Com o RSS Reader instalado, \"Ler artigo\" abre a notícia inteira no KOReader.",
+                        help_text = "Manchetes dos grupos de feeds escolhidos (botão Grupos na janela). A lista de feeds vem do plugin RSS Reader (os feeds locais dele) ou de repouso/feeds.txt. Baixa com o Wi-Fi já ligado, no máximo a cada 3 horas, e funciona sem internet com o que já foi baixado. A notícia abre numa janela do Repouso, com letra ajustável.",
                         callback = function(tm)
                             if tm then tm:closeMenu() end
                             require("repouso_panels").showNews(self)
+                        end,
+                    },
+                    {
+                        text = "Bateria",
+                        help_text = "Quanto a bateria ainda dura, o ritmo desde a última recarga, quanto o painel gastou e o nível de cada dia.",
+                        callback = function(tm)
+                            if tm then tm:closeMenu() end
+                            require("repouso_panels").showBattery(self)
+                        end,
+                    },
+                    {
+                        text = "Notícias salvas",
+                        help_text = "As notícias que você salvou (botão Salvar na janela da notícia), para ler depois sem internet.",
+                        callback = function(tm)
+                            if tm then tm:closeMenu() end
+                            require("repouso_panels").showSaved(self)
+                        end,
+                    },
+                    {
+                        repouso_news = true,
+                        text_func = function()
+                            local d = require("repouso_saved").dir(self)
+                            return "Pasta das notícias salvas: " .. (d:match("([^/]+)$") or d)
+                        end,
+                        help_text = "Onde o botão Salvar grava cada notícia, como uma nota em Markdown (com título, fonte, link e datas nas propriedades). Escolha uma pasta do cofre do Obsidian sincronizada com o Kindle para as notas aparecerem lá. Padrão: koreader/repouso/salvas (toque longo volta a ele).",
+                        keep_menu_open = true,
+                        callback = function(tm)
+                            local PathChooser = require("ui/widget/pathchooser")
+                            UIManager:show(PathChooser:new{
+                                select_directory = true,
+                                select_file = false,
+                                path = (function()
+                                    local d = require("repouso_saved").dir(self)
+                                    local lfs = require("libs/libkoreader-lfs")
+                                    while d:find("/", 2, true) and lfs.attributes(d, "mode") ~= "directory" do
+                                        d = d:match("^(.*)/[^/]*$")
+                                    end
+                                    return d
+                                end)(),
+                                onConfirm = function(path)
+                                    self:setSetting("news_save_dir", path)
+                                    if tm then tm:updateItems() end
+                                end,
+                            })
+                        end,
+                        hold_callback = function(tm)
+                            self:setSetting("news_save_dir", nil)
+                            if tm then tm:updateItems() end
                         end,
                     },
                     {
@@ -870,13 +918,14 @@ function Dashboard:addToMainMenu(menu_items)
                             {
                                 text_func = function()
                                     local v = self:getSetting("lock_template")
-                                    return "Modelo: " .. (v == "cover" and "capa" or v == "minimal" and "mínima" or "completa")
+                                    return "Modelo: " .. (v == "cover" and "capa" or v == "minimal" and "mínima" or v == "quote" and "grifo do dia" or "completa")
                                 end,
-                                help_text = "Completa: tudo o que você escolheu em Seções e widgets. Capa: o livro em leitura em tamanho grande, com o progresso e a data. Mínima: só a data, a hora do bloqueio, o próximo compromisso e a bateria (a mais rápida).",
+                                help_text = "Completa: tudo o que você escolheu em Seções e widgets. Capa: o livro em leitura em tamanho grande, com o progresso e a data. Mínima: só a data, a hora do bloqueio, o próximo compromisso e a bateria (a mais rápida). Grifo do dia: um trecho que você grifou, em letra grande, com a data e o livro (sem grifos ainda, mostra a mínima).",
                                 sub_item_table = {
                                     self:radio("lock_template", "full", "Completa"),
                                     self:radio("lock_template", "cover", "Capa do livro"),
                                     self:radio("lock_template", "minimal", "Mínima"),
+                                    self:radio("lock_template", "quote", "Grifo do dia"),
                                 },
                             },
                             {
@@ -954,6 +1003,14 @@ function Dashboard:addToMainMenu(menu_items)
                                 end,
                                 help_text = "Com o painel aberto: o relógio avança de 5 em 5 minutos, o refresh completo (que pisca) acontece no máximo a cada hora, nada é baixado em segundo plano, \"Manter sempre acordado\" só vale na tomada e o Wi-Fi que o Repouso ligou para baixar é desligado depois. Automática: liga sozinha fora da tomada com pouca bateria.",
                                 sub_item_table = {
+                                    {
+                                        text = "Ver consumo da bateria",
+                                        separator = true,
+                                        callback = function(tm)
+                                            if tm then tm:closeMenu() end
+                                            require("repouso_panels").showBattery(self)
+                                        end,
+                                    },
                                     self:radio("battery_saver", "off", "Desligada"),
                                     self:radio("battery_saver", "auto", "Automática (fora da tomada, pouca bateria)"),
                                     withText(self:radio("battery_saver", "on", "Sempre ligada"), "Sempre ligada", { separator = true }),
