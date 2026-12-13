@@ -933,6 +933,9 @@ local function bookCard(book, card_w, cover_h, ctx, title_lines)
         if book.left_text then
             table.insert(group, linesBox(book.left_text, meta_face, card_w, 1, COLOR_SUBTLE))
         end
+        if book.series_text then
+            table.insert(group, linesBox(book.series_text, meta_face, card_w, 1, COLOR_SUBTLE))
+        end
     elseif book.reason then
         table.insert(group, linesBox(book.reason, meta_face, card_w, 1, COLOR_SUBTLE))
     end
@@ -944,8 +947,9 @@ local function bookListRow(book, width)
     local text = book.title or ""
     if book.author_text then text = text .. " — " .. book.author_text end
     local reason = book.reason and ("  " .. book.reason) or ""
+    -- motivo limitado a 40% da linha (um motivo longo invadia o título)
     local reason_w = TextWidget:new{ text = reason, face = face(FACE_REGULAR, fsize(0.023, 8)),
-                                     fgcolor = COLOR_SUBTLE }
+                                     fgcolor = COLOR_SUBTLE, max_width = math.max(10, math.floor(width * 0.4)) }
     local rw = math.min(reason_w:getSize().w, math.floor(width * 0.4))
     local h = math.floor(f.size * 1.7)
     return HorizontalGroup:new{
@@ -981,7 +985,9 @@ function buildBooks(ctx, width, max_height)
             table.insert(group, ctx.continue_reading
                 and hitbox(sectionLabel(T("CONTINUAR ›"), width), { open = current.file, current = true })
                 or sectionLabel(T("LENDO AGORA"), width))
-            local row = bookListRow({ title = current.title, author_text = current.author_text,
+            local sub = current.author_text
+            if current.series_text then sub = (sub and (sub .. " · ") or "") .. current.series_text end
+            local row = bookListRow({ title = current.title, author_text = sub,
                 reason = current.percent and string.format("%d%%", math.floor(current.percent * 100 + 0.5)) or nil }, width)
             table.insert(group, hitbox(row, { open = current.file, current = true }))
         end
@@ -1004,7 +1010,7 @@ function buildBooks(ctx, width, max_height)
     local label_gap = Size.span.vertical_default * 2
     local label_h = sectionLabel("X", width):getSize().h + label_gap
     -- reserva espaço para título (2 linhas) + autor + motivo/progresso
-    local meta_lines = (current and current.left_text) and 3 or 2
+    local meta_lines = 2 + ((current and current.left_text) and 1 or 0) + ((current and current.series_text) and 1 or 0)
     local function coverHeight(card_w, title_lines)
         local text_h = math.floor(face(FACE_BOLD, fsize(0.026, 9)).size * 1.3 * (title_lines or 2)
             + face(FACE_REGULAR, fsize(0.023, 8)).size * 1.3 * meta_lines + Size.span.vertical_default)
@@ -1443,6 +1449,22 @@ ctx = {
     days_ahead, max_events, calendar_empty_hint,
 }
 ]]
+--- Rede de segurança: apaga as medidas guardadas de todos os grupos da
+--- árvore. O KOReader mede um grupo uma vez e guarda a posição de cada
+--- filho; um filho incluído depois da medida ficava sem posição e a pintura
+--- fechava o KOReader ("horizontalgroup.lua:51"). Com as medidas apagadas,
+--- a pintura mede de novo com todos os filhos.
+function DashboardView.relayout(w, seen, depth)
+    seen, depth = seen or {}, depth or 0
+    if type(w) ~= "table" or seen[w] or depth > 60 then return w end
+    seen[w] = true
+    if type(w.resetLayout) == "function" and w._offsets ~= nil then pcall(w.resetLayout, w) end
+    for _, child in ipairs(w) do
+        if type(child) == "table" then DashboardView.relayout(child, seen, depth + 1) end
+    end
+    return w
+end
+
 function DashboardView.build(ctx)
     applyPalette(ctx.dark)
     pcall(DashboardView.resolveFonts)
@@ -1458,6 +1480,7 @@ function DashboardView.build(ctx)
     result.repouso_hits = hits
     result.repouso_marks = marks
     result.repouso_clock = marks.clock
+    pcall(DashboardView.relayout, result)
     local oks, sig = pcall(DashboardView.signature, result, ctx)
     result.repouso_sig = oks and sig or nil
     return result
@@ -1506,6 +1529,7 @@ function DashboardView.buildMinimal(now, battery, book)
     line(T("bloqueado às ") .. os.date("%H:%M", now), face(FACE_REGULAR, fsize(0.030, 10)), COLOR_MUTED)
     if battery then line(string.format(T("Bateria %d%%"), battery), face(FACE_REGULAR, fsize(0.026, 9)), COLOR_MUTED) end
     local view = CenterContainer:new{ dimen = Geom:new{ w = sw, h = sh }, group }
+    pcall(DashboardView.relayout, view)
     view.repouso_hits = {}
     view.repouso_marks = {}
     return view

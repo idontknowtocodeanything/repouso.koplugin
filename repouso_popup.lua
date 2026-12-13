@@ -209,6 +209,8 @@ function Popup:build()
         margin = 0,
         vg,
     }
+    -- medidas guardadas apagadas antes de pintar (ver DashboardView.relayout)
+    pcall(function() require("repouso_view").relayout(vg) end)
     self[1] = CenterContainer:new{ dimen = self.dimen:copy(), self.frame }
 end
 

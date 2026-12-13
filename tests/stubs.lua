@@ -95,13 +95,13 @@ for _, name in ipairs({ "verticalgroup", "horizontalgroup" }) do
     local measure = G.getSize
     G.getSize = function(g)
         if not g._size then
-            g._size = measure(g); g._counted = #g
+            g._size = measure(g); g._counted = #g; g._offsets = {}
             local info = debug.getinfo(2, "Sl")
             g._measured_at = info and (info.short_src .. ":" .. tostring(info.currentline)) or "?"
         end
         return g._size
     end
-    G.resetLayout = function(g) g._size = nil; g._counted = nil end
+    G.resetLayout = function(g) g._size = nil; g._counted = nil; g._offsets = nil end
     G.free = function(g) g._size = nil; g._counted = nil end
     G.paintTo = function(g, bb, x, y)
         if S.paint_error then error(S.paint_error) end

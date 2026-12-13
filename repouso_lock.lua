@@ -50,9 +50,10 @@ function Dashboard:unfinishedStep()
 end
 
 -- Relógio em milissegundos para medir o bloqueio (tempo real, não de CPU).
+local okSocket, socket = pcall(require, "socket")
+local gettime = okSocket and type(socket) == "table" and socket.gettime or nil
 local function nowMs()
-    local ok, socket = pcall(require, "socket")
-    if ok and type(socket) == "table" and socket.gettime then return socket.gettime() * 1000 end
+    if gettime then return gettime() * 1000 end
     return os.clock() * 1000
 end
 Dashboard.nowMs = nowMs

@@ -1,5 +1,21 @@
 # Novidades do Repouso
 
+## 4.7.0
+Versão de estabilidade: todas as funções continuam (notícias, nota do livro), com as correções da 4.6.x e uma revisão do plugin inteiro.
+- **Rede de segurança na montagem da tela**: antes de desenhar, o Repouso recalcula as medidas de todos os blocos do painel, da tela de descanso e das janelas. Se algum bloco ainda receber um texto depois de medido (a causa dos fechamentos da 4.6.0), ele aparece no lugar certo em vez de fechar o KOReader.
+- **Reading Insights** (se instalado; **Seções e widgets › Usar o Reading Insights**):
+  - tocar nos cartões de leitura abre a janela dele (se ela falhar, abre a do Repouso);
+  - a meta do ano vem dele quando a do Repouso está em 0;
+  - a contagem de livros terminados no ano é a mesma que ele mostra.
+  - Só leitura: nada é alterado no Reading Insights.
+- **Calibre e séries**:
+  - o livro atual mostra a posição na série ("3 de 5 · Saga");
+  - a sugestão do próximo volume mostra o mesmo, e a série lida mais recentemente vem primeiro;
+  - livros enviados pelo Calibre sem fio nos últimos 7 dias aparecem entre as sugestões ("Chegaram 2 do Calibre").
+- Correções:
+  - um motivo longo na lista de sugestões (sem capas) invadia o título; agora ele é cortado;
+  - ao fechar um livro, o pré-cálculo agendado deixa de segurar o leitor fechado na memória.
+
 ## 4.6.3
 - **Correção da causa dos fechamentos** (achada no `crash.log`): dois blocos da tela mediam uma linha e só depois incluíam mais um texto nela. O KOReader guarda as medidas da primeira vez, e o texto incluído depois ficava sem posição. Ao desenhar, o KOReader fechava (no painel e na pré-visualização) ou a tela de descanso caía na de emergência (no bloqueio), dentro e fora do livro. Os dois blocos eram:
   - os **cartões de leitura** ("13 min", "17 páginas");

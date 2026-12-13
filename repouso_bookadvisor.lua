@@ -124,7 +124,38 @@ function BookAdvisor.getMeta(file)
         if not meta.authors and a then meta.authors = { a } end
     end
     meta.author_text = meta.authors and table.concat(meta.authors, ", ") or nil
+    meta.series_text = BookAdvisor.seriesText(meta)
     return meta
+end
+
+-- Tamanho conhecido de cada série (maior número visto ou quantos livros dela
+-- há na biblioteca), atualizado a cada cálculo das sugestões.
+BookAdvisor._series_total = {}
+
+local function fmtIndex(i)
+    return (tostring(i):gsub("%.0$", ""))
+end
+
+--- "3 de 5 · Série X" (ou "nº 3 · Série X" sem o total; nil fora de série).
+function BookAdvisor.seriesText(meta)
+    if type(meta) ~= "table" or type(meta.series) ~= "string" or meta.series == "" then return nil end
+    local idx = tonumber(meta.series_index)
+    if not idx or idx <= 0 or idx >= 10000 then return meta.series end
+    local total = BookAdvisor._series_total[lower(meta.series)]
+    if total and total > idx then
+        return string.format("%s de %s · %s", fmtIndex(idx), fmtIndex(total), meta.series)
+    end
+    return string.format("nº %s · %s", fmtIndex(idx), meta.series)
+end
+
+--- Pasta onde o Calibre (sem fio) entrega os livros (nil se nunca usado).
+function BookAdvisor.calibreInbox()
+    if not G_reader_settings or not G_reader_settings.readSetting then return nil end
+    local ok, dir = pcall(G_reader_settings.readSetting, G_reader_settings, "inbox_dir")
+    if ok and type(dir) == "string" and dir ~= "" and lfs.attributes(dir, "mode") == "directory" then
+        return normPath(dir)
+    end
+    return nil
 end
 
 --- Capa (Blitbuffer) do cache do coverbrowser; o chamador passa a ser dono.
@@ -425,7 +456,7 @@ function BookAdvisor._compute(opts)
                 local s = lower(m.series)
                 local idx = m.series_index or 0
                 if not read_series[s] or idx > read_series[s].index then
-                    read_series[s] = { index = idx, name = m.series }
+                    read_series[s] = { index = idx, name = m.series, rank = (read_series[s] and read_series[s].rank) or i }
                 end
             end
             for _, a in ipairs(m.authors or {}) do
@@ -433,6 +464,28 @@ function BookAdvisor._compute(opts)
             end
         end
     end
+
+    -- tamanho das séries (o que a biblioteca e o histórico conhecem)
+    local known = {}
+    local function know(m)
+        if type(m.series) ~= "string" or m.series == "" then return end
+        local s = lower(m.series)
+        local k = known[s] or { n = 0, max = 0, files = {} }
+        known[s] = k
+        local f = normPath(m.file or "")
+        if not k.files[f] then k.files[f] = true; k.n = k.n + 1 end
+        local idx = tonumber(m.series_index)
+        if idx and idx > k.max and idx < 10000 then k.max = idx end
+    end
+    for _, c in ipairs(candidates) do know(c) end
+    for i, h in ipairs(history) do
+        if i > 15 then break end
+        know(BookAdvisor.getMeta(h.file))
+    end
+    local totals = {}
+    for s, k in pairs(known) do totals[s] = math.max(k.n, math.floor(k.max)) end
+    BookAdvisor._series_total = totals
+    for _, c in ipairs(candidates) do c.series_text = BookAdvisor.seriesText(c) end
 
     local picked, out = {}, {}
     local function pick(c, reason)
@@ -474,12 +527,37 @@ function BookAdvisor._compute(opts)
             end
         end
     end
-    for _, c in pairs(series_best) do
-        local label = "Próximo da série"
-        if c.series_index and c.series_index ~= math.huge then
-            label = string.format("%s #%s", c.series, tostring(c.series_index):gsub("%.0$", ""))
+    local nexts = {}
+    for _, c in pairs(series_best) do nexts[#nexts + 1] = c end
+    -- a série lida mais recentemente primeiro (ordem estável)
+    table.sort(nexts, function(a, b)
+        local ra, rb = read_series[lower(a.series)], read_series[lower(b.series)]
+        if (ra.rank or 99) ~= (rb.rank or 99) then return (ra.rank or 99) < (rb.rank or 99) end
+        return tostring(a.file) < tostring(b.file)
+    end)
+    for _, c in ipairs(nexts) do
+        pick(c, c.series_text and ("Próximo da série: " .. c.series_text) or "Próximo da série")
+    end
+
+    -- 1b. chegaram do Calibre (sem fio) nos últimos 7 dias
+    local inbox = BookAdvisor.calibreInbox()
+    if inbox then
+        local now = os.time()
+        local arrived = {}
+        for _, c in ipairs(candidates) do
+            if c.file:sub(1, #inbox + 1) == inbox .. "/" and (c.mtime or 0) > now - 7 * 86400
+                and (c.mtime or 0) <= now + 86400 then
+                arrived[#arrived + 1] = c
+            end
         end
-        pick(c, label)
+        table.sort(arrived, function(a, b) return a.mtime > b.mtime end)
+        BookAdvisor._calibre_new = #arrived
+        if arrived[1] then
+            pick(arrived[1], #arrived >= 2 and string.format("Chegaram %d do Calibre", #arrived)
+                or "Chegou do Calibre")
+        end
+    else
+        BookAdvisor._calibre_new = 0
     end
 
     -- 2. mesmo autor (prioriza autores lidos mais recentemente)

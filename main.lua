@@ -146,6 +146,7 @@ local DEFAULTS = {
     lock_template = "full",     -- tela de descanso: "full" (completa) | "cover" (capa) | "minimal"
     font_size = "medium",       -- "small" | "medium" | "large"
     year_goal = 0,              -- livros por ano (0 = sem meta)
+    reading_insights = true,    -- 4.7: usa o Reading Insights (se instalado): janela, meta e contagem do ano
     panel_pages = true,         -- painel com páginas: Hoje, Semana, Tarefas
     language = "auto",          -- "auto" (o do KOReader) | "pt" | "en" | "es"
 }
@@ -360,6 +361,8 @@ end
 
 function Dashboard:onCloseWidget()
     self._closed = true
+    -- solta o pré-cálculo agendado: não segura o leitor fechado na memória
+    if self._warm_fn then pcall(UIManager.unschedule, UIManager, self._warm_fn); self._warm_fn = nil end
     if Dashboard.current == self then Dashboard.current = nil end
 end
 
@@ -717,7 +720,7 @@ function Dashboard:sectionEnabled(key)
         if not self:getSetting(k) then return false end
     end
     if s.goal and (tonumber(self:getSetting("daily_goal_min")) or 0) <= 0 then return false end
-    if s.yearly and (tonumber(self:getSetting("year_goal")) or 0) <= 0 then return false end
+    if s.yearly and not self:effectiveYearGoal(os.date("*t").year) then return false end
     return true
 end
 
@@ -1051,15 +1054,33 @@ function Dashboard:lockText()
     return (slow and "bloqueio lento: " or "bloqueio ") .. secs .. " s", slow
 end
 
+--- Meta de livros do ano: a do Repouso; em 0, a do Reading Insights (se ligado).
+-- Devolve meta, origem ("repouso" | "ri") ou nil sem meta.
+function Dashboard:effectiveYearGoal(year)
+    local goal = tonumber(self:getSetting("year_goal")) or 0
+    if goal > 0 then return goal, "repouso" end
+    if self:getSetting("reading_insights") ~= false then
+        local ok, g = pcall(function() return require("repouso_ri").yearGoal(year) end)
+        if ok and g then return g, "ri" end
+    end
+    return nil
+end
+
 --- Livros terminados no ano contra a meta (contados fora do bloqueio, 1×/hora).
 function Dashboard:yearGoal(now, compute)
-    local goal = tonumber(self:getSetting("year_goal")) or 0
-    if goal <= 0 then return nil end
     local year = os.date("*t", now).year
+    local goal = self:effectiveYearGoal(year)
+    if not goal then return nil end
     local c = Dashboard._year_cache
     local fresh = c and c.year == year and now >= c.at and now - c.at < 3600
     if not fresh and compute then
-        local ok, n = pcall(BookAdvisor.finishedThisYear, now)
+        -- com o Reading Insights, o mesmo número que ele mostra (cache dele, só leitura)
+        local ok, n
+        if self:getSetting("reading_insights") ~= false then
+            ok, n = pcall(function() return require("repouso_ri").finishedCount(year) end)
+            if not (ok and tonumber(n)) then ok, n = nil, nil end
+        end
+        if not ok then ok, n = pcall(BookAdvisor.finishedThisYear, now) end
         c = { at = now, year = year, done = ok and tonumber(n) or (c and c.year == year and c.done) or 0 }
         Dashboard._year_cache = c
     end
@@ -2332,7 +2353,14 @@ function Dashboard:runAction(action)
         if action.open then self:openBook(action.open)
         elseif action.tasks then require("repouso_panels").showTasks(self)
         elseif action.projects then require("repouso_panels").showProjects(self)
-        elseif action.reading then require("repouso_panels").showReadingWeek(self)
+        elseif action.reading then
+            -- com o Reading Insights instalado, a janela dele; senão (ou se falhar), a do Repouso
+            local opened = false
+            if self:getSetting("reading_insights") ~= false then
+                local okr, res = pcall(function() return require("repouso_ri").open(self.ui, "ReadingInsightsPopup") end)
+                opened = okr and res == true
+            end
+            if not opened then require("repouso_panels").showReadingWeek(self) end
         elseif action.update then self:checkUpdate(true)
         elseif action.month then require("repouso_panels").showMonth(self, 0)
         elseif action.refresh then
@@ -2723,6 +2751,7 @@ function Dashboard:toggle(key)
         callback = function()
             self:setSetting(key, not self:getSetting(key))
             BookAdvisor.invalidate()
+            Dashboard._year_cache = nil -- meta/contagem do ano podem mudar de origem
         end,
     }
 end

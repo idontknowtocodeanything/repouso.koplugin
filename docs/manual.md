@@ -162,7 +162,7 @@ Fica à esquerda das sugestões, separado por um filete, e mostra capa, título,
 Tudo em **Repouso › Tela e aparência › Seções e widgets**.
 
 - **Estatísticas de leitura**: a barra superior mostra o tempo lido hoje e quantos dias seguidos você leu ("lido hoje 42 min · 6 dias seguidos"). Os dados vêm do banco do plugin Estatísticas do KOReader (`settings/statistics.sqlite3`). Sem o plugin, nada aparece.
-- **Cartões de leitura** (só no painel; **Seções e widgets › Cartões de leitura no painel**, ligado de início): três cartões sob o relógio. **Hoje** mostra o tempo lido e as páginas lidas hoje (sem páginas, a meta diária); **Média diária**, a média dos últimos 7 dias, hoje incluído; **Sequência**, os dias seguidos e um ponto por dia da semana (cheio = dia com leitura, o último é hoje). Tocar num cartão abre a **Leitura da semana**.
+- **Cartões de leitura** (só no painel; **Seções e widgets › Cartões de leitura no painel**, ligado de início): três cartões sob o relógio. **Hoje** mostra o tempo lido e as páginas lidas hoje (sem páginas, a meta diária); **Média diária**, a média dos últimos 7 dias, hoje incluído; **Sequência**, os dias seguidos e um ponto por dia da semana (cheio = dia com leitura, o último é hoje). Tocar num cartão abre a **Leitura da semana**, ou a janela do **Reading Insights**, se ele estiver instalado (veja abaixo).
 - **Semana de leitura em barras** (página **Semana** do painel; **Seções e widgets › Semana de leitura em barras**, ligado de início): embaixo dos dias, uma barra por dia dos últimos 7 (hoje por último, em negrito), com os minutos em cima e, no rótulo, o total e a média. Sem leitura no dia, um traço cinza. Tocar nas barras abre a **Leitura da semana**. Com os cartões, a barra de cima deixa de repetir o tempo e a sequência, e os livros do painel aparecem em lista (o livro atual e uma sugestão) para a agenda caber.
 - **Meta diária de leitura** (desligada, 15, 30, 45 ou 60 min; padrão 30): troca o "lido hoje" por quanto falta, "faltam 12 min para a meta", e, depois, "meta de 30 min cumprida". O mesmo aparece no cartão **Hoje** ("faltam 12 min"), inclusive no modo foco de leitura.
 - **Previsão de término do livro**: junto do tempo restante, quantos dias faltam no seu ritmo das últimas 2 semanas ("~2 h 10 · 4 dias" ou "acaba hoje").
@@ -195,11 +195,14 @@ O item **Lista: …** do mesmo menu mostra qual lista foi encontrada e os primei
 
 As sugestões são livros **nunca abertos** da pasta de livros (por padrão, a pasta inicial do KOReader), nesta ordem:
 
-1. **Próximo volume de uma série** que você leu (ex.: "Saga #2")
+1. **Próximo volume de uma série** que você leu, a série lida mais recentemente primeiro (ex.: "Próximo da série: 3 de 5 · Saga")
+   - **Chegou do Calibre**: o livro mais novo que o Calibre enviou sem fio nos últimos 7 dias (com dois ou mais: "Chegaram 3 do Calibre"). Usa a pasta de entrada configurada no plugin Calibre do KOReader.
 2. **Mesmo autor** de um livro lido recentemente
 3. **Da sua coleção**: livros nas coleções/favoritos
 4. **Novo na biblioteca**: o arquivo adicionado mais recentemente
 5. **Escolha do dia**: um sorteio que fica igual durante o dia todo
+
+O livro que você está lendo mostra a posição na série ("3 de 5 · Saga", ou "nº 3 · Saga" quando o total não é conhecido). O total é o maior número da série encontrado na biblioteca ou no histórico.
 
 Título, autor, série e capa vêm do cache do **Navegador de capas** (coverbrowser), o mesmo que o SimpleUI usa. Se um livro ainda não estiver no cache, aparece um cartão com o título e o autor no lugar da capa. Abra a pasta uma vez no modo mosaico para indexar os livros. O livro aberto no momento nunca é sugerido. As sugestões são recalculadas ao fechar ou terminar um livro, ou a cada 6 h.
 
@@ -362,6 +365,7 @@ O plugin se mantém por cima de outros plugins que também interceptam a tela de
 - **Resumo da manhã** (**Tela e aparência › Painel**): a primeira vez que o painel abre no dia, entre 5 h e 11 h, mostra por cima os eventos, as tarefas e o tempo de hoje em letras grandes.
 - **Meta da semana na tela de descanso**: com a meta diária ligada, "Semana: 3 h 10 de 3 h 30" com uma barrinha (últimos 7 dias contra 7 vezes a meta).
 - **Meta do ano** (4.0, **Seções e widgets › Meta do ano**): "2026: 17 de 24 livros", com uma barrinha. Conta os livros marcados como terminados neste ano entre os abertos neste ano (até 400 do histórico). A contagem é feita fora do bloqueio, no máximo uma vez por hora.
+- **Reading Insights** (4.7, **Seções e widgets › Usar o Reading Insights**, ligado de início): se o plugin Reading Insights estiver instalado, tocar nos cartões de leitura abre a janela dele; a meta do ano vem dele quando a do Repouso está em 0; e a contagem de livros terminados no ano é a mesma que ele mostra (lida do cache dele, só quando o arquivo muda). Só leitura: o Repouso não muda nada no Reading Insights. Se a janela dele falhar, abre a do Repouso. Sem o plugin, nada muda.
 - **Gráfico das próximas 24 horas** (4.0): na janela do clima, sob as próximas horas, a temperatura hora a hora (pontos) e a chance de chuva (barras). Precisa da previsão por hora (Open-Meteo ou Pirate Weather, baixada de novo depois de atualizar o plugin).
 - **Tamanho da letra** (4.0, **Tela e aparência › Aparência**): pequena, média ou grande, em todos os textos do painel e da tela de descanso. Com letra grande e pouco espaço, os livros aparecem em lista, sem capas.
 - **Idioma** (4.0, **Tela e aparência › Aparência › Idioma / Language**): as telas, as janelas, os nomes dos dias e meses, as condições do tempo e os principais itens do menu em português, inglês ou espanhol. "O do KOReader" segue o idioma do KOReader (português para pt, espanhol para es, inglês para os outros). Quem já usava o plugin antes da 4.0 continua em português. As explicações longas do menu e algumas mensagens continuam em português.

@@ -22,6 +22,7 @@ Cada um mostra as seções que você escolher. Pensado para o **Kindle Basic 3**
 - **Seções separadas** para o painel e para a tela de descanso
 - **Painel com páginas** (Hoje, Semana, Tarefas) e **modelos da tela de descanso** (Completa, Capa, Mínima)
 - **Meta do ano** em livros, **gráfico das próximas 24 horas** e **tamanho da letra**
+- Integração (só leitura) com o **Reading Insights** (janela, meta e contagem do ano) e o **Calibre** (posição na série, livros que acabaram de chegar)
 - **Português, inglês e espanhol**
 - **CalDAV** com usuário e senha do Armazenamento em nuvem
 - **Nota do livro**: grifos e anotações da nota que o plugin **Tomedown** grava (só leitura, sem internet)

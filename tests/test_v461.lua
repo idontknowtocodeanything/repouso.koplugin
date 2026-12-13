@@ -133,3 +133,14 @@ local okc = pcall(function()
     if cards then cards:paintTo({}, 0, 0) end
 end)
 T.ok(okc, "cartões de leitura pintam (unidade incluída antes da medida)")
+
+T.suite("4.7: rede de segurança das medidas")
+local HG = require("ui/widget/horizontalgroup")
+local TW = require("ui/widget/textwidget")
+local f20 = require("ui/font"):getFace("x", 20)
+local grp = HG:new{ align = "center", TW:new{ text = "a", face = f20 } }
+grp:getSize()
+grp[#grp + 1] = TW:new{ text = "b", face = f20 } -- incluído depois da medida
+T.ok(not pcall(grp.paintTo, grp, {}, 0, 0), "sem a rede: a pintura quebraria (como no Kindle)")
+V.relayout({ { grp } })
+T.ok(pcall(grp.paintTo, grp, {}, 0, 0), "com a rede: mede de novo e pinta")

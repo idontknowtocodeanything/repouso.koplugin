@@ -584,15 +584,21 @@ function Dashboard:addToMainMenu(menu_items)
                             {
                                 text_func = function()
                                     local g = tonumber(self:getSetting("year_goal")) or 0
-                                    return g > 0 and string.format("Meta do ano: %d livros", g) or "Meta do ano: desligada"
+                                    if g > 0 then return string.format("Meta do ano: %d livros", g) end
+                                    local ri, src = self:effectiveYearGoal(os.date("*t").year)
+                                    if ri and src == "ri" then return string.format("Meta do ano: %d livros (Reading Insights)", ri) end
+                                    return "Meta do ano: desligada"
                                 end,
                                 keep_menu_open = true,
                                 callback = function(tm)
                                     self:spin(tm, "year_goal", "Livros por ano", 0, 200, 1,
-                                        "Conta os livros marcados como terminados neste ano (abertos neste ano). 0 = desligada.")
+                                        "Conta os livros marcados como terminados neste ano (abertos neste ano). 0 = desligada (ou a meta do Reading Insights, se ele estiver instalado e com meta).")
                                     Dashboard._year_cache = nil
                                 end,
                             },
+                            withText(self:toggle("reading_insights"), "Usar o Reading Insights", {
+                                help_text = "Se o plugin Reading Insights estiver instalado: tocar nos cartões de leitura abre a janela dele, a meta do ano vem dele quando a do Repouso está em 0, e a contagem de livros terminados é a mesma que ele mostra. Só leitura: o Repouso não muda nada no Reading Insights. Sem ele, nada muda.",
+                            }),
                             withText(self:toggle("reading_cards"), "Cartões de leitura no painel", {
                                 help_text = "Sob o relógio do painel, três cartões: Hoje (tempo e páginas lidas), Média diária (últimos 7 dias) e Sequência (dias seguidos, com um ponto por dia da semana). Toque num cartão para ver a leitura da semana. Precisa das estatísticas de leitura ligadas.",
                                 enabled_func = function() return self:getSetting("show_stats") end,

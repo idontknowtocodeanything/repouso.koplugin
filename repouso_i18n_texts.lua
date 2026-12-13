@@ -247,5 +247,7 @@ add({
 { "O feed não traz resumo desta notícia.", "The feed has no summary for this item.", "El feed no trae resumen de esta noticia." },
 { "Não foi possível abrir o artigo: ", "Could not open the article: ", "No se pudo abrir el artículo: " },
 { "Só os grupos marcados são baixados (com o Wi-Fi ligado, no máximo a cada 3 horas) e aparecem nas notícias.", "Only the checked groups are downloaded (with Wi-Fi on, at most every 3 hours) and shown in the news.", "Solo los grupos marcados se descargan (con el Wi-Fi encendido, como mucho cada 3 horas) y aparecen en las noticias." },
+{ "Usar o Reading Insights", "Use Reading Insights", "Usar Reading Insights" },
+{ "Se o plugin Reading Insights estiver instalado: tocar nos cartões de leitura abre a janela dele, a meta do ano vem dele quando a do Repouso está em 0, e a contagem de livros terminados é a mesma que ele mostra. Só leitura: o Repouso não muda nada no Reading Insights. Sem ele, nada muda.", "If the Reading Insights plugin is installed: tapping the reading cards opens its window, the year goal comes from it when Repouso's is 0, and the finished-books count is the same one it shows. Read-only: Repouso changes nothing in Reading Insights. Without it, nothing changes.", "Si el plugin Reading Insights está instalado: tocar las tarjetas de lectura abre su ventana, la meta del año viene de él cuando la de Repouso está en 0 y el conteo de libros terminados es el mismo que muestra. Solo lectura: Repouso no cambia nada en Reading Insights. Sin él, nada cambia." },
 })
 end
