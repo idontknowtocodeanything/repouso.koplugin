@@ -146,6 +146,7 @@ local DEFAULTS = {
     lock_template = "full",     -- tela de descanso: "full" (completa) | "cover" (capa) | "minimal"
     font_size = "medium",       -- "small" | "medium" | "large"
     year_goal = 0,              -- livros por ano (0 = sem meta)
+    lock_hint = true,           -- 4.8: tela de descanso com o rodapé "Bloqueado · como voltar"
     reading_insights = true,    -- 4.7: usa o Reading Insights (se instalado): janela, meta e contagem do ano
     panel_pages = true,         -- painel com páginas: Hoje, Semana, Tarefas
     language = "auto",          -- "auto" (o do KOReader) | "pt" | "en" | "es"
@@ -974,9 +975,20 @@ function Dashboard:buildContext(mode)
         clock_size = self:getSetting("clock_size"),
         font_scale = Dashboard.FONT_SCALES[self:getSetting("font_size")] or 1,
         template = mode == "screensaver" and self:getSetting("lock_template") or nil,
+        lock_hint = (mode == "screensaver" and self:getSetting("lock_hint") ~= false) and Dashboard.unlockHint() or nil,
         locked_clock = self:getSetting("locked_clock"),
         clock_bold = self:getSetting("clock_bold"),
     }
+end
+
+--- Como sair da tela de descanso, pela configuração do KOReader
+--- (Proteção de tela › Manter a tela de descanso).
+function Dashboard.unlockHint()
+    local delay
+    pcall(function() delay = G_reader_settings:readSetting("screensaver_delay") end)
+    if delay == "tap" then return T("Bloqueado · toque na tela para voltar") end
+    if delay == "gesture" then return T("Bloqueado · faça o gesto de saída para voltar") end
+    return T("Bloqueado · aperte o botão de ligar para voltar")
 end
 
 --- O dashboard deve ser desenhado com cores invertidas?

@@ -1663,6 +1663,28 @@ local function pageDots(ctx, width)
 end
 DashboardView.pageDots = pageDots
 
+--- Rodapé da tela de descanso: filete fino, cadeado e como voltar. É o que
+--- separa à primeira vista a tela de descanso (Kindle bloqueado) do painel
+--- (que tem as abas e áreas tocáveis no mesmo lugar).
+local function lockFooter(ctx, width)
+    if not ctx.lock_hint then return nil end
+    local f = face(FACE_REGULAR, fsize(0.021, 8))
+    local isz = math.floor(f.size * 1.15)
+    local icon = DashboardView.icon("cadeado", isz)
+    local gap = icon and math.max(4, math.floor(isz * 0.4)) or 0
+    local tw = TextWidget:new{ text = ctx.lock_hint, face = f, fgcolor = COLOR_MUTED,
+        max_width = width - (icon and (isz + gap) or 0) }
+    local h = math.max(isz, tw:getSize().h)
+    local row = icon and HorizontalGroup:new{ align = "center", icon, HorizontalSpan:new{ width = gap }, tw }
+        or HorizontalGroup:new{ align = "center", tw }
+    return VerticalGroup:new{ align = "center",
+        LineWidget:new{ dimen = Geom:new{ w = width, h = Size.line.thin }, background = COLOR_LINE },
+        VerticalSpan:new{ width = Size.span.vertical_default * 2 },
+        CenterContainer:new{ dimen = Geom:new{ w = width, h = h }, row },
+    }
+end
+DashboardView.lockFooter = lockFooter
+
 local ACCENTS = { ["á"] = "Á", ["à"] = "À", ["â"] = "Â", ["ã"] = "Ã", ["é"] = "É", ["ê"] = "Ê", ["í"] = "Í",
     ["ó"] = "Ó", ["ô"] = "Ô", ["õ"] = "Õ", ["ú"] = "Ú", ["ç"] = "Ç", ["ñ"] = "Ñ", ["ü"] = "Ü" }
 --- Maiúsculas também nas letras acentuadas ("amanhã" → "AMANHÃ").
@@ -1941,11 +1963,22 @@ function DashboardView._build(ctx)
     local height = sh - margin - margin_b
     if ctx.mode == "screensaver" and (ctx.template == "minimal" or ctx.template == "cover") then
         local content
+        local footer
+        local okf, f = pcall(lockFooter, ctx, width)
+        if okf and f then footer = f end
+        local foot_h = footer and (footer:getSize().h + math.max(Size.span.vertical_large * 2, math.floor(sh * 0.028))) or 0
         if ctx.template == "cover" then
-            local ok, res = pcall(buildCoverTemplate, ctx, width, height)
+            local ok, res = pcall(buildCoverTemplate, ctx, width, height - foot_h)
             if ok then content = res else logger.warn("Repouso: modelo capa:", res) end
         end
-        content = content or buildMinimalTemplate(ctx, width, height)
+        content = content or buildMinimalTemplate(ctx, width, height - foot_h)
+        if footer then
+            content = VerticalGroup:new{ align = "center",
+                LeftContainer:new{ dimen = Geom:new{ w = width, h = height - foot_h }, content },
+                VerticalSpan:new{ width = foot_h - footer:getSize().h },
+                footer,
+            }
+        end
         return screenFrame(content, sw, sh, margin, margin_b, width, height)
     end
     if ctx.mode == "standby" and ctx.page and PAGE_BUILDERS[ctx.page] then
@@ -2122,6 +2155,15 @@ function DashboardView._buildFull(ctx)
         if okd then
             dots = d
             height = height - d:getSize().h - dots_gap
+        end
+    elseif ctx.mode == "screensaver" and ctx.lock_hint then
+        -- tela de descanso: o rodapé do bloqueio no lugar das abas
+        local okf, f = pcall(lockFooter, ctx, width)
+        if okf and f then
+            dots = f
+            height = height - f:getSize().h - dots_gap
+        elseif not okf then
+            logger.warn("Repouso: rodapé do bloqueio:", f)
         end
     end
     local show_agenda = ctx.show_agenda ~= false

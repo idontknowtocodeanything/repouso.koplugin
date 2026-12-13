@@ -278,5 +278,10 @@ add({
 { "página %s", "page %s", "página %s" },
 { "Sua nota", "Your note", "Tu nota" },
 { "Esta nota ainda não tem grifos. Grife trechos no livro e exporte de novo pelo Tomedown.", "This note has no highlights yet. Highlight passages in the book and export again with Tomedown.", "Esta nota aún no tiene subrayados. Subraya pasajes en el libro y exporta de nuevo con Tomedown." },
+{ "Bloqueado · toque na tela para voltar", "Locked · tap the screen to go back", "Bloqueado · toca la pantalla para volver" },
+{ "Bloqueado · faça o gesto de saída para voltar", "Locked · use the exit gesture to go back", "Bloqueado · haz el gesto de salida para volver" },
+{ "Bloqueado · aperte o botão de ligar para voltar", "Locked · press the power button to go back", "Bloqueado · pulsa el botón de encendido para volver" },
+{ "Rodapé \"Bloqueado\"", "\"Locked\" footer", "Pie \"Bloqueado\"" },
+{ "Embaixo da tela de descanso, um cadeado e como voltar (botão de ligar, toque ou gesto, conforme a configuração do KOReader). Separa à primeira vista a tela de descanso do painel, que tem as abas no mesmo lugar.", "At the bottom of the sleep screen, a lock and how to go back (power button, tap or gesture, following KOReader's setting). It tells the sleep screen apart from the panel at a glance, which has the tabs in the same place.", "Abajo de la pantalla de reposo, un candado y cómo volver (botón de encendido, toque o gesto, según la configuración de KOReader). Distingue a simple vista la pantalla de reposo del panel, que tiene las pestañas en el mismo lugar." },
 })
 end

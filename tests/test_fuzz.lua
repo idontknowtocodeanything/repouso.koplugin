@@ -91,6 +91,7 @@ for n = 1, 500 do
         show_weather = pick({ true, false }), weather = weather(), weather_city = pick({ nil, "", LONG }),
         forecast_days = pick({ 0, 3, 9 }), stats = stats(), daily_goal_min = pick({ 0, 30, 100000 }),
         quote = pick({ nil, { text = LONG, title = LONG }, { text = "" } }),
+        lock_hint = mode == "screensaver" and pick({ nil, "Bloqueado · aperte o botão", LONG }) or nil,
         reminder = pick({ nil, LONG }), update_text = pick({ nil, "nova versão 9.9.9" }),
         stale_text = pick({ nil, LONG }), today_line = pick({ nil, LONG }), tasks_line = pick({ nil, LONG }),
         dark = pick({ true, false }), font_scale = pick({ 0.9, 1, 1.15 }),

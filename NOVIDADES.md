@@ -1,5 +1,11 @@
 # Novidades do Repouso
 
+## 4.8.0
+- **Painel e tela de descanso diferentes à primeira vista**:
+  - a **tela de descanso** (Kindle bloqueado) ganhou um rodapé com um cadeado e como voltar. Ele segue a configuração do KOReader (*Proteção de tela › Manter a tela de descanso*): "aperte o botão de ligar", "toque na tela" ou "faça o gesto de saída". Vale nos três modelos (completa, capa e mínima);
+  - o **painel** (aberto por você) continua com as abas Hoje/Semana/Tarefas no mesmo lugar e com as áreas tocáveis.
+  - O rodapé pode ser desligado em *Tela de descanso › Rodapé "Bloqueado"*.
+
 ## 4.7.1
 - **Capa do livro atual listrada (corrigido)**: ao reduzir uma capa, o KOReader libera a imagem original, a menos que se peça o contrário. O Repouso guardava essa original e, ao reduzi-la de novo em outro tamanho (outra página do painel, tela de descanso), lia memória já liberada. Era a mesma causa da capa embaralhada na tela de emergência.
 - **Respiro embaixo**: mais espaço entre os livros e a barra das páginas (Hoje, Semana, Tarefas).

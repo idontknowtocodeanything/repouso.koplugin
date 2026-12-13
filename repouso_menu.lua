@@ -754,6 +754,9 @@ function Dashboard:addToMainMenu(menu_items)
                             withText(self:toggle("show_battery_days"), "Bateria em dias", {
                                 help_text = "Ao lado da bateria, \"~12 dias\": quanto ela ainda dura, pelo ritmo desde a última recarga. Aparece depois de 12 horas fora da tomada.",
                             }),
+                            withText(self:toggle("lock_hint"), "Rodapé \"Bloqueado\"", {
+                                help_text = "Embaixo da tela de descanso, um cadeado e como voltar (botão de ligar, toque ou gesto, conforme a configuração do KOReader). Separa à primeira vista a tela de descanso do painel, que tem as abas no mesmo lugar.",
+                            }),
                         },
                     },
                     {
