@@ -548,6 +548,9 @@ function Dashboard:warmCaches()
         if self:getSetting("show_quote") or self:usesLockTemplate("quote") then
             self:todayQuote()
         end
+        -- 5.3.1: estatísticas do dia (a 1ª consulta do dia varre 400 dias do
+        -- banco de leitura): aqui, não no primeiro bloqueio do dia
+        if self:getSetting("show_stats") ~= false then pcall(Extras.Stats.get, {}) end
     end)
     if not ok then logger.warn("Repouso: pré-cálculo:", err) end
 end
@@ -577,8 +580,11 @@ end
 function Dashboard:onNetworkConnected()
     UIManager:scheduleIn(2, function() Dashboard.whenIdle(function()
         if self._closed then return end
+        -- 5.3.1: rede nova: a falha de antes não vale mais
+        local HttpClient = require("repouso_http")
+        HttpClient.markUp()
         -- 5.2: primeiro o que ficou na fila do Mindwtr sem Wi-Fi
-        pcall(self.flushMindwtrQueue, self)
+        pcall(HttpClient.inBackground, nil, self.flushMindwtrQueue, self)
         self:autoRefresh()
     end) end)
 end
@@ -733,6 +739,9 @@ function Dashboard:suggestions(allow_stale, exclude)
         -- SimpleUI e as coleções toda hora custa; 10 min de folga bastam
         if memo and memo.coll == coll and os.time() - memo.at < (allow_stale and 1800 or 600) then
             tbr = memo.files
+        elseif allow_stale then
+            -- 5.3.1: no bloqueio não lê coleções nem as configurações do SimpleUI
+            tbr = memo and memo.files or {}
         else
             local okt, files = pcall(TbrList.get, coll)
             if okt and files then tbr = files end
@@ -747,6 +756,7 @@ function Dashboard:suggestions(allow_stale, exclude)
         source = self:getSetting("next_source"),
         tbr = tbr,
         allow_stale = allow_stale,
+        never_compute = allow_stale,
     }
 end
 
@@ -842,6 +852,49 @@ function Dashboard:lockTemplate(now)
     return Dashboard.LOCK_TEMPLATES[v] and v or base
 end
 
+--- 5.3.1: combinação sugerida de modelos por horário. Manhã e tarde ficam
+--- "a de cima" (completa); madrugada mínima (bloqueio mais rápido) e noite
+--- com o grifo do dia. Guarda o que havia antes para poder desfazer.
+Dashboard.SUGGESTED_LOCK = {
+    { "lock_template", "full" }, { "lock_template_by_time", true },
+    { "lock_tpl_late", "minimal" }, { "lock_tpl_morning", nil },
+    { "lock_tpl_afternoon", nil }, { "lock_tpl_evening", "quote" },
+}
+local NIL = "__nada__"
+
+function Dashboard:usingSuggestedLock()
+    for _, kv in ipairs(Dashboard.SUGGESTED_LOCK) do
+        local cur = self:getSetting(kv[1])
+        if kv[1] == "lock_template" and cur == nil then cur = "full" end
+        if cur ~= kv[2] then return false end
+    end
+    return true
+end
+
+function Dashboard:applySuggestedLock()
+    if self:usingSuggestedLock() then return false end
+    local undo = {}
+    for _, kv in ipairs(Dashboard.SUGGESTED_LOCK) do
+        local cur = self:getSetting(kv[1])
+        undo[kv[1]] = cur == nil and NIL or cur
+    end
+    self:setSetting("lock_tpl_undo", undo)
+    for _, kv in ipairs(Dashboard.SUGGESTED_LOCK) do self:setSetting(kv[1], kv[2]) end
+    return true
+end
+
+function Dashboard:undoSuggestedLock()
+    local undo = self:getSetting("lock_tpl_undo")
+    if type(undo) ~= "table" then return false end
+    for _, kv in ipairs(Dashboard.SUGGESTED_LOCK) do
+        local v = undo[kv[1]]
+        if v == NIL then v = nil end
+        self:setSetting(kv[1], v)
+    end
+    self:setSetting("lock_tpl_undo", nil)
+    return true
+end
+
 --- 5.3: grifo do dia com a origem escolhida e os "outro grifo" de hoje.
 function Dashboard:quoteOptions(now)
     local opts = {}
@@ -854,8 +907,11 @@ function Dashboard:quoteOptions(now)
     return opts
 end
 
-function Dashboard:todayQuote(force, now)
-    return Extras.Highlight.today(BookAdvisor.history(30), BookAdvisor.getMeta, BookAdvisor.dailyPick, force, self:quoteOptions(now))
+--- `cached_only` (bloqueio): não procura grifos, só usa o que já foi escolhido.
+function Dashboard:todayQuote(force, now, cached_only)
+    local opts = self:quoteOptions(now)
+    opts.cached_only = cached_only and not force or nil
+    return Extras.Highlight.today(BookAdvisor.history(30), BookAdvisor.getMeta, BookAdvisor.dailyPick, force, opts)
 end
 
 --- Toque no trecho do dia (painel): o próximo grifo. Vale até a meia-noite.
@@ -1022,7 +1078,7 @@ function Dashboard:buildContext(mode)
 
     local quote
     if self:shows(mode, "quote") or (mode == "screensaver" and self:lockTemplate(now) == "quote") then
-        local okq, q = pcall(self.todayQuote, self, false, now)
+        local okq, q = pcall(self.todayQuote, self, false, now, mode == "screensaver")
         if okq then quote = q end
     end
 
@@ -1628,8 +1684,16 @@ function Dashboard:fetchNewsInBackground()
     Dashboard._news_running = true
     self:applyNewsKeep()
     self:setSetting("news_last", os.time()) -- não começa de novo enquanto baixa
+    local HttpClient = require("repouso_http")
     local ok, err = pcall(RSS.fetch, self:icsDir(), feeds, nil, nil, function(fn)
-        UIManager:scheduleIn(0.5, function() Dashboard.whenIdle(fn) end)
+        -- 5.3.1: pedido de segundo plano (desiste na hora com a rede caída)
+        UIManager:scheduleIn(0.5, function() Dashboard.whenIdle(function()
+            local okb, e = pcall(HttpClient.inBackground, Dashboard.AUTO_TIMEOUT, fn)
+            if not okb then
+                Dashboard._news_running = nil
+                Log.add("aviso", "notícias: " .. tostring(e))
+            end
+        end) end)
     end, function(n, errors)
         Dashboard._news_running = nil
         local line, failed = self:newsSummary(n, errors, #feeds)
@@ -1669,9 +1733,8 @@ function Dashboard:prefetchNews()
         if self:batterySaverOn() then return stop("economia de bateria") end
         if not isConnected() then return stop("sem Wi-Fi") end
         local HttpClient = require("repouso_http")
-        HttpClient.default_timeout = Dashboard.AUTO_TIMEOUT
-        local okp, full = pcall(RSS.prefetchOne, self:icsDir(), list[i])
-        HttpClient.default_timeout = nil
+        if HttpClient.isDown() then return stop(HttpClient.WEAK_TEXT) end
+        local okp, full = pcall(HttpClient.inBackground, Dashboard.AUTO_TIMEOUT, RSS.prefetchOne, self:icsDir(), list[i])
         if okp and full then got = got + 1 end
         UIManager:scheduleIn(2, function() Dashboard.whenIdle(step) end)
     end

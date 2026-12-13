@@ -10,9 +10,80 @@ local function hostOf(u) return (tostring(u):match("^%a+://([^/?#]+)") or ""):lo
 --- WebDAV), body (texto), ok_codes (outros códigos aceitos, ex.: 201 e 204
 --- num PUT). Aceita 200 e 207 (PROPFIND). Devolve corpo, nil, código, cabeçalhos. Num redirecionamento
 --- para OUTRO servidor os cabeçalhos extras são descartados (não vaza a senha).
+---------------------------------------------------------------------------
+-- 5.3.1: rede fraca. Uma falha de REDE (sem resposta do servidor: tempo
+-- esgotado, servidor não encontrado, sem rota) abre o "disjuntor": por
+-- DOWN_SECS, os pedidos de segundo plano (`HttpClient.background`) desistem
+-- na hora, sem esperar o tempo todo de novo e sem prender a tela. Pedidos
+-- que você fez (Atualizar, Feita...) continuam tentando. Qualquer resposta
+-- do servidor (mesmo um erro HTTP) fecha o disjuntor.
+---------------------------------------------------------------------------
+HttpClient.DOWN_SECS = 300
+HttpClient.WEAK_TEXT = "conexão fraca ou sem internet"
+
+function HttpClient.isDown(now)
+    return HttpClient.down_until ~= nil and (now or os.time()) < HttpClient.down_until
+end
+
+--- Erro que indica rede ruim em geral (não só um servidor fora do ar).
+local WEAK = { "[Tt]imeout", "[Uu]nreachable", "[Nn]o route", "[Tt]emporary failure", "[Nn]etwork is down" }
+function HttpClient.isWeakError(err)
+    err = tostring(err or "")
+    for _, p in ipairs(WEAK) do if err:find(p) then return true end end
+    return false
+end
+
+--- Registra uma falha de rede. Abre o disjuntor num erro de rede ruim
+--- (tempo esgotado, sem rota) ou na 2ª falha seguida: um único servidor
+--- inexistente (ex.: endereço de calendário errado) não para o resto.
+function HttpClient.markDown(err, now)
+    now = now or os.time()
+    HttpClient.fail_streak = (HttpClient.fail_streak or 0) + 1
+    HttpClient.last_err = tostring(err or "falha de rede")
+    if HttpClient.isWeakError(err) or HttpClient.fail_streak >= 2 then
+        HttpClient.down_until = now + HttpClient.DOWN_SECS
+        HttpClient.down_err = HttpClient.last_err
+        HttpClient.down_count = (HttpClient.down_count or 0) + 1
+    end
+end
+
+function HttpClient.markUp()
+    HttpClient.down_until, HttpClient.down_err, HttpClient.fail_streak = nil, nil, 0
+end
+
+--- Marca para `failedSince`: a rede caiu (disjuntor aberto) desde a marca?
+--- Serve para parar uma série de pedidos na 1ª falha de rede.
+function HttpClient.mark() return HttpClient.down_count or 0 end
+function HttpClient.failedSince(mark, now)
+    return (HttpClient.down_count or 0) > (mark or 0) and HttpClient.isDown(now)
+end
+
+--- Roda fn(...) como pedido de segundo plano (desiste na hora com o
+--- disjuntor aberto e usa tempos curtos). Restaura o estado mesmo com erro.
+function HttpClient.inBackground(timeout, fn, ...)
+    local prev_bg, prev_to = HttpClient.background, HttpClient.default_timeout
+    HttpClient.background = true
+    if timeout then HttpClient.default_timeout = timeout end
+    local res
+    local function pack(...) res = { n = select("#", ...), ... } end
+    pack(pcall(fn, ...))
+    HttpClient.background, HttpClient.default_timeout = prev_bg, prev_to
+    if not res[1] then error(res[2], 0) end
+    return unpack(res, 2, res.n)
+end
+
+--- Falha de rede (não houve resposta do servidor)?
+function HttpClient.isNetError(err, code)
+    return err ~= nil and code == nil
+end
+
 function HttpClient.request(url, opts, redirects)
     opts = opts or {}
     redirects = redirects or 0
+    if HttpClient.background and HttpClient.isDown() then
+        HttpClient.skipped = (HttpClient.skipped or 0) + 1
+        return nil, HttpClient.WEAK_TEXT .. " (tenta de novo em alguns minutos)"
+    end
     local ltn12 = require("ltn12")
     require("socket")
     local ok_su, socketutil = pcall(require, "socketutil")
@@ -44,9 +115,14 @@ function HttpClient.request(url, opts, redirects)
         redirect = false,
     })
     if ok_su then socketutil:reset_timeout() end
-    if not ok_req then return nil, tostring(res_or_err) end
-    if res_or_err == nil then return nil, tostring(code or "falha de rede") end -- ex.: "sink timeout"
+    if not ok_req then HttpClient.markDown(res_or_err); return nil, tostring(res_or_err) end
+    if res_or_err == nil then
+        -- ex.: "timeout", "host not found", "sink timeout": sem resposta
+        HttpClient.markDown(code)
+        return nil, tostring(code or "falha de rede")
+    end
     code = tonumber(code)
+    if code then HttpClient.markUp() end
     local location = headers and (headers.location or headers.Location)
     if code and code >= 300 and code < 400 and location and redirects < 5 then
         local same = hostOf(location) == hostOf(url)

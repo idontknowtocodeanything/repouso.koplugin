@@ -611,7 +611,7 @@ function Panels.showAgenda(plugin, page, opts)
                 table.insert(b, { text = T("Tarefas"), close = true, callback = function() Panels.showTasks(plugin) end })
             end
             table.insert(b, { text = T("Atualizar"), close = true, callback = function()
-                plugin:downloadInteractive(true, false, function() Panels.showAgenda(plugin) end)
+                plugin:downloadInteractive("agenda", false, function() Panels.showAgenda(plugin) end)
             end })
             table.insert(b, { text = T("Fechar"), close = true, callback = function() end })
             return b
@@ -811,14 +811,16 @@ function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued)
             ok_text = T("Enviar depois"),
             cancel_text = T("Ligar Wi-Fi"),
             dismissable = false,
-            ok_callback = function()
+            ok_callback = require("repouso_safe").later("Mindwtr: fila", function()
                 local ok, err = require("repouso_mwqueue").push(plugin, queued.op, queued.id, queued.title)
                 require("repouso_log")[ok and "info" or "warn"]("Mindwtr: " .. label .. ": " .. (ok and "na fila" or tostring(err)))
                 UIManager:show(InfoMessage:new{ timeout = ok and 4 or 6,
                     text = ok and T("Guardado: vai para o Mindwtr quando o Wi-Fi conectar.") or (fail_text .. tostring(err)) })
                 Panels.showTasks(plugin)
-            end,
-            cancel_callback = function() Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text) end,
+            end),
+            cancel_callback = require("repouso_safe").later("Mindwtr: ligar Wi-Fi", function()
+                Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text)
+            end),
         })
         return
     end
@@ -849,12 +851,12 @@ function Panels.confirmTaskDone(plugin, it, id)
     UIManager:show(ConfirmBox:new{
         text = T("Marcar como feita no Mindwtr?") .. "\n\n" .. tostring(it.title or ""),
         ok_text = T("Feita"),
-        ok_callback = function()
+        ok_callback = require("repouso_safe").later("marcar como feita", function()
             Panels.mindwtrWrite(plugin, "marcar como feita", function(dir, url, user, pass)
                 return require("repouso_mindwtr").complete(dir, url, user, pass, id)
             end, T("Feita! A tarefa sai da lista e o Mindwtr recebe na próxima sincronização."), T("Não deu para marcar: "),
                 { op = "complete", id = id, title = it.title })
-        end,
+        end),
     })
 end
 
@@ -863,12 +865,12 @@ function Panels.confirmTaskPostpone(plugin, it, id)
     UIManager:show(ConfirmBox:new{
         text = T("Adiar para amanhã no Mindwtr?") .. "\n\n" .. tostring(it.title or ""),
         ok_text = T("Amanhã"),
-        ok_callback = function()
+        ok_callback = require("repouso_safe").later("adiar para amanhã", function()
             Panels.mindwtrWrite(plugin, "adiar para amanhã", function(dir, url, user, pass)
                 return require("repouso_mindwtr").postpone(dir, url, user, pass, id)
             end, T("Adiada para amanhã. O Mindwtr recebe na próxima sincronização."), T("Não deu para adiar: "),
                 { op = "postpone", id = id, title = it.title })
-        end,
+        end),
     })
 end
 
@@ -933,7 +935,7 @@ function Panels.showTasks(plugin)
             { text = T("Projetos"), close = true, callback = function() Panels.showProjects(plugin) end },
             { text = T("Agenda"), close = true, callback = function() Panels.showAgenda(plugin) end },
             { text = T("Atualizar"), close = true, callback = function()
-                plugin:downloadInteractive(true, false, function() Panels.showTasks(plugin) end)
+                plugin:downloadInteractive("mindwtr", false, function() Panels.showTasks(plugin) end)
             end },
         },
     }
@@ -2160,11 +2162,21 @@ function Panels.newsNeighbors(plugin, it)
     return nil, nil
 end
 
+--- Subtítulo da notícia: o grupo do feed, menos quando ele só repete o
+--- título ("Notícia  Noticias" no grupo padrão do RSS Reader).
+function Panels.newsSubtitle(group)
+    if type(group) ~= "string" then return nil end
+    local g = group:lower():gsub("\195[\128-\131\160-\163]", "a"):gsub("\195[\141\173]", "i"):gsub("%s+", "")
+    if g == "" or g == "noticia" or g == "noticias" or g == "news" or g == "geral" or g == "default" then return nil end
+    return group
+end
+
 function Panels.showNewsText(plugin, it, body, full, saved_entry)
     local c = colors(plugin)
-    local w = Popup.contentWidth()
+    -- 5.3.1: a leitura ocupa a tela toda (continua popup: ×, Voltar e botões)
+    local w = Popup.contentWidth(true)
     -- duas linhas de botões: notícias (anterior, lista, próxima) e letra
-    local page_h = Popup.fixedBodyHeight(1)
+    local page_h = Popup.fixedBodyHeight(1, true)
     if not saved_entry then pcall(Panels.markNewsRead, plugin, it) end
     local function pagesFor()
         return Popup.paginate(Panels.newsItemContent(w, c, it, os.time(), body, full, Panels.newsFontIndex(plugin), page_h,
@@ -2254,9 +2266,10 @@ function Panels.showNewsText(plugin, it, body, full, saved_entry)
     bigger.callback = function() resize(1) end
     popup = Popup:new{
         title = T("Notícia"),
-        subtitle = it.group,
+        subtitle = Panels.newsSubtitle(it.group),
         colors = c,
         fixed = true,
+        fullscreen = true,
         tap_pages = true,
         pages = pagesFor(),
         buttons = { nav, tools },

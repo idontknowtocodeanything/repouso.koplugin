@@ -466,6 +466,11 @@ function Weather.fetch(dir, lat, lon, opts, http)
         if text and Weather.parse(text, os.time()) then
             return save(dir, text)
         end
+        -- 5.3.1: rede ruim (tempo esgotado, sem rota): o Open-Meteo também
+        -- falharia; desiste já em vez de prender a tela por mais 30 s
+        if not text and code == nil and HttpClient.isWeakError(err) then
+            return nil, "Pirate Weather: " .. scrub(err, key)
+        end
         if code == 401 or code == 403 then
             note = "chave do Pirate Weather recusada"
         elseif code == 429 then

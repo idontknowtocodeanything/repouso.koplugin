@@ -351,6 +351,14 @@ function Highlight.today(history, getMeta, dailyPick, force, opts)
     opts = opts or {}
     local today = dayKey() .. "|" .. tostring(opts.only_file or "") .. "|" .. tostring(tonumber(opts.skip) or 0)
     if not force and Highlight._day == today then return Highlight._value end
+    -- 5.3.1: no bloqueio só o que já está pronto. Procurar os grifos abre
+    -- até 25 arquivos de configuração de livros: com um livro aberto (pouca
+    -- memória) isso atrasava ou travava o bloqueio. Usa o último grifo
+    -- escolhido; o pré-cálculo ao acordar escolhe o de hoje.
+    if opts.cached_only then
+        Highlight.missed = (Highlight.missed or 0) + 1
+        return Highlight._value
+    end
     local ok, DocSettings = pcall(require, "docsettings")
     if not ok then return nil end
     local pool = {}

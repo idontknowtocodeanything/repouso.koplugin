@@ -944,6 +944,31 @@ function Dashboard:addToMainMenu(menu_items)
                                     withText(self:toggle("lock_template_by_time"), "Mudar o modelo conforme a hora", {
                                         help_text = "Escolha um modelo para cada parte do dia (por exemplo, Grifo do dia à noite e Completa de manhã). A parte sem escolha usa o modelo de cima.",
                                     }),
+                                    {
+                                        text_func = function()
+                                            return self:usingSuggestedLock() and "Usar a combinação sugerida ✓" or "Usar a combinação sugerida"
+                                        end,
+                                        help_text = "Madrugada: Mínima (o bloqueio mais rápido, ninguém está olhando). Manhã e tarde: Completa (agenda, tarefas e clima do dia). Noite: Grifo do dia (mais calmo antes de dormir). Liga a mudança por horário. Dá para desfazer no item de baixo.",
+                                        keep_menu_open = true,
+                                        callback = function(touchmenu)
+                                            local changed = self:applySuggestedLock()
+                                            UIManager:show(InfoMessage:new{ timeout = 4, text = changed
+                                                and "Pronto: madrugada Mínima, manhã e tarde Completa, noite Grifo do dia."
+                                                or "A combinação sugerida já está em uso." })
+                                            if touchmenu and touchmenu.updateItems then touchmenu:updateItems() end
+                                        end,
+                                    },
+                                    {
+                                        text = "Desfazer a combinação sugerida",
+                                        enabled_func = function() return type(self:getSetting("lock_tpl_undo")) == "table" end,
+                                        keep_menu_open = true,
+                                        callback = function(touchmenu)
+                                            if self:undoSuggestedLock() then
+                                                UIManager:show(InfoMessage:new{ timeout = 3, text = "Os modelos voltaram a ser os de antes." })
+                                            end
+                                            if touchmenu and touchmenu.updateItems then touchmenu:updateItems() end
+                                        end,
+                                    },
                                     (function()
                                         local names = { full = "completa", cover = "capa", minimal = "mínima", quote = "grifo do dia" }
                                         local items = {}

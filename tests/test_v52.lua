@@ -145,37 +145,63 @@ T.eq(Queue.pending(plug, "t1"), "complete", "a tarefa sabe que está na fila")
 local add_id = Queue.list(plug)[3].id
 T.ok(type(add_id) == "string" and #add_id == 36, "nova já tem id")
 
+-- 5.3.1: a fila vai numa gravação só (um GET e um PUT), num WebDAV de mentira
+local QDOC = '{"version":3,"tasks":[{"id":"t1","title":"Comprar pão","status":"next"},'
+    .. '{"id":"t2","title":"Reunião","status":"done"},{"id":"t5","title":"Ler","status":"next"}],"projects":[]}'
+local qs = { text = QDOC, gets = 0, puts = 0, up = false }
+local qdav = { request = function(_, o)
+    if not qs.up then return nil, "timeout" end
+    if o.method == "PUT" then qs.puts = qs.puts + 1; qs.text = o.body; return "", nil, 204 end
+    qs.gets = qs.gets + 1
+    return qs.text, nil, 200, { etag = '"' .. #qs.text .. '"' }
+end }
 -- sem rede: nada sai da fila, a ordem fica
-local log = {}
-local realMw = { c = Mindwtr.complete, p = Mindwtr.postpone, a = Mindwtr.add }
-local net_ok = false
-Mindwtr.complete = function(_, _, _, _, id, _, now) log[#log + 1] = "c:" .. id .. "@" .. now; if not net_ok then return nil, "não deu para baixar as tarefas: timeout" end; return true end
-Mindwtr.postpone = function(_, _, _, _, id, _, now) log[#log + 1] = "p:" .. id .. "@" .. now; return nil, Mindwtr.reasonText("já feita") end
-Mindwtr.add = function(_, _, _, _, title, _, _, id) log[#log + 1] = "a:" .. title .. ":" .. tostring(id == add_id); return true end
-local sent, _, ferr = Queue.flush(plug)
+local sent, _, ferr = Queue.flush(plug, qdav)
 T.eq(sent, 0, "sem rede: nada enviado")
 T.ok(ferr and ferr:find("timeout"), "diz o erro")
 T.eq(#Queue.list(plug), 3, "e nada sai da fila")
-T.eq(#log, 1, "para no primeiro erro")
-log = {}
-net_ok = true
+qs.up = true
 local dropped
-sent, dropped, ferr = Queue.flush(plug)
+sent, dropped, ferr = Queue.flush(plug, qdav)
 T.eq(sent, 2, "com rede: feita e nova enviadas")
 T.eq(dropped, 1, "adiar uma tarefa já feita: sai da fila")
 T.eq(ferr, nil, "sem erro")
 T.eq(#Queue.list(plug), 0, "fila vazia")
 T.eq(plug:getSetting("mindwtr_queue"), nil, "nada guardado")
-local p_at = tonumber(log[2]:match("@(%d+)$"))
-T.eq(log[1], "c:t1@" .. t_tap, "feita: com a hora do toque")
-T.ok(log[2]:find("^p:t2@") and math.abs(p_at - (os.time() - 86400)) < 5, "amanhã enviado meses depois: fica para hoje, não para o passado")
-T.eq(log[3], "a:Regar:true", "nova: com o mesmo id")
+T.eq(qs.gets, 1, "um download só para a fila toda")
+T.eq(qs.puts, 1, "e um envio só")
+local qdata = require("repouso_http").decodeJSON(qs.text)
+local byId = {}
+for _, t in ipairs(qdata.tasks) do byId[t.id] = t end
+T.eq(byId.t1.status, "done", "feita gravada")
+T.ok(byId[add_id] and byId[add_id].status == "inbox" and byId[add_id].title == "Regar", "nova: com o mesmo id")
+-- amanhã enviado meses depois: fica para hoje, não para o passado
+plug:setSetting("mindwtr_queue", { { op = "postpone", id = "t5", at = t_tap } })
+Queue.flush(plug, qdav)
+local pout = {}
+Mindwtr.postponeInText(QDOC, "t5", os.time() - 86400, pout)
+qdata = require("repouso_http").decodeJSON(qs.text)
+for _, t in ipairs(qdata.tasks) do byId[t.id] = t end
+T.eq(byId.t5[pout.field], pout.value, "amanhã enviado meses depois: fica para hoje, não para o passado")
 local recent = os.time() - 3600
 plug:setSetting("mindwtr_queue", { { op = "postpone", id = "t5", at = recent } })
-Mindwtr.postpone = function(_, _, _, _, _, _, now) log[#log + 1] = now; return true end
-Queue.flush(plug)
-T.eq(log[#log], recent, "envio no mesmo dia: amanhã a partir do toque")
-Mindwtr.complete, Mindwtr.postpone, Mindwtr.add = realMw.c, realMw.p, realMw.a
+qs.text = QDOC
+Queue.flush(plug, qdav)
+pout = {}
+Mindwtr.postponeInText(QDOC, "t5", recent, pout)
+qdata = require("repouso_http").decodeJSON(qs.text)
+for _, t in ipairs(qdata.tasks) do byId[t.id] = t end
+T.eq(byId.t5[pout.field], pout.value, "envio no mesmo dia: amanhã a partir do toque")
+-- erro do servidor no envio: a fila inteira fica
+plug:setSetting("mindwtr_queue", { { op = "complete", id = "t5", at = recent } })
+local realReq = qdav.request
+qdav.request = function(u, o) if o.method == "PUT" then return nil, "HTTP 500", 500 end return realReq(u, o) end
+sent = Queue.flush(plug, qdav)
+T.eq(sent, 0, "servidor recusou: nada enviado")
+T.eq(#Queue.list(plug), 1, "e a mudança continua na fila")
+qdav.request = realReq
+plug:setSetting("mindwtr_queue", nil)
+local realMw = { c = Mindwtr.complete, p = Mindwtr.postpone, a = Mindwtr.add }
 
 T.suite("5.2: tarefa nova enviada duas vezes não duplica")
 local DOC = '{"version":3,"tasks":[{"id":"t1","title":"A","status":"next"}],"projects":[]}'
@@ -203,11 +229,11 @@ Mindwtr.loadDetails = function() return { id = "t9" } end
 S.shown = {}
 Panels.confirmTaskDone(plug, { title = "Lavar" }, "t9")
 local confirm = S.shown[#S.shown]
-confirm.ok_callback()
+confirm.ok_callback(); S.runScheduled()
 local ask = S.shown[#S.shown]
 T.ok(ask and ask.ok_text == "Enviar depois" and ask.cancel_text == "Ligar Wi-Fi", "Enviar depois / Ligar Wi-Fi")
 T.eq(ask.dismissable, false, "toque fora não decide sozinho")
-ask.ok_callback()
+ask.ok_callback(); S.runScheduled()
 T.eq(Queue.pending(plug, "t9"), "complete", "Enviar depois: na fila")
 local det = Panels.showTaskDetails(plug, { title = "Lavar", order = 1 }, 0)
 local labels = {}
@@ -221,13 +247,19 @@ Mindwtr.postpone = function() wrote = wrote + 1; return true end
 wifi = false
 S.shown = {}
 Panels.confirmTaskPostpone(plug, { title = "Lavar" }, "t9")
-S.shown[#S.shown].ok_callback()
-S.shown[#S.shown].cancel_callback()
+S.shown[#S.shown].ok_callback(); S.runScheduled()
+S.shown[#S.shown].cancel_callback(); S.runScheduled()
 T.eq(wrote, 1, "Ligar Wi-Fi: grava já")
 T.eq(Queue.pending(plug, "t9"), "complete", "a fila continua com a outra")
 Mindwtr.postpone = realMw.p
 -- conectou: envia sozinho
-Mindwtr.complete = function() wrote = wrote + 10; return true end
+local realMany = Mindwtr.writeMany
+Mindwtr.writeMany = function(_, _, _, _, ops, _, _, result)
+    wrote = wrote + 10 * #ops
+    result.applied, result.dropped = {}, {}
+    for i = 1, #ops do result.applied[i] = i end
+    return true
+end
 wifi = true
 Main._suspended = true
 T.eq(plug:flushMindwtrQueue(), nil, "Kindle bloqueado: espera")
@@ -238,6 +270,6 @@ T.eq(wrote, 11, "a feita foi enviada")
 T.ok(Main.diag.mindwtr_queue:find("1 enviada", 1, true), "diagnóstico")
 T.eq(#Queue.list(plug), 0, "fila vazia")
 plug:onNetworkConnected()
-Mindwtr.complete = realMw.c
+Mindwtr.writeMany = realMany
 Mindwtr.loadDetails = real_details
 package.loaded["ui/network/manager"] = nil

@@ -70,8 +70,10 @@ T.suite("4.8.2: o usuário pedindo: tudo de uma vez, com a mensagem")
 calls = {}
 S.shown = {}
 plug:download(false, true, true)
+drain(10)
 T.eq(#calls, 3, "atualização pedida roda inteira")
-T.eq(timeouts[#timeouts], false, "com os tempos normais")
+-- 5.3.1: etapa por etapa, com tempos próprios (mais curtos que os do KOReader)
+T.eq(timeouts[#timeouts], Main.USER_TIMEOUT, "com os tempos do pedido do usuário")
 
 CalendarStore.downloadAll, Weather.fetch = orig_dl, orig_wf
 

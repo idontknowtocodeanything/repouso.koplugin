@@ -375,6 +375,13 @@ function BookAdvisor.suggest(opts)
     if opts.allow_stale and BookAdvisor._last and BookAdvisor._last_key == key then
         return BookAdvisor._filter(BookAdvisor._last, opts.exclude, count)
     end
+    -- 5.3.1: no bloqueio NUNCA varre a pasta (com um livro aberto e pouca
+    -- memória isso travava o Kindle): a última lista, mesmo de outra
+    -- configuração, ou nenhuma. O pré-cálculo ao acordar refaz a lista.
+    if opts.never_compute then
+        BookAdvisor.missed = (BookAdvisor.missed or 0) + 1
+        return BookAdvisor._last and BookAdvisor._filter(BookAdvisor._last, opts.exclude, count) or {}
+    end
 
     local ok, result = pcall(BookAdvisor._compute, opts)
     if not ok then

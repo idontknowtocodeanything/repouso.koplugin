@@ -1,5 +1,22 @@
 # Novidades do Repouso
 
+## 5.3.1
+Correções de travamentos e de lentidão.
+- **Bloquear com um livro aberto**: a tela de descanso agora só usa o que já está pronto. Antes, em alguns casos (lista de sugestões ou grifo do dia ainda não calculados, primeiro bloqueio do dia), ela varria a pasta de livros ou abria os arquivos de até 25 livros na hora de bloquear. Com um livro aberto, e pouca memória livre, isso atrasava o bloqueio ou travava o Kindle. Agora, sem lista pronta, aparece a última calculada (ou nenhuma), e o cálculo é feito ao acordar.
+- **Conexão fraca ou sem Wi-Fi não trava mais**:
+  - Depois de uma falha de rede (tempo esgotado, sem rota), o que é automático (atualização, notícias, textos completos, verificação de versão, fila do Mindwtr) espera alguns minutos em vez de tentar de novo a cada vez que o Kindle acorda.
+  - Os tempos de espera ficaram mais curtos: até 15 s por pedido no automático e 20 s quando você pede.
+  - Numa falha de rede, o clima não tenta a segunda fonte e as notícias não tentam os outros feeds: a atualização para e diz o motivo.
+- **Atualizar em etapas**: a mensagem mostra o que está sendo baixado ("Atualizando clima… (2 de 4)"), e um toque nela cancela o resto.
+- **Mindwtr mais rápido**:
+  - **Atualizar** na janela Tarefas baixa só as tarefas (antes baixava também todos os calendários e todas as notícias). O da Agenda baixa calendários e tarefas, sem notícias.
+  - As mudanças que esperavam o Wi-Fi vão todas numa gravação só (antes, uma por vez, cada uma baixando e enviando o arquivo inteiro). Depois do envio, a lista não é baixada de novo.
+  - O envio do arquivo tem mais tempo (60 s), para não falhar em Wi-Fi lento.
+- **Janelas de confirmação respondem na hora**: depois de tocar em Feita, Amanhã, Atualizar ou Voltar, a confirmação fecha antes do trabalho começar (antes ela ficava parada na tela, como se o toque não tivesse pegado). Fechar uma janela do Repouso limpa só a área dela, sem piscar a tela inteira.
+- **Notícia em tela cheia**: a leitura ocupa a tela toda e continua funcionando como janela (× no canto, botão Voltar, Anterior/Próxima). O título não repete mais "Notícia  Noticias".
+- **Combinação sugerida de modelos** (Tela de descanso › Modelo › Usar a combinação sugerida): madrugada Mínima, manhã e tarde Completa, noite Grifo do dia. Liga a mudança por horário. **Desfazer a combinação sugerida** volta aos modelos de antes.
+- O **Diagnóstico** mostra quando a rede está em espera depois de uma falha e quando o bloqueio usou uma lista pronta.
+
 ## 5.3.0
 - **Modelo da tela de descanso conforme a hora** (Tela e aparência › Tela de descanso › Modelo): ligue "Mudar o modelo conforme a hora" e escolha um modelo para a madrugada (0 às 5 h), a manhã (5 às 12 h), a tarde (12 às 18 h) e a noite (18 às 24 h). Por exemplo: Grifo do dia à noite e Completa de manhã. A parte sem escolha usa o modelo principal.
 - **Grifo do dia ajustável**:

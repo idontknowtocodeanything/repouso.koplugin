@@ -598,13 +598,29 @@ function RSS.fetch(dir, feeds, http, now, schedule, done)
     http = http or HttpClient
     local st = begin(dir, now)
     feeds = feeds or {}
+    -- 5.3.1: na 1ª falha de rede ruim, não tenta os outros feeds (cada um
+    -- prenderia a tela até o tempo esgotar)
+    local mark = HttpClient.mark()
+    local function giveUp(from)
+        local left = #feeds - from + 1
+        if left > 0 then
+            table.insert(st.errors, string.format("%d feed(s) não tentado(s): %s", left, HttpClient.WEAK_TEXT))
+        end
+    end
     if not schedule then
-        for _, fd in ipairs(feeds) do fetchOne(st, fd, http) end
+        for k, fd in ipairs(feeds) do
+            if HttpClient.failedSince(mark) then giveUp(k); break end
+            fetchOne(st, fd, http)
+        end
         return finish(st)
     end
     local i = 0
     local function step()
         i = i + 1
+        if i <= #feeds and HttpClient.failedSince(mark) then
+            giveUp(i)
+            i = #feeds + 1
+        end
         if i > #feeds then
             local okf, n, errs, pend = pcall(finish, st)
             if done then done(okf and n or 0, okf and errs or { tostring(n) }, okf and pend or {}) end

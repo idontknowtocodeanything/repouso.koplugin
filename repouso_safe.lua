@@ -28,6 +28,18 @@ local function report(where, err)
     end)
 end
 
+--- 5.3.1: devolve uma função que roda fn(...) logo DEPOIS (protegida).
+--- Para janelas de confirmação: o KOReader chama o ok_callback antes de
+--- fechar a caixa, então um trabalho demorado ali deixava a caixa parada na
+--- tela, como se o toque não tivesse pegado. Agendado, a caixa some antes.
+function Safe.later(where, fn, delay)
+    return function(...)
+        local args = { n = select("#", ...), ... }
+        local UIManager = require("ui/uimanager")
+        UIManager:scheduleIn(delay or 0.1, function() Safe.call(where, fn, unpack(args, 1, args.n)) end)
+    end
+end
+
 --- Chama fn(...) protegido. Em erro devolve `fallback` (padrão true:
 --- o evento é considerado tratado e não segue para outras janelas).
 function Safe.call(where, fn, ...)

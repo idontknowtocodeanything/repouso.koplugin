@@ -351,6 +351,8 @@ O plugin se mantém por cima de outros plugins que também interceptam a tela de
 
 **Modelo conforme a hora (5.3).** Em **Modelo**, ligue **Mudar o modelo conforme a hora** e escolha em **Modelo por horário** um modelo para cada parte do dia: madrugada (0 às 5 h), manhã (5 às 12 h), tarde (12 às 18 h) e noite (18 às 24 h). A parte sem escolha ("A de cima") usa o modelo principal.
 
+**Combinação sugerida (5.3.1).** Em **Modelo**, **Usar a combinação sugerida** liga a mudança por horário com: madrugada **Mínima** (o bloqueio mais rápido), manhã e tarde **Completa** (agenda, tarefas e clima do dia) e noite **Grifo do dia**. **Desfazer a combinação sugerida** volta aos modelos que você tinha antes.
+
 **Grifo do dia (5.3).** Em **Livros e leitura › Grifo do dia vem de**, escolha **Livros recentes** (padrão) ou **Só o livro atual** (o último aberto; sem grifos nele, usa os recentes). No painel, toque no trecho do dia para ver o próximo grifo; vale até a meia-noite.
 
 **Medir o desempenho.** **Atualização e ajuda › Testes e diagnóstico › Medir o desempenho (10 vezes)** monta a tela de descanso 10 vezes com os seus dados e mostra a média, o melhor e o pior caso, a primeira montagem e a memória livre antes e depois. Acima de 2 segundos, sugere o que desligar.
@@ -503,3 +505,11 @@ KOREADER_SRC=~/koreader luajit tests/run_all.lua test_koreader_api
 - O CalDAV foi testado com respostas simuladas, não com cada servidor.
 - O tempo restante do livro é uma estimativa pelo seu ritmo médio e precisa de pelo menos 5 páginas registradas pelas Estatísticas.
 - Na tela de descanso, o relógio fica parado na hora em que o aparelho dormiu (limitação do e-ink suspenso).
+
+## Conexão fraca e atualização (5.3.1)
+
+- **Atualizar** mostra a etapa em andamento ("Atualizando clima… (2 de 4)"). Um toque na mensagem cancela as etapas que faltam.
+- Numa falha de rede (tempo esgotado, sem rota), a atualização para e diz o motivo, em vez de tentar cada calendário, feed e fonte do clima e prender a tela.
+- Depois de uma falha, o que é automático espera alguns minutos antes de tentar de novo. Conectar o Wi-Fi de novo libera na hora. O **Diagnóstico** mostra quando isso está acontecendo.
+- **Tarefas › Atualizar** baixa só as tarefas do Mindwtr. **Agenda › Atualizar** baixa calendários e tarefas. O **Atualizar** do menu baixa tudo, notícias incluídas.
+- Ao bloquear, a tela de descanso só usa dados já prontos (sugestões, grifo do dia, estatísticas), calculados ao acordar ou ao abrir um livro.

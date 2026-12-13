@@ -128,7 +128,7 @@ if det then
     nb["Amanhã"].callback(det)
     local box = S.shown[#S.shown]
     T.ok(box and box.ok_callback, "pede confirmação antes de adiar")
-    if box and box.ok_callback then box.ok_callback() end
+    if box and box.ok_callback then box.ok_callback(); S.runScheduled() end
     T.eq(calls[#calls], "post:t1", "confirmado: adia no Mindwtr")
 else
     T.ok(false, "detalhes da tarefa abriram")

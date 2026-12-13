@@ -464,7 +464,7 @@ function Mindwtr.fetch(dir, raw_url, user, pass, http)
     local url = Mindwtr.dataUrl(raw_url)
     if not url then return nil, "endereço WebDAV não definido" end
     local headers = (user and user ~= "") and HttpClient.basicAuth(user, pass) or nil
-    local text, err, code = http.get(url, "application/json", 0, headers)
+    local text, err, code = http.get(url, "application/json", 0, headers, Mindwtr.GET_TIMEOUT)
     if not text then
         if code == 401 or code == 403 then return nil, "usuário ou senha do WebDAV recusados (HTTP " .. code .. ")" end
         if code == 404 then
@@ -1130,13 +1130,16 @@ function Mindwtr.reasonText(r) return REASONS[r] or r end
 --- `check(data) -> bool` e grava de volta com o ETag (If-Match). Se o arquivo
 --- mudou no meio (412), baixa e tenta de novo uma vez. Atualiza os caches.
 --- true ou nil, motivo (texto para o usuário).
+-- o data.json inteiro: 8 s parado já é rede morta, mas o total pode demorar
+Mindwtr.GET_TIMEOUT = { 8, 45 }
+Mindwtr.PUT_TIMEOUT = { 15, 60 }
 function Mindwtr.writeBack(dir, raw_url, user, pass, edit, check, http)
     http = http or HttpClient
     local url = Mindwtr.dataUrl(raw_url)
     if not url then return nil, "endereço WebDAV não definido" end
     local auth = (user and user ~= "") and HttpClient.basicAuth(user, pass) or {}
     for _ = 1, 2 do
-        local text, err, code, headers = http.request(url, { accept = "application/json", headers = auth })
+        local text, err, code, headers = http.request(url, { accept = "application/json", headers = auth, timeout = Mindwtr.GET_TIMEOUT })
         if not text then
             if code == 401 or code == 403 then return nil, "usuário ou senha do WebDAV recusados" end
             return nil, "não deu para baixar as tarefas: " .. tostring(err)
@@ -1159,9 +1162,15 @@ function Mindwtr.writeBack(dir, raw_url, user, pass, edit, check, http)
         for k, v in pairs(auth) do put_headers[k] = v end
         local etag = headers and (headers.etag or headers.ETag or headers.Etag)
         if etag then put_headers["If-Match"] = etag end
-        local okp, perr, pcode = http.request(url, { method = "PUT", body = new, headers = put_headers, ok_codes = { 201, 204 } })
+        -- o arquivo inteiro sobe: no Wi-Fi do Kindle o envio leva mais que um download
+        local okp, perr, pcode = http.request(url, { method = "PUT", body = new, headers = put_headers,
+            ok_codes = { 201, 204 }, timeout = Mindwtr.PUT_TIMEOUT })
         if okp then
+            -- solta o texto (centenas de KB) antes de gravar os caches
+            text, new = nil, nil -- luacheck: ignore
             pcall(Mindwtr.store, dir, data)
+            data = nil -- luacheck: ignore
+            collectgarbage("collect")
             return true
         end
         if pcode ~= 412 then return nil, "o servidor não aceitou a gravação: " .. tostring(perr) end
@@ -1176,36 +1185,86 @@ local function taskById(data, id)
     end
 end
 
---- Marca como feita (baixa, muda, grava). true ou nil, motivo.
-function Mindwtr.complete(dir, raw_url, user, pass, id, http, now)
-    if type(id) ~= "string" or id == "" then return nil, "atualize as tarefas e tente de novo" end
-    return Mindwtr.writeBack(dir, raw_url, user, pass,
-        function(text) return Mindwtr.completeInText(text, id, now) end,
-        function(data) local t = taskById(data, id); return t ~= nil and t.status == "done" end, http)
+--- 5.3.1: cada mudança é um par (edit, check): `edit(text) -> novo, motivo`
+--- e `check(data) -> bool`. Assim várias mudanças (a fila) vão numa
+--- gravação só: um download e um envio, em vez de um par por mudança.
+function Mindwtr.completeOp(id, now)
+    return function(text) return Mindwtr.completeInText(text, id, now) end,
+        function(data) local t = taskById(data, id); return t ~= nil and t.status == "done" end
 end
 
---- Adia para amanhã (baixa, muda, grava). true ou nil, motivo.
-function Mindwtr.postpone(dir, raw_url, user, pass, id, http, now)
-    if type(id) ~= "string" or id == "" then return nil, "atualize as tarefas e tente de novo" end
+function Mindwtr.postponeOp(id, now)
     local out = {}
-    return Mindwtr.writeBack(dir, raw_url, user, pass,
-        function(text) return Mindwtr.postponeInText(text, id, now, out) end,
+    return function(text) return Mindwtr.postponeInText(text, id, now, out) end,
         function(data)
             local t = taskById(data, id)
             return t ~= nil and t.isFocusedToday == false and out.field ~= nil and t[out.field] == out.value
-        end, http)
+        end
 end
 
---- Nova tarefa na Caixa de entrada (baixa, acrescenta, grava). true ou nil, motivo.
-function Mindwtr.add(dir, raw_url, user, pass, title, http, now, id)
+function Mindwtr.addOp(title, now, id)
     id = id or Mindwtr.newId()
-    return Mindwtr.writeBack(dir, raw_url, user, pass,
-        function(text)
+    return function(text)
             -- envio repetido (fila): a tarefa com esse id já chegou
             if type(text) == "string" and text:find('"id"%s*:%s*"' .. id:gsub("%p", "%%%0") .. '"') then return nil, "já adicionada" end
             return Mindwtr.addInText(text, title, now, id)
         end,
-        function(data) local t = taskById(data, id); return t ~= nil and t.status == "inbox" end, http)
+        function(data) local t = taskById(data, id); return t ~= nil and t.status == "inbox" end
+end
+
+local function badId(id) return type(id) ~= "string" or id == "" end
+
+--- Marca como feita (baixa, muda, grava). true ou nil, motivo.
+function Mindwtr.complete(dir, raw_url, user, pass, id, http, now)
+    if badId(id) then return nil, "atualize as tarefas e tente de novo" end
+    local edit, check = Mindwtr.completeOp(id, now)
+    return Mindwtr.writeBack(dir, raw_url, user, pass, edit, check, http)
+end
+
+--- Adia para amanhã (baixa, muda, grava). true ou nil, motivo.
+function Mindwtr.postpone(dir, raw_url, user, pass, id, http, now)
+    if badId(id) then return nil, "atualize as tarefas e tente de novo" end
+    local edit, check = Mindwtr.postponeOp(id, now)
+    return Mindwtr.writeBack(dir, raw_url, user, pass, edit, check, http)
+end
+
+--- Nova tarefa na Caixa de entrada (baixa, acrescenta, grava). true ou nil, motivo.
+function Mindwtr.add(dir, raw_url, user, pass, title, http, now, id)
+    local edit, check = Mindwtr.addOp(title, now, id)
+    return Mindwtr.writeBack(dir, raw_url, user, pass, edit, check, http)
+end
+
+--- Várias mudanças numa gravação só. `ops`: lista de { edit, check }.
+--- `isFinal(motivo)`: mudança que não dá certo tentando de novo (sai).
+--- Devolve true ou nil, motivo; e em `result`: applied (índices aplicados)
+--- e dropped ({ índice, motivo }).
+function Mindwtr.writeMany(dir, raw_url, user, pass, ops, isFinal, http, result)
+    result = result or {}
+    local edit = function(text)
+        result.applied, result.dropped = {}, {}
+        local stop
+        for i, op in ipairs(ops) do
+            if stop then break end
+            local new, why = op[1](text)
+            if new then
+                text = new
+                result.applied[#result.applied + 1] = i
+            elseif isFinal(why) then
+                result.dropped[#result.dropped + 1] = { i, Mindwtr.reasonText(why) }
+            else
+                stop = why -- este e os seguintes ficam para depois
+            end
+        end
+        if #result.applied == 0 then return nil, stop or "nada a enviar" end
+        return text
+    end
+    local check = function(data)
+        for _, i in ipairs(result.applied) do
+            if not ops[i][2](data) then return false end
+        end
+        return true
+    end
+    return Mindwtr.writeBack(dir, raw_url, user, pass, edit, check, http)
 end
 
 return Mindwtr

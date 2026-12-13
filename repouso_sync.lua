@@ -90,7 +90,7 @@ function Dashboard:offerUpdate(remote, installed, notes)
                 remote, installed or self:installedVersion()),
             ok_text = "Atualizar",
             cancel_text = "Depois",
-            ok_callback = function() self:installUpdate() end,
+            ok_callback = Safe.later("atualizar", function() self:installUpdate() end),
         })
     end
 end
@@ -135,8 +135,12 @@ function Dashboard:restorePrevious()
             self:installedVersion(), prev, self:installedVersion()),
         ok_text = "Voltar",
         cancel_text = "Cancelar",
-        ok_callback = function()
+        ok_callback = Safe.later("voltar versão", function()
+            local msg = InfoMessage:new{ text = "Voltando à versão anterior…" }
+            UIManager:show(msg)
+            UIManager:forceRePaint()
             local ok, version, count = pcall(Updater.restore)
+            UIManager:close(msg)
             if not ok or not version then
                 local err = ok and count or version
                 Dashboard.diag.last_error = "voltar versão: " .. tostring(err)
@@ -146,7 +150,7 @@ function Dashboard:restorePrevious()
             Log.add("info", "voltou para a versão " .. tostring(version))
             local text = string.format("Repouso voltou para a versão %s (%d arquivos).\nReinicie o KOReader para usá-la.", version, count)
             if UIManager.askForRestart then UIManager:askForRestart(text) else UIManager:show(InfoMessage:new{ text = text }) end
-        end,
+        end),
     })
 end
 
@@ -235,7 +239,7 @@ function Dashboard:maybeCheckUpdate()
     local now = os.time()
     if now - (self:getSetting("last_update_check") or 0) < 20 * 3600 then return end
     if now - (self:getSetting("last_update_try") or 0) < 2 * 3600 then return end
-    pcall(self.checkUpdate, self, false)
+    pcall(require("repouso_http").inBackground, Dashboard.AUTO_TIMEOUT, self.checkUpdate, self, false)
 end
 
 --- Atualização silenciosa: só se o Wi-Fi já estiver conectado.
@@ -249,6 +253,13 @@ function Dashboard:autoRefresh(done_cb)
     -- diz "conectado" antes de funcionar, e cada pedido prendia a tela).
     -- Atualiza ao fechar o livro ou ao abrir o painel.
     if self:isReading() then
+        Dashboard.diag.refresh_skipped = os.time()
+        if done_cb then done_cb() end
+        return
+    end
+    -- 5.3.1: a rede falhou há pouco (conexão fraca): espera uns minutos em
+    -- vez de prender a tela de novo a cada vez que o Kindle acorda
+    if require("repouso_http").isDown() then
         Dashboard.diag.refresh_skipped = os.time()
         if done_cb then done_cb() end
         return
@@ -316,20 +327,19 @@ function Dashboard:trimCacheDaily(urls, now)
     end
 end
 
+--- `do_cal`: true (calendários, Mindwtr e notícias), "agenda" (calendários
+--- e Mindwtr) ou "mindwtr" (só as tarefas, ex.: o Atualizar das Tarefas).
 function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
-    local urls = self:calendarUrls()
-    local msg
-    if not silent then
-        msg = InfoMessage:new{ text = "Atualizando…" }
-        UIManager:show(msg)
-        UIManager:forceRePaint()
-    end
+    local HttpClient = require("repouso_http")
+    local urls = (do_cal == true or do_cal == "agenda") and self:calendarUrls() or {}
     local lines, has_error = {}, false
     -- cada parte é uma etapa: no automático elas rodam uma por vez, com a tela
     -- respondendo entre elas (antes era tudo de uma vez e a tela congelava)
     local jobs = {}
-    if do_cal and #urls > 0 then
+    local labels = {}
+    if #urls > 0 then
         for i, url in ipairs(urls) do
+            labels[#jobs + 1] = #urls > 1 and string.format("calendário %d de %d", i, #urls) or "calendário"
             jobs[#jobs + 1] = function()
                 local okc, errors = CalendarStore.downloadAll(self:icsDir(), { url }, self._cal_labels)
                 self._dl_cal_ok = (self._dl_cal_ok or 0) + okc
@@ -347,14 +357,22 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         end
     end
     if do_cal and self:mindwtrConfigured() then
+        labels[#jobs + 1] = "tarefas do Mindwtr"
         jobs[#jobs + 1] = function()
             CalendarStore.ensureDir(self:icsDir())
             local okm, n
             local src_url, src_user, src_pass = self:mindwtrSource()
             if src_url then
                 -- 5.2: manda antes o que ficou na fila, para baixar já com as mudanças
-                pcall(self.flushMindwtrQueue, self)
-                okm, n = Mindwtr.fetch(self:icsDir(), src_url, src_user, src_pass)
+                local okf, sent = pcall(self.flushMindwtrQueue, self)
+                local Queue = require("repouso_mwqueue")
+                if okf and (sent or 0) > 0 and #Queue.list(self) == 0 then
+                    -- 5.3.1: o envio já gravou a lista nova: não baixa tudo de novo
+                    local tasks = Mindwtr.load(self:icsDir())
+                    okm, n = true, tasks and #tasks or 0
+                else
+                    okm, n = Mindwtr.fetch(self:icsDir(), src_url, src_user, src_pass)
+                end
                 -- o data.json decodificado pode ser grande: devolve a memória já
                 collectgarbage("collect")
             else
@@ -372,6 +390,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         end
     end
     if do_weather and self:weatherConfigured() then
+        labels[#jobs + 1] = "clima"
         jobs[#jobs + 1] = function()
             CalendarStore.ensureDir(self:icsDir())
             local ok, err = Weather.fetch(self:icsDir(), self:getSetting("weather_lat"), self:getSetting("weather_lon"),
@@ -387,7 +406,8 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
     end
     -- notícias: no "atualizar" do usuário sempre (agora); no automático, a
     -- cada 3 h e aos poucos, em segundo plano
-    if (do_news or (do_cal and (not silent or self:newsStale()))) and self:newsConfigured() then
+    if (do_news or (do_cal == true and (not silent or self:newsStale()))) and self:newsConfigured() then
+        labels[#jobs + 1] = "notícias"
         jobs[#jobs + 1] = function()
             if silent then
                 self:fetchNewsInBackground()
@@ -398,10 +418,21 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             end
         end
     end
+    local msg
+    local cancelled = false
+    local function closeMsg()
+        if msg then
+            msg.dismiss_callback = nil -- fechar daqui não é "cancelar"
+            UIManager:close(msg)
+            msg = nil
+        end
+    end
     local function finish(stopped)
-        if msg then UIManager:close(msg) end
+        closeMsg()
+        HttpClient.background, HttpClient.default_timeout = nil, nil
         if stopped then
             table.insert(lines, "interrompida (" .. stopped .. ")")
+            if stopped ~= "cancelada" then has_error = true end
         end
         if #lines > 0 then
             Log.add(has_error and "aviso" or "info", (silent and "atualização automática: " or "atualização: ") .. table.concat(lines, " "))
@@ -414,34 +445,55 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         end
         if done_cb then done_cb() end
     end
-    if not silent then
-        for _, job in ipairs(jobs) do
-            local ok, err = pcall(job)
-            if not ok then table.insert(lines, tostring(err)); has_error = true end
-        end
-        return finish()
+    -- 5.3.1: as duas formas rodam uma etapa por vez, com a tela respondendo
+    -- entre elas. No Atualizar do usuário a mensagem mostra a etapa e um
+    -- toque nela cancela o resto; na 1ª falha de rede ruim as outras etapas
+    -- nem tentam (antes cada uma esperava o tempo todo, com a tela parada).
+    local function progress(i)
+        if silent then return end
+        closeMsg()
+        local text = #jobs > 1 and string.format("Atualizando %s… (%d de %d)\nToque para cancelar.", labels[i] or "", i, #jobs)
+            or string.format("Atualizando %s…\nToque para cancelar.", labels[i] or "")
+        msg = InfoMessage:new{ text = text, dismiss_callback = function() cancelled = true; msg = nil end }
+        UIManager:show(msg)
+        UIManager:forceRePaint()
     end
-    -- automático: tempos curtos, uma etapa por vez; para se o Kindle for
-    -- bloqueado ou um livro for aberto no meio
-    -- marca no registro (gravada na hora): se a tela congelar, mostra que foi aqui
-    Log.info(string.format("atualização automática: começando (%d etapa(s))", #jobs))
+    if silent then
+        -- marca no registro (gravada na hora): se a tela congelar, mostra que foi aqui
+        Log.info(string.format("atualização automática: começando (%d etapa(s))", #jobs))
+    end
+    local mark = HttpClient.mark()
     local i = 0
     local function step()
         i = i + 1
         if i > #jobs then return finish() end
+        if cancelled then return finish("cancelada") end
         if Dashboard._suspended then return finish("Kindle bloqueado") end
-        if self:isReading() then return finish("livro aberto") end
-        local HttpClient = require("repouso_http")
-        HttpClient.default_timeout = Dashboard.AUTO_TIMEOUT
+        if silent and self:isReading() then return finish("livro aberto") end
+        if HttpClient.failedSince(mark) or (silent and HttpClient.isDown()) then
+            return finish(string.format("%s; %d etapa(s) não tentada(s)", HttpClient.WEAK_TEXT, #jobs - i + 1))
+        end
+        progress(i)
+        HttpClient.background = silent and true or nil
+        HttpClient.default_timeout = silent and Dashboard.AUTO_TIMEOUT or Dashboard.USER_TIMEOUT
         local ok, err = pcall(jobs[i])
-        HttpClient.default_timeout = nil
+        HttpClient.background, HttpClient.default_timeout = nil, nil
         if not ok then table.insert(lines, tostring(err)); has_error = true end
-        UIManager:scheduleIn(1, function() Dashboard.whenIdle(step) end)
+        if silent then
+            UIManager:scheduleIn(1, function() Dashboard.whenIdle(step) end)
+        else
+            -- deixa a tela desenhar e o toque de cancelar chegar
+            UIManager:scheduleIn(0.2, step)
+        end
     end
+    if #jobs == 0 then return finish() end
     step()
 end
--- atualização automática: até 6 s parado (link morto falha logo) e 30 s no total por pedido
-Dashboard.AUTO_TIMEOUT = { 6, 30 }
+-- 5.3.1: tempos mais curtos. Automático: até 5 s parado (link morto falha
+-- logo) e 15 s no total por pedido; pedido do usuário: 8 s e 20 s. Arquivos
+-- grandes (data.json do Mindwtr) têm tempo próprio.
+Dashboard.AUTO_TIMEOUT = { 5, 15 }
+Dashboard.USER_TIMEOUT = { 8, 20 }
 
 --- Recalcula sugestões e baixa calendários + clima.
 --- Interativo: liga o Wi-Fi se preciso. Silencioso: só se já conectado.

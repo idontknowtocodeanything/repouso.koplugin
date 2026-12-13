@@ -242,6 +242,22 @@ function Dashboard:diagnosticText()
                 .. (d.mindwtr_queue and (" · última: " .. d.mindwtr_queue) or ""))
         end
     end
+    do
+        -- 5.3.1: rede fraca (o segundo plano espera) e o que o bloqueio pulou
+        local okh, H = pcall(require, "repouso_http")
+        if okh and H.isDown() then
+            table.insert(lines, string.format("Rede: %s desde a última falha (%s); o automático tenta de novo em %d min",
+                H.WEAK_TEXT, tostring(H.down_err), math.max(1, math.ceil((H.down_until - os.time()) / 60))))
+        elseif okh and (H.down_count or 0) > 0 then
+            table.insert(lines, string.format("Rede: %d queda(s) desde que o KOReader abriu; agora normal", H.down_count))
+        end
+        local BA, Ex = package.loaded["repouso_bookadvisor"], package.loaded["repouso_extras"]
+        local miss_b = type(BA) == "table" and BA.missed or 0
+        local miss_q = type(Ex) == "table" and Ex.Highlight and Ex.Highlight.missed or 0
+        if miss_b > 0 or miss_q > 0 then
+            table.insert(lines, string.format("Bloqueio: usou a lista pronta (%d sugestões, %d grifos ainda não calculados)", miss_b, miss_q))
+        end
+    end
     if Dashboard.paused_session then
         table.insert(lines, "Tela do Repouso PAUSADA até reiniciar o KOReader (Testes e diagnóstico)")
     end

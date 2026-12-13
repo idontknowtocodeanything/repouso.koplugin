@@ -50,11 +50,13 @@ local Popup = InputContainer:extend{
     on_close = nil,
     tap_pages = false, -- leitura: toque na metade direita do texto avança, na esquerda volta
     keep_pages = false, -- true: quem chamou reaproveita as páginas depois de fechar
+    fullscreen = false, -- 5.3.1: ocupa a tela toda (leitura), mas continua popup: ×, Voltar e botões fecham
 }
 
 local function short() return math.min(Screen:getWidth(), Screen:getHeight()) end
 
-function Popup.outerWidth()
+function Popup.outerWidth(full)
+    if full then return Screen:getWidth() end
     return math.floor(Screen:getWidth() * 0.9)
 end
 
@@ -62,15 +64,21 @@ function Popup.padding()
     return math.floor(short() * 0.045)
 end
 
-function Popup.contentWidth()
-    return Popup.outerWidth() - 2 * Popup.padding() - 2 * Size.border.window
+local function border(full) return full and 0 or Size.border.window end
+
+function Popup.contentWidth(full)
+    return Popup.outerWidth(full) - 2 * Popup.padding() - 2 * border(full)
 end
 
 -- Altura útil do conteúdo: tela menos margens, título e rodapé.
-function Popup.contentHeight()
+function Popup.contentHeight(full)
     local sh = Screen:getHeight()
     local title_h = math.floor(Popup.titleFace().size * 1.6) + Popup.padding() * 2
     local footer_h = Size.item.height_default + Popup.padding()
+    if full then
+        -- tela cheia: só o título, o corpo e o rodapé (sem margem em volta)
+        return sh - title_h - footer_h - Popup.padding()
+    end
     return math.floor(sh * 0.86) - title_h - footer_h - 2 * Popup.padding()
 end
 
@@ -91,6 +99,8 @@ function Popup:init()
         muted = Blitbuffer.COLOR_DARK_GRAY, line = Blitbuffer.COLOR_DARK_GRAY,
     }
     if not self.pages then self.pages = { self.content } end
+    -- tela cheia: o KOReader não repinta o que está por baixo (mais rápido)
+    if self.fullscreen then self.covers_fullscreen = true end
     self.dimen = Geom:new{ x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() }
     if Device:isTouchDevice() then
         self.ges_events = {
@@ -107,8 +117,9 @@ end
 function Popup:build()
     local c = self.colors
     local pad = Popup.padding()
-    local inner_w = Popup.outerWidth() - 2 * Size.border.window
-    local cw = Popup.contentWidth()
+    local full = self.fullscreen
+    local inner_w = Popup.outerWidth(full) - 2 * border(full)
+    local cw = Popup.contentWidth(full)
 
     -- título + subtítulo à esquerda, × à direita
     local tface, sface = Popup.titleFace(), Popup.subFace()
@@ -143,7 +154,7 @@ function Popup:build()
     -- página, para a janela não encolher ao virar a página
     local body_h = 0
     if self.fixed then
-        body_h = Popup.fixedBodyHeight(math.max(0, #Popup.buttonRows(self.buttons) - 1))
+        body_h = Popup.fixedBodyHeight(math.max(0, #Popup.buttonRows(self.buttons) - 1), full)
     else
         for _, p in ipairs(self.pages) do body_h = math.max(body_h, p:getSize().h) end
     end
@@ -164,6 +175,12 @@ function Popup:build()
     }
 
     -- rodapé: paginação numa linha própria (‹ 1 / 2 ›) e botões do chamador
+    -- tela cheia: espaço entre o corpo e o rodapé (a altura vem depois)
+    local filler
+    if full then
+        filler = VerticalSpan:new{ width = 0 }
+        table.insert(vg, filler)
+    end
     local rows = {}
     if #self.pages > 1 or self.fixed then
         table.insert(rows, {
@@ -205,9 +222,20 @@ function Popup:build()
         end
     end
 
+    if full then
+        -- tela cheia: os botões ficam colados embaixo
+        local gap = self.dimen.h - vg:getSize().h
+        if gap > 0 then
+            filler.width = gap
+            if vg.resetLayout then vg:resetLayout() end
+        end
+    end
     self.frame = FrameContainer:new{
-        radius = Size.radius.window,
-        bordersize = Size.border.window,
+        radius = (not full) and Size.radius.window or nil,
+        bordersize = border(full),
+        -- tela cheia: o fundo cobre a tela toda, mesmo que o conteúdo sobre um pouco
+        width = full and self.dimen.w or nil,
+        height = full and self.dimen.h or nil,
         color = c.text,
         background = c.bg,
         padding = 0,
@@ -216,7 +244,7 @@ function Popup:build()
     }
     -- medidas guardadas apagadas antes de pintar (ver DashboardView.relayout)
     pcall(function() require("repouso_view").relayout(vg) end)
-    self[1] = CenterContainer:new{ dimen = self.dimen:copy(), self.frame }
+    self[1] = full and self.frame or CenterContainer:new{ dimen = self.dimen:copy(), self.frame }
 end
 
 --- Pinta o texto dos botões de uma ButtonTable com as cores do tema escuro.
@@ -276,8 +304,8 @@ end
 
 --- Altura do corpo nas janelas de tamanho fixo (já descontada a linha "‹ 1 / 2 ›").
 --- extra_rows: linhas de botões além da primeira.
-function Popup.fixedBodyHeight(extra_rows)
-    return Popup.contentHeight() - Size.item.height_default * (1 + (extra_rows or 0))
+function Popup.fixedBodyHeight(extra_rows, full)
+    return Popup.contentHeight(full) - Size.item.height_default * (1 + (extra_rows or 0))
 end
 
 function Popup:onShow()
@@ -295,7 +323,14 @@ function Popup:onClose()
 end
 
 function Popup:onCloseWidget()
-    UIManager:setDirty(nil, "full")
+    -- 5.3.1: limpa só a área da janela (antes: a tela inteira piscava)
+    local region = self.frame and self.frame.dimen
+    if region and region.w and region.w > 0 then
+        region = region:copy()
+        UIManager:setDirty(nil, function() return "flashui", region end)
+    else
+        UIManager:setDirty(nil, "full")
+    end
     if self.on_close then self.on_close() end
     -- solta a memória das páginas (textos e caixas) já ao fechar: no Kindle
     -- com pouca RAM, várias janelas abertas e fechadas somavam até o coletor
