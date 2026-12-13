@@ -450,7 +450,7 @@ function Dashboard:onCloseWidget()
     -- solta o pré-cálculo agendado: não segura o leitor fechado na memória
     if self._warm_fn then pcall(UIManager.unschedule, UIManager, self._warm_fn); self._warm_fn = nil end
     if self._warm_reading_fn then pcall(UIManager.unschedule, UIManager, self._warm_reading_fn); self._warm_reading_fn = nil end
-    for _, k in ipairs({ "_defer_caches_fn", "_defer_reading_fn" }) do
+    for _, k in ipairs({ "_defer_caches_fn", "_defer_reading_fn", "_xray_chap_fn" }) do
         if self[k] then pcall(UIManager.unschedule, UIManager, self[k]); self[k] = nil end
     end
     if Dashboard.current == self then Dashboard.current = nil end
@@ -928,13 +928,13 @@ local function shortDesc(text)
     local first = text:match("^(.-[%.!?])%s") or text
     return first
 end
---- 5.7: por que não há personagens (Diagnóstico e aviso no modelo Leitura).
+--- 5.7: por que não há personagens (só no Diagnóstico; 5.7.1: na tela,
+--- sem personagens a seção some).
 Dashboard.XRAY_HINTS = {
     no_plugin = "Instale e ative o plugin X-Ray para ver aqui os personagens do capítulo.",
     old_plugin = "Esta versão do X-Ray não informa o que já apareceu no livro; atualize o X-Ray.",
     no_data = "O X-Ray ainda não analisou este livro. Abra o X-Ray e gere a análise.",
     none_yet = "Nenhum personagem apareceu até este ponto do livro.",
-    waiting = "Os personagens aparecem depois de alguns minutos de leitura com o X-Ray.",
 }
 
 --- Corta um texto em `n` caracteres (UTF-8 inteiro), com "…" no fim.
@@ -968,6 +968,8 @@ function Dashboard:prepareXrayPeople()
     page = okp and tonumber(page) or nil
     local okc, chap = pcall(function() return x:getCurrentChapterIndex(page) end)
     chap = okc and tonumber(chap) or nil
+    -- 5.7.1: o capítulo desta lista (a troca de capítulo refaz)
+    Dashboard._xray_chap_key = self:xrayChapterKey(page) or Dashboard._xray_chap_key
     local cands = {}
     for i, c in ipairs(x.characters) do
         if i > 400 then break end
@@ -1023,20 +1025,49 @@ function Dashboard:xrayPeopleFor(mode, template)
     return p.list, p.where
 end
 
---- 5.7: o aviso do modelo Leitura quando não há personagens (lendo).
-function Dashboard:xrayHint()
-    if not self:isReading() then return nil end
-    local st = Dashboard._xray_status
+
+
+--- 5.7.1: chave "arquivo#capítulo" pelo sumário do KOReader (nil sem sumário).
+function Dashboard:xrayChapterKey(pageno)
     local file = self.ui and self.ui.document and self.ui.document.file
-    if not st or Dashboard._xray_status_file ~= file then return T(Dashboard.XRAY_HINTS.waiting) end
-    local h = Dashboard.XRAY_HINTS[st.key]
-    return h and T(h) or nil
+    local toc = self.ui and self.ui.toc
+    if not (file and toc and type(toc.getTocIndexByPage) == "function" and tonumber(pageno)) then return nil end
+    local ok, idx = pcall(toc.getTocIndexByPage, toc, tonumber(pageno))
+    if not ok or not idx then return nil end
+    return file .. "#" .. tostring(idx)
+end
+
+--- 5.7.1: ao entrar num capítulo novo, refaz só a lista de personagens
+--- (não o preparo inteiro), 5 s depois e com o leitor parado. Com o X-Ray
+--- ou a memória ocupados, ou com os preparos pausados, deixa para a
+--- próxima virada de página.
+function Dashboard:checkXrayChapter(pageno)
+    if self._xray_chap_fn or Dashboard.quiet_session then return end
+    if not (self:getSetting("lock_xray") or self:usesReadingTemplate()) then return end
+    local key = self:xrayChapterKey(pageno)
+    if not key or key == Dashboard._xray_chap_key then return end
+    self._xray_chap_fn = function()
+        self._xray_chap_fn = nil
+        if Dashboard._suspended or self._closed then return end
+        Dashboard.whenIdle(function()
+            if Dashboard._suspended or self._closed or not self:isReading() then return end
+            local okb, busy = pcall(Dashboard.othersBusy, self.ui)
+            if okb and busy then return end
+            -- marcado antes: sem X-Ray, não tenta de novo a cada página
+            Dashboard._xray_chap_key = key
+            pcall(self.prepareXrayPeople, self)
+        end)
+    end
+    UIManager:scheduleIn(5, self._xray_chap_fn)
 end
 
 --- Virar páginas: refaz o preparo do bloqueio no máximo a cada 10 minutos,
 --- quando o leitor fica parado (nunca no meio de uma virada).
-function Dashboard:onPageUpdate()
-    if Dashboard._suspended or self._closed or self._warm_reading_fn then return end
+function Dashboard:onPageUpdate(pageno)
+    if Dashboard._suspended or self._closed then return end
+    -- 5.7.1: capítulo novo: os personagens do X-Ray acompanham
+    pcall(self.checkXrayChapter, self, pageno)
+    if self._warm_reading_fn then return end
     if os.time() - (Dashboard._warm_reading_at or 0) < 600 then return end
     self._warm_reading_fn = function()
         self._warm_reading_fn = nil
@@ -1342,8 +1373,6 @@ function Dashboard:buildContext(mode)
         quote_show_book = self:getSetting("quote_show_book") ~= false,
         xray_people = xray_people,
         xray_where = xray_where,
-        xray_hint = (reading_tpl and not xray_people) and (function()
-            local ok, h = pcall(self.xrayHint, self); return ok and h or nil end)() or nil,
         reading_week = reading_tpl and stats and Dashboard.weekFromStats(stats, now) or nil,
         dark = self:isDarkRender(),
         show_covers = self:getSetting("show_covers") and not (Dashboard.low_memory

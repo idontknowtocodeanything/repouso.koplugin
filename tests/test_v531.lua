@@ -173,8 +173,10 @@ T.ok(plug:applySuggestedLock(), "aplica")
 local function at(h) return os.time{ year = 2026, month = 6, day = 2, hour = h, min = 30 } end
 T.eq(plug:lockTemplate(at(3)), "minimal", "madrugada: mínima")
 T.eq(plug:lockTemplate(at(9)), "full", "manhã: completa")
-T.eq(plug:lockTemplate(at(15)), "full", "tarde: completa")
-T.eq(plug:lockTemplate(at(21)), "quote", "noite: grifo do dia")
+-- 5.7.1: tarde e noite com o modelo Leitura
+T.eq(plug:lockTemplate(at(15)), "reading", "tarde: leitura")
+T.eq(plug:lockTemplate(at(21)), "reading", "noite: leitura")
+T.ok(plug:usesReadingTemplate(), "o modelo Leitura fica em uso (personagens preparados)")
 T.ok(plug:usingSuggestedLock(), "marcada como em uso")
 T.eq(plug:applySuggestedLock(), false, "de novo: não muda nada (e não perde o desfazer)")
 T.ok(plug:undoSuggestedLock(), "desfaz")
@@ -196,7 +198,7 @@ local function walk(list, depth)
     end
 end
 walk(mi.repouso.sub_item_table, 0)
-T.ok(found and found.help_text and found.help_text:find("Noite: Grifo do dia", 1, true), "item no menu com a explicação")
+T.ok(found and found.help_text and found.help_text:find("Tarde e noite: Leitura", 1, true), "item no menu com a explicação")
 found.callback()
 T.ok(plug:usingSuggestedLock(), "o item aplica")
 T.ok(found.text_func():find("✓", 1, true), "e mostra que está em uso")

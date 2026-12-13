@@ -44,14 +44,21 @@ function Dashboard:usesReadingTemplate()
     return false
 end
 
---- 5.3.1: combinação sugerida de modelos por horário. Manhã e tarde ficam
---- "a de cima" (completa); madrugada mínima (bloqueio mais rápido) e noite
---- com o grifo do dia. Guarda o que havia antes para poder desfazer.
+--- 5.3.1: combinação sugerida de modelos por horário. Guarda o que havia
+--- antes para poder desfazer. 5.7.1: com o modelo Leitura, a tela de
+--- descanso fica para a leitura ("a de cima", tarde e noite), a manhã fica
+--- com a Completa (agenda e clima do dia) e a madrugada com a Mínima (o
+--- bloqueio mais rápido). As tarefas ficam no painel.
 Dashboard.SUGGESTED_LOCK = {
-    { "lock_template", "full" }, { "lock_template_by_time", true },
-    { "lock_tpl_late", "minimal" }, { "lock_tpl_morning", nil },
-    { "lock_tpl_afternoon", nil }, { "lock_tpl_evening", "quote" },
+    { "lock_template", "reading" }, { "lock_template_by_time", true },
+    { "lock_tpl_late", "minimal" }, { "lock_tpl_morning", "full" },
+    { "lock_tpl_afternoon", nil }, { "lock_tpl_evening", nil },
 }
+Dashboard.SUGGESTED_LOCK_TEXT = "Pronto: madrugada Mínima, manhã Completa, tarde e noite Leitura."
+
+--- Nome do modelo (menu e avisos).
+Dashboard.LOCK_TEMPLATE_NAMES = { full = "completa", cover = "capa", minimal = "mínima",
+    quote = "grifo do dia", reading = "leitura" }
 
 local NIL = "__nada__"
 

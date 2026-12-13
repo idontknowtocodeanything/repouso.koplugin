@@ -355,10 +355,15 @@ function Dashboard:_menuLooks()
                     }),
                     {
                         text_func = function()
+                            local names = Dashboard.LOCK_TEMPLATE_NAMES
                             local v = self:getSetting("lock_template")
-                            return "Modelo: " .. (v == "cover" and "capa" or v == "minimal" and "mínima" or v == "quote" and "grifo do dia"
-                                or v == "reading" and "leitura" or "completa")
-                                .. (self:getSetting("lock_template_by_time") and " (muda conforme a hora)" or "")
+                            local txt = "Modelo: " .. (names[v] or "completa")
+                            -- 5.7.1: por horário, o que vale agora
+                            if self:getSetting("lock_template_by_time") then
+                                local okn, now_tpl = pcall(self.lockTemplate, self, os.time())
+                                txt = txt .. " (conforme a hora; agora " .. (okn and names[now_tpl] or "?") .. ")"
+                            end
+                            return txt
                         end,
                         help_text = "Completa: tudo o que você escolheu em Seções e widgets. Capa: o livro em leitura em tamanho grande, com o progresso e a data. Mínima: só a data, a hora do bloqueio, o próximo compromisso e a bateria (a mais rápida). Grifo do dia: um trecho que você grifou, em letra grande, com a data e o livro (sem grifos ainda, mostra a mínima). Leitura: o livro em leitura, o tempo lido nos últimos 7 dias em barras e os personagens do capítulo (X-Ray), em letra maior.",
                         sub_item_table = {
@@ -374,12 +379,12 @@ function Dashboard:_menuLooks()
                                 text_func = function()
                                     return self:usingSuggestedLock() and "Usar a combinação sugerida ✓" or "Usar a combinação sugerida"
                                 end,
-                                help_text = "Madrugada: Mínima (o bloqueio mais rápido, ninguém está olhando). Manhã e tarde: Completa (agenda, tarefas e clima do dia). Noite: Grifo do dia (mais calmo antes de dormir). Liga a mudança por horário. Dá para desfazer no item de baixo.",
+                                help_text = "Madrugada: Mínima (o bloqueio mais rápido, ninguém está olhando). Manhã: Completa (agenda, tarefas e clima do dia). Tarde e noite: Leitura (o livro, a leitura da semana em barras e os personagens do X-Ray). Liga a mudança por horário. Dá para desfazer no item de baixo.",
                                 keep_menu_open = true,
                                 callback = function(touchmenu)
                                     local changed = self:applySuggestedLock()
                                     UIManager:show(InfoMessage:new{ timeout = 4, text = changed
-                                        and "Pronto: madrugada Mínima, manhã e tarde Completa, noite Grifo do dia."
+                                        and Dashboard.SUGGESTED_LOCK_TEXT
                                         or "A combinação sugerida já está em uso." })
                                     if touchmenu and touchmenu.updateItems then touchmenu:updateItems() end
                                 end,
@@ -396,7 +401,7 @@ function Dashboard:_menuLooks()
                                 end,
                             },
                             (function()
-                                local names = { full = "completa", cover = "capa", minimal = "mínima", quote = "grifo do dia", reading = "leitura" }
+                                local names = Dashboard.LOCK_TEMPLATE_NAMES
                                 local items = {}
                                 for _, band in ipairs(Dashboard.LOCK_BANDS) do
                                     local key = "lock_tpl_" .. band.key

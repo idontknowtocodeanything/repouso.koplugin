@@ -1,11 +1,17 @@
 # Novidades do Repouso
 
+## 5.7.1
+- **Personagens acompanham o capítulo**: ao entrar num capítulo novo, a lista de personagens do X-Ray é refeita (5 segundos depois, com o leitor parado), em vez de esperar os 10 minutos do preparo da leitura. Virar páginas no mesmo capítulo não refaz nada, e com o X-Ray ocupado a lista espera a próxima página.
+- **Modelos novos conforme a hora**: o Leitura pode ser escolhido para cada parte do dia, e a combinação sugerida (Tela e aparência › Tela de descanso › Modelo) ficou assim: madrugada Mínima, manhã Completa, tarde e noite Leitura. O item Modelo mostra qual modelo vale agora. Quem já usava a combinação antiga continua com ela até tocar no item de novo.
+- **Tela Leitura presa no alto**: com pouco conteúdo, a tela não desce mais; a sobra fica embaixo.
+- **Sem personagens, a seção some**: se o X-Ray não estiver instalado, ainda não tiver analisado o livro ou não houver ninguém até ali, a tela de descanso não mostra a seção nem o aviso; o espaço fica para o resto. O motivo continua no Diagnóstico.
+
 ## 5.7.0
 - **Novo modelo da tela de descanso: Leitura** (Tela e aparência › Tela de descanso › Modelo). A tela fica toda para a leitura, em letra maior:
   - o livro em leitura, com capa, título, autor, porcentagem, página, barra de progresso e o tempo que falta;
   - "Sua leitura": hoje, média por dia e dias seguidos em números grandes, e os últimos 7 dias em barras. Com meta diária, uma linha tracejada marca a meta, e os dias que a cumpriram ficam em preto;
   - os personagens do capítulo (X-Ray), com espaço reservado e o capítulo atual ao lado do título da seção.
-- **Quando os personagens não aparecem, a tela diz por quê**: X-Ray não instalado ou antigo, livro ainda não analisado, nenhum personagem até ali, ou o preparo ainda não rodou (ele roda ao abrir o livro e a cada 10 minutos de leitura). O Diagnóstico também mostra a última tentativa.
+- **Quando os personagens não aparecem, o Diagnóstico diz por quê**: X-Ray não instalado ou antigo, livro ainda não analisado, nenhum personagem até ali, ou o preparo ainda não rodou (ele roda ao abrir o livro e a cada 10 minutos de leitura). Na 5.7.0 o motivo também aparecia na tela; desde a 5.7.1 a seção some.
 - **Painel com as tarefas em destaque** (Agenda e tarefas › Calendário): na página Hoje, as tarefas do Mindwtr vêm logo abaixo do relógio e do clima, em letra maior, e a agenda vem depois, também maior. Os livros saem do painel e ficam para a tela de descanso.
 - **Barras de leitura redesenhadas**: as barras da página Semana são as mesmas do modelo Leitura (meta tracejada, hoje em negrito). Os minutos de cada dia são lidos uma vez por dia, com o aparelho acordado; o bloqueio não abre o banco de estatísticas.
 - **Correção**: um arquivo de tarefas do Mindwtr com algo inesperado podia impedir o painel de abrir. Agora só a linha de tarefas some.

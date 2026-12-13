@@ -143,8 +143,9 @@ if ok then
     T.ok(view.repouso_marks and view.repouso_marks.people ~= nil, "personagens marcados (prévia e testes)")
 end
 -- sem personagens: o aviso do porquê
-ok, view = pcall(V.build, readingCtx({ xray_people = false, xray_hint = "O X-Ray ainda não analisou este livro." }))
-T.ok(ok and has(view, "PERSONAGENS") and has(view, "ainda não analisou"), "sem personagens: o motivo aparece")
+-- 5.7.1: sem personagens, a seção some (o motivo fica no Diagnóstico)
+ok, view = pcall(V.build, readingCtx({ xray_people = {} }))
+T.ok(ok and not has(view, "PERSONAGENS") and has(view, "SUA LEITURA"), "lista vazia: a seção some")
 -- sem nada de X-Ray: o bloco some e o resto continua
 ok, view = pcall(V.build, readingCtx({ xray_people = false }))
 T.ok(ok and not has(view, "PERSONAGENS") and has(view, "SUA LEITURA"), "sem X-Ray nem aviso: só livro e leitura")
@@ -202,7 +203,6 @@ local toc = { getTocTitleByPage = function() return "Capítulo cinco: o rio que 
 plug.ui = { xray = xray, document = { file = "/l/livro.epub" }, toc = toc, menu = plug.ui.menu }
 plug:setSetting("lock_xray", nil)
 Main._xray_people, Main._xray_status = nil, nil
-T.ok(plug:xrayHint():find("alguns minutos", 1, true) ~= nil, "antes do preparo: espera alguns minutos")
 plug:setSetting("lock_template", "reading")
 plug:_warmReading()
 T.ok(Main._xray_people ~= nil, "modelo Leitura: prepara mesmo com a opção da tela completa desligada")
@@ -211,32 +211,27 @@ T.eq(l and #l, 2, "a lista vale para o modelo Leitura")
 T.ok(where and where:find("…", 1, true) and #where <= 26, "capítulo curto, cortado com …")
 T.eq(plug:xrayPeopleFor("screensaver", "full"), nil, "tela completa com a opção desligada: nada")
 local okc, ctx = pcall(plug.buildContext, plug, "screensaver")
-T.ok(okc and ctx.template == "reading" and ctx.xray_people ~= nil and ctx.xray_hint == nil,
-    "contexto do bloqueio: personagens e sem aviso " .. tostring(not okc and ctx or ""))
+T.ok(okc and ctx.template == "reading" and ctx.xray_people ~= nil,
+    "contexto do bloqueio: personagens " .. tostring(not okc and ctx or ""))
 -- motivos
 plug.ui.xray = nil
 plug:prepareXrayPeople()
-T.ok(plug:xrayHint():find("Instale", 1, true) ~= nil, "sem X-Ray: instalar")
+T.eq(Main._xray_status and Main._xray_status.key, "no_plugin", "sem X-Ray: anotado")
 plug.ui.xray = { characters = {}, isEntityVisibleAtCurrentPosition = xray.isEntityVisibleAtCurrentPosition,
     resolveEntityState = xray.resolveEntityState }
 plug:prepareXrayPeople()
-T.ok(plug:xrayHint():find("ainda não analisou", 1, true) ~= nil, "livro sem análise")
+T.eq(Main._xray_status and Main._xray_status.key, "no_data", "livro sem análise: anotado")
 plug.ui.xray = { characters = { person("Ana", "x", 1) } }
 plug:prepareXrayPeople()
-T.ok(plug:xrayHint():find("atualize", 1, true) ~= nil, "X-Ray antigo")
+T.eq(Main._xray_status and Main._xray_status.key, "old_plugin", "X-Ray antigo: anotado")
 plug.ui.xray = { characters = { person("Ana", "x", 1) }, isEntityVisibleAtCurrentPosition = function() return false end,
     resolveEntityState = xray.resolveEntityState, getCurrentDocPage = xray.getCurrentDocPage,
     getCurrentChapterIndex = xray.getCurrentChapterIndex }
 plug:prepareXrayPeople()
-T.ok(plug:xrayHint():find("Nenhum personagem", 1, true) ~= nil, "ninguém até aqui")
+T.eq(Main._xray_status and Main._xray_status.key, "none_yet", "ninguém até aqui: anotado")
 okc, ctx = pcall(plug.buildContext, plug, "screensaver")
-T.ok(okc and ctx.xray_people == nil and ctx.xray_hint ~= nil, "contexto: o aviso no lugar dos personagens")
+T.ok(okc and ctx.xray_people == nil and ctx.xray_hint == nil, "contexto: sem personagens e sem aviso na tela")
 T.ok(plug:diagnosticText():find("X-Ray", 1, true) ~= nil, "o Diagnóstico conta o que houve com o X-Ray")
--- outro livro aberto: o motivo antigo não vale
-plug.ui.document = { file = "/l/outro.epub" }
-T.ok(plug:xrayHint():find("alguns minutos", 1, true) ~= nil, "outro livro: espera o preparo")
-plug.isReading = function() return false end
-T.eq(plug:xrayHint(), nil, "sem livro aberto: sem aviso")
 plug.isReading = real_reading
 plug.ui.xray, plug.ui.document, plug.ui.toc = nil, nil, nil
 plug:setSetting("lock_template", nil)

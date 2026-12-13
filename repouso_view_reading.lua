@@ -244,20 +244,15 @@ end
 
 --- Personagens do capítulo: nome em negrito e, na linha de baixo, o papel
 --- (formato alto); sem espaço, "Nome — papel" numa linha só. Sem nenhum,
---- o motivo (para saber o que falta no X-Ray).
+--- nada: o motivo fica no Diagnóstico.
 function DashboardView.readingPeople(ctx, width, max_h)
     local list = type(ctx.xray_people) == "table" and ctx.xray_people or {}
     local nf = face(C.FACE_BOLD, fsize(0.028, 9))
     local df = face(C.FACE_REGULAR, fsize(0.025, 9))
     local label = sectionLabel(T("PERSONAGENS"), width, ctx.xray_where)
     local label_h = label:getSize().h
-    if #list == 0 then
-        if not ctx.xray_hint then label:free(); return nil end
-        local lh = math.floor((1 + 0.3) * df.size + 0.5)
-        if max_h < label_h + lh then label:free(); return nil end
-        local lines = math.min(2, math.floor((max_h - label_h) / lh))
-        return VerticalGroup:new{ align = "left", label, fitBox(ctx.xray_hint, df, width, lines, C.MUTED) }
-    end
+    -- 5.7.1: sem personagens (X-Ray sem análise, ausente…), a seção some
+    if #list == 0 then label:free(); return nil end
     local name_h = math.floor(nf.size * 1.45)
     local desc_h = math.floor(df.size * 1.45)
     local gap = Size.span.vertical_default
@@ -299,7 +294,7 @@ local function buildReadingTemplate(ctx, width, height)
     local fixed = top:getSize().h + head:getSize().h + Size.span.vertical_large
     -- personagens: garante o rótulo e 3 linhas (ou o aviso de 2 linhas)
     local people_min = 0
-    if (type(ctx.xray_people) == "table" and #ctx.xray_people > 0) or ctx.xray_hint then
+    if type(ctx.xray_people) == "table" and #ctx.xray_people > 0 then
         people_min = math.floor(face(C.FACE_BOLD, fsize(0.021, 8)).size * 2.0)
             + 3 * math.floor(face(C.FACE_BOLD, fsize(0.028, 9)).size * 1.6) + block_gap
     end
@@ -364,6 +359,9 @@ local function buildReadingTemplate(ctx, width, height)
         table.insert(g, VerticalSpan:new{ width = block_gap + extra })
         table.insert(g, w)
     end
+    -- o resto embaixo: a barra de cima fica sempre no mesmo lugar
+    local rest = left - extra * #blocks
+    if rest > 0 then table.insert(g, VerticalSpan:new{ width = rest }) end
     return g
 end
 
