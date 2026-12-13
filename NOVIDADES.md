@@ -1,5 +1,8 @@
 # Novidades do Repouso
 
+## 4.8.9
+- **Notícias lidas**: o Repouso lembra as 50 lidas mais recentes (antes, 200). Ocupa menos espaço nas configurações, e notícias mais antigas que isso já saíram da lista.
+
 ## 4.8.8
 - **Leitura das notícias**:
   - **‹ Anterior** e **Próxima ›** passam de uma notícia a outra sem voltar à lista; **Lista** volta às manchetes. A− e A+ ficam na linha de baixo.

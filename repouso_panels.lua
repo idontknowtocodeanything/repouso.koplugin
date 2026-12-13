@@ -1711,8 +1711,8 @@ function Panels.newsShown(plugin)
     return shown
 end
 
---- Notícias já abertas (guardadas nas configurações, as 200 mais recentes).
-Panels.NEWS_READ_MAX = 200
+--- Notícias já abertas (guardadas nas configurações, as 50 mais recentes).
+Panels.NEWS_READ_MAX = 50
 function Panels.newsReadSet(plugin)
     local set = {}
     local list = plugin and plugin:getSetting("news_read")
