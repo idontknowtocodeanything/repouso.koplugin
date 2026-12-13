@@ -523,3 +523,9 @@ KOREADER_SRC=~/koreader luajit tests/run_all.lua test_koreader_api
 - **Economia de bateria**: com ela ligada, procurar nova versão e baixar o texto completo das notícias só acontecem com o Kindle na tomada.
 - **Fila do Mindwtr**: se o envio do que esperava o Wi-Fi falhar, a janela Tarefas mostra "N não enviada(s)" e o erro; o Repouso tenta de novo na próxima conexão.
 - **Configurações**: um valor de tipo errado no arquivo de configurações vale como o padrão daquele ajuste. Um número guardado como texto ("30") é aceito.
+
+## Atualização interrompida (5.4.1)
+
+A atualização baixa todos os arquivos para uma pasta temporária (`.update`, dentro da pasta do plugin) e só depois troca os instalados, um por vez, gravando cada um inteiro. Se o KOReader fechar durante a troca, a próxima abertura termina o que faltava (o registro do Repouso anota "atualização interrompida terminada ao abrir"). Se ele fechar durante o download, nada instalado muda e a próxima atualização começa do zero.
+
+Se mesmo assim o KOReader não abrir depois de uma atualização: ligue o Kindle no computador, apague `koreader/plugins/repouso.koplugin` e copie a pasta da versão nova no lugar. Configurações (`koreader/settings/repouso.lua`), calendários e notícias salvas (`koreader/repouso/`) ficam fora dela.

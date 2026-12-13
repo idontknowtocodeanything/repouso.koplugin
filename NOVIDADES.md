@@ -1,5 +1,14 @@
 # Novidades do Repouso
 
+## 5.4.1
+Correção urgente da atualização.
+- **Atualizar pelo plugin podia fechar o KOReader e deixá-lo sem abrir**. A atualização baixa dezenas de arquivos seguidos; no Kindle, isso podia esgotar a memória e fechar o KOReader no meio da troca dos arquivos. A pasta do plugin ficava com arquivos de duas versões, e a atualização automática ao abrir dava erro e fechava o KOReader de novo. Agora:
+  - **Uma troca interrompida termina sozinha** na próxima abertura, mas só quando todos os arquivos novos já tinham sido baixados e conferidos. Uma queda durante o download não mexe nos arquivos instalados.
+  - **Cada arquivo é gravado inteiro ou não é gravado**: nunca fica um arquivo cortado pela metade.
+  - **A memória é liberada durante o download**, a cada arquivo.
+  - **Os arquivos novos funcionam com os antigos**, enquanto a troca não termina.
+- Se o KOReader já não estiver abrindo por causa da atualização para a 5.4.0: ligue o Kindle no computador, apague a pasta `koreader/plugins/repouso.koplugin` e copie a desta versão no lugar. As configurações, os calendários e as notícias salvas ficam fora dessa pasta e não se perdem.
+
 ## 5.4.0
 Versão de polimento: código reorganizado, correções e o plugin inteiro traduzido.
 - **Bloquear com um livro aberto e pouca memória**: quando sobra pouca memória livre (menos que o dobro do limite de "pouca memória"), aquele bloqueio sai sem capas, que é o passo que mais pesa. O painel continua com capas e, sem livro aberto, o bloqueio volta ao normal. O **Diagnóstico** avisa quando isso aconteceu.

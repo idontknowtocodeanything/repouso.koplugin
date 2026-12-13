@@ -362,6 +362,10 @@ end
 
 function Dashboard:init()
     pcall(function() logger.info("Repouso: versão", Updater.installed() or "?") end)
+    if Updater.finished_pending and not Dashboard._pending_logged then
+        Dashboard._pending_logged = true
+        Log.warn(string.format("atualização interrompida terminada ao abrir: %d arquivo(s) trocados", Updater.finished_pending))
+    end
     loadSettings()
     pcall(Dashboard.cleanRemovedSettings)
     pcall(Dashboard.resetSafeModeOnUpdate)

@@ -14,6 +14,7 @@ Os calendários e as configurações ficam fora da pasta do plugin
 local Updater = {
     REPO = "idontknowtocodeanything/repouso.koplugin",
     BRANCH = "main",
+    READY = ".pronto", -- marca em .update: tudo baixado, a troca pode começar
 }
 
 local PLUGIN_DIR = (debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$")) or "."
@@ -48,11 +49,18 @@ local function readFile(path)
     return s
 end
 
+--- 5.4.1: grava num arquivo ao lado e troca pelo nome certo (os.rename é
+--- atômico na mesma pasta). Se o KOReader cair no meio, o arquivo antigo
+--- continua inteiro, nunca fica cortado.
 local function writeFile(path, data)
-    local f, err = io.open(path, "wb")
+    local tmp = path .. ".novo"
+    local f, err = io.open(tmp, "wb")
     if not f then return nil, err end
-    f:write(data)
-    f:close()
+    local okw, werr = f:write(data)
+    local okc = f:close()
+    if not okw or not okc then os.remove(tmp); return nil, tostring(werr or "falha ao gravar") end
+    local ok, rerr = os.rename(tmp, path)
+    if not ok then os.remove(tmp); return nil, tostring(rerr) end
     return true
 end
 
@@ -325,11 +333,13 @@ function Updater.install(http, dir, lfs)
     end
     if not (has_meta and has_main) then return nil, "o repositório não parece conter o plugin" end
 
-    -- 1) baixa tudo para uma pasta temporária
+    -- 1) baixa tudo para uma pasta temporária (uma tentativa anterior
+    --    interrompida é descartada: os arquivos instalados não foram tocados)
     local tmp = dir .. "/.update"
+    os.remove(tmp .. "/" .. Updater.READY)
     mkdirs(lfs, tmp)
     local got = {}
-    for _, f in ipairs(files) do
+    for i, f in ipairs(files) do
         local data, e = http.get(Updater.rawUrl(f, ref))
         if not data then return nil, f .. ": " .. tostring(e) end
         if f:match("%.lua$") and loadstring and not loadstring(data, f) then
@@ -340,25 +350,52 @@ function Updater.install(http, dir, lfs)
         local ok, we = writeFile(tmp .. "/" .. f, data)
         if not ok then return nil, tostring(we) end
         got[#got + 1] = f
+        -- 5.4.1: cada download (HTTPS) deixa lixo na memória; no Kindle,
+        -- dezenas seguidas sem recolher podiam fechar o KOReader
+        data = nil -- luacheck: ignore
+        if i % 4 == 0 then collectgarbage("collect") else collectgarbage("step", 0) end
     end
+    collectgarbage("collect")
     local version = Updater.parseVersion(readFile(tmp .. "/_meta.lua"))
     if not version then return nil, "_meta.lua baixado sem versão" end
     -- guarda a versão atual para poder voltar (se falhar, instala mesmo assim)
     pcall(Updater.backup, dir, lfs)
 
-    -- 2) substitui os arquivos instalados (main.lua por último)
+    -- 2) marca "tudo baixado": se o KOReader cair durante a troca, a próxima
+    --    abertura termina a troca (Updater.finishPending) em vez de deixar
+    --    arquivos de duas versões misturados
+    local okr = writeFile(tmp .. "/" .. Updater.READY, table.concat(got, "\n"))
+    if not okr then return nil, "não consegui gravar na pasta do plugin" end
+    local ok, n_or_err = Updater.applyStaged(dir, lfs, got)
+    if not ok then return nil, n_or_err end
+    return version, #got
+end
+
+--- Troca os arquivos instalados pelos de `.update` (main.lua por último) e
+--- apaga a pasta temporária. `got`: lista dos arquivos a trocar.
+function Updater.applyStaged(dir, lfs, got)
+    local tmp = dir .. "/.update"
     table.sort(got, function(a, b)
         if a == "main.lua" then return false elseif b == "main.lua" then return true end
         return a < b
     end)
     for _, f in ipairs(got) do
-        local sub = f:match("^(.*)/[^/]+$")
-        if sub then mkdirs(lfs, dir .. "/" .. sub) end
         local data = readFile(tmp .. "/" .. f)
-        local ok, we = writeFile(dir .. "/" .. f, data)
-        if not ok then return nil, f .. ": " .. tostring(we) end
-        os.remove(tmp .. "/" .. f)
+        if data then
+            local sub = f:match("^(.*)/[^/]+$")
+            if sub then mkdirs(lfs, dir .. "/" .. sub) end
+            local ok, we = writeFile(dir .. "/" .. f, data)
+            if not ok then return nil, f .. ": " .. tostring(we) end
+            os.remove(tmp .. "/" .. f)
+        end
     end
+    os.remove(tmp .. "/" .. Updater.READY)
+    Updater.cleanTmp(dir, lfs, got)
+    return true, #got
+end
+
+function Updater.cleanTmp(dir, lfs, got)
+    local tmp = dir .. "/.update"
     -- apaga a pasta temporária (as subpastas primeiro)
     local dirs = {}
     for _, f in ipairs(got) do
@@ -373,7 +410,51 @@ function Updater.install(http, dir, lfs)
     table.sort(list, function(a, b) return #a > #b end)
     for _, d in ipairs(list) do pcall(lfs.rmdir, tmp .. "/" .. d) end
     pcall(lfs.rmdir, tmp)
-    return version, #got
+end
+
+--- 5.4.1: termina uma troca de arquivos interrompida (o KOReader caiu no
+--- meio da atualização). Roda ao carregar o plugin. Só age quando a troca já
+--- tinha começado:
+--- - marca `.update/.pronto` (5.4.1 em diante): tudo foi baixado e conferido;
+--- - sem a marca (atualização feita pela 5.3.1 ou anterior): `main.lua` ainda
+---   em `.update` e `_meta.lua` não (ele é dos primeiros a ser trocados e o
+---   main.lua o último). Numa queda durante o download, `_meta.lua` ainda está
+---   lá e nada é feito: os arquivos instalados não foram tocados.
+--- Todo .lua que falta trocar precisa compilar. Devolve quantos trocou ou nil.
+function Updater.finishPending(dir, lfs)
+    dir = dir or PLUGIN_DIR
+    local tmp = dir .. "/.update"
+    local has = function(f) local h = io.open(tmp .. "/" .. f, "rb"); if h then h:close(); return true end end
+    local marked = has(Updater.READY)
+    if not marked and not (has("main.lua") and not has("_meta.lua")) then return nil end
+    lfs = lfs or require("libs/libkoreader-lfs")
+    local files = {}
+    local function walk(rel)
+        local path = rel == "" and tmp or (tmp .. "/" .. rel)
+        for name in lfs.dir(path) do
+            if name ~= "." and name ~= ".." and name ~= Updater.READY and not name:match("%.novo$") then
+                local r = rel == "" and name or (rel .. "/" .. name)
+                local mode = lfs.attributes(tmp .. "/" .. r, "mode")
+                if mode == "directory" then walk(r) elseif mode == "file" then files[#files + 1] = r end
+            end
+        end
+    end
+    walk("")
+    for _, f in ipairs(files) do
+        if f:match("%.lua$") and loadstring then
+            local data = readFile(tmp .. "/" .. f)
+            if not (data and loadstring(data, f)) then return nil end
+        end
+    end
+    local ok = Updater.applyStaged(dir, lfs, files)
+    return ok and #files or nil
+end
+
+-- ao carregar (antes do resto do plugin usar os arquivos): termina uma troca
+-- interrompida; um erro aqui nunca impede o plugin de abrir
+do
+    local ok, n = pcall(Updater.finishPending)
+    if ok and n then Updater.finished_pending = n end
 end
 
 return Updater

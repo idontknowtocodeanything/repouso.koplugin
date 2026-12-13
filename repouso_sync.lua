@@ -4,6 +4,33 @@ com as mensagens de erro explicadas.
 Carregado por main.lua: require("repouso_sync")(Dashboard, shared).
 ]]
 return function(Dashboard, shared)
+-- 5.4.1: se a atualização cair no meio, este arquivo pode rodar com o
+-- main.lua da versão anterior. O que a 5.4 acrescentou ao main.lua e às
+-- partes novas ganha aqui uma versão simples, para nada quebrar até a troca
+-- terminar (na próxima abertura).
+if not Dashboard.invalidateCaches then
+    function Dashboard.invalidateCaches()
+        for _, m in ipairs({ "repouso_bookadvisor", "repouso_calendarstore", "repouso_weather", "repouso_mindwtr", "repouso_rss" }) do
+            local mod = package.loaded[m]
+            if type(mod) == "table" and mod.invalidate then pcall(mod.invalidate) end
+        end
+        local Ex = package.loaded["repouso_extras"]
+        if type(Ex) == "table" and Ex.Highlight and Ex.Highlight.invalidate then pcall(Ex.Highlight.invalidate) end
+        Dashboard._tbr_memo = nil
+    end
+end
+if not Dashboard.charging then
+    function Dashboard.charging()
+        local ok, c = pcall(function() return require("device"):getPowerDevice():isCharging() end)
+        return (ok and c) and true or false
+    end
+end
+if not Dashboard.canDoExtraNetwork then
+    function Dashboard:canDoExtraNetwork()
+        local ok, on = pcall(function() return self.batterySaverOn and self:batterySaverOn() end)
+        return not (ok and on) or Dashboard.charging()
+    end
+end
 local CalendarStore = shared.CalendarStore
 local InfoMessage = shared.InfoMessage
 local Log = shared.Log
