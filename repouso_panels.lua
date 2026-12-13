@@ -68,6 +68,20 @@ local function text(t, f, color, max_w)
     return TextWidget:new{ text = t or "", face = f, fgcolor = color, max_width = max_w }
 end
 
+--- Caixa de texto do tamanho do texto, até `lines` linhas (depois, "…").
+--- (o height_adjust do KOReader não encolhe a caixa até o texto)
+local function cappedBox(t, f, w, color, bg, lines)
+    local tb = TextBoxWidget:new{ bgcolor = bg, text = t, face = f, width = w, fgcolor = color }
+    local max_h = math.floor((1 + 0.3) * f.size + 0.5) * (lines or 6)
+    if tb:getSize().h > max_h then
+        if tb.free then tb:free() end
+        tb = TextBoxWidget:new{ bgcolor = bg, text = t, face = f, width = w, fgcolor = color,
+            height = max_h, height_overflow_show_ellipsis = true }
+    end
+    return tb
+end
+Panels.cappedBox = cappedBox
+
 local function hline(w, c)
     return CenterContainer:new{
         dimen = Geom:new{ w = w, h = Size.span.vertical_large * 2 },
@@ -1237,8 +1251,7 @@ function Panels.bookContent(w, c, info)
         table.insert(g, VerticalSpan:new{ width = Size.span.vertical_large })
         table.insert(g, sectionLabel(T("ÚLTIMO GRIFO"), w, c))
         local qf = regular(0.027)
-        table.insert(g, TextBoxWidget:new{ bgcolor = c.bg, text = "“" .. info.quote .. "”", face = qf, width = w, fgcolor = c.muted,
-            height = math.floor((1 + 0.3) * qf.size + 0.5) * 6, height_overflow_show_ellipsis = true })
+        table.insert(g, cappedBox("“" .. info.quote .. "”", qf, w, c.muted, c.bg, 6))
     end
     return g
 end
@@ -1295,9 +1308,7 @@ function Panels.bookNoteItems(w, c, note)
     local line_h = math.floor((1 + 0.3) * qf.size + 0.5)
     local max_lines = 9
     local function box(t, f, color, lines)
-        return TextBoxWidget:new{ bgcolor = c.bg, text = t, face = f, width = w, fgcolor = color,
-            height = math.floor((1 + 0.3) * f.size + 0.5) * (lines or max_lines),
-            height_overflow_show_ellipsis = true, height_adjust = true }
+        return cappedBox(t, f, w, color, c.bg, lines or max_lines)
     end
     local st = {}
     if note.status and NOTE_STATUS[note.status] then table.insert(st, T(NOTE_STATUS[note.status])) end
@@ -1312,8 +1323,8 @@ function Panels.bookNoteItems(w, c, note)
     if note.mynotes then
         table.insert(items, gap)
         table.insert(items, { widget = sectionLabel(T("MINHAS NOTAS"), w, c), keep_with_next = true })
-        for para in (note.mynotes .. "\n\n"):gmatch("(.-)\n%s*\n") do
-            para = para:gsub("^#+%s*", ""):gsub("^%s+", ""):gsub("%s+$", "")
+        for raw in (note.mynotes .. "\n\n"):gmatch("(.-)\n%s*\n") do
+            local para = raw:gsub("^#+%s*", ""):gsub("^%s+", ""):gsub("%s+$", "")
             para = require("repouso_notes").clean(para)
             if para ~= "" then
                 table.insert(items, box(para, tf, c.text))

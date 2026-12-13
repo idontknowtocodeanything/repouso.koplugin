@@ -223,3 +223,16 @@ d:setSetting("screensaver_enabled", true)
 local okw = pcall(d.warmCaches, d)
 T.ok(okw, "erro no ensaio não derruba o pré-cálculo")
 Dashboard.lockTest = orig_lt
+
+T.suite("4.5: caixas do tamanho do texto")
+local qf = require("ui/font"):getFace("x", 20)
+local short = Panels.cappedBox("Curto.", qf, 400, c.text, c.bg, 9)
+local line = math.floor(1.3 * 20 + 0.5)
+T.ok(short:getSize().h < line * 2, "grifo curto ocupa uma linha, não nove")
+local long = Panels.cappedBox(string.rep("palavra comprida ", 400), qf, 400, c.text, c.bg, 9)
+T.eq(long:getSize().h, line * 9, "grifo enorme para em nove linhas")
+T.eq(long.height_overflow_show_ellipsis, true, "com reticências")
+local few = Panels.bookNoteItems(w, c, Notes.parse(NOTE))
+local total = 0
+for _, it in ipairs(few) do total = total + (it.widget or it):getSize().h end
+T.ok(#Popup.paginate(few, Popup.fixedBodyHeight(), w, true) <= 2, "nota pequena cabe em até duas páginas")

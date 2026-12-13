@@ -1,5 +1,8 @@
 # Novidades do Repouso
 
+## 4.5.1
+- Correção: na janela da nota do livro, cada grifo reservava espaço para nove linhas, mesmo curto, e a nota se espalhava por muitas páginas. Agora cada grifo ocupa só as linhas do texto. O último grifo nos detalhes do livro também deixou de reservar seis linhas vazias.
+
 ## 4.5.0
 - **Nota do livro**: com o plugin **Tomedown**, o Repouso mostra a nota que ele grava de cada livro: a situação, o seu texto de "Minhas notas" e os grifos por capítulo, com a página, ★ nos especiais e a sua anotação. Abre pelo botão **Nota** nos detalhes do livro (toque longo) ou em **Ver agora › Nota do livro atual**. Só leitura e sem internet: nada é alterado.
 - **Primeiro bloqueio mais rápido**: no primeiro bloqueio depois de abrir o KOReader, a tela de descanso carregava fontes, ícones e capas na hora, e o Kindle continuava mostrando a tela anterior (por exemplo, a tela inicial do SimpleUI) até ela ficar pronta. Agora ela é montada uma vez, fora da tela, alguns segundos depois de abrir o KOReader (e de novo a cada dia ou quando as configurações mudam). O tempo desse ensaio aparece em Testes e diagnóstico › Diagnóstico.
