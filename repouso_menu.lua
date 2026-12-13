@@ -1074,6 +1074,21 @@ function Dashboard:addToMainMenu(menu_items)
                                     if self:pendingUpdate() then self:installUpdate() else self:checkUpdate(true) end
                                 end,
                             },
+                            {
+                                text_func = function()
+                                    local ok, v = pcall(require("repouso_updater").backupVersion)
+                                    return (ok and v) and string.format("Voltar à versão anterior (%s)", v) or "Voltar à versão anterior"
+                                end,
+                                help_text = "A cada atualização, o Repouso guarda a versão que estava instalada. Se a nova der problema, volte a ela aqui, sem internet. Configurações, calendários e notícias salvas não mudam.",
+                                enabled_func = function()
+                                    local ok, v = pcall(require("repouso_updater").backupVersion)
+                                    return ok and v ~= nil
+                                end,
+                                callback = function(tm)
+                                    if tm then tm:closeMenu() end
+                                    self:restorePrevious()
+                                end,
+                            },
                             withText(self:toggle("auto_restart"), "Reiniciar sozinho depois de atualizar", {
                                 help_text = "Se a atualização terminar com o painel aberto, o KOReader reinicia sozinho em 60 segundos (toque em Depois para cancelar). Com um livro aberto, só pergunta.",
                             }),

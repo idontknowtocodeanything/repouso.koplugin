@@ -185,6 +185,130 @@ local function mkdirs(lfs, path)
     end
 end
 
+---------------------------------------------------------------------------
+-- 5.2: versão anterior. Antes de instalar, os arquivos atuais vão para
+-- `.anterior` (pasta oculta: o KOReader não carrega). "Voltar à versão
+-- anterior" troca as duas de lugar, e dá para voltar de novo.
+---------------------------------------------------------------------------
+Updater.BACKUP = ".anterior"
+
+--- Arquivos do plugin que estão instalados em `dir` (mesmas regras do download).
+function Updater.localFiles(dir, lfs)
+    local out = {}
+    local function scan(sub)
+        local base = sub and (dir .. "/" .. sub) or dir
+        local ok, iter, state = pcall(lfs.dir, base)
+        if not ok then return end
+        for name in iter, state do
+            if name ~= "." and name ~= ".." then
+                local rel = sub and (sub .. "/" .. name) or name
+                local mode = lfs.attributes(base .. "/" .. name, "mode")
+                if mode == "file" and Updater.wanted(rel) then
+                    out[#out + 1] = rel
+                elseif mode == "directory" and not sub and (name == "icons" or name == "exemplo") then
+                    scan(name)
+                end
+            end
+        end
+    end
+    scan(nil)
+    table.sort(out)
+    return out
+end
+
+local function rmTree(lfs, path)
+    if lfs.attributes(path, "mode") ~= "directory" then os.remove(path); return end
+    for name in lfs.dir(path) do
+        if name ~= "." and name ~= ".." then rmTree(lfs, path .. "/" .. name) end
+    end
+    pcall(lfs.rmdir, path)
+end
+Updater._rmTree = rmTree
+
+--- Copia os arquivos `files` de `from` para `to` (main.lua por último).
+--- Arquivos .lua que não compilam param a cópia antes de mexer em `to`.
+local function copyFiles(lfs, files, from, to, check)
+    local list = {}
+    for _, f in ipairs(files) do list[#list + 1] = f end
+    table.sort(list, function(a, b)
+        if a == "main.lua" then return false elseif b == "main.lua" then return true end
+        return a < b
+    end)
+    if check then
+        for _, f in ipairs(list) do
+            local data = readFile(from .. "/" .. f)
+            if not data then return nil, f .. ": não encontrado" end
+            if f:match("%.lua$") and loadstring and not loadstring(data, f) then return nil, f .. ": arquivo inválido" end
+        end
+    end
+    for _, f in ipairs(list) do
+        local sub = f:match("^(.*)/[^/]+$")
+        if sub then mkdirs(lfs, to .. "/" .. sub) end
+        local data = readFile(from .. "/" .. f)
+        if not data then return nil, f .. ": não encontrado" end
+        local ok, we = writeFile(to .. "/" .. f, data)
+        if not ok then return nil, f .. ": " .. tostring(we) end
+    end
+    return #list
+end
+
+--- Guarda a versão instalada em `.anterior` (substitui a cópia antiga só
+--- depois que a nova ficou completa).
+function Updater.backup(dir, lfs)
+    dir = dir or PLUGIN_DIR
+    lfs = lfs or require("libs/libkoreader-lfs")
+    local files = Updater.localFiles(dir, lfs)
+    local has_main = false
+    for _, f in ipairs(files) do if f == "main.lua" then has_main = true end end
+    if not has_main then return nil, "nada instalado para guardar" end
+    local tmp = dir .. "/" .. Updater.BACKUP .. ".novo"
+    rmTree(lfs, tmp)
+    mkdirs(lfs, tmp)
+    local n, err = copyFiles(lfs, files, dir, tmp, false)
+    if not n then rmTree(lfs, tmp); return nil, err end
+    local final = dir .. "/" .. Updater.BACKUP
+    rmTree(lfs, final)
+    local ok, rerr = os.rename(tmp, final)
+    if not ok then rmTree(lfs, tmp); return nil, tostring(rerr) end
+    return n
+end
+
+--- Versão guardada em `.anterior`, ou nil.
+function Updater.backupVersion(dir)
+    return Updater.parseVersion(readFile((dir or PLUGIN_DIR) .. "/" .. Updater.BACKUP .. "/_meta.lua"))
+end
+
+--- Volta à versão guardada. A atual vai para `.anterior` (dá para voltar
+--- de novo). Retorna (versão restaurada, nº de arquivos) ou (nil, erro).
+function Updater.restore(dir, lfs)
+    dir = dir or PLUGIN_DIR
+    lfs = lfs or require("libs/libkoreader-lfs")
+    local saved = dir .. "/" .. Updater.BACKUP
+    local version = Updater.backupVersion(dir)
+    if not version then return nil, "não há versão anterior guardada" end
+    local files = Updater.localFiles(saved, lfs)
+    local has_main = false
+    for _, f in ipairs(files) do if f == "main.lua" then has_main = true end end
+    if not has_main then return nil, "a cópia guardada está incompleta" end
+    -- confere a cópia antes de mexer em qualquer coisa
+    for _, f in ipairs(files) do
+        local data = readFile(saved .. "/" .. f)
+        if not data then return nil, f .. ": não encontrado" end
+        if f:match("%.lua$") and loadstring and not loadstring(data, f) then return nil, f .. ": arquivo inválido" end
+    end
+    local swap = dir .. "/" .. Updater.BACKUP .. ".voltar"
+    rmTree(lfs, swap)
+    local okr, rerr = os.rename(saved, swap)
+    if not okr then return nil, tostring(rerr) end
+    -- a atual vira a "anterior"; se não der, desfaz e para
+    local okb, berr = Updater.backup(dir, lfs)
+    if not okb then os.rename(swap, saved); return nil, "não deu para guardar a versão atual: " .. tostring(berr) end
+    local n, cerr = copyFiles(lfs, files, swap, dir, false)
+    rmTree(lfs, swap)
+    if not n then return nil, cerr end
+    return version, n
+end
+
 --- Baixa e instala. Retorna (versão instalada, nº de arquivos) ou (nil, erro).
 function Updater.install(http, dir, lfs)
     http = http or require("repouso_http")
@@ -219,6 +343,8 @@ function Updater.install(http, dir, lfs)
     end
     local version = Updater.parseVersion(readFile(tmp .. "/_meta.lua"))
     if not version then return nil, "_meta.lua baixado sem versão" end
+    -- guarda a versão atual para poder voltar (se falhar, instala mesmo assim)
+    pcall(Updater.backup, dir, lfs)
 
     -- 2) substitui os arquivos instalados (main.lua por último)
     table.sort(got, function(a, b)

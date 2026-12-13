@@ -3,6 +3,8 @@ name: Repouso (testes)
 on:
   push:
   pull_request:
+  schedule:
+    - cron: "17 6 * * 1" # toda segunda: pega versões novas do KOReader
 
 jobs:
   test:
@@ -20,3 +22,22 @@ jobs:
         env:
           TZ: ${{ matrix.tz }}
         run: luajit tests/run_all.lua
+
+  koreader-api:
+    # Lê o código-fonte da última versão estável do KOReader (não executa nada
+    # dele) e confere se os módulos e as funções que o Repouso usa existem.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar LuaJIT e luafilesystem
+        run: sudo apt-get update && sudo apt-get install -y luajit lua-filesystem
+      - name: Baixar o código do KOReader estável
+        run: |
+          tag=$(git ls-remote --tags --refs https://github.com/koreader/koreader.git 'v20*' | sed 's#.*refs/tags/##' | grep -E '^v[0-9]{4}\.[0-9]{2}(\.[0-9]+)?$' | sort -V | tail -1)
+          echo "KOReader $tag"
+          git clone --depth 1 --branch "$tag" https://github.com/koreader/koreader.git "$RUNNER_TEMP/koreader"
+      - name: Conferir as APIs
+        env:
+          KOREADER_SRC: ${{ runner.temp }}/koreader
+          KOREADER_REQUIRED: "1"
+        run: luajit tests/run_all.lua test_koreader_api

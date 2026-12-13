@@ -1,5 +1,18 @@
 # Novidades do Repouso
 
+## 5.2.0
+- **Voltar à versão anterior** (Atualização e ajuda › Atualizar plugin): a cada atualização, o Repouso guarda a versão que estava instalada. Se a nova der problema, volte a ela pelo menu, sem internet e sem computador. Configurações, calendários e notícias salvas não mudam, e dá para voltar de novo à nova. Uma cópia estragada não é usada: o Repouso confere cada arquivo antes de trocar. A primeira cópia é guardada na próxima atualização depois desta.
+- **Mindwtr sem Wi-Fi**: Feita ✓, Amanhã e + Nova perguntam, quando o Wi-Fi está desligado, se a mudança fica para depois ou se é para ligar o Wi-Fi já.
+  - **Enviar depois**: a mudança espera numa fila e vai para o Mindwtr sozinha quando o Wi-Fi conectar (ou na próxima atualização das tarefas), na ordem em que você tocou. A janela Tarefas mostra quantas estão esperando, e a tarefa mostra "Feita: esperando o Wi-Fi".
+  - "Amanhã" vale a partir do dia em que você tocou; se o envio atrasar tanto que esse amanhã já passou, a tarefa fica para hoje.
+  - Uma tarefa nova nunca aparece duas vezes, mesmo que o envio caia no meio e seja repetido.
+- **Testar configuração mais completo**: agora também confere, sem gravar nada:
+  - se o servidor do Mindwtr aceita gravação e se protege contra mudanças feitas ao mesmo tempo;
+  - se a pasta das notícias salvas aceita gravar;
+  - se há grifos para a tela "Grifo do dia";
+  - se há uma versão anterior guardada.
+- **Conferência com o KOReader no GitHub**: a cada mudança e toda semana, o GitHub lê o código-fonte da última versão estável do KOReader e confere se tudo o que o Repouso usa existe lá.
+
 ## 5.1.0
 - **Salvar notícias para ler depois**: na janela da notícia, **Salvar** grava a notícia como uma nota em Markdown, com título, fonte, link e datas nas propriedades (no formato do Obsidian) e a etiqueta `noticia`.
   - A pasta é escolhida em Avançado › Notícias › Pasta das notícias salvas. Padrão: `koreader/repouso/salvas`. Escolha uma pasta do cofre do Obsidian sincronizada com o Kindle (por Syncthing, por exemplo) para as notas aparecerem lá.

@@ -122,6 +122,34 @@ function Dashboard:installUpdate()
     if okn and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap("com Wi-Fi", run)) else Safe.call("sem Wi-Fi", run) end
 end
 
+--- 5.2: volta à versão guardada antes da última atualização (sem internet).
+function Dashboard:restorePrevious()
+    local prev = Updater.backupVersion()
+    if not prev then
+        UIManager:show(InfoMessage:new{ text = "Não há versão anterior guardada. Ela é guardada a cada atualização a partir da 5.2." })
+        return
+    end
+    local ConfirmBox = require("ui/widget/confirmbox")
+    UIManager:show(ConfirmBox:new{
+        text = string.format("Voltar do Repouso %s para o %s?\n\nSuas configurações, calendários e notícias salvas não mudam. Depois dá para voltar ao %s pelo mesmo item.",
+            self:installedVersion(), prev, self:installedVersion()),
+        ok_text = "Voltar",
+        cancel_text = "Cancelar",
+        ok_callback = function()
+            local ok, version, count = pcall(Updater.restore)
+            if not ok or not version then
+                local err = ok and count or version
+                Dashboard.diag.last_error = "voltar versão: " .. tostring(err)
+                UIManager:show(InfoMessage:new{ text = "Não deu para voltar e nada foi alterado.\n\n" .. tostring(err) })
+                return
+            end
+            Log.add("info", "voltou para a versão " .. tostring(version))
+            local text = string.format("Repouso voltou para a versão %s (%d arquivos).\nReinicie o KOReader para usá-la.", version, count)
+            if UIManager.askForRestart then UIManager:askForRestart(text) else UIManager:show(InfoMessage:new{ text = text }) end
+        end,
+    })
+end
+
 --- No painel (ninguém lendo): reinicia sozinho em `secs`, a menos
 --- que a pessoa toque em "Depois" ou feche a janela.
 function Dashboard:offerRestart(text, secs)
@@ -324,6 +352,8 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             local okm, n
             local src_url, src_user, src_pass = self:mindwtrSource()
             if src_url then
+                -- 5.2: manda antes o que ficou na fila, para baixar já com as mudanças
+                pcall(self.flushMindwtrQueue, self)
                 okm, n = Mindwtr.fetch(self:icsDir(), src_url, src_user, src_pass)
                 -- o data.json decodificado pode ser grande: devolve a memória já
                 collectgarbage("collect")

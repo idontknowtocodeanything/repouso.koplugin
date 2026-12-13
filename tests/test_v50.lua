@@ -103,6 +103,8 @@ local function names(pop)
     for _, b in ipairs(Popup.flatButtons(pop.buttons)) do out[b.text] = b end
     return out
 end
+-- com Wi-Fi (sem ele, 5.2 pergunta se deixa na fila)
+package.loaded["ui/network/manager"] = { isConnected = function() return true end }
 local tp = Panels.showTasks(plug)
 T.ok(names(tp)["+ Nova"] ~= nil, "Tarefas: botão + Nova")
 local calls = {}
@@ -132,6 +134,7 @@ else
     T.ok(false, "detalhes da tarefa abriram")
 end
 Mindwtr.add, Mindwtr.postpone = real_add, real_post
+package.loaded["ui/network/manager"] = nil
 
 T.suite("5.0: notícias completas baixadas aos poucos")
 local RSS = require("repouso_rss")

@@ -9,7 +9,8 @@ local lfs = require("lfs")
 T.suite("5.0: APIs do KOReader usadas pelo plugin")
 local K = os.getenv("KOREADER_SRC")
 if not K or K == "" or not lfs.attributes(K .. "/frontend", "mode") then
-    T.ok(true, "KOREADER_SRC não definido: conferência pulada")
+    -- no GitHub (KOREADER_REQUIRED) a falta do código é erro, não pulo
+    T.ok(not os.getenv("KOREADER_REQUIRED"), "código do KOReader encontrado em KOREADER_SRC")
     return
 end
 

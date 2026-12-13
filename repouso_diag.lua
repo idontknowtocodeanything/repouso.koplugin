@@ -234,6 +234,14 @@ function Dashboard:diagnosticText()
     if d.news_prefetch then
         table.insert(lines, "Notícias completas: " .. d.news_prefetch)
     end
+    do
+        local okq, Q = pcall(require, "repouso_mwqueue")
+        local n = okq and #Q.list(self) or 0
+        if n > 0 or d.mindwtr_queue then
+            table.insert(lines, string.format("Mindwtr: %d mudança(s) esperando o Wi-Fi", n)
+                .. (d.mindwtr_queue and (" · última: " .. d.mindwtr_queue) or ""))
+        end
+    end
     if Dashboard.paused_session then
         table.insert(lines, "Tela do Repouso PAUSADA até reiniciar o KOReader (Testes e diagnóstico)")
     end

@@ -234,6 +234,8 @@ O [Mindwtr](https://github.com/dongdongbh/Mindwtr) é um app de tarefas no estil
 
 **O que o Kindle muda no Mindwtr.** Só três coisas, sempre com confirmação e com o Wi-Fi ligado: **Feita ✓** e **Amanhã** nos detalhes de uma tarefa, e **+ Nova** na janela Tarefas (a tarefa vai para a Caixa de entrada). A gravação troca só a tarefa certa e deixa o resto do arquivo igual; se o Mindwtr gravou no meio do caminho, o Repouso relê e tenta de novo uma vez.
 
+**Sem Wi-Fi (5.2).** Com o Wi-Fi desligado, Feita ✓, Amanhã e + Nova perguntam: **Enviar depois** põe a mudança numa fila, que vai para o Mindwtr sozinha quando o Wi-Fi conectar (ou na próxima atualização das tarefas), na ordem dos toques; **Ligar Wi-Fi** grava na hora. A janela Tarefas mostra quantas mudanças estão esperando. "Amanhã" conta a partir do dia do toque (se o envio atrasar tanto que esse dia passou, a tarefa fica para hoje). Mudanças que não fazem mais sentido (tarefa apagada ou já feita em outro aparelho) saem da fila e ficam no registro.
+
 **Com o servidor do KOReader (recomendado).** Se o mesmo WebDAV já está em **Ferramentas › Armazenamento em nuvem**:
 
 1. **Repouso › Avançado › Agenda e tarefas › Tarefas (Mindwtr) › Servidor do KOReader…** e escolha o servidor.
@@ -417,6 +419,10 @@ PluginShare.repouso.getSuggestions()       -- lista de livros sugeridos
 
 > A API interna do SimpleUI (para registrar módulos novos na home) não foi usada, porque não é documentada e muda entre versões. A integração usa só mecanismos públicos do KOReader, então continua funcionando quando o SimpleUI é atualizado.
 
+## Voltar à versão anterior
+
+A cada atualização (5.2 em diante), o Repouso guarda a versão instalada numa pasta oculta, `.anterior`, dentro da pasta do plugin. **Atualização e ajuda › Atualizar plugin › Voltar à versão anterior** troca as duas de lugar, sem internet: dá para voltar de novo pelo mesmo item. Configurações, calendários e notícias salvas ficam fora da pasta do plugin e não mudam. Antes de trocar, o Repouso confere cada arquivo da cópia; se algum estiver estragado, não troca nada. Depois, reinicie o KOReader.
+
 ## Janela da bateria
 
 **Ver agora › Bateria** (5.1) mostra o nível, quantos dias a bateria ainda dura e o ritmo desde a última recarga (precisa de 12 h fora da tomada e 2% de queda), quanto o painel gastou aberto desde a recarga (fora da tomada; o tempo com o Kindle bloqueado não conta), o estado da economia de bateria e o nível ao fim de cada dia. As medidas recomeçam a cada recarga.
@@ -457,6 +463,7 @@ PluginShare.repouso.getSuggestions()       -- lista de livros sugeridos
 | `repouso_safe.lua` | Proteção contra erros nos toques, botões e relógio; gravação atômica |
 | `repouso_mindwtr.lua` | Tarefas do Mindwtr pelo WebDAV (ler, feita, amanhã, nova) |
 | `repouso_saved.lua` | Notícias salvas: notas em Markdown (para ler depois e para o Obsidian) |
+| `repouso_mwqueue.lua` | Fila do Mindwtr: mudanças feitas sem Wi-Fi, enviadas quando conectar |
 | `repouso_notes.lua` | Nota do livro: lê a nota em Markdown do Tomedown (só leitura) |
 | `repouso_rss.lua` | Notícias: lista de feeds do RSS Reader (ou feeds.txt), leitura de RSS/Atom e cache |
 | `repouso_holidays.lua` | Feriados do Brasil (nacionais calculados com a Páscoa, estaduais e `feriados.txt`) |

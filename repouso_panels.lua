@@ -773,7 +773,12 @@ function Panels.showTaskDetails(plugin, it, fetched, back)
                 back and { text = back.text, close = true, callback = back.callback }
                     or { text = T("‹ Tarefas"), close = true, callback = function() Panels.showTasks(plugin) end },
             }
-            if d and d.id and plugin.mindwtrConfigured and plugin:mindwtrConfigured() then
+            local pending = d and d.id and require("repouso_mwqueue").pending(plugin, d.id)
+            if pending then
+                -- 5.2: já tem uma mudança esperando o Wi-Fi
+                table.insert(b, { text = pending == "complete" and T("Feita: esperando o Wi-Fi") or T("Amanhã: esperando o Wi-Fi"),
+                    enabled = false, callback = function() end })
+            elseif d and d.id and plugin.mindwtrConfigured and plugin:mindwtrConfigured() then
                 table.insert(b, { text = T("Feita ✓"), close = true, callback = function()
                     Panels.confirmTaskDone(plugin, it, d.id)
                 end })
@@ -794,8 +799,29 @@ end
 --- Grava uma mudança no Mindwtr (liga o Wi-Fi se preciso): `write(dir,
 --- url, user, pass)` devolve true ou nil, motivo. Mostra o resultado,
 --- redesenha o painel e volta para as tarefas.
-function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text)
+function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued)
     local InfoMessage = require("ui/widget/infomessage")
+    -- 5.2: sem Wi-Fi, dá para deixar na fila e enviar quando conectar
+    local okw, NM = pcall(require, "ui/network/manager")
+    local online = okw and NM.isConnected and NM:isConnected()
+    if queued and not online then
+        local ConfirmBox = require("ui/widget/confirmbox")
+        UIManager:show(ConfirmBox:new{
+            text = T("Sem Wi-Fi agora. Enviar ao Mindwtr quando o Wi-Fi conectar, ou ligar o Wi-Fi já?"),
+            ok_text = T("Enviar depois"),
+            cancel_text = T("Ligar Wi-Fi"),
+            dismissable = false,
+            ok_callback = function()
+                local ok, err = require("repouso_mwqueue").push(plugin, queued.op, queued.id, queued.title)
+                require("repouso_log")[ok and "info" or "warn"]("Mindwtr: " .. label .. ": " .. (ok and "na fila" or tostring(err)))
+                UIManager:show(InfoMessage:new{ timeout = ok and 4 or 6,
+                    text = ok and T("Guardado: vai para o Mindwtr quando o Wi-Fi conectar.") or (fail_text .. tostring(err)) })
+                Panels.showTasks(plugin)
+            end,
+            cancel_callback = function() Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text) end,
+        })
+        return
+    end
     local run = function()
         local msg = InfoMessage:new{ text = T("Gravando no Mindwtr…") }
         UIManager:show(msg)
@@ -826,7 +852,8 @@ function Panels.confirmTaskDone(plugin, it, id)
         ok_callback = function()
             Panels.mindwtrWrite(plugin, "marcar como feita", function(dir, url, user, pass)
                 return require("repouso_mindwtr").complete(dir, url, user, pass, id)
-            end, T("Feita! A tarefa sai da lista e o Mindwtr recebe na próxima sincronização."), T("Não deu para marcar: "))
+            end, T("Feita! A tarefa sai da lista e o Mindwtr recebe na próxima sincronização."), T("Não deu para marcar: "),
+                { op = "complete", id = id, title = it.title })
         end,
     })
 end
@@ -839,7 +866,8 @@ function Panels.confirmTaskPostpone(plugin, it, id)
         ok_callback = function()
             Panels.mindwtrWrite(plugin, "adiar para amanhã", function(dir, url, user, pass)
                 return require("repouso_mindwtr").postpone(dir, url, user, pass, id)
-            end, T("Adiada para amanhã. O Mindwtr recebe na próxima sincronização."), T("Não deu para adiar: "))
+            end, T("Adiada para amanhã. O Mindwtr recebe na próxima sincronização."), T("Não deu para adiar: "),
+                { op = "postpone", id = id, title = it.title })
         end,
     })
 end
@@ -862,7 +890,8 @@ function Panels.newTaskDialog(plugin)
                 if title == "" then return end
                 Panels.mindwtrWrite(plugin, "nova tarefa", function(dir, url, user, pass)
                     return require("repouso_mindwtr").add(dir, url, user, pass, title)
-                end, T("Tarefa adicionada à Caixa de entrada."), T("Não deu para adicionar: "))
+                end, T("Tarefa adicionada à Caixa de entrada."), T("Não deu para adicionar: "),
+                    { op = "add", title = title })
             end },
         }}, "Janela nova tarefa"),
     }
@@ -887,6 +916,8 @@ function Panels.showTasks(plugin)
     local sub = "Mindwtr"
     local popup
     if fetched then sub = sub .. " · atualizado " .. os.date("%d-%m-%Y %H:%M", fetched) end
+    local waiting = #require("repouso_mwqueue").list(plugin)
+    if waiting > 0 then sub = sub .. " · " .. string.format(T("%d esperando o Wi-Fi"), waiting) end
     popup = Popup:new{
         title = T("Tarefas"),
         subtitle = sub,

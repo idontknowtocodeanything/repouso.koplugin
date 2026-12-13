@@ -1122,6 +1122,7 @@ local REASONS = {
     ["repetida"] = "tarefa repetida: conclua no app do Mindwtr, para ele criar a próxima",
     ["apagada no Mindwtr"] = "a tarefa foi apagada no Mindwtr",
     ["sem título"] = "escreva o nome da tarefa",
+    ["já adicionada"] = "a tarefa já estava no Mindwtr",
 }
 function Mindwtr.reasonText(r) return REASONS[r] or r end
 
@@ -1196,10 +1197,14 @@ function Mindwtr.postpone(dir, raw_url, user, pass, id, http, now)
 end
 
 --- Nova tarefa na Caixa de entrada (baixa, acrescenta, grava). true ou nil, motivo.
-function Mindwtr.add(dir, raw_url, user, pass, title, http, now)
-    local id = Mindwtr.newId()
+function Mindwtr.add(dir, raw_url, user, pass, title, http, now, id)
+    id = id or Mindwtr.newId()
     return Mindwtr.writeBack(dir, raw_url, user, pass,
-        function(text) return Mindwtr.addInText(text, title, now, id) end,
+        function(text)
+            -- envio repetido (fila): a tarefa com esse id já chegou
+            if type(text) == "string" and text:find('"id"%s*:%s*"' .. id:gsub("%p", "%%%0") .. '"') then return nil, "já adicionada" end
+            return Mindwtr.addInText(text, title, now, id)
+        end,
         function(data) local t = taskById(data, id); return t ~= nil and t.status == "inbox" end, http)
 end
 

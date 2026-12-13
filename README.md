@@ -12,7 +12,7 @@ Cada um mostra as seções que você escolher. Pensado para o **Kindle Basic 3**
 - **Relógio e data** por extenso; na tela de descanso, "bloqueado às 21:47"
 - **Agenda** de calendários `.ics` (arquivos ou URLs, como o endereço iCal secreto do Google Agenda), com feriados nacionais, lembrete "Em 10 min · Reunião" e resumo "3 eventos hoje · próximo 14:00"
 - **Clima** atual, gráfico das próximas 12 horas, previsão de vários dias, avisos de calor, frio e UV (Open-Meteo, sem chave; ou Pirate Weather)
-- **Tarefas do Mindwtr** (WebDAV): foco, prazos de hoje, listas e projetos; marcar como feita, adiar para amanhã e criar tarefa rápida
+- **Tarefas do Mindwtr** (WebDAV): foco, prazos de hoje, listas e projetos; marcar como feita, adiar para amanhã e criar tarefa rápida, também sem Wi-Fi (vai quando conectar)
 - **Livros**: o que você está lendo, com capa e progresso, e sugestões das próximas leituras (lista "Quero ler" do SimpleUI ou do histórico)
 - **Estatísticas de leitura**: cartões no painel (hoje, média diária e sequência), meta diária, tempo para terminar o livro e a meta da semana na tela de descanso
 - **Resumo da manhã** com o dia em letras grandes
@@ -30,7 +30,7 @@ Cada um mostra as seções que você escolher. Pensado para o **Kindle Basic 3**
 - **Salvar notícias** como notas em Markdown (para ler depois sem internet ou no Obsidian)
 - **Janela da bateria**: dias que ainda dura, ritmo desde a recarga, consumo do painel e nível por dia
 - **Modo viagem** (sem clima nem downloads) e **modo foco de leitura**
-- **Atualização pelo próprio plugin**, com as novidades antes de instalar
+- **Atualização pelo próprio plugin**, com as novidades antes de instalar e **volta à versão anterior** sem internet
 - **Exportar e importar** as configurações
 - **Economia de bateria** no painel: relógio de 5 em 5 minutos, menos refresh completo, nada de rede em segundo plano e o Wi-Fi ligado só para baixar desligado depois (sempre ou automática com pouca bateria)
 - Leve para o Kindle: dados guardados em cache, só o relógio é atualizado a cada minuto e nenhum erro fecha o KOReader

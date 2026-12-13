@@ -213,6 +213,18 @@ function Saved.read(e)
     return Saved.bodyOf(text)
 end
 
+--- 5.2: a pasta aceita gravar? (cria, grava e apaga um arquivo de teste)
+function Saved.writable(plugin)
+    local dir = Saved.dir(plugin)
+    local okd, derr = mkdirs(dir)
+    if not okd then return nil, "não deu para criar a pasta: " .. tostring(derr) end
+    local probe = dir .. "/.repouso-teste"
+    local okw, werr = writeFile(probe, "teste")
+    os.remove(probe)
+    if not okw then return nil, "não deu para gravar: " .. tostring(werr) end
+    return dir
+end
+
 --- Apaga a nota (só pelo botão Apagar, com confirmação) e tira da lista.
 function Saved.remove(plugin, key)
     local list = {}
