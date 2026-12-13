@@ -1,5 +1,12 @@
 # Novidades do Repouso
 
+## 4.6.3
+- **Correção da causa dos fechamentos** (achada no `crash.log`): dois blocos da tela mediam uma linha e só depois incluíam mais um texto nela. O KOReader guarda as medidas da primeira vez, e o texto incluído depois ficava sem posição. Ao desenhar, o KOReader fechava (no painel e na pré-visualização) ou a tela de descanso caía na de emergência (no bloqueio), dentro e fora do livro. Os dois blocos eram:
+  - os **cartões de leitura** ("13 min", "17 páginas");
+  - o **gráfico das próximas 12 horas** do clima, quando havia chuva prevista.
+- Os testes agora desenham as 500 telas de dados extremos imitando esse comportamento do KOReader, e falham se qualquer bloco receber um texto depois de medido.
+- **Tela de emergência**: a capa vem direto do cache de capas do KOReader (na 4.6.1 aparecia embaralhada) e o título e o autor usam o mesmo texto simples da data.
+
 ## 4.6.2
 - **Botão do Repouso nas Ações rápidas do SimpleUI**: o painel abre só depois que o SimpleUI termina de tratar o toque, e com a memória já recolhida. Se a memória estiver baixa (a tela inicial do SimpleUI fica aberta por baixo com as capas dela), as capas guardadas pelo Repouso são liberadas antes de montar.
 - Um erro ao desenhar o painel não fecha mais o KOReader: aparece uma mensagem com o erro (toque para fechar), e ele fica no diagnóstico.

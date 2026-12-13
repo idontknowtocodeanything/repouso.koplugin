@@ -69,7 +69,8 @@ local errors, builds = {}, 0
 local function try(label, ctx)
     builds = builds + 1
     S.warnings = {}
-    local ok, err = xpcall(function() return V.build(ctx) end, debug.traceback)
+    -- monta e pinta (como o KOReader: a pintura usa as medidas guardadas)
+    local ok, err = xpcall(function() local v = V.build(ctx); v:paintTo({}, 0, 0); return v end, debug.traceback)
     if not ok then errors[#errors + 1] = label .. ": " .. tostring(err):sub(1, 400) end
     for _, w in ipairs(S.warnings) do
         if w:find("erro", 1, true) or w:find("attempt", 1, true) then errors[#errors + 1] = label .. " (log): " .. w:sub(1, 300) end

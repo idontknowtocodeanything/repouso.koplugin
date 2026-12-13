@@ -13,6 +13,13 @@ if one then
         print("ERRO em " .. one .. ": " .. tostring(err))
     end
     local okS, S = pcall(require, "stubs")
+    -- grupo medido e depois aumentado: no Kindle a pintura quebra
+    if okS and S.late_inserts and #S.late_inserts > 0 then
+        local seen, list = {}, {}
+        for _, w in ipairs(S.late_inserts) do if not seen[w] then seen[w] = true; list[#list + 1] = w end end
+        T.failed = T.failed + 1
+        print("  FALHOU [grupos] filho incluído depois da medida:\n    " .. table.concat(list, "\n    "))
+    end
     if okS and package.loaded["stubs"] and S.cleanup then S.cleanup() end
     print(string.format("RESULTADO %d %d", T.passed, T.failed))
     os.exit(T.failed == 0 and 0 or 1)

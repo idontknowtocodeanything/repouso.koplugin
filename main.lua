@@ -561,7 +561,6 @@ local function getCover(file, w, h)
     return scaled
 end
 
-Dashboard._getCover = getCover
 
 -- Tira do cache as capas que saíram da tela. NUNCA chama bb:free(): uma tela
 -- ainda aberta (tela de descanso, pré-visualização, painel) pode

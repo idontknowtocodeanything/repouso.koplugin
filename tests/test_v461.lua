@@ -7,7 +7,6 @@ local RSS = require("repouso_rss")
 local Panels = require("repouso_panels")
 local V = require("repouso_view")
 
-local function write(p, s) local f = assert(io.open(p, "w")); f:write(s); f:close() end
 local dir = S.dir .. "/v461"; lfs.mkdir(dir)
 
 T.suite("4.6.1: texto completo das notícias")
@@ -88,6 +87,8 @@ T.ok(v2 ~= nil, "só título")
 local v3 = V.buildMinimal(os.time(), nil, { cover = {} })
 T.ok(v3 ~= nil, "capa estranha não derruba")
 T.ok(V.buildMinimal(os.time(), 50) ~= nil, "sem livro, como antes")
+local v4 = V.buildMinimal(os.time(), 80, { title = "Neuromancer", author = "William Gibson", cover = bb, cover_owned = true })
+T.ok(pcall(v4.paintTo, v4, {}, 0, 0), "emergência com capa própria pinta sem erro")
 
 T.suite("4.6.1: modo seguro desligado na versão nova")
 local Dashboard = require("main")
@@ -124,3 +125,11 @@ T.ok(okp, "erro de pintura vira mensagem na tela")
 T.ok(tostring(Dashboard.diag.last_error):find("pintura quebrada", 1, true), "erro guardado no diagnóstico")
 d2:showStandby("teste")
 T.ok(d2.standby_screen ~= nil, "painel abre com a origem anotada")
+
+T.suite("4.6.3: grupos medidos antes de receber filhos")
+local okc = pcall(function()
+    local st = { today_secs = 1200, today_pages = 17, avg_daily_secs = 780, streak = 2, week_days = {} }
+    local cards = V.readingCards({ stats = st, now = os.time(), daily_goal_min = 30 }, 560)
+    if cards then cards:paintTo({}, 0, 0) end
+end)
+T.ok(okc, "cartões de leitura pintam (unidade incluída antes da medida)")

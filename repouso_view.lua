@@ -1485,25 +1485,22 @@ function DashboardView.buildMinimal(now, battery, book)
                 local ImageWidget = require("ui/widget/imagewidget")
                 local ch = math.floor(sh * 0.36)
                 local cw = math.floor(ch * 2 / 3)
-                local img = ImageWidget:new{ image = book.cover, image_disposable = false,
+                -- a capa vem do KOReader só para esta tela (book.cover_owned):
+                -- o ImageWidget reduz e libera ao fechar
+                local img = ImageWidget:new{ image = book.cover, image_disposable = book.cover_owned and true or false,
                     width = cw, height = ch, scale_factor = 0 }
                 table.insert(group, FrameContainer:new{ bordersize = Size.border.thin, color = COLOR_LINE,
                     padding = 0, margin = 0, background = COLOR_BG, img })
                 table.insert(group, VerticalSpan:new{ width = gap * 2 })
             end)
         end
-        pcall(function()
-            if type(book.title) == "string" and book.title ~= "" then
-                table.insert(group, TextBoxWidget:new{ text = book.title, face = face(FACE_BOLD, fsize(0.034, 11)),
-                    width = w, alignment = "center", fgcolor = COLOR_TEXT, bgcolor = COLOR_BG })
-                if type(book.author) == "string" and book.author ~= "" then
-                    line(book.author, face(FACE_REGULAR, fsize(0.026, 9)), COLOR_MUTED)
-                else
-                    table.insert(group, VerticalSpan:new{ width = gap })
-                end
-                table.insert(group, VerticalSpan:new{ width = gap * 2 })
+        if type(book.title) == "string" and book.title ~= "" then
+            pcall(line, book.title, face(FACE_BOLD, fsize(0.034, 11)))
+            if type(book.author) == "string" and book.author ~= "" then
+                pcall(line, book.author, face(FACE_REGULAR, fsize(0.026, 9)), COLOR_MUTED)
             end
-        end)
+            table.insert(group, VerticalSpan:new{ width = gap * 2 })
+        end
     end
     line(DashboardView.formatLongDate(now), face(FACE_BOLD, fsize(0.045, 14)))
     line(T("bloqueado às ") .. os.date("%H:%M", now), face(FACE_REGULAR, fsize(0.030, 10)), COLOR_MUTED)
@@ -1958,13 +1955,14 @@ function DashboardView.readingCards(ctx, width)
                 TextWidget:new{ text = label, face = lab_f, fgcolor = COLOR_TEXT, max_width = inner - isz - 4 } } }
         local ic = DashboardView.icon(icon_name, isz)
         if ic then table.insert(head, RightContainer:new{ dimen = Geom:new{ w = inner, h = head_h }, ic }) end
-        local vrow = HorizontalGroup:new{ align = "bottom",
-            TextWidget:new{ text = value, face = big_f, fgcolor = COLOR_TEXT, max_width = inner } }
-        if unit then
-            local used = vrow:getSize().w
-            if used + 10 < inner then
-                table.insert(vrow, TextWidget:new{ text = " " .. unit, face = unit_f, fgcolor = COLOR_TEXT, max_width = inner - used })
-            end
+        -- mede o número antes de montar a linha: o KOReader guarda as medidas
+        -- do grupo na primeira vez, e um filho incluído depois ficava sem
+        -- posição (4.6.0: "horizontalgroup.lua:51" fechava o KOReader)
+        local value_w = TextWidget:new{ text = value, face = big_f, fgcolor = COLOR_TEXT, max_width = inner }
+        local used = value_w:getSize().w
+        local vrow = HorizontalGroup:new{ align = "bottom", value_w }
+        if unit and used + 10 < inner then
+            table.insert(vrow, TextWidget:new{ text = " " .. unit, face = unit_f, fgcolor = COLOR_TEXT, max_width = inner - used })
         end
         local body = VerticalGroup:new{ align = "left",
             head,
@@ -2036,12 +2034,15 @@ function DashboardView.miniHourGraph(ctx, width)
     local g = VerticalGroup:new{ align = "left" }
     local maxpop = 0
     for _, p in ipairs(pts) do maxpop = math.max(maxpop, p.pop or 0) end
-    local head = HorizontalGroup:new{ align = "center",
-        TextWidget:new{ text = T("próximas 12 h") .. "  ", face = small, fgcolor = COLOR_SUBTLE },
-        TextWidget:new{ text = deg(lo) .. " – " .. deg(hi), face = bold_s, fgcolor = COLOR_TEXT } }
+    -- mede as partes antes de montar o grupo (o KOReader guarda as medidas
+    -- do grupo na primeira vez: um filho incluído depois quebrava a pintura)
+    local h1 = TextWidget:new{ text = T("próximas 12 h") .. "  ", face = small, fgcolor = COLOR_SUBTLE }
+    local h2 = TextWidget:new{ text = deg(lo) .. " – " .. deg(hi), face = bold_s, fgcolor = COLOR_TEXT }
+    local head_w = h1:getSize().w + h2:getSize().w
+    local head = HorizontalGroup:new{ align = "center", h1, h2 }
     if maxpop > 0 then
         table.insert(head, TextWidget:new{ text = "  " .. string.format(T("chuva até %d%%"), maxpop), face = small,
-            fgcolor = COLOR_SUBTLE, max_width = math.max(10, width - head:getSize().w) })
+            fgcolor = COLOR_SUBTLE, max_width = math.max(10, width - head_w) })
     end
     table.insert(g, LeftContainer:new{ dimen = Geom:new{ w = width, h = line_h }, head })
     table.insert(g, VerticalSpan:new{ width = 3 })

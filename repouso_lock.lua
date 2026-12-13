@@ -130,12 +130,12 @@ function Dashboard:showAsScreensaver(ss)
                 local cur = require("repouso_bookadvisor").current(self.ui)
                 if cur and cur.title then book = { title = cur.title, author = cur.author_text, file = cur.file } end
             end)
-            if book and book.file and self:getSetting("show_covers") ~= false and not Dashboard.low_memory
-                    and Dashboard._getCover then
+            if book and book.file and self:getSetting("show_covers") ~= false and not Dashboard.low_memory then
+                -- capa nova, direto do cache de capas do KOReader (como a tela
+                -- de descanso do próprio KOReader), sem passar pelo cache do painel
                 pcall(function()
-                    local sh = Device.screen:getHeight()
-                    local ch = math.floor(sh * 0.36)
-                    book.cover = Dashboard._getCover(book.file, math.floor(ch * 2 / 3), ch)
+                    local bb = require("repouso_bookadvisor").getCover(book.file)
+                    if bb then book.cover, book.cover_owned = bb, true end
                 end)
             end
         end

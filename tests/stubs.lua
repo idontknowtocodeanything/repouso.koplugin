@@ -87,6 +87,46 @@ S.textboxes = {}
 P["ui/widget/textboxwidget"].init = function(s) table.insert(S.textboxes, s) end
 P["ui/widget/verticalgroup"] = mk(function(s) local w, h = 0, 0 for _, c in ipairs(s) do local z = c:getSize() w = math.max(w, z.w) h = h + z.h end return { w = w, h = h } end)
 P["ui/widget/horizontalgroup"] = mk(function(s) local w, h = 0, 0 for _, c in ipairs(s) do local z = c:getSize() h = math.max(h, z.h) w = w + z.w end return { w = w, h = h } end)
+-- como no KOReader: o grupo guarda o tamanho (e a posição de cada filho) na
+-- primeira medida; um filho incluído depois fica sem posição e a pintura
+-- quebra ("verticalgroup.lua:51: attempt to index a nil value")
+for _, name in ipairs({ "verticalgroup", "horizontalgroup" }) do
+    local G = P["ui/widget/" .. name]
+    local measure = G.getSize
+    G.getSize = function(g)
+        if not g._size then
+            g._size = measure(g); g._counted = #g
+            local info = debug.getinfo(2, "Sl")
+            g._measured_at = info and (info.short_src .. ":" .. tostring(info.currentline)) or "?"
+        end
+        return g._size
+    end
+    G.resetLayout = function(g) g._size = nil; g._counted = nil end
+    G.free = function(g) g._size = nil; g._counted = nil end
+    G.paintTo = function(g, bb, x, y)
+        if S.paint_error then error(S.paint_error) end
+        g:getSize()
+        if #g > g._counted then
+            error("frontend/ui/widget/" .. name .. ".lua:51: attempt to index a nil value (filho incluído depois da medida em " .. tostring(g._measured_at) .. ")")
+        end
+        for _, c in ipairs(g) do if type(c) == "table" and c.paintTo then c:paintTo(bb, x, y) end end
+    end
+end
+-- e a inclusão em si: anota toda vez que um grupo já medido recebe um filho
+-- sem resetLayout (no Kindle isso quebra a pintura)
+S.late_inserts = {}
+do
+    local raw_insert = table.insert
+    local groups = { [P["ui/widget/verticalgroup"]] = true, [P["ui/widget/horizontalgroup"]] = true }
+    table.insert = function(t, ...) -- luacheck: ignore
+        if type(t) == "table" and t._size and groups[getmetatable(t)] then
+            local info = debug.getinfo(2, "Sl")
+            raw_insert(S.late_inserts, (info and (info.short_src .. ":" .. tostring(info.currentline)) or "?")
+                .. " (medido em " .. tostring(t._measured_at) .. ")")
+        end
+        return raw_insert(t, ...)
+    end
+end
 P["ui/widget/verticalspan"] = mk(function(s) return { w = 0, h = s.width } end)
 P["ui/widget/horizontalspan"] = mk(function(s) return { w = s.width, h = 0 } end)
 P["ui/widget/linewidget"] = mk()
