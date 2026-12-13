@@ -1,4 +1,4 @@
--- 4.0: CalDAV com usuário e senha e "marcar tarefa como feita" (servidor simulado).
+-- 4.0: CalDAV com usuário e senha (servidor simulado); tarefas só leitura.
 local T = require("testlib")
 local S = require("stubs")
 local H = require("repouso_http")
@@ -7,17 +7,7 @@ local Mindwtr = require("repouso_mindwtr")
 local CS = require("repouso_calendarstore")
 local Ics = require("repouso_icsparser")
 
--- "JSON" do teste: literais de tabela Lua (o KOReader usa o rapidjson)
-local function ser(v)
-    if type(v) == "table" then
-        local parts = {}
-        for k, x in pairs(v) do parts[#parts + 1] = "[" .. ser(k) .. "]=" .. ser(x) end
-        return "{" .. table.concat(parts, ",") .. "}"
-    end
-    return type(v) == "string" and string.format("%q", v) or tostring(v)
-end
 H.decodeJSON = function(text) local f = loadstring("return " .. text); return f and f() end
-H.encodeJSON = ser
 
 T.suite("CalDAV: endereço e servidor")
 T.eq(CalDav.normalize("caldav https://n.exemplo/dav/cal/ana/p/"), "caldav+https://n.exemplo/dav/cal/ana/p/", "linha \"caldav https://\"")
@@ -118,69 +108,14 @@ T.ok(okc2 == 0 and errs2[1]:find("Armazenamento em nuvem", 1, true), "sem servid
 CS.cloudServers = nil
 H.request = real_request
 
-T.suite("marcar tarefa como feita")
-local function appdata()
-    return { tasks = {
-        { id = "t1", title = "Revisar texto", status = "next", dueDate = "2027-03-10", updatedAt = "x" },
-        { id = "t2", title = "Ler artigo", status = "inbox" },
-        { id = "t3", title = "Duplicada", status = "next" }, { id = "t4", title = "Duplicada", status = "next" },
-        { id = "t5", title = "Feita antes", status = "done", completedAt = "y" },
-    }, projects = {}, settings = { keep = true } }
-end
-local d = appdata()
-T.ok(Mindwtr.markDone(d, { title = "Revisar texto", due_raw = "2027-03-10" }, 0), "acha pelo título e prazo")
-T.eq(d.tasks[1].status, "done", "status feito")
-T.eq(d.tasks[1].completedAt, "1970-01-01T00:00:00.000Z", "data de conclusão")
-T.eq(d.tasks[1].updatedAt, d.tasks[1].completedAt, "atualizado agora (a sincronização do Mindwtr usa isso)")
-local _, e1 = Mindwtr.markDone(appdata(), { title = "Duplicada", due_raw = "" })
-T.ok(e1 and e1:find("mais de uma", 1, true), "nome repetido: não arrisca")
-local _, e2 = Mindwtr.markDone(appdata(), { title = "Feita antes" })
-T.ok(e2 and e2:find("não está mais ativa", 1, true), "já feita: avisa")
-T.ok(Mindwtr.markDone(appdata(), { title = "Revisar texto" }), "sem prazo informado: só o título")
-
-local server_data = ser(appdata())
-local put
-local function server(etag, put_code)
-    return { request = function(url, opts)
-        if opts.method == "PUT" then
-            put = { body = opts.body, ifmatch = opts.headers["If-Match"], auth = opts.headers.Authorization }
-            if put_code then return nil, "HTTP " .. put_code, put_code end
-            return "", nil, 204
-        end
-        return server_data, nil, 200, etag and { etag = etag } or {}
-    end }
-end
-put = nil
-T.ok(Mindwtr.completeTask("https://dav/m", "u", "p", { title = "Ler artigo", due_raw = "" }, server('"v7"'), 0), "grava no servidor")
-T.eq(put.ifmatch, '"v7"', "só se o arquivo não mudou (If-Match)")
-local saved = H.decodeJSON(put.body)
-local st = {}
-for _, t in ipairs(saved.tasks) do st[t.id] = t.status end
-T.ok(st.t2 == "done" and st.t1 == "next" and st.t5 == "done", "só a tarefa escolhida muda")
-T.ok(saved.settings and saved.settings.keep, "o resto do arquivo fica igual")
-put = nil
-local ok3, e3 = Mindwtr.completeTask("https://dav/m", "u", "p", { title = "Ler artigo" }, server(nil), 0)
-T.ok(not ok3 and e3:find("ETag", 1, true) and put == nil, "servidor sem ETag: não grava")
-local ok4, e4 = Mindwtr.completeTask("https://dav/m", "u", "p", { title = "Ler artigo" }, server('"v7"', 412), 0)
-T.ok(not ok4 and e4:find("mudou no servidor", 1, true), "mudou no meio-tempo: avisa e não sobrescreve")
-local ok5, e5 = Mindwtr.completeTask("https://dav/m", "u", "p", { title = "Não existe" }, server('"v7"'), 0)
-T.ok(not ok5 and e5:find("não está mais ativa", 1, true), "tarefa sumiu: nada gravado")
-
-T.suite("botão Feita só com a opção ligada")
+T.suite("tarefas só leitura")
 local P = require("repouso_panels")
 local Main = require("main")
 local plug = Main:new{ ui = { menu = { registerToMainMenu = function() end } } }
 plug:setSetting("ics_dir", dir)
-local function buttons()
-    local pop = P.showTaskDetails(plug, { title = "Ler artigo", order = 1 }, 0)
-    local list = {}
-    for _, b in ipairs(pop.buttons) do list[#list + 1] = b.text end
-    return table.concat(list, ",")
-end
-T.ok(not buttons():find("Feita", 1, true), "desligado: só lê")
-plug:setSetting("mindwtr_write", true)
-T.ok(not buttons():find("Feita", 1, true), "4.0.2: desligado mesmo com a opção antiga ligada")
-Main.TASK_WRITE = true
-T.ok(buttons():find("Feita", 1, true), "quando voltar: botão Feita")
-Main.TASK_WRITE = false
-plug:setSetting("mindwtr_write", false)
+local pop = P.showTaskDetails(plug, { title = "Ler artigo", order = 1 }, 0)
+local list = {}
+for _, b in ipairs(pop.buttons) do list[#list + 1] = b.text end
+T.ok(not table.concat(list, ","):find("Feita", 1, true), "sem botão Feita")
+T.eq(Mindwtr.completeTask, nil, "o plugin não grava no Mindwtr")
+T.eq(Main.completeTaskInteractive, nil, "nem pelo painel")

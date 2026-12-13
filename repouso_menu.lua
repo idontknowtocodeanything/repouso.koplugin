@@ -31,7 +31,7 @@ function Dashboard:addToMainMenu(menu_items)
             },
             {
                 text = "Ver agora",
-                help_text = "Agenda, tarefas, previsão do tempo e leitura da semana, cada uma na sua janela.",
+                help_text = "Agenda, tarefas, previsão do tempo, leitura da semana e nota do livro, cada uma na sua janela.",
                 sub_item_table = {
                     {
                         text = "Ver agenda (14 dias)",
@@ -53,6 +53,20 @@ function Dashboard:addToMainMenu(menu_items)
                         callback = function(tm)
                             if tm then tm:closeMenu() end
                             self:showWeatherPopup()
+                        end,
+                    },
+                    {
+                        text = "Nota do livro atual",
+                        help_text = "Grifos e anotações do livro em leitura, lidos da nota que o plugin Tomedown gravou (só leitura, sem internet). Também abre pelo botão Nota ao tocar e segurar num livro do painel.",
+                        enabled_func = function() return require("repouso_notes").dir() ~= nil end,
+                        callback = function(tm)
+                            if tm then tm:closeMenu() end
+                            local okc, cur = pcall(require("repouso_bookadvisor").current, self.ui)
+                            if okc and cur and cur.file then
+                                require("repouso_panels").showBookNote(self, cur.file)
+                            else
+                                UIManager:show(InfoMessage:new{ text = "Nenhum livro em leitura." })
+                            end
                         end,
                     },
                     {
@@ -196,7 +210,7 @@ function Dashboard:addToMainMenu(menu_items)
                                             return (type(u) == "string" and u ~= "") and ("Pasta WebDAV: " .. u) or "Pasta WebDAV…"
                                         end,
                                         keep_menu_open = true,
-                                        help_text = "A mesma pasta WebDAV configurada na sincronização do Mindwtr (o plugin lê <pasta>/data.json). De início só leitura: o Kindle só altera uma tarefa se você ligar \"Permitir marcar tarefas como feitas\".",
+                                        help_text = "A mesma pasta WebDAV configurada na sincronização do Mindwtr (o plugin lê <pasta>/data.json). Só leitura: o Kindle nunca altera as tarefas.",
                                         callback = function(tm)
                                             self:textSettingDialog("mindwtr_url", "Pasta WebDAV do Mindwtr", "https://servidor/remote.php/dav/files/voce/mindwtr", false, tm)
                                         end,
@@ -731,7 +745,7 @@ function Dashboard:addToMainMenu(menu_items)
                             self:radio("keep_awake", "never", "Deixar suspender normalmente"),
                             self:radio("keep_awake", "charging", "Manter acordado só carregando"),
                             withText(self:radio("keep_awake", "always", "Manter sempre acordado"), "Manter sempre acordado", { separator = true }),
-                            withText(self:toggle("panel_pages"), "Páginas: Hoje, Semana, Tarefas, Leitura", {
+                            withText(self:toggle("panel_pages"), "Páginas: Hoje, Semana, Tarefas", {
                                 help_text = "Deslize o dedo para os lados no painel para trocar de página, ou toque nos nomes embaixo. Desligado, o painel tem só a página de hoje.",
                             }),
                             withText(self:toggle("morning_summary"), "Resumo da manhã", {

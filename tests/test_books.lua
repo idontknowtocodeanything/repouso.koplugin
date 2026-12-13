@@ -16,6 +16,7 @@ local BA = require("repouso_bookadvisor")
 
 T.suite("lista Quero ler")
 local files, label = Tbr.get(nil)
+T.eq(label, nil, "sem lista, sem nome")
 T.eq(#files, 0, "sem lista")
 S.collections["Quero ler"] = { [B .. "sub/Bruno - Outro.pdf"] = { order = 2 }, [B .. "Carla - Novo.epub"] = { order = 1 } }
 files, label = Tbr.get(nil)

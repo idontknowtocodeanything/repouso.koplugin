@@ -23,7 +23,8 @@ Cada um mostra as seções que você escolher. Pensado para o **Kindle Basic 3**
 - **Painel com páginas** (Hoje, Semana, Tarefas) e **modelos da tela de descanso** (Completa, Capa, Mínima)
 - **Meta do ano** em livros, **gráfico das próximas 24 horas** e **tamanho da letra**
 - **Português, inglês e espanhol**
-- **CalDAV** com usuário e senha do Armazenamento em nuvem e, se quiser, **marcar tarefa do Mindwtr como feita**
+- **CalDAV** com usuário e senha do Armazenamento em nuvem
+- **Nota do livro**: grifos e anotações da nota que o plugin **Tomedown** grava (só leitura, sem internet)
 - **Modo viagem** (sem clima nem downloads) e **modo foco de leitura**
 - **Atualização pelo próprio plugin**, com as novidades antes de instalar
 - **Exportar e importar** as configurações

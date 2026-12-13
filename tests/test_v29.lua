@@ -101,10 +101,6 @@ T.suite("capa só com texto mostra o autor")
 S.textboxes = {}
 V.build({ mode = "screensaver", now = real, events = {}, show_covers = true, show_books = true, show_agenda = false,
     books = { { file = "/x/1.epub", title = "Livro sem capa", author_text = "Autora Tal" } } })
-local has_author = false
-for _, tb in ipairs(S.textboxes) do
-    if tb.text == "Autora Tal" and tb.bgcolor == V.palette(false).placeholder then has_author = true end
-end
 local any_author = false
 for _, tb in ipairs(S.textboxes) do if tb.text == "Autora Tal" then any_author = true end end
 T.ok(any_author, "autor aparece")

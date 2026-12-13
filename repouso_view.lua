@@ -1577,14 +1577,13 @@ local function buildCoverTemplate(ctx, width, height)
 end
 
 --- Pontos das páginas do painel ("● ○ ○ ○"); o toque num ponto vai à página.
--- "reading" fica fora por enquanto: na 4.0.0 a página Leitura fechou o
--- KOReader num Kindle Basic 3 e a causa ainda não foi achada
+-- (a página Leitura saiu na 4.5.0: cartões, barras da semana e a janela
+-- "Leitura da semana" mostram o mesmo sem uma página a mais)
 DashboardView.PAGES = { "today", "week", "tasks" }
-DashboardView.ALL_PAGES = { "today", "week", "tasks", "reading" }
-DashboardView.PAGE_TITLES = { today = "Hoje", week = "Semana", tasks = "Tarefas", reading = "Leitura" }
+DashboardView.PAGE_TITLES = { today = "Hoje", week = "Semana", tasks = "Tarefas" }
 -- Barra de abas embaixo, como a barra de navegação do SimpleUI: ícone (Solar)
 -- e nome; a aba atual em negrito com um traço grosso em cima.
-local NAV_ICONS = { today = "nav_hoje", week = "nav_semana", tasks = "nav_tarefas", reading = "nav_leitura" }
+local NAV_ICONS = { today = "nav_hoje", week = "nav_semana", tasks = "nav_tarefas" }
 local function pageDots(ctx, width)
     local pages = ctx.pages or DashboardView.PAGES
     local f = face(FACE_REGULAR, fsize(0.021, 8))
@@ -1858,85 +1857,7 @@ local function buildTasksFill(ctx, width, max_h)
     return group
 end
 
---- Leitura: o livro atual, a semana em barras, as metas e o trecho do dia.
-local function readingStep(name)
-    pcall(function() require("repouso_log").info("página reading: " .. name) end)
-end
-
-local function buildReadingPage(ctx, width, max_h)
-    local group = VerticalGroup:new{ align = "left" }
-    readingStep("desenho: capa")
-    local mf = face(FACE_REGULAR, fsize(0.024, 8))
-    local book = ctx.current_book
-    if book then
-        local cover_h = math.floor(max_h * 0.30)
-        local cover_w = math.floor(cover_h * 2 / 3)
-        local text_w = width - cover_w - Size.span.horizontal_default * 3
-        local info = VerticalGroup:new{ align = "left",
-            linesBox(book.title, face(FACE_BOLD, fsize(0.030, 10)), text_w, 2, COLOR_TEXT, nil, "left"),
-        }
-        if book.author_text then table.insert(info, linesBox(book.author_text, mf, text_w, 1, COLOR_MUTED, nil, "left")) end
-        if book.percent then table.insert(info, progressLine(book.percent, text_w)) end
-        if book.left_text then table.insert(info, linesBox(book.left_text, mf, text_w, 1, COLOR_SUBTLE, nil, "left")) end
-        table.insert(group, hitbox(HorizontalGroup:new{ align = "top",
-            coverWidget(book, cover_w, cover_h, ctx),
-            HorizontalSpan:new{ width = Size.span.horizontal_default * 3 },
-            info,
-        }, { open = book.file, current = true }))
-        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
-    end
-    -- a semana em barras (minutos por dia)
-    readingStep("desenho: barras")
-    local wk = ctx.reading_week
-    if wk and wk.days and #wk.days == 7 then
-        table.insert(group, sectionLabel(T("ÚLTIMOS 7 DIAS"), width))
-        local Stats = require("repouso_extras").Stats
-        local bar_max_h = math.floor(max_h * 0.18)
-        local col_w = math.floor(width / 7)
-        local row = HorizontalGroup:new{ align = "bottom" }
-        local best = math.max(1, wk.best or 1)
-        local wds = (I18n and I18n.lang ~= "pt") and I18n.names("WEEKDAYS_SHORT") or WD_PT
-        for _, d in ipairs(wk.days) do
-            local bh = math.max(Size.line.thick or 2, math.floor(bar_max_h * (d.secs or 0) / best))
-            local col = VerticalGroup:new{ align = "center",
-                centerLine((d.secs or 0) > 0 and Stats.formatDuration(d.secs) or "", face(FACE_REGULAR, fsize(0.018, 7)), COLOR_MUTED, col_w),
-                LineWidget:new{ dimen = Geom:new{ w = math.floor(col_w * 0.5), h = bh }, background = (d.secs or 0) > 0 and COLOR_TEXT or COLOR_LINE },
-                centerLine(wds[tonumber(os.date("%w", d.day)) + 1] or "", face(FACE_REGULAR, fsize(0.020, 8)), COLOR_MUTED, col_w),
-            }
-            table.insert(row, col)
-        end
-        table.insert(group, hitbox(row, { reading = true }))
-        table.insert(group, linesBox(string.format(T("Total: %s"), Stats.formatDuration(wk.total or 0)), mf, width, 1, COLOR_MUTED, nil, "left"))
-        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_large })
-    end
-    local goals = VerticalGroup:new{ align = "left" }
-    if ctx.week_goal then
-        local Stats = require("repouso_extras").Stats
-        goalBar(goals, LeftContainer, width, string.format(T("Semana: %s de %s"), Stats.formatDuration(ctx.week_goal.secs),
-            Stats.formatDuration(ctx.week_goal.goal_secs)), ctx.week_goal.secs / math.max(1, ctx.week_goal.goal_secs))
-    end
-    if ctx.year_goal then
-        local yg = ctx.year_goal
-        goalBar(goals, LeftContainer, width, string.format(T("%d: %d de %d livros"), yg.year or 0, yg.done or 0, yg.goal or 0),
-            (yg.done or 0) / math.max(1, yg.goal or 1))
-    end
-    if #goals > 0 then table.insert(group, goals) end
-    readingStep("desenho: trecho")
-    local spare = max_h - group:getSize().h - Size.span.vertical_large * 2
-    if spare > 0 then
-        local okq, q = pcall(buildQuote, ctx, width, spare)
-        if okq and q then
-            table.insert(group, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
-            table.insert(group, q)
-        end
-    end
-    if #group == 0 then
-        table.insert(group, TextBoxWidget:new{ text = T("Abra um livro para ver sua leitura aqui."), face = mf, width = width, fgcolor = COLOR_SUBTLE })
-    end
-    return group
-end
-
-local PAGE_BUILDERS = { week = buildWeekPage, tasks = buildTasksPage, reading = buildReadingPage }
+local PAGE_BUILDERS = { week = buildWeekPage, tasks = buildTasksPage }
 
 local function buildPage(ctx, width, height)
     local top = buildTopBar(ctx, width)

@@ -81,7 +81,6 @@ add({
 -- páginas do painel
 { "Semana", "Week", "Semana" },
 { "Tarefas", "Tasks", "Tareas" },
-{ "Leitura", "Reading", "Lectura" },
 { "FOCO", "FOCUS", "ENFOQUE" },
 { "PARA HOJE", "FOR TODAY", "PARA HOY" },
 { "PRÓXIMAS AÇÕES", "NEXT ACTIONS", "PRÓXIMAS ACCIONES" },
@@ -90,7 +89,6 @@ add({
 { "Configure o Mindwtr em Repouso › Agenda e tarefas para ver suas tarefas aqui.", "Set up Mindwtr in Repouso › Agenda e tarefas to see your tasks here.", "Configura Mindwtr en Repouso › Agenda e tarefas para ver tus tareas aquí." },
 { "ÚLTIMOS 7 DIAS", "LAST 7 DAYS", "ÚLTIMOS 7 DÍAS" },
 { "Total: %s", "Total: %s", "Total: %s" },
-{ "Abra um livro para ver sua leitura aqui.", "Open a book to see your reading here.", "Abre un libro para ver tu lectura aquí." },
 { "Esta página não abriu.", "This page did not open.", "Esta página no se abrió." },
 -- janelas
 { "Fechar", "Close", "Cerrar" },
@@ -111,7 +109,6 @@ add({
 { "‹ Anterior", "‹ Previous", "‹ Anterior" },
 { "‹ Agenda", "‹ Agenda", "‹ Agenda" },
 { "Próximo ›", "Next ›", "Siguiente ›" },
-{ "Feita ✓", "Done ✓", "Hecha ✓" },
 { "últimos 7 dias", "last 7 days", "últimos 7 días" },
 { "ÚLTIMO GRIFO", "LATEST HIGHLIGHT", "ÚLTIMO SUBRAYADO" },
 { "TEMPO", "TIME", "TIEMPO" },
@@ -206,8 +203,7 @@ add({
 { "Relógio grande", "Large clock", "Reloj grande" }, { "Relógio em negrito", "Bold clock", "Reloj en negrita" },
 { "Mostrar bateria", "Show battery", "Mostrar batería" },
 { "Usar como tela de descanso", "Use as sleep screen", "Usar como salvapantallas" },
-{ "Páginas: Hoje, Semana, Tarefas, Leitura", "Pages: Today, Week, Tasks, Reading", "Páginas: Hoy, Semana, Tareas, Lectura" },
-{ "Permitir marcar tarefas como feitas", "Allow marking tasks as done", "Permitir marcar tareas como hechas" },
+{ "Páginas: Hoje, Semana, Tarefas", "Pages: Today, Week, Tasks", "Páginas: Hoy, Semana, Tareas" },
 { "Resumo da manhã", "Morning summary", "Resumen de la mañana" },
 { "Mostrar clima", "Show weather", "Mostrar el tiempo" },
 { "Ícones do clima", "Weather icons", "Iconos del tiempo" },
@@ -217,5 +213,19 @@ add({
 { "Estatísticas de leitura", "Reading statistics", "Estadísticas de lectura" },
 { "Toques na tela", "Screen taps", "Toques en la pantalla" },
 { "Modo viagem", "Travel mode", "Modo viaje" },
+-- nota do livro (Tomedown)
+{ "Nota do livro", "Book note", "Nota del libro" },
+{ "Nota do livro atual", "Current book note", "Nota del libro actual" },
+{ "Nota", "Note", "Nota" },
+{ "MINHAS NOTAS", "MY NOTES", "MIS NOTAS" },
+{ "GRIFOS", "HIGHLIGHTS", "SUBRAYADOS" },
+{ "1 grifo", "1 highlight", "1 subrayado" },
+{ "%d grifos", "%d highlights", "%d subrayados" },
+{ "%s lido", "%s read", "%s leído" },
+{ "terminado", "finished", "terminado" },
+{ "deixado de lado", "set aside", "abandonado" },
+{ "A nota ainda não tem grifos.", "The note has no highlights yet.", "La nota aún no tiene subrayados." },
+{ "Ainda não há nota do Tomedown para este livro. Exporte os grifos no Tomedown e tente de novo.", "There is no Tomedown note for this book yet. Export the highlights in Tomedown and try again.", "Todavía no hay nota de Tomedown para este libro. Exporta los subrayados en Tomedown y vuelve a intentarlo." },
+{ "Pasta do Tomedown não encontrada. Instale o plugin Tomedown e exporte os grifos de um livro.", "Tomedown folder not found. Install the Tomedown plugin and export a book's highlights.", "No se encontró la carpeta de Tomedown. Instala el plugin Tomedown y exporta los subrayados de un libro." },
 })
 end

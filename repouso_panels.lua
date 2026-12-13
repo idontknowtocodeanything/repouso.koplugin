@@ -736,10 +736,6 @@ function Panels.showTaskDetails(plugin, it, fetched, back)
                 back and { text = back.text, close = true, callback = back.callback }
                     or { text = T("‹ Tarefas"), close = true, callback = function() Panels.showTasks(plugin) end },
             }
-            -- marcar como feita: só com a opção ligada (grava no Mindwtr)
-            if plugin.taskWriteOn and plugin:taskWriteOn() and plugin.completeTaskInteractive then
-                table.insert(b, { text = T("Feita ✓"), close = true, callback = function() plugin:completeTaskInteractive(it) end })
-            end
             table.insert(b, { text = T("Fechar"), close = true, callback = function() end })
             return b
         end)(),
@@ -1269,12 +1265,112 @@ function Panels.showBook(plugin, file, is_current, on_change)
             plugin:skipBook(file, true); if on_change then on_change() end
         end })
     end
-    table.insert(buttons, { text = T("Fechar"), close = true, callback = function() end })
+    if require("repouso_notes").dir() then
+        table.insert(buttons, { text = T("Nota"), close = true, callback = function()
+            Panels.showBookNote(plugin, file)
+        end })
+    else
+        -- com "Nota" a linha já tem botões demais: fecha-se pelo × ou tocando fora
+        table.insert(buttons, { text = T("Fechar"), close = true, callback = function() end })
+    end
     local popup = Popup:new{
         title = is_current and "Lendo agora" or "Próxima leitura",
         colors = c,
         pages = Popup.paginate({ Panels.bookContent(w, c, info) }, Popup.contentHeight(), w),
         buttons = buttons,
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+---------------------------------------------------------------------------
+-- Nota do livro (Tomedown): grifos e anotações, só leitura
+---------------------------------------------------------------------------
+local NOTE_STATUS = { reading = "em leitura", complete = "terminado", abandoned = "deixado de lado" }
+
+--- Itens da janela da nota (separado para os testes).
+function Panels.bookNoteItems(w, c, note)
+    local items = {}
+    local tf, qf, sf = regular(0.027), regular(0.026), regular(0.022)
+    local line_h = math.floor((1 + 0.3) * qf.size + 0.5)
+    local max_lines = 9
+    local function box(t, f, color, lines)
+        return TextBoxWidget:new{ bgcolor = c.bg, text = t, face = f, width = w, fgcolor = color,
+            height = math.floor((1 + 0.3) * f.size + 0.5) * (lines or max_lines),
+            height_overflow_show_ellipsis = true, height_adjust = true }
+    end
+    local st = {}
+    if note.status and NOTE_STATUS[note.status] then table.insert(st, T(NOTE_STATUS[note.status])) end
+    if note.progress and note.progress ~= "" and note.status ~= "complete" then
+        table.insert(st, string.format(T("%s lido"), note.progress))
+    end
+    local n = note.highlights or note.count or 0
+    if n > 0 then table.insert(st, n == 1 and T("1 grifo") or string.format(T("%d grifos"), n)) end
+    if note.special and note.special > 0 then table.insert(st, "★ " .. note.special) end
+    if #st > 0 then table.insert(items, text(table.concat(st, " · "), sf, c.muted, w)) end
+    local gap = VerticalSpan:new{ width = Size.span.vertical_large }
+    if note.mynotes then
+        table.insert(items, gap)
+        table.insert(items, { widget = sectionLabel(T("MINHAS NOTAS"), w, c), keep_with_next = true })
+        for para in (note.mynotes .. "\n\n"):gmatch("(.-)\n%s*\n") do
+            para = para:gsub("^#+%s*", ""):gsub("^%s+", ""):gsub("%s+$", "")
+            para = require("repouso_notes").clean(para)
+            if para ~= "" then
+                table.insert(items, box(para, tf, c.text))
+                table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default })
+            end
+        end
+    end
+    for _, sec in ipairs(note.sections or {}) do
+        table.insert(items, gap)
+        table.insert(items, { widget = sectionLabel(sec.title ~= "" and sec.title or T("GRIFOS"), w, c), keep_with_next = true })
+        for _, it in ipairs(sec.items) do
+            local g = VerticalGroup:new{ align = "left" }
+            if it.quote then
+                table.insert(g, box((it.special and "★ " or "") .. it.quote, qf, c.text))
+            end
+            local meta = {}
+            if it.page then table.insert(meta, "p. " .. it.page) end
+            if it.special and not it.quote then table.insert(meta, "★") end
+            if #meta > 0 then table.insert(g, text(table.concat(meta, " · "), sf, c.muted, w)) end
+            if it.note then
+                table.insert(g, box("— " .. it.note, sf, c.muted, 5))
+            end
+            table.insert(g, VerticalSpan:new{ width = math.floor(line_h * 0.6) })
+            table.insert(items, g)
+        end
+    end
+    if #items == 0 or (not note.mynotes and #(note.sections or {}) == 0) then
+        table.insert(items, gap)
+        table.insert(items, text(T("A nota ainda não tem grifos."), tf, c.muted, w))
+    end
+    return items
+end
+
+--- Janela com a nota do Tomedown de um livro. Devolve o popup ou nil.
+function Panels.showBookNote(plugin, file)
+    if not file then return nil end
+    local Notes = require("repouso_notes")
+    local info = Panels.bookInfo(file)
+    local note = Notes.load(file, { title = info.title, author = info.author })
+    if not note then
+        local ok, InfoMessage = pcall(require, "ui/widget/infomessage")
+        if ok then
+            UIManager:show(InfoMessage:new{ timeout = 4, text = Notes.dir()
+                and T("Ainda não há nota do Tomedown para este livro. Exporte os grifos no Tomedown e tente de novo.")
+                or T("Pasta do Tomedown não encontrada. Instale o plugin Tomedown e exporte os grifos de um livro.") })
+        end
+        return nil
+    end
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local popup = Popup:new{
+        title = T("Nota do livro"),
+        subtitle = note.title or info.title,
+        colors = c,
+        fixed = true,
+        pages = Popup.paginate(Panels.bookNoteItems(w, c, note), Popup.fixedBodyHeight(), w, true),
+        buttons = { { text = T("Fechar"), close = true, callback = function() end } },
     }
     UIManager:show(popup)
     return popup

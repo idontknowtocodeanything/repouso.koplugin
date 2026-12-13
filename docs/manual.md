@@ -31,7 +31,7 @@ O que ele mostra:
 - **Janelas de toque** no estilo do SimpleUI: toque no clima, na agenda ou num livro (também na tela de descanso)
 - **Projetos e lista do foco** (Mindwtr), **leitura da semana**, **feriados nacionais**, **modo foco de leitura** e **guarda-chuva no lembrete** (novidades da 3.0, veja [Novidades](../NOVIDADES.md))
 
-**Primeiro uso:** **Repouso › Configuração guiada…** leva por cidade, calendários, tarefas do Mindwtr e fonte do clima, um passo de cada vez. O menu é organizado em grupos: **Agenda e tarefas**, **Clima**, **Livros e leitura**, **Tela e aparência** e **Atualização e ajuda**; no topo ficam os atalhos (painel, agenda, tarefas, previsão, leitura da semana).
+**Primeiro uso:** **Repouso › Configuração guiada…** leva por cidade, calendários, tarefas do Mindwtr e fonte do clima, um passo de cada vez. O menu é organizado em grupos: **Agenda e tarefas**, **Clima**, **Livros e leitura**, **Tela e aparência** e **Atualização e ajuda**; no topo ficam os atalhos (painel, agenda, tarefas, previsão, leitura da semana, nota do livro).
 
 ![Prévia no Kindle Basic 3, tema claro](preview-kindle.png) ![Prévia no Kindle Basic 3, tema escuro](preview-kindle-escuro.png)
 
@@ -154,6 +154,7 @@ Fica à esquerda das sugestões, separado por um filete, e mostra capa, título,
 - Com o plugin Estatísticas do KOReader ativo, mostra também o **tempo estimado para terminar** ("faltam ~2 h 10"), calculado pelo seu ritmo médio nesse livro.
 - Toque no livro (no painel ou na tela de descanso) para abri-lo. O mesmo vale para as capas das próximas leituras.
 - **Toque longo num livro** (no painel) abre os detalhes: título, autor, porcentagem lida, situação e seu último grifo nele, com os botões **Abrir**, **Hoje não** (some das sugestões até amanhã) e **Nunca** (não sugere mais). Para desfazer: **Livros e leitura › Próximas leituras › Voltar a sugerir os livros marcados "Nunca"**.
+- **Nota do livro** (4.5.0, com o plugin **Tomedown**): o Tomedown grava os grifos de cada livro como uma nota em Markdown (`Autor - Título.md`, em `koreader/clipboard/tomedown/` ou na pasta escolhida nele). O Repouso lê essa nota, sem alterar nada e sem internet, e mostra numa janela com páginas: a situação e o número de grifos, o seu texto de **Minhas notas** (acima da parte gerada pelo Tomedown) e os grifos por capítulo, com página, ★ nos especiais e a sua anotação embaixo. Abre pelo botão **Nota** nos detalhes do livro (toque longo) ou em **Ver agora › Nota do livro atual**. A nota é achada pelo registro do próprio Tomedown e, se faltar, pelo título e autor no cabeçalho de cada nota. Se o livro ainda não foi exportado, o aviso diz isso. Com **Keep my notes** e **Bring in edits made in Obsidian** ligados no Tomedown, o que você escreve no Obsidian chega ao Kindle a cada exportação, e aparece aqui.
 - Para desligar: **Livros e leitura › Próximas leituras › Mostrar livro atual**.
 
 ## Estatísticas e trecho do dia
@@ -226,7 +227,7 @@ Em **Repouso › Agenda e tarefas › Calendário**:
 
 O [Mindwtr](https://github.com/dongdongbh/Mindwtr) é um app de tarefas no estilo GTD. Se você sincroniza o Mindwtr por **WebDAV**, o Repouso lê as mesmas tarefas. De início é **só leitura**: o Kindle não altera nada no WebDAV.
 
-**Marcar como feita (4.0.0 e 4.0.1; desligado na 4.0.2 por fechar o KOReader num Kindle Basic 3, até a causa ser achada).** Com **Tarefas (Mindwtr) › Permitir marcar tarefas como feitas** ligado, a janela de uma tarefa ganha o botão **Feita ✓**. Depois de confirmar, o plugin baixa o `data.json`, marca só aquela tarefa como feita (com a data de conclusão e de atualização, que a sincronização do Mindwtr usa) e grava de volta **só se o arquivo não mudou no servidor nesse meio-tempo** (cabeçalho `If-Match` com o `ETag`). Se o servidor não informar a versão do arquivo, se houver duas tarefas ativas com o mesmo nome, ou se outro aparelho sincronizou no meio, nada é gravado e a mensagem diz o motivo. Faça uma cópia de segurança no Mindwtr antes de usar pela primeira vez. Foi testado com um servidor simulado, não com cada servidor WebDAV.
+**Só leitura.** O plugin nunca altera as tarefas: marque como feita no próprio Mindwtr. (O botão **Feita ✓** das versões 4.0.0 e 4.0.1, desligado desde a 4.0.2, saiu de vez na 4.5.0.)
 
 **Com o servidor do KOReader (recomendado).** Se o mesmo WebDAV já está em **Ferramentas › Armazenamento em nuvem**:
 
@@ -329,7 +330,7 @@ O plugin se mantém por cima de outros plugins que também interceptam a tela de
 ### Painel
 **Repouso › Abrir o painel**, um gesto ou um atalho do SimpleUI (veja abaixo).
 
-- **Páginas** (4.0, ligado; **Tela e aparência › Painel › Páginas**): **Hoje** (o painel de sempre), **Semana** (os próximos 7 dias, um bloco por dia, os livres numa linha discreta; sobrando espaço, os eventos da semana seguinte; embaixo, a semana de leitura em barras), **Tarefas** (foco, para hoje, próximas ações, próximos prazos, aguardando e cada projeto com "7 de 9" e uma barra de progresso; o toque abre a tarefa) e, na 4.0.0, **Leitura** (o livro atual, os minutos dos últimos 7 dias, as metas e o trecho do dia; tirada na 4.0.1 por fechar o KOReader num Kindle Basic 3, até a causa ser achada). Deslize para a esquerda ou para a direita, ou toque nos nomes embaixo. Desligado, o painel tem só a página de hoje, sem os nomes embaixo.
+- **Páginas** (4.0, ligado; **Tela e aparência › Painel › Páginas**): **Hoje** (o painel de sempre), **Semana** (os próximos 7 dias, um bloco por dia, os livres numa linha discreta; sobrando espaço, os eventos da semana seguinte; embaixo, a semana de leitura em barras), **Tarefas** (foco, para hoje, próximas ações, próximos prazos, aguardando e cada projeto com "7 de 9" e uma barra de progresso; o toque abre a tarefa). A página **Leitura** das versões 4.0 saiu de vez na 4.5.0: os cartões de leitura, as barras da semana e a janela **Leitura da semana** mostram o mesmo. Deslize para a esquerda ou para a direita, ou toque nos nomes embaixo. Desligado, o painel tem só a página de hoje, sem os nomes embaixo.
 - O relógio é atualizado na virada de cada minuto, com refresh "ui" (sem piscar).
 - Um refresh completo a cada 15 min limpa os fantasmas do e-ink (configurável).
 - **Atualizar só o relógio a cada minuto** (ligado; **Tela e aparência › Painel**): quando só os números da hora mudam, o e-ink atualiza apenas a faixa do relógio, com menos piscadas e menos bateria. Se a agenda, as tarefas, o clima ou a bateria mudarem, a tela toda é redesenhada.
@@ -428,7 +429,8 @@ PluginShare.repouso.getSuggestions()       -- lista de livros sugeridos
 | `repouso_simpleui.lua` | Ações rápidas do SimpleUI (Repouso, Agenda, Clima, Tarefas) |
 | `repouso_updater.lua` | Verificação e instalação de novas versões a partir do GitHub |
 | `repouso_safe.lua` | Proteção contra erros nos toques, botões e relógio; gravação atômica |
-| `repouso_mindwtr.lua` | Tarefas do Mindwtr pelo WebDAV (leitura; marcar como feita é opcional) |
+| `repouso_mindwtr.lua` | Tarefas do Mindwtr pelo WebDAV (só leitura) |
+| `repouso_notes.lua` | Nota do livro: lê a nota em Markdown do Tomedown (só leitura) |
 | `repouso_holidays.lua` | Feriados do Brasil (nacionais calculados com a Páscoa, estaduais e `feriados.txt`) |
 | `repouso_log.lua` | Registro próprio do plugin (`.cache/repouso.log`) |
 | `tests/` | Testes automáticos (não são necessários no Kindle) |
@@ -445,12 +447,12 @@ luajit tests/run_all.lua            # todos
 luajit tests/run_all.lua test_ics   # só um arquivo
 ```
 
-Eles cobrem: o leitor de `.ics` (repetições e fusos), os calendários e as etiquetas, as estatísticas, as janelas (clima e agenda, inclusive o tamanho fixo da agenda), a atualização do plugin, a meta diária, o resumo de hoje, os lembretes, o tema pelo pôr do sol, os detalhes do livro ("Hoje não" / "Nunca"), a proteção contra erros, a ausência de variáveis globais esquecidas (o tipo de erro que fechava o KOReader na 2.3), o tema escuro sem blocos brancos, as tarefas do Mindwtr (endereço, datas com fuso, criptografia, senha errada, servidores do Armazenamento em nuvem, navegação de pastas e detalhes das tarefas), o registro do plugin, o relatório sem dados privados, o aviso de dados desatualizados, a chuva por hora, as tarefas na agenda, as capas nunca liberadas enquanto estão na tela, o trecho do dia, a lista "Quero ler" e as sugestões, o layout (144 combinações de opções, com e sem o botão das tarefas, precisam caber em 600×800; capas e títulos das duas colunas alinhados), a interceptação da tela de descanso, os modelos da tela de descanso, as páginas do painel, o tamanho da letra, as metas, o gráfico do clima, o CalDAV e o "marcar como feita" com servidores simulados, as traduções (todo texto marcado tem inglês e espanhol) e os calendários difíceis (última sexta do mês, último dia útil, horário de verão de outro país). O GitHub Actions roda os testes em três fusos horários a cada mudança.
+Eles cobrem: o leitor de `.ics` (repetições e fusos), os calendários e as etiquetas, as estatísticas, as janelas (clima e agenda, inclusive o tamanho fixo da agenda), a atualização do plugin, a meta diária, o resumo de hoje, os lembretes, o tema pelo pôr do sol, os detalhes do livro ("Hoje não" / "Nunca"), a proteção contra erros, a ausência de variáveis globais esquecidas (o tipo de erro que fechava o KOReader na 2.3), o tema escuro sem blocos brancos, as tarefas do Mindwtr (endereço, datas com fuso, criptografia, senha errada, servidores do Armazenamento em nuvem, navegação de pastas e detalhes das tarefas), o registro do plugin, o relatório sem dados privados, o aviso de dados desatualizados, a chuva por hora, as tarefas na agenda, as capas nunca liberadas enquanto estão na tela, o trecho do dia, a lista "Quero ler" e as sugestões, o layout (144 combinações de opções, com e sem o botão das tarefas, precisam caber em 600×800; capas e títulos das duas colunas alinhados), a interceptação da tela de descanso, os modelos da tela de descanso, as páginas do painel, o tamanho da letra, as metas, o gráfico do clima, o CalDAV com servidores simulados, a nota do livro do Tomedown, o ensaio do primeiro bloqueio, as traduções (todo texto marcado tem inglês e espanhol) e os calendários difíceis (última sexta do mês, último dia útil, horário de verão de outro país). O GitHub Actions roda os testes em três fusos horários a cada mudança.
 
 ## Limitações conhecidas
 
 - `TZID` desconhecido e sem `VTIMEZONE` no arquivo é tratado como o fuso do aparelho.
 - `RRULE` com `BYWEEKNO`, `BYHOUR`, `BYMINUTE`, `BYSECOND` ou repetição por hora/minuto não é suportado: aparece só a primeira ocorrência. O diagnóstico mostra quantos eventos estão nessa situação.
-- CalDAV e "marcar como feita" foram testados com respostas simuladas, não com cada servidor.
+- O CalDAV foi testado com respostas simuladas, não com cada servidor.
 - O tempo restante do livro é uma estimativa pelo seu ritmo médio e precisa de pelo menos 5 páginas registradas pelas Estatísticas.
 - Na tela de descanso, o relógio fica parado na hora em que o aparelho dormiu (limitação do e-ink suspenso).

@@ -1,7 +1,12 @@
 # Novidades do Repouso
 
+## 4.5.0
+- **Nota do livro**: com o plugin **Tomedown**, o Repouso mostra a nota que ele grava de cada livro: a situação, o seu texto de "Minhas notas" e os grifos por capítulo, com a página, ★ nos especiais e a sua anotação. Abre pelo botão **Nota** nos detalhes do livro (toque longo) ou em **Ver agora › Nota do livro atual**. Só leitura e sem internet: nada é alterado.
+- **Primeiro bloqueio mais rápido**: no primeiro bloqueio depois de abrir o KOReader, a tela de descanso carregava fontes, ícones e capas na hora, e o Kindle continuava mostrando a tela anterior (por exemplo, a tela inicial do SimpleUI) até ela ficar pronta. Agora ela é montada uma vez, fora da tela, alguns segundos depois de abrir o KOReader (e de novo a cada dia ou quando as configurações mudam). O tempo desse ensaio aparece em Testes e diagnóstico › Diagnóstico.
+- **Pontas soltas**: a página **Leitura** (fora desde a 4.0.1) e o **marcar tarefa como feita** (desligado desde a 4.0.2) saíram de vez, com o código, os textos e a opção guardada. A leitura da semana continua nos cartões, nas barras da página Semana e na janela Leitura da semana; as tarefas do Mindwtr são só leitura.
+
 ## 4.4.0
-- **Quanto falta para a meta**: com a meta diária ligada, o alto da tela mostra "faltam 12 min para a meta" (no lugar de "18 de 30 min hoje"), o cartão Hoje mostra "faltam 12 min" (também no modo foco de leitura, ao lado de "Hora de ler"). Cumprida a meta, "meta cumprida".
+- **Quanto falta para a meta**: com a meta diária ligada, o alto da tela mostra "faltam 12 min para a meta" (no lugar de "18 de 30 min hoje"), e o cartão Hoje, "faltam 12 min". No modo foco de leitura, o aviso aparece ao lado de "Hora de ler". Cumprida a meta, "meta cumprida".
 
 ## 4.3.0
 - **Semana de leitura em barras** na página Semana: os minutos de cada um dos últimos 7 dias (hoje em negrito), com o total e a média. Toque nas barras para abrir a leitura da semana. Desligue em Seções e widgets › Semana de leitura em barras.

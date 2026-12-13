@@ -102,8 +102,8 @@ for n = 1, 500 do
         locked_clock = pick({ nil, "locked_at", "clock" }), lock_time = now,
     }
     if mode == "standby" and pick({ true, false }) then
-        ctx.pages = pick({ V.PAGES, V.ALL_PAGES })
-        ctx.page = pick({ "today", "week", "tasks", "reading" })
+        ctx.pages = V.PAGES
+        ctx.page = pick({ "today", "week", "tasks", "reading" }) -- "reading" (antiga) cai na Hoje
     end
     try(string.format("#%d %s %dx%d %s", n, mode, sz[1], sz[2], tostring(ctx.page or ctx.template)), ctx)
 end

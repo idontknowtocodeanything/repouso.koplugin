@@ -87,21 +87,6 @@ function HttpClient.basicAuth(user, pass)
     return { Authorization = "Basic " .. HttpClient.base64(tostring(user or "") .. ":" .. tostring(pass or "")) }
 end
 
---- Codifica JSON (rapidjson do KOReader; nil se não houver).
-function HttpClient.encodeJSON(data)
-    local ok, rapidjson = pcall(require, "rapidjson")
-    if ok and rapidjson and rapidjson.encode then
-        local ok2, text = pcall(rapidjson.encode, data)
-        if ok2 and type(text) == "string" then return text end
-    end
-    local ok3, json = pcall(require, "json")
-    if ok3 and json and json.encode then
-        local ok4, text = pcall(json.encode, data)
-        if ok4 and type(text) == "string" then return text end
-    end
-    return nil
-end
-
 --- Decodifica JSON com o módulo disponível no KOReader.
 function HttpClient.decodeJSON(text)
     if not text then return nil end

@@ -49,7 +49,6 @@ for _, pg in ipairs(apages) do T.ok(pg:getSize().h <= Popup.contentHeight(), "pÃ
 T.eq(#Panels.agendaItems(plugin, w, c, {}, now), 1, "vazia: uma mensagem")
 
 T.suite("agenda de tamanho fixo")
-local UIm = require("ui/uimanager")
 local function frameHeight(p) return p.frame:getSize().h end
 local many = Popup:new{ title = "Agenda", colors = c, fixed = true,
     pages = Popup.paginate(items, Popup.fixedBodyHeight(), w, true) }

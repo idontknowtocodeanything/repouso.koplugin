@@ -144,9 +144,8 @@ local DEFAULTS = {
     lock_template = "full",     -- tela de descanso: "full" (completa) | "cover" (capa) | "minimal"
     font_size = "medium",       -- "small" | "medium" | "large"
     year_goal = 0,              -- livros por ano (0 = sem meta)
-    panel_pages = true,         -- painel com páginas: Hoje, Semana, Tarefas, Leitura
+    panel_pages = true,         -- painel com páginas: Hoje, Semana, Tarefas
     language = "auto",          -- "auto" (o do KOReader) | "pt" | "en" | "es"
-    mindwtr_write = false,      -- permite marcar tarefas como feitas (grava no Mindwtr)
 }
 
 local lfs = require("libs/libkoreader-lfs")
@@ -182,6 +181,7 @@ function Dashboard:getSetting(key)
 end
 
 function Dashboard:setSetting(key, value)
+    Dashboard._settings_gen = (Dashboard._settings_gen or 0) + 1
     if value == nil then
         loadSettings():delSetting(key)
     else
@@ -259,7 +259,8 @@ end
 ---------------------------------------------------------------------------
 -- opções que saíram (3.7.0 "Fora da leitura"): apagadas uma vez
 local REMOVED_KEYS = { "open_on_close", "open_on_resume", "open_on_start", "screensaver_not_reading",
-    "countdowns", "countdown_days" } -- a contagem regressiva saiu na 4.0.2
+    "countdowns", "countdown_days", -- a contagem regressiva saiu na 4.0.2
+    "mindwtr_write" } -- 4.5.0: tarefas só leitura (marcar como feita saiu)
 
 function Dashboard.cleanRemovedSettings()
     local st = loadSettings()
@@ -468,6 +469,28 @@ function Dashboard:warmCaches()
         end
     end)
     if not ok then logger.warn("Repouso: pré-cálculo:", err) end
+    pcall(self.rehearseLock, self)
+end
+
+--[[ Ensaio do bloqueio: no primeiro bloqueio da sessão a tela de descanso
+     carregava fontes, ícones e capas e abria as estatísticas na hora, e o
+     Kindle ficava mostrando a tela anterior (ex.: a do SimpleUI) até ela
+     ficar pronta. Montamos a tela uma vez fora da tela, com folga: o
+     bloqueio de verdade já encontra tudo carregado. Uma vez por sessão
+     e de novo a cada dia (ou depois de mudar as configurações). ]]
+function Dashboard:rehearseLock(force)
+    if self._closed or not self:getSetting("screensaver_enabled") then return false end
+    local key = os.date("%Y-%m-%d") .. "|" .. tostring(Dashboard._settings_gen or 0)
+    if not force and Dashboard._rehearsed == key then return false end
+    Dashboard._rehearsed = key
+    local ok, res = pcall(self.lockTest, self)
+    if ok then
+        Dashboard.diag.rehearsal = res
+        logger.dbg("Repouso: ensaio do bloqueio:", res)
+    else
+        logger.warn("Repouso: ensaio do bloqueio:", res)
+    end
+    return ok
 end
 
 function Dashboard:scheduleWarm(secs)
@@ -1069,27 +1092,6 @@ function Dashboard:pageData(ctx, page, now)
             end
             ctx.task_list = sel
         end
-    elseif page == "reading" then
-        local function step(name) pcall(Log.info, "página reading: " .. name) end
-        step("estatísticas")
-        local okw, wk = pcall(Extras.Stats.week, {})
-        ctx.reading_week = okw and wk or nil
-        if not ctx.week_goal then
-            local ok, wg = pcall(self.weekGoal, self, now); ctx.week_goal = ok and wg or nil
-        end
-        step("metas")
-        if not ctx.year_goal then ctx.year_goal = self:yearGoal(now, true) end
-        if not ctx.quote then
-            step("trecho")
-            local okq, q = pcall(Extras.Highlight.today, BookAdvisor.history(30), BookAdvisor.getMeta, BookAdvisor.dailyPick)
-            if okq then ctx.quote = q end
-        end
-        if not ctx.current_book then
-            step("livro atual")
-            local okc, cur = pcall(self.currentAndExclude, self)
-            if okc then ctx.current_book = cur end
-        end
-        step("dados prontos")
     end
 end
 
@@ -2203,49 +2205,6 @@ function Dashboard:testSetupInteractive()
     if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap("teste", run)) else Safe.call("teste", run) end
 end
 
---- Marca uma tarefa do Mindwtr como feita (pergunta antes; precisa de Wi-Fi).
--- 4.0.2: marcar como feita fica desligado (fechou o KOReader num Kindle
--- Basic 3 na 4.0.1); volta quando a causa for achada no crash.log
-Dashboard.TASK_WRITE = false
-function Dashboard:taskWriteOn()
-    return Dashboard.TASK_WRITE == true and self:getSetting("mindwtr_write") == true
-end
-
-function Dashboard:completeTaskInteractive(item)
-    if not self:taskWriteOn() then return end
-    local ConfirmBox = require("ui/widget/confirmbox")
-    UIManager:show(ConfirmBox:new{
-        text = "Marcar como feita no Mindwtr?\n\n" .. tostring(item and item.title or ""),
-        ok_text = "Marcar",
-        ok_callback = function()
-            local function run()
-                local url, user, pass = self:mindwtrSource()
-                if not url then
-                    UIManager:show(InfoMessage:new{ text = "Não foi possível: " .. tostring(user) })
-                    return
-                end
-                local ok, err = Mindwtr.completeTask(url, user, pass, item)
-                collectgarbage("collect")
-                if ok then
-                    Log.info("Mindwtr: tarefa marcada como feita")
-                    UIManager:show(InfoMessage:new{ text = "Feita. Atualizando as tarefas…", timeout = 2 })
-                    -- baixa de novo para a lista refletir a mudança
-                    pcall(Mindwtr.fetch, self:icsDir(), url, user, pass)
-                    if self.standby_screen and self.standby_screen.render then
-                        self.standby_screen:render()
-                        UIManager:setDirty(self.standby_screen, "ui")
-                    end
-                else
-                    Log.info("Mindwtr: não marcou: " .. tostring(err))
-                    UIManager:show(InfoMessage:new{ text = "Nada foi gravado: " .. tostring(err) })
-                end
-            end
-            local ok, NetworkMgr = pcall(require, "ui/network/manager")
-            if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap("tarefa feita", run)) else Safe.call("tarefa feita", run) end
-        end,
-    })
-end
-
 function Dashboard:downloadInteractive(do_cal, do_weather, done)
     local run = function() self:download(false, do_cal, do_weather, done) end
     local ok, NetworkMgr = pcall(require, "ui/network/manager")
@@ -2572,6 +2531,7 @@ function Dashboard:diagnosticText()
     else
         table.insert(lines, "Última suspensão: o Repouso não foi chamado desde que o KOReader abriu")
     end
+    if d.rehearsal then table.insert(lines, "Ensaio antes do 1º bloqueio: " .. d.rehearsal) end
     if d.last_tap then table.insert(lines, "Último toque: " .. d.last_tap) end
     if d.last_error then table.insert(lines, "Último erro: " .. d.last_error) end
     if self:mindwtrConfigured() then

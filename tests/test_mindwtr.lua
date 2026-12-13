@@ -339,6 +339,7 @@ local it_b = sel_d.focus[1]
 T.eq(it_b.title, "Completa", "tarefa em foco")
 S.textboxes = {}
 local ditems = Panels.taskDetailItems(w, c, it_b, back_d, now_d)
+T.ok(#ditems > 0, "detalhes com conteúdo")
 local alltext = {}
 for _, tb in ipairs(S.textboxes) do table.insert(alltext, tb.text) end
 alltext = table.concat(alltext, "\n")
