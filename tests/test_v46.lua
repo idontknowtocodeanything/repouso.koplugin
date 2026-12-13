@@ -171,7 +171,7 @@ tapped.tap_callback()
 local det = S.shown[#S.shown]
 T.ok(det and det.title == "Notícia", "detalhe da notícia")
 local names = {}
-for _, b in ipairs(det.buttons) do names[#names + 1] = b.text end
+for _, b in ipairs(require("repouso_popup").flatButtons(det.buttons)) do names[#names + 1] = b.text end
 T.ok(not table.concat(names, ","):find("Ler artigo", 1, true), "sem RSS Reader: sem Ler artigo")
 -- 4.8.7: leitura só na janela, mesmo com o RSS Reader instalado
 local opened
@@ -179,7 +179,7 @@ package.loaded["rssreader_external_api"] = { isAvailable = function() return tru
     openSanitized = function(url, title) opened = url .. "|" .. title end }
 local det2 = Panels.showNewsItem(plug, { title = "Novo ensaio", link = "https://blog.exemplo/e1", feed = "Blog", group = "Ciência", time = now })
 local names2 = {}
-for _, b in ipairs(det2.buttons) do names2[#names2 + 1] = b.text end
+for _, b in ipairs(require("repouso_popup").flatButtons(det2.buttons)) do names2[#names2 + 1] = b.text end
 T.ok(not table.concat(names2, ","):find("Ler artigo", 1, true), "com RSS Reader: sem Ler artigo (só a janela)")
 T.ok(opened == nil, "não abre fora da janela")
 package.loaded["rssreader_external_api"] = nil

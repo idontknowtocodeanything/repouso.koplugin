@@ -8,6 +8,7 @@ local BookAdvisor = require("repouso_bookadvisor")
 local TbrList = require("repouso_tbr")
 local Weather = require("repouso_weather")
 local Safe = require("repouso_safe")
+local Log = require("repouso_log")
 
 local function withText(item, text, extra)
     item.text = text
@@ -99,6 +100,20 @@ function Dashboard:addToMainMenu(menu_items)
                             end
                             return items
                         end)(),
+                    },
+                    withText(self:toggle("news_justify"), "Notícias: texto justificado", {
+                        help_text = "Na janela da notícia, as linhas ocupam a largura toda, como num livro.",
+                    }),
+                    {
+                        text_func = function()
+                            local names = { compact = "pequeno", normal = "normal", wide = "grande" }
+                            return "Notícias: espaço entre linhas " .. (names[self:getSetting("news_spacing")] or "normal")
+                        end,
+                        sub_item_table = {
+                            self:radio("news_spacing", "compact", "Pequeno"),
+                            self:radio("news_spacing", "normal", "Normal"),
+                            self:radio("news_spacing", "wide", "Grande"),
+                        },
                     },
                     {
                         text = "Nota do livro atual",
@@ -978,6 +993,16 @@ function Dashboard:addToMainMenu(menu_items)
                             keep_menu_open = true,
                             help_text = "Monta a tela de descanso 10 vezes com os seus dados reais e mostra a média, o melhor e o pior caso e a memória livre. Leva alguns segundos; nada muda na tela.",
                             callback = function() self:lockBenchmarkInteractive() end,
+                        },
+                        {
+                            text = "Pausar a tela do Repouso até reiniciar o KOReader",
+                            checked_func = function() return Dashboard.paused_session and true or false end,
+                            help_text = "Para descobrir se um fechamento do KOReader vem do Repouso: enquanto pausada, o Kindle bloqueia com a tela de descanso do próprio KOReader (ou de outro plugin). Volta sozinha ao reiniciar o KOReader. Se o KOReader continuar fechando com ela pausada, a causa está em outro lugar (outro plugin ou o livro aberto).",
+                            callback = function()
+                                Dashboard.paused_session = not Dashboard.paused_session or nil
+                                Log.add("info", Dashboard.paused_session and "tela do Repouso pausada até reiniciar o KOReader"
+                                    or "tela do Repouso de volta")
+                            end,
                         },
                         {
                             text_func = function()

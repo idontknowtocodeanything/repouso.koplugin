@@ -43,7 +43,7 @@ local Popup = InputContainer:extend{
     subtitle = nil,
     pages = nil,
     content = nil,
-    buttons = nil,     -- { {text=, callback=}, ... } (uma linha)
+    buttons = nil,     -- { {text=, callback=}, ... } (uma linha) ou { {linha 1}, {linha 2} }
     dark = false,
     colors = nil,      -- paleta (DashboardView.palette)
     page = 1,
@@ -142,7 +142,7 @@ function Popup:build()
     -- página, para a janela não encolher ao virar a página
     local body_h = 0
     if self.fixed then
-        body_h = Popup.fixedBodyHeight()
+        body_h = Popup.fixedBodyHeight(math.max(0, #Popup.buttonRows(self.buttons) - 1))
     else
         for _, p in ipairs(self.pages) do body_h = math.max(body_h, p:getSize().h) end
     end
@@ -171,14 +171,16 @@ function Popup:build()
             { text = "›", enabled = self.page < #self.pages, callback = function() self:goPage(self.page + 1) end },
         })
     end
-    local row = {}
-    for _, b in ipairs(self.buttons or {}) do
-        table.insert(row, { text = b.text, enabled = b.enabled ~= false, callback = Safe.wrap("botão " .. tostring(b.text), function()
-            if b.close then self:close() end
-            b.callback(self)
-        end) })
+    for _, list in ipairs(Popup.buttonRows(self.buttons)) do
+        local row = {}
+        for _, b in ipairs(list) do
+            table.insert(row, { text = b.text, enabled = b.enabled ~= false, callback = Safe.wrap("botão " .. tostring(b.text), function()
+                if b.close then self:close() end
+                b.callback(self)
+            end) })
+        end
+        if #row > 0 then table.insert(rows, row) end
     end
-    if #row > 0 then table.insert(rows, row) end
     if #rows > 0 then
         local ok, ButtonTable = pcall(require, "ui/widget/buttontable")
         if ok then
@@ -253,9 +255,28 @@ function Popup:goPage(n)
     UIManager:setDirty("all", "ui")
 end
 
+--- Botões em linhas: uma lista simples é uma linha só.
+function Popup.buttonRows(buttons)
+    if type(buttons) ~= "table" or #buttons == 0 then return {} end
+    if type(buttons[1]) == "table" and buttons[1].text == nil and type(buttons[1][1]) == "table" then
+        return buttons
+    end
+    return { buttons }
+end
+
+--- Todos os botões numa lista só (para procurar um pelo texto).
+function Popup.flatButtons(buttons)
+    local out = {}
+    for _, row in ipairs(Popup.buttonRows(buttons)) do
+        for _, b in ipairs(row) do out[#out + 1] = b end
+    end
+    return out
+end
+
 --- Altura do corpo nas janelas de tamanho fixo (já descontada a linha "‹ 1 / 2 ›").
-function Popup.fixedBodyHeight()
-    return Popup.contentHeight() - Size.item.height_default
+--- extra_rows: linhas de botões além da primeira.
+function Popup.fixedBodyHeight(extra_rows)
+    return Popup.contentHeight() - Size.item.height_default * (1 + (extra_rows or 0))
 end
 
 function Popup:onShow()

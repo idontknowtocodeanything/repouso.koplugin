@@ -1,5 +1,14 @@
 # Novidades do Repouso
 
+## 4.8.8
+- **Leitura das notícias**:
+  - **‹ Anterior** e **Próxima ›** passam de uma notícia a outra sem voltar à lista; **Lista** volta às manchetes. A− e A+ ficam na linha de baixo.
+  - **Lidas**: a notícia aberta fica marcada. Na lista e na aba Notícias, as lidas aparecem mais claras e com "✓" (o Repouso lembra as 200 mais recentes).
+  - **Texto justificado** e **espaço entre linhas** (pequeno, normal, grande) em Ver agora.
+- **Relógio na economia de bateria**: com a economia ligada, o painel diz "relógio a cada 5 min" junto da data, para a hora parada não enganar.
+- **Pausar a tela do Repouso até reiniciar o KOReader** (Atualização e ajuda › Testes e diagnóstico): enquanto pausada, o Kindle bloqueia com a tela do próprio KOReader. Serve para descobrir se um fechamento vem do Repouso: se o KOReader continuar fechando com ela pausada, a causa está em outro plugin ou no livro aberto. Volta sozinha ao reiniciar.
+- **Código mais organizado**: o arquivo principal tinha 3.600 linhas e foi dividido em partes (downloads, diagnóstico, ajudantes do menu, cópia das configurações), sem mudar o funcionamento. Se uma parte faltar numa instalação incompleta, o resto carrega e o diagnóstico diz qual falta.
+
 ## 4.8.7
 - **Notícias: leitura só na janela**: a notícia abre sempre na janela do Repouso, nunca mais no leitor do KOReader (o botão "Ler artigo" saiu).
   - **A− / A+** na própria janela mudam o tamanho da letra (6 tamanhos), e o tamanho fica guardado. Também em Ver agora › Letra da leitura das notícias.

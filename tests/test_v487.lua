@@ -52,9 +52,10 @@ plug:setSetting("news_font", nil)
 local it = { title = "Notícia longa", feed = "Feed", group = "G", time = os.time() }
 local pop = Panels.showNewsText(plug, it, body, true)
 local by = {}
-for _, b in ipairs(pop.buttons) do by[b.text] = b end
+for _, b in ipairs(require("repouso_popup").flatButtons(pop.buttons)) do by[b.text] = b end
 T.ok(by["A−"] and by["A+"], "botões A− e A+")
 T.ok(not by["Ler artigo"] and not by["Fechar"], "sem abrir fora da janela")
+T.ok(by["Lista"] and by["‹ Anterior"] and by["Próxima ›"], "anterior, lista e próxima")
 T.eq(Panels.newsFontIndex(plug), Panels.NEWS_FONT_DEFAULT, "começa na letra média")
 local n_before = #pop.pages
 pop:goPage(2)

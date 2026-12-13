@@ -1,0 +1,440 @@
+--[[--
+Atualização do plugin e downloads (calendários, clima, tarefas, notícias),
+com as mensagens de erro explicadas.
+Carregado por main.lua: require("repouso_sync")(Dashboard, shared).
+]]
+return function(Dashboard, shared)
+local BookAdvisor = shared.BookAdvisor
+local CalendarStore = shared.CalendarStore
+local Extras = shared.Extras
+local InfoMessage = shared.InfoMessage
+local Log = shared.Log
+local Mindwtr = shared.Mindwtr
+local RSS = shared.RSS
+local Safe = shared.Safe
+local UIManager = shared.UIManager
+local Updater = shared.Updater
+local Weather = shared.Weather
+local isConnected = shared.isConnected
+local logger = shared.logger
+
+---------------------------------------------------------------------------
+-- Atualização do plugin
+---------------------------------------------------------------------------
+function Dashboard:installedVersion()
+    return Updater.installed() or "?"
+end
+
+--- Versão nova já encontrada (e ainda não instalada), ou nil.
+function Dashboard:pendingUpdate()
+    local v = self:getSetting("update_available")
+    if v and Updater.compare(v, self:installedVersion()) > 0 then return v end
+    return nil
+end
+
+--- Procura nova versão. interactive = mensagem com o resultado.
+--- opts.notify: mostra o aviso mesmo que esta versão já tenha sido avisada
+--- (ao abrir o plugin), mas só uma vez por sessão do KOReader.
+function Dashboard:checkUpdate(interactive, done_cb, opts)
+    opts = opts or {}
+    local function run()
+        local msg
+        if interactive then
+            msg = InfoMessage:new{ text = "Procurando atualização…" }
+            UIManager:show(msg)
+            UIManager:forceRePaint()
+        end
+        local ok, remote, err, sha = pcall(Updater.check)
+        if msg then UIManager:close(msg) end
+        if not ok then remote, err = nil, remote end
+        -- só conta como verificado se deu certo; se falhou, tenta de novo em 2 h
+        self:setSetting("last_update_try", os.time())
+        if remote then self:setSetting("last_update_check", os.time()) end
+        local installed = self:installedVersion()
+        if remote then
+            self:setSetting("update_available", remote)
+        end
+        if remote and Updater.compare(remote, installed) > 0 then
+            local again = opts.notify and Dashboard._update_shown ~= remote
+            if interactive or again or self:getSetting("update_notified") ~= remote then
+                self:setSetting("update_notified", remote)
+                Dashboard._update_shown = remote
+                local okc, notes = pcall(Updater.changes, installed, nil, sha)
+                self:offerUpdate(remote, installed, okc and notes or nil)
+            end
+        elseif interactive then
+            UIManager:show(InfoMessage:new{ text = remote
+                and string.format("O Repouso está atualizado (versão %s).", installed)
+                or ("Não foi possível verificar:\n" .. tostring(err)) })
+        end
+        if done_cb then done_cb(remote) end
+    end
+    if interactive then
+        local okn, NetworkMgr = pcall(require, "ui/network/manager")
+        if okn and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap("com Wi-Fi", run)) else Safe.call("sem Wi-Fi", run) end
+    else
+        run()
+    end
+end
+
+--- Alerta de nova versão, com botão para atualizar agora.
+function Dashboard:offerUpdate(remote, installed, notes)
+    local ok, err = pcall(require("repouso_panels").showUpdate, self, remote, installed or self:installedVersion(), notes,
+        function() self:installUpdate() end)
+    if not ok then
+        -- reserva: o aviso simples de antes, sem a lista de novidades
+        logger.warn("Repouso: janela de atualização:", err)
+        local ConfirmBox = require("ui/widget/confirmbox")
+        UIManager:show(ConfirmBox:new{
+            text = string.format("Nova versão do Repouso disponível: %s\n(instalada: %s)\n\nAtualizar agora? Calendários e configurações são mantidos.",
+                remote, installed or self:installedVersion()),
+            ok_text = "Atualizar",
+            cancel_text = "Depois",
+            ok_callback = function() self:installUpdate() end,
+        })
+    end
+end
+
+function Dashboard:installUpdate()
+    local function run()
+        local msg = InfoMessage:new{ text = "Baixando a nova versão do Repouso…" }
+        UIManager:show(msg)
+        UIManager:forceRePaint()
+        local ok, version, count = pcall(Updater.install)
+        UIManager:close(msg)
+        if not ok or not version then
+            local err = ok and count or version
+            Dashboard.diag.last_error = "atualização: " .. tostring(err)
+            UIManager:show(InfoMessage:new{ text = "A atualização falhou e nada foi alterado.\n\n" .. tostring(err) })
+            return
+        end
+        self:setSetting("update_available", version)
+        local text = string.format("Repouso atualizado para a versão %s (%d arquivos).\nReinicie o KOReader para usar a nova versão.", version, count)
+        if self:getSetting("auto_restart") and self.standby_screen and UIManager.restartKOReader then
+            self:offerRestart(text, 60)
+        elseif UIManager.askForRestart then
+            UIManager:askForRestart(text)
+        else
+            UIManager:show(InfoMessage:new{ text = text })
+        end
+    end
+    local okn, NetworkMgr = pcall(require, "ui/network/manager")
+    if okn and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap("com Wi-Fi", run)) else Safe.call("sem Wi-Fi", run) end
+end
+
+--- No painel (ninguém lendo): reinicia sozinho em `secs`, a menos
+--- que a pessoa toque em "Depois" ou feche a janela.
+function Dashboard:offerRestart(text, secs)
+    local ConfirmBox = require("ui/widget/confirmbox")
+    local closed = false
+    local box = ConfirmBox:new{
+        text = text .. string.format("\n\nReiniciando sozinho em %d segundos.", secs),
+        ok_text = "Reiniciar agora",
+        cancel_text = "Depois",
+        ok_callback = function() UIManager:restartKOReader() end,
+    }
+    local orig_close = box.onCloseWidget
+    box.onCloseWidget = function(w, ...)
+        closed = true
+        if orig_close then return orig_close(w, ...) end
+    end
+    UIManager:show(box)
+    UIManager:scheduleIn(secs, function()
+        if closed or self:isReading() or not self.standby_screen then return end
+        Log.info("atualização: reiniciando sozinho no painel")
+        UIManager:close(box)
+        UIManager:restartKOReader()
+    end)
+    return box
+end
+
+--[[ Ao abrir o plugin (painel, início do KOReader) com internet:
+     avisa da versão nova, uma vez por sessão. Já sabendo de uma versão nova,
+     mostra o aviso (com as novidades); senão, verifica se faz mais de 1 hora. ]]
+--- Há um livro aberto na tela (e não a tela do Repouso por cima)?
+function Dashboard:isReading()
+    if self.standby_screen then return false end
+    local ok, ReaderUI = pcall(require, "apps/reader/readerui")
+    local inst = ok and type(ReaderUI) == "table" and ReaderUI.instance
+    return inst and inst.document ~= nil or false
+end
+
+function Dashboard:notifyUpdateOnOpen()
+    if not self:getSetting("update_check") or not isConnected() then return false end
+    if self:getSetting("travel_mode") then return false end
+    -- lendo: não interrompe; avisa quando o livro for fechado
+    if self:isReading() then
+        Dashboard._update_deferred = true
+        return false
+    end
+    Dashboard._update_deferred = nil
+    local pending = self:pendingUpdate()
+    if pending then
+        if Dashboard._update_shown == pending then return false end
+    elseif os.time() - (self:getSetting("last_update_try") or 0) < 3600 then
+        return false
+    end
+    self:checkUpdate(false, nil, { notify = true })
+    return true
+end
+
+--- Há uma janela do usuário aberta (resumo da manhã, clima, menu…)?
+function Dashboard:popupOpen()
+    local ok, top = pcall(function() return UIManager:getTopmostVisibleWidget() end)
+    if not ok or not top then return false end
+    return top ~= self.standby_screen and top.name ~= "repouso_screen" and top.covers_fullscreen ~= true
+end
+
+function Dashboard:scheduleUpdateNotice(delay, tries)
+    tries = tries or 0
+    UIManager:scheduleIn(delay or 3, function()
+        Dashboard.whenIdle(function()
+            if self._closed then return end
+            -- não abre por cima de outra janela: espera ela fechar (até ~10 min)
+            if tries < 20 and self:popupOpen() then
+                self:scheduleUpdateNotice(30, tries + 1)
+                return
+            end
+            Safe.background("aviso de atualização", self.notifyUpdateOnOpen, self)
+        end)
+    end)
+end
+
+--- Verificação automática: 1x por dia, só com Wi-Fi já conectado.
+function Dashboard:maybeCheckUpdate()
+    if not self:getSetting("update_check") or not isConnected() then return end
+    if self:getSetting("travel_mode") then return end
+    local now = os.time()
+    if now - (self:getSetting("last_update_check") or 0) < 20 * 3600 then return end
+    if now - (self:getSetting("last_update_try") or 0) < 2 * 3600 then return end
+    pcall(self.checkUpdate, self, false)
+end
+
+--- Atualização silenciosa: só se o Wi-Fi já estiver conectado.
+function Dashboard:autoRefresh(done_cb)
+    -- modo viagem: nada de downloads automáticos (o toque longo ainda atualiza)
+    if self:getSetting("travel_mode") then
+        if done_cb then done_cb() end
+        return
+    end
+    -- lendo: nada de rede em segundo plano (logo depois de acordar o Wi-Fi
+    -- diz "conectado" antes de funcionar, e cada pedido prendia a tela).
+    -- Atualiza ao fechar o livro ou ao abrir o painel.
+    if self:isReading() then
+        Dashboard.diag.refresh_skipped = os.time()
+        if done_cb then done_cb() end
+        return
+    end
+    UIManager:scheduleIn(5, function() Safe.background("verificar atualização", self.maybeCheckUpdate, self) end)
+    local cal, wea = self:staleParts()
+    local news = self:newsConfigured() and self:newsStale()
+    if (cal or wea or news) and isConnected() then
+        self:download(true, cal, wea, done_cb, news)
+    elseif done_cb then
+        done_cb()
+    end
+end
+
+-- O que fazer para cada tipo de erro (o mais específico primeiro)
+local FIXES = {
+    { "chave do Pirate Weather recusada", "confira a chave em Clima › Fonte" },
+    { "limite de consultas", "aumente o intervalo em Clima › Atualização automática" },
+    { "usuário ou senha", "confira o usuário e a senha em Armazenamento em nuvem" },
+    { "cidade não definida", "escolha a cidade em Repouso › Clima › Cidade" },
+    { "endereço WebDAV não definido", "escolha o servidor em Repouso › Agenda e tarefas › Tarefas (Mindwtr)" },
+    { "HTTP 40[13]", { calendar = "a URL secreta pode ter mudado: copie de novo nas configurações do Google Agenda",
+        default = "acesso recusado pelo servidor" } },
+    { "HTTP 404", { mindwtr = "confira a pasta do Mindwtr (precisa ter o data.json)",
+        default = "o endereço não existe mais: confira a URL" } },
+    { "HTTP 429", "muitas consultas: tente mais tarde" },
+    { "HTTP 5%d%d", "servidor fora do ar: tente mais tarde" },
+    { "[Tt]imeout", "conexão lenta: chegue mais perto do roteador e tente de novo" },
+    { "[Cc]ertificate", "confira a data e a hora do Kindle (o certificado depende delas)" },
+    { "[Hh]andshake", "confira a data e a hora do Kindle (o certificado depende delas)" },
+    { "host not found", "sem internet: confira o Wi-Fi" },
+    { "[Nn]ame or service not known", "sem internet: confira o Wi-Fi" },
+    { "[Nn]etwork is unreachable", "sem internet: confira o Wi-Fi" },
+    { "[Cc]onnection refused", "o servidor recusou a conexão: confira o endereço" },
+    { "falha de rede", "sem internet: confira o Wi-Fi" },
+    { "não foi possível gravar", "o Kindle pode estar sem espaço: apague arquivos que não usa" },
+}
+
+--- Acrescenta ao erro o que o usuário pode fazer ("… → confira o Wi-Fi").
+--- `kind`: "calendar" | "mindwtr" | "weather".
+function Dashboard.explainError(err, kind)
+    err = tostring(err or "")
+    for _, f in ipairs(FIXES) do
+        if err:find(f[1]) then
+            local fix = f[2]
+            if type(fix) == "table" then fix = fix[kind] or fix.default end
+            if fix and not err:find(fix, 1, true) then return err .. " → " .. fix end
+            return err
+        end
+    end
+    return err
+end
+
+--- Limpa o cache no máximo uma vez por dia (depois de baixar os calendários).
+function Dashboard:trimCacheDaily(urls, now)
+    now = now or os.time()
+    local last = tonumber(self:getSetting("cache_trim_at")) or 0
+    if now - last < 86400 and now >= last then return end
+    self:setSetting("cache_trim_at", now)
+    local ok, n, bytes = pcall(CalendarStore.trimCache, self:icsDir(), urls, now)
+    if not ok then
+        logger.warn("Repouso: limpeza do cache:", n)
+    elseif n > 0 then
+        Log.add("info", string.format("cache: %d arquivo(s) antigo(s) apagado(s) (%d KB)", n, math.floor(bytes / 1024)))
+    end
+end
+
+function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
+    local urls = self:calendarUrls()
+    local msg
+    if not silent then
+        msg = InfoMessage:new{ text = "Atualizando…" }
+        UIManager:show(msg)
+        UIManager:forceRePaint()
+    end
+    local lines, has_error = {}, false
+    -- cada parte é uma etapa: no automático elas rodam uma por vez, com a tela
+    -- respondendo entre elas (antes era tudo de uma vez e a tela congelava)
+    local jobs = {}
+    if do_cal and #urls > 0 then
+        for i, url in ipairs(urls) do
+            jobs[#jobs + 1] = function()
+                local okc, errors = CalendarStore.downloadAll(self:icsDir(), { url }, self._cal_labels)
+                self._dl_cal_ok = (self._dl_cal_ok or 0) + okc
+                for _, e in ipairs(errors) do
+                    table.insert(lines, Dashboard.explainError(e, "calendar"))
+                    has_error = true
+                end
+                if i == #urls then
+                    if (self._dl_cal_ok or 0) > 0 then self:setSetting("last_fetch", os.time()) end
+                    self:trimCacheDaily(urls)
+                    table.insert(lines, 1, string.format("Calendários: %d de %d atualizado(s).", self._dl_cal_ok or 0, #urls))
+                    self._dl_cal_ok = nil
+                end
+            end
+        end
+    end
+    if do_cal and self:mindwtrConfigured() then
+        jobs[#jobs + 1] = function()
+            CalendarStore.ensureDir(self:icsDir())
+            local okm, n
+            local src_url, src_user, src_pass = self:mindwtrSource()
+            if src_url then
+                okm, n = Mindwtr.fetch(self:icsDir(), src_url, src_user, src_pass)
+                -- o data.json decodificado pode ser grande: devolve a memória já
+                collectgarbage("collect")
+            else
+                okm, n = nil, src_user
+            end
+            if okm then
+                self:setSetting("mindwtr_last", os.time())
+                Dashboard.diag.mindwtr_error = nil
+                table.insert(lines, string.format("Tarefas do Mindwtr: %d ativa(s).", n or 0))
+            else
+                Dashboard.diag.mindwtr_error = Dashboard.explainError(n, "mindwtr")
+                table.insert(lines, "Tarefas do Mindwtr: " .. Dashboard.diag.mindwtr_error)
+                has_error = true
+            end
+        end
+    end
+    if do_weather and self:weatherConfigured() then
+        jobs[#jobs + 1] = function()
+            CalendarStore.ensureDir(self:icsDir())
+            local ok, err = Weather.fetch(self:icsDir(), self:getSetting("weather_lat"), self:getSetting("weather_lon"),
+                { key = self:pirateKey() })
+            if ok then
+                table.insert(lines, err and ("Clima atualizado (" .. Dashboard.explainError(err, "weather") .. ").") or "Clima atualizado.")
+                if err then has_error = true end
+            else
+                table.insert(lines, "Clima: " .. Dashboard.explainError(err, "weather"))
+                has_error = true
+            end
+        end
+    end
+    -- notícias: no "atualizar" do usuário sempre (agora); no automático, a
+    -- cada 3 h e aos poucos, em segundo plano
+    if (do_news or (do_cal and (not silent or self:newsStale()))) and self:newsConfigured() then
+        jobs[#jobs + 1] = function()
+            if silent then
+                self:fetchNewsInBackground()
+            else
+                local line, err = self:fetchNews()
+                if line then table.insert(lines, line) end
+                if err then has_error = true end
+            end
+        end
+    end
+    local function finish(stopped)
+        if msg then UIManager:close(msg) end
+        if stopped then
+            table.insert(lines, "interrompida (" .. stopped .. ")")
+        end
+        if #lines > 0 then
+            Log.add(has_error and "aviso" or "info", (silent and "atualização automática: " or "atualização: ") .. table.concat(lines, " "))
+        end
+        if not silent then
+            if #lines == 0 then
+                table.insert(lines, "Nada para atualizar: adicione um calendário, defina a cidade ou o WebDAV do Mindwtr.")
+            end
+            UIManager:show(InfoMessage:new{ text = table.concat(lines, "\n"), timeout = (not has_error) and 3 or nil })
+        end
+        if done_cb then done_cb() end
+    end
+    if not silent then
+        for _, job in ipairs(jobs) do
+            local ok, err = pcall(job)
+            if not ok then table.insert(lines, tostring(err)); has_error = true end
+        end
+        return finish()
+    end
+    -- automático: tempos curtos, uma etapa por vez; para se o Kindle for
+    -- bloqueado ou um livro for aberto no meio
+    -- marca no registro (gravada na hora): se a tela congelar, mostra que foi aqui
+    Log.info(string.format("atualização automática: começando (%d etapa(s))", #jobs))
+    local i = 0
+    local function step()
+        i = i + 1
+        if i > #jobs then return finish() end
+        if Dashboard._suspended then return finish("Kindle bloqueado") end
+        if self:isReading() then return finish("livro aberto") end
+        local HttpClient = require("repouso_http")
+        HttpClient.default_timeout = Dashboard.AUTO_TIMEOUT
+        local ok, err = pcall(jobs[i])
+        HttpClient.default_timeout = nil
+        if not ok then table.insert(lines, tostring(err)); has_error = true end
+        UIManager:scheduleIn(1, function() Dashboard.whenIdle(step) end)
+    end
+    step()
+end
+-- atualização automática: até 6 s parado (link morto falha logo) e 30 s no total por pedido
+Dashboard.AUTO_TIMEOUT = { 6, 30 }
+
+--- Recalcula sugestões e baixa calendários + clima.
+--- Interativo: liga o Wi-Fi se preciso. Silencioso: só se já conectado.
+function Dashboard:refreshAll(silent, done_cb)
+    BookAdvisor.invalidate()
+    Dashboard._tbr_memo = nil
+    CalendarStore.invalidate()
+    Weather.invalidate()
+    Extras.Highlight.invalidate()
+    self:scheduleWarm(1)
+    Mindwtr.invalidate()
+    RSS.invalidate()
+    local need_net = #self:calendarUrls() > 0 or self:weatherConfigured() or self:mindwtrConfigured() or self:newsConfigured()
+    if not need_net or (silent and not isConnected()) then
+        if done_cb then done_cb() end
+        return
+    end
+    local ok, NetworkMgr = pcall(require, "ui/network/manager")
+    if ok and NetworkMgr.runWhenOnline then
+        NetworkMgr:runWhenOnline(function() Safe.background("download", self.download, self, silent, true, true, done_cb) end)
+    else
+        self:download(silent, true, true, done_cb)
+    end
+end
+
+end

@@ -533,13 +533,32 @@ local function buildClock(ctx, width, scales, align, date_ratio)
         -- toque no relógio: o mês num calendário pequeno
         table.insert(group, mark("clock", Container:new{ dimen = Geom:new{ w = width, h = clock:getSize().h },
             hitbox(clock, { month = true }) }, clock.text, size .. ":" .. clock_face))
+        local dface = face(FACE_REGULAR, fsize(date_ratio or 0.036, 10))
+        local dtext = DashboardView.formatLongDate(now)
+        local approx_line
+        if ctx.clock_approx then
+            -- economia de bateria: a hora anda de 5 em 5 minutos; diz isso
+            -- junto da data (ou numa linha pequena, se não couber)
+            local joined = dtext .. " · " .. T("relógio a cada 5 min")
+            local probe = TextWidget:new{ text = joined, face = dface }
+            if probe:getSize().w <= width then
+                dtext = joined
+            else
+                approx_line = TextWidget:new{ text = T("relógio a cada 5 min"),
+                    face = face(FACE_REGULAR, fsize(0.022, 8)), fgcolor = COLOR_MUTED, max_width = width }
+            end
+            probe:free()
+        end
         local date = TextWidget:new{
-            text = DashboardView.formatLongDate(now),
-            face = face(FACE_REGULAR, fsize(date_ratio or 0.036, 10)),
+            text = dtext,
+            face = dface,
             fgcolor = COLOR_MUTED,
             max_width = width,
         }
         table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = date:getSize().h }, date })
+        if approx_line then
+            table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = approx_line:getSize().h }, approx_line })
+        end
     end
     -- a semana: sete dias com um ponto onde há evento (toque abre a agenda)
     if ctx.week_strip and #ctx.week_strip == 7 then
@@ -2052,15 +2071,17 @@ local function buildNewsPage(ctx, width, max_h)
     local used = 0
     for i, it in ipairs(items) do
         if used + row_h + (i < #items and more_h or 0) > max_h then break end
-        local title = TextBoxWidget:new{ text = it.title or "", face = tf, width = width, fgcolor = COLOR_TEXT,
+        -- já lida: título mais claro e "✓" antes do feed
+        local tcolor = it.read and COLOR_SUBTLE or COLOR_TEXT
+        local title = TextBoxWidget:new{ text = it.title or "", face = tf, width = width, fgcolor = tcolor,
             alignment = "left", height = 2 * lh, height_overflow_show_ellipsis = true }
         local okn, nl = pcall(function() return title:getVisLineCount() end)
         if okn and nl == 1 then
             title:free()
-            title = TextBoxWidget:new{ text = it.title or "", face = tf, width = width, fgcolor = COLOR_TEXT,
+            title = TextBoxWidget:new{ text = it.title or "", face = tf, width = width, fgcolor = tcolor,
                 alignment = "left", height = lh }
         end
-        local meta = TextWidget:new{ text = it.meta or "", face = mf, fgcolor = COLOR_SUBTLE, max_width = width }
+        local meta = TextWidget:new{ text = (it.read and "✓ " or "") .. (it.meta or ""), face = mf, fgcolor = COLOR_SUBTLE, max_width = width }
         local cell = VerticalGroup:new{ align = "left", title,
             LeftContainer:new{ dimen = Geom:new{ w = width, h = meta_h }, meta },
             VerticalSpan:new{ width = Size.span.vertical_large } }

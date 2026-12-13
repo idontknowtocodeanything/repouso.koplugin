@@ -604,6 +604,12 @@ end
 ---------------------------------------------------------------------------
 -- Ler o artigo inteiro pelo RSS Reader (baixa, limpa e abre no KOReader)
 ---------------------------------------------------------------------------
+--- Chave de uma notícia para marcar como lida (sem \0: vai para as configurações).
+function RSS.newsKey(it)
+    if type(it) ~= "table" then return "" end
+    return it.key or it.link or ((it.feed or "") .. " | " .. (it.title or ""))
+end
+
 function RSS.readerApi()
     local api = package.loaded["rssreader_external_api"]
     if type(api) == "table" then return api end

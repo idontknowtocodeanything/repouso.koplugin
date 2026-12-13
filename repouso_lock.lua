@@ -346,6 +346,7 @@ function Dashboard.takesOver(plugin, event)
     if event then return false, "desligando/reiniciando: proteção padrão" end
     if not plugin then return false, "plugin não encontrado: proteção padrão" end
     if not plugin:getSetting("screensaver_enabled") then return false, "desligada no menu: proteção padrão" end
+    if Dashboard.paused_session then return false, "pausada até reiniciar o KOReader: proteção padrão" end
     local delay = G_reader_settings and G_reader_settings:readSetting("screensaver_delay")
     if delay == "gesture" then return false, "modo \"desbloquear com gesto\": proteção padrão" end
     return true

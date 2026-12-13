@@ -1676,8 +1676,10 @@ function Panels.newsItems(w, c, data, now, hint, on_tap)
             if #items > 0 then table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large }) end
             table.insert(items, { widget = sectionLabel(label, w, c), keep_with_next = true })
         end
-        local g = VerticalGroup:new{ align = "left", cappedBox(it.title, tf, w, c.text, c.bg, 3) }
-        local meta = { it.feed }
+        -- já lida: título mais claro e "✓" antes do feed
+        local g = VerticalGroup:new{ align = "left", cappedBox(it.title, tf, w, it.read and c.muted or c.text, c.bg, 3) }
+        local first = (it.read and "✓ " or "") .. (it.feed or "")
+        local meta = first ~= "" and { first } or {}
         local ago = it.time and (it.time > now - 86400 and RSS.ago(it.time, now) or os.date("%H:%M", it.time))
         if ago then table.insert(meta, ago) end
         table.insert(g, text(table.concat(meta, " · "), mf, c.muted, w))
@@ -1689,21 +1691,59 @@ function Panels.newsItems(w, c, data, now, hint, on_tap)
     return items
 end
 
+--- Notícias dos grupos escolhidos agora, na ordem da lista (nil sem dados).
+--- Cada item ganha `read` (já aberta).
+function Panels.newsShown(plugin)
+    local RSS = require("repouso_rss")
+    local data = RSS.load(plugin:icsDir())
+    if not data then return nil end
+    local chosen = plugin:getSetting("news_groups")
+    local want = {}
+    for _, t in ipairs(type(chosen) == "table" and chosen or {}) do want[t] = true end
+    local read = Panels.newsReadSet(plugin)
+    local shown = { fetched_at = data.fetched_at, items = {} }
+    for _, it in ipairs(data.items or {}) do
+        if want[it.group] then
+            it.read = read[RSS.newsKey(it)] or nil
+            table.insert(shown.items, it)
+        end
+    end
+    return shown
+end
+
+--- Notícias já abertas (guardadas nas configurações, as 200 mais recentes).
+Panels.NEWS_READ_MAX = 200
+function Panels.newsReadSet(plugin)
+    local set = {}
+    local list = plugin and plugin:getSetting("news_read")
+    for _, k in ipairs(type(list) == "table" and list or {}) do set[k] = true end
+    return set
+end
+
+function Panels.markNewsRead(plugin, it)
+    local key = require("repouso_rss").newsKey(it)
+    if key == "" then return false end
+    local cur = plugin:getSetting("news_read")
+    local list = {}
+    for _, k in ipairs(type(cur) == "table" and cur or {}) do
+        if k == key then return false end
+        list[#list + 1] = k
+    end
+    list[#list + 1] = key
+    while #list > Panels.NEWS_READ_MAX do table.remove(list, 1) end
+    plugin:setSetting("news_read", list)
+    it.read = true
+    return true
+end
+
 function Panels.showNews(plugin)
     local RSS = require("repouso_rss")
     local c = colors(plugin)
     local w = Popup.contentWidth()
     local now = os.time()
-    local data = RSS.load(plugin:icsDir())
     local groups, source = RSS.groups(plugin:icsDir())
-    local chosen = plugin:getSetting("news_groups")
     -- só as manchetes dos grupos escolhidos agora
-    local want = {}
-    for _, t in ipairs(type(chosen) == "table" and chosen or {}) do want[t] = true end
-    local shown = data and { fetched_at = data.fetched_at, items = {} } or nil
-    for _, it in ipairs(data and data.items or {}) do
-        if want[it.group] then table.insert(shown.items, it) end
-    end
+    local shown = Panels.newsShown(plugin)
     local hint
     if #groups == 0 then
         hint = T("Nenhum feed encontrado. As notícias usam a lista do plugin RSS Reader (os feeds locais dele) ou o arquivo repouso/feeds.txt, com uma URL por linha.")
@@ -1748,6 +1788,18 @@ function Panels.newsFontIndex(plugin)
     return math.max(1, math.min(#Panels.NEWS_FONTS, i))
 end
 
+--- Espaço entre linhas na leitura (fração da letra, como no KOReader).
+Panels.NEWS_SPACINGS = { compact = 0.15, normal = 0.3, wide = 0.5 }
+
+--- Estilo do texto da notícia: justificado e espaço entre linhas.
+function Panels.newsStyle(plugin)
+    local sp = plugin and plugin:getSetting("news_spacing")
+    return {
+        justified = plugin and plugin:getSetting("news_justify") and true or false,
+        line_height = Panels.NEWS_SPACINGS[sp] or Panels.NEWS_SPACINGS.normal,
+    }
+end
+
 --- Onde cortar `s` antes do byte `limit`: de preferência no fim de uma frase,
 --- senão num espaço; sem espaço, num limite de caractere UTF-8.
 local function breakBefore(s, limit)
@@ -1771,12 +1823,14 @@ Panels._breakBefore = breakBefore
 --- Um parágrafo em caixas de texto que cabem numa página, medidas com a
 --- fonte de verdade (com letra grande, um parágrafo pode passar de uma página;
 --- antes ele era cortado com "…").
-local function paragraphBoxes(para, f, w, fg, bg, max_h, out, depth)
+local function paragraphBoxes(para, f, w, fg, bg, max_h, out, depth, style)
     depth = depth or 0
+    style = style or {}
     local guard = 0
     while para ~= "" and guard < 400 do
         guard = guard + 1
-        local tb = TextBoxWidget:new{ bgcolor = bg, text = para, face = f, width = w, fgcolor = fg }
+        local tb = TextBoxWidget:new{ bgcolor = bg, text = para, face = f, width = w, fgcolor = fg,
+            justified = style.justified or nil, line_height = style.line_height }
         local h = tb:getSize().h
         if h <= max_h or #para < 8 or depth > 12 then
             table.insert(out, tb)
@@ -1787,7 +1841,7 @@ local function paragraphBoxes(para, f, w, fg, bg, max_h, out, depth)
         local cut = breakBefore(para, limit)
         local head = para:sub(1, cut - 1):gsub("%s+$", "")
         if head == "" then head, cut = para:sub(1, cut), cut + 1 end
-        paragraphBoxes(head, f, w, fg, bg, max_h, out, depth + 1)
+        paragraphBoxes(head, f, w, fg, bg, max_h, out, depth + 1, style)
         para = para:sub(cut):gsub("^%s+", "")
     end
     return out
@@ -1796,7 +1850,7 @@ Panels._paragraphBoxes = paragraphBoxes
 
 --- Itens do detalhe de uma notícia. body: texto completo (ou o resumo);
 --- full = false quando é só o resumo. font_i: índice em Panels.NEWS_FONTS.
-function Panels.newsItemContent(w, c, it, now, body, full, font_i, page_h)
+function Panels.newsItemContent(w, c, it, now, body, full, font_i, page_h, style)
     local RSS = require("repouso_rss")
     local ratio = Panels.NEWS_FONTS[font_i or Panels.NEWS_FONT_DEFAULT] or Panels.NEWS_FONTS[Panels.NEWS_FONT_DEFAULT]
     page_h = page_h or Popup.fixedBodyHeight()
@@ -1814,7 +1868,7 @@ function Panels.newsItemContent(w, c, it, now, body, full, font_i, page_h)
         local max_h = math.max(f.size * 2, page_h - gap)
         for line in (body .. "\n"):gmatch("([^\n]*)\n") do
             if line:match("%S") then
-                paragraphBoxes((line:gsub("^%s+", ""):gsub("%s+$", "")), f, w, c.text, c.bg, max_h, items)
+                paragraphBoxes((line:gsub("^%s+", ""):gsub("%s+$", "")), f, w, c.text, c.bg, max_h, items, 0, style)
                 table.insert(items, VerticalSpan:new{ width = gap })
             end
         end
@@ -1853,21 +1907,44 @@ function Panels.showNewsItem(plugin, it)
     return Panels.showNewsText(plugin, it, body, full)
 end
 
+--- Vizinhas de uma notícia na lista atual (anterior, próxima).
+function Panels.newsNeighbors(plugin, it)
+    local RSS = require("repouso_rss")
+    local shown = Panels.newsShown(plugin)
+    local list = shown and shown.items or {}
+    local key = RSS.newsKey(it)
+    for i, x in ipairs(list) do
+        if RSS.newsKey(x) == key then return list[i - 1], list[i + 1] end
+    end
+    return nil, nil
+end
+
 function Panels.showNewsText(plugin, it, body, full)
     local c = colors(plugin)
     local w = Popup.contentWidth()
-    local page_h = Popup.fixedBodyHeight()
+    -- duas linhas de botões: notícias (anterior, lista, próxima) e letra
+    local page_h = Popup.fixedBodyHeight(1)
+    pcall(Panels.markNewsRead, plugin, it)
     local function pagesFor()
-        return Popup.paginate(Panels.newsItemContent(w, c, it, os.time(), body, full, Panels.newsFontIndex(plugin), page_h),
-            page_h, w, true)
+        return Popup.paginate(Panels.newsItemContent(w, c, it, os.time(), body, full, Panels.newsFontIndex(plugin), page_h,
+            Panels.newsStyle(plugin)), page_h, w, true)
     end
+    local prev_it, next_it = Panels.newsNeighbors(plugin, it)
+    local function open(other)
+        return function() require("repouso_safe").call("notícia", Panels.showNewsItem, plugin, other) end
+    end
+    local nav = {
+        { text = T("‹ Anterior"), close = true, enabled = prev_it ~= nil, callback = prev_it and open(prev_it) or function() end },
+        { text = T("Lista"), close = true, callback = function() Panels.showNews(plugin) end },
+        { text = T("Próxima ›"), close = true, enabled = next_it ~= nil, callback = next_it and open(next_it) or function() end },
+    }
     -- a leitura é só aqui, na janela: A− / A+ mudam a letra (fica guardada)
     local smaller = { text = "A−", close = false }
     local bigger = { text = "A+", close = false }
-    local buttons = { { text = T("‹ Notícias"), close = true, callback = function() Panels.showNews(plugin) end }, smaller, bigger }
+    local tools = { smaller, bigger }
     if not full and it.link then
         -- sem Wi-Fi agora: liga e carrega o texto completo
-        table.insert(buttons, { text = T("Completo"), close = true, callback = function()
+        table.insert(tools, { text = T("Completo"), close = true, callback = function()
             it.tried = nil
             local ok, NetworkMgr = pcall(require, "ui/network/manager")
             local was_on = plugin.wifiOn and plugin.wifiOn()
@@ -1909,7 +1986,7 @@ function Panels.showNewsText(plugin, it, body, full)
         fixed = true,
         tap_pages = true,
         pages = pagesFor(),
-        buttons = buttons,
+        buttons = { nav, tools },
     }
     -- textos longos com letra grande: muitas caixas; soltas ao fechar
     popup.on_close = function()
