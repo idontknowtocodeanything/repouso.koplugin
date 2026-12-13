@@ -1,5 +1,17 @@
 # Novidades do Repouso
 
+## 4.8.4
+- **KOReader fechando ao bloquear no modo normal (corrigido)**: quando a tela não cabia, a conferência final da 4.8.3 montava a tela de novo e mantinha na memória a tentativa descartada, capas incluídas. Com o framework do Kindle ligado sobra menos memória, e o sistema fechava o KOReader. Agora a tentativa descartada é solta antes de montar de novo.
+- **Tela de descanso sem framework (corrigido)**: nesse modo, o Kindle só avisa o KOReader do bloqueio enquanto existe o serviço "framework iniciado". O KOReader cria esse serviço ao abrir, e o Kindle o derruba quando dorme, então do segundo bloqueio em diante nada aparecia e o botão de ligar parava. Agora o Repouso confere o serviço ao acordar e logo depois de abrir, e o recria se ele sumiu (a mesma ideia do plugin SuspendHack). O diagnóstico mostra a situação e quantas vezes o serviço foi recriado.
+- **Marcar tarefa como feita no Mindwtr**: na janela da tarefa, o botão **Feita ✓**.
+  - O Repouso baixa o `data.json`, muda **só aquela tarefa** e grava de volta. Ela fica concluída, sai do foco e ganha a revisão seguinte, para vencer na sincronização. O resto do arquivo fica igual, byte por byte.
+  - Se o celular sincronizou entre baixar e gravar, o servidor recusa a gravação. O Repouso baixa de novo e tenta mais uma vez, sem apagar nada.
+  - Tarefas repetidas continuam no app do Mindwtr, porque é ele que cria a próxima.
+  - O botão aparece depois da próxima atualização das tarefas.
+- **Notícias guardadas por um período**: as manchetes que saem do feed continuam na lista, com o texto já baixado, por 1, 3 (padrão), 7 ou 14 dias. Ajuste em Ver agora › Guardar notícias por.
+- **Tarefas de hoje ao lado do clima**: quando o clima é mais alto que o relógio, a sobra embaixo do relógio mostra as tarefas de hoje pelo nome. Um toque abre a tarefa, para marcá-la como feita. Desligue em Agenda › Tarefas de hoje ao lado do clima.
+- **Rodapé ajustável (Aparência › Rodapé)**: altura do rodapé (abas e "Bloqueado") e espaço entre o conteúdo e o rodapé. Antes, as páginas Semana e Tarefas e os modelos "mínimo" e "capa" da tela de descanso calculavam a margem de baixo por conta própria, por isso os ajustes anteriores não apareciam nelas. Agora todas as telas usam a mesma conta.
+
 ## 4.8.3
 - **Bloquear com o livro aberto e a tela não aparecer**: o Repouso agora espera o e-ink terminar de desenhar a tela de descanso antes de devolver o controle ao KOReader. Sem o framework do Kindle, nada segura o sono. Outros plugins também trabalham logo depois do bloqueio, por exemplo a exportação automática do Tomedown. Sem essa espera, o Kindle podia dormir com a página do livro ainda na tela.
 - **Margem de baixo**: mais respiro entre o conteúdo e as abas (ou o rodapé "Bloqueado"). Uma conferência final mede tudo com as fontes de verdade e, se passar da altura, remonta com a agenda mais curta e sem o trecho do dia. Assim nada empurra as abas para a borda.

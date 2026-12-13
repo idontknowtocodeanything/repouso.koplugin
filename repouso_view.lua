@@ -1435,6 +1435,33 @@ local function buildWeatherPanel(ctx, width)
 end
 
 -- Relógio à esquerda + clima à direita, separados por um filete vertical
+--- Tarefas de hoje (nome) para a sobra da coluna do relógio. nil se não cabe.
+function DashboardView.sideTasks(ctx, width, room)
+    local list = ctx.side_tasks
+    if not list or #list == 0 or not room then return nil end
+    local f = face(FACE_REGULAR, fsize(0.024, 8))
+    local lf = face(FACE_BOLD, fsize(0.019, 7))
+    local line_h = math.floor(f.size * 1.55)
+    local gap = Size.span.vertical_large
+    local label = TextWidget:new{ text = T("TAREFAS DE HOJE"), face = lf, fgcolor = COLOR_MUTED, max_width = width }
+    local label_h = label:getSize().h + Size.span.vertical_default
+    local n = math.floor((room - gap - label_h) / line_h)
+    if n < 1 then label:free(); return nil end
+    n = math.min(n, #list)
+    local g = VerticalGroup:new{ align = "left",
+        VerticalSpan:new{ width = gap },
+        LeftContainer:new{ dimen = Geom:new{ w = width, h = label_h }, label } }
+    for i = 1, n do
+        local it = list[i]
+        local more = (i == n and #list > n) and string.format("  +%d", #list - n) or ""
+        local tw = TextWidget:new{ text = "○ " .. tostring(it.title or "") .. more, face = f,
+            fgcolor = COLOR_TEXT, max_width = width }
+        table.insert(g, hitbox(LeftContainer:new{ dimen = Geom:new{ w = width, h = line_h }, tw },
+            it.order and { task = it } or { tasks = true }))
+    end
+    return mark("side_tasks", g, tostring(n))
+end
+
 local function buildHero(ctx, width)
     local left_w = math.floor(width * 0.54)
     local gap = Size.span.horizontal_default * 3
@@ -1447,6 +1474,14 @@ local function buildHero(ctx, width)
         panel = TextWidget:new{ text = T("Clima indisponível"), face = face(FACE_REGULAR, fsize(0.024, 8)), fgcolor = COLOR_SUBTLE }
     end
     panel = hitbox(panel, { weather = true })
+    -- o clima costuma ser mais alto que o relógio: a sobra embaixo do
+    -- relógio recebe as tarefas de hoje pelo nome (toque abre a tarefa)
+    local okside, side = pcall(DashboardView.sideTasks, ctx, left_w, panel:getSize().h - clock:getSize().h)
+    if okside and side then
+        clock = VerticalGroup:new{ align = "left", clock, side }
+    elseif not okside then
+        logger.warn("Repouso: tarefas ao lado do clima:", side)
+    end
     local h = math.max(clock:getSize().h, panel:getSize().h)
     return HorizontalGroup:new{
         align = "center",
@@ -1998,12 +2033,29 @@ end
 
 local PAGE_BUILDERS = { week = buildWeekPage, tasks = buildTasksPage }
 
+--- Margens de baixo e espaço acima do rodapé, iguais em TODAS as telas
+--- (Hoje, Semana, Tarefas e os modelos da tela de descanso). Ajustáveis no
+--- menu: subir o rodapé (0–5, passos de 2% da altura) e o espaço entre o
+--- conteúdo e o rodapé (0 pequeno, 1 médio, 2 grande).
+function DashboardView.footerMetrics(ctx)
+    local sw, sh = Screen:getWidth(), Screen:getHeight()
+    local margin = math.floor(math.min(sw, sh) * 0.06)
+    -- embaixo, um pouco mais: o texto da barra de cima já fica alguns pixels
+    -- abaixo da margem; assim a tinta fica à mesma distância da borda
+    local margin_b = margin + math.floor(margin * 0.11)
+    local lift = math.max(0, math.min(5, math.floor(tonumber(ctx.footer_lift) or 0)))
+    margin_b = margin_b + math.floor(sh * 0.02 * lift)
+    local gap_k = ({ [0] = 0.022, [1] = 0.04, [2] = 0.06 })[math.floor(tonumber(ctx.footer_gap) or 1)] or 0.04
+    local gap = math.max(Size.span.vertical_large * 2, math.floor(sh * gap_k))
+    return margin, margin_b, gap
+end
+
 local function buildPage(ctx, width, height)
     local top = buildTopBar(ctx, width)
     local dots = pageDots(ctx, width)
     local title_f = face(FACE_BOLD, fsize(0.045, 14))
     local title = TextWidget:new{ text = T(DashboardView.PAGE_TITLES[ctx.page] or ""), face = title_f, fgcolor = COLOR_TEXT, max_width = width }
-    local dots_gap = math.max(Size.span.vertical_large * 2, math.floor(Screen:getHeight() * 0.028))
+    local _, _, dots_gap = DashboardView.footerMetrics(ctx)
     local fixed = top:getSize().h + title:getSize().h + dots:getSize().h + Size.span.vertical_large * 3 + dots_gap
     local ok, body = pcall(PAGE_BUILDERS[ctx.page], ctx, width, height - fixed)
     if not ok then
@@ -2024,8 +2076,7 @@ end
 
 function DashboardView._build(ctx)
     local sw, sh = Screen:getWidth(), Screen:getHeight()
-    local margin = math.floor(math.min(sw, sh) * 0.06)
-    local margin_b = margin + math.floor(margin * 0.11)
+    local margin, margin_b, foot_gap = DashboardView.footerMetrics(ctx)
     local width = sw - 2 * margin
     local height = sh - margin - margin_b
     if ctx.mode == "screensaver" and (ctx.template == "minimal" or ctx.template == "cover") then
@@ -2033,7 +2084,7 @@ function DashboardView._build(ctx)
         local footer
         local okf, f = pcall(lockFooter, ctx, width)
         if okf and f then footer = f end
-        local foot_h = footer and (footer:getSize().h + math.max(Size.span.vertical_large * 2, math.floor(sh * 0.028))) or 0
+        local foot_h = footer and (footer:getSize().h + foot_gap) or 0
         if ctx.template == "cover" then
             local ok, res = pcall(buildCoverTemplate, ctx, width, height - foot_h)
             if ok then content = res else logger.warn("Repouso: modelo capa:", res) end
@@ -2206,17 +2257,11 @@ end
 
 function DashboardView._buildFull(ctx)
     local sw, sh = Screen:getWidth(), Screen:getHeight()
-    local margin = math.floor(math.min(sw, sh) * 0.06)
-    -- embaixo, um pouco mais: o texto da barra de cima já fica alguns pixels
-    -- abaixo da margem (centralizado na barra); assim a tinta fica à mesma
-    -- distância da borda em cima e embaixo
-    local margin_b = margin + math.floor(margin * 0.11)
+    local margin, margin_b, dots_gap = DashboardView.footerMetrics(ctx)
     local width = sw - 2 * margin
     local height = sh - margin - margin_b
     -- painel com páginas: os pontos ficam embaixo e tiram a altura deles
     local dots
-    -- respiro entre o conteúdo (livros) e a barra das páginas
-    local dots_gap = math.max(Size.span.vertical_large * 3, math.floor(sh * 0.04))
     if ctx.mode == "standby" and ctx.pages then
         local okd, d = pcall(pageDots, ctx, width)
         if okd then
@@ -2376,6 +2421,13 @@ function DashboardView._buildFull(ctx)
     local over = used - height
     if over > 0 and (ctx._shrink_pass or 0) < 2 then
         logger.dbg("Repouso: conteúdo passou", over, "px; remontando mais curto")
+        -- solta já a tentativa descartada (capas incluídas): no bloqueio a
+        -- memória é curta e duas montagens inteiras de uma vez podiam fazer
+        -- o Kindle fechar o KOReader. No painel, blocos guardados no cache
+        -- não são soltos (o free deles não faz nada enquanto estão lá).
+        if dots and dots.free then pcall(dots.free, dots) end
+        pcall(content.free, content)
+        collectgarbage("collect")
         return DashboardView._buildFull(setmetatable({
             _shrink = (ctx._shrink or 0) + over + Size.span.vertical_large,
             _shrink_pass = (ctx._shrink_pass or 0) + 1 }, { __index = ctx }))

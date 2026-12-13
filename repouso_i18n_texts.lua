@@ -7,6 +7,13 @@ return function(add)
 add({
 -- tela (painel e tela de descanso)
 { "Hoje", "Today", "Hoy" },
+{ "TAREFAS DE HOJE", "TODAY'S TASKS", "TAREAS DE HOY" },
+{ "Feita ✓", "Done ✓", "Hecha ✓" },
+{ "Feita", "Done", "Hecha" },
+{ "Marcar como feita no Mindwtr?", "Mark as done in Mindwtr?", "¿Marcar como hecha en Mindwtr?" },
+{ "Gravando no Mindwtr…", "Saving to Mindwtr…", "Guardando en Mindwtr…" },
+{ "Feita! A tarefa sai da lista e o Mindwtr recebe na próxima sincronização.", "Done! The task leaves the list and Mindwtr gets it on its next sync.", "¡Hecha! La tarea sale de la lista y Mindwtr la recibe en la próxima sincronización." },
+{ "Não deu para marcar: ", "Could not mark it: ", "No se pudo marcar: " },
 { "Amanhã", "Tomorrow", "Mañana" },
 { "Agora", "Now", "Ahora" },
 { "Dia todo", "All day", "Todo el día" },

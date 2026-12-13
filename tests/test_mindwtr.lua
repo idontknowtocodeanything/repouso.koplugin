@@ -320,7 +320,11 @@ T.eq(back_d.description, "Primeira linha\ncom \\ barra\tTAB\n\nSegundo parágraf
 T.eq(back_d.checklist[1].done, true, "item feito")
 T.eq(back_d.checklist[2].title, "passo 2", "item da lista")
 T.eq(back_d.estimate, "custom:90", "tempo estimado")
-T.ok(Mindwtr.parseDetails(dtext, 1, 1797000000) == nil, "tarefa sem detalhes")
+do
+    local d1 = Mindwtr.parseDetails(dtext, 1, 1797000000)
+    local only_id = d1 == nil or (d1.id ~= nil and next(d1, next(d1)) == nil and next(d1) == "id")
+    T.ok(only_id, "tarefa sem detalhes (só a identificação)")
+end
 T.ok(Mindwtr.parseDetails(dtext, 2, 1797000001) == nil, "detalhes de outro download são ignorados")
 T.ok(Mindwtr.parseDetails("lixo", 2) == nil, "arquivo estranho não derruba")
 T.ok(Mindwtr.parseDetails(dtext, 22, 1797000000) == nil, "nº 22 não confunde com 2")

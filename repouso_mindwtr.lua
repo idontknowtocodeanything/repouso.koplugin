@@ -1,6 +1,7 @@
 --[[--
-Tarefas do Mindwtr (app de GTD), lidas da sincronização WebDAV. SÓ LEITURA:
-o plugin nunca escreve no WebDAV.
+Tarefas do Mindwtr (app de GTD), lidas da sincronização WebDAV. A única
+escrita é marcar uma tarefa como feita (Mindwtr.complete): só os campos
+dessa tarefa mudam no texto do data.json, o resto do arquivo fica igual.
 
 O Mindwtr guarda tudo em `data.json` na pasta WebDAV configurada nele
 (`<pasta>/data.json`). Com a criptografia da sincronização ligada o arquivo
@@ -143,6 +144,8 @@ function Mindwtr.reduce(data)
             and not t.cancelledAt and not t.archivedAt then
             table.insert(out, {
                 details = Mindwtr.taskDetails(t),
+                -- identificação para marcar como feita (não aparece na tela)
+                id = (type(t.id) == "string" and t.id ~= "" and not t.id:find("[\t\n]")) and t.id or nil,
                 title = clean(t.title),
                 status = t.status,
                 focused = t.isFocusedToday == true,
@@ -319,6 +322,7 @@ end
 function Mindwtr.serializeDetails(tasks, fetched_at)
     local lines = { DETAILS_HEADER .. "\t" .. tostring(math.floor(fetched_at or os.time())) }
     for i, t in ipairs(tasks) do
+        if t.id then table.insert(lines, i .. "\tid\t" .. esc(t.id)) end
         local d = t.details
         if d then
             for _, key in ipairs({ "description", "contexts", "tags", "location", "priority", "energy",
@@ -475,6 +479,16 @@ function Mindwtr.fetch(dir, raw_url, user, pass, http)
     if type(data) ~= "table" then return nil, "resposta não é JSON (o endereço é a pasta do Mindwtr?)" end
     local tasks, rerr = Mindwtr.reduce(data)
     if not tasks then return nil, rerr end
+    return Mindwtr.store(dir, data, tasks)
+end
+
+--- Grava os caches a partir do AppData já decodificado. true, nº ou nil, erro.
+function Mindwtr.store(dir, data, tasks)
+    if not tasks then
+        local rerr
+        tasks, rerr = Mindwtr.reduce(data)
+        if not tasks then return nil, rerr end
+    end
     local Safe = require("repouso_safe")
     local cache_dir = dir .. "/.cache"
     pcall(function()
@@ -819,6 +833,222 @@ function Mindwtr.listFolder(address, user, pass, folder, http)
         return nil, tostring(err)
     end
     return Mindwtr.parsePropfind(text, url)
+end
+
+---------------------------------------------------------------------------
+-- Marcar como feita. O Mindwtr resolve conflitos de sincronização pela
+-- revisão (rev) de cada tarefa: a maior vence. Fazemos o que o app faz ao
+-- concluir: status "done", completedAt, sai do foco, updatedAt e rev + 1.
+-- A gravação usa o ETag (If-Match): se o arquivo mudou entre baixar e
+-- gravar (o celular sincronizou), o servidor recusa e tentamos de novo.
+---------------------------------------------------------------------------
+Mindwtr.REV_BY = "repouso-kindle"
+
+-- Leitor mínimo de JSON só para achar posições (não monta tabelas).
+local function skipWs(s, i)
+    return s:find("[^ \t\r\n]", i) or #s + 1
+end
+local function strEnd(s, i) -- i no '"' de abertura; devolve o índice do '"' final
+    local j = i + 1
+    while true do
+        local q = s:find('["\\]', j)
+        if not q then return nil end
+        if s:sub(q, q) == "\\" then j = q + 2 else return q end
+    end
+end
+local function valueEnd(s, i) -- i no início do valor; devolve o último índice dele
+    local ch = s:sub(i, i)
+    if ch == '"' then return strEnd(s, i) end
+    if ch == "{" or ch == "[" then
+        local depth, j = 0, i
+        while j <= #s do
+            local k = s:find('[{}%[%]"]', j)
+            if not k then return nil end
+            local c = s:sub(k, k)
+            if c == '"' then
+                k = strEnd(s, k)
+                if not k then return nil end
+            elseif c == "{" or c == "[" then depth = depth + 1
+            else
+                depth = depth - 1
+                if depth == 0 then return k end
+            end
+            j = k + 1
+        end
+        return nil
+    end
+    local e = s:find("[,}%] \t\r\n]", i)
+    return e and e - 1 or #s
+end
+
+--- Membros de um objeto JSON (s:sub(i) começa em '{'): lista de
+--- { key, kstart, vstart, vend } e o índice do '}' final.
+function Mindwtr._members(s, i)
+    local out = {}
+    local j = skipWs(s, i + 1)
+    if s:sub(j, j) == "}" then return out, j end
+    while j <= #s do
+        if s:sub(j, j) ~= '"' then return nil end
+        local ke = strEnd(s, j)
+        if not ke then return nil end
+        local key = s:sub(j + 1, ke - 1)
+        local c = skipWs(s, ke + 1)
+        if s:sub(c, c) ~= ":" then return nil end
+        local vs = skipWs(s, c + 1)
+        local ve = valueEnd(s, vs)
+        if not ve then return nil end
+        out[#out + 1] = { key = key, kstart = j, vstart = vs, vend = ve }
+        j = skipWs(s, ve + 1)
+        local sep = s:sub(j, j)
+        if sep == "}" then return out, j end
+        if sep ~= "," then return nil end
+        j = skipWs(s, j + 1)
+    end
+    return nil
+end
+
+--- Elementos de um array JSON (s:sub(i) começa em '['): { {start, end} }.
+local function elements(s, i)
+    local out = {}
+    local j = skipWs(s, i + 1)
+    if s:sub(j, j) == "]" then return out end
+    while j <= #s do
+        local e = valueEnd(s, j)
+        if not e then return nil end
+        out[#out + 1] = { j, e }
+        j = skipWs(s, e + 1)
+        local sep = s:sub(j, j)
+        if sep == "]" then return out end
+        if sep ~= "," then return nil end
+        j = skipWs(s, j + 1)
+    end
+    return nil
+end
+
+local function jsonStr(v)
+    return '"' .. tostring(v):gsub('[%c"\\]', function(c)
+        if c == '"' then return '\\"' elseif c == "\\" then return "\\\\" end
+        return string.format("\\u%04x", c:byte())
+    end) .. '"'
+end
+
+function Mindwtr.isoNow(t)
+    return os.date("!%Y-%m-%dT%H:%M:%S.000Z", t or os.time())
+end
+
+--- Marca a tarefa `id` como feita no TEXTO do data.json. Devolve o novo
+--- texto, ou nil e o motivo ("não encontrada", "já feita", "repetida"...).
+function Mindwtr.completeInText(text, id, now)
+    if type(text) ~= "string" or type(id) ~= "string" or id == "" then return nil, "dados inválidos" end
+    local start = skipWs(text, 1)
+    if text:sub(start, start) ~= "{" then return nil, "o arquivo não parece ser do Mindwtr" end
+    local top = Mindwtr._members(text, start)
+    if not top then return nil, "não deu para ler o arquivo do Mindwtr" end
+    local arr
+    for _, m in ipairs(top) do if m.key == "tasks" then arr = m end end
+    if not arr or text:sub(arr.vstart, arr.vstart) ~= "[" then return nil, "o arquivo não tem lista de tarefas" end
+    local els = elements(text, arr.vstart)
+    if not els then return nil, "não deu para ler a lista de tarefas" end
+    local want = jsonStr(id)
+    for _, el in ipairs(els) do
+        local a, b = el[1], el[2]
+        if text:sub(a, a) == "{" and text:find(want, a, true) and text:find(want, a, true) < b then
+            local mem, close = Mindwtr._members(text, a)
+            if not mem then return nil, "não deu para ler a tarefa" end
+            local by = {}
+            for _, m in ipairs(mem) do by[m.key] = m end
+            if by.id and text:sub(by.id.vstart, by.id.vend) == want then
+                local function raw(k) return by[k] and text:sub(by[k].vstart, by[k].vend) or nil end
+                local status = (raw("status") or ""):match('^"(.-)"$')
+                if status == "done" or status == "archived" then return nil, "já feita" end
+                if raw("deletedAt") and raw("deletedAt") ~= "null" then return nil, "apagada no Mindwtr" end
+                local rec = raw("recurrence")
+                if rec and rec ~= "null" and rec ~= '""' and rec ~= "{}" then return nil, "repetida" end
+                local iso = Mindwtr.isoNow(now)
+                local rev = tonumber(raw("rev") or "") or 0
+                local set = {
+                    status = '"done"', completedAt = jsonStr(iso), updatedAt = jsonStr(iso),
+                    isFocusedToday = "false", rev = tostring(math.floor(rev) + 1), revBy = jsonStr(Mindwtr.REV_BY),
+                }
+                -- substitui de trás para frente (as posições não mudam)
+                local edits, added = {}, {}
+                for _, k in ipairs({ "status", "completedAt", "updatedAt", "isFocusedToday", "rev", "revBy" }) do
+                    if by[k] then edits[#edits + 1] = { by[k].vstart, by[k].vend, set[k] }
+                    else added[#added + 1] = jsonStr(k) .. ":" .. set[k] end
+                end
+                -- como o app: esses campos somem (null confundiria a ordenação do foco)
+                for idx, m in ipairs(mem) do
+                    if (m.key == "cancelledAt" or m.key == "focusOrder") and idx > 1 then
+                        -- da vírgula depois do membro anterior até o fim deste
+                        edits[#edits + 1] = { mem[idx - 1].vend + 1, m.vend, "" }
+                    end
+                end
+                table.sort(edits, function(x, y) return x[1] > y[1] end)
+                local tail = #added > 0 and ("," .. table.concat(added, ",")) or ""
+                local obj = text:sub(a, close - 1)
+                for _, e in ipairs(edits) do
+                    obj = obj:sub(1, e[1] - a) .. e[3] .. obj:sub(e[2] - a + 2)
+                end
+                return text:sub(1, a - 1) .. obj .. tail .. text:sub(close)
+            end
+        end
+    end
+    return nil, "não encontrada"
+end
+
+local REASONS = {
+    ["não encontrada"] = "a tarefa não está mais no Mindwtr (apagada ou mudada em outro aparelho)",
+    ["já feita"] = "a tarefa já estava feita",
+    ["repetida"] = "tarefa repetida: conclua no app do Mindwtr, para ele criar a próxima",
+    ["apagada no Mindwtr"] = "a tarefa foi apagada no Mindwtr",
+}
+function Mindwtr.reasonText(r) return REASONS[r] or r end
+
+--- Baixa o data.json, marca a tarefa como feita e grava de volta (com o
+--- ETag). Atualiza os caches. true ou nil, motivo (texto para o usuário).
+function Mindwtr.complete(dir, raw_url, user, pass, id, http, now)
+    http = http or HttpClient
+    local url = Mindwtr.dataUrl(raw_url)
+    if not url then return nil, "endereço WebDAV não definido" end
+    if type(id) ~= "string" or id == "" then return nil, "atualize as tarefas e tente de novo" end
+    local auth = (user and user ~= "") and HttpClient.basicAuth(user, pass) or {}
+    for attempt = 1, 2 do
+        local text, err, code, headers = http.request(url, { accept = "application/json", headers = auth })
+        if not text then
+            if code == 401 or code == 403 then return nil, "usuário ou senha do WebDAV recusados" end
+            return nil, "não deu para baixar as tarefas: " .. tostring(err)
+        end
+        local new, why = Mindwtr.completeInText(text, id, now)
+        if not new then
+            if why == "já feita" or why == "não encontrada" or why == "apagada no Mindwtr" then
+                -- o cache estava velho: atualiza com o que veio
+                local data = HttpClient.decodeJSON(text)
+                if type(data) == "table" then pcall(Mindwtr.store, dir, data) end
+            end
+            return nil, Mindwtr.reasonText(why)
+        end
+        -- confere antes de gravar: o texto novo é JSON e a tarefa está feita
+        local data = HttpClient.decodeJSON(new)
+        local ok_check = false
+        if type(data) == "table" and type(data.tasks) == "table" then
+            for _, t in ipairs(data.tasks) do
+                if type(t) == "table" and t.id == id then ok_check = t.status == "done" end
+            end
+        end
+        if not ok_check then return nil, "a gravação foi cancelada (o arquivo ficaria inválido)" end
+        local put_headers = { ["Content-Type"] = "application/json" }
+        for k, v in pairs(auth) do put_headers[k] = v end
+        local etag = headers and (headers.etag or headers.ETag or headers.Etag)
+        if etag then put_headers["If-Match"] = etag end
+        local okp, perr, pcode = http.request(url, { method = "PUT", body = new, headers = put_headers, ok_codes = { 201, 204 } })
+        if okp then
+            pcall(Mindwtr.store, dir, data)
+            return true
+        end
+        if pcode ~= 412 then return nil, "o servidor não aceitou a gravação: " .. tostring(perr) end
+        -- 412: o arquivo mudou entre baixar e gravar; baixa de novo
+    end
+    return nil, "o arquivo mudou enquanto gravava; tente de novo"
 end
 
 return Mindwtr

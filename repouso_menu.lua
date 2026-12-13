@@ -64,6 +64,23 @@ function Dashboard:addToMainMenu(menu_items)
                         end,
                     },
                     {
+                        text_func = function()
+                            return string.format("Guardar notícias por: %d dia(s)", tonumber(self:getSetting("news_keep_days")) or 3)
+                        end,
+                        help_text = "As manchetes que saíram do feed continuam na lista (e o texto já baixado continua legível sem internet) por esse tempo, contado da data da notícia.",
+                        sub_item_table = (function()
+                            local items = {}
+                            for _, d in ipairs({ 1, 3, 7, 14 }) do
+                                table.insert(items, {
+                                    text = d == 1 and "1 dia" or (d .. " dias"),
+                                    checked_func = function() return (tonumber(self:getSetting("news_keep_days")) or 3) == d end,
+                                    callback = function() self:setSetting("news_keep_days", d) end,
+                                })
+                            end
+                            return items
+                        end)(),
+                    },
+                    {
                         text = "Nota do livro atual",
                         help_text = "Grifos e anotações do livro em leitura, lidos da nota que o plugin Tomedown gravou (só leitura, sem internet). Também abre pelo botão Nota ao tocar e segurar num livro do painel.",
                         enabled_func = function()
@@ -175,6 +192,9 @@ function Dashboard:addToMainMenu(menu_items)
                             },
                             withText(self:toggle("task_reminder"), "Lembrete também para tarefas com hora", {
                                 help_text = "Tarefas do Mindwtr com prazo e horário ganham a mesma faixa: \"Em 10 min · Tarefa: Ligar para o banco\". Eventos da agenda têm preferência.",
+                            }),
+                            withText(self:toggle("side_tasks"), "Tarefas de hoje ao lado do clima", {
+                                help_text = "Na sobra embaixo do relógio, ao lado do clima, as tarefas de hoje do Mindwtr pelo nome (foco, para hoje e próximas). Toque numa para abrir e marcar como feita.",
                             }),
                             withText(self:toggle("show_week_strip"), "Faixa da semana sob a data", {
                                 help_text = "No painel, os próximos 7 dias com um ponto nos dias que têm evento. Toque para abrir a agenda.",
@@ -624,6 +644,20 @@ function Dashboard:addToMainMenu(menu_items)
                     {
                         text = "Aparência",
                         sub_item_table = {
+                            {
+                                text = "Rodapé (abas e \"Bloqueado\")",
+                                help_text = "Vale para todas as telas: Hoje, Semana, Tarefas e a tela de descanso. Suba o rodapé se ele ficar perto demais da borda, e ajuste o espaço entre o conteúdo e o rodapé.",
+                                sub_item_table = {
+                                    self:radio("footer_lift", 0, "Altura: na margem (padrão)"),
+                                    self:radio("footer_lift", 1, "Altura: um pouco acima"),
+                                    self:radio("footer_lift", 2, "Altura: acima"),
+                                    self:radio("footer_lift", 3, "Altura: bem acima"),
+                                    self:radio("footer_lift", 5, "Altura: máxima"),
+                                    self:radio("footer_gap", 0, "Espaço acima: pequeno"),
+                                    self:radio("footer_gap", 1, "Espaço acima: médio (padrão)"),
+                                    self:radio("footer_gap", 2, "Espaço acima: grande"),
+                                },
+                            },
                             self:radio("theme", "auto", "Tema: seguir o modo noturno"),
                             self:radio("theme", "light", "Tema: sempre claro"),
                             self:radio("theme", "dark", "Tema: sempre escuro"),

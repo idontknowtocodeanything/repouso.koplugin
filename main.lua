@@ -127,6 +127,9 @@ local DEFAULTS = {
     lock_slow_ms = 2000,        -- acima disso, o aviso aparece mesmo desligado
     -- 3.7
     show_week_strip = true,     -- painel: os 7 dias com um ponto onde há evento
+    side_tasks = true,          -- tarefas de hoje (nome) ao lado do clima, embaixo do relógio
+    footer_lift = 0,            -- rodapé: subir em passos de 2% da altura (0–5)
+    footer_gap = 1,             -- espaço entre o conteúdo e o rodapé: 0 pequeno, 1 médio, 2 grande
     task_reminder = true,       -- lembrete "Em 10 min" também para tarefas com hora
     hide_words = nil,           -- texto: palavras que escondem eventos da tela ("aniversário, …")
     hide_on_panel = nil,        -- { weather = true, ... }: seções escondidas só no painel
@@ -333,6 +336,9 @@ function Dashboard:init()
     if not Dashboard._start_notice then
         Dashboard._start_notice = true
         self:scheduleUpdateNotice(15)
+        if Dashboard.noFramework() then
+            UIManager:scheduleIn(3, function() pcall(Dashboard.keepFrameworkFlag) end)
+        end
         if Dashboard.noFramework() and Device.isKindle and Device:isKindle() and not self:getSetting("nofw_warned") then
             self:setSetting("nofw_warned", true)
             UIManager:scheduleIn(4, function() pcall(Dashboard.warnNoFramework) end)
@@ -384,6 +390,7 @@ function Dashboard:onFlushSettings() Dashboard.patchScreensaver() end
 function Dashboard:onSuspend()
     Dashboard._suspended = true -- downloads automáticos em andamento param na próxima etapa
     Dashboard.patchScreensaver()
+    pcall(Dashboard.releaseFrameworkFlag)
 end
 
 --- Instância viva do plugin: a atual, ou a do leitor / biblioteca abertos.
@@ -475,6 +482,11 @@ end
 
 function Dashboard:onResume()
     Dashboard._suspended = nil
+    -- sem framework: o Kindle derrubou o serviço "framework iniciado" ao
+    -- dormir; sem ele o próximo bloqueio não chega ao KOReader
+    if Dashboard.noFramework() then
+        UIManager:scheduleIn(1, function() pcall(Dashboard.keepFrameworkFlag) end)
+    end
     -- o primeiro toque depois de acordar (ex.: abrir um livro) vem antes
     Dashboard.markBusy(10)
     -- (a instância do leitor pode ter fechado até lá: aí não faz nada)
@@ -797,6 +809,7 @@ function Dashboard:buildContext(mode)
 
     -- agenda: resumo de hoje, lembrete e "só hoje" na tela de descanso
     local today_line, tasks_line, tasks_late, checklist_line, checklist_task, reminder, agenda_scale
+    local side_tasks
     if show_agenda and #events > 0 then
         if self:getSetting("show_today_line") then today_line = Extras.Agenda.todayLine(events, now) end
         if mode == "standby" then
@@ -837,6 +850,21 @@ function Dashboard:buildContext(mode)
         local sel = okt and tasks and Mindwtr.select(tasks, now) or nil
         -- linha própria, em forma de botão: o toque abre a janela de tarefas
         tasks_line, tasks_late = Mindwtr.todayText(sel)
+        -- ao lado do clima, embaixo do relógio: as tarefas de hoje pelo nome
+        if sel and self:getSetting("side_tasks") ~= false then
+            side_tasks = {}
+            local seen = {}
+            for _, grp in ipairs({ sel.focus or {}, sel.today or {}, sel.next or {} }) do
+                for _, it in ipairs(grp) do
+                    if #side_tasks >= 6 then break end
+                    if not seen[it.order or it] then
+                        seen[it.order or it] = true
+                        side_tasks[#side_tasks + 1] = it
+                    end
+                end
+            end
+            if #side_tasks == 0 then side_tasks = nil end
+        end
         if tasks_line and self:getSetting("mindwtr_checklist_line") then
             local okc, line, item = pcall(Mindwtr.checklistLine, dir, sel, fetched)
             if okc then checklist_line, checklist_task = line, item end
@@ -978,6 +1006,9 @@ function Dashboard:buildContext(mode)
         show_icons = self:getSetting("show_icons"),
         today_line = today_line,
         tasks_line = tasks_line,
+        side_tasks = side_tasks,
+        footer_lift = tonumber(self:getSetting("footer_lift")) or 0,
+        footer_gap = tonumber(self:getSetting("footer_gap")) or 1,
         checklist_line = checklist_line,
         checklist_task = checklist_task,
         tasks_late = tasks_late,
@@ -1005,14 +1036,14 @@ function Dashboard.noFramework()
 end
 
 Dashboard.NOFW_WARNING = "KOReader aberto sem o framework do Kindle.\n\n"
-    .. "Nos Kindles com firmware 5.x, esse modo é conhecido por travar ao bloquear: "
-    .. "a tela de descanso não aparece e o botão de ligar para de responder.\n\n"
-    .. "O Repouso se ajusta a esse modo. Se travar, abra pelo item \"KOReader\" do KUAL (sem \"no framework\").\n\n"
+    .. "Nesse modo, nos Kindles com firmware 5.x, o Kindle desliga ao dormir o serviço que avisa o KOReader do bloqueio. "
+    .. "O Repouso o recria a cada vez que o Kindle acorda, para a tela de descanso e o botão de ligar continuarem funcionando.\n\n"
+    .. "Se ainda travar, abra pelo item \"KOReader\" do KUAL (sem \"no framework\") e mande o registro do Repouso.\n\n"
     .. "Este aviso aparece só uma vez."
 
---- Aviso (uma vez só) de que o modo sem framework trava o bloqueio.
+--- Aviso (uma vez só) sobre o modo sem framework.
 function Dashboard.warnNoFramework()
-    Log.info("aviso: KOReader sem framework (o bloqueio pode travar no firmware 5.x)")
+    Log.info("aviso: KOReader sem framework")
     UIManager:show(InfoMessage:new{ text = Dashboard.NOFW_WARNING, timeout = 15 })
 end
 
@@ -1365,6 +1396,12 @@ function Dashboard:weatherConfigured()
 end
 
 --- Notícias: feeds dos grupos escolhidos (lista vazia = desligado).
+--- Prazo de guarda das notícias (menu), aplicado antes de cada download.
+function Dashboard:applyNewsKeep()
+    local d = tonumber(self:getSetting("news_keep_days"))
+    RSS.keep_days = d or 3
+end
+
 function Dashboard:newsFeeds()
     local ok, groups = pcall(RSS.groups, self:icsDir())
     if not ok then return {} end
@@ -1394,6 +1431,7 @@ function Dashboard:fetchNews()
     local feeds = self:newsFeeds()
     if #feeds == 0 then return nil end
     CalendarStore.ensureDir(self:icsDir())
+    self:applyNewsKeep()
     local okf, n, errors = pcall(RSS.fetch, self:icsDir(), feeds)
     if not okf then return "Notícias: " .. tostring(n), true end
     self:setSetting("news_last", os.time())
@@ -1408,6 +1446,7 @@ function Dashboard:fetchNewsInBackground()
     if #feeds == 0 then return end
     CalendarStore.ensureDir(self:icsDir())
     Dashboard._news_running = true
+    self:applyNewsKeep()
     self:setSetting("news_last", os.time()) -- não começa de novo enquanto baixa
     local ok, err = pcall(RSS.fetch, self:icsDir(), feeds, nil, nil, function(fn)
         UIManager:scheduleIn(0.5, function() Dashboard.whenIdle(fn) end)
@@ -2770,7 +2809,13 @@ function Dashboard:diagnosticText()
     table.insert(lines, "Tela de descanso no menu: " .. (self:getSetting("screensaver_enabled") and "ligada" or "desligada"))
     table.insert(lines, "Preparo do KOReader (capa em tamanho real): "
         .. ((ok and Screensaver.setup == Dashboard._setup_wrapper) and "pulado quando o Repouso assume" or "não interceptado"))
-    table.insert(lines, "KOReader: " .. (Dashboard.noFramework() and "sem framework (o bloqueio pode travar: use o KOReader normal)" or "com o framework do Kindle"))
+    if Dashboard.noFramework() then
+        local st = Dashboard.kaf_state or {}
+        table.insert(lines, "KOReader: sem framework · serviço do bloqueio: " .. tostring(st.last or "não conferido")
+            .. (st.count and string.format(" (recriado %dx)", st.count) or ""))
+    else
+        table.insert(lines, "KOReader: com o framework do Kindle")
+    end
     local delay = G_reader_settings and G_reader_settings:readSetting("screensaver_delay")
     table.insert(lines, "Desbloqueio do KOReader: " .. tostring(delay or "padrão")
         .. (delay == "gesture" and " (incompatível: use outro)" or ""))

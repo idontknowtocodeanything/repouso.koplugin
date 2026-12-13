@@ -430,4 +430,59 @@ function Dashboard.patchScreensaver()
     Screensaver.show = wrapper
 end
 
+---------------------------------------------------------------------------
+-- Modo sem framework: o Kindle só manda ao KOReader os avisos de bloquear
+-- e acordar (e só obedece ao botão de ligar) enquanto existe o serviço
+-- "com.lab126.kaf" com frameworkStarted = 1. O KOReader cria esse serviço
+-- uma vez, ao abrir; o Kindle o derruba quando dorme. Depois do primeiro
+-- sono, a tela de descanso não aparecia mais e o botão parava. Ao acordar
+-- (e logo depois de abrir), o Repouso confere e, se sumiu, cria de novo
+-- (como o plugin SuspendHack).
+---------------------------------------------------------------------------
+Dashboard.kaf_state = {}
+
+--- O serviço do framework existe agora? (lipc-probe; nil se não deu para ver)
+function Dashboard.kafPresent()
+    local p = io.popen("lipc-probe -l 2>/dev/null", "r")
+    if not p then return nil end
+    local out = p:read("*a") or ""
+    p:close()
+    if out == "" then return nil end
+    return out:find("com.lab126.kaf", 1, true) ~= nil
+end
+
+--- Recria o serviço "framework iniciado" se ele sumiu. Devolve o que fez.
+function Dashboard.keepFrameworkFlag()
+    if not Dashboard.noFramework() then return "com framework" end
+    if not (Device.isKindle and Device:isKindle()) then return "não é Kindle" end
+    local st = Dashboard.kaf_state
+    local present = Dashboard.kafPresent()
+    if present ~= false then
+        st.last = present and "presente" or "sem lipc-probe"
+        return st.last
+    end
+    local okl, lipc = pcall(require, "liblipclua")
+    if not okl or not lipc then st.last = "sem liblipclua"; return st.last end
+    if st.handle then pcall(st.handle.close, st.handle); st.handle, st.prop = nil, nil end
+    local h = lipc.init("com.lab126.kaf")
+    if not h then st.last = "falhou ao registrar"; Log.warn("sem framework: não deu para recriar o serviço do framework"); return st.last end
+    local prop = h:register_int_property("frameworkStarted", "r")
+    prop.value = 1
+    -- referências guardadas: sem elas o coletor de lixo derrubaria o serviço
+    st.handle, st.prop = h, prop
+    st.count = (st.count or 0) + 1
+    st.last = "recriado"
+    Log.info(string.format("sem framework: serviço do framework recriado (%dª vez) — bloqueio e botão de ligar voltam a funcionar", st.count))
+    return st.last
+end
+
+--- Antes de dormir: solta o nosso (o Kindle derrubaria; recriamos ao acordar).
+function Dashboard.releaseFrameworkFlag()
+    local st = Dashboard.kaf_state
+    if st.handle then
+        pcall(st.handle.close, st.handle)
+        st.handle, st.prop = nil, nil
+    end
+end
+
 end

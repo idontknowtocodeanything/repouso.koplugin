@@ -773,12 +773,52 @@ function Panels.showTaskDetails(plugin, it, fetched, back)
                 back and { text = back.text, close = true, callback = back.callback }
                     or { text = T("‹ Tarefas"), close = true, callback = function() Panels.showTasks(plugin) end },
             }
+            if d and d.id and plugin.mindwtrConfigured and plugin:mindwtrConfigured() then
+                table.insert(b, { text = T("Feita ✓"), close = true, callback = function()
+                    Panels.confirmTaskDone(plugin, it, d.id)
+                end })
+            end
             table.insert(b, { text = T("Fechar"), close = true, callback = function() end })
             return b
         end)(),
     }
     UIManager:show(popup)
     return popup
+end
+
+--- Marca a tarefa como feita no Mindwtr (pergunta antes; liga o Wi-Fi se preciso).
+function Panels.confirmTaskDone(plugin, it, id)
+    local ConfirmBox = require("ui/widget/confirmbox")
+    local InfoMessage = require("ui/widget/infomessage")
+    UIManager:show(ConfirmBox:new{
+        text = T("Marcar como feita no Mindwtr?") .. "\n\n" .. tostring(it.title or ""),
+        ok_text = T("Feita"),
+        ok_callback = function()
+            local run = function()
+                local msg = InfoMessage:new{ text = T("Gravando no Mindwtr…") }
+                UIManager:show(msg)
+                UIManager:forceRePaint()
+                local url, user, pass = plugin:mindwtrSource()
+                local okc, ok, err = pcall(require("repouso_mindwtr").complete, plugin:icsDir(), url, user, pass, id)
+                UIManager:close(msg)
+                if not okc then ok, err = nil, tostring(ok) end
+                require("repouso_log")[ok and "info" or "warn"]("Mindwtr: marcar como feita: " .. (ok and "ok" or tostring(err)))
+                UIManager:show(InfoMessage:new{
+                    text = ok and T("Feita! A tarefa sai da lista e o Mindwtr recebe na próxima sincronização.")
+                        or (T("Não deu para marcar: ") .. tostring(err)),
+                    timeout = ok and 3 or 6 })
+                if ok and plugin.standby_screen and plugin.standby_screen.render then
+                    pcall(plugin.standby_screen.render, plugin.standby_screen)
+                    UIManager:setDirty(plugin.standby_screen, "ui")
+                end
+                Panels.showTasks(plugin)
+            end
+            local okn, NetworkMgr = pcall(require, "ui/network/manager")
+            local Safe = require("repouso_safe")
+            if okn and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap("marcar tarefa", run))
+            else Safe.call("marcar tarefa", run) end
+        end,
+    })
 end
 
 function Panels.showTasks(plugin)

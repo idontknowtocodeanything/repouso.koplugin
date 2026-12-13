@@ -14,9 +14,10 @@ local HttpClient = require("repouso_http")
 local RSS = {}
 
 RSS.PER_FEED = 6          -- manchetes guardadas por feed
-RSS.MAX_ITEMS = 150       -- no total
+RSS.MAX_ITEMS = 300       -- no total (com as guardadas dos dias anteriores)
 RSS.MAX_BYTES = 600 * 1024 -- de cada resposta, no máximo
 RSS.STALE_SECS = 3 * 3600 -- atualização automática no máximo a cada 3 h
+RSS.keep_days = 3         -- manchetes que saíram do feed ficam guardadas por esses dias
 RSS.MAX_BODY = 40 * 1024  -- texto completo de uma notícia, no máximo
 RSS.FULL_ENOUGH = 1500    -- texto do feed com isso já conta como completo
 RSS.MAX_PAGE = 300 * 1024 -- da página de uma notícia, no máximo (para achar o texto)
@@ -500,8 +501,30 @@ local function fetchOne(st, fd, http)
     end
 end
 
+--- Junta às manchetes novas as da vez anterior que saíram do feed, se ainda
+--- estão no prazo de guarda (data da notícia; sem data, a do download).
+function RSS.keepOld(items, old, now, days)
+    if not old or not old.items or (days or 0) <= 0 then return items end
+    local seen = {}
+    local function id(it) return it.key or it.link or ((it.feed or "") .. "\0" .. (it.title or "")) end
+    for _, it in ipairs(items) do seen[id(it)] = true end
+    local cutoff = now - days * 86400
+    for _, it in ipairs(old.items) do
+        local k = id(it)
+        if not seen[k] and (it.time or old.fetched_at or 0) >= cutoff then
+            seen[k] = true
+            items[#items + 1] = it
+        end
+    end
+    return items
+end
+
 local function finish(st)
     local items = st.items
+    if st.n_ok > 0 then
+        local okk, merged = pcall(RSS.keepOld, items, st.old, st.now, RSS.keep_days)
+        if okk then items = merged end
+    end
     -- mais novas primeiro; sem data, no fim (na ordem do feed)
     for i, it in ipairs(items) do it._i = i end
     table.sort(items, function(a, b)
