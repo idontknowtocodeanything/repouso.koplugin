@@ -235,8 +235,16 @@ function DashboardView.miniHourGraph(ctx, width)
     local head_w = h1:getSize().w + h2:getSize().w
     local head = HorizontalGroup:new{ align = "center", h1, h2 }
     if maxpop > 0 then
-        table.insert(head, TextWidget:new{ text = "  " .. string.format(T("chuva até %d%%"), maxpop), face = small,
-            fgcolor = C.SUBTLE, max_width = math.max(10, width - head_w) })
+        -- 5.4.3: sem cortar no meio ("chuva até…"): a forma longa, a curta
+        -- ("chuva 63%") ou nada, a que couber inteira
+        for _, fmt in ipairs({ T("chuva até %d%%"), T("chuva %d%%") }) do
+            local rw = TextWidget:new{ text = "  " .. string.format(fmt, maxpop), face = small, fgcolor = C.SUBTLE }
+            if head_w + rw:getSize().w <= width then
+                table.insert(head, rw)
+                break
+            end
+            rw:free()
+        end
     end
     table.insert(g, LeftContainer:new{ dimen = Geom:new{ w = width, h = line_h }, head })
     table.insert(g, VerticalSpan:new{ width = 3 })

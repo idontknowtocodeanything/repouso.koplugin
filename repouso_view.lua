@@ -630,7 +630,14 @@ local function buildClock(ctx, width, scales, align, date_ratio)
         -- lista (checklist) da tarefa em foco: só os itens pendentes, numa linha
         if ctx.checklist_line and ctx.checklist_line ~= "" then
             local lf = face(FACE_REGULAR, fsize(0.022, 8))
-            local list = TextWidget:new{ text = ctx.checklist_line, face = lf, fgcolor = COLOR_MUTED, max_width = width }
+            -- 5.4.3: a linha inteira não cabe: a forma curta ("Lista 2/5: itens")
+            local text = ctx.checklist_line
+            if ctx.checklist_short and ctx.checklist_short ~= text then
+                local probe = TextWidget:new{ text = text, face = lf }
+                if probe:getSize().w > width then text = ctx.checklist_short end
+                probe:free()
+            end
+            local list = TextWidget:new{ text = text, face = lf, fgcolor = COLOR_MUTED, max_width = width }
             -- o toque abre a própria tarefa da lista (todos os itens); sem ela, as tarefas
             table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = list:getSize().h },
                 hitbox(list, ctx.checklist_task and { task = ctx.checklist_task } or { tasks = true }) })
@@ -1330,44 +1337,90 @@ end
 ---------------------------------------------------------------------------
 -- Trecho grifado do dia
 ---------------------------------------------------------------------------
+--- 5.4.3: texto do grifo limpo: sem quebras e espaços repetidos, sem as
+--- aspas que já vinham no grifo (para não ficar ““…””), entre aspas curvas.
+function DashboardView.quoteText(text)
+    local t = tostring(text or ""):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+    local OPEN = { "“", "\"", "«", "‘", "'" }
+    local CLOSE = { "”", "\"", "»", "’", "'" }
+    for _ = 1, 2 do
+        for i, o in ipairs(OPEN) do
+            local c = CLOSE[i]
+            if #t > #o + #c and t:sub(1, #o) == o and t:sub(-#c) == c then
+                t = t:sub(#o + 1, -#c - 1):gsub("^ ", ""):gsub(" $", "")
+            end
+        end
+    end
+    if t == "" then return nil end
+    return "“" .. t .. "”"
+end
+
+--- 5.4.3: de onde veio o grifo, curto: "— Título, Autor". Um título longo
+--- perde o subtítulo ("Título. Subtítulo…", "Título: subtítulo").
+function DashboardView.quoteSource(q)
+    if type(q) ~= "table" then return "" end
+    local title = tostring(q.title or ""):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+    if #title > 28 then
+        for _, sep in ipairs({ ": ", ". ", " – ", " — ", " - " }) do
+            local i = title:find(sep, 1, true)
+            if i and i > 3 then title = title:sub(1, i - 1); break end
+        end
+    end
+    -- vários autores (um por linha, ou com ";" e "&"): só o primeiro
+    local author = tostring(q.author or ""):gsub("^%s+", "")
+    author = (author:match("^([^\n;&]+)") or author):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+    if title == "" and author == "" then return "" end
+    if title == "" then return "— " .. author end
+    if author == "" then return "— " .. title end
+    return "— " .. title .. ", " .. author
+end
+
 local function buildQuote(ctx, width, max_height)
     local q = ctx.quote
     if not q or not q.text then return nil end
     local qf = face(FACE_REGULAR, fsize(0.025, 9))
     local sf = face(FACE_REGULAR, fsize(0.022, 8))
     local lh = math.floor((1 + 0.3) * qf.size + 0.5)
+    local src_gap = math.floor(sf.size * 0.3)
     local src_h = math.floor(sf.size * 1.5)
     local label_h = math.floor(face(FACE_BOLD, fsize(0.026, 9)).size * 1.6)
     -- com folga: rótulo + até 4 linhas; apertado: sem rótulo, 2 linhas
-    local with_label = max_height - src_h - label_h >= 3 * lh
-    local lines = math.floor((max_height - src_h - (with_label and label_h or 0)) / lh)
+    local with_label = max_height - src_h - src_gap - label_h >= 3 * lh
+    local lines = math.floor((max_height - src_h - src_gap - (with_label and label_h or 0)) / lh)
     if lines < 2 then return nil end
     lines = math.min(lines, 4)
-    local text = "“" .. q.text .. "”"
+    local text = DashboardView.quoteText(q.text)
+    if not text then return nil end
+    -- 5.4.3: a altura acompanha o texto. Antes a caixa tinha sempre a
+    -- altura máxima (getVisLineCount devolve as linhas que CABEM), e um
+    -- trecho de 2 linhas deixava 2 linhas em branco antes da fonte.
     local box = TextBoxWidget:new{
         text = text, face = qf, width = width, fgcolor = COLOR_MUTED,
         alignment = "left", height = lh * lines, height_overflow_show_ellipsis = true,
     }
-    -- ajusta a altura ao texto quando ele é curto
-    local ok, n = pcall(function() return box:getVisLineCount() end)
+    local ok, n = pcall(function() return box:getAllLineCount() end)
     if ok and type(n) == "number" and n > 0 and n < lines then
         box:free()
         box = TextBoxWidget:new{ text = text, face = qf, width = width,
             fgcolor = COLOR_MUTED, alignment = "left", height = lh * n }
     end
-    local src = q.title or ""
-    if q.author and q.author ~= "" then src = src .. " — " .. q.author end
+    local src = DashboardView.quoteSource(q)
     local group = VerticalGroup:new{ align = "left" }
     if with_label then table.insert(group, sectionLabel(T("TRECHO DO DIA"), width)) end
     table.insert(group, box)
-    table.insert(group, LeftContainer:new{
-        dimen = Geom:new{ w = width, h = src_h },
-        TextWidget:new{ text = src, face = sf, fgcolor = COLOR_SUBTLE, max_width = width },
-    })
+    if src ~= "" then
+        -- a fonte encostada à direita, como a assinatura de uma citação
+        table.insert(group, VerticalSpan:new{ width = src_gap })
+        table.insert(group, RightContainer:new{
+            dimen = Geom:new{ w = width, h = src_h },
+            TextWidget:new{ text = src, face = sf, fgcolor = COLOR_SUBTLE, max_width = width },
+        })
+    end
     -- 5.3: no painel, tocar no trecho mostra outro grifo
     if ctx.mode == "standby" then return hitbox(group, { quote = true }) end
     return group
 end
+DashboardView._buildQuote = buildQuote
 
 ---------------------------------------------------------------------------
 -- Montagem da página

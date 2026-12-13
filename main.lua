@@ -391,9 +391,9 @@ function Dashboard:init()
     if not Dashboard._start_notice then
         Dashboard._start_notice = true
         self:scheduleUpdateNotice(15)
-        if Dashboard.noFramework() then
-            UIManager:scheduleIn(3, function() pcall(Dashboard.keepFrameworkFlag) end)
-        end
+        -- 5.4.3: ao abrir NÃO confere o serviço do framework: o KOReader
+        -- acabou de criá-lo, e registrar um segundo com o mesmo nome no mesmo
+        -- processo pode derrubar o KOReader. Só ao acordar (onResume).
         if Dashboard.noFramework() and Device.isKindle and Device:isKindle() and not self:getSetting("nofw_warned") then
             self:setSetting("nofw_warned", true)
             UIManager:scheduleIn(4, function() pcall(Dashboard.warnNoFramework) end)
@@ -935,7 +935,7 @@ function Dashboard:buildContext(mode)
     end
 
     -- agenda: resumo de hoje, lembrete e "só hoje" na tela de descanso
-    local today_line, tasks_line, tasks_late, checklist_line, checklist_task, reminder, agenda_scale
+    local today_line, tasks_line, tasks_late, checklist_line, checklist_task, checklist_short, reminder, agenda_scale
     local side_tasks
     if show_agenda and #events > 0 then
         if self:getSetting("show_today_line") then today_line = Extras.Agenda.todayLine(events, now) end
@@ -993,8 +993,8 @@ function Dashboard:buildContext(mode)
             if #side_tasks == 0 then side_tasks = nil end
         end
         if tasks_line and self:getSetting("mindwtr_checklist_line") then
-            local okc, line, item = pcall(Mindwtr.checklistLine, dir, sel, fetched)
-            if okc then checklist_line, checklist_task = line, item end
+            local okc, line, item, short = pcall(Mindwtr.checklistLine, dir, sel, fetched)
+            if okc then checklist_line, checklist_task, checklist_short = line, item, short end
         end
     end
 
@@ -1138,6 +1138,7 @@ function Dashboard:buildContext(mode)
         footer_gap = tonumber(self:getSetting("footer_gap")) or 1,
         checklist_line = checklist_line,
         checklist_task = checklist_task,
+        checklist_short = checklist_short,
         tasks_late = tasks_late,
         stale_text = (function() local ok, t = pcall(self.staleText, self, now); return ok and t or nil end)(),
         update_text = (mode == "standby" and self:getSetting("update_check")) and (function()

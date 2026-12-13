@@ -311,7 +311,7 @@ local ctx_t = textsOf(cv)
 T.ok(ctx_t:find("Média diária", 1, true) and ctx_t:find("13 min", 1, true) and ctx_t:find("17 páginas", 1, true), "cartões: hoje e média")
 T.ok(ctx_t:find("Sequência", 1, true) and ctx_t:find("dias", 1, true), "cartão da sequência")
 T.ok(not ctx_t:find("dias seguidos", 1, true), "sem repetir a sequência na barra de cima")
-T.ok(ctx_t:find("próximas 12 h", 1, true) and ctx_t:find("chuva até", 1, true), "gráfico das próximas 12 horas")
+T.ok(ctx_t:find("próximas 12 h", 1, true) and ctx_t:find("chuva", 1, true), "gráfico das próximas 12 horas (com a chuva, na forma que couber)")
 T.ok(contentH(cv) <= 725, "cartões e gráfico cabem")
 local reading_hits = 0
 for _, h in ipairs(cv.repouso_hits or {}) do if h.action and h.action.reading then reading_hits = reading_hits + 1 end end

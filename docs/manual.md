@@ -538,3 +538,8 @@ Com um livro aberto, a tela de descanso usa só o que já foi preparado com o ap
 - **Capas**: a capa do livro atual é preparada junto com as estatísticas. Uma capa que não estiver pronta fica de fora daquele bloqueio, e aparece o cartão com título e autor.
 - O **Diagnóstico** mostra "Bloqueio com livro aberto: leve" depois de um bloqueio assim.
 - **Outros plugins**: o Diagnóstico avisa quando o Customisable Sleep Screen exporta os dados do livro a cada bloqueio (o padrão dele). Essa exportação grava no banco de leitura enquanto o Repouso monta a tela. Se o bloqueio com livro aberto travar, desligue a exportação ao bloquear nesse plugin.
+
+## Trecho do dia e modo sem framework (5.4.3)
+
+- **Trecho do dia**: o texto aparece entre aspas curvas, limpo de quebras de linha e de aspas que já vinham no grifo. A fonte fica à direita, embaixo: "— Título, Autor". Títulos com mais de 28 caracteres perdem o subtítulo (depois de ". ", ": " ou travessão), e com vários autores aparece só o primeiro.
+- **Sem framework**: o serviço do Kindle que avisa o KOReader do bloqueio é conferido só ao acordar, nunca ao abrir. Ele só é recriado quando a lista de serviços do Kindle (`lipc-probe -l`) veio completa e não o tem.

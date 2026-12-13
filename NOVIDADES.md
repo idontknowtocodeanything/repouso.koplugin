@@ -1,5 +1,17 @@
 # Novidades do Repouso
 
+## 5.4.3
+- **Abrir o KOReader sem o framework podia fechá-lo**. Logo depois de abrir, o Repouso conferia o serviço do Kindle que avisa o KOReader do bloqueio e, se não o achasse, criava outro com o mesmo nome do que o KOReader tinha acabado de criar. Agora a conferência só acontece ao acordar, como deveria. Além disso, o serviço só é recriado quando a lista de serviços do Kindle foi lida por inteiro.
+- **Trecho do dia mais bem acabado**:
+  - Sem o espaço em branco entre o trecho e o livro: a caixa do texto ficava sempre com a altura de 4 linhas, mesmo com um trecho de 2.
+  - O livro aparece à direita, como a assinatura de uma citação: "— Título, Autor". Um título longo perde o subtítulo, e com vários autores aparece só o primeiro.
+  - Grifos que já vinham entre aspas não ficam com aspas dobradas, e quebras de linha e espaços repetidos do grifo somem.
+  - O mesmo vale para o modelo "grifo do dia" da tela de descanso.
+- **Linhas cortadas na tela de descanso**:
+  - A lista da tarefa em foco virava "Título… 11/21 (+1 lista):…", sem nenhum item. Quando a linha inteira não cabe, aparece a forma curta: "Lista 11/21: item · item".
+  - No clima, "chuva até 63%" virava "chuva até…". Agora aparece inteiro, ou "chuva 63%", ou nada, conforme o espaço.
+  - A lista da tarefa em foco também aparece traduzida em inglês e espanhol.
+
 ## 5.4.2
 Bloqueio com um livro aberto.
 - **Bloquear lendo ficou leve**. Com um livro aberto, a tela de descanso não consulta mais o banco de estatísticas de leitura e não decodifica capas na hora de bloquear. O KOReader e outros plugins gravam nesse banco justamente ao bloquear, e a disputa podia atrasar ou travar o bloqueio. Agora:

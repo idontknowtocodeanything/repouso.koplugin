@@ -85,6 +85,14 @@ P["ui/widget/textboxwidget"] = mk(function(s)
 end)
 S.textboxes = {}
 P["ui/widget/textboxwidget"].init = function(s) table.insert(S.textboxes, s) end
+-- linhas que o texto ocupa (as que cabem ficam em getVisLineCount)
+P["ui/widget/textboxwidget"].getAllLineCount = function(s)
+    return math.max(1, math.ceil(textWidth(s.text, s.face.size) / s.width))
+end
+P["ui/widget/textboxwidget"].getVisLineCount = function(s)
+    if s.height then return math.floor(s.height / math.floor(s.face.size * 1.3)) end
+    return s:getAllLineCount()
+end
 P["ui/widget/verticalgroup"] = mk(function(s) local w, h = 0, 0 for _, c in ipairs(s) do local z = c:getSize() w = math.max(w, z.w) h = h + z.h end return { w = w, h = h } end)
 P["ui/widget/horizontalgroup"] = mk(function(s) local w, h = 0, 0 for _, c in ipairs(s) do local z = c:getSize() h = math.max(h, z.h) w = w + z.w end return { w = w, h = h } end)
 -- como no KOReader: o grupo guarda o tamanho (e a posição de cada filho) na

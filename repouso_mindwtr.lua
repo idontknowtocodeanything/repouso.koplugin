@@ -390,7 +390,7 @@ function Mindwtr.checklistLine(dir, sel, fetched)
     end
     if #orders == 0 then return nil end
     local key = tostring(fetched) .. ":" .. tostring(dir) .. ":" .. table.concat(orders, ",")
-    if list_memo.key == key then return list_memo.line, list_memo.item end
+    if list_memo.key == key then return list_memo.line, list_memo.item, list_memo.short end
     local f = io.open(Mindwtr.detailsPath(dir), "rb")
     local text = f and f:read("*a")
     if f then f:close() end
@@ -421,22 +421,25 @@ function Mindwtr.checklistLine(dir, sel, fetched)
     end
     local list = candidates(sel.focus)
     if #list == 0 then list = candidates(sel.today) end
-    local line
+    local line, short
     local top = list[1]
     if top then
         local items = table.concat(top.pending, " · ")
+        -- 5.4.3: forma curta para colunas estreitas (sem o título e o "+N"):
+        -- na tela de descanso a linha longa virava "Título… 2/5 (+1 lista):…"
+        short = string.format(T("Lista %d/%d: %s"), top.done, top.total, items)
         if #list == 1 then
-            line = string.format("Lista %d de %d: %s", top.done, top.total, items)
+            line = string.format(T("Lista %d de %d: %s"), top.done, top.total, items)
         else
             local title = tostring(top.it.title or "")
             if #title > 28 then title = title:sub(1, 26):gsub("[\128-\191]*$", ""):gsub("[\192-\255]$", "") .. "…" end
             -- o "+N" vem antes dos itens: uma linha longa é cortada no fim
             line = string.format("%s %d/%d (+%d %s): %s", title, top.done, top.total,
-                #list - 1, #list == 2 and "lista" or "listas", items)
+                #list - 1, #list == 2 and T("lista") or T("listas"), items)
         end
     end
-    list_memo.key, list_memo.line, list_memo.item = key, line, top and top.it or nil
-    return line, list_memo.item
+    list_memo.key, list_memo.line, list_memo.item, list_memo.short = key, line, top and top.it or nil, short
+    return line, list_memo.item, short
 end
 
 local memo = { path = nil, mtime = nil, tasks = nil, fetched = nil }

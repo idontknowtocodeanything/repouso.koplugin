@@ -76,6 +76,7 @@ require("repouso_safe").writeFile(Mindwtr.detailsPath(dir), Mindwtr.serializeDet
 local sel = Mindwtr.select(tasks, now)
 T.eq(Mindwtr.checklistLine(dir, sel, 100), "Lista 1 de 3: Leite · Pão", "só os pendentes, com a contagem")
 T.eq(Mindwtr.checklistLine(dir, sel, 100), "Lista 1 de 3: Leite · Pão", "segunda vez: da memória")
+T.eq(select(3, Mindwtr.checklistLine(dir, sel, 100)), "Lista 1/3: Leite · Pão", "5.4.3: forma curta para colunas estreitas")
 tasks[1].details.checklist[2].done = true; tasks[1].details.checklist[3].done = true
 require("repouso_safe").writeFile(Mindwtr.detailsPath(dir), Mindwtr.serializeDetails(tasks, 101))
 T.ok(Mindwtr.checklistLine(dir, sel, 101) == nil, "lista completa: some")

@@ -186,14 +186,14 @@ local function buildQuoteTemplate(ctx, width, height)
         table.insert(top, centerLine(T("bloqueado às ") .. os.date("%H:%M", now), face(C.FACE_REGULAR, fsize(0.026, 9)), C.MUTED, width))
     end
     local sf = face(C.FACE_REGULAR, fsize(0.026, 9))
-    local src = q.title or ""
-    if q.author and q.author ~= "" then src = (src ~= "" and (src .. " — ") or "") .. q.author end
+    local src = DashboardView.quoteSource(q)
     local src_h = src ~= "" and math.floor(sf.size * 1.5) * 2 or 0
     local gap = math.floor(height * 0.04)
     local inner = math.floor(width * 0.9)
     local avail = height - top:getSize().h - src_h - gap * 3
     if avail < 40 then return nil end
-    local text = "“" .. q.text .. "”"
+    local text = DashboardView.quoteText(q.text)
+    if not text then return nil end
     local box
     for _, r in ipairs(DashboardView.QUOTE_SIZES) do
         local qf = face(C.FACE_REGULAR, fsize(r, 10))

@@ -460,7 +460,7 @@ end
 -- "com.lab126.kaf" com frameworkStarted = 1. O KOReader cria esse serviço
 -- uma vez, ao abrir; o Kindle o derruba quando dorme. Depois do primeiro
 -- sono, a tela de descanso não aparecia mais e o botão parava. Ao acordar
--- (e logo depois de abrir), o Repouso confere e, se sumiu, cria de novo
+-- o Repouso confere e, se sumiu, cria de novo
 -- (como o plugin SuspendHack).
 ---------------------------------------------------------------------------
 Dashboard.kaf_state = {}
@@ -472,7 +472,11 @@ function Dashboard.kafPresent()
     local out = p:read("*a") or ""
     p:close()
     if out == "" then return nil end
-    return out:find("com.lab126.kaf", 1, true) ~= nil
+    if out:find("com.lab126.kaf", 1, true) then return true end
+    -- 5.4.3: "ausente" só quando a lista veio de verdade (tem outros serviços
+    -- do Kindle); uma lista vazia ou cortada não autoriza recriar
+    if not out:find("com.lab126.", 1, true) then return nil end
+    return false
 end
 
 --- Recria o serviço "framework iniciado" se ele sumiu. Devolve o que fez.
