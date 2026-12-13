@@ -199,13 +199,35 @@ function Stats.daysToFinish(left_secs, avg_daily_secs)
     return math.max(1, math.ceil(left_secs / avg_daily_secs))
 end
 
---- Texto da meta diária: "18 de 30 min hoje" / "meta de 30 min cumprida".
+--- Texto da meta diária: "18 de 30 min hoje" / "meta de 30 min cumprida" (janelas).
 function Stats.goalText(today_secs, goal_min)
     goal_min = tonumber(goal_min) or 0
     if goal_min <= 0 then return nil end
     local done = math.floor((today_secs or 0) / 60)
     if done >= goal_min then return string.format(T("meta de %d min cumprida"), goal_min) end
     return string.format(T("%d de %d min hoje"), done, goal_min)
+end
+
+--- Quanto falta para a meta diária: "faltam 12 min para a meta",
+--- "falta 1 min para a meta", "meta de 30 min cumprida"; nil sem meta.
+--- `short` = sem "para a meta" (cabe num cartão).
+function Stats.goalLeft(today_secs, goal_min, short)
+    goal_min = tonumber(goal_min) or 0
+    if goal_min <= 0 then return nil end
+    local left = goal_min * 60 - math.floor(today_secs or 0)
+    if left <= 0 then
+        return short and T("meta cumprida") or string.format(T("meta de %d min cumprida"), goal_min)
+    end
+    local mins = math.ceil(left / 60)
+    local txt
+    if mins >= 60 then
+        txt = string.format(T("faltam %s"), Stats.formatDuration(mins * 60))
+    elseif mins == 1 then
+        txt = T("falta 1 min")
+    else
+        txt = string.format(T("faltam %d min"), mins)
+    end
+    return short and txt or (txt .. T(" para a meta"))
 end
 
 --- "1 h 25 min", "40 min", "< 1 min".

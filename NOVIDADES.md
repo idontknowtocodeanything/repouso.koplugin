@@ -1,5 +1,8 @@
 # Novidades do Repouso
 
+## 4.4.0
+- **Quanto falta para a meta**: com a meta diária ligada, o alto da tela mostra "faltam 12 min para a meta" (no lugar de "18 de 30 min hoje"), o cartão Hoje mostra "faltam 12 min" (também no modo foco de leitura, ao lado de "Hora de ler"). Cumprida a meta, "meta cumprida".
+
 ## 4.3.0
 - **Semana de leitura em barras** na página Semana: os minutos de cada um dos últimos 7 dias (hoje em negrito), com o total e a média. Toque nas barras para abrir a leitura da semana. Desligue em Seções e widgets › Semana de leitura em barras.
 - **Progresso dos projetos** na página Tarefas: cada projeto com "7 de 9" e uma barra.

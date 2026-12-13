@@ -392,7 +392,7 @@ local function buildTopBar(ctx, width)
     local st = ctx.stats
     if st and not ctx.reading_cards and ((st.today_secs or 0) > 0 or (st.streak or 0) >= 2 or (ctx.daily_goal_min or 0) > 0) then
         local Stats = require("repouso_extras").Stats
-        local goal = Stats.goalText(st.today_secs, ctx.daily_goal_min)
+        local goal = Stats.goalLeft(st.today_secs, ctx.daily_goal_min)
         if goal then
             table.insert(stat_parts, goal)
         elseif (st.today_secs or 0) > 0 then
@@ -2036,15 +2036,12 @@ function DashboardView.readingCards(ctx, width)
             TextWidget:new{ text = t, face = cap_f, fgcolor = COLOR_SUBTLE, max_width = inner } }
     end
 
-    local today_cap
-    local goal = tonumber(ctx.daily_goal_min) or 0
-    if goal > 0 then
-        today_cap = string.format(T("meta %d min"), goal)
-        if (st.today_secs or 0) >= goal * 60 then today_cap = T("meta cumprida") end
-    end
-    if (st.today_pages or 0) > 0 then
-        -- cabe uma coisa só: as páginas (a meta fica no cartão quando não há páginas)
-        today_cap = string.format(st.today_pages == 1 and T("%d página") or T("%d páginas"), st.today_pages)
+    -- com meta: quanto falta ("faltam 12 min"); cumprida ou sem meta: as páginas
+    local today_cap = Stats.goalLeft(st.today_secs, ctx.daily_goal_min, true)
+    local goal_met = (tonumber(ctx.daily_goal_min) or 0) > 0 and (st.today_secs or 0) >= ctx.daily_goal_min * 60
+    if (not today_cap or goal_met) and (st.today_pages or 0) > 0 then
+        local pg = string.format(st.today_pages == 1 and T("%d página") or T("%d páginas"), st.today_pages)
+        today_cap = goal_met and (T("meta cumprida") .. " · " .. pg) or pg
     end
     local today_val = (st.today_secs or 0) < 60 and "0 min" or Stats.formatDuration(st.today_secs)
     local c1 = card(T("Hoje"), "card_hoje", today_val, nil, caption(today_cap or T("lido hoje")), { reading = true })

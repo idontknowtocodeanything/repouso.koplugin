@@ -347,3 +347,14 @@ local pv = V.build(ctx({ mode = "standby", page = "tasks", pages = V.PAGES, task
 local pt = textsOf(pv)
 T.ok(pt:find("PROJETOS", 1, true) and pt:find("7 de 9", 1, true) and pt:find("0 de 5", 1, true) and pt:find("3 de 3", 1, true), "projetos com o andamento")
 T.ok(contentH(pv) <= 725, "projetos cabem")
+
+T.suite("4.4: faltam X min para a meta")
+local gv = textsOf(V.build(cardsCtx({ daily_goal_min = 30, stats = { today_secs = 18 * 60, streak = 2, today_pages = 9,
+    avg7_secs = 600, week_days = { true, true, true, true, true, true, true } } })))
+T.ok(gv:find("faltam 12 min", 1, true), "cartão Hoje: quanto falta")
+local met = textsOf(V.build(cardsCtx({ daily_goal_min = 30, stats = { today_secs = 40 * 60, streak = 2, today_pages = 9,
+    avg7_secs = 600, week_days = { true, true, true, true, true, true, true } } })))
+T.ok(met:find("meta cumprida · 9 páginas", 1, true), "meta cumprida: e as páginas")
+local fv = textsOf(V.build(ctx({ mode = "standby", focus_mode = true, daily_goal_min = 30, stats = { today_secs = 600, streak = 1 } })))
+T.ok(fv:find("Hora de ler", 1, true) and fv:find("faltam 20 min para a meta", 1, true), "modo foco: hora de ler e quanto falta")
+T.ok(textsOf(V.build(ctx({ mode = "standby", focus_mode = true, daily_goal_min = 30, stats = { today_secs = 3600, streak = 1 } }))):find("Hora de ler", 1, true), "modo foco com a meta cumprida")

@@ -167,5 +167,5 @@ local withst = { mode = "screensaver", now = now, events = {}, books = {}, show_
     stats = { today_secs = 18 * 60, streak = 6 }, daily_goal_min = 30 }
 local t = topText(withst)
 T.ok(t:find("^Carregando 19%%") and not t:find("+", 1, true), "com estatísticas: sem o \"+\" abreviado")
-T.ok(t:find("18 de 30 min", 1, true), "meta do dia continua")
+T.ok(t:find("faltam 12 min para a meta", 1, true), "meta do dia continua")
 S.charging, S.battery = nil, nil
