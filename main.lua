@@ -118,6 +118,8 @@ local DEFAULTS = {
     battery_saver_below = 20,   -- "auto": liga com a bateria em até N %
     news_font = 3,              -- letra da leitura das notícias (índice em Panels.NEWS_FONTS)
     news_justify = false,       -- leitura das notícias: texto justificado
+    news_prefetch = true,       -- baixa aos poucos o texto completo das manchetes novas (Wi-Fi já ligado)
+    news_prefetch_max = 8,      -- ... até tantas por vez
     news_spacing = "normal",    -- leitura das notícias: "compact" | "normal" | "wide"
     focus_mode = false,         -- modo foco de leitura (esconde agenda e tarefas no horário)
     focus_from = 20,
@@ -1539,11 +1541,49 @@ function Dashboard:fetchNewsInBackground()
         Dashboard._news_running = nil
         local line, failed = self:newsSummary(n, errors, #feeds)
         Log.add(failed and "aviso" or "info", "atualização automática: " .. line)
+        -- com o Wi-Fi ainda ligado: o texto completo das manchetes novas, aos poucos
+        UIManager:scheduleIn(3, function() Dashboard.whenIdle(function() pcall(self.prefetchNews, self) end) end)
     end)
     if not ok then
         Dashboard._news_running = nil
         Log.add("aviso", "notícias: " .. tostring(err))
     end
+end
+
+--- Baixa aos poucos o texto completo das notícias novas (até
+--- `news_prefetch_max` por vez), para ler depois sem internet. Só com o
+--- Wi-Fi já conectado; para se o Kindle bloquear, um livro abrir, a
+--- economia de bateria ligar ou o Wi-Fi cair.
+function Dashboard:prefetchNews()
+    if Dashboard._prefetching or self:getSetting("news_prefetch") == false then return 0 end
+    if not self:newsConfigured() or self:getSetting("travel_mode") then return 0 end
+    local list = RSS.prefetchList(self:icsDir(), tonumber(self:getSetting("news_prefetch_max")) or 8)
+    if #list == 0 then return 0 end
+    Dashboard._prefetching = true
+    local i, got = 0, 0
+    local function stop(why)
+        Dashboard._prefetching = nil
+        local tried = why and (i - 1) or #list
+        Dashboard.diag.news_prefetch = string.format("%d de %d texto(s) completos baixados", got, tried)
+            .. (why and (" (parou: " .. why .. ")") or "")
+        Log.add("info", "notícias: " .. Dashboard.diag.news_prefetch)
+    end
+    local function step()
+        i = i + 1
+        if i > #list then return stop() end
+        if Dashboard._suspended then return stop("Kindle bloqueado") end
+        if self:isReading() then return stop("livro aberto") end
+        if self:batterySaverOn() then return stop("economia de bateria") end
+        if not isConnected() then return stop("sem Wi-Fi") end
+        local HttpClient = require("repouso_http")
+        HttpClient.default_timeout = Dashboard.AUTO_TIMEOUT
+        local okp, full = pcall(RSS.prefetchOne, self:icsDir(), list[i])
+        HttpClient.default_timeout = nil
+        if okp and full then got = got + 1 end
+        UIManager:scheduleIn(2, function() Dashboard.whenIdle(step) end)
+    end
+    step()
+    return #list
 end
 
 -- O que está desatualizado? (calendários, clima)

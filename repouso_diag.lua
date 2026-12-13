@@ -231,6 +231,9 @@ function Dashboard:diagnosticText()
         table.insert(lines, oks and sum or "Resumo: indisponível")
         table.insert(lines, "")
     end
+    if d.news_prefetch then
+        table.insert(lines, "Notícias completas: " .. d.news_prefetch)
+    end
     if Dashboard.paused_session then
         table.insert(lines, "Tela do Repouso PAUSADA até reiniciar o KOReader (Testes e diagnóstico)")
     end

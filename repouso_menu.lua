@@ -16,7 +16,99 @@ local function withText(item, text, extra)
     return item
 end
 
+--- Tira da árvore do menu o item com `field == value` e devolve o item.
+local function takeItem(items, field, value, depth)
+    depth = depth or 0
+    if depth > 8 or type(items) ~= "table" then return nil end
+    for i, it in ipairs(items) do
+        if type(it) == "table" then
+            if it[field] == value then
+                table.remove(items, i)
+                it.separator = nil
+                return it
+            end
+            local sub = takeItem(it.sub_item_table, field, value, depth + 1)
+            if sub then return sub end
+        end
+    end
+end
+
 return function(Dashboard)
+
+--- 5.0: o essencial na frente (abrir, ver, configuração guiada, tela de
+--- descanso, economia de bateria, modo viagem, tema) e o resto em Avançado.
+--- As opções de notícias saem de "Ver agora" para Avançado › Notícias.
+function Dashboard.organizeMenu(self, list)
+    local by = {}
+    for _, it in ipairs(list) do
+        local key = type(it) == "table" and it.text
+        if key then by[key] = it end
+    end
+    local view = by["Ver agora"]
+    local news = {}
+    if view and view.sub_item_table then
+        local keep = {}
+        for _, it in ipairs(view.sub_item_table) do
+            if it.repouso_news then news[#news + 1] = it else keep[#keep + 1] = it end
+        end
+        view.sub_item_table = keep
+    end
+    local essentials = {}
+    -- saem do lugar antigo (Tela de descanso, Painel) e vêm para a frente
+    local ss = takeItem(list, "repouso_essential", "screensaver")
+    if ss then essentials[#essentials + 1] = ss end
+    local bat = takeItem(list, "repouso_essential", "battery")
+    if bat then essentials[#essentials + 1] = bat end
+    if by["Modo viagem"] then
+        local mv = by["Modo viagem"]
+        mv.separator = nil
+        essentials[#essentials + 1] = mv
+    end
+    essentials[#essentials + 1] = {
+        text_func = function()
+            local names = { auto = "seguir o modo noturno", light = "claro", dark = "escuro", sun = "pôr do sol", night_hours = "horário fixo" }
+            return "Tema: " .. (names[self:getSetting("theme")] or "seguir o modo noturno")
+        end,
+        help_text = "Claro, escuro ou automático. Mais opções (horário do tema escuro) em Avançado › Tela e aparência › Aparência.",
+        sub_item_table = {
+            self:radio("theme", "auto", "Seguir o modo noturno"),
+            self:radio("theme", "light", "Sempre claro"),
+            self:radio("theme", "dark", "Sempre escuro"),
+            self:radio("theme", "sun", "Escuro do pôr ao nascer do sol"),
+            self:radio("theme", "night_hours", "Escuro em horário fixo"),
+        },
+        separator = true,
+    }
+    local advanced = {}
+    for _, name in ipairs({ "Agenda e tarefas", "Clima", "Livros e leitura" }) do
+        if by[name] then advanced[#advanced + 1] = by[name] end
+    end
+    if #news > 0 then
+        advanced[#advanced + 1] = { text = "Notícias", help_text = "Por quanto tempo guardar, texto completo, letra e espaço da leitura.", sub_item_table = news }
+    end
+    if by["Tela e aparência"] then
+        by["Tela e aparência"].separator = nil
+        advanced[#advanced + 1] = by["Tela e aparência"]
+    end
+    local out = {}
+    local used = { ["Ver agora"] = true, ["Modo viagem"] = true, ["Agenda e tarefas"] = true, ["Clima"] = true,
+        ["Livros e leitura"] = true, ["Tela e aparência"] = true, ["Abrir o painel"] = true,
+        ["Configuração guiada…"] = true, ["Atualização e ajuda"] = true }
+    if by["Abrir o painel"] then out[#out + 1] = by["Abrir o painel"] end
+    if view then out[#out + 1] = view end
+    if by["Configuração guiada…"] then
+        by["Configuração guiada…"].separator = true
+        out[#out + 1] = by["Configuração guiada…"]
+    end
+    for _, it in ipairs(essentials) do out[#out + 1] = it end
+    out[#out + 1] = { text = "Avançado", help_text = "Agenda e tarefas, clima, livros, notícias, tela e aparência.", sub_item_table = advanced }
+    -- o que não foi reconhecido (versões futuras) continua no menu
+    for _, it in ipairs(list) do
+        if type(it) == "table" and not used[it.text or ""] then out[#out + 1] = it end
+    end
+    if by["Atualização e ajuda"] then out[#out + 1] = by["Atualização e ajuda"] end
+    return out
+end
 
 function Dashboard:addToMainMenu(menu_items)
     menu_items.repouso = {
@@ -65,6 +157,7 @@ function Dashboard:addToMainMenu(menu_items)
                         end,
                     },
                     {
+                        repouso_news = true,
                         text_func = function()
                             return string.format("Guardar notícias por: %d dia(s)", tonumber(self:getSetting("news_keep_days")) or 3)
                         end,
@@ -82,9 +175,10 @@ function Dashboard:addToMainMenu(menu_items)
                         end)(),
                     },
                     {
+                        repouso_news = true,
                         text_func = function()
                             local P = require("repouso_panels")
-                            return "Letra da leitura das notícias: " .. P.NEWS_FONT_NAMES[P.newsFontIndex(self)]
+                            return "Letra da leitura: " .. P.NEWS_FONT_NAMES[P.newsFontIndex(self)]
                         end,
                         help_text = "Tamanho do texto ao ler uma notícia na janela. Também muda pelos botões A− e A+ da própria janela.",
                         sub_item_table = (function()
@@ -101,13 +195,19 @@ function Dashboard:addToMainMenu(menu_items)
                             return items
                         end)(),
                     },
-                    withText(self:toggle("news_justify"), "Notícias: texto justificado", {
+                    withText(self:toggle("news_prefetch"), "Baixar o texto completo aos poucos", {
+                        repouso_news = true,
+                        help_text = "Depois de baixar as manchetes, com o Wi-Fi já ligado, o Repouso baixa o texto completo das mais novas (até 8 por vez), para ler depois sem internet. Para se o Kindle bloquear, um livro abrir ou a economia de bateria ligar.",
+                    }),
+                    withText(self:toggle("news_justify"), "Texto justificado", {
+                        repouso_news = true,
                         help_text = "Na janela da notícia, as linhas ocupam a largura toda, como num livro.",
                     }),
                     {
+                        repouso_news = true,
                         text_func = function()
                             local names = { compact = "pequeno", normal = "normal", wide = "grande" }
-                            return "Notícias: espaço entre linhas " .. (names[self:getSetting("news_spacing")] or "normal")
+                            return "Espaço entre linhas: " .. (names[self:getSetting("news_spacing")] or "normal")
                         end,
                         sub_item_table = {
                             self:radio("news_spacing", "compact", "Pequeno"),
@@ -763,6 +863,7 @@ function Dashboard:addToMainMenu(menu_items)
                         help_text = "A tela que aparece quando o Kindle bloqueia. As seções ficam em Seções e widgets › O que aparece na tela de descanso.",
                         sub_item_table = {
                             withText(self:toggle("screensaver_enabled"), "Usar como tela de descanso", {
+                                repouso_essential = "screensaver",
                                 help_text = "Quando o Kindle bloqueia, mostra a tela de descanso do Repouso no lugar da imagem do KOReader. Desligado, volta a imagem do KOReader.",
                                 separator = true,
                             }),
@@ -844,6 +945,7 @@ function Dashboard:addToMainMenu(menu_items)
                                 help_text = "Mostra no canto de cima quanto a última tela de bloqueio levou para aparecer. Se passar de 2 segundos, o aviso aparece mesmo desligado (toque nele para ver o diagnóstico).",
                             }),
                             {
+                                repouso_essential = "battery",
                                 text_func = function()
                                     local m = self:getSetting("battery_saver")
                                     local label = m == "on" and "ligada" or m == "off" and "desligada"
@@ -1040,6 +1142,7 @@ function Dashboard:addToMainMenu(menu_items)
             },
         },
     }
+    menu_items.repouso.sub_item_table = Dashboard.organizeMenu(self, menu_items.repouso.sub_item_table)
     -- inglês/espanhol: traduz os itens que estão no dicionário (o resto fica em português)
     pcall(function()
         local I18n = require("repouso_i18n")

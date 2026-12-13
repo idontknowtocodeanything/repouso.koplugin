@@ -777,8 +777,12 @@ function Panels.showTaskDetails(plugin, it, fetched, back)
                 table.insert(b, { text = T("Feita ✓"), close = true, callback = function()
                     Panels.confirmTaskDone(plugin, it, d.id)
                 end })
+                table.insert(b, { text = T("Amanhã"), close = true, callback = function()
+                    Panels.confirmTaskPostpone(plugin, it, d.id)
+                end })
+            else
+                table.insert(b, { text = T("Fechar"), close = true, callback = function() end })
             end
-            table.insert(b, { text = T("Fechar"), close = true, callback = function() end })
             return b
         end)(),
     }
@@ -787,38 +791,84 @@ function Panels.showTaskDetails(plugin, it, fetched, back)
 end
 
 --- Marca a tarefa como feita no Mindwtr (pergunta antes; liga o Wi-Fi se preciso).
+--- Grava uma mudança no Mindwtr (liga o Wi-Fi se preciso): `write(dir,
+--- url, user, pass)` devolve true ou nil, motivo. Mostra o resultado,
+--- redesenha o painel e volta para as tarefas.
+function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text)
+    local InfoMessage = require("ui/widget/infomessage")
+    local run = function()
+        local msg = InfoMessage:new{ text = T("Gravando no Mindwtr…") }
+        UIManager:show(msg)
+        UIManager:forceRePaint()
+        local url, user, pass = plugin:mindwtrSource()
+        local okc, ok, err = pcall(write, plugin:icsDir(), url, user, pass)
+        UIManager:close(msg)
+        if not okc then ok, err = nil, tostring(ok) end
+        require("repouso_log")[ok and "info" or "warn"]("Mindwtr: " .. label .. ": " .. (ok and "ok" or tostring(err)))
+        UIManager:show(InfoMessage:new{ text = ok and ok_text or (fail_text .. tostring(err)), timeout = ok and 3 or 6 })
+        if ok and plugin.standby_screen and plugin.standby_screen.render then
+            pcall(plugin.standby_screen.render, plugin.standby_screen)
+            UIManager:setDirty(plugin.standby_screen, "ui")
+        end
+        Panels.showTasks(plugin)
+    end
+    local okn, NetworkMgr = pcall(require, "ui/network/manager")
+    local Safe = require("repouso_safe")
+    if okn and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap(label, run))
+    else Safe.call(label, run) end
+end
+
 function Panels.confirmTaskDone(plugin, it, id)
     local ConfirmBox = require("ui/widget/confirmbox")
-    local InfoMessage = require("ui/widget/infomessage")
     UIManager:show(ConfirmBox:new{
         text = T("Marcar como feita no Mindwtr?") .. "\n\n" .. tostring(it.title or ""),
         ok_text = T("Feita"),
         ok_callback = function()
-            local run = function()
-                local msg = InfoMessage:new{ text = T("Gravando no Mindwtr…") }
-                UIManager:show(msg)
-                UIManager:forceRePaint()
-                local url, user, pass = plugin:mindwtrSource()
-                local okc, ok, err = pcall(require("repouso_mindwtr").complete, plugin:icsDir(), url, user, pass, id)
-                UIManager:close(msg)
-                if not okc then ok, err = nil, tostring(ok) end
-                require("repouso_log")[ok and "info" or "warn"]("Mindwtr: marcar como feita: " .. (ok and "ok" or tostring(err)))
-                UIManager:show(InfoMessage:new{
-                    text = ok and T("Feita! A tarefa sai da lista e o Mindwtr recebe na próxima sincronização.")
-                        or (T("Não deu para marcar: ") .. tostring(err)),
-                    timeout = ok and 3 or 6 })
-                if ok and plugin.standby_screen and plugin.standby_screen.render then
-                    pcall(plugin.standby_screen.render, plugin.standby_screen)
-                    UIManager:setDirty(plugin.standby_screen, "ui")
-                end
-                Panels.showTasks(plugin)
-            end
-            local okn, NetworkMgr = pcall(require, "ui/network/manager")
-            local Safe = require("repouso_safe")
-            if okn and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap("marcar tarefa", run))
-            else Safe.call("marcar tarefa", run) end
+            Panels.mindwtrWrite(plugin, "marcar como feita", function(dir, url, user, pass)
+                return require("repouso_mindwtr").complete(dir, url, user, pass, id)
+            end, T("Feita! A tarefa sai da lista e o Mindwtr recebe na próxima sincronização."), T("Não deu para marcar: "))
         end,
     })
+end
+
+function Panels.confirmTaskPostpone(plugin, it, id)
+    local ConfirmBox = require("ui/widget/confirmbox")
+    UIManager:show(ConfirmBox:new{
+        text = T("Adiar para amanhã no Mindwtr?") .. "\n\n" .. tostring(it.title or ""),
+        ok_text = T("Amanhã"),
+        ok_callback = function()
+            Panels.mindwtrWrite(plugin, "adiar para amanhã", function(dir, url, user, pass)
+                return require("repouso_mindwtr").postpone(dir, url, user, pass, id)
+            end, T("Adiada para amanhã. O Mindwtr recebe na próxima sincronização."), T("Não deu para adiar: "))
+        end,
+    })
+end
+
+--- Nova tarefa na Caixa de entrada do Mindwtr, pelo teclado.
+function Panels.newTaskDialog(plugin)
+    local InputDialog = require("ui/widget/inputdialog")
+    local Safe = require("repouso_safe")
+    local dialog
+    dialog = InputDialog:new{
+        title = T("Nova tarefa"),
+        input = "",
+        input_hint = T("O que precisa ser feito?"),
+        description = T("Vai para a Caixa de entrada do Mindwtr."),
+        buttons = Safe.buttons({{
+            { text = T("Cancelar"), id = "close", callback = function() UIManager:close(dialog) end },
+            { text = T("Adicionar"), is_enter_default = true, callback = function()
+                local title = (dialog:getInputText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+                UIManager:close(dialog)
+                if title == "" then return end
+                Panels.mindwtrWrite(plugin, "nova tarefa", function(dir, url, user, pass)
+                    return require("repouso_mindwtr").add(dir, url, user, pass, title)
+                end, T("Tarefa adicionada à Caixa de entrada."), T("Não deu para adicionar: "))
+            end },
+        }}, "Janela nova tarefa"),
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard()
+    return dialog
 end
 
 function Panels.showTasks(plugin)
@@ -847,12 +897,13 @@ function Panels.showTasks(plugin)
             Panels.showTaskDetails(plugin, it, fetched)
         end), Popup.fixedBodyHeight(), w, true),
         buttons = {
+            { text = T("+ Nova"), close = true, enabled = plugin:mindwtrConfigured() and true or false,
+                callback = function() Panels.newTaskDialog(plugin) end },
             { text = T("Projetos"), close = true, callback = function() Panels.showProjects(plugin) end },
             { text = T("Agenda"), close = true, callback = function() Panels.showAgenda(plugin) end },
             { text = T("Atualizar"), close = true, callback = function()
                 plugin:downloadInteractive(true, false, function() Panels.showTasks(plugin) end)
             end },
-            { text = T("Fechar"), close = true, callback = function() end },
         },
     }
     UIManager:show(popup)
@@ -1988,10 +2039,6 @@ function Panels.showNewsText(plugin, it, body, full)
         pages = pagesFor(),
         buttons = { nav, tools },
     }
-    -- textos longos com letra grande: muitas caixas; soltas ao fechar
-    popup.on_close = function()
-        for _, pg in ipairs(popup.pages or {}) do if pg.free then pcall(pg.free, pg) end end
-    end
     UIManager:show(popup)
     return popup
 end

@@ -12,7 +12,7 @@ Cada um mostra as seções que você escolher. Pensado para o **Kindle Basic 3**
 - **Relógio e data** por extenso; na tela de descanso, "bloqueado às 21:47"
 - **Agenda** de calendários `.ics` (arquivos ou URLs, como o endereço iCal secreto do Google Agenda), com feriados nacionais, lembrete "Em 10 min · Reunião" e resumo "3 eventos hoje · próximo 14:00"
 - **Clima** atual, gráfico das próximas 12 horas, previsão de vários dias, avisos de calor, frio e UV (Open-Meteo, sem chave; ou Pirate Weather)
-- **Tarefas do Mindwtr** (WebDAV): foco, prazos de hoje, listas e projetos
+- **Tarefas do Mindwtr** (WebDAV): foco, prazos de hoje, listas e projetos; marcar como feita, adiar para amanhã e criar tarefa rápida
 - **Livros**: o que você está lendo, com capa e progresso, e sugestões das próximas leituras (lista "Quero ler" do SimpleUI ou do histórico)
 - **Estatísticas de leitura**: cartões no painel (hoje, média diária e sequência), meta diária, tempo para terminar o livro e a meta da semana na tela de descanso
 - **Resumo da manhã** com o dia em letras grandes
@@ -26,7 +26,7 @@ Cada um mostra as seções que você escolher. Pensado para o **Kindle Basic 3**
 - **Português, inglês e espanhol**
 - **CalDAV** com usuário e senha do Armazenamento em nuvem
 - **Nota do livro**: grifos e anotações da nota que o plugin **Tomedown** grava (só leitura, sem internet)
-- **Notícias (RSS)**: manchetes dos grupos de feeds do plugin **RSS Reader**, com o texto completo de cada notícia, guardado para ler sem internet numa janela com tamanho de letra ajustável (A− / A+), texto justificado, notícia anterior/próxima e marca de lidas
+- **Notícias (RSS)**: manchetes dos grupos de feeds do plugin **RSS Reader**, com o texto completo de cada notícia, baixado aos poucos e guardado para ler sem internet numa janela com tamanho de letra ajustável (A− / A+), texto justificado, notícia anterior/próxima e marca de lidas
 - **Modo viagem** (sem clima nem downloads) e **modo foco de leitura**
 - **Atualização pelo próprio plugin**, com as novidades antes de instalar
 - **Exportar e importar** as configurações

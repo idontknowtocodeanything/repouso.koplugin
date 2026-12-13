@@ -1,5 +1,15 @@
 # Novidades do Repouso
 
+## 5.0.0
+- **Menu mais curto**: em cima ficam só o essencial: Abrir o painel, Ver agora, Configuração guiada, Usar como tela de descanso, Economia de bateria, Modo viagem e Tema. Agenda e tarefas, Clima, Livros e leitura, Notícias e Tela e aparência foram para **Avançado**. Atualização e ajuda continua no fim. Nenhum ajuste mudou de valor, só de lugar.
+- **Tarefas do Mindwtr**:
+  - **+ Nova** na janela de Tarefas: escreva o título e a tarefa vai para a Caixa de entrada do Mindwtr.
+  - **Amanhã** nos detalhes da tarefa (ao lado de Feita ✓): adia para amanhã. Com prazo, o prazo passa para amanhã (o horário é mantido); sem prazo, ela só começa amanhã. Sai do foco de hoje. Pede confirmação antes.
+  - A gravação mexe só na tarefa certa: o resto do arquivo do Mindwtr fica igual, byte a byte, e se ele mudou no meio do caminho o Repouso relê e tenta de novo.
+- **Notícias para ler sem internet**: depois de baixar as manchetes, com o Wi-Fi já ligado, o Repouso baixa aos poucos o texto completo das que só têm o resumo (até 8 por vez, uma a cada poucos segundos). Para sozinho se o Kindle bloquear, um livro abrir, a economia de bateria ligar ou o Wi-Fi cair. Desligável em Ver agora › Baixar o texto completo aos poucos. O diagnóstico mostra quantas baixou.
+- **Menos memória**: toda janela do Repouso (notícia, agenda, tarefas, clima...) solta os textos e as caixas assim que é fechada, em vez de esperar a limpeza geral do KOReader.
+- **Conferência com o KOReader**: um teste novo lê o código-fonte do KOReader e confere se todos os módulos e funções que o Repouso usa existem lá, para pegar mudanças do KOReader antes de virarem erro no Kindle.
+
 ## 4.8.9
 - **Notícias lidas**: o Repouso lembra as 50 lidas mais recentes (antes, 200). Ocupa menos espaço nas configurações, e notícias mais antigas que isso já saíram da lista.
 

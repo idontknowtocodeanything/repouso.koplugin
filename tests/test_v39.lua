@@ -56,7 +56,7 @@ local function walk(list)
     end
 end
 walk(items.repouso.sub_item_table)
-T.eq(count, 1, "aparece uma vez (Tela e aparência › Tela de descanso)")
+T.eq(count, 1, "aparece uma vez (na frente do menu, 5.0)")
 
 T.suite("faixa e meta como seções")
 T.ok(plug:shows("standby", "week") and not plug:shows("screensaver", "week"), "faixa: de início só no painel")

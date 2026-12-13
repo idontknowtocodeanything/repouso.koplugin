@@ -1,7 +1,8 @@
 --[[--
-Tarefas do Mindwtr (app de GTD), lidas da sincronização WebDAV. A única
-escrita é marcar uma tarefa como feita (Mindwtr.complete): só os campos
-dessa tarefa mudam no texto do data.json, o resto do arquivo fica igual.
+Tarefas do Mindwtr (app de GTD), lidas da sincronização WebDAV. Escritas:
+marcar como feita (Mindwtr.complete), adiar para amanhã (Mindwtr.postpone)
+e nova tarefa na Caixa de entrada (Mindwtr.add). Só os campos dessa tarefa
+mudam no texto do data.json; o resto do arquivo fica igual, byte a byte.
 
 O Mindwtr guarda tudo em `data.json` na pasta WebDAV configurada nele
 (`<pasta>/data.json`). Com a criptografia da sincronização ligada o arquivo
@@ -936,10 +937,8 @@ function Mindwtr.isoNow(t)
     return os.date("!%Y-%m-%dT%H:%M:%S.000Z", t or os.time())
 end
 
---- Marca a tarefa `id` como feita no TEXTO do data.json. Devolve o novo
---- texto, ou nil e o motivo ("não encontrada", "já feita", "repetida"...).
-function Mindwtr.completeInText(text, id, now)
-    if type(text) ~= "string" or type(id) ~= "string" or id == "" then return nil, "dados inválidos" end
+--- Lista de tarefas do texto: posições do array "tasks" e dos elementos.
+local function taskArray(text)
     local start = skipWs(text, 1)
     if text:sub(start, start) ~= "{" then return nil, "o arquivo não parece ser do Mindwtr" end
     local top = Mindwtr._members(text, start)
@@ -949,40 +948,48 @@ function Mindwtr.completeInText(text, id, now)
     if not arr or text:sub(arr.vstart, arr.vstart) ~= "[" then return nil, "o arquivo não tem lista de tarefas" end
     local els = elements(text, arr.vstart)
     if not els then return nil, "não deu para ler a lista de tarefas" end
+    return arr, els
+end
+
+--- Muda só a tarefa `id` no TEXTO do data.json (o resto fica igual, byte a
+--- byte). `change(raw, by)` recebe o valor bruto de cada campo e devolve
+--- { campo = valor JSON }, a lista de campos a tirar, ou nil e o motivo.
+--- Devolve o novo texto, ou nil e o motivo.
+local function editTask(text, id, change)
+    if type(text) ~= "string" or type(id) ~= "string" or id == "" then return nil, "dados inválidos" end
+    local _, els = taskArray(text)
+    if not _ then return nil, els end
     local want = jsonStr(id)
     for _, el in ipairs(els) do
         local a, b = el[1], el[2]
-        if text:sub(a, a) == "{" and text:find(want, a, true) and text:find(want, a, true) < b then
+        local at = text:sub(a, a) == "{" and text:find(want, a, true)
+        if at and at < b then
             local mem, close = Mindwtr._members(text, a)
             if not mem then return nil, "não deu para ler a tarefa" end
             local by = {}
             for _, m in ipairs(mem) do by[m.key] = m end
             if by.id and text:sub(by.id.vstart, by.id.vend) == want then
                 local function raw(k) return by[k] and text:sub(by[k].vstart, by[k].vend) or nil end
-                local status = (raw("status") or ""):match('^"(.-)"$')
-                if status == "done" or status == "archived" then return nil, "já feita" end
                 if raw("deletedAt") and raw("deletedAt") ~= "null" then return nil, "apagada no Mindwtr" end
-                local rec = raw("recurrence")
-                if rec and rec ~= "null" and rec ~= '""' and rec ~= "{}" then return nil, "repetida" end
-                local iso = Mindwtr.isoNow(now)
-                local rev = tonumber(raw("rev") or "") or 0
-                local set = {
-                    status = '"done"', completedAt = jsonStr(iso), updatedAt = jsonStr(iso),
-                    isFocusedToday = "false", rev = tostring(math.floor(rev) + 1), revBy = jsonStr(Mindwtr.REV_BY),
-                }
-                -- substitui de trás para frente (as posições não mudam)
+                local set, drop = change(raw, by)
+                if not set then return nil, drop end
                 local edits, added = {}, {}
-                for _, k in ipairs({ "status", "completedAt", "updatedAt", "isFocusedToday", "rev", "revBy" }) do
+                local keys = {}
+                for k in pairs(set) do keys[#keys + 1] = k end
+                table.sort(keys) -- ordem fixa (o texto sai sempre igual)
+                for _, k in ipairs(keys) do
                     if by[k] then edits[#edits + 1] = { by[k].vstart, by[k].vend, set[k] }
                     else added[#added + 1] = jsonStr(k) .. ":" .. set[k] end
                 end
-                -- como o app: esses campos somem (null confundiria a ordenação do foco)
+                local gone = {}
+                for _, k in ipairs(drop or {}) do gone[k] = true end
                 for idx, m in ipairs(mem) do
-                    if (m.key == "cancelledAt" or m.key == "focusOrder") and idx > 1 then
+                    if gone[m.key] and idx > 1 then
                         -- da vírgula depois do membro anterior até o fim deste
                         edits[#edits + 1] = { mem[idx - 1].vend + 1, m.vend, "" }
                     end
                 end
+                -- substitui de trás para frente (as posições não mudam)
                 table.sort(edits, function(x, y) return x[1] > y[1] end)
                 local tail = #added > 0 and ("," .. table.concat(added, ",")) or ""
                 local obj = text:sub(a, close - 1)
@@ -996,29 +1003,144 @@ function Mindwtr.completeInText(text, id, now)
     return nil, "não encontrada"
 end
 
+local function statusOf(raw) return (raw("status") or ""):match('^"(.-)"$') end
+local function revNext(raw) return tostring(math.floor(tonumber(raw("rev") or "") or 0) + 1) end
+
+--- Marca a tarefa `id` como feita no TEXTO do data.json. Devolve o novo
+--- texto, ou nil e o motivo ("não encontrada", "já feita", "repetida"...).
+function Mindwtr.completeInText(text, id, now)
+    return editTask(text, id, function(raw)
+        local status = statusOf(raw)
+        if status == "done" or status == "archived" then return nil, "já feita" end
+        local rec = raw("recurrence")
+        if rec and rec ~= "null" and rec ~= '""' and rec ~= "{}" then return nil, "repetida" end
+        local iso = jsonStr(Mindwtr.isoNow(now))
+        -- como o app: cancelledAt e focusOrder somem (null confundiria a ordenação do foco)
+        return { status = '"done"', completedAt = iso, updatedAt = iso, isFocusedToday = "false",
+            rev = revNext(raw), revBy = jsonStr(Mindwtr.REV_BY) }, { "cancelledAt", "focusOrder" }
+    end)
+end
+
+--- Data (texto do Mindwtr) levada para `day` (data local "AAAA-MM-DD"):
+--- só a data ("2026-12-14") troca inteira; com hora local ("…T09:00") a hora
+--- fica; em UTC ("…Z") anda dias inteiros até cair nesse dia local.
+function Mindwtr.moveDate(value, day)
+    if type(value) ~= "string" or not value:match("^%d%d%d%d%-%d%d%-%d%d") then return day end
+    if not value:match("Z$") then return day .. value:sub(11) end
+    local y, m, d, H, M, S = value:match("^(%d+)%-(%d+)%-(%d+)T(%d+):(%d+):?(%d*)")
+    if not y then return day end
+    local utc = { year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = tonumber(H), min = tonumber(M), sec = tonumber(S) or 0 }
+    local t = os.time(utc) -- como se fosse local...
+    local off = os.time(os.date("!*t", t)) - t
+    t = t - off -- ...corrigido para UTC
+    local ty, tm, td = day:match("^(%d+)%-(%d+)%-(%d+)$")
+    local target = os.time{ year = tonumber(ty), month = tonumber(tm), day = tonumber(td), hour = 12 }
+    local cur = os.date("*t", t)
+    local here = os.time{ year = cur.year, month = cur.month, day = cur.day, hour = 12 }
+    local k = math.floor((target - here) / 86400 + 0.5)
+    local frac = value:match("%.%d+Z$") or "Z"
+    return os.date("!%Y-%m-%dT%H:%M:%S", t + k * 86400) .. frac
+end
+
+function Mindwtr.tomorrow(now)
+    local d = os.date("*t", now or os.time())
+    return os.date("%Y-%m-%d", os.time{ year = d.year, month = d.month, day = d.day + 1, hour = 12 })
+end
+
+--- Adia a tarefa `id` para amanhã no TEXTO do data.json: com prazo, o prazo
+--- vai para amanhã (e conta mais um adiamento, como no app); sem prazo, ela
+--- começa amanhã. Sai do foco de hoje.
+--- `out` (opcional) recebe o campo mudado e o valor novo, para conferir.
+function Mindwtr.postponeInText(text, id, now, out)
+    out = out or {}
+    return editTask(text, id, function(raw)
+        local status = statusOf(raw)
+        if status == "done" or status == "archived" then return nil, "já feita" end
+        local day = Mindwtr.tomorrow(now)
+        local iso = jsonStr(Mindwtr.isoNow(now))
+        local set = { updatedAt = iso, isFocusedToday = "false", rev = revNext(raw), revBy = jsonStr(Mindwtr.REV_BY) }
+        local due = (raw("dueDate") or ""):match('^"(.-)"$')
+        if due and due ~= "" then
+            local moved = Mindwtr.moveDate(due, day)
+            set.dueDate = jsonStr(moved)
+            out.field, out.value = "dueDate", moved
+            if moved > due then set.pushCount = tostring(math.floor(tonumber(raw("pushCount") or "") or 0) + 1) end
+        else
+            set.startTime = jsonStr(day)
+            out.field, out.value = "startTime", day
+        end
+        return set, { "focusOrder" }
+    end)
+end
+
+--- Identificador novo (UUID v4, como o do app).
+function Mindwtr.newId()
+    local bytes
+    local f = io.open("/dev/urandom", "rb")
+    if f then bytes = f:read(16); f:close() end
+    if not bytes or #bytes < 16 then
+        local t = {}
+        for i = 1, 16 do t[i] = string.char(math.random(0, 255)) end
+        bytes = table.concat(t)
+    end
+    local b = { bytes:byte(1, 16) }
+    b[7] = (b[7] % 16) + 0x40
+    b[9] = (b[9] % 64) + 0x80
+    local hex = {}
+    for i = 1, 16 do hex[i] = string.format("%02x", b[i]) end
+    local h = table.concat(hex)
+    return h:sub(1, 8) .. "-" .. h:sub(9, 12) .. "-" .. h:sub(13, 16) .. "-" .. h:sub(17, 20) .. "-" .. h:sub(21, 32)
+end
+
+--- Acrescenta uma tarefa na Caixa de entrada, no fim da lista. Devolve o
+--- novo texto, ou nil e o motivo.
+function Mindwtr.addInText(text, title, now, id)
+    if type(text) ~= "string" then return nil, "dados inválidos" end
+    title = type(title) == "string" and title:gsub("^%s+", ""):gsub("%s+$", "") or ""
+    if title == "" then return nil, "sem título" end
+    local arr, els = taskArray(text)
+    if not arr then return nil, els end
+    local iso = jsonStr(Mindwtr.isoNow(now))
+    local obj = "{" .. table.concat({
+        '"id":' .. jsonStr(id or Mindwtr.newId()),
+        '"title":' .. jsonStr(title),
+        '"status":"inbox"', '"taskMode":"task"', '"tags":[]', '"contexts":[]',
+        '"pushCount":0', '"isFocusedToday":false',
+        '"rev":1', '"revBy":' .. jsonStr(Mindwtr.REV_BY),
+        '"createdAt":' .. iso, '"updatedAt":' .. iso,
+    }, ",") .. "}"
+    if #els == 0 then
+        return text:sub(1, arr.vstart) .. obj .. text:sub(arr.vstart + 1)
+    end
+    local last = els[#els][2]
+    return text:sub(1, last) .. "," .. obj .. text:sub(last + 1)
+end
+
 local REASONS = {
     ["não encontrada"] = "a tarefa não está mais no Mindwtr (apagada ou mudada em outro aparelho)",
     ["já feita"] = "a tarefa já estava feita",
     ["repetida"] = "tarefa repetida: conclua no app do Mindwtr, para ele criar a próxima",
     ["apagada no Mindwtr"] = "a tarefa foi apagada no Mindwtr",
+    ["sem título"] = "escreva o nome da tarefa",
 }
 function Mindwtr.reasonText(r) return REASONS[r] or r end
 
---- Baixa o data.json, marca a tarefa como feita e grava de volta (com o
---- ETag). Atualiza os caches. true ou nil, motivo (texto para o usuário).
-function Mindwtr.complete(dir, raw_url, user, pass, id, http, now)
+--- Baixa o data.json, aplica `edit(text) -> novo, motivo`, confere com
+--- `check(data) -> bool` e grava de volta com o ETag (If-Match). Se o arquivo
+--- mudou no meio (412), baixa e tenta de novo uma vez. Atualiza os caches.
+--- true ou nil, motivo (texto para o usuário).
+function Mindwtr.writeBack(dir, raw_url, user, pass, edit, check, http)
     http = http or HttpClient
     local url = Mindwtr.dataUrl(raw_url)
     if not url then return nil, "endereço WebDAV não definido" end
-    if type(id) ~= "string" or id == "" then return nil, "atualize as tarefas e tente de novo" end
     local auth = (user and user ~= "") and HttpClient.basicAuth(user, pass) or {}
-    for attempt = 1, 2 do
+    for _ = 1, 2 do
         local text, err, code, headers = http.request(url, { accept = "application/json", headers = auth })
         if not text then
             if code == 401 or code == 403 then return nil, "usuário ou senha do WebDAV recusados" end
             return nil, "não deu para baixar as tarefas: " .. tostring(err)
         end
-        local new, why = Mindwtr.completeInText(text, id, now)
+        local new, why = edit(text)
         if not new then
             if why == "já feita" or why == "não encontrada" or why == "apagada no Mindwtr" then
                 -- o cache estava velho: atualiza com o que veio
@@ -1027,15 +1149,11 @@ function Mindwtr.complete(dir, raw_url, user, pass, id, http, now)
             end
             return nil, Mindwtr.reasonText(why)
         end
-        -- confere antes de gravar: o texto novo é JSON e a tarefa está feita
+        -- confere antes de gravar: o texto novo é JSON e a mudança está lá
         local data = HttpClient.decodeJSON(new)
-        local ok_check = false
-        if type(data) == "table" and type(data.tasks) == "table" then
-            for _, t in ipairs(data.tasks) do
-                if type(t) == "table" and t.id == id then ok_check = t.status == "done" end
-            end
+        if not (type(data) == "table" and type(data.tasks) == "table" and check(data)) then
+            return nil, "a gravação foi cancelada (o arquivo ficaria inválido)"
         end
-        if not ok_check then return nil, "a gravação foi cancelada (o arquivo ficaria inválido)" end
         local put_headers = { ["Content-Type"] = "application/json" }
         for k, v in pairs(auth) do put_headers[k] = v end
         local etag = headers and (headers.etag or headers.ETag or headers.Etag)
@@ -1049,6 +1167,40 @@ function Mindwtr.complete(dir, raw_url, user, pass, id, http, now)
         -- 412: o arquivo mudou entre baixar e gravar; baixa de novo
     end
     return nil, "o arquivo mudou enquanto gravava; tente de novo"
+end
+
+local function taskById(data, id)
+    for _, t in ipairs(data.tasks) do
+        if type(t) == "table" and t.id == id then return t end
+    end
+end
+
+--- Marca como feita (baixa, muda, grava). true ou nil, motivo.
+function Mindwtr.complete(dir, raw_url, user, pass, id, http, now)
+    if type(id) ~= "string" or id == "" then return nil, "atualize as tarefas e tente de novo" end
+    return Mindwtr.writeBack(dir, raw_url, user, pass,
+        function(text) return Mindwtr.completeInText(text, id, now) end,
+        function(data) local t = taskById(data, id); return t ~= nil and t.status == "done" end, http)
+end
+
+--- Adia para amanhã (baixa, muda, grava). true ou nil, motivo.
+function Mindwtr.postpone(dir, raw_url, user, pass, id, http, now)
+    if type(id) ~= "string" or id == "" then return nil, "atualize as tarefas e tente de novo" end
+    local out = {}
+    return Mindwtr.writeBack(dir, raw_url, user, pass,
+        function(text) return Mindwtr.postponeInText(text, id, now, out) end,
+        function(data)
+            local t = taskById(data, id)
+            return t ~= nil and t.isFocusedToday == false and out.field ~= nil and t[out.field] == out.value
+        end, http)
+end
+
+--- Nova tarefa na Caixa de entrada (baixa, acrescenta, grava). true ou nil, motivo.
+function Mindwtr.add(dir, raw_url, user, pass, title, http, now)
+    local id = Mindwtr.newId()
+    return Mindwtr.writeBack(dir, raw_url, user, pass,
+        function(text) return Mindwtr.addInText(text, title, now, id) end,
+        function(data) local t = taskById(data, id); return t ~= nil and t.status == "inbox" end, http)
 end
 
 return Mindwtr

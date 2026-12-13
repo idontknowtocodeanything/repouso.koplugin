@@ -14,7 +14,9 @@ Plugin para KOReader, pensado para o **Kindle Basic 3** (8ª geração, 600×800
 | Fecha | Tocando fora das áreas ou abrindo um livro | Ao desbloquear |
 | Seções | **Tela e aparência › Seções e widgets › O que aparece no painel** | **… › O que aparece na tela de descanso** |
 
-O Repouso nunca abre sozinho com o Kindle acordado: o painel só aparece quando você pede. Para não usar a tela de descanso, desligue **Tela e aparência › Tela de descanso › Usar como tela de descanso** (volta a imagem do KOReader).
+O Repouso nunca abre sozinho com o Kindle acordado: o painel só aparece quando você pede. Para não usar a tela de descanso, desligue **Repouso › Usar como tela de descanso** (volta a imagem do KOReader).
+
+**Onde fica cada ajuste (5.0).** No topo do menu do Repouso ficam só o essencial: Abrir o painel, Ver agora, Configuração guiada, Usar como tela de descanso, Economia de bateria, Modo viagem e Tema. **Agenda e tarefas**, **Clima**, **Livros e leitura**, **Notícias** e **Tela e aparência** ficam em **Repouso › Avançado**: os caminhos deste manual que começam por um desses nomes estão lá dentro.
 
 O que ele mostra:
 
@@ -25,7 +27,7 @@ O que ele mostra:
 - **Próximas leituras**: sugestões com capa, baseadas no seu histórico
 - **Estatísticas**: meta diária de leitura, dias seguidos e previsão de término do livro atual
 - **Hoje em uma linha**: "3 eventos hoje · próximo 14:00 Reunião" logo abaixo da data
-- **Tarefas do Mindwtr**: foco, prazos de hoje e próximas ações, lidos da sincronização WebDAV (só leitura)
+- **Tarefas do Mindwtr**: foco, prazos de hoje e próximas ações, da sincronização WebDAV; dá para marcar como feita, adiar para amanhã e criar uma tarefa rápida
 - **Lembrete de evento**: uma faixa avisa "Em 10 min · Reunião" no painel
 - **Trecho do dia**: um grifo seu, sorteado a cada dia entre os livros do histórico
 - **Janelas de toque** no estilo do SimpleUI: toque no clima, na agenda ou num livro (também na tela de descanso)
@@ -80,7 +82,7 @@ Há duas formas, que podem ser combinadas:
 | Fonte | Como |
 |---|---|
 | Arquivos locais | Copie `*.ics` para `koreader/repouso/` |
-| URLs | **Repouso › Agenda e tarefas › Calendário › Adicionar URL…** (`https://`, `http://` ou `webcal://`) |
+| URLs | **Repouso › Avançado › Agenda e tarefas › Calendário › Adicionar URL…** (`https://`, `http://` ou `webcal://`) |
 | CalDAV com senha | A mesma janela ou o `calendarios.txt`, com `caldav ` antes do endereço (veja abaixo) |
 
 - **Arquivo `calendarios.txt`**: crie `koreader/repouso/calendarios.txt` com uma URL por linha. É o jeito mais fácil de colocar URLs longas sem digitar no Kindle. Veja `exemplo/calendarios.txt`.
@@ -110,7 +112,7 @@ O Google não usa chave de API aqui: ele fornece uma **URL secreta**, que já co
 2. À esquerda, em *Configurações das minhas agendas*, clique na sua agenda › **Integrar agenda**.
 3. Copie o **Endereço secreto no formato iCal** (termina em `/basic.ics`).
 4. Conecte o Kindle via USB e crie `koreader/repouso/calendarios.txt` com essa URL numa linha.
-5. No Kindle: **Repouso › Agenda e tarefas › Calendário › Atualizar agora**.
+5. No Kindle: **Repouso › Avançado › Agenda e tarefas › Calendário › Atualizar agora**.
 
 Repita os passos 2 a 4 para cada agenda (uma URL por linha). **Trate essa URL como uma senha**: quem tiver a URL vê sua agenda. Não a coloque em repositórios. Se ela vazar, use **Redefinir** na mesma tela do Google para gerar outra.
 - As URLs são baixadas para `koreader/repouso/.cache/`, então a agenda continua aparecendo offline.
@@ -125,7 +127,7 @@ O que o leitor de `.ics` entende:
 
 ## Clima
 
-1. **Repouso › Clima › Cidade** → digite o nome (ex.: "São Paulo") → escolha na lista. Ou use **Coordenadas manuais…** (ex.: `-23.5505, -46.6333`).
+1. **Repouso › Avançado › Clima › Cidade** → digite o nome (ex.: "São Paulo") → escolha na lista. Ou use **Coordenadas manuais…** (ex.: `-23.5505, -46.6333`).
 2. O plugin baixa a previsão na hora. Depois, **a cada 2 h** (configurável), ao acordar o aparelho ou conectar o Wi-Fi, desde que o Wi-Fi já esteja ligado.
 3. A previsão fica em `koreader/repouso/.cache/weather.json`, então a tela de descanso mostra o último dado mesmo offline. O canto direito indica quando foi a última atualização ("atualizado 21:10" ou, se for de outro dia, "10-12-2026 21:10").
 
@@ -159,7 +161,7 @@ Fica à esquerda das sugestões, separado por um filete, e mostra capa, título,
 
 ## Estatísticas e trecho do dia
 
-Tudo em **Repouso › Tela e aparência › Seções e widgets**.
+Tudo em **Repouso › Avançado › Tela e aparência › Seções e widgets**.
 
 - **Estatísticas de leitura**: a barra superior mostra o tempo lido hoje e quantos dias seguidos você leu ("lido hoje 42 min · 6 dias seguidos"). Os dados vêm do banco do plugin Estatísticas do KOReader (`settings/statistics.sqlite3`). Sem o plugin, nada aparece.
 - **Cartões de leitura** (só no painel; **Seções e widgets › Cartões de leitura no painel**, ligado de início): três cartões sob o relógio. **Hoje** mostra o tempo lido e as páginas lidas hoje (sem páginas, a meta diária); **Média diária**, a média dos últimos 7 dias, hoje incluído; **Sequência**, os dias seguidos e um ponto por dia da semana (cheio = dia com leitura, o último é hoje). Cada cartão abre a sua janela: **Hoje** abre *Leitura de hoje* (tempo, páginas, meta, primeira e última leitura e os livros do dia); **Média diária** abre *Leitura da semana*; **Sequência** abre *Sequência* (a atual, a maior e as últimas 5 semanas em pontos). Com o **Reading Insights** instalado, abrem a visão geral, o mapa de leitura e a sequência dele (veja abaixo).
@@ -220,7 +222,7 @@ Título, autor, série e capa vêm do cache do **Navegador de capas** (coverbrow
 
 **Guarda-chuva no lembrete** (**Agenda e tarefas › Guarda-chuva no lembrete**): se o evento do lembrete tem local e a previsão em cache indica chuva (chance de 50% ou mais) até o fim dele, o lembrete termina com "· leve guarda-chuva".
 
-Em **Repouso › Agenda e tarefas › Calendário**:
+Em **Repouso › Avançado › Agenda e tarefas › Calendário**:
 
 - **Resumo de hoje sob a data**: uma linha sob a data por extenso, como "3 eventos hoje · próximo 14:00 Reunião", "agora: Aula (termina em 20 min)" (ou "(até 15:30)" quando falta mais de uma hora) ou "1 evento hoje (dia todo)". Some quando não há nada no dia.
 - **Lembrete antes do evento** (desligado, 5, 15, 30 ou 60 min; padrão 15): no painel, uma faixa preta no topo avisa "Em 10 min · Reunião · Sala 2". Toque nela para abrir a agenda.
@@ -228,13 +230,13 @@ Em **Repouso › Agenda e tarefas › Calendário**:
 
 ## Tarefas do Mindwtr
 
-O [Mindwtr](https://github.com/dongdongbh/Mindwtr) é um app de tarefas no estilo GTD. Se você sincroniza o Mindwtr por **WebDAV**, o Repouso lê as mesmas tarefas. De início é **só leitura**: o Kindle não altera nada no WebDAV.
+O [Mindwtr](https://github.com/dongdongbh/Mindwtr) é um app de tarefas no estilo GTD. Se você sincroniza o Mindwtr por **WebDAV**, o Repouso lê as mesmas tarefas.
 
-**Só leitura.** O plugin nunca altera as tarefas: marque como feita no próprio Mindwtr. (O botão **Feita ✓** das versões 4.0.0 e 4.0.1, desligado desde a 4.0.2, saiu de vez na 4.5.0.)
+**O que o Kindle muda no Mindwtr.** Só três coisas, sempre com confirmação e com o Wi-Fi ligado: **Feita ✓** e **Amanhã** nos detalhes de uma tarefa, e **+ Nova** na janela Tarefas (a tarefa vai para a Caixa de entrada). A gravação troca só a tarefa certa e deixa o resto do arquivo igual; se o Mindwtr gravou no meio do caminho, o Repouso relê e tenta de novo uma vez.
 
 **Com o servidor do KOReader (recomendado).** Se o mesmo WebDAV já está em **Ferramentas › Armazenamento em nuvem**:
 
-1. **Repouso › Agenda e tarefas › Tarefas (Mindwtr) › Servidor do KOReader…** e escolha o servidor.
+1. **Repouso › Avançado › Agenda e tarefas › Tarefas (Mindwtr) › Servidor do KOReader…** e escolha o servidor.
 2. Navegue até a pasta do Mindwtr. A pasta certa mostra "data.json do Mindwtr encontrado aqui" e o botão **✓ Usar esta pasta**. Se a listagem não funcionar no seu servidor, use **Digitar caminho…**.
 3. **Atualizar tarefas agora** (ou toque longo no painel). Depois, as tarefas são atualizadas junto com os calendários.
 
@@ -242,7 +244,7 @@ O Repouso guarda só o nome e o endereço do servidor e a pasta. Usuário e senh
 
 **À mão.** Em **Configurar à mão**: **Pasta WebDAV…** (a mesma pasta configurada na sincronização do Mindwtr; o plugin lê `<pasta>/data.json`, e um endereço terminado em `.json` também serve), **Usuário…** e **Senha…** (use uma senha de aplicativo se o servidor oferecer; ela fica gravada em `koreader/settings/repouso.lua`). Só vale quando nenhum servidor do KOReader está escolhido.
 
-**Janela "Tarefas"**: botão **Tarefas** na janela da agenda, **Repouso › Agenda e tarefas › Tarefas (Mindwtr) › Ver tarefas**, a ação rápida **Tarefas** do SimpleUI ou um gesto. Ela mostra:
+**Janela "Tarefas"**: botão **Tarefas** na janela da agenda, **Repouso › Avançado › Agenda e tarefas › Tarefas (Mindwtr) › Ver tarefas**, a ação rápida **Tarefas** do SimpleUI ou um gesto. Ela mostra:
 - **Foco**: as tarefas com estrela no Mindwtr;
 - **Para hoje**: as que vencem hoje (com a hora, se houver) e as **atrasadas**, em negrito;
 - **Próximas ações**: as tarefas com situação "próxima".
@@ -283,7 +285,7 @@ Datas numéricas aparecem sempre como **DD-MM-AAAA** (ex.: `03-01-2027`): na jan
 
 ## Modo escuro
 
-Em **Repouso › Tela e aparência › Aparência**:
+Em **Repouso › Avançado › Tela e aparência › Aparência**:
 
 | Tema | Comportamento |
 |---|---|
@@ -298,7 +300,7 @@ No escuro, os três níveis de cinza são espelhados (mesmo contraste sobre fund
 ## Modos
 
 ### Tela de descanso
-**Tela e aparência › Tela de descanso › Usar como tela de descanso** (ligado por padrão). Quando o Kindle dorme, a tela de descanso substitui a imagem do KOReader.
+**Repouso › Usar como tela de descanso** (ligado por padrão). Quando o Kindle dorme, a tela de descanso substitui a imagem do KOReader.
 
 > Com o aparelho suspenso, a tela e-ink não é redesenhada. Por isso o relógio mostra **a hora em que o aparelho dormiu**, e a barra superior diz "Em repouso". Para um relógio ao vivo, use o painel.
 
@@ -445,7 +447,7 @@ PluginShare.repouso.getSuggestions()       -- lista de livros sugeridos
 | `repouso_simpleui.lua` | Ações rápidas do SimpleUI (Repouso, Agenda, Clima, Tarefas) |
 | `repouso_updater.lua` | Verificação e instalação de novas versões a partir do GitHub |
 | `repouso_safe.lua` | Proteção contra erros nos toques, botões e relógio; gravação atômica |
-| `repouso_mindwtr.lua` | Tarefas do Mindwtr pelo WebDAV (só leitura) |
+| `repouso_mindwtr.lua` | Tarefas do Mindwtr pelo WebDAV (ler, feita, amanhã, nova) |
 | `repouso_notes.lua` | Nota do livro: lê a nota em Markdown do Tomedown (só leitura) |
 | `repouso_rss.lua` | Notícias: lista de feeds do RSS Reader (ou feeds.txt), leitura de RSS/Atom e cache |
 | `repouso_holidays.lua` | Feriados do Brasil (nacionais calculados com a Páscoa, estaduais e `feriados.txt`) |
@@ -465,6 +467,12 @@ luajit tests/run_all.lua test_ics   # só um arquivo
 ```
 
 Eles cobrem: o leitor de `.ics` (repetições e fusos), os calendários e as etiquetas, as estatísticas, as janelas (clima e agenda, inclusive o tamanho fixo da agenda), a atualização do plugin, a meta diária, o resumo de hoje, os lembretes, o tema pelo pôr do sol, os detalhes do livro ("Hoje não" / "Nunca"), a proteção contra erros, a ausência de variáveis globais esquecidas (o tipo de erro que fechava o KOReader na 2.3), o tema escuro sem blocos brancos, as tarefas do Mindwtr (endereço, datas com fuso, criptografia, senha errada, servidores do Armazenamento em nuvem, navegação de pastas e detalhes das tarefas), o registro do plugin, o relatório sem dados privados, o aviso de dados desatualizados, a chuva por hora, as tarefas na agenda, as capas nunca liberadas enquanto estão na tela, o trecho do dia, a lista "Quero ler" e as sugestões, o layout (144 combinações de opções, com e sem o botão das tarefas, precisam caber em 600×800; capas e títulos das duas colunas alinhados), a interceptação da tela de descanso, os modelos da tela de descanso, as páginas do painel, o tamanho da letra, as metas, o gráfico do clima, o CalDAV com servidores simulados, a nota do livro do Tomedown, as notícias (RSS, Atom, datas com fuso, feed fora do ar, lista do RSS Reader rodando sem acesso a nada), a tela de emergência com o livro, o texto completo das notícias (inclusive páginas mal formadas), as traduções (todo texto marcado tem inglês e espanhol) e os calendários difíceis (última sexta do mês, último dia útil, horário de verão de outro país). O GitHub Actions roda os testes em três fusos horários a cada mudança.
+
+Para conferir o plugin contra uma versão do KOReader, aponte `KOREADER_SRC` para uma cópia do código-fonte do KOReader: o teste `test_koreader_api` lê esse código (não executa nada) e confere se todos os módulos e funções do KOReader que o Repouso usa existem lá. Sem a variável, ele é pulado.
+
+```sh
+KOREADER_SRC=~/koreader luajit tests/run_all.lua test_koreader_api
+```
 
 ## Limitações conhecidas
 

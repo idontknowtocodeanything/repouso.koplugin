@@ -456,6 +456,33 @@ function RSS.fullText(dir, it, http)
     return body, false
 end
 
+--- Notícias que ainda não têm o texto completo guardado (mais novas
+--- primeiro), para baixar aos poucos com o Wi-Fi já ligado. Cada uma é
+--- tentada no máximo uma vez por sessão (página que não deixa não volta).
+RSS._prefetch_tried = {}
+function RSS.prefetchList(dir, limit)
+    local data = RSS.load(dir)
+    local out = {}
+    for _, it in ipairs(data and data.items or {}) do
+        if #out >= (limit or 8) then break end
+        if it.link and it.key and not it.tried and not RSS._prefetch_tried[it.key]
+            and #(it.summary or "") < RSS.FULL_ENOUGH then
+            local body = RSS.loadBody(dir, it)
+            if not body or #body < RSS.FULL_ENOUGH then out[#out + 1] = it end
+        end
+    end
+    return out
+end
+
+--- Baixa o texto completo de uma notícia da lista (para ler depois sem
+--- internet). true se guardou o texto completo.
+function RSS.prefetchOne(dir, it, http)
+    if not (it and it.key) then return false end
+    RSS._prefetch_tried[it.key] = true
+    local ok, _, full = pcall(RSS.fullText, dir, it, http)
+    return ok and full == true
+end
+
 ---------------------------------------------------------------------------
 -- Download
 ---------------------------------------------------------------------------

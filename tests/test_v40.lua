@@ -254,7 +254,12 @@ I18n.setLanguage("en")
 plug:addToMainMenu(mi)
 local top = {}
 for _, it in ipairs(mi.repouso.sub_item_table) do if type(it.text) == "string" then top[#top + 1] = it.text end end
-T.ok(table.concat(top, "|"):find("Screen and appearance", 1, true), "menu em inglês: " .. table.concat(top, "|"))
+T.ok(table.concat(top, "|"):find("Advanced", 1, true), "menu em inglês: " .. table.concat(top, "|"))
+local adv_names = {}
+for _, it in ipairs(mi.repouso.sub_item_table) do
+    if it.text == "Advanced" then for _, x in ipairs(it.sub_item_table) do adv_names[#adv_names + 1] = tostring(x.text) end end
+end
+T.ok(table.concat(adv_names, "|"):find("Screen and appearance", 1, true), "Avançado em inglês: " .. table.concat(adv_names, "|"))
 I18n.setLanguage("pt")
 T.eq(V.upper("Amanhã, sáb"), "AMANHÃ, SÁB", "maiúsculas com acento")
 T.eq(V.upper("miércoles"), "MIÉRCOLES", "espanhol")

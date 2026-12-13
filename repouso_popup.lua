@@ -49,6 +49,7 @@ local Popup = InputContainer:extend{
     page = 1,
     on_close = nil,
     tap_pages = false, -- leitura: toque na metade direita do texto avança, na esquerda volta
+    keep_pages = false, -- true: quem chamou reaproveita as páginas depois de fechar
 }
 
 local function short() return math.min(Screen:getWidth(), Screen:getHeight()) end
@@ -296,6 +297,17 @@ end
 function Popup:onCloseWidget()
     UIManager:setDirty(nil, "full")
     if self.on_close then self.on_close() end
+    -- solta a memória das páginas (textos e caixas) já ao fechar: no Kindle
+    -- com pouca RAM, várias janelas abertas e fechadas somavam até o coletor
+    -- passar. Ícones vêm do cache do KOReader e não são soltos aqui.
+    if not self.keep_pages and not self._freed then
+        self._freed = true
+        Popup.freed = (Popup.freed or 0) + 1
+        for _, pg in ipairs(self.pages or {}) do
+            if type(pg) == "table" and pg.free then pcall(pg.free, pg) end
+        end
+        collectgarbage("step", 0)
+    end
 end
 
 function Popup:onTapOutside(_, ges)
