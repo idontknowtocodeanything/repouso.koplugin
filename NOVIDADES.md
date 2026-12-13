@@ -1,5 +1,9 @@
 # Novidades do Repouso
 
+## 4.2.0
+- **Cartões de leitura no painel**, como os do SimpleUI: **Hoje** (tempo e páginas lidas), **Média diária** (últimos 7 dias) e **Sequência** (dias seguidos, com um ponto por dia da semana). Toque num cartão para abrir a leitura da semana. Com os cartões, os livros do painel aparecem em lista (o livro atual e uma sugestão), para a agenda continuar com espaço. Desligue em Tela e aparência › Seções e widgets › Cartões de leitura no painel.
+- **Gráfico das próximas 12 horas no bloco do clima**: um ponto por hora na altura da temperatura e barras da chance de chuva, no lugar dos próximos dias. Sem a previsão por hora, voltam os dias. Desligue em Clima › Gráfico das próximas 12 horas.
+
 ## 4.1.0
 - **Visual no estilo do SimpleUI**: rótulos das seções em maiúsculas espaçadas ("PRÓXIMAS LEITURAS"), todo o texto em preto, menos linhas divisórias e mais respiro entre as seções. A fonte segue a da interface do KOReader (com a variante em negrito dela), então o painel combina com a tela inicial do SimpleUI.
 - **Barra de abas embaixo do painel**: ícone e nome de cada página (Hoje, Semana, Tarefas); a página atual fica em negrito com um traço em cima. Deslizar para os lados continua trocando de página.

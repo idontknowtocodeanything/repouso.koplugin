@@ -93,6 +93,8 @@ local DEFAULTS = {
     reminder_min = 15,          -- lembrete antes de eventos (painel; 0 = desligado)
     screensaver_today_only = false, -- tela de descanso: só a agenda de hoje, letras maiores
     show_pace = true,           -- "termina em ~N dias" no livro atual
+    reading_cards = true,       -- painel: cartões Hoje / Média diária / Sequência
+    weather_graph = true,       -- bloco do clima: gráfico das próximas 12 h no lugar dos dias
     -- tarefas do Mindwtr (sincronização WebDAV, só leitura)
     mindwtr_cloud = nil,        -- servidor do Armazenamento em nuvem: { name, address } (sem senha)
     mindwtr_folder = nil,       -- pasta do Mindwtr nesse servidor ("/mindwtr")
@@ -798,12 +800,12 @@ function Dashboard:buildContext(mode)
     local stats
     local show_stats = self:shows(mode, "stats")
     if show_stats then
-        local opts = {}
+        local opts = { cards = (mode == "standby" and self:getSetting("reading_cards")) and true or nil }
         if current and current.page and current.pages then
             opts.md5 = bookMd5(self.ui, current.file)
             opts.page, opts.pages = current.page, current.pages
         end
-        local key = tostring(opts.md5) .. ":" .. tostring(opts.page)
+        local key = tostring(opts.md5) .. ":" .. tostring(opts.page) .. ":" .. tostring(opts.cards)
         local cache = self._stats_cache
         if cache and cache.key == key and os.time() - cache.at < 120 then
             stats = cache.stats
@@ -898,6 +900,8 @@ function Dashboard:buildContext(mode)
         books = books,
         current_book = current,
         stats = stats,
+        reading_cards = (mode == "standby" and show_stats and stats and self:getSetting("reading_cards")) and true or nil,
+        weather_graph = self:getSetting("weather_graph") and true or nil,
         quote = quote,
         dark = self:isDarkRender(),
         show_covers = self:getSetting("show_covers") and not Dashboard.low_memory,

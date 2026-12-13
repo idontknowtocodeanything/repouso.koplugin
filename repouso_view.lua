@@ -389,7 +389,7 @@ local function buildTopBar(ctx, width)
     -- estatísticas de leitura (plugin Estatísticas do KOReader)
     local stat_parts = {}
     local st = ctx.stats
-    if st and ((st.today_secs or 0) > 0 or (st.streak or 0) >= 2 or (ctx.daily_goal_min or 0) > 0) then
+    if st and not ctx.reading_cards and ((st.today_secs or 0) > 0 or (st.streak or 0) >= 2 or (ctx.daily_goal_min or 0) > 0) then
         local Stats = require("repouso_extras").Stats
         local goal = Stats.goalText(st.today_secs, ctx.daily_goal_min)
         if goal then
@@ -1329,6 +1329,16 @@ local function buildWeatherPanel(ctx, width)
         })
     end
 
+    -- gráfico das próximas 12 horas no lugar dos próximos dias (se houver
+    -- previsão por hora)
+    if ctx.weather_graph then
+        local okg, graph = pcall(DashboardView.miniHourGraph, ctx, width)
+        if okg and graph then
+            table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default * 2 })
+            table.insert(group, graph)
+            return group
+        end
+    end
     -- previsão dos próximos dias (só as colunas que cabem com folga), sob um filete
     local probe = TextWidget:new{ text = "chuva 99%", face = small }
     local min_col = probe:getSize().w + 2
@@ -1870,6 +1880,158 @@ function DashboardView._build(ctx)
     return DashboardView._buildFull(ctx)
 end
 
+--- Cartões de leitura do painel, como os do SimpleUI: Hoje (tempo e páginas),
+--- Média diária (últimos 7 dias) e Sequência (dias seguidos, com um ponto
+--- por dia da semana). Usa só o que Stats.get já leu; nil sem estatísticas.
+function DashboardView.readingCards(ctx, width)
+    local st = ctx.stats
+    if not st or not st.today_secs then return nil end
+    local Stats = require("repouso_extras").Stats
+    local gap = math.max(6, math.floor(width * 0.025))
+    local card_w = math.floor((width - 2 * gap) / 3)
+    local border = math.max(1, Size.border.thin or 1)
+    local pad = math.max(6, math.floor(card_w * 0.08))
+    local inner = card_w - 2 * pad - 2 * border
+    local lab_f = face(FACE_REGULAR, fsize(0.021, 8))
+    local big_f = face(FACE_BOLD, fsize(0.042, 12))
+    local unit_f = face(FACE_REGULAR, fsize(0.022, 8))
+    local cap_f = face(FACE_REGULAR, fsize(0.020, 8))
+    local isz = math.floor(lab_f.size * 1.1)
+    local cap_h = math.floor(cap_f.size * 1.45)
+
+    local function card(label, icon_name, value, unit, bottom, action)
+        local head_h = math.max(isz, math.floor(lab_f.size * 1.4))
+        local head = OverlapGroup:new{ dimen = Geom:new{ w = inner, h = head_h },
+            LeftContainer:new{ dimen = Geom:new{ w = inner, h = head_h },
+                TextWidget:new{ text = label, face = lab_f, fgcolor = COLOR_TEXT, max_width = inner - isz - 4 } } }
+        local ic = DashboardView.icon(icon_name, isz)
+        if ic then table.insert(head, RightContainer:new{ dimen = Geom:new{ w = inner, h = head_h }, ic }) end
+        local vrow = HorizontalGroup:new{ align = "bottom",
+            TextWidget:new{ text = value, face = big_f, fgcolor = COLOR_TEXT, max_width = inner } }
+        if unit then
+            local used = vrow:getSize().w
+            if used + 10 < inner then
+                table.insert(vrow, TextWidget:new{ text = " " .. unit, face = unit_f, fgcolor = COLOR_TEXT, max_width = inner - used })
+            end
+        end
+        local body = VerticalGroup:new{ align = "left",
+            head,
+            VerticalSpan:new{ width = math.floor(pad * 0.4) },
+            vrow,
+            VerticalSpan:new{ width = math.floor(pad * 0.3) },
+            bottom or LeftContainer:new{ dimen = Geom:new{ w = inner, h = cap_h }, HorizontalSpan:new{ width = 0 } },
+        }
+        local frame = FrameContainer:new{
+            bordersize = border, radius = Size.radius.window or 7,
+            padding = pad, padding_top = math.floor(pad * 0.9), padding_bottom = math.floor(pad * 0.9),
+            margin = 0, color = COLOR_TEXT, background = COLOR_BG,
+            body,
+        }
+        return action and hitbox(frame, action) or frame
+    end
+    local function caption(t)
+        return LeftContainer:new{ dimen = Geom:new{ w = inner, h = cap_h },
+            TextWidget:new{ text = t, face = cap_f, fgcolor = COLOR_SUBTLE, max_width = inner } }
+    end
+
+    local today_cap
+    local goal = tonumber(ctx.daily_goal_min) or 0
+    if goal > 0 then
+        today_cap = string.format(T("meta %d min"), goal)
+        if (st.today_secs or 0) >= goal * 60 then today_cap = T("meta cumprida") end
+    end
+    if (st.today_pages or 0) > 0 then
+        -- cabe uma coisa só: as páginas (a meta fica no cartão quando não há páginas)
+        today_cap = string.format(st.today_pages == 1 and T("%d página") or T("%d páginas"), st.today_pages)
+    end
+    local today_val = (st.today_secs or 0) < 60 and "0 min" or Stats.formatDuration(st.today_secs)
+    local c1 = card(T("Hoje"), "card_hoje", today_val, nil, caption(today_cap or T("lido hoje")), { reading = true })
+
+    local avg = st.avg7_secs or 0
+    local c2 = card(T("Média diária"), "card_media", avg < 60 and "0 min" or Stats.formatDuration(avg), nil,
+        caption(T("últimos 7 dias")), { reading = true })
+
+    -- um ponto por dia (o último é hoje): cheio com leitura, cinza sem
+    local dots
+    if st.week_days and #st.week_days == 7 then
+        local d = math.max(5, math.min(cap_h - 4, math.floor((inner - 6 * 3) / 7 * 0.75)))
+        local step = math.floor((inner - d) / 6)
+        dots = HorizontalGroup:new{ align = "center" }
+        for i, on in ipairs(st.week_days) do
+            table.insert(dots, FrameContainer:new{ width = d, height = d, bordersize = 0, padding = 0, margin = 0,
+                radius = math.floor(d / 2), background = on and COLOR_TEXT or COLOR_LINE,
+                HorizontalSpan:new{ width = 0 } })
+            if i < 7 then table.insert(dots, HorizontalSpan:new{ width = step - d }) end
+        end
+        dots = LeftContainer:new{ dimen = Geom:new{ w = inner, h = cap_h }, dots }
+    end
+    local streak = st.streak or 0
+    local c3 = card(T("Sequência"), "card_sequencia", tostring(streak), streak == 1 and T("dia") or T("dias"),
+        dots or caption(T("dias seguidos")), { reading = true })
+
+    -- todos com a altura do mais alto
+    local h = math.max(c1:getSize().h, c2:getSize().h, c3:getSize().h)
+    local row = HorizontalGroup:new{ align = "top", c1, HorizontalSpan:new{ width = gap }, c2,
+        HorizontalSpan:new{ width = gap }, c3 }
+    return LeftContainer:new{ dimen = Geom:new{ w = width, h = h }, row }
+end
+
+--- Gráfico pequeno das próximas 12 horas para o bloco do clima: um ponto por
+--- hora na altura da temperatura e, embaixo, barras da chance de chuva.
+--- nil sem a previsão por hora (aí ficam os próximos dias).
+function DashboardView.miniHourGraph(ctx, width)
+    local Weather = require("repouso_weather")
+    local okp, pts, lo, hi = pcall(Weather.graphPoints, ctx.weather, ctx.now, 12)
+    if not okp or not pts or #pts < 8 then return nil end
+    local small = face(FACE_REGULAR, fsize(0.019, 8))
+    local bold_s = face(FACE_BOLD, fsize(0.019, 8))
+    local line_h = math.floor(small.size * 1.4)
+    local g = VerticalGroup:new{ align = "left" }
+    local maxpop = 0
+    for _, p in ipairs(pts) do maxpop = math.max(maxpop, p.pop or 0) end
+    local head = HorizontalGroup:new{ align = "center",
+        TextWidget:new{ text = T("próximas 12 h") .. "  ", face = small, fgcolor = COLOR_SUBTLE },
+        TextWidget:new{ text = deg(lo) .. " – " .. deg(hi), face = bold_s, fgcolor = COLOR_TEXT } }
+    if maxpop > 0 then
+        table.insert(head, TextWidget:new{ text = "  " .. string.format(T("chuva até %d%%"), maxpop), face = small,
+            fgcolor = COLOR_SUBTLE, max_width = math.max(10, width - head:getSize().w) })
+    end
+    table.insert(g, LeftContainer:new{ dimen = Geom:new{ w = width, h = line_h }, head })
+    table.insert(g, VerticalSpan:new{ width = 3 })
+    local col_w = math.floor(width / #pts)
+    local temp_h = math.max(14, math.floor(width * 0.13))
+    local rain_h = math.max(6, math.floor(width * 0.06))
+    local dot = math.max(4, math.floor(col_w * 0.42))
+    local cols = HorizontalGroup:new{ align = "top" }
+    for _, p in ipairs(pts) do
+        local y = math.floor((1 - p.t) * (temp_h - dot) + 0.5)
+        local bh = math.floor(rain_h * math.max(0, math.min(100, p.pop or 0)) / 100 + 0.5)
+        local col = VerticalGroup:new{ align = "center",
+            VerticalSpan:new{ width = y },
+            FrameContainer:new{ width = dot, height = dot, bordersize = 0, padding = 0, margin = 0,
+                radius = math.floor(dot / 2), background = COLOR_TEXT, HorizontalSpan:new{ width = 0 } },
+            VerticalSpan:new{ width = temp_h - dot - y + 2 },
+            VerticalSpan:new{ width = rain_h - bh },
+        }
+        if bh > 0 then
+            table.insert(col, LineWidget:new{ dimen = Geom:new{ w = math.max(2, col_w - 3), h = bh }, background = COLOR_SUBTLE })
+        end
+        table.insert(col, LineWidget:new{ dimen = Geom:new{ w = col_w, h = Size.line.thin }, background = COLOR_LINE })
+        table.insert(cols, CenterContainer:new{ dimen = Geom:new{ w = col_w, h = col:getSize().h }, col })
+    end
+    table.insert(g, cols)
+    local labels = HorizontalGroup:new{ align = "top" }
+    local i = 1
+    while i <= #pts do
+        local span = math.min(4, #pts - i + 1)
+        table.insert(labels, LeftContainer:new{ dimen = Geom:new{ w = col_w * span, h = line_h },
+            TextWidget:new{ text = os.date("%H", pts[i].time) .. "h", face = small, fgcolor = COLOR_SUBTLE, max_width = col_w * span } })
+        i = i + 4
+    end
+    table.insert(g, labels)
+    return g
+end
+
 function DashboardView._buildFull(ctx)
     local sw, sh = Screen:getWidth(), Screen:getHeight()
     local margin = math.floor(math.min(sw, sh) * 0.06)
@@ -1901,14 +2063,34 @@ function DashboardView._buildFull(ctx)
     -- com clima: relógio à esquerda e clima à direita; sem clima: relógio centralizado
     local clock = ctx.show_weather and buildHero(ctx, width) or buildClock(ctx, width)
     local fixed_h = top:getSize().h + clock:getSize().h + Size.span.vertical_large * 2
+    -- cartões de leitura logo abaixo do relógio (só no painel)
+    local cards
+    if ctx.reading_cards and ctx.mode == "standby" then
+        local okc, cw = pcall(DashboardView.readingCards, ctx, width)
+        if okc and cw then
+            cards = cw
+            fixed_h = fixed_h + cw:getSize().h + sep_h
+        elseif not okc then
+            logger.warn("Repouso: erro nos cartões de leitura:", cw)
+        end
+    end
     local n_sections = (show_agenda and 1 or 0) + (show_books and 1 or 0)
     local avail = height - fixed_h - math.max(1, n_sections) * sep_h
 
     local books
+    local bctx = ctx
     if show_books then
         -- tarefas no lugar da agenda: os livros mantêm o tamanho de sem agenda
         local share = (show_agenda and agenda_builder == buildAgenda) and 0.53 or 0.75
-        books = cachedBooks(ctx, width, math.floor(avail * share))
+        -- com os cartões sobra menos altura: os livros viram lista (sem capas)
+        -- e a agenda continua com várias linhas
+        if cards and show_agenda then
+            bctx = setmetatable({ show_covers = false,
+                -- só a primeira sugestão (o livro atual continua)
+                books = ctx.books and #ctx.books > 1 and { ctx.books[1] } or ctx.books }, { __index = ctx })
+            share = 0.30
+        end
+        books = cachedBooks(bctx, width, math.floor(avail * share))
     end
     local books_h = books and books:getSize().h or 0
 
@@ -1942,8 +2124,8 @@ function DashboardView._buildFull(ctx)
     end
 
     -- sobrou espaço (agenda curta): as capas crescem até a proporção do cartão
-    if books and spare > Size.span.vertical_large and ctx.show_covers then
-        local okb, nb = pcall(cachedBooks, ctx, width, books_h + spare)
+    if books and spare > Size.span.vertical_large and bctx.show_covers then
+        local okb, nb = pcall(cachedBooks, bctx, width, books_h + spare)
         if okb and nb and nb:getSize().h <= books_h + spare then
             if books.free then pcall(books.free, books) end
             spare = spare - (nb:getSize().h - books_h)
@@ -1959,6 +2141,10 @@ function DashboardView._buildFull(ctx)
         VerticalSpan:new{ width = Size.span.vertical_large },
     }
     local function add(w) table.insert(content, w) end
+    if cards then
+        add(VerticalSpan:new{ width = sep_h })
+        add(cards)
+    end
     local function addQuote()
         if quote then
             add(VerticalSpan:new{ width = Size.span.vertical_large * 2 })

@@ -72,3 +72,11 @@ T.eq(#queries, 1, "página nova: só a consulta do tempo de hoje")
 T.eq(st2 and st2.left_secs, 10 * 90, "tempo restante segue a página atual")
 T.eq(st2 and st2.streak, 2, "dias seguidos do cache do dia")
 T.eq(st2 and st2.avg_daily_secs, math.floor((1500 + 1500) / 14), "ritmo = 2 semanas anteriores + hoje")
+T.eq(st2 and st2.avg7_secs, math.floor((1500 + 1500) / 7), "média dos últimos 7 dias (hoje incluído)")
+T.eq(st2 and st2.week_days and #st2.week_days, 7, "um dia por ponto da semana")
+T.ok(st2 and st2.week_days[7] and st2.week_days[6] and not st2.week_days[5], "hoje e ontem com leitura")
+T.eq(st2 and st2.today_pages, nil, "páginas de hoje só no painel")
+queries = {}
+Extras.Stats._cache_key = nil
+local st3 = Extras.Stats.get{ db_path = db, cards = true }
+T.ok(st3 and st3.today_pages ~= nil and #queries == 2, "painel com cartões: mais uma consulta (páginas de hoje)")

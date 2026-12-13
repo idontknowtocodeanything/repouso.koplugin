@@ -284,3 +284,42 @@ T.ok(textsOf(fill):find("Revisar texto", 1, true) and fits(fill), "sem agenda: t
 local tp = V.build(ctx({ mode = "standby", page = "tasks", pages = V.PAGES, task_list = { focus = {}, today = {}, next = {},
     later = { { title = "Enviar parecer", due_text = "19-03" } }, waiting = {}, projects = { { title = "Tese", done = 7, total = 9 } } } }))
 T.ok(textsOf(tp):find("PRÓXIMOS PRAZOS", 1, true) and textsOf(tp):find("Tese · 7 de 9 feitas", 1, true), "tarefas: prazos e projetos")
+
+T.suite("4.2: cartões de leitura e gráfico do clima no painel")
+local function contentH(v) return v[1][1][1]:getSize().h end
+local function hourlyPts(n)
+    local hs, hb = {}, math.floor(now / 3600) * 3600
+    for i = 1, n do hs[i] = { time = hb + (i - 1) * 3600, temp = 18 + (i % 6), pop = (i * 13) % 90, code = 2 } end
+    return hs
+end
+local cstats = { today_secs = 1080, streak = 6, today_pages = 17, avg7_secs = 780,
+    week_days = { false, true, true, true, false, true, true } }
+local function cardsCtx(extra)
+    local cc = ctx({ mode = "standby", pages = V.PAGES, reading_cards = true, weather_graph = true, stats = cstats,
+        show_weather = true, weather_city = "Cidade",
+        weather = { fetched_at = now, current = { temp = 24, code = 2 }, daily = {}, hourly = hourlyPts(14) } })
+    for k, v in pairs(extra or {}) do cc[k] = v end
+    return cc
+end
+local cv = V.build(cardsCtx())
+local ctx_t = textsOf(cv)
+T.ok(ctx_t:find("Média diária", 1, true) and ctx_t:find("13 min", 1, true) and ctx_t:find("17 páginas", 1, true), "cartões: hoje e média")
+T.ok(ctx_t:find("Sequência", 1, true) and ctx_t:find("dias", 1, true), "cartão da sequência")
+T.ok(not ctx_t:find("dias seguidos", 1, true), "sem repetir a sequência na barra de cima")
+T.ok(ctx_t:find("próximas 12 h", 1, true) and ctx_t:find("chuva até", 1, true), "gráfico das próximas 12 horas")
+T.ok(contentH(cv) <= 725, "cartões e gráfico cabem")
+local reading_hits = 0
+for _, h in ipairs(cv.repouso_hits or {}) do if h.action and h.action.reading then reading_hits = reading_hits + 1 end end
+T.ok(reading_hits >= 3, "cartões tocáveis abrem a leitura da semana")
+for _, fs in ipairs({ "small", "medium", "large" }) do
+    local scale = ({ small = 0.9, medium = 1, large = 1.15 })[fs]
+    T.ok(contentH(V.build(cardsCtx({ font_scale = scale }))) <= 725, "cabe com letra " .. fs)
+end
+local noh = textsOf(V.build(cardsCtx({ weather = { fetched_at = now, current = { temp = 24, code = 2 }, daily = {}, hourly = hourlyPts(3) } })))
+T.ok(not noh:find("próximas 12 h", 1, true), "sem previsão por hora: sem gráfico")
+local ss = textsOf(V.build(cardsCtx({ mode = "screensaver", pages = nil })))
+T.ok(not ss:find("Média diária", 1, true), "cartões só no painel")
+T.ok(textsOf(V.build(cardsCtx({ stats = { today_secs = 0, streak = 0 } }))):find("0 min", 1, true), "sem leitura: zero, sem erro")
+S.screen_w, S.screen_h = 800, 600
+T.ok(pcall(V.build, cardsCtx()), "paisagem monta")
+S.screen_w, S.screen_h = nil, nil

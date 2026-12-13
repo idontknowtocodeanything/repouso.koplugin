@@ -80,7 +80,7 @@ function Stats.get(opts)
     opts = opts or {}
     local now = opts.now or os.time()
     local day = dayKey(now)
-    local key = table.concat({ day, math.floor(now / 600), tostring(opts.md5), tostring(opts.page) }, "|")
+    local key = table.concat({ day, math.floor(now / 600), tostring(opts.md5), tostring(opts.page), tostring(opts.cards) }, "|")
     if Stats._cache_key == key then return Stats._cache end
     local conn = openDb(opts.db_path)
     if not conn then return nil end
@@ -107,13 +107,28 @@ function Stats.get(opts)
             local before = n(conn:rowexec(string.format(
                 "SELECT sum(duration) FROM page_stat_data WHERE start_time >= %d AND start_time < %d",
                 today - 14 * DAY, today)))
-            d = { key = day, db = opts.db_path, days = days, before = before }
+            local before7 = n(conn:rowexec(string.format(
+                "SELECT sum(duration) FROM page_stat_data WHERE start_time >= %d AND start_time < %d",
+                today - 6 * DAY, today)))
+            d = { key = day, db = opts.db_path, days = days, before = before, before7 = before7 }
             Stats._day = d
         end
         local days = {}
         for k in pairs(d.days) do days[k] = true end
         if res.today_secs > 0 then days[day] = true end
         res.streak = Stats.streak(days, now)
+        -- cartões do painel: páginas de hoje, média dos últimos 7 dias (hoje
+        -- incluído) e quais desses 7 dias tiveram leitura (o último é hoje)
+        -- (as páginas só no painel: no bloqueio fica uma consulta só)
+        if opts.cards then
+            res.today_pages = n(conn:rowexec(string.format(
+                "SELECT count(*) FROM (SELECT DISTINCT id_book, page FROM page_stat_data WHERE start_time >= %d)", today)))
+        end
+        res.avg7_secs = math.floor(((d.before7 or 0) + res.today_secs) / 7)
+        res.week_days = {}
+        for i = 6, 0, -1 do
+            res.week_days[#res.week_days + 1] = days[dayKey(today + 12 * 3600 - i * DAY)] == true
+        end
         -- ritmo: média diária das últimas 2 semanas (para "termina em ~N dias")
         res.avg_daily_secs = math.floor((d.before + res.today_secs) / 14)
         if opts.md5 and opts.page and opts.pages and opts.pages > opts.page then

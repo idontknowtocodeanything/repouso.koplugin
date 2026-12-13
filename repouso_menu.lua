@@ -370,6 +370,9 @@ function Dashboard:addToMainMenu(menu_items)
                         callback = function(tm) self:spin(tm, "forecast_days", "Dias de previsão (além de hoje)", 0, 4, 1,
                             "Colunas que não couberem na tela são omitidas.") end,
                     },
+                    withText(self:toggle("weather_graph"), "Gráfico das próximas 12 horas", {
+                        help_text = "No bloco do clima, um ponto por hora na altura da temperatura e barras da chance de chuva, no lugar dos próximos dias. Sem a previsão por hora, voltam os dias.",
+                    }),
                 },
             },
             {
@@ -565,6 +568,10 @@ function Dashboard:addToMainMenu(menu_items)
                                     Dashboard._year_cache = nil
                                 end,
                             },
+                            withText(self:toggle("reading_cards"), "Cartões de leitura no painel", {
+                                help_text = "Sob o relógio do painel, três cartões: Hoje (tempo e páginas lidas), Média diária (últimos 7 dias) e Sequência (dias seguidos, com um ponto por dia da semana). Toque num cartão para ver a leitura da semana. Precisa das estatísticas de leitura ligadas.",
+                                enabled_func = function() return self:getSetting("show_stats") end,
+                            }),
                             withText(self:toggle("show_pace"), "Previsão de término do livro", {
                                 help_text = "No livro atual: em quantos dias você termina, pela média de leitura das últimas duas semanas.",
                             }),

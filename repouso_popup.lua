@@ -218,8 +218,7 @@ end
 function Popup.hideRules(widget, c, depth)
     depth = depth or 0
     if type(widget) ~= "table" or depth > 12 then return end
-    local ok, LineWidget = pcall(require, "ui/widget/linewidget")
-    if ok and getmetatable(widget) == LineWidget then
+    if getmetatable(widget) == LineWidget then
         widget.background = c.bg
         return
     end
