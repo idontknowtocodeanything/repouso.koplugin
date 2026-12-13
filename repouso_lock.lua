@@ -92,6 +92,20 @@ end
 function Dashboard:showAsScreensaver(ss)
     local ScreenSaverWidget = require("ui/widget/screensaverwidget")
     local t0 = nowMs()
+    -- como o KOReader: a tela de descanso é em retrato. Lendo em paisagem,
+    -- gira antes de montar; o ScreenSaverWidget devolve a rotação ao fechar.
+    pcall(function()
+        local Screen = Device.screen
+        local rot = Screen:getRotationMode()
+        if rot and rot % 2 == 1 and Screen.DEVICE_ROTATED_UPRIGHT then
+            Device.orig_rotation_mode = rot
+            Screen:setRotationMode(Screen.DEVICE_ROTATED_UPRIGHT)
+        else
+            Device.orig_rotation_mode = nil
+        end
+    end)
+    -- pouca memória (livro grande aberto): solta o que dá antes de montar
+    pcall(Dashboard.relieveMemory)
     local timing = {}
     Dashboard.diag.timing, Dashboard.diag.timing_ms = nil, nil
     local function lap(name)
@@ -210,6 +224,8 @@ function Dashboard:showAsScreensaver(ss)
             return r ~= false
         end
     end
+    -- como o KOReader: toques liberados, para o fechamento não se confundir
+    pcall(UIManager.setIgnoreTouchInput, UIManager, false)
     UIManager:show(ss.screensaver_widget, "full")
     -- garante que a tela seja pintada antes de o aparelho dormir
     pcall(UIManager.forceRePaint, UIManager)
@@ -318,9 +334,48 @@ Envolve Screensaver.show e garante que o nosso invólucro seja o mais externo.
 Se outro plugin envolver depois de nós, envolvemos de novo por cima: o nosso
 trata a suspensão e só repassa para os demais quando estiver desligado.
 ]]
+--- O Repouso assume esta tela de descanso? (motivo, para o diagnóstico)
+-- Só na suspensão comum: desligar/reiniciar (event = "poweroff"/"reboot")
+-- e "desbloquear com gesto" ficam com o KOReader.
+function Dashboard.takesOver(plugin, event)
+    if event then return false, "desligando/reiniciando: proteção padrão" end
+    if not plugin then return false, "plugin não encontrado: proteção padrão" end
+    if not plugin:getSetting("screensaver_enabled") then return false, "desligada no menu: proteção padrão" end
+    local delay = G_reader_settings and G_reader_settings:readSetting("screensaver_delay")
+    if delay == "gesture" then return false, "modo \"desbloquear com gesto\": proteção padrão" end
+    return true
+end
+
 function Dashboard.patchScreensaver()
     local ok, Screensaver = pcall(require, "ui/screensaver")
     if not ok or type(Screensaver) ~= "table" or type(Screensaver.show) ~= "function" then return end
+    -- preparo (setup): com o Repouso assumindo, o KOReader NÃO renderiza a
+    -- capa do livro aberto em tamanho real (vários MB que ficavam na memória
+    -- junto com a tela do Repouso e, com o livro aberto, esgotavam a RAM do
+    -- Kindle). Se a tela do Repouso falhar, o preparo original roda antes da
+    -- proteção padrão.
+    if type(Screensaver.setup) == "function" and Screensaver.setup ~= Dashboard._setup_wrapper then
+        local inner_setup = Screensaver.setup
+        Dashboard._inner_setup = inner_setup
+        local setup_wrapper
+        setup_wrapper = function(ss, event, event_message, ...)
+            ss._repouso_skipped_setup = nil
+            local okt, takes = pcall(function() return Dashboard.takesOver(Dashboard.findInstance(), event) end)
+            if not (okt and takes) or ss._repouso_passthrough then
+                return inner_setup(ss, event, event_message, ...)
+            end
+            local okr, ReaderUI = pcall(require, "apps/reader/readerui")
+            local okf, FileManager = pcall(require, "apps/filemanager/filemanager")
+            ss.ui = (okr and ReaderUI.instance) or (okf and FileManager.instance) or nil
+            if not ss.ui then return inner_setup(ss, event, event_message, ...) end
+            ss.prefix, ss.event_message, ss.overlay_message = "", event_message, nil
+            ss.show_message, ss.screensaver_type = false, "repouso"
+            ss.image, ss.image_file = nil, nil
+            ss._repouso_skipped_setup = { event, event_message }
+        end
+        Dashboard._setup_wrapper = setup_wrapper
+        Screensaver.setup = setup_wrapper
+    end
     if Screensaver.show == Dashboard._wrapper then return end
     local inner = Screensaver.show
     local wrapper
@@ -333,16 +388,13 @@ function Dashboard.patchScreensaver()
         diag.last_call = os.time()
         local plugin = Dashboard.findInstance()
         diag.where = plugin and plugin.ui and plugin.ui.document and "livro aberto" or "biblioteca"
-        -- "desbloquear com gesto" depende do widget de bloqueio do KOReader:
-        -- nesse caso preservamos o comportamento original.
-        local delay = G_reader_settings and G_reader_settings:readSetting("screensaver_delay")
-        if not plugin then
-            diag.last_result = "plugin não encontrado: proteção padrão"
-        elseif not plugin:getSetting("screensaver_enabled") then
-            diag.last_result = "desligada no menu: proteção padrão"
-        elseif delay == "gesture" then
-            diag.last_result = "modo \"desbloquear com gesto\": proteção padrão"
-        else
+        local skipped = ss._repouso_skipped_setup
+        ss._repouso_skipped_setup = nil
+        local event = ss.prefix and ss.prefix ~= "" and ss.prefix:gsub("_$", "") or nil
+        local takes, why = Dashboard.takesOver(plugin, event)
+        if takes then
+            -- uma capa que o preparo do KOReader tenha feito não vai ser usada: solta já
+            if ss.image then pcall(function() ss.image:free() end); ss.image = nil end
             local ok2, err = pcall(plugin.showAsScreensaver, plugin, ss)
             if ok2 then
                 diag.last_result = diag.minimal and "tela de emergência exibida (a normal falhou)" or "tela de repouso exibida"
@@ -356,8 +408,14 @@ function Dashboard.patchScreensaver()
             Log.err("bloqueio: falhou, usando a proteção padrão: " .. tostring(err))
             logger.warn("Repouso: falha na tela de descanso, usando a padrão:", err)
             ss.screensaver_widget = nil
+        else
+            diag.last_result = why
         end
         ss._repouso_passthrough = true
+        -- o preparo foi pulado: roda o original agora, para a proteção padrão ter o que mostrar
+        if skipped and Dashboard._inner_setup then
+            pcall(Dashboard._inner_setup, ss, skipped[1], skipped[2])
+        end
         local ok3, r1, r2 = pcall(inner, ss, ...)
         ss._repouso_passthrough = nil
         if not ok3 then error(r1, 0) end

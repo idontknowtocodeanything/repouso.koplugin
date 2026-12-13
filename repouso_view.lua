@@ -970,9 +970,76 @@ local function emptyBooksText(width)
     }
 end
 
+--- Livros compactos com capa (painel com cartões e agenda): até dois lado a
+--- lado, cada um com a capa pequena à esquerda e título, autor e progresso
+--- (ou o motivo) ao lado, como o "lendo agora" do SimpleUI. nil se não couber.
+local function buildCompactBooks(ctx, width, max_height)
+    local list = {}
+    if ctx.current_book then list[#list + 1] = setmetatable({ is_current = true }, { __index = ctx.current_book }) end
+    for _, b in ipairs(ctx.books or {}) do
+        if #list >= 2 then break end
+        list[#list + 1] = b
+    end
+    if #list == 0 then return nil end
+    local gap = Size.span.horizontal_default * 4
+    local cell_w = #list == 2 and math.floor((width - gap) / 2) or width
+    local label_h = sectionLabel("X", cell_w):getSize().h + Size.span.vertical_default
+    local tf = face(FACE_BOLD, fsize(0.024, 9))
+    local mf = face(FACE_REGULAR, fsize(0.021, 8))
+    local cover_h = math.min(math.floor(Screen:getHeight() * 0.16), max_height - label_h)
+    if cover_h < math.floor(Screen:getHeight() * 0.08) then return nil end
+    local cover_w = math.floor(cover_h * 2 / 3)
+    local col_gap = Size.span.horizontal_default * 2
+    local text_w = cell_w - cover_w - col_gap
+    if text_w < 60 then return nil end
+    local cells = {}
+    for i, book in ipairs(list) do
+        local label
+        if book.is_current then
+            label = ctx.continue_reading and T("CONTINUAR ›") or T("LENDO AGORA")
+        else
+            label = T("PRÓXIMA LEITURA")
+        end
+        -- coluna de texto montada inteira antes de entrar na linha
+        local col = VerticalGroup:new{ align = "left",
+            linesBox(book.title, tf, text_w, 2, COLOR_TEXT, true, "left") }
+        if book.author_text then table.insert(col, linesBox(book.author_text, mf, text_w, 1, COLOR_MUTED, nil, "left")) end
+        if book.is_current then
+            if book.series_text then table.insert(col, linesBox(book.series_text, mf, text_w, 1, COLOR_SUBTLE, nil, "left")) end
+            if book.percent then
+                table.insert(col, VerticalSpan:new{ width = Size.span.vertical_default })
+                table.insert(col, progressLine(book.percent, text_w))
+            end
+            if book.left_text then table.insert(col, linesBox(book.left_text, mf, text_w, 1, COLOR_SUBTLE, nil, "left")) end
+        elseif book.reason then
+            table.insert(col, linesBox(book.reason, mf, text_w, 1, COLOR_SUBTLE, nil, "left"))
+        end
+        local row_h = math.max(cover_h, col:getSize().h)
+        local row = HorizontalGroup:new{ align = "top", coverWidget(book, cover_w, cover_h, ctx),
+            HorizontalSpan:new{ width = col_gap },
+            LeftContainer:new{ dimen = Geom:new{ w = text_w, h = row_h }, col } }
+        local cell = VerticalGroup:new{ align = "left",
+            sectionLabel(label, cell_w),
+            VerticalSpan:new{ width = Size.span.vertical_default },
+            row,
+        }
+        cells[#cells + 1] = hitbox(cell, { open = book.file, current = book.is_current or nil })
+        if i < #list then cells[#cells + 1] = HorizontalSpan:new{ width = gap } end
+    end
+    cells.align = "top"
+    return HorizontalGroup:new(cells)
+end
+DashboardView.buildCompactBooks = buildCompactBooks
+
 local buildBooks
 function buildBooks(ctx, width, max_height)
     local books = ctx.books or {}
+    if ctx.compact_covers and ctx.show_covers then
+        local okc, res = pcall(buildCompactBooks, ctx, width, max_height)
+        if okc and res then return res end
+        if not okc then logger.warn("Repouso: livros compactos:", res) end
+        ctx = setmetatable({ show_covers = false, _covers_fallback = true }, { __index = ctx })
+    end
     local current = ctx.current_book
     if current then
         current = setmetatable({ is_current = true }, { __index = current })
@@ -1111,7 +1178,7 @@ end
 
 --- Chave de tudo o que o bloco dos livros mostra; igual = mesmo desenho.
 function DashboardView.booksKey(ctx, width, max_height)
-    local parts = { tostring(width), tostring(max_height), tostring(ctx.show_covers), tostring(ctx.dark),
+    local parts = { tostring(width), tostring(max_height), tostring(ctx.show_covers), tostring(ctx.compact_covers), tostring(ctx.dark),
         tostring(ctx.show_icons), tostring(ctx.continue_reading), bookKey(ctx.current_book), tostring(Screen:getWidth()), tostring(Screen:getHeight()) }
     for _, b in ipairs(ctx.books or {}) do parts[#parts + 1] = bookKey(b) end
     return table.concat(parts, "\1")
@@ -2201,7 +2268,8 @@ function DashboardView._buildFull(ctx)
         -- com os cartões sobra menos altura: os livros viram lista (sem capas)
         -- e a agenda continua com várias linhas
         if cards and show_agenda then
-            bctx = setmetatable({ show_covers = false,
+            -- com capas: o formato compacto (capa pequena ao lado do texto)
+            bctx = setmetatable({ compact_covers = ctx.show_covers or nil,
                 -- só a primeira sugestão (o livro atual continua)
                 books = ctx.books and #ctx.books > 1 and { ctx.books[1] } or ctx.books }, { __index = ctx })
             share = 0.30

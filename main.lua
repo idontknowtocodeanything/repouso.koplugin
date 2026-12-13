@@ -317,7 +317,10 @@ function Dashboard:init()
         Log.setDir(self:icsDir())
         pcall(function()
             local model = Device.model or (Device.getDeviceModel and Device:getDeviceModel()) or "?"
+            local avail = Dashboard.memAvailableKB and Dashboard.memAvailableKB()
             Log.info("início: Repouso " .. tostring(Updater.installed() or "?") .. " · " .. tostring(model)
+                .. (Dashboard.noFramework() and " · sem framework" or "")
+                .. (avail and string.format(" · %d MB livres", math.floor(avail / 1024)) or "")
                 .. (self:getSetting("safe_screensaver") and " · modo seguro ligado" or ""))
         end)
     end
@@ -979,6 +982,12 @@ function Dashboard:buildContext(mode)
         locked_clock = self:getSetting("locked_clock"),
         clock_bold = self:getSetting("clock_bold"),
     }
+end
+
+--- KOReader iniciado sem o framework do Kindle ("KOReader (no framework)"
+--- no KUAL): mais memória livre; o registro e o diagnóstico mostram.
+function Dashboard.noFramework()
+    return os.getenv("STOP_FRAMEWORK") == "yes"
 end
 
 --- Como sair da tela de descanso, pela configuração do KOReader
@@ -2676,6 +2685,9 @@ function Dashboard:diagnosticText()
     table.insert(lines, "Interceptação: " .. ((ok and Screensaver.show == Dashboard._wrapper)
         and "ativa (por cima de outros plugins)" or "outro plugin está por cima"))
     table.insert(lines, "Tela de descanso no menu: " .. (self:getSetting("screensaver_enabled") and "ligada" or "desligada"))
+    table.insert(lines, "Preparo do KOReader (capa em tamanho real): "
+        .. ((ok and Screensaver.setup == Dashboard._setup_wrapper) and "pulado quando o Repouso assume" or "não interceptado"))
+    table.insert(lines, "KOReader: " .. (Dashboard.noFramework() and "sem framework (mais memória)" or "com o framework do Kindle"))
     local delay = G_reader_settings and G_reader_settings:readSetting("screensaver_delay")
     table.insert(lines, "Desbloqueio do KOReader: " .. tostring(delay or "padrão")
         .. (delay == "gesture" and " (incompatível: use outro)" or ""))

@@ -1,5 +1,14 @@
 # Novidades do Repouso
 
+## 4.8.1
+- **Bloqueio com o livro aberto (travamento)**:
+  - Antes de mostrar a tela de descanso, o KOReader prepara a dele. Na configuração padrão ("capa do livro"), isso renderiza a capa do livro aberto em tamanho real, uma imagem de vários MB. O Repouso trocava a tela, mas essa imagem ficava na memória junto com a tela dele. Com o livro ocupando memória, o Kindle Basic 3 podia ficar sem RAM e o KOReader caía.
+  - Agora, quando o Repouso assume a tela, esse preparo é pulado. Se a tela do Repouso falhar, o preparo original roda e aparece a proteção padrão do KOReader. Desligar e reiniciar continuam com o KOReader.
+  - Lendo em **paisagem**, a tela de descanso gira para retrato antes de ser montada, como o KOReader faz, e a rotação volta ao desbloquear.
+  - Antes de montar, a memória é aliviada se estiver baixa, e os toques ficam liberados para o desbloqueio, como no KOReader.
+- **KOReader sem framework**: o registro de início e o diagnóstico mostram se o KOReader foi aberto sem o framework do Kindle e quanta memória está livre. O Repouso já ajusta o uso de memória (capas) pela memória livre real, então aproveita a memória extra sem configuração.
+- **Livros com capa no painel**: com os cartões de leitura e a agenda na mesma página, os livros viravam uma lista sem capas. Agora aparecem em formato compacto: o livro atual e a próxima leitura lado a lado, com a capa pequena e, ao lado, título, autor e progresso (ou o motivo da sugestão).
+
 ## 4.8.0
 - **Painel e tela de descanso diferentes à primeira vista**:
   - a **tela de descanso** (Kindle bloqueado) ganhou um rodapé com um cadeado e como voltar. Ele segue a configuração do KOReader (*Proteção de tela › Manter a tela de descanso*): "aperte o botão de ligar", "toque na tela" ou "faça o gesto de saída". Vale nos três modelos (completa, capa e mínima);

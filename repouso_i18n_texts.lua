@@ -283,5 +283,6 @@ add({
 { "Bloqueado · aperte o botão de ligar para voltar", "Locked · press the power button to go back", "Bloqueado · pulsa el botón de encendido para volver" },
 { "Rodapé \"Bloqueado\"", "\"Locked\" footer", "Pie \"Bloqueado\"" },
 { "Embaixo da tela de descanso, um cadeado e como voltar (botão de ligar, toque ou gesto, conforme a configuração do KOReader). Separa à primeira vista a tela de descanso do painel, que tem as abas no mesmo lugar.", "At the bottom of the sleep screen, a lock and how to go back (power button, tap or gesture, following KOReader's setting). It tells the sleep screen apart from the panel at a glance, which has the tabs in the same place.", "Abajo de la pantalla de reposo, un candado y cómo volver (botón de encendido, toque o gesto, según la configuración de KOReader). Distingue a simple vista la pantalla de reposo del panel, que tiene las pestañas en el mismo lugar." },
+{ "PRÓXIMA LEITURA", "NEXT READ", "PRÓXIMA LECTURA" },
 })
 end
