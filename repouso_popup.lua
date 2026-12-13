@@ -321,7 +321,7 @@ function Popup.darkenButtons(widget, c, depth)
     if widget.label_widget and widget.frame then
         local lw = widget.label_widget
         lw.fgcolor = (widget.enabled == false) and c.line or c.text
-        if lw.bgcolor ~= nil then lw.bgcolor = c.bg end
+        if lw.bgcolor then lw.bgcolor = c.bg end -- 5.6: sem `~= nil` (cor é cdata)
         widget.frame.background = c.bg
         return
     end

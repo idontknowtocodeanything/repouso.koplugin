@@ -302,6 +302,14 @@ function Dashboard:diagnosticSummary()
     end
     if d.safe_mode then add("modo seguro ligado (o aparelho reiniciou no bloqueio)") end
     if d.closed_during then add("o KOReader fechou durante: " .. tostring(d.closed_during.name)) end
+    if Dashboard.quiet_session then add("preparos pausados até reiniciar o KOReader") end
+    do -- 5.6: queda na última vez, causada por outro (só lê o crash.log quando pedido)
+        local okc, info = pcall(Dashboard.lastCrash)
+        if okc and info and info.launches_after <= 1 and not info.repouso then
+            local who = info.last[1] and info.last[1].owner
+            add("o KOReader caiu na última vez" .. (who and who ~= "Repouso" and (" (último a escrever: " .. who .. ")") or ""))
+        end
+    end
     if d.fallback_message then add("o último bloqueio usou a mensagem do KOReader (a tela do Repouso falhou)") end
     if d.minimal then add("o último bloqueio usou a tela de emergência") end
     if d.last_result and tostring(d.last_result):find("erro", 1, true) then add("o último bloqueio falhou") end
@@ -419,6 +427,23 @@ function Dashboard:diagnosticText()
             .. " Se repetir, use Pausar a tela do Repouso para conferir se a causa é ele.",
             os.date("%d-%m %H:%M", d.closed_during.at or 0), tostring(d.closed_during.name)))
     end
+    if Dashboard.quiet_session then
+        table.insert(lines, "Preparos em segundo plano: pausados até reiniciar o KOReader ("
+            .. (Dashboard.quiet_session == "manual" and "pausa ligada no menu"
+                or ("ele fechou durante \"" .. tostring(Dashboard.quiet_session) .. "\""))
+            .. "). A tela de descanso funciona igual, montada na hora.")
+    end
+    if d.warm_deferred then
+        local w = d.warm_deferred
+        table.insert(lines, string.format("Preparo adiado %d vez(es): %s (última às %s)", w.n or 1, tostring(w.reason),
+            os.date("%H:%M", w.at or 0)))
+    end
+    do
+        local okc, info = pcall(Dashboard.lastCrash)
+        if okc and info then
+            for _, l in ipairs(Dashboard.crashLines(info)) do table.insert(lines, l) end
+        end
+    end
     if d.last_tap then table.insert(lines, "Último toque: " .. d.last_tap) end
     if d.last_error then table.insert(lines, "Último erro: " .. d.last_error) end
     if self:mindwtrConfigured() then
@@ -446,6 +471,187 @@ function Dashboard:diagnosticText()
     end
     table.insert(lines, "Registro: Repouso › Atualização e ajuda › Registro do Repouso")
     return table.concat(lines, "\n")
+end
+
+
+---------------------------------------------------------------------------
+-- 5.6: convivência com outros plugins e o último travamento.
+---------------------------------------------------------------------------
+
+--- Outro plugin trabalhando pesado agora, ou memória curta? Devolve o motivo
+--- (texto curto) ou nil. Só lê: indicadores públicos do X-Ray no leitor e a
+--- memória livre. Nunca chama nada de outro plugin.
+local XRAY_BUSY = {
+    { "is_sequential_scan_active", "X-Ray pré-gerando o livro" },
+    { "_entity_scan_in_progress", "X-Ray escaneando nomes" },
+    { "_unit_scan_in_progress", "X-Ray escaneando unidades" },
+    { "_story_presence_scanning", "X-Ray escaneando o livro" },
+    { "bg_fetch_active", "X-Ray buscando em segundo plano" },
+    { "_book_type_detecting", "X-Ray analisando o livro" },
+}
+function Dashboard.othersBusy(ui, meminfo)
+    local okm, tight, mb = pcall(Dashboard.memoryTight, meminfo)
+    if okm and tight then return string.format("pouca memória (%s MB livres)", tostring(mb or "?")) end
+    local okx, x = pcall(function() return ui and ui.xray end)
+    if okx and type(x) == "table" then
+        for _, f in ipairs(XRAY_BUSY) do
+            local okf, v = pcall(function() return x[f[1]] end)
+            if okf and v then return f[2] end
+        end
+    end
+    return nil
+end
+
+--- O crash.log do KOReader (pasta do KOReader). Só leitura.
+function Dashboard.crashLogPaths()
+    local paths, seen = {}, {}
+    local function add(p) if p and not seen[p] then seen[p] = true; paths[#paths + 1] = p end end
+    pcall(function() add(require("datastorage"):getDataDir() .. "/crash.log") end)
+    add("crash.log")
+    return paths
+end
+
+local function readTail(path, bytes)
+    local f = io.open(path, "rb")
+    if not f then return nil end
+    local size = f:seek("end") or 0
+    f:seek("set", math.max(0, size - bytes))
+    local text = f:read("*a")
+    f:close()
+    return text
+end
+
+-- Quem escreveu a linha (pelo começo da mensagem) -> nome do plugin.
+local CRASH_OWNERS = {
+    { "^XRay", "X-Ray" }, { "^CacheManager", "X-Ray" }, { "^ChapterAnalyzer", "X-Ray" }, { "^EntityScanner", "X-Ray" },
+    { "^Storefront", "Storefront" }, { "^tomedown", "Tomedown" }, { "^Repouso", "Repouso" },
+    { "^%[readinglog", "Reading Log" }, { "^simpleui", "SimpleUI" }, { "^KindleFetch", "KindleFetch" },
+    { "^Annas", "Annas" }, { "^Assistant", "Assistant" }, { "^bookends", "Bookends" },
+}
+
+--- Uma linha do registro sem nada pessoal: caminhos, títulos (depois de
+--- "/", "=" ou aspas) somem; no máximo 80 letras.
+function Dashboard.crashLineText(msg)
+    msg = tostring(msg or ""):gsub("%s+$", "")
+    local cut = msg:find("[/=\"']")
+    if cut then msg = msg:sub(1, cut - 1):gsub("[%s:,%(]+$", "") .. " …" end
+    if #msg > 80 then msg = msg:sub(1, 77):gsub("[\128-\191]*$", ""):gsub("[\192-\255]$", "") .. "…" end
+    return msg
+end
+
+--- Lê o fim do crash.log e descreve a última queda: { kind, when, last =
+--- { {owner, text}... }, repouso = atividade ou nil, launches_after }. nil se
+--- não houver queda no trecho lido.
+function Dashboard.parseCrash(text)
+    if type(text) ~= "string" or text == "" then return nil end
+    local best, kind
+    local function scan(marker, label)
+        local pos, from = nil, 1
+        while true do
+            local a = text:find(marker, from, true)
+            if not a then break end
+            pos, from = a, a + 1
+        end
+        if pos and (not best or pos > best) then best, kind = pos, label end
+    end
+    scan("Segmentation fault", "Segmentation fault")
+    scan("\nAborted", "Aborted")
+    scan("\nBus error", "Bus error")
+    scan("./luajit: ", "erro do Lua")
+    if not best then return nil end
+    local info = { kind = kind, last = {}, launches_after = 0 }
+    if kind == "erro do Lua" then
+        local line = text:sub(best):match("^%./luajit: ([^\n]*)") or ""
+        local mod = line:match("error loading module '([^']+)'")
+        info.kind = mod and ("o KOReader não abriu: arquivo " .. mod .. ".lua com defeito")
+            or ("erro do Lua: " .. Dashboard.crashLineText(line))
+    end
+    local from = best
+    while true do
+        local a = text:find("launching...", from, true)
+        if not a then break end
+        info.launches_after, from = info.launches_after + 1, a + 1
+    end
+    -- sessão da queda: do último "launching..." antes dela até a queda
+    local before = text:sub(1, best - 1)
+    local start = 1
+    do
+        local from2 = 1
+        while true do
+            local a = before:find("launching...", from2, true)
+            if not a then break end
+            start, from2 = a, a + 1
+        end
+    end
+    local session = before:sub(start)
+    local lines = {}
+    for l in session:gmatch("[^\n]+") do lines[#lines + 1] = l end
+    local state
+    for i = #lines, 1, -1 do
+        local d, t, msg = lines[i]:match("^(%d%d/%d%d)/%d%d%-(%d%d:%d%d):%d%d%s+%u+%s+(.*)$")
+        if d then
+            if not info.when then
+                local mo, dd = d:match("(%d%d)/(%d%d)")
+                info.when = string.format("%s/%s %s", dd, mo, t)
+            end
+            if #info.last < 3 then
+                local owner
+                for _, o in ipairs(CRASH_OWNERS) do
+                    if msg:find(o[1]) then owner = o[2]; break end
+                end
+                info.last[#info.last + 1] = { owner = owner, text = Dashboard.crashLineText(msg) }
+            end
+            -- de trás para frente: o primeiro "terminou" diz que estava parado;
+            -- o primeiro "começou" sem fim, que estava no meio daquilo
+            if state == nil then
+                if msg:find("^Repouso: terminou: ") or msg:find("^Repouso: bloqueio terminou") then
+                    state = false
+                else
+                    local b = msg:match("^Repouso: começou: (.+)$")
+                    if b then state = b
+                    elseif msg:find("^Repouso: bloqueio começou") then state = "tela de descanso" end
+                end
+            end
+        end
+    end
+    info.repouso = state or nil
+    return info
+end
+
+--- A última queda registrada (lida uma vez por sessão, só quando pedida).
+function Dashboard.lastCrash(force)
+    if Dashboard._crash_info ~= nil and not force then return Dashboard._crash_info or nil end
+    local info
+    for _, p in ipairs(Dashboard.crashLogPaths()) do
+        local ok, text = pcall(readTail, p, 64 * 1024)
+        if ok and text then
+            local okp, res = pcall(Dashboard.parseCrash, text)
+            info = okp and res or nil
+            break
+        end
+    end
+    Dashboard._crash_info = info or false
+    return info
+end
+
+--- Linhas do diagnóstico sobre a última queda (vazio se não houver).
+function Dashboard.crashLines(info)
+    if not info then return {} end
+    local out = {}
+    local quando = info.launches_after <= 1 and "na última vez que o KOReader esteve aberto"
+        or string.format("há %d aberturas", info.launches_after - 1)
+    out[#out + 1] = string.format("Último travamento: %s%s (%s).", info.kind,
+        info.when and (" às " .. info.when) or "", quando)
+    for i, l in ipairs(info.last) do
+        out[#out + 1] = string.format("%s %s%s", i == 1 and "Logo antes:" or "Antes disso:",
+            l.owner and (l.owner .. " · ") or "", l.text)
+    end
+    if info.repouso then
+        out[#out + 1] = "O Repouso estava fazendo: " .. info.repouso
+    else
+        out[#out + 1] = "O Repouso não estava trabalhando nessa hora."
+    end
+    return out
 end
 
 end

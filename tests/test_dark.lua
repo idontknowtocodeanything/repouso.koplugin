@@ -36,7 +36,8 @@ local function check(label, expect_bg, allowed)
     T.ok(#S.textboxes > 0, label .. ": há textos de várias linhas")
     local bad = 0
     for _, tb in ipairs(S.textboxes) do
-        local ok = tb.bgcolor == expect_bg or (allowed and allowed[tb.bgcolor])
+        -- 5.6: cores são cdata; nunca comparar com nil
+        local ok = tb.bgcolor and (tb.bgcolor == expect_bg or (allowed and tb.bgcolor == allowed)) or false
         if not ok then bad = bad + 1 end
     end
     T.eq(bad, 0, label .. ": todos os textos com o fundo do tema")
@@ -46,7 +47,7 @@ T.suite("painel no escuro")
 local dark = V.palette(true)
 S.textboxes = {}
 V.build(ctx(true))
-check("tela escura", Blitbuffer.COLOR_BLACK, { [dark.placeholder] = true })
+check("tela escura", Blitbuffer.COLOR_BLACK, dark.placeholder)
 local placeholder_ok = false
 for _, tb in ipairs(S.textboxes) do if tb.bgcolor == dark.placeholder then placeholder_ok = true end end
 T.ok(placeholder_ok, "título na capa sem imagem usa o fundo da capa")
@@ -55,7 +56,7 @@ T.suite("tela clara continua igual")
 local light = V.palette(false)
 S.textboxes = {}
 V.build(ctx(false))
-check("tela clara", Blitbuffer.COLOR_WHITE, { [light.placeholder] = true })
+check("tela clara", Blitbuffer.COLOR_WHITE, light.placeholder)
 
 T.suite("janelas no escuro")
 local c = V.palette(true)

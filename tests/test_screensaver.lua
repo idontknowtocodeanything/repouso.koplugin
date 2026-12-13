@@ -91,7 +91,7 @@ local ssw
 UI.show = function(_, w) if w.widget then ssw = w; table.insert(shown, "REPOUSO") end end
 suspend()
 T.eq(S.bb_created, 1, "a tela é desenhada uma vez só, fora da tela")
-T.ok(ssw and ssw.widget.bb and ssw.widget.bb.filled == 255, "a imagem pronta (com o fundo) vai para a tela")
+T.ok(ssw and ssw.widget.bb and ssw.widget.bb.filled == S.Color8(255), "a imagem pronta (com o fundo) vai para a tela")
 local painted_to
 ssw.widget:paintTo({ blitFrom = function(_, src) painted_to = src end }, 0, 0)
 T.ok(painted_to == ssw.widget.bb, "pintar copia a imagem, sem desenhar de novo")

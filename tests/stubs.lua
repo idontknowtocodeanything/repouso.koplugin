@@ -51,8 +51,32 @@ local function childSize(w) local c = w[1]; if c and c.getSize then return c:get
 local function mk(getSize) local C = class{}; C.getSize = getSize or function(s) return s.dimen or childSize(s) end; return C end
 
 P["ui/geometry"] = { new = function(_, o) o.copy = function(s) local n = {} for k, v in pairs(s) do n[k] = v end return n end; return o end }
-P["ffi/blitbuffer"] = { COLOR_BLACK = 0, COLOR_WHITE = 255, COLOR_DARK_GRAY = 0x88, COLOR_LIGHT_GRAY = 0xCC,
-    COLOR_GRAY = 0xAA, Color8 = function(v) return v end,
+-- 5.6: as cores são cdata como no KOReader. A comparação (__eq) do
+-- KOReader chama color:getColorRGB32() no outro lado, e o LuaJIT a usa
+-- até contra nil: `cor == nil` quebra com "attempt to index local 'color'".
+-- Com números no lugar das cores esse erro passava despercebido.
+local Color8 = (function()
+    local ok_ffi, ffi = pcall(require, "ffi")
+    if not ok_ffi then return function(v) return v end end
+    pcall(ffi.cdef, "typedef struct { uint8_t a; } RepousoStubColor8;")
+    local ok_t, ct = pcall(ffi.metatype, "RepousoStubColor8", {
+        __eq = function(s, color)
+            local c = color:getColorRGB32()
+            return s.a == c.a
+        end,
+        __tostring = function(s) return "Color8(" .. s.a .. ")" end,
+        __index = { getColorRGB32 = function(s) return s end, getR = function(s) return s.a end },
+    })
+    if not ok_t then
+        -- outro arquivo de teste já registrou o tipo neste processo
+        ct = rawget(_G, "__repouso_stub_color8")
+    end
+    rawset(_G, "__repouso_stub_color8", ct)
+    return function(v) return ct(v) end
+end)()
+S.Color8 = Color8
+P["ffi/blitbuffer"] = { COLOR_BLACK = Color8(0), COLOR_WHITE = Color8(255), COLOR_DARK_GRAY = Color8(0x88),
+    COLOR_LIGHT_GRAY = Color8(0xCC), COLOR_GRAY = Color8(0xAA), Color8 = Color8,
     new = function(w, h) S.bb_created = (S.bb_created or 0) + 1
         return { w = w, h = h, fill = function(b, c) b.filled = c end,
             free = function() S.bb_freed = (S.bb_freed or 0) + 1 end } end }

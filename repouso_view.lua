@@ -68,8 +68,11 @@ local COLOR_TEXT, COLOR_MUTED, COLOR_SUBTLE, COLOR_LINE, COLOR_CARD, COLOR_PLACE
 -- O TextBoxWidget do KOReader desenha num buffer próprio pintado de branco
 -- (bgcolor padrão). No tema escuro isso vira um bloco branco atrás do texto:
 -- todo texto de várias linhas recebe o fundo do tema.
+-- 5.6: nunca `cor == nil`: a cor do KOReader é cdata, e a comparação dela
+-- (__eq) lê o outro lado como cor; contra nil quebra a tela inteira
+-- ("blitbuffer.lua:601: attempt to index local 'color'").
 local TextBoxWidget = { new = function(_, args)
-    if args.bgcolor == nil then args.bgcolor = COLOR_BG end
+    if not args.bgcolor then args.bgcolor = COLOR_BG end
     return RawTextBoxWidget:new(args)
 end }
 
@@ -1448,6 +1451,37 @@ local function buildQuote(ctx, width, max_height)
 end
 DashboardView._buildQuote = buildQuote
 
+--- 5.6: personagens do capítulo (X-Ray): rótulo e uma linha por pessoa,
+--- "Nome — descrição curta". Só na sobra de espaço, como o trecho.
+local function buildPeople(ctx, width, max_height)
+    local list = ctx.xray_people
+    if type(list) ~= "table" or #list == 0 then return nil end
+    local nf = face(FACE_BOLD, fsize(0.022, 8))
+    local df = face(FACE_REGULAR, fsize(0.022, 8))
+    local line_h = math.floor(nf.size * 1.6)
+    local label_h = math.floor(face(FACE_BOLD, fsize(0.026, 9)).size * 1.6)
+    local n = math.min(#list, math.floor((max_height - label_h) / line_h))
+    if n < 1 then return nil end
+    local group = VerticalGroup:new{ align = "left" }
+    table.insert(group, sectionLabel(T("PERSONAGENS"), width))
+    for i = 1, n do
+        local p = list[i]
+        local name = TextWidget:new{ text = tostring(p.name), face = nf, fgcolor = COLOR_TEXT,
+            max_width = math.floor(width * 0.45) }
+        local row = HorizontalGroup:new{ align = "center", name }
+        if p.desc and p.desc ~= "" then
+            local rest = width - name:getSize().w
+            if rest > nf.size * 3 then
+                table.insert(row, TextWidget:new{ text = " — " .. p.desc, face = df, fgcolor = COLOR_MUTED,
+                    max_width = rest })
+            end
+        end
+        table.insert(group, LeftContainer:new{ dimen = Geom:new{ w = width, h = line_h }, row })
+    end
+    return group
+end
+DashboardView._buildPeople = buildPeople
+
 ---------------------------------------------------------------------------
 -- Montagem da página
 ---------------------------------------------------------------------------
@@ -1639,6 +1673,18 @@ function DashboardView._buildFull(ctx)
         end
     end
 
+    -- 5.6: personagens do capítulo (X-Ray), também só na sobra
+    local people
+    if ctx.xray_people and spare > 0 and not ctx._shrink then
+        local okp, pw = pcall(buildPeople, ctx, width, spare - Size.span.vertical_large * 2)
+        if okp and pw then
+            people = pw
+            spare = spare - pw:getSize().h - Size.span.vertical_large * 2
+        elseif not okp then
+            logger.warn("Repouso: erro ao montar personagens:", pw)
+        end
+    end
+
     -- sobrou espaço (agenda curta): as capas crescem até a proporção do cartão
     if books and spare > Size.span.vertical_large and bctx.show_covers and not ctx._shrink then
         local okb, nb = pcall(cachedBooks, bctx, width, books_h + spare)
@@ -1665,6 +1711,10 @@ function DashboardView._buildFull(ctx)
         if quote then
             add(VerticalSpan:new{ width = Size.span.vertical_large * 2 })
             add(quote)
+        end
+        if people then
+            add(VerticalSpan:new{ width = Size.span.vertical_large * 2 })
+            add(people)
         end
     end
     local function filler() add(VerticalSpan:new{ width = math.max(0, spare) }) end

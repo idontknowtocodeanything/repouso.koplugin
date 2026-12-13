@@ -1,5 +1,16 @@
 # Novidades do Repouso
 
+## 5.6.0
+- **Erro de cor na tela de descanso** ("blitbuffer.lua:601: attempt to index local 'color'"): com um livro aberto, a tela completa às vezes falhava e entrava a versão simples. A causa era uma comparação de cor com "nada": no KOReader, comparar uma cor assim quebra a tela inteira. Corrigido nos dois lugares em que acontecia. Os testes agora usam cores iguais às do KOReader, para esse tipo de erro não voltar.
+- **O Repouso espera os outros plugins**: o preparo da tela de descanso fica para depois quando a memória livre está baixa ou quando o X-Ray está trabalhando (pré-gerando o livro, escaneando nomes ou unidades, buscando em segundo plano). Ele tenta de novo a cada 2 minutos, até 5 vezes. O Diagnóstico mostra quantas vezes esperou e por quê.
+- **Último travamento no Diagnóstico**: o Repouso lê o fim do crash.log (só quando você abre o Diagnóstico, sem enviar nada) e mostra:
+  - quando foi a última queda e de que tipo ("Segmentation fault", erro do Lua ou arquivo do KOReader com defeito);
+  - as últimas linhas antes da queda e de qual plugin elas são (X-Ray, Storefront, Tomedown…);
+  - se o Repouso estava fazendo algo naquela hora.
+  Caminhos de arquivos e títulos de livros não aparecem.
+- **Pausa automática depois de uma queda**: se o KOReader fechar no meio de um preparo do Repouso, a próxima abertura fica sem preparos em segundo plano até reiniciar o KOReader. A tela de descanso funciona igual, montada na hora do bloqueio. Dá para desligar ou pausar à mão em Atualização e ajuda › Testes e diagnóstico.
+- **Personagens do capítulo (X-Ray)** (Tela e aparência › Seções e widgets, desligado de início): com um livro aberto, a tela de descanso mostra até 3 personagens do capítulo atual, com uma linha de descrição. A lista vem do plugin X-Ray, só com o que ele já mostraria naquele ponto do livro (sem spoilers), e é preparada enquanto você lê. Aparece só se sobrar espaço.
+
 ## 5.5.1
 - **Botões cortados na borda de baixo da tela**: na janela da notícia, a última linha de botões (A−, A+, Salvar) saía cortada. O espaço dos botões era estimado com a altura de um item de menu, que é menor que a de um botão; com três linhas embaixo (páginas, navegação e letra), a diferença empurrava a última para fora da tela. Agora a altura dos botões é medida no próprio KOReader, em todas as janelas. Se algum conteúdo ainda passar do tamanho da tela, os botões ficam presos à borda de baixo, inteiros.
 

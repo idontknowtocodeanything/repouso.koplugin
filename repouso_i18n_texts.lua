@@ -121,6 +121,7 @@ add({
 { "em leitura", "reading", "leyendo" },
 { "Sem sugestões por enquanto. Adicione livros à sua pasta de livros.", "No suggestions yet. Add books to your books folder.", "Aún no hay sugerencias. Añade libros a tu carpeta de libros." },
 { "TRECHO DO DIA", "QUOTE OF THE DAY", "FRAGMENTO DEL DÍA" },
+{ "PERSONAGENS", "CHARACTERS", "PERSONAJES" },
 { "Semana: %s de %s", "Week: %s of %s", "Semana: %s de %s" },
 { "%d: %d de %d livros", "%d: %d of %d books", "%d: %d de %d libros" },
 { "1 evento hoje", "1 event today", "1 evento hoy" },

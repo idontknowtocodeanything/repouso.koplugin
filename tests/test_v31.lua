@@ -417,7 +417,7 @@ plug:setSetting("update_available", nil); plug:setSetting("update_notified", nil
 plug:setSetting("last_update_try", nil); plug:setSetting("last_update_check", nil)
 
 T.suite("legibilidade")
-local function cv(col) return type(col) == "table" and (col.v or col[1]) or col end
+local function cv(col) if type(col) == "cdata" then return col.a end; return type(col) == "table" and (col.v or col[1]) or col end
 local pal = V.palette(false)
 T.ok(cv(pal.muted) <= 0x24 and cv(pal.subtle) <= 0x30, "cinzas de apoio escuros")
 local pald = V.palette(true)

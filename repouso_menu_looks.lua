@@ -203,6 +203,9 @@ function Dashboard:_menuLooks()
                     withText(self:toggle("quote_show_book"), "Livro e autor embaixo do trecho", {
                         help_text = "Mostra \"— Título, Autor\" embaixo do trecho do dia (também no modelo Grifo do dia).",
                     }),
+                    withText(self:toggle("lock_xray"), "Personagens do capítulo (X-Ray)", {
+                        help_text = "Com um livro aberto, a tela de descanso mostra até 3 personagens do capítulo atual, com uma linha de descrição. Vem do plugin X-Ray, só com o que ele já mostraria nesse ponto do livro (sem spoilers). Precisa do X-Ray com o livro já analisado; aparece só se sobrar espaço.",
+                    }),
                     withText(self:toggle("show_stats"), "Estatísticas de leitura", {
                         help_text = "Tempo lido hoje, dias seguidos de leitura e tempo restante do livro atual. Usa o banco do plugin Estatísticas do KOReader.",
                     }),

@@ -162,6 +162,8 @@ local DEFAULTS = {
     quote_source = "recent",    -- grifo do dia: "recent" (livros recentes) | "current" (só o livro atual)
     quote_lines = 4,            -- 5.5: trecho do dia com até N linhas (2, 3 ou 4)
     quote_show_book = true,     -- 5.5: o livro e o autor embaixo do trecho
+    auto_quiet = true,          -- 5.6: queda no meio de um preparo: pausa os preparos até reiniciar
+    lock_xray = false,          -- 5.6: personagens do capítulo (X-Ray) na tela de descanso
     lock_template_by_time = false, -- 5.3: modelo da tela de descanso conforme a hora
     lock_template = "full",     -- tela de descanso: "full" (completa) | "cover" (capa) | "minimal" | "quote" (grifo do dia)
     font_size = "medium",       -- "small" | "medium" | "large"
@@ -387,7 +389,14 @@ function Dashboard:init()
     -- 5.5: o KOReader fechou no meio de um preparo do Repouso? (uma vez por sessão)
     if not Dashboard._activity_checked and type(self.checkLastActivity) == "function" then
         Dashboard._activity_checked = true
-        pcall(self.checkLastActivity, self)
+        local okc, closed = pcall(self.checkLastActivity, self)
+        -- 5.6: fechou no meio de um preparo do Repouso: nesta sessão nada de
+        -- preparos em segundo plano (a tela de descanso funciona igual)
+        if okc and type(closed) == "table" and self:getSetting("auto_quiet") ~= false then
+            Dashboard.quiet_session = closed.name
+            Dashboard.diag.quiet_session = closed
+            Log.warn("preparos pausados até reiniciar o KOReader: ele fechou durante \"" .. tostring(closed.name) .. "\"")
+        end
     end
     self:onDispatcherRegisterActions()
     if self.ui and self.ui.menu then
@@ -440,6 +449,9 @@ function Dashboard:onCloseWidget()
     -- solta o pré-cálculo agendado: não segura o leitor fechado na memória
     if self._warm_fn then pcall(UIManager.unschedule, UIManager, self._warm_fn); self._warm_fn = nil end
     if self._warm_reading_fn then pcall(UIManager.unschedule, UIManager, self._warm_reading_fn); self._warm_reading_fn = nil end
+    for _, k in ipairs({ "_defer_caches_fn", "_defer_reading_fn" }) do
+        if self[k] then pcall(UIManager.unschedule, UIManager, self[k]); self[k] = nil end
+    end
     if Dashboard.current == self then Dashboard.current = nil end
 end
 
@@ -588,8 +600,43 @@ end
 
 --- Pré-cálculo com registro de atividade (5.5: se o KOReader fechar no meio,
 --- a próxima abertura sabe que o Repouso estava preparando o bloqueio).
+--- 5.6: antes de um preparo: pausado nesta sessão (o KOReader fechou no
+--- meio de um preparo da vez passada) ou outro plugin ocupado / memória curta?
+--- Ocupado: tenta de novo em 2 minutos, até 5 vezes; depois desiste até o
+--- próximo gatilho (abrir/fechar livro, acordar). true = não preparar agora.
+Dashboard.DEFER_SECS, Dashboard.DEFER_MAX = 120, 5
+function Dashboard:holdWarm(kind)
+    if Dashboard.quiet_session then return true end
+    local okb, reason = pcall(Dashboard.othersBusy, self.ui)
+    if not okb then reason = nil end
+    local key = "_defer_" .. kind
+    if not reason then self[key .. "_n"] = nil; return false end
+    local n = (self[key .. "_n"] or 0) + 1
+    local d = Dashboard.diag
+    d.warm_deferred = { reason = reason, at = os.time(), n = (d.warm_deferred and d.warm_deferred.n or 0) + 1 }
+    if n > Dashboard.DEFER_MAX then
+        self[key .. "_n"] = nil
+        Log.info("preparo deixado para depois (" .. reason .. ")")
+        return true
+    end
+    self[key .. "_n"] = n
+    pcall(logger.info, "Repouso: preparo adiado:", reason)
+    if not self[key .. "_fn"] then
+        self[key .. "_fn"] = function()
+            self[key .. "_fn"] = nil
+            Dashboard.whenIdle(function()
+                if self._closed or Dashboard._suspended then return end
+                if kind == "caches" then self:warmCaches() else self:warmReading() end
+            end)
+        end
+        UIManager:scheduleIn(Dashboard.DEFER_SECS, self[key .. "_fn"])
+    end
+    return true
+end
+
 function Dashboard:warmCaches()
     if self._closed then return end
+    if self:holdWarm("caches") then return end
     if type(self.withActivity) ~= "function" then return self:_warmCaches() end
     return self:withActivity("preparo do bloqueio", self._warmCaches, self)
 end
@@ -844,6 +891,8 @@ end
 --- do livro atual já decodificada. Leve: não varre a biblioteca.
 function Dashboard:warmReading()
     if self._closed or Dashboard._suspended or not self:isReading() then return end
+    -- chamado de dentro do preparo do bloqueio: esse já conferiu
+    if (Dashboard._activity_depth or 0) == 0 and self:holdWarm("reading") then return end
     if type(self.withActivity) ~= "function" then return self:_warmReading() end
     return self:withActivity("preparo da leitura", self._warmReading, self)
 end
@@ -863,6 +912,76 @@ function Dashboard:_warmReading()
         and not Dashboard.low_memory then
         pcall(getCover, cur.file)
     end
+    -- 5.6: personagens do capítulo (X-Ray), prontos antes do bloqueio
+    if self:getSetting("lock_xray") then pcall(self.prepareXrayPeople, self) end
+end
+
+--- 5.6: até 3 personagens do capítulo atual, pelo próprio X-Ray (só o que
+--- ele já mostraria nesta posição: nada de spoiler). Roda acordado, no
+--- preparo da leitura; o bloqueio só lê a lista pronta. Sem o X-Ray, ou sem
+--- as funções de spoiler dele, não mostra nada.
+local function shortDesc(text)
+    if type(text) ~= "string" then return nil end
+    text = text:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+    if text == "" then return nil end
+    local first = text:match("^(.-[%.!?])%s") or text
+    return first
+end
+function Dashboard:prepareXrayPeople()
+    Dashboard._xray_people = nil
+    if not self:isReading() then return nil end
+    local x = self.ui and self.ui.xray
+    if type(x) ~= "table" or type(x.characters) ~= "table"
+        or type(x.isEntityVisibleAtCurrentPosition) ~= "function"
+        or type(x.resolveEntityState) ~= "function" then return nil end
+    local file = self.ui.document and self.ui.document.file
+    if not file then return nil end
+    local okp, page = pcall(function() return x:getCurrentDocPage() end)
+    page = okp and tonumber(page) or nil
+    local okc, chap = pcall(function() return x:getCurrentChapterIndex(page) end)
+    chap = okc and tonumber(chap) or nil
+    local cands = {}
+    for i, c in ipairs(x.characters) do
+        if i > 400 then break end
+        if type(c) == "table" and type(c.name) == "string" and c.name ~= "" then
+            local okv, vis = pcall(x.isEntityVisibleAtCurrentPosition, x, c, chap, page)
+            if okv and vis then
+                local oks, role, _, desc = pcall(x.resolveEntityState, x, c, chap, page)
+                if oks then
+                    -- o capítulo mais recente (até o atual) em que ele mudou
+                    local score = 0
+                    for _, list in ipairs({ c.states, c.history }) do
+                        if type(list) == "table" then
+                            for _, st in ipairs(list) do
+                                local ch = type(st) == "table" and tonumber(st.chapter_index or st.chapter)
+                                if ch and (not chap or ch <= chap) and ch > score then score = ch end
+                            end
+                        end
+                    end
+                    cands[#cands + 1] = { name = c.name, desc = shortDesc(desc) or shortDesc(role),
+                        score = score, order = i }
+                end
+            end
+        end
+    end
+    table.sort(cands, function(a, b)
+        if a.score ~= b.score then return a.score > b.score end
+        return a.order < b.order
+    end)
+    local list = {}
+    for i = 1, math.min(3, #cands) do list[i] = { name = cands[i].name, desc = cands[i].desc } end
+    if #list == 0 then return nil end
+    Dashboard._xray_people = { file = file, page = page, list = list }
+    return list
+end
+
+--- A lista pronta vale para o livro aberto agora (nunca a de outro livro).
+function Dashboard:xrayPeopleFor(mode)
+    if mode ~= "screensaver" or not self:getSetting("lock_xray") or not self:isReading() then return nil end
+    local p = Dashboard._xray_people
+    local file = self.ui and self.ui.document and self.ui.document.file
+    if not p or not file or p.file ~= file then return nil end
+    return p.list
 end
 
 --- Virar páginas: refaz o preparo do bloqueio no máximo a cada 10 minutos,
@@ -1134,6 +1253,7 @@ function Dashboard:buildContext(mode)
         quote = quote,
         quote_lines = math.max(2, math.min(4, math.floor(tonumber(self:getSetting("quote_lines")) or 4))),
         quote_show_book = self:getSetting("quote_show_book") ~= false,
+        xray_people = (function() local ok, l = pcall(self.xrayPeopleFor, self, mode); return ok and l or nil end)(),
         dark = self:isDarkRender(),
         show_covers = self:getSetting("show_covers") and not (Dashboard.low_memory
             or (mode == "screensaver" and Dashboard.tight_memory)),
