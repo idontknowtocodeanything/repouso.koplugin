@@ -1203,6 +1203,25 @@ function Dashboard:pageData(ctx, page, now)
             end
             ctx.task_list = sel
         end
+    elseif page == "news" then
+        local data = RSS.load(self:icsDir())
+        local want = {}
+        for _, t in ipairs(type(self:getSetting("news_groups")) == "table" and self:getSetting("news_groups") or {}) do want[t] = true end
+        local list = {}
+        for _, it in ipairs(data and data.items or {}) do
+            if want[it.group] then
+                local when = it.time and (it.time > now - 86400 and RSS.ago(it.time, now) or os.date("%d/%m", it.time)) or nil
+                it.meta = (it.feed or "") .. (when and (" · " .. when) or "")
+                list[#list + 1] = it
+                if #list >= 30 then break end
+            end
+        end
+        ctx.news_items = list
+        if #list == 0 then
+            ctx.news_hint = not self:newsConfigured()
+                and T("Escolha os grupos de feeds em Notícias › Grupos para ver as manchetes aqui.")
+                or T("Nenhuma notícia guardada ainda. Conecte o Wi-Fi e toque em Atualizar.")
+        end
     end
 end
 
@@ -2543,6 +2562,8 @@ function Dashboard:runAction(action)
         elseif action.task then
             local _, fetched = Mindwtr.load(self:icsDir())
             require("repouso_panels").showTaskDetails(self, action.task, fetched)
+        elseif action.news_item then require("repouso_panels").showNewsItem(self, action.news_item)
+        elseif action.news then require("repouso_panels").showNews(self)
         elseif action.week then self:showAgendaPopup()
         elseif action.weather then self:showWeatherPopup() end
     end)
@@ -2816,6 +2837,9 @@ function Dashboard:diagnosticText()
     else
         table.insert(lines, "KOReader: com o framework do Kindle")
     end
+    local ss_type = G_reader_settings and G_reader_settings:readSetting("screensaver_type")
+    table.insert(lines, "Tipo da tela de descanso do KOReader: " .. tostring(ss_type or "padrão")
+        .. (ss_type == "disable" and " (\"manter a tela como está\": troque por \"capa do livro\")" or ""))
     local delay = G_reader_settings and G_reader_settings:readSetting("screensaver_delay")
     table.insert(lines, "Desbloqueio do KOReader: " .. tostring(delay or "padrão")
         .. (delay == "gesture" and " (incompatível: use outro)" or ""))

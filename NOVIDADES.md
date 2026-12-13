@@ -1,5 +1,9 @@
 # Novidades do Repouso
 
+## 4.8.6
+- **Aba Notícias no painel**: a quarta aba, ao lado de Hoje, Semana e Tarefas, lista as manchetes mais recentes com o feed e a hora. Um toque abre a notícia para ler. **Todas as notícias ›** abre a janela completa, onde **Grupos** escolhe quais feeds aparecem e **Atualizar** baixa de novo. Sem feeds, a aba explica onde cadastrá-los (feeds locais do RSS Reader ou `repouso/feeds.txt`).
+- **Diagnóstico**: mostra o tipo de tela de descanso escolhido no KOReader e avisa quando é "manter a tela como está", com o qual a tela do Repouso pode não aparecer. Use "capa do livro".
+
 ## 4.8.5
 - **Fechamento do KOReader ao bloquear (Segmentation fault): uma causa possível a menos**: quando outro plugin de tela de descanso (por exemplo o Customisable Sleep Screen) prepara uma imagem antes do Repouso, o Repouso a liberava da memória. Se ela pertencia ao cache desse plugin e ele voltava a usá-la, o KOReader fechava sem mensagem. Agora o Repouso só deixa de usá-la; quem a criou continua responsável por ela.
 

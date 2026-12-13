@@ -188,7 +188,7 @@ for _, page in ipairs({ "week", "tasks" }) do
     if page == "tasks" then T.ok(tx:find("Revisar texto", 1, true) and tx:find("PRÓXIMAS AÇÕES", 1, true), "tarefas: foco e próximas") end
     local page_hits = 0
     for _, h in ipairs(v.repouso_hits or {}) do if h.action and h.action.page then page_hits = page_hits + 1 end end
-    T.eq(page_hits, 3, page .. ": três abas tocáveis")
+    T.eq(page_hits, #V.PAGES, page .. ": todas as abas tocáveis")
 end
 local today = V.build(ctx({ mode = "standby", pages = V.PAGES }))
 T.ok(navOn(today) == "today" and textsOf(today):find("Hoje", 1, true) and fits(today), "hoje: com as abas embaixo e cabe")

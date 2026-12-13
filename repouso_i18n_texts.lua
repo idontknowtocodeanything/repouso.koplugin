@@ -7,6 +7,11 @@ return function(add)
 add({
 -- tela (painel e tela de descanso)
 { "Hoje", "Today", "Hoy" },
+{ "Todas as notícias ›", "All news ›", "Todas las noticias ›" },
+{ "Abrir Notícias ›", "Open News ›", "Abrir Noticias ›" },
+{ "Nenhuma notícia guardada ainda.", "No news saved yet.", "Aún no hay noticias guardadas." },
+{ "Escolha os grupos de feeds em Notícias › Grupos para ver as manchetes aqui.", "Choose feed groups in News › Groups to see headlines here.", "Elige los grupos de feeds en Noticias › Grupos para ver los titulares aquí." },
+{ "Nenhuma notícia guardada ainda. Conecte o Wi-Fi e toque em Atualizar.", "No news saved yet. Connect Wi-Fi and tap Refresh.", "Aún no hay noticias guardadas. Conecta el Wi-Fi y toca Actualizar." },
 { "TAREFAS DE HOJE", "TODAY'S TASKS", "TAREAS DE HOY" },
 { "Feita ✓", "Done ✓", "Hecha ✓" },
 { "Feita", "Done", "Hecha" },

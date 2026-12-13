@@ -1731,11 +1731,11 @@ end
 --- Pontos das páginas do painel ("● ○ ○ ○"); o toque num ponto vai à página.
 -- (a página Leitura saiu na 4.5.0: cartões, barras da semana e a janela
 -- "Leitura da semana" mostram o mesmo sem uma página a mais)
-DashboardView.PAGES = { "today", "week", "tasks" }
-DashboardView.PAGE_TITLES = { today = "Hoje", week = "Semana", tasks = "Tarefas" }
+DashboardView.PAGES = { "today", "week", "tasks", "news" }
+DashboardView.PAGE_TITLES = { today = "Hoje", week = "Semana", tasks = "Tarefas", news = "Notícias" }
 -- Barra de abas embaixo, como a barra de navegação do SimpleUI: ícone (Solar)
 -- e nome; a aba atual em negrito com um traço grosso em cima.
-local NAV_ICONS = { today = "nav_hoje", week = "nav_semana", tasks = "nav_tarefas" }
+local NAV_ICONS = { today = "nav_hoje", week = "nav_semana", tasks = "nav_tarefas", news = "qa_noticias" }
 local function pageDots(ctx, width)
     local pages = ctx.pages or DashboardView.PAGES
     local f = face(FACE_REGULAR, fsize(0.021, 8))
@@ -2031,7 +2031,49 @@ local function buildTasksFill(ctx, width, max_h)
     return group
 end
 
-local PAGE_BUILDERS = { week = buildWeekPage, tasks = buildTasksPage }
+--- Notícias: as manchetes guardadas dos grupos escolhidos (toque abre a notícia).
+local function buildNewsPage(ctx, width, max_h)
+    local group = VerticalGroup:new{ align = "left" }
+    local tf = face(FACE_REGULAR, fsize(0.026, 9))
+    local mf = face(FACE_REGULAR, fsize(0.020, 7))
+    local items = ctx.news_items or {}
+    if #items == 0 then
+        table.insert(group, TextBoxWidget:new{ text = ctx.news_hint or T("Nenhuma notícia guardada ainda."),
+            face = tf, width = width, fgcolor = COLOR_SUBTLE })
+        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_large })
+        table.insert(group, hitbox(TextWidget:new{ text = T("Abrir Notícias ›"), face = face(FACE_BOLD, fsize(0.026, 9)),
+            fgcolor = COLOR_TEXT, max_width = width }, { news = true }))
+        return group
+    end
+    local lh = math.floor(tf.size * 1.3 + 0.5)
+    local meta_h = math.floor(mf.size * 1.5)
+    local row_h = 2 * lh + meta_h + Size.span.vertical_large
+    local more_h = math.floor(tf.size * 1.8)
+    local used = 0
+    for i, it in ipairs(items) do
+        if used + row_h + (i < #items and more_h or 0) > max_h then break end
+        local title = TextBoxWidget:new{ text = it.title or "", face = tf, width = width, fgcolor = COLOR_TEXT,
+            alignment = "left", height = 2 * lh, height_overflow_show_ellipsis = true }
+        local okn, nl = pcall(function() return title:getVisLineCount() end)
+        if okn and nl == 1 then
+            title:free()
+            title = TextBoxWidget:new{ text = it.title or "", face = tf, width = width, fgcolor = COLOR_TEXT,
+                alignment = "left", height = lh }
+        end
+        local meta = TextWidget:new{ text = it.meta or "", face = mf, fgcolor = COLOR_SUBTLE, max_width = width }
+        local cell = VerticalGroup:new{ align = "left", title,
+            LeftContainer:new{ dimen = Geom:new{ w = width, h = meta_h }, meta },
+            VerticalSpan:new{ width = Size.span.vertical_large } }
+        table.insert(group, hitbox(cell, { news_item = it }))
+        used = used + cell:getSize().h
+    end
+    table.insert(group, hitbox(LeftContainer:new{ dimen = Geom:new{ w = width, h = more_h },
+        TextWidget:new{ text = T("Todas as notícias ›"), face = face(FACE_BOLD, fsize(0.024, 8)), fgcolor = COLOR_TEXT, max_width = width } },
+        { news = true }))
+    return group
+end
+
+local PAGE_BUILDERS = { week = buildWeekPage, tasks = buildTasksPage, news = buildNewsPage }
 
 --- Margens de baixo e espaço acima do rodapé, iguais em TODAS as telas
 --- (Hoje, Semana, Tarefas e os modelos da tela de descanso). Ajustáveis no

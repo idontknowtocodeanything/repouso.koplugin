@@ -133,3 +133,24 @@ T.ok(side ~= nil and side:getSize().h <= 400, "com espaço: cabe na sobra")
 local small = V.sideTasks(ctx, 300, 90)
 T.ok(small == nil or small:getSize().h <= 90, "pouco espaço: só o que cabe")
 T.ok(V.sideTasks({}, 300, 400) == nil, "sem tarefas: nada")
+
+T.suite("4.8.6: aba Notícias no painel")
+local Vn = require("repouso_view")
+T.ok(Vn.PAGES[4] == "news" and Vn.PAGE_TITLES.news == "Notícias", "quarta aba")
+local ctxn = plug:buildContext("standby")
+ctxn.pages, ctxn.page = Vn.PAGES, "news"
+ctxn.news_items = {}
+for i = 1, 25 do ctxn.news_items[i] = { title = "Manchete " .. i .. " com um texto que pode ocupar duas linhas na tela do Kindle", meta = "Feed · há 2 h", link = "https://x/" .. i } end
+local vn = Vn.build(ctxn)
+local n_items, n_all = 0, 0
+for _, h in ipairs(vn.repouso_hits or {}) do
+    if h.action and h.action.news_item then n_items = n_items + 1 end
+    if h.action and h.action.news then n_all = n_all + 1 end
+end
+T.ok(n_items >= 3 and n_items < 25, "manchetes tocáveis, só as que cabem (" .. n_items .. ")")
+T.eq(n_all, 1, "'Todas as notícias' abre a janela")
+ctxn.news_items, ctxn.news_hint = {}, "Escolha os grupos"
+local ve = Vn.build(ctxn)
+local any_open = false
+for _, h in ipairs(ve.repouso_hits or {}) do if h.action and h.action.news then any_open = true end end
+T.ok(any_open, "vazio: explica e oferece abrir as notícias")
