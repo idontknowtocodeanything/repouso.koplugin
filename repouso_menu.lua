@@ -572,6 +572,10 @@ function Dashboard:addToMainMenu(menu_items)
                                 help_text = "Sob o relógio do painel, três cartões: Hoje (tempo e páginas lidas), Média diária (últimos 7 dias) e Sequência (dias seguidos, com um ponto por dia da semana). Toque num cartão para ver a leitura da semana. Precisa das estatísticas de leitura ligadas.",
                                 enabled_func = function() return self:getSetting("show_stats") end,
                             }),
+                            withText(self:toggle("week_bars"), "Semana de leitura em barras", {
+                                help_text = "Na página Semana do painel, embaixo dos dias: os minutos lidos em cada um dos últimos 7 dias, em barras, com o total e a média. Toque nas barras para ver a leitura da semana. Precisa das estatísticas de leitura ligadas.",
+                                enabled_func = function() return self:getSetting("show_stats") end,
+                            }),
                             withText(self:toggle("show_pace"), "Previsão de término do livro", {
                                 help_text = "No livro atual: em quantos dias você termina, pela média de leitura das últimas duas semanas.",
                             }),

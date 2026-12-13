@@ -21,6 +21,7 @@ local FrameContainer = require("ui/widget/container/framecontainer")
 local Geom = require("ui/geometry")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan = require("ui/widget/horizontalspan")
+local Widget = require("ui/widget/widget")
 local LeftContainer = require("ui/widget/container/leftcontainer")
 local LineWidget = require("ui/widget/linewidget")
 local OverlapGroup = require("ui/widget/overlapgroup")
@@ -1622,6 +1623,75 @@ function DashboardView.upper(s)
 end
 
 --- Semana: os próximos 7 dias, um bloco por dia.
+--- Ponto ou barra de cantos arredondados (nada de tamanho zero).
+local function pill(w, h, color)
+    w, h = math.max(1, math.floor(w)), math.max(1, math.floor(h))
+    -- o tamanho vem do filho: o FrameContainer do KOReader ignora width/height
+    -- no getSize (só os usa para pintar)
+    return FrameContainer:new{ width = w, height = h, bordersize = 0, padding = 0, margin = 0,
+        radius = math.floor(math.min(w, h) / 2), background = color,
+        Widget:new{ dimen = Geom:new{ w = w, h = h } } }
+end
+DashboardView.pill = pill
+
+--- Barra de progresso arredondada: trilho cinza e a parte feita em preto.
+local function progressPill(frac, width, h)
+    frac = math.max(0, math.min(1, frac or 0))
+    local done = math.floor(width * frac + 0.5)
+    local track = pill(width, h, COLOR_LINE)
+    if done < h then return track end -- menos que um ponto: só o trilho
+    return OverlapGroup:new{ dimen = Geom:new{ w = width, h = h }, track, pill(done, h, COLOR_TEXT) }
+end
+DashboardView.progressPill = progressPill
+
+--- Semana de leitura em barras (página Semana): minutos de cada um dos
+--- últimos 7 dias, hoje por último e em negrito; total e média no rótulo.
+function DashboardView.weekBars(ctx, width)
+    local wk = ctx.reading_week
+    if not wk or not wk.days or #wk.days ~= 7 then return nil end
+    local Stats = require("repouso_extras").Stats
+    local small = face(FACE_REGULAR, fsize(0.019, 7))
+    local small_b = face(FACE_BOLD, fsize(0.019, 7))
+    local day_f = face(FACE_REGULAR, fsize(0.021, 8))
+    local day_b = face(FACE_BOLD, fsize(0.021, 8))
+    local total = wk.total or 0
+    local right = total > 0 and string.format(T("%s · média %s"), Stats.formatDuration(total),
+        Stats.formatDuration(math.floor(total / 7))) or T("nada lido ainda")
+    local g = VerticalGroup:new{ align = "left", sectionLabel(T("LEITURA DA SEMANA"), width, right) }
+    local col_w = math.floor(width / 7)
+    local bar_w = math.max(6, math.floor(col_w * 0.24))
+    local bar_max = math.max(30, math.floor(width * 0.17))
+    local val_h = math.floor(small.size * 1.5)
+    local best = math.max(60, wk.best or 0)
+    local wds = (I18n and I18n.lang ~= "pt") and I18n.names("WEEKDAYS_SHORT") or WD_PT
+    local row = HorizontalGroup:new{ align = "bottom" }
+    for i, d in ipairs(wk.days) do
+        local secs = d.secs or 0
+        local today = i == 7
+        local read = secs >= 60
+        -- altura da barra proporcional ao melhor dia; sem leitura, um traço
+        local bh = read and math.max(bar_w, math.floor(bar_max * math.min(1, secs / best) + 0.5)) or 3
+        local col = VerticalGroup:new{ align = "center", VerticalSpan:new{ width = bar_max - bh } }
+        -- os minutos logo acima da barra
+        if read then
+            table.insert(col, CenterContainer:new{ dimen = Geom:new{ w = col_w, h = val_h },
+                TextWidget:new{ text = tostring(math.floor(secs / 60)), face = today and small_b or small,
+                    fgcolor = COLOR_TEXT, max_width = col_w } })
+        else
+            table.insert(col, VerticalSpan:new{ width = val_h })
+        end
+        table.insert(col, pill(bar_w, bh, read and COLOR_TEXT or COLOR_LINE))
+        table.insert(col, VerticalSpan:new{ width = 4 })
+        local wd = wds[tonumber(os.date("%w", d.day or ctx.now)) + 1] or "?"
+        table.insert(col, CenterContainer:new{ dimen = Geom:new{ w = col_w, h = math.floor(day_f.size * 1.5) },
+            TextWidget:new{ text = today and T("hoje") or wd, face = today and day_b or day_f,
+                fgcolor = today and COLOR_TEXT or COLOR_SUBTLE, max_width = col_w } })
+        table.insert(row, CenterContainer:new{ dimen = Geom:new{ w = col_w, h = col:getSize().h }, col })
+    end
+    table.insert(g, row)
+    return hitbox(g, { reading = true })
+end
+
 local function buildWeekPage(ctx, width, max_h)
     local group = VerticalGroup:new{ align = "left" }
     local rf = face(FACE_REGULAR, fsize(0.026, 9))
@@ -1639,6 +1709,21 @@ local function buildWeekPage(ctx, width, max_h)
     local used = 0
     local label_h = sectionLabel("X", width):getSize().h
     local free_h = math.floor(ff.size * 1.8)
+    -- a semana de leitura fica embaixo; os dias usam o resto da altura
+    local bars
+    if ctx.reading_week then
+        local okb, b = pcall(DashboardView.weekBars, ctx, width)
+        if okb and b then
+            local bh = b:getSize().h + Size.span.vertical_large * 2
+            if max_h - bh >= label_h * 4 then
+                bars, max_h = b, max_h - bh
+            else
+                b:free()
+            end
+        elseif not okb then
+            logger.warn("Repouso: semana em barras:", b)
+        end
+    end
     -- os 7 dias sempre aparecem (os livres numa linha discreta); com espaço
     -- sobrando, seguem os dias com eventos da semana seguinte
     local next_header = false
@@ -1669,6 +1754,10 @@ local function buildWeekPage(ctx, width, max_h)
                 TextWidget:new{ text = DashboardView.sentence(name) .. "  ·  " .. T("livre"), face = ff, fgcolor = COLOR_SUBTLE, max_width = width } })
             used = used + free_h
         end
+    end
+    if bars then
+        table.insert(group, VerticalSpan:new{ width = math.max(0, max_h - used) + Size.span.vertical_large * 2 })
+        table.insert(group, bars)
     end
     return group
 end
@@ -1729,17 +1818,30 @@ local function buildTasksPage(ctx, width, max_h)
     local projects = sel.projects or {}
     local label_h = sectionLabel("X", width):getSize().h
     local pf = face(FACE_REGULAR, fsize(0.025, 9))
-    local ph = math.floor(pf.size * 1.7)
+    local ph = math.floor(pf.size * 1.45) + math.max(4, math.floor(pf.size * 0.32)) + math.floor(pf.size * 0.6)
     if #projects > 0 and used + label_h + ph <= max_h then
         any = true
         table.insert(group, sectionLabel(T("PROJETOS"), width))
         used = used + label_h
+        -- cada projeto: nome à esquerda, "7 de 9" à direita e a barra embaixo
+        local cf = face(FACE_REGULAR, fsize(0.021, 8))
+        local bar_h = math.max(4, math.floor(pf.size * 0.32))
+        local line_h = math.floor(pf.size * 1.45)
+        local row_h = line_h + bar_h + math.floor(pf.size * 0.6)
         for _, pr in ipairs(projects) do
-            if used + ph > max_h then break end
-            local txt = string.format(T("%s · %d de %d feitas"), pr.title or "", pr.done or 0, pr.total or 0)
-            table.insert(group, hitbox(LeftContainer:new{ dimen = Geom:new{ w = width, h = ph },
-                TextWidget:new{ text = txt, face = pf, fgcolor = COLOR_TEXT, max_width = width } }, { projects = true }))
-            used = used + ph
+            if used + row_h > max_h then break end
+            local done, total = pr.done or 0, math.max(pr.total or 0, pr.done or 0)
+            local count = TextWidget:new{ text = string.format(T("%d de %d"), done, total), face = cf, fgcolor = COLOR_SUBTLE }
+            local cw = count:getSize().w
+            local head = OverlapGroup:new{ dimen = Geom:new{ w = width, h = line_h },
+                LeftContainer:new{ dimen = Geom:new{ w = width, h = line_h },
+                    TextWidget:new{ text = pr.title or "", face = pf, fgcolor = COLOR_TEXT, max_width = math.max(10, width - cw - 12) } },
+                RightContainer:new{ dimen = Geom:new{ w = width, h = line_h }, count } }
+            local item = VerticalGroup:new{ align = "left", head, VerticalSpan:new{ width = 2 },
+                progressPill(total > 0 and done / total or 0, width, bar_h),
+                VerticalSpan:new{ width = math.max(0, row_h - line_h - bar_h - 2) } }
+            table.insert(group, hitbox(item, { projects = true }))
+            used = used + row_h
         end
     end
     if not any then
@@ -1958,9 +2060,7 @@ function DashboardView.readingCards(ctx, width)
         local step = math.floor((inner - d) / 6)
         dots = HorizontalGroup:new{ align = "center" }
         for i, on in ipairs(st.week_days) do
-            table.insert(dots, FrameContainer:new{ width = d, height = d, bordersize = 0, padding = 0, margin = 0,
-                radius = math.floor(d / 2), background = on and COLOR_TEXT or COLOR_LINE,
-                HorizontalSpan:new{ width = 0 } })
+            table.insert(dots, pill(d, d, on and COLOR_TEXT or COLOR_LINE))
             if i < 7 then table.insert(dots, HorizontalSpan:new{ width = step - d }) end
         end
         dots = LeftContainer:new{ dimen = Geom:new{ w = inner, h = cap_h }, dots }
@@ -2008,8 +2108,7 @@ function DashboardView.miniHourGraph(ctx, width)
         local bh = math.floor(rain_h * math.max(0, math.min(100, p.pop or 0)) / 100 + 0.5)
         local col = VerticalGroup:new{ align = "center",
             VerticalSpan:new{ width = y },
-            FrameContainer:new{ width = dot, height = dot, bordersize = 0, padding = 0, margin = 0,
-                radius = math.floor(dot / 2), background = COLOR_TEXT, HorizontalSpan:new{ width = 0 } },
+            pill(dot, dot, COLOR_TEXT),
             VerticalSpan:new{ width = temp_h - dot - y + 2 },
             VerticalSpan:new{ width = rain_h - bh },
         }

@@ -95,6 +95,7 @@ local DEFAULTS = {
     show_pace = true,           -- "termina em ~N dias" no livro atual
     reading_cards = true,       -- painel: cartões Hoje / Média diária / Sequência
     weather_graph = true,       -- bloco do clima: gráfico das próximas 12 h no lugar dos dias
+    week_bars = true,           -- página Semana: minutos lidos em cada dia, em barras
     -- tarefas do Mindwtr (sincronização WebDAV, só leitura)
     mindwtr_cloud = nil,        -- servidor do Armazenamento em nuvem: { name, address } (sem senha)
     mindwtr_folder = nil,       -- pasta do Mindwtr nesse servidor ("/mindwtr")
@@ -1048,6 +1049,11 @@ function Dashboard:pageData(ctx, page, now)
             events = self:withTaskEvents(events, now, now + 14 * 86400, now)
         end
         ctx.events = events
+        -- semana de leitura em barras (uma consulta ao banco de estatísticas)
+        if self:getSetting("show_stats") and self:getSetting("week_bars") then
+            local okw, wk = pcall(Extras.Stats.week, {})
+            ctx.reading_week = okw and wk or nil
+        end
     elseif page == "tasks" then
         if self:mindwtrConfigured() then
             local okt, tasks = pcall(Mindwtr.load, self:icsDir())

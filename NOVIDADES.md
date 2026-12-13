@@ -1,5 +1,11 @@
 # Novidades do Repouso
 
+## 4.3.0
+- **Semana de leitura em barras** na página Semana: os minutos de cada um dos últimos 7 dias (hoje em negrito), com o total e a média. Toque nas barras para abrir a leitura da semana. Desligue em Seções e widgets › Semana de leitura em barras.
+- **Progresso dos projetos** na página Tarefas: cada projeto com "7 de 9" e uma barra.
+- Correção: na 4.2.0, os pontos do gráfico do clima e da sequência podiam ficar sem tamanho no Kindle (o KOReader ignora a largura pedida ao medir). Agora o tamanho vem do próprio ponto.
+- Estabilidade: um teste novo monta 500 telas com dados extremos (vazios, textos enormes, números absurdos, paisagem, letra grande, tema escuro) e falha em qualquer erro.
+
 ## 4.2.0
 - **Cartões de leitura no painel**, como os do SimpleUI: **Hoje** (tempo e páginas lidas), **Média diária** (últimos 7 dias) e **Sequência** (dias seguidos, com um ponto por dia da semana). Toque num cartão para abrir a leitura da semana. Com os cartões, os livros do painel aparecem em lista (o livro atual e uma sugestão), para a agenda continuar com espaço. Desligue em Tela e aparência › Seções e widgets › Cartões de leitura no painel.
 - **Gráfico das próximas 12 horas no bloco do clima**: um ponto por hora na altura da temperatura e barras da chance de chuva, no lugar dos próximos dias. Sem a previsão por hora, voltam os dias. Desligue em Clima › Gráfico das próximas 12 horas.

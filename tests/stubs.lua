@@ -112,7 +112,7 @@ do
 end
 for _, n in ipairs{ "centercontainer", "leftcontainer", "rightcontainer" } do P["ui/widget/container/" .. n] = mk() end
 P["ui/widget/container/framecontainer"] = mk(function(s)
-    if s.width then return { w = s.width, h = s.height } end
+    -- como no KOReader: width/height não entram no tamanho (só na pintura)
     local z = childSize(s); local b = (s.bordersize or 0) + (s.margin or 0); local p = s.padding or 0
     local w = z.w + 2 * b + (s.padding_left or p) + (s.padding_right or p)
     local h = z.h + 2 * b + (s.padding_top or p) + (s.padding_bottom or p)

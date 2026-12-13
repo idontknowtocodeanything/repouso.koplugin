@@ -283,7 +283,7 @@ local fill = V.build(ctx({ mode = "standby", show_agenda = false, pages = V.PAGE
 T.ok(textsOf(fill):find("Revisar texto", 1, true) and fits(fill), "sem agenda: tarefas no meio")
 local tp = V.build(ctx({ mode = "standby", page = "tasks", pages = V.PAGES, task_list = { focus = {}, today = {}, next = {},
     later = { { title = "Enviar parecer", due_text = "19-03" } }, waiting = {}, projects = { { title = "Tese", done = 7, total = 9 } } } }))
-T.ok(textsOf(tp):find("PRÓXIMOS PRAZOS", 1, true) and textsOf(tp):find("Tese · 7 de 9 feitas", 1, true), "tarefas: prazos e projetos")
+T.ok(textsOf(tp):find("PRÓXIMOS PRAZOS", 1, true) and textsOf(tp):find("Tese", 1, true) and textsOf(tp):find("7 de 9", 1, true), "tarefas: prazos e projetos")
 
 T.suite("4.2: cartões de leitura e gráfico do clima no painel")
 local function contentH(v) return v[1][1][1]:getSize().h end
@@ -323,3 +323,27 @@ T.ok(textsOf(V.build(cardsCtx({ stats = { today_secs = 0, streak = 0 } }))):find
 S.screen_w, S.screen_h = 800, 600
 T.ok(pcall(V.build, cardsCtx()), "paisagem monta")
 S.screen_w, S.screen_h = nil, nil
+
+T.suite("4.3: semana em barras e progresso dos projetos")
+local wdays = {}
+local wsecs = { 1500, 2400, 0, 1920, 3300, 30, 1860 }
+for i = 1, 7 do wdays[i] = { day = now - (7 - i) * 86400, secs = wsecs[i] } end
+local wkv = V.build(ctx({ mode = "standby", page = "week", pages = V.PAGES,
+    reading_week = { days = wdays, total = 11010, best = 3300 } }))
+local wkt = textsOf(wkv)
+T.ok(wkt:find("LEITURA DA SEMANA", 1, true) and wkt:find("3 h 03", 1, true), "semana em barras com o total")
+T.ok(wkt:find("55", 1, true) and wkt:find("hoje", 1, true) and wkt:find("Dentista", 1, true), "minutos, hoje e os eventos")
+T.ok(contentH(wkv) <= 725, "semana com barras cabe")
+local rh = 0
+for _, h in ipairs(wkv.repouso_hits or {}) do if h.action and h.action.reading then rh = rh + 1 end end
+T.eq(rh, 1, "barras tocáveis abrem a leitura da semana")
+T.ok(not textsOf(V.build(ctx({ mode = "standby", page = "week", pages = V.PAGES }))):find("LEITURA DA SEMANA", 1, true), "sem estatísticas: sem barras")
+local zero = {}
+for i = 1, 7 do zero[i] = { day = now - (7 - i) * 86400, secs = 0 } end
+T.ok(textsOf(V.build(ctx({ mode = "standby", page = "week", pages = V.PAGES,
+    reading_week = { days = zero, total = 0, best = 0 } }))):find("nada lido ainda", 1, true), "semana sem leitura: sem erro")
+local pv = V.build(ctx({ mode = "standby", page = "tasks", pages = V.PAGES, task_list = { focus = {}, today = {}, next = {},
+    projects = { { title = "Tese", done = 7, total = 9 }, { title = "Casa", done = 0, total = 5 }, { title = "Feito", done = 3, total = 3 } } } }))
+local pt = textsOf(pv)
+T.ok(pt:find("PROJETOS", 1, true) and pt:find("7 de 9", 1, true) and pt:find("0 de 5", 1, true) and pt:find("3 de 3", 1, true), "projetos com o andamento")
+T.ok(contentH(pv) <= 725, "projetos cabem")

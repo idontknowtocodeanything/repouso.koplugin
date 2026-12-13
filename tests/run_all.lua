@@ -2,7 +2,7 @@
 -- Um só:                     luajit tests/run_all.lua test_ics
 -- Precisa de luafilesystem. Cada arquivo roda num processo próprio.
 package.path = "./?.lua;./tests/?.lua;" .. package.path
-local FILES = { "test_ics", "test_store", "test_extras", "test_books", "test_view", "test_panels", "test_screensaver", "test_updater", "test_simpleui", "test_perf", "test_features", "test_globals", "test_dark", "test_mindwtr", "test_v29", "test_v210", "test_v3", "test_v301", "test_v31", "test_v34", "test_v35", "test_v36", "test_v37", "test_v38", "test_v39", "test_v310", "test_v3101", "test_v40", "test_v40_lock", "test_v40_sync" }
+local FILES = { "test_ics", "test_store", "test_extras", "test_books", "test_view", "test_panels", "test_screensaver", "test_updater", "test_simpleui", "test_perf", "test_features", "test_globals", "test_dark", "test_mindwtr", "test_v29", "test_v210", "test_v3", "test_v301", "test_v31", "test_v34", "test_v35", "test_v36", "test_v37", "test_v38", "test_v39", "test_v310", "test_v3101", "test_v40", "test_v40_lock", "test_v40_sync", "test_fuzz" }
 
 local one = arg and arg[1]
 if one then
