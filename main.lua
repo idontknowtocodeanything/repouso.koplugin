@@ -450,7 +450,7 @@ function Dashboard:onCloseWidget()
     -- solta o pré-cálculo agendado: não segura o leitor fechado na memória
     if self._warm_fn then pcall(UIManager.unschedule, UIManager, self._warm_fn); self._warm_fn = nil end
     if self._warm_reading_fn then pcall(UIManager.unschedule, UIManager, self._warm_reading_fn); self._warm_reading_fn = nil end
-    for _, k in ipairs({ "_defer_caches_fn", "_defer_reading_fn", "_xray_chap_fn" }) do
+    for _, k in ipairs({ "_defer_caches_fn", "_defer_reading_fn", "_xray_chap_fn", "_lock_cover_fn" }) do
         if self[k] then pcall(UIManager.unschedule, UIManager, self[k]); self[k] = nil end
     end
     if Dashboard.current == self then Dashboard.current = nil end
@@ -464,6 +464,17 @@ function Dashboard:onReaderReady()
     -- 5.4.2: o primeiro bloqueio com o livro já encontra tudo pronto
     Dashboard._warm_reading_at = nil
     self:onPageUpdate()
+    -- 5.8: a capa do bloqueio, uma vez por livro, com o leitor já parado
+    if not self._lock_cover_fn then
+        self._lock_cover_fn = function()
+            self._lock_cover_fn = nil
+            Dashboard.whenIdle(function()
+                if Dashboard.quiet_session or Dashboard._suspended or self._closed then return end
+                pcall(self.prepareLockCover, self)
+            end)
+        end
+        UIManager:scheduleIn(10, self._lock_cover_fn)
+    end
 end
 function Dashboard:onFlushSettings() Dashboard.patchScreensaver() end
 function Dashboard:onSuspend()
@@ -568,7 +579,7 @@ function Dashboard:onResume()
     -- sem framework: o Kindle derrubou o serviço "framework iniciado" ao
     -- dormir; sem ele o próximo bloqueio não chega ao KOReader
     if Dashboard.noFramework() then
-        UIManager:scheduleIn(1, function() pcall(Dashboard.keepFrameworkFlag) end)
+        UIManager:scheduleIn(1, function() pcall(Dashboard.checkFrameworkFlag) end)
     end
     -- o primeiro toque depois de acordar (ex.: abrir um livro) vem antes
     Dashboard.markBusy(10)
@@ -752,11 +763,80 @@ local function fitSize(bw, bh, w, h)
 end
 Dashboard._fitSize = fitSize
 
+--[[ 5.8: capa do livro aberto para o bloqueio. Pequena (cabe em qualquer
+     tela do Repouso), preparada uma vez por livro com o aparelho acordado e
+     guardada fora do cache das capas: limpezas de memória e o painel não a
+     descartam. Antes o bloqueio com o livro aberto só achava a capa se o
+     preparo da leitura tivesse rodado (adiado com memória apertada ou o
+     X-Ray ocupado) e se o painel não a tivesse tirado do cache: na prática
+     a tela Leitura saía sem capa. Sem a capa no cache do KOReader, usa a
+     do próprio documento (como a tela de descanso do KOReader). ]]
+Dashboard._lock_cover = nil
+
+--- Tamanho máximo da capa guardada para o bloqueio (proporcional à tela).
+function Dashboard.lockCoverBox()
+    local w, h = 600, 800
+    pcall(function() w, h = Device.screen:getWidth(), Device.screen:getHeight() end)
+    local short, long = math.min(w, h), math.max(w, h)
+    return math.floor(short * 0.6), math.floor(long * 0.7)
+end
+
+--- Reduz `bb` para caber em w×h (a original é liberada). Devolve a nova.
+local function shrinkOwned(bb, w, h)
+    local okd, bw, bh = pcall(function() return bb:getWidth(), bb:getHeight() end)
+    if not okd or not bw or bw < 1 or bh < 1 then pcall(bb.free, bb); return nil end
+    if bw <= w and bh <= h then return bb end
+    local nw, nh = fitSize(bw, bh, w, h)
+    local ok, small = pcall(function()
+        return require("ui/renderimage"):scaleBlitBuffer(bb, nw, nh, true)
+    end)
+    if ok and small then return small end
+    pcall(bb.free, bb)
+    return nil
+end
+
+--- A capa do documento aberto (como a tela de descanso do KOReader).
+local function documentCover(ui)
+    local doc = ui and ui.document
+    if not (doc and type(doc.getCoverPageImage) == "function") then return nil end
+    local ok, bb = pcall(doc.getCoverPageImage, doc)
+    if ok and bb then return bb end
+    return nil
+end
+
+function Dashboard:prepareLockCover()
+    if self._closed or Dashboard._suspended or not self:isReading() then return nil end
+    if self:getSetting("show_covers") == false or self:getSetting("show_current") == false then return nil end
+    if Dashboard.low_memory then return nil end
+    local file = self.ui.document.file
+    local lc = Dashboard._lock_cover
+    if lc and lc.file == file then return lc.bb or nil end
+    local bb
+    pcall(function() bb = BookAdvisor.getCover(file) end)
+    if not bb then bb = documentCover(self.ui) end
+    if bb then
+        local bw, bh = Dashboard.lockCoverBox()
+        bb = shrinkOwned(bb, bw, bh)
+    end
+    Dashboard._lock_cover = { file = file, bb = bb or false }
+    return bb
+end
+
+--- A capa preparada para o bloqueio, se for deste livro (nunca decodifica).
+function Dashboard.lockCover(file)
+    local lc = Dashboard._lock_cover
+    if lc and lc.bb and lc.file == file then return lc.bb end
+    return nil
+end
+
 local function getCover(file, w, h)
     local c = cover_cache[file]
+    -- 5.8: a capa pequena do livro aberto, preparada para o bloqueio
+    if not c then c = Dashboard.lockCover(file) or c end
     -- 5.4.2: bloqueio com livro aberto: só capas já decodificadas com o
     -- aparelho acordado (decodificar abre o banco de capas e pede memória)
-    if c == nil and Dashboard.lock_light then return nil end
+    -- 5.8: pouca memória: também só o que já está pronto
+    if c == nil and (Dashboard.lock_light or Dashboard.low_memory) then return nil end
     if c == nil then
         c = BookAdvisor.getCover(file) or false
         cover_cache[file] = c
@@ -786,10 +866,12 @@ end
 -- estar usando a imagem, e pintar uma imagem já liberada derruba o KOReader
 -- sem mensagem. As capas do BookInfoManager são liberadas pelo coletor de
 -- lixo (setAllocated(1)) quando nenhum widget as usa mais.
-local function pruneCovers(books, current)
+local function pruneCovers(books, current, open_file)
     local keep = {}
     for _, b in ipairs(books) do keep[b.file] = true end
     if current and current.file then keep[current.file] = true end
+    -- 5.8: a capa do livro aberto fica, mesmo com os livros escondidos
+    if open_file then keep[open_file] = true end
     for file in pairs(cover_cache) do
         if not keep[file] then cover_cache[file] = nil end
     end
@@ -913,6 +995,7 @@ function Dashboard:_warmReading()
         and not Dashboard.low_memory then
         pcall(getCover, cur.file)
     end
+    pcall(self.prepareLockCover, self)
     -- 5.6: personagens do capítulo (X-Ray), prontos antes do bloqueio
     if self:getSetting("lock_xray") or self:usesReadingTemplate() then pcall(self.prepareXrayPeople, self) end
 end
@@ -1266,7 +1349,7 @@ function Dashboard:buildContext(mode)
     elseif not reading_tpl then
         current = nil
     end
-    pruneCovers(books, current)
+    pruneCovers(books, current, self.ui and self.ui.document and self.ui.document.file)
 
     local stats
     local show_stats = self:shows(mode, "stats") or (reading_tpl and self:sectionEnabled("stats"))
@@ -1327,7 +1410,8 @@ function Dashboard:buildContext(mode)
         show_weather = show_weather,
         travel_mode = travel,
         week_strip = week_strip,
-        week_goal = self:shows(mode, "week_goal", now) and (function()
+        -- 5.7.2: painel com as tarefas em destaque: sem a barra "Semana" (é leitura)
+        week_goal = self:shows(mode, "week_goal", now) and not task_focus and (function()
             local ok, wg = pcall(self.weekGoal, self, now); return ok and wg or nil end)() or nil,
         year_goal = self:shows(mode, "year_goal", now) and (function()
             local ok, yg = pcall(self.yearGoal, self, now, mode ~= "screensaver"); return ok and yg or nil end)() or nil,
@@ -1375,8 +1459,10 @@ function Dashboard:buildContext(mode)
         xray_where = xray_where,
         reading_week = reading_tpl and stats and Dashboard.weekFromStats(stats, now) or nil,
         dark = self:isDarkRender(),
-        show_covers = self:getSetting("show_covers") and not (Dashboard.low_memory
-            or (mode == "screensaver" and Dashboard.tight_memory)),
+        -- 5.8: memória apertada no bloqueio não tira as capas: lá só entram as
+        -- já preparadas (nada é decodificado), e reduzir uma delas pede pouco
+        -- com pouca memória, só a tela de descanso, e só com capas já prontas
+        show_covers = self:getSetting("show_covers") and (mode == "screensaver" or not Dashboard.low_memory),
         continue_reading = mode == "standby" and not self:isReading() or nil,
         tomorrow_text = (mode == "screensaver" and self:getSetting("show_tomorrow") and self:nightLock(now)
             and self:sectionEnabled("agenda")) and (function()

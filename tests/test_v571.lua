@@ -156,3 +156,62 @@ T.suite("5.7.1: tela Leitura presa no alto")
 local g = V._buildReadingTemplate({ mode = "screensaver", now = os.time(), template = "reading",
     current_book = { file = "/l/a.epub", title = "Livro", percent = 0.3 } }, 500, 700)
 T.eq(g and g:getSize().h, 700, "a sobra vai para baixo (a barra de cima não desce)")
+
+T.suite("5.7.2: capa maior e painel de tarefas sem a barra da semana")
+local function coverH(extra)
+    local c = { mode = "screensaver", now = os.time(), template = "reading", show_covers = true,
+        getCover = function() return nil end,
+        current_book = { file = "/l/a.epub", title = "Livro", author_text = "Autora", percent = 0.6, page = 10, pages = 20 },
+        stats = { today_secs = 600, streak = 2, avg7_secs = 900 },
+        reading_week = { days = (function() local d = {} for i = 1, 7 do d[i] = { day = os.time() - (7 - i) * 86400, secs = 600 * i } end return d end)(), total = 1 },
+        daily_goal_min = 30 }
+    for k, v in pairs(extra or {}) do c[k] = v end
+    local seen = {}
+    local h
+    local real = V.readingBook
+    V.readingBook = function(cx, w, ch) seen[#seen + 1] = ch; return real(cx, w, ch) end
+    local people_n
+    local realp = V.readingPeople
+    V.readingPeople = function(...) local w, n = realp(...); people_n = n; return w, n end
+    local okb, tpl = pcall(V._buildReadingTemplate, c, 528, 680)
+    V.readingBook, V.readingPeople = real, realp
+    h = seen[1]
+    return okb and tpl, h, people_n
+end
+local g1, h1 = coverH({ xray_people = { { name = "A", desc = "x" }, { name = "B", desc = "y" }, { name = "C", desc = "z" } } })
+T.ok(g1 and h1 and h1 >= math.floor(680 * 0.27), "com personagens: capa com pelo menos 27% da altura (" .. tostring(h1) .. ")")
+T.ok(g1 and g1:getSize().h <= 680, "e tudo cabe")
+local g2, h2 = coverH()
+T.ok(g2 and h2 and h2 >= math.floor(680 * 0.33), "sem personagens: capa maior ainda (" .. tostring(h2) .. ")")
+
+T.suite("5.8: capa grande e os 3 personagens, também com letra grande")
+local three = { { name = "Ana", desc = "uma" }, { name = "Bia", desc = "duas" }, { name = "Caio", desc = "três" } }
+local g3, h3, n3 = coverH({ xray_people = three })
+T.eq(n3, 3, "letra média: 3 personagens")
+T.ok(g3 and h3 and h3 >= math.floor(680 * 0.29), "letra média: capa com pelo menos 29% (" .. tostring(h3) .. ")")
+local fs = V.font_scale
+V.font_scale = 1.12
+local g4, h4, n4 = coverH({ xray_people = three })
+V.font_scale = fs
+T.eq(n4, 3, "letra grande: 3 personagens")
+T.ok(g4 and h4 and h4 >= math.floor(680 * 0.24), "letra grande: capa com pelo menos 24% (" .. tostring(h4) .. ")")
+T.ok(g4 and g4:getSize().h <= 680, "letra grande: tudo cabe")
+
+local saved2 = { conf = plug.mindwtrConfigured }
+local Mw = require("repouso_mindwtr")
+local s_load, s_select = Mw.load, Mw.select
+plug.mindwtrConfigured = function() return true end
+Mw.load = function() return { { title = "x" } }, os.time() end
+Mw.select = function() return { focus = { { title = "T", order = 1 } }, today = {}, next = {} } end
+plug.weekGoal = function() return { secs = 3600, goal_secs = 7200 } end
+plug:setSetting("show_week_goal", true)
+plug:setHiddenIn("standby", "week_goal", false)
+plug:setSetting("panel_focus", nil)
+local okw, cw = pcall(plug.buildContext, plug, "standby")
+T.ok(okw and cw.week_goal ~= nil, "painel de sempre: a barra Semana aparece (se escolhida)")
+plug:setSetting("panel_focus", "tasks")
+okw, cw = pcall(plug.buildContext, plug, "standby")
+T.ok(okw and cw.task_focus ~= nil and cw.week_goal == nil, "tarefas em destaque: sem a barra Semana")
+plug:setSetting("panel_focus", nil)
+plug.weekGoal = nil
+plug.mindwtrConfigured, Mw.load, Mw.select = saved2.conf, s_load, s_select

@@ -284,27 +284,52 @@ function DashboardView.readingPeople(ctx, width, max_h)
             table.insert(g, LeftContainer:new{ dimen = Geom:new{ w = width, h = short }, row })
         end
     end
-    return mark("people", g, tostring(n))
+    return mark("people", g, tostring(n)), n
 end
 
 local function buildReadingTemplate(ctx, width, height)
-    local block_gap = Size.span.vertical_large * 3
+    local gap_full = Size.span.vertical_large * 3
+    local block_gap = gap_full
     local top = buildTopBar(ctx, width)
     local head = header(ctx, width)
     local fixed = top:getSize().h + head:getSize().h + Size.span.vertical_large
-    -- personagens: garante o rótulo e 3 linhas (ou o aviso de 2 linhas)
-    local people_min = 0
+    -- personagens: garante o rótulo e 3 linhas
+    local people_raw = 0
     if type(ctx.xray_people) == "table" and #ctx.xray_people > 0 then
-        people_min = math.floor(face(C.FACE_BOLD, fsize(0.021, 8)).size * 2.0)
-            + 3 * math.floor(face(C.FACE_BOLD, fsize(0.028, 9)).size * 1.6) + block_gap
+        people_raw = math.floor(face(C.FACE_BOLD, fsize(0.021, 8)).size * 2.0)
+            + 3 * math.floor(face(C.FACE_BOLD, fsize(0.028, 9)).size * 1.6)
     end
     local avail = height - fixed
-    -- capa: até 30% da altura; diminui se as barras e os personagens não couberem
+    -- capa: diminui se as barras e os personagens não couberem
     local bar_max = math.floor(height * 0.11)
     local stats = DashboardView.readingStats(ctx, width, bar_max)
+    -- 5.7.2: capa maior (36% da altura, até 44% da largura)
+    local cover_h = math.floor(math.min(height * 0.36, width * 0.44 * 3 / 2))
+    local function roomFor(gap)
+        return avail - (stats and stats:getSize().h + gap or 0)
+            - (people_raw > 0 and people_raw + gap or 0) - gap
+    end
+    -- 5.8: apertado: primeiro os espaços entre os blocos ficam pela metade,
+    -- antes de a capa ou as barras diminuírem (a capa grande e os personagens cabem)
+    if cover_h > roomFor(block_gap) then block_gap = math.max(Size.span.vertical_large, math.floor(gap_full / 2)) end
     local stats_h = stats and (stats:getSize().h + block_gap) or 0
-    local cover_h = math.floor(math.min(height * 0.30, width * 0.40 * 3 / 2))
+    local people_min = people_raw > 0 and (people_raw + block_gap) or 0
+    -- barras mais baixas (até `floor`) para liberar `need` pixels
+    local function lowerBars(need, floor)
+        if not stats or need <= 0 or bar_max <= floor then return end
+        local nb = math.max(floor, bar_max - need)
+        local ok2, st2 = pcall(DashboardView.readingStats, ctx, width, nb)
+        if ok2 and st2 then
+            stats:free()
+            stats, stats_h, bar_max = st2, st2:getSize().h + block_gap, nb
+        end
+    end
     local room = avail - stats_h - people_min - block_gap
+    -- 5.7.2: capa apertada: as barras cedem um pouco de altura (até 56)
+    if cover_h > room then
+        lowerBars(cover_h - room, 56)
+        room = avail - stats_h - people_min - block_gap
+    end
     if cover_h > room then cover_h = math.max(0, room) end
     local book
     local okb, b = pcall(DashboardView.readingBook, ctx, width, cover_h)
@@ -320,15 +345,7 @@ local function buildReadingTemplate(ctx, width, height)
         stats:free(); stats, stats_h = nil, 0
     end
     -- faltou espaço para os personagens: as barras ficam mais baixas (até 40)
-    local deficit = people_min - (avail - book_h - stats_h)
-    if stats and deficit > 0 and bar_max > 40 then
-        local nb = math.max(40, bar_max - deficit)
-        local ok2, st2 = pcall(DashboardView.readingStats, ctx, width, nb)
-        if ok2 and st2 then
-            stats:free()
-            stats, stats_h = st2, st2:getSize().h + block_gap
-        end
-    end
+    lowerBars(people_min - (avail - book_h - stats_h), 40)
     local people
     local left = avail - book_h - stats_h
     if left > block_gap then

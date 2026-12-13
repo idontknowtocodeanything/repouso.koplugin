@@ -396,7 +396,7 @@ O plugin se mantém por cima de outros plugins que também interceptam a tela de
 - **Esconder eventos por palavra** (**Agenda e tarefas**): uma palavra por linha; eventos com ela no título somem da tela e das janelas (maiúsculas e acentos não importam).
 - **Reiniciar sozinho depois de atualizar** (**Atualização e ajuda › Atualizar plugin**): depois de instalar, pergunta se reinicia agora; se o painel estiver aberto e ninguém mexer, reinicia em 1 minuto. "Depois" cancela.
 - **Testar a velocidade do bloqueio** (**Atualização e ajuda › Testes e diagnóstico**): monta a tela de descanso fora da tela e mostra o tempo de cada etapa.
-- **Pouca memória**: com pouca memória livre (3% da RAM, entre 12 e 40 MB), as capas guardadas são descartadas. Se a memória continuar baixa, as telas ficam sem capas até ela voltar (com 10 MB de folga), em vez de decodificar tudo de novo a cada vez.
+- **Pouca memória**: com pouca memória livre (3% da RAM, entre 12 e 40 MB), as capas guardadas são descartadas. Se a memória continuar baixa, o painel fica sem capas até ela voltar (com 10 MB de folga), em vez de decodificar tudo de novo a cada vez; a tela de descanso mostra só capas já prontas, como a pequena do livro aberto (5.8), que nunca é descartada.
 - **Seções por uso** (**Tela e aparência › Seções e widgets**): **O que aparece no painel** e **O que aparece na tela de descanso** escolhem as seções de cada um (clima, agenda, faixa da semana, tarefas do dia, livros, estatísticas, meta da semana, trecho do dia). De início, a faixa da semana fica só no painel e a meta da semana só na tela de descanso. Por exemplo: o painel com agenda e tarefas, a tela de descanso só com o livro e o clima. Uma seção desligada no menu dela fica cinza nas duas listas (Tarefas do dia precisa também de **Resumo de hoje sob a data**; Meta da semana, da meta diária).
 - **Tela de descanso** (**Tela e aparência › Tela de descanso**): ordem própria das seções (igual à do painel, agenda em cima ou livros em cima) e **À noite, só livro e leitura**: no horário escolhido (de 21 h às 6 h, por padrão), esconde clima, agenda, faixa, contagem e tarefas.
 - **À noite, o primeiro compromisso** (**Tela e aparência › Tela de descanso**): com "À noite, só livro e leitura", uma linha discreta "Amanhã: 08:00 Reunião" (depois da meia-noite, "Hoje: …"; sem nada marcado, "agenda livre").
@@ -521,7 +521,7 @@ KOREADER_SRC=~/koreader luajit tests/run_all.lua test_koreader_api
 
 ## Polimento (5.4)
 
-- **Livro aberto e pouca memória**: se, ao bloquear com um livro aberto, a memória livre estiver abaixo do dobro do limite de "pouca memória" (3% da RAM, entre 12 e 40 MB), aquele bloqueio sai sem capas. O painel não muda. O **Diagnóstico** mostra "último bloqueio sem capas".
+- **Livro aberto e pouca memória**: se, ao bloquear com um livro aberto, a memória livre estiver abaixo do dobro do limite de "pouca memória" (3% da RAM, entre 12 e 40 MB), aquele bloqueio usa só capas já preparadas (desde a 5.8; antes saía sem capas). O painel não muda. O **Diagnóstico** mostra "último bloqueio com pouca memória".
 - **Economia de bateria**: com ela ligada, procurar nova versão e baixar o texto completo das notícias só acontecem com o Kindle na tomada.
 - **Fila do Mindwtr**: se o envio do que esperava o Wi-Fi falhar, a janela Tarefas mostra "N não enviada(s)" e o erro; o Repouso tenta de novo na próxima conexão.
 - **Configurações**: um valor de tipo errado no arquivo de configurações vale como o padrão daquele ajuste. Um número guardado como texto ("30") é aceito.
@@ -537,7 +537,7 @@ Se mesmo assim o KOReader não abrir depois de uma atualização: ligue o Kindle
 Com um livro aberto, a tela de descanso usa só o que já foi preparado com o aparelho acordado:
 
 - **Estatísticas**: o tempo de hoje, a sequência de dias e o total do livro são consultados ao abrir o livro e, no máximo, a cada 10 minutos de leitura. Isso acontece quando o leitor está parado. Ao bloquear, o banco de leitura não é aberto. O "faltam ~" é refeito para a página atual.
-- **Capas**: a capa do livro atual é preparada junto com as estatísticas. Uma capa que não estiver pronta fica de fora daquele bloqueio, e aparece o cartão com título e autor.
+- **Capas**: a capa do livro atual é preparada com o aparelho acordado (desde a 5.8, também logo ao abrir o livro; veja "Estabilidade (5.8)"). Uma capa que não estiver pronta fica de fora daquele bloqueio, e aparece o cartão com título e autor.
 - O **Diagnóstico** mostra "Bloqueio com livro aberto: leve" depois de um bloqueio assim.
 - **Outros plugins**: o Diagnóstico avisa quando o Customisable Sleep Screen exporta os dados do livro a cada bloqueio (o padrão dele). Essa exportação grava no banco de leitura enquanto o Repouso monta a tela. Se o bloqueio com livro aberto travar, desligue a exportação ao bloquear nesse plugin.
 
@@ -578,3 +578,20 @@ Com um livro aberto, a tela de descanso usa só o que já foi preparado com o ap
 - **Troca de capítulo**: com o modelo Leitura em uso (em qualquer parte do dia) (ou "Personagens do capítulo" ligado), virar a página para um capítulo novo refaz só a lista de personagens, 5 segundos depois e com o leitor parado. O capítulo vem do sumário do KOReader. Virar páginas dentro do mesmo capítulo não refaz nada. Com o X-Ray ou a memória ocupados, ou com os preparos pausados, fica para a próxima virada de página. O preparo completo da leitura continua a cada 10 minutos.
 - **Modelos novos conforme a hora**: cada parte do dia aceita o modelo Leitura. A combinação sugerida agora usa a Mínima de madrugada, a Completa de manhã e a Leitura à tarde e à noite. Os personagens são preparados sempre que o Leitura vale em alguma parte do dia.
 - **Seção escondida sem personagens**: se o X-Ray não estiver instalado, não tiver analisado o livro ou ainda não houver ninguém até ali, a seção some da tela de descanso. O motivo fica no Diagnóstico.
+
+## Estabilidade (5.8)
+
+- **Sem framework, nada espera o Kindle**: ao acordar, a lista de serviços do Kindle (`lipc-probe -l`) é pedida em segundo plano, com limite de 4 segundos, e lida 5 segundos depois. Se a lista não chegou inteira, nada é mexido e o próximo despertar confere de novo. Um teste impede que o plugin volte a ler a saída de um comando (`io.popen`), que faz o KOReader esperar.
+- **Outros plugins na tela de descanso**: o Repouso intercepta a tela de descanso do KOReader e, se outro plugin interceptar depois dele, se põe por cima de novo no máximo 3 vezes por sessão. Depois disso o outro fica por cima e chama o Repouso por baixo. O registro e o Diagnóstico anotam "outro plugin também intercepta a tela de descanso".
+- **Capa do livro aberto**: cerca de 10 segundos depois de abrir um livro, com o leitor parado, o Repouso prepara a capa dele num tamanho pequeno (até 60% da largura e 70% da altura da tela). Ela vem do cache de capas do KOReader ou, sem ela lá, do próprio livro. Fica guardada à parte, só para o livro aberto, e não sai em limpezas de memória nem quando o painel esconde os livros. No bloqueio, com pouca memória, as capas já preparadas continuam aparecendo; nada novo é decodificado.
+- **Modelo Leitura**: capa de até 36% da altura e 44% da largura. Se não couber com os personagens, os espaços entre os blocos ficam pela metade e depois as barras da semana ficam mais baixas (até 56 px), antes de a capa diminuir. Os 3 personagens cabem também com letra grande.
+- **Painel com as tarefas em destaque**: sem a barra "Semana" (meta de leitura da semana) embaixo da data.
+
+## Rumo à 6.0
+
+Da 5.8 até a 6.0, o foco é conviver com os outros plugins e nunca travar o Kindle a ponto de precisar de um reinício manual:
+
+- **5.8.x**: correções vindas do uso, a partir do Diagnóstico e do crash.log.
+- **5.9 – convivência**: tudo que o Repouso põe no KOReader com nome próprio (módulos, PluginShare, ações) e nada além da tela de descanso interceptado. Os testes passam a rodar junto com SimpleUI, X-Ray e Storefront simulados.
+- **5.9 – nada que espere**: rede, banco de estatísticas, comandos do sistema e decodificação de capas fora do bloqueio e do despertar, sempre com limite de tempo, com testes que impedem a volta de esperas.
+- **6.0 – bloqueio só lê um retrato pronto**: a tela de descanso é montada com o aparelho acordado e o bloqueio só desenha o que já está pronto. Também: menu mais enxuto, configurações migradas uma vez e fim das compatibilidades com versões anteriores à 5.0.

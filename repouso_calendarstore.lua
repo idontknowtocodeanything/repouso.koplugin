@@ -191,7 +191,6 @@ local function memoized(key, fn)
     for i, v in ipairs(hit) do copy[i] = v end
     return copy
 end
-CalendarStore._memo_clear = function() memo = {} end
 
 function CalendarStore.between(dir, urls, from, to, labels)
     CalendarStore.upcoming(dir, urls, 0, from, labels)

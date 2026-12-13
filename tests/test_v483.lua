@@ -46,27 +46,26 @@ local ok = pcall(V.build, ctx)
 T.ok(ok, "agenda sem espaço nenhum não quebra o painel")
 
 T.suite("4.8.4: sem framework, o serviço do bloqueio volta ao acordar")
-local orig_getenv, orig_popen = os.getenv, io.popen
+local orig_getenv = os.getenv
 os.getenv = function(k) if k == "STOP_FRAMEWORK" then return "yes" end return orig_getenv(k) end -- luacheck: ignore
 local Device = require("device")
 local orig_isk = Device.isKindle
 Device.isKindle = function() return true end
 local probe = "com.lab126.powerd\n"
-io.popen = function() return { read = function() return probe end, close = function() end } end -- luacheck: ignore
 local registered = {}
 package.loaded["liblipclua"] = { init = function(name)
     registered.name = name
     return { register_int_property = function(_, prop) registered.prop = prop; return {} end,
              close = function() registered.closed = true end }
 end }
-T.eq(Main.keepFrameworkFlag(), "recriado", "sumiu: recria")
+T.eq(Main.keepFrameworkFlag(probe), "recriado", "sumiu: recria")
 T.eq(registered.name, "com.lab126.kaf", "com o nome do framework")
 T.eq(registered.prop, "frameworkStarted", "e a marca de framework iniciado")
 probe = "com.lab126.kaf\ncom.lab126.powerd\n"
-T.eq(Main.keepFrameworkFlag(), "presente", "presente: não mexe")
+T.eq(Main.keepFrameworkFlag(probe), "presente", "presente: não mexe")
 Main.releaseFrameworkFlag()
 T.ok(registered.closed, "solta o nosso antes de dormir")
 probe = ""
-T.eq(Main.keepFrameworkFlag(), "sem lipc-probe", "sem como conferir: não arrisca")
-os.getenv, io.popen, Device.isKindle = orig_getenv, orig_popen, orig_isk -- luacheck: ignore
+T.eq(Main.keepFrameworkFlag(probe), "sem lipc-probe", "sem como conferir: não arrisca")
+os.getenv, Device.isKindle = orig_getenv, orig_isk -- luacheck: ignore
 T.eq(Main.keepFrameworkFlag(), "com framework", "com framework: nada")

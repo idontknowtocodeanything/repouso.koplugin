@@ -653,22 +653,4 @@ function RSS.newsKey(it)
     return it.key or it.link or ((it.feed or "") .. " | " .. (it.title or ""))
 end
 
-function RSS.readerApi()
-    local api = package.loaded["rssreader_external_api"]
-    if type(api) == "table" then return api end
-    local d = RSS.readerDir()
-    if not d or not isFile(d .. "/rssreader_external_api.lua") then return nil end
-    -- o KOReader costuma deixar a pasta de cada plugin no package.path; se
-    -- não deixou, acrescenta (o RSS Reader carrega os módulos dele depois)
-    if not (package.searchpath and package.searchpath("rssreader_external_api", package.path)) then
-        package.path = d .. "/?.lua;" .. package.path
-    end
-    local ok, mod = pcall(require, "rssreader_external_api")
-    if ok and type(mod) == "table" and mod.openSanitized then
-        local oka, avail = pcall(mod.isAvailable)
-        if oka and avail then return mod end
-    end
-    return nil
-end
-
 return RSS

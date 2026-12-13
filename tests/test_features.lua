@@ -52,9 +52,6 @@ Main.patchScreensaver = orig_patch
 S.infos = {}
 
 T.suite("meta diária e ritmo")
-T.eq(Extras.Stats.goalText(18 * 60, 30), "18 de 30 min hoje", "meta em andamento")
-T.eq(Extras.Stats.goalText(31 * 60, 30), "meta de 30 min cumprida", "meta cumprida")
-T.eq(Extras.Stats.goalText(600, 0), nil, "meta desligada")
 T.eq(Extras.Stats.goalLeft(18 * 60, 30), "faltam 12 min para a meta", "quanto falta para a meta")
 T.eq(Extras.Stats.goalLeft(29 * 60 + 30, 30), "falta 1 min para a meta", "falta um minuto")
 T.eq(Extras.Stats.goalLeft(0, 90), "faltam 1 h 30 para a meta", "mais de uma hora")

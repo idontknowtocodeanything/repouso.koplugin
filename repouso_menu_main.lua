@@ -270,7 +270,7 @@ function Dashboard:_menuAgenda()
                     {
                         text = "Painel com as tarefas em destaque",
                         checked_func = function() return self:getSetting("panel_focus") == "tasks" end,
-                        help_text = "No painel (página Hoje), as tarefas do Mindwtr (foco, para hoje, próximas ações e prazos) ficam logo abaixo do relógio e do clima, em letra maior, e a agenda vem depois, também maior. Os livros e os cartões de leitura saem do painel: ficam para a tela de descanso (modelo Leitura). Toque numa tarefa para abrir e marcar como feita. Precisa do Mindwtr configurado.",
+                        help_text = "No painel (página Hoje), as tarefas do Mindwtr (foco, para hoje, próximas ações e prazos) ficam logo abaixo do relógio e do clima, em letra maior, e a agenda vem depois, também maior. Os livros, os cartões de leitura e a barra \"Semana\" saem do painel: ficam para a tela de descanso (modelo Leitura). Toque numa tarefa para abrir e marcar como feita. Precisa do Mindwtr configurado.",
                         callback = function()
                             self:setSetting("panel_focus", self:getSetting("panel_focus") == "tasks" and "normal" or "tasks")
                         end,

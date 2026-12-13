@@ -124,7 +124,7 @@ function Dashboard:showAsScreensaver(ss)
         if okm and tight then
             Dashboard.tight_memory = true
             Dashboard.diag.tight_memory = mb
-            Log.info(string.format("bloqueio com livro aberto e %s MB livres: sem capas desta vez", tostring(mb)))
+            Log.info(string.format("bloqueio com livro aberto e %s MB livres: só capas já preparadas", tostring(mb)))
         end
     end
     local timing = {}
@@ -166,7 +166,12 @@ function Dashboard:showAsScreensaver(ss)
                 local cur = require("repouso_bookadvisor").current(self.ui)
                 if cur and cur.title then book = { title = cur.title, author = cur.author_text, file = cur.file } end
             end)
-            if book and book.file and self:getSetting("show_covers") ~= false and not Dashboard.low_memory
+            -- 5.8: a capa pequena preparada para o bloqueio (não é nossa: não libera)
+            local lc = book and book.file and self:getSetting("show_covers") ~= false
+                and Dashboard.lockCover and Dashboard.lockCover(book.file)
+            if lc then
+                book.cover, book.cover_owned = lc, false
+            elseif book and book.file and self:getSetting("show_covers") ~= false and not Dashboard.low_memory
                 and not Dashboard.tight_memory and not Dashboard.lock_light then
                 -- capa nova, direto do cache de capas do KOReader (como a tela
                 -- de descanso do próprio KOReader), sem passar pelo cache do painel
@@ -430,6 +435,28 @@ function Dashboard.fallbackMessage(ss)
     return true
 end
 
+--- 5.8: quantas vezes o Repouso pode se pôr de novo por cima de outro plugin
+--- que interceptou a tela de descanso depois dele. Sem limite, dois plugins
+--- que querem ficar por cima se envolviam a cada bloqueio, e a cadeia de
+--- chamadas crescia sem fim. Passado o limite, o outro fica por cima (e
+--- chama o Repouso por baixo, como qualquer interceptação).
+Dashboard.REWRAP_MAX = 3
+Dashboard._rewraps = {}
+function Dashboard.mayWrap(kind, previous)
+    if not previous then return true end -- primeira vez nesta sessão
+    local n = Dashboard._rewraps[kind] or 0
+    if n >= Dashboard.REWRAP_MAX then
+        if n == Dashboard.REWRAP_MAX then
+            Dashboard._rewraps[kind] = n + 1
+            Log.warn("outro plugin também intercepta a tela de descanso (" .. kind .. "): o Repouso deixa ele por cima")
+            Dashboard.diag.rewrap_limit = kind
+        end
+        return false
+    end
+    Dashboard._rewraps[kind] = n + 1
+    return true
+end
+
 function Dashboard.patchScreensaver()
     local ok, Screensaver = pcall(require, "ui/screensaver")
     if not ok or type(Screensaver) ~= "table" or type(Screensaver.show) ~= "function" then return end
@@ -438,7 +465,8 @@ function Dashboard.patchScreensaver()
     -- junto com a tela do Repouso e, com o livro aberto, esgotavam a RAM do
     -- Kindle). Se a tela do Repouso falhar, o preparo original roda antes da
     -- proteção padrão.
-    if type(Screensaver.setup) == "function" and Screensaver.setup ~= Dashboard._setup_wrapper then
+    if type(Screensaver.setup) == "function" and Screensaver.setup ~= Dashboard._setup_wrapper
+        and Dashboard.mayWrap("setup", Dashboard._setup_wrapper) then
         local inner_setup = Screensaver.setup
         Dashboard._inner_setup = inner_setup
         local setup_wrapper
@@ -461,6 +489,7 @@ function Dashboard.patchScreensaver()
         Screensaver.setup = setup_wrapper
     end
     if Screensaver.show == Dashboard._wrapper then return end
+    if not Dashboard.mayWrap("show", Dashboard._wrapper) then return end
     local inner = Screensaver.show
     local wrapper
     wrapper = function(ss, ...)
@@ -533,13 +562,34 @@ end
 ---------------------------------------------------------------------------
 Dashboard.kaf_state = {}
 
---- O serviço do framework existe agora? (lipc-probe; nil se não deu para ver)
-function Dashboard.kafPresent()
-    local p = io.popen("lipc-probe -l 2>/dev/null", "r")
-    if not p then return nil end
-    local out = p:read("*a") or ""
-    p:close()
-    if out == "" then return nil end
+--- 5.8: o lipc-probe roda em segundo plano e é encerrado em 4 s. O KOReader
+--- nunca espera por ele: antes ele era lido na hora (io.popen) e, se o
+--- lipc-probe não respondesse ao acordar, o KOReader ficava parado na tela
+--- de bloqueio até um reinício manual. A lista só vale se o lipc-probe
+--- terminou sozinho (encerrado no meio, a lista podia vir cortada).
+Dashboard.KAF_PROBE = "/tmp/repouso-kaf.txt"
+Dashboard.KAF_WAIT = 5
+
+function Dashboard.kafProbeCommand(path)
+    return string.format("(rm -f %s %s.part; lipc-probe -l > %s.part 2>/dev/null & p=$!; "
+        .. "(sleep 4; kill $p; sleep 1; kill -9 $p) >/dev/null 2>&1 & wait $p && mv -f %s.part %s; rm -f %s.part) >/dev/null 2>&1 &",
+        path, path, path, path, path, path)
+end
+
+--- Lê (e apaga) a lista pronta do lipc-probe; nil se ele não terminou.
+function Dashboard.readKafProbe(path)
+    path = path or Dashboard.KAF_PROBE
+    local f = io.open(path, "r")
+    if not f then return nil end
+    local out = f:read("*a")
+    f:close()
+    os.remove(path)
+    return out
+end
+
+--- O serviço do framework está na lista `out` do lipc-probe? (nil se não dá para saber)
+function Dashboard.kafPresent(out)
+    if type(out) ~= "string" or out == "" then return nil end
     if out:find("com.lab126.kaf", 1, true) then return true end
     -- 5.4.3: "ausente" só quando a lista veio de verdade (tem outros serviços
     -- do Kindle); uma lista vazia ou cortada não autoriza recriar
@@ -547,12 +597,13 @@ function Dashboard.kafPresent()
     return false
 end
 
---- Recria o serviço "framework iniciado" se ele sumiu. Devolve o que fez.
-function Dashboard.keepFrameworkFlag()
+--- Recria o serviço "framework iniciado" se ele sumiu, pela lista `out`
+--- do lipc-probe. Devolve o que fez.
+function Dashboard.keepFrameworkFlag(out)
     if not Dashboard.noFramework() then return "com framework" end
     if not (Device.isKindle and Device:isKindle()) then return "não é Kindle" end
     local st = Dashboard.kaf_state
-    local present = Dashboard.kafPresent()
+    local present = Dashboard.kafPresent(out)
     if present ~= false then
         st.last = present and "presente" or "sem lipc-probe"
         return st.last
@@ -570,6 +621,26 @@ function Dashboard.keepFrameworkFlag()
     st.last = "recriado"
     Log.info(string.format("sem framework: serviço do framework recriado (%dª vez) — bloqueio e botão de ligar voltam a funcionar", st.count))
     return st.last
+end
+
+--- Ao acordar sem framework: dispara o lipc-probe em segundo plano e decide
+--- `KAF_WAIT` segundos depois, com a lista pronta (sem nunca esperar por ele).
+function Dashboard.checkFrameworkFlag()
+    if not Dashboard.noFramework() then return "com framework" end
+    if not (Device.isKindle and Device:isKindle()) then return "não é Kindle" end
+    local ok = pcall(os.execute, Dashboard.kafProbeCommand(Dashboard.KAF_PROBE))
+    if not ok then return "sem lipc-probe" end
+    UIManager:scheduleIn(Dashboard.KAF_WAIT, function()
+        if Dashboard._suspended then return end -- dormiu de novo: o próximo despertar confere
+        local out = Dashboard.readKafProbe()
+        if not out then
+            Dashboard.kaf_state.last = "lipc-probe sem resposta"
+            Log.warn("sem framework: o lipc-probe não respondeu em 4 s; nada foi mexido")
+            return
+        end
+        pcall(Dashboard.keepFrameworkFlag, out)
+    end)
+    return "conferindo"
 end
 
 --- Antes de dormir: solta o nosso (o Kindle derrubaria; recriamos ao acordar).

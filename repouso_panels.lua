@@ -496,7 +496,7 @@ function Panels.eventWhen(e)
     if startOfDay(finish - 1) == startOfDay(e.start) then
         return long .. " · " .. os.date("%H:%M", e.start) .. "–" .. os.date("%H:%M", finish)
     end
-    return os.date("%d/%m %H:%M", e.start) .. " até " .. os.date("%d/%m %H:%M", finish)
+    return os.date("%d/%m %H:%M", e.start) .. " – " .. os.date("%d/%m %H:%M", finish)
 end
 
 local ENTITIES = { amp = "&", lt = "<", gt = ">", quot = '"', apos = "'", nbsp = " ", ["#39"] = "'" }

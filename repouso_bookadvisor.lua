@@ -413,11 +413,6 @@ function BookAdvisor.invalidate()
     BookAdvisor._cache_time = 0
 end
 
---- A lista em cache ainda é válida?
-function BookAdvisor.isFresh()
-    return BookAdvisor._cache ~= nil and os.time() - BookAdvisor._cache_time < CACHE_TTL
-end
-
 function BookAdvisor._compute(opts)
     -- calcula alguns a mais que o pedido, para o filtro de exclusão
     local want = (opts.count or 3) + 2

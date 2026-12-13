@@ -1,5 +1,19 @@
 # Novidades do Repouso
 
+## 5.8.0
+Versão de estabilidade: correção do travamento ao bloquear, a capa do livro aberto de volta à tela de descanso e código mais enxuto.
+- **Kindle parado na tela de bloqueio**: no modo sem framework, ao acordar o Repouso perguntava ao Kindle a lista de serviços (`lipc-probe`) e o KOReader esperava a resposta. Se ela não viesse, o KOReader ficava parado na tela de bloqueio até um reinício manual. Agora essa consulta roda em segundo plano, é encerrada em 4 segundos e o KOReader nunca espera por ela. Uma resposta cortada não é usada.
+- **Sem briga com outros plugins pela tela de descanso**: quando outro plugin também intercepta a tela de descanso, o Repouso se põe por cima dele no máximo 3 vezes por sessão; depois deixa o outro por cima. Antes, dois plugins que queriam ficar por cima se envolviam a cada bloqueio, e a cadeia de chamadas crescia sem fim. O Diagnóstico avisa quando isso acontece.
+- **A capa do livro aberto aparece no bloqueio**. Antes ela só aparecia se o preparo da leitura tivesse rodado e se o painel não a tivesse descartado. Na prática a tela Leitura saía sem capa: o preparo era adiado com pouca memória ou com o X-Ray ocupado, e o painel com os livros escondidos descartava a capa. Agora:
+  - a capa do livro aberto é preparada uma vez por livro, alguns segundos depois de abri-lo, num tamanho pequeno que serve a todas as telas;
+  - ela fica guardada à parte: limpezas de memória e o painel não a descartam;
+  - se o cache de capas do KOReader não tiver a capa, ela vem do próprio livro, como na tela de descanso do KOReader;
+  - com pouca memória no bloqueio, as capas já preparadas continuam aparecendo (nada novo é decodificado).
+- **Capa maior com os personagens cabendo**: no modelo Leitura, a capa ocupa até 36% da altura. Quando falta espaço, primeiro os espaços entre os blocos diminuem e as barras da semana ficam um pouco mais baixas; os 3 personagens cabem também com letra grande.
+- **Painel com as tarefas em destaque sem a barra "Semana"**.
+- **Código mais enxuto**: saíram funções que nada usava (uma delas mexia no caminho de módulos do KOReader, o que podia atrapalhar outros plugins) e trechos repetidos do modelo Leitura. Um teste novo impede que o plugin volte a esperar por comandos do sistema.
+- **Correção**: eventos que passam da meia-noite mostravam "até" em português nas janelas em inglês e espanhol; agora aparece "11/12 22:00 – 12/12 01:00".
+
 ## 5.7.1
 - **Personagens acompanham o capítulo**: ao entrar num capítulo novo, a lista de personagens do X-Ray é refeita (5 segundos depois, com o leitor parado), em vez de esperar os 10 minutos do preparo da leitura. Virar páginas no mesmo capítulo não refaz nada, e com o X-Ray ocupado a lista espera a próxima página.
 - **Modelos novos conforme a hora**: o Leitura pode ser escolhido para cada parte do dia, e a combinação sugerida (Tela e aparência › Tela de descanso › Modelo) ficou assim: madrugada Mínima, manhã Completa, tarde e noite Leitura. O item Modelo mostra qual modelo vale agora. Quem já usava a combinação antiga continua com ela até tocar no item de novo.

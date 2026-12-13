@@ -320,7 +320,7 @@ function Dashboard:diagnosticSummary()
     if d.mindwtr_error then add("erro nas tarefas do Mindwtr") end
     if Dashboard.low_memory then add("pouca memória (capas desligadas)") end
     if Dashboard.tight_memory and not Dashboard.low_memory then
-        add(string.format("último bloqueio sem capas (livro aberto, %s MB livres)", tostring(d.tight_memory or "?")))
+        add(string.format("último bloqueio com pouca memória: só capas já preparadas (livro aberto, %s MB livres)", tostring(d.tight_memory or "?")))
     end
     if d.lock_light and d.last_result and tostring(d.last_result):find("erro", 1, true) then
         local okn, notes = pcall(Dashboard.sleepConflicts)

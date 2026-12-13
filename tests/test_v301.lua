@@ -109,7 +109,7 @@ T.eq(Panels.eventWhen({ start = loc(2026, 12, 11), finish = loc(2026, 12, 14), a
 T.eq(Panels.eventWhen({ start = loc(2026, 12, 31), finish = loc(2027, 1, 2), all_day = true }),
     "31 de dezembro a 1 de janeiro (dia todo)", "vira o mês")
 T.eq(Panels.eventWhen({ start = loc(2026, 12, 11, 22), finish = loc(2026, 12, 12, 1) }),
-    "11/12 22:00 até 12/12 01:00", "atravessa a meia-noite")
+    "11/12 22:00 – 12/12 01:00", "atravessa a meia-noite")
 T.eq(Panels.eventWhen({ start = loc(2026, 12, 11, 22), finish = loc(2026, 12, 12, 0) }),
     "sexta-feira, 11 de dezembro · 22:00–00:00", "termina à meia-noite: mesmo dia")
 local desc = "Pauta da reunião:<br>1. Orçamento &amp; prazos<br><br><br>Mais em https://exemplo.com/doc\n"

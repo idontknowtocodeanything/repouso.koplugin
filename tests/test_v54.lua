@@ -20,7 +20,7 @@ local _, mb = Main.memoryTight(meminfo(256, 20))
 T.eq(mb, 20, "devolve os MB livres")
 T.ok(not Main.memoryTight("lixo"), "sem /proc/meminfo legível: não trava")
 
-T.suite("5.4: bloqueio com livro aberto sem capas quando apertado")
+T.suite("5.4/5.8: bloqueio com livro aberto e memória apertada: só capas prontas")
 local real_tight, real_reading = Main.memoryTight, plug.isReading
 Main.memoryTight = function() return true, 18 end
 plug.isReading = function() return true end
@@ -29,10 +29,11 @@ pcall(plug.showAsScreensaver, plug, {})
 S.runScheduled()
 T.ok(Main.tight_memory, "marcou memória apertada")
 local ctx = plug:buildContext("screensaver")
-T.eq(ctx.show_covers, false, "tela de descanso sem capas")
+T.ok(ctx.show_covers, "5.8: capas ligadas (só as já preparadas)")
+T.eq(ctx.getCover("/nada/novo.epub", 100, 150), nil, "nada é decodificado no bloqueio")
 local pctx = plug:buildContext("standby")
 T.ok(pctx.show_covers, "o painel continua com capas")
-T.ok(plug:diagnosticSummary():find("sem capas", 1, true) ~= nil, "aparece no resumo do diagnóstico")
+T.ok(plug:diagnosticSummary():find("só capas já preparadas", 1, true) ~= nil, "aparece no resumo do diagnóstico")
 -- sem livro aberto: o próximo bloqueio volta ao normal
 plug.isReading = function() return false end
 pcall(plug.showAsScreensaver, plug, {})

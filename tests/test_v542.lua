@@ -170,30 +170,22 @@ if Q then
 end
 
 T.suite("5.4.3: serviço do framework")
-local real_popen = io.popen
-local function fakeOut(text)
-    io.popen = function() return { read = function() return text end, close = function() end } end -- luacheck: ignore
-end
-fakeOut("com.lab126.powerd\ncom.lab126.kaf\n")
-T.eq(Main.kafPresent(), true, "na lista: presente")
-fakeOut("com.lab126.powerd\ncom.lab126.wifid\n")
-T.eq(Main.kafPresent(), false, "lista completa sem ele: ausente")
-fakeOut("lipc-probe: erro qualquer\n")
-T.eq(Main.kafPresent(), nil, "lista sem serviços do Kindle: não dá para saber (não recria)")
-fakeOut("")
-T.eq(Main.kafPresent(), nil, "lista vazia: não dá para saber")
-io.popen = real_popen -- luacheck: ignore
+T.eq(Main.kafPresent("com.lab126.powerd\ncom.lab126.kaf\n"), true, "na lista: presente")
+T.eq(Main.kafPresent("com.lab126.powerd\ncom.lab126.wifid\n"), false, "lista completa sem ele: ausente")
+T.eq(Main.kafPresent("lipc-probe: erro qualquer\n"), nil, "lista sem serviços do Kindle: não dá para saber (não recria)")
+T.eq(Main.kafPresent(""), nil, "lista vazia: não dá para saber")
+T.eq(Main.kafPresent(nil), nil, "sem resposta: não dá para saber")
 -- ao abrir sem framework: nada é agendado para recriar o serviço
-local real_getenv, real_kf = os.getenv, Main.keepFrameworkFlag
+local real_getenv, real_kf = os.getenv, Main.checkFrameworkFlag
 local kf_calls = 0
 os.getenv = function(k) if k == "STOP_FRAMEWORK" then return "yes" end return real_getenv(k) end -- luacheck: ignore
-Main.keepFrameworkFlag = function() kf_calls = kf_calls + 1 end
+Main.checkFrameworkFlag = function() kf_calls = kf_calls + 1 end
 Main._start_notice = nil
 local p2 = Main:new{ ui = { menu = { registerToMainMenu = function() end } } }
 pcall(function() p2:init() end)
 for _ = 1, 5 do S.runScheduled() end
 T.eq(kf_calls, 0, "abrir sem framework não mexe no serviço")
-os.getenv, Main.keepFrameworkFlag = real_getenv, real_kf -- luacheck: ignore
+os.getenv, Main.checkFrameworkFlag = real_getenv, real_kf -- luacheck: ignore
 
 T.suite("5.4.3: lista da tarefa em coluna estreita")
 local V2 = require("repouso_view")

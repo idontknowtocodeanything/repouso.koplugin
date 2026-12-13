@@ -72,11 +72,6 @@ function HttpClient.inBackground(timeout, fn, ...)
     return unpack(res, 2, res.n)
 end
 
---- Falha de rede (não houve resposta do servidor)?
-function HttpClient.isNetError(err, code)
-    return err ~= nil and code == nil
-end
-
 function HttpClient.request(url, opts, redirects)
     opts = opts or {}
     redirects = redirects or 0
