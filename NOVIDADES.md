@@ -1,5 +1,11 @@
 # Novidades do Repouso
 
+## 4.8.3
+- **Bloquear com o livro aberto e a tela não aparecer**: o Repouso agora espera o e-ink terminar de desenhar a tela de descanso antes de devolver o controle ao KOReader. Sem o framework do Kindle, nada segura o sono. Outros plugins também trabalham logo depois do bloqueio, por exemplo a exportação automática do Tomedown. Sem essa espera, o Kindle podia dormir com a página do livro ainda na tela.
+- **Margem de baixo**: mais respiro entre o conteúdo e as abas (ou o rodapé "Bloqueado"). Uma conferência final mede tudo com as fontes de verdade e, se passar da altura, remonta com a agenda mais curta e sem o trecho do dia. Assim nada empurra as abas para a borda.
+- **Tela de descanso mais limpa**: o livro atual e no máximo duas sugestões.
+- O aviso do modo sem framework aparece só uma vez.
+
 ## 4.8.2
 - **Tela congelada depois de bloquear com o livro aberto (corrigido)**: uns 3 segundos depois de acordar, o Repouso fazia a atualização automática (calendários, tarefas e clima) tudo de uma vez, com a tela parada até terminar. Logo depois de acordar, o Kindle informa que o Wi-Fi está conectado antes de ele funcionar de verdade. Cada pedido podia então ficar esperando até o tempo limite, e o KOReader não respondia nem ao botão de ligar. Agora:
   - **com um livro aberto, não há atualização automática**. Ela acontece ao fechar o livro ou ao abrir o painel;

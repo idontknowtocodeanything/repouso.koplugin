@@ -333,7 +333,8 @@ function Dashboard:init()
     if not Dashboard._start_notice then
         Dashboard._start_notice = true
         self:scheduleUpdateNotice(15)
-        if Dashboard.noFramework() and Device.isKindle and Device:isKindle() then
+        if Dashboard.noFramework() and Device.isKindle and Device:isKindle() and not self:getSetting("nofw_warned") then
+            self:setSetting("nofw_warned", true)
             UIManager:scheduleIn(4, function() pcall(Dashboard.warnNoFramework) end)
         end
     end
@@ -1006,9 +1007,10 @@ end
 Dashboard.NOFW_WARNING = "KOReader aberto sem o framework do Kindle.\n\n"
     .. "Nos Kindles com firmware 5.x, esse modo é conhecido por travar ao bloquear: "
     .. "a tela de descanso não aparece e o botão de ligar para de responder.\n\n"
-    .. "Para usar o bloqueio, abra pelo item \"KOReader\" do KUAL (sem \"no framework\")."
+    .. "O Repouso se ajusta a esse modo. Se travar, abra pelo item \"KOReader\" do KUAL (sem \"no framework\").\n\n"
+    .. "Este aviso aparece só uma vez."
 
---- Aviso (uma vez por abertura) de que o modo sem framework trava o bloqueio.
+--- Aviso (uma vez só) de que o modo sem framework trava o bloqueio.
 function Dashboard.warnNoFramework()
     Log.info("aviso: KOReader sem framework (o bloqueio pode travar no firmware 5.x)")
     UIManager:show(InfoMessage:new{ text = Dashboard.NOFW_WARNING, timeout = 15 })

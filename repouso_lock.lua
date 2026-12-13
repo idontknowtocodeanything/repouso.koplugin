@@ -229,6 +229,11 @@ function Dashboard:showAsScreensaver(ss)
     UIManager:show(ss.screensaver_widget, "full")
     -- garante que a tela seja pintada antes de o aparelho dormir
     pcall(UIManager.forceRePaint, UIManager)
+    -- espera o e-ink terminar de desenhar: sem o framework do Kindle nada
+    -- segura o sono, e outros plugins (ex.: exportação do Tomedown ao
+    -- bloquear) ocupam o KOReader logo em seguida; sem esperar, o Kindle
+    -- podia dormir com a página do livro ainda na tela
+    pcall(UIManager.waitForVSync, UIManager)
     lap("tela")
     self:markStep("ok")
     Dashboard.diag.timing_ms = nowMs() - t0

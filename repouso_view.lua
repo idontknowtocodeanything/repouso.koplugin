@@ -2216,7 +2216,7 @@ function DashboardView._buildFull(ctx)
     -- painel com páginas: os pontos ficam embaixo e tiram a altura deles
     local dots
     -- respiro entre o conteúdo (livros) e a barra das páginas
-    local dots_gap = math.max(Size.span.vertical_large * 2, math.floor(sh * 0.028))
+    local dots_gap = math.max(Size.span.vertical_large * 3, math.floor(sh * 0.04))
     if ctx.mode == "standby" and ctx.pages then
         local okd, d = pcall(pageDots, ctx, width)
         if okd then
@@ -2273,6 +2273,9 @@ function DashboardView._buildFull(ctx)
                 -- só a primeira sugestão (o livro atual continua)
                 books = ctx.books and #ctx.books > 1 and { ctx.books[1] } or ctx.books }, { __index = ctx })
             share = 0.30
+        elseif ctx.mode == "screensaver" and ctx.books and #ctx.books > 2 then
+            -- tela de descanso mais limpa: o livro atual e duas sugestões
+            bctx = setmetatable({ books = { ctx.books[1], ctx.books[2] } }, { __index = ctx })
         end
         books = cachedBooks(bctx, width, math.floor(avail * share))
     end
@@ -2282,7 +2285,7 @@ function DashboardView._buildFull(ctx)
     local quote_reserve = 0
     local agenda
     if show_agenda then
-        local ok, res = pcall(agenda_builder, ctx, width, avail - books_h - quote_reserve)
+        local ok, res = pcall(agenda_builder, ctx, width, avail - books_h - quote_reserve - (ctx._shrink or 0))
         if ok and res == nil then
             agenda = nil
         elseif ok then
@@ -2297,7 +2300,7 @@ function DashboardView._buildFull(ctx)
     -- o trecho do dia ocupa a sobra, se couber
     local spare = avail - books_h - agenda_h
     local quote
-    if spare > 0 then
+    if spare > 0 and not ctx._shrink then
         local okq, q = pcall(buildQuote, ctx, width, spare - Size.span.vertical_large * 2)
         if okq and q then
             quote = q
@@ -2308,7 +2311,7 @@ function DashboardView._buildFull(ctx)
     end
 
     -- sobrou espaço (agenda curta): as capas crescem até a proporção do cartão
-    if books and spare > Size.span.vertical_large and bctx.show_covers then
+    if books and spare > Size.span.vertical_large and bctx.show_covers and not ctx._shrink then
         local okb, nb = pcall(cachedBooks, bctx, width, books_h + spare)
         if okb and nb and nb:getSize().h <= books_h + spare then
             if books.free then pcall(books.free, books) end
@@ -2363,6 +2366,19 @@ function DashboardView._buildFull(ctx)
         if only then add(separator(width)); add(only) end
         addQuote()
         filler()
+    end
+    -- conferência final: com as fontes de verdade a soma pode passar da
+    -- altura e empurrar as abas (ou o rodapé) para a borda. Mede os filhos
+    -- (não o grupo, que guardaria o tamanho) e, se passou, remonta com a
+    -- agenda mais curta e sem o trecho do dia (até 2 vezes).
+    local used = 0
+    for _, w in ipairs(content) do used = used + w:getSize().h end
+    local over = used - height
+    if over > 0 and (ctx._shrink_pass or 0) < 2 then
+        logger.dbg("Repouso: conteúdo passou", over, "px; remontando mais curto")
+        return DashboardView._buildFull(setmetatable({
+            _shrink = (ctx._shrink or 0) + over + Size.span.vertical_large,
+            _shrink_pass = (ctx._shrink_pass or 0) + 1 }, { __index = ctx }))
     end
     if dots then
         add(VerticalSpan:new{ width = dots_gap })
