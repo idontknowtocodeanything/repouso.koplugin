@@ -82,6 +82,29 @@ local function cappedBox(t, f, w, color, bg, lines)
 end
 Panels.cappedBox = cappedBox
 
+--- Citação com um filete à esquerda (grifos, trechos). A caixa é medida
+--- antes de montar a linha: o filete nasce com a altura certa.
+local function quoteBlock(t, f, w, c, lines, color)
+    local rule_w = math.max(2, Screen:scaleBySize(3))
+    local gap = math.max(8, Screen:scaleBySize(12))
+    local tb = cappedBox(t, f, w - rule_w - gap, color or c.text, c.bg, lines)
+    local h = tb:getSize().h
+    return HorizontalGroup:new{ align = "top",
+        LineWidget:new{ dimen = Geom:new{ w = rule_w, h = h }, background = c.line },
+        HorizontalSpan:new{ width = gap },
+        tb,
+    }
+end
+Panels.quoteBlock = quoteBlock
+
+--- Filete fino entre itens de uma lista.
+local function divider(w, c)
+    return CenterContainer:new{
+        dimen = Geom:new{ w = w, h = Size.span.vertical_large * 2 },
+        LineWidget:new{ dimen = Geom:new{ w = w, h = Size.line.thin }, background = c.line },
+    }
+end
+
 local function hline(w, c)
     return CenterContainer:new{
         dimen = Geom:new{ w = w, h = Size.span.vertical_large * 2 },
@@ -1015,6 +1038,185 @@ function Panels.showReadingWeek(plugin)
 end
 
 ---------------------------------------------------------------------------
+-- Cartões de leitura: cada um abre a sua janela
+---------------------------------------------------------------------------
+--- Números grandes lado a lado, com a legenda embaixo (como os cartões do painel).
+-- tiles = { { value = "39 min", label = "lido hoje" }, ... }
+function Panels.statTiles(w, c, tiles)
+    local n = math.max(1, #tiles)
+    local col = math.floor(w / n)
+    local vf, lf = bold(0.040), regular(0.022)
+    local cells = {}
+    for _, t in ipairs(tiles) do
+        local vh = math.floor(vf.size * 1.45)
+        local lh = math.floor(lf.size * 1.5)
+        cells[#cells + 1] = VerticalGroup:new{ align = "left",
+            LeftContainer:new{ dimen = Geom:new{ w = col, h = vh }, text(t.value or "—", vf, c.text, col - 6) },
+            LeftContainer:new{ dimen = Geom:new{ w = col, h = lh }, text(t.label or "", lf, c.muted, col - 6) },
+        }
+    end
+    return HorizontalGroup:new(cells)
+end
+
+local function hm(t) return os.date("%H:%M", t) end
+
+--- Itens da janela "Leitura de hoje".
+function Panels.readingTodayItems(w, c, today, goal_min, streak)
+    local Stats = require("repouso_extras").Stats
+    local items = {}
+    if not today then
+        table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = regular(0.028), width = w, fgcolor = c.muted,
+            text = T("Sem estatísticas: ative o plugin Estatísticas do KOReader e leia um pouco.") })
+        return items
+    end
+    local total = today.total or 0
+    table.insert(items, Panels.statTiles(w, c, {
+        { value = total > 0 and Stats.formatDuration(total) or "0 min", label = T("lido hoje") },
+        { value = tostring(today.pages or 0), label = (today.pages == 1) and T("página") or T("páginas") },
+        { value = tostring(streak or 0), label = (streak == 1) and T("dia seguido") or T("dias seguidos") },
+    }))
+    goal_min = tonumber(goal_min) or 0
+    if goal_min > 0 then
+        table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
+        local done = total >= goal_min * 60
+        local left = math.max(0, goal_min * 60 - total)
+        table.insert(items, text(done and string.format(T("Meta de %d min cumprida"), goal_min)
+            or string.format(T("Faltam %s para a meta de %d min"), Stats.formatDuration(left), goal_min),
+            bold(0.024), c.text, w))
+        table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default })
+        table.insert(items, bar(w, total / (goal_min * 60), c))
+    end
+    if today.first and today.last and total > 0 then
+        table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default })
+        table.insert(items, text(string.format(T("primeira leitura às %s · última às %s"), hm(today.first), hm(today.last)),
+            regular(0.022), c.muted, w))
+    end
+    table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
+    if #(today.books or {}) == 0 then
+        table.insert(items, text(T("Nenhum livro aberto hoje ainda."), regular(0.026), c.muted, w))
+        return items
+    end
+    table.insert(items, text(DashboardView.upper(T("Livros de hoje")), bold(0.022), c.muted, w))
+    table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default })
+    local tf, mf = bold(0.026), regular(0.022)
+    for _, b in ipairs(today.books) do
+        local meta = Stats.formatDuration(b.secs or 0)
+        if (b.pages or 0) > 0 then
+            meta = meta .. " · " .. string.format((b.pages == 1) and T("%d página") or T("%d páginas"), b.pages)
+        end
+        table.insert(items, text(b.title, tf, c.text, w))
+        table.insert(items, text(b.authors and b.authors ~= "" and (b.authors:gsub("\n.*", "") .. " · " .. meta) or meta,
+            mf, c.muted, w))
+        table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
+    end
+    return items
+end
+
+function Panels.showReadingToday(plugin)
+    local Stats = require("repouso_extras").Stats
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local ok, today = pcall(Stats.today)
+    local okg, st = pcall(Stats.get, { cards = true })
+    local popup = Popup:new{
+        title = T("Leitura de hoje"),
+        subtitle = (function()
+            local t = os.date("*t")
+            return string.format("%s, %d/%02d", T(WEEKDAYS[t.wday]), t.day, t.month)
+        end)(),
+        colors = c,
+        fixed = true,
+        pages = Popup.paginate(Panels.readingTodayItems(w, c, ok and today or nil,
+            plugin:getSetting("show_stats") and plugin:getSetting("daily_goal_min") or 0,
+            okg and st and st.streak or 0), Popup.fixedBodyHeight(), w, true),
+        buttons = {
+            { text = T("Semana"), callback = function() Panels.showReadingWeek(plugin) end, close = true },
+            { text = T("Fechar"), close = true, callback = function() end },
+        },
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+--- Itens da janela "Sequência": números e as últimas 5 semanas em pontos.
+function Panels.streakItems(w, c, info, now)
+    local Stats = require("repouso_extras").Stats
+    now = now or os.time()
+    local items = {}
+    if not info then
+        table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = regular(0.028), width = w, fgcolor = c.muted,
+            text = T("Sem estatísticas: ative o plugin Estatísticas do KOReader e leia um pouco.") })
+        return items
+    end
+    local function days(nn) return nn == 1 and T("1 dia") or string.format(T("%d dias"), nn) end
+    table.insert(items, Panels.statTiles(w, c, {
+        { value = days(info.current or 0), label = T("sequência atual") },
+        { value = days(info.best or 0), label = T("a maior") },
+        { value = string.format("%d/30", info.last30 or 0), label = T("dias com leitura") },
+    }))
+    table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
+    table.insert(items, text(DashboardView.upper(T("Últimas 5 semanas")), bold(0.022), c.muted, w))
+    table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default })
+    -- grade de 7 colunas (dom a sáb), a última linha termina na semana de hoje
+    local col = math.floor(w / 7)
+    local hf = bold(0.020)
+    local head = {}
+    for _, l in ipairs({ "D", "S", "T", "Q", "Q", "S", "S" }) do
+        head[#head + 1] = CenterContainer:new{ dimen = Geom:new{ w = col, h = math.floor(hf.size * 1.8) }, text(T(l), hf, c.muted) }
+    end
+    table.insert(items, HorizontalGroup:new(head))
+    local today0 = startOfDay(now) + 12 * 3600
+    local wday = tonumber(os.date("%w", today0))
+    local start = today0 - (wday + 28) * 86400
+    local dot = math.max(8, math.floor(col * 0.42))
+    local cell_h = math.floor(dot * 1.7)
+    for wk = 0, 4 do
+        local cells = {}
+        for d = 0, 6 do
+            local t = start + (wk * 7 + d) * 86400
+            local inner
+            if t > today0 + 3600 then
+                inner = HorizontalSpan:new{ width = 1 } -- dias ainda por vir
+            else
+                local read = info.days[Stats.dayKey(t)] == true
+                local is_today = math.abs(t - today0) < 3600
+                inner = DashboardView.pill(dot, dot, read and c.text or c.line)
+                if is_today then
+                    inner = FrameContainer:new{ bordersize = math.max(1, Size.border.thin), color = c.text, padding = 2,
+                        margin = 0, radius = math.floor(dot / 2) + 3, background = c.bg, inner }
+                end
+            end
+            cells[#cells + 1] = CenterContainer:new{ dimen = Geom:new{ w = col, h = cell_h }, inner }
+        end
+        table.insert(items, HorizontalGroup:new(cells))
+    end
+    table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default })
+    table.insert(items, text(T("ponto cheio = dia com leitura · contorno = hoje"), regular(0.020), c.muted, w))
+    return items
+end
+
+function Panels.showStreak(plugin)
+    local Stats = require("repouso_extras").Stats
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    pcall(Stats.get, { cards = true }) -- garante os dias com leitura em memória
+    local ok, info = pcall(Stats.streaks)
+    local popup = Popup:new{
+        title = T("Sequência"),
+        subtitle = T("dias seguidos com leitura"),
+        colors = c,
+        fixed = true,
+        pages = Popup.paginate(Panels.streakItems(w, c, ok and info or nil), Popup.fixedBodyHeight(), w, true),
+        buttons = {
+            { text = T("Semana"), callback = function() Panels.showReadingWeek(plugin) end, close = true },
+            { text = T("Fechar"), close = true, callback = function() end },
+        },
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+---------------------------------------------------------------------------
 -- O mês num calendário pequeno (toque no relógio)
 ---------------------------------------------------------------------------
 --- Dados do mês `offset` (0 = este): { year, month, first, days, first_wday, marks = { [dia] = n } }.
@@ -1243,15 +1445,18 @@ function Panels.bookContent(w, c, info)
     end
     table.insert(g, VerticalSpan:new{ width = Size.span.vertical_large })
     local st = {}
-    if info.percent then table.insert(st, string.format("%d%% lido", math.floor(info.percent * 100 + 0.5))) end
-    if info.status and STATUS[info.status] then table.insert(st, STATUS[info.status])
-    elseif not info.percent then table.insert(st, "ainda não começado") end
-    table.insert(g, text(table.concat(st, " · "), regular(0.028), c.text, w))
+    if info.percent then table.insert(st, string.format(T("%d%% lido"), math.floor(info.percent * 100 + 0.5))) end
+    if info.status and STATUS[info.status] then table.insert(st, T(STATUS[info.status]))
+    elseif not info.percent then table.insert(st, T("ainda não começado")) end
+    table.insert(g, text(table.concat(st, " · "), regular(0.026), c.muted, w))
+    if info.percent and info.status ~= "complete" then
+        table.insert(g, VerticalSpan:new{ width = Size.span.vertical_default })
+        table.insert(g, bar(w, info.percent, c))
+    end
     if info.quote then
-        table.insert(g, VerticalSpan:new{ width = Size.span.vertical_large })
+        table.insert(g, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
         table.insert(g, sectionLabel(T("ÚLTIMO GRIFO"), w, c))
-        local qf = regular(0.027)
-        table.insert(g, cappedBox("“" .. info.quote .. "”", qf, w, c.muted, c.bg, 6))
+        table.insert(g, quoteBlock(info.quote, regular(0.026), w, c, 6))
     end
     return g
 end
@@ -1303,24 +1508,33 @@ end
 local NOTE_STATUS = { reading = "em leitura", complete = "terminado", abandoned = "deixado de lado" }
 
 --- Itens da janela da nota (separado para os testes).
+-- Cabeçalho com os números (progresso, grifos, favoritos); depois as suas
+-- notas e os grifos por capítulo, cada um como citação com filete, a página
+-- discreta embaixo e a sua anotação em destaque. Filetes finos separam os grifos.
 function Panels.bookNoteItems(w, c, note)
     local items = {}
-    local tf, qf, sf = regular(0.027), regular(0.026), regular(0.022)
-    local line_h = math.floor((1 + 0.3) * qf.size + 0.5)
-    local max_lines = 9
-    local function box(t, f, color, lines)
-        return cappedBox(t, f, w, color, c.bg, lines or max_lines)
-    end
-    local st = {}
-    if note.status and NOTE_STATUS[note.status] then table.insert(st, T(NOTE_STATUS[note.status])) end
-    if note.progress and note.progress ~= "" and note.status ~= "complete" then
-        table.insert(st, string.format(T("%s lido"), note.progress))
+    local tf, qf, sf, nf = regular(0.027), regular(0.026), regular(0.021), regular(0.023)
+    local max_lines = 14
+    -- números do livro
+    local tiles = {}
+    if note.status == "complete" then
+        tiles[#tiles + 1] = { value = "✓", label = T(NOTE_STATUS.complete) }
+    elseif note.progress and note.progress ~= "" then
+        tiles[#tiles + 1] = { value = note.progress, label = T("lido") }
+    elseif note.status and NOTE_STATUS[note.status] then
+        tiles[#tiles + 1] = { value = "—", label = T(NOTE_STATUS[note.status]) }
     end
     local n = note.highlights or note.count or 0
-    if n > 0 then table.insert(st, n == 1 and T("1 grifo") or string.format(T("%d grifos"), n)) end
-    if note.special and note.special > 0 then table.insert(st, "★ " .. note.special) end
-    if #st > 0 then table.insert(items, text(table.concat(st, " · "), sf, c.muted, w)) end
-    local gap = VerticalSpan:new{ width = Size.span.vertical_large }
+    if n > 0 then tiles[#tiles + 1] = { value = tostring(n), label = n == 1 and T("grifo") or T("grifos") } end
+    if note.special and note.special > 0 then
+        tiles[#tiles + 1] = { value = "★ " .. note.special, label = note.special == 1 and T("favorito") or T("favoritos") }
+    end
+    if note.author and note.author ~= "" then
+        table.insert(items, text(note.author, regular(0.024), c.muted, w))
+        table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default })
+    end
+    if #tiles > 0 then table.insert(items, Panels.statTiles(w, c, tiles)) end
+    local gap = VerticalSpan:new{ width = Size.span.vertical_large * 2 }
     if note.mynotes then
         table.insert(items, gap)
         table.insert(items, { widget = sectionLabel(T("MINHAS NOTAS"), w, c), keep_with_next = true })
@@ -1328,33 +1542,40 @@ function Panels.bookNoteItems(w, c, note)
             local para = raw:gsub("^#+%s*", ""):gsub("^%s+", ""):gsub("%s+$", "")
             para = require("repouso_notes").clean(para)
             if para ~= "" then
-                table.insert(items, box(para, tf, c.text))
-                table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default })
+                table.insert(items, cappedBox(para, tf, w, c.text, c.bg, max_lines))
+                table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
             end
         end
     end
     for _, sec in ipairs(note.sections or {}) do
         table.insert(items, gap)
-        table.insert(items, { widget = sectionLabel(sec.title ~= "" and sec.title or T("GRIFOS"), w, c), keep_with_next = true })
-        for _, it in ipairs(sec.items) do
+        table.insert(items, { widget = sectionLabel(DashboardView.upper(sec.title ~= "" and sec.title or T("Grifos")), w, c),
+            keep_with_next = true })
+        for i, it in ipairs(sec.items) do
             local g = VerticalGroup:new{ align = "left" }
+            if i > 1 then table.insert(g, divider(w, c)) end
             if it.quote then
-                table.insert(g, box((it.special and "★ " or "") .. it.quote, qf, c.text))
+                table.insert(g, quoteBlock(it.quote, qf, w, c, max_lines))
             end
             local meta = {}
-            if it.page then table.insert(meta, "p. " .. it.page) end
-            if it.special and not it.quote then table.insert(meta, "★") end
-            if #meta > 0 then table.insert(g, text(table.concat(meta, " · "), sf, c.muted, w)) end
-            if it.note then
-                table.insert(g, box("— " .. it.note, sf, c.muted, 5))
+            if it.special then table.insert(meta, "★ " .. T("favorito")) end
+            if it.page then table.insert(meta, string.format(T("página %s"), it.page)) end
+            if #meta > 0 then
+                table.insert(g, VerticalSpan:new{ width = Size.span.vertical_default })
+                table.insert(g, text(table.concat(meta, " · "), sf, c.muted, w))
             end
-            table.insert(g, VerticalSpan:new{ width = math.floor(line_h * 0.6) })
+            if it.note then
+                table.insert(g, VerticalSpan:new{ width = Size.span.vertical_default })
+                table.insert(g, text(T("Sua nota"), bold(0.021), c.text, w))
+                table.insert(g, cappedBox(it.note, nf, w, c.text, c.bg, 6))
+            end
             table.insert(items, g)
         end
     end
-    if #items == 0 or (not note.mynotes and #(note.sections or {}) == 0) then
+    if not note.mynotes and #(note.sections or {}) == 0 then
         table.insert(items, gap)
-        table.insert(items, text(T("A nota ainda não tem grifos."), tf, c.muted, w))
+        table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = tf, width = w, fgcolor = c.muted,
+            text = T("Esta nota ainda não tem grifos. Grife trechos no livro e exporte de novo pelo Tomedown.") })
     end
     return items
 end

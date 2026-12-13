@@ -119,19 +119,19 @@ local function titleBoxes(ctx, titles)
 end
 local short = baseCtx()
 short.show_covers = true
-short.current_book = { file = "/b/0.epub", title = "Neuromancer", author_text = "William Gibson", percent = 0.05, left_text = "~19 h" }
-short.books = { { file = "/b/9.epub", title = "Seremos dados", author_text = "Marcus Bruzzo", reason = "Quero ler" } }
-local fb = titleBoxes(short, { "Neuromancer", "Seremos dados" })
-T.ok(fb["Neuromancer"] and fb["Seremos dados"], "títulos desenhados")
-T.eq(fb["Neuromancer"].height, fb["Seremos dados"].height, "mesma altura de título nas duas colunas")
-local one_line = fb["Neuromancer"].height
+short.current_book = { file = "/b/0.epub", title = "Livro A", author_text = "Autora A", percent = 0.05, left_text = "~19 h" }
+short.books = { { file = "/b/9.epub", title = "Livro B", author_text = "Autor B", reason = "Quero ler" } }
+local fb = titleBoxes(short, { "Livro A", "Livro B" })
+T.ok(fb["Livro A"] and fb["Livro B"], "títulos desenhados")
+T.eq(fb["Livro A"].height, fb["Livro B"].height, "mesma altura de título nas duas colunas")
+local one_line = fb["Livro A"].height
 local mixed = baseCtx()
 mixed.show_covers = true
 mixed.current_book = short.current_book
 mixed.books = { { file = "/b/8.epub", title = "O Inventário das Pequenas Coisas que Ficaram", author_text = "Ana Lins", reason = "Quero ler" } }
-local fm = titleBoxes(mixed, { "Neuromancer", "O Inventário das Pequenas Coisas que Ficaram" })
-T.ok(one_line < fm["Neuromancer"].height, "títulos de uma linha não reservam duas (sem buraco antes do autor)")
-T.eq(fm["Neuromancer"].height, fm["O Inventário das Pequenas Coisas que Ficaram"].height, "título longo ao lado: todos com duas linhas, alinhados")
+local fm = titleBoxes(mixed, { "Livro A", "O Inventário das Pequenas Coisas que Ficaram" })
+T.ok(one_line < fm["Livro A"].height, "títulos de uma linha não reservam duas (sem buraco antes do autor)")
+T.eq(fm["Livro A"].height, fm["O Inventário das Pequenas Coisas que Ficaram"].height, "título longo ao lado: todos com duas linhas, alinhados")
 
 T.suite("clima e resumo com dados incompletos não quebram a tela")
 local weird = {

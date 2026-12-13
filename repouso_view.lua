@@ -620,7 +620,7 @@ local function buildClock(ctx, width, scales, align, date_ratio)
     if ctx.year_goal then
         local yg = ctx.year_goal
         local txt = string.format(T("%d: %d de %d livros"), yg.year or os.date("*t", now).year, yg.done or 0, yg.goal or 0)
-        goalBar(group, Container, width, txt, (yg.done or 0) / math.max(1, yg.goal or 1), { reading = true })
+        goalBar(group, Container, width, txt, (yg.done or 0) / math.max(1, yg.goal or 1), { reading = "year" })
     end
     return group
 end
@@ -1914,7 +1914,8 @@ local function buildPage(ctx, width, height)
     local dots = pageDots(ctx, width)
     local title_f = face(FACE_BOLD, fsize(0.045, 14))
     local title = TextWidget:new{ text = T(DashboardView.PAGE_TITLES[ctx.page] or ""), face = title_f, fgcolor = COLOR_TEXT, max_width = width }
-    local fixed = top:getSize().h + title:getSize().h + dots:getSize().h + Size.span.vertical_large * 4
+    local dots_gap = math.max(Size.span.vertical_large * 2, math.floor(Screen:getHeight() * 0.028))
+    local fixed = top:getSize().h + title:getSize().h + dots:getSize().h + Size.span.vertical_large * 3 + dots_gap
     local ok, body = pcall(PAGE_BUILDERS[ctx.page], ctx, width, height - fixed)
     if not ok then
         logger.warn("Repouso: erro ao montar página:", body)
@@ -1927,7 +1928,7 @@ local function buildPage(ctx, width, height)
         title,
         VerticalSpan:new{ width = Size.span.vertical_large },
         body,
-        VerticalSpan:new{ width = spare + Size.span.vertical_large },
+        VerticalSpan:new{ width = spare + dots_gap },
         dots,
     }
 end
@@ -2016,11 +2017,11 @@ function DashboardView.readingCards(ctx, width)
         today_cap = goal_met and (T("meta cumprida") .. " · " .. pg) or pg
     end
     local today_val = (st.today_secs or 0) < 60 and "0 min" or Stats.formatDuration(st.today_secs)
-    local c1 = card(T("Hoje"), "card_hoje", today_val, nil, caption(today_cap or T("lido hoje")), { reading = true })
+    local c1 = card(T("Hoje"), "card_hoje", today_val, nil, caption(today_cap or T("lido hoje")), { reading = "today" })
 
     local avg = st.avg7_secs or 0
     local c2 = card(T("Média diária"), "card_media", avg < 60 and "0 min" or Stats.formatDuration(avg), nil,
-        caption(T("últimos 7 dias")), { reading = true })
+        caption(T("últimos 7 dias")), { reading = "week" })
 
     -- um ponto por dia (o último é hoje): cheio com leitura, cinza sem
     local dots
@@ -2036,7 +2037,7 @@ function DashboardView.readingCards(ctx, width)
     end
     local streak = st.streak or 0
     local c3 = card(T("Sequência"), "card_sequencia", tostring(streak), streak == 1 and T("dia") or T("dias"),
-        dots or caption(T("dias seguidos")), { reading = true })
+        dots or caption(T("dias seguidos")), { reading = "streak" })
 
     -- todos com a altura do mais alto
     local h = math.max(c1:getSize().h, c2:getSize().h, c3:getSize().h)
@@ -2114,11 +2115,13 @@ function DashboardView._buildFull(ctx)
     local height = sh - margin - margin_b
     -- painel com páginas: os pontos ficam embaixo e tiram a altura deles
     local dots
+    -- respiro entre o conteúdo (livros) e a barra das páginas
+    local dots_gap = math.max(Size.span.vertical_large * 2, math.floor(sh * 0.028))
     if ctx.mode == "standby" and ctx.pages then
         local okd, d = pcall(pageDots, ctx, width)
         if okd then
             dots = d
-            height = height - d:getSize().h - Size.span.vertical_default
+            height = height - d:getSize().h - dots_gap
         end
     end
     local show_agenda = ctx.show_agenda ~= false
@@ -2252,9 +2255,9 @@ function DashboardView._buildFull(ctx)
         filler()
     end
     if dots then
-        add(VerticalSpan:new{ width = Size.span.vertical_default })
+        add(VerticalSpan:new{ width = dots_gap })
         add(dots)
-        height = height + dots:getSize().h + Size.span.vertical_default
+        height = height + dots:getSize().h + dots_gap
     end
 
     return FrameContainer:new{

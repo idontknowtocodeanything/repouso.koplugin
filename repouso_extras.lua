@@ -193,6 +193,64 @@ function Stats.week(opts)
     return res
 end
 
+--- Leitura de hoje, livro a livro: { total, pages, first, last,
+--- books = { { title, authors, secs, pages }, ... } } (os 8 com mais tempo) ou nil.
+function Stats.today(opts)
+    opts = opts or {}
+    local now = opts.now or os.time()
+    local conn = openDb(opts.db_path)
+    if not conn then return nil end
+    local res
+    local ok, err = pcall(function()
+        local today = startOfDay(now)
+        local rows = conn:exec(string.format(
+            "SELECT b.title, b.authors, sum(p.duration), count(DISTINCT p.page), min(p.start_time), max(p.start_time + p.duration)"
+            .. " FROM page_stat_data p JOIN book b ON b.id = p.id_book WHERE p.start_time >= %d"
+            .. " GROUP BY p.id_book ORDER BY 3 DESC", today))
+        res = { total = 0, pages = 0, books = {} }
+        local list = rows and rows[1] or {}
+        for i = 1, #list do
+            local secs, pages = n(rows[3] and rows[3][i]), n(rows[4] and rows[4][i])
+            local first, last = n(rows[5] and rows[5][i]), n(rows[6] and rows[6][i])
+            res.total, res.pages = res.total + secs, res.pages + pages
+            if first > 0 and (not res.first or first < res.first) then res.first = first end
+            if last > 0 and (not res.last or last > res.last) then res.last = last end
+            if #res.books < 8 then
+                local title = tostring(list[i] or "")
+                res.books[#res.books + 1] = { title = title ~= "" and title or "?",
+                    authors = rows[2] and rows[2][i] and tostring(rows[2][i]) or nil, secs = secs, pages = pages }
+            end
+        end
+    end)
+    pcall(conn.close, conn)
+    if not ok then
+        logger.warn("Repouso: leitura de hoje:", err)
+        return nil
+    end
+    return res
+end
+
+--- Sequência: atual, a maior dos últimos 400 dias e os dias com leitura
+--- (conjunto { ["AAAA-MM-DD"] = true }), do que Stats.get já leu. nil sem dados.
+function Stats.streaks(now)
+    now = now or os.time()
+    local d = Stats._day
+    if not d or not d.days then return nil end
+    local days = {}
+    for k in pairs(d.days) do days[k] = true end
+    if Stats._cache and (Stats._cache.today_secs or 0) > 0 then days[dayKey(now)] = true end
+    local best, run = 0, 0
+    local t = startOfDay(now) + 12 * 3600 - 400 * DAY
+    for _ = 0, 400 do
+        if days[dayKey(t)] then run = run + 1; if run > best then best = run end else run = 0 end
+        t = t + DAY
+    end
+    local last30 = 0
+    for i = 0, 29 do if days[dayKey(startOfDay(now) + 12 * 3600 - i * DAY)] then last30 = last30 + 1 end end
+    return { current = Stats.streak(days, now), best = best, last30 = last30, days = days }
+end
+Stats.dayKey = dayKey
+
 --- Dias para terminar o livro no ritmo atual (nil se não há dados).
 function Stats.daysToFinish(left_secs, avg_daily_secs)
     if not left_secs or not avg_daily_secs or avg_daily_secs < 300 then return nil end

@@ -1,5 +1,20 @@
 # Novidades do Repouso
 
+## 4.7.1
+- **Capa do livro atual listrada (corrigido)**: ao reduzir uma capa, o KOReader libera a imagem original, a menos que se peça o contrário. O Repouso guardava essa original e, ao reduzi-la de novo em outro tamanho (outra página do painel, tela de descanso), lia memória já liberada. Era a mesma causa da capa embaralhada na tela de emergência.
+- **Respiro embaixo**: mais espaço entre os livros e a barra das páginas (Hoje, Semana, Tarefas).
+- **Cada cartão de leitura abre a sua janela**:
+  - **Hoje**: a nova janela *Leitura de hoje*, com o tempo, as páginas, a meta, a hora da primeira e da última leitura e os livros lidos hoje.
+  - **Média diária**: a *Leitura da semana*.
+  - **Sequência**: a nova janela *Sequência*, com a sequência atual, a maior e as últimas 5 semanas em pontos.
+  - Com o Reading Insights: a visão geral, o mapa de leitura e a sequência dele. A meta do ano abre a estante do ano dele.
+- **Nota do livro redesenhada**:
+  - no topo, o autor e os números (quanto já leu, grifos, favoritos);
+  - cada grifo vira uma citação com um filete à esquerda, a página por extenso embaixo e a sua anotação em destaque ("Sua nota");
+  - filetes finos separam os grifos, e os capítulos aparecem como rótulos;
+  - grifos longos mostram até 14 linhas (eram 9).
+  - A janela do livro ganhou a barra de progresso e o mesmo estilo de citação no último grifo.
+
 ## 4.7.0
 Versão de estabilidade: todas as funções continuam (notícias, nota do livro), com as correções da 4.6.x e uma revisão do plugin inteiro.
 - **Rede de segurança na montagem da tela**: antes de desenhar, o Repouso recalcula as medidas de todos os blocos do painel, da tela de descanso e das janelas. Se algum bloco ainda receber um texto depois de medido (a causa dos fechamentos da 4.6.0), ele aparece no lugar certo em vez de fechar o KOReader.

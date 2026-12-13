@@ -80,14 +80,14 @@ T.ok(not table.concat(names, ","):find("Texto completo", 1, true), "texto comple
 
 T.suite("4.6.1: tela de emergência com o livro")
 local bb = require("ffi/blitbuffer").new(120, 180)
-local v1 = V.buildMinimal(os.time(), 80, { title = "Neuromancer", author = "William Gibson", cover = bb })
+local v1 = V.buildMinimal(os.time(), 80, { title = "Livro A", author = "Autora A", cover = bb })
 T.ok(v1 and v1.repouso_hits, "com capa e título")
 local v2 = V.buildMinimal(os.time(), 80, { title = "Só título" })
 T.ok(v2 ~= nil, "só título")
 local v3 = V.buildMinimal(os.time(), nil, { cover = {} })
 T.ok(v3 ~= nil, "capa estranha não derruba")
 T.ok(V.buildMinimal(os.time(), 50) ~= nil, "sem livro, como antes")
-local v4 = V.buildMinimal(os.time(), 80, { title = "Neuromancer", author = "William Gibson", cover = bb, cover_owned = true })
+local v4 = V.buildMinimal(os.time(), 80, { title = "Livro A", author = "Autora A", cover = bb, cover_owned = true })
 T.ok(pcall(v4.paintTo, v4, {}, 0, 0), "emergência com capa própria pinta sem erro")
 
 T.suite("4.6.1: modo seguro desligado na versão nova")

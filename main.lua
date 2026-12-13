@@ -557,7 +557,10 @@ local function getCover(file, w, h)
         local nw, nh = fitSize(bw, bh, w, h)
         if nw == bw and nh == bh then return c end
         local RenderImage = require("ui/renderimage")
-        return RenderImage:scaleBlitBuffer(c, nw, nh)
+        -- false: NÃO liberar a original. Sem ele o KOReader liberava a capa
+        -- guardada no cache, e a próxima redução (outro tamanho, outra página
+        -- do painel, tela de descanso) lia memória já liberada: capa listrada.
+        return RenderImage:scaleBlitBuffer(c, nw, nh, false)
     end)
     if not ok or not scaled then return c end
     scaled_cache[key] = { src = c, bb = scaled }
@@ -2354,13 +2357,23 @@ function Dashboard:runAction(action)
         elseif action.tasks then require("repouso_panels").showTasks(self)
         elseif action.projects then require("repouso_panels").showProjects(self)
         elseif action.reading then
-            -- com o Reading Insights instalado, a janela dele; senão (ou se falhar), a do Repouso
+            -- cada cartão abre a sua janela: Hoje, Média diária (semana), Sequência.
+            -- Com o Reading Insights instalado, a janela equivalente dele; senão
+            -- (ou se falhar), a do Repouso.
+            local kind = type(action.reading) == "string" and action.reading or "week"
+            local RI_POPUP = { today = "ReadingInsightsPopup", week = "ReadingHeatmapPopup", streak = "ReadingStreakPopup",
+                year = "ReadingShelfPopup" }
             local opened = false
             if self:getSetting("reading_insights") ~= false then
-                local okr, res = pcall(function() return require("repouso_ri").open(self.ui, "ReadingInsightsPopup") end)
+                local okr, res = pcall(function() return require("repouso_ri").open(self.ui, RI_POPUP[kind]) end)
                 opened = okr and res == true
             end
-            if not opened then require("repouso_panels").showReadingWeek(self) end
+            if not opened then
+                local Panels = require("repouso_panels")
+                if kind == "today" then Panels.showReadingToday(self)
+                elseif kind == "streak" then Panels.showStreak(self)
+                else Panels.showReadingWeek(self) end
+            end
         elseif action.update then self:checkUpdate(true)
         elseif action.month then require("repouso_panels").showMonth(self, 0)
         elseif action.refresh then
