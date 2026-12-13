@@ -48,6 +48,7 @@ local Popup = InputContainer:extend{
     colors = nil,      -- paleta (DashboardView.palette)
     page = 1,
     on_close = nil,
+    tap_pages = false, -- leitura: toque na metade direita do texto avança, na esquerda volta
 }
 
 local function short() return math.min(Screen:getWidth(), Screen:getHeight()) end
@@ -154,6 +155,7 @@ function Popup:build()
                 VerticalSpan:new{ width = math.max(0, body_h - page_h) } } },
     }
 
+    self.body = body
     local vg = VerticalGroup:new{ align = "left",
         title_bar,
         LineWidget:new{ dimen = Geom:new{ w = inner_w, h = Size.line.thin }, background = c.bg },
@@ -296,6 +298,12 @@ function Popup:onTapOutside(_, ges)
             w.tap_callback()
             return true
         end
+    end
+    -- leitura: toque no texto vira a página (metade direita avança)
+    local b = self.tap_pages and #self.pages > 1 and self.body and self.body.dimen
+    if b and b.x and pos.x >= b.x and pos.x < b.x + b.w and pos.y >= b.y and pos.y < b.y + b.h then
+        if pos.x >= b.x + b.w / 2 then self:goPage(self.page + 1) else self:goPage(self.page - 1) end
+        return true
     end
     return true
 end

@@ -72,11 +72,11 @@ T.ok(#items > 4, "texto completo em vários blocos")
 local p1 = Panels.showNewsText(plugin, short_it, "Resumo.", false)
 local names = {}
 for _, b in ipairs(p1.buttons or {}) do names[#names + 1] = b.text end
-T.ok(table.concat(names, ","):find("Texto completo", 1, true), "só o resumo: botão Texto completo")
+T.ok(("," .. table.concat(names, ",") .. ","):find(",Completo,", 1, true), "só o resumo: botão Completo")
 local p2 = Panels.showNewsText(plugin, full_it, b1, true)
 names = {}
 for _, b in ipairs(p2.buttons or {}) do names[#names + 1] = b.text end
-T.ok(not table.concat(names, ","):find("Texto completo", 1, true), "texto completo: sem o botão")
+T.ok(not ("," .. table.concat(names, ",") .. ","):find(",Completo,", 1, true), "texto completo: sem o botão")
 
 T.suite("4.6.1: tela de emergência com o livro")
 local bb = require("ffi/blitbuffer").new(120, 180)

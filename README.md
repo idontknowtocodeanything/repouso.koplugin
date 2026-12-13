@@ -20,16 +20,17 @@ Cada um mostra as seções que você escolher. Pensado para o **Kindle Basic 3**
 - **Temas** claro, escuro, automático pelo horário ou pelo pôr do sol
 - **Faixa da semana** e **mês inteiro** num toque no relógio
 - **Seções separadas** para o painel e para a tela de descanso
-- **Painel com páginas** (Hoje, Semana, Tarefas) e **modelos da tela de descanso** (Completa, Capa, Mínima)
+- **Painel com páginas** (Hoje, Semana, Tarefas, Notícias) e **modelos da tela de descanso** (Completa, Capa, Mínima)
 - **Meta do ano** em livros, **gráfico das próximas 24 horas** e **tamanho da letra**
 - Integração (só leitura) com o **Reading Insights** (janela, meta e contagem do ano) e o **Calibre** (posição na série, livros que acabaram de chegar)
 - **Português, inglês e espanhol**
 - **CalDAV** com usuário e senha do Armazenamento em nuvem
 - **Nota do livro**: grifos e anotações da nota que o plugin **Tomedown** grava (só leitura, sem internet)
-- **Notícias (RSS)**: manchetes dos grupos de feeds do plugin **RSS Reader**, com o texto completo de cada notícia, guardado para ler sem internet
+- **Notícias (RSS)**: manchetes dos grupos de feeds do plugin **RSS Reader**, com o texto completo de cada notícia, guardado para ler sem internet numa janela com tamanho de letra ajustável (A− / A+)
 - **Modo viagem** (sem clima nem downloads) e **modo foco de leitura**
 - **Atualização pelo próprio plugin**, com as novidades antes de instalar
 - **Exportar e importar** as configurações
+- **Economia de bateria** no painel: relógio de 5 em 5 minutos, menos refresh completo, nada de rede em segundo plano e o Wi-Fi ligado só para baixar desligado depois (sempre ou automática com pouca bateria)
 - Leve para o Kindle: dados guardados em cache, só o relógio é atualizado a cada minuto e nenhum erro fecha o KOReader
 
 ## Imagens

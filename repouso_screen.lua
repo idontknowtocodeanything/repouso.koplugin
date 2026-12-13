@@ -7,6 +7,9 @@ Painel interativo (aparelho acordado, ex.: num suporte carregando).
 * toque num livro: abre o livro · agenda ou clima: abre a janela
 * toque em outro lugar: fecha · toque longo: atualiza calendários, clima e sugestões
 * a cada 30 min tenta atualizar clima/calendários (só com Wi-Fi já conectado)
+* economia de bateria (sempre, ou fora da tomada com pouca bateria): relógio
+  de 5 em 5 minutos, refresh completo no máximo a cada hora, nada de rede
+  em segundo plano e "manter sempre acordado" só na tomada
 ]]
 
 local Device = require("device")
@@ -84,10 +87,36 @@ function DashboardScreen:render()
     self[1] = view
 end
 
+--- Economia de bateria ligada agora? (guarda em self.saver)
+function DashboardScreen:saverOn()
+    local ok, on = pcall(function() return self.plugin.batterySaverOn and self.plugin:batterySaverOn() end)
+    self.saver = (ok and on) and true or false
+    return self.saver
+end
+
+DashboardScreen.SAVER_STEP = 5 -- minutos entre redesenhos com a economia ligada
+
+--- Próxima virada de minuto (ou de 5 minutos, com a economia ligada).
 function DashboardScreen:scheduleTick()
     UIManager:unschedule(self._tick)
-    local sec = os.date("*t").sec
-    UIManager:scheduleIn(60 - sec + 0.2, self._tick)
+    local t = os.date("*t")
+    local step = self:saverOn() and DashboardScreen.SAVER_STEP or 1
+    self._step = step
+    self.next_wait = (step - t.min % step) * 60 - t.sec + 0.2
+    UIManager:scheduleIn(self.next_wait, self._tick)
+end
+
+--- Contadores do painel (diagnóstico e testes): montagens e atualizações do e-ink.
+function DashboardScreen:count(kind)
+    self.counts = self.counts or { renders = 0, full = 0, ui = 0, partial = 0, skipped = 0, net = 0 }
+    self.counts[kind] = (self.counts[kind] or 0) + 1
+    local ok, main = pcall(function() return self.plugin and self.plugin.diag end)
+    if ok and type(main) == "table" then main.panel_counts = self.counts end
+end
+
+-- passou por um múltiplo de n minutos entre a e b?
+local function crossed(a, b, n)
+    return n > 0 and math.floor(b / n) > math.floor(a / n)
 end
 
 function DashboardScreen:updateKeepAwake()
@@ -96,6 +125,11 @@ function DashboardScreen:updateKeepAwake()
     if mode == "always" then
         want = true
     elseif mode == "charging" then
+        local ok, charging = pcall(function() return Device:getPowerDevice():isCharging() end)
+        want = ok and charging or false
+    end
+    -- economia de bateria: "sempre acordado" vale só na tomada
+    if want and mode == "always" and self.saver then
         local ok, charging = pcall(function() return Device:getPowerDevice():isCharging() end)
         want = ok and charging or false
     end
@@ -111,8 +145,8 @@ function DashboardScreen:onShow()
         UIManager:setDirty(self, "full")
         return true
     end
-    self:updateKeepAwake()
     self:scheduleTick()
+    self:updateKeepAwake()
     UIManager:setDirty(self, "full")
     return true
 end
@@ -125,9 +159,14 @@ end
 
 function DashboardScreen:onTick()
     self.ticks = self.ticks + 1
+    local prev = self.minutes or 0
+    self.minutes = prev + (self._step or 1)
+    local saver = self.saver
     self:render()
+    self:count("renders")
     local every = tonumber(self.plugin:getSetting("full_refresh_every")) or 15
-    local mode = (every > 0 and self.ticks % every == 0) and "full" or "ui"
+    if saver and every > 0 then every = math.max(every, 60) end
+    local mode = crossed(prev, self.minutes, every) and "full" or "ui"
     -- o tema automático trocou (pôr do sol, horário): redesenho completo
     local dark = self.plugin:isDarkRender()
     if self._dark ~= nil and dark ~= self._dark then mode = "full" end
@@ -139,23 +178,29 @@ function DashboardScreen:onTick()
         -- piscaria a janela aberta e gastaria bateria
         self.skipped_refreshes = (self.skipped_refreshes or 0) + 1
         self._stale_outside = true
+        self:count("skipped")
     elseif self._stale_outside and mode == "ui" then
         -- depois de uma janela: atualiza a tela toda uma vez, sem piscar
         self._stale_outside = nil
         UIManager:setDirty(self, "ui")
+        self:count("ui")
     elseif rect then
         -- só os dígitos mudaram: atualiza só a faixa do relógio (menos e-ink, menos bateria)
         UIManager:setDirty(self, function() return "ui", rect end)
+        self:count("partial")
     else
         self._stale_outside = nil
         UIManager:setDirty(self, mode)
+        self:count(mode)
     end
+    self:scheduleTick() -- antes de updateKeepAwake: confere a economia agora
     self:updateKeepAwake()
-    self:scheduleTick()
     -- a cada 10 min, confere a memória (aparelhos antigos com pouca RAM)
-    if self.ticks % 10 == 0 and self.plugin.relieveMemory then pcall(self.plugin.relieveMemory) end
+    if crossed(prev, self.minutes, 10) and self.plugin.relieveMemory then pcall(self.plugin.relieveMemory) end
     -- a cada 30 min, atualiza clima/calendários se o Wi-Fi estiver conectado
-    if self.ticks % 30 == 0 then
+    -- (com a economia ligada, não: a rede fica para o toque longo ou o bloqueio)
+    if crossed(prev, self.minutes, 30) and not saver then
+        self:count("net")
         self.plugin.whenIdle(function() self.plugin:autoRefresh(function()
             if self.plugin.standby_screen ~= self then return end -- já fechada
             self:render()

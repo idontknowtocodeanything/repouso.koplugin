@@ -173,16 +173,15 @@ T.ok(det and det.title == "Notícia", "detalhe da notícia")
 local names = {}
 for _, b in ipairs(det.buttons) do names[#names + 1] = b.text end
 T.ok(not table.concat(names, ","):find("Ler artigo", 1, true), "sem RSS Reader: sem Ler artigo")
--- com a API do RSS Reader: Ler artigo abre por ela
+-- 4.8.7: leitura só na janela, mesmo com o RSS Reader instalado
 local opened
 package.loaded["rssreader_external_api"] = { isAvailable = function() return true end,
     openSanitized = function(url, title) opened = url .. "|" .. title end }
 local det2 = Panels.showNewsItem(plug, { title = "Novo ensaio", link = "https://blog.exemplo/e1", feed = "Blog", group = "Ciência", time = now })
-local read_btn
-for _, b in ipairs(det2.buttons) do if b.text == "Ler artigo" then read_btn = b end end
-T.ok(read_btn ~= nil, "com RSS Reader: Ler artigo")
-read_btn.callback()
-T.eq(opened, "https://blog.exemplo/e1|Novo ensaio", "abre pelo RSS Reader")
+local names2 = {}
+for _, b in ipairs(det2.buttons) do names2[#names2 + 1] = b.text end
+T.ok(not table.concat(names2, ","):find("Ler artigo", 1, true), "com RSS Reader: sem Ler artigo (só a janela)")
+T.ok(opened == nil, "não abre fora da janela")
 package.loaded["rssreader_external_api"] = nil
 -- grupos: toque liga e desliga
 local gp = Panels.showNewsGroups(plug)

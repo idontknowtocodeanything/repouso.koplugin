@@ -1,5 +1,21 @@
 # Novidades do Repouso
 
+## 4.8.7
+- **Notícias: leitura só na janela**: a notícia abre sempre na janela do Repouso, nunca mais no leitor do KOReader (o botão "Ler artigo" saiu).
+  - **A− / A+** na própria janela mudam o tamanho da letra (6 tamanhos), e o tamanho fica guardado. Também em Ver agora › Letra da leitura das notícias.
+  - Ao mudar a letra, a leitura continua perto do mesmo ponto do texto.
+  - Toque na metade direita do texto para avançar a página, na esquerda para voltar (deslizar também funciona).
+  - Com letra grande, parágrafos longos eram cortados com "…". Agora cada parágrafo é dividido em pedaços medidos com a fonte de verdade, e nada some.
+  - A memória do texto é liberada ao fechar a janela.
+  - O botão **Completo** (antes "Texto completo") baixa a notícia inteira quando só há o resumo.
+- **Economia de bateria no painel** (Tela e aparência › Painel › Economia de bateria): desligada, sempre ligada ou automática (padrão: fora da tomada e com a bateria em até 20 %, ajustável). Ligada:
+  - o relógio avança de 5 em 5 minutos: 12 montagens da tela por hora em vez de 60;
+  - o refresh completo (o que pisca) acontece no máximo uma vez por hora;
+  - nada é baixado em segundo plano com o painel aberto (o toque longo ainda atualiza);
+  - "Manter sempre acordado" só vale na tomada, para o Kindle poder dormir;
+  - o Wi-Fi que o Repouso ligou só para baixar (Atualizar, notícias) é desligado logo depois. Um Wi-Fi que você ligou não é mexido.
+  - O diagnóstico mostra se ela está ligada e quantas montagens e atualizações do e-ink o painel fez.
+
 ## 4.8.6
 - **Aba Notícias no painel**: a quarta aba, ao lado de Hoje, Semana e Tarefas, lista as manchetes mais recentes com o feed e a hora. Um toque abre a notícia para ler. **Todas as notícias ›** abre a janela completa, onde **Grupos** escolhe quais feeds aparecem e **Atualizar** baixa de novo. Sem feeds, a aba explica onde cadastrá-los (feeds locais do RSS Reader ou `repouso/feeds.txt`).
 - **Diagnóstico**: mostra o tipo de tela de descanso escolhido no KOReader e avisa quando é "manter a tela como está", com o qual a tela do Repouso pode não aparecer. Use "capa do livro".

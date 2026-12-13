@@ -247,6 +247,7 @@ add({
 { "Grupos de notícias", "News groups", "Grupos de noticias" },
 { "Ler artigo", "Read article", "Leer artículo" },
 { "Texto completo", "Full text", "Texto completo" },
+{ "Completo", "Full", "Completo" },
 { "Carregando o texto completo…", "Loading the full text…", "Cargando el texto completo…" },
 { "Só o resumo: o texto completo não pôde ser carregado (sem Wi-Fi ou a página não deixou).", "Summary only: the full text could not be loaded (no Wi-Fi, or the page did not allow it).", "Solo el resumen: no se pudo cargar el texto completo (sin Wi-Fi o la página no lo permitió)." },
 { "atualizado", "updated", "actualizado" },

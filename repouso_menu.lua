@@ -81,6 +81,26 @@ function Dashboard:addToMainMenu(menu_items)
                         end)(),
                     },
                     {
+                        text_func = function()
+                            local P = require("repouso_panels")
+                            return "Letra da leitura das notícias: " .. P.NEWS_FONT_NAMES[P.newsFontIndex(self)]
+                        end,
+                        help_text = "Tamanho do texto ao ler uma notícia na janela. Também muda pelos botões A− e A+ da própria janela.",
+                        sub_item_table = (function()
+                            local P = require("repouso_panels")
+                            local items = {}
+                            for i, name in ipairs(P.NEWS_FONT_NAMES) do
+                                table.insert(items, {
+                                    text = name,
+                                    radio = true,
+                                    checked_func = function() return P.newsFontIndex(self) == i end,
+                                    callback = function() self:setSetting("news_font", i) end,
+                                })
+                            end
+                            return items
+                        end)(),
+                    },
+                    {
                         text = "Nota do livro atual",
                         help_text = "Grifos e anotações do livro em leitura, lidos da nota que o plugin Tomedown gravou (só leitura, sem internet). Também abre pelo botão Nota ao tocar e segurar num livro do painel.",
                         enabled_func = function()
@@ -808,6 +828,31 @@ function Dashboard:addToMainMenu(menu_items)
                             withText(self:toggle("show_lock_time"), "Tempo do bloqueio no canto", {
                                 help_text = "Mostra no canto de cima quanto a última tela de bloqueio levou para aparecer. Se passar de 2 segundos, o aviso aparece mesmo desligado (toque nele para ver o diagnóstico).",
                             }),
+                            {
+                                text_func = function()
+                                    local m = self:getSetting("battery_saver")
+                                    local label = m == "on" and "ligada" or m == "off" and "desligada"
+                                        or string.format("automática (até %d%%)", tonumber(self:getSetting("battery_saver_below")) or 20)
+                                    return "Economia de bateria: " .. label
+                                end,
+                                help_text = "Com o painel aberto: o relógio avança de 5 em 5 minutos, o refresh completo (que pisca) acontece no máximo a cada hora, nada é baixado em segundo plano, \"Manter sempre acordado\" só vale na tomada e o Wi-Fi que o Repouso ligou para baixar é desligado depois. Automática: liga sozinha fora da tomada com pouca bateria.",
+                                sub_item_table = {
+                                    self:radio("battery_saver", "off", "Desligada"),
+                                    self:radio("battery_saver", "auto", "Automática (fora da tomada, pouca bateria)"),
+                                    withText(self:radio("battery_saver", "on", "Sempre ligada"), "Sempre ligada", { separator = true }),
+                                    {
+                                        text_func = function()
+                                            return string.format("Automática a partir de: %d%%", tonumber(self:getSetting("battery_saver_below")) or 20)
+                                        end,
+                                        enabled_func = function() return self:getSetting("battery_saver") == "auto" end,
+                                        keep_menu_open = true,
+                                        callback = function(tm)
+                                            self:spin(tm, "battery_saver_below", "Economia automática (%)", 5, 80, 5,
+                                                "Fora da tomada, com a bateria nesse nível ou abaixo, a economia liga sozinha.")
+                                        end,
+                                    },
+                                },
+                            },
                             withText(self:toggle("partial_clock"), "Atualizar só o relógio a cada minuto", {
                                 help_text = "Quando só os números da hora mudam, o e-ink atualiza apenas a faixa do relógio: menos piscadas e menos bateria. Agenda, clima e livros novos redesenham a tela toda.",
                             }),

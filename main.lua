@@ -114,6 +114,9 @@ local DEFAULTS = {
     alert_hot = 35,
     alert_cold = 8,
     partial_clock = true,       -- painel: a cada minuto atualiza só a faixa do relógio
+    battery_saver = "auto",     -- painel: "off" | "on" | "auto" (fora da tomada e com pouca bateria)
+    battery_saver_below = 20,   -- "auto": liga com a bateria em até N %
+    news_font = 3,              -- letra da leitura das notícias (índice em Panels.NEWS_FONTS)
     focus_mode = false,         -- modo foco de leitura (esconde agenda e tarefas no horário)
     focus_from = 20,
     focus_to = 23,
@@ -1245,6 +1248,51 @@ local function isConnected()
     if not ok then return false end
     local ok2, connected = pcall(NetworkMgr.isConnected, NetworkMgr)
     return ok2 and connected
+end
+
+--- O Wi-Fi está ligado? (nil: não dá para saber)
+local function wifiOn()
+    local ok, NetworkMgr = pcall(require, "ui/network/manager")
+    if not ok or type(NetworkMgr) ~= "table" or not NetworkMgr.isWifiOn then return nil end
+    local ok2, on = pcall(NetworkMgr.isWifiOn, NetworkMgr)
+    if not ok2 then return nil end
+    return on and true or false
+end
+Dashboard.wifiOn = wifiOn
+
+--- Economia de bateria do painel ligada agora? "on" sempre; "auto" fora da
+--- tomada e com a bateria em até `battery_saver_below` % (0 % = medida
+--- desconhecida, como no emulador: não liga).
+function Dashboard:batterySaverOn()
+    local mode = self:getSetting("battery_saver")
+    if mode == "on" then return true end
+    if mode ~= "auto" then return false end
+    local okp, pd = pcall(function() return Device:getPowerDevice() end)
+    if not (okp and pd) then return false end
+    local okc, charging = pcall(pd.isCharging, pd)
+    if okc and charging then return false end
+    local okb, cap = pcall(pd.getCapacity, pd)
+    local limit = tonumber(self:getSetting("battery_saver_below")) or 20
+    return (okb and type(cap) == "number" and cap > 0 and cap <= limit) and true or false
+end
+
+--- Com a economia ligada, desliga o Wi-Fi que o Repouso ligou só para baixar
+--- (was_on = false: estava desligado antes). Não mexe num Wi-Fi que você ligou.
+function Dashboard:saverWifiOff(was_on)
+    if was_on ~= false or not self:batterySaverOn() then return false end
+    UIManager:scheduleIn(2, function()
+        if Dashboard._news_running or Dashboard._suspended then return end
+        if not wifiOn() then return end
+        local ok, NetworkMgr = pcall(require, "ui/network/manager")
+        if ok and NetworkMgr.disableWifi then
+            local okd = pcall(NetworkMgr.disableWifi, NetworkMgr)
+            if okd then
+                Dashboard.diag.saver_wifi_off = (Dashboard.diag.saver_wifi_off or 0) + 1
+                Log.add("info", "economia de bateria: Wi-Fi desligado depois de baixar")
+            end
+        end
+    end)
+    return true
 end
 
 --- Chave do Pirate Weather a usar agora (menu ou arquivo), ou nil (Open-Meteo).
@@ -2486,6 +2534,7 @@ end
 
 --- "Atualizar" das notícias: liga o Wi-Fi se preciso e baixa só as notícias.
 function Dashboard:refreshNewsInteractive(done)
+    local was_on = wifiOn()
     local run = function()
         local msg = InfoMessage:new{ text = "Baixando notícias…" }
         UIManager:show(msg)
@@ -2494,6 +2543,7 @@ function Dashboard:refreshNewsInteractive(done)
         UIManager:close(msg)
         if line then Log.add(err and "aviso" or "info", "atualização: " .. line) end
         if err and line then UIManager:show(InfoMessage:new{ text = line }) end
+        self:saverWifiOff(was_on)
         if done then done() end
     end
     local ok, NetworkMgr = pcall(require, "ui/network/manager")
@@ -2501,7 +2551,13 @@ function Dashboard:refreshNewsInteractive(done)
 end
 
 function Dashboard:downloadInteractive(do_cal, do_weather, done)
-    local run = function() self:download(false, do_cal, do_weather, done) end
+    local was_on = wifiOn()
+    local run = function()
+        self:download(false, do_cal, do_weather, function()
+            self:saverWifiOff(was_on)
+            if done then done() end
+        end)
+    end
     local ok, NetworkMgr = pcall(require, "ui/network/manager")
     if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap("com Wi-Fi", run)) else Safe.call("sem Wi-Fi", run) end
 end
@@ -2609,7 +2665,7 @@ end
 --- Janela com as últimas linhas do registro do plugin.
 -- Configurações que entram no relatório (nada de endereços, senhas ou local)
 local REPORT_KEYS = { "screensaver_enabled", "theme", "night_from", "night_to", "keep_awake",
-    "full_refresh_every", "clock_size", "show_battery", "show_agenda", "days_ahead", "max_events",
+    "full_refresh_every", "battery_saver", "battery_saver_below", "news_font", "clock_size", "show_battery", "show_agenda", "days_ahead", "max_events",
     "auto_refresh_hours", "show_today_line", "reminder_min", "screensaver_today_only", "show_calendar_tags",
     "show_weather", "weather_provider", "weather_refresh_hours", "forecast_days", "show_icons", "show_books", "book_count",
     "show_covers", "show_current", "next_source", "max_scan", "section_order", "show_stats", "show_pace",
@@ -2836,6 +2892,15 @@ function Dashboard:diagnosticText()
             .. (st.count and string.format(" (recriado %dx)", st.count) or ""))
     else
         table.insert(lines, "KOReader: com o framework do Kindle")
+    end
+    do
+        local okb, on = pcall(self.batterySaverOn, self)
+        local pc = d.panel_counts
+        table.insert(lines, "Economia de bateria: " .. tostring(self:getSetting("battery_saver"))
+            .. ((okb and on) and " (ligada agora)" or " (desligada agora)")
+            .. (pc and string.format(" · painel: %d montagens, %d completas, %d parciais, %d só relógio, %d puladas",
+                pc.renders or 0, pc.full or 0, pc.ui or 0, pc.partial or 0, pc.skipped or 0) or "")
+            .. (d.saver_wifi_off and string.format(" · Wi-Fi desligado %dx", d.saver_wifi_off) or ""))
     end
     local ss_type = G_reader_settings and G_reader_settings:readSetting("screensaver_type")
     table.insert(lines, "Tipo da tela de descanso do KOReader: " .. tostring(ss_type or "padrão")

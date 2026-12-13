@@ -1738,30 +1738,84 @@ function Panels.showNews(plugin)
     return popup
 end
 
+--- Tamanhos da letra na leitura das notícias (fração do lado menor da tela).
+Panels.NEWS_FONTS = { 0.022, 0.024, 0.026, 0.029, 0.032, 0.036 }
+Panels.NEWS_FONT_NAMES = { "Bem pequena", "Pequena", "Média", "Grande", "Maior", "Enorme" }
+Panels.NEWS_FONT_DEFAULT = 3
+
+function Panels.newsFontIndex(plugin)
+    local i = math.floor(tonumber(plugin and plugin:getSetting("news_font")) or Panels.NEWS_FONT_DEFAULT)
+    return math.max(1, math.min(#Panels.NEWS_FONTS, i))
+end
+
+--- Onde cortar `s` antes do byte `limit`: de preferência no fim de uma frase,
+--- senão num espaço; sem espaço, num limite de caractere UTF-8.
+local function breakBefore(s, limit)
+    local sent, space
+    local p = 1
+    while true do
+        local a, b = s:find("%s+", p)
+        if not a or a > limit then break end
+        if a > 1 and s:sub(a - 1, a - 1):match("[%.!?:;]") then sent = a end
+        space = a
+        p = b + 1
+    end
+    if sent and sent > limit * 0.6 then return sent end
+    if space and space > 1 then return space end
+    local cut = math.max(2, math.min(#s, limit))
+    while cut > 2 and s:byte(cut) and s:byte(cut) >= 0x80 and s:byte(cut) < 0xC0 do cut = cut - 1 end
+    return cut
+end
+Panels._breakBefore = breakBefore
+
+--- Um parágrafo em caixas de texto que cabem numa página, medidas com a
+--- fonte de verdade (com letra grande, um parágrafo pode passar de uma página;
+--- antes ele era cortado com "…").
+local function paragraphBoxes(para, f, w, fg, bg, max_h, out, depth)
+    depth = depth or 0
+    local guard = 0
+    while para ~= "" and guard < 400 do
+        guard = guard + 1
+        local tb = TextBoxWidget:new{ bgcolor = bg, text = para, face = f, width = w, fgcolor = fg }
+        local h = tb:getSize().h
+        if h <= max_h or #para < 8 or depth > 12 then
+            table.insert(out, tb)
+            return out
+        end
+        if tb.free then tb:free() end
+        local limit = math.max(4, math.floor(#para * max_h / h * 0.92))
+        local cut = breakBefore(para, limit)
+        local head = para:sub(1, cut - 1):gsub("%s+$", "")
+        if head == "" then head, cut = para:sub(1, cut), cut + 1 end
+        paragraphBoxes(head, f, w, fg, bg, max_h, out, depth + 1)
+        para = para:sub(cut):gsub("^%s+", "")
+    end
+    return out
+end
+Panels._paragraphBoxes = paragraphBoxes
+
 --- Itens do detalhe de uma notícia. body: texto completo (ou o resumo);
---- full = false quando é só o resumo.
-function Panels.newsItemContent(w, c, it, now, body, full)
+--- full = false quando é só o resumo. font_i: índice em Panels.NEWS_FONTS.
+function Panels.newsItemContent(w, c, it, now, body, full, font_i, page_h)
     local RSS = require("repouso_rss")
+    local ratio = Panels.NEWS_FONTS[font_i or Panels.NEWS_FONT_DEFAULT] or Panels.NEWS_FONTS[Panels.NEWS_FONT_DEFAULT]
+    page_h = page_h or Popup.fixedBodyHeight()
     local items = {}
-    table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, text = it.title or "", face = bold(0.030), width = w, fgcolor = c.text })
+    table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, text = it.title or "", face = bold(ratio + 0.004), width = w, fgcolor = c.text })
     local meta = { it.feed }
     if it.time then table.insert(meta, os.date("%d-%m-%Y %H:%M", it.time) .. " (" .. RSS.ago(it.time, now) .. ")") end
     table.insert(items, text(table.concat(meta, " · "), regular(0.022), c.muted, w))
     table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
     body = body or it.summary
     if body then
-        local f = regular(0.026)
+        local f = regular(ratio)
+        local gap = math.max(Size.span.vertical_default, math.floor(f.size * 0.5))
+        -- cada caixa cabe numa página, com folga para o espaço entre parágrafos
+        local max_h = math.max(f.size * 2, page_h - gap)
         for line in (body .. "\n"):gmatch("([^\n]*)\n") do
-            local para = line
-            if para:match("%S") then
-                -- parágrafos longos em pedaços (cada caixa cabe numa página)
-                while #para > 900 do
-                    local cutat = para:find("[%.!?] ", 700) or para:find(" ", 850, true) or 900
-                    table.insert(items, cappedBox(para:sub(1, cutat), f, w, c.text, c.bg, 16))
-                    para = para:sub(cutat + 1):gsub("^%s+", "")
-                end
-                if para ~= "" then table.insert(items, cappedBox(para, f, w, c.text, c.bg, 16)) end
-                table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default })
+            if line:match("%S") then
+                paragraphBoxes((line:gsub("^%s+", ""):gsub("%s+$", "")), f, w, c.text, c.bg, max_h, items)
+                table.insert(items, VerticalSpan:new{ width = gap })
             end
         end
         if full == false and it.link then
@@ -1800,38 +1854,67 @@ function Panels.showNewsItem(plugin, it)
 end
 
 function Panels.showNewsText(plugin, it, body, full)
-    local RSS = require("repouso_rss")
     local c = colors(plugin)
     local w = Popup.contentWidth()
-    local buttons = { { text = T("‹ Notícias"), close = true, callback = function() Panels.showNews(plugin) end } }
+    local page_h = Popup.fixedBodyHeight()
+    local function pagesFor()
+        return Popup.paginate(Panels.newsItemContent(w, c, it, os.time(), body, full, Panels.newsFontIndex(plugin), page_h),
+            page_h, w, true)
+    end
+    -- a leitura é só aqui, na janela: A− / A+ mudam a letra (fica guardada)
+    local smaller = { text = "A−", close = false }
+    local bigger = { text = "A+", close = false }
+    local buttons = { { text = T("‹ Notícias"), close = true, callback = function() Panels.showNews(plugin) end }, smaller, bigger }
     if not full and it.link then
         -- sem Wi-Fi agora: liga e carrega o texto completo
-        table.insert(buttons, { text = T("Texto completo"), close = true, callback = function()
+        table.insert(buttons, { text = T("Completo"), close = true, callback = function()
             it.tried = nil
             local ok, NetworkMgr = pcall(require, "ui/network/manager")
-            local run = function() require("repouso_safe").call("notícia", Panels.showNewsItem, plugin, it) end
+            local was_on = plugin.wifiOn and plugin.wifiOn()
+            local run = function()
+                require("repouso_safe").call("notícia", Panels.showNewsItem, plugin, it)
+                if plugin.saverWifiOff then plugin:saverWifiOff(was_on) end
+            end
             if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(run) else run() end
         end })
     end
-    local api = it.link and RSS.readerApi()
-    if api then
-        table.insert(buttons, { text = T("Ler artigo"), close = true, callback = function()
-            -- o RSS Reader baixa, limpa e abre o artigo no KOReader (liga o Wi-Fi se preciso)
-            local ok, err = pcall(api.openSanitized, it.link, it.title)
-            if not ok then
-                UIManager:show(require("ui/widget/infomessage"):new{ text = T("Não foi possível abrir o artigo: ") .. tostring(err) })
-            end
-        end })
+    local function setEnabled()
+        local i = Panels.newsFontIndex(plugin)
+        smaller.enabled = i > 1
+        bigger.enabled = i < #Panels.NEWS_FONTS
     end
-    table.insert(buttons, { text = T("Fechar"), close = true, callback = function() end })
-    local popup = Popup:new{
+    setEnabled()
+    local popup
+    local function resize(delta)
+        local cur = Panels.newsFontIndex(plugin)
+        local i = math.max(1, math.min(#Panels.NEWS_FONTS, cur + delta))
+        if i == cur then return end
+        plugin:setSetting("news_font", i)
+        setEnabled()
+        -- continua mais ou menos no mesmo ponto do texto
+        local frac = (popup.page - 1) / math.max(1, #popup.pages)
+        local old = popup.pages
+        popup.pages = pagesFor()
+        popup.page = math.max(1, math.min(#popup.pages, math.floor(frac * #popup.pages) + 1))
+        popup:build()
+        for _, pg in ipairs(old) do if pg.free then pcall(pg.free, pg) end end
+        UIManager:setDirty("all", "ui")
+    end
+    smaller.callback = function() resize(-1) end
+    bigger.callback = function() resize(1) end
+    popup = Popup:new{
         title = T("Notícia"),
         subtitle = it.group,
         colors = c,
         fixed = true,
-        pages = Popup.paginate(Panels.newsItemContent(w, c, it, os.time(), body, full), Popup.fixedBodyHeight(), w, true),
+        tap_pages = true,
+        pages = pagesFor(),
         buttons = buttons,
     }
+    -- textos longos com letra grande: muitas caixas; soltas ao fechar
+    popup.on_close = function()
+        for _, pg in ipairs(popup.pages or {}) do if pg.free then pcall(pg.free, pg) end end
+    end
     UIManager:show(popup)
     return popup
 end
