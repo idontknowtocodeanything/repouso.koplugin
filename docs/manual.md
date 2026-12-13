@@ -529,3 +529,12 @@ KOREADER_SRC=~/koreader luajit tests/run_all.lua test_koreader_api
 A atualização baixa todos os arquivos para uma pasta temporária (`.update`, dentro da pasta do plugin) e só depois troca os instalados, um por vez, gravando cada um inteiro. Se o KOReader fechar durante a troca, a próxima abertura termina o que faltava (o registro do Repouso anota "atualização interrompida terminada ao abrir"). Se ele fechar durante o download, nada instalado muda e a próxima atualização começa do zero.
 
 Se mesmo assim o KOReader não abrir depois de uma atualização: ligue o Kindle no computador, apague `koreader/plugins/repouso.koplugin` e copie a pasta da versão nova no lugar. Configurações (`koreader/settings/repouso.lua`), calendários e notícias salvas (`koreader/repouso/`) ficam fora dela.
+
+## Bloqueio com livro aberto (5.4.2)
+
+Com um livro aberto, a tela de descanso usa só o que já foi preparado com o aparelho acordado:
+
+- **Estatísticas**: o tempo de hoje, a sequência de dias e o total do livro são consultados ao abrir o livro e, no máximo, a cada 10 minutos de leitura. Isso acontece quando o leitor está parado. Ao bloquear, o banco de leitura não é aberto. O "faltam ~" é refeito para a página atual.
+- **Capas**: a capa do livro atual é preparada junto com as estatísticas. Uma capa que não estiver pronta fica de fora daquele bloqueio, e aparece o cartão com título e autor.
+- O **Diagnóstico** mostra "Bloqueio com livro aberto: leve" depois de um bloqueio assim.
+- **Outros plugins**: o Diagnóstico avisa quando o Customisable Sleep Screen exporta os dados do livro a cada bloqueio (o padrão dele). Essa exportação grava no banco de leitura enquanto o Repouso monta a tela. Se o bloqueio com livro aberto travar, desligue a exportação ao bloquear nesse plugin.

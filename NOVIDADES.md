@@ -1,5 +1,14 @@
 # Novidades do Repouso
 
+## 5.4.2
+Bloqueio com um livro aberto.
+- **Bloquear lendo ficou leve**. Com um livro aberto, a tela de descanso não consulta mais o banco de estatísticas de leitura e não decodifica capas na hora de bloquear. O KOReader e outros plugins gravam nesse banco justamente ao bloquear, e a disputa podia atrasar ou travar o bloqueio. Agora:
+  - **As estatísticas e a capa do livro são preparadas enquanto você lê**: ao abrir o livro e, no máximo, a cada 10 minutos de leitura, sempre num momento em que o leitor está parado.
+  - **O "faltam ~" é refeito para a página atual** com o total do livro já calculado, sem consultar o banco.
+  - **Uma capa que não foi preparada fica de fora daquele bloqueio**: aparece o cartão com título e autor. O painel continua igual.
+  - Sem livro aberto, o bloqueio funciona como antes.
+- **Diagnóstico avisa sobre o Customisable Sleep Screen**. Esse plugin, por padrão, exporta os dados do livro a cada bloqueio e grava no banco de leitura ao mesmo tempo que o Repouso monta a tela. Se o bloqueio com livro aberto ainda travar, desligue a exportação ao bloquear nesse plugin. O Diagnóstico também avisa se ele estiver escolhido como tela de descanso do KOReader.
+
 ## 5.4.1
 Correção urgente da atualização.
 - **Atualizar pelo plugin podia fechar o KOReader e deixá-lo sem abrir**. A atualização baixa dezenas de arquivos seguidos; no Kindle, isso podia esgotar a memória e fechar o KOReader no meio da troca dos arquivos. A pasta do plugin ficava com arquivos de duas versões, e a atualização automática ao abrir dava erro e fechava o KOReader de novo. Agora:

@@ -108,7 +108,13 @@ function Dashboard:showAsScreensaver(ss)
     pcall(Dashboard.relieveMemory)
     -- 5.4: livro aberto e memória apertada: este bloqueio sai sem capas
     Dashboard.tight_memory = nil
-    if self:isReading() then
+    -- 5.4.2: livro aberto: bloqueio leve. Sem abrir o banco de estatísticas
+    -- (o KOReader e outros plugins gravam nele ao bloquear) e sem decodificar
+    -- capas: só o que foi preparado com o aparelho acordado.
+    local reading = self:isReading()
+    Dashboard.lock_light = reading or nil
+    Dashboard.diag.lock_light = Dashboard.lock_light
+    if reading then
         local okm, tight, mb = pcall(Dashboard.memoryTight)
         if okm and tight then
             Dashboard.tight_memory = true
@@ -156,7 +162,7 @@ function Dashboard:showAsScreensaver(ss)
                 if cur and cur.title then book = { title = cur.title, author = cur.author_text, file = cur.file } end
             end)
             if book and book.file and self:getSetting("show_covers") ~= false and not Dashboard.low_memory
-                and not Dashboard.tight_memory then
+                and not Dashboard.tight_memory and not Dashboard.lock_light then
                 -- capa nova, direto do cache de capas do KOReader (como a tela
                 -- de descanso do próprio KOReader), sem passar pelo cache do painel
                 pcall(function()
@@ -246,6 +252,7 @@ function Dashboard:showAsScreensaver(ss)
     -- podia dormir com a página do livro ainda na tela
     pcall(UIManager.waitForVSync, UIManager)
     lap("tela")
+    Dashboard.lock_light = nil
     self:markStep("ok")
     Dashboard.diag.timing_ms = nowMs() - t0
     Dashboard.diag.timing_at = os.time()
@@ -417,6 +424,7 @@ function Dashboard.patchScreensaver()
             -- (O nosso preparo já não faz a capa do KOReader.)
             ss.image = nil
             local ok2, err = pcall(plugin.showAsScreensaver, plugin, ss)
+            Dashboard.lock_light = nil -- mesmo se falhou: o painel acordado decodifica capas
             if ok2 then
                 diag.last_result = diag.minimal and "tela de emergência exibida (a normal falhou)" or "tela de repouso exibida"
                 Log.info("bloqueio (" .. diag.where .. "): tela de repouso"

@@ -71,6 +71,31 @@ function Stats.streak(days, now)
     return count
 end
 
+--- Tempo restante com o total do livro guardado (nil se não há o bastante).
+local function leftFrom(b, page, pages)
+    if not (b and page and pages and pages > page) then return nil end
+    if b.pages_read and b.pages_read >= 5 and (b.total or 0) > 0 then
+        return math.floor(b.total / b.pages_read * (pages - page))
+    end
+    return nil
+end
+
+--- Só o que já está na memória (sem banco). nil se nada foi calculado hoje.
+function Stats.fromCache(opts, day)
+    local c = Stats._cache
+    local k = Stats._cache_key
+    if not c or type(k) ~= "string" or k:sub(1, #day + 1) ~= day .. "|" then return nil end
+    local res = {}
+    for key, v in pairs(c) do res[key] = v end
+    res.left_secs = nil
+    if opts.md5 then
+        local md5 = tostring(opts.md5):gsub("[^%x]", "")
+        res.left_secs = leftFrom(Stats._books and Stats._books[md5], opts.page, opts.pages)
+    end
+    res.from_cache = true
+    return res
+end
+
 --[[--
 Lê as estatísticas. `md5` (opcional) = partial_md5_checksum do livro atual,
 `page`/`pages` para estimar o tempo restante.
@@ -82,6 +107,11 @@ function Stats.get(opts)
     local day = dayKey(now)
     local key = table.concat({ day, math.floor(now / 600), tostring(opts.md5), tostring(opts.page), tostring(opts.cards) }, "|")
     if Stats._cache_key == key then return Stats._cache end
+    -- 5.4.2: bloqueio com livro aberto: NÃO abre o banco (o plugin de
+    -- estatísticas e outros gravam nele ao bloquear). Usa o último resultado
+    -- do dia, calculado com o aparelho acordado, e refaz só o "faltam ~"
+    -- para a página atual com o total do livro já guardado.
+    if opts.cache_only then return Stats.fromCache(opts, day) end
     local conn = openDb(opts.db_path)
     if not conn then return nil end
     -- O que só muda uma vez por dia (dias com leitura, soma das 2 semanas
@@ -145,9 +175,7 @@ function Stats.get(opts)
                 end
                 Stats._books[md5] = b
             end
-            if b.pages_read and b.pages_read >= 5 and b.total > 0 then
-                res.left_secs = math.floor(b.total / b.pages_read * (opts.pages - opts.page))
-            end
+            res.left_secs = leftFrom(b, opts.page, opts.pages)
         end
     end)
     pcall(conn.close, conn)

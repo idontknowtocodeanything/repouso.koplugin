@@ -210,6 +210,30 @@ function Dashboard.memoryText(meminfo)
     return table.concat(parts, " · ")
 end
 
+--- 5.4.2: outros plugins que trabalham ao bloquear com um livro aberto.
+--- Devolve uma lista de avisos (vazia se nada a dizer). Só lê configurações.
+function Dashboard.sleepConflicts()
+    local notes = {}
+    local loaded = package.loaded
+    if type(loaded["css_settings"]) == "table" or type(loaded["css_config"]) == "table" then
+        local ss_type = G_reader_settings and G_reader_settings:readSetting("screensaver_type")
+        if ss_type == "customisable_ss" then
+            notes[#notes + 1] = "Customisable Sleep Screen está escolhido como tela de descanso do KOReader:"
+                .. " com o Repouso ligado ele pode aparecer no lugar do Repouso"
+        end
+        local okc, on = pcall(function()
+            local v = loaded["css_settings"].plugin():readSetting("customisable_ss_export_trigger_suspend")
+            return v == nil or v == true -- o padrão dele é ligado
+        end)
+        if okc and on then
+            notes[#notes + 1] = "Customisable Sleep Screen exporta os dados do livro a cada bloqueio"
+                .. " (grava no banco de leitura junto com o Repouso); se o bloqueio com livro aberto"
+                .. " travar, desligue a exportação ao bloquear nele"
+        end
+    end
+    return notes
+end
+
 --- Uma linha no topo do diagnóstico: "tudo certo" ou o que precisa de atenção.
 function Dashboard:diagnosticSummary()
     local ok, Screensaver = pcall(require, "ui/screensaver")
@@ -233,6 +257,10 @@ function Dashboard:diagnosticSummary()
     if Dashboard.low_memory then add("pouca memória (capas desligadas)") end
     if Dashboard.tight_memory and not Dashboard.low_memory then
         add(string.format("último bloqueio sem capas (livro aberto, %s MB livres)", tostring(d.tight_memory or "?")))
+    end
+    if d.lock_light and d.last_result and tostring(d.last_result):find("erro", 1, true) then
+        local okn, notes = pcall(Dashboard.sleepConflicts)
+        if okn and #notes > 0 then add("outro plugin trabalha ao bloquear (veja abaixo)") end
     end
     if #issues == 0 then return "Resumo: tudo certo" end
     return "Resumo: " .. table.concat(issues, "; ")
@@ -307,6 +335,12 @@ function Dashboard:diagnosticText()
     local delay = G_reader_settings and G_reader_settings:readSetting("screensaver_delay")
     table.insert(lines, "Desbloqueio do KOReader: " .. tostring(delay or "padrão")
         .. (delay == "gesture" and " (incompatível: use outro)" or ""))
+    do
+        local okn, notes = pcall(Dashboard.sleepConflicts)
+        if okn then
+            for _, n in ipairs(notes) do table.insert(lines, "Outro plugin: " .. n) end
+        end
+    end
     local SUI = package.loaded["repouso_simpleui"]
     table.insert(lines, "Ações rápidas do SimpleUI: " .. ((SUI and (SUI.registered or 0) > 0)
         and string.format("%d registradas", SUI.registered) or "SimpleUI não encontrado"))
@@ -318,6 +352,9 @@ function Dashboard:diagnosticText()
         table.insert(lines, string.format("Última suspensão: %s (%s)", os.date("%d-%m-%Y %H:%M", d.last_call), d.where or "?"))
         table.insert(lines, "Resultado: " .. tostring(d.last_result))
         if d.timing then table.insert(lines, "Tempo para mostrar: " .. d.timing) end
+        if d.lock_light then
+            table.insert(lines, "Bloqueio com livro aberto: leve (estatísticas e capas preparadas antes, sem banco ao bloquear)")
+        end
     else
         table.insert(lines, "Última suspensão: o Repouso não foi chamado desde que o KOReader abriu")
     end

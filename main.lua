@@ -432,6 +432,7 @@ function Dashboard:onCloseWidget()
     self._closed = true
     -- solta o pré-cálculo agendado: não segura o leitor fechado na memória
     if self._warm_fn then pcall(UIManager.unschedule, UIManager, self._warm_fn); self._warm_fn = nil end
+    if self._warm_reading_fn then pcall(UIManager.unschedule, UIManager, self._warm_reading_fn); self._warm_reading_fn = nil end
     if Dashboard.current == self then Dashboard.current = nil end
 end
 
@@ -440,6 +441,9 @@ function Dashboard:onReaderReady()
     Dashboard.markBusy(8) -- o leitor ainda está paginando
     Dashboard.current = self
     Dashboard.patchScreensaver()
+    -- 5.4.2: o primeiro bloqueio com o livro já encontra tudo pronto
+    Dashboard._warm_reading_at = nil
+    self:onPageUpdate()
 end
 function Dashboard:onFlushSettings() Dashboard.patchScreensaver() end
 function Dashboard:onSuspend()
@@ -539,6 +543,7 @@ end
 
 function Dashboard:onResume()
     Dashboard._suspended = nil
+    Dashboard.lock_light = nil
     if self.standby_screen and not self.standby_screen.static then pcall(self.panelBattery, self, "open") end
     -- sem framework: o Kindle derrubou o serviço "framework iniciado" ao
     -- dormir; sem ele o próximo bloqueio não chega ao KOReader
@@ -599,6 +604,8 @@ function Dashboard:warmCaches()
         -- banco de leitura): aqui, não no primeiro bloqueio do dia
         if self:getSetting("show_stats") ~= false then pcall(Extras.Stats.get, {}) end
     end)
+    -- 5.4.2: lendo: estatísticas do livro e capa atual prontos para o bloqueio
+    pcall(self.warmReading, self)
     if not ok then logger.warn("Repouso: pré-cálculo:", err) end
 end
 
@@ -684,6 +691,9 @@ Dashboard._fitSize = fitSize
 
 local function getCover(file, w, h)
     local c = cover_cache[file]
+    -- 5.4.2: bloqueio com livro aberto: só capas já decodificadas com o
+    -- aparelho acordado (decodificar abre o banco de capas e pede memória)
+    if c == nil and Dashboard.lock_light then return nil end
     if c == nil then
         c = BookAdvisor.getCover(file) or false
         cover_cache[file] = c
@@ -800,6 +810,51 @@ local function bookMd5(ui, file)
         if ok3 then return v end
     end
     return nil
+end
+
+--- Opções das estatísticas para `mode` e o livro atual. 5.4.2: na tela de
+--- descanso com um livro aberto, só o que já está na memória (sem banco).
+function Dashboard:statsOpts(mode, current)
+    local opts = { cards = (mode == "standby" and self:getSetting("reading_cards")) and true or nil }
+    if current and current.page and current.pages then
+        opts.md5 = bookMd5(self.ui, current.file)
+        opts.page, opts.pages = current.page, current.pages
+    end
+    if mode == "screensaver" and Dashboard.lock_light then opts.cache_only = true end
+    return opts
+end
+
+--- 5.4.2: lendo, prepara com o aparelho acordado o que o bloqueio vai usar:
+--- estatísticas do livro (consulta ao banco aqui, não ao bloquear) e a capa
+--- do livro atual já decodificada. Leve: não varre a biblioteca.
+function Dashboard:warmReading()
+    if self._closed or Dashboard._suspended or not self:isReading() then return end
+    Dashboard._warm_reading_at = os.time()
+    local okc, cur = pcall(BookAdvisor.current, self.ui)
+    if not okc then cur = nil end
+    if self:getSetting("show_stats") ~= false then
+        local okb, opts = pcall(self.statsOpts, self, "screensaver", cur)
+        if okb then
+            opts.cache_only = nil
+            pcall(Extras.Stats.get, opts)
+        end
+    end
+    if cur and cur.file and self:getSetting("show_current") ~= false and self:getSetting("show_covers") ~= false
+        and not Dashboard.low_memory then
+        pcall(getCover, cur.file)
+    end
+end
+
+--- Virar páginas: refaz o preparo do bloqueio no máximo a cada 10 minutos,
+--- quando o leitor fica parado (nunca no meio de uma virada).
+function Dashboard:onPageUpdate()
+    if Dashboard._suspended or self._closed or self._warm_reading_fn then return end
+    if os.time() - (Dashboard._warm_reading_at or 0) < 600 then return end
+    self._warm_reading_fn = function()
+        self._warm_reading_fn = nil
+        Dashboard.whenIdle(function() self:warmReading() end)
+    end
+    UIManager:scheduleIn(15, self._warm_reading_fn)
 end
 
 --[[ Seções por modo. A opção geral (show_weather etc.) liga o recurso; cada
@@ -957,11 +1012,7 @@ function Dashboard:buildContext(mode)
     local stats
     local show_stats = self:shows(mode, "stats")
     if show_stats then
-        local opts = { cards = (mode == "standby" and self:getSetting("reading_cards")) and true or nil }
-        if current and current.page and current.pages then
-            opts.md5 = bookMd5(self.ui, current.file)
-            opts.page, opts.pages = current.page, current.pages
-        end
+        local opts = self:statsOpts(mode, current)
         local key = tostring(opts.md5) .. ":" .. tostring(opts.page) .. ":" .. tostring(opts.cards)
         local cache = self._stats_cache
         if cache and cache.key == key and os.time() - cache.at < 120 then
@@ -969,7 +1020,8 @@ function Dashboard:buildContext(mode)
         else
             local oks, st = pcall(Extras.Stats.get, opts)
             if oks then stats = st end
-            self._stats_cache = { key = key, at = os.time(), stats = stats }
+            -- o resultado só da memória (bloqueio leve) não serve ao painel
+            if not opts.cache_only then self._stats_cache = { key = key, at = os.time(), stats = stats } end
         end
         if current and stats and stats.left_secs then
             current.left_text = "faltam ~" .. Extras.Stats.formatDuration(stats.left_secs)
@@ -1328,7 +1380,7 @@ do
 end
 
 -- Eventos do KOReader protegidos: um erro aqui vira aviso, não fecha o programa.
-for _, name in ipairs({ "onReaderReady", "onFlushSettings", "onSuspend", "onCloseDocument", "onEndOfBook",
+for _, name in ipairs({ "onReaderReady", "onFlushSettings", "onSuspend", "onCloseDocument", "onEndOfBook", "onPageUpdate",
                          "onResume", "onNetworkConnected", "onCloseWidget", "onDispatcherRegisterActions" }) do
     local fn = Dashboard[name]
     if type(fn) == "function" then
