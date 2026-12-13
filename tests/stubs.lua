@@ -144,7 +144,8 @@ S.icons = {}
 P["ui/widget/iconwidget"] = mk(function(s) return { w = s.width, h = s.height } end)
 local IconInit = P["ui/widget/iconwidget"]
 IconInit.init = function(s) table.insert(S.icons, s.file); S.last_icon = s end
-P["ui/widget/buttontable"] = mk(function(s) return { w = s.width, h = 40 } end)
+-- como no Kindle: cada linha de botões é mais alta que um item de menu (30)
+P["ui/widget/buttontable"] = mk(function(s) return { w = s.width, h = 48 * math.max(1, #(s.buttons or {})) } end)
 P["ui/widget/buttontable"].init = function(s) S.last_button_rows = s.buttons end
 P["ui/widget/buttondialog"] = class{}
 P["ui/widget/inputdialog"] = class{ onShowKeyboard = function() end, getInputText = function(s) return s.input end }
@@ -158,7 +159,7 @@ do
         return os.date("*t", os.time{ year = y, month = m + 1, day = 0, hour = 12 }).day
     end
 end
-for _, n in ipairs{ "centercontainer", "leftcontainer", "rightcontainer" } do P["ui/widget/container/" .. n] = mk() end
+for _, n in ipairs{ "centercontainer", "leftcontainer", "rightcontainer", "bottomcontainer" } do P["ui/widget/container/" .. n] = mk() end
 P["ui/widget/container/framecontainer"] = mk(function(s)
     -- como no KOReader: width/height não entram no tamanho (só na pintura)
     local z = childSize(s); local b = (s.bordersize or 0) + (s.margin or 0); local p = s.padding or 0

@@ -16,6 +16,7 @@ Toque fora do cartão ou no × fecha. ‹ › trocam de página.
 ]]
 
 local Blitbuffer = require("ffi/blitbuffer")
+local BottomContainer = require("ui/widget/container/bottomcontainer")
 local CenterContainer = require("ui/widget/container/centercontainer")
 local Device = require("device")
 local Font = require("ui/font")
@@ -70,16 +71,49 @@ function Popup.contentWidth(full)
     return Popup.outerWidth(full) - 2 * Popup.padding() - 2 * border(full)
 end
 
+--- 5.5.1: altura real de `rows` linhas de botões (com o filete de cima),
+--- medida numa ButtonTable do próprio KOReader. Antes era estimada com a
+--- altura de um item de menu, menor que a de um botão: com três linhas
+--- (páginas, navegação, letra) a última saía cortada na borda da tela.
+local footer_cache = {}
+function Popup.footerHeight(rows)
+    rows = math.max(0, rows or 1)
+    if rows == 0 then return 0 end
+    local key = rows .. "|" .. Screen:getWidth() .. "x" .. Screen:getHeight()
+    if footer_cache[key] then return footer_cache[key] end
+    local estimate = Size.item.height_default * rows + Size.line.thin
+    local ok, h = pcall(function()
+        local ButtonTable = require("ui/widget/buttontable")
+        local list = {}
+        for i = 1, rows do
+            list[i] = { { text = "Ag", callback = function() end }, { text = "Ag", callback = function() end } }
+        end
+        local bt = ButtonTable:new{ width = Popup.outerWidth(true), buttons = list, zero_sep = true }
+        local hh = bt:getSize().h
+        if bt.free then pcall(bt.free, bt) end
+        return hh
+    end)
+    local res = (ok and type(h) == "number" and h > 0) and (h + Size.line.thin) or estimate
+    -- nunca menos que a estimativa antiga (ela já era usada e cabia nas janelas menores)
+    res = math.max(res, estimate)
+    footer_cache[key] = res
+    return res
+end
+
 -- Altura útil do conteúdo: tela menos margens, título e rodapé.
-function Popup.contentHeight(full)
+-- `rows`: linhas de botões embaixo (padrão 1). As medidas seguem as do build.
+function Popup.contentHeight(full, rows)
     local sh = Screen:getHeight()
-    local title_h = math.floor(Popup.titleFace().size * 1.6) + Popup.padding() * 2
-    local footer_h = Size.item.height_default + Popup.padding()
+    local pad = Popup.padding()
+    local pad6 = math.floor(pad * 0.6)
+    -- barra do título (padding em cima e 0,6 embaixo) + filete + padding do corpo
+    local chrome = math.floor(Popup.titleFace().size * 1.6) + pad + pad6 + Size.line.thin + pad6 + pad
+    local footer_h = Popup.footerHeight(rows or 1)
     if full then
         -- tela cheia: só o título, o corpo e o rodapé (sem margem em volta)
-        return sh - title_h - footer_h - Popup.padding()
+        return sh - chrome - footer_h
     end
-    return math.floor(sh * 0.86) - title_h - footer_h - 2 * Popup.padding()
+    return math.floor(sh * 0.86) - chrome - footer_h - pad
 end
 
 local function fontNames()
@@ -199,10 +233,12 @@ function Popup:build()
         end
         if #row > 0 then table.insert(rows, row) end
     end
+    local footer
     if #rows > 0 then
         local ok, ButtonTable = pcall(require, "ui/widget/buttontable")
         if ok then
-            table.insert(vg, LineWidget:new{ dimen = Geom:new{ w = inner_w, h = Size.line.thin }, background = c.bg })
+            footer = VerticalGroup:new{ align = "left" }
+            table.insert(footer, LineWidget:new{ dimen = Geom:new{ w = inner_w, h = Size.line.thin }, background = c.bg })
             if c.dark then
                 -- o Button do KOReader tem fundo branco e texto preto fixos:
                 -- no tema escuro, fundo do tema (via `background`) e texto claro
@@ -218,17 +254,34 @@ function Popup:build()
             }
             if c.dark then Popup.darkenButtons(bt, c) end
             Popup.hideRules(bt, c)
-            table.insert(vg, bt)
+            table.insert(footer, bt)
         end
     end
 
+    local content = vg
     if full then
         -- tela cheia: os botões ficam colados embaixo
-        local gap = self.dimen.h - vg:getSize().h
-        if gap > 0 then
+        -- soma das partes (medir o grupo antes de incluir o rodapé faria o
+        -- KOReader guardar a medida errada e quebrar a pintura)
+        local top_h = 0
+        for _, part in ipairs(vg) do top_h = top_h + part:getSize().h end
+        local foot_h = footer and footer:getSize().h or 0
+        local gap = self.dimen.h - top_h - foot_h
+        if gap >= 0 then
             filler.width = gap
+            if footer then table.insert(vg, footer) end
             if vg.resetLayout then vg:resetLayout() end
+        elseif footer then
+            -- 5.5.1: o conteúdo passou da tela: os botões ficam presos à borda
+            -- de baixo, inteiros e por cima do texto (antes saíam cortados)
+            local screen = Geom:new{ w = self.dimen.w, h = self.dimen.h }
+            content = OverlapGroup:new{ dimen = screen, vg,
+                BottomContainer:new{ dimen = screen:copy(),
+                    FrameContainer:new{ bordersize = 0, margin = 0, padding = 0, background = c.bg, footer } } }
+            self.footer_pinned = true
         end
+    elseif footer then
+        table.insert(vg, footer)
     end
     self.frame = FrameContainer:new{
         radius = (not full) and Size.radius.window or nil,
@@ -240,10 +293,10 @@ function Popup:build()
         background = c.bg,
         padding = 0,
         margin = 0,
-        vg,
+        content,
     }
     -- medidas guardadas apagadas antes de pintar (ver DashboardView.relayout)
-    pcall(function() require("repouso_view").relayout(vg) end)
+    pcall(function() require("repouso_view").relayout(content) end)
     self[1] = full and self.frame or CenterContainer:new{ dimen = self.dimen:copy(), self.frame }
 end
 
@@ -305,7 +358,8 @@ end
 --- Altura do corpo nas janelas de tamanho fixo (já descontada a linha "‹ 1 / 2 ›").
 --- extra_rows: linhas de botões além da primeira.
 function Popup.fixedBodyHeight(extra_rows, full)
-    return Popup.contentHeight(full) - Size.item.height_default * (1 + (extra_rows or 0))
+    -- a linha "‹ 1 / 2 ›" + a primeira linha de botões + as extras
+    return Popup.contentHeight(full, 2 + (extra_rows or 0))
 end
 
 function Popup:onShow()

@@ -148,3 +148,26 @@ T.eq(V.titleWithLocation("Consulta", "Rua Lauro, 2010, Trindade", fitsN(22)), "C
 T.eq(V.titleWithLocation("Consulta", "Rua Lauro, 2010, Trindade", fitsN(12)), "Consulta", "nem isso: só o título")
 T.eq(V.titleWithLocation("Consulta", "  ", fitsN(100)), "Consulta", "local vazio")
 T.eq(V.titleWithLocation("Consulta", "A,,B", fitsN(100)), "Consulta · A, B", "partes vazias somem")
+
+T.suite("5.5.1: botões da janela inteiros na tela")
+local Popup = require("repouso_popup")
+T.eq(Popup.footerHeight(3), 48 * 3 + 1, "altura real de 3 linhas de botões (medida)")
+T.ok(Popup.footerHeight(1) >= 30 + 1, "nunca menos que a estimativa antiga")
+local Panels = require("repouso_panels")
+local it = { title = "Notícia longa", link = "https://exemplo/n1", feed = "Fonte", group = "Geral", time = os.time(),
+    summary = string.rep("Texto da notícia com várias palavras. ", 200) }
+local okn, pop = pcall(Panels.showNewsItem, plug, it)
+T.ok(okn and pop, "janela da notícia abre")
+if okn and pop then
+    local total = 0
+    local root = pop.frame and pop.frame[1]
+    if root and not pop.footer_pinned then
+        for _, part in ipairs(root) do total = total + part:getSize().h end
+        T.ok(total <= (S.screen_h or 800), "título, texto e três linhas de botões cabem na tela")
+    end
+    T.ok(not pop.footer_pinned, "sem precisar prender os botões (a medida já cabe)")
+end
+-- conteúdo maior que a tela: os botões ficam presos embaixo
+local big = Popup:new{ title = "Teste", fixed = false, fullscreen = true,
+    pages = { require("ui/widget/verticalspan"):new{ width = 2000 } }, buttons = { { text = "A", callback = function() end } } }
+T.ok(big.footer_pinned, "conteúdo passou da tela: botões presos à borda de baixo")

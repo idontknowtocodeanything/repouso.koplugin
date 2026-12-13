@@ -1,5 +1,8 @@
 # Novidades do Repouso
 
+## 5.5.1
+- **Botões cortados na borda de baixo da tela**: na janela da notícia, a última linha de botões (A−, A+, Salvar) saía cortada. O espaço dos botões era estimado com a altura de um item de menu, que é menor que a de um botão; com três linhas embaixo (páginas, navegação e letra), a diferença empurrava a última para fora da tela. Agora a altura dos botões é medida no próprio KOReader, em todas as janelas. Se algum conteúdo ainda passar do tamanho da tela, os botões ficam presos à borda de baixo, inteiros.
+
 ## 5.5.0
 - **Reserva quando a tela do Repouso falha**: se até a tela de emergência falhar e a proteção do KOReader estiver em "manter a tela como está", aparece a mensagem de bloqueio do KOReader. Antes ficava a página do livro, e parecia que o Kindle nem tinha bloqueado. O seu ajuste não muda, e o Diagnóstico avisa quando isso aconteceu.
 - **Ver a tela de descanso agora** (Testes e diagnóstico): mostra a tela de descanso como ela sairia ao bloquear, sem bloquear o aparelho. Com um livro aberto, ela é montada do jeito leve do bloqueio. Toque para fechar.
