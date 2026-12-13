@@ -1463,18 +1463,47 @@ function DashboardView.build(ctx)
     return result
 end
 
---- Tela de emergência: só a data, a hora do bloqueio e a bateria, sem
---- capas, ícones nem dados. Usada quando as outras versões falham.
-function DashboardView.buildMinimal(now, battery)
+--- Tela de emergência: o livro que está sendo lido (capa e título), a data,
+--- a hora do bloqueio e a bateria. Usada quando as outras versões falham.
+--- `book` (opcional): { title, author, cover = blitbuffer }. Cada parte é
+--- protegida: se a capa falhar fica só o título; se o título falhar, só a data.
+function DashboardView.buildMinimal(now, battery, book)
     applyPalette(false)
     now = now or os.time()
     local sw, sh = Screen:getWidth(), Screen:getHeight()
     local w = math.floor(sw * 0.88)
     local group = VerticalGroup:new{ align = "center" }
+    local gap = math.floor(sh * 0.015)
     local function line(text, f, color)
         local tw = TextWidget:new{ text = text, face = f, fgcolor = color or COLOR_TEXT, max_width = w }
         table.insert(group, tw)
-        table.insert(group, VerticalSpan:new{ width = math.floor(sh * 0.015) })
+        table.insert(group, VerticalSpan:new{ width = gap })
+    end
+    if type(book) == "table" then
+        if book.cover then
+            pcall(function()
+                local ImageWidget = require("ui/widget/imagewidget")
+                local ch = math.floor(sh * 0.36)
+                local cw = math.floor(ch * 2 / 3)
+                local img = ImageWidget:new{ image = book.cover, image_disposable = false,
+                    width = cw, height = ch, scale_factor = 0 }
+                table.insert(group, FrameContainer:new{ bordersize = Size.border.thin, color = COLOR_LINE,
+                    padding = 0, margin = 0, background = COLOR_BG, img })
+                table.insert(group, VerticalSpan:new{ width = gap * 2 })
+            end)
+        end
+        pcall(function()
+            if type(book.title) == "string" and book.title ~= "" then
+                table.insert(group, TextBoxWidget:new{ text = book.title, face = face(FACE_BOLD, fsize(0.034, 11)),
+                    width = w, alignment = "center", fgcolor = COLOR_TEXT, bgcolor = COLOR_BG })
+                if type(book.author) == "string" and book.author ~= "" then
+                    line(book.author, face(FACE_REGULAR, fsize(0.026, 9)), COLOR_MUTED)
+                else
+                    table.insert(group, VerticalSpan:new{ width = gap })
+                end
+                table.insert(group, VerticalSpan:new{ width = gap * 2 })
+            end
+        end)
     end
     line(DashboardView.formatLongDate(now), face(FACE_BOLD, fsize(0.045, 14)))
     line(T("bloqueado às ") .. os.date("%H:%M", now), face(FACE_REGULAR, fsize(0.030, 10)), COLOR_MUTED)

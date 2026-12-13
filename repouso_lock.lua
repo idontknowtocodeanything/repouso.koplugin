@@ -122,7 +122,30 @@ function Dashboard:showAsScreensaver(ss)
         local cap
         pcall(function() local pd = Device:getPowerDevice(); cap = pd and pd:getCapacity() end)
         bg = Blitbuffer.COLOR_WHITE
-        local v = DashboardView.buildMinimal(os.time(), cap)
+        -- o livro que está sendo lido: título (só de configurações já salvas)
+        -- e capa (do cache do KOReader); cada passo protegido
+        local book
+        if self:getSetting("show_current") ~= false then
+            pcall(function()
+                local cur = require("repouso_bookadvisor").current(self.ui)
+                if cur and cur.title then book = { title = cur.title, author = cur.author_text, file = cur.file } end
+            end)
+            if book and book.file and self:getSetting("show_covers") ~= false and not Dashboard.low_memory
+                    and Dashboard._getCover then
+                pcall(function()
+                    local sh = Device.screen:getHeight()
+                    local ch = math.floor(sh * 0.36)
+                    book.cover = Dashboard._getCover(book.file, math.floor(ch * 2 / 3), ch)
+                end)
+            end
+        end
+        local okv, v = pcall(DashboardView.buildMinimal, os.time(), cap, book)
+        if okv then
+            local okp, p = pcall(Dashboard.prepaint, v, bg)
+            if okp then lap("emergência"); return v, p end
+        end
+        -- até o livro falhou: só data, hora e bateria
+        v = DashboardView.buildMinimal(os.time(), cap)
         lap("emergência")
         return v, Dashboard.prepaint(v, bg)
     end

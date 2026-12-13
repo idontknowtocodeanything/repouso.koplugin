@@ -66,7 +66,10 @@ function Dashboard:addToMainMenu(menu_items)
                     {
                         text = "Nota do livro atual",
                         help_text = "Grifos e anotações do livro em leitura, lidos da nota que o plugin Tomedown gravou (só leitura, sem internet). Também abre pelo botão Nota ao tocar e segurar num livro do painel.",
-                        enabled_func = function() return require("repouso_notes").dir() ~= nil end,
+                        enabled_func = function()
+                            local ok, d = pcall(function() return require("repouso_notes").dir() end)
+                            return ok and d ~= nil
+                        end,
                         callback = function(tm)
                             if tm then tm:closeMenu() end
                             local okc, cur = pcall(require("repouso_bookadvisor").current, self.ui)

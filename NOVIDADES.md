@@ -1,5 +1,12 @@
 # Novidades do Repouso
 
+## 4.6.1
+- **Correção (KOReader fechava fora do livro)**: na 4.6.0, com a biblioteca ou a tela inicial do SimpleUI aberta, a pré-visualização da tela de descanso, o botão do Repouso nas Ações rápidas e o bloqueio fechavam o KOReader (voltava para o Kindle). Saiu o "ensaio" automático do bloqueio, da 4.5.0: ele montava a tela de descanso inteira por trás logo depois de fechar um livro, junto com a tela inicial do SimpleUI. As notícias e a nota do livro agora só carregam quando você as abre.
+- O modo seguro que liga sozinho depois de uma falha é desligado uma vez ao instalar esta versão, para a tela completa voltar. Se você o ligou à mão no menu, ele continua ligado.
+- **Tela de emergência com o livro**: quando a tela de descanso não consegue ser montada, a tela de emergência mostra agora a capa e o título do livro que você está lendo, além da data, da hora do bloqueio e da bateria.
+- **Ícone das Ações rápidas**: voltou o Kindle com relógio, de linha fina. A lua da 4.1.0 confundia com o modo escuro.
+- **Notícias com o texto completo**: tocar numa manchete abre a notícia inteira. Quando o feed já traz o texto todo, ele fica guardado para ler sem internet. Quando o feed só traz o resumo, o Repouso baixa a página daquela notícia na hora (com o Wi-Fi ligado), tira menus e rodapés e guarda o texto. Sem Wi-Fi aparece o resumo, com o botão **Texto completo**. Nada é baixado em segundo plano além das manchetes.
+
 ## 4.6.0
 - **Notícias (RSS)**: em **Ver agora › Notícias**, as manchetes dos grupos de feeds que você escolher (botão **Grupos**), separadas por dia, com o feed e a hora; toque numa para ler o resumo. A lista de feeds é a do plugin **RSS Reader**, com os mesmos grupos (sem ele, `repouso/feeds.txt`). Com o RSS Reader, **Ler artigo** abre a notícia inteira no KOReader.
 - As notícias baixam no **Atualizar** da janela e, sozinhas, só com o Wi-Fi já ligado, no máximo a cada 3 horas e um feed por vez (a tela não trava). O que já foi baixado fica para ler sem internet. Também nas Ações rápidas do SimpleUI e nos gestos.

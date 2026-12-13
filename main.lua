@@ -40,7 +40,8 @@ local Extras = require("repouso_extras")
 local Updater = require("repouso_updater")
 local Mindwtr = require("repouso_mindwtr")
 local Log = require("repouso_log")
-local RSS = require("repouso_rss")
+-- notícias e notas só carregam quando usadas (nada disso roda ao abrir o KOReader)
+local RSS = setmetatable({}, { __index = function(_, k) return require("repouso_rss")[k] end })
 local T
 do
     local ok, I18n = pcall(require, "repouso_i18n")
@@ -182,11 +183,6 @@ function Dashboard:getSetting(key)
 end
 
 function Dashboard:setSetting(key, value)
-    -- carimbos de tempo (downloads, bateria) não mudam a tela: não pedem novo ensaio
-    if not (key:match("_last$") or key:match("^last_") or key:match("_at$") or key:match("battery")
-            or key:match("^update_") or key:match("_day$") or key == "holiday_state" or key == "safe_screensaver") then
-        Dashboard._settings_gen = (Dashboard._settings_gen or 0) + 1
-    end
     if value == nil then
         loadSettings():delSetting(key)
     else
@@ -267,6 +263,24 @@ local REMOVED_KEYS = { "open_on_close", "open_on_resume", "open_on_start", "scre
     "countdowns", "countdown_days", -- a contagem regressiva saiu na 4.0.2
     "mindwtr_write" } -- 4.5.0: tarefas só leitura (marcar como feita saiu)
 
+--- Versão nova: o modo seguro ligado sozinho (depois de uma falha) é
+--- desligado uma vez, para a versão corrigida mostrar a tela completa.
+--- O ligado à mão no menu ("manual") fica como está.
+function Dashboard.resetSafeModeOnUpdate()
+    local st = loadSettings()
+    local ver = tostring(Updater.installed() or "?")
+    if st:readSetting("safe_checked_version") == ver then return false end
+    st:saveSetting("safe_checked_version", ver)
+    local safe = st:readSetting("safe_screensaver")
+    local cleared = false
+    if safe and safe ~= "manual" then
+        st:delSetting("safe_screensaver")
+        cleared = true
+    end
+    pcall(st.flush, st)
+    return cleared
+end
+
 function Dashboard.cleanRemovedSettings()
     local st = loadSettings()
     local n = 0
@@ -294,6 +308,7 @@ function Dashboard:init()
     pcall(function() logger.info("Repouso: versão", Updater.installed() or "?") end)
     loadSettings()
     pcall(Dashboard.cleanRemovedSettings)
+    pcall(Dashboard.resetSafeModeOnUpdate)
     pcall(Dashboard.applyLanguage)
     pcall(CalendarStore.ensureDir, self:icsDir())
     if not Log.dir then
@@ -322,7 +337,7 @@ function Dashboard:init()
         pcall(Dashboard.patchScreensaver)
         -- ações rápidas do SimpleUI (Repouso, Agenda, Clima)
         local SUI = require("repouso_simpleui")
-        local function reg() return SUI.register(function() return Dashboard.current end) end
+        local function reg() return SUI.register(function() return Dashboard.findInstance() end) end
         local ok, n = pcall(reg)
         -- se o SimpleUI ainda não carregou o módulo, tenta de novo um pouco depois
         if not (ok and n > 0) then UIManager:scheduleIn(3, function() pcall(reg) end) end
@@ -478,29 +493,13 @@ function Dashboard:warmCaches()
         end
     end)
     if not ok then logger.warn("Repouso: pré-cálculo:", err) end
-    pcall(self.rehearseLock, self)
 end
 
---[[ Ensaio do bloqueio: no primeiro bloqueio da sessão a tela de descanso
-     carregava fontes, ícones e capas e abria as estatísticas na hora, e o
-     Kindle ficava mostrando a tela anterior (ex.: a do SimpleUI) até ela
-     ficar pronta. Montamos a tela uma vez fora da tela, com folga: o
-     bloqueio de verdade já encontra tudo carregado. Uma vez por sessão
-     e de novo a cada dia (ou depois de mudar as configurações). ]]
-function Dashboard:rehearseLock(force)
-    if self._closed or not self:getSetting("screensaver_enabled") then return false end
-    local key = os.date("%Y-%m-%d") .. "|" .. tostring(Dashboard._settings_gen or 0)
-    if not force and Dashboard._rehearsed == key then return false end
-    Dashboard._rehearsed = key
-    local ok, res = pcall(self.lockTest, self)
-    if ok then
-        Dashboard.diag.rehearsal = res
-        logger.dbg("Repouso: ensaio do bloqueio:", res)
-    else
-        logger.warn("Repouso: ensaio do bloqueio:", res)
-    end
-    return ok
-end
+--[[ 4.6.1: o "ensaio" automático do bloqueio (4.5.0) saiu. Ele montava a
+     tela de descanso inteira fora da tela logo depois de fechar um livro,
+     junto com a tela inicial do SimpleUI, e no Kindle Basic 3 isso fechava
+     o KOReader. O primeiro bloqueio volta a montar a tela na hora; o
+     pré-cálculo acima (sugestões, agenda, trecho) continua. ]]
 
 function Dashboard:scheduleWarm(secs)
     if self._warm_fn then UIManager:unschedule(self._warm_fn) end
@@ -561,6 +560,8 @@ local function getCover(file, w, h)
     scaled_cache[key] = { src = c, bb = scaled }
     return scaled
 end
+
+Dashboard._getCover = getCover
 
 -- Tira do cache as capas que saíram da tela. NUNCA chama bb:free(): uma tela
 -- ainda aberta (tela de descanso, pré-visualização, painel) pode
@@ -2627,7 +2628,6 @@ function Dashboard:diagnosticText()
     else
         table.insert(lines, "Última suspensão: o Repouso não foi chamado desde que o KOReader abriu")
     end
-    if d.rehearsal then table.insert(lines, "Ensaio antes do 1º bloqueio: " .. d.rehearsal) end
     if d.last_tap then table.insert(lines, "Último toque: " .. d.last_tap) end
     if d.last_error then table.insert(lines, "Último erro: " .. d.last_error) end
     if self:mindwtrConfigured() then

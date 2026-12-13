@@ -198,7 +198,7 @@ S.settings.tomedown = nil
 Notes.forget()
 
 
-T.suite("4.5: ensaio do primeiro bloqueio")
+T.suite("4.6.1: sem ensaio automático do bloqueio")
 local Dashboard = require("main")
 local d = Dashboard:new{ ui = { menu = { registerToMainMenu = function() end } } }
 S.runScheduled()
@@ -206,22 +206,11 @@ d:setSetting("screensaver_enabled", true)
 local tests_run = 0
 local orig_lt = Dashboard.lockTest
 Dashboard.lockTest = function(self) tests_run = tests_run + 1; return orig_lt(self) end
-Dashboard._rehearsed = nil
 d:warmCaches()
-T.eq(tests_run, 1, "o pré-cálculo ensaia a tela de descanso")
-T.ok(Dashboard.diag.rehearsal ~= nil, "tempo do ensaio guardado no diagnóstico")
-d:warmCaches()
-T.eq(tests_run, 1, "uma vez só (por dia e configuração)")
 d:setSetting("show_quote", true)
 d:warmCaches()
-T.eq(tests_run, 2, "de novo depois de mudar as configurações")
-d:setSetting("screensaver_enabled", false)
-d:warmCaches()
-T.eq(tests_run, 2, "tela de descanso desligada: sem ensaio")
-Dashboard.lockTest = function() error("falha no ensaio") end
-d:setSetting("screensaver_enabled", true)
-local okw = pcall(d.warmCaches, d)
-T.ok(okw, "erro no ensaio não derruba o pré-cálculo")
+T.eq(tests_run, 0, "o pré-cálculo não monta a tela de descanso fora da tela")
+T.eq(Dashboard.rehearseLock, nil, "ensaio removido")
 Dashboard.lockTest = orig_lt
 
 T.suite("4.5: caixas do tamanho do texto")

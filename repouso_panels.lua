@@ -1278,7 +1278,8 @@ function Panels.showBook(plugin, file, is_current, on_change)
             plugin:skipBook(file, true); if on_change then on_change() end
         end })
     end
-    if require("repouso_notes").dir() then
+    local okn, note_dir = pcall(function() return require("repouso_notes").dir() end)
+    if okn and note_dir then
         table.insert(buttons, { text = T("Nota"), close = true, callback = function()
             Panels.showBookNote(plugin, file)
         end })
@@ -1476,8 +1477,9 @@ function Panels.showNews(plugin)
     return popup
 end
 
---- Itens do detalhe de uma notícia.
-function Panels.newsItemContent(w, c, it, now)
+--- Itens do detalhe de uma notícia. body: texto completo (ou o resumo);
+--- full = false quando é só o resumo.
+function Panels.newsItemContent(w, c, it, now, body, full)
     local RSS = require("repouso_rss")
     local items = {}
     table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, text = it.title or "", face = bold(0.030), width = w, fgcolor = c.text })
@@ -1485,12 +1487,24 @@ function Panels.newsItemContent(w, c, it, now)
     if it.time then table.insert(meta, os.date("%d-%m-%Y %H:%M", it.time) .. " (" .. RSS.ago(it.time, now) .. ")") end
     table.insert(items, text(table.concat(meta, " · "), regular(0.022), c.muted, w))
     table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
-    if it.summary then
-        for para in (it.summary .. "\n"):gmatch("([^\n]*)\n") do
+    body = body or it.summary
+    if body then
+        local f = regular(0.026)
+        for line in (body .. "\n"):gmatch("([^\n]*)\n") do
+            local para = line
             if para:match("%S") then
-                table.insert(items, cappedBox(para, regular(0.026), w, c.text, c.bg, 14))
+                -- parágrafos longos em pedaços (cada caixa cabe numa página)
+                while #para > 900 do
+                    local cutat = para:find("[%.!?] ", 700) or para:find(" ", 850, true) or 900
+                    table.insert(items, cappedBox(para:sub(1, cutat), f, w, c.text, c.bg, 16))
+                    para = para:sub(cutat + 1):gsub("^%s+", "")
+                end
+                if para ~= "" then table.insert(items, cappedBox(para, f, w, c.text, c.bg, 16)) end
                 table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default })
             end
+        end
+        if full == false and it.link then
+            table.insert(items, text(T("Só o resumo: o texto completo não pôde ser carregado (sem Wi-Fi ou a página não deixou)."), regular(0.022), c.muted, w))
         end
     else
         table.insert(items, text(T("O feed não traz resumo desta notícia."), regular(0.024), c.muted, w))
@@ -1498,11 +1512,46 @@ function Panels.newsItemContent(w, c, it, now)
     return items
 end
 
+local function newsOnline()
+    local ok, NetworkMgr = pcall(require, "ui/network/manager")
+    if not ok then return false end
+    local ok2, on = pcall(NetworkMgr.isConnected, NetworkMgr)
+    return ok2 and on and true or false
+end
+
+--- Abre uma notícia sempre com o texto completo: o guardado do feed, ou a
+--- página dessa notícia baixada agora (só ela, com Wi-Fi ligado).
 function Panels.showNewsItem(plugin, it)
+    local RSS = require("repouso_rss")
+    local dir = plugin:icsDir()
+    local body = RSS.loadBody(dir, it)
+    local full = body ~= nil and #body >= RSS.FULL_ENOUGH
+    if not full and it.link and not it.tried and newsOnline() then
+        local InfoMessage = require("ui/widget/infomessage")
+        local msg = InfoMessage:new{ text = T("Carregando o texto completo…") }
+        UIManager:show(msg)
+        pcall(UIManager.forceRePaint, UIManager)
+        local ok, b, f = pcall(RSS.fullText, dir, it)
+        UIManager:close(msg)
+        if ok then body, full = b, f end
+    end
+    return Panels.showNewsText(plugin, it, body, full)
+end
+
+function Panels.showNewsText(plugin, it, body, full)
     local RSS = require("repouso_rss")
     local c = colors(plugin)
     local w = Popup.contentWidth()
     local buttons = { { text = T("‹ Notícias"), close = true, callback = function() Panels.showNews(plugin) end } }
+    if not full and it.link then
+        -- sem Wi-Fi agora: liga e carrega o texto completo
+        table.insert(buttons, { text = T("Texto completo"), close = true, callback = function()
+            it.tried = nil
+            local ok, NetworkMgr = pcall(require, "ui/network/manager")
+            local run = function() require("repouso_safe").call("notícia", Panels.showNewsItem, plugin, it) end
+            if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(run) else run() end
+        end })
+    end
     local api = it.link and RSS.readerApi()
     if api then
         table.insert(buttons, { text = T("Ler artigo"), close = true, callback = function()
@@ -1519,7 +1568,7 @@ function Panels.showNewsItem(plugin, it)
         subtitle = it.group,
         colors = c,
         fixed = true,
-        pages = Popup.paginate(Panels.newsItemContent(w, c, it, os.time()), Popup.fixedBodyHeight(), w, true),
+        pages = Popup.paginate(Panels.newsItemContent(w, c, it, os.time(), body, full), Popup.fixedBodyHeight(), w, true),
         buttons = buttons,
     }
     UIManager:show(popup)

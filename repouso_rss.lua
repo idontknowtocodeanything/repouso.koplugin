@@ -17,6 +17,9 @@ RSS.PER_FEED = 6          -- manchetes guardadas por feed
 RSS.MAX_ITEMS = 150       -- no total
 RSS.MAX_BYTES = 600 * 1024 -- de cada resposta, no máximo
 RSS.STALE_SECS = 3 * 3600 -- atualização automática no máximo a cada 3 h
+RSS.MAX_BODY = 40 * 1024  -- texto completo de uma notícia, no máximo
+RSS.FULL_ENOUGH = 1500    -- texto do feed com isso já conta como completo
+RSS.MAX_PAGE = 300 * 1024 -- da página de uma notícia, no máximo (para achar o texto)
 
 ---------------------------------------------------------------------------
 -- Lista de feeds
@@ -231,6 +234,19 @@ function RSS.parseDate(s)
     return nil
 end
 
+-- corta em `n` bytes sem partir um caractere UTF-8
+local function cut(s, n)
+    return (s:sub(1, n):gsub("[\192-\255][\128-\191]*$", "")) .. "…"
+end
+
+--- Nome do arquivo do texto completo de uma notícia (pelo link).
+function RSS.key(s)
+    s = tostring(s or "")
+    local h = 5381
+    for i = 1, #s do h = (h * 33 + s:byte(i)) % 4294967296 end
+    return string.format("%08x%03x", h, #s % 4096)
+end
+
 local function tag(block, name)
     local v = block:match("<" .. name .. "[^>]*>(.-)</" .. name .. ">")
     return v
@@ -261,12 +277,19 @@ function RSS.parse(xml, limit)
             if link == "" then link = RSS.plain(tag(b, "guid") or "") end
         end
         local date = tag(b, "pubDate") or tag(b, "dc:date") or tag(b, "updated") or tag(b, "published")
-        local summary = tag(b, "description") or tag(b, "summary") or tag(b, "content:encoded") or tag(b, "content") or ""
-        summary = RSS.plain(summary)
-        if #summary > 600 then summary = summary:sub(1, 600):gsub("[\128-\191]*$", ""):gsub("[\192-\255]$", "") .. "…" end
+        local desc = tag(b, "description") or tag(b, "summary")
+        local full = tag(b, "content:encoded") or tag(b, "content")
+        -- texto completo: o conteúdo inteiro do feed, quando ele traz
+        local body = RSS.plain(full or desc or "")
+        if #body > RSS.MAX_BODY then body = cut(body, RSS.MAX_BODY) end
+        local summary = RSS.plain(desc or full or "")
+        if #summary > 600 then summary = cut(summary, 600) end
         if title ~= "" then
-            table.insert(items, { title = title, link = (link and link:match("^https?://")) and decode(link) or nil,
-                time = RSS.parseDate(RSS.plain(date or "")), summary = summary ~= "" and summary or nil })
+            link = (link and link:match("^https?://")) and decode(link) or nil
+            table.insert(items, { title = title, link = link,
+                time = RSS.parseDate(RSS.plain(date or "")), summary = summary ~= "" and summary or nil,
+                body = body ~= "" and body or nil,
+                key = RSS.key(link or (title .. "|" .. tostring(date))) })
         end
     end
     return items
@@ -284,7 +307,7 @@ function RSS.serialize(data)
     local out = { "repouso-news\t1\t" .. tostring(data.fetched_at or 0) }
     for _, it in ipairs(data.items or {}) do
         table.insert(out, table.concat({ esc(it.group), esc(it.feed), tostring(it.time or ""), esc(it.title),
-            esc(it.link), esc(it.summary) }, "\t"))
+            esc(it.link), esc(it.summary), esc(it.key) }, "\t"))
     end
     return table.concat(out, "\n") .. "\n"
 end
@@ -303,7 +326,8 @@ function RSS.deserialize(s)
             if #f >= 4 and f[4] ~= "" then
                 table.insert(data.items, { group = unesc(f[1]), feed = unesc(f[2]), time = tonumber(f[3]),
                     title = unesc(f[4]), link = f[5] and f[5] ~= "" and unesc(f[5]) or nil,
-                    summary = f[6] and f[6] ~= "" and unesc(f[6]) or nil })
+                    summary = f[6] and f[6] ~= "" and unesc(f[6]) or nil,
+                    key = f[7] and f[7] ~= "" and unesc(f[7]) or nil })
             end
         end
     end
@@ -326,6 +350,110 @@ function RSS.load(dir)
 end
 
 function RSS.invalidate() RSS._data, RSS._sig = nil, nil end
+
+--- Pasta dos textos completos (um arquivo por notícia).
+function RSS.bodyDir(dir) return dir .. "/.cache/news" end
+local function bodyPath(dir, key) return RSS.bodyDir(dir) .. "/" .. key .. ".txt" end
+
+local function writeBody(dir, key, text)
+    lfs.mkdir(dir .. "/.cache")
+    lfs.mkdir(RSS.bodyDir(dir))
+    local p = bodyPath(dir, key)
+    local f = io.open(p .. ".tmp", "wb")
+    if not f then return false end
+    f:write(text)
+    f:close()
+    os.rename(p .. ".tmp", p)
+    return true
+end
+
+--- Texto completo guardado de uma notícia (ou nil).
+function RSS.loadBody(dir, it)
+    if not (it and it.key) then return nil end
+    local f = io.open(bodyPath(dir, it.key), "rb")
+    if not f then return nil end
+    local s = f:read("*a")
+    f:close()
+    return s ~= "" and s or nil
+end
+
+local WANT = { p = true, h2 = true, h3 = true, blockquote = true, li = true }
+
+--- Texto do artigo numa página de notícia: os parágrafos do <article>
+--- (ou do <main>, ou da página), sem menus, rodapés e scripts. nil se não
+--- achar texto que pareça um artigo. Lê no máximo RSS.MAX_PAGE e procura
+--- cada fechamento só nos 16 KB seguintes: uma página mal formada não trava.
+function RSS.extractArticle(html)
+    if type(html) ~= "string" or html == "" then return nil end
+    if #html > RSS.MAX_PAGE then html = html:sub(1, RSS.MAX_PAGE) end
+    html = html:gsub("<!%-%-.-%-%->", "")
+    for _, t in ipairs({ "script", "style", "noscript", "nav", "header", "footer", "aside", "form", "figure", "svg", "iframe" }) do
+        html = html:gsub("<" .. t .. "[%s>].-</" .. t .. ">", " ")
+    end
+    -- o maior <article>; sem ele, o <main>; sem ele, a página toda
+    local best
+    for a in html:gmatch("<article[%s>].-</article>") do
+        if not best or #a > #best then best = a end
+    end
+    best = best or html:match("<main[%s>].-</main>") or html:match("<body[^>]*>(.*)$") or html
+    local paras, total, pos = {}, 0, 1
+    -- próximo fechamento de cada tag, procurado só para a frente: a página
+    -- é lida uma vez (sem fechamento, não procura de novo)
+    local next_close = {}
+    local low = best:lower()
+    while true do
+        local s1, e1, name = low:find("<(%a[%w]*)[%s>/]", pos)
+        if not s1 then break end
+        pos = e1 + 1
+        if WANT[name] then
+            local open_end = low:find(">", e1, true)
+            if not open_end then break end
+            local tag_close = "</" .. name .. ">"
+            local nc = next_close[name]
+            if nc == nil or (nc ~= false and nc <= open_end) then
+                nc = low:find(tag_close, open_end + 1, true) or false
+                next_close[name] = nc
+            end
+            if nc and nc - open_end <= 16384 then
+                local txt = RSS.plain(best:sub(open_end + 1, nc - 1)):gsub("\n", " ")
+                local keep = (name == "h2" or name == "h3") and #txt > 3 or #txt >= 40
+                if keep then
+                    table.insert(paras, txt)
+                    total = total + #txt
+                    if total > RSS.MAX_BODY then break end
+                end
+                pos = nc + #tag_close
+            end
+        end
+    end
+    if total < 400 then return nil end
+    local out = table.concat(paras, "\n")
+    if #out > RSS.MAX_BODY then out = cut(out, RSS.MAX_BODY) end
+    return out
+end
+
+--- Texto completo de uma notícia, na hora em que ela é aberta: o guardado
+--- (do feed) se já for completo; senão baixa a página dessa notícia (só
+--- ela) e guarda o artigo. Devolve texto, completo? (false = só o resumo).
+function RSS.fullText(dir, it, http)
+    local body = RSS.loadBody(dir, it) or (it and it.summary)
+    if (body and #body >= RSS.FULL_ENOUGH) or not (it and it.link) or (it and it.tried) then
+        return body, body ~= nil and #body >= RSS.FULL_ENOUGH
+    end
+    http = http or HttpClient
+    local ok, html = pcall(http.get, it.link, "text/html,application/xhtml+xml", nil, nil, RSS.TIMEOUT)
+    it.tried = true
+    if ok and html then
+        local oke, t = pcall(RSS.extractArticle, html)
+        if oke and t and #t > #(body or "") then
+            if it.key then writeBody(dir, it.key, t) end
+            collectgarbage("collect")
+            return t, true
+        end
+    end
+    collectgarbage("collect")
+    return body, false
+end
 
 ---------------------------------------------------------------------------
 -- Download
@@ -358,6 +486,11 @@ local function fetchOne(st, fd, http)
         st.n_ok = st.n_ok + 1
         for _, it in ipairs(list) do
             it.group, it.feed = fd.group, fd.title
+            -- o texto do feed vai já para o disco (não fica na memória)
+            if it.key and it.body and it.body ~= "" and not isFile(bodyPath(st.dir, it.key)) then
+                pcall(writeBody, st.dir, it.key, it.body)
+            end
+            it.body = nil
             table.insert(st.items, it)
         end
     else
@@ -378,6 +511,18 @@ local function finish(st)
     end)
     while #items > RSS.MAX_ITEMS do table.remove(items) end
     for _, it in ipairs(items) do it._i = nil end
+    local keep = {}
+    for _, it in ipairs(items) do
+        if it.key then keep[it.key .. ".txt"] = true end
+        it.body = nil
+    end
+    -- apaga os textos das notícias que saíram da lista
+    local okd, iter, dobj = pcall(lfs.dir, RSS.bodyDir(st.dir))
+    if okd then
+        for name in iter, dobj do
+            if name:match("%.txt$") and not keep[name] then os.remove(RSS.bodyDir(st.dir) .. "/" .. name) end
+        end
+    end
     if st.n_ok > 0 or #items > 0 then
         lfs.mkdir(st.dir .. "/.cache")
         local tmp = RSS.cachePath(st.dir) .. ".tmp"
@@ -395,7 +540,7 @@ local function finish(st)
     return st.n_ok, st.errors
 end
 
---- Baixa os feeds e grava o cache. Devolve n_ok, erros ({ "Feed: motivo" }).
+--- Baixa os feeds e grava o cache. Devolve n_ok, erros ({ "Feed: motivo" })
 --- Com `schedule` (fn → agenda fn para depois), baixa um feed por vez e
 --- devolve o resultado em `done(n_ok, erros)`: a tela não trava entre um
 --- feed e outro.
@@ -411,8 +556,8 @@ function RSS.fetch(dir, feeds, http, now, schedule, done)
     local function step()
         i = i + 1
         if i > #feeds then
-            local okf, n, errs = pcall(finish, st)
-            if done then done(okf and n or 0, okf and errs or { tostring(n) }) end
+            local okf, n, errs, pend = pcall(finish, st)
+            if done then done(okf and n or 0, okf and errs or { tostring(n) }, okf and pend or {}) end
             return
         end
         fetchOne(st, feeds[i], http)

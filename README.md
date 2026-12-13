@@ -25,7 +25,7 @@ Cada um mostra as seções que você escolher. Pensado para o **Kindle Basic 3**
 - **Português, inglês e espanhol**
 - **CalDAV** com usuário e senha do Armazenamento em nuvem
 - **Nota do livro**: grifos e anotações da nota que o plugin **Tomedown** grava (só leitura, sem internet)
-- **Notícias (RSS)**: manchetes dos grupos de feeds do plugin **RSS Reader**, guardadas para ler sem internet; "Ler artigo" abre a notícia inteira pelo RSS Reader
+- **Notícias (RSS)**: manchetes dos grupos de feeds do plugin **RSS Reader**, com o texto completo de cada notícia, guardado para ler sem internet
 - **Modo viagem** (sem clima nem downloads) e **modo foco de leitura**
 - **Atualização pelo próprio plugin**, com as novidades antes de instalar
 - **Exportar e importar** as configurações
