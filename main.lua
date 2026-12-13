@@ -333,6 +333,9 @@ function Dashboard:init()
     if not Dashboard._start_notice then
         Dashboard._start_notice = true
         self:scheduleUpdateNotice(15)
+        if Dashboard.noFramework() and Device.isKindle and Device:isKindle() then
+            UIManager:scheduleIn(4, function() pcall(Dashboard.warnNoFramework) end)
+        end
     end
     Dashboard.patchScreensaver()
     -- outros plugins (ex.: SimpleUI, carregado depois por ordem alfabética)
@@ -377,7 +380,10 @@ function Dashboard:onReaderReady()
     Dashboard.patchScreensaver()
 end
 function Dashboard:onFlushSettings() Dashboard.patchScreensaver() end
-function Dashboard:onSuspend() Dashboard.patchScreensaver() end
+function Dashboard:onSuspend()
+    Dashboard._suspended = true -- downloads automáticos em andamento param na próxima etapa
+    Dashboard.patchScreensaver()
+end
 
 --- Instância viva do plugin: a atual, ou a do leitor / biblioteca abertos.
 function Dashboard.findInstance()
@@ -437,6 +443,11 @@ end
 -- Livro terminado/fechado: as sugestões mudam
 function Dashboard:onCloseDocument()
     BookAdvisor.invalidate(); Dashboard.scheduleWarmAny(3)
+    -- livro fechado: a atualização automática adiada durante a leitura acontece agora
+    UIManager:scheduleIn(8, function() Dashboard.whenIdle(function()
+        local p = Dashboard.findInstance()
+        if p and not p._closed and not Dashboard._suspended then pcall(p.autoRefresh, p) end
+    end) end)
     if Dashboard._update_deferred then
         Dashboard._update_deferred = nil
         local inst = Dashboard.findInstance()
@@ -462,10 +473,12 @@ function Dashboard.whenIdle(fn)
 end
 
 function Dashboard:onResume()
+    Dashboard._suspended = nil
     -- o primeiro toque depois de acordar (ex.: abrir um livro) vem antes
     Dashboard.markBusy(10)
     -- (a instância do leitor pode ter fechado até lá: aí não faz nada)
-    UIManager:scheduleIn(3, function() Dashboard.whenIdle(function()
+    -- 20 s: tempo de o Wi-Fi reconectar de verdade depois de acordar
+    UIManager:scheduleIn(20, function() Dashboard.whenIdle(function()
         if not self._closed then
             pcall(self.recordBattery, self)
             self:autoRefresh()
@@ -988,6 +1001,17 @@ end
 --- no KUAL): mais memória livre; o registro e o diagnóstico mostram.
 function Dashboard.noFramework()
     return os.getenv("STOP_FRAMEWORK") == "yes"
+end
+
+Dashboard.NOFW_WARNING = "KOReader aberto sem o framework do Kindle.\n\n"
+    .. "Nos Kindles com firmware 5.x, esse modo é conhecido por travar ao bloquear: "
+    .. "a tela de descanso não aparece e o botão de ligar para de responder.\n\n"
+    .. "Para usar o bloqueio, abra pelo item \"KOReader\" do KUAL (sem \"no framework\")."
+
+--- Aviso (uma vez por abertura) de que o modo sem framework trava o bloqueio.
+function Dashboard.warnNoFramework()
+    Log.info("aviso: KOReader sem framework (o bloqueio pode travar no firmware 5.x)")
+    UIManager:show(InfoMessage:new{ text = Dashboard.NOFW_WARNING, timeout = 15 })
 end
 
 --- Como sair da tela de descanso, pela configuração do KOReader
@@ -1755,6 +1779,14 @@ function Dashboard:autoRefresh(done_cb)
         if done_cb then done_cb() end
         return
     end
+    -- lendo: nada de rede em segundo plano (logo depois de acordar o Wi-Fi
+    -- diz "conectado" antes de funcionar, e cada pedido prendia a tela).
+    -- Atualiza ao fechar o livro ou ao abrir o painel.
+    if self:isReading() then
+        Dashboard.diag.refresh_skipped = os.time()
+        if done_cb then done_cb() end
+        return
+    end
     UIManager:scheduleIn(5, function() Safe.background("verificar atualização", self.maybeCheckUpdate, self) end)
     local cal, wea = self:staleParts()
     local news = self:newsConfigured() and self:newsStale()
@@ -1827,72 +1859,121 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         UIManager:forceRePaint()
     end
     local lines, has_error = {}, false
+    -- cada parte é uma etapa: no automático elas rodam uma por vez, com a tela
+    -- respondendo entre elas (antes era tudo de uma vez e a tela congelava)
+    local jobs = {}
     if do_cal and #urls > 0 then
-        local okc, errors = CalendarStore.downloadAll(self:icsDir(), urls, self._cal_labels)
-        if okc > 0 then self:setSetting("last_fetch", os.time()) end
-        self:trimCacheDaily(urls)
-        table.insert(lines, string.format("Calendários: %d de %d atualizado(s).", okc, #urls))
-        for _, e in ipairs(errors) do
-            table.insert(lines, Dashboard.explainError(e, "calendar"))
-            has_error = true
+        for i, url in ipairs(urls) do
+            jobs[#jobs + 1] = function()
+                local okc, errors = CalendarStore.downloadAll(self:icsDir(), { url }, self._cal_labels)
+                self._dl_cal_ok = (self._dl_cal_ok or 0) + okc
+                for _, e in ipairs(errors) do
+                    table.insert(lines, Dashboard.explainError(e, "calendar"))
+                    has_error = true
+                end
+                if i == #urls then
+                    if (self._dl_cal_ok or 0) > 0 then self:setSetting("last_fetch", os.time()) end
+                    self:trimCacheDaily(urls)
+                    table.insert(lines, 1, string.format("Calendários: %d de %d atualizado(s).", self._dl_cal_ok or 0, #urls))
+                    self._dl_cal_ok = nil
+                end
+            end
         end
     end
     if do_cal and self:mindwtrConfigured() then
-        CalendarStore.ensureDir(self:icsDir())
-        local okm, n
-        local src_url, src_user, src_pass = self:mindwtrSource()
-        if src_url then
-            okm, n = Mindwtr.fetch(self:icsDir(), src_url, src_user, src_pass)
-            -- o data.json decodificado pode ser grande: devolve a memória já
-            collectgarbage("collect")
-        else
-            okm, n = nil, src_user
-        end
-        if okm then
-            self:setSetting("mindwtr_last", os.time())
-            Dashboard.diag.mindwtr_error = nil
-            table.insert(lines, string.format("Tarefas do Mindwtr: %d ativa(s).", n or 0))
-        else
-            Dashboard.diag.mindwtr_error = Dashboard.explainError(n, "mindwtr")
-            table.insert(lines, "Tarefas do Mindwtr: " .. Dashboard.diag.mindwtr_error)
-            has_error = true
+        jobs[#jobs + 1] = function()
+            CalendarStore.ensureDir(self:icsDir())
+            local okm, n
+            local src_url, src_user, src_pass = self:mindwtrSource()
+            if src_url then
+                okm, n = Mindwtr.fetch(self:icsDir(), src_url, src_user, src_pass)
+                -- o data.json decodificado pode ser grande: devolve a memória já
+                collectgarbage("collect")
+            else
+                okm, n = nil, src_user
+            end
+            if okm then
+                self:setSetting("mindwtr_last", os.time())
+                Dashboard.diag.mindwtr_error = nil
+                table.insert(lines, string.format("Tarefas do Mindwtr: %d ativa(s).", n or 0))
+            else
+                Dashboard.diag.mindwtr_error = Dashboard.explainError(n, "mindwtr")
+                table.insert(lines, "Tarefas do Mindwtr: " .. Dashboard.diag.mindwtr_error)
+                has_error = true
+            end
         end
     end
     if do_weather and self:weatherConfigured() then
-        CalendarStore.ensureDir(self:icsDir())
-        local ok, err = Weather.fetch(self:icsDir(), self:getSetting("weather_lat"), self:getSetting("weather_lon"),
-            { key = self:pirateKey() })
-        if ok then
-            table.insert(lines, err and ("Clima atualizado (" .. Dashboard.explainError(err, "weather") .. ").") or "Clima atualizado.")
-            if err then has_error = true end
-        else
-            table.insert(lines, "Clima: " .. Dashboard.explainError(err, "weather"))
-            has_error = true
+        jobs[#jobs + 1] = function()
+            CalendarStore.ensureDir(self:icsDir())
+            local ok, err = Weather.fetch(self:icsDir(), self:getSetting("weather_lat"), self:getSetting("weather_lon"),
+                { key = self:pirateKey() })
+            if ok then
+                table.insert(lines, err and ("Clima atualizado (" .. Dashboard.explainError(err, "weather") .. ").") or "Clima atualizado.")
+                if err then has_error = true end
+            else
+                table.insert(lines, "Clima: " .. Dashboard.explainError(err, "weather"))
+                has_error = true
+            end
         end
     end
     -- notícias: no "atualizar" do usuário sempre (agora); no automático, a
     -- cada 3 h e aos poucos, em segundo plano
     if (do_news or (do_cal and (not silent or self:newsStale()))) and self:newsConfigured() then
-        if silent then
-            self:fetchNewsInBackground()
-        else
-            local line, err = self:fetchNews()
-            if line then table.insert(lines, line) end
-            if err then has_error = true end
+        jobs[#jobs + 1] = function()
+            if silent then
+                self:fetchNewsInBackground()
+            else
+                local line, err = self:fetchNews()
+                if line then table.insert(lines, line) end
+                if err then has_error = true end
+            end
         end
     end
-    if msg then UIManager:close(msg) end
-    if #lines > 0 then
-        Log.add(has_error and "aviso" or "info", (silent and "atualização automática: " or "atualização: ") .. table.concat(lines, " "))
+    local function finish(stopped)
+        if msg then UIManager:close(msg) end
+        if stopped then
+            table.insert(lines, "interrompida (" .. stopped .. ")")
+        end
+        if #lines > 0 then
+            Log.add(has_error and "aviso" or "info", (silent and "atualização automática: " or "atualização: ") .. table.concat(lines, " "))
+        end
+        if not silent then
+            if #lines == 0 then
+                table.insert(lines, "Nada para atualizar: adicione um calendário, defina a cidade ou o WebDAV do Mindwtr.")
+            end
+            UIManager:show(InfoMessage:new{ text = table.concat(lines, "\n"), timeout = (not has_error) and 3 or nil })
+        end
+        if done_cb then done_cb() end
     end
     if not silent then
-        if #lines == 0 then
-            table.insert(lines, "Nada para atualizar: adicione um calendário, defina a cidade ou o WebDAV do Mindwtr.")
+        for _, job in ipairs(jobs) do
+            local ok, err = pcall(job)
+            if not ok then table.insert(lines, tostring(err)); has_error = true end
         end
-        UIManager:show(InfoMessage:new{ text = table.concat(lines, "\n"), timeout = (not has_error) and 3 or nil })
+        return finish()
     end
-    if done_cb then done_cb() end
+    -- automático: tempos curtos, uma etapa por vez; para se o Kindle for
+    -- bloqueado ou um livro for aberto no meio
+    -- marca no registro (gravada na hora): se a tela congelar, mostra que foi aqui
+    Log.info(string.format("atualização automática: começando (%d etapa(s))", #jobs))
+    local i = 0
+    local function step()
+        i = i + 1
+        if i > #jobs then return finish() end
+        if Dashboard._suspended then return finish("Kindle bloqueado") end
+        if self:isReading() then return finish("livro aberto") end
+        local HttpClient = require("repouso_http")
+        HttpClient.default_timeout = Dashboard.AUTO_TIMEOUT
+        local ok, err = pcall(jobs[i])
+        HttpClient.default_timeout = nil
+        if not ok then table.insert(lines, tostring(err)); has_error = true end
+        UIManager:scheduleIn(1, function() Dashboard.whenIdle(step) end)
+    end
+    step()
 end
+-- atualização automática: até 6 s parado (link morto falha logo) e 30 s no total por pedido
+Dashboard.AUTO_TIMEOUT = { 6, 30 }
 
 --- Recalcula sugestões e baixa calendários + clima.
 --- Interativo: liga o Wi-Fi se preciso. Silencioso: só se já conectado.
@@ -2687,7 +2768,7 @@ function Dashboard:diagnosticText()
     table.insert(lines, "Tela de descanso no menu: " .. (self:getSetting("screensaver_enabled") and "ligada" or "desligada"))
     table.insert(lines, "Preparo do KOReader (capa em tamanho real): "
         .. ((ok and Screensaver.setup == Dashboard._setup_wrapper) and "pulado quando o Repouso assume" or "não interceptado"))
-    table.insert(lines, "KOReader: " .. (Dashboard.noFramework() and "sem framework (mais memória)" or "com o framework do Kindle"))
+    table.insert(lines, "KOReader: " .. (Dashboard.noFramework() and "sem framework (o bloqueio pode travar: use o KOReader normal)" or "com o framework do Kindle"))
     local delay = G_reader_settings and G_reader_settings:readSetting("screensaver_delay")
     table.insert(lines, "Desbloqueio do KOReader: " .. tostring(delay or "padrão")
         .. (delay == "gesture" and " (incompatível: use outro)" or ""))

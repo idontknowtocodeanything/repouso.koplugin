@@ -25,7 +25,7 @@ function HttpClient.request(url, opts, redirects)
     end
     if ok_su then
         -- opts.timeout = { entre blocos, total } (ex.: feeds, mais curtos)
-        local to = type(opts.timeout) == "table" and opts.timeout or nil
+        local to = type(opts.timeout) == "table" and opts.timeout or HttpClient.default_timeout
         socketutil:set_timeout(to and to[1] or socketutil.LARGE_BLOCK_TIMEOUT, to and to[2] or socketutil.LARGE_TOTAL_TIMEOUT)
     end
     local sink = {}

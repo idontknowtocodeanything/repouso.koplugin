@@ -1,5 +1,16 @@
 # Novidades do Repouso
 
+## 4.8.2
+- **Tela congelada depois de bloquear com o livro aberto (corrigido)**: uns 3 segundos depois de acordar, o Repouso fazia a atualização automática (calendários, tarefas e clima) tudo de uma vez, com a tela parada até terminar. Logo depois de acordar, o Kindle informa que o Wi-Fi está conectado antes de ele funcionar de verdade. Cada pedido podia então ficar esperando até o tempo limite, e o KOReader não respondia nem ao botão de ligar. Agora:
+  - **com um livro aberto, não há atualização automática**. Ela acontece ao fechar o livro ou ao abrir o painel;
+  - fora do livro, ela espera 20 segundos depois de acordar, para o Wi-Fi reconectar;
+  - ela roda **em etapas** (cada calendário, as tarefas, o clima), com a tela respondendo entre elas;
+  - ela para se o Kindle for bloqueado ou um livro for aberto no meio;
+  - ela usa **tempos limite curtos**: uma conexão morta desiste em 6 segundos, não em 30.
+  - A atualização que você pede (Atualizar) continua igual, com a mensagem "Atualizando…".
+- O registro anota quando a atualização automática começa: se a tela ainda congelar, ele mostra onde.
+- **Aviso do modo sem framework**: ao abrir o KOReader pelo item "KOReader (no framework)" do KUAL, o Repouso avisa que, nos Kindles com firmware 5.x, esse modo é conhecido por travar ao bloquear. A tela de descanso não aparece e o botão de ligar para de responder. É um problema do KOReader e do Kindle, não do plugin: abra pelo item "KOReader" normal. O diagnóstico também mostra isso.
+
 ## 4.8.1
 - **Bloqueio com o livro aberto (travamento)**:
   - Antes de mostrar a tela de descanso, o KOReader prepara a dele. Na configuração padrão ("capa do livro"), isso renderiza a capa do livro aberto em tamanho real, uma imagem de vários MB. O Repouso trocava a tela, mas essa imagem ficava na memória junto com a tela dele. Com o livro ocupando memória, o Kindle Basic 3 podia ficar sem RAM e o KOReader caía.
