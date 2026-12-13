@@ -118,6 +118,7 @@ local DEFAULTS = {
     battery_saver_below = 20,   -- "auto": liga com a bateria em até N %
     news_font = 3,              -- letra da leitura das notícias (índice em Panels.NEWS_FONTS)
     news_justify = false,       -- leitura das notícias: texto justificado
+    news_save_comment = true,   -- 5.3: Salvar pede um comentário opcional
     news_prefetch = true,       -- baixa aos poucos o texto completo das manchetes novas (Wi-Fi já ligado)
     news_prefetch_max = 8,      -- ... até tantas por vez
     news_spacing = "normal",    -- leitura das notícias: "compact" | "normal" | "wide"
@@ -153,6 +154,8 @@ local DEFAULTS = {
     show_battery_days = true,   -- "~12 dias" ao lado da bateria na tela de descanso
     battery_log = nil,          -- { {t, cap}, ... } amostras ao acordar (fora da tomada)
     -- 4.0
+    quote_source = "recent",    -- grifo do dia: "recent" (livros recentes) | "current" (só o livro atual)
+    lock_template_by_time = false, -- 5.3: modelo da tela de descanso conforme a hora
     lock_template = "full",     -- tela de descanso: "full" (completa) | "cover" (capa) | "minimal" | "quote" (grifo do dia)
     font_size = "medium",       -- "small" | "medium" | "large"
     year_goal = 0,              -- livros por ano (0 = sem meta)
@@ -542,8 +545,8 @@ function Dashboard:warmCaches()
         end
         self:suggestions(false)
         pcall(self.yearGoal, self, os.time(), true)
-        if self:getSetting("show_quote") or self:getSetting("lock_template") == "quote" then
-            Extras.Highlight.today(BookAdvisor.history(30), BookAdvisor.getMeta, BookAdvisor.dailyPick)
+        if self:getSetting("show_quote") or self:usesLockTemplate("quote") then
+            self:todayQuote()
         end
     end)
     if not ok then logger.warn("Repouso: pré-cálculo:", err) end
@@ -813,6 +816,67 @@ function Dashboard:hiddenIn(mode, key)
     return (s and (mode == "screensaver" and s.lock_off or mode ~= "screensaver" and s.panel_off)) and true or false
 end
 
+--- 5.3: modelo da tela de descanso conforme a hora (faixas fixas). Cada
+--- faixa sem escolha usa o modelo principal.
+Dashboard.LOCK_BANDS = {
+    { key = "late", from = 0, to = 5, name = "Madrugada (0 às 5 h)" },
+    { key = "morning", from = 5, to = 12, name = "Manhã (5 às 12 h)" },
+    { key = "afternoon", from = 12, to = 18, name = "Tarde (12 às 18 h)" },
+    { key = "evening", from = 18, to = 24, name = "Noite (18 às 24 h)" },
+}
+Dashboard.LOCK_TEMPLATES = { full = true, cover = true, minimal = true, quote = true }
+
+function Dashboard.lockBand(now)
+    local h = os.date("*t", now or os.time()).hour
+    for _, b in ipairs(Dashboard.LOCK_BANDS) do
+        if h >= b.from and h < b.to then return b end
+    end
+    return Dashboard.LOCK_BANDS[1]
+end
+
+function Dashboard:lockTemplate(now)
+    local base = self:getSetting("lock_template")
+    if not Dashboard.LOCK_TEMPLATES[base] then base = "full" end
+    if not self:getSetting("lock_template_by_time") then return base end
+    local v = self:getSetting("lock_tpl_" .. Dashboard.lockBand(now).key)
+    return Dashboard.LOCK_TEMPLATES[v] and v or base
+end
+
+--- 5.3: grifo do dia com a origem escolhida e os "outro grifo" de hoje.
+function Dashboard:quoteOptions(now)
+    local opts = {}
+    if self:getSetting("quote_source") == "current" then
+        local okh, hist = pcall(BookAdvisor.history, 1)
+        opts.only_file = okh and hist and hist[1] and hist[1].file or nil
+    end
+    local sk = self:getSetting("quote_skip")
+    if type(sk) == "table" and sk.day == os.date("%Y-%m-%d", now or os.time()) then opts.skip = tonumber(sk.n) or 0 end
+    return opts
+end
+
+function Dashboard:todayQuote(force, now)
+    return Extras.Highlight.today(BookAdvisor.history(30), BookAdvisor.getMeta, BookAdvisor.dailyPick, force, self:quoteOptions(now))
+end
+
+--- Toque no trecho do dia (painel): o próximo grifo. Vale até a meia-noite.
+function Dashboard:nextQuote(now)
+    local day = os.date("%Y-%m-%d", now or os.time())
+    local sk = self:getSetting("quote_skip")
+    local n = (type(sk) == "table" and sk.day == day) and (tonumber(sk.n) or 0) or 0
+    self:setSetting("quote_skip", { day = day, n = n + 1 })
+    return n + 1
+end
+
+--- Algum horário usa este modelo? (para preparar o grifo antes do bloqueio)
+function Dashboard:usesLockTemplate(name)
+    if self:getSetting("lock_template") == name then return true end
+    if not self:getSetting("lock_template_by_time") then return false end
+    for _, b in ipairs(Dashboard.LOCK_BANDS) do
+        if self:getSetting("lock_tpl_" .. b.key) == name then return true end
+    end
+    return false
+end
+
 function Dashboard:nightLock(now)
     if not self:getSetting("lock_by_time") then return false end
     local from, to = tonumber(self:getSetting("lock_night_from")) or 21, tonumber(self:getSetting("lock_night_to")) or 6
@@ -957,8 +1021,8 @@ function Dashboard:buildContext(mode)
     end
 
     local quote
-    if self:shows(mode, "quote") or (mode == "screensaver" and self:getSetting("lock_template") == "quote") then
-        local okq, q = pcall(Extras.Highlight.today, BookAdvisor.history(30), BookAdvisor.getMeta, BookAdvisor.dailyPick)
+    if self:shows(mode, "quote") or (mode == "screensaver" and self:lockTemplate(now) == "quote") then
+        local okq, q = pcall(self.todayQuote, self, false, now)
         if okq then quote = q end
     end
 
@@ -1071,7 +1135,7 @@ function Dashboard:buildContext(mode)
         daily_goal_min = show_stats and self:getSetting("daily_goal_min") or 0,
         clock_size = self:getSetting("clock_size"),
         font_scale = Dashboard.FONT_SCALES[self:getSetting("font_size")] or 1,
-        template = mode == "screensaver" and self:getSetting("lock_template") or nil,
+        template = mode == "screensaver" and self:lockTemplate(now) or nil,
         lock_hint = (mode == "screensaver" and self:getSetting("lock_hint") ~= false) and Dashboard.unlockHint() or nil,
         locked_clock = self:getSetting("locked_clock"),
         clock_bold = self:getSetting("clock_bold"),
@@ -1733,7 +1797,22 @@ local function plural(n, one, many) return n == 1 and one or many end
 
 --- Texto da janela da bateria (linhas { text, muted }). Sem nada do aparelho:
 --- tudo vem dos argumentos, para poder testar.
-function Dashboard.batteryReport(log, cap, charging, panel, saver)
+--- Nível ao fim de cada dia (até os últimos `max` dias): { {day = "13-12", cap = 64}, ... }.
+function Dashboard.batteryDaily(log, max)
+    local by_day, order = {}, {}
+    for _, smp in ipairs(type(log) == "table" and log or {}) do
+        if type(smp) == "table" and tonumber(smp[1]) and tonumber(smp[2]) then
+            local d = os.date("%d-%m", smp[1])
+            if not by_day[d] then order[#order + 1] = d end
+            by_day[d] = smp[2]
+        end
+    end
+    local out = {}
+    for i = math.max(1, #order - (max or 7) + 1), #order do out[#out + 1] = { day = order[i], cap = by_day[order[i]] } end
+    return out
+end
+
+function Dashboard.batteryReport(log, cap, charging, panel, saver, saver_active)
     local out = {}
     local function add(t, muted) out[#out + 1] = { text = t, muted = muted } end
     if type(cap) == "number" then
@@ -1764,21 +1843,20 @@ function Dashboard.batteryReport(log, cap, charging, panel, saver)
         local h, m = math.floor(secs / 3600), math.floor(secs % 3600 / 60)
         add(string.format(T("Painel aberto desde a última recarga: %d h %02d min, gastou %d%% (cerca de %.1f%% por hora)."),
             h, m, drop, drop / (secs / 3600)))
+        -- 5.3: gasta muito? sugere a economia (só se ela não está ligada)
+        if not saver_active and secs >= 3600 and drop / (secs / 3600) >= 2 then
+            add(T("O painel está gastando bastante: ligue a economia de bateria (menu do Repouso › Economia de bateria)."))
+        end
     else
         add(T("Consumo do painel: aparece depois de 10 minutos de painel aberto fora da tomada."), true)
     end
     if saver then add(saver, true) end
     -- nível ao fim de cada dia (as últimas amostras de até 7 dias)
-    local by_day, order = {}, {}
-    for _, smp in ipairs(log) do
-        local d = os.date("%d-%m", smp[1])
-        if not by_day[d] then order[#order + 1] = d end
-        by_day[d] = smp[2]
-    end
-    if #order >= 2 then
+    local daily = Dashboard.batteryDaily(log, 7)
+    if #daily >= 2 then
         local parts = {}
-        for i = math.max(1, #order - 6), #order do parts[#parts + 1] = string.format("%s: %d%%", order[i], by_day[order[i]]) end
-        add(T("Por dia: ") .. table.concat(parts, " · "), true)
+        for _, d in ipairs(daily) do parts[#parts + 1] = string.format("%s: %d%%", d.day, d.cap) end
+        out[#out + 1] = { text = T("Por dia: ") .. table.concat(parts, " · "), muted = true, daily = daily }
     end
     return out
 end
@@ -1795,7 +1873,8 @@ function Dashboard:batteryLines()
         or m == "off" and T("desligada")
         or m == "on" and T("ligada")
         or string.format(T("automática (liga com até %d%%)"), tonumber(self:getSetting("battery_saver_below")) or 20))
-    return Dashboard.batteryReport(self:getSetting("battery_log"), cap, charging, self:getSetting("battery_panel"), saver)
+    return Dashboard.batteryReport(self:getSetting("battery_log"), cap, charging, self:getSetting("battery_panel"), saver,
+        self:batterySaverOn() or m == "on")
 end
 
 --- Toque longo no relógio do painel: claro ↔ escuro (fixo; o automático
@@ -2335,8 +2414,8 @@ function Dashboard:testLocal()
             lines[#lines + 1] = "✗ Notícias salvas: " .. tostring(ok and err or dir)
         end
     end
-    if self:getSetting("lock_template") == "quote" or self:getSetting("show_quote") then
-        local okq, q = pcall(Extras.Highlight.today, BookAdvisor.history(30), BookAdvisor.getMeta, BookAdvisor.dailyPick)
+    if self:usesLockTemplate("quote") or self:getSetting("show_quote") then
+        local okq, q = pcall(self.todayQuote, self)
         if okq and q and q.text then
             local snip = q.text
             if #snip > 60 then snip = snip:sub(1, 60):gsub("[\192-\255][\128-\191]*$", "") .. "…" end
@@ -2430,6 +2509,13 @@ function Dashboard:runAction(action)
                 if kind == "today" then Panels.showReadingToday(self)
                 elseif kind == "streak" then Panels.showStreak(self)
                 else Panels.showReadingWeek(self) end
+            end
+        elseif action.quote then
+            -- 5.3: toque no trecho do dia: o próximo grifo (até a meia-noite)
+            self:nextQuote()
+            if self.standby_screen and self.standby_screen.render then
+                self.standby_screen:render()
+                UIManager:setDirty(self.standby_screen, "ui")
             end
         elseif action.update then self:checkUpdate(true)
         elseif action.month then require("repouso_panels").showMonth(self, 0)

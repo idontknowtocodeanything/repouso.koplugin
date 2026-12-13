@@ -63,7 +63,7 @@ local function isoDate(t)
 end
 
 --- Texto da nota em Markdown.
-function Saved.markdown(it, body, full, now)
+function Saved.markdown(it, body, full, now, comment)
     local out = { "---" }
     out[#out + 1] = "title: " .. yamlString(it.title)
     if it.feed and it.feed ~= "" then out[#out + 1] = "source: " .. yamlString(it.feed) end
@@ -76,6 +76,13 @@ function Saved.markdown(it, body, full, now)
     out[#out + 1] = ""
     out[#out + 1] = "# " .. tostring(it.title or ""):gsub("[%c]", " ")
     out[#out + 1] = ""
+    -- 5.3: o seu comentário, num destaque do Obsidian logo abaixo do título
+    comment = type(comment) == "string" and comment:gsub("^%s+", ""):gsub("%s+$", "") or ""
+    if comment ~= "" then
+        out[#out + 1] = "> [!note] Meu comentário"
+        for cl in (comment .. "\n"):gmatch("(.-)\n") do out[#out + 1] = "> " .. cl end
+        out[#out + 1] = ""
+    end
     for raw in tostring(body or ""):gmatch("[^\n]+") do
         local para = raw:gsub("^%s+", ""):gsub("%s+$", "")
         if para ~= "" then
@@ -98,18 +105,26 @@ function Saved.bodyOf(text)
     text = tostring(text or ""):gsub("\r\n", "\n")
     local rest = text:match("^%-%-%-\n.-\n%-%-%-\n(.*)$") or text
     local title, paras, full = nil, {}, true
-    for raw in rest:gmatch("[^\n]+") do
+    local comment, in_comment = {}, false
+    for raw in (rest .. "\n"):gmatch("([^\n]*)\n") do
         local line = raw:gsub("%s+$", "")
+        -- a linha em branco depois do destaque encerra o comentário
+        if in_comment and not line:match("^>") then in_comment = false end
         local is_link = line:match("^%[Notícia original%]%(") ~= nil -- o link fica de fora do texto
         if not title and line:match("^# ") then
             title = line:sub(3)
+        elseif #paras == 0 and #comment == 0 and not in_comment and line == "> [!note] Meu comentário" then
+            in_comment = true -- o comentário: destaque logo abaixo do título
+        elseif in_comment and line:match("^>") then
+            comment[#comment + 1] = (line:gsub("^>%s?", ""))
         elseif line == "_Só o resumo: o texto completo não foi baixado._" then
             full = false
         elseif line ~= "" and not is_link then
             paras[#paras + 1] = line
         end
     end
-    return table.concat(paras, "\n"), title, full
+    local c = table.concat(comment, "\n"):gsub("^%s+", ""):gsub("%s+$", "")
+    return table.concat(paras, "\n"), title, full, c ~= "" and c or nil
 end
 
 local function mkdirs(path)
@@ -161,7 +176,7 @@ function Saved.isSaved(plugin, it)
 end
 
 --- Grava a nota e põe na lista. Devolve o caminho, ou nil e o motivo.
-function Saved.save(plugin, it, body, full, now)
+function Saved.save(plugin, it, body, full, now, comment)
     now = now or os.time()
     local key = keyOf(it)
     if key == "" or not it.title then return nil, "notícia sem título" end
@@ -180,7 +195,7 @@ function Saved.save(plugin, it, body, full, now)
             if not lfs.attributes(path, "mode") then break end
         end
     end
-    local okw, werr = writeFile(path, Saved.markdown(it, body, full, now))
+    local okw, werr = writeFile(path, Saved.markdown(it, body, full, now, comment))
     if not okw then return nil, "não deu para gravar: " .. tostring(werr) end
     local list = { { key = key, path = path, title = it.title, feed = it.feed, time = it.time, saved = now } }
     for _, e in ipairs(index(plugin)) do

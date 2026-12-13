@@ -85,7 +85,12 @@ S.shown = {}
 local pop = Panels.showNewsText(plug, { key = "k3", title = "Nova", feed = "F", link = "https://n/3", time = t0 }, "Corpo.", true)
 local nb = names(pop)
 T.ok(nb["Salvar"] and nb["Salvar"].enabled ~= false, "Salvar na janela da notícia")
+S.shown = {}
 nb["Salvar"].callback(pop)
+local cdlg = S.shown[#S.shown]
+T.ok(cdlg and cdlg.title == "Salvar notícia", "5.3: pede um comentário")
+cdlg.input = "Ler com calma"
+for _, row in ipairs(cdlg.buttons) do for _, b in ipairs(row) do if b.text == "Salvar" then b.callback() end end end
 nb = names(pop)
 T.ok(nb["Salva ✓"] and nb["Salva ✓"].enabled == false, "vira Salva ✓")
 T.ok(Saved.isSaved(plug, { key = "k3" }), "gravou")

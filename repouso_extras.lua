@@ -345,8 +345,11 @@ Escolhe o trecho do dia entre os livros do histórico.
 `history` = { {file=...}, ... }, `getMeta(file)` → { title, author_text }.
 Retorna { text, title, author } ou nil. Fica em cache até a meia-noite.
 ]]
-function Highlight.today(history, getMeta, dailyPick, force)
-    local today = dayKey()
+--- `opts` (5.3): only_file = só os grifos desse livro (sem nenhum: todos
+--- os recentes); skip = quantos "outro grifo" já foram pedidos hoje.
+function Highlight.today(history, getMeta, dailyPick, force, opts)
+    opts = opts or {}
+    local today = dayKey() .. "|" .. tostring(opts.only_file or "") .. "|" .. tostring(tonumber(opts.skip) or 0)
     if not force and Highlight._day == today then return Highlight._value end
     local ok, DocSettings = pcall(require, "docsettings")
     if not ok then return nil end
@@ -362,7 +365,18 @@ function Highlight.today(history, getMeta, dailyPick, force)
             if ds.close then pcall(ds.close, ds) end
         end
     end
+    if opts.only_file then
+        local mine = {}
+        for _, p in ipairs(pool) do if p.file == opts.only_file then mine[#mine + 1] = p end end
+        if #mine > 0 then pool = mine end
+    end
     local pick = dailyPick(pool, 7)
+    local skip = tonumber(opts.skip) or 0
+    if pick and skip > 0 and #pool > 1 then
+        local at = 1
+        for i, p in ipairs(pool) do if p == pick then at = i break end end
+        pick = pool[((at - 1 + skip) % #pool) + 1]
+    end
     local value
     if pick then
         local meta = getMeta and getMeta(pick.file) or {}

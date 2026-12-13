@@ -172,6 +172,10 @@ function Dashboard:addToMainMenu(menu_items)
                             require("repouso_panels").showSaved(self)
                         end,
                     },
+                    withText(self:toggle("news_save_comment"), "Pedir um comentário ao salvar", {
+                        repouso_news = true,
+                        help_text = "Ao tocar em Salvar, abre uma janela para escrever um comentário (opcional), que vai no topo da nota. Desligado, salva direto.",
+                    }),
                     {
                         repouso_news = true,
                         text_func = function()
@@ -766,8 +770,18 @@ function Dashboard:addToMainMenu(menu_items)
                             withText(self:toggle("show_agenda"), "Agenda"),
                             withText(self:toggle("show_books"), "Livros (Lendo agora e próximas)"),
                             withText(self:toggle("show_quote"), "Trecho grifado do dia", {
-                                help_text = "Um grifo por dia, escolhido entre os livros do histórico.",
+                                help_text = "Um grifo por dia, escolhido entre os livros do histórico. No painel, toque no trecho para ver outro (vale até a meia-noite).",
                             }),
+                            {
+                                text_func = function()
+                                    return "Grifo do dia vem de: " .. (self:getSetting("quote_source") == "current" and "livro atual" or "livros recentes")
+                                end,
+                                help_text = "Livros recentes: os grifos dos últimos livros abertos. Livro atual: só os do último livro aberto (sem grifos nele, usa os recentes). Vale para o trecho do painel e para a tela de descanso Grifo do dia.",
+                                sub_item_table = {
+                                    self:radio("quote_source", "recent", "Livros recentes"),
+                                    self:radio("quote_source", "current", "Só o livro atual"),
+                                },
+                            },
                             withText(self:toggle("show_stats"), "Estatísticas de leitura", {
                                 help_text = "Tempo lido hoje, dias seguidos de leitura e tempo restante do livro atual. Usa o banco do plugin Estatísticas do KOReader.",
                             }),
@@ -919,13 +933,42 @@ function Dashboard:addToMainMenu(menu_items)
                                 text_func = function()
                                     local v = self:getSetting("lock_template")
                                     return "Modelo: " .. (v == "cover" and "capa" or v == "minimal" and "mínima" or v == "quote" and "grifo do dia" or "completa")
+                                        .. (self:getSetting("lock_template_by_time") and " (muda conforme a hora)" or "")
                                 end,
                                 help_text = "Completa: tudo o que você escolheu em Seções e widgets. Capa: o livro em leitura em tamanho grande, com o progresso e a data. Mínima: só a data, a hora do bloqueio, o próximo compromisso e a bateria (a mais rápida). Grifo do dia: um trecho que você grifou, em letra grande, com a data e o livro (sem grifos ainda, mostra a mínima).",
                                 sub_item_table = {
                                     self:radio("lock_template", "full", "Completa"),
                                     self:radio("lock_template", "cover", "Capa do livro"),
                                     self:radio("lock_template", "minimal", "Mínima"),
-                                    self:radio("lock_template", "quote", "Grifo do dia"),
+                                    withText(self:radio("lock_template", "quote", "Grifo do dia"), "Grifo do dia", { separator = true }),
+                                    withText(self:toggle("lock_template_by_time"), "Mudar o modelo conforme a hora", {
+                                        help_text = "Escolha um modelo para cada parte do dia (por exemplo, Grifo do dia à noite e Completa de manhã). A parte sem escolha usa o modelo de cima.",
+                                    }),
+                                    (function()
+                                        local names = { full = "completa", cover = "capa", minimal = "mínima", quote = "grifo do dia" }
+                                        local items = {}
+                                        for _, band in ipairs(Dashboard.LOCK_BANDS) do
+                                            local key = "lock_tpl_" .. band.key
+                                            items[#items + 1] = {
+                                                text_func = function()
+                                                    return band.name .. ": " .. (names[self:getSetting(key)] or "a de cima")
+                                                end,
+                                                enabled_func = function() return self:getSetting("lock_template_by_time") and true or false end,
+                                                sub_item_table = {
+                                                    self:radio(key, nil, "A de cima"),
+                                                    self:radio(key, "full", "Completa"),
+                                                    self:radio(key, "cover", "Capa do livro"),
+                                                    self:radio(key, "minimal", "Mínima"),
+                                                    self:radio(key, "quote", "Grifo do dia"),
+                                                },
+                                            }
+                                        end
+                                        return {
+                                            text = "Modelo por horário",
+                                            enabled_func = function() return self:getSetting("lock_template_by_time") and true or false end,
+                                            sub_item_table = items,
+                                        }
+                                    end)(),
                                 },
                             },
                             {

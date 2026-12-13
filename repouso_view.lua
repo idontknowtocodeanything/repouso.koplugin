@@ -1549,6 +1549,8 @@ local function buildQuote(ctx, width, max_height)
         dimen = Geom:new{ w = width, h = src_h },
         TextWidget:new{ text = src, face = sf, fgcolor = COLOR_SUBTLE, max_width = width },
     })
+    -- 5.3: no painel, tocar no trecho mostra outro grifo
+    if ctx.mode == "standby" then return hitbox(group, { quote = true }) end
     return group
 end
 

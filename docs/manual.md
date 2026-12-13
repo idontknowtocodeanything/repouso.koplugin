@@ -278,6 +278,8 @@ Tarefas com data de início no futuro só aparecem quando a data chega, como no 
 
 **Salvar para ler depois (5.1).** Na janela da notícia, **Salvar** grava a notícia como uma nota em Markdown (`AAAA-MM-DD Título.md`), com as propriedades `title`, `source`, `url`, `published`, `saved` e `tags: noticia`, que o Obsidian mostra como propriedades da nota. Escolha a pasta em **Avançado › Notícias › Pasta das notícias salvas** (toque longo volta ao padrão, `koreader/repouso/salvas`). Para levar ao Obsidian, use uma pasta do cofre sincronizada com o Kindle (Syncthing, por exemplo) ou copie a pasta pelo cabo. **Salvas**, na janela das Notícias, lista as notas e abre cada uma para ler sem internet; **Apagar** remove a nota (com confirmação). Uma nota apagada ou movida por fora some da lista sozinha.
 
+**Comentário (5.3).** Ao tocar em **Salvar**, uma janela pede um comentário opcional. Ele vai no topo da nota, num destaque do Obsidian (`> [!note] Meu comentário`), e aparece no começo ao reler a nota no Kindle. **Sem comentário** salva direto; para nunca perguntar, desligue **Avançado › Notícias › Pedir um comentário ao salvar**.
+
 ## Leitura da semana e modo foco
 
 **Leitura da semana**: toque nas estatísticas no alto da tela ("faltam 12 min para a meta · 6 dias seguidos") ou use **Repouso › Ver agora › Leitura da semana**. A janela mostra os minutos lidos em cada um dos últimos 7 dias, com barras (um risco vertical marca a meta do dia), o total, a média por dia, em quantos dias a meta foi cumprida e os **livros terminados no mês** (os marcados como terminados no KOReader). Usa o banco do plugin Estatísticas do KOReader.
@@ -346,6 +348,10 @@ O plugin se mantém por cima de outros plugins que também interceptam a tela de
 - **Capa**: o livro em leitura em tamanho grande, com título, autor, progresso, tempo restante, a data e "bloqueado às". Sem livro em leitura, usa a primeira sugestão; sem nenhum livro, vira a Mínima.
 - **Mínima**: o dia da semana grande, a data, "bloqueado às", o próximo compromisso de hoje (ou "Amanhã: …" à noite) e a bateria. É a mais rápida de montar.
 - **Grifo do dia** (5.1): um trecho que você grifou num livro recente, em letra grande no meio da tela, com a data e a hora do bloqueio em cima e o título e o autor embaixo. A letra diminui até o trecho inteiro caber. Sem grifos, mostra a Mínima.
+
+**Modelo conforme a hora (5.3).** Em **Modelo**, ligue **Mudar o modelo conforme a hora** e escolha em **Modelo por horário** um modelo para cada parte do dia: madrugada (0 às 5 h), manhã (5 às 12 h), tarde (12 às 18 h) e noite (18 às 24 h). A parte sem escolha ("A de cima") usa o modelo principal.
+
+**Grifo do dia (5.3).** Em **Livros e leitura › Grifo do dia vem de**, escolha **Livros recentes** (padrão) ou **Só o livro atual** (o último aberto; sem grifos nele, usa os recentes). No painel, toque no trecho do dia para ver o próximo grifo; vale até a meia-noite.
 
 **Medir o desempenho.** **Atualização e ajuda › Testes e diagnóstico › Medir o desempenho (10 vezes)** monta a tela de descanso 10 vezes com os seus dados e mostra a média, o melhor e o pior caso, a primeira montagem e a memória livre antes e depois. Acima de 2 segundos, sugere o que desligar.
 
@@ -425,7 +431,7 @@ A cada atualização (5.2 em diante), o Repouso guarda a versão instalada numa 
 
 ## Janela da bateria
 
-**Ver agora › Bateria** (5.1) mostra o nível, quantos dias a bateria ainda dura e o ritmo desde a última recarga (precisa de 12 h fora da tomada e 2% de queda), quanto o painel gastou aberto desde a recarga (fora da tomada; o tempo com o Kindle bloqueado não conta), o estado da economia de bateria e o nível ao fim de cada dia. As medidas recomeçam a cada recarga.
+**Ver agora › Bateria** (5.1) mostra o nível, quantos dias a bateria ainda dura e o ritmo desde a última recarga (precisa de 12 h fora da tomada e 2% de queda), quanto o painel gastou aberto desde a recarga (fora da tomada; o tempo com o Kindle bloqueado não conta), o estado da economia de bateria e o nível ao fim de cada dia. As medidas recomeçam a cada recarga. O nível de cada dia aparece num gráfico de barras (5.3); se o painel gastar 2% ou mais por hora e a economia de bateria não estiver ligada, a janela sugere ligá-la.
 
 ## Kindle Basic 3: observações
 

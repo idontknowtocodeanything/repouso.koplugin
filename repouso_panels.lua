@@ -1860,6 +1860,55 @@ function Panels.showNews(plugin)
     return popup
 end
 
+--- 5.3: comentário ao salvar uma notícia (pode ficar em branco).
+function Panels.saveCommentDialog(done)
+    local InputDialog = require("ui/widget/inputdialog")
+    local Safe = require("repouso_safe")
+    local dialog
+    dialog = InputDialog:new{
+        title = T("Salvar notícia"),
+        input = "",
+        input_hint = T("Comentário (opcional)"),
+        description = T("Vai no topo da nota, como um destaque do Obsidian."),
+        allow_newline = true,
+        buttons = Safe.buttons({{
+            { text = T("Cancelar"), id = "close", callback = function() UIManager:close(dialog) end },
+            { text = T("Sem comentário"), callback = function() UIManager:close(dialog); done(nil) end },
+            { text = T("Salvar"), is_enter_default = true, callback = function()
+                local c = dialog:getInputText() or ""
+                UIManager:close(dialog)
+                done(c)
+            end },
+        }}, "Janela comentário da notícia"),
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard()
+    return dialog
+end
+
+--- 5.3: nível da bateria por dia: rótulo, barra e porcentagem.
+function Panels.batteryBars(w, c, daily)
+    local f = regular(0.022)
+    local label_w = math.floor(w * 0.16)
+    local pct_w = math.floor(w * 0.14)
+    local bar_w = w - label_w - pct_w - Size.span.horizontal_default * 2
+    local group = VerticalGroup:new{ align = "left" }
+    table.insert(group, text(T("NÍVEL POR DIA"), bold(0.022), c.muted, w))
+    table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
+    for _, d in ipairs(daily) do
+        local row = HorizontalGroup:new{ align = "center",
+            text(d.day, f, c.muted, label_w),
+            HorizontalSpan:new{ width = Size.span.horizontal_default },
+            bar(bar_w, (tonumber(d.cap) or 0) / 100, c),
+            HorizontalSpan:new{ width = Size.span.horizontal_default },
+            text(string.format("%d%%", tonumber(d.cap) or 0), f, (tonumber(d.cap) or 0) < 15 and c.text or c.muted, pct_w),
+        }
+        table.insert(group, row)
+        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
+    end
+    return group
+end
+
 --- 5.1: janela da bateria (previsão, ritmo, consumo do painel, por dia).
 function Panels.showBattery(plugin)
     local c = colors(plugin)
@@ -1867,9 +1916,19 @@ function Panels.showBattery(plugin)
     local ok, lines = pcall(plugin.batteryLines, plugin)
     local items = {}
     for i, ln in ipairs(ok and lines or {}) do
-        local f = i == 1 and bold(0.032) or regular(ln.muted and 0.023 or 0.027)
-        table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = f, width = w,
-            fgcolor = ln.muted and c.muted or c.text, text = ln.text })
+        if ln.daily then
+            -- 5.3: uma barra por dia, como os cartões do SimpleUI
+            local okb, chart = pcall(Panels.batteryBars, w, c, ln.daily)
+            if okb and chart then
+                table.insert(items, chart)
+            else
+                table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = regular(0.023), width = w, fgcolor = c.muted, text = ln.text })
+            end
+        else
+            local f = i == 1 and bold(0.032) or regular(ln.muted and 0.023 or 0.027)
+            table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = f, width = w,
+                fgcolor = ln.muted and c.muted or c.text, text = ln.text })
+        end
         table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
     end
     local popup
@@ -1935,7 +1994,8 @@ function Panels.showSaved(plugin)
 end
 
 function Panels.showSavedItem(plugin, e)
-    local body, title, full = require("repouso_saved").read(e)
+    local body, title, full, comment = require("repouso_saved").read(e)
+    if body and comment then body = T("Seu comentário: ") .. comment:gsub("\n", " ") .. "\n" .. body end
     if not body then
         local InfoMessage = require("ui/widget/infomessage")
         UIManager:show(InfoMessage:new{ text = T("A nota não foi encontrada (apagada ou movida).") })
@@ -2157,9 +2217,9 @@ function Panels.showNewsText(plugin, it, body, full, saved_entry)
         local Saved = require("repouso_saved")
         local done = Saved.isSaved(plugin, it)
         local save = { text = done and T("Salva ✓") or T("Salvar"), enabled = not done, close = false }
-        save.callback = function()
+        local function doSave(comment)
             local InfoMessage = require("ui/widget/infomessage")
-            local path, err = Saved.save(plugin, it, body, full)
+            local path, err = Saved.save(plugin, it, body, full, nil, comment)
             if path then
                 save.text, save.enabled = T("Salva ✓"), false
                 if popup then popup:build(); UIManager:setDirty("all", "ui") end
@@ -2167,6 +2227,11 @@ function Panels.showNewsText(plugin, it, body, full, saved_entry)
             else
                 UIManager:show(InfoMessage:new{ text = T("Não deu para salvar: ") .. tostring(err) })
             end
+        end
+        save.callback = function()
+            -- 5.3: comentário opcional, que vai no topo da nota
+            if plugin:getSetting("news_save_comment") == false then return doSave(nil) end
+            Panels.saveCommentDialog(doSave)
         end
         table.insert(tools, save)
     end

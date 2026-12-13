@@ -1,5 +1,14 @@
 # Novidades do Repouso
 
+## 5.3.0
+- **Modelo da tela de descanso conforme a hora** (Tela e aparência › Tela de descanso › Modelo): ligue "Mudar o modelo conforme a hora" e escolha um modelo para a madrugada (0 às 5 h), a manhã (5 às 12 h), a tarde (12 às 18 h) e a noite (18 às 24 h). Por exemplo: Grifo do dia à noite e Completa de manhã. A parte sem escolha usa o modelo principal.
+- **Grifo do dia ajustável**:
+  - **De onde vem** (Livros e leitura): dos livros recentes, como antes, ou só do livro atual. Se o livro atual não tiver grifos, usa os recentes.
+  - **Outro grifo**: no painel, toque no trecho do dia para ver o próximo. Vale até a meia-noite; no dia seguinte, volta a escolha normal. A tela de descanso Grifo do dia usa o mesmo.
+- **Comentário ao salvar uma notícia**: Salvar abre uma janela para um comentário opcional, que vai no topo da nota como um destaque do Obsidian ("Meu comentário"). **Sem comentário** salva direto, e o pedido pode ser desligado em Avançado › Notícias. Ao reler a nota no Kindle, o comentário aparece no começo.
+- **Janela da bateria com gráfico**: o nível de cada dia aparece em barras, no estilo dos cartões do SimpleUI. Se o painel gastar 2% ou mais por hora (medido em pelo menos 1 hora) e a economia de bateria não estiver ligada, a janela sugere ligá-la.
+- A primeira cópia para **voltar à versão anterior** (5.2) é guardada nesta atualização.
+
 ## 5.2.0
 - **Voltar à versão anterior** (Atualização e ajuda › Atualizar plugin): a cada atualização, o Repouso guarda a versão que estava instalada. Se a nova der problema, volte a ela pelo menu, sem internet e sem computador. Configurações, calendários e notícias salvas não mudam, e dá para voltar de novo à nova. Uma cópia estragada não é usada: o Repouso confere cada arquivo antes de trocar. A primeira cópia é guardada na próxima atualização depois desta.
 - **Mindwtr sem Wi-Fi**: Feita ✓, Amanhã e + Nova perguntam, quando o Wi-Fi está desligado, se a mudança fica para depois ou se é para ligar o Wi-Fi já.
