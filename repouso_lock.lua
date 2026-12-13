@@ -14,6 +14,11 @@ local Safe = require("repouso_safe")
 local UIManager = require("ui/uimanager")
 local lfs = require("libs/libkoreader-lfs")
 local logger = require("logger")
+local T
+do
+    local ok, I18n = pcall(require, "repouso_i18n")
+    T = ok and type(I18n) == "table" and I18n.T or function(x) return x end
+end
 
 return function(Dashboard)
 
@@ -259,6 +264,47 @@ function Dashboard:showAsScreensaver(ss)
     Dashboard.diag.timing = Dashboard.timingText(timing, Dashboard.diag.timing_ms)
 end
 
+--- 5.5: prévia da tela de descanso: monta como no bloqueio (com um livro
+--- aberto, no modo leve) e mostra em tela cheia, sem bloquear o aparelho.
+--- Um toque (ou qualquer botão) fecha. Não usa o ScreenSaverWidget do
+--- KOReader, que ao fechar avisa os outros plugins de que o aparelho acordou.
+function Dashboard:previewLock()
+    local reading = self:isReading()
+    Dashboard.lock_light = reading or nil
+    local okv, view = pcall(function() return DashboardView.build(self:buildContext("screensaver")) end)
+    Dashboard.lock_light = nil
+    if not okv then
+        UIManager:show(InfoMessage:new{ text = T("Erro ao montar a tela de descanso:") .. "\n" .. tostring(view) })
+        return nil
+    end
+    local bg = self:isDarkRender() and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_WHITE
+    local okp, painted = pcall(Dashboard.prepaint, view, bg)
+    if view.free then pcall(view.free, view) end
+    if not okp then
+        UIManager:show(InfoMessage:new{ text = T("Erro ao montar a tela de descanso:") .. "\n" .. tostring(painted) })
+        return nil
+    end
+    local InputContainer = require("ui/widget/container/inputcontainer")
+    local GestureRange = require("ui/gesturerange")
+    local Geom = require("ui/geometry")
+    local Screen = Device.screen
+    local dimen = Geom:new{ x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() }
+    local w = InputContainer:new{
+        dimen = dimen,
+        covers_fullscreen = true,
+        ges_events = Device:isTouchDevice() and {
+            Tap = { GestureRange:new{ ges = "tap", range = dimen } },
+        } or nil,
+        key_events = Device:hasKeys() and { Close = { { Device.input.group.Any } } } or nil,
+        painted,
+    }
+    w.onTap = function(widget) UIManager:close(widget, "full"); return true end
+    w.onClose = w.onTap
+    UIManager:show(w, "full")
+    Log.info("prévia da tela de descanso" .. (reading and " (livro aberto, modo leve)" or ""))
+    return w
+end
+
 --- Monta a tela de descanso fora da tela e mede, sem bloquear o aparelho.
 function Dashboard:lockTest()
     local t0 = nowMs()
@@ -370,6 +416,20 @@ function Dashboard.takesOver(plugin, event)
     return true
 end
 
+--- 5.5: reserva para "manter a tela como está" quando o Repouso falhou.
+--- Liga só a mensagem do KOReader (fundo e texto como o usuário configurou;
+--- sem texto próprio, "Bloqueado"). Devolve true se ligou.
+function Dashboard.fallbackMessage(ss)
+    if type(ss) ~= "table" or ss.screensaver_type ~= "disable" or ss.show_message then return false end
+    -- a mensagem do KOReader expande o texto com o bookinfo da tela aberta
+    if not (ss.ui and ss.ui.bookinfo) then return false end
+    ss.show_message = true
+    ss.event_message = ss.event_message or T("Bloqueado · aperte o botão de ligar para voltar")
+    Dashboard.diag.fallback_message = true
+    Log.warn("bloqueio: a tela do Repouso falhou e a proteção do KOReader está em \"manter a tela como está\": mostrando a mensagem de bloqueio")
+    return true
+end
+
 function Dashboard.patchScreensaver()
     local ok, Screensaver = pcall(require, "ui/screensaver")
     if not ok or type(Screensaver) ~= "table" or type(Screensaver.show) ~= "function" then return end
@@ -423,7 +483,10 @@ function Dashboard.patchScreensaver()
             -- Só soltamos a referência; o coletor libera se ninguém mais usar.
             -- (O nosso preparo já não faz a capa do KOReader.)
             ss.image = nil
+            -- 5.5: no crash.log, para saber se o Repouso estava no bloqueio
+            logger.info("Repouso: bloqueio começou (" .. diag.where .. ")")
             local ok2, err = pcall(plugin.showAsScreensaver, plugin, ss)
+            logger.info("Repouso: bloqueio terminou:", ok2 and "ok" or "erro")
             Dashboard.lock_light = nil -- mesmo se falhou: o painel acordado decodifica capas
             if ok2 then
                 diag.last_result = diag.minimal and "tela de emergência exibida (a normal falhou)" or "tela de repouso exibida"
@@ -445,6 +508,11 @@ function Dashboard.patchScreensaver()
         if skipped and Dashboard._inner_setup then
             pcall(Dashboard._inner_setup, ss, skipped[1], skipped[2])
         end
+        -- 5.5: o Repouso falhou e a proteção do KOReader está em "manter a
+        -- tela como está": sem isso ficava a página do livro e parecia que o
+        -- bloqueio nem tinha acontecido. Mostra a mensagem de bloqueio do
+        -- próprio KOReader (o ajuste do usuário não muda).
+        if takes then pcall(Dashboard.fallbackMessage, ss) end
         local ok3, r1, r2 = pcall(inner, ss, ...)
         ss._repouso_passthrough = nil
         if not ok3 then error(r1, 0) end

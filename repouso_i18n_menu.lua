@@ -234,5 +234,20 @@ add({
 { "Nada em foco, para hoje ou nas próximas ações.", "Nothing in focus, due today or in next actions.", "Nada en foco, para hoy ni en las próximas acciones." },
 { "Contextos: ", "Contexts: ", "Contextos: " },
 { "Adicionar URL…", "Add URL…", "Añadir URL…" },
+-- 5.5
+{ "Ver a tela de descanso agora", "Show the sleep screen now", "Ver la pantalla de reposo ahora" },
+{ "Mostra a tela de descanso como ela sairia ao bloquear agora (com um livro aberto, do jeito leve do bloqueio), sem bloquear o aparelho. Toque para fechar.",
+  "Shows the sleep screen as it would look if you locked now (with a book open, the light way the lock uses), without locking the device. Tap to close.",
+  "Muestra la pantalla de reposo tal como saldría al bloquear ahora (con un libro abierto, de la forma ligera del bloqueo), sin bloquear el dispositivo. Toca para cerrar." },
+{ "Tamanho do trecho: até %d linhas", "Excerpt size: up to %d lines", "Tamaño del fragmento: hasta %d líneas" },
+{ "%d linhas", "%d lines", "%d líneas" },
+{ "Quantas linhas o trecho do dia ocupa no máximo, no painel e na tela de descanso completa. Um trecho mais longo termina com \"…\".",
+  "How many lines the excerpt of the day takes at most, on the panel and on the full sleep screen. A longer excerpt ends with \"…\".",
+  "Cuántas líneas ocupa como máximo el fragmento del día, en el panel y en la pantalla de reposo completa. Un fragmento más largo termina con \"…\"." },
+{ "Livro e autor embaixo do trecho", "Book and author below the excerpt", "Libro y autor debajo del fragmento" },
+{ "Mostra \"— Título, Autor\" embaixo do trecho do dia (também no modelo Grifo do dia).",
+  "Shows \"— Title, Author\" below the excerpt of the day (also in the Highlight of the day template).",
+  "Muestra \"— Título, Autor\" debajo del fragmento del día (también en el modelo Subrayado del día)." },
+{ "Erro ao montar a tela de descanso:", "Error building the sleep screen:", "Error al montar la pantalla de reposo:" },
 })
 end

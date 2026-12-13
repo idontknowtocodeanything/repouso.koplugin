@@ -160,6 +160,8 @@ local DEFAULTS = {
     battery_log = nil,          -- { {t, cap}, ... } amostras ao acordar (fora da tomada)
     -- 4.0
     quote_source = "recent",    -- grifo do dia: "recent" (livros recentes) | "current" (só o livro atual)
+    quote_lines = 4,            -- 5.5: trecho do dia com até N linhas (2, 3 ou 4)
+    quote_show_book = true,     -- 5.5: o livro e o autor embaixo do trecho
     lock_template_by_time = false, -- 5.3: modelo da tela de descanso conforme a hora
     lock_template = "full",     -- tela de descanso: "full" (completa) | "cover" (capa) | "minimal" | "quote" (grifo do dia)
     font_size = "medium",       -- "small" | "medium" | "large"
@@ -382,6 +384,11 @@ function Dashboard:init()
                 .. (self:getSetting("safe_screensaver") and " · modo seguro ligado" or ""))
         end)
     end
+    -- 5.5: o KOReader fechou no meio de um preparo do Repouso? (uma vez por sessão)
+    if not Dashboard._activity_checked and type(self.checkLastActivity) == "function" then
+        Dashboard._activity_checked = true
+        pcall(self.checkLastActivity, self)
+    end
     self:onDispatcherRegisterActions()
     if self.ui and self.ui.menu then
         self.ui.menu:registerToMainMenu(self)
@@ -579,7 +586,15 @@ function Dashboard.invalidateCaches()
     pcall(RSS.invalidate)
 end
 
+--- Pré-cálculo com registro de atividade (5.5: se o KOReader fechar no meio,
+--- a próxima abertura sabe que o Repouso estava preparando o bloqueio).
 function Dashboard:warmCaches()
+    if self._closed then return end
+    if type(self.withActivity) ~= "function" then return self:_warmCaches() end
+    return self:withActivity("preparo do bloqueio", self._warmCaches, self)
+end
+
+function Dashboard:_warmCaches()
     if self._closed then return end
     -- relê a lista "para ler" aqui (fora do bloqueio): coleções podem ter mudado
     Dashboard._tbr_memo = nil
@@ -829,6 +844,11 @@ end
 --- do livro atual já decodificada. Leve: não varre a biblioteca.
 function Dashboard:warmReading()
     if self._closed or Dashboard._suspended or not self:isReading() then return end
+    if type(self.withActivity) ~= "function" then return self:_warmReading() end
+    return self:withActivity("preparo da leitura", self._warmReading, self)
+end
+
+function Dashboard:_warmReading()
     Dashboard._warm_reading_at = os.time()
     local okc, cur = pcall(BookAdvisor.current, self.ui)
     if not okc then cur = nil end
@@ -1112,6 +1132,8 @@ function Dashboard:buildContext(mode)
         reading_cards = (mode == "standby" and show_stats and stats and self:getSetting("reading_cards")) and true or nil,
         weather_graph = self:getSetting("weather_graph") and true or nil,
         quote = quote,
+        quote_lines = math.max(2, math.min(4, math.floor(tonumber(self:getSetting("quote_lines")) or 4))),
+        quote_show_book = self:getSetting("quote_show_book") ~= false,
         dark = self:isDarkRender(),
         show_covers = self:getSetting("show_covers") and not (Dashboard.low_memory
             or (mode == "screensaver" and Dashboard.tight_memory)),

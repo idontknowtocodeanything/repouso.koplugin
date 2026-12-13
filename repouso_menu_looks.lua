@@ -188,6 +188,21 @@ function Dashboard:_menuLooks()
                             self:radio("quote_source", "current", "Só o livro atual"),
                         },
                     },
+                    {
+                        text_func = function()
+                            local n = math.floor(tonumber(self:getSetting("quote_lines")) or 4)
+                            return string.format("Tamanho do trecho: até %d linhas", n)
+                        end,
+                        help_text = "Quantas linhas o trecho do dia ocupa no máximo, no painel e na tela de descanso completa. Um trecho mais longo termina com \"…\".",
+                        sub_item_table = {
+                            self:radio("quote_lines", 2, "2 linhas"),
+                            self:radio("quote_lines", 3, "3 linhas"),
+                            self:radio("quote_lines", 4, "4 linhas"),
+                        },
+                    },
+                    withText(self:toggle("quote_show_book"), "Livro e autor embaixo do trecho", {
+                        help_text = "Mostra \"— Título, Autor\" embaixo do trecho do dia (também no modelo Grifo do dia).",
+                    }),
                     withText(self:toggle("show_stats"), "Estatísticas de leitura", {
                         help_text = "Tempo lido hoje, dias seguidos de leitura e tempo restante do livro atual. Usa o banco do plugin Estatísticas do KOReader.",
                     }),

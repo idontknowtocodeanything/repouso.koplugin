@@ -662,6 +662,26 @@ end
 ---------------------------------------------------------------------------
 -- Agenda
 ---------------------------------------------------------------------------
+--- 5.5: título do evento com o local, sem cortar o local no meio. Tenta o
+--- local inteiro, depois sem as últimas partes ("Rua X, 10, Bairro, Cidade"
+--- → "Rua X, 10" → "Rua X"); se nem a primeira parte couber, fica só o
+--- título. `fits(text)` diz se o texto cabe.
+function DashboardView.titleWithLocation(summary, location, fits)
+    summary = summary or ""
+    location = tostring(location or ""):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+    if location == "" then return summary end
+    local parts = {}
+    for raw in location:gmatch("[^,]+") do
+        local part = raw:gsub("^ ", ""):gsub(" $", "")
+        if part ~= "" then parts[#parts + 1] = part end
+    end
+    for n = #parts, 1, -1 do
+        local text = summary .. " · " .. table.concat(parts, ", ", 1, n)
+        if fits(text) then return text end
+    end
+    return summary
+end
+
 local function eventRow(ev, ctx, width, row_face, time_w)
     local now = ctx.now
     local time_text
@@ -673,9 +693,6 @@ local function eventRow(ev, ctx, width, row_face, time_w)
         time_text = os.date("%H:%M", ev.start)
     end
     local title = ev.summary or ""
-    if ctx.show_location and ev.location and ev.location ~= "" then
-        title = title .. " · " .. ev.location
-    end
     local h = math.floor(row_face.size * 1.55)
     -- etiqueta do calendário (só quando há mais de um)
     local tag, tag_w = nil, 0
@@ -687,6 +704,14 @@ local function eventRow(ev, ctx, width, row_face, time_w)
         tag_w = tag:getSize().w
     end
     local title_w = width - time_w - tag_w
+    if ctx.show_location and ev.location and ev.location ~= "" then
+        title = DashboardView.titleWithLocation(title, ev.location, function(t)
+            local probe = TextWidget:new{ text = t, face = row_face }
+            local fits = probe:getSize().w <= title_w
+            probe:free()
+            return fits
+        end)
+    end
     local row = HorizontalGroup:new{
         align = "center",
         LeftContainer:new{
@@ -1383,12 +1408,13 @@ local function buildQuote(ctx, width, max_height)
     local lh = math.floor((1 + 0.3) * qf.size + 0.5)
     local src_gap = math.floor(sf.size * 0.3)
     local src_h = math.floor(sf.size * 1.5)
+    if ctx.quote_show_book == false then src_gap, src_h = 0, 0 end
     local label_h = math.floor(face(FACE_BOLD, fsize(0.026, 9)).size * 1.6)
     -- com folga: rótulo + até 4 linhas; apertado: sem rótulo, 2 linhas
     local with_label = max_height - src_h - src_gap - label_h >= 3 * lh
     local lines = math.floor((max_height - src_h - src_gap - (with_label and label_h or 0)) / lh)
     if lines < 2 then return nil end
-    lines = math.min(lines, 4)
+    lines = math.min(lines, ctx.quote_lines or 4)
     local text = DashboardView.quoteText(q.text)
     if not text then return nil end
     -- 5.4.3: a altura acompanha o texto. Antes a caixa tinha sempre a
@@ -1404,7 +1430,7 @@ local function buildQuote(ctx, width, max_height)
         box = TextBoxWidget:new{ text = text, face = qf, width = width,
             fgcolor = COLOR_MUTED, alignment = "left", height = lh * n }
     end
-    local src = DashboardView.quoteSource(q)
+    local src = ctx.quote_show_book == false and "" or DashboardView.quoteSource(q)
     local group = VerticalGroup:new{ align = "left" }
     if with_label then table.insert(group, sectionLabel(T("TRECHO DO DIA"), width)) end
     table.insert(group, box)

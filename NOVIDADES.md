@@ -1,5 +1,12 @@
 # Novidades do Repouso
 
+## 5.5.0
+- **Reserva quando a tela do Repouso falha**: se até a tela de emergência falhar e a proteção do KOReader estiver em "manter a tela como está", aparece a mensagem de bloqueio do KOReader. Antes ficava a página do livro, e parecia que o Kindle nem tinha bloqueado. O seu ajuste não muda, e o Diagnóstico avisa quando isso aconteceu.
+- **Ver a tela de descanso agora** (Testes e diagnóstico): mostra a tela de descanso como ela sairia ao bloquear, sem bloquear o aparelho. Com um livro aberto, ela é montada do jeito leve do bloqueio. Toque para fechar.
+- **Registro de atividade**: o crash.log do KOReader só diz "Segmentation fault", sem dizer qual plugin falhou. Agora o Repouso anota no crash.log quando começa e termina cada bloqueio e cada preparo. Se o KOReader fechar no meio de um preparo, a próxima abertura registra isso, e o Diagnóstico mostra "o KOReader fechou durante: …".
+- **Trecho do dia ajustável** (Tela e aparência › Seções e widgets): até 2, 3 ou 4 linhas, e com ou sem "— Título, Autor" embaixo.
+- **Local dos eventos sem cortes**: quando o endereço não cabe, saem as últimas partes ("Rua X, 10, Bairro" → "Rua X, 10" → "Rua X"). Se nem a primeira couber, fica só o título.
+
 ## 5.4.3
 - **Abrir o KOReader sem o framework podia fechá-lo**. Logo depois de abrir, o Repouso conferia o serviço do Kindle que avisa o KOReader do bloqueio e, se não o achasse, criava outro com o mesmo nome do que o KOReader tinha acabado de criar. Agora a conferência só acontece ao acordar, como deveria. Além disso, o serviço só é recriado quando a lista de serviços do Kindle foi lida por inteiro.
 - **Trecho do dia mais bem acabado**:

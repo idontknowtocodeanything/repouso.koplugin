@@ -112,6 +112,12 @@ function Dashboard:_menuHelp()
                     end,
                 },
                 {
+                    text = "Ver a tela de descanso agora",
+                    keep_menu_open = true,
+                    help_text = "Mostra a tela de descanso como ela sairia ao bloquear agora (com um livro aberto, do jeito leve do bloqueio), sem bloquear o aparelho. Toque para fechar.",
+                    callback = function() self:previewLock() end,
+                },
+                {
                     text = "Testar a velocidade do bloqueio",
                     keep_menu_open = true,
                     help_text = "Monta a tela de descanso fora da tela e mostra quanto tempo cada etapa levou, sem bloquear o aparelho.",

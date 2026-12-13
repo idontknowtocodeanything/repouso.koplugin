@@ -543,3 +543,11 @@ Com um livro aberto, a tela de descanso usa só o que já foi preparado com o ap
 
 - **Trecho do dia**: o texto aparece entre aspas curvas, limpo de quebras de linha e de aspas que já vinham no grifo. A fonte fica à direita, embaixo: "— Título, Autor". Títulos com mais de 28 caracteres perdem o subtítulo (depois de ". ", ": " ou travessão), e com vários autores aparece só o primeiro.
 - **Sem framework**: o serviço do Kindle que avisa o KOReader do bloqueio é conferido só ao acordar, nunca ao abrir. Ele só é recriado quando a lista de serviços do Kindle (`lipc-probe -l`) veio completa e não o tem.
+
+## Diagnóstico e ajustes (5.5)
+
+- **Ver a tela de descanso agora** (Atualização e ajuda › Testes e diagnóstico): monta a tela de descanso com os dados de agora e mostra em tela cheia, sem bloquear. Com um livro aberto, usa o modo leve do bloqueio (sem consultar o banco de leitura e sem capas novas). Um toque fecha.
+- **Reserva**: se a tela do Repouso e a de emergência falharem, quem mostra a tela é a proteção do KOReader. Se ela estiver em "manter a tela como está", o Repouso liga a mensagem de bloqueio do KOReader, para a página do livro não ficar parada na tela. O ajuste do KOReader não muda.
+- **Registro de atividade**: o preparo do bloqueio e o preparo da leitura anotam no crash.log ("Repouso: começou: …" e "Repouso: terminou: …") e em `repouso/.cache/atividade.txt`. O bloqueio anota "Repouso: bloqueio começou" e "Repouso: bloqueio terminou". Se o KOReader fechar no meio de um preparo, a próxima abertura registra o que o Repouso fazia, e o Diagnóstico mostra o horário.
+- **Trecho do dia**: em Tela e aparência › Seções e widgets, "Tamanho do trecho" (até 2, 3 ou 4 linhas) e "Livro e autor embaixo do trecho".
+- **Local dos eventos**: com "mostrar local" ligado, um endereço que não cabe perde as últimas partes separadas por vírgula, em vez de ser cortado no meio.

@@ -210,6 +210,60 @@ function Dashboard.memoryText(meminfo)
     return table.concat(parts, " · ")
 end
 
+---------------------------------------------------------------------------
+-- 5.5: atividade em andamento. O crash.log do KOReader só diz
+-- "Segmentation fault", sem dizer quem. Cada trabalho mais pesado do Repouso
+-- fora do bloqueio (preparo do bloqueio, preparo da leitura) anota no
+-- crash.log e num arquivo pequeno quando começa e quando termina. Se o
+-- KOReader fechar no meio, a próxima abertura sabe o que o Repouso fazia.
+-- (O bloqueio já tem o mesmo com as etapas de suspensao.txt.)
+---------------------------------------------------------------------------
+function Dashboard:activityFile()
+    return CalendarStore.cacheDir(self:icsDir()) .. "/atividade.txt"
+end
+
+local function writeActivity(self, text)
+    pcall(function()
+        local f = io.open(self:activityFile(), "w")
+        if f then f:write(text); f:close() end
+    end)
+end
+
+--- Roda `fn` anotando o começo e o fim. Erros de `fn` voltam para quem chamou
+--- (o fim é anotado mesmo assim: um erro de Lua não fecha o KOReader).
+function Dashboard:withActivity(name, fn, ...)
+    -- dentro de outra atividade (o preparo do bloqueio chama o da leitura):
+    -- só roda; quem começou anota o fim
+    if (Dashboard._activity_depth or 0) > 0 then return fn(...) end
+    local logger = require("logger")
+    pcall(logger.info, "Repouso: começou:", name)
+    writeActivity(self, name .. "|" .. os.time())
+    local function pack(...) return { n = select("#", ...), ... } end
+    Dashboard._activity_depth = 1
+    local res = pack(pcall(fn, ...))
+    Dashboard._activity_depth = 0
+    writeActivity(self, "ok")
+    pcall(logger.info, "Repouso: terminou:", name)
+    if not res[1] then error(res[2], 0) end
+    return unpack(res, 2, res.n)
+end
+
+--- Ao abrir: o KOReader fechou no meio de uma atividade do Repouso?
+--- Devolve { name, at } e anota no registro e no diagnóstico; ou nil.
+function Dashboard:checkLastActivity()
+    local f = io.open(self:activityFile(), "r")
+    if not f then return nil end
+    local text = f:read("*a") or ""
+    f:close()
+    local name, at = text:match("^(.-)|(%d+)$")
+    writeActivity(self, "ok")
+    if not name or name == "" then return nil end
+    local res = { name = name, at = tonumber(at) }
+    Dashboard.diag.closed_during = res
+    Log.warn(string.format("o KOReader fechou enquanto o Repouso fazia: %s (%s)", name, os.date("%d-%m %H:%M", res.at)))
+    return res
+end
+
 --- 5.4.2: outros plugins que trabalham ao bloquear com um livro aberto.
 --- Devolve uma lista de avisos (vazia se nada a dizer). Só lê configurações.
 function Dashboard.sleepConflicts()
@@ -247,6 +301,8 @@ function Dashboard:diagnosticSummary()
         if delay == "gesture" then add("desbloqueio com gesto não é compatível") end
     end
     if d.safe_mode then add("modo seguro ligado (o aparelho reiniciou no bloqueio)") end
+    if d.closed_during then add("o KOReader fechou durante: " .. tostring(d.closed_during.name)) end
+    if d.fallback_message then add("o último bloqueio usou a mensagem do KOReader (a tela do Repouso falhou)") end
     if d.minimal then add("o último bloqueio usou a tela de emergência") end
     if d.last_result and tostring(d.last_result):find("erro", 1, true) then add("o último bloqueio falhou") end
     local slow = tonumber(self:getSetting("lock_slow_ms")) or 2000
@@ -357,6 +413,11 @@ function Dashboard:diagnosticText()
         end
     else
         table.insert(lines, "Última suspensão: o Repouso não foi chamado desde que o KOReader abriu")
+    end
+    if d.closed_during then
+        table.insert(lines, string.format("Fechamento: o KOReader fechou às %s enquanto o Repouso fazia \"%s\"."
+            .. " Se repetir, use Pausar a tela do Repouso para conferir se a causa é ele.",
+            os.date("%d-%m %H:%M", d.closed_during.at or 0), tostring(d.closed_during.name)))
     end
     if d.last_tap then table.insert(lines, "Último toque: " .. d.last_tap) end
     if d.last_error then table.insert(lines, "Último erro: " .. d.last_error) end
