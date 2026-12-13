@@ -50,14 +50,15 @@ SS:show()
 T.eq(setup_calls[1], "poweroff", "desligando: preparo do KOReader")
 T.ok(inner_shows == 1 and shown_ok < 100, "desligando: proteção padrão")
 
--- preparo do KOReader com capa (outro plugin por cima): a capa é liberada antes de montar
+-- imagem preparada por outro plugin por cima: a referência sai, mas a imagem
+-- NÃO é liberada (pode ser do cache dele; liberar derrubaria o KOReader)
 setup_calls, inner_shows = {}, 0
 local img = { free = function(i) i.freed = true end }
 SS.image = img
 SS.prefix = ""
 plug.showAsScreensaver = function(_, ss) T.eq(ss.image, nil, "capa solta antes de montar") end
 SS:show()
-T.ok(img.freed, "capa do KOReader liberada")
+T.ok(not img.freed, "imagem de outro plugin não é liberada por nós")
 
 -- opção desligada no menu: tudo como o KOReader
 plug:setSetting("screensaver_enabled", false)

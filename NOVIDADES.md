@@ -1,5 +1,8 @@
 # Novidades do Repouso
 
+## 4.8.5
+- **Fechamento do KOReader ao bloquear (Segmentation fault): uma causa possível a menos**: quando outro plugin de tela de descanso (por exemplo o Customisable Sleep Screen) prepara uma imagem antes do Repouso, o Repouso a liberava da memória. Se ela pertencia ao cache desse plugin e ele voltava a usá-la, o KOReader fechava sem mensagem. Agora o Repouso só deixa de usá-la; quem a criou continua responsável por ela.
+
 ## 4.8.4
 - **KOReader fechando ao bloquear no modo normal (corrigido)**: quando a tela não cabia, a conferência final da 4.8.3 montava a tela de novo e mantinha na memória a tentativa descartada, capas incluídas. Com o framework do Kindle ligado sobra menos memória, e o sistema fechava o KOReader. Agora a tentativa descartada é solta antes de montar de novo.
 - **Tela de descanso sem framework (corrigido)**: nesse modo, o Kindle só avisa o KOReader do bloqueio enquanto existe o serviço "framework iniciado". O KOReader cria esse serviço ao abrir, e o Kindle o derruba quando dorme, então do segundo bloqueio em diante nada aparecia e o botão de ligar parava. Agora o Repouso confere o serviço ao acordar e logo depois de abrir, e o recria se ele sumiu (a mesma ideia do plugin SuspendHack). O diagnóstico mostra a situação e quantas vezes o serviço foi recriado.

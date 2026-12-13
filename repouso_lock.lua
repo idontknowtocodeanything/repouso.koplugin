@@ -398,8 +398,12 @@ function Dashboard.patchScreensaver()
         local event = ss.prefix and ss.prefix ~= "" and ss.prefix:gsub("_$", "") or nil
         local takes, why = Dashboard.takesOver(plugin, event)
         if takes then
-            -- uma capa que o preparo do KOReader tenha feito não vai ser usada: solta já
-            if ss.image then pcall(function() ss.image:free() end); ss.image = nil end
+            -- uma imagem que outro plugin tenha preparado não vai ser usada, mas
+            -- NÃO é liberada aqui: ela pode ser do cache desse plugin, e liberar
+            -- memória que outro ainda usa derruba o KOReader (Segmentation fault).
+            -- Só soltamos a referência; o coletor libera se ninguém mais usar.
+            -- (O nosso preparo já não faz a capa do KOReader.)
+            ss.image = nil
             local ok2, err = pcall(plugin.showAsScreensaver, plugin, ss)
             if ok2 then
                 diag.last_result = diag.minimal and "tela de emergência exibida (a normal falhou)" or "tela de repouso exibida"
