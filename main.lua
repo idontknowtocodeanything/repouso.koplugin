@@ -1877,10 +1877,23 @@ end
 ---------------------------------------------------------------------------
 -- Telas
 ---------------------------------------------------------------------------
-function Dashboard:showStandby()
+function Dashboard:showStandby(origin)
     if self.standby_screen then return end
+    -- passos no registro (gravados na hora): se o KOReader fechar, a última
+    -- linha diz onde parou
+    local t0 = Dashboard.nowMs and Dashboard.nowMs() or 0
+    pcall(function()
+        local okm, mem = pcall(Dashboard.memoryText)
+        Log.info("painel: abrindo" .. (origin and (" (" .. origin .. ")") or "")
+            .. (self.ui and self.ui.document and " · livro aberto" or " · biblioteca")
+            .. (okm and mem and (" · " .. tostring(mem)) or ""))
+    end)
+    -- com pouca memória livre (ex.: a tela inicial do SimpleUI aberta com as
+    -- capas dela), libera as capas guardadas antes de montar
+    pcall(Dashboard.relieveMemory)
     local DashboardScreen = require("repouso_screen")
     self.standby_screen = DashboardScreen:new{ plugin = self }
+    pcall(function() Log.info(string.format("painel: montado em %d ms", math.floor(Dashboard.nowMs() - t0))) end)
     UIManager:show(self.standby_screen, "full")
     -- primeira tela da manhã: resumo do dia por cima (uma vez por dia)
     local morning = false

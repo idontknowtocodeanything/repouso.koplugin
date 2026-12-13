@@ -111,3 +111,16 @@ T.ok(svg:find("<rect", 1, true) and svg:find("<circle", 1, true) and not svg:fin
     "Kindle com relógio (não a lua, que confunde com o modo escuro)")
 
 os.execute("rm -rf '" .. dir .. "'")
+
+T.suite("4.6.2: erro ao desenhar o painel não fecha o KOReader")
+local DashboardScreen = require("repouso_screen")
+local d2 = Dashboard:new{ ui = { menu = { registerToMainMenu = function() end } } }
+S.runScheduled()
+local scr = DashboardScreen:new{ plugin = d2, static = true }
+scr[1] = { paintTo = function() error("pintura quebrada") end, getSize = function() return { w = 10, h = 10 } end, free = function() end }
+local target = require("ffi/blitbuffer").new(600, 800)
+local okp = pcall(scr.paintTo, scr, target, 0, 0)
+T.ok(okp, "erro de pintura vira mensagem na tela")
+T.ok(tostring(Dashboard.diag.last_error):find("pintura quebrada", 1, true), "erro guardado no diagnóstico")
+d2:showStandby("teste")
+T.ok(d2.standby_screen ~= nil, "painel abre com a origem anotada")

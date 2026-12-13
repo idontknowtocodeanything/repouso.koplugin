@@ -1,6 +1,6 @@
 -- Ações rápidas do SimpleUI (API pública QA.register).
 local T = require("testlib")
-require("stubs")
+local S = require("stubs")
 local SUI = require("repouso_simpleui")
 
 T.suite("sem SimpleUI")
@@ -25,5 +25,7 @@ T.eq(reg.repouso_standby.kind, "dialog", "abre por cima")
 T.ok(reg.repouso_standby.icon:match("/icons/repouso%.svg$"), "ícone do plugin")
 local f = io.open(reg.repouso_agenda.icon, "r"); T.ok(f ~= nil, "arquivo do ícone existe"); if f then f:close() end
 reg.repouso_standby.execute({}); reg.repouso_agenda.execute({}); reg.repouso_weather.execute({})
+T.eq(#calls, 0, "espera o toque do SimpleUI terminar (próximo ciclo)")
+S.runScheduled()
 T.eq(table.concat(calls, ","), "standby,agenda,weather", "executa as ações")
 T.ok(invalidated, "cache de abas do SimpleUI invalidado")

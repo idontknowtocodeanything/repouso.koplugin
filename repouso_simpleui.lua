@@ -18,7 +18,7 @@ local PLUGIN_DIR = (debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$")) or "."
 --- Ações oferecidas. `run(plugin)` recebe a instância viva do Repouso.
 SimpleUI.ACTIONS = {
     { id = "repouso_standby", label = "Repouso", icon = "repouso",
-      run = function(p) p:showStandby() end },
+      run = function(p) p:showStandby("ação rápida") end },
     { id = "repouso_agenda", label = "Agenda", icon = "qa_agenda",
       run = function(p) p:showAgendaPopup() end },
     { id = "repouso_weather", label = "Clima", icon = "qa_clima",
@@ -49,8 +49,15 @@ function SimpleUI.register(getPlugin)
             icon = PLUGIN_DIR .. "/icons/" .. a.icon .. ".svg",
             kind = "dialog", -- abre uma tela/janela por cima e deixa aberta
             execute = function()
-                local plugin = getPlugin()
-                if plugin then require("repouso_safe").call("ação rápida " .. a.id, a.run, plugin) end
+                -- roda depois que o toque do SimpleUI terminou de ser tratado,
+                -- com a memória já recolhida (a tela inicial dele ainda está aberta)
+                local UIManager = require("ui/uimanager")
+                UIManager:nextTick(function()
+                    local plugin = getPlugin()
+                    if not plugin then return end
+                    collectgarbage("collect")
+                    require("repouso_safe").call("ação rápida " .. a.id, a.run, plugin)
+                end)
             end,
         })
         if ok then n = n + 1 end

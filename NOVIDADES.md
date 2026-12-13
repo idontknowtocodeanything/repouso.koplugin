@@ -1,5 +1,10 @@
 # Novidades do Repouso
 
+## 4.6.2
+- **Botão do Repouso nas Ações rápidas do SimpleUI**: o painel abre só depois que o SimpleUI termina de tratar o toque, e com a memória já recolhida. Se a memória estiver baixa (a tela inicial do SimpleUI fica aberta por baixo com as capas dela), as capas guardadas pelo Repouso são liberadas antes de montar.
+- Um erro ao desenhar o painel não fecha mais o KOReader: aparece uma mensagem com o erro (toque para fechar), e ele fica no diagnóstico.
+- O registro (`koreader/repouso/.cache/repouso.log`) anota cada passo ao abrir o painel ("abrindo", "montado", "pintado"), com a memória livre. Se o KOReader ainda fechar, a última linha mostra onde parou.
+
 ## 4.6.1
 - **Correção (KOReader fechava fora do livro)**: na 4.6.0, com a biblioteca ou a tela inicial do SimpleUI aberta, a pré-visualização da tela de descanso, o botão do Repouso nas Ações rápidas e o bloqueio fechavam o KOReader (voltava para o Kindle). Saiu o "ensaio" automático do bloqueio, da 4.5.0: ele montava a tela de descanso inteira por trás logo depois de fechar um livro, junto com a tela inicial do SimpleUI. As notícias e a nota do livro agora só carregam quando você as abre.
 - O modo seguro que liga sozinho depois de uma falha é desligado uma vez ao instalar esta versão, para a tela completa voltar. Se você o ligou à mão no menu, ele continua ligado.

@@ -219,12 +219,49 @@ function DashboardScreen:goPage(target)
 end
 
 function DashboardScreen:paintTo(bb, x, y)
-    InputContainer.paintTo(self, bb, x, y)
+    -- um erro ao desenhar (fora de qualquer pcall do KOReader) fecharia o
+    -- KOReader: em vez disso aparece a mensagem e o erro vai para o registro
+    local ok, err = pcall(InputContainer.paintTo, self, bb, x, y)
+    if not ok then
+        self:paintError(bb, x or 0, y or 0, err)
+        return
+    end
+    if not self._painted_once then
+        self._painted_once = true
+        pcall(function() require("repouso_log").info("painel: pintado") end)
+    end
     if self._paint_note then
         local page = self._paint_note
         self._paint_note = nil
         pcall(function() require("repouso_log").info("página " .. page .. ": pintada") end)
     end
+end
+
+--- Tela de erro no lugar do painel (só texto; toque fecha).
+function DashboardScreen:paintError(bb, x, y, err)
+    local msg = "painel: erro ao desenhar: " .. tostring(err)
+    if self._paint_error ~= msg then
+        self._paint_error = msg
+        pcall(function() require("repouso_log").err(msg) end)
+        pcall(function() logger.warn("Repouso:", msg) end)
+        pcall(function()
+            local main = package.loaded["main"]
+            if type(main) == "table" and main.diag then main.diag.last_error = msg end
+        end)
+    end
+    pcall(function()
+        local Blitbuffer = require("ffi/blitbuffer")
+        bb:paintRect(x, y, self.dimen.w, self.dimen.h, Blitbuffer.COLOR_WHITE)
+        local TextBoxWidget = require("ui/widget/textboxwidget")
+        local Font = require("ui/font")
+        local tb = TextBoxWidget:new{
+            text = "Repouso: o painel não pôde ser desenhado. Toque para fechar.\n\n" .. tostring(err),
+            face = Font:getFace("cfont", 18), width = math.floor(self.dimen.w * 0.86), alignment = "center",
+        }
+        local sz = tb:getSize()
+        tb:paintTo(bb, x + math.floor((self.dimen.w - sz.w) / 2), y + math.floor((self.dimen.h - sz.h) / 2))
+        tb:free()
+    end)
 end
 
 function DashboardScreen:onSwipePage(_, ges)
