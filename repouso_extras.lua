@@ -140,7 +140,19 @@ function Stats.get(opts)
             local before7 = n(conn:rowexec(string.format(
                 "SELECT sum(duration) FROM page_stat_data WHERE start_time >= %d AND start_time < %d",
                 today - 6 * DAY, today)))
-            d = { key = day, db = opts.db_path, days = days, before = before, before7 = before7 }
+            -- 5.7: minutos de cada um dos 6 dias anteriores (as barras da
+            -- tela Leitura): uma consulta por dia, nunca no bloqueio
+            local prev = {}
+            local first = today - 6 * DAY
+            local wrows = conn:exec(string.format(
+                "SELECT date(start_time, 'unixepoch', 'localtime'), sum(duration) FROM page_stat_data"
+                .. " WHERE start_time >= %d AND start_time < %d GROUP BY 1", first, today))
+            local by_day = {}
+            if wrows and wrows[1] then
+                for i, dd in ipairs(wrows[1]) do by_day[tostring(dd)] = n(wrows[2] and wrows[2][i]) end
+            end
+            for i = 0, 5 do prev[#prev + 1] = by_day[dayKey(first + i * DAY + 12 * 3600)] or 0 end
+            d = { key = day, db = opts.db_path, days = days, before = before, before7 = before7, prev = prev }
             Stats._day = d
         end
         local days = {}
@@ -155,6 +167,12 @@ function Stats.get(opts)
                 "SELECT count(*) FROM (SELECT DISTINCT id_book, page FROM page_stat_data WHERE start_time >= %d)", today)))
         end
         res.avg7_secs = math.floor(((d.before7 or 0) + res.today_secs) / 7)
+        -- 5.7: segundos de cada um dos últimos 7 dias (o último é hoje)
+        if type(d.prev) == "table" and #d.prev == 6 then
+            res.week_secs = {}
+            for i = 1, 6 do res.week_secs[i] = d.prev[i] end
+            res.week_secs[7] = res.today_secs
+        end
         res.week_days = {}
         for i = 6, 0, -1 do
             res.week_days[#res.week_days + 1] = days[dayKey(today + 12 * 3600 - i * DAY)] == true

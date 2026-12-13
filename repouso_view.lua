@@ -1460,7 +1460,7 @@ local function buildPeople(ctx, width, max_height)
     local df = face(FACE_REGULAR, fsize(0.022, 8))
     local line_h = math.floor(nf.size * 1.6)
     local label_h = math.floor(face(FACE_BOLD, fsize(0.026, 9)).size * 1.6)
-    local n = math.min(#list, math.floor((max_height - label_h) / line_h))
+    local n = math.min(#list, 3, math.floor((max_height - label_h) / line_h))
     if n < 1 then return nil end
     local group = VerticalGroup:new{ align = "left" }
     table.insert(group, sectionLabel(T("PERSONAGENS"), width))
@@ -1542,7 +1542,8 @@ function DashboardView._build(ctx)
     local margin, margin_b, foot_gap = DashboardView.footerMetrics(ctx)
     local width = sw - 2 * margin
     local height = sh - margin - margin_b
-    if ctx.mode == "screensaver" and (ctx.template == "minimal" or ctx.template == "cover" or ctx.template == "quote") then
+    if ctx.mode == "screensaver" and (ctx.template == "minimal" or ctx.template == "cover" or ctx.template == "quote"
+        or ctx.template == "reading") then
         local content
         local footer
         local okf, f = pcall(DashboardView.lockFooter, ctx, width)
@@ -1556,6 +1557,10 @@ function DashboardView._build(ctx)
             -- sem grifo nenhum ainda: cai na mínima
             local ok, res = pcall(DashboardView._buildQuoteTemplate, ctx, width, height - foot_h)
             if ok then content = res else logger.warn("Repouso: modelo grifo:", res) end
+        end
+        if ctx.template == "reading" and DashboardView._buildReadingTemplate then
+            local ok, res = pcall(DashboardView._buildReadingTemplate, ctx, width, height - foot_h)
+            if ok then content = res else logger.warn("Repouso: modelo leitura:", res) end
         end
         content = content or DashboardView._buildMinimalTemplate(ctx, width, height - foot_h)
         if footer then
@@ -1598,6 +1603,9 @@ function DashboardView._buildFull(ctx)
     end
     local show_agenda = ctx.show_agenda ~= false
     local show_books = ctx.show_books ~= false
+    -- 5.7: tarefas em destaque no painel: os livros ficam para a tela de descanso
+    local task_focus = ctx.mode == "standby" and ctx.task_focus ~= nil
+    if task_focus then show_books = false end
     -- sem agenda, as tarefas do Mindwtr ocupam o meio (em vez de um vazio)
     local agenda_builder, agenda_action = buildAgenda, { week = true }
     if not show_agenda and ctx.fill_tasks then
@@ -1622,6 +1630,19 @@ function DashboardView._buildFull(ctx)
     end
     local n_sections = (show_agenda and 1 or 0) + (show_books and 1 or 0)
     local avail = height - fixed_h - math.max(1, n_sections) * sep_h
+
+    -- 5.7: tarefas em destaque: até metade da altura; a agenda fica com o resto
+    local focus_tasks
+    if task_focus then
+        local okt, tw = pcall(DashboardView.buildTaskFocus, ctx, width,
+            math.floor(avail * (show_agenda and 0.5 or 1)) - (ctx._shrink or 0))
+        if okt and tw then
+            focus_tasks = tw
+            avail = avail - tw:getSize().h - sep_h
+        elseif not okt then
+            logger.warn("Repouso: tarefas em destaque:", tw)
+        end
+    end
 
     local books
     local bctx = ctx
@@ -1662,6 +1683,18 @@ function DashboardView._buildFull(ctx)
 
     -- o trecho do dia ocupa a sobra, se couber
     local spare = avail - books_h - agenda_h
+    -- 5.7: agenda curta: a sobra volta para as tarefas em destaque
+    if focus_tasks and spare > Size.span.vertical_large * 4 and not ctx._shrink then
+        local old_h = focus_tasks:getSize().h
+        local okt, tw = pcall(DashboardView.buildTaskFocus, ctx, width, old_h + spare)
+        if okt and tw and tw:getSize().h > old_h and tw:getSize().h <= old_h + spare then
+            pcall(focus_tasks.free, focus_tasks)
+            spare = spare - (tw:getSize().h - old_h)
+            focus_tasks = tw
+        elseif okt and tw then
+            pcall(tw.free, tw)
+        end
+    end
     local quote
     if spare > 0 and not ctx._shrink then
         local okq, q = pcall(buildQuote, ctx, width, spare - Size.span.vertical_large * 2)
@@ -1706,6 +1739,10 @@ function DashboardView._buildFull(ctx)
     if cards then
         add(VerticalSpan:new{ width = sep_h })
         add(cards)
+    end
+    if focus_tasks then
+        add(separator(width))
+        add(focus_tasks)
     end
     local function addQuote()
         if quote then
@@ -1795,7 +1832,7 @@ end
 -- (este tinha 2.600 linhas). As cores e fontes vêm de DashboardView.C.
 do
     local P = { C = C, CenterContainer = CenterContainer, Device = Device, FrameContainer = FrameContainer, Geom = Geom, HorizontalGroup = HorizontalGroup, HorizontalSpan = HorizontalSpan, I18n = I18n, LeftContainer = LeftContainer, LineWidget = LineWidget, OverlapGroup = OverlapGroup, RightContainer = RightContainer, Screen = Screen, Size = Size, T = T, TextBoxWidget = TextBoxWidget, TextWidget = TextWidget, VerticalGroup = VerticalGroup, VerticalSpan = VerticalSpan, WD_PT = WD_PT, Widget = Widget, applyPalette = applyPalette, buildTopBar = buildTopBar, coverWidget = coverWidget, eventRow = eventRow, face = face, fsize = fsize, hitbox = hitbox, linesBox = linesBox, logger = logger, mark = mark, progressLine = progressLine, sectionLabel = sectionLabel, startOfDay = startOfDay }
-    for _, name in ipairs({ "repouso_view_weather", "repouso_view_lock", "repouso_view_pages" }) do
+    for _, name in ipairs({ "repouso_view_weather", "repouso_view_lock", "repouso_view_pages", "repouso_view_reading" }) do
         local ok, err = pcall(function() require(name)(DashboardView, P) end)
         if not ok then logger.warn("Repouso:", name, "não carregou:", err) end
     end

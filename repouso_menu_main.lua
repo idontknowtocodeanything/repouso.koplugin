@@ -267,6 +267,14 @@ function Dashboard:_menuAgenda()
                     withText(self:toggle("task_reminder"), "Lembrete também para tarefas com hora", {
                         help_text = "Tarefas do Mindwtr com prazo e horário ganham a mesma faixa: \"Em 10 min · Tarefa: Ligar para o banco\". Eventos da agenda têm preferência.",
                     }),
+                    {
+                        text = "Painel com as tarefas em destaque",
+                        checked_func = function() return self:getSetting("panel_focus") == "tasks" end,
+                        help_text = "No painel (página Hoje), as tarefas do Mindwtr (foco, para hoje, próximas ações e prazos) ficam logo abaixo do relógio e do clima, em letra maior, e a agenda vem depois, também maior. Os livros e os cartões de leitura saem do painel: ficam para a tela de descanso (modelo Leitura). Toque numa tarefa para abrir e marcar como feita. Precisa do Mindwtr configurado.",
+                        callback = function()
+                            self:setSetting("panel_focus", self:getSetting("panel_focus") == "tasks" and "normal" or "tasks")
+                        end,
+                    },
                     withText(self:toggle("side_tasks"), "Tarefas de hoje ao lado do clima", {
                         help_text = "Na sobra embaixo do relógio, ao lado do clima, as tarefas de hoje do Mindwtr pelo nome (foco, para hoje e próximas). Toque numa para abrir e marcar como feita.",
                     }),

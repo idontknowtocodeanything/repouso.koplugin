@@ -16,7 +16,7 @@ Dashboard.LOCK_BANDS = {
     { key = "evening", from = 18, to = 24, name = "Noite (18 às 24 h)" },
 }
 
-Dashboard.LOCK_TEMPLATES = { full = true, cover = true, minimal = true, quote = true }
+Dashboard.LOCK_TEMPLATES = { full = true, cover = true, minimal = true, quote = true, reading = true }
 
 function Dashboard.lockBand(now)
     local h = os.date("*t", now or os.time()).hour
@@ -32,6 +32,16 @@ function Dashboard:lockTemplate(now)
     if not self:getSetting("lock_template_by_time") then return base end
     local v = self:getSetting("lock_tpl_" .. Dashboard.lockBand(now).key)
     return Dashboard.LOCK_TEMPLATES[v] and v or base
+end
+
+--- 5.7: o modelo Leitura está em uso (o de cima ou o de alguma parte do dia)?
+function Dashboard:usesReadingTemplate()
+    if self:getSetting("lock_template") == "reading" then return true end
+    if not self:getSetting("lock_template_by_time") then return false end
+    for _, band in ipairs(Dashboard.LOCK_BANDS) do
+        if self:getSetting("lock_tpl_" .. band.key) == "reading" then return true end
+    end
+    return false
 end
 
 --- 5.3.1: combinação sugerida de modelos por horário. Manhã e tarde ficam

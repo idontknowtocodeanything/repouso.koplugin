@@ -438,6 +438,13 @@ function Dashboard:diagnosticText()
         table.insert(lines, string.format("Preparo adiado %d vez(es): %s (última às %s)", w.n or 1, tostring(w.reason),
             os.date("%H:%M", w.at or 0)))
     end
+    -- 5.7: personagens do X-Ray: quantos ficaram prontos, ou por que não
+    if Dashboard._xray_status then
+        local st = Dashboard._xray_status
+        local why = st.key == "ok" and string.format("%d personagem(ns) prontos", st.n or 0)
+            or (Dashboard.XRAY_HINTS and Dashboard.XRAY_HINTS[st.key]) or tostring(st.key)
+        table.insert(lines, string.format("X-Ray (%s): %s", os.date("%H:%M", st.at or 0), why))
+    end
     do
         local okc, info = pcall(Dashboard.lastCrash)
         if okc and info then

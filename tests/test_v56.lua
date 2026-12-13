@@ -208,7 +208,7 @@ plug.isReading = function() return true end
 plug.ui = { xray = xray, document = { file = "/l/livro.epub" }, menu = plug.ui.menu }
 plug:setSetting("lock_xray", true)
 local list = plug:prepareXrayPeople()
-T.eq(list and #list, 3, "até 3 personagens")
+T.eq(list and #list, 4, "até 4 personagens (5.7: a tela completa mostra 3)")
 T.eq(list and list[1].name, "Bruno", "quem mudou no capítulo atual vem primeiro")
 T.eq(list and list[2].name, "Davi", "depois os capítulos mais recentes")
 local names = {}

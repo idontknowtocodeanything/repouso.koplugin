@@ -1,5 +1,15 @@
 # Novidades do Repouso
 
+## 5.7.0
+- **Novo modelo da tela de descanso: Leitura** (Tela e aparência › Tela de descanso › Modelo). A tela fica toda para a leitura, em letra maior:
+  - o livro em leitura, com capa, título, autor, porcentagem, página, barra de progresso e o tempo que falta;
+  - "Sua leitura": hoje, média por dia e dias seguidos em números grandes, e os últimos 7 dias em barras. Com meta diária, uma linha tracejada marca a meta, e os dias que a cumpriram ficam em preto;
+  - os personagens do capítulo (X-Ray), com espaço reservado e o capítulo atual ao lado do título da seção.
+- **Quando os personagens não aparecem, a tela diz por quê**: X-Ray não instalado ou antigo, livro ainda não analisado, nenhum personagem até ali, ou o preparo ainda não rodou (ele roda ao abrir o livro e a cada 10 minutos de leitura). O Diagnóstico também mostra a última tentativa.
+- **Painel com as tarefas em destaque** (Agenda e tarefas › Calendário): na página Hoje, as tarefas do Mindwtr vêm logo abaixo do relógio e do clima, em letra maior, e a agenda vem depois, também maior. Os livros saem do painel e ficam para a tela de descanso.
+- **Barras de leitura redesenhadas**: as barras da página Semana são as mesmas do modelo Leitura (meta tracejada, hoje em negrito). Os minutos de cada dia são lidos uma vez por dia, com o aparelho acordado; o bloqueio não abre o banco de estatísticas.
+- **Correção**: um arquivo de tarefas do Mindwtr com algo inesperado podia impedir o painel de abrir. Agora só a linha de tarefas some.
+
 ## 5.6.0
 - **Erro de cor na tela de descanso** ("blitbuffer.lua:601: attempt to index local 'color'"): com um livro aberto, a tela completa às vezes falhava e entrava a versão simples. A causa era uma comparação de cor com "nada": no KOReader, comparar uma cor assim quebra a tela inteira. Corrigido nos dois lugares em que acontecia. Os testes agora usam cores iguais às do KOReader, para esse tipo de erro não voltar.
 - **O Repouso espera os outros plugins**: o preparo da tela de descanso fica para depois quando a memória livre está baixa ou quando o X-Ray está trabalhando (pré-gerando o livro, escaneando nomes ou unidades, buscando em segundo plano). Ele tenta de novo a cada 2 minutos, até 5 vezes. O Diagnóstico mostra quantas vezes esperou e por quê.

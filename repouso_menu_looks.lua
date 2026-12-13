@@ -204,7 +204,7 @@ function Dashboard:_menuLooks()
                         help_text = "Mostra \"— Título, Autor\" embaixo do trecho do dia (também no modelo Grifo do dia).",
                     }),
                     withText(self:toggle("lock_xray"), "Personagens do capítulo (X-Ray)", {
-                        help_text = "Com um livro aberto, a tela de descanso mostra até 3 personagens do capítulo atual, com uma linha de descrição. Vem do plugin X-Ray, só com o que ele já mostraria nesse ponto do livro (sem spoilers). Precisa do X-Ray com o livro já analisado; aparece só se sobrar espaço.",
+                        help_text = "Com um livro aberto, a tela de descanso mostra até 3 personagens do capítulo atual, com uma linha de descrição. Vem do plugin X-Ray, só com o que ele já mostraria nesse ponto do livro (sem spoilers). Precisa do X-Ray com o livro já analisado. Na tela completa aparece só se sobrar espaço; no modelo Leitura aparece sempre, com espaço reservado (mesmo com esta opção desligada).",
                     }),
                     withText(self:toggle("show_stats"), "Estatísticas de leitura", {
                         help_text = "Tempo lido hoje, dias seguidos de leitura e tempo restante do livro atual. Usa o banco do plugin Estatísticas do KOReader.",
@@ -356,12 +356,14 @@ function Dashboard:_menuLooks()
                     {
                         text_func = function()
                             local v = self:getSetting("lock_template")
-                            return "Modelo: " .. (v == "cover" and "capa" or v == "minimal" and "mínima" or v == "quote" and "grifo do dia" or "completa")
+                            return "Modelo: " .. (v == "cover" and "capa" or v == "minimal" and "mínima" or v == "quote" and "grifo do dia"
+                                or v == "reading" and "leitura" or "completa")
                                 .. (self:getSetting("lock_template_by_time") and " (muda conforme a hora)" or "")
                         end,
-                        help_text = "Completa: tudo o que você escolheu em Seções e widgets. Capa: o livro em leitura em tamanho grande, com o progresso e a data. Mínima: só a data, a hora do bloqueio, o próximo compromisso e a bateria (a mais rápida). Grifo do dia: um trecho que você grifou, em letra grande, com a data e o livro (sem grifos ainda, mostra a mínima).",
+                        help_text = "Completa: tudo o que você escolheu em Seções e widgets. Capa: o livro em leitura em tamanho grande, com o progresso e a data. Mínima: só a data, a hora do bloqueio, o próximo compromisso e a bateria (a mais rápida). Grifo do dia: um trecho que você grifou, em letra grande, com a data e o livro (sem grifos ainda, mostra a mínima). Leitura: o livro em leitura, o tempo lido nos últimos 7 dias em barras e os personagens do capítulo (X-Ray), em letra maior.",
                         sub_item_table = {
                             self:radio("lock_template", "full", "Completa"),
+                            self:radio("lock_template", "reading", "Leitura (livro, barras e personagens)"),
                             self:radio("lock_template", "cover", "Capa do livro"),
                             self:radio("lock_template", "minimal", "Mínima"),
                             withText(self:radio("lock_template", "quote", "Grifo do dia"), "Grifo do dia", { separator = true }),
@@ -394,7 +396,7 @@ function Dashboard:_menuLooks()
                                 end,
                             },
                             (function()
-                                local names = { full = "completa", cover = "capa", minimal = "mínima", quote = "grifo do dia" }
+                                local names = { full = "completa", cover = "capa", minimal = "mínima", quote = "grifo do dia", reading = "leitura" }
                                 local items = {}
                                 for _, band in ipairs(Dashboard.LOCK_BANDS) do
                                     local key = "lock_tpl_" .. band.key
@@ -406,6 +408,7 @@ function Dashboard:_menuLooks()
                                         sub_item_table = {
                                             self:radio(key, nil, "A de cima"),
                                             self:radio(key, "full", "Completa"),
+                                            self:radio(key, "reading", "Leitura"),
                                             self:radio(key, "cover", "Capa do livro"),
                                             self:radio(key, "minimal", "Mínima"),
                                             self:radio(key, "quote", "Grifo do dia"),

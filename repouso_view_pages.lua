@@ -9,7 +9,6 @@ local FrameContainer = P.FrameContainer
 local Geom = P.Geom
 local HorizontalGroup = P.HorizontalGroup
 local HorizontalSpan = P.HorizontalSpan
-local I18n = P.I18n
 local LeftContainer = P.LeftContainer
 local LineWidget = P.LineWidget
 local OverlapGroup = P.OverlapGroup
@@ -21,7 +20,6 @@ local TextBoxWidget = P.TextBoxWidget
 local TextWidget = P.TextWidget
 local VerticalGroup = P.VerticalGroup
 local VerticalSpan = P.VerticalSpan
-local WD_PT = P.WD_PT
 local Widget = P.Widget
 local buildTopBar = P.buildTopBar
 local eventRow = P.eventRow
@@ -132,49 +130,19 @@ DashboardView.progressPill = progressPill
 
 --- Semana de leitura em barras (página Semana): minutos de cada um dos
 --- últimos 7 dias, hoje por último e em negrito; total e média no rótulo.
+--- 5.7: as barras são as da tela Leitura (DashboardView.readingBars).
 function DashboardView.weekBars(ctx, width)
     local wk = ctx.reading_week
     if not wk or not wk.days or #wk.days ~= 7 then return nil end
     local Stats = require("repouso_extras").Stats
-    local small = face(C.FACE_REGULAR, fsize(0.019, 7))
-    local small_b = face(C.FACE_BOLD, fsize(0.019, 7))
-    local day_f = face(C.FACE_REGULAR, fsize(0.021, 8))
-    local day_b = face(C.FACE_BOLD, fsize(0.021, 8))
     local total = wk.total or 0
     local right = total > 0 and string.format(T("%s · média %s"), Stats.formatDuration(total),
         Stats.formatDuration(math.floor(total / 7))) or T("nada lido ainda")
     local g = VerticalGroup:new{ align = "left", sectionLabel(T("LEITURA DA SEMANA"), width, right) }
-    local col_w = math.floor(width / 7)
-    local bar_w = math.max(6, math.floor(col_w * 0.24))
-    local bar_max = math.max(30, math.floor(width * 0.17))
-    local val_h = math.floor(small.size * 1.5)
-    local best = math.max(60, wk.best or 0)
-    local wds = (I18n and I18n.lang ~= "pt") and I18n.names("WEEKDAYS_SHORT") or WD_PT
-    local row = HorizontalGroup:new{ align = "bottom" }
-    for i, d in ipairs(wk.days) do
-        local secs = d.secs or 0
-        local today = i == 7
-        local read = secs >= 60
-        -- altura da barra proporcional ao melhor dia; sem leitura, um traço
-        local bh = read and math.max(bar_w, math.floor(bar_max * math.min(1, secs / best) + 0.5)) or 3
-        local col = VerticalGroup:new{ align = "center", VerticalSpan:new{ width = bar_max - bh } }
-        -- os minutos logo acima da barra
-        if read then
-            table.insert(col, CenterContainer:new{ dimen = Geom:new{ w = col_w, h = val_h },
-                TextWidget:new{ text = tostring(math.floor(secs / 60)), face = today and small_b or small,
-                    fgcolor = C.TEXT, max_width = col_w } })
-        else
-            table.insert(col, VerticalSpan:new{ width = val_h })
-        end
-        table.insert(col, pill(bar_w, bh, read and C.TEXT or C.LINE))
-        table.insert(col, VerticalSpan:new{ width = 4 })
-        local wd = wds[tonumber(os.date("%w", d.day or ctx.now)) + 1] or "?"
-        table.insert(col, CenterContainer:new{ dimen = Geom:new{ w = col_w, h = math.floor(day_f.size * 1.5) },
-            TextWidget:new{ text = today and T("hoje") or wd, face = today and day_b or day_f,
-                fgcolor = today and C.TEXT or C.SUBTLE, max_width = col_w } })
-        table.insert(row, CenterContainer:new{ dimen = Geom:new{ w = col_w, h = col:getSize().h }, col })
-    end
-    table.insert(g, row)
+    -- 5.7: as mesmas barras da tela Leitura (meta tracejada, hoje em negrito)
+    local bars = DashboardView.readingBars(ctx, width, math.max(30, math.floor(width * 0.17)))
+    if not bars then g:free(); return nil end
+    table.insert(g, bars)
     return hitbox(g, { reading = true })
 end
 
@@ -254,9 +222,11 @@ local TASK_PARTS = {
 }
 
 --- Linhas de tarefas por grupo até `max_h`; `tap` = cada linha abre a tarefa.
-local function taskRows(group, sel, width, max_h, parts, tap)
-    local rf = face(C.FACE_REGULAR, fsize(0.027, 9))
-    local sf = face(C.FACE_REGULAR, fsize(0.022, 8))
+--- `k` (5.7): escala da letra (1 = a da página Tarefas).
+local function taskRows(group, sel, width, max_h, parts, tap, k)
+    k = k or 1
+    local rf = face(C.FACE_REGULAR, fsize(0.027 * k, 9))
+    local sf = face(C.FACE_REGULAR, fsize(0.022 * k, 8))
     local used, any = 0, false
     local label_h = sectionLabel("X", width):getSize().h
     for _, part in ipairs(parts) do
@@ -521,6 +491,27 @@ function DashboardView.readingCards(ctx, width)
     local row = HorizontalGroup:new{ align = "top", c1, HorizontalSpan:new{ width = gap }, c2,
         HorizontalSpan:new{ width = gap }, c3 }
     return LeftContainer:new{ dimen = Geom:new{ w = width, h = h }, row }
+end
+
+--- 5.7: painel com as tarefas em destaque: foco, hoje, próximas ações e
+--- prazos, em letra maior, logo abaixo do relógio e do clima. Cada linha
+--- abre a tarefa; sem nada pendente, uma linha curta (e o resto é da agenda).
+local FOCUS_PARTS = {
+    { "focus", "FOCO" }, { "today", "PARA HOJE" }, { "next", "PRÓXIMAS AÇÕES" }, { "later", "PRÓXIMOS PRAZOS" },
+}
+function DashboardView.buildTaskFocus(ctx, width, max_h)
+    local sel = ctx.task_focus
+    if type(sel) ~= "table" then return nil end
+    local group = VerticalGroup:new{ align = "left" }
+    local _, any = taskRows(group, sel, width, max_h, FOCUS_PARTS, true, 1.12)
+    if any then return group end
+    group:free()
+    local f = face(C.FACE_REGULAR, fsize(0.029, 10))
+    local label = sectionLabel(T("TAREFAS"), width)
+    local line = TextWidget:new{ text = T("Nada pendente para hoje ✓"), face = f, fgcolor = C.MUTED, max_width = width }
+    if label:getSize().h + line:getSize().h > max_h then label:free(); line:free(); return nil end
+    return hitbox(VerticalGroup:new{ align = "left", label,
+        LeftContainer:new{ dimen = Geom:new{ w = width, h = math.floor(f.size * 1.7) }, line } }, { tasks = true })
 end
 
 DashboardView._PAGE_BUILDERS = PAGE_BUILDERS

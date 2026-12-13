@@ -141,6 +141,7 @@ local DEFAULTS = {
     -- 3.7
     show_week_strip = true,     -- painel: os 7 dias com um ponto onde há evento
     side_tasks = true,          -- tarefas de hoje (nome) ao lado do clima, embaixo do relógio
+    panel_focus = "normal",     -- 5.7: "tasks" = painel com as tarefas em destaque (sem os livros)
     footer_lift = 0,            -- rodapé: subir em passos de 2% da altura (0–5)
     footer_gap = 1,             -- espaço entre o conteúdo e o rodapé: 0 pequeno, 1 médio, 2 grande
     task_reminder = true,       -- lembrete "Em 10 min" também para tarefas com hora
@@ -913,7 +914,7 @@ function Dashboard:_warmReading()
         pcall(getCover, cur.file)
     end
     -- 5.6: personagens do capítulo (X-Ray), prontos antes do bloqueio
-    if self:getSetting("lock_xray") then pcall(self.prepareXrayPeople, self) end
+    if self:getSetting("lock_xray") or self:usesReadingTemplate() then pcall(self.prepareXrayPeople, self) end
 end
 
 --- 5.6: até 3 personagens do capítulo atual, pelo próprio X-Ray (só o que
@@ -927,15 +928,42 @@ local function shortDesc(text)
     local first = text:match("^(.-[%.!?])%s") or text
     return first
 end
+--- 5.7: por que não há personagens (Diagnóstico e aviso no modelo Leitura).
+Dashboard.XRAY_HINTS = {
+    no_plugin = "Instale e ative o plugin X-Ray para ver aqui os personagens do capítulo.",
+    old_plugin = "Esta versão do X-Ray não informa o que já apareceu no livro; atualize o X-Ray.",
+    no_data = "O X-Ray ainda não analisou este livro. Abra o X-Ray e gere a análise.",
+    none_yet = "Nenhum personagem apareceu até este ponto do livro.",
+    waiting = "Os personagens aparecem depois de alguns minutos de leitura com o X-Ray.",
+}
+
+--- Corta um texto em `n` caracteres (UTF-8 inteiro), com "…" no fim.
+function Dashboard.cutText(t, n)
+    local chars = {}
+    for ch in tostring(t):gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+        chars[#chars + 1] = ch
+        if #chars > n then break end
+    end
+    if #chars <= n then return table.concat(chars) end
+    return (table.concat(chars, "", 1, n - 1):gsub(" $", "")) .. "…"
+end
+
+local function xrayStatus(key, n)
+    Dashboard._xray_status = { key = key, n = n, at = os.time() }
+end
+
 function Dashboard:prepareXrayPeople()
     Dashboard._xray_people = nil
     if not self:isReading() then return nil end
-    local x = self.ui and self.ui.xray
-    if type(x) ~= "table" or type(x.characters) ~= "table"
-        or type(x.isEntityVisibleAtCurrentPosition) ~= "function"
-        or type(x.resolveEntityState) ~= "function" then return nil end
     local file = self.ui.document and self.ui.document.file
     if not file then return nil end
+    Dashboard._xray_status_file = file
+    local x = self.ui and self.ui.xray
+    if type(x) ~= "table" then xrayStatus("no_plugin"); return nil end
+    if type(x.isEntityVisibleAtCurrentPosition) ~= "function" or type(x.resolveEntityState) ~= "function" then
+        xrayStatus("old_plugin"); return nil
+    end
+    if type(x.characters) ~= "table" or #x.characters == 0 then xrayStatus("no_data"); return nil end
     local okp, page = pcall(function() return x:getCurrentDocPage() end)
     page = okp and tonumber(page) or nil
     local okc, chap = pcall(function() return x:getCurrentChapterIndex(page) end)
@@ -969,19 +997,40 @@ function Dashboard:prepareXrayPeople()
         return a.order < b.order
     end)
     local list = {}
-    for i = 1, math.min(3, #cands) do list[i] = { name = cands[i].name, desc = cands[i].desc } end
-    if #list == 0 then return nil end
-    Dashboard._xray_people = { file = file, page = page, list = list }
+    for i = 1, math.min(4, #cands) do list[i] = { name = cands[i].name, desc = cands[i].desc } end
+    if #list == 0 then xrayStatus("none_yet", 0); return nil end
+    xrayStatus("ok", #list)
+    -- onde o leitor está: o título do capítulo (curto), pelo sumário do KOReader
+    local where
+    pcall(function()
+        local t = self.ui.toc and page and self.ui.toc:getTocTitleByPage(page)
+        if type(t) == "string" then
+            t = t:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+            if #t > 0 then where = Dashboard.cutText(t, 22) end
+        end
+    end)
+    Dashboard._xray_people = { file = file, page = page, list = list, where = where }
     return list
 end
 
 --- A lista pronta vale para o livro aberto agora (nunca a de outro livro).
-function Dashboard:xrayPeopleFor(mode)
-    if mode ~= "screensaver" or not self:getSetting("lock_xray") or not self:isReading() then return nil end
+function Dashboard:xrayPeopleFor(mode, template)
+    if mode ~= "screensaver" or not self:isReading() then return nil end
+    if not (self:getSetting("lock_xray") or template == "reading") then return nil end
     local p = Dashboard._xray_people
     local file = self.ui and self.ui.document and self.ui.document.file
     if not p or not file or p.file ~= file then return nil end
-    return p.list
+    return p.list, p.where
+end
+
+--- 5.7: o aviso do modelo Leitura quando não há personagens (lendo).
+function Dashboard:xrayHint()
+    if not self:isReading() then return nil end
+    local st = Dashboard._xray_status
+    local file = self.ui and self.ui.document and self.ui.document.file
+    if not st or Dashboard._xray_status_file ~= file then return T(Dashboard.XRAY_HINTS.waiting) end
+    local h = Dashboard.XRAY_HINTS[st.key]
+    return h and T(h) or nil
 end
 
 --- Virar páginas: refaz o preparo do bloqueio no máximo a cada 10 minutos,
@@ -1073,6 +1122,35 @@ function Dashboard:buildContext(mode)
         end
     end
 
+    -- 5.7: painel com as tarefas em destaque (só com o Mindwtr configurado)
+    local task_focus = mode == "standby" and not focus and self:getSetting("panel_focus") == "tasks"
+        and self:mindwtrConfigured()
+    local task_sel_cache
+    local function taskSelection()
+        if task_sel_cache ~= nil then return task_sel_cache or nil end
+        task_sel_cache = false
+        if not self:mindwtrConfigured() then return nil end
+        local okt, tasks = pcall(Mindwtr.load, dir)
+        if not (okt and tasks) then return nil end
+        -- protegido: um arquivo de tarefas estranho não derruba o painel
+        local oks, sel = pcall(function()
+            local sl = Mindwtr.select(tasks, now)
+            pcall(Mindwtr.selectMore, tasks, sl, now)
+            for _, group in ipairs({ sl.focus or {}, sl.today or {}, sl.next or {}, sl.later or {}, sl.waiting or {} }) do
+                for _, it in ipairs(group) do
+                    local okd, d = pcall(Mindwtr.dueLabel, it, now)
+                    it.due_text = okd and d or nil
+                end
+            end
+            return sl
+        end)
+        if not (oks and type(sel) == "table") then
+            if not oks then logger.warn("Repouso: tarefas do painel:", sel) end
+            return nil
+        end
+        task_sel_cache = sel
+        return sel
+    end
     -- agenda: resumo de hoje, lembrete e "só hoje" na tela de descanso
     local today_line, tasks_line, tasks_late, checklist_line, checklist_task, checklist_short, reminder, agenda_scale
     local side_tasks
@@ -1113,11 +1191,16 @@ function Dashboard:buildContext(mode)
     -- tarefas do Mindwtr no resumo de hoje (só lê o cache; nada de rede aqui)
     if not focus and self:getSetting("show_today_line") and self:shows(mode, "tasks", now) and self:mindwtrConfigured() then
         local okt, tasks, fetched = pcall(Mindwtr.load, dir)
-        local sel = okt and tasks and Mindwtr.select(tasks, now) or nil
+        local sel
+        if okt and tasks then
+            local oks, sl = pcall(Mindwtr.select, tasks, now)
+            if oks then sel = sl else logger.warn("Repouso: tarefas de hoje:", sl) end
+        end
         -- linha própria, em forma de botão: o toque abre a janela de tarefas
-        tasks_line, tasks_late = Mindwtr.todayText(sel)
+        local okl, tline, late = pcall(Mindwtr.todayText, sel)
+        if okl then tasks_line, tasks_late = tline, late end
         -- ao lado do clima, embaixo do relógio: as tarefas de hoje pelo nome
-        if sel and self:getSetting("side_tasks") ~= false then
+        if sel and self:getSetting("side_tasks") ~= false and not task_focus then
             side_tasks = {}
             local seen = {}
             for _, grp in ipairs({ sel.focus or {}, sel.today or {}, sel.next or {} }) do
@@ -1135,21 +1218,27 @@ function Dashboard:buildContext(mode)
             local okc, line, item, short = pcall(Mindwtr.checklistLine, dir, sel, fetched)
             if okc then checklist_line, checklist_task, checklist_short = line, item, short end
         end
+        -- tarefas em destaque: a lista já está no meio do painel
+        if task_focus then tasks_line, tasks_late = nil, nil end
     end
 
+    -- 5.7: modelo Leitura: o livro atual e as estatísticas mesmo com essas
+    -- seções escondidas na tela de descanso (são o assunto do modelo)
+    local lock_tpl = mode == "screensaver" and self:lockTemplate(now) or nil
+    local reading_tpl = lock_tpl == "reading"
     local current, exclude = self:currentAndExclude()
     local books = {}
     local show_books = self:shows(mode, "books")
     if show_books then
         -- na tela de descanso não recalcula (lento): usa a última lista
         books = self:suggestions(mode == "screensaver", exclude)
-    else
+    elseif not reading_tpl then
         current = nil
     end
     pruneCovers(books, current)
 
     local stats
-    local show_stats = self:shows(mode, "stats")
+    local show_stats = self:shows(mode, "stats") or (reading_tpl and self:sectionEnabled("stats"))
     if show_stats then
         local opts = self:statsOpts(mode, current)
         local key = tostring(opts.md5) .. ":" .. tostring(opts.page) .. ":" .. tostring(opts.cards)
@@ -1191,6 +1280,11 @@ function Dashboard:buildContext(mode)
         end
     end
     local lock_slow_flag
+    local xray_people, xray_where
+    do
+        local ok, l, w = pcall(self.xrayPeopleFor, self, mode, lock_tpl)
+        if ok and l then xray_people, xray_where = l, w end
+    end
     local weather_alert = weather and (function()
         local ok, a = pcall(self.weatherAlert, self, weather, now)
         return ok and a or nil
@@ -1224,17 +1318,9 @@ function Dashboard:buildContext(mode)
         forecast_days = self:getSetting("forecast_days"),
         show_agenda = show_agenda,
         -- painel sem agenda (escondida no painel): as tarefas ocupam o meio
-        fill_tasks = (mode == "standby" and not show_agenda and not focus) and (function()
-            if not (self:mindwtrConfigured() and self:shows(mode, "tasks", now)) then return nil end
-            local okt, tasks = pcall(Mindwtr.load, dir)
-            if not (okt and tasks) then return nil end
-            local sel = Mindwtr.select(tasks, now)
-            pcall(Mindwtr.selectMore, tasks, sel, now)
-            for _, group in ipairs({ sel.focus, sel.today, sel.next, sel.later or {}, sel.waiting or {} }) do
-                for _, it in ipairs(group) do it.due_text = Mindwtr.dueLabel(it, now) end
-            end
-            return sel
-        end)() or nil,
+        fill_tasks = (mode == "standby" and not show_agenda and not focus and not task_focus)
+            and self:shows(mode, "tasks", now) and taskSelection() or nil,
+        task_focus = task_focus and taskSelection() or nil,
         focus_mode = focus,
         show_books = show_books,
         section_order = (mode == "screensaver" and self:getSetting("lock_section_order") ~= "same")
@@ -1248,12 +1334,17 @@ function Dashboard:buildContext(mode)
         books = books,
         current_book = current,
         stats = stats,
-        reading_cards = (mode == "standby" and show_stats and stats and self:getSetting("reading_cards")) and true or nil,
+        reading_cards = (mode == "standby" and show_stats and stats and self:getSetting("reading_cards")
+            and not task_focus) and true or nil,
         weather_graph = self:getSetting("weather_graph") and true or nil,
         quote = quote,
         quote_lines = math.max(2, math.min(4, math.floor(tonumber(self:getSetting("quote_lines")) or 4))),
         quote_show_book = self:getSetting("quote_show_book") ~= false,
-        xray_people = (function() local ok, l = pcall(self.xrayPeopleFor, self, mode); return ok and l or nil end)(),
+        xray_people = xray_people,
+        xray_where = xray_where,
+        xray_hint = (reading_tpl and not xray_people) and (function()
+            local ok, h = pcall(self.xrayHint, self); return ok and h or nil end)() or nil,
+        reading_week = reading_tpl and stats and Dashboard.weekFromStats(stats, now) or nil,
         dark = self:isDarkRender(),
         show_covers = self:getSetting("show_covers") and not (Dashboard.low_memory
             or (mode == "screensaver" and Dashboard.tight_memory)),
@@ -1288,7 +1379,7 @@ function Dashboard:buildContext(mode)
             return ok and v and ("nova versão " .. v) or nil
         end)() or nil,
         reminder = reminder,
-        agenda_scale = agenda_scale,
+        agenda_scale = agenda_scale or (task_focus and 1.1) or nil,
         daily_goal_min = show_stats and self:getSetting("daily_goal_min") or 0,
         clock_size = self:getSetting("clock_size"),
         font_scale = Dashboard.FONT_SCALES[self:getSetting("font_size")] or 1,
@@ -1297,6 +1388,26 @@ function Dashboard:buildContext(mode)
         locked_clock = self:getSetting("locked_clock"),
         clock_bold = self:getSetting("clock_bold"),
     }
+end
+
+--- 5.7: as barras da semana a partir das estatísticas guardadas
+--- (week_secs, o último é hoje), sem abrir o banco. nil sem os 7 dias.
+function Dashboard.weekFromStats(stats, now)
+    local w = stats and stats.week_secs
+    if type(w) ~= "table" or #w ~= 7 then return nil end
+    local t = os.date("*t", now or os.time())
+    t.hour, t.min, t.sec = 12, 0, 0
+    local noon = os.time(t)
+    local res = { days = {}, total = 0, best = 0 }
+    for i = 1, 7 do
+        local secs = tonumber(w[i]) or 0
+        local d = os.date("*t", noon - (7 - i) * 86400)
+        d.hour, d.min, d.sec = 0, 0, 0
+        res.days[i] = { day = os.time(d), secs = secs }
+        res.total = res.total + secs
+        if secs > res.best then res.best = secs end
+    end
+    return res
 end
 
 --- KOReader iniciado sem o framework do Kindle ("KOReader (no framework)"

@@ -347,6 +347,7 @@ O plugin se mantém por cima de outros plugins que também interceptam a tela de
 - **Completa**: tudo o que você escolheu em Seções e widgets (como antes).
 - **Capa**: o livro em leitura em tamanho grande, com título, autor, progresso, tempo restante, a data e "bloqueado às". Sem livro em leitura, usa a primeira sugestão; sem nenhum livro, vira a Mínima.
 - **Mínima**: o dia da semana grande, a data, "bloqueado às", o próximo compromisso de hoje (ou "Amanhã: …" à noite) e a bateria. É a mais rápida de montar.
+- **Leitura** (5.7): o livro em leitura (capa, título, progresso e tempo que falta), a leitura dos últimos 7 dias em números e barras e os personagens do capítulo (X-Ray), em letra maior. Veja "Leitura na tela de descanso e tarefas no painel (5.7)".
 - **Grifo do dia** (5.1): um trecho que você grifou num livro recente, em letra grande no meio da tela, com a data e a hora do bloqueio em cima e o título e o autor embaixo. A letra diminui até o trecho inteiro caber. Sem grifos, mostra a Mínima.
 
 **Modelo conforme a hora (5.3).** Em **Modelo**, ligue **Mudar o modelo conforme a hora** e escolha em **Modelo por horário** um modelo para cada parte do dia: madrugada (0 às 5 h), manhã (5 às 12 h), tarde (12 às 18 h) e noite (18 às 24 h). A parte sem escolha ("A de cima") usa o modelo principal.
@@ -458,6 +459,7 @@ A cada atualização (5.2 em diante), o Repouso guarda a versão instalada numa 
 | `repouso_i18n_menu.lua` | Textos traduzidos do menu (5.4) |
 | `repouso_view.lua` | Layout (relógio, clima, agenda, livros) e temas claro/escuro |
 | `repouso_view_weather.lua`, `repouso_view_lock.lua`, `repouso_view_pages.lua` | Partes do layout: bloco do clima, modelos da tela de descanso, páginas do painel (5.4) |
+| `repouso_view_reading.lua` | Modelo Leitura da tela de descanso: livro, barras da semana e personagens (5.7) |
 | `repouso_screen.lua` | Painel interativo (relógio ao vivo) |
 | `repouso_icsparser.lua` | Leitor de iCalendar (sem dependências) |
 | `repouso_calendarstore.lua` | Leitura da pasta `.ics`, de `calendarios.txt` e download das URLs |
@@ -559,3 +561,14 @@ Com um livro aberto, a tela de descanso usa só o que já foi preparado com o ap
 - **Preparos pausados**: em Atualização e ajuda › Testes e diagnóstico, "Pausar os preparos em segundo plano até reiniciar o KOReader" e "Pausar os preparos sozinho depois de uma queda" (ligado de início). A pausa automática acontece quando o registro de atividade mostra que o KOReader fechou no meio de um preparo do Repouso.
 - **Personagens do capítulo (X-Ray)**: em Tela e aparência › Seções e widgets. Precisa do plugin X-Ray com o livro já analisado. O Repouso pede ao próprio X-Ray quais personagens estão visíveis na página atual (a mesma regra de spoiler dele) e a descrição de cada um nesse ponto. Ordena pelos que mudaram mais perto do capítulo atual e guarda até 3, com a primeira frase da descrição. Isso é feito no preparo da leitura, com o aparelho acordado; o bloqueio só lê a lista, que vale apenas para o livro aberto. Com uma versão do X-Ray sem essas funções, a seção não aparece.
 
+## Leitura na tela de descanso e tarefas no painel (5.7)
+
+- **Modelo Leitura** (Tela e aparência › Tela de descanso › Modelo › Leitura): a tela de descanso fica toda para a leitura, em letra maior que a tela completa:
+  - **o livro**: capa à esquerda e, ao lado, título, autor, porcentagem, página, a barra de progresso e o tempo que falta. Sem livro aberto, entra a primeira sugestão ("Próxima leitura");
+  - **sua leitura**: três números grandes (hoje, média por dia nos últimos 7 dias e dias seguidos) e as barras dos últimos 7 dias. Com meta diária, uma linha tracejada marca a meta; os dias que a cumpriram ficam em preto e os outros em cinza; hoje vem em negrito;
+  - **personagens do capítulo** (X-Ray): até 3, com espaço reservado e o capítulo atual à direita do rótulo. Aparecem neste modelo mesmo com a opção da tela completa desligada.
+  Quando falta altura (letra grande, tela baixa), as barras ficam mais baixas e a capa sai antes de os personagens sumirem.
+- **Por que os personagens não aparecem**: no lugar deles, o modelo Leitura mostra o motivo. Pode ser que o X-Ray não esteja instalado ou seja de uma versão antiga, que ainda não tenha analisado o livro ou que nenhum personagem tenha aparecido até ali. Também pode ser só que o preparo ainda não rodou: ele roda ao abrir o livro e a cada 10 minutos de leitura. O Diagnóstico mostra a última tentativa ("X-Ray (21:40): 3 personagem(ns) prontos").
+- **Barras sem abrir o banco no bloqueio**: os minutos dos 6 dias anteriores são lidos uma vez por dia, com o aparelho acordado, junto com as outras estatísticas. No bloqueio entra só o tempo de hoje já guardado. A página Semana do painel usa as mesmas barras.
+- **Painel com as tarefas em destaque** (Agenda e tarefas › Calendário › Painel com as tarefas em destaque): na página Hoje, logo abaixo do relógio e do clima, aparecem as tarefas do Mindwtr (foco, para hoje, próximas ações e próximos prazos) em letra maior. A agenda vem depois, também maior. As tarefas usam até metade da altura e, se a agenda for curta, ficam com a sobra. Os livros e os cartões de leitura saem do painel (ficam para a tela de descanso), e as tarefas ao lado do clima e a linha "Tarefas: N para hoje" não se repetem. Toque numa tarefa para abrir e marcar como feita.
+- **Tarefas protegidas**: um arquivo de tarefas do Mindwtr com algo inesperado não derruba mais o painel; a linha de tarefas some e o resto continua.
