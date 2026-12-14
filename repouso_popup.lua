@@ -124,6 +124,20 @@ local function fontNames()
     end
     return "NotoSans-Regular.ttf", "NotoSans-Bold.ttf"
 end
+--- 6.4: "atualizado 21:10" (hoje) ou "atualizado 11/12 21:10": o mesmo
+--- formato no subtítulo de todas as janelas e na página de notícias.
+function Popup.updatedText(ts, now)
+    ts = tonumber(ts)
+    if not ts or ts <= 0 then return nil end
+    now = now or os.time()
+    local ok, I18n = pcall(require, "repouso_i18n")
+    local T = ok and type(I18n) == "table" and I18n.T or function(x) return x end
+    if os.date("%Y-%m-%d", ts) == os.date("%Y-%m-%d", now) then
+        return T("atualizado") .. " " .. os.date("%H:%M", ts)
+    end
+    return T("atualizado") .. " " .. os.date("%d/%m %H:%M", ts)
+end
+
 function Popup.titleFace() return Font:getFace(select(2, fontNames()), math.floor(short() / Screen:scaleBySize(1) * 0.036 + 0.5)) end
 function Popup.subFace() return Font:getFace((fontNames()), math.floor(short() / Screen:scaleBySize(1) * 0.026 + 0.5)) end
 
@@ -188,7 +202,13 @@ function Popup:build()
     -- página, para a janela não encolher ao virar a página
     local body_h = 0
     if self.fixed then
-        body_h = Popup.fixedBodyHeight(math.max(0, #Popup.buttonRows(self.buttons) - 1), full)
+        local nrows = #Popup.buttonRows(self.buttons)
+        body_h = Popup.fixedBodyHeight(math.max(0, nrows - 1), full)
+        -- 6.4: com uma página só, sem a linha "‹ 1 / 1 ›" (botões apagados
+        -- não dizem nada); o espaço dela fica no corpo e a janela não muda
+        if #self.pages <= 1 then
+            body_h = body_h + math.max(0, Popup.footerHeight(nrows + 1) - Popup.footerHeight(nrows))
+        end
     else
         for _, p in ipairs(self.pages) do body_h = math.max(body_h, p:getSize().h) end
     end
@@ -216,7 +236,7 @@ function Popup:build()
         table.insert(vg, filler)
     end
     local rows = {}
-    if #self.pages > 1 or self.fixed then
+    if #self.pages > 1 then
         table.insert(rows, {
             { text = "‹", enabled = self.page > 1, callback = function() self:goPage(self.page - 1) end },
             { text = string.format("%d / %d", self.page, #self.pages), enabled = false, callback = function() end },

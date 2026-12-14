@@ -23,10 +23,11 @@ Cada um mostra as seções que você escolher. Pensado para o **Kindle Basic 3**
 - **Painel com páginas** (Hoje, Semana, Tarefas, Notícias) e **modelos da tela de descanso** (Completa, Leitura, Capa em tamanho grande, Mínima, Grifo do dia e **Almanaque**: data com a capa do livro, clima e previsão, sol, lua, feriado, agenda e personagens), que podem mudar conforme a hora; o que cada um mostra se escolhe uma vez só, nas listas do painel e da tela de descanso, e o grifo pode mudar a cada bloqueio
 - **Meta do ano** em livros, **gráfico das próximas 24 horas** e **tamanho da letra**
 - Integração (só leitura) com o **Reading Insights** (janela, meta e contagem do ano) e o **Calibre** (posição na série, livros que acabaram de chegar)
+- **Unidade visual**: a mesma barra de status em todos os modelos da tela de descanso, com o nome do modelo discreto e a bateria; janelas e ícones no mesmo estilo do SimpleUI
 - **Português, inglês e espanhol**
 - **CalDAV** com usuário e senha do Armazenamento em nuvem
 - **Nota do livro**: grifos e anotações da nota que o plugin **Tomedown** grava (só leitura, sem internet)
-- **Notícias (RSS)**: manchetes dos grupos de feeds do plugin **RSS Reader**, com o texto completo de cada notícia, baixado aos poucos e guardado para ler sem internet numa janela em tela cheia com tamanho de letra ajustável (A− / A+), texto justificado, notícia anterior/próxima e marca de lidas
+- **Notícias (RSS)**: manchetes dos grupos de feeds do plugin **RSS Reader**, com o texto completo de cada notícia, baixado aos poucos e guardado para ler sem internet numa janela em tela cheia com tamanho de letra ajustável (A− / A+), texto justificado, notícia anterior/próxima e marca de lidas; no painel, a página Notícias como uma primeira página (destaque, dias e contagem das novas) e **Lidas ✓** para marcar todas
 - **Salvar notícias** como notas em Markdown, com um comentário seu (para ler depois sem internet ou no Obsidian)
 - **Janela da bateria**: dias que ainda dura, ritmo desde a recarga, consumo do painel e gráfico do nível por dia
 - **Tela de descanso sem números**, se quiser (desmarque estatísticas, metas e tarefas na lista dela); e toque nos itens da tela de descanso logo depois de acordar

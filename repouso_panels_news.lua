@@ -77,8 +77,9 @@ function Panels.newsShown(plugin)
     return shown
 end
 
---- Notícias já abertas (guardadas nas configurações, as 50 mais recentes).
-Panels.NEWS_READ_MAX = 50
+--- Notícias já abertas (guardadas nas configurações). 6.4: tantas quantas
+--- manchetes a lista guarda (antes 50: lidas antigas voltavam como novas).
+Panels.NEWS_READ_MAX = 300
 
 function Panels.newsReadSet(plugin)
     local set = {}
@@ -103,6 +104,39 @@ function Panels.markNewsRead(plugin, it)
     return true
 end
 
+--- 6.4: marca todas as notícias da lista como lidas (uma gravação só).
+--- Devolve quantas eram novas.
+function Panels.markAllNewsRead(plugin, items)
+    local RSS = require("repouso_rss")
+    local cur = plugin:getSetting("news_read")
+    local list, have = {}, {}
+    for _, k in ipairs(type(cur) == "table" and cur or {}) do
+        if not have[k] then list[#list + 1] = k; have[k] = true end
+    end
+    local n = 0
+    for _, it in ipairs(items or {}) do
+        local key = RSS.newsKey(it)
+        if key ~= "" and not have[key] then
+            list[#list + 1] = key
+            have[key] = true
+            n = n + 1
+        end
+        it.read = true
+    end
+    while #list > Panels.NEWS_READ_MAX do table.remove(list, 1) end
+    if n > 0 then plugin:setSetting("news_read", list) end
+    return n
+end
+
+--- Quantas notícias da lista ainda não foram abertas.
+function Panels.newsUnread(shown)
+    local n = 0
+    for _, it in ipairs(shown and shown.items or {}) do
+        if not it.read then n = n + 1 end
+    end
+    return n
+end
+
 function Panels.showNews(plugin)
     local RSS = require("repouso_rss")
     local c = colors(plugin)
@@ -120,9 +154,13 @@ function Panels.showNews(plugin)
         hint = T("Erro na última atualização: ") .. plugin.diag.news_error
     end
     local sub = source == "rssreader" and "RSS Reader" or "RSS"
-    if shown and shown.fetched_at and shown.fetched_at > 0 then
-        sub = sub .. " · " .. T("atualizado") .. " " .. os.date("%d-%m %H:%M", shown.fetched_at)
+    local unread = Panels.newsUnread(shown)
+    if shown and #shown.items > 0 then
+        -- 6.4: quantas ainda não foram abertas
+        sub = sub .. " · " .. (unread == 0 and T("todas lidas") or unread == 1 and T("1 nova") or string.format(T("%d novas"), unread))
     end
+    local upd = shown and Popup.updatedText(shown.fetched_at)
+    if upd then sub = sub .. " · " .. upd end
     local popup
     popup = Popup:new{
         title = T("Notícias"),
@@ -139,6 +177,11 @@ function Panels.showNews(plugin)
                 plugin:refreshNewsInteractive(function() Panels.showNews(plugin) end)
             end },
             { text = T("Salvas"), close = true, callback = function() Panels.showSaved(plugin) end },
+            -- 6.4: todas lidas de uma vez (as próximas novas ficam fáceis de ver)
+            { text = T("Lidas ✓"), close = true, enabled = unread > 0, callback = function()
+                Panels.markAllNewsRead(plugin, shown and shown.items)
+                Panels.showNews(plugin)
+            end },
         },
     }
     UIManager:show(popup)
@@ -357,17 +400,22 @@ end
 
 --- Abre uma notícia sempre com o texto completo: o guardado do feed, ou a
 --- página dessa notícia baixada agora (só ela, com Wi-Fi ligado).
-function Panels.showNewsItem(plugin, it)
+--- force: tenta baixar o texto completo mesmo com a rede fraca (botão Completo).
+function Panels.showNewsItem(plugin, it, force)
     local RSS = require("repouso_rss")
     local dir = plugin:icsDir()
     local body = RSS.loadBody(dir, it)
     local full = body ~= nil and #body >= RSS.FULL_ENOUGH
-    if not full and it.link and not it.tried and newsOnline() then
+    -- 6.4: com a rede fraca há pouco (falhas seguidas), não espera a página:
+    -- abre o resumo na hora, e o botão Completo tenta de novo
+    local okh, Http = pcall(require, "repouso_http")
+    local weak = okh and Http.isDown and Http.isDown()
+    if not full and it.link and not it.tried and (force or not weak) and newsOnline() then
         local InfoMessage = require("ui/widget/infomessage")
         local msg = InfoMessage:new{ text = T("Carregando o texto completo…") }
         UIManager:show(msg)
         pcall(UIManager.forceRePaint, UIManager)
-        local ok, b, f = pcall(RSS.fullText, dir, it)
+        local ok, b, f = pcall(RSS.fullText, dir, it, nil, RSS.READ_TIMEOUT)
         UIManager:close(msg)
         if ok then body, full = b, f end
     end
@@ -435,7 +483,7 @@ function Panels.showNewsText(plugin, it, body, full, saved_entry)
             local ok, NetworkMgr = pcall(require, "ui/network/manager")
             local was_on = plugin.wifiOn and plugin.wifiOn()
             local run = function()
-                require("repouso_safe").call("notícia", Panels.showNewsItem, plugin, it)
+                require("repouso_safe").call("notícia", Panels.showNewsItem, plugin, it, true)
                 if plugin.saverWifiOff then plugin:saverWifiOff(was_on) end
             end
             if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(run) else run() end

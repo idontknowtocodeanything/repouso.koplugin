@@ -297,7 +297,38 @@ local function buildTasksFill(ctx, width, max_h)
     return group
 end
 
---- Notícias: as manchetes guardadas dos grupos escolhidos (toque abre a notícia).
+--- Texto em até `max` linhas, com "…" se passar; mede e usa só as linhas
+--- que o texto ocupa (sem linha vazia embaixo).
+local function boxLines(txt, f, color, width, max)
+    local lh = math.floor((1 + 0.3) * f.size + 0.5)
+    local box = TextBoxWidget:new{ text = txt or "", face = f, width = width, fgcolor = color,
+        alignment = "left", height = max * lh, height_overflow_show_ellipsis = true }
+    -- getAllLineCount: as linhas do texto inteiro (getVisLineCount devolve
+    -- as que CABEM, sempre `max`: a manchete curta ficava com uma linha vazia)
+    local okn, nl = pcall(function() return box:getAllLineCount() end)
+    if okn and nl and nl >= 1 and nl < max then
+        box:free()
+        box = TextBoxWidget:new{ text = txt or "", face = f, width = width, fgcolor = color,
+            alignment = "left", height = nl * lh }
+    end
+    return box
+end
+
+--- Rótulo do dia de uma notícia: HOJE, ONTEM ou a data.
+function DashboardView.newsDayLabel(t, now)
+    if not t then return T("SEM DATA") end
+    local d = startOfDay(t)
+    local today = startOfDay(now)
+    if d >= today then return T("HOJE") end
+    if d >= today - 86400 and d < today then return T("ONTEM") end
+    return os.date("%d/%m", t)
+end
+
+--[[ Notícias (6.4): como a primeira página de um jornal. Em cima, discreta,
+     a contagem de novas e a hora da atualização; depois a manchete
+     principal (a primeira ainda não lida) em letra maior, com a linha fina
+     (o resumo do feed); depois as outras, separadas por dia com os mesmos
+     rótulos das outras páginas. O toque em qualquer uma abre a notícia. ]]
 local function buildNewsPage(ctx, width, max_h)
     local group = VerticalGroup:new{ align = "left" }
     local tf = face(C.FACE_REGULAR, fsize(0.026, 9))
@@ -311,29 +342,52 @@ local function buildNewsPage(ctx, width, max_h)
             fgcolor = C.TEXT, max_width = width }, { news = true }))
         return group
     end
-    local lh = math.floor(tf.size * 1.3 + 0.5)
-    local meta_h = math.floor(mf.size * 1.5)
-    local row_h = 2 * lh + meta_h + Size.span.vertical_large
+    local gap = Size.span.vertical_large
     local more_h = math.floor(tf.size * 1.8)
-    local used = 0
-    for i, it in ipairs(items) do
-        if used + row_h + (i < #items and more_h or 0) > max_h then break end
-        -- já lida: título mais claro e "✓" antes do feed
-        local tcolor = it.read and C.SUBTLE or C.TEXT
-        local title = TextBoxWidget:new{ text = it.title or "", face = tf, width = width, fgcolor = tcolor,
-            alignment = "left", height = 2 * lh, height_overflow_show_ellipsis = true }
-        local okn, nl = pcall(function() return title:getVisLineCount() end)
-        if okn and nl == 1 then
-            title:free()
-            title = TextBoxWidget:new{ text = it.title or "", face = tf, width = width, fgcolor = tcolor,
-                alignment = "left", height = lh }
+    local used = more_h
+    local function fits(w) return used + w:getSize().h <= max_h end
+    local function add(w) table.insert(group, w); used = used + w:getSize().h end
+    local function meta(it)
+        return TextWidget:new{ text = (it.read and "✓ " or "") .. (it.meta or ""), face = mf, fgcolor = C.SUBTLE, max_width = width }
+    end
+    if ctx.news_status then
+        add(TextWidget:new{ text = ctx.news_status, face = mf, fgcolor = C.SUBTLE, max_width = width })
+        add(VerticalSpan:new{ width = gap })
+    end
+    -- a manchete principal: a primeira não lida (todas lidas: nenhuma)
+    local lead
+    for _, it in ipairs(items) do
+        if not it.read then lead = it; break end
+    end
+    if lead then
+        local cell = VerticalGroup:new{ align = "left",
+            boxLines(lead.title, face(C.FACE_BOLD, fsize(0.034, 11)), C.TEXT, width, 3) }
+        if lead.summary and lead.summary ~= "" and lead.summary ~= lead.title then
+            table.insert(cell, VerticalSpan:new{ width = math.floor(gap / 2) })
+            table.insert(cell, boxLines(lead.summary, tf, C.MUTED, width, 3))
         end
-        local meta = TextWidget:new{ text = (it.read and "✓ " or "") .. (it.meta or ""), face = mf, fgcolor = C.SUBTLE, max_width = width }
-        local cell = VerticalGroup:new{ align = "left", title,
-            LeftContainer:new{ dimen = Geom:new{ w = width, h = meta_h }, meta },
-            VerticalSpan:new{ width = Size.span.vertical_large } }
-        table.insert(group, hitbox(cell, { news_item = it }))
-        used = used + cell:getSize().h
+        table.insert(cell, VerticalSpan:new{ width = math.floor(gap / 2) })
+        table.insert(cell, meta(lead))
+        table.insert(cell, VerticalSpan:new{ width = gap })
+        if fits(cell) then add(hitbox(cell, { news_item = lead })) else cell:free(); lead = nil end
+    end
+    local last_label
+    for _, it in ipairs(items) do
+        if it ~= lead then
+            local label = DashboardView.newsDayLabel(it.time, ctx.now or os.time())
+            local cell = VerticalGroup:new{ align = "left" }
+            if label ~= last_label then
+                table.insert(cell, VerticalSpan:new{ width = gap })
+                table.insert(cell, sectionLabel(label, width))
+            end
+            local row = VerticalGroup:new{ align = "left",
+                boxLines(it.title, tf, it.read and C.SUBTLE or C.TEXT, width, 2), meta(it),
+                VerticalSpan:new{ width = gap } }
+            table.insert(cell, hitbox(row, { news_item = it }))
+            if not fits(cell) then cell:free(); break end
+            last_label = label
+            add(cell)
+        end
     end
     table.insert(group, hitbox(LeftContainer:new{ dimen = Geom:new{ w = width, h = more_h },
         TextWidget:new{ text = T("Todas as notícias ›"), face = face(C.FACE_BOLD, fsize(0.024, 8)), fgcolor = C.TEXT, max_width = width } },

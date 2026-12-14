@@ -1,5 +1,17 @@
 # Novidades do Repouso
 
+## 6.4.0
+O que você pediu: unidade visual nas telas e janelas, notícias melhores e um ícone novo.
+- **A mesma barra em cima de todos os modelos** da tela de descanso (Completa, Leitura, Capa, Mínima, Grifo do dia e Almanaque): o lembrete ou a hora à esquerda, a bateria à direita e, discreto, **o nome do modelo** ("Leitura", "Almanaque"...) no lugar de "Em repouso". A bateria fica sempre ali (saiu do corpo da Mínima e da Capa), e abaixo de 20% a barra fica preta em qualquer modelo.
+- **"Bloqueado às" igual em todos**: o mesmo tamanho e a mesma regra em todos os modelos. A Mínima agora respeita a escolha "Hora do bloqueio" (antes ignorava o "Só a data" e o relógio grande).
+- **Página Notícias como primeira página de jornal**: no alto, "3 novas · atualizado 21:10"; a primeira notícia não lida em destaque, com a linha fina; as outras separadas por dia (HOJE, ONTEM, 10/12), com ✓ nas já lidas.
+- **Janela das Notícias**: o subtítulo diz quantas são novas, e o botão **Lidas ✓** marca todas como lidas de uma vez. As marcas de lida não se perdem mais (antes só as 50 últimas eram lembradas, e as mais antigas voltavam como novas).
+- **Notícia com a rede fraca**: abrir uma notícia não espera mais a página baixar quando a conexão está ruim (antes a tela podia travar até 20 segundos); mostra o resumo, e o botão **Completo** tenta de novo, com um limite de 12 segundos.
+- **Janelas mais limpas**: as janelas de uma página só não mostram mais a linha apagada "‹ 1 / 1 ›" (o tamanho da janela não muda); o "atualizado" do Clima, das Tarefas e das Notícias usa o mesmo formato ("atualizado 21:10" hoje, "atualizado 10/12 21:10" antes).
+- **Ícone novo nas ações rápidas do SimpleUI**: o leitor com o relógio, mais limpo e legível em tamanho pequeno, no mesmo traço dos outros ícones.
+- **Estabilidade**: o teste de telas aleatórias cobre os seis modelos, os tamanhos de letra maiores e a tela de 758×1024; corrigida uma medida que reservava sempre duas linhas para cada manchete.
+- **Para quem usava**: a capa do modelo Capa ficou um pouco menor (cerca de 7%) para dar lugar à barra; o modelo Leitura não repete mais a meta na barra.
+
 ## 6.3.0
 Cada coisa ligada num lugar só, o Almanaque mais completo e a Capa maior.
 - **Um lugar só para ligar e desligar**: as listas **Seções e widgets › O que aparece no painel** e **O que aparece na tela de descanso** valem para todos os modelos. Saíram os interruptores repetidos: "Mostrar clima", "Faixa da semana sob a data", "Mostrar no resumo de hoje", os de agenda, livros, grifo, estatísticas, cartões de leitura e personagens em Seções e widgets, "Clima numa linha", "Capa em tela cheia", **Tela calma**, **À noite, só livro e leitura** e as linhas de clima, agenda e grifo do Almanaque. Marcar um item numa lista liga o que for preciso; desmarcar nas duas telas desliga de vez (nada é baixado ou preparado para ele).

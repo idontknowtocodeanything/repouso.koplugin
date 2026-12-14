@@ -436,13 +436,15 @@ end
 --- Texto completo de uma notícia, na hora em que ela é aberta: o guardado
 --- (do feed) se já for completo; senão baixa a página dessa notícia (só
 --- ela) e guarda o artigo. Devolve texto, completo? (false = só o resumo).
-function RSS.fullText(dir, it, http)
+--- timeout (opcional): { entre blocos, total } em segundos; na leitura
+--- (6.4) é mais curto que o dos downloads em segundo plano.
+function RSS.fullText(dir, it, http, timeout)
     local body = RSS.loadBody(dir, it) or (it and it.summary)
     if (body and #body >= RSS.FULL_ENOUGH) or not (it and it.link) or (it and it.tried) then
         return body, body ~= nil and #body >= RSS.FULL_ENOUGH
     end
     http = http or HttpClient
-    local ok, html = pcall(http.get, it.link, "text/html,application/xhtml+xml", nil, nil, RSS.TIMEOUT)
+    local ok, html = pcall(http.get, it.link, "text/html,application/xhtml+xml", nil, nil, timeout or RSS.TIMEOUT)
     it.tried = true
     if ok and html then
         local oke, t = pcall(RSS.extractArticle, html)
@@ -487,6 +489,7 @@ end
 -- Download
 ---------------------------------------------------------------------------
 RSS.TIMEOUT = { 10, 20 } -- segundos: entre blocos e total, por feed
+RSS.READ_TIMEOUT = { 6, 12 } -- 6.4: abrir uma notícia com você esperando
 
 local function begin(dir, now)
     local old = RSS.load(dir)

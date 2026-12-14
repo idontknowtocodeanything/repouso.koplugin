@@ -517,16 +517,27 @@ function Dashboard:pageData(ctx, page, now)
         local list = {}
         local okr, read = pcall(function() return require("repouso_panels").newsReadSet(self) end)
         read = okr and read or {}
+        local unread = 0
         for _, it in ipairs(data and data.items or {}) do
             if want[it.group] then
                 it.read = read[RSS.newsKey(it)] or nil
-                local when = it.time and (it.time > now - 86400 and RSS.ago(it.time, now) or os.date("%d/%m", it.time)) or nil
-                it.meta = (it.feed or "") .. (when and (" · " .. when) or "")
-                list[#list + 1] = it
-                if #list >= 30 then break end
+                if not it.read then unread = unread + 1 end
+                if #list < 30 then
+                    local when = it.time and (it.time > now - 86400 and RSS.ago(it.time, now) or os.date("%d/%m", it.time)) or nil
+                    it.meta = (it.feed or "") .. (when and (" · " .. when) or "")
+                    list[#list + 1] = it
+                end
             end
         end
         ctx.news_items = list
+        -- 6.4: "3 novas · atualizado 21:10", discreto no alto da página
+        if #list > 0 then
+            local bits = { unread == 0 and T("todas lidas") or unread == 1 and T("1 nova")
+                or string.format(T("%d novas"), unread) }
+            local upd = require("repouso_popup").updatedText(data.fetched_at, now)
+            if upd then bits[#bits + 1] = upd end
+            ctx.news_status = table.concat(bits, " · ")
+        end
         if #list == 0 then
             ctx.news_hint = not self:newsConfigured()
                 and T("Escolha os grupos de feeds em Notícias › Grupos para ver as manchetes aqui.")

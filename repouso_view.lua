@@ -460,6 +460,19 @@ function DashboardView._build(ctx)
         local okf, f = pcall(DashboardView.lockFooter, ctx, width)
         if okf and f then footer = f end
         local foot_h = footer and (footer:getSize().h + foot_gap) or 0
+        -- 6.4: a mesma barra de cima em todos os modelos (a Leitura e o
+        -- Almanaque montam a sua, igual, junto com o resto)
+        local own_bar = ctx.template == "reading" or ctx.template == "almanac"
+        local bar_h = 0
+        if not own_bar then
+            local okb, probe = pcall(DashboardView.lockBar, ctx, width)
+            if okb and probe then
+                bar_h = probe:getSize().h + Size.span.vertical_large
+                if probe.free then probe:free() end
+            end
+        end
+        foot_h = foot_h + bar_h
+        local shown = ctx.template
         if ctx.template == "cover" then
             local ok, res = pcall(DashboardView._buildCoverTemplate, ctx, width, height - foot_h)
             if ok then content = res else logger.warn("Repouso: modelo capa:", res) end
@@ -477,13 +490,25 @@ function DashboardView._build(ctx)
             local ok, res = pcall(DashboardView._buildAlmanacTemplate, ctx, width, height - foot_h)
             if ok then content = res else logger.warn("Repouso: modelo almanaque:", res) end
         end
+        if not content then shown = "minimal" end
         content = content or DashboardView._buildMinimalTemplate(ctx, width, height - foot_h)
-        if footer then
-            content = VerticalGroup:new{ align = "center",
-                LeftContainer:new{ dimen = Geom:new{ w = width, h = height - foot_h }, content },
-                VerticalSpan:new{ width = foot_h - footer:getSize().h },
-                footer,
-            }
+        local bar
+        if bar_h > 0 then
+            local okb, b = pcall(DashboardView.lockBar, ctx, width, shown)
+            if okb and b then bar = b else logger.warn("Repouso: barra de cima:", b) end
+        end
+        if footer or bar then
+            local g = VerticalGroup:new{ align = "center" }
+            if bar then
+                table.insert(g, bar)
+                table.insert(g, VerticalSpan:new{ width = Size.span.vertical_large })
+            end
+            table.insert(g, LeftContainer:new{ dimen = Geom:new{ w = width, h = height - foot_h }, content })
+            if footer then
+                table.insert(g, VerticalSpan:new{ width = foot_h - bar_h - footer:getSize().h })
+                table.insert(g, footer)
+            end
+            content = g
         end
         return DashboardView._screenFrame(content, sw, sh, margin, margin_b, width, height)
     end

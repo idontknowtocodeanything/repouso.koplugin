@@ -274,7 +274,7 @@ Tarefas com data de início no futuro só aparecem quando a data chega, como no 
 
 ## Notícias (RSS)
 
-**Ver agora › Notícias** (4.6.0) mostra as manchetes dos grupos de feeds que você escolher, das mais novas para as mais antigas, separadas por dia ("HOJE", "ONTEM"), com o nome do feed e a hora. Tocar numa manchete abre a notícia com o texto completo (4.6.1): o que o feed traz, quando já é o texto todo, ou a página da notícia baixada naquela hora, sem menus e rodapés (com o Wi-Fi ligado). O texto fica guardado para ler sem internet. Sem Wi-Fi aparece o resumo, com o botão **Texto completo**, que liga o Wi-Fi e carrega.
+**Ver agora › Notícias** (4.6.0; 6.4: contagem das novas e o botão **Lidas ✓**) mostra as manchetes dos grupos de feeds que você escolher, das mais novas para as mais antigas, separadas por dia ("HOJE", "ONTEM"), com o nome do feed e a hora. Tocar numa manchete abre a notícia com o texto completo (4.6.1): o que o feed traz, quando já é o texto todo, ou a página da notícia baixada naquela hora, sem menus e rodapés (com o Wi-Fi ligado). O texto fica guardado para ler sem internet. Sem Wi-Fi aparece o resumo, com o botão **Texto completo**, que liga o Wi-Fi e carrega.
 
 - **De onde vêm os feeds**: da lista do plugin **RSS Reader** (os feeds locais dele, em `rssreader_local_defaults.lua`), com os mesmos grupos. Assim não há duas listas para manter. Sem o RSS Reader, de `koreader/repouso/feeds.txt` (modelo em `exemplo/feeds.txt`: `# Grupo` e, em cada linha, `Título | URL` ou só a URL).
 - **Grupos**: o botão **Grupos** na janela liga e desliga cada grupo (✓). Só os grupos marcados são baixados e aparecem; sem nenhum marcado, nada é baixado.
@@ -317,7 +317,7 @@ No escuro, os três níveis de cinza são espelhados (mesmo contraste sobre fund
 ### Tela de descanso
 **Repouso › Usar como tela de descanso** (ligado por padrão). Quando o Kindle dorme, a tela de descanso substitui a imagem do KOReader.
 
-> Com o aparelho suspenso, a tela e-ink não é redesenhada. Por isso o relógio mostra **a hora em que o aparelho dormiu**, e a barra superior diz "Em repouso". Para um relógio ao vivo, use o painel.
+> Com o aparelho suspenso, a tela e-ink não é redesenhada. Por isso o relógio mostra **a hora em que o aparelho dormiu**, e a barra superior mostra, discreto, o nome do modelo em uso (6.4; antes "Em repouso"). Para um relógio ao vivo, use o painel.
 
 A primeira linha do diagnóstico é um resumo: "Resumo: tudo certo" ou o que precisa de atenção (outro plugin por cima, bloqueio lento, dados velhos, modo seguro, tela de emergência, pouca memória).
 
@@ -353,8 +353,8 @@ O plugin se mantém por cima de outros plugins que também interceptam a tela de
 
 **Modelo** (4.0, **Tela e aparência › Tela de descanso › Modelo**):
 - **Completa**: tudo o que você escolheu em Seções e widgets (como antes).
-- **Capa**: a capa do livro em leitura o maior possível (6.3: cerca de 415×620 na tela de 600×800), com a barra de progresso, o título e o autor e uma linha com a porcentagem, o tempo para terminar e "bloqueado às" embaixo. Sem livro em leitura, usa a primeira sugestão; sem nenhum livro, vira a Mínima.
-- **Mínima**: o dia da semana grande, a data, "bloqueado às", o próximo compromisso de hoje (ou "Amanhã: …" à noite) e a bateria. É a mais rápida de montar.
+- **Capa**: a capa do livro em leitura o maior possível (6.3: cerca de 415×620 na tela de 600×800), com a barra de progresso, o título e o autor e uma linha com a porcentagem, o tempo para terminar e "bloqueado às" embaixo; em cima, a barra de status (6.4). Sem livro em leitura, usa a primeira sugestão; sem nenhum livro, vira a Mínima.
+- **Mínima**: o dia da semana grande, a data, "bloqueado às", o próximo compromisso de hoje (ou "Amanhã: …" à noite); a bateria fica na barra de cima (6.4). É a mais rápida de montar.
 - **Leitura** (5.7): o livro em leitura (capa, título, progresso e tempo que falta), a leitura dos últimos 7 dias em números e barras e os personagens do capítulo (X-Ray), em letra maior. Veja "Leitura na tela de descanso e tarefas no painel (5.7)".
 - **Grifo do dia** (5.1): um trecho que você grifou num livro recente, em letra grande no meio da tela, com a data e a hora do bloqueio em cima e o título e o autor embaixo. A letra diminui até o trecho inteiro caber. Sem grifos, mostra a Mínima.
 - **Almanaque** (6.2): a data com o ano e, à direita, uma capa pequena do livro em leitura (6.3); o clima e a previsão dos próximos dias, o nascer e o pôr do sol, a fase da lua, o próximo feriado, a agenda, os personagens do capítulo e um grifo, sem metas nem números de leitura. Veja "Opções unificadas, Almanaque e Capa (6.3)".
@@ -637,6 +637,16 @@ Com um livro aberto, a tela de descanso usa só o que já foi preparado com o ap
 - **Modelo Leitura sem estatísticas**: os personagens e o trecho do dia sumiam quando não havia estatísticas (ou quando elas não cabiam). Corrigido.
 - **Detalhes do livro em leitura** (toque longo no livro, ação rápida **Livro atual** ou o gesto `Repouso: livro em leitura`): agora com os **personagens do capítulo** (os mesmos do X-Ray na tela de descanso, sem spoiler) e, com o plugin **AI Assistant** instalado e o livro aberto no leitor, o botão **Resumo (IA)**, que chama a ação pública "AI Recaps" do Assistant. O Repouso não mexe em nada do que o Assistant altera no KOReader; o Diagnóstico mostra "AI Assistant: ativo".
 - **Código em arquivos menores**: nenhum arquivo passa de 1.000 linhas (um teste confere). O `main.lua` (1.932 linhas) e o `repouso_view.lua` (1.928) foram divididos sem mudar o comportamento: as telas montadas antes e depois da divisão saíram idênticas em todos os modelos, com e sem tema escuro.
+
+## Unidade visual, notícias e janelas (6.4)
+
+- **Barra de status única.** Todos os modelos da tela de descanso têm a mesma barra em cima: o lembrete do próximo evento (ou nada) à esquerda e, à direita, o nome do modelo em letra discreta e a bateria. Abaixo de 20% a barra fica preta, em qualquer modelo. A meta e os números de leitura só aparecem na barra da Completa; a Leitura e o Almanaque já os mostram no corpo.
+- **Hora do bloqueio.** "bloqueado às 21:47", só a data ou o relógio grande (**Tela de descanso › Hora do bloqueio**) valem igual para todos os modelos, com o mesmo tamanho de letra.
+- **Página Notícias do painel.** No alto, quantas são novas e a hora da última atualização. A primeira não lida vem em destaque, com o título maior e a linha fina; as outras vêm por dia (HOJE, ONTEM, a data), com ✓ nas lidas. No fim, **Todas as notícias ›** abre a janela.
+- **Janela das Notícias.** O subtítulo conta as novas ("3 novas", "todas lidas"). **Lidas ✓** marca todas as manchetes da lista como lidas, numa gravação só. O Repouso lembra até 300 notícias lidas (antes 50).
+- **Rede fraca.** Quando o Repouso percebe que a rede está ruim (o mesmo aviso que evita travar o painel), a notícia abre na hora com o resumo; **Completo** força a tentativa, com até 12 segundos.
+- **Janelas.** Com uma página só, a linha "‹ 1 / 1 ›" some e o espaço fica para o conteúdo; com mais páginas ela aparece como antes. O subtítulo do Clima, das Tarefas e das Notícias diz "atualizado 21:10" (hoje) ou "atualizado 10/12 21:10".
+- **Ícone das ações rápidas.** O ícone do Repouso no SimpleUI foi redesenhado no mesmo traço dos outros (Agenda, Clima, Notícias...): o leitor com o relógio, sem detalhes miúdos, legível também em tamanho pequeno.
 
 ## Opções unificadas, Almanaque e Capa (6.3)
 

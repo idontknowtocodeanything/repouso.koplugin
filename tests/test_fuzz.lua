@@ -78,8 +78,8 @@ local function try(label, ctx)
 end
 
 T.suite("estabilidade: dados extremos em todas as telas")
-local sizes = { { 600, 800 }, { 800, 600 }, { 1072, 1448 }, { 300, 400 } }
-for n = 1, 500 do
+local sizes = { { 600, 800 }, { 800, 600 }, { 1072, 1448 }, { 300, 400 }, { 758, 1024 } }
+for n = 1, 800 do
     local sz = pick(sizes)
     S.screen_w, S.screen_h = sz[1], sz[2]
     I18n.setLanguage(pick({ "pt", "en", "es" }))
@@ -100,16 +100,25 @@ for n = 1, 500 do
         calendar_tags = pick({ true, false }), focus_mode = pick({ nil, true }), travel_mode = pick({ nil, true }),
         reading_cards = pick({ nil, true }), weather_graph = pick({ nil, true }),
         fill_tasks = pick({ nil, tasks() }), task_list = tasks(), reading_week = week(),
-        template = mode == "screensaver" and pick({ nil, "full", "cover", "minimal" }) or nil,
-        locked_clock = pick({ nil, "locked_at", "clock" }), lock_time = now,
+        template = mode == "screensaver" and pick({ nil, "full", "cover", "minimal", "quote", "reading", "almanac" }) or nil,
+        locked_clock = pick({ nil, "locked_at", "clock", "none" }), lock_time = now,
+        -- 6.2–6.4: campos dos modelos novos
+        weather_line = pick({ nil, true }), agenda_focus = pick({ nil, true }), tomorrow_text = pick({ nil, LONG }),
+        xray_people = pick({ nil, {}, { { name = LONG, desc = LONG }, { name = "" }, { name = "B", desc = "x" } } }),
+        xray_where = pick({ nil, "", LONG }), quote_lines = pick({ nil, 2, 4 }),
+        almanac = pick({ nil, {}, { weather = true, sun = true, moon = true, agenda = true, quote = true, cover = true,
+            holiday = pick({ nil, { name = LONG, start = now + 86400 * 3, days = 3 } }) } }),
+        news_status = pick({ nil, LONG }),
     }
+    if pick({ true, false }) then ctx.font_scale = pick({ 1.12, 1.3 }) end
     if mode == "standby" and pick({ true, false }) then
         ctx.pages = V.PAGES
-        ctx.page = pick({ "today", "week", "tasks", "reading" }) -- "reading" (antiga) cai na Hoje
+        ctx.page = pick({ "today", "week", "tasks", "reading", "news" }) -- "reading" (antiga) cai na Hoje
+        ctx.news_items = pick({ nil, {}, { { title = LONG, summary = LONG, meta = LONG }, { title = "" }, { title = "B", time = now, read = true } } })
     end
     try(string.format("#%d %s %dx%d %s", n, mode, sz[1], sz[2], tostring(ctx.page or ctx.template)), ctx)
 end
 S.screen_w, S.screen_h = nil, nil
 I18n.setLanguage("pt")
-T.eq(builds, 500, "500 telas montadas")
+T.eq(builds, 800, "800 telas montadas")
 T.eq(table.concat(errors, "\n"), "", "nenhum erro")

@@ -23,7 +23,6 @@ local TextWidget = P.TextWidget
 local VerticalGroup = P.VerticalGroup
 local VerticalSpan = P.VerticalSpan
 local WD_PT = P.WD_PT
-local buildTopBar = P.buildTopBar
 local coverWidget = P.coverWidget
 local face = P.face
 local fsize = P.fsize
@@ -61,11 +60,12 @@ local function header(ctx, width)
     local df = face(C.FACE_BOLD, fsize(0.032, 11))
     local h = math.floor(df.size * 1.6)
     local right
-    if ctx.locked_clock == "clock" then
-        right = text(os.date("%H:%M", ctx.now), face(C.FACE_BOLD, fsize(0.040, 13)), C.TEXT)
+    local locked, is_clock = DashboardView.lockedAtText(ctx)
+    if is_clock then
+        right = text(locked, face(C.FACE_BOLD, fsize(0.040, 13)), C.TEXT)
         h = math.max(h, right:getSize().h)
-    elseif ctx.locked_clock ~= "none" then
-        right = text(T("bloqueado às ") .. os.date("%H:%M", ctx.now), face(C.FACE_REGULAR, fsize(0.026, 9)), C.MUTED)
+    elseif locked then
+        right = text(locked, DashboardView.metaFace(), C.MUTED)
     end
     local rw = right and right:getSize().w + Size.span.horizontal_default * 2 or 0
     local g = OverlapGroup:new{ dimen = Geom:new{ w = width, h = h },
@@ -338,7 +338,8 @@ end
 local function buildReadingTemplate(ctx, width, height)
     local gap_full = Size.span.vertical_large * 3
     local block_gap = gap_full
-    local top = buildTopBar(ctx, width)
+    -- 6.4: a barra igual à dos outros modelos (as estatísticas ficam embaixo)
+    local top = DashboardView.lockBar(ctx, width)
     local head = header(ctx, width)
     -- 6.2: o clima numa linha discreta embaixo da data (opção)
     if ctx.weather_line and DashboardView.weatherLine then

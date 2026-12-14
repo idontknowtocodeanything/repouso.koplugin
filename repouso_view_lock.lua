@@ -5,7 +5,6 @@ Carregado por repouso_view.lua: require("repouso_view_lock")(DashboardView, P).
 return function(DashboardView, P)
 local C = P.C
 local CenterContainer = P.CenterContainer
-local Device = P.Device
 local FrameContainer = P.FrameContainer
 local Geom = P.Geom
 local LeftContainer = P.LeftContainer
@@ -105,7 +104,7 @@ function DashboardView.nextEventText(events, now)
     return nil
 end
 
---- Mínima: a data grande, a hora do bloqueio, o próximo compromisso e a bateria.
+--- Mínima: a data grande, a hora do bloqueio e o próximo compromisso.
 local function buildMinimalTemplate(ctx, width, height)
     local now = ctx.now
     local group = VerticalGroup:new{ align = "center" }
@@ -116,8 +115,13 @@ local function buildMinimalTemplate(ctx, width, height)
     local rest = comma and wd:sub(comma + 2) or ""
     table.insert(group, hitbox(centerLine(day_name, face(C.FACE_BOLD, fsize(0.075, 20)), C.TEXT, width), { month = true }))
     if rest ~= "" then table.insert(group, centerLine(rest, face(C.FACE_REGULAR, fsize(0.045, 14)), C.MUTED, width)) end
-    table.insert(group, VerticalSpan:new{ width = gap })
-    table.insert(group, centerLine(T("bloqueado às ") .. os.date("%H:%M", now), face(C.FACE_REGULAR, fsize(0.030, 10)), C.MUTED, width))
+    -- 6.4: a hora do bloqueio como nos outros modelos (Hora na tela de descanso)
+    local locked, is_clock = DashboardView.lockedAtText(ctx)
+    if locked then
+        table.insert(group, VerticalSpan:new{ width = gap })
+        table.insert(group, centerLine(locked, is_clock and face(C.FACE_BOLD, fsize(0.070, 20)) or DashboardView.metaFace(),
+            is_clock and C.TEXT or C.MUTED, width))
+    end
     -- 6.2: o clima numa linha discreta (opção)
     if ctx.weather_line and DashboardView.weatherLine then
         local okw, wl = pcall(DashboardView.weatherLine, ctx, width, true)
@@ -145,16 +149,7 @@ local function buildMinimalTemplate(ctx, width, height)
         table.insert(group, VerticalSpan:new{ width = gap * 2 })
         table.insert(group, mark("next", hitbox(centerLine(next_text, face(C.FACE_REGULAR, fsize(0.034, 11)), C.TEXT, width), { week = true }), next_text))
     end
-    if ctx.show_battery then
-        local okp, cap = pcall(function() return Device:getPowerDevice():getCapacity() end)
-        if okp and tonumber(cap) then
-            local txt = string.format(T("Bateria %d%%"), cap)
-            if ctx.battery_days then txt = txt .. string.format(" · ~%d %s", ctx.battery_days, ctx.battery_days == 1 and T("dia") or T("dias")) end
-            table.insert(group, VerticalSpan:new{ width = gap * 2 })
-            table.insert(group, hitbox(centerLine(txt, face(C.FACE_REGULAR, fsize(0.024, 8)), cap < 15 and C.TEXT or C.MUTED, width, cap < 15 or nil),
-                { battery = true }))
-        end
-    end
+    -- 6.4: a bateria fica na barra de cima, como nos outros modelos
     return CenterContainer:new{ dimen = Geom:new{ w = width, h = height }, group }
 end
 
@@ -167,7 +162,7 @@ local function buildCoverTemplate(ctx, width, height)
     local book = ctx.current_book or (ctx.books and ctx.books[1])
     if not book then return nil end
     local tf = face(C.FACE_BOLD, fsize(0.032, 11))
-    local mf = face(C.FACE_REGULAR, fsize(0.025, 9))
+    local mf = DashboardView.metaFace()
     local gap = Size.span.vertical_large
     local bits = {}
     if ctx.current_book and book.percent then
@@ -177,16 +172,8 @@ local function buildCoverTemplate(ctx, width, height)
         local okl, lt = pcall(DashboardView.leftText, book, mf, math.floor(width * 0.5))
         if okl and lt then bits[#bits + 1] = lt end
     end
-    if ctx.locked_clock == "clock" then
-        bits[#bits + 1] = os.date("%H:%M", ctx.now)
-    elseif ctx.locked_clock ~= "none" then
-        bits[#bits + 1] = T("bloqueado às ") .. os.date("%H:%M", ctx.now)
-    end
-    -- bateria só quando está acabando (a barra de cima saiu para a capa crescer)
-    if ctx.show_battery then
-        local okp, cap = pcall(function() return Device:getPowerDevice():getCapacity() end)
-        if okp and tonumber(cap) and cap < 20 then bits[#bits + 1] = string.format(T("Bateria %d%%"), cap) end
-    end
+    local locked = DashboardView.lockedAtText(ctx)
+    if locked then bits[#bits + 1] = locked end
     local lines = {}
     local title = book.title or "?"
     if book.author_text and book.author_text ~= "" then title = title .. " — " .. book.author_text end
@@ -232,17 +219,17 @@ local function buildQuoteTemplate(ctx, width, height)
     local now = ctx.now
     local top = VerticalGroup:new{ align = "center" }
     table.insert(top, centerLine(DashboardView.formatLongDate(now), face(C.FACE_BOLD, fsize(0.036, 12)), C.TEXT, width))
-    if ctx.locked_clock == "clock" then
-        table.insert(top, centerLine(os.date("%H:%M", now), face(C.FACE_BOLD, fsize(0.070, 20)), C.TEXT, width))
-    elseif ctx.locked_clock ~= "none" then
-        table.insert(top, centerLine(T("bloqueado às ") .. os.date("%H:%M", now), face(C.FACE_REGULAR, fsize(0.026, 9)), C.MUTED, width))
+    local locked, is_clock = DashboardView.lockedAtText(ctx)
+    if locked then
+        table.insert(top, centerLine(locked, is_clock and face(C.FACE_BOLD, fsize(0.070, 20)) or DashboardView.metaFace(),
+            is_clock and C.TEXT or C.MUTED, width))
     end
     -- 6.2: o clima numa linha discreta (opção)
     if ctx.weather_line and DashboardView.weatherLine then
         local okw, wl = pcall(DashboardView.weatherLine, ctx, width, true)
         if okw and wl then table.insert(top, wl) end
     end
-    local sf = face(C.FACE_REGULAR, fsize(0.026, 9))
+    local sf = DashboardView.metaFace()
     local src = ctx.quote_show_book == false and "" or DashboardView.quoteSource(q)
     local src_h = src ~= "" and math.floor(sf.size * 1.5) * 2 or 0
     local gap = math.floor(height * 0.04)

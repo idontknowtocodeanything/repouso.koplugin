@@ -309,10 +309,11 @@ local function almanacHeader(ctx, width, with_cover)
     local tw = width - cover_w - gap
     local head = VerticalGroup:new{ align = "left", text(day_name, df, C.TEXT, tw) }
     table.insert(head, text(rest, rf, C.MUTED, tw))
-    if ctx.locked_clock == "clock" then
-        table.insert(head, text(os.date("%H:%M", now), face(C.FACE_BOLD, fsize(0.050, 16)), C.TEXT, tw))
-    elseif ctx.locked_clock ~= "none" then
-        table.insert(head, text(T("bloqueado às ") .. os.date("%H:%M", now), lf, C.MUTED, tw))
+    local locked, is_clock = DashboardView.lockedAtText(ctx)
+    if is_clock then
+        table.insert(head, text(locked, face(C.FACE_BOLD, fsize(0.050, 16)), C.TEXT, tw))
+    elseif locked then
+        table.insert(head, text(locked, DashboardView.metaFace(), C.MUTED, tw))
     end
     if not book then return hitbox(head, { month = true }) end
     local col = VerticalGroup:new{ align = "center", repouso_cover_h = cover_h, P.coverWidget(book, cover_w, cover_h, ctx) }
@@ -341,7 +342,7 @@ local function buildAlmanacTemplate(ctx, width, height)
     local gap = Size.span.vertical_large * 2
     local sep = gap * 2 + Size.line.thin -- espaço, filete, espaço
     -- a barra de cima sem a meta e a sequência (o Almanaque é informação)
-    local top = P.buildTopBar(setmetatable({ stats = false, battery_days = false }, { __index = ctx }), width)
+    local top = DashboardView.lockBar(ctx, width)
     local head = almanacHeader(ctx, width, a.cover)
     local used = top:getSize().h + gap + head:getSize().h
     local blocks = {}

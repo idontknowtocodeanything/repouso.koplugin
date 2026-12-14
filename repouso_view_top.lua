@@ -119,7 +119,7 @@ local function buildTopBar(ctx, width)
     -- versão nova do plugin: em negrito, o toque abre o aviso de atualização
     local right_text = ctx.stale_text or ctx.update_text or ctx.lock_text or (ctx.focus_mode and T("Hora de ler"))
         or (ctx.travel_mode and T("Modo viagem"))
-        or (ctx.mode == "screensaver" and T("Em repouso") or ctx.fresh_text or T("Toque para sair"))
+        or (ctx.mode == "screensaver" and DashboardView.templateLabel(ctx) or ctx.fresh_text or T("Toque para sair"))
     local right_update = not ctx.stale_text and ctx.update_text ~= nil
     -- bloqueio lento: em negrito, chama a atenção (o toque abre o diagnóstico)
     local right_lock = not ctx.stale_text and not right_update and ctx.lock_text ~= nil
@@ -395,6 +395,40 @@ local function buildHero(ctx, width)
 end
 
 P.buildTopBar = buildTopBar
+
+--[[ 6.4: as mesmas informações, do mesmo jeito, em todos os modelos da
+     tela de descanso. A barra de cima é igual em todos: a bateria à
+     esquerda e, à direita, o nome do modelo em letra discreta. As
+     estatísticas ficam só na Completa (os outros modelos têm as suas, ou
+     não mostram números). ]]
+DashboardView.TEMPLATE_LABELS = { full = "Completa", reading = "Leitura", cover = "Capa", minimal = "Mínima",
+    quote = "Grifo do dia", almanac = "Almanaque" }
+
+--- Nome do modelo da tela de descanso, para a barra de cima.
+function DashboardView.templateLabel(ctx)
+    return T(DashboardView.TEMPLATE_LABELS[ctx.template or "full"] or "Em repouso")
+end
+
+--- A barra de cima da tela de descanso nos modelos que não são a Completa.
+function DashboardView.lockBar(ctx, width, template)
+    local view = { stats = false }
+    if template then view.template = template end
+    return buildTopBar(setmetatable(view, { __index = ctx }), width)
+end
+
+--- A hora do bloqueio, igual em todos os modelos (conforme "Hora na tela
+--- de descanso"): "bloqueado às 21:47", o relógio parado ou nada.
+--- Devolve o texto e se é o relógio grande.
+function DashboardView.lockedAtText(ctx)
+    if ctx.locked_clock == "none" then return nil, false end
+    if ctx.locked_clock == "clock" then return os.date("%H:%M", ctx.now), true end
+    return T("bloqueado às ") .. os.date("%H:%M", ctx.now), false
+end
+
+--- Letra das informações discretas (hora do bloqueio, porcentagem, livro).
+function DashboardView.metaFace()
+    return face(C.FACE_REGULAR, fsize(0.026, 9))
+end
 DashboardView._buildClock, DashboardView._buildHero = buildClock, buildHero
 
 end

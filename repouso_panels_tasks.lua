@@ -368,7 +368,8 @@ function Panels.showTasks(plugin)
     end
     local sub = "Mindwtr"
     local popup
-    if fetched then sub = sub .. " · " .. T("atualizado") .. " " .. os.date("%d-%m-%Y %H:%M", fetched) end
+    local upd = Popup.updatedText(fetched)
+    if upd then sub = sub .. " · " .. upd end
     local waiting = #require("repouso_mwqueue").list(plugin)
     -- 5.4: fila com erro ao enviar (não é falta de Wi-Fi): diz isso, discreto
     local qerr = plugin.diag and plugin.diag.mindwtr_queue_error

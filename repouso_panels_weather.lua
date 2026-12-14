@@ -224,7 +224,8 @@ function Panels.showWeather(plugin)
     local data = Weather.load(plugin:icsDir())
     local sub = {}
     if plugin:getSetting("weather_city") then table.insert(sub, plugin:getSetting("weather_city")) end
-    if data and data.fetched_at then table.insert(sub, T("atualizado ") .. os.date("%d-%m-%Y %H:%M", data.fetched_at)) end
+    local upd = data and Popup.updatedText(data.fetched_at)
+    if upd then table.insert(sub, upd) end
     if data and data.source == "pirate" then table.insert(sub, "Pirate Weather") end
     local content = Panels.weatherContent(plugin, w, c, data)
     local popup
