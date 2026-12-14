@@ -113,7 +113,7 @@ function DashboardView.readingBook(ctx, width, cover_h)
         table.insert(col, DashboardView.progressPill(book.percent, rw, bar_h))
         if book.left_text then
             table.insert(col, VerticalSpan:new{ width = Size.span.vertical_default })
-            table.insert(col, text(book.left_text, mf, C.MUTED, rw))
+            table.insert(col, text(DashboardView.leftText(book, mf, rw), mf, C.MUTED, rw))
         end
         -- 6.0.2: o espaço ao lado da capa: o capítulo atual (e quanto falta
         -- nele) e o tempo lido no livro; cada linha só entra se couber na

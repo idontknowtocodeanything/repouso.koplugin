@@ -59,6 +59,8 @@ function Dashboard.organizeMenu(self, list)
     if ss then essentials[#essentials + 1] = ss end
     local bat = takeItem(list, "repouso_essential", "battery")
     if bat then essentials[#essentials + 1] = bat end
+    local awake = takeItem(list, "repouso_essential", "keep_awake")
+    if awake then essentials[#essentials + 1] = awake end
     if by["Modo viagem"] then
         local mv = by["Modo viagem"]
         mv.separator = nil

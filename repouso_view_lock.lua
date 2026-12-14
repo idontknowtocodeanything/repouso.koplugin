@@ -163,7 +163,9 @@ local function buildCoverTemplate(ctx, width, height)
     }
     if book.author_text then table.insert(group, linesBox(book.author_text, mf, width, 1, C.MUTED)) end
     if ctx.current_book and book.percent then table.insert(group, progressLine(book.percent, width)) end
-    if ctx.current_book and book.left_text then table.insert(group, linesBox(book.left_text, mf, width, 1, C.SUBTLE)) end
+    if ctx.current_book and book.left_text then
+        table.insert(group, linesBox(DashboardView.leftText(book, mf, width), mf, width, 1, C.SUBTLE))
+    end
     table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
     table.insert(group, linesBox(date, mf, width, 1, C.MUTED))
     if ctx.tomorrow_text then table.insert(group, linesBox(ctx.tomorrow_text, mf, width, 1, C.TEXT)) end

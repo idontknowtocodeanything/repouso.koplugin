@@ -388,5 +388,17 @@ add({
 { "+ Nova tarefa", "+ New task", "+ Nueva tarea" },
 { "Guardada: vai para a Caixa de entrada do Mindwtr quando o Wi-Fi conectar.", "Saved: it goes to the Mindwtr inbox when Wi-Fi connects.", "Guardada: irá a la bandeja de entrada de Mindwtr cuando se conecte el Wi-Fi." },
 { "Escolha o servidor do Mindwtr em Repouso › Agenda e tarefas › Tarefas (Mindwtr) para adicionar tarefas.", "Choose the Mindwtr server in Repouso › Calendar and tasks › Tasks (Mindwtr) to add tasks.", "Elige el servidor de Mindwtr en Repouso › Agenda y tareas › Tareas (Mindwtr) para añadir tareas." },
+{ "faltam ~%s", "~%s left", "faltan ~%s" },
+{ "faltam ~%s · dá para terminar hoje", "~%s left · you can finish today", "faltan ~%s · puedes terminar hoy" },
+{ "~%s · termina hoje", "~%s · finish today", "~%s · terminas hoy" },
+{ "faltam ~%s · ~%d dias no seu ritmo", "~%s left · ~%d days at your pace", "faltan ~%s · ~%d días a tu ritmo" },
+{ "~%s · ~%d dias no seu ritmo", "~%s · ~%d days at your pace", "~%s · ~%d días a tu ritmo" },
+{ "~%s · ~%d dias", "~%s · ~%d days", "~%s · ~%d días" },
+{ "PARA TERMINAR", "TO FINISH", "PARA TERMINAR" },
+{ "Faltam ~%s de leitura neste livro.", "About %s of reading left in this book.", "Faltan ~%s de lectura en este libro." },
+{ "É a sua média neste livro, %s por página, vezes as páginas que faltam (a mesma conta do SimpleUI).", "It is your average in this book, %s per page, times the pages left (the same math as SimpleUI).", "Es tu media en este libro, %s por página, por las páginas que faltan (la misma cuenta de SimpleUI)." },
+{ "No seu ritmo das últimas 2 semanas (%s de leitura por dia, somando todos os livros), dá para terminar hoje.", "At your pace over the last 2 weeks (%s of reading a day, all books together), you can finish today.", "A tu ritmo de las últimas 2 semanas (%s de lectura al día, sumando todos los libros), puedes terminar hoy." },
+{ "No seu ritmo das últimas 2 semanas (%s de leitura por dia, somando todos os livros), termina em ~%d dias.", "At your pace over the last 2 weeks (%s of reading a day, all books together), you finish in ~%d days.", "A tu ritmo de las últimas 2 semanas (%s de lectura al día, sumando todos los libros), terminas en ~%d días." },
+{ "Os dias para terminar aparecem quando você lê, em média, 5 min ou mais por dia nas últimas 2 semanas.", "Days to finish show up when you read, on average, 5 min or more a day over the last 2 weeks.", "Los días para terminar aparecen cuando lees, de media, 5 min o más al día en las últimas 2 semanas." },
 })
 end

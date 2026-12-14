@@ -138,6 +138,16 @@ function DashboardScreen:updateKeepAwake()
         PluginShare.pause_auto_suspend = want
         self._paused_autosuspend = want
     end
+    -- 6.0.3: no Kindle, pause_auto_suspend não basta: o próprio sistema
+    -- (powerd) bloqueia sozinho se o KOReader parar de adiar o prazo dele, e
+    -- o KOReader só adia enquanto houve um toque há menos tempo que o
+    -- "suspender após" (15 min). O aviso de toque que o próprio KOReader
+    -- usa (event_hook "InputEvent") reinicia essa conta, a cada minuto
+    -- (a cada 5 com a economia de bateria), só com o painel na frente
+    if want and not self.static then
+        local ok = pcall(function() UIManager.event_hook:execute("InputEvent") end)
+        if ok then self.keepalive_pings = (self.keepalive_pings or 0) + 1 end
+    end
 end
 
 function DashboardScreen:onShow()

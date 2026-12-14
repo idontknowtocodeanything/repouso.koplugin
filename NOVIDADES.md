@@ -1,5 +1,11 @@
 # Novidades do Repouso
 
+## 6.0.3
+O tempo para terminar o livro explicado, o painel que não bloqueia e o bloco do clima mais legível.
+- **"~12 h · 64 dias" explicado**: agora aparece "faltam ~12 h · ~64 dias no seu ritmo" (onde não cabe, uma forma mais curta). As ~12 h são o tempo de leitura que falta no livro (a sua média por página nele vezes as páginas que faltam); os ~64 dias são esse tempo dividido pela sua média de leitura por dia nas últimas 2 semanas, somando todos os livros. O toque longo no livro em leitura, no painel, mostra a conta por extenso em **Para terminar**.
+- **Painel aberto sem bloquear**: novo item no menu principal, **Painel aberto: bloqueia como o KOReader / não bloqueia na tomada / nunca bloqueia**. No Kindle, o ajuste antigo ("Manter sempre acordado") não segurava o relógio de bloqueio do próprio Kindle, e o painel bloqueava depois de 15 minutos mesmo assim. Agora o painel avisa o KOReader a cada minuto, como um toque, enquanto estiver na frente. Livros, menus e biblioteca continuam bloqueando normalmente. "Nunca bloqueia" gasta bateria; com a economia de bateria ligada, só vale na tomada.
+- **Bloco do clima mais legível**: nos próximos dias, a máxima em negrito e a mínima mais clara (sem a barra), a chance de chuva com uma gota ("65%" no lugar de "chuva 65%", que ficava apertado) e os dias com a primeira letra maiúscula. O filete sobre os próximos dias tinha a cor do fundo e não aparecia; agora aparece. No gráfico das próximas 12 horas, a temperatura vem em negrito sobre cada hora marcada (a cada 3 h), e as barras de chuva ficaram mais altas e escuras.
+
 ## 6.0.2
 Contagem igual à do SimpleUI, Caixa de entrada do Mindwtr e nova tarefa em um toque.
 - **Tempo e páginas como no SimpleUI**: o tempo que falta para terminar o livro usa a mesma conta do SimpleUI (média por página com o limite de tempo por página do plugin Estatísticas, vezes as páginas, vezes a parte que falta, pela porcentagem do rodapé). Páginas de hoje e dias da sequência só contam com tempo de leitura; a maior sequência olha todo o histórico. Num banco de teste, os números do Repouso e do SimpleUI saíram iguais.

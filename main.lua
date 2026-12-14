@@ -1496,12 +1496,25 @@ function Dashboard:buildContext(mode)
             if not opts.cache_only then self._stats_cache = { key = key, at = os.time(), stats = stats } end
         end
         if current and stats and stats.left_secs then
-            current.left_text = "faltam ~" .. Extras.Stats.formatDuration(stats.left_secs)
+            local dur = Extras.Stats.formatDuration(stats.left_secs)
+            current.left_text = string.format(T("faltam ~%s"), dur)
             local days_left = self:getSetting("show_pace") and Extras.Stats.daysToFinish(stats.left_secs, stats.avg_daily_secs)
             if days_left then
-                current.left_text = "~" .. Extras.Stats.formatDuration(stats.left_secs)
-                    .. (days_left == 1 and " · acaba hoje" or string.format(" · %d dias", days_left))
+                -- 6.0.3: diz de onde vêm os dias ("no seu ritmo"); onde não
+                -- couber, a forma curta. A conta inteira fica nos detalhes do livro.
+                if days_left == 1 then
+                    current.left_variants = { string.format(T("faltam ~%s · dá para terminar hoje"), dur),
+                        string.format(T("~%s · termina hoje"), dur) }
+                else
+                    current.left_variants = { string.format(T("faltam ~%s · ~%d dias no seu ritmo"), dur, days_left),
+                        string.format(T("~%s · ~%d dias no seu ritmo"), dur, days_left),
+                        string.format(T("~%s · ~%d dias"), dur, days_left) }
+                end
+                current.left_text = current.left_variants[1]
             end
+            -- 6.0.3: a conta, para a janela do livro (toque longo)
+            Dashboard._pace_info = { file = current.file, left_secs = stats.left_secs, page_secs = stats.page_secs,
+                avg_daily_secs = stats.avg_daily_secs, days_left = days_left }
         end
         -- 6.0.2: tempo e dias de leitura do livro, contados como no SimpleUI
         if current and stats and (tonumber(stats.book_secs) or 0) >= 60 then

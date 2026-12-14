@@ -91,7 +91,9 @@ local function leftFrom(b, opts)
     if not (avg and avg > 0) then avg = tonumber(opts.live_avg) end
     if not (avg and avg > 0) then return nil end
     local secs = math.floor(avg * pages * (1 - math.max(0, math.min(1, percent))))
-    return secs > 0 and secs or nil
+    -- 6.0.3: também a média por página usada (para explicar a conta)
+    if secs > 0 then return secs, avg end
+    return nil
 end
 
 --- 6.0.2: dias "congelados" da sequência do SimpleUI (o recurso que protege
@@ -128,11 +130,11 @@ function Stats.fromCache(opts, day)
     if not c or type(k) ~= "string" or k:sub(1, #day + 1) ~= day .. "|" then return nil end
     local res = {}
     for key, v in pairs(c) do res[key] = v end
-    res.left_secs, res.book_days, res.book_secs = nil, nil, nil
+    res.left_secs, res.book_days, res.book_secs, res.page_secs = nil, nil, nil, nil
     if opts.md5 then
         local md5 = tostring(opts.md5):gsub("[^%x]", "")
         local b = Stats._books and Stats._books[md5]
-        res.left_secs = leftFrom(b, opts)
+        res.left_secs, res.page_secs = leftFrom(b, opts)
         res.book_days, res.book_secs = b and b.days, b and b.secs
     end
     res.from_cache = true
@@ -276,7 +278,7 @@ function Stats.get(opts)
                 b = { at = now, cap = cap, avg_time = avg, days = extra and extra.days, secs = extra and extra.secs }
                 Stats._books[md5] = b
             end
-            res.left_secs = leftFrom(b, opts)
+            res.left_secs, res.page_secs = leftFrom(b, opts)
             res.book_days, res.book_secs = b.days, b.secs
         end
     end)

@@ -743,6 +743,33 @@ function Panels.bookContent(w, c, info)
         table.insert(g, VerticalSpan:new{ width = Size.span.vertical_default })
         table.insert(g, bar(w, info.percent, c))
     end
+    -- 6.0.3: de onde vêm o "~12 h" e os "~64 dias" (livro em leitura)
+    local pace = info.pace
+    if pace and tonumber(pace.left_secs) then
+        local Stats = require("repouso_extras").Stats
+        table.insert(g, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
+        table.insert(g, sectionLabel(T("PARA TERMINAR"), w, c))
+        local lines = { string.format(T("Faltam ~%s de leitura neste livro."), Stats.formatDuration(pace.left_secs)) }
+        local ps = tonumber(pace.page_secs)
+        if ps and ps > 0 then
+            ps = math.floor(ps + 0.5)
+            local per = ps >= 60 and string.format("%d min %02d s", math.floor(ps / 60), ps % 60) or string.format("%d s", ps)
+            lines[#lines + 1] = string.format(T("É a sua média neste livro, %s por página, vezes as páginas que faltam (a mesma conta do SimpleUI)."), per)
+        end
+        local daily = tonumber(pace.avg_daily_secs) or 0
+        if pace.days_left == 1 then
+            lines[#lines + 1] = string.format(T("No seu ritmo das últimas 2 semanas (%s de leitura por dia, somando todos os livros), dá para terminar hoje."),
+                Stats.formatDuration(daily))
+        elseif pace.days_left then
+            lines[#lines + 1] = string.format(T("No seu ritmo das últimas 2 semanas (%s de leitura por dia, somando todos os livros), termina em ~%d dias."),
+                Stats.formatDuration(daily), pace.days_left)
+        else
+            lines[#lines + 1] = T("Os dias para terminar aparecem quando você lê, em média, 5 min ou mais por dia nas últimas 2 semanas.")
+        end
+        for _, l in ipairs(lines) do
+            table.insert(g, TextBoxWidget:new{ bgcolor = c.bg, text = l, face = regular(0.025), width = w, fgcolor = c.muted })
+        end
+    end
     if info.quote then
         table.insert(g, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
         table.insert(g, sectionLabel(T("ÚLTIMO GRIFO"), w, c))
@@ -756,6 +783,8 @@ function Panels.showBook(plugin, file, is_current, on_change)
     local c = colors(plugin)
     local w = Popup.contentWidth()
     local info = Panels.bookInfo(file)
+    local pace = plugin._pace_info
+    if is_current and type(pace) == "table" and pace.file == file then info.pace = pace end
     local buttons = {
         { text = T("Abrir"), close = true, callback = function()
             if plugin.standby_screen then

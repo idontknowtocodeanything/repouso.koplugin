@@ -40,6 +40,11 @@ local function centeredLine(text, f, color, col_w)
     return CenterContainer:new{ dimen = Geom:new{ w = col_w, h = math.floor(f.size * 1.45) }, t }
 end
 
+-- "dom" → "Dom" (rótulos com a primeira letra maiúscula, como no SimpleUI)
+local function capFirst(s)
+    return (s:gsub("^%l", string.upper))
+end
+
 local function forecastColumn(day, label, col_w)
     local Weather = require("repouso_weather")
     local small = face(C.FACE_REGULAR, fsize(0.022, 8))
@@ -54,9 +59,23 @@ local function forecastColumn(day, label, col_w)
     else
         table.insert(group, centeredLine(Weather.describe(day.code, true), small, C.MUTED, col_w))
     end
-    table.insert(group, centeredLine(deg(day.tmax) .. " / " .. deg(day.tmin), bold, C.TEXT, col_w))
+    -- 6.0.3: máxima em negrito e mínima mais clara, sem a barra no meio
+    local mx = TextWidget:new{ text = deg(day.tmax), face = bold, fgcolor = C.TEXT }
+    local mn = TextWidget:new{ text = " " .. deg(day.tmin), face = small, fgcolor = C.SUBTLE }
+    local th = math.floor(bold.size * 1.45)
+    table.insert(group, CenterContainer:new{ dimen = Geom:new{ w = col_w, h = th },
+        HorizontalGroup:new{ align = "center", mx, mn } })
     if day.pop then
-        table.insert(group, centeredLine(string.format(T("chuva %d%%"), day.pop), small, C.SUBTLE, col_w))
+        -- gota + "65%" no lugar de "chuva 65%" (cabia apertado em 3 colunas)
+        local gsz = math.floor(small.size * 0.95)
+        local drop = DashboardView.icon("gota", gsz)
+        if drop then
+            table.insert(group, CenterContainer:new{ dimen = Geom:new{ w = col_w, h = th },
+                HorizontalGroup:new{ align = "center", drop,
+                    TextWidget:new{ text = string.format(" %d%%", day.pop), face = small, fgcolor = C.SUBTLE } } })
+        else
+            table.insert(group, centeredLine(string.format(T("chuva %d%%"), day.pop), small, C.SUBTLE, col_w))
+        end
     end
     return group
 end
@@ -195,19 +214,19 @@ local function buildWeatherPanel(ctx, width)
         end
     end
     -- previsão dos próximos dias (só as colunas que cabem com folga), sob um filete
-    local probe = TextWidget:new{ text = "chuva 99%", face = small }
-    local min_col = probe:getSize().w + 2
+    local probe = TextWidget:new{ text = "99° 99°", face = face(C.FACE_BOLD, fsize(0.022, 8)) }
+    local min_col = probe:getSize().w + Size.span.horizontal_default * 2
     probe:free()
     local n = math.min(#days, math.max(0, math.floor(width / min_col)))
     if n > 0 then
         table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
-        table.insert(group, LineWidget:new{ dimen = Geom:new{ w = width, h = Size.line.thin }, background = C.BG })
+        table.insert(group, LineWidget:new{ dimen = Geom:new{ w = width, h = Size.line.thin }, background = C.LINE })
         table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
         local col_w = math.floor(width / n)
         local cols = HorizontalGroup:new{ align = "top" }
         for i = 1, n do
             local d = days[i]
-            local lbl = DashboardView.dayLabel(d.date, ctx.now):match("^[^,]+")
+            local lbl = capFirst(DashboardView.dayLabel(d.date, ctx.now):match("^[^,]+"))
             table.insert(cols, forecastColumn(d, lbl, col_w))
         end
         table.insert(group, cols)
@@ -250,7 +269,7 @@ function DashboardView.miniHourGraph(ctx, width)
     table.insert(g, VerticalSpan:new{ width = 3 })
     local col_w = math.floor(width / #pts)
     local temp_h = math.max(14, math.floor(width * 0.13))
-    local rain_h = math.max(6, math.floor(width * 0.06))
+    local rain_h = math.max(8, math.floor(width * 0.08))
     local dot = math.max(4, math.floor(col_w * 0.42))
     local cols = HorizontalGroup:new{ align = "top" }
     for _, p in ipairs(pts) do
@@ -263,19 +282,28 @@ function DashboardView.miniHourGraph(ctx, width)
             VerticalSpan:new{ width = rain_h - bh },
         }
         if bh > 0 then
-            table.insert(col, LineWidget:new{ dimen = Geom:new{ w = math.max(2, col_w - 3), h = bh }, background = C.SUBTLE })
+            table.insert(col, LineWidget:new{ dimen = Geom:new{ w = math.max(2, col_w - 3), h = bh }, background = C.MUTED })
         end
         table.insert(col, LineWidget:new{ dimen = Geom:new{ w = col_w, h = Size.line.thin }, background = C.LINE })
         table.insert(cols, CenterContainer:new{ dimen = Geom:new{ w = col_w, h = col:getSize().h }, col })
     end
     table.insert(g, cols)
+    -- 6.0.3: rótulos a cada 3 h (ou 4, se não couber) com a temperatura em
+    -- negrito sobre a hora: o gráfico se lê sem adivinhar a escala
+    local probe = TextWidget:new{ text = "00h ", face = small }
+    local step = (col_w * 3 >= probe:getSize().w) and 3 or 4
+    probe:free()
     local labels = HorizontalGroup:new{ align = "top" }
     local i = 1
     while i <= #pts do
-        local span = math.min(4, #pts - i + 1)
-        table.insert(labels, LeftContainer:new{ dimen = Geom:new{ w = col_w * span, h = line_h },
-            TextWidget:new{ text = os.date("%H", pts[i].time) .. "h", face = small, fgcolor = C.SUBTLE, max_width = col_w * span } })
-        i = i + 4
+        local span = math.min(step, #pts - i + 1)
+        local lw = col_w * span
+        table.insert(labels, LeftContainer:new{ dimen = Geom:new{ w = lw, h = line_h * 2 },
+            VerticalGroup:new{ align = "left",
+                TextWidget:new{ text = deg(pts[i].temp), face = bold_s, fgcolor = C.TEXT, max_width = lw },
+                TextWidget:new{ text = os.date("%H", pts[i].time) .. "h", face = small, fgcolor = C.SUBTLE, max_width = lw },
+            } })
+        i = i + step
     end
     table.insert(g, labels)
     return g

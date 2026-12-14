@@ -922,6 +922,21 @@ local function coverWidget(book, w, h, ctx)
     }
 end
 
+--- 6.0.3: o tempo que falta do livro na forma mais longa que cabe em
+--- `width` ("faltam ~12 h · ~64 dias no seu ritmo", depois mais curtas).
+function DashboardView.leftText(book, f, width)
+    local list = type(book.left_variants) == "table" and book.left_variants or nil
+    if not (list and f and width) then return book.left_text end
+    for i, t in ipairs(list) do
+        if i == #list then return t end
+        local w = TextWidget:new{ text = t, face = f }
+        local fits = w:getSize().w <= width
+        w:free()
+        if fits then return t end
+    end
+    return book.left_text
+end
+
 local function linesBox(text, f, width, lines, color, bold, alignment)
     local lh = math.floor((1 + 0.3) * f.size + 0.5)
     return TextBoxWidget:new{
@@ -1004,7 +1019,7 @@ local function bookCard(book, card_w, cover_h, ctx, title_lines)
             table.insert(group, linesBox(T("em leitura"), meta_face, card_w, 1, COLOR_SUBTLE))
         end
         if book.left_text then
-            table.insert(group, linesBox(book.left_text, meta_face, card_w, 1, COLOR_SUBTLE))
+            table.insert(group, linesBox(DashboardView.leftText(book, meta_face, card_w), meta_face, card_w, 1, COLOR_SUBTLE))
         end
         if book.series_text then
             table.insert(group, linesBox(book.series_text, meta_face, card_w, 1, COLOR_SUBTLE))
@@ -1083,7 +1098,7 @@ local function buildCompactBooks(ctx, width, max_height)
                 table.insert(col, VerticalSpan:new{ width = Size.span.vertical_default })
                 table.insert(col, progressLine(book.percent, text_w))
             end
-            if book.left_text then table.insert(col, linesBox(book.left_text, mf, text_w, 1, COLOR_SUBTLE, nil, "left")) end
+            if book.left_text then table.insert(col, linesBox(DashboardView.leftText(book, mf, text_w), mf, text_w, 1, COLOR_SUBTLE, nil, "left")) end
         elseif book.reason then
             table.insert(col, linesBox(book.reason, mf, text_w, 1, COLOR_SUBTLE, nil, "left"))
         end

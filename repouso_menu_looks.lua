@@ -477,9 +477,23 @@ function Dashboard:_menuLooks()
             {
                 text = "Painel",
                 sub_item_table = {
-                    self:radio("keep_awake", "never", "Deixar suspender normalmente"),
-                    self:radio("keep_awake", "charging", "Manter acordado só carregando"),
-                    withText(self:radio("keep_awake", "always", "Manter sempre acordado"), "Manter sempre acordado", { separator = true }),
+                    {
+                        -- 6.0.3: um item só, que vai para a frente do menu (Essenciais)
+                        repouso_essential = "keep_awake",
+                        text_func = function()
+                            local m = self:getSetting("keep_awake")
+                            local label = m == "always" and "nunca bloqueia" or m == "never" and "bloqueia como o KOReader"
+                                or "não bloqueia na tomada"
+                            return "Painel aberto: " .. label
+                        end,
+                        help_text = "Com o painel aberto e parado, o KOReader bloqueia depois do tempo de \"suspender após\" (15 min, de início). Aqui você escolhe se o painel deixa isso acontecer. \"Nunca bloqueia\" gasta bateria: com a economia de bateria ligada, ele só vale na tomada. Livros, menus e a biblioteca continuam bloqueando normalmente.",
+                        sub_item_table = {
+                            self:radio("keep_awake", "never", "Bloquear como o KOReader"),
+                            self:radio("keep_awake", "charging", "Não bloquear na tomada"),
+                            self:radio("keep_awake", "always", "Nunca bloquear"),
+                        },
+                        separator = true,
+                    },
                     withText(self:toggle("panel_pages"), "Páginas: Hoje, Semana, Tarefas", {
                         help_text = "Deslize o dedo para os lados no painel para trocar de página, ou toque nos nomes embaixo. Desligado, o painel tem só a página de hoje.",
                     }),
@@ -497,7 +511,7 @@ function Dashboard:_menuLooks()
                                 or string.format("automática (até %d%%)", tonumber(self:getSetting("battery_saver_below")) or 20)
                             return "Economia de bateria: " .. label
                         end,
-                        help_text = "Com o painel aberto: o relógio avança de 5 em 5 minutos, o refresh completo (que pisca) acontece no máximo a cada hora, nada é baixado em segundo plano, \"Manter sempre acordado\" só vale na tomada e o Wi-Fi que o Repouso ligou para baixar é desligado depois. Automática: liga sozinha fora da tomada com pouca bateria.",
+                        help_text = "Com o painel aberto: o relógio avança de 5 em 5 minutos, o refresh completo (que pisca) acontece no máximo a cada hora, nada é baixado em segundo plano, \"Painel aberto: nunca bloqueia\" só vale na tomada e o Wi-Fi que o Repouso ligou para baixar é desligado depois. Automática: liga sozinha fora da tomada com pouca bateria.",
                         sub_item_table = {
                             {
                                 text = "Ver consumo da bateria",
