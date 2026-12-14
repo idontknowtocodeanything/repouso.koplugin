@@ -136,7 +136,7 @@ T.ok(V.sideTasks({}, 300, 400) == nil, "sem tarefas: nada")
 
 T.suite("4.8.6: aba Notícias no painel")
 local Vn = require("repouso_view")
-T.ok(Vn.PAGES[4] == "news" and Vn.PAGE_TITLES.news == "Notícias", "quarta aba")
+T.ok(Vn.PAGES[#Vn.PAGES] == "news" and Vn.PAGE_TITLES.news == "Notícias", "última aba (6.6.1: Notas antes dela)")
 local ctxn = plug:buildContext("standby")
 ctxn.pages, ctxn.page = Vn.PAGES, "news"
 ctxn.news_items = {}

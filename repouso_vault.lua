@@ -14,6 +14,9 @@ mantém igual à pasta do servidor, nos dois sentidos:
 
 Só arquivos Markdown (.md) e a configuração das notas diárias
 (.obsidian/daily-notes.json); pastas ocultas (.trash, .git…) ficam de fora.
+6.6.1: dá para sincronizar uma pasta do cofre ou uma nota só (`c.only`, o
+nome da nota dentro de `c.folder`): as anotações feitas no Kindle (página
+Notas do painel) sobem, e o que mudou no Obsidian desce.
 O servidor vem do Armazenamento em nuvem do KOReader (usuário e senha ficam
 lá, nunca nas configurações do Repouso). Roda no processo separado da
 atualização, nunca no bloqueio.
@@ -137,6 +140,7 @@ function Vault.listRemote(c, http)
     local files, n_files = {}, 0
     local base_path = trim((Vault.url(c.address, c.folder, "", true)):match("^%a+://[^/]*(.*)$") or "")
     base_path = trim(urlDecode(base_path))
+    local only = c.only and trim(c.only) or nil
     local queue, seen, n_dirs = { "" }, { [""] = true }, 0
     while #queue > 0 do
         local rel_dir = table.remove(queue, 1)
@@ -154,7 +158,14 @@ function Vault.listRemote(c, http)
             elseif e.path == base_path then rel = ""
             elseif e.path:sub(1, #base_path + 1) == base_path .. "/" then rel = e.path:sub(#base_path + 2) end
             if rel and rel ~= "" and rel ~= rel_dir then
-                if e.dir then
+                if only then
+                    -- uma nota só: nada de subpastas, nada de outras notas
+                    if not e.dir and rel == only then
+                        n_files = n_files + 1
+                        files[rel] = (e.size or 0) > Vault.MAX_FILE and { skip = true }
+                            or { sig = Vault.sig(e), size = e.size }
+                    end
+                elseif e.dir then
                     if not seen[rel] and wantedDir(rel) then
                         seen[rel] = true
                         queue[#queue + 1] = rel
@@ -263,15 +274,32 @@ end
 function Vault.sync(c, http)
     http = http or require("repouso_http")
     if not (c and c.address and c.dir) then return nil, "cofre ou servidor não definido" end
+    local only = c.only and trim(c.only) or nil
+    if only and not (only:lower():match("%.md$") and not only:find("/", 1, true)) then
+        return nil, "a nota escolhida precisa ser um arquivo .md"
+    end
+    if only and not Vault.wanted(only) then
+        return nil, "o nome da nota tem caracteres que o Kindle não aceita (: * ? \" < > |)"
+    end
     mkdirs(c.dir)
     local remote, err = Vault.listRemote(c, http)
     if not remote then return nil, err end
     local man = Vault.loadManifest(c.manifest)
-    local key = tostring(c.address) .. "|" .. trim(c.folder)
+    local key = tostring(c.address) .. "|" .. trim(c.folder) .. (only and ("|" .. only) or "")
     -- outro servidor ou outra pasta: começa do zero (nada é apagado)
     if man.key ~= key then man = { key = key, files = {} } end
     local known = man.files
-    local loc = Vault.listLocal(c.dir)
+    local loc
+    if only then
+        -- uma nota só: o resto da pasta no Kindle não é da sincronização
+        local a = lfs.attributes(c.dir .. "/" .. only)
+        loc = {}
+        if a and a.mode == "file" and (a.size or 0) <= Vault.MAX_FILE then
+            loc[only] = { mtime = a.modification, size = a.size }
+        end
+    else
+        loc = Vault.listLocal(c.dir)
+    end
     local res = { down = 0, up = 0, removed = 0, conflicts = 0, errors = {} }
     local function abs(rel) return c.dir .. "/" .. rel end
     local function note(rel, e) res.errors[#res.errors + 1] = rel .. ": " .. tostring(e) end

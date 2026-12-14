@@ -18,7 +18,7 @@ local loadSettings = shared.loadSettings
 -- Não vão: senhas, estado interno (últimos downloads, avisos já mostrados).
 local EXPORT_EXTRA = { "ics_dir", "books_dir", "tbr_collection", "weather_city", "weather_lat", "weather_lon",
     "pirate_key", "mindwtr_cloud", "mindwtr_folder", "mindwtr_url", "mindwtr_user",
-    "obsidian_vault", "obsidian_cloud", "obsidian_remote",
+    "obsidian_vault", "obsidian_cloud", "obsidian_remote", "obsidian_note",
     "holiday_state", "never_suggest", "calendar_rules", "hide_words", "hide_on_panel", "hide_on_lock" }
 local EXPORT_SKIP = { last_fetch = true, mindwtr_last = true, mindwtr_pass = true, battery_log = true,
     vault_last = true, vault_text = true }

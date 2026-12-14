@@ -269,7 +269,7 @@ function Popup:build()
         local row = {}
         for _, b in ipairs(list) do
             table.insert(row, { text = b.text, enabled = b.enabled ~= false, callback = Safe.wrap("botão " .. tostring(b.text), function()
-                if b.close then self:close() end
+                if b.close then self:close("botão " .. tostring(b.text)) end
                 b.callback(self)
             end) })
         end
@@ -409,16 +409,41 @@ function Popup:onShow()
     return true
 end
 
-function Popup:close()
+--- `how`: como fechou (vai para o registro quando o painel fecha logo depois)
+function Popup:close(how)
+    self._close_how = self._close_how or how
     UIManager:close(self)
 end
 
 function Popup:onClose()
-    self:close()
+    self:close("voltar")
     return true
 end
 
+--[[ 6.6.1: o toque que fecha uma janela às vezes chega duas vezes ao
+     Kindle (ou a tela demora e o dedo toca de novo): o segundo caía no
+     painel, fora das áreas, e fechava o painel também, voltando à tela do
+     SimpleUI. O painel ignora toques logo depois de uma janela fechar. ]]
+Popup.GUARD_CLOSE = 1.0  -- s: toque fora das áreas (fecharia o painel)
+Popup.GUARD_ACTION = 0.5 -- s: toque numa área (abriria outra janela)
+local okSocket, socket = pcall(require, "socket")
+local gettime = okSocket and type(socket) == "table" and socket.gettime or nil
+function Popup.now() return gettime and gettime() or os.time() end
+
+--- Para as caixas do KOReader abertas sobre o painel (teclado, confirmação):
+--- conta como uma janela que acabou de fechar.
+function Popup.markClosed(how)
+    Popup.last_closed, Popup.last_how = Popup.now(), how or "caixa de texto"
+end
+
+--- Segundos desde que a última janela fechou (nil: nenhuma fechou ainda) e como.
+function Popup.sinceClosed()
+    if not Popup.last_closed then return nil end
+    return math.max(0, Popup.now() - Popup.last_closed), Popup.last_how
+end
+
 function Popup:onCloseWidget()
+    Popup.last_closed, Popup.last_how = Popup.now(), self._close_how or "pelo Repouso"
     -- 5.3.1: limpa só a área da janela (antes: a tela inteira piscava)
     local region = self.frame and self.frame.dimen
     if region and region.w and region.w > 0 then
@@ -444,14 +469,14 @@ end
 function Popup:onTapOutside(_, ges)
     local f = self.frame and self.frame.dimen
     local pos = ges and ges.pos
-    if not f or not pos then self:close() return true end
+    if not f or not pos then self:close("toque fora") return true end
     if pos.x < f.x or pos.x >= f.x + f.w or pos.y < f.y or pos.y >= f.y + f.h then
-        self:close() -- fora do cartão
+        self:close("toque fora") -- fora do cartão
         return true
     end
     -- canto superior direito: ×
     if self.close_box and pos.x >= f.x + f.w - self.close_box.w and pos.y < f.y + self.close_box.h then
-        self:close()
+        self:close("×")
         return true
     end
     -- itens tocáveis da página (ex.: uma tarefa): têm tap_callback e dimen (da pintura)

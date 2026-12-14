@@ -34,6 +34,36 @@ function Dashboard:showAgendaPopup() return require("repouso_panels").showAgenda
 
 Dashboard.showWeek = Dashboard.showAgendaPopup
 
+--- 6.6.1: redesenha o painel aberto (ex.: depois de anotar).
+function Dashboard:refreshPanel()
+    local scr = self.standby_screen
+    if scr and scr.render then
+        pcall(scr.render, scr)
+        UIManager:setDirty(scr, "ui")
+    end
+end
+
+--- 6.6.1: uma nota do cofre mudou no Kindle: o painel mostra já e, com o
+--- Wi-Fi ligado, ela sobe para o servidor em segundo plano (sem Wi-Fi, sobe
+--- na próxima sincronização).
+function Dashboard:vaultChanged()
+    self:refreshPanel()
+    if not self:vaultCloudRef() or not isConnected() then return end
+    if Dashboard.vaultBusy() then Dashboard._vault_again = true; return end
+    Dashboard._vault_force = true
+    Safe.background("cofre do Obsidian", self.download, self, true, "vault", false, function() self:refreshPanel() end)
+end
+
+--- 6.6.1: "Sincronizar" da página Notas (liga o Wi-Fi se precisar).
+function Dashboard:syncVaultNow()
+    if not self:vaultCloudRef() then return end
+    local run = function()
+        self:download(false, "vault", false, function() self:refreshPanel() end)
+    end
+    local ok, NetworkMgr = pcall(require, "ui/network/manager")
+    if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap("cofre com Wi-Fi", run)) else Safe.call("cofre", run) end
+end
+
 --- Executa a ação de uma área tocada (livro, agenda, clima).
 function Dashboard:runAction(action)
     if type(action) ~= "table" then return end
@@ -43,6 +73,11 @@ function Dashboard:runAction(action)
         elseif action.new_task then require("repouso_panels").newTask(self)
         elseif action.projects then require("repouso_panels").showProjects(self)
         elseif action.plugins then require("repouso_panels").showPlugins(self)
+        -- 6.6.1: página Notas (anotações do Obsidian)
+        elseif action.note then require("repouso_panels").showNote(self, action.note)
+        elseif action.note_add then require("repouso_panels").noteAppend(self, action.note_add)
+        elseif action.note_new then require("repouso_panels").noteNew(self)
+        elseif action.vault_sync then self:syncVaultNow()
         elseif action.reading then
             -- cada cartão abre a sua janela: Hoje, Média diária (semana), Sequência.
             -- Com o Reading Insights instalado, a janela equivalente dele; senão

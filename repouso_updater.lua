@@ -49,14 +49,45 @@ local function readFile(path)
     return s
 end
 
+--[[ 6.6.1: o Kindle guarda as escritas na memória por alguns segundos; se
+     ele reiniciar ou travar nesse meio-tempo, um arquivo trocado pode ficar
+     vazio ou pela metade. Na troca dos arquivos do plugin, cada um vai para
+     o cartão antes de trocar o nome, e as pastas no fim (o mesmo recurso que
+     o KOReader usa nas configurações dele; sem comando do sistema, que
+     faria a tela esperar). Falhar aqui não é erro. ]]
+local okFfi, ffiUtil = pcall(require, "ffi/util")
+if not (okFfi and type(ffiUtil) == "table") then ffiUtil = nil end
+function Updater.syncFile(f)
+    if ffiUtil and ffiUtil.fsyncOpenedFile then pcall(ffiUtil.fsyncOpenedFile, f) end
+end
+
+--- As pastas onde `files` (caminhos relativos a `dir`) foram trocados.
+function Updater.flush(dir, files)
+    if not (ffiUtil and ffiUtil.fsyncDirectory) then return 0 end
+    local seen, n = { [dir] = true }, 1
+    pcall(ffiUtil.fsyncDirectory, dir)
+    for _, f in ipairs(files or {}) do
+        local sub = f:match("^(.*)/[^/]+$")
+        local d = sub and (dir .. "/" .. sub)
+        if d and not seen[d] then
+            seen[d] = true
+            n = n + 1
+            pcall(ffiUtil.fsyncDirectory, d)
+        end
+    end
+    return n
+end
+
 --- 5.4.1: grava num arquivo ao lado e troca pelo nome certo (os.rename é
 --- atômico na mesma pasta). Se o KOReader cair no meio, o arquivo antigo
 --- continua inteiro, nunca fica cortado.
-local function writeFile(path, data)
+--- 6.6.1: `durable`: grava no cartão antes de trocar o nome (ver Updater.flush).
+local function writeFile(path, data, durable)
     local tmp = path .. ".novo"
     local f, err = io.open(tmp, "wb")
     if not f then return nil, err end
     local okw, werr = f:write(data)
+    if okw and durable then Updater.syncFile(f) end
     local okc = f:close()
     if not okw or not okc then os.remove(tmp); return nil, tostring(werr or "falha ao gravar") end
     local ok, rerr = os.rename(tmp, path)
@@ -235,7 +266,8 @@ Updater._rmTree = rmTree
 
 --- Copia os arquivos `files` de `from` para `to` (main.lua por último).
 --- Arquivos .lua que não compilam param a cópia antes de mexer em `to`.
-local function copyFiles(lfs, files, from, to, check)
+--- `durable` (6.6.1): na pasta do plugin, cada arquivo vai já para o cartão.
+local function copyFiles(lfs, files, from, to, check, durable)
     local list = {}
     for _, f in ipairs(files) do list[#list + 1] = f end
     table.sort(list, function(a, b)
@@ -254,9 +286,13 @@ local function copyFiles(lfs, files, from, to, check)
         if sub then mkdirs(lfs, to .. "/" .. sub) end
         local data = readFile(from .. "/" .. f)
         if not data then return nil, f .. ": não encontrado" end
-        local ok, we = writeFile(to .. "/" .. f, data)
-        if not ok then return nil, f .. ": " .. tostring(we) end
+        -- 6.6.1: igual ao que já está lá: não grava de novo
+        if readFile(to .. "/" .. f) ~= data then
+            local ok, we = writeFile(to .. "/" .. f, data, durable)
+            if not ok then return nil, f .. ": " .. tostring(we) end
+        end
     end
+    if durable then Updater.flush(to, list) end
     return #list
 end
 
@@ -311,7 +347,7 @@ function Updater.restore(dir, lfs)
     -- a atual vira a "anterior"; se não der, desfaz e para
     local okb, berr = Updater.backup(dir, lfs)
     if not okb then os.rename(swap, saved); return nil, "não deu para guardar a versão atual: " .. tostring(berr) end
-    local n, cerr = copyFiles(lfs, files, swap, dir, false)
+    local n, cerr = copyFiles(lfs, files, swap, dir, false, true)
     rmTree(lfs, swap)
     if not n then return nil, cerr end
     return version, n
@@ -373,25 +409,33 @@ end
 
 --- Troca os arquivos instalados pelos de `.update` (main.lua por último) e
 --- apaga a pasta temporária. `got`: lista dos arquivos a trocar.
+--- Devolve (true, nº de arquivos, nº que mudaram de fato).
 function Updater.applyStaged(dir, lfs, got)
     local tmp = dir .. "/.update"
     table.sort(got, function(a, b)
         if a == "main.lua" then return false elseif b == "main.lua" then return true end
         return a < b
     end)
+    local changed = 0
     for _, f in ipairs(got) do
         local data = readFile(tmp .. "/" .. f)
         if data then
-            local sub = f:match("^(.*)/[^/]+$")
-            if sub then mkdirs(lfs, dir .. "/" .. sub) end
-            local ok, we = writeFile(dir .. "/" .. f, data)
-            if not ok then return nil, f .. ": " .. tostring(we) end
+            -- 6.6.1: um arquivo igual ao instalado não é gravado de novo
+            -- (menos escrita no cartão; a troca termina mais depressa)
+            if readFile(dir .. "/" .. f) ~= data then
+                local sub = f:match("^(.*)/[^/]+$")
+                if sub then mkdirs(lfs, dir .. "/" .. sub) end
+                local ok, we = writeFile(dir .. "/" .. f, data, true)
+                if not ok then return nil, f .. ": " .. tostring(we) end
+                changed = changed + 1
+            end
             os.remove(tmp .. "/" .. f)
         end
     end
+    Updater.flush(dir, got)
     os.remove(tmp .. "/" .. Updater.READY)
     Updater.cleanTmp(dir, lfs, got)
-    return true, #got
+    return true, #got, changed
 end
 
 function Updater.cleanTmp(dir, lfs, got)

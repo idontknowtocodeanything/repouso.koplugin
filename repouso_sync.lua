@@ -408,6 +408,13 @@ function Dashboard:applyJobResult(r, lines)
     return r.has_error and true or false
 end
 
+--- 6.6.1: o cofre está sincronizando agora? (marca com a hora: um processo
+--- que morreu não trava o cofre por mais de 6 minutos)
+function Dashboard.vaultBusy()
+    local t = Dashboard._vault_running
+    return t ~= nil and os.time() - t < 360
+end
+
 --- 5.9: dentro do processo separado. Os ajustes NÃO são gravados no arquivo
 --- (o KOReader pode estar gravando o mesmo arquivo): ficam numa tabela que
 --- volta com o resultado e é aplicada pelo KOReader. Devolve essa tabela.
@@ -552,8 +559,18 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         end, math.min(300, nfeeds * (timeouts[2] or 20) + 15))
     end
     -- 6.6: o cofre do Obsidian com o servidor WebDAV (no automático, 1x por hora)
-    if (do_cal == true or do_cal == "vault") and self:vaultCloudRef()
-        and (not silent or os.time() - (tonumber(self:getSetting("vault_last")) or 0) >= 3600) then
+    -- (6.6.1: logo depois de uma anotação no Kindle, mesmo no automático)
+    local vault_force = Dashboard._vault_force
+    Dashboard._vault_force = nil
+    local want_vault = (do_cal == true or do_cal == "vault") and self:vaultCloudRef()
+        and (not silent or vault_force or os.time() - (tonumber(self:getSetting("vault_last")) or 0) >= 3600)
+    if want_vault and Dashboard.vaultBusy() then
+        -- 6.6.1: uma sincronização do cofre por vez; esta fica para o fim da que está rodando
+        Dashboard._vault_again = true
+        want_vault = false
+        if not silent then table.insert(lines, "Cofre do Obsidian: sincronizando; depois vai de novo.") end
+    end
+    if want_vault then
         add("cofre do Obsidian", function(ctx)
             local Vault = require("repouso_vault")
             local src, err = self:vaultSource()
@@ -581,6 +598,16 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             -- nota do dia e salvas relidas do cofre novo
             pcall(function() require("repouso_plugins").invalidate() end)
         end, 300)
+    end
+    local function markVault(job, on)
+        if job and job.label == "cofre do Obsidian" then
+            Dashboard._vault_running = on and os.time() or nil
+            if not on and Dashboard._vault_again then
+                -- 6.6.1: anotou durante a sincronização: mais uma rodada
+                Dashboard._vault_again = nil
+                UIManager:scheduleIn(2, function() pcall(self.vaultChanged, self) end)
+            end
+        end
     end
     local msg
     local cancelled = false
@@ -637,6 +664,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
     local i = 0
     local step
     local function afterJob(job, r)
+        markVault(job, false)
         if type(r) == "table" then
             cal_ok = cal_ok + (tonumber(r.cal_ok) or 0)
             if self:applyJobResult(r, lines) then has_error = true end
@@ -663,6 +691,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         end
         progress(i)
         local job = jobs[i]
+        markVault(job, true)
         if job.bg and self:getSetting("bg_downloads") ~= false then
             -- 5.9: no processo separado; o resultado volta como uma tabela
             running = Bg.run(job.label, function()

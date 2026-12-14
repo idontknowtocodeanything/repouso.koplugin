@@ -1,0 +1,189 @@
+--[[--
+6.6.1: janelas das anotações do Obsidian (página Notas do painel): ver a
+nota, anotar (uma linha com a data no fim), criar uma nota e editar.
+Gravar é sempre inteiro ou nada (repouso_vaultnotes.lua); com o Wi-Fi
+ligado, a sincronização com o servidor roda logo depois, em segundo plano.
+Carregado por repouso_panels.lua: require("repouso_panels_notes")(Panels, P).
+]]
+return function(Panels, P)
+local Popup = P.Popup
+local T = P.T
+local UIManager = P.UIManager
+local VerticalSpan = P.VerticalSpan
+local Size = P.Size
+local cappedBox = P.cappedBox
+local colors = P.colors
+local regular = P.regular
+local bold = P.bold
+local text = P.text
+
+local function toast(msg)
+    pcall(function() Popup.toast(msg) end)
+end
+
+local function failed(msg)
+    local ok, InfoMessage = pcall(require, "ui/widget/infomessage")
+    if ok then UIManager:show(InfoMessage:new{ text = msg, timeout = 6 }) end
+end
+
+--- Itens da janela da nota (os blocos do texto, títulos em negrito).
+function Panels.noteItems(w, c, blocks)
+    local items = {}
+    local tf, hf = regular(0.027), bold(0.027)
+    for i, b in ipairs(blocks or {}) do
+        if b.heading and i > 1 then items[#items + 1] = VerticalSpan:new{ width = Size.span.vertical_large } end
+        items[#items + 1] = cappedBox(b.text, b.heading and hf or tf, w, c.text, c.bg, 30)
+    end
+    if #items == 0 then
+        items[1] = text(T("A nota está vazia."), regular(0.024), c.muted, w)
+    end
+    return items
+end
+
+--- Janela de uma nota. Devolve o popup (ou nil).
+function Panels.showNote(plugin, rel)
+    local VN = require("repouso_vaultnotes")
+    local sc = VN.scope(plugin)
+    if not sc or type(rel) ~= "string" then return nil end
+    local body = VN.read(sc.dir, rel)
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local lfs = require("libs/libkoreader-lfs")
+    local mt = lfs.attributes(sc.dir .. "/" .. rel, "modification")
+    local sub = mt and string.format(T("alterada %s"), os.date("%d/%m %H:%M", mt)) or T("ainda não está no Kindle")
+    -- o teclado do KOReader fica por baixo de uma janela modal: a nota fecha
+    -- antes e volta (já com a mudança) quando a caixa de texto fecha
+    local function back() Panels.showNote(plugin, rel) end
+    local buttons = {
+        { text = T("Anotar"), close = true, callback = function() Panels.noteAppend(plugin, rel, back) end },
+    }
+    if body and VN.editable(sc.dir, rel) then
+        buttons[#buttons + 1] = { text = T("Editar"), close = true, callback = function() Panels.noteEdit(plugin, rel, back) end }
+    end
+    buttons[#buttons + 1] = { text = T("Fechar"), close = true, callback = function() end }
+    local pages = Popup.paginate(Panels.noteItems(w, c, VN.blocks(body or "")), Popup.fixedBodyHeight(), w, true)
+    local popup = Popup:new{
+        title = VN.title(rel),
+        subtitle = sub,
+        colors = c,
+        fixed = true,
+        pages = pages,
+        page = #pages, -- abre na última página: as anotações mais recentes ficam no fim
+        buttons = buttons,
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+--- Depois de gravar: atualiza o painel e sincroniza com o servidor (se der).
+local function changed(plugin)
+    pcall(function() require("repouso_plugins").invalidate() end)
+    if plugin.vaultChanged then pcall(plugin.vaultChanged, plugin) end
+end
+
+--- Fecha a caixa de texto. O toque repetido de quem fechou não cai no
+--- painel (Popup.markClosed); `back` (se houver) reabre a janela de onde veio.
+local function closeDialog(dialog, back)
+    UIManager:close(dialog)
+    pcall(Popup.markClosed, "caixa de texto")
+    if back then pcall(back) end
+end
+
+--- "Anotar": uma linha com a data no fim da nota (cria a nota se faltar).
+--- `back`: reabre a janela de onde veio (salvando ou cancelando).
+function Panels.noteAppend(plugin, rel, back)
+    local VN = require("repouso_vaultnotes")
+    local sc = VN.scope(plugin)
+    if not sc or type(rel) ~= "string" then return end
+    local InputDialog = require("ui/widget/inputdialog")
+    local dialog
+    dialog = InputDialog:new{
+        title = string.format(T("Anotar em %s"), VN.title(rel)),
+        input = "",
+        input_hint = T("o que você quer guardar"),
+        allow_newline = true,
+        buttons = {{
+            { text = T("Cancelar"), id = "close", callback = function() closeDialog(dialog, back) end },
+            { text = T("Salvar"), is_enter_default = true, callback = function()
+                local v = dialog:getInputText() or ""
+                local ok, err = true, nil
+                if v:match("%S") then ok, err = VN.append(sc.dir, rel, v) end
+                if not ok then failed(T("Não deu para gravar a anotação: ") .. tostring(err)); return end
+                closeDialog(dialog, back)
+                if v:match("%S") then
+                    toast(T("Anotado"))
+                    changed(plugin)
+                end
+            end },
+        }},
+    }
+    UIManager:show(dialog)
+    pcall(dialog.onShowKeyboard, dialog)
+end
+
+--- "+ Nova nota": pede o título e cria a nota na pasta (e abre a nota).
+function Panels.noteNew(plugin)
+    local VN = require("repouso_vaultnotes")
+    local sc = VN.scope(plugin)
+    if not sc then return end
+    local InputDialog = require("ui/widget/inputdialog")
+    local dialog
+    dialog = InputDialog:new{
+        title = T("Nova nota"),
+        input = "",
+        input_hint = T("título da nota"),
+        buttons = {{
+            { text = T("Cancelar"), id = "close", callback = function() closeDialog(dialog) end },
+            { text = T("Criar"), is_enter_default = true, callback = function()
+                local v = dialog:getInputText() or ""
+                local rel, err = VN.create(sc.dir, v)
+                if not rel then failed(T("Não deu para criar a nota: ") .. tostring(err)); return end
+                closeDialog(dialog)
+                changed(plugin)
+                Panels.showNote(plugin, rel)
+            end },
+        }},
+    }
+    UIManager:show(dialog)
+    pcall(dialog.onShowKeyboard, dialog)
+end
+
+--- "Editar": a nota inteira no teclado (só notas pequenas).
+function Panels.noteEdit(plugin, rel, back)
+    local VN = require("repouso_vaultnotes")
+    local sc = VN.scope(plugin)
+    if not sc or type(rel) ~= "string" then return end
+    if not VN.editable(sc.dir, rel) then
+        failed(T("Esta nota é grande demais para editar no Kindle. Use Anotar para acrescentar no fim."))
+        if back then back() end
+        return
+    end
+    local current = VN.read(sc.dir, rel) or ""
+    local InputDialog = require("ui/widget/inputdialog")
+    local dialog
+    dialog = InputDialog:new{
+        title = VN.title(rel),
+        input = current,
+        allow_newline = true,
+        fullscreen = true,
+        condensed = true,
+        add_scroll_buttons = true,
+        buttons = {{
+            { text = T("Cancelar"), id = "close", callback = function() closeDialog(dialog, back) end },
+            { text = T("Salvar"), callback = function()
+                local v = dialog:getInputText() or ""
+                if v == current then closeDialog(dialog, back); return end
+                local ok, err = VN.save(sc.dir, rel, v)
+                if not ok then failed(T("Não deu para gravar a nota: ") .. tostring(err)); return end
+                current = nil
+                closeDialog(dialog, back)
+                toast(T("Nota salva"))
+                changed(plugin)
+            end },
+        }},
+    }
+    UIManager:show(dialog)
+    pcall(dialog.onShowKeyboard, dialog)
+end
+
+end

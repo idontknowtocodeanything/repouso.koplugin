@@ -507,7 +507,7 @@ function Dashboard.weekFromStats(stats, now)
 end
 
 
---- Dados só das páginas Semana, Tarefas e Leitura do painel.
+--- Dados só das páginas Semana, Tarefas, Notas e Notícias do painel.
 function Dashboard:pageData(ctx, page, now)
     if page == "week" then
         local events = {}
@@ -546,6 +546,9 @@ function Dashboard:pageData(ctx, page, now)
             end
             ctx.task_list = sel
         end
+    elseif page == "notes" then
+        -- 6.6.1: as anotações do Obsidian e os outros plugins
+        ctx.notes = require("repouso_vaultnotes").pageData(self, now)
     elseif page == "news" then
         local data = RSS.load(self:icsDir())
         local want = {}

@@ -34,13 +34,14 @@ local startOfDay = P.startOfDay
 --- Pontos das páginas do painel ("● ○ ○ ○"); o toque num ponto vai à página.
 -- (a página Leitura saiu na 4.5.0: cartões, barras da semana e a janela
 -- "Leitura da semana" mostram o mesmo sem uma página a mais)
-DashboardView.PAGES = { "today", "week", "tasks", "news" }
+-- 6.6.1: Notas (as anotações do Obsidian e os outros plugins)
+DashboardView.PAGES = { "today", "week", "tasks", "notes", "news" }
 
-DashboardView.PAGE_TITLES = { today = "Hoje", week = "Semana", tasks = "Tarefas", news = "Notícias" }
+DashboardView.PAGE_TITLES = { today = "Hoje", week = "Semana", tasks = "Tarefas", notes = "Notas", news = "Notícias" }
 
 -- Barra de abas embaixo, como a barra de navegação do SimpleUI: ícone (Solar)
 -- e nome; a aba atual em negrito com um traço grosso em cima.
-local NAV_ICONS = { today = "nav_hoje", week = "nav_semana", tasks = "nav_tarefas", news = "qa_noticias" }
+local NAV_ICONS = { today = "nav_hoje", week = "nav_semana", tasks = "nav_tarefas", notes = "nav_notas", news = "qa_noticias" }
 
 local function pageDots(ctx, width)
     local pages = ctx.pages or DashboardView.PAGES
@@ -395,7 +396,170 @@ local function buildNewsPage(ctx, width, max_h)
     return group
 end
 
-local PAGE_BUILDERS = { week = buildWeekPage, tasks = buildTasksPage, news = buildNewsPage }
+--- 6.6.1: os outros plugins numa linha cada (X-Ray, Page Scrubber, salvas).
+function DashboardView.pluginRows(p)
+    local rows = {}
+    if type(p) ~= "table" then return rows end
+    local x = p.xray
+    if x then
+        local n = x.state == "people" and type(x.list) == "table" and #x.list or 0
+        rows[#rows + 1] = n > 0 and (n == 1 and T("X-Ray: 1 personagem no capítulo")
+                or string.format(T("X-Ray: %d personagens no capítulo"), n))
+            or x.state == "no_data" and T("X-Ray: gere a análise deste livro no X-Ray")
+            or x.state == "none_yet" and T("X-Ray: nenhum personagem até aqui")
+            or T("X-Ray: abra um livro para ver os personagens")
+    end
+    local si = p.study_info
+    if si then
+        rows[#rows + 1] = si.state == "due" and (si.due == 1 and T("Page Scrubber: 1 grifo para revisar")
+                or string.format(T("Page Scrubber: %d grifos para revisar"), si.due))
+            or si.state == "done" and T("Page Scrubber: revisão em dia")
+            or si.state == "off" and T("Page Scrubber: modo Estudo desligado")
+            or si.state == "empty" and T("Page Scrubber: este livro ainda não tem grifos")
+            or T("Page Scrubber: abra um livro para revisar")
+    end
+    if p.saved then
+        rows[#rows + 1] = p.saved == 1 and T("Para ler depois: 1 salva") or string.format(T("Para ler depois: %d salvas"), p.saved)
+    end
+    return rows
+end
+
+--[[ 6.6.1: Notas. Em cima, "+ Anotar" (uma nota só) ou "+ Nova nota" (uma
+     pasta) e "Sincronizar"; depois a nota (as anotações mais recentes, que
+     ficam no fim dela) ou as notas mais recentes da pasta; embaixo, os
+     outros plugins. Cada toque abre a nota ou a janela dos plugins. ]]
+local function buildNotesPage(ctx, width, max_h)
+    local group = VerticalGroup:new{ align = "left" }
+    local d = ctx.notes or {}
+    local rf = face(C.FACE_REGULAR, fsize(0.026, 9))
+    local hf = face(C.FACE_BOLD, fsize(0.026, 9))
+    local sf = face(C.FACE_REGULAR, fsize(0.022, 8))
+    local af = face(C.FACE_BOLD, fsize(0.026, 9))
+    local label_h = math.floor(face(C.FACE_BOLD, fsize(0.021, 8)).size * 2.0)
+    local gap = Size.span.vertical_large
+    -- os plugins embaixo: a altura fica reservada antes
+    local prow_h = math.floor(sf.size * 1.9)
+    local prows = DashboardView.pluginRows(d.plugins)
+    local plug_h = #prows > 0 and (gap * 2 + label_h + #prows * prow_h) or 0
+    local avail = max_h - plug_h
+    local used = 0
+    local function add(w, h)
+        table.insert(group, w)
+        used = used + (h or w:getSize().h)
+    end
+    local function hint(txt)
+        local box = TextBoxWidget:new{ text = txt, face = rf, width = width, fgcolor = C.SUBTLE }
+        add(box)
+    end
+    if not d.configured then
+        hint(T("Escolha a pasta ou a nota do Obsidian em Repouso › Avançado › Cofre do Obsidian. O que você anotar aqui vai para o Obsidian, e o que mudar lá aparece aqui."))
+    else
+        -- ações: anotar / nova nota e sincronizar
+        local ah = math.floor(af.size * 1.9)
+        local row = HorizontalGroup:new{ align = "center" }
+        local first = d.mode == "note" and { text = T("+ Anotar"), action = { note_add = d.note and d.note.rel } }
+            or { text = T("+ Nova nota"), action = { note_new = true } }
+        local half = math.floor(width / 2)
+        local b1 = TextWidget:new{ text = first.text, face = af, fgcolor = C.TEXT, max_width = half }
+        table.insert(row, hitbox(LeftContainer:new{ dimen = Geom:new{ w = d.cloud and half or width, h = ah }, b1 }, first.action))
+        if d.cloud then
+            local b2 = TextWidget:new{ text = T("Sincronizar"), face = af, fgcolor = C.TEXT, max_width = half }
+            table.insert(row, hitbox(RightContainer:new{ dimen = Geom:new{ w = width - half, h = ah }, b2 }, { vault_sync = true }))
+        end
+        add(row, ah)
+        -- onde estão e quando sincronizou
+        local where = d.cloud and (tostring(d.cloud) .. " · " .. tostring(d.where or "/")) or T("só no Kindle (sem servidor)")
+        if d.status then where = where .. " · " .. d.status end
+        add(TextWidget:new{ text = where, face = sf, fgcolor = C.SUBTLE, max_width = width }, math.floor(sf.size * 1.8))
+        add(VerticalSpan:new{ width = gap }, gap)
+        if d.mode == "note" and d.note then
+            local nt = d.note
+            local body = VerticalGroup:new{ align = "left" }
+            local body_h = 0
+            local room = avail - used - label_h
+            if nt.missing or #nt.blocks == 0 then
+                local box = TextBoxWidget:new{ face = rf, width = width, fgcolor = C.SUBTLE,
+                    text = nt.missing and T("A nota ainda não está no Kindle: toque em Sincronizar, ou em + Anotar para começar.")
+                        or T("A nota está vazia: toque em + Anotar.") }
+                table.insert(body, box)
+                body_h = box:getSize().h
+            else
+                -- as anotações mais recentes ficam no fim da nota: mostra o fim
+                local picked = {}
+                local more = false
+                local dots_h = math.floor(sf.size * 1.6)
+                for i = #nt.blocks, 1, -1 do
+                    local b = nt.blocks[i]
+                    local box = TextBoxWidget:new{ text = b.text, face = b.heading and hf or rf, width = width,
+                        fgcolor = C.TEXT, bold = b.heading or nil }
+                    local h = box:getSize().h
+                    if body_h + h + (i > 1 and dots_h or 0) > room then
+                        box:free()
+                        more = true
+                        if #picked == 0 and room - dots_h > rf.size * 2 then
+                            -- a última anotação sozinha não cabe: o começo dela, com reticências
+                            box = TextBoxWidget:new{ text = b.text, face = b.heading and hf or rf, width = width,
+                                fgcolor = C.TEXT, bold = b.heading or nil,
+                                height = room - dots_h, height_overflow_show_ellipsis = true }
+                            table.insert(picked, box)
+                            body_h = body_h + math.min(box:getSize().h, room - dots_h)
+                        end
+                        break
+                    end
+                    table.insert(picked, 1, box)
+                    body_h = body_h + h
+                end
+                if more then
+                    table.insert(body, TextWidget:new{ text = "…", face = sf, fgcolor = C.SUBTLE })
+                    body_h = body_h + dots_h
+                end
+                for _, w in ipairs(picked) do table.insert(body, w) end
+            end
+            add(sectionLabel(DashboardView.upper(nt.name), width), label_h)
+            add(hitbox(body, { note = nt.rel }), body_h)
+        elseif d.mode == "folder" then
+            local list = d.list or {}
+            local right = (d.total or 0) > #list and string.format(T("%d no total"), d.total) or nil
+            add(sectionLabel(T("NOTAS RECENTES"), width, right), label_h)
+            if #list == 0 then
+                hint(T("Nenhuma nota ainda. Toque em + Nova nota ou em Sincronizar."))
+            end
+            local nh = math.floor(rf.size * 1.6)
+            local ph = math.floor(sf.size * 1.6)
+            for _, it in ipairs(list) do
+                local h = nh + (it.preview and ph or 0) + math.floor(gap / 2)
+                if used + h > avail then break end
+                local when = TextWidget:new{ text = it.when or "", face = sf, fgcolor = C.SUBTLE }
+                local ww = when:getSize().w
+                local head = OverlapGroup:new{ dimen = Geom:new{ w = width, h = nh },
+                    LeftContainer:new{ dimen = Geom:new{ w = width, h = nh },
+                        TextWidget:new{ text = it.name, face = hf, fgcolor = C.TEXT, bold = true, max_width = math.max(10, width - ww - 12) } },
+                    RightContainer:new{ dimen = Geom:new{ w = width, h = nh }, when } }
+                local item = VerticalGroup:new{ align = "left", head }
+                if it.preview then
+                    table.insert(item, LeftContainer:new{ dimen = Geom:new{ w = width, h = ph },
+                        TextWidget:new{ text = it.preview, face = sf, fgcolor = C.MUTED, max_width = width } })
+                end
+                table.insert(item, VerticalSpan:new{ width = math.floor(gap / 2) })
+                add(hitbox(item, { note = it.rel }), h)
+            end
+        end
+    end
+    if #prows > 0 then
+        add(VerticalSpan:new{ width = math.max(gap * 2, avail - used + gap * 2) }, 0)
+        local pg = VerticalGroup:new{ align = "left", sectionLabel(T("DOS SEUS PLUGINS"), width) }
+        for _, t in ipairs(prows) do
+            table.insert(pg, LeftContainer:new{ dimen = Geom:new{ w = width, h = prow_h },
+                TextWidget:new{ text = t .. "  ›", face = sf, fgcolor = C.TEXT, max_width = width } })
+        end
+        table.insert(group, hitbox(pg, { plugins = true }))
+    end
+    return group
+end
+
+DashboardView._buildNotesPage = buildNotesPage
+
+local PAGE_BUILDERS = { week = buildWeekPage, tasks = buildTasksPage, notes = buildNotesPage, news = buildNewsPage }
 
 --- Margens de baixo e espaço acima do rodapé, iguais em TODAS as telas
 --- (Hoje, Semana, Tarefas e os modelos da tela de descanso). Ajustáveis no

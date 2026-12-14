@@ -329,10 +329,14 @@ function Panels.newTaskDialog(plugin)
         input_hint = T("O que precisa ser feito?"),
         description = T("Vai para a Caixa de entrada do Mindwtr."),
         buttons = Safe.buttons({{
-            { text = T("Cancelar"), id = "close", callback = function() UIManager:close(dialog) end },
+            { text = T("Cancelar"), id = "close", callback = function()
+                UIManager:close(dialog)
+                pcall(Popup.markClosed, "caixa de texto") -- 6.6.1: o toque repetido não fecha o painel
+            end },
             { text = T("Adicionar"), is_enter_default = true, callback = function()
                 local title = (dialog:getInputText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
                 UIManager:close(dialog)
+                pcall(Popup.markClosed, "caixa de texto")
                 if title == "" then return end
                 Panels.mindwtrWrite(plugin, "nova tarefa", function(dir, url, user, pass)
                     return require("repouso_mindwtr").add(dir, url, user, pass, title)

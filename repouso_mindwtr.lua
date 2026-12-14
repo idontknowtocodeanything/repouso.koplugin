@@ -817,6 +817,7 @@ end
 function Mindwtr.parsePropfind(xml, request_url)
     local req_path = trimSlashes(urlDecode(tostring(request_url or ""):match("^%a+://[^/]*(.*)$") or ""))
     local folders, has_data, has_enc, seen = {}, false, false, {}
+    local files = {} -- 6.6.1: as notas (.md) da pasta, para o cofre do Obsidian
     for item in tostring(xml or ""):gmatch("<[%w:]*response[%s>].-</[%w:]*response>") do
         local href = item:match("<[%w:]*href[^>]*>%s*(.-)%s*</[%w:]*href>")
         if href then
@@ -830,17 +831,19 @@ function Mindwtr.parsePropfind(xml, request_url)
                     table.insert(folders, name)
                 end
             elseif name == "data.json" then has_data = true
-            elseif name == "data.enc.json" then has_enc = true end
+            elseif name == "data.enc.json" then has_enc = true
+            elseif name:lower():match("%.md$") and name:sub(1, 1) ~= "." then files[#files + 1] = name end
         end
     end
     table.sort(folders, function(a, b) return a:lower() < b:lower() end)
-    return folders, has_data, has_enc
+    table.sort(files, function(a, b) return a:lower() < b:lower() end)
+    return folders, has_data, has_enc, files
 end
 
 local PROPFIND_BODY = '<?xml version="1.0" encoding="utf-8"?>'
     .. '<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>'
 
---- Lista uma pasta do servidor WebDAV. folders, has_data, has_enc ou nil, erro.
+--- Lista uma pasta do servidor WebDAV. folders, has_data, has_enc, files (.md) ou nil, erro.
 function Mindwtr.listFolder(address, user, pass, folder, http)
     http = http or HttpClient
     local url = Mindwtr.joinUrl(address, folder)

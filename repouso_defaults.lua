@@ -54,6 +54,7 @@ return {
     obsidian_vault = nil,       -- 6.5: pasta do cofre do Obsidian no Kindle (nota do dia)
     obsidian_cloud = nil,       -- 6.6: servidor do Armazenamento em nuvem para sincronizar o cofre: { name, address }
     obsidian_remote = nil,      -- 6.6: pasta do cofre nesse servidor ("/Obsidian")
+    obsidian_note = nil,        -- 6.6.1: uma nota só dessa pasta ("Kindle.md"); nil = a pasta inteira
     weather_graph = true,       -- bloco do clima: gráfico das próximas 12 h no lugar dos dias
     -- tarefas do Mindwtr (sincronização WebDAV, só leitura)
     mindwtr_cloud = nil,        -- servidor do Armazenamento em nuvem: { name, address } (sem senha)

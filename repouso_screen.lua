@@ -329,9 +329,27 @@ function DashboardScreen:onSwipePage(_, ges)
     return false -- para cima/baixo: o KOReader segue com os gestos dele
 end
 
+--- 6.6.1: segundos desde que uma janela do Repouso fechou por cima do painel
+--- (nil: nenhuma) e como ela fechou.
+function DashboardScreen:sincePopup()
+    local Popup = package.loaded["repouso_popup"]
+    if type(Popup) ~= "table" or not Popup.sinceClosed then return nil end
+    return Popup.sinceClosed()
+end
+
 function DashboardScreen:onTapClose(_, ges)
     local action = (not self.static and self.plugin:getSetting("tap_actions"))
         and self:hitAt(ges and ges.pos) or nil
+    -- 6.6.1: o toque repetido de quem fechou uma janela não fecha o painel
+    -- nem abre outra janela (ver Popup.GUARD_CLOSE)
+    local since = self:sincePopup()
+    if since and not self.static then
+        local Popup = package.loaded["repouso_popup"]
+        if since < (action and Popup.GUARD_ACTION or Popup.GUARD_CLOSE) then
+            self.plugin.diag.last_tap = string.format("painel: toque ignorado (%.1f s depois de fechar uma janela)", since)
+            return true
+        end
+    end
     self.plugin.diag.last_tap = action and "painel: área tocada" or "painel: fora das áreas"
     if action and action.page then
         self:goPage(action.page)
@@ -350,6 +368,10 @@ function DashboardScreen:onTapClose(_, ges)
         return true
     end
     self._close_reason = "toque fora das áreas"
+    if since and since < 10 then
+        local _, how = self:sincePopup()
+        self._close_reason = string.format("toque fora das áreas, %.1f s depois de fechar uma janela (%s)", since, tostring(how))
+    end
     UIManager:close(self)
     return true
 end

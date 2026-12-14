@@ -185,8 +185,11 @@ function Dashboard:vaultSource()
         return nil, "o servidor \"" .. tostring(ref.name or ref.address)
             .. "\" não está mais no Armazenamento em nuvem do KOReader"
     end
+    -- 6.6.1: uma nota só (o nome dela dentro da pasta), ou a pasta inteira
+    local only = self:getSetting("obsidian_note")
+    if type(only) ~= "string" or only == "" then only = nil end
     return { address = srv.address, user = srv.username, pass = srv.password,
-        folder = self:getSetting("obsidian_remote") or srv.folder, dir = dir,
+        folder = self:getSetting("obsidian_remote") or srv.folder, dir = dir, only = only,
         manifest = self:icsDir() .. "/obsidian-sync.lua" }
 end
 

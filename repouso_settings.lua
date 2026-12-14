@@ -318,16 +318,20 @@ function Dashboard:mindwtrFolderDialog(srv, folder, touchmenu, note, use)
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
     dialog = InputDialog:new{
-        title = (use and "Pasta do cofre em " or "Pasta do Mindwtr em ") .. srv.name,
+        title = (use and "Pasta ou nota do cofre em " or "Pasta do Mindwtr em ") .. srv.name,
         description = note,
         input = Mindwtr.normFolder(folder),
-        input_hint = "/mindwtr",
+        input_hint = use and "/Obsidian ou /Obsidian/Kindle.md" or "/mindwtr",
         buttons = Safe.buttons({{
             { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
             { text = "Usar", is_enter_default = true, callback = function()
                 local v = dialog:getInputText() or ""
                 UIManager:close(dialog)
-                if use then use(v) else self:useMindwtrCloud(srv, v, touchmenu) end
+                -- 6.6.1: no cofre, um caminho terminado em .md é uma nota só
+                local f, n = v:gsub("/+$", ""):match("^(.*)/([^/]+%.[mM][dD])$")
+                if use and n then use(f ~= "" and f or "/", n)
+                elseif use then use(v)
+                else self:useMindwtrCloud(srv, v, touchmenu) end
             end },
         }}, "Janela pasta do Mindwtr"),
     }
@@ -342,7 +346,7 @@ local FOLDERS_PER_PAGE = 8
 function Dashboard:browseMindwtrFolder(srv, folder, touchmenu, page, use)
     folder = Mindwtr.normFolder(folder)
     page = page or 1
-    local folders, has_data, has_enc = Mindwtr.listFolder(srv.address, srv.username, srv.password, folder)
+    local folders, has_data, has_enc, notes = Mindwtr.listFolder(srv.address, srv.username, srv.password, folder)
     if not folders then
         Log.warn("WebDAV: listagem de pastas falhou: " .. tostring(has_data))
         self:mindwtrFolderDialog(srv, folder, touchmenu,
@@ -350,11 +354,21 @@ function Dashboard:browseMindwtrFolder(srv, folder, touchmenu, page, use)
         return
     end
     if use then has_data, has_enc = false, false end
+    -- 6.6.1: no cofre, as notas da pasta também (escolher uma nota só)
+    local entries = {}
+    for _, name in ipairs(folders) do entries[#entries + 1] = { name = name } end
+    if use then
+        -- só as que o Kindle aceita no nome (as outras nem sincronizariam)
+        local Vault = require("repouso_vault")
+        for _, name in ipairs(notes or {}) do
+            if Vault.wanted(name) then entries[#entries + 1] = { name = name, note = true } end
+        end
+    end
     local ButtonDialog = require("ui/widget/buttondialog")
     local chooser
     local function go(fn) return function() UIManager:close(chooser); fn() end end
     local buttons = {}
-    table.insert(buttons, {{ text = (has_data and "✓ " or "") .. "Usar esta pasta", callback = go(function()
+    table.insert(buttons, {{ text = (has_data and "✓ " or "") .. (use and "Usar a pasta inteira" or "Usar esta pasta"), callback = go(function()
         if use then use(folder) else self:useMindwtrCloud(srv, folder, touchmenu) end
     end) }})
     if folder ~= "/" then
@@ -363,13 +377,17 @@ function Dashboard:browseMindwtrFolder(srv, folder, touchmenu, page, use)
             self:browseMindwtrFolder(srv, parent, touchmenu, nil, use)
         end) }})
     end
-    local pages = math.max(1, math.ceil(#folders / FOLDERS_PER_PAGE))
+    local pages = math.max(1, math.ceil(#entries / FOLDERS_PER_PAGE))
     if page > pages then page = pages end
-    for i = (page - 1) * FOLDERS_PER_PAGE + 1, math.min(#folders, page * FOLDERS_PER_PAGE) do
-        local name = folders[i]
-        table.insert(buttons, {{ text = name .. "/", callback = go(function()
-            self:browseMindwtrFolder(srv, (folder == "/" and "" or folder) .. "/" .. name, touchmenu, nil, use)
-        end) }})
+    for i = (page - 1) * FOLDERS_PER_PAGE + 1, math.min(#entries, page * FOLDERS_PER_PAGE) do
+        local e = entries[i]
+        if e.note then
+            table.insert(buttons, {{ text = "Só a nota: " .. e.name, callback = go(function() use(folder, e.name) end) }})
+        else
+            table.insert(buttons, {{ text = e.name .. "/", callback = go(function()
+                self:browseMindwtrFolder(srv, (folder == "/" and "" or folder) .. "/" .. e.name, touchmenu, nil, use)
+            end) }})
+        end
     end
     if pages > 1 then
         local row = {}
@@ -389,7 +407,7 @@ function Dashboard:browseMindwtrFolder(srv, folder, touchmenu, page, use)
         { text = "Digitar caminho…", callback = go(function() self:mindwtrFolderDialog(srv, folder, touchmenu, nil, use) end) },
         { text = "Cancelar", callback = function() UIManager:close(chooser) end },
     })
-    local status = use and "a pasta do cofre do Obsidian no servidor"
+    local status = use and "a pasta inteira do cofre, uma subpasta ou uma nota só"
         or has_data and "data.json do Mindwtr encontrado aqui"
         or (has_enc and "aqui há data.enc.json: desligue a criptografia da sincronização no Mindwtr")
         or "sem data.json nesta pasta"
@@ -530,10 +548,13 @@ function Dashboard:chooseVaultDir(touchmenu)
     })
 end
 
---- Liga a sincronização do cofre a um servidor e a uma pasta dele.
-function Dashboard:useVaultCloud(srv, folder, touchmenu)
+--- Liga a sincronização do cofre a um servidor e a uma pasta dele (6.6.1:
+--- ou a uma nota só dessa pasta, `note`).
+function Dashboard:useVaultCloud(srv, folder, touchmenu, note)
+    if type(note) ~= "string" or not note:lower():match("%.md$") then note = nil end
     self:setSetting("obsidian_cloud", { name = srv.name, address = srv.address })
     self:setSetting("obsidian_remote", Mindwtr.normFolder(folder))
+    self:setSetting("obsidian_note", note)
     self:setSetting("vault_last", nil)
     self:setSetting("vault_text", nil)
     local dir = self:getSetting("obsidian_vault")
@@ -545,11 +566,21 @@ function Dashboard:useVaultCloud(srv, folder, touchmenu)
     Log.info("cofre do Obsidian: servidor do Armazenamento em nuvem escolhido")
     if touchmenu then touchmenu:updateItems() end
     UIManager:show(InfoMessage:new{
-        text = "Cofre ligado a " .. srv.name .. " · " .. Mindwtr.normFolder(folder)
+        text = "Cofre ligado a " .. srv.name .. " · " .. self:vaultRemoteText()
             .. ".\nCópia no Kindle: " .. dir
-            .. "\n\nToque em \"Sincronizar agora\" para a primeira cópia.",
-        timeout = 5,
+            .. "\n\nAs notas aparecem na página Notas do painel. Toque em \"Sincronizar agora\" para a primeira cópia.",
+        timeout = 6,
     })
+end
+
+--- "/Obsidian" ou "/Obsidian/Kindle.md" (6.6.1)
+function Dashboard:vaultRemoteText()
+    local folder = Mindwtr.normFolder(self:getSetting("obsidian_remote") or "/")
+    local note = self:getSetting("obsidian_note")
+    if type(note) == "string" and note ~= "" then
+        return (folder == "/" and "" or folder) .. "/" .. note
+    end
+    return folder
 end
 
 --- Escolhe o servidor do cofre (o mesmo cadastro do Armazenamento em nuvem).
@@ -568,7 +599,7 @@ function Dashboard:chooseVaultServer(touchmenu)
     local ButtonDialog = require("ui/widget/buttondialog")
     local chooser
     local buttons = {}
-    local function use(srv) return function(folder) self:useVaultCloud(srv, folder, touchmenu) end end
+    local function use(srv) return function(folder, note) self:useVaultCloud(srv, folder, touchmenu, note) end end
     for _, srv in ipairs(servers) do
         local host = srv.address:match("^%a+://([^/]+)") or srv.address
         local mine = ref and Mindwtr.findCloud(ref, { srv })
@@ -597,7 +628,7 @@ function Dashboard:chooseVaultServer(touchmenu)
 end
 
 function Dashboard:stopVaultSync(touchmenu)
-    for _, k in ipairs({ "obsidian_cloud", "obsidian_remote", "vault_last", "vault_text" }) do
+    for _, k in ipairs({ "obsidian_cloud", "obsidian_remote", "obsidian_note", "vault_last", "vault_text" }) do
         self:setSetting(k, nil)
     end
     require("repouso_plugins").invalidate()
@@ -640,9 +671,9 @@ function Dashboard:vaultItems()
                 local ref = self:vaultCloudRef()
                 if not ref then return "Sincronizar com WebDAV: não" end
                 return "Sincronizar com WebDAV: " .. tostring(ref.name or ref.address)
-                    .. " · " .. tostring(self:getSetting("obsidian_remote") or "/")
+                    .. " · " .. self:vaultRemoteText()
             end,
-            help_text = "Mantém a cópia igual à pasta do cofre num servidor WebDAV (Koofr, Nextcloud…), nos dois sentidos: o que mudou no servidor desce; o que mudou no Kindle (as notícias salvas vão para \"Para ler depois\") sobe. Mudou dos dois lados: ficam as duas versões. Só notas .md; o Kindle nunca apaga nada no servidor. O servidor é o do Armazenamento em nuvem do KOReader (a senha fica lá). Roda com as atualizações (no automático, 1x por hora).",
+            help_text = "Escolha no servidor WebDAV (Koofr, Nextcloud…) a pasta inteira do cofre, uma subpasta ou uma nota só. A cópia no Kindle fica igual nos dois sentidos: o que você anota na página Notas do painel sobe; o que mudou no Obsidian desce. Mudou dos dois lados: ficam as duas versões. Só notas .md; o Kindle nunca apaga nada no servidor. O servidor é o do Armazenamento em nuvem do KOReader (a senha fica lá). Roda com as atualizações (no automático, 1x por hora) e logo depois de cada anotação, com o Wi-Fi ligado.",
             keep_menu_open = true,
             callback = function(tm) self:chooseVaultServer(tm) end,
             hold_callback = function(tm) self:stopVaultSync(tm) end,

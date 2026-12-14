@@ -1,5 +1,18 @@
 # Novidades do Repouso
 
+## 6.6.1
+O que você pediu: os seus plugins no painel, o Fechar das janelas voltando ao painel e o Obsidian como um painel de anotações nos dois sentidos.
+- **Página Notas no painel** (entre Tarefas e Notícias): as suas anotações do Obsidian e, embaixo, **Dos seus plugins**, uma linha para cada um (X-Ray: personagens do capítulo; Page Scrubber: grifos para revisar; Para ler depois: notícias salvas). O toque nessa parte abre a janela Dos seus plugins. A linha discreta embaixo da data continua na página Hoje.
+- **Obsidian: uma pasta ou uma nota só**: em **Avançado › Cofre do Obsidian › Sincronizar com WebDAV**, navegue até a pasta e toque em **Usar a pasta inteira** ou em **Só a nota: …** (também dá para digitar o caminho, como `/Obsidian/Kindle.md`).
+  - **Uma nota só**: a página Notas mostra o fim da nota (as anotações mais recentes). **+ Anotar** acrescenta uma linha com a data ("- 14/12 18:40 · texto") no fim dela. Tocar no texto abre a nota inteira, com **Anotar** e **Editar** (notas de até 48 KB).
+  - **Uma pasta**: a página lista as notas mais recentes, com a primeira linha de cada uma; **+ Nova nota** cria uma nota nessa pasta.
+  - Com o Wi-Fi ligado, o que você anotou sobe para o Obsidian logo depois, em segundo plano; sem Wi-Fi, sobe na próxima sincronização. O que mudou no Obsidian desce nas atualizações ou no **Sincronizar** da página. Quando a mesma nota muda dos dois lados, as duas versões ficam, como na 6.6.
+  - Sem servidor (um cofre copiado para o Kindle de outro jeito), a página funciona do mesmo modo, só no Kindle.
+- **Fechar uma janela volta ao painel**: o toque que fecha uma janela às vezes chegava duas vezes ao Kindle (ou a tela demorava e o dedo tocava de novo). O segundo toque caía no painel, fora das áreas, e fechava o painel também, voltando à tela do SimpleUI. Agora o painel ignora toques no primeiro segundo depois de uma janela fechar. O registro passa a anotar como a janela fechou e quanto tempo depois o painel fechou; se ainda acontecer, mande o relatório do Diagnóstico.
+- **Uma sincronização do cofre por vez**: anotar duas vezes seguidas não começa duas sincronizações ao mesmo tempo; a segunda roda quando a primeira termina.
+- **Atualização mais segura**: a troca de arquivos não regrava os que não mudaram, e os que mudaram vão para o cartão na hora, antes de trocar o nome (se o Kindle reiniciar logo depois, nenhum fica pela metade).
+- **Sobre o fechamento ao abrir a 6.6.0**: o registro mostra que o Repouso tinha terminado de carregar nas duas vezes; a queda (Bus error) veio depois, quando o KOReader carregava as fontes. Isso acontece quando o Kindle não consegue ler uma parte de um arquivo do cartão. A mesma 6.6.0 abriu normalmente depois de reiniciar. Se voltar a acontecer, reinicie o Kindle (segure o botão de ligar até reiniciar).
+
 ## 6.6.0
 O que você pediu: o painel não volta mais à tela inicial do SimpleUI, X-Ray e Page Scrubber funcionando, o cofre do Obsidian sincronizado pelo WebDAV (Koofr), desbloqueio mais rápido e um menu mais curto.
 - **Painel e SimpleUI**: abrir um livro, o Estudo do Page Scrubber, o X-Ray ou o Resumo (IA) a partir do painel avisa o SimpleUI que o painel saiu de propósito (a mesma marca que ele usa nas telas dele). Antes a tela inicial do SimpleUI voltava por cima do que o painel tinha acabado de abrir. O registro anota por que o painel fechou ("painel: fechado (abrindo um livro)"); se ainda acontecer, mande o relatório do Diagnóstico.
