@@ -428,8 +428,9 @@ function Dashboard.childMode(silent)
     return overlay
 end
 
---- `do_cal`: true (calendários, Mindwtr e notícias), "agenda" (calendários
---- e Mindwtr) ou "mindwtr" (só as tarefas, ex.: o Atualizar das Tarefas).
+--- `do_cal`: true (calendários, Mindwtr, notícias e cofre), "agenda"
+--- (calendários e Mindwtr), "mindwtr" (só as tarefas, ex.: o Atualizar das
+--- Tarefas) ou "vault" (só o cofre do Obsidian).
 function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
     local HttpClient = require("repouso_http")
     local Bg = require("repouso_bg")
@@ -463,7 +464,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             end or nil)
         end
     end
-    if do_cal and self:mindwtrConfigured() then
+    if do_cal and do_cal ~= "vault" and self:mindwtrConfigured() then
         -- 6.0: também com mudanças na fila. O processo separado devolve a fila
         -- como estava ao começar; o KOReader tira da fila de agora só o que
         -- foi enviado (uma mudança feita durante o envio não se perde)
@@ -549,6 +550,37 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                 UIManager:scheduleIn(3, function() Dashboard.whenIdle(function() pcall(self.prefetchNews, self) end) end)
             end
         end, math.min(300, nfeeds * (timeouts[2] or 20) + 15))
+    end
+    -- 6.6: o cofre do Obsidian com o servidor WebDAV (no automático, 1x por hora)
+    if (do_cal == true or do_cal == "vault") and self:vaultCloudRef()
+        and (not silent or os.time() - (tonumber(self:getSetting("vault_last")) or 0) >= 3600) then
+        add("cofre do Obsidian", function(ctx)
+            local Vault = require("repouso_vault")
+            local src, err = self:vaultSource()
+            local res
+            if src then
+                CalendarStore.ensureDir(self:icsDir())
+                res, err = Vault.sync(src)
+            end
+            ctx.files = true
+            if res then
+                local text = Vault.summary(res)
+                ctx.settings.vault_last = os.time()
+                ctx.settings.vault_text = text
+                table.insert(ctx.lines, "Cofre do Obsidian: " .. text .. ".")
+                if #res.errors > 0 then
+                    Log.add("aviso", "cofre do Obsidian: " .. table.concat(res.errors, "; ", 1, math.min(3, #res.errors)))
+                    ctx.has_error = true
+                end
+            else
+                ctx.settings.vault_text = "erro: " .. tostring(err)
+                table.insert(ctx.lines, "Cofre do Obsidian: " .. tostring(err))
+                ctx.has_error = true
+            end
+        end, true, function()
+            -- nota do dia e salvas relidas do cofre novo
+            pcall(function() require("repouso_plugins").invalidate() end)
+        end, 300)
     end
     local msg
     local cancelled = false
@@ -700,6 +732,7 @@ function Dashboard:refreshAll(silent, done_cb)
     Dashboard.invalidateCaches()
     self:scheduleWarm(1)
     local need_net = #self:calendarUrls() > 0 or self:weatherConfigured() or self:mindwtrConfigured() or self:newsConfigured()
+        or self:vaultCloudRef() ~= nil
     if not need_net or (silent and not isConnected()) then
         if done_cb then done_cb() end
         return

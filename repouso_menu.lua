@@ -71,13 +71,31 @@ function Dashboard.organizeMenu(self, list)
             local names = { auto = "seguir o modo noturno", light = "claro", dark = "escuro", sun = "pôr do sol", night_hours = "horário fixo" }
             return "Tema: " .. (names[self:getSetting("theme")] or "seguir o modo noturno")
         end,
-        help_text = "Claro, escuro ou automático. Mais opções (horário do tema escuro) em Avançado › Tela e aparência › Aparência.",
+        help_text = "Claro, escuro ou automático (o modo noturno do KOReader, o pôr do sol ou um horário fixo).",
         sub_item_table = {
             self:radio("theme", "auto", "Seguir o modo noturno"),
             self:radio("theme", "light", "Sempre claro"),
             self:radio("theme", "dark", "Sempre escuro"),
-            self:radio("theme", "sun", "Escuro do pôr ao nascer do sol"),
+            withText(self:radio("theme", "sun", "Escuro do pôr ao nascer do sol"), "Escuro do pôr ao nascer do sol", {
+                help_text = "Usa os horários do sol da previsão do tempo (precisa da cidade em Clima). Sem previsão, escurece das 18h às 6h.",
+            }),
             self:radio("theme", "night_hours", "Escuro em horário fixo"),
+            {
+                text_func = function()
+                    return string.format("Horário escuro: %02d h às %02d h",
+                        tonumber(self:getSetting("night_from")) or 21, tonumber(self:getSetting("night_to")) or 7)
+                end,
+                enabled_func = function() return self:getSetting("theme") == "night_hours" end,
+                sub_item_table = {
+                    self:radio("night_from", 19, "Começa às 19 h"),
+                    self:radio("night_from", 20, "Começa às 20 h"),
+                    self:radio("night_from", 21, "Começa às 21 h"),
+                    withText(self:radio("night_from", 22, "Começa às 22 h"), "Começa às 22 h", { separator = true }),
+                    self:radio("night_to", 6, "Termina às 6 h"),
+                    self:radio("night_to", 7, "Termina às 7 h"),
+                    self:radio("night_to", 8, "Termina às 8 h"),
+                },
+            },
         },
         separator = true,
     }
@@ -88,6 +106,9 @@ function Dashboard.organizeMenu(self, list)
     if #news > 0 then
         advanced[#advanced + 1] = { text = "Notícias", help_text = "Por quanto tempo guardar, texto completo, letra e espaço da leitura, e a pasta das notícias salvas.", sub_item_table = news }
     end
+    -- 6.6: o cofre do Obsidian é um ajuste: sai de "Ver agora" para Avançado
+    local vault = takeItem(list, "repouso_vault", true)
+    if vault then advanced[#advanced + 1] = vault end
     if by["Tela e aparência"] then
         by["Tela e aparência"].separator = nil
         advanced[#advanced + 1] = by["Tela e aparência"]
@@ -103,7 +124,7 @@ function Dashboard.organizeMenu(self, list)
         out[#out + 1] = by["Configuração guiada…"]
     end
     for _, it in ipairs(essentials) do out[#out + 1] = it end
-    out[#out + 1] = { text = "Avançado", help_text = "Agenda e tarefas, clima, livros, notícias, tela e aparência.", sub_item_table = advanced }
+    out[#out + 1] = { text = "Avançado", help_text = "Agenda e tarefas, clima, livros, notícias, cofre do Obsidian, tela e aparência.", sub_item_table = advanced }
     -- o que não foi reconhecido (versões futuras) continua no menu
     for _, it in ipairs(list) do
         if type(it) == "table" and not used[it.text or ""] then out[#out + 1] = it end

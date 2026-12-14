@@ -291,11 +291,25 @@ end
 --- Personagens do capítulo: nome em negrito e, na linha de baixo, o papel
 --- (formato alto); sem espaço, "Nome — papel" numa linha só. Sem nenhum,
 --- nada: o motivo fica no Diagnóstico.
+--- 6.6: sem livro aberto, o mesmo espaço mostra `ctx.aside` (as próximas
+--- leituras: título e autor).
+function DashboardView.sideList(ctx)
+    if type(ctx.xray_people) == "table" and #ctx.xray_people > 0 then
+        return ctx.xray_people, T("PERSONAGENS"), ctx.xray_where, "people"
+    end
+    local a = ctx.aside
+    if type(a) == "table" and type(a.list) == "table" and #a.list > 0 then
+        return a.list, T(a.label or ""), nil, "aside"
+    end
+    return nil
+end
+
 function DashboardView.readingPeople(ctx, width, max_h)
-    local list = type(ctx.xray_people) == "table" and ctx.xray_people or {}
+    local list, title, where, kind = DashboardView.sideList(ctx)
+    list = list or {}
     local nf = face(C.FACE_BOLD, fsize(0.028, 9))
     local df = face(C.FACE_REGULAR, fsize(0.025, 9))
-    local label = sectionLabel(T("PERSONAGENS"), width, ctx.xray_where)
+    local label = sectionLabel(title or T("PERSONAGENS"), width, where)
     local label_h = label:getSize().h
     -- 5.7.1: sem personagens (X-Ray sem análise, ausente…), a seção some
     if #list == 0 then label:free(); return nil end
@@ -315,11 +329,15 @@ function DashboardView.readingPeople(ctx, width, max_h)
     for i = 1, n do
         local p = list[i]
         if use_tall then
-            table.insert(g, LeftContainer:new{ dimen = Geom:new{ w = width, h = name_h },
-                text(tostring(p.name), nf, C.TEXT, width) })
-            -- 6.0.2: frase encurtada em palavras inteiras, sem "…"
-            table.insert(g, LeftContainer:new{ dimen = Geom:new{ w = width, h = desc_h },
-                text(DashboardView.fitPhrase(p.desc, df, width) or "—", df, C.MUTED, width) })
+            local item = VerticalGroup:new{ align = "left",
+                LeftContainer:new{ dimen = Geom:new{ w = width, h = name_h },
+                    text(tostring(p.name), nf, C.TEXT, width) },
+                -- 6.0.2: frase encurtada em palavras inteiras, sem "…"
+                LeftContainer:new{ dimen = Geom:new{ w = width, h = desc_h },
+                    text(DashboardView.fitPhrase(p.desc, df, width) or "—", df, C.MUTED, width) },
+            }
+            -- 6.6: uma próxima leitura: tocar abre o livro
+            table.insert(g, (kind == "aside" and p.file) and hitbox(item, { open = p.file }) or item)
             if i < n then table.insert(g, VerticalSpan:new{ width = gap }) end
         else
             local name = text(tostring(p.name), nf, C.TEXT, math.floor(width * 0.45))
@@ -329,10 +347,11 @@ function DashboardView.readingPeople(ctx, width, max_h)
             if desc then
                 table.insert(row, text(" — " .. desc, df, C.MUTED, rest))
             end
-            table.insert(g, LeftContainer:new{ dimen = Geom:new{ w = width, h = short }, row })
+            local item = LeftContainer:new{ dimen = Geom:new{ w = width, h = short }, row }
+            table.insert(g, (kind == "aside" and p.file) and hitbox(item, { open = p.file }) or item)
         end
     end
-    return mark("people", g, tostring(n)), n
+    return mark(kind == "aside" and "aside" or "people", g, tostring(n)), n
 end
 
 local function buildReadingTemplate(ctx, width, height)
@@ -349,7 +368,7 @@ local function buildReadingTemplate(ctx, width, height)
     local fixed = top:getSize().h + head:getSize().h + Size.span.vertical_large
     -- personagens: garante o rótulo e 3 linhas
     local people_raw = 0
-    if type(ctx.xray_people) == "table" and #ctx.xray_people > 0 then
+    if DashboardView.sideList(ctx) then
         people_raw = math.floor(face(C.FACE_BOLD, fsize(0.021, 8)).size * 2.0)
             + 3 * math.floor(face(C.FACE_BOLD, fsize(0.028, 9)).size * 1.6)
     end

@@ -29,6 +29,9 @@ end
 function Saved.dir(plugin)
     local d = plugin and plugin:getSetting("news_save_dir")
     if type(d) == "string" and d ~= "" then return (d:gsub("/+$", "")) end
+    -- 6.6: cofre sincronizado com o servidor: as salvas entram nele (e sobem)
+    local v = plugin and plugin.vaultCloudRef and plugin:vaultCloudRef() and plugin:getSetting("obsidian_vault")
+    if type(v) == "string" and v ~= "" then return (v:gsub("/+$", "")) .. "/Para ler depois" end
     return Saved.defaultDir()
 end
 

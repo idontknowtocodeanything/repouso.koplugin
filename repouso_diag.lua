@@ -530,7 +530,7 @@ local XRAY_BUSY = {
 function Dashboard.othersBusy(ui, meminfo)
     local okm, tight, mb = pcall(Dashboard.memoryTight, meminfo)
     if okm and tight then return string.format("pouca memória (%s MB livres)", tostring(mb or "?")) end
-    local okx, x = pcall(function() return ui and ui.xray end)
+    local okx, x = pcall(function() return Dashboard.xrayModule and Dashboard.xrayModule(ui) end)
     if okx and type(x) == "table" then
         for _, f in ipairs(XRAY_BUSY) do
             local okf, v = pcall(function() return x[f[1]] end)

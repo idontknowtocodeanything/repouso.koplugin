@@ -93,9 +93,9 @@ Dashboard.DEFAULTS = DEFAULTS
 -- 5.4: tipo esperado das configurações sem padrão (as com padrão usam o tipo dele)
 local SETTING_TYPES = {
     battery_log = "table", battery_panel = "table", calendar_rules = "table", known_calendars = "table",
-    lock_tpl_undo = "table", mindwtr_queue = "table", never_suggest = "table", news_groups = "table",
+    mindwtr_queue = "table", never_suggest = "table", news_groups = "table",
     news_read = "table", news_saved = "table", quote_skip = "table", hide_on_panel = "table",
-    hide_on_lock = "table", mindwtr_cloud = "table",
+    hide_on_lock = "table", mindwtr_cloud = "table", obsidian_cloud = "table",
     cache_trim_at = "number", last_update_check = "number", last_update_try = "number",
     news_keep_days = "number", news_last = "number", year_goal = "number", weather_lat = "number",
     settings_version = "number",
@@ -165,6 +165,31 @@ function Dashboard:mindwtrSource()
     return u, self:getSetting("mindwtr_user"), self:getSetting("mindwtr_pass")
 end
 
+--- 6.6: o servidor do cofre do Obsidian ({ name, address }, ou nil).
+function Dashboard:vaultCloudRef()
+    local ref = self:getSetting("obsidian_cloud")
+    if type(ref) == "table" and type(ref.address) == "string" and ref.address:match("^https?://") then
+        return ref
+    end
+end
+
+--- Tudo que a sincronização do cofre precisa (ou nil, erro). Usuário e senha
+--- vêm do Armazenamento em nuvem do KOReader, na hora.
+function Dashboard:vaultSource()
+    local ref = self:vaultCloudRef()
+    if not ref then return nil, "servidor do cofre não definido" end
+    local dir = self:getSetting("obsidian_vault")
+    if type(dir) ~= "string" or dir == "" then return nil, "pasta do cofre no Kindle não definida" end
+    local srv = Mindwtr.findCloud(ref, Mindwtr.cloudServers())
+    if not srv then
+        return nil, "o servidor \"" .. tostring(ref.name or ref.address)
+            .. "\" não está mais no Armazenamento em nuvem do KOReader"
+    end
+    return { address = srv.address, user = srv.username, pass = srv.password,
+        folder = self:getSetting("obsidian_remote") or srv.folder, dir = dir,
+        manifest = self:icsDir() .. "/obsidian-sync.lua" }
+end
+
 function Dashboard:icsDir()
     return self:getSetting("ics_dir") or (DataStorage:getDataDir() .. "/repouso")
 end
@@ -227,7 +252,7 @@ end
 o arquivo já foi convertido; cada passo roda uma só vez por instalação e
 instalações novas começam na versão atual. Antes, as conversões rodavam a
 cada abertura do KOReader. ]]
-Dashboard.SETTINGS_VERSION = 8
+Dashboard.SETTINGS_VERSION = 9
 Dashboard._store = function() return loadSettings() end -- (para os testes)
 
 --- Converte o arquivo de configurações até a versão atual. Devolve a
@@ -250,6 +275,7 @@ function Dashboard.migrateSettings()
     -- 6.0.1: a semana de leitura saiu da página Semana do painel
     if from < 7 then st:delSetting("week_bars") end
     if from < 8 then Dashboard.migrateOptions63(st) end
+    if from < 9 then Dashboard.migrateOptions66(st) end
     st:saveSetting("settings_version", Dashboard.SETTINGS_VERSION)
     pcall(st.flush, st)
     pcall(function()
@@ -298,6 +324,18 @@ function Dashboard.migrateOptions63(st)
         "cover_full", "almanac_weather", "almanac_agenda", "almanac_quote" }) do
         st:delSetting(k)
     end
+end
+
+--[[ 6.6: - a linha da lua do Almanaque virou a da estação (quem tinha
+       desligado a lua fica com a estação desligada);
+     - desbloquear fecha a tela de descanso na hora (padrão novo): os 8 s
+       antigos para tocar num item deixavam o desbloqueio lento. Quem escolheu
+       outro tempo (5 ou 15 s) continua com ele. ]]
+function Dashboard.migrateOptions66(st)
+    if st:readSetting("almanac_moon") == false then st:saveSetting("almanac_season", false) end
+    st:delSetting("almanac_moon")
+    if tonumber(st:readSetting("lock_tap_secs")) == 8 then st:delSetting("lock_tap_secs") end
+    st:delSetting("lock_tpl_undo") -- a combinação sugerida saiu do menu
 end
 
 --- Idioma das telas (o escolhido, ou o do KOReader).

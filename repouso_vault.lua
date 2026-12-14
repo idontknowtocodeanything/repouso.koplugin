@@ -1,0 +1,423 @@
+--[[--
+6.6: o cofre do Obsidian sincronizado por WebDAV (ex.: Koofr).
+
+O Kindle guarda uma cópia do cofre numa pasta (a do "Cofre do Obsidian") e a
+mantém igual à pasta do servidor, nos dois sentidos:
+
+- o que mudou no servidor (no computador ou no celular) desce para o Kindle;
+- o que mudou no Kindle (as notícias salvas pelo Repouso, notas do Tomedown)
+  sobe para o servidor;
+- mudou dos dois lados desde a última vez: as duas versões ficam (a do
+  Kindle vira "nome (Kindle).md") — nada se perde;
+- apagado no servidor e intocado no Kindle: sai do Kindle também; apagado no
+  Kindle: volta do servidor (o Kindle nunca apaga nada no servidor).
+
+Só arquivos Markdown (.md) e a configuração das notas diárias
+(.obsidian/daily-notes.json); pastas ocultas (.trash, .git…) ficam de fora.
+O servidor vem do Armazenamento em nuvem do KOReader (usuário e senha ficam
+lá, nunca nas configurações do Repouso). Roda no processo separado da
+atualização, nunca no bloqueio.
+]]
+local lfs = require("libs/libkoreader-lfs")
+
+local Vault = {
+    MAX_FILES = 3000,          -- arquivos no cofre (acima disso para e avisa)
+    MAX_DIRS = 400,            -- pastas percorridas no servidor
+    MAX_FILE = 2 * 1024 * 1024, -- arquivos maiores ficam de fora
+    TIMEOUT = { 8, 30 },
+    CONFIG = ".obsidian/daily-notes.json",
+    BUDGET = 240,              -- segundos por vez (o resto fica para a próxima)
+    SAVE_EVERY = 25,           -- grava o guardado a cada N arquivos baixados/enviados
+}
+
+local function trim(s) return (tostring(s or ""):gsub("^/+", ""):gsub("/+$", "")) end
+
+local function urlDecode(s)
+    return (s:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end))
+end
+
+local function encodePath(p)
+    return (tostring(p or ""):gsub("[^%w%-%._~/]", function(c) return string.format("%%%02X", c:byte()) end))
+end
+
+local ENTITIES = { amp = "&", lt = "<", gt = ">", quot = '"', apos = "'" }
+local function xmlUnescape(s)
+    return (s:gsub("&(#?)(%w+);", function(num, name)
+        if num == "#" then
+            local n = tonumber(name) or tonumber(name:match("^x(%x+)$") or "", 16)
+            return (n and n < 128) and string.char(n) or nil
+        end
+        return ENTITIES[name]
+    end))
+end
+
+--- URL de um caminho relativo dentro da pasta do cofre no servidor.
+function Vault.url(address, folder, rel, is_dir)
+    local base = tostring(address or ""):gsub("/+$", "")
+    local parts = {}
+    for _, p in ipairs({ trim(folder), trim(rel) }) do
+        if p ~= "" then parts[#parts + 1] = encodePath(p) end
+    end
+    local u = base .. "/" .. table.concat(parts, "/")
+    if is_dir and not u:match("/$") then u = u .. "/" end
+    return u
+end
+
+--- Entra na cópia? (.md fora de pastas ocultas, ou a configuração das notas diárias)
+function Vault.wanted(rel)
+    if rel == Vault.CONFIG then return true end
+    if not rel:lower():match("%.md$") then return false end
+    -- o cartão do Kindle (FAT32) não aceita estes caracteres no nome
+    if rel:find('[:%*%?"<>|\\]') then return false end
+    for part in rel:gmatch("[^/]+") do
+        if part:sub(1, 1) == "." then return false end
+    end
+    return true
+end
+
+--- Pasta que vale percorrer (rel sem barras; "" = a raiz do cofre).
+local function wantedDir(rel)
+    if rel == ".obsidian" then return true end
+    for part in rel:gmatch("[^/]+") do
+        if part:sub(1, 1) == "." then return false end
+    end
+    return true
+end
+
+local PROPFIND_BODY = '<?xml version="1.0" encoding="utf-8"?>'
+    .. '<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getetag/>'
+    .. '<d:getlastmodified/><d:getcontentlength/></d:prop></d:propfind>'
+
+--- Resposta do PROPFIND → lista de { path (decodificado, sem barras nas
+--- pontas), dir, etag, mod, size }.
+function Vault.parsePropfind(xml)
+    local out = {}
+    for item in tostring(xml or ""):gmatch("<[%w:]*response[%s>].-</[%w:]*response>") do
+        local href = item:match("<[%w:]*href[^>]*>%s*(.-)%s*</[%w:]*href>")
+        if href then
+            href = urlDecode(xmlUnescape(href))
+            local path = trim(href:match("^%a+://[^/]*(.*)$") or href)
+            local dir = item:find("<[%w:]*collection%s*/>") or item:find("<[%w:]*collection>%s*</[%w:]*collection>")
+            local function prop(name)
+                local v = item:match("<[%w:]*" .. name .. "[^>]*>%s*(.-)%s*</[%w:]*" .. name .. ">")
+                return v and v ~= "" and xmlUnescape(v) or nil
+            end
+            out[#out + 1] = { path = path, dir = dir and true or false, etag = prop("getetag"),
+                mod = prop("getlastmodified"), size = tonumber(prop("getcontentlength")) }
+        end
+    end
+    return out
+end
+
+--- Assinatura de uma versão no servidor (ETag; sem ele, data + tamanho).
+function Vault.sig(e)
+    if type(e) ~= "table" then return nil end
+    if e.etag then return (tostring(e.etag):gsub('^W/', ''):gsub('"', '')) end
+    return tostring(e.mod or "") .. "|" .. tostring(e.size or "")
+end
+
+local function authHeaders(user, pass, extra)
+    local h = {}
+    for k, v in pairs(extra or {}) do h[k] = v end
+    if user and user ~= "" then
+        h.Authorization = require("repouso_http").basicAuth(user, pass).Authorization
+    end
+    return h
+end
+
+local function httpError(what, err, code)
+    if code == 401 or code == 403 then return "usuário ou senha do WebDAV recusados (HTTP " .. code .. ")" end
+    if code == 404 then return what .. ": não encontrado no servidor" end
+    return what .. ": " .. tostring(err)
+end
+
+--- Lista o cofre no servidor (pasta por pasta, Depth 1). Devolve
+--- { [rel] = { sig, size } } ou nil, erro.
+function Vault.listRemote(c, http)
+    local files, n_files = {}, 0
+    local base_path = trim((Vault.url(c.address, c.folder, "", true)):match("^%a+://[^/]*(.*)$") or "")
+    base_path = trim(urlDecode(base_path))
+    local queue, seen, n_dirs = { "" }, { [""] = true }, 0
+    while #queue > 0 do
+        local rel_dir = table.remove(queue, 1)
+        n_dirs = n_dirs + 1
+        if n_dirs > Vault.MAX_DIRS then return nil, "pastas demais no cofre (mais de " .. Vault.MAX_DIRS .. ")" end
+        local url = Vault.url(c.address, c.folder, rel_dir, true)
+        local text, err, code = http.request(url, { method = "PROPFIND", accept = "application/xml",
+            headers = authHeaders(c.user, c.pass, { Depth = "1", ["Content-Type"] = "application/xml; charset=utf-8" }),
+            body = PROPFIND_BODY, timeout = Vault.TIMEOUT })
+        if not text then return nil, httpError(rel_dir == "" and "pasta do cofre" or rel_dir, err, code) end
+        for _, e in ipairs(Vault.parsePropfind(text)) do
+            -- o caminho relativo ao cofre
+            local rel
+            if base_path == "" then rel = e.path
+            elseif e.path == base_path then rel = ""
+            elseif e.path:sub(1, #base_path + 1) == base_path .. "/" then rel = e.path:sub(#base_path + 2) end
+            if rel and rel ~= "" and rel ~= rel_dir then
+                if e.dir then
+                    if not seen[rel] and wantedDir(rel) then
+                        seen[rel] = true
+                        queue[#queue + 1] = rel
+                    end
+                elseif Vault.wanted(rel) then
+                    n_files = n_files + 1
+                    if n_files > Vault.MAX_FILES then return nil, "arquivos demais no cofre (mais de " .. Vault.MAX_FILES .. ")" end
+                    -- grande demais: fica de fora, mas conta como existente (não apaga a cópia)
+                    files[rel] = (e.size or 0) > Vault.MAX_FILE and { skip = true }
+                        or { sig = Vault.sig(e), size = e.size }
+                end
+            end
+        end
+    end
+    return files
+end
+
+--- Os arquivos da cópia no Kindle: { [rel] = { mtime, size } }.
+function Vault.listLocal(dir)
+    local files, n = {}, 0
+    local function walk(abs, rel)
+        local ok, iter, state = pcall(lfs.dir, abs)
+        if not ok then return end
+        for name in iter, state do
+            if name ~= "." and name ~= ".." then
+                local r = rel == "" and name or (rel .. "/" .. name)
+                local a = abs .. "/" .. name
+                local attr = lfs.attributes(a)
+                if attr and attr.mode == "directory" then
+                    if wantedDir(r) then walk(a, r) end
+                elseif attr and attr.mode == "file" and Vault.wanted(r) and (attr.size or 0) <= Vault.MAX_FILE then
+                    n = n + 1
+                    if n > Vault.MAX_FILES then return end
+                    files[r] = { mtime = attr.modification, size = attr.size }
+                end
+            end
+        end
+    end
+    walk(dir, "")
+    return files
+end
+
+local function readAll(path)
+    local f = io.open(path, "rb")
+    if not f then return nil end
+    local s = f:read("*a")
+    f:close()
+    return s
+end
+
+local function mkdirs(path)
+    local acc = path:sub(1, 1) == "/" and "" or "."
+    for part in path:gmatch("[^/]+") do
+        acc = acc .. "/" .. part
+        if lfs.attributes(acc, "mode") ~= "directory" then lfs.mkdir(acc) end
+    end
+end
+
+--- Grava `data` em `path` (arquivo temporário e troca: nunca fica pela metade).
+local function writeFile(path, data)
+    local dir = path:match("^(.*)/[^/]*$")
+    if dir then mkdirs(dir) end
+    local tmp = path .. ".repouso-tmp"
+    local f = io.open(tmp, "wb")
+    if not f then return false end
+    local ok = f:write(data)
+    f:close()
+    if not ok then os.remove(tmp); return false end
+    os.remove(path)
+    return os.rename(tmp, path) and true or false
+end
+
+--- Guardado da última sincronização: { files = { [rel] = { sig, lmtime, lsize } } }.
+function Vault.loadManifest(path)
+    local ok, t = pcall(dofile, path)
+    if ok and type(t) == "table" and type(t.files) == "table" then return t end
+    return { files = {} }
+end
+
+function Vault.saveManifest(path, m)
+    local rows = {}
+    for rel, e in pairs(m.files or {}) do
+        rows[#rows + 1] = string.format("[%q]={sig=%q,lmtime=%d,lsize=%d},", rel, tostring(e.sig or ""),
+            tonumber(e.lmtime) or 0, tonumber(e.lsize) or 0)
+    end
+    table.sort(rows)
+    return writeFile(path, "return {key=" .. string.format("%q", tostring(m.key or "")) .. ",files={\n"
+        .. table.concat(rows, "\n") .. "\n}}\n")
+end
+
+--- "pasta/nota.md" → "pasta/nota (Kindle).md" (sem repetir um nome que já existe).
+function Vault.conflictName(rel, exists)
+    local stem = rel:gsub("%.md$", "")
+    local name = stem .. " (Kindle).md"
+    local i = 2
+    while exists and exists(name) do
+        name = string.format("%s (Kindle %d).md", stem, i)
+        i = i + 1
+    end
+    return name
+end
+
+--[[ Sincroniza. c = { address, user, pass, folder, dir (a cópia no Kindle),
+     manifest (arquivo do guardado) }. Devolve { down, up, removed,
+     conflicts, errors = { … } } ou nil, erro. ]]
+function Vault.sync(c, http)
+    http = http or require("repouso_http")
+    if not (c and c.address and c.dir) then return nil, "cofre ou servidor não definido" end
+    mkdirs(c.dir)
+    local remote, err = Vault.listRemote(c, http)
+    if not remote then return nil, err end
+    local man = Vault.loadManifest(c.manifest)
+    local key = tostring(c.address) .. "|" .. trim(c.folder)
+    -- outro servidor ou outra pasta: começa do zero (nada é apagado)
+    if man.key ~= key then man = { key = key, files = {} } end
+    local known = man.files
+    local loc = Vault.listLocal(c.dir)
+    local res = { down = 0, up = 0, removed = 0, conflicts = 0, errors = {} }
+    local function abs(rel) return c.dir .. "/" .. rel end
+    local function note(rel, e) res.errors[#res.errors + 1] = rel .. ": " .. tostring(e) end
+    local function record(rel, sig)
+        local a = lfs.attributes(abs(rel))
+        known[rel] = { sig = sig, lmtime = a and a.modification or 0, lsize = a and a.size or 0 }
+    end
+    local dirs_made = {}
+    local function ensureRemoteDirs(rel)
+        local acc = ""
+        for part in (rel:match("^(.*)/[^/]*$") or ""):gmatch("[^/]+") do
+            acc = acc == "" and part or (acc .. "/" .. part)
+            if not dirs_made[acc] then
+                http.request(Vault.url(c.address, c.folder, acc, true), { method = "MKCOL",
+                    headers = authHeaders(c.user, c.pass), ok_codes = { 201, 301, 405 }, timeout = Vault.TIMEOUT })
+                dirs_made[acc] = true
+            end
+        end
+    end
+    local function download(rel, sig)
+        local body, e, code = http.request(Vault.url(c.address, c.folder, rel), {
+            headers = authHeaders(c.user, c.pass), timeout = Vault.TIMEOUT })
+        if not body then note(rel, httpError("baixar", e, code)); return false end
+        if not writeFile(abs(rel), body) then note(rel, "não deu para gravar no Kindle"); return false end
+        record(rel, sig)
+        res.down = res.down + 1
+        return true
+    end
+    local function upload(rel, to_rel)
+        to_rel = to_rel or rel
+        local data = readAll(abs(rel))
+        if not data then note(rel, "não deu para ler no Kindle"); return false end
+        ensureRemoteDirs(to_rel)
+        local body, e, code, headers = http.request(Vault.url(c.address, c.folder, to_rel), { method = "PUT",
+            headers = authHeaders(c.user, c.pass, { ["Content-Type"] = "text/markdown; charset=utf-8" }),
+            body = data, ok_codes = { 201, 204 }, timeout = Vault.TIMEOUT })
+        if not body then note(to_rel, httpError("enviar", e, code)); return false end
+        local etag = headers and (headers.etag or headers.ETag)
+        local sig = etag and Vault.sig({ etag = etag }) or nil
+        if not sig then
+            -- sem ETag na resposta: pergunta a versão ao servidor
+            local t = http.request(Vault.url(c.address, c.folder, to_rel), { method = "PROPFIND", accept = "application/xml",
+                headers = authHeaders(c.user, c.pass, { Depth = "0", ["Content-Type"] = "application/xml; charset=utf-8" }),
+                body = PROPFIND_BODY, timeout = Vault.TIMEOUT })
+            local list = t and Vault.parsePropfind(t)
+            sig = list and list[1] and Vault.sig(list[1]) or nil
+        end
+        if to_rel == rel then record(rel, sig) end
+        res.up = res.up + 1
+        return true
+    end
+    -- todos os caminhos, em ordem (o resultado não depende da ordem do servidor)
+    local all, seen = {}, {}
+    for _, t in ipairs({ remote, loc, known }) do
+        for rel in pairs(t) do
+            if not seen[rel] then seen[rel] = true; all[#all + 1] = rel end
+        end
+    end
+    table.sort(all)
+    local t0, ops = os.time(), 0
+    local budget = c.budget or Vault.BUDGET
+    for _, rel in ipairs(all) do
+        -- primeira cópia grande: para no tempo e guarda o que já fez
+        if os.time() - t0 > budget then res.partial = true; break end
+        local r, l, m = remote[rel], loc[rel], known[rel]
+        if r and r.skip then r, l, m = nil, nil, nil end
+        local r_changed = r and (not m or r.sig ~= m.sig)
+        local l_changed = l and (not m or l.mtime ~= m.lmtime or l.size ~= m.lsize)
+        local ok, e = pcall(function()
+            if r and not l then
+                download(rel, r.sig) -- novo no servidor, ou apagado no Kindle: volta
+            elseif l and not r then
+                if m and not l_changed then
+                    -- apagado no servidor e intocado aqui: sai daqui também
+                    if os.remove(abs(rel)) then res.removed = res.removed + 1 end
+                    known[rel] = nil
+                else
+                    upload(rel) -- novo no Kindle (ou mudou aqui depois de apagado lá)
+                end
+            elseif r and l then
+                if not m then
+                    -- os dois lados já tinham: iguais, só anota; diferentes, guarda os dois
+                    local body = http.request(Vault.url(c.address, c.folder, rel), {
+                        headers = authHeaders(c.user, c.pass), timeout = Vault.TIMEOUT })
+                    if body and body == readAll(abs(rel)) then
+                        record(rel, r.sig)
+                    elseif body then
+                        local alt = Vault.conflictName(rel, function(n) return remote[n] or loc[n] end)
+                        if upload(rel, alt) then
+                            if writeFile(abs(alt), readAll(abs(rel)) or "") then record(alt, nil) end
+                            if writeFile(abs(rel), body) then record(rel, r.sig); res.down = res.down + 1 end
+                            res.conflicts = res.conflicts + 1
+                        end
+                    else
+                        note(rel, "não deu para comparar")
+                    end
+                elseif r_changed and l_changed then
+                    local alt = Vault.conflictName(rel, function(n) return remote[n] or loc[n] end)
+                    if upload(rel, alt) then
+                        local mine = readAll(abs(rel))
+                        if mine and writeFile(abs(alt), mine) then record(alt, nil) end
+                        download(rel, r.sig)
+                        res.conflicts = res.conflicts + 1
+                    end
+                elseif r_changed then
+                    download(rel, r.sig)
+                elseif l_changed then
+                    upload(rel)
+                end
+            elseif m then
+                known[rel] = nil -- sumiu dos dois lados
+            end
+        end)
+        if not ok then note(rel, e) end
+        local n = res.down + res.up + res.removed
+        if n - ops >= Vault.SAVE_EVERY and c.manifest then
+            ops = n
+            man.key, man.files = key, known
+            Vault.saveManifest(c.manifest, man)
+        end
+    end
+    -- arquivos novos guardados sem versão do servidor (conflitos): a próxima conta como igual
+    for rel, e in pairs(known) do
+        if e.sig == nil and remote[rel] == nil then
+            -- subiu agora; a próxima listagem traz a versão
+            known[rel] = nil
+        end
+    end
+    man.key, man.files = key, known
+    if c.manifest then Vault.saveManifest(c.manifest, man) end
+    return res
+end
+
+--- "Cofre: 3 baixadas, 1 enviada" (ou "em dia").
+function Vault.summary(res)
+    if type(res) ~= "table" then return nil end
+    local bits = {}
+    if res.down > 0 then bits[#bits + 1] = res.down == 1 and "1 nota baixada" or (res.down .. " notas baixadas") end
+    if res.up > 0 then bits[#bits + 1] = res.up == 1 and "1 enviada" or (res.up .. " enviadas") end
+    if res.removed > 0 then bits[#bits + 1] = res.removed == 1 and "1 removida" or (res.removed .. " removidas") end
+    if res.conflicts > 0 then
+        bits[#bits + 1] = res.conflicts == 1 and "1 com as duas versões (Kindle)" or (res.conflicts .. " com as duas versões (Kindle)")
+    end
+    if #res.errors > 0 then bits[#bits + 1] = #res.errors == 1 and "1 erro" or (#res.errors .. " erros") end
+    if res.partial then bits[#bits + 1] = "continua na próxima" end
+    return #bits > 0 and table.concat(bits, ", ") or "em dia"
+end
+
+return Vault

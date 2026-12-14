@@ -302,7 +302,7 @@ Datas numéricas aparecem sempre como **DD-MM-AAAA** (ex.: `03-01-2027`): na jan
 
 ## Modo escuro
 
-Em **Repouso › Avançado › Tela e aparência › Aparência**:
+Em **Repouso › Tema** (6.6: saiu de Aparência; o **Horário escuro** fica no mesmo submenu):
 
 | Tema | Comportamento |
 |---|---|
@@ -359,13 +359,13 @@ O plugin se mantém por cima de outros plugins que também interceptam a tela de
 - **Mínima**: o dia da semana grande, a data, "bloqueado às", o próximo compromisso de hoje (ou "Amanhã: …" à noite); a bateria fica na barra de cima (6.4). É a mais rápida de montar.
 - **Leitura** (5.7): o livro em leitura (capa, título, progresso e tempo que falta), a leitura dos últimos 7 dias em números e barras e os personagens do capítulo (X-Ray), em letra maior. Veja "Leitura na tela de descanso e tarefas no painel (5.7)".
 - **Grifo do dia** (5.1): um trecho que você grifou num livro recente, em letra grande no meio da tela, com a data e a hora do bloqueio em cima e o título e o autor embaixo. A letra diminui até o trecho inteiro caber. Sem grifos, mostra a Mínima.
-- **Almanaque** (6.2): a data com o ano e, à direita, uma capa pequena do livro em leitura (6.3); o clima e a previsão dos próximos dias, o nascer e o pôr do sol, a fase da lua, o próximo feriado, a agenda, os personagens do capítulo e um grifo, sem metas nem números de leitura. Veja "Opções unificadas, Almanaque e Capa (6.3)".
+- **Almanaque** (6.2): a data com o ano e, à direita, uma capa pequena do livro em leitura (6.3); o clima e a previsão dos próximos dias, o nascer e o pôr do sol, a estação do ano (6.6, no lugar da fase da lua), o próximo feriado, a agenda, os personagens do capítulo (fora de um livro, as próximas leituras) e um grifo, sem metas nem números de leitura. Veja "Opções unificadas, Almanaque e Capa (6.3)".
 
 **O que cada modelo mostra (6.3).** Todos seguem a lista **Seções e widgets › O que aparece na tela de descanso**: o clima, a agenda, os livros, o grifo, os personagens e as estatísticas aparecem em cada modelo só se estiverem marcados lá. O que é do próprio modelo fica sempre: o livro na Capa e na Leitura, o trecho no Grifo do dia, a data no Almanaque.
 
 **Modelo conforme a hora (5.3).** Em **Modelo**, ligue **Mudar o modelo conforme a hora** e escolha em **Modelo por horário** um modelo para cada parte do dia: madrugada (0 às 5 h), manhã (5 às 12 h), tarde (12 às 18 h) e noite (18 às 24 h). A parte sem escolha ("A de cima") usa o modelo principal.
 
-**Combinação sugerida (5.3.1; 5.7.1).** Em **Modelo**, **Usar a combinação sugerida** liga a mudança por horário com: madrugada **Mínima** (o bloqueio mais rápido), manhã **Completa** (agenda, tarefas e clima do dia) e tarde e noite **Leitura** (o modelo de cima). O que havia antes fica guardado: **Desfazer a combinação sugerida** volta tudo como estava. Com a mudança por horário ligada, o item **Modelo** mostra qual modelo vale agora ("Modelo: leitura (conforme a hora; agora completa)").
+Com a mudança por horário ligada, o item **Modelo** mostra qual modelo vale agora ("Modelo: leitura (conforme a hora; agora completa)"). (A "combinação sugerida" da 5.3.1 saiu do menu na 6.6: uma boa escolha é madrugada **Mínima**, manhã **Completa** e tarde e noite **Leitura**.)
 
 **Grifo do dia (5.3).** Em **Livros e leitura › Grifo do dia vem de**, escolha **Livros recentes** (padrão) ou **Só o livro atual** (o último aberto; sem grifos nele, usa os recentes). No painel, toque no trecho do dia para ver o próximo grifo; vale até a meia-noite.
 
@@ -473,7 +473,7 @@ A cada atualização (5.2 em diante), o Repouso guarda a versão instalada numa 
 | `repouso_view.lua` | Layout (relógio, clima, agenda, livros) e temas claro/escuro |
 | `repouso_view_weather.lua`, `repouso_view_lock.lua`, `repouso_view_pages.lua` | Partes do layout: bloco do clima, modelos da tela de descanso, páginas do painel (5.4) |
 | `repouso_view_reading.lua` | Modelo Leitura da tela de descanso: livro, barras da semana e personagens (5.7) |
-| `repouso_view_almanac.lua` | Modelo Almanaque (com a capa pequena, a previsão e os personagens, 6.3); linha do clima, fase da lua e agenda em destaque usadas pelos outros modelos (6.2) |
+| `repouso_view_almanac.lua` | Modelo Almanaque (com a capa pequena, a previsão e os personagens, 6.3); linha do clima, estação do ano e agenda em destaque usadas pelos outros modelos (6.2) |
 | `repouso_screen.lua` | Painel interativo (relógio ao vivo) |
 | `repouso_icsparser.lua` | Leitor de iCalendar (sem dependências) |
 | `repouso_calendarstore.lua` | Leitura da pasta `.ics`, de `calendarios.txt` e download das URLs |
@@ -493,6 +493,7 @@ A cada atualização (5.2 em diante), o Repouso guarda a versão instalada numa 
 | `repouso_safe.lua` | Proteção contra erros nos toques, botões e relógio; gravação atômica |
 | `repouso_mindwtr.lua` | Tarefas do Mindwtr pelo WebDAV (leitura; gravação de feita, amanhã e nova em `repouso_mindwtr_write.lua`) |
 | `repouso_saved.lua` | Notícias salvas: notas em Markdown (para ler depois e para o Obsidian) |
+| `repouso_vault.lua` | Cofre do Obsidian: sincronização com um servidor WebDAV nos dois sentidos (6.6) |
 | `repouso_mwqueue.lua` | Fila do Mindwtr: mudanças feitas sem Wi-Fi, enviadas quando conectar |
 | `repouso_notes.lua` | Nota do livro: lê a nota em Markdown do Tomedown (só leitura) |
 | `repouso_rss.lua` | Notícias: lista de feeds do RSS Reader (ou feeds.txt), leitura de RSS/Atom e cache |
@@ -640,12 +641,37 @@ Com um livro aberto, a tela de descanso usa só o que já foi preparado com o ap
 - **Detalhes do livro em leitura** (toque longo no livro, ação rápida **Livro atual** ou o gesto `Repouso: livro em leitura`): agora com os **personagens do capítulo** (os mesmos do X-Ray na tela de descanso, sem spoiler) e, com o plugin **AI Assistant** instalado e o livro aberto no leitor, o botão **Resumo (IA)**, que chama a ação pública "AI Recaps" do Assistant. O Repouso não mexe em nada do que o Assistant altera no KOReader; o Diagnóstico mostra "AI Assistant: ativo".
 - **Código em arquivos menores**: nenhum arquivo passa de 1.000 linhas (um teste confere). O `main.lua` (1.932 linhas) e o `repouso_view.lua` (1.928) foram divididos sem mudar o comportamento: as telas montadas antes e depois da divisão saíram idênticas em todos os modelos, com e sem tema escuro.
 
+## Cofre do Obsidian, X-Ray, Page Scrubber e menu mais curto (6.6)
+
+- **Cofre do Obsidian pelo WebDAV.** Em **Avançado › Cofre do Obsidian**:
+  - **Pasta no Kindle**: onde fica a cópia do cofre. Sem escolha, a sincronização sugere `Obsidian` na pasta inicial do KOReader.
+  - **Sincronizar com WebDAV**: escolha um servidor do **Armazenamento em nuvem** do KOReader e navegue até a pasta do cofre (toque longo: parar de sincronizar; a cópia fica no Kindle).
+  - **Sincronizar agora**: liga o Wi-Fi e sincroniza já; entre parênteses, a última vez e o resultado ("hoje 10:32 · 2 notas baixadas").
+- **Koofr.** No KOReader, **Ferramentas › Armazenamento em nuvem › + › WebDAV**: endereço `https://app.koofr.net/dav/Koofr`, o e-mail da conta e uma **senha de app** (no Koofr: Preferências › Senhas › Gerar senha). Depois, **Repouso › Avançado › Cofre do Obsidian › Sincronizar com WebDAV** e escolha a pasta do cofre (ex.: `/Obsidian`).
+- **Como sincroniza.**
+  - O servidor é listado pasta por pasta (PROPFIND).
+  - O que mudou lá (pela ETag) desce para o Kindle; o que mudou no Kindle (pela data e pelo tamanho) sobe.
+  - Mudou dos dois lados desde a última vez: a versão do servidor fica no lugar e a do Kindle fica ao lado, como `nota (Kindle).md`, nos dois lados.
+  - Na primeira vez, notas iguais nos dois lados só são anotadas; diferentes ficam como conflito.
+  - Apagada no servidor e intocada no Kindle, a nota sai do Kindle. Apagada no Kindle, volta do servidor. **O Kindle nunca apaga nada no servidor.**
+  - Entram só as notas `.md` (até 2 MB) e `.obsidian/daily-notes.json`. Ficam de fora as pastas ocultas (`.trash`, `.git`), as imagens e os nomes com `: ? * " < > |`, que o cartão do Kindle não aceita.
+  - Limites: 3.000 arquivos e 400 pastas. Uma primeira cópia grande para em 4 minutos e continua na próxima; o estado é gravado a cada 25 arquivos.
+- **Quando roda.** Com o **Atualizar** do painel e com a atualização automática (no máximo uma vez por hora), sempre no processo separado, nunca no bloqueio. O estado fica em `repouso/obsidian-sync.lua`. Usuário e senha são lidos do Armazenamento em nuvem na hora; não vão para as configurações do Repouso nem para o arquivo exportado.
+- **Notícias salvas no cofre.** Com a sincronização ligada e sem uma pasta escolhida em **Pasta das notícias salvas**, as notícias salvas vão para `Para ler depois` dentro do cofre e sobem para o servidor.
+- **X-Ray.** O Repouso reconhece o X-Ray original (`xray`) e a versão offline (`offlinexray`). Na janela **Dos seus plugins**, a parte **Personagens · X-Ray** mostra os do capítulo ou o que falta (abrir o livro, gerar a análise, atualizar o X-Ray); o botão **X-Ray** abre a lista de personagens do próprio plugin.
+- **Page Scrubber.** **Estudar** entrega o pedido direto ao leitor (abrindo o livro, se preciso). A parte **Revisar grifos** diz se há cartões para hoje, se está em dia, se o livro não tem grifos ou se o modo Estudo está desligado (e onde ligar).
+- **Painel e SimpleUI.** Ao abrir um livro, o Estudo, o X-Ray ou o Resumo (IA), o painel sai com a marca de "fechamento de propósito" do SimpleUI, e a tela inicial não volta por cima. O registro anota o motivo de cada fechamento do painel.
+- **Desbloqueio.** O padrão de **Ao acordar** é **Fechar na hora**. A janela para tocar num item (5, 8 ou 15 s) continua opcional; os 8 s que eram o padrão viram "na hora".
+- **Estação do ano.** No Almanaque, a estação de agora e quantos dias faltam para a próxima (equinócios e solstícios: 20/3, 21/6, 22/9 e 21/12), pelo hemisfério da latitude do clima. Sem cidade definida, a linha não aparece. Liga e desliga em **Opções dos modelos › Almanaque: estação do ano**.
+- **Fora de um livro.** Nos modelos Leitura e Almanaque, sem livro aberto, o espaço dos personagens mostra até 3 **próximas leituras** (a lista "Quero ler" ou as sugestões).
+- **Menu mais curto.** Saíram a combinação sugerida de modelos, os temas repetidos em Aparência, Ver tarefas e Ver previsão do tempo repetidos, Notícias salvas em Ver agora e três ajustes técnicos de Testes e diagnóstico (os padrões continuam).
+
 ## Dos seus plugins e ações rápidas (6.5)
 
 - **Ações rápidas do SimpleUI.** No SimpleUI 3.x, cada ação do Repouso usa um símbolo da mesma fonte de ícones que o SimpleUI usa nos atalhos dele (traço fino, mesmo tamanho): Repouso (o leitor), Agenda (calendário), Clima (sol e nuvem), Notícias (RSS), Tarefas (lista), Nova tarefa (+), Leitura (barras) e Livro atual (óculos). Se você trocou o ícone de uma ação no SimpleUI, vale o seu. Nas versões que não aceitam esses símbolos, ficam os ícones em SVG da pasta `icons`.
 - **A linha "Dos seus plugins".** No painel, embaixo da data, aparece só quando há algo: grifos para revisar, tarefas abertas na nota de hoje e notícias salvas. Se não cabe inteira, fica a forma curta. O toque abre a janela **Dos seus plugins** (também em **Ver agora**). Desligue em **Seções e widgets › O que aparece no painel › Dos seus plugins**.
 - **Page Scrubber.** Com o modo Estudo do Page Scrubber ligado (em todos os livros ou numa pasta), o Repouso conta os grifos e notas do livro em leitura que o Estudo mostraria hoje: os que nunca foram estudados e os que venceram. Ele lê o arquivo `srs_review_data.lua` que o Page Scrubber grava na pasta `.sdr` do livro e os grifos do livro, sem alterar nada. **Estudar** abre o livro (se preciso) e o Estudo do Page Scrubber.
-- **Obsidian.** Em **Ver agora › Cofre do Obsidian**, escolha a pasta do cofre sincronizada com o Kindle (toque longo: nenhum). O Repouso procura a nota de hoje onde as **Notas diárias** do Obsidian a criam (pasta e formato em `.obsidian/daily-notes.json`; sem esse arquivo, `AAAA-MM-DD.md` na raiz do cofre). Mostra as tarefas `- [ ]` e `- [/]` ainda abertas (até 12), sem as datas e prioridades do plugin Tasks e com os links `[[...]]` como texto, e quantas já foram feitas. Só leitura: o Repouso nunca grava no cofre.
+- **Obsidian.** Em **Avançado › Cofre do Obsidian › Pasta no Kindle** (6.6; antes em Ver agora), escolha a pasta do cofre no Kindle (toque longo: nenhuma). O Repouso procura a nota de hoje onde as **Notas diárias** do Obsidian a criam (pasta e formato em `.obsidian/daily-notes.json`; sem esse arquivo, `AAAA-MM-DD.md` na raiz do cofre). Mostra as tarefas `- [ ]` e `- [/]` ainda abertas (até 12), sem as datas e prioridades do plugin Tasks e com os links `[[...]]` como texto, e quantas já foram feitas. A nota do dia é só lida; para sincronizar o cofre com um servidor, veja a seção da 6.6.
 - **Quando lê.** Só no painel (nunca no bloqueio), no máximo a cada 5 minutos; a janela sempre lê na hora.
 - **Avisos curtos.** Confirmações curtas aparecem no alto da tela e somem sozinhas (a Notificação do KOReader, sempre visível). Textos longos e erros continuam na janela de aviso.
 - **Notas salvas.** Ao salvar uma notícia, os parágrafos que o Obsidian leria como Markdown (título, citação, lista, link interno ou comentário) são escapados com `\`; ao reler a nota no Kindle, o texto volta como era.

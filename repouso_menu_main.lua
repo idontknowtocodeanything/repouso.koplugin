@@ -24,6 +24,7 @@ function Dashboard:_menuSeeNow()
             {
                 text = "Ver tarefas",
                 enabled_func = function() return self:mindwtrConfigured() end,
+                help_text = "Toque numa tarefa para ver a descrição, a lista de itens, contextos, etiquetas e prioridade.",
                 callback = function(tm)
                     if tm then tm:closeMenu() end
                     require("repouso_panels").showTasks(self)
@@ -50,14 +51,6 @@ function Dashboard:_menuSeeNow()
                 callback = function(tm)
                     if tm then tm:closeMenu() end
                     require("repouso_panels").showBattery(self)
-                end,
-            },
-            {
-                text = "Notícias salvas",
-                help_text = "As notícias que você salvou (botão Salvar na janela da notícia), para ler depois sem internet.",
-                callback = function(tm)
-                    if tm then tm:closeMenu() end
-                    require("repouso_panels").showSaved(self)
                 end,
             },
             withText(self:toggle("news_save_comment"), "Pedir um comentário ao salvar", {
@@ -182,7 +175,7 @@ function Dashboard:_menuSeeNow()
             },
             {
                 text = "Dos seus plugins",
-                help_text = "Numa janela: os grifos do livro em leitura para revisar hoje (modo Estudo do Page Scrubber), as tarefas abertas da nota de hoje do Obsidian e as notícias salvas. Também abre pela linha discreta do painel (lista O que aparece no painel). Só leitura.",
+                help_text = "Numa janela: os personagens do capítulo (X-Ray), os grifos do livro em leitura para revisar hoje (modo Estudo do Page Scrubber), as tarefas abertas da nota de hoje do Obsidian e as notícias salvas. Também abre pela linha discreta do painel.",
                 callback = function(tm)
                     if tm then tm:closeMenu() end
                     require("repouso_panels").showPlugins(self)
@@ -192,35 +185,11 @@ function Dashboard:_menuSeeNow()
                 text_func = function()
                     local d = self:getSetting("obsidian_vault")
                     return "Cofre do Obsidian: " .. (type(d) == "string" and (d:match("([^/]+)$") or d) or "nenhum")
+                        .. (self:vaultCloudRef() and " ⇅" or "")
                 end,
-                help_text = "A pasta do cofre do Obsidian sincronizada com o Kindle (Syncthing, por exemplo). O Repouso lê só a nota de hoje (a pasta e o formato do nome vêm das Notas diárias do Obsidian) e mostra as tarefas \"- [ ]\" ainda abertas. Nunca altera o cofre. Toque longo: nenhum cofre.",
-                keep_menu_open = true,
-                callback = function(tm)
-                    local PathChooser = require("ui/widget/pathchooser")
-                    local lfs = require("libs/libkoreader-lfs")
-                    local start = self:getSetting("obsidian_vault")
-                    if type(start) ~= "string" or lfs.attributes(start, "mode") ~= "directory" then
-                        start = require("repouso_saved").dir(self)
-                        while start:find("/", 2, true) and lfs.attributes(start, "mode") ~= "directory" do
-                            start = start:match("^(.*)/[^/]*$")
-                        end
-                    end
-                    UIManager:show(PathChooser:new{
-                        select_directory = true,
-                        select_file = false,
-                        path = start,
-                        onConfirm = function(path)
-                            self:setSetting("obsidian_vault", path)
-                            require("repouso_plugins").invalidate()
-                            if tm then tm:updateItems() end
-                        end,
-                    })
-                end,
-                hold_callback = function(tm)
-                    self:setSetting("obsidian_vault", nil)
-                    require("repouso_plugins").invalidate()
-                    if tm then tm:updateItems() end
-                end,
+                repouso_vault = true,
+                help_text = "A cópia do cofre do Obsidian no Kindle. O Repouso lê a nota de hoje (tarefas \"- [ ]\" abertas) e, com um servidor WebDAV (Koofr, por exemplo), mantém a cópia igual à do servidor nos dois sentidos.",
+                sub_item_table_func = function() return self:vaultItems() end,
             },
         },
     }
@@ -328,16 +297,6 @@ function Dashboard:_menuAgenda()
             {
                 text = "Tarefas (Mindwtr)",
                 sub_item_table = {
-                    {
-                        text = "Ver tarefas",
-                        enabled_func = function() return self:mindwtrConfigured() end,
-                        help_text = "Toque numa tarefa para ver a descrição, a lista de itens, contextos, etiquetas e prioridade.",
-                        callback = function(tm)
-                            if tm then tm:closeMenu() end
-                            require("repouso_panels").showTasks(self)
-                        end,
-                        separator = true,
-                    },
                     {
                         text_func = function()
                             local ref = self:mindwtrCloudRef()
@@ -451,14 +410,6 @@ function Dashboard:_menuWeather()
     return {
         text = "Clima",
         sub_item_table = {
-            {
-                text = "Ver previsão do tempo",
-                callback = function(tm)
-                    if tm then tm:closeMenu() end
-                    self:showWeatherPopup()
-                end,
-                separator = true,
-            },
             withText(self:toggle("show_icons"), "Ícones do clima"),
             {
                 text = "Aviso de calor e frio",

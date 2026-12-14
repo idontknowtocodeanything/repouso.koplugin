@@ -615,9 +615,9 @@ function Panels.showBook(plugin, file, is_current, on_change)
     end
     local buttons = {
         { text = T("Abrir"), close = true, callback = function()
-            if plugin.standby_screen then
-                plugin.standby_screen._skip_full_refresh = true
-                UIManager:close(plugin.standby_screen)
+            local scr = plugin.standby_screen
+            if scr then
+                if scr.handOff then scr:handOff("abrindo um livro") else UIManager:close(scr) end
             end
             plugin:openBook(file)
         end },
@@ -634,7 +634,10 @@ function Panels.showBook(plugin, file, is_current, on_change)
     -- só para o livro aberto no leitor e com o plugin presente
     if is_current and Panels.assistantFor(plugin, file) then
         table.insert(buttons, { text = T("Resumo (IA)"), close = true, callback = function()
-            if plugin.standby_screen then UIManager:close(plugin.standby_screen) end
+            local scr = plugin.standby_screen
+            if scr then
+                if scr.handOff then scr:handOff("resumo do AI Assistant") else UIManager:close(scr) end
+            end
             UIManager:nextTick(function() Panels.askAssistantRecap(plugin, file) end)
         end })
     end

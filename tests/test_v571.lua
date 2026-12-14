@@ -124,9 +124,10 @@ T.suite("5.7.1: modelos novos conforme a hora")
 for _, k in ipairs({ "lock_template", "lock_template_by_time", "lock_tpl_late", "lock_tpl_morning", "lock_tpl_afternoon", "lock_tpl_evening", "lock_tpl_undo" }) do
     plug:setSetting(k, nil)
 end
-T.ok(plug:applySuggestedLock(), "combinação sugerida aplicada")
-T.eq(plug:getSetting("lock_template"), "reading", "o modelo de cima é o Leitura")
-T.ok(Main.SUGGESTED_LOCK_TEXT:find("Leitura", 1, true) ~= nil, "o aviso fala do Leitura")
+plug:setSetting("lock_template", "reading")
+plug:setSetting("lock_template_by_time", true)
+plug:setSetting("lock_tpl_late", "minimal")
+plug:setSetting("lock_tpl_morning", "full")
 -- o rótulo do menu mostra o modelo de agora
 local mi = {}
 plug:addToMainMenu(mi)
@@ -148,7 +149,6 @@ for _, band in ipairs(Main.LOCK_BANDS) do
     local t = os.time{ year = 2026, month = 6, day = 2, hour = band.from, min = 10 }
     T.eq(plug:lockTemplate(t), "reading", band.key .. ": Leitura vale")
 end
-plug:undoSuggestedLock()
 for _, k in ipairs({ "lock_template", "lock_template_by_time", "lock_tpl_late", "lock_tpl_morning", "lock_tpl_afternoon", "lock_tpl_evening", "lock_tpl_undo" }) do
     plug:setSetting(k, nil)
 end

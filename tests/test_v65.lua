@@ -125,6 +125,10 @@ T.eq(Plugins.line({ study = { due = 1 }, daily = { open = {} }, saved = 1 }), "R
     "singular; nota do dia sem tarefas fica de fora")
 
 T.suite("6.5: resumo guardado por alguns minutos")
+-- 6.6: só com o Page Scrubber instalado (a pasta do plugin existe)
+lfs.mkdir(TESTDIR .. "/plugins")
+lfs.mkdir(TESTDIR .. "/plugins/page_scrubber.koplugin")
+Plugins.DIRS = { TESTDIR .. "/plugins" }
 plug:setSetting("obsidian_vault", vault)
 S.settings.page_scrubber_review_mode = "all"
 Plugins.invalidate()
@@ -164,8 +168,15 @@ T.ok(pt:find("Uma", 1, true) and pt:find("Duas", 1, true), "as tarefas abertas d
 pop:onClose()
 plug:setSetting("obsidian_vault", nil)
 local pop2 = Panels.showPlugins(plug)
-T.ok(texts(pop2):find("Cofre do Obsidian", 1, true), "sem cofre: explica onde escolher")
+-- 6.6: sem cofre, a seção do Obsidian some (só o que está em uso aparece)
+T.ok(not texts(pop2):find("NOTA DO DIA", 1, true), "sem cofre: sem a seção do Obsidian")
 pop2:onClose()
+local saved_dirs = Plugins.DIRS
+Plugins.DIRS = { TESTDIR .. "/nenhum" }
+pop2 = Panels.showPlugins(plug)
+T.ok(texts(pop2):find("Cofre do Obsidian", 1, true), "nada instalado nem cofre: explica onde escolher")
+pop2:onClose()
+Plugins.DIRS = saved_dirs
 local act = false
 local real = Panels.showPlugins
 Panels.showPlugins = function() act = true end

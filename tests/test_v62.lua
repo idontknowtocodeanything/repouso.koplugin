@@ -48,23 +48,8 @@ local function base(extra)
     return c
 end
 
-T.suite("6.2: fase da lua, sol e feriado")
--- lua nova de 9/12/2026 (00:52 UTC) e cheia de 24/12/2026 (01:28 UTC)
-local m = V.moonPhase(os.time{ year = 2026, month = 12, day = 9, hour = 3 })
-T.eq(m.name, "Lua nova", "9/12/2026: lua nova")
-T.eq(V.moonPhase(os.time{ year = 2026, month = 12, day = 24, hour = 3 }).name, "Lua cheia", "24/12/2026: lua cheia")
-T.eq(V.moonPhase(os.time{ year = 2026, month = 12, day = 16, hour = 12 }).name, "Quarto crescente", "16/12: quarto crescente")
-T.eq(V.moonPhase(os.time{ year = 2026, month = 12, day = 31, hour = 12 }).name, "Quarto minguante", "31/12: quarto minguante")
-local mt = V.moonText(now)
-T.ok(mt:find("Lua crescente", 1, true) and mt:find("cheia em 1[23] dias"), "11/12: crescente, cheia em 12 ou 13 dias (" .. mt .. ")")
-T.eq(V.moonText(os.time{ year = 2026, month = 12, day = 24, hour = 3 }), "Lua cheia", "no dia da cheia, sem contagem")
--- todos os dias de um ano: sempre um nome, e nunca "em 0 dias"
-local bad = 0
-for d = 0, 365 do
-    local okm, t = pcall(V.moonText, now + d * 86400)
-    if not okm or type(t) ~= "string" or t == "" or t:find("em 0 dias") then bad = bad + 1 end
-end
-T.eq(bad, 0, "um ano inteiro de fases sem erro")
+T.suite("6.2: sol e feriado")
+T.eq(V.moonText, nil, "6.6: a fase da lua saiu (a estação ficou no lugar)")
 T.eq(V.sunText(weather(), now), "nasce 05:12 · se põe 19:45 · 14 h 33 min de sol", "nascer, pôr e horas de sol")
 T.eq(V.sunText(nil, now), nil, "sem previsão: sem a linha do sol")
 T.eq(V.holidayText({ name = "Natal", start = at(25, 0), days = 14 }), "Natal · daqui a 14 dias (25/12)", "feriado em 14 dias")
@@ -114,19 +99,19 @@ T.ok(not full:find("Em repouso", 1, true), "sem a barra de cima (só a capa)")
 
 T.suite("6.2: modelo Almanaque")
 local actx = base({ template = "almanac", stats = { today_secs = 600, streak = 4 }, daily_goal_min = 30,
-    almanac = { weather = true, sun = true, moon = true, agenda = true, quote = true,
+    almanac = { weather = true, sun = true, season = true, south = true, agenda = true, quote = true,
         holiday = { name = "Natal", start = at(25, 0), days = 14 } } })
 local okA, aw = pcall(V.build, actx)
 T.ok(okA and aw, "monta")
 local at_ = okA and texts(aw) or ""
-for _, want in ipairs({ "sexta-feira", "2026", "CLIMA", "Parcialmente nublado", "SOL", "05:12", "LUA", "FERIADO", "Natal",
+for _, want in ipairs({ "sexta-feira", "2026", "CLIMA", "Parcialmente nublado", "SOL", "05:12", "ESTAÇÃO", "FERIADO", "Natal",
     "HOJE", "Revisar relatório", "chegou devagar" }) do
     T.ok(at_:find(want, 1, true), "mostra: " .. want)
 end
 T.ok(not at_:find("para a meta", 1, true) and not at_:find("seguidos", 1, true), "sem meta nem sequência na barra de cima")
-local off = base({ template = "almanac", almanac = { weather = false, sun = false, moon = false, agenda = false, quote = false } })
+local off = base({ template = "almanac", almanac = { weather = false, sun = false, season = false, agenda = false, quote = false } })
 local ot = texts(V.build(off))
-T.ok(not ot:find("CLIMA", 1, true) and not ot:find("LUA", 1, true) and not ot:find("HOJE", 1, true)
+T.ok(not ot:find("CLIMA", 1, true) and not ot:find("ESTAÇÃO", 1, true) and not ot:find("HOJE", 1, true)
     and not ot:find("chegou devagar", 1, true), "tudo desligado: só a data")
 local bigA = texts(V.build(base({ template = "almanac", agenda_focus = true, almanac = { agenda = true } })))
 T.ok(bigA:find("Revisar relatório", 1, true), "Almanaque com a agenda em destaque")
@@ -136,7 +121,7 @@ local emp = texts(V.build(base({ template = "almanac", events = {}, almanac = { 
 T.ok(emp:find("Agenda livre hoje", 1, true), "sem compromissos: \"Agenda livre hoje\"")
 -- letra grande e tela pequena: não passa da altura
 local okS, sw = pcall(V.build, base({ template = "almanac", font_scale = 1.3, agenda_focus = true,
-    almanac = { weather = true, sun = true, moon = true, agenda = true, quote = true, holiday = { name = "Natal", start = at(25, 0), days = 14 } } }))
+    almanac = { weather = true, sun = true, season = true, south = true, agenda = true, quote = true, holiday = { name = "Natal", start = at(25, 0), days = 14 } } }))
 T.ok(okS and sw, "letra grande: monta")
 
 T.suite("6.2: modelo nas configurações")
@@ -145,7 +130,13 @@ plug:setSetting("lock_template", "almanac")
 T.eq(plug:lockTemplate(now), "almanac", "escolhido no menu")
 local okc, sctx = pcall(plug.buildContext, plug, "screensaver")
 T.ok(okc and sctx.template == "almanac" and type(sctx.almanac) == "table", "a tela de descanso recebe as opções do Almanaque")
-T.ok(okc and sctx.almanac.moon and sctx.almanac.sun and sctx.almanac.agenda and sctx.almanac.quote, "tudo ligado de início")
+T.ok(okc and sctx.almanac.sun and sctx.almanac.agenda and sctx.almanac.quote, "tudo ligado de início")
+-- 6.6: a estação precisa da cidade do clima (hemisfério)
+T.ok(okc and not sctx.almanac.season, "sem cidade do clima: sem estação")
+plug:setSetting("weather_lat", -23.5)
+okc, sctx = pcall(plug.buildContext, plug, "screensaver")
+T.ok(okc and sctx.almanac.season and sctx.almanac.south, "com a cidade: estação do hemisfério sul")
+plug:setSetting("weather_lat", nil)
 local okp, pctx = pcall(plug.buildContext, plug, "standby")
 T.ok(okp and pctx.almanac == nil and pctx.agenda_focus == nil, "o painel não muda")
 T.ok(plug:lockWantsQuote(), "o grifo é preparado para o Almanaque")
@@ -158,17 +149,17 @@ plug:setSetting("lock_agenda_focus", nil)
 local okm, menu = pcall(plug.lockTemplateOptionsMenu, plug)
 T.ok(okm and type(menu) == "table" and #menu.sub_item_table == 5, "Opções dos modelos: 5 interruptores (6.3)")
 if okm then
-    local moon
+    local season
     for _, it in ipairs(menu.sub_item_table) do
         local t = type(it.text_func) == "function" and it.text_func() or it.text
-        if t and t:find("lua", 1, true) then moon = it end
+        if t and t:find("estação", 1, true) then season = it end
     end
-    T.ok(moon, "Almanaque: fase da lua")
-    if moon then
-        moon.callback()
-        T.eq(plug:getSetting("almanac_moon"), false, "desliga a lua")
-        moon.callback()
-        T.eq(plug:getSetting("almanac_moon"), true, "e liga de novo")
+    T.ok(season, "Almanaque: estação do ano (6.6: no lugar da lua)")
+    if season then
+        season.callback()
+        T.eq(plug:getSetting("almanac_season"), false, "desliga a estação")
+        season.callback()
+        T.eq(plug:getSetting("almanac_season"), true, "e liga de novo")
     end
 end
 

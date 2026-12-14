@@ -162,47 +162,23 @@ T.ok(pop.frame.width == pop.dimen.w and pop.frame.height == pop.dimen.h, "o fund
 local Device = require("device")
 T.ok(pop:onTapOutside(nil, { pos = { x = Device.screen:getWidth() - 2, y = 2 } }), "× no canto fecha")
 
-T.suite("5.3.1: combinação sugerida de modelos")
-for _, k in ipairs({ "lock_template", "lock_template_by_time", "lock_tpl_late", "lock_tpl_morning", "lock_tpl_afternoon", "lock_tpl_evening", "lock_tpl_undo" }) do
-    plug:setSetting(k, nil)
-end
-plug:setSetting("lock_template", "cover")
-plug:setSetting("lock_tpl_morning", "minimal")
-T.ok(not plug:usingSuggestedLock(), "não está em uso")
-T.ok(plug:applySuggestedLock(), "aplica")
-local function at(h) return os.time{ year = 2026, month = 6, day = 2, hour = h, min = 30 } end
-T.eq(plug:lockTemplate(at(3)), "minimal", "madrugada: mínima")
-T.eq(plug:lockTemplate(at(9)), "full", "manhã: completa")
--- 5.7.1: tarde e noite com o modelo Leitura
-T.eq(plug:lockTemplate(at(15)), "reading", "tarde: leitura")
-T.eq(plug:lockTemplate(at(21)), "reading", "noite: leitura")
-T.ok(plug:usesReadingTemplate(), "o modelo Leitura fica em uso (personagens preparados)")
-T.ok(plug:usingSuggestedLock(), "marcada como em uso")
-T.eq(plug:applySuggestedLock(), false, "de novo: não muda nada (e não perde o desfazer)")
-T.ok(plug:undoSuggestedLock(), "desfaz")
-T.eq(plug:getSetting("lock_template"), "cover", "principal volta")
-T.eq(plug:getSetting("lock_tpl_morning"), "minimal", "manhã volta")
-T.eq(plug:getSetting("lock_tpl_evening"), nil, "noite volta a vazia")
-T.ok(not plug:getSetting("lock_template_by_time"), "por horário volta a desligado")
-T.eq(plug:undoSuggestedLock(), false, "nada mais a desfazer")
--- o item do menu
-local mi = {}
-plug:addToMainMenu(mi)
-local found
-local function walk(list, depth)
-    if depth > 8 or type(list) ~= "table" then return end
-    for _, it in ipairs(list) do
-        local txt = it.text or (it.text_func and it.text_func())
-        if txt == "Usar a combinação sugerida" then found = it end
-        walk(it.sub_item_table, depth + 1)
+T.suite("6.6: combinação sugerida saiu do menu")
+T.eq(plug.applySuggestedLock, nil, "sem a função")
+do
+    local mi = {}
+    plug:addToMainMenu(mi)
+    local found
+    local function walk(list, depth)
+        if depth > 8 or type(list) ~= "table" then return end
+        for _, it in ipairs(list) do
+            local okt, txt = pcall(function() return it.text or (it.text_func and it.text_func()) end)
+            if okt and type(txt) == "string" and txt:find("combinação sugerida", 1, true) then found = txt end
+            walk(it.sub_item_table, depth + 1)
+        end
     end
+    walk(mi.repouso.sub_item_table, 0)
+    T.eq(found, nil, "nenhum item da combinação sugerida")
 end
-walk(mi.repouso.sub_item_table, 0)
-T.ok(found and found.help_text and found.help_text:find("Tarde e noite: Leitura", 1, true), "item no menu com a explicação")
-found.callback()
-T.ok(plug:usingSuggestedLock(), "o item aplica")
-T.ok(found.text_func():find("✓", 1, true), "e mostra que está em uso")
-plug:undoSuggestedLock()
 
 T.suite("5.3.1: confirmações respondem na hora")
 local Safe = require("repouso_safe")

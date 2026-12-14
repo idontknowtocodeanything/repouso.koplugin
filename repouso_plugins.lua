@@ -1,6 +1,8 @@
 --[[--
 "Dos seus plugins" (6.5): uma linha discreta no painel com o que outros
 plugins e o seu cofre do Obsidian têm para hoje, e a janela que ela abre.
+6.6: também os personagens do capítulo (X-Ray), e a linha fica no painel
+sempre que o X-Ray, o Page Scrubber ou o cofre existem (mesmo sem números).
 
 - **Page Scrubber** (modo Estudo): quantos grifos do livro em leitura estão
   para revisar hoje. Lê o arquivo que o próprio Page Scrubber grava na pasta
@@ -40,6 +42,43 @@ local function readFile(path, max)
 end
 
 ---------------------------------------------------------------------------
+-- 6.6: plugins instalados (pastas do KOReader, menos os desativados)
+---------------------------------------------------------------------------
+
+Plugins.DIRS = nil -- (para os testes)
+
+local function pluginDirs()
+    if Plugins.DIRS then return Plugins.DIRS end
+    local dirs = { "plugins" }
+    local ok, DataStorage = pcall(require, "datastorage")
+    if ok and DataStorage and DataStorage.getDataDir then
+        local okd, d = pcall(DataStorage.getDataDir, DataStorage)
+        if okd and type(d) == "string" then dirs[#dirs + 1] = d .. "/plugins" end
+    end
+    return dirs
+end
+
+--- O plugin `name` (nome da pasta sem ".koplugin") está instalado e ativo?
+function Plugins.installed(name, settings)
+    settings = settings or G_reader_settings
+    local disabled = settings and settings:readSetting("plugins_disabled")
+    if type(disabled) == "table" and disabled[name] then return false end
+    for _, dir in ipairs(pluginDirs()) do
+        if lfs.attributes(dir .. "/" .. name .. ".koplugin", "mode") == "directory" then return true end
+    end
+    return false
+end
+
+Plugins.XRAY_PLUGINS = { "xray", "offlinexray" }
+
+function Plugins.xrayInstalled(settings)
+    for _, n in ipairs(Plugins.XRAY_PLUGINS) do
+        if Plugins.installed(n, settings) then return true end
+    end
+    return false
+end
+
+---------------------------------------------------------------------------
 -- Page Scrubber: grifos para revisar
 ---------------------------------------------------------------------------
 
@@ -55,8 +94,15 @@ function Plugins.studyActive(file, settings)
     if mode ~= "folder" then return false end
     local folder = settings:readSetting("page_scrubber_review_folder")
     if type(folder) ~= "string" or folder == "" then return false end
-    folder = folder:gsub("/+$", "")
-    return file:sub(1, #folder + 1) == folder .. "/"
+    -- 6.6: como o Page Scrubber, compara os caminhos reais (links do Kindle)
+    local function norm(p)
+        local ok, ffiUtil = pcall(require, "ffi/util")
+        local rp = ok and type(ffiUtil) == "table" and ffiUtil.realpath and ffiUtil.realpath(p) or nil
+        return ((rp or p):gsub("/+$", ""))
+    end
+    folder = norm(folder)
+    local dir = norm(file:match("^(.*)/[^/]*$") or file)
+    return dir == folder or dir:sub(1, #folder + 1) == folder .. "/"
 end
 
 local function posToString(p)
@@ -140,31 +186,61 @@ function Plugins.study(book, now)
 end
 
 --- Abre o livro (se preciso) e o Estudo do Page Scrubber.
-function Plugins.openStudy(plugin, file)
+--- 6.6: roda `fn(reader)` com o livro `file` aberto no leitor. O painel
+--- fecha antes (o leitor fica na frente); sem o livro aberto, abre e tenta
+--- por até 10 s. Antes a 6.5 mandava o evento para a janela do topo (o
+--- painel), e o Page Scrubber nunca recebia: agora vai direto ao leitor.
+function Plugins.inReader(plugin, file, fn)
     local UIManager = require("ui/uimanager")
-    local Event = require("ui/event")
     local function readerOn()
         local RUI = package.loaded["apps/reader/readerui"]
         local r = RUI and RUI.instance
         return r and r.document and r.document.file == file and r or nil
     end
+    local scr = plugin and plugin.standby_screen
+    if scr then
+        if scr.handOff then pcall(scr.handOff, scr, "abrindo no leitor")
+        else UIManager:close(scr) end
+    end
     if readerOn() then
-        UIManager:sendEvent(Event:new("PageScrubberStudy"))
+        UIManager:nextTick(function()
+            local r = readerOn()
+            if r then pcall(fn, r) end
+        end)
         return true
     end
     if plugin and plugin.openBook then plugin:openBook(file) end
-    -- o leitor demora um pouco para abrir: tenta por até 10 s
     local tries = 0
     local function try()
         tries = tries + 1
-        if readerOn() then
-            UIManager:sendEvent(Event:new("PageScrubberStudy"))
+        local r = readerOn()
+        if r then
+            -- espera o leitor terminar de abrir (o próprio plugin carrega os dados)
+            UIManager:scheduleIn(1, function() if readerOn() then pcall(fn, r) end end)
         elseif tries < 20 then
             UIManager:scheduleIn(0.5, try)
         end
     end
     UIManager:scheduleIn(0.5, try)
     return false
+end
+
+function Plugins.openStudy(plugin, file)
+    return Plugins.inReader(plugin, file, function(r)
+        r:handleEvent(require("ui/event"):new("PageScrubberStudy"))
+    end)
+end
+
+--- 6.6: a lista de personagens do próprio X-Ray (original ou offline).
+function Plugins.openXray(plugin, file)
+    return Plugins.inReader(plugin, file, function(r)
+        local x = plugin and plugin.xrayModule and plugin.xrayModule(r)
+        if x and type(x.onShowXRayCharacters) == "function" then
+            x:onShowXRayCharacters()
+        else
+            r:handleEvent(require("ui/event"):new("ShowXRayCharacters"))
+        end
+    end)
 end
 
 ---------------------------------------------------------------------------
@@ -283,18 +359,59 @@ local cache = { at = -math.huge }
 
 function Plugins.invalidate() cache = { at = -math.huge } end
 
---- Junta as três fontes. `book`: o livro em leitura ({ file, title }).
+--- 6.6: o estado do Page Scrubber para o livro: { state, due, total, file, title }.
+--- state: "due" (há cartões para hoje), "done" (em dia), "empty" (sem
+--- grifos), "off" (modo Estudo desligado), "no_book". nil sem o plugin.
+function Plugins.studyInfo(book, now, settings)
+    if not Plugins.installed("page_scrubber", settings) then return nil end
+    local file = type(book) == "table" and book.file or nil
+    if type(file) ~= "string" then return { state = "no_book" } end
+    if not Plugins.studyActive(file, settings) then return { state = "off", file = file, title = book.title } end
+    local ok, st = pcall(Plugins.study, book, now)
+    if not ok or not st then return { state = "empty", file = file, title = book.title } end
+    st.state = st.due > 0 and "due" or "done"
+    return st
+end
+
+--- 6.6: os personagens do capítulo (X-Ray) do livro: { state, list, where, file }.
+--- state: "people", "open_book" (livro fechado), ou o motivo do X-Ray
+--- (no_data, old_plugin, none_yet). nil sem o plugin.
+function Plugins.xrayInfo(plugin, book, settings)
+    if not Plugins.xrayInstalled(settings) then return nil end
+    local file = type(book) == "table" and book.file or nil
+    if not file then return { state = "open_book" } end
+    local p = plugin and plugin._xray_people
+    if type(p) == "table" and p.file == file and type(p.list) == "table" and #p.list > 0 then
+        return { state = "people", list = p.list, where = p.where, file = file }
+    end
+    local reading = plugin and plugin.isReading and plugin:isReading()
+    local st = plugin and plugin._xray_status
+    if reading and type(st) == "table" and plugin._xray_status_file == file and st.key ~= "no_plugin" then
+        return { state = st.key, file = file }
+    end
+    return { state = "open_book", file = file }
+end
+
+--- Junta as fontes. `book`: o livro em leitura ({ file, title }).
 function Plugins.summary(plugin, book, now)
     now = now or os.time()
     local key = (type(book) == "table" and book.file or "") .. "|" .. tostring(plugin and plugin:getSetting("obsidian_vault"))
     if cache.key == key and now - cache.at < Plugins.TTL and now >= cache.at then return cache.data end
     local data = {}
-    local oks, st = pcall(Plugins.study, book, now)
-    if oks and st and st.due > 0 then data.study = st end
+    local oki, info = pcall(Plugins.studyInfo, book, now)
+    if oki and info then
+        data.study_info = info
+        if info.state == "due" then data.study = info end
+    end
+    local okx, xi = pcall(Plugins.xrayInfo, plugin, book)
+    if okx and xi then data.xray = xi end
     local okv, dn = pcall(Plugins.daily, plugin and plugin:getSetting("obsidian_vault"), now)
     if okv and dn and not dn.missing then data.daily = dn end
     local oksv, saved = pcall(function() return #require("repouso_saved").list(plugin) end)
     if oksv and saved and saved > 0 then data.saved = saved end
+    -- algo para mostrar na janela (mesmo sem números: plugin instalado ou cofre)
+    data.any = (data.study_info or data.xray or data.daily or data.saved
+        or (plugin and plugin:getSetting("obsidian_vault"))) and true or nil
     cache = { at = now, key = key, data = data }
     return data
 end
@@ -304,13 +421,19 @@ end
 function Plugins.line(data, short)
     if type(data) ~= "table" then return nil end
     local bits = {}
+    local people = data.xray and data.xray.state == "people" and #data.xray.list or nil
     if short then
+        if people then bits[#bits + 1] = people == 1 and T("1 personagem") or string.format(T("%d personagens"), people) end
         if data.study then bits[#bits + 1] = data.study.due == 1 and T("1 grifo") or string.format(T("%d grifos"), data.study.due) end
         if data.daily and #data.daily.open > 0 then
             bits[#bits + 1] = #data.daily.open == 1 and T("1 tarefa") or string.format(T("%d tarefas"), #data.daily.open)
         end
         if data.saved then bits[#bits + 1] = data.saved == 1 and T("1 salva") or string.format(T("%d salvas"), data.saved) end
+        if #bits == 0 and data.any then return T("Dos seus plugins") end
         return #bits > 0 and table.concat(bits, " · ") or nil
+    end
+    if people then
+        bits[#bits + 1] = people == 1 and T("1 personagem no capítulo") or string.format(T("%d personagens no capítulo"), people)
     end
     if data.study then
         bits[#bits + 1] = data.study.due == 1 and T("Revisar 1 grifo") or string.format(T("Revisar %d grifos"), data.study.due)
@@ -322,7 +445,8 @@ function Plugins.line(data, short)
     if data.saved then
         bits[#bits + 1] = data.saved == 1 and T("1 salva para ler") or string.format(T("%d salvas para ler"), data.saved)
     end
-    if #bits == 0 then return nil end
+    -- 6.6: sem números, mas com X-Ray, Page Scrubber ou cofre: a entrada continua lá
+    if #bits == 0 then return data.any and T("Dos seus plugins: X-Ray, Page Scrubber e Obsidian") or nil end
     return table.concat(bits, " · ")
 end
 

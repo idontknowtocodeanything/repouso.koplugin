@@ -30,7 +30,7 @@ function Dashboard:lockTemplateOptionsMenu()
                 separator = true,
             }),
             almanacItem("almanac_sun", "Almanaque: nascer e pôr do sol"),
-            almanacItem("almanac_moon", "Almanaque: fase da lua"),
+            almanacItem("almanac_season", "Almanaque: estação do ano"),
             almanacItem("almanac_holiday", "Almanaque: próximo feriado"),
         },
     }
@@ -323,32 +323,6 @@ function Dashboard:_menuLooks()
                             self:radio("footer_gap", 2, "Espaço acima: grande"),
                         },
                     },
-                    self:radio("theme", "auto", "Tema: seguir o modo noturno"),
-                    self:radio("theme", "light", "Tema: sempre claro"),
-                    self:radio("theme", "dark", "Tema: sempre escuro"),
-                    withText(self:radio("theme", "sun", "Tema: escuro do pôr ao nascer do sol"), "Tema: escuro do pôr ao nascer do sol", {
-                        help_text = "Usa os horários do sol da previsão do tempo (precisa da cidade em Clima). Sem previsão, escurece das 18h às 6h.",
-                    }),
-                    withText(self:radio("theme", "night_hours", "Tema: escuro em horário fixo"), "Tema: escuro em horário fixo", {
-                        help_text = "Escuro entre o início e o fim escolhidos abaixo.",
-                    }),
-                    {
-                        text_func = function()
-                            return string.format("Horário escuro: %02d h às %02d h",
-                                tonumber(self:getSetting("night_from")) or 21, tonumber(self:getSetting("night_to")) or 7)
-                        end,
-                        enabled_func = function() return self:getSetting("theme") == "night_hours" end,
-                        separator = true,
-                        sub_item_table = {
-                            self:radio("night_from", 19, "Começa às 19 h"),
-                            self:radio("night_from", 20, "Começa às 20 h"),
-                            self:radio("night_from", 21, "Começa às 21 h"),
-                            withText(self:radio("night_from", 22, "Começa às 22 h"), "Começa às 22 h", { separator = true }),
-                            self:radio("night_to", 6, "Termina às 6 h"),
-                            self:radio("night_to", 7, "Termina às 7 h"),
-                            self:radio("night_to", 8, "Termina às 8 h"),
-                        },
-                    },
                     self:radio("clock_size", "small", "Relógio pequeno"),
                     self:radio("clock_size", "medium", "Relógio médio"),
                     withText(self:radio("clock_size", "large", "Relógio grande"), "Relógio grande", { separator = true }),
@@ -409,42 +383,17 @@ function Dashboard:_menuLooks()
                             end
                             return txt
                         end,
-                        help_text = "O que cada modelo mostra segue Seções e widgets › O que aparece na tela de descanso. Completa: tudo o que está marcado lá. Capa: a capa do livro em leitura o maior possível, com o título, o progresso e a hora numa linha embaixo. Mínima: só a data, a hora do bloqueio, o próximo compromisso e a bateria (a mais rápida). Grifo do dia: um trecho que você grifou, em letra grande, com a data e o livro (sem grifos ainda, mostra a mínima). Leitura: o livro em leitura, o tempo lido nos últimos 7 dias em barras e os personagens do capítulo (X-Ray), em letra maior. Almanaque: a data com uma capa pequena do livro em leitura, o clima, o nascer e o pôr do sol, a fase da lua, o próximo feriado, a agenda, os personagens e um grifo, sem metas nem números de leitura.",
+                        help_text = "O que cada modelo mostra segue Seções e widgets › O que aparece na tela de descanso. Completa: tudo o que está marcado lá. Capa: a capa do livro em leitura o maior possível, com o título, o progresso e a hora numa linha embaixo. Mínima: só a data, a hora do bloqueio, o próximo compromisso e a bateria (a mais rápida). Grifo do dia: um trecho que você grifou, em letra grande, com a data e o livro (sem grifos ainda, mostra a mínima). Leitura: o livro em leitura, o tempo lido nos últimos 7 dias em barras e os personagens do capítulo (X-Ray), em letra maior. Almanaque: a data com uma capa pequena do livro em leitura, o clima, o nascer e o pôr do sol, a estação do ano, o próximo feriado, a agenda, os personagens e um grifo, sem metas nem números de leitura.",
                         sub_item_table = {
                             self:radio("lock_template", "full", "Completa"),
                             self:radio("lock_template", "reading", "Leitura (livro, barras e personagens)"),
                             self:radio("lock_template", "cover", "Capa do livro"),
                             self:radio("lock_template", "minimal", "Mínima"),
                             self:radio("lock_template", "quote", "Grifo do dia"),
-                            withText(self:radio("lock_template", "almanac", "Almanaque"), "Almanaque (data, clima, sol, lua, feriado e agenda)", { separator = true }),
+                            withText(self:radio("lock_template", "almanac", "Almanaque"), "Almanaque (data, clima, sol, estação, feriado e agenda)", { separator = true }),
                             withText(self:toggle("lock_template_by_time"), "Mudar o modelo conforme a hora", {
                                 help_text = "Escolha um modelo para cada parte do dia (por exemplo, Grifo do dia à noite e Completa de manhã). A parte sem escolha usa o modelo de cima.",
                             }),
-                            {
-                                text_func = function()
-                                    return self:usingSuggestedLock() and "Usar a combinação sugerida ✓" or "Usar a combinação sugerida"
-                                end,
-                                help_text = "Madrugada: Mínima (o bloqueio mais rápido, ninguém está olhando). Manhã: Completa (agenda, tarefas e clima do dia). Tarde e noite: Leitura (o livro, a leitura da semana em barras e os personagens do X-Ray). Liga a mudança por horário. Dá para desfazer no item de baixo.",
-                                keep_menu_open = true,
-                                callback = function(touchmenu)
-                                    local changed = self:applySuggestedLock()
-                                    UIManager:show(InfoMessage:new{ timeout = 4, text = changed
-                                        and Dashboard.SUGGESTED_LOCK_TEXT
-                                        or "A combinação sugerida já está em uso." })
-                                    if touchmenu and touchmenu.updateItems then touchmenu:updateItems() end
-                                end,
-                            },
-                            {
-                                text = "Desfazer a combinação sugerida",
-                                enabled_func = function() return type(self:getSetting("lock_tpl_undo")) == "table" end,
-                                keep_menu_open = true,
-                                callback = function(touchmenu)
-                                    if self:undoSuggestedLock() then
-                                        UIManager:show(InfoMessage:new{ timeout = 3, text = "Os modelos voltaram a ser os de antes." })
-                                    end
-                                    if touchmenu and touchmenu.updateItems then touchmenu:updateItems() end
-                                end,
-                            },
                             (function()
                                 local names = Dashboard.LOCK_TEMPLATE_NAMES
                                 local items = {}

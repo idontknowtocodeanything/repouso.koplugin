@@ -1,8 +1,8 @@
 --[[--
 6.2: tela de descanso "Almanaque" e as peças que os outros modelos também
-usam: a linha discreta do clima, a fase da lua e a agenda em destaque.
+usam: a linha discreta do clima, a estação e a agenda em destaque.
 Informação do dia, sem números de produtividade: a data, o clima, o sol, a
-lua, o próximo feriado, os compromissos e um grifo.
+estação, o próximo feriado, os compromissos e um grifo.
 Carregado por repouso_view.lua: require("repouso_view_almanac")(DashboardView, P).
 ]]
 return function(DashboardView, P)
@@ -37,42 +37,42 @@ local function deg(v)
 end
 
 ---------------------------------------------------------------------------
--- Lua: conta simples a partir de uma lua nova conhecida (6 de janeiro de
--- 2000, 18:14 UTC). Erra por algumas horas, o que basta para o nome da fase.
+-- 6.6: estação do ano (no lugar da fase da lua, que saiu). Datas aproximadas dos
+-- equinócios e solstícios (o dia certo varia um dia de ano para ano, o que
+-- basta para uma linha de almanaque). Hemisfério pela cidade do clima.
 ---------------------------------------------------------------------------
-local SYNODIC = 29.530588853
-local NEW_REF = 947182440
+local SEASON_STARTS = { { 3, 20 }, { 6, 21 }, { 9, 22 }, { 12, 21 } }
+local SEASONS_SOUTH = { "Outono", "Inverno", "Primavera", "Verão" }
+local SEASONS_NORTH = { "Primavera", "Verão", "Outono", "Inverno" }
 
---- { age = dias desde a lua nova, name, waxing, next_full (a próxima é a cheia), next_days }.
-function DashboardView.moonPhase(now)
-    local age = (((now or os.time()) - NEW_REF) / 86400) % SYNODIC
-    local name
-    if age < 1 or age >= SYNODIC - 1 then name = T("Lua nova")
-    elseif age < 6.38 then name = T("Lua crescente")
-    elseif age < 8.38 then name = T("Quarto crescente")
-    elseif age < 13.77 then name = T("Lua crescente")
-    elseif age < 15.77 then name = T("Lua cheia")
-    elseif age < 21.15 then name = T("Lua minguante")
-    elseif age < 23.15 then name = T("Quarto minguante")
-    else name = T("Lua minguante") end
-    local full = SYNODIC / 2
-    local res = { age = age, name = name, waxing = age < full }
-    -- a próxima cheia (ou nova), em dias inteiros a partir de hoje
-    local target = age < full and full or SYNODIC
-    local days = math.floor(target - age + 0.5)
-    if days >= 1 and not (age >= 13.77 and age < 15.77) and not (age < 1 or age >= SYNODIC - 1) then
-        res.next_full = age < full
-        res.next_days = days
+--- { name, next_name, next_days } para `now`; `south` = hemisfério sul.
+function DashboardView.seasonInfo(now, south)
+    now = now or os.time()
+    local t = os.date("*t", now)
+    local today = os.time{ year = t.year, month = t.month, day = t.day, hour = 12 }
+    local names = south and SEASONS_SOUTH or SEASONS_NORTH
+    -- a estação de hoje: a última que começou (antes de 20/3: a de dezembro)
+    local cur, nxt = 4, 1
+    for i, d in ipairs(SEASON_STARTS) do
+        local start = os.time{ year = t.year, month = d[1], day = d[2], hour = 12 }
+        if today >= start then cur, nxt = i, i % 4 + 1 end
     end
-    return res
+    local d = SEASON_STARTS[nxt]
+    local start = os.time{ year = t.year, month = d[1], day = d[2], hour = 12 }
+    if start <= today then start = os.time{ year = t.year + 1, month = d[1], day = d[2], hour = 12 } end
+    local days = math.floor((start - today) / 86400 + 0.5)
+    local cs = SEASON_STARTS[cur]
+    local began = os.time{ year = t.year, month = cs[1], day = cs[2], hour = 12 }
+    return { name = names[cur], next_name = names[nxt], next_days = days, first_day = began == today }
 end
 
---- "Lua crescente · cheia em 5 dias".
-function DashboardView.moonText(now)
-    local m = DashboardView.moonPhase(now)
-    if not m.next_days then return m.name end
-    if m.next_days == 1 then return m.name .. " · " .. (m.next_full and T("cheia amanhã") or T("nova amanhã")) end
-    return m.name .. " · " .. string.format(m.next_full and T("cheia em %d dias") or T("nova em %d dias"), m.next_days)
+--- "Primavera · verão em 7 dias" / "Começa o verão" / "Primavera · verão amanhã".
+function DashboardView.seasonText(now, south)
+    local s = DashboardView.seasonInfo(now, south)
+    if s.first_day then return string.format(T("Começa: %s"), T(s.name):lower()) end
+    local nxt = T(s.next_name):lower()
+    if s.next_days == 1 then return T(s.name) .. " · " .. string.format(T("%s amanhã"), nxt) end
+    return T(s.name) .. " · " .. string.format(T("%s em %d dias"), nxt, s.next_days)
 end
 
 --- "nasce 5:12 · se põe 19:45 · 14 h 33 min de sol" (da previsão em cache).
@@ -371,7 +371,8 @@ local function buildAlmanacTemplate(ctx, width, height)
         local st = DashboardView.sunText(ctx.weather, now)
         if st then rows[#rows + 1] = { T("SOL"), st } end
     end
-    if a.moon then rows[#rows + 1] = { T("LUA"), DashboardView.moonText(now) } end
+    -- 6.6: a estação no lugar da fase da lua
+    if a.season then rows[#rows + 1] = { T("ESTAÇÃO"), DashboardView.seasonText(now, a.south) } end
     if a.holiday then
         local ht = DashboardView.holidayText(a.holiday)
         if ht then rows[#rows + 1] = { T("FERIADO"), ht } end
@@ -403,7 +404,8 @@ local function buildAlmanacTemplate(ctx, width, height)
     end
 
     -- os personagens do capítulo (X-Ray), com o livro aberto
-    if type(ctx.xray_people) == "table" and #ctx.xray_people > 0 and room() > 60 and DashboardView.readingPeople then
+    -- (6.6: sem livro aberto, as próximas leituras no mesmo lugar)
+    if DashboardView.sideList and DashboardView.sideList(ctx) and room() > 60 and DashboardView.readingPeople then
         local okp, pw = pcall(DashboardView.readingPeople, ctx, width, room())
         if okp and pw and pw:getSize().h <= room() then push(pw)
         elseif not okp then logger.warn("Repouso: almanaque, personagens:", pw) end

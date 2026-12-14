@@ -1,5 +1,5 @@
 --[[--
-Aparência: modelos da tela de descanso (por horário, combinação sugerida), grifo do dia, noite e tema escuro.
+Aparência: modelos da tela de descanso (por horário), grifo do dia, noite e tema escuro.
 Carregado por main.lua: require("repouso_looks")(Dashboard, shared).
 ]]
 return function(Dashboard, shared)
@@ -44,56 +44,9 @@ function Dashboard:usesReadingTemplate()
     return false
 end
 
---- 5.3.1: combinação sugerida de modelos por horário. Guarda o que havia
---- antes para poder desfazer. 5.7.1: com o modelo Leitura, a tela de
---- descanso fica para a leitura ("a de cima", tarde e noite), a manhã fica
---- com a Completa (agenda e clima do dia) e a madrugada com a Mínima (o
---- bloqueio mais rápido). As tarefas ficam no painel.
-Dashboard.SUGGESTED_LOCK = {
-    { "lock_template", "reading" }, { "lock_template_by_time", true },
-    { "lock_tpl_late", "minimal" }, { "lock_tpl_morning", "full" },
-    { "lock_tpl_afternoon", nil }, { "lock_tpl_evening", nil },
-}
-Dashboard.SUGGESTED_LOCK_TEXT = "Pronto: madrugada Mínima, manhã Completa, tarde e noite Leitura."
-
 --- Nome do modelo (menu e avisos).
 Dashboard.LOCK_TEMPLATE_NAMES = { full = "completa", cover = "capa", minimal = "mínima",
     quote = "grifo do dia", reading = "leitura", almanac = "almanaque" }
-
-local NIL = "__nada__"
-
-function Dashboard:usingSuggestedLock()
-    for _, kv in ipairs(Dashboard.SUGGESTED_LOCK) do
-        local cur = self:getSetting(kv[1])
-        if kv[1] == "lock_template" and cur == nil then cur = "full" end
-        if cur ~= kv[2] then return false end
-    end
-    return true
-end
-
-function Dashboard:applySuggestedLock()
-    if self:usingSuggestedLock() then return false end
-    local undo = {}
-    for _, kv in ipairs(Dashboard.SUGGESTED_LOCK) do
-        local cur = self:getSetting(kv[1])
-        undo[kv[1]] = cur == nil and NIL or cur
-    end
-    self:setSetting("lock_tpl_undo", undo)
-    for _, kv in ipairs(Dashboard.SUGGESTED_LOCK) do self:setSetting(kv[1], kv[2]) end
-    return true
-end
-
-function Dashboard:undoSuggestedLock()
-    local undo = self:getSetting("lock_tpl_undo")
-    if type(undo) ~= "table" then return false end
-    for _, kv in ipairs(Dashboard.SUGGESTED_LOCK) do
-        local v = undo[kv[1]]
-        if v == NIL then v = nil end
-        self:setSetting(kv[1], v)
-    end
-    self:setSetting("lock_tpl_undo", nil)
-    return true
-end
 
 --- 5.3: grifo do dia com a origem escolhida e os "outro grifo" de hoje.
 function Dashboard:quoteOptions(now)

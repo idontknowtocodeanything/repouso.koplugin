@@ -34,7 +34,7 @@ Dashboard.SECTIONS = {
     { key = "quote", master = "show_quote", text = "Trecho grifado do dia" },
     { key = "cards", master = "reading_cards", needs = { "show_stats" }, text = "Cartões de leitura", panel_only = true },
     { key = "xray", master = "lock_xray", text = "Personagens do capítulo (X-Ray)", lock_only = true },
-    { key = "plugins", master = "show_plugins_line", text = "Dos seus plugins (Page Scrubber, Obsidian, salvas)", panel_only = true },
+    { key = "plugins", master = "show_plugins_line", text = "Dos seus plugins (X-Ray, Page Scrubber, Obsidian, salvas)", panel_only = true },
 }
 Dashboard.FONT_SCALES = { small = 0.9, medium = 1, large = 1.12 }
 local SECTION_BY_KEY = {}
@@ -292,6 +292,24 @@ function Dashboard:buildContext(mode)
         local ok, l, w = pcall(self.xrayPeopleFor, self, mode, lock_tpl)
         if ok and l then xray_people, xray_where = l, w end
     end
+    -- 6.6: fora de um livro, o espaço dos personagens (Leitura e Almanaque)
+    -- mostra as próximas leituras sugeridas (a lista já está na memória)
+    local aside
+    if not xray_people and mode == "screensaver" and (lock_tpl == "reading" or lock_tpl == "almanac")
+        and not self:isReading() and self:shows("screensaver", "xray") then
+        local oka, list = pcall(function()
+            local src = (#books > 0) and books or self:suggestions(true, exclude)
+            local out = {}
+            for _, b in ipairs(type(src) == "table" and src or {}) do
+                if type(b) == "table" and b.title and b.file ~= (current and current.file) then
+                    out[#out + 1] = { name = tostring(b.title), desc = b.author_text, file = b.file }
+                    if #out >= 3 then break end
+                end
+            end
+            return out
+        end)
+        if oka and type(list) == "table" and #list > 0 then aside = { label = "PRÓXIMAS LEITURAS", list = list } end
+    end
     local weather_alert = weather and (function()
         local ok, a = pcall(self.weatherAlert, self, weather, now)
         return ok and a or nil
@@ -350,6 +368,7 @@ function Dashboard:buildContext(mode)
         quote_show_book = self:getSetting("quote_show_book") ~= false,
         xray_people = xray_people,
         xray_where = xray_where,
+        aside = aside,
         reading_week = reading_tpl and stats and Dashboard.weekFromStats(stats, now) or nil,
         dark = self:isDarkRender(),
         -- 5.8: memória apertada no bloqueio não tira as capas: lá só entram as
@@ -430,11 +449,13 @@ Dashboard.WEATHER_LINE_TPL = { reading = true, cover = true, minimal = true, quo
 function Dashboard:almanacOptions(now, events, with_weather)
     local function on(key) return self:getSetting(key) ~= false end
     -- 6.3: clima, agenda, grifo, livros e personagens seguem a lista da tela
-    -- de descanso; aqui, só o que é do Almanaque (sol, lua e feriado)
+    -- de descanso; aqui, só o que é do Almanaque (sol, estação e feriado)
     local a = {
         weather = with_weather and true or false,
         sun = on("almanac_sun"),
-        moon = on("almanac_moon"),
+        -- 6.6: estação do ano (no lugar da lua), pelo hemisfério da cidade do clima
+        season = on("almanac_season") and tonumber(self:getSetting("weather_lat")) ~= nil,
+        south = (tonumber(self:getSetting("weather_lat")) or 0) < 0,
         agenda = self:shows("screensaver", "agenda", now),
         quote = true,
         cover = self:shows("screensaver", "books", now),

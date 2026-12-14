@@ -36,6 +36,18 @@ function Dashboard.cutText(t, n)
     return (table.concat(chars, "", 1, n - 1):gsub(" $", "")) .. "…"
 end
 
+--- 6.6: o módulo do X-Ray no leitor. O original se registra como "xray";
+--- a versão offline (fork), como "offlinexray". Aceita os dois.
+Dashboard.XRAY_NAMES = { "xray", "offlinexray" }
+function Dashboard.xrayModule(ui)
+    if type(ui) ~= "table" then return nil end
+    for _, name in ipairs(Dashboard.XRAY_NAMES) do
+        local ok, x = pcall(function() return ui[name] end)
+        if ok and type(x) == "table" then return x, name end
+    end
+    return nil
+end
+
 local function xrayStatus(key, n)
     Dashboard._xray_status = { key = key, n = n, at = os.time() }
 end
@@ -46,8 +58,8 @@ function Dashboard:prepareXrayPeople()
     local file = self.ui.document and self.ui.document.file
     if not file then return nil end
     Dashboard._xray_status_file = file
-    local x = self.ui and self.ui.xray
-    if type(x) ~= "table" then xrayStatus("no_plugin"); return nil end
+    local x = Dashboard.xrayModule(self.ui)
+    if not x then xrayStatus("no_plugin"); return nil end
     if type(x.isEntityVisibleAtCurrentPosition) ~= "function" or type(x.resolveEntityState) ~= "function" then
         xrayStatus("old_plugin"); return nil
     end

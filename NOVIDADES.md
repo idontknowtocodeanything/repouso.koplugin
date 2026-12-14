@@ -1,5 +1,28 @@
 # Novidades do Repouso
 
+## 6.6.0
+O que você pediu: o painel não volta mais à tela inicial do SimpleUI, X-Ray e Page Scrubber funcionando, o cofre do Obsidian sincronizado pelo WebDAV (Koofr), desbloqueio mais rápido e um menu mais curto.
+- **Painel e SimpleUI**: abrir um livro, o Estudo do Page Scrubber, o X-Ray ou o Resumo (IA) a partir do painel avisa o SimpleUI que o painel saiu de propósito (a mesma marca que ele usa nas telas dele). Antes a tela inicial do SimpleUI voltava por cima do que o painel tinha acabado de abrir. O registro anota por que o painel fechou ("painel: fechado (abrindo um livro)"); se ainda acontecer, mande o relatório do Diagnóstico.
+- **Desbloqueio na hora**: a tela de descanso agora fecha assim que você desbloqueia, como no KOReader. A janela de 8 segundos para tocar num item (6.1) deixava o desbloqueio lento; ela continua opcional em **Seções e widgets › Ao acordar** (5, 8 ou 15 s). Quem tinha escolhido 5 ou 15 s continua com a escolha.
+- **X-Ray**: o Repouso agora reconhece também a versão offline do X-Ray (instalada como "offlinexray"); antes só a original, e os personagens não apareciam.
+- **Page Scrubber**: o botão **Estudar** entrega o pedido direto ao leitor (antes ele se perdia quando outra janela estava na frente e nada acontecia).
+- **Janela Dos seus plugins**: cada plugin instalado tem a sua parte, mesmo sem nada para hoje: **Personagens · X-Ray** (os do capítulo, ou o que falta: abrir o livro, gerar a análise), **Revisar grifos · Page Scrubber** (quantos para hoje, em dia, modo Estudo desligado), **Nota do dia · Obsidian** e **Para ler depois**. Botões **X-Ray**, **Estudar** e **Salvas**. A linha do painel inclui "3 personagens".
+- **Cofre do Obsidian pelo WebDAV**: em **Avançado › Cofre do Obsidian › Sincronizar com WebDAV**, escolha um servidor do Armazenamento em nuvem do KOReader (Koofr, Nextcloud...) e a pasta do cofre. O Repouso mantém uma cópia no Kindle igual à do servidor, nos dois sentidos:
+  - o que mudou no servidor desce para o Kindle;
+  - o que mudou no Kindle sobe para o servidor (com o cofre sincronizado, as notícias salvas vão para "Para ler depois" dentro dele);
+  - quando a mesma nota mudou dos dois lados, as duas versões ficam (a do Kindle como "nota (Kindle).md");
+  - apagada no servidor e intocada no Kindle, a nota sai do Kindle também; o Kindle nunca apaga nada no servidor.
+  Só notas `.md` e a configuração das notas diárias; pastas ocultas, imagens e nomes que o Kindle não aceita ficam de fora. Roda no processo separado, com as atualizações (no automático, no máximo uma vez por hora) ou em **Sincronizar agora**. A senha fica no Armazenamento em nuvem, nunca nas configurações do Repouso.
+- **Fora de um livro**: nos modelos Leitura e Almanaque, o espaço dos personagens mostra as **próximas leituras** (título e autor) em vez de ficar vazio.
+- **Estação do ano no Almanaque**: no lugar da fase da lua, "Primavera · verão em 7 dias", pelo hemisfério da cidade do clima. Quem desligou a lua fica com a estação desligada.
+- **Menu mais curto**: saíram itens repetidos e os que quase ninguém usa:
+  - **Usar/Desfazer a combinação sugerida**: escolha os modelos em **Modelo por horário**;
+  - os cinco **Tema** repetidos em Aparência: o horário escuro foi para o **Tema** da frente;
+  - **Ver tarefas** e **Ver previsão do tempo** repetidos dentro de Tarefas e Clima: ficam em **Ver agora**;
+  - **Notícias salvas** em Ver agora: abre pelo botão **Salvas** das Notícias e de Dos seus plugins;
+  - em Testes e diagnóstico, **Pausar os preparos**, **Pausar sozinho depois de uma queda** e **Baixar em um processo separado**: os padrões continuam valendo, e o preparo ainda pausa sozinho depois de uma queda.
+  O **Cofre do Obsidian** saiu de Ver agora e foi para Avançado.
+
 ## 6.5.0
 As integrações sugeridas na 6.4 e os ícones das ações rápidas no estilo do SimpleUI.
 - **Ícones das ações rápidas no traço do SimpleUI**: no SimpleUI 3.x, as ações do Repouso (Repouso, Agenda, Clima, Notícias, Tarefas, Nova tarefa, Leitura e Livro atual) usam os mesmos símbolos finos dos atalhos do próprio SimpleUI, do mesmo tamanho e peso. O Repouso é o leitor (tablet). Nas versões antigas do SimpleUI continuam os ícones em SVG.

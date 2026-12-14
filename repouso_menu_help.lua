@@ -121,29 +121,9 @@ function Dashboard:_menuHelp()
                             or "tela do Repouso de volta")
                     end,
                 },
-                {
-                    -- 5.6: preparos em segundo plano (estatísticas, capas, agenda)
-                    text = "Pausar os preparos em segundo plano até reiniciar o KOReader",
-                    checked_func = function() return Dashboard.quiet_session and true or false end,
-                    help_text = "O Repouso deixa a tela de descanso pronta enquanto você lê ou mexe no Kindle. Pausado, ele monta tudo na hora de bloquear (um pouco mais lento). Liga sozinho se o KOReader fechar no meio de um preparo; volta ao reiniciar o KOReader.",
-                    callback = function()
-                        Dashboard.quiet_session = (not Dashboard.quiet_session) and "manual" or nil
-                        Log.add("info", Dashboard.quiet_session and "preparos pausados até reiniciar o KOReader"
-                            or "preparos de volta")
-                    end,
-                },
-                {
-                    text = "Pausar os preparos sozinho depois de uma queda",
-                    checked_func = function() return self:getSetting("auto_quiet") ~= false end,
-                    help_text = "Se o KOReader fechar enquanto o Repouso prepara a tela de descanso, a próxima abertura fica sem preparos em segundo plano, para não repetir a queda.",
-                    callback = function() self:setSetting("auto_quiet", self:getSetting("auto_quiet") == false) end,
-                },
-                {
-                    text = "Baixar em um processo separado",
-                    checked_func = function() return self:getSetting("bg_downloads") ~= false end,
-                    help_text = "Calendários, clima e tarefas são baixados num processo à parte, como o KOReader faz em outras buscas: a tela continua respondendo enquanto a rede demora, e um bloqueio no meio não espera o download. Desligue só se as atualizações pararem de funcionar.",
-                    callback = function() self:setSetting("bg_downloads", self:getSetting("bg_downloads") == false) end,
-                },
+                -- 6.6: saíram do menu "Pausar os preparos" (liga sozinho depois de
+                -- uma queda), "Pausar sozinho" e "Baixar em um processo separado"
+                -- (os padrões continuam valendo; o Diagnóstico mostra o estado)
                 {
                     text_func = function()
                         local s = self:getSetting("safe_screensaver")

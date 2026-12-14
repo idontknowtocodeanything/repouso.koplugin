@@ -41,7 +41,7 @@ return {
     show_quote = true,          -- trecho grifado do dia
     show_calendar_tags = true,  -- etiqueta do calendário em cada evento
     tap_actions = true,         -- tocar em livro abre; tocar na agenda mostra a semana
-    lock_tap_secs = 8,          -- 6.1: segundos para tocar na tela de descanso ao acordar (0 = fecha na hora)
+    lock_tap_secs = 0,          -- 6.1: segundos para tocar na tela de descanso ao acordar (6.6: 0 = fecha na hora, o padrão)
     update_check = true,        -- procurar nova versão do plugin (1x por dia, com Wi-Fi)
     show_icons = true,          -- ícones do clima
     daily_goal_min = 30,        -- meta diária de leitura (0 = desligada)
@@ -51,7 +51,9 @@ return {
     show_pace = true,           -- "termina em ~N dias" no livro atual
     reading_cards = true,       -- painel: cartões Hoje / Média diária / Sequência
     show_plugins_line = true,   -- 6.5: painel: "Revisar 4 grifos · Nota do dia: 3 tarefas · 2 salvas"
-    obsidian_vault = nil,       -- 6.5: pasta do cofre do Obsidian (nota do dia), só leitura
+    obsidian_vault = nil,       -- 6.5: pasta do cofre do Obsidian no Kindle (nota do dia)
+    obsidian_cloud = nil,       -- 6.6: servidor do Armazenamento em nuvem para sincronizar o cofre: { name, address }
+    obsidian_remote = nil,      -- 6.6: pasta do cofre nesse servidor ("/Obsidian")
     weather_graph = true,       -- bloco do clima: gráfico das próximas 12 h no lugar dos dias
     -- tarefas do Mindwtr (sincronização WebDAV, só leitura)
     mindwtr_cloud = nil,        -- servidor do Armazenamento em nuvem: { name, address } (sem senha)
@@ -117,7 +119,7 @@ return {
     lock_agenda_focus = false,  -- agenda em destaque: os 2 próximos compromissos em letra grande (Mínima e Almanaque)
     quote_rotate = false,       -- grifo em rodízio: outro trecho a cada bloqueio (em vez de um por dia)
     almanac_sun = true,         -- Almanaque: nascer e pôr do sol, fase da lua e próximo feriado
-    almanac_moon = true,
+    almanac_season = true,     -- 6.6: estação do ano no Almanaque (no lugar da lua)
     almanac_holiday = true,
     lock_template = "full",     -- tela de descanso: "full" (completa) | "cover" (capa) | "minimal" | "quote" (grifo do dia)
     font_size = "medium",       -- "small" | "medium" | "large"

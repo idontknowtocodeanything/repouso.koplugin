@@ -341,22 +341,35 @@ function DashboardScreen:onTapClose(_, ges)
         -- abre o livro já: sem redesenhar a biblioteca inteira com flash
         -- antes (o leitor desenha a tela dele em seguida)
         local plugin = self.plugin
-        self._skip_full_refresh = true
         plugin.markBusy(20)
-        UIManager:close(self)
+        self:handOff("abrindo um livro")
         plugin:runAction(action)
         return true
     elseif action then
         self.plugin:runAction(action) -- popup por cima do painel
         return true
     end
+    self._close_reason = "toque fora das áreas"
     UIManager:close(self)
     return true
 end
 
 function DashboardScreen:onClose()
+    self._close_reason = self._close_reason or "botão voltar"
     UIManager:close(self)
     return true
+end
+
+--[[ 6.6: o painel sai da frente para outra tela (o leitor, um livro, o
+     Page Scrubber, o X-Ray). Avisa o SimpleUI que o fechamento é de
+     propósito (a mesma marca que ele usa nas telas dele): sem ela, a tela
+     inicial do SimpleUI voltava por cima do que o painel acabou de abrir.
+     Sem o SimpleUI a marca não faz nada. ]]
+function DashboardScreen:handOff(reason)
+    self._close_reason = reason or "abrindo outra tela"
+    self._skip_full_refresh = true
+    self._navbar_closing_intentionally = true
+    UIManager:close(self)
 end
 
 function DashboardScreen:onHoldRefresh(_, ges)
@@ -405,6 +418,8 @@ end
 
 function DashboardScreen:onCloseWidget()
     UIManager:unschedule(self._tick)
+    -- 6.6: por que o painel fechou (Diagnóstico › registro), para achar quem o tirou da frente
+    pcall(function() require("repouso_log").info("painel: fechado (" .. tostring(self._close_reason or "por outra tela") .. ")") end)
     if self.mode == "standby" and not self.static and self.plugin and self.plugin.panelBattery then
         pcall(self.plugin.panelBattery, self.plugin, "close")
     end
