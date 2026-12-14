@@ -205,3 +205,13 @@ do
     T.ok(okb2 and not has, "sugestão: sem o botão")
     plug.ui = saved_ui
 end
+
+T.suite("6.1: tarefas sem dados, em inglês")
+do
+    local I = require("repouso_i18n")
+    I.setLanguage("en")
+    local items = Pnl.taskItems(400, { bg = pc2.bg, text = pc2.text, muted = pc2.muted }, nil, os.time())
+    local tt = items and texts(items[1]) or ""
+    I.setLanguage("pt")
+    T.ok((tt:find("No tasks yet", 1, true) and not tt:find("Ainda", 1, true)), "\"Ainda não há tarefas\" traduzido (" .. tt .. ")")
+end

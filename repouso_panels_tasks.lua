@@ -32,7 +32,7 @@ function Panels.taskItems(w, c, sel, now, hint, on_tap)
     local title_w = w - mark_w
     if not sel then
         table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = regular(0.028), width = w, fgcolor = c.muted,
-            text = hint or "Ainda não há tarefas. Conecte o Wi-Fi e toque em Atualizar." })
+            text = hint or T("Ainda não há tarefas. Conecte o Wi-Fi e toque em Atualizar.") })
         return items
     end
     local function row(mark, it)
@@ -500,7 +500,7 @@ function Panels.showProject(plugin, e)
     local sel = { focus = {}, today = {}, next = {}, list = Mindwtr.projectTasks(tasks, e.title, now), list_label = "A FAZER" }
     local popup
     popup = Popup:new{
-        title = e.title or "Projeto",
+        title = e.title or T("Projeto"),
         subtitle = (tonumber(e.total) or 0) > 0 and string.format(T("%d de %d feitas"), tonumber(e.done) or 0, e.total) or "Mindwtr",
         colors = c,
         fixed = true,

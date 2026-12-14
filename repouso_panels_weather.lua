@@ -41,7 +41,7 @@ function Panels.weatherContent(plugin, w, c, data, now)
         table.insert(g, TextBoxWidget:new{ bgcolor = c.bg,
             text = plugin:getSetting("weather_lat")
                 and T("Ainda não há previsão. Conecte o Wi-Fi e toque em Atualizar.")
-                or "Defina a cidade em Repouso › Clima › Cidade.",
+                or T("Defina a cidade em Repouso › Clima › Cidade."),
             face = regular(0.028), width = w, fgcolor = c.muted })
         return g
     end

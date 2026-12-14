@@ -1,5 +1,9 @@
 # Novidades do Repouso
 
+## 6.1.1
+Textos que ficavam em português com o plugin em inglês ou espanhol.
+- "Ainda não há tarefas", "Defina a cidade", os títulos "Lendo agora" e "Próxima leitura", "Projeto" e o aviso de troca de tema agora seguem o idioma escolhido. A conferência automática do GitHub pegou o primeiro deles (ela falhava desde a 6.0.2); um teste novo impede a volta.
+
 ## 6.1.0
 Toque na tela de descanso que funciona, tela calma e mais integração com os plugins que você usa.
 - **Toque na tela de descanso**: no Kindle, a tela de descanso fechava no instante em que você apertava o botão de ligar (é o padrão do KOReader), e o toque num livro, na agenda ou no clima nunca chegava. Agora ela fica **8 segundos** depois de acordar: toque num item para abri-lo, em outro lugar para voltar, ou espere. Ajuste em **Seções e widgets › Ao acordar**, logo abaixo de Toques na tela (5 s, 8 s, 15 s ou fechar na hora). Nada muda nas configurações do KOReader.

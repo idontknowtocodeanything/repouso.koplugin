@@ -648,7 +648,7 @@ function Panels.showBook(plugin, file, is_current, on_change)
         table.insert(buttons, { text = T("Fechar"), close = true, callback = function() end })
     end
     local popup = Popup:new{
-        title = is_current and "Lendo agora" or "Próxima leitura",
+        title = is_current and T("Lendo agora") or T("Próxima leitura"),
         colors = c,
         pages = Popup.paginate({ Panels.bookContent(w, c, info) }, Popup.contentHeight(), w),
         buttons = buttons,
