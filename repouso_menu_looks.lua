@@ -241,11 +241,7 @@ function Dashboard:_menuLooks()
                         help_text = "Se o plugin Reading Insights estiver instalado: tocar nos cartões de leitura abre a janela dele, a meta do ano vem dele quando a do Repouso está em 0, e a contagem de livros terminados é a mesma que ele mostra. Só leitura: o Repouso não muda nada no Reading Insights. Sem ele, nada muda.",
                     }),
                     withText(self:toggle("reading_cards"), "Cartões de leitura no painel", {
-                        help_text = "Sob o relógio do painel, três cartões: Hoje (tempo e páginas lidas), Média diária (últimos 7 dias) e Sequência (dias seguidos, com um ponto por dia da semana). Toque num cartão para ver a leitura da semana. Precisa das estatísticas de leitura ligadas.",
-                        enabled_func = function() return self:getSetting("show_stats") end,
-                    }),
-                    withText(self:toggle("week_bars"), "Semana de leitura em barras", {
-                        help_text = "Na página Semana do painel, embaixo dos dias: os minutos lidos em cada um dos últimos 7 dias, em barras, com o total e a média. Toque nas barras para ver a leitura da semana. Precisa das estatísticas de leitura ligadas.",
+                        help_text = "Sob o relógio do painel, três cartões: Hoje (tempo e páginas lidas), Média diária (últimos 7 dias, com uma barrinha por dia) e Sequência (dias seguidos, com um ponto por dia da semana). Toque num cartão para ver a leitura da semana. Precisa das estatísticas de leitura ligadas.",
                         enabled_func = function() return self:getSetting("show_stats") end,
                     }),
                     withText(self:toggle("show_pace"), "Previsão de término do livro", {

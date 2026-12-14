@@ -12,7 +12,6 @@ local HorizontalSpan = P.HorizontalSpan
 local LeftContainer = P.LeftContainer
 local MONTHS = P.MONTHS
 local Popup = P.Popup
-local RightContainer = P.RightContainer
 local Size = P.Size
 local T = P.T
 local TapRow = P.TapRow
@@ -20,7 +19,6 @@ local TextBoxWidget = P.TextBoxWidget
 local UIManager = P.UIManager
 local VerticalGroup = P.VerticalGroup
 local VerticalSpan = P.VerticalSpan
-local WD_SHORT = P.WD_SHORT
 local WEEKDAYS = P.WEEKDAYS
 local bar = P.bar
 local bold = P.bold
@@ -37,39 +35,37 @@ function Panels.readingWeekItems(w, c, week, goal_min, finished)
             text = T("Sem estatísticas: ative o plugin Estatísticas do KOReader e leia um pouco.") })
         return items
     end
-    local total = week.total or 0
-    local summary = total > 0 and (Stats.formatDuration(total) .. " na semana · média "
-        .. Stats.formatDuration(math.floor(total / 7)) .. " por dia") or "Nenhuma leitura nos últimos 7 dias."
-    table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = bold(0.028), width = w, fgcolor = c.text, text = summary })
     goal_min = tonumber(goal_min) or 0
+    local total = week.total or 0
+    local function dur(s) return (s or 0) >= 60 and Stats.formatDuration(s) or "0 min" end
+    -- 6.0.1: números grandes (como os cartões) e as barras verticais da
+    -- modelo Leitura da tela de descanso, no lugar das barras deitadas
+    local third
     if goal_min > 0 then
         local hit = 0
-        for _, d in ipairs(week.days) do if d.secs >= goal_min * 60 then hit = hit + 1 end end
-        table.insert(items, text(string.format("meta de %d min cumprida em %d de 7 dias", goal_min, hit), regular(0.024), c.muted, w))
+        for _, d in ipairs(week.days or {}) do if (d.secs or 0) >= goal_min * 60 then hit = hit + 1 end end
+        third = { value = string.format(T("%d de 7"), hit), label = string.format(T("dias com %d min"), goal_min) }
+    else
+        third = { value = dur(week.best), label = T("melhor dia") }
     end
+    table.insert(items, Panels.statTiles(w, c, {
+        { value = dur(total), label = T("na semana") },
+        { value = dur(math.floor(total / 7)), label = T("média por dia") },
+        third,
+    }))
     table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
-    local lf, vf = regular(0.026), regular(0.024)
-    local label_w = math.max(text("sáb 30", lf, c.text):getSize().w, text("hoje", bold(0.026), c.text):getSize().w)
-        + Size.span.horizontal_default * 3
-    local val_w = text("10 h 59 min", vf, c.text):getSize().w + Size.span.horizontal_default
-    local bar_w = w - label_w - val_w
-    local best = math.max(week.best or 0, goal_min * 60, 1)
-    local today = os.date("%Y%m%d")
-    for _, d in ipairs(week.days) do
-        local t = os.date("*t", d.day)
-        local is_today = os.date("%Y%m%d", d.day) == today
-        local label = is_today and "hoje" or (WD_SHORT[t.wday] .. " " .. t.day)
-        local h = math.floor(lf.size * 1.9)
-        table.insert(items, HorizontalGroup:new{ align = "center",
-            LeftContainer:new{ dimen = Geom:new{ w = label_w, h = h }, text(label, is_today and bold(0.026) or lf, c.text) },
-            LeftContainer:new{ dimen = Geom:new{ w = bar_w, h = h },
-                bar(bar_w, d.secs / best, c, goal_min > 0 and goal_min * 60 / best or nil) },
-            RightContainer:new{ dimen = Geom:new{ w = val_w, h = h },
-                text(d.secs > 0 and Stats.formatDuration(d.secs) or "—", vf, d.secs > 0 and c.text or c.muted) },
-        })
+    local okb, bars = pcall(DashboardView.readingBars,
+        { reading_week = week, daily_goal_min = goal_min, now = os.time() }, w, math.floor(w * 0.25))
+    if okb and bars then
+        table.insert(items, bars)
+    else
+        if not okb then require("logger").warn("Repouso: barras da semana:", bars) end
+        table.insert(items, text(total > 0 and string.format(T("%s na semana"), Stats.formatDuration(total))
+            or T("Nenhuma leitura nos últimos 7 dias."), regular(0.026), c.text, w))
     end
     if goal_min > 0 then
-        table.insert(items, text("o risco marca a meta do dia", regular(0.022), c.muted, w))
+        table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
+        table.insert(items, text(T("tracejado: a meta do dia · em destaque, os dias que a cumpriram"), regular(0.022), c.muted, w))
     end
     if finished and #finished > 0 then
         table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
@@ -169,6 +165,10 @@ function Panels.readingTodayItems(w, c, today, goal_min, streak)
     table.insert(items, text(DashboardView.upper(T("Livros de hoje")), bold(0.022), c.muted, w))
     table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default })
     local tf, mf = bold(0.026), regular(0.022)
+    -- 6.0.1: cada livro com uma barra do tempo lido (a maior é a do livro
+    -- mais lido hoje), no estilo das barras de progresso do painel
+    local most = 0
+    for _, b in ipairs(today.books) do most = math.max(most, b.secs or 0) end
     for _, b in ipairs(today.books) do
         local meta = Stats.formatDuration(b.secs or 0)
         if (b.pages or 0) > 0 then
@@ -177,6 +177,10 @@ function Panels.readingTodayItems(w, c, today, goal_min, streak)
         table.insert(items, text(b.title, tf, c.text, w))
         table.insert(items, text(b.authors and b.authors ~= "" and (b.authors:gsub("\n.*", "") .. " · " .. meta) or meta,
             mf, c.muted, w))
+        if most > 0 then
+            table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default })
+            table.insert(items, bar(w, (b.secs or 0) / most, c))
+        end
         table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
     end
     return items

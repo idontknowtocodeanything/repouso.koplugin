@@ -2,7 +2,7 @@
 -- chuva no lembrete, ícones noturnos, relógio com atualização parcial,
 -- erros com solução, novidades e configuração guiada.
 local T = require("testlib")
-local S = require("stubs")
+require("stubs")
 local Mindwtr = require("repouso_mindwtr")
 local Weather = require("repouso_weather")
 local Holidays = require("repouso_holidays")
@@ -138,10 +138,15 @@ for i = 0, 6 do
     week.best = math.max(week.best, secs)
 end
 local okw, witems = pcall(Panels.readingWeekItems, 400, c, week, 30)
-T.ok(okw and #witems == 11, "resumo, meta, espaço, 7 dias e a legenda da meta")
-local txts = {}
-for _, tb in ipairs(S.textboxes) do txts[#txts + 1] = tb.text end
-T.ok(table.concat(txts, "|"):find("2 h na semana", 1, true), "total da semana")
+-- 6.0.1: números, espaço, barras verticais, espaço e a legenda da meta
+T.ok(okw and #witems == 5, "números, barras e a legenda da meta")
+local function findText(w, needle) if type(w) ~= "table" then return false end
+    if type(w.text) == "string" and w.text:find(needle, 1, true) then return true end
+    for _, ch in ipairs(w) do if findText(ch, needle) then return true end end
+    return false end
+T.ok(okw and findText(witems[1], "2 h") and findText(witems[1], "na semana"), "total da semana")
+T.ok(okw and findText(witems[1], "4 de 7"), "dias que cumpriram a meta")
+T.ok(okw and findText(witems[3], "hoje") and findText(witems[3], "30"), "barras com os minutos e o dia")
 T.ok(#Panels.readingWeekItems(400, c, nil, 0) == 1, "sem estatísticas: aviso")
 local Stats = require("repouso_extras").Stats
 T.ok(Stats.week({ db_path = "/nao/existe" }) == nil, "sem banco: nil")

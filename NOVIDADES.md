@@ -1,5 +1,14 @@
 # Novidades do Repouso
 
+## 6.0.1
+Estatísticas em barras, painel só com agenda e tarefas na página Semana.
+- **Leitura da semana em barras novas**: a janela (toque nas estatísticas ou Ver agora › Leitura da semana) mostra o total, a média por dia e em quantos dias a meta foi cumprida em números grandes, e os 7 dias nas mesmas barras verticais do modelo Leitura: os minutos em cima, a meta tracejada e hoje em negrito. As barras deitadas antigas saíram.
+- **Leitura de hoje**: cada livro do dia ganhou uma barra com o tempo lido (a maior é a do livro mais lido).
+- **Cartão Média diária**: os 7 dias em barrinhas, no lugar da legenda "últimos 7 dias".
+- **Página Semana do painel só com a agenda**: a leitura da semana saiu dela e fica na tela de descanso (modelo Leitura). O ajuste "Semana de leitura em barras" saiu do menu.
+- **Mesmo desenho em todas as barras**: as barras das janelas (meta do dia, projetos, livro, bateria) agora são arredondadas, com trilho cinza, como as do painel e da tela de descanso. A legenda da meta não diz mais "em preto", que ficava errado no tema escuro.
+- **Páginas do painel alinhadas**: nas páginas Semana, Tarefas e Notícias, a faixa do lembrete e as abas ficavam 5 px fora do lugar em relação à página Hoje.
+
 ## 6.0.0
 O bloqueio só mostra o que já está pronto: nada de disco, banco de dados ou rede na hora de bloquear.
 - **Retrato do bloqueio**: com o aparelho acordado e parado (alguns segundos depois de acordar, de fechar um livro ou de uma atualização), o Repouso prepara tudo o que a tela de descanso vai mostrar: agenda, feriados, tarefas, clima, estatísticas, livro atual, sugestões com capa, grifo do dia e personagens do X-Ray. Ao bloquear, ele só usa a memória:

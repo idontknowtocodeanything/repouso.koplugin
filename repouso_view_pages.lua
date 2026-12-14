@@ -128,24 +128,6 @@ end
 
 DashboardView.progressPill = progressPill
 
---- Semana de leitura em barras (página Semana): minutos de cada um dos
---- últimos 7 dias, hoje por último e em negrito; total e média no rótulo.
---- 5.7: as barras são as da tela Leitura (DashboardView.readingBars).
-function DashboardView.weekBars(ctx, width)
-    local wk = ctx.reading_week
-    if not wk or not wk.days or #wk.days ~= 7 then return nil end
-    local Stats = require("repouso_extras").Stats
-    local total = wk.total or 0
-    local right = total > 0 and string.format(T("%s · média %s"), Stats.formatDuration(total),
-        Stats.formatDuration(math.floor(total / 7))) or T("nada lido ainda")
-    local g = VerticalGroup:new{ align = "left", sectionLabel(T("LEITURA DA SEMANA"), width, right) }
-    -- 5.7: as mesmas barras da tela Leitura (meta tracejada, hoje em negrito)
-    local bars = DashboardView.readingBars(ctx, width, math.max(30, math.floor(width * 0.17)))
-    if not bars then g:free(); return nil end
-    table.insert(g, bars)
-    return hitbox(g, { reading = true })
-end
-
 local function buildWeekPage(ctx, width, max_h)
     local group = VerticalGroup:new{ align = "left" }
     local rf = face(C.FACE_REGULAR, fsize(0.026, 9))
@@ -163,21 +145,6 @@ local function buildWeekPage(ctx, width, max_h)
     local used = 0
     local label_h = sectionLabel("X", width):getSize().h
     local free_h = math.floor(ff.size * 1.8)
-    -- a semana de leitura fica embaixo; os dias usam o resto da altura
-    local bars
-    if ctx.reading_week then
-        local okb, b = pcall(DashboardView.weekBars, ctx, width)
-        if okb and b then
-            local bh = b:getSize().h + Size.span.vertical_large * 2
-            if max_h - bh >= label_h * 4 then
-                bars, max_h = b, max_h - bh
-            else
-                b:free()
-            end
-        elseif not okb then
-            logger.warn("Repouso: semana em barras:", b)
-        end
-    end
     -- os 7 dias sempre aparecem (os livres numa linha discreta); com espaço
     -- sobrando, seguem os dias com eventos da semana seguinte
     local next_header = false
@@ -208,10 +175,6 @@ local function buildWeekPage(ctx, width, max_h)
                 TextWidget:new{ text = DashboardView.sentence(name) .. "  ·  " .. T("livre"), face = ff, fgcolor = C.SUBTLE, max_width = width } })
             used = used + free_h
         end
-    end
-    if bars then
-        table.insert(group, VerticalSpan:new{ width = math.max(0, max_h - used) + Size.span.vertical_large * 2 })
-        table.insert(group, bars)
     end
     return group
 end
@@ -383,7 +346,9 @@ local function buildPage(ctx, width, height)
     local title_f = face(C.FACE_BOLD, fsize(0.045, 14))
     local title = TextWidget:new{ text = T(DashboardView.PAGE_TITLES[ctx.page] or ""), face = title_f, fgcolor = C.TEXT, max_width = width }
     local _, _, dots_gap = DashboardView.footerMetrics(ctx)
-    local fixed = top:getSize().h + title:getSize().h + dots:getSize().h + Size.span.vertical_large * 3 + dots_gap
+    -- 6.0.1: os dois espaços que entram de fato (com 3, a página ficava
+    -- mais curta e centralizada: lembrete e abas 5 px fora do lugar da Hoje)
+    local fixed = top:getSize().h + title:getSize().h + dots:getSize().h + Size.span.vertical_large * 2 + dots_gap
     local ok, body = pcall(PAGE_BUILDERS[ctx.page], ctx, width, height - fixed)
     if not ok then
         logger.warn("Repouso: erro ao montar página:", body)
@@ -466,9 +431,30 @@ function DashboardView.readingCards(ctx, width)
     local today_val = (st.today_secs or 0) < 60 and "0 min" or Stats.formatDuration(st.today_secs)
     local c1 = card(T("Hoje"), "card_hoje", today_val, nil, caption(today_cap or T("lido hoje")), { reading = "today" })
 
+    -- 6.0.1: a média com os 7 dias em barrinhas (a altura pelo maior dia);
+    -- sem os minutos de cada dia ou sem leitura, a legenda de antes
     local avg = st.avg7_secs or 0
+    local mini
+    if type(st.week_secs) == "table" and #st.week_secs == 7 then
+        local best = 0
+        for _, s in ipairs(st.week_secs) do best = math.max(best, tonumber(s) or 0) end
+        if best >= 60 then
+            -- finas, para lerem como barras (largas e baixas viravam bolinhas)
+            local bw = math.max(4, math.min(math.floor(cap_h * 0.4), math.floor((inner - 6 * 3) / 7 * 0.45)))
+            local step = math.floor((inner - bw) / 6)
+            local bh_max = cap_h
+            mini = HorizontalGroup:new{ align = "bottom" }
+            for i, s in ipairs(st.week_secs) do
+                s = tonumber(s) or 0
+                local h = s >= 60 and math.max(3, math.floor(bh_max * s / best + 0.5)) or 2
+                table.insert(mini, pill(bw, h, s >= 60 and C.TEXT or C.LINE))
+                if i < 7 then table.insert(mini, HorizontalSpan:new{ width = step - bw }) end
+            end
+            mini = LeftContainer:new{ dimen = Geom:new{ w = inner, h = cap_h }, mini }
+        end
+    end
     local c2 = card(T("Média diária"), "card_media", avg < 60 and "0 min" or Stats.formatDuration(avg), nil,
-        caption(T("últimos 7 dias")), { reading = "week" })
+        mini or caption(T("últimos 7 dias")), { reading = "week" })
 
     -- um ponto por dia (o último é hoje): cheio com leitura, cinza sem
     local dots

@@ -212,10 +212,11 @@ for i = 0, 6 do
     week.total = week.total + 1200 * i; week.best = math.max(week.best, 1200 * i)
 end
 local wit = Panels.readingWeekItems(400, pc, week, 30, { "Livro A", "Livro B" })
-T.ok(hasText({ unpack(wit) }, "o risco marca a meta"), "legenda da meta")
+T.ok(hasText({ unpack(wit) }, "tracejado: a meta do dia"), "legenda da meta")
 T.ok(hasText({ unpack(wit) }, "2 livros terminados este mês") and hasText({ unpack(wit) }, "· Livro B"), "livros do mês")
 local nomark = Panels.readingWeekItems(400, pc, week, 0, {})
-T.ok(not hasText({ unpack(nomark) }, "risco"), "sem meta, sem risco")
+T.ok(not hasText({ unpack(nomark) }, "tracejado"), "sem meta, sem tracejado")
+T.ok(hasText({ unpack(nomark) }, "melhor dia") and hasText({ unpack(nomark) }, "2 h"), "sem meta: o melhor dia")
 local BA = require("repouso_bookadvisor")
 local bdir = tmp .. "/livros"; os.execute("mkdir -p '" .. bdir .. "'")
 local function book(name) local p = bdir .. "/" .. name .. ".epub"; local h = io.open(p, "w"); h:write("x"); h:close(); return p end

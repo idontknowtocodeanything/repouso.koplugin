@@ -240,10 +240,6 @@ add({
 { "chuva até %d%%", "rain up to %d%%", "lluvia hasta %d%%" },
 { "Lista %d de %d: %s", "List %d of %d: %s", "Lista %d de %d: %s" },
 { "Lista %d/%d: %s", "List %d/%d: %s", "Lista %d/%d: %s" },
-{ "Semana de leitura em barras", "Reading week as bars", "Semana de lectura en barras" },
-{ "LEITURA DA SEMANA", "READING THIS WEEK", "LECTURA DE LA SEMANA" },
-{ "%s · média %s", "%s · avg %s", "%s · media %s" },
-{ "nada lido ainda", "nothing read yet", "nada leído aún" },
 { "%d de %d", "%d of %d", "%d de %d" },
 { "faltam %s", "%s to go", "faltan %s" },
 { "falta 1 min", "1 min to go", "falta 1 min" },
@@ -368,5 +364,11 @@ add({
 { "Rodapé \"Bloqueado\"", "\"Locked\" footer", "Pie \"Bloqueado\"" },
 { "Embaixo da tela de descanso, um cadeado e como voltar (botão de ligar, toque ou gesto, conforme a configuração do KOReader). Separa à primeira vista a tela de descanso do painel, que tem as abas no mesmo lugar.", "At the bottom of the sleep screen, a lock and how to go back (power button, tap or gesture, following KOReader's setting). It tells the sleep screen apart from the panel at a glance, which has the tabs in the same place.", "Abajo de la pantalla de reposo, un candado y cómo volver (botón de encendido, toque o gesto, según la configuración de KOReader). Distingue a simple vista la pantalla de reposo del panel, que tiene las pestañas en el mismo lugar." },
 { "PRÓXIMA LEITURA", "NEXT READ", "PRÓXIMA LECTURA" },
+{ "%d de 7", "%d of 7", "%d de 7" },
+{ "dias com %d min", "days with %d min", "días con %d min" },
+{ "melhor dia", "best day", "mejor día" },
+{ "na semana", "this week", "en la semana" },
+{ "Nenhuma leitura nos últimos 7 dias.", "No reading in the last 7 days.", "Sin lectura en los últimos 7 días." },
+{ "tracejado: a meta do dia · em destaque, os dias que a cumpriram", "dashed: the daily goal · highlighted, the days that met it", "discontinua: la meta del día · destacados, los días que la cumplieron" },
 })
 end

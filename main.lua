@@ -102,7 +102,6 @@ local DEFAULTS = {
     show_pace = true,           -- "termina em ~N dias" no livro atual
     reading_cards = true,       -- painel: cartões Hoje / Média diária / Sequência
     weather_graph = true,       -- bloco do clima: gráfico das próximas 12 h no lugar dos dias
-    week_bars = true,           -- página Semana: minutos lidos em cada dia, em barras
     -- tarefas do Mindwtr (sincronização WebDAV, só leitura)
     mindwtr_cloud = nil,        -- servidor do Armazenamento em nuvem: { name, address } (sem senha)
     mindwtr_folder = nil,       -- pasta do Mindwtr nesse servidor ("/mindwtr")
@@ -347,7 +346,7 @@ end
 o arquivo já foi convertido; cada passo roda uma só vez por instalação e
 instalações novas começam na versão atual. Antes, as conversões rodavam a
 cada abertura do KOReader. ]]
-Dashboard.SETTINGS_VERSION = 6
+Dashboard.SETTINGS_VERSION = 7
 Dashboard._store = function() return loadSettings() end -- (para os testes)
 
 --- Converte o arquivo de configurações até a versão atual. Devolve a
@@ -367,6 +366,8 @@ function Dashboard.migrateSettings()
         -- opções que saíram em versões antigas
         for _, k in ipairs(REMOVED_KEYS) do st:delSetting(k) end
     end
+    -- 6.0.1: a semana de leitura saiu da página Semana do painel
+    if from < 7 then st:delSetting("week_bars") end
     st:saveSetting("settings_version", Dashboard.SETTINGS_VERSION)
     pcall(st.flush, st)
     pcall(function()
@@ -1647,11 +1648,8 @@ function Dashboard:pageData(ctx, page, now)
             events = self:withTaskEvents(events, now, now + 14 * 86400, now)
         end
         ctx.events = events
-        -- semana de leitura em barras (uma consulta ao banco de estatísticas)
-        if self:getSetting("show_stats") and self:getSetting("week_bars") then
-            local okw, wk = pcall(Extras.Stats.week, {})
-            ctx.reading_week = okw and wk or nil
-        end
+        -- 6.0.1: a leitura da semana fica para a tela de descanso (modelo
+        -- Leitura); a página Semana do painel é só da agenda
     elseif page == "tasks" then
         if self:mindwtrConfigured() then
             local okt, tasks = pcall(Mindwtr.load, self:icsDir())

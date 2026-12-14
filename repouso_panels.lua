@@ -625,34 +625,16 @@ end
 ---------------------------------------------------------------------------
 -- Tarefas do Mindwtr (só leitura)
 ---------------------------------------------------------------------------
--- Barra de progresso: parte cheia (texto) e o resto (filete)
---- Barra de progresso; `mark` (0..1) desenha um risco vertical (a meta).
-local function bar(w, frac, c, mark)
+--- Barra de progresso das janelas. 6.0.1: a mesma barra arredondada do
+--- painel e da tela de descanso (trilho cinza, parte feita na cor do texto).
+local function bar(w, frac, c)
     frac = math.max(0, math.min(1, frac or 0))
-    local full = math.floor(w * frac + 0.5)
+    w = math.max(1, math.floor(w))
     local h = math.max(Size.line.thick or 2, Screen:scaleBySize(6))
-    local tick_w = math.max(2, Screen:scaleBySize(2))
-    local tick_h = h * 3
-    local tick_x = mark and math.max(0, math.min(w - tick_w, math.floor(w * mark + 0.5) - math.floor(tick_w / 2)))
-    local g = HorizontalGroup:new{ align = "center" }
-    local function seg(x0, x1)
-        local len = x1 - x0
-        if len <= 0 then return end
-        local filled = math.max(0, math.min(len, full - x0))
-        if filled > 0 then table.insert(g, LineWidget:new{ dimen = Geom:new{ w = filled, h = h }, background = c.text }) end
-        if len - filled > 0 then
-            table.insert(g, CenterContainer:new{ dimen = Geom:new{ w = len - filled, h = mark and tick_h or h },
-                LineWidget:new{ dimen = Geom:new{ w = len - filled, h = Size.line.thin }, background = c.line } })
-        end
-    end
-    if tick_x then
-        seg(0, tick_x)
-        table.insert(g, LineWidget:new{ dimen = Geom:new{ w = tick_w, h = tick_h }, background = c.text })
-        seg(tick_x + tick_w, w)
-    else
-        seg(0, w)
-    end
-    return g
+    local track = DashboardView.pill(w, h, c.line)
+    local done = math.floor(w * frac + 0.5)
+    if done < h then return track end -- menos que um ponto: só o trilho
+    return OverlapGroup:new{ dimen = Geom:new{ w = w, h = h }, track, DashboardView.pill(done, h, c.text) }
 end
 Panels.bar = bar
 

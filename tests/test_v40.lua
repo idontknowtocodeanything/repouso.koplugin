@@ -330,24 +330,19 @@ S.screen_w, S.screen_h = 800, 600
 T.ok(pcall(V.build, cardsCtx()), "paisagem monta")
 S.screen_w, S.screen_h = nil, nil
 
-T.suite("4.3: semana em barras e progresso dos projetos")
+T.suite("4.3: semana do painel (6.0.1: sem a leitura da semana) e progresso dos projetos")
 local wdays = {}
 local wsecs = { 1500, 2400, 0, 1920, 3300, 30, 1860 }
 for i = 1, 7 do wdays[i] = { day = now - (7 - i) * 86400, secs = wsecs[i] } end
 local wkv = V.build(ctx({ mode = "standby", page = "week", pages = V.PAGES,
     reading_week = { days = wdays, total = 11010, best = 3300 } }))
 local wkt = textsOf(wkv)
-T.ok(wkt:find("LEITURA DA SEMANA", 1, true) and wkt:find("3 h 03", 1, true), "semana em barras com o total")
-T.ok(wkt:find("55", 1, true) and wkt:find("hoje", 1, true) and wkt:find("Dentista", 1, true), "minutos, hoje e os eventos")
-T.ok(contentH(wkv) <= 725, "semana com barras cabe")
+T.ok(not wkt:find("3 h 03", 1, true) and not wkt:find("LEITURA", 1, true), "página Semana: sem a leitura da semana")
+T.ok(wkt:find("Dentista", 1, true), "página Semana: os eventos")
+T.ok(contentH(wkv) <= 725, "semana cabe")
 local rh = 0
 for _, h in ipairs(wkv.repouso_hits or {}) do if h.action and h.action.reading then rh = rh + 1 end end
-T.eq(rh, 1, "barras tocáveis abrem a leitura da semana")
-T.ok(not textsOf(V.build(ctx({ mode = "standby", page = "week", pages = V.PAGES }))):find("LEITURA DA SEMANA", 1, true), "sem estatísticas: sem barras")
-local zero = {}
-for i = 1, 7 do zero[i] = { day = now - (7 - i) * 86400, secs = 0 } end
-T.ok(textsOf(V.build(ctx({ mode = "standby", page = "week", pages = V.PAGES,
-    reading_week = { days = zero, total = 0, best = 0 } }))):find("nada lido ainda", 1, true), "semana sem leitura: sem erro")
+T.eq(rh, 0, "nada de leitura para tocar na página Semana")
 local pv = V.build(ctx({ mode = "standby", page = "tasks", pages = V.PAGES, task_list = { focus = {}, today = {}, next = {},
     projects = { { title = "Tese", done = 7, total = 9 }, { title = "Casa", done = 0, total = 5 }, { title = "Feito", done = 3, total = 3 } } } }))
 local pt = textsOf(pv)
