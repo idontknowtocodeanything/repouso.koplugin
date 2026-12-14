@@ -384,6 +384,34 @@ function Weather.rainText(data, now)
     return txt
 end
 
+--- 6.6.6: as próximas horas numa linha, para o espaço ao lado da capa:
+--- rótulo ("Esta noite" das 17 às 5 h, senão "Próximas horas") e texto
+--- ("22° → 18° · chuva às 23h (70%)" ou "… · sem chuva"). Só a memória.
+function Weather.tonightText(data, now, hours)
+    now = now or os.time()
+    hours = hours or 6
+    local first, last
+    for _, hr in ipairs(data and data.hourly or {}) do
+        if hr.time + 3600 > now and hr.time <= now + hours * 3600 and tonumber(hr.temp) then
+            first = first or hr.temp
+            last = hr.temp
+        end
+    end
+    if not first then return nil end
+    local function deg(v) return string.format("%d°", math.floor(v + 0.5)) end
+    local temps = deg(first) == deg(last) and deg(first) or (deg(first) .. " → " .. deg(last))
+    local t, pop = Weather.nextRain(data, now, 50, hours)
+    local rain
+    if t then
+        rain = (t <= now) and T("chuva agora") or (T("chuva às ") .. os.date("%H", t) .. "h")
+        if pop then rain = rain .. string.format(" (%d%%)", pop) end
+    else
+        rain = T("sem chuva")
+    end
+    local h = os.date("*t", now).hour
+    return (h >= 17 or h < 5) and T("Esta noite") or T("Próximas horas"), temps .. " · " .. rain
+end
+
 --- Lê a previsão em cache (relê só se o arquivo mudou).
 function Weather.load(dir)
     local path = Weather.cachePath(dir)

@@ -139,6 +139,60 @@ function Dashboard:chapterInfo(page)
     return t, left, num
 end
 
+--[[ 6.6.6: o capítulo e o último grifo ficam na memória ao ler e ao fechar
+o livro. Fora do livro (o sumário e os grifos já não estão abertos), a tela
+de descanso usa o que ficou guardado, se o livro e a página forem os mesmos.
+Nada é lido do disco no bloqueio. ]]
+function Dashboard:rememberReading(page)
+    local doc = self.ui and self.ui.document
+    local file = doc and doc.file
+    if type(file) ~= "string" then return end
+    page = tonumber(page)
+    if not page and self.ui and type(self.ui.getCurrentPage) == "function" then
+        local okp, p = pcall(self.ui.getCurrentPage, self.ui)
+        page = okp and tonumber(p) or nil
+    end
+    if page then
+        local okc, title, left, num = pcall(self.chapterInfo, self, page)
+        if okc and title then
+            Dashboard._chapter_memo = { file = file, page = page, title = title, left = left, num = num }
+        end
+    end
+    local ann = self.ui.annotation and self.ui.annotation.annotations
+    if type(ann) == "table" then
+        local okh, best = pcall(require("repouso_extras").Highlight.latest, ann)
+        Dashboard._hl_memo = { file = file, best = okh and best or nil, at = os.time() }
+    end
+end
+
+--- Fora do livro, com o aparelho acordado: o último grifo do livro atual
+--- vem do .sdr (uma vez por livro, ou de hora em hora).
+function Dashboard:prepareBookHighlight()
+    local okc, cur = pcall(self.currentAndExclude, self)
+    local file = okc and type(cur) == "table" and cur.file or nil
+    if not file then return end
+    local h = Dashboard._hl_memo
+    if h and h.file == file and os.time() - (h.at or 0) < 3600 then return end
+    local best = require("repouso_extras").Highlight.latestOfFile(file)
+    Dashboard._hl_memo = { file = file, best = best, at = os.time() }
+end
+
+--- Completa o livro atual (fora do livro) com o que ficou na memória.
+function Dashboard.applyReadingMemo(book)
+    if type(book) ~= "table" or not book.file then return end
+    local m = Dashboard._chapter_memo
+    if not book.chapter_text and m and m.file == book.file then
+        local diff = (tonumber(book.page) and m.page) and (book.page - m.page) or 0
+        -- a página calculada pela porcentagem pode diferir em 1 ou 2
+        if math.abs(diff) <= 2 then
+            book.chapter_text, book.chapter_num = m.title, m.num
+            book.chapter_left = m.left and math.max(0, m.left - math.max(0, diff)) or nil
+        end
+    end
+    local h = Dashboard._hl_memo
+    if h and h.file == book.file and h.best then book.last_highlight = h.best end
+end
+
 --- 6.0.2: o texto em maiúsculas se for um numeral romano válido ("iv" →
 --- "IV"); nil para palavras com as mesmas letras ("Mil", "Civil", "Lid").
 function Dashboard.romanNumeral(s)

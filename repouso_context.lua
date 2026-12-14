@@ -84,8 +84,9 @@ function Dashboard:buildContext(mode)
     local urls, labels = self:calendarUrls()
     local days = self:getSetting("days_ahead")
 
-    -- modo foco de leitura: no horário escolhido, só relógio, clima e livros
-    local focus = self:inFocusTime(now)
+    -- modo foco de leitura: no horário escolhido, só relógio, clima e livros.
+    -- 6.6.6: só na tela de descanso; o painel (aberto por você) fica inteiro
+    local focus = mode == "screensaver" and self:inFocusTime(now)
     local show_agenda = self:shows(mode, "agenda", now) and not focus
     local events = {}
     local hint
@@ -262,7 +263,15 @@ function Dashboard:buildContext(mode)
     -- 6.0.2: o capítulo em que o leitor está (o espaço ao lado da capa)
     if current and current.page and self:isReading() then
         local okc, title, left, num = pcall(self.chapterInfo, self, current.page)
-        if okc and title then current.chapter_text, current.chapter_left, current.chapter_num = title, left, num end
+        if okc and title then
+            current.chapter_text, current.chapter_left, current.chapter_num = title, left, num
+            Dashboard._chapter_memo = { file = current.file, page = current.page, title = title, left = left, num = num }
+        end
+    end
+    -- 6.6.6: fora do livro, o capítulo e o último grifo guardados ao ler
+    if current then
+        pcall(Dashboard.applyReadingMemo, current)
+        if not self:shows(mode, "quote") then current.last_highlight = nil end
     end
 
     local quote
@@ -339,6 +348,10 @@ function Dashboard:buildContext(mode)
         end)() or nil,
         lock_slow = lock_slow_flag, -- (os campos da tabela são avaliados em ordem)
         weather = weather,
+        -- 6.6.6: as próximas horas (temperatura e chuva) ao lado da capa
+        reading_tonight = (reading_tpl and weather) and (function()
+            local ok, label, txt = pcall(Weather.tonightText, weather, now)
+            return ok and label and { label = label, text = txt } or nil end)() or nil,
         weather_hint = weather_hint,
         weather_alert = weather_alert,
         weather_city = self:getSetting("weather_city"),
@@ -380,8 +393,11 @@ function Dashboard:buildContext(mode)
         -- com pouca memória, só a tela de descanso, e só com capas já prontas
         show_covers = self:getSetting("show_covers") and (mode == "screensaver" or not Dashboard.low_memory),
         continue_reading = mode == "standby" and not self:isReading() or nil,
-        tomorrow_text = (mode == "screensaver" and self:getSetting("show_tomorrow") and self:eveningLock(now)
-            and self:sectionEnabled("agenda")) and (function()
+        -- 6.6.6: no modelo Leitura (fora da Hora de ler), o primeiro compromisso
+        -- de amanhã vai ao lado da capa, a qualquer hora
+        tomorrow_text = (mode == "screensaver" and self:sectionEnabled("agenda")
+            and ((self:getSetting("show_tomorrow") and self:eveningLock(now)) or (reading_tpl and not focus)))
+            and (function()
             local ok, t = pcall(self.tomorrowText, self, now); return ok and t or nil end)() or nil,
         battery_days = (mode == "screensaver" and self:getSetting("show_battery_days")) and (function()
             local ok, n = pcall(function()

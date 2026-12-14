@@ -566,6 +566,48 @@ end
 
 function Highlight.invalidate() Highlight._day = nil; Highlight._pool = nil end
 
+--[[ 6.6.6: o último grifo de um livro (para o espaço ao lado da capa).
+`annotations` é a lista do KOReader (a da memória, com o livro aberto, ou a
+do .sdr); vale o mais recente pela data (`datetime_updated` ou `datetime`,
+"AAAA-MM-DD HH:MM:SS"), ou o último da lista se nenhum tiver data.
+Devolve { text, page } ou nil. ]]
+function Highlight.latest(annotations, legacy)
+    local best, best_dt
+    local function consider(a, any)
+        if type(a) ~= "table" or not (any or a.pos0 or a.drawer) or type(a.text) ~= "string" then return end
+        local t = a.text:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+        if #t < 3 then return end
+        local dt = type(a.datetime_updated) == "string" and a.datetime_updated
+            or type(a.datetime) == "string" and a.datetime or ""
+        if not best or dt >= best_dt then
+            best, best_dt = { text = t, page = tonumber(a.pageno) or tonumber(a.page) }, dt
+        end
+    end
+    for _, a in ipairs(type(annotations) == "table" and annotations or {}) do consider(a) end
+    if not best and type(legacy) == "table" then
+        for _, page in pairs(legacy) do
+            if type(page) == "table" then for _, h in ipairs(page) do
+                consider(h, true)
+            end end
+        end
+    end
+    if best and #best.text > 1200 then best.text = best.text:sub(1, 1200) end
+    return best
+end
+
+--- O último grifo do livro guardado no .sdr (sem o livro aberto).
+function Highlight.latestOfFile(file)
+    local ok, DocSettings = pcall(require, "docsettings")
+    if not ok or type(file) ~= "string" then return nil end
+    local okd, ds = pcall(DocSettings.open, DocSettings, file)
+    if not okd or not ds then return nil end
+    local okh, best = pcall(function()
+        return Highlight.latest(ds:readSetting("annotations"), ds:readSetting("highlight"))
+    end)
+    if ds.close then pcall(ds.close, ds) end
+    return okh and best or nil
+end
+
 ---------------------------------------------------------------------------
 -- Agenda: resumo do dia, lembrete e filtro "só hoje"
 ---------------------------------------------------------------------------

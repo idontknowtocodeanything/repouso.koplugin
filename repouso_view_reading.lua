@@ -174,20 +174,44 @@ function DashboardView.readingBook(ctx, width, cover_h)
                 addIfRoom(VerticalGroup:new{ align = "left", VerticalSpan:new{ width = gap_l },
                     sectionLabel(T("NESTE LIVRO"), rw), text(book.read_text, mf, C.MUTED, rw) })
             end
+            -- 6.6.6: as próximas horas e o primeiro compromisso de amanhã
+            -- (fora da Hora de ler), uma linha cada
+            -- (sem rótulo, para sobrar espaço ao grifo)
+            local lines = {}
+            local tn = ctx.reading_tonight
+            -- o clima perde as partes do fim ("· chuva…"); o compromisso termina em "…"
+            if type(tn) == "table" and tn.text then
+                local pre = tn.label .. ": "
+                local fit = DashboardView.fitPhrase(tn.text, mf, rw, pre)
+                if fit then lines[#lines + 1] = pre .. fit end
+            end
+            if ctx.tomorrow_text and not ctx.focus_mode then lines[#lines + 1] = tostring(ctx.tomorrow_text) end
+            for i, l in ipairs(lines) do
+                local part = VerticalGroup:new{ align = "left" }
+                table.insert(part, VerticalSpan:new{ width = i == 1 and gap_l or math.floor(Size.span.vertical_default / 2) })
+                table.insert(part, text(l, mf, C.MUTED, rw))
+                addIfRoom(part)
+            end
             -- 6.6.5: sobrou espaço ao lado da capa (sem estatísticas na tela de
-            -- descanso): o trecho do dia entra ali, cortado na altura da capa
-            if ctx.quote then
+            -- descanso): o trecho do dia entra ali, cortado na altura da capa.
+            -- 6.6.6: o seu último grifo deste livro, quando houver
+            local hl = type(book.last_highlight) == "table" and book.last_highlight.text and book.last_highlight
+            local qctx = hl and setmetatable({ quote = { text = hl.text }, quote_show_book = false }, { __index = ctx })
+                or ctx
+            if qctx.quote then
                 local spare = cover_h - colH() - gap_l
                 local budget = spare
                 -- a medida do trecho é estimada: passou da sobra, monta de novo
                 -- com menos espaço (no máximo 3 vezes)
                 for _ = 1, 3 do
-                    local okq, q = pcall(DashboardView._buildQuote, ctx, rw, budget,
-                        math.max(ctx.quote_lines or 4, 8))
+                    local okq, q = pcall(DashboardView._buildQuote, qctx, rw, budget,
+                        math.max(ctx.quote_lines or 4, 8), hl and T("SEU ÚLTIMO GRIFO") or nil)
                     if not (okq and q) then break end
                     local over = q:getSize().h - spare
                     if over <= 0 then
-                        quote_used = addIfRoom(VerticalGroup:new{ align = "left", VerticalSpan:new{ width = gap_l }, q })
+                        local fits = addIfRoom(VerticalGroup:new{ align = "left", VerticalSpan:new{ width = gap_l }, q })
+                        -- só o trecho do dia deixa de aparecer embaixo
+                        quote_used = fits and not hl
                         break
                     end
                     q:free()

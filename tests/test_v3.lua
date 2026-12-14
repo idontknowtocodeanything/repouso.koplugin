@@ -53,7 +53,10 @@ do -- a hora atual inteira dentro do horário
     local h = tonumber(os.date("%H"))
     plug:setSetting("focus_from", h); plug:setSetting("focus_to", (h + 1) % 24)
 end
-local ctx = plug:buildContext("standby")
+-- 6.6.6: só na tela de descanso; o painel fica inteiro
+local pctx = plug:buildContext("standby")
+T.ok(not pctx.focus_mode, "o painel não entra na Hora de ler")
+local ctx = plug:buildContext("screensaver")
 T.ok(ctx.focus_mode and not ctx.show_agenda and ctx.tasks_line == nil and ctx.today_line == nil, "sem agenda e sem tarefas")
 local right
 local function scan(w) if type(w) ~= "table" then return end

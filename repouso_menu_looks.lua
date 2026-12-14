@@ -218,7 +218,7 @@ function Dashboard:_menuBooks()
                 if from == to then return string.format("Modo foco de leitura: início e fim às %02d h (sem efeito)", from) end
                 return string.format("Modo foco de leitura: %02d h às %02d h", from, to)
             end,
-            help_text = "No horário escolhido, a tela mostra só o relógio, o clima e os livros: sem agenda e sem tarefas. No alto aparece \"Hora de ler\".",
+            help_text = "No horário escolhido, a tela de descanso mostra só o relógio, o clima e os livros: sem agenda e sem tarefas. No alto aparece \"Hora de ler\". O painel não muda.",
             sub_item_table = {
                 withText(self:toggle("focus_mode"), "Ligado", { separator = true }),
                 self:radio("focus_from", 19, "Começa às 19 h"),

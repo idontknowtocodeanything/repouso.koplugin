@@ -549,6 +549,8 @@ end
 
 -- Livro terminado/fechado: as sugestões mudam
 function Dashboard:onCloseDocument()
+    -- 6.6.6: capítulo e último grifo guardados antes de o livro fechar
+    pcall(self.rememberReading, self)
     BookAdvisor.invalidate(); Dashboard.scheduleWarmAny(3)
     -- livro fechado: a atualização automática adiada durante a leitura acontece agora
     UIManager:scheduleIn(8, function() Dashboard.whenIdle(function()
@@ -674,7 +676,8 @@ function Dashboard:_warmCaches()
             local urls, labels = self:calendarUrls()
             CalendarStore.upcoming(self:icsDir(), urls, self:getSetting("days_ahead"), os.time(), labels)
             -- agenda de 1 dia com "Amanhã" à noite: prepara também os 2 dias
-            if Dashboard.agendaDays(self, 2) ~= tonumber(self:getSetting("days_ahead")) and self:getSetting("show_tomorrow") then
+            if Dashboard.agendaDays(self, 2) ~= tonumber(self:getSetting("days_ahead"))
+                and (self:getSetting("show_tomorrow") or self:usesReadingTemplate()) then
                 CalendarStore.upcoming(self:icsDir(), urls, 2, os.time(), labels)
             end
         end

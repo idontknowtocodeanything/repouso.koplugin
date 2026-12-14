@@ -52,7 +52,8 @@ local function pageDots(ctx, width)
     local row = HorizontalGroup:new{ align = "top" }
     -- 6.6.2: a última aba fecha o painel (o toque fora das áreas não fecha mais)
     local close = ctx.mode == "standby"
-    local cell_w = math.floor(width / math.max(1, #pages + (close and 1 or 0)))
+    -- 6.6.6: e a penúltima abre os ajustes do Repouso por cima do painel
+    local cell_w = math.floor(width / math.max(1, #pages + (close and 2 or 0)))
     for _, p in ipairs(pages) do
         local cur = p == (ctx.page or "today")
         local tw = TextWidget:new{ text = T(DashboardView.PAGE_TITLES[p] or p),
@@ -66,15 +67,19 @@ local function pageDots(ctx, width)
         table.insert(cell, tw)
         table.insert(row, hitbox(CenterContainer:new{ dimen = Geom:new{ w = cell_w, h = cell:getSize().h }, cell }, { page = p }))
     end
-    if close then
+    local function plainCell(icon_name, label, action)
         local cell = VerticalGroup:new{ align = "center",
             LineWidget:new{ dimen = Geom:new{ w = math.floor(cell_w * 0.5), h = bar_h }, background = C.BG },
             VerticalSpan:new{ width = Size.span.vertical_default },
         }
-        local icon = DashboardView.icon("nav_fechar", isz)
+        local icon = DashboardView.icon(icon_name, isz)
         if icon then table.insert(cell, icon) end
-        table.insert(cell, TextWidget:new{ text = T("Fechar"), face = f, fgcolor = C.SUBTLE, max_width = cell_w })
-        table.insert(row, hitbox(CenterContainer:new{ dimen = Geom:new{ w = cell_w, h = cell:getSize().h }, cell }, { close_panel = true }))
+        table.insert(cell, TextWidget:new{ text = T(label), face = f, fgcolor = C.SUBTLE, max_width = cell_w })
+        table.insert(row, hitbox(CenterContainer:new{ dimen = Geom:new{ w = cell_w, h = cell:getSize().h }, cell }, action))
+    end
+    if close then
+        plainCell("nav_ajustes", "Ajustes", { panel_settings = true })
+        plainCell("nav_fechar", "Fechar", { close_panel = true })
     end
     local group = VerticalGroup:new{ align = "left",
         LineWidget:new{ dimen = Geom:new{ w = width, h = Size.line.thin }, background = C.BG },

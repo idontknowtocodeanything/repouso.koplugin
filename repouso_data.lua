@@ -281,6 +281,8 @@ function Dashboard:_warmReading()
     pcall(self.prepareLockCover, self)
     -- 5.6: personagens do capítulo (X-Ray), prontos antes do bloqueio
     if self:shows("screensaver", "xray") then pcall(self.prepareXrayPeople, self) end
+    -- 6.6.6: capítulo e último grifo, para quando o livro estiver fechado
+    pcall(self.rememberReading, self)
 end
 
 --[[ 6.0: retrato do bloqueio. Com o aparelho acordado e parado, lê tudo o
@@ -292,6 +294,8 @@ function Dashboard:prepareLockSnapshot()
     if self._closed or Dashboard._suspended or Safe.locking then return end
     if not self:getSetting("screensaver_enabled") then return end
     local reading = self:isReading()
+    -- 6.6.6: fora do livro, o último grifo do livro atual (para o modelo Leitura)
+    if not reading and self:usesReadingTemplate() then pcall(self.prepareBookHighlight, self) end
     local saved = Dashboard.lock_light
     Dashboard.lock_light = reading or nil -- como o bloqueio vai estar
     local ok, ctx = pcall(self.buildContext, self, "screensaver")

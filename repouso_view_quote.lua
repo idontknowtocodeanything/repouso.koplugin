@@ -58,8 +58,9 @@ function DashboardView.quoteSource(q)
     return "— " .. title .. ", " .. author
 end
 
--- 6.6.5: max_lines (opcional) deixa o trecho mais longo ao lado da capa
-local function buildQuote(ctx, width, max_height, max_lines)
+-- 6.6.5: max_lines (opcional) deixa o trecho mais longo ao lado da capa;
+-- 6.6.6: label (opcional) troca o rótulo ("SEU ÚLTIMO GRIFO")
+local function buildQuote(ctx, width, max_height, max_lines, label)
     local q = ctx.quote
     if not q or not q.text then return nil end
     local qf = face(C.FACE_REGULAR, fsize(0.025, 9))
@@ -91,7 +92,7 @@ local function buildQuote(ctx, width, max_height, max_lines)
     end
     local src = ctx.quote_show_book == false and "" or DashboardView.quoteSource(q)
     local group = VerticalGroup:new{ align = "left" }
-    if with_label then table.insert(group, sectionLabel(T("TRECHO DO DIA"), width)) end
+    if with_label then table.insert(group, sectionLabel(label or T("TRECHO DO DIA"), width)) end
     table.insert(group, box)
     if src ~= "" then
         -- a fonte encostada à direita, como a assinatura de uma citação

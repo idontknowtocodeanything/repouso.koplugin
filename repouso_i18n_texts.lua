@@ -523,5 +523,10 @@ add({
 { "cartões", "cards", "tarjetas" },
 { "Barras da semana", "Week bars", "Barras de la semana" },
 { "Cartões", "Cards", "Tarjetas" },
+{ "Esta noite", "Tonight", "Esta noche" },
+{ "Próximas horas", "Next hours", "Próximas horas" },
+{ "sem chuva", "no rain", "sin lluvia" },
+{ "SEU ÚLTIMO GRIFO", "YOUR LAST HIGHLIGHT", "TU ÚLTIMO SUBRAYADO" },
+{ "Ajustes", "Settings", "Ajustes" },
 })
 end

@@ -159,6 +159,42 @@ do
     end
 end
 
+--[[ 6.6.6: os ajustes do Repouso por cima do painel (aba Ajustes): o mesmo
+menu de Ferramentas › Repouso, sem fechar o painel. Ao fechar, o painel é
+redesenhado com o que mudou. ]]
+function Dashboard:showPanelSettings(screen)
+    local t = {}
+    self:addToMainMenu(t)
+    local items = { icon = "appbar.settings" }
+    for _, it in ipairs(t.repouso and t.repouso.sub_item_table or {}) do
+        if not it.repouso_open_panel then items[#items + 1] = it end
+    end
+    local Screen = require("device").screen
+    local CenterContainer = require("ui/widget/container/centercontainer")
+    local TouchMenu = require("ui/widget/touchmenu")
+    local Geom = require("ui/geometry")
+    local container = CenterContainer:new{ ignore = "height",
+        dimen = Geom:new{ w = Screen:getWidth(), h = Screen:getHeight() } }
+    local menu
+    menu = TouchMenu:new{
+        width = Screen:getWidth(),
+        tab_item_table = { items },
+        show_parent = container,
+        close_callback = function()
+            UIManager:close(container)
+            pcall(function() require("repouso_popup").markClosed("ajustes do painel") end)
+            -- o painel volta com as mudanças (se ainda estiver aberto)
+            if screen and self.standby_screen == screen and screen.render then
+                pcall(screen.render, screen)
+                UIManager:setDirty(screen, "ui")
+            end
+        end,
+    }
+    container[1] = menu
+    UIManager:show(container)
+    return container
+end
+
 function Dashboard:addToMainMenu(menu_items)
     menu_items.repouso = {
         text = "Repouso (dashboard)",
@@ -166,6 +202,7 @@ function Dashboard:addToMainMenu(menu_items)
         sub_item_table = {
             {
                 text = "Abrir o painel",
+                repouso_open_panel = true,
                 callback = function(touchmenu)
                     if touchmenu then touchmenu:closeMenu() end
                     self:showStandby()

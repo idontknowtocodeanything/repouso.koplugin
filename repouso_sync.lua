@@ -124,8 +124,16 @@ function Dashboard:installUpdate()
         local msg = InfoMessage:new{ text = "Baixando a nova versão do Repouso…" }
         UIManager:show(msg)
         UIManager:forceRePaint()
+        -- 6.6.6: a tela fica parada durante o download; os toques feitos nela
+        -- esperavam na fila e, no fim, caíam na tela de baixo (o botão de
+        -- configurações do SimpleUI abria por cima do aviso). Ignorados até
+        -- 1 s depois do fim (e destravados de qualquer jeito em 5 s).
+        local function touch(on) pcall(UIManager.setIgnoreTouchInput, UIManager, not on) end
+        touch(false)
         local ok, version, count = pcall(Updater.install)
         UIManager:close(msg)
+        UIManager:scheduleIn(1, function() touch(true) end)
+        UIManager:scheduleIn(5, function() touch(true) end)
         if not ok or not version then
             local err = ok and count or version
             Dashboard.diag.last_error = "atualização: " .. tostring(err)

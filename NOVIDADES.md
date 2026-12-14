@@ -1,5 +1,16 @@
 # Novidades do Repouso
 
+## 6.6.6
+O que você pediu: o capítulo, o último grifo, a previsão da noite e o compromisso de amanhã ao lado da capa; a Hora de ler só na tela de descanso; os ajustes dentro do painel; e o SimpleUI que abria por cima da atualização.
+- **Ao lado da capa** (modelo Leitura e Hora de ler), nesta ordem e só o que couber na altura da capa:
+  - **Capítulo** e quanto falta nele, agora também com o livro fechado: o Repouso guarda o capítulo ao fechar o livro (e enquanto você lê), porque fora do livro o sumário já não está aberto.
+  - **Esta noite** (ou **Próximas horas**, de dia): a temperatura das próximas 6 horas e a chuva ("22° → 18° · chuva às 23h").
+  - **Amanhã**: o primeiro compromisso ("Amanhã: 08:00 Reunião"). Fica de fora na Hora de ler, como o resto da agenda.
+  - **Seu último grifo** deste livro, no lugar do trecho do dia (o mais recente pela data). Sem grifos no livro, volta o trecho do dia.
+- **A Hora de ler não muda mais o painel**: no horário escolhido, só a tela de descanso esconde a agenda e as tarefas. O painel, aberto por você, fica inteiro.
+- **Ajustes no painel**: uma aba nova, **Ajustes**, antes do Fechar, abre o menu do Repouso por cima do painel. Ao fechar, o painel já aparece com as mudanças.
+- **Atualização**: durante o download a tela fica parada; um toque feito nela esperava na fila e, no fim, caía na tela de baixo (o botão de configurações do SimpleUI abria por cima do aviso de reinício). Agora os toques são ignorados durante o download e até 1 segundo depois.
+
 ## 6.6.5
 O que você pediu: as estatísticas em barras no painel, nada de estatísticas na tela de descanso e o espaço vazio ao lado da capa preenchido.
 - **Sua leitura em barras no painel**: no lugar dos três cartões, a página Hoje mostra de novo a semana em barras (os minutos de cada dia, a linha da meta e hoje em destaque), com "17 min hoje · 4 dias seguidos · meta 30 min" na mesma linha do rótulo. As barras são baixas, para a agenda continuar inteira. Quem prefere os cartões escolhe em **Tela e aparência › Painel › Sua leitura no painel**.
