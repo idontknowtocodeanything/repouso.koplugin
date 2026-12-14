@@ -90,6 +90,7 @@ function DashboardView.readingBook(ctx, width, cover_h)
     local gap = with_cover and Size.span.horizontal_default * 4 or 0
     local rw = width - cover_w - gap
     local col = VerticalGroup:new{ align = "left" }
+    local quote_used = false
     table.insert(col, sectionLabel(current and T("LENDO AGORA") or T("PRÓXIMA LEITURA"), rw))
     table.insert(col, fitBox(book.title or "?", face(C.FACE_BOLD, fsize(0.038, 12)), rw, 3, C.TEXT, true))
     if book.author_text and book.author_text ~= "" then
@@ -173,6 +174,26 @@ function DashboardView.readingBook(ctx, width, cover_h)
                 addIfRoom(VerticalGroup:new{ align = "left", VerticalSpan:new{ width = gap_l },
                     sectionLabel(T("NESTE LIVRO"), rw), text(book.read_text, mf, C.MUTED, rw) })
             end
+            -- 6.6.5: sobrou espaço ao lado da capa (sem estatísticas na tela de
+            -- descanso): o trecho do dia entra ali, cortado na altura da capa
+            if ctx.quote then
+                local spare = cover_h - colH() - gap_l
+                local budget = spare
+                -- a medida do trecho é estimada: passou da sobra, monta de novo
+                -- com menos espaço (no máximo 3 vezes)
+                for _ = 1, 3 do
+                    local okq, q = pcall(DashboardView._buildQuote, ctx, rw, budget,
+                        math.max(ctx.quote_lines or 4, 8))
+                    if not (okq and q) then break end
+                    local over = q:getSize().h - spare
+                    if over <= 0 then
+                        quote_used = addIfRoom(VerticalGroup:new{ align = "left", VerticalSpan:new{ width = gap_l }, q })
+                        break
+                    end
+                    q:free()
+                    budget = budget - over
+                end
+            end
         end
     elseif book.reason then
         table.insert(col, VerticalSpan:new{ width = Size.span.vertical_default })
@@ -186,8 +207,11 @@ function DashboardView.readingBook(ctx, width, cover_h)
     table.insert(row, col)
     resetGroup(col)
     local h = math.max(with_cover and cover_h or 0, col:getSize().h)
-    return hitbox(LeftContainer:new{ dimen = Geom:new{ w = width, h = h }, row },
+    local w = hitbox(LeftContainer:new{ dimen = Geom:new{ w = width, h = h }, row },
         { open = book.file, current = current })
+    -- o modelo Leitura não repete o trecho embaixo
+    if quote_used then w.repouso_quote = true end
+    return w
 end
 
 --- Três números grandes (hoje, média de 7 dias, sequência), um por coluna.
@@ -284,8 +308,10 @@ function DashboardView.readingBars(ctx, width, bar_max)
 end
 
 --- Bloco de estatísticas: rótulo, números grandes e as barras da semana.
-function DashboardView.readingStats(ctx, width, bar_max)
-    local nums = numbers(ctx, width)
+--- 6.6.5 `compact` (o painel): sem os números grandes; hoje e a sequência
+--- vão no rótulo, ao lado de "SUA LEITURA".
+function DashboardView.readingStats(ctx, width, bar_max, compact)
+    local nums = not compact and numbers(ctx, width) or nil
     local bars = DashboardView.readingBars(ctx, width, bar_max)
     if not nums and not bars then return nil end
     local right
@@ -296,10 +322,17 @@ function DashboardView.readingStats(ctx, width, bar_max)
     elseif wk and (wk.total or 0) > 0 then
         right = string.format(T("%s na semana"), formatDuration(wk.total))
     end
+    local st = ctx.stats
+    if compact and st and st.today_secs and bars then
+        local bits = { ((st.today_secs or 0) < 60 and "0 min" or formatDuration(st.today_secs)) .. " " .. T("hoje") }
+        if (st.streak or 0) >= 2 then bits[#bits + 1] = string.format(T("%d dias seguidos"), st.streak) end
+        if goal > 0 then bits[#bits + 1] = string.format(T("meta %d min"), goal) end
+        right = table.concat(bits, " · ")
+    end
     local g = VerticalGroup:new{ align = "left", sectionLabel(T("SUA LEITURA"), width, right) }
     if nums then table.insert(g, nums) end
     if bars then
-        table.insert(g, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
+        table.insert(g, VerticalSpan:new{ width = Size.span.vertical_large * (compact and 1 or 2) })
         table.insert(g, bars)
     end
     return hitbox(g, { reading = true })
@@ -452,7 +485,7 @@ local function buildReadingTemplate(ctx, width, height)
     end
     -- sobrou bastante: o trecho do dia embaixo
     local quote
-    if left > block_gap * 3 and ctx.quote then
+    if left > block_gap * 3 and ctx.quote and not (book and book.repouso_quote) then
         local okq, q = pcall(DashboardView._buildQuote, ctx, width, left - block_gap)
         if okq and q then
             quote = q

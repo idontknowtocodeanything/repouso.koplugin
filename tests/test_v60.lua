@@ -134,6 +134,8 @@ for _, where in ipairs({ "biblioteca", "livro aberto" }) do
         RUI.instance = plug.ui -- o leitor está aberto
         T.ok(plug:isReading(), "lendo")
     end
+    -- 6.6.5: estatísticas desligadas na tela de descanso de início; aqui ligadas
+    plug:setHiddenIn("screensaver", "stats", false)
     for _, tpl in ipairs(templates) do
         plug:setSetting("lock_template", tpl)
         T.suite("6.0: " .. where .. ", modelo " .. tpl .. ": bloqueio só da memória")

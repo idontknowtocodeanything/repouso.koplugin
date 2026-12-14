@@ -255,7 +255,7 @@ end
 o arquivo já foi convertido; cada passo roda uma só vez por instalação e
 instalações novas começam na versão atual. Antes, as conversões rodavam a
 cada abertura do KOReader. ]]
-Dashboard.SETTINGS_VERSION = 9
+Dashboard.SETTINGS_VERSION = 10
 Dashboard._store = function() return loadSettings() end -- (para os testes)
 
 --- Converte o arquivo de configurações até a versão atual. Devolve a
@@ -279,6 +279,14 @@ function Dashboard.migrateSettings()
     if from < 7 then st:delSetting("week_bars") end
     if from < 8 then Dashboard.migrateOptions63(st) end
     if from < 9 then Dashboard.migrateOptions66(st) end
+    -- 6.6.5: as estatísticas saem da tela de descanso (ficam no painel);
+    -- quem quiser as liga de novo em Tela de descanso, Estatísticas de leitura
+    if from < 10 then
+        local h = st:readSetting("hide_on_lock")
+        h = type(h) == "table" and h or {}
+        h.stats = true
+        st:saveSetting("hide_on_lock", h)
+    end
     st:saveSetting("settings_version", Dashboard.SETTINGS_VERSION)
     pcall(st.flush, st)
     pcall(function()

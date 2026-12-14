@@ -58,7 +58,8 @@ function DashboardView.quoteSource(q)
     return "— " .. title .. ", " .. author
 end
 
-local function buildQuote(ctx, width, max_height)
+-- 6.6.5: max_lines (opcional) deixa o trecho mais longo ao lado da capa
+local function buildQuote(ctx, width, max_height, max_lines)
     local q = ctx.quote
     if not q or not q.text then return nil end
     local qf = face(C.FACE_REGULAR, fsize(0.025, 9))
@@ -72,7 +73,7 @@ local function buildQuote(ctx, width, max_height)
     local with_label = max_height - src_h - src_gap - label_h >= 3 * lh
     local lines = math.floor((max_height - src_h - src_gap - (with_label and label_h or 0)) / lh)
     if lines < 2 then return nil end
-    lines = math.min(lines, ctx.quote_lines or 4)
+    lines = math.min(lines, max_lines or ctx.quote_lines or 4)
     local text = DashboardView.quoteText(q.text)
     if not text then return nil end
     -- 5.4.3: a altura acompanha o texto. Antes a caixa tinha sempre a

@@ -14,7 +14,7 @@ Cada um mostra as seções que você escolher. Pensado para o **Kindle Basic 3**
 - **Clima** atual, gráfico das próximas 12 horas, previsão de vários dias, avisos de calor, frio e UV (Open-Meteo, sem chave; ou Pirate Weather)
 - **Tarefas do Mindwtr** (WebDAV): foco, prazos de hoje, listas e projetos; marcar como feita, adiar para amanhã e criar tarefa rápida, também sem Wi-Fi (vai quando conectar)
 - **Livros**: o que você está lendo, com capa e progresso, e sugestões das próximas leituras (lista "Quero ler" do SimpleUI ou do histórico)
-- **Estatísticas de leitura**: cartões no painel (hoje, média diária e sequência), meta diária, tempo para terminar o livro e a meta da semana na tela de descanso
+- **Estatísticas de leitura**: a semana em barras no painel (ou cartões: hoje, média diária e sequência), meta diária e tempo para terminar o livro; na tela de descanso, só se você ligar
 - **Resumo da manhã** com o dia em letras grandes
 - **Janelas de toque**: clima, agenda, evento, tarefa, projetos e leitura da semana, também a partir da tela de descanso
 - **Temas** claro, escuro, automático pelo horário ou pelo pôr do sol

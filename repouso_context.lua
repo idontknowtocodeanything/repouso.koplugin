@@ -28,7 +28,8 @@ Dashboard.SECTIONS = {
     { key = "week", master = "show_week_strip", needs = { "show_agenda" }, text = "Faixa da semana", lock_off = true },
     { key = "tasks", master = "mindwtr_today_line", needs = { "show_today_line" }, text = "Tarefas do dia (Mindwtr)" },
     { key = "books", master = "show_books", text = "Livros (Lendo agora e próximas)" },
-    { key = "stats", master = "show_stats", text = "Estatísticas de leitura" },
+    -- 6.6.5: as estatísticas ficam no painel; na tela de descanso, só se você ligar
+    { key = "stats", master = "show_stats", text = "Estatísticas de leitura", lock_off = true },
     { key = "week_goal", master = "show_week_goal", needs = { "show_stats" }, goal = true, text = "Meta da semana", panel_off = true },
     { key = "year_goal", yearly = true, text = "Meta do ano (livros)" },
     { key = "quote", master = "show_quote", text = "Trecho grifado do dia" },
@@ -369,7 +370,10 @@ function Dashboard:buildContext(mode)
         xray_people = xray_people,
         xray_where = xray_where,
         aside = aside,
-        reading_week = reading_tpl and stats and Dashboard.weekFromStats(stats, now) or nil,
+        -- 6.6.5: no painel, a leitura da semana em barras (no lugar dos cartões)
+        reading_week = (reading_tpl or (mode == "standby" and self:getSetting("panel_stats_style") ~= "cards"))
+            and stats and Dashboard.weekFromStats(stats, now) or nil,
+        cards_style = self:getSetting("panel_stats_style") == "cards" and "cards" or "bars",
         dark = self:isDarkRender(),
         -- 5.8: memória apertada no bloqueio não tira as capas: lá só entram as
         -- já preparadas (nada é decodificado), e reduzir uma delas pede pouco

@@ -473,6 +473,17 @@ function Dashboard:_menuLooks()
                     withText(self:toggle("panel_tap_close"), "Fechar com um toque fora das áreas", {
                         help_text = "Desligado (de início), o painel fecha só pelo Fechar, a última aba embaixo: um toque sem querer no meio da tela não o fecha. Sem as páginas, o toque fora das áreas sempre fecha.",
                     }),
+                    {
+                        -- 6.6.5: as estatísticas do painel em barras (como antes) ou em cartões
+                        text_func = function()
+                            return "Sua leitura no painel: " .. (self:getSetting("panel_stats_style") == "cards" and "cartões" or "barras")
+                        end,
+                        help_text = "Barras: os minutos lidos em cada dia da semana, com hoje, a sequência e a meta numa linha. Cartões: Hoje, Média diária e Sequência em números grandes. Na tela de descanso as estatísticas ficam desligadas de início (liga em Tela de descanso, Estatísticas de leitura).",
+                        sub_item_table = {
+                            self:radio("panel_stats_style", "bars", "Barras da semana"),
+                            self:radio("panel_stats_style", "cards", "Cartões"),
+                        },
+                    },
                     withText(self:toggle("morning_summary"), "Resumo da manhã", {
                         help_text = "A primeira vez que o painel abre no dia, entre 5 h e 11 h, mostra por cima os eventos, as tarefas e o tempo de hoje em letras grandes. Toque para fechar.",
                     }),

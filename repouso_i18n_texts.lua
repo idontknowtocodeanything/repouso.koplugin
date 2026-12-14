@@ -518,5 +518,10 @@ add({
 { "Esta nota é grande demais para editar no Kindle. Use Anotar para acrescentar no fim.", "This note is too large to edit on the Kindle. Use Note to add at the end.", "Esta nota es demasiado grande para editar en el Kindle. Usa Anotar para añadir al final." },
 { "Não deu para gravar a nota: ", "Could not save the note: ", "No se pudo guardar la nota: " },
 { "Nota salva", "Note saved", "Nota guardada" },
+{ "Sua leitura no painel", "Your reading on the panel", "Tu lectura en el panel" },
+{ "barras", "bars", "barras" },
+{ "cartões", "cards", "tarjetas" },
+{ "Barras da semana", "Week bars", "Barras de la semana" },
+{ "Cartões", "Cards", "Tarjetas" },
 })
 end

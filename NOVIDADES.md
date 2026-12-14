@@ -1,5 +1,11 @@
 # Novidades do Repouso
 
+## 6.6.5
+O que você pediu: as estatísticas em barras no painel, nada de estatísticas na tela de descanso e o espaço vazio ao lado da capa preenchido.
+- **Sua leitura em barras no painel**: no lugar dos três cartões, a página Hoje mostra de novo a semana em barras (os minutos de cada dia, a linha da meta e hoje em destaque), com "17 min hoje · 4 dias seguidos · meta 30 min" na mesma linha do rótulo. As barras são baixas, para a agenda continuar inteira. Quem prefere os cartões escolhe em **Tela e aparência › Painel › Sua leitura no painel**.
+- **Sem estatísticas na tela de descanso**: Estatísticas de leitura agora começam desmarcadas na lista **O que aparece na tela de descanso** (e saem uma vez de quem já usava). Com isso somem as barras, os números, o "faltam ~10 h" e o "Neste livro". Quem quiser de volta marca o item na lista.
+- **Hora de ler: o trecho do dia ao lado da capa**: o espaço em branco à direita da capa, embaixo da porcentagem, recebe o **Trecho do dia** (até 8 linhas, cortado na altura da capa, com o livro e o autor embaixo). Ele não se repete no pé da tela. Se a capa for baixa ou o capítulo já ocupar o espaço, o trecho fica embaixo, como antes.
+
 ## 6.6.4
 - **Próximas leituras com o título inteiro**: no modelo Leitura, quando cada livro ocupa uma linha ("Título — Autor"), o título podia ir só até 45% da linha e era cortado ("Uma lembrança chamada I…"). Agora o título usa a linha inteira; o autor encolhe em palavras inteiras ou sai. Os personagens do X-Ray continuam como antes (o nome cede espaço para o papel).
 - **Leitura sem as estatísticas**: com **Estatísticas de leitura** desligadas, a capa usa o espaço delas (até metade da altura, antes um terço), e Capítulo e Neste livro cabem ao lado dela. Antes, o espaço sobrava entre os blocos.

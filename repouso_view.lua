@@ -560,7 +560,13 @@ function DashboardView._buildFull(ctx)
     -- cartões de leitura logo abaixo do relógio (só no painel)
     local cards
     if ctx.reading_cards and ctx.mode == "standby" then
-        local okc, cw = pcall(DashboardView.readingCards, ctx, width)
+        -- 6.6.5: "Sua leitura" em barras, como no modelo Leitura (os cartões, se escolhidos)
+        local okc, cw
+        if ctx.cards_style ~= "cards" and ctx.reading_week then
+            okc, cw = pcall(DashboardView.readingStats, ctx, width, math.floor(height * 0.05), true)
+        else
+            okc, cw = pcall(DashboardView.readingCards, ctx, width)
+        end
         if okc and cw then
             cards = cw
             fixed_h = fixed_h + cw:getSize().h + sep_h
