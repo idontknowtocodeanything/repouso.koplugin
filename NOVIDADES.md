@@ -1,5 +1,15 @@
 # Novidades do Repouso
 
+## 6.2.0
+Telas de descanso com menos produtividade e mais informação, cada uma com o seu interruptor.
+- **Modelo Almanaque** (Tela de descanso › Modelo): o dia da semana grande e a data com o ano; embaixo, uma ficha com o **clima**, o **nascer e o pôr do sol** (com as horas de sol), a **fase da lua** ("Lua crescente · cheia em 12 dias"), o **próximo feriado** ("Natal · daqui a 14 dias"), a **agenda** e um **grifo**. Sem metas nem números de leitura. Cada linha liga e desliga em **Opções dos modelos › Almanaque: o que mostrar**. A lua e os feriados são calculados no próprio Kindle; o sol vem da previsão do tempo.
+- **Opções dos modelos** (Tela de descanso › Opções dos modelos), todas desligadas de início:
+  - **Clima numa linha**: uma linha discreta com o ícone, a temperatura e a máxima e a mínima nos modelos Leitura, Capa, Mínima e Grifo (uma opção só para os quatro).
+  - **Agenda em destaque**: os 2 próximos compromissos em letra grande, para ler de longe, na Mínima e no Almanaque (sem nada hoje, os de amanhã).
+  - **Capa em tela cheia** (modelo Capa): a capa ocupa a tela; embaixo, uma linha só com a hora, a porcentagem e o clima.
+  - **Trocar o grifo a cada bloqueio**: em vez de um grifo por dia, um trecho diferente a cada bloqueio, em todos os lugares onde o grifo aparece. A lista é preparada com o Kindle acordado; o bloqueio continua sem abrir livros.
+- **Capas maiores na tela de descanso completa**: as capas de "Lendo agora" e "Próximas leituras" ficaram cerca de um terço maiores (a agenda cede uma linha quando está cheia). O painel não muda.
+
 ## 6.1.1
 Textos que ficavam em português com o plugin em inglês ou espanhol.
 - "Ainda não há tarefas", "Defina a cidade", os títulos "Lendo agora" e "Próxima leitura", "Projeto" e o aviso de troca de tema agora seguem o idioma escolhido. A conferência automática do GitHub pegou o primeiro deles (ela falhava desde a 6.0.2); um teste novo impede a volta.

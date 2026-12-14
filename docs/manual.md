@@ -357,6 +357,7 @@ O plugin se mantém por cima de outros plugins que também interceptam a tela de
 - **Mínima**: o dia da semana grande, a data, "bloqueado às", o próximo compromisso de hoje (ou "Amanhã: …" à noite) e a bateria. É a mais rápida de montar.
 - **Leitura** (5.7): o livro em leitura (capa, título, progresso e tempo que falta), a leitura dos últimos 7 dias em números e barras e os personagens do capítulo (X-Ray), em letra maior. Veja "Leitura na tela de descanso e tarefas no painel (5.7)".
 - **Grifo do dia** (5.1): um trecho que você grifou num livro recente, em letra grande no meio da tela, com a data e a hora do bloqueio em cima e o título e o autor embaixo. A letra diminui até o trecho inteiro caber. Sem grifos, mostra a Mínima.
+- **Almanaque** (6.2): a data com o ano, o clima, o nascer e o pôr do sol, a fase da lua, o próximo feriado, a agenda e um grifo, sem metas nem números de leitura. Veja "Menos produtividade, mais informação (6.2)".
 
 **Modelo conforme a hora (5.3).** Em **Modelo**, ligue **Mudar o modelo conforme a hora** e escolha em **Modelo por horário** um modelo para cada parte do dia: madrugada (0 às 5 h), manhã (5 às 12 h), tarde (12 às 18 h) e noite (18 às 24 h). A parte sem escolha ("A de cima") usa o modelo principal.
 
@@ -468,6 +469,7 @@ A cada atualização (5.2 em diante), o Repouso guarda a versão instalada numa 
 | `repouso_view.lua` | Layout (relógio, clima, agenda, livros) e temas claro/escuro |
 | `repouso_view_weather.lua`, `repouso_view_lock.lua`, `repouso_view_pages.lua` | Partes do layout: bloco do clima, modelos da tela de descanso, páginas do painel (5.4) |
 | `repouso_view_reading.lua` | Modelo Leitura da tela de descanso: livro, barras da semana e personagens (5.7) |
+| `repouso_view_almanac.lua` | Modelo Almanaque; linha do clima, fase da lua e agenda em destaque usadas pelos outros modelos (6.2) |
 | `repouso_screen.lua` | Painel interativo (relógio ao vivo) |
 | `repouso_icsparser.lua` | Leitor de iCalendar (sem dependências) |
 | `repouso_calendarstore.lua` | Leitura da pasta `.ics`, de `calendarios.txt` e download das URLs |
@@ -633,6 +635,17 @@ Com um livro aberto, a tela de descanso usa só o que já foi preparado com o ap
 - **Modelo Leitura sem estatísticas**: os personagens e o trecho do dia sumiam quando não havia estatísticas (ou quando elas não cabiam). Corrigido.
 - **Detalhes do livro em leitura** (toque longo no livro, ação rápida **Livro atual** ou o gesto `Repouso: livro em leitura`): agora com os **personagens do capítulo** (os mesmos do X-Ray na tela de descanso, sem spoiler) e, com o plugin **AI Assistant** instalado e o livro aberto no leitor, o botão **Resumo (IA)**, que chama a ação pública "AI Recaps" do Assistant. O Repouso não mexe em nada do que o Assistant altera no KOReader; o Diagnóstico mostra "AI Assistant: ativo".
 - **Código em arquivos menores**: nenhum arquivo passa de 1.000 linhas (um teste confere). O `main.lua` (1.932 linhas) e o `repouso_view.lua` (1.928) foram divididos sem mudar o comportamento: as telas montadas antes e depois da divisão saíram idênticas em todos os modelos, com e sem tema escuro.
+
+## Menos produtividade, mais informação (6.2)
+
+- **Almanaque** (**Tela de descanso › Modelo › Almanaque**; também por horário): o dia da semana grande, a data com o ano e a hora do bloqueio (ou o relógio, conforme **Hora na tela de descanso**). Embaixo, uma ficha: **CLIMA** (agora, a descrição, a máxima e a mínima e a próxima chuva), **SOL** (nascer, pôr e horas de sol, da previsão do tempo), **LUA** (fase e quantos dias faltam para a cheia ou a nova; calculada no Kindle, com erro de poucas horas), **FERIADO** (o próximo nos 60 dias seguintes: os da agenda, com o `feriados.txt`, ou os nacionais e estaduais calculados). Depois, os compromissos de hoje (sem nada, os de amanhã; "Agenda livre hoje" sem nenhum) e, se sobrar espaço, o grifo. A barra de cima mostra a bateria, sem meta nem sequência. **Opções dos modelos › Almanaque: o que mostrar** liga e desliga cada linha.
+- **Opções dos modelos** (**Tela de descanso › Opções dos modelos**), uma para cada ideia, juntando as parecidas:
+  - **Clima numa linha (Leitura, Capa, Mínima e Grifo)**: ícone pequeno, temperatura, céu, máxima e mínima, embaixo da data. Lê a previsão já baixada, mesmo com o clima escondido na tela completa (só não aparece no modo viagem e no horário da noite).
+  - **Agenda em destaque (Mínima e Almanaque)**: os 2 próximos compromissos em letra grande, a hora em cima e o título embaixo. Desligada, a Mínima mostra o próximo compromisso numa linha e o Almanaque até 3.
+  - **Capa em tela cheia (modelo Capa)**: sem a barra de cima, o título e o tempo para terminar; a capa do tamanho da tela e uma linha embaixo com a hora, a porcentagem e o clima (com a linha do clima ligada). Com as capas desligadas, a Capa de sempre.
+  - **Trocar o grifo a cada bloqueio**: quando o Kindle acorda, o próximo trecho da lista do dia (até 60 trechos, com o livro e o autor, preparados junto com o grifo do dia) entra no lugar; o bloqueio seguinte já mostra o novo. Vale no modelo Grifo do dia, no Almanaque, no Leitura e no trecho do dia. Com a **Tela calma**, o grifo ocupa o lugar das estatísticas no modelo Leitura.
+- **Capas maiores**: na tela de descanso completa, a parte dos livros ganhou altura (de 53% para 60% do meio da tela), e as capas cresceram cerca de um terço. A agenda mostra uma linha a menos quando está cheia. O painel não muda.
+- **Estabilidade**: nada disso abre arquivos ou usa a rede na hora de bloquear. A lua, o sol e os feriados são contas; o módulo de feriados e a lista de grifos ficam prontos no preparo do bloqueio; a troca do grifo ao acordar só mexe na memória.
 
 ## Rumo à 6.0 (concluído)
 

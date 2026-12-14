@@ -1,0 +1,375 @@
+--[[--
+6.2: tela de descanso "Almanaque" e as peças que os outros modelos também
+usam: a linha discreta do clima, a fase da lua e a agenda em destaque.
+Informação do dia, sem números de produtividade: a data, o clima, o sol, a
+lua, o próximo feriado, os compromissos e um grifo.
+Carregado por repouso_view.lua: require("repouso_view_almanac")(DashboardView, P).
+]]
+return function(DashboardView, P)
+local C = P.C
+local CenterContainer = P.CenterContainer
+local Geom = P.Geom
+local HorizontalGroup = P.HorizontalGroup
+local HorizontalSpan = P.HorizontalSpan
+local LeftContainer = P.LeftContainer
+local LineWidget = P.LineWidget
+local Size = P.Size
+local T = P.T
+local TextBoxWidget = P.TextBoxWidget
+local TextWidget = P.TextWidget
+local VerticalGroup = P.VerticalGroup
+local VerticalSpan = P.VerticalSpan
+local face = P.face
+local fsize = P.fsize
+local hitbox = P.hitbox
+local logger = P.logger
+local mark = P.mark
+local startOfDay = P.startOfDay
+
+local function text(t, f, color, max_w, bold)
+    return TextWidget:new{ text = t, face = f, fgcolor = color or C.TEXT, max_width = max_w, bold = bold }
+end
+
+local function deg(v)
+    v = tonumber(v)
+    if not v then return "—" end
+    return string.format("%d°", math.floor(v + 0.5))
+end
+
+---------------------------------------------------------------------------
+-- Lua: conta simples a partir de uma lua nova conhecida (6 de janeiro de
+-- 2000, 18:14 UTC). Erra por algumas horas, o que basta para o nome da fase.
+---------------------------------------------------------------------------
+local SYNODIC = 29.530588853
+local NEW_REF = 947182440
+
+--- { age = dias desde a lua nova, name, waxing, next_full (a próxima é a cheia), next_days }.
+function DashboardView.moonPhase(now)
+    local age = (((now or os.time()) - NEW_REF) / 86400) % SYNODIC
+    local name
+    if age < 1 or age >= SYNODIC - 1 then name = T("Lua nova")
+    elseif age < 6.38 then name = T("Lua crescente")
+    elseif age < 8.38 then name = T("Quarto crescente")
+    elseif age < 13.77 then name = T("Lua crescente")
+    elseif age < 15.77 then name = T("Lua cheia")
+    elseif age < 21.15 then name = T("Lua minguante")
+    elseif age < 23.15 then name = T("Quarto minguante")
+    else name = T("Lua minguante") end
+    local full = SYNODIC / 2
+    local res = { age = age, name = name, waxing = age < full }
+    -- a próxima cheia (ou nova), em dias inteiros a partir de hoje
+    local target = age < full and full or SYNODIC
+    local days = math.floor(target - age + 0.5)
+    if days >= 1 and not (age >= 13.77 and age < 15.77) and not (age < 1 or age >= SYNODIC - 1) then
+        res.next_full = age < full
+        res.next_days = days
+    end
+    return res
+end
+
+--- "Lua crescente · cheia em 5 dias".
+function DashboardView.moonText(now)
+    local m = DashboardView.moonPhase(now)
+    if not m.next_days then return m.name end
+    if m.next_days == 1 then return m.name .. " · " .. (m.next_full and T("cheia amanhã") or T("nova amanhã")) end
+    return m.name .. " · " .. string.format(m.next_full and T("cheia em %d dias") or T("nova em %d dias"), m.next_days)
+end
+
+--- "nasce 5:12 · se põe 19:45 · 14 h 33 min de sol" (da previsão em cache).
+function DashboardView.sunText(weather, now)
+    if type(weather) ~= "table" then return nil end
+    local okw, Weather = pcall(require, "repouso_weather")
+    if not okw then return nil end
+    local ok, rise, set = pcall(Weather.sunTimes, weather, now)
+    if not (ok and rise and set and set > rise) then return nil end
+    local mins = math.floor((set - rise) / 60)
+    return string.format(T("nasce %s · se põe %s · %d h %02d min de sol"),
+        os.date("%H:%M", rise), os.date("%H:%M", set), math.floor(mins / 60), mins % 60)
+end
+
+--- "Natal · daqui a 11 dias (25/12)", "Hoje: Natal", "Amanhã: Natal".
+function DashboardView.holidayText(h)
+    if type(h) ~= "table" or not h.name then return nil end
+    local d = tonumber(h.days) or 0
+    if d <= 0 then return string.format(T("Hoje: %s"), h.name) end
+    if d == 1 then return string.format(T("Amanhã: %s"), h.name) end
+    return string.format(T("%s · daqui a %d dias (%s)"), h.name, d, os.date("%d/%m", h.start))
+end
+
+---------------------------------------------------------------------------
+-- Clima numa linha (Leitura, Capa, Mínima e Grifo; e o rodapé da capa cheia)
+---------------------------------------------------------------------------
+
+--- Partes do clima de agora: { temp = "24°", desc, minmax = "27° / 19°", code, night }.
+function DashboardView.weatherParts(ctx, long)
+    local w = ctx.weather
+    if type(w) ~= "table" or type(w.current) ~= "table" or not tonumber(w.current.temp) then return nil end
+    local okw, Weather = pcall(require, "repouso_weather")
+    if not okw then return nil end
+    local cur = w.current
+    local parts = { temp = deg(cur.temp), code = cur.code }
+    local okd, desc = pcall(Weather.describe, cur.code, not long)
+    if okd and desc and desc ~= "" and desc ~= "—" then parts.desc = desc end
+    local okn, night = pcall(Weather.isNight, w, ctx.now)
+    parts.night = okn and night or false
+    local today = startOfDay(ctx.now)
+    for _, d in ipairs(w.daily or {}) do
+        if d.date and startOfDay(d.date) == today and tonumber(d.tmax) and tonumber(d.tmin) then
+            parts.minmax = deg(d.tmax) .. " / " .. deg(d.tmin)
+            break
+        end
+    end
+    return parts
+end
+
+--- "24° Nublado · 27° / 19°" (nil sem previsão). `long`: a descrição inteira.
+function DashboardView.weatherText(ctx, long)
+    local p = DashboardView.weatherParts(ctx, long)
+    if not p then return nil end
+    local t = p.temp .. (p.desc and (" " .. p.desc) or "")
+    if p.minmax then t = t .. " · " .. p.minmax end
+    return t
+end
+
+--- Linha discreta do clima: ícone pequeno e o texto em cinza. `center`:
+--- centralizada na largura (Mínima, Grifo, Capa); senão à esquerda.
+function DashboardView.weatherLine(ctx, width, center)
+    local p = DashboardView.weatherParts(ctx)
+    if not p then return nil end
+    local f = face(C.FACE_REGULAR, fsize(0.026, 9))
+    local t = p.temp .. (p.desc and (" " .. p.desc) or "") .. (p.minmax and (" · " .. p.minmax) or "")
+    local row = HorizontalGroup:new{ align = "center" }
+    local okw, Weather = pcall(require, "repouso_weather")
+    local icon = okw and DashboardView.icon(Weather.icon(p.code, p.night), math.floor(f.size * 1.5)) or nil
+    local icon_w = 0
+    if icon then
+        table.insert(row, icon)
+        table.insert(row, HorizontalSpan:new{ width = Size.span.horizontal_default })
+        icon_w = icon:getSize().w + Size.span.horizontal_default
+    end
+    table.insert(row, text(t, f, C.MUTED, math.max(20, width - icon_w)))
+    local h = row:getSize().h
+    local box = center and CenterContainer:new{ dimen = Geom:new{ w = width, h = h }, row }
+        or LeftContainer:new{ dimen = Geom:new{ w = width, h = h }, row }
+    return hitbox(box, { weather = true })
+end
+
+---------------------------------------------------------------------------
+-- Agenda em destaque: os próximos compromissos em letra grande
+---------------------------------------------------------------------------
+
+--- Os próximos compromissos (até `n`): os de hoje que ainda não acabaram
+--- (dia todo primeiro); sem nenhum, os de amanhã. Feriados ficam de fora
+--- (o Almanaque tem a linha deles). Devolve (lista, "HOJE"|"AMANHÃ") ou nil.
+function DashboardView.focusEvents(events, now, n)
+    n = n or 2
+    local sod = startOfDay(now)
+    local function pick(from, to, only_future)
+        local all_day, timed = {}, {}
+        for _, ev in ipairs(events or {}) do
+            if ev.start and not ev.is_holiday and ev.start < to then
+                local finish = ev.finish or ev.start
+                if ev.all_day then
+                    if ev.start <= from + 43200 and finish > from then all_day[#all_day + 1] = ev end
+                elseif ev.start >= from and (not only_future or finish > now) then
+                    timed[#timed + 1] = ev
+                end
+            end
+        end
+        local out = {}
+        for _, ev in ipairs(timed) do if #out < n then out[#out + 1] = ev end end
+        -- compromisso com hora vem antes; o de dia todo completa
+        for _, ev in ipairs(all_day) do if #out < n then out[#out + 1] = ev end end
+        return out
+    end
+    local today = pick(sod, sod + 86400, true)
+    if #today > 0 then return today, T("HOJE") end
+    local tomorrow = pick(sod + 86400, sod + 2 * 86400, false)
+    if #tomorrow > 0 then return tomorrow, T("AMANHÃ") end
+    return nil
+end
+
+--- Bloco da agenda em destaque. `big`: letra grande (a opção "Agenda em
+--- destaque"); senão, a letra comum e até 3 linhas. `center`: Mínima.
+function DashboardView.agendaFocus(ctx, width, big, center, max_h)
+    local list, label = DashboardView.focusEvents(ctx.events, ctx.now, big and 2 or 3)
+    local lf = face(C.FACE_BOLD, fsize(0.021, 8))
+    local tf = face(C.FACE_BOLD, fsize(big and 0.044 or 0.030, big and 14 or 10))
+    local sf = face(C.FACE_REGULAR, fsize(big and 0.040 or 0.030, big and 13 or 10))
+    local group = VerticalGroup:new{ align = center and "center" or "left" }
+    -- a altura é somada à parte: o grupo só é medido depois de pronto
+    local used = 0
+    local function add(w)
+        local h = w:getSize().h
+        used = used + h
+        if center then
+            table.insert(group, CenterContainer:new{ dimen = Geom:new{ w = width, h = h }, w })
+        else
+            table.insert(group, w)
+        end
+    end
+    local function space(h)
+        used = used + h
+        table.insert(group, VerticalSpan:new{ width = h })
+    end
+    if not list then
+        add(text(T("Agenda livre hoje"), face(C.FACE_REGULAR, fsize(0.028, 9)), C.MUTED, width))
+        return group
+    end
+    add(DashboardView.trackedText(label, lf, C.SUBTLE, width))
+    space(Size.span.vertical_default)
+    for i, ev in ipairs(list) do
+        local when = ev.all_day and T("Dia todo") or os.date("%H:%M", ev.start)
+        local summary = ev.summary or ""
+        local w
+        if big then
+            -- hora em cima, o título embaixo (até 2 linhas): lê de longe
+            local box = VerticalGroup:new{ align = center and "center" or "left",
+                text(when, tf, C.TEXT, width, true) }
+            local lh = math.floor((1 + 0.3) * sf.size + 0.5)
+            table.insert(box, TextBoxWidget:new{ text = summary, face = sf, width = width, fgcolor = C.TEXT,
+                alignment = center and "center" or "left", height = lh * 2, height_overflow_show_ellipsis = true })
+            -- a caixa de 2 linhas fica com a altura de 1 se o título couber
+            local okl, nl = pcall(function() return box[2]:getAllLineCount() end)
+            if okl and nl == 1 then
+                box[2]:free()
+                box[2] = TextBoxWidget:new{ text = summary, face = sf, width = width, fgcolor = C.TEXT,
+                    alignment = center and "center" or "left", height = lh }
+            end
+            w = box
+        else
+            local tw = text(when, tf, C.TEXT, math.floor(width * 0.3), true)
+            local gap = Size.span.horizontal_default * 2
+            w = HorizontalGroup:new{ align = "center", tw, HorizontalSpan:new{ width = gap },
+                text(summary, sf, C.TEXT, math.max(20, width - tw:getSize().w - gap)) }
+        end
+        if max_h and used + w:getSize().h > max_h and i > 1 then
+            w:free()
+            break
+        end
+        add(w)
+        if i < #list then space(Size.span.vertical_large) end
+    end
+    return mark("agenda_focus", hitbox(group, { week = true }), label)
+end
+
+---------------------------------------------------------------------------
+-- O modelo Almanaque
+---------------------------------------------------------------------------
+
+--- Uma linha da ficha: o rótulo pequeno à esquerda e o valor ao lado.
+local function factRow(label, value, width, label_w, vf)
+    local lf = face(C.FACE_BOLD, fsize(0.019, 7))
+    local lw = DashboardView.trackedText(label, lf, C.SUBTLE, label_w)
+    local vw = TextBoxWidget:new{ text = value, face = vf, width = width - label_w, fgcolor = C.TEXT, alignment = "left" }
+    local h = math.max(lw:getSize().h, vw:getSize().h)
+    return HorizontalGroup:new{ align = "center",
+        LeftContainer:new{ dimen = Geom:new{ w = label_w, h = h }, lw },
+        vw }
+end
+
+local function rule(width)
+    return LineWidget:new{ dimen = Geom:new{ w = width, h = Size.line.thin }, background = C.LINE }
+end
+
+local function buildAlmanacTemplate(ctx, width, height)
+    local a = ctx.almanac or {}
+    local now = ctx.now
+    local gap = Size.span.vertical_large * 2
+    local group = VerticalGroup:new{ align = "left" }
+    local used = 0
+    local function add(w, g)
+        if g and g > 0 then
+            table.insert(group, VerticalSpan:new{ width = g })
+            used = used + g
+        end
+        table.insert(group, w)
+        used = used + w:getSize().h
+    end
+    -- a barra de cima sem a meta e a sequência (o Almanaque é informação)
+    local top = P.buildTopBar(setmetatable({ stats = false, battery_days = false }, { __index = ctx }), width)
+    add(top)
+    -- a data: o dia da semana grande, o resto embaixo, com o ano
+    local wd = DashboardView.formatLongDate(now)
+    local comma = wd:find(",")
+    local day_name = comma and wd:sub(1, comma - 1) or wd
+    local rest = string.format(T("%s de %s"), comma and wd:sub(comma + 2) or "", os.date("%Y", now))
+    local head = VerticalGroup:new{ align = "left",
+        text(day_name, face(C.FACE_BOLD, fsize(0.070, 20)), C.TEXT, width) }
+    table.insert(head, text(rest, face(C.FACE_REGULAR, fsize(0.036, 12)), C.MUTED, width))
+    if ctx.locked_clock == "clock" then
+        table.insert(head, text(os.date("%H:%M", now), face(C.FACE_BOLD, fsize(0.050, 16)), C.TEXT, width))
+    elseif ctx.locked_clock ~= "none" then
+        table.insert(head, text(T("bloqueado às ") .. os.date("%H:%M", now), face(C.FACE_REGULAR, fsize(0.026, 9)), C.MUTED, width))
+    end
+    add(hitbox(head, { month = true }), gap)
+
+    -- a ficha do dia
+    local vf = face(C.FACE_REGULAR, fsize(0.030, 10))
+    local label_w = math.floor(width * 0.24)
+    local rows = {}
+    if a.weather then
+        local wt = DashboardView.weatherText(ctx, true)
+        if wt then
+            local okr, rain = pcall(function() return require("repouso_weather").rainText(ctx.weather, now) end)
+            if okr and rain and rain ~= "" then wt = wt .. " · " .. rain end
+            rows[#rows + 1] = { T("CLIMA"), wt, { weather = true } }
+        end
+    end
+    if a.sun then
+        local st = DashboardView.sunText(ctx.weather, now)
+        if st then rows[#rows + 1] = { T("SOL"), st } end
+    end
+    if a.moon then rows[#rows + 1] = { T("LUA"), DashboardView.moonText(now) } end
+    if a.holiday then
+        local ht = DashboardView.holidayText(a.holiday)
+        if ht then rows[#rows + 1] = { T("FERIADO"), ht } end
+    end
+    local facts = VerticalGroup:new{ align = "left" }
+    for i, r in ipairs(rows) do
+        local okf, fw = pcall(factRow, r[1], r[2], width, label_w, vf)
+        if okf and fw then
+            if i > 1 then table.insert(facts, VerticalSpan:new{ width = Size.span.vertical_large }) end
+            table.insert(facts, r[3] and hitbox(fw, r[3]) or fw)
+        elseif not okf then
+            logger.warn("Repouso: almanaque, linha:", fw)
+        end
+    end
+    if #facts > 0 then
+        add(rule(width), gap)
+        add(facts, gap)
+    end
+
+    -- a agenda
+    if a.agenda and ctx.show_agenda then
+        local room = height - used - gap * 2
+        if room > 60 then
+            local oka, aw = pcall(DashboardView.agendaFocus, ctx, width, ctx.agenda_focus, false, room)
+            if oka and aw and aw:getSize().h <= room then
+                add(rule(width), gap)
+                add(aw, gap)
+            elseif not oka then
+                logger.warn("Repouso: almanaque, agenda:", aw)
+            end
+        end
+    end
+
+    -- o grifo na sobra
+    if a.quote and ctx.quote then
+        local room = height - used - gap * 2
+        if room > 80 then
+            local okq, qw = pcall(DashboardView._buildQuote, ctx, width, room)
+            if okq and qw and qw:getSize().h <= room then
+                add(rule(width), gap)
+                add(qw, gap)
+            end
+        end
+    end
+    -- a sobra fica embaixo: a barra de cima no mesmo lugar dos outros modelos
+    if height - used > 0 then table.insert(group, VerticalSpan:new{ width = height - used }) end
+    return group
+end
+
+DashboardView._buildAlmanacTemplate = buildAlmanacTemplate
+
+end

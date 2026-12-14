@@ -120,7 +120,27 @@ local function buildMinimalTemplate(ctx, width, height)
     if rest ~= "" then table.insert(group, centerLine(rest, face(C.FACE_REGULAR, fsize(0.045, 14)), C.MUTED, width)) end
     table.insert(group, VerticalSpan:new{ width = gap })
     table.insert(group, centerLine(T("bloqueado às ") .. os.date("%H:%M", now), face(C.FACE_REGULAR, fsize(0.030, 10)), C.MUTED, width))
-    local next_text = ctx.tomorrow_text or DashboardView.nextEventText(ctx.events, now)
+    -- 6.2: o clima numa linha discreta (opção)
+    if ctx.weather_line and DashboardView.weatherLine then
+        local okw, wl = pcall(DashboardView.weatherLine, ctx, width, true)
+        if okw and wl then
+            table.insert(group, VerticalSpan:new{ width = gap })
+            table.insert(group, wl)
+        end
+    end
+    -- 6.2: agenda em destaque: os 2 próximos compromissos em letra grande
+    local focus
+    if ctx.agenda_focus and ctx.show_agenda ~= false and DashboardView.agendaFocus then
+        local okf, fw = pcall(DashboardView.agendaFocus, ctx, width, true, true, math.floor(height * 0.4))
+        if okf then focus = fw else P.logger.warn("Repouso: agenda em destaque:", fw) end
+    end
+    local next_text = (not focus) and (ctx.tomorrow_text or DashboardView.nextEventText(ctx.events, now)) or nil
+    if focus then
+        table.insert(group, VerticalSpan:new{ width = gap * 2 })
+        table.insert(group, LineWidget:new{ dimen = Geom:new{ w = math.floor(width * 0.3), h = Size.line.thin }, background = C.BG })
+        table.insert(group, VerticalSpan:new{ width = gap * 2 })
+        table.insert(group, focus)
+    end
     if next_text and next_text ~= "" then
         table.insert(group, VerticalSpan:new{ width = gap * 2 })
         table.insert(group, LineWidget:new{ dimen = Geom:new{ w = math.floor(width * 0.3), h = Size.line.thin }, background = C.BG })
@@ -140,16 +160,57 @@ local function buildMinimalTemplate(ctx, width, height)
     return CenterContainer:new{ dimen = Geom:new{ w = width, h = height }, group }
 end
 
+--- 6.2: Capa em tela cheia: a capa do tamanho que couber e, embaixo, uma
+--- linha só com a hora, o progresso e o clima (se a linha do clima estiver ligada).
+local function buildFullCover(ctx, book, width, height)
+    local mf = face(C.FACE_REGULAR, fsize(0.026, 9))
+    local bits = {}
+    if ctx.locked_clock == "clock" then
+        bits[#bits + 1] = os.date("%H:%M", ctx.now)
+    elseif ctx.locked_clock ~= "none" then
+        bits[#bits + 1] = T("bloqueado às ") .. os.date("%H:%M", ctx.now)
+    end
+    if ctx.current_book and book.percent then
+        bits[#bits + 1] = string.format("%d%%", math.floor(book.percent * 100 + 0.5))
+    end
+    if ctx.weather_line and DashboardView.weatherText then
+        local okw, wt = pcall(DashboardView.weatherText, ctx)
+        if okw and wt then bits[#bits + 1] = wt end
+    end
+    local foot = #bits > 0 and centerLine(table.concat(bits, " · "), mf, C.MUTED, width) or nil
+    local foot_h = foot and (foot:getSize().h + Size.span.vertical_large * 2) or 0
+    local cover_h = math.max(60, height - foot_h)
+    local cover_w = math.floor(cover_h * 2 / 3)
+    if cover_w > width then cover_w = width; cover_h = math.floor(width * 3 / 2) end
+    local group = VerticalGroup:new{ align = "center",
+        hitbox(CenterContainer:new{ dimen = Geom:new{ w = width, h = height - foot_h }, coverWidget(book, cover_w, cover_h, ctx) },
+            { open = book.file, current = ctx.current_book ~= nil }),
+    }
+    if foot then
+        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
+        table.insert(group, foot)
+    end
+    return group
+end
+
 --- Capa: o livro em leitura em tamanho grande, com título, progresso e a data.
 local function buildCoverTemplate(ctx, width, height)
     local book = ctx.current_book or (ctx.books and ctx.books[1])
     if not book then return nil end
+    if ctx.cover_full and ctx.show_covers ~= false then return buildFullCover(ctx, book, width, height) end
     local top = buildTopBar(ctx, width)
     local tf = face(C.FACE_BOLD, fsize(0.034, 11))
     local mf = face(C.FACE_REGULAR, fsize(0.026, 9))
     local date = DashboardView.formatLongDate(ctx.now) .. " · " .. T("bloqueado às ") .. os.date("%H:%M", ctx.now)
+    -- 6.2: o clima numa linha discreta embaixo da data (opção)
+    local wline
+    if ctx.weather_line and DashboardView.weatherLine then
+        local okw, wl = pcall(DashboardView.weatherLine, ctx, width, true)
+        if okw then wline = wl end
+    end
     -- texto embaixo: título (2 linhas), autor, progresso, faltam, data
     local text_h = math.floor(tf.size * 1.3) * 2 + math.floor(mf.size * 1.4) * 4 + Size.span.vertical_large * 3
+        + (wline and wline:getSize().h or 0)
     local cover_h = math.max(60, height - top:getSize().h - text_h - Size.span.vertical_large * 2)
     local cover_w = math.floor(cover_h * 2 / 3)
     if cover_w > width then cover_w = width; cover_h = math.floor(width * 3 / 2) end
@@ -168,6 +229,7 @@ local function buildCoverTemplate(ctx, width, height)
     end
     table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
     table.insert(group, linesBox(date, mf, width, 1, C.MUTED))
+    if wline then table.insert(group, wline) end
     if ctx.tomorrow_text then table.insert(group, linesBox(ctx.tomorrow_text, mf, width, 1, C.TEXT)) end
     return group
 end
@@ -187,6 +249,11 @@ local function buildQuoteTemplate(ctx, width, height)
         table.insert(top, centerLine(os.date("%H:%M", now), face(C.FACE_BOLD, fsize(0.070, 20)), C.TEXT, width))
     elseif ctx.locked_clock ~= "none" then
         table.insert(top, centerLine(T("bloqueado às ") .. os.date("%H:%M", now), face(C.FACE_REGULAR, fsize(0.026, 9)), C.MUTED, width))
+    end
+    -- 6.2: o clima numa linha discreta (opção)
+    if ctx.weather_line and DashboardView.weatherLine then
+        local okw, wl = pcall(DashboardView.weatherLine, ctx, width, true)
+        if okw and wl then table.insert(top, wl) end
     end
     local sf = face(C.FACE_REGULAR, fsize(0.026, 9))
     local src = ctx.quote_show_book == false and "" or DashboardView.quoteSource(q)

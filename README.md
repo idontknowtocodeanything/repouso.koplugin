@@ -20,7 +20,7 @@ Cada um mostra as seções que você escolher. Pensado para o **Kindle Basic 3**
 - **Temas** claro, escuro, automático pelo horário ou pelo pôr do sol
 - **Faixa da semana** e **mês inteiro** num toque no relógio
 - **Seções separadas** para o painel e para a tela de descanso
-- **Painel com páginas** (Hoje, Semana, Tarefas, Notícias) e **modelos da tela de descanso** (Completa, Leitura, Capa, Mínima, Grifo do dia), que podem mudar conforme a hora
+- **Painel com páginas** (Hoje, Semana, Tarefas, Notícias) e **modelos da tela de descanso** (Completa, Leitura, Capa, Mínima, Grifo do dia e **Almanaque**: data, clima, sol, lua, feriado e agenda), que podem mudar conforme a hora, com opções para ligar e desligar (clima numa linha, agenda em destaque, capa em tela cheia, grifo diferente a cada bloqueio)
 - **Meta do ano** em livros, **gráfico das próximas 24 horas** e **tamanho da letra**
 - Integração (só leitura) com o **Reading Insights** (janela, meta e contagem do ano) e o **Calibre** (posição na série, livros que acabaram de chegar)
 - **Português, inglês e espanhol**

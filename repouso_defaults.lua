@@ -115,6 +115,17 @@ return {
     lock_xray = false,          -- 5.6: personagens do capítulo (X-Ray) na tela de descanso
     lock_template_by_time = false, -- 5.3: modelo da tela de descanso conforme a hora
     lock_calm = false,          -- 6.1: tela de descanso calma (sem metas nem números de leitura)
+    -- 6.2: opções dos modelos da tela de descanso
+    lock_agenda_focus = false,  -- agenda em destaque: os 2 próximos compromissos em letra grande (Mínima e Almanaque)
+    lock_weather_line = false,  -- clima discreto numa linha nos modelos Leitura, Capa, Mínima e Grifo
+    cover_full = false,         -- Capa em tela cheia (hora, clima e progresso numa linha embaixo)
+    quote_rotate = false,       -- grifo em rodízio: outro trecho a cada bloqueio (em vez de um por dia)
+    almanac_weather = true,     -- Almanaque: o que mostrar
+    almanac_sun = true,
+    almanac_moon = true,
+    almanac_holiday = true,
+    almanac_agenda = true,
+    almanac_quote = true,
     lock_template = "full",     -- tela de descanso: "full" (completa) | "cover" (capa) | "minimal" | "quote" (grifo do dia)
     font_size = "medium",       -- "small" | "medium" | "large"
     year_goal = 0,              -- livros por ano (0 = sem meta)

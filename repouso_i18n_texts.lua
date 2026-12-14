@@ -5,6 +5,27 @@ o que não estiver aqui continua em português.
 ]]
 return function(add)
 add({
+-- 6.2: Almanaque, agenda em destaque e linha do clima
+{ "%s de %s", "%s, %s", "%s de %s" },
+{ "AMANHÃ", "TOMORROW", "MAÑANA" },
+{ "Agenda livre hoje", "Nothing on the agenda today", "Agenda libre hoy" },
+{ "Hoje: %s", "Today: %s", "Hoy: %s" },
+{ "Amanhã: %s", "Tomorrow: %s", "Mañana: %s" },
+{ "%s · daqui a %d dias (%s)", "%s · in %d days (%s)", "%s · dentro de %d días (%s)" },
+{ "SOL", "SUN", "SOL" },
+{ "LUA", "MOON", "LUNA" },
+{ "FERIADO", "HOLIDAY", "FESTIVO" },
+{ "Lua nova", "New moon", "Luna nueva" },
+{ "Lua crescente", "Waxing moon", "Luna creciente" },
+{ "Quarto crescente", "First quarter", "Cuarto creciente" },
+{ "Lua cheia", "Full moon", "Luna llena" },
+{ "Lua minguante", "Waning moon", "Luna menguante" },
+{ "Quarto minguante", "Last quarter", "Cuarto menguante" },
+{ "cheia amanhã", "full tomorrow", "llena mañana" },
+{ "nova amanhã", "new tomorrow", "nueva mañana" },
+{ "cheia em %d dias", "full in %d days", "llena en %d días" },
+{ "nova em %d dias", "new in %d days", "nueva en %d días" },
+{ "nasce %s · se põe %s · %d h %02d min de sol", "rises %s · sets %s · %d h %02d min of daylight", "sale %s · se pone %s · %d h %02d min de sol" },
 -- tela (painel e tela de descanso)
 { "Hoje", "Today", "Hoy" },
 { "Todas as notícias ›", "All news ›", "Todas las noticias ›" },

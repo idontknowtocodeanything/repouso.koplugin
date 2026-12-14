@@ -173,6 +173,7 @@ local function bookCard(book, card_w, cover_h, ctx, title_lines)
     local group = VerticalGroup:new{ align = "center" }
     table.insert(group, CenterContainer:new{
         dimen = Geom:new{ w = card_w, h = cover_h },
+        repouso_cover_h = cover_h, -- (testes: o tamanho da capa)
         coverWidget(book, cover_w, cover_h, ctx),
     })
     table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })

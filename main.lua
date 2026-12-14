@@ -498,6 +498,8 @@ function Dashboard:onResume()
     end
     -- o primeiro toque depois de acordar (ex.: abrir um livro) vem antes
     Dashboard.markBusy(10)
+    -- 6.2: grifo em rodízio: o próximo bloqueio mostra outro trecho (só memória)
+    pcall(self.rotateQuote, self)
     -- (a instância do leitor pode ter fechado até lá: aí não faz nada)
     -- 20 s: tempo de o Wi-Fi reconectar de verdade depois de acordar
     UIManager:scheduleIn(20, function() Dashboard.whenIdle(function()
@@ -586,7 +588,7 @@ function Dashboard:_warmCaches()
         end
         self:suggestions(false)
         pcall(self.yearGoal, self, os.time(), true)
-        if self:getSetting("show_quote") or self:usesLockTemplate("quote") then
+        if self:lockWantsQuote() then
             self:todayQuote()
         end
         -- 5.3.1: estatísticas do dia (a 1ª consulta do dia varre 400 dias do

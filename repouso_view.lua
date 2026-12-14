@@ -454,7 +454,7 @@ function DashboardView._build(ctx)
     local width = sw - 2 * margin
     local height = sh - margin - margin_b
     if ctx.mode == "screensaver" and (ctx.template == "minimal" or ctx.template == "cover" or ctx.template == "quote"
-        or ctx.template == "reading") then
+        or ctx.template == "reading" or ctx.template == "almanac") then
         local content
         local footer
         local okf, f = pcall(DashboardView.lockFooter, ctx, width)
@@ -472,6 +472,10 @@ function DashboardView._build(ctx)
         if ctx.template == "reading" and DashboardView._buildReadingTemplate then
             local ok, res = pcall(DashboardView._buildReadingTemplate, ctx, width, height - foot_h)
             if ok then content = res else logger.warn("Repouso: modelo leitura:", res) end
+        end
+        if ctx.template == "almanac" and DashboardView._buildAlmanacTemplate then
+            local ok, res = pcall(DashboardView._buildAlmanacTemplate, ctx, width, height - foot_h)
+            if ok then content = res else logger.warn("Repouso: modelo almanaque:", res) end
         end
         content = content or DashboardView._buildMinimalTemplate(ctx, width, height - foot_h)
         if footer then
@@ -560,6 +564,8 @@ function DashboardView._buildFull(ctx)
     if show_books then
         -- tarefas no lugar da agenda: os livros mantêm o tamanho de sem agenda
         local share = (show_agenda and agenda_builder == buildAgenda) and 0.53 or 0.75
+        -- 6.2: na tela de descanso as capas ficam maiores (a agenda cede um pouco)
+        if ctx.mode == "screensaver" and share == 0.53 then share = 0.60 end
         -- com os cartões sobra menos altura: os livros viram lista (sem capas)
         -- e a agenda continua com várias linhas
         if cards and show_agenda then
@@ -746,7 +752,8 @@ do
     P_shared = P
     -- 6.1: as partes novas primeiro (elas põem em P o que as outras usam)
     for _, name in ipairs({ "repouso_view_top", "repouso_view_agenda", "repouso_view_books", "repouso_view_quote",
-                            "repouso_view_weather", "repouso_view_lock", "repouso_view_pages", "repouso_view_reading" }) do
+                            "repouso_view_weather", "repouso_view_lock", "repouso_view_pages", "repouso_view_reading",
+                            "repouso_view_almanac" }) do
         local ok, err = pcall(function() require(name)(DashboardView, P) end)
         if not ok then logger.warn("Repouso:", name, "não carregou:", err) end
     end

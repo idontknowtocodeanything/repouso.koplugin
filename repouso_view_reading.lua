@@ -340,6 +340,11 @@ local function buildReadingTemplate(ctx, width, height)
     local block_gap = gap_full
     local top = buildTopBar(ctx, width)
     local head = header(ctx, width)
+    -- 6.2: o clima numa linha discreta embaixo da data (opção)
+    if ctx.weather_line and DashboardView.weatherLine then
+        local okw, wl = pcall(DashboardView.weatherLine, ctx, width, false)
+        if okw and wl then head = VerticalGroup:new{ align = "left", head, wl } end
+    end
     local fixed = top:getSize().h + head:getSize().h + Size.span.vertical_large
     -- personagens: garante o rótulo e 3 linhas
     local people_raw = 0

@@ -16,7 +16,7 @@ Dashboard.LOCK_BANDS = {
     { key = "evening", from = 18, to = 24, name = "Noite (18 às 24 h)" },
 }
 
-Dashboard.LOCK_TEMPLATES = { full = true, cover = true, minimal = true, quote = true, reading = true }
+Dashboard.LOCK_TEMPLATES = { full = true, cover = true, minimal = true, quote = true, reading = true, almanac = true }
 
 function Dashboard.lockBand(now)
     local h = os.date("*t", now or os.time()).hour
@@ -58,7 +58,7 @@ Dashboard.SUGGESTED_LOCK_TEXT = "Pronto: madrugada Mínima, manhã Completa, tar
 
 --- Nome do modelo (menu e avisos).
 Dashboard.LOCK_TEMPLATE_NAMES = { full = "completa", cover = "capa", minimal = "mínima",
-    quote = "grifo do dia", reading = "leitura" }
+    quote = "grifo do dia", reading = "leitura", almanac = "almanaque" }
 
 local NIL = "__nada__"
 
@@ -104,6 +104,8 @@ function Dashboard:quoteOptions(now)
     end
     local sk = self:getSetting("quote_skip")
     if type(sk) == "table" and sk.day == os.date("%Y-%m-%d", now or os.time()) then opts.skip = tonumber(sk.n) or 0 end
+    -- 6.2: rodízio (a lista do dia fica pronta para trocar a cada bloqueio)
+    if self:getSetting("quote_rotate") then opts.rotate = true end
     return opts
 end
 
@@ -123,6 +125,19 @@ function Dashboard:nextQuote(now)
     local n = (type(sk) == "table" and sk.day == day) and (tonumber(sk.n) or 0) or 0
     self:setSetting("quote_skip", { day = day, n = n + 1 })
     return n + 1
+end
+
+--- 6.2: a tela de descanso vai mostrar o grifo (algum modelo usa)?
+function Dashboard:lockWantsQuote()
+    if self:getSetting("show_quote") or self:usesLockTemplate("quote") then return true end
+    return self:usesLockTemplate("almanac") and self:getSetting("almanac_quote") ~= false
+end
+
+--- 6.2: rodízio do grifo: ao acordar, o próximo trecho da lista do dia
+--- (só memória). O bloqueio seguinte já mostra o novo.
+function Dashboard:rotateQuote(now)
+    if not self:getSetting("quote_rotate") then return nil end
+    return Extras.Highlight.advance(now or os.time())
 end
 
 --- Algum horário usa este modelo? (para preparar o grifo antes do bloqueio)

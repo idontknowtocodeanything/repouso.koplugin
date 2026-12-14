@@ -486,6 +486,7 @@ Retorna { text, title, author } ou nil. Fica em cache até a meia-noite.
 function Highlight.today(history, getMeta, dailyPick, force, opts)
     opts = opts or {}
     local today = dayKey() .. "|" .. tostring(opts.only_file or "") .. "|" .. tostring(tonumber(opts.skip) or 0)
+        .. (opts.rotate and "|r" or "")
     if not force and Highlight._day == today then return Highlight._value end
     -- 5.3.1: no bloqueio só o que já está pronto. Procurar os grifos abre
     -- até 25 arquivos de configuração de livros: com um livro aberto (pouca
@@ -527,10 +528,43 @@ function Highlight.today(history, getMeta, dailyPick, force, opts)
         value = { text = pick.text, title = meta.title, author = meta.author_text, file = pick.file }
     end
     Highlight._day, Highlight._value = today, value
+    -- 6.2: com o rodízio ligado, a lista do dia fica pronta na memória (até
+    -- 60 trechos, com título e autor) para trocar o grifo sem abrir os livros
+    Highlight._pool, Highlight._rot = nil, 0
+    if opts.rotate and value and #pool > 1 then
+        local keep, metas = {}, {}
+        local start = 1
+        for i, p in ipairs(pool) do
+            if p == pick then start = i end
+        end
+        for k = 0, math.min(#pool, 60) - 1 do
+            local p = pool[((start - 1 + k) % #pool) + 1]
+            if not metas[p.file] then
+                local okm, m = pcall(function() return getMeta and getMeta(p.file) or {} end)
+                metas[p.file] = okm and type(m) == "table" and m or {}
+            end
+            local m = metas[p.file]
+            keep[#keep + 1] = { text = p.text, title = m.title, author = m.author_text, file = p.file }
+        end
+        Highlight._pool = keep
+    end
     return value
 end
 
-function Highlight.invalidate() Highlight._day = nil end
+--- 6.2: rodízio. O próximo trecho da lista do dia (o primeiro é o do dia).
+--- Só memória, nada de disco: sem a lista, ou num outro dia, nada muda.
+function Highlight.advance(now)
+    local pool = Highlight._pool
+    if type(pool) ~= "table" or #pool < 2 or not Highlight._day then return Highlight._value end
+    -- a lista é de outro dia: o pré-cálculo escolhe o trecho de hoje
+    if Highlight._day:sub(1, #dayKey(now)) ~= dayKey(now) then return Highlight._value end
+    Highlight._rot = ((Highlight._rot or 0) + 1) % #pool
+    local p = pool[Highlight._rot + 1]
+    Highlight._value = { text = p.text, title = p.title, author = p.author, file = p.file }
+    return Highlight._value
+end
+
+function Highlight.invalidate() Highlight._day = nil; Highlight._pool = nil end
 
 ---------------------------------------------------------------------------
 -- Agenda: resumo do dia, lembrete e filtro "só hoje"

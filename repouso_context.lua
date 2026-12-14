@@ -257,7 +257,8 @@ function Dashboard:buildContext(mode)
     end
 
     local quote
-    if self:shows(mode, "quote") or (mode == "screensaver" and self:lockTemplate(now) == "quote") then
+    if self:shows(mode, "quote") or (lock_tpl == "quote")
+        or (lock_tpl == "almanac" and self:getSetting("almanac_quote") ~= false) then
         local okq, q = pcall(self.todayQuote, self, false, now, mode == "screensaver")
         if okq then quote = q end
     end
@@ -265,8 +266,13 @@ function Dashboard:buildContext(mode)
 
     local travel = self:getSetting("travel_mode")
     local show_weather = self:shows(mode, "weather", now) and not travel
+    -- 6.2: o Almanaque e a linha do clima leem a previsão mesmo com o clima
+    -- escondido na tela de descanso completa (a escolha do modelo vale)
+    local tpl_weather = lock_tpl and not travel and self:sectionEnabled("weather") and not self:nightLock(now)
+        and ((lock_tpl == "almanac" and (self:getSetting("almanac_weather") ~= false or self:getSetting("almanac_sun") ~= false))
+            or (self:getSetting("lock_weather_line") and Dashboard.WEATHER_LINE_TPL[lock_tpl])) or false
     local weather, weather_hint
-    if show_weather then
+    if show_weather or tpl_weather then
         if not self:getSetting("weather_lat") then
             weather_hint = "Defina sua cidade em Repouso › Clima."
         else
@@ -383,9 +389,59 @@ function Dashboard:buildContext(mode)
         lock_hint = (mode == "screensaver" and self:getSetting("lock_hint") ~= false) and Dashboard.unlockHint() or nil,
         locked_clock = self:getSetting("locked_clock"),
         clock_bold = self:getSetting("clock_bold"),
+        -- 6.2: opções dos modelos da tela de descanso
+        agenda_focus = (mode == "screensaver" and self:getSetting("lock_agenda_focus")) and true or nil,
+        weather_line = (tpl_weather and lock_tpl ~= "almanac") and true or nil,
+        cover_full = (mode == "screensaver" and self:getSetting("cover_full")) and true or nil,
+        almanac = lock_tpl == "almanac" and (function()
+            local ok, a = pcall(self.almanacOptions, self, now, events, tpl_weather)
+            if ok then return a end
+            logger.warn("Repouso: almanaque:", a)
+        end)() or nil,
     }
     if mode == "screensaver" and self:getSetting("lock_calm") then Dashboard.calmContext(ctx) end
     return ctx
+end
+
+--- 6.2: modelos que podem ganhar a linha discreta do clima.
+Dashboard.WEATHER_LINE_TPL = { reading = true, cover = true, minimal = true, quote = true }
+
+--- 6.2: o que o Almanaque mostra, e o próximo feriado (hoje ou nos
+--- próximos 60 dias): o da agenda (inclui o feriados.txt) ou o calculado.
+--- Só contas: nada de disco nem rede.
+function Dashboard:almanacOptions(now, events, with_weather)
+    local function on(key) return self:getSetting(key) ~= false end
+    local a = {
+        weather = (with_weather and on("almanac_weather")) and true or false,
+        sun = on("almanac_sun"),
+        moon = on("almanac_moon"),
+        agenda = on("almanac_agenda"),
+        quote = on("almanac_quote"),
+    }
+    if on("almanac_holiday") and self:getSetting("show_holidays") then
+        local t = os.date("*t", now)
+        local sod = os.time{ year = t.year, month = t.month, day = t.day, hour = 0 }
+        local best
+        for _, e in ipairs(events or {}) do
+            if e.is_holiday and e.start and e.start >= sod and (not best or e.start < best.start) then
+                best = { name = e.summary, start = e.start }
+            end
+        end
+        local okh, Holidays = pcall(require, "repouso_holidays")
+        if okh and Holidays then
+            local okl, list = pcall(Holidays.between, sod, sod + 60 * 86400, { state = self:getSetting("holiday_state") })
+            for _, h in ipairs(okl and list or {}) do
+                if h.start >= sod and (not best or h.start < best.start) then best = { name = h.summary, start = h.start } end
+            end
+        end
+        if best then
+            local bt = os.date("*t", best.start)
+            local bday = os.time{ year = bt.year, month = bt.month, day = bt.day, hour = 12 }
+            best.days = math.floor((bday - (sod + 12 * 3600)) / 86400 + 0.5)
+            a.holiday = best
+        end
+    end
+    return a
 end
 
 --[[ 6.1: tela de descanso calma (opcional). Tira o que é medida de

@@ -9,6 +9,54 @@ local TbrList = P.TbrList
 local UIManager = P.UIManager
 local withText = P.withText
 
+--- 6.2: opções dos modelos da tela de descanso. Cada uma liga e desliga
+--- sozinha; as parecidas ficaram juntas (a linha do clima vale para quatro
+--- modelos, a agenda em destaque para a Mínima e o Almanaque).
+function Dashboard:lockTemplateOptionsMenu()
+    local function almanacItem(key, text)
+        return withText(self:toggle(key), text, {
+            enabled_func = function() return self:usesLockTemplate("almanac") end,
+        })
+    end
+    return {
+        text = "Opções dos modelos",
+        help_text = "Detalhes que se ligam e desligam em cada modelo da tela de descanso. O modelo em si se escolhe em Modelo.",
+        sub_item_table = {
+            withText(self:toggle("lock_weather_line"), "Clima numa linha (Leitura, Capa, Mínima e Grifo)", {
+                help_text = "Uma linha discreta com o ícone, a temperatura, o céu e a máxima e a mínima do dia, embaixo da data. Usa a previsão já baixada (o bloqueio não usa a rede). Na Capa em tela cheia, o clima entra na linha de baixo.",
+            }),
+            withText(self:toggle("lock_agenda_focus"), "Agenda em destaque (Mínima e Almanaque)", {
+                help_text = "Os 2 próximos compromissos de hoje em letra grande, para ler de longe (sem nenhum hoje, os de amanhã). Desligado, a Mínima mostra só o próximo compromisso em letra comum e o Almanaque até 3 compromissos.",
+            }),
+            withText(self:toggle("cover_full"), "Capa em tela cheia (modelo Capa)", {
+                help_text = "A capa do livro ocupa a tela; embaixo, uma linha só com a hora, a porcentagem lida e o clima (se a linha do clima estiver ligada). Sem título, autor nem tempo para terminar.",
+            }),
+            withText(self:toggle("quote_rotate"), "Trocar o grifo a cada bloqueio", {
+                help_text = "Em vez de um grifo por dia, cada bloqueio mostra outro trecho dos seus grifos (no modelo Grifo do dia, no Almanaque, no Leitura e no trecho do dia). A lista é preparada com o Kindle acordado; o bloqueio não abre livros. Com a Tela calma, o grifo fica no lugar das estatísticas.",
+                callback = function()
+                    self:setSetting("quote_rotate", not self:getSetting("quote_rotate"))
+                    -- a lista do dia é refeita no próximo preparo
+                    pcall(function() require("repouso_extras").Highlight.invalidate() end)
+                    pcall(self.scheduleWarm, self, 3)
+                end,
+                separator = true,
+            }),
+            {
+                text = "Almanaque: o que mostrar",
+                help_text = "As linhas do modelo Almanaque. O nascer e o pôr do sol vêm da previsão do tempo; a lua e os feriados são calculados no próprio Kindle.",
+                sub_item_table = {
+                    almanacItem("almanac_weather", "Clima"),
+                    almanacItem("almanac_sun", "Nascer e pôr do sol"),
+                    almanacItem("almanac_moon", "Fase da lua"),
+                    almanacItem("almanac_holiday", "Próximo feriado"),
+                    almanacItem("almanac_agenda", "Agenda"),
+                    almanacItem("almanac_quote", "Grifo do dia"),
+                },
+            },
+        },
+    }
+end
+
 function Dashboard:_menuBooks()
     return {
         text = "Livros e leitura",
@@ -377,13 +425,14 @@ function Dashboard:_menuLooks()
                             end
                             return txt
                         end,
-                        help_text = "Completa: tudo o que você escolheu em Seções e widgets. Capa: o livro em leitura em tamanho grande, com o progresso e a data. Mínima: só a data, a hora do bloqueio, o próximo compromisso e a bateria (a mais rápida). Grifo do dia: um trecho que você grifou, em letra grande, com a data e o livro (sem grifos ainda, mostra a mínima). Leitura: o livro em leitura, o tempo lido nos últimos 7 dias em barras e os personagens do capítulo (X-Ray), em letra maior.",
+                        help_text = "Completa: tudo o que você escolheu em Seções e widgets. Capa: o livro em leitura em tamanho grande, com o progresso e a data. Mínima: só a data, a hora do bloqueio, o próximo compromisso e a bateria (a mais rápida). Grifo do dia: um trecho que você grifou, em letra grande, com a data e o livro (sem grifos ainda, mostra a mínima). Leitura: o livro em leitura, o tempo lido nos últimos 7 dias em barras e os personagens do capítulo (X-Ray), em letra maior. Almanaque: a data, o clima, o nascer e o pôr do sol, a fase da lua, o próximo feriado, a agenda e um grifo, sem metas nem números de leitura.",
                         sub_item_table = {
                             self:radio("lock_template", "full", "Completa"),
                             self:radio("lock_template", "reading", "Leitura (livro, barras e personagens)"),
                             self:radio("lock_template", "cover", "Capa do livro"),
                             self:radio("lock_template", "minimal", "Mínima"),
-                            withText(self:radio("lock_template", "quote", "Grifo do dia"), "Grifo do dia", { separator = true }),
+                            self:radio("lock_template", "quote", "Grifo do dia"),
+                            withText(self:radio("lock_template", "almanac", "Almanaque"), "Almanaque (data, clima, sol, lua, feriado e agenda)", { separator = true }),
                             withText(self:toggle("lock_template_by_time"), "Mudar o modelo conforme a hora", {
                                 help_text = "Escolha um modelo para cada parte do dia (por exemplo, Grifo do dia à noite e Completa de manhã). A parte sem escolha usa o modelo de cima.",
                             }),
@@ -429,6 +478,7 @@ function Dashboard:_menuLooks()
                                             self:radio(key, "cover", "Capa do livro"),
                                             self:radio(key, "minimal", "Mínima"),
                                             self:radio(key, "quote", "Grifo do dia"),
+                                            self:radio(key, "almanac", "Almanaque"),
                                         },
                                     }
                                 end
@@ -440,6 +490,7 @@ function Dashboard:_menuLooks()
                             end)(),
                         },
                     },
+                    self:lockTemplateOptionsMenu(),
                     withText(self:toggle("lock_calm"), "Tela calma (sem metas nem números de leitura)", {
                         help_text = "Vale em todos os modelos da tela de descanso. Tira o que mede produtividade: meta do dia, sequência, minutos lidos, barras da semana, metas da semana e do ano, tarefas e atrasos, dias de bateria e o \"~64 dias no seu ritmo\". Ficam a hora, a data, o clima, a agenda, o livro com a página e a porcentagem, o grifo e os personagens. O painel não muda.",
                     }),
