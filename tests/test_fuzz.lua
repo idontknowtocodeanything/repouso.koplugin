@@ -108,7 +108,7 @@ for n = 1, 800 do
         xray_where = pick({ nil, "", LONG }), quote_lines = pick({ nil, 2, 4 }),
         almanac = pick({ nil, {}, { weather = true, sun = true, moon = true, agenda = true, quote = true, cover = true,
             holiday = pick({ nil, { name = LONG, start = now + 86400 * 3, days = 3 } }) } }),
-        news_status = pick({ nil, LONG }),
+        news_status = pick({ nil, LONG }), plugins_line = pick({ nil, LONG, "Revisar 1 grifo" }), plugins_short = pick({ nil, LONG, "1 grifo" }),
     }
     if pick({ true, false }) then ctx.font_scale = pick({ 1.12, 1.3 }) end
     if mode == "standby" and pick({ true, false }) then

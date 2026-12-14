@@ -347,6 +347,19 @@ local function buildClock(ctx, width, scales, align, date_ratio)
                 hitbox(list, ctx.checklist_task and { task = ctx.checklist_task } or { tasks = true }) })
         end
     end
+    -- 6.5: "Dos seus plugins": discreta, numa linha; o toque abre a janela
+    if ctx.plugins_line and ctx.plugins_line ~= "" then
+        local pf = face(C.FACE_REGULAR, fsize(0.024, 8))
+        local ptext = ctx.plugins_line .. "  ›"
+        local probe = TextWidget:new{ text = ptext, face = pf }
+        if probe:getSize().w > width and ctx.plugins_short then ptext = ctx.plugins_short .. "  ›" end
+        probe:free()
+        local pl = TextWidget:new{ text = ptext, face = pf, fgcolor = C.MUTED, max_width = width }
+        local h = pl:getSize().h + 2 * Size.padding.small
+        table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = h },
+            mark("plugins", hitbox(Container:new{ dimen = Geom:new{ w = math.min(width, pl:getSize().w + Size.padding.default), h = h }, pl },
+                { plugins = true }), ctx.plugins_line) })
+    end
     -- leitura da semana contra a meta (tela de descanso)
     if ctx.week_goal then
         local wg = ctx.week_goal

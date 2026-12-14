@@ -324,5 +324,8 @@ add({
 { "Almanaque", "Almanac", "Almanaque" },
 { "almanaque", "almanac", "almanaque" },
 { "Almanaque (data, clima, sol, lua, feriado e agenda)", "Almanac (date, weather, sun, moon, holiday and agenda)", "Almanaque (fecha, clima, sol, luna, festivo y agenda)" },
+{ "Cofre do Obsidian", "Obsidian vault", "Bóveda de Obsidian" },
+{ "Dos seus plugins", "From your plugins", "De tus plugins" },
+{ "Dos seus plugins (Page Scrubber, Obsidian, salvas)", "From your plugins (Page Scrubber, Obsidian, saved)", "De tus plugins (Page Scrubber, Obsidian, guardadas)" },
 })
 end

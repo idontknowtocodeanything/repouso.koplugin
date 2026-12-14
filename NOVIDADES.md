@@ -1,5 +1,16 @@
 # Novidades do Repouso
 
+## 6.5.0
+As integrações sugeridas na 6.4 e os ícones das ações rápidas no estilo do SimpleUI.
+- **Ícones das ações rápidas no traço do SimpleUI**: no SimpleUI 3.x, as ações do Repouso (Repouso, Agenda, Clima, Notícias, Tarefas, Nova tarefa, Leitura e Livro atual) usam os mesmos símbolos finos dos atalhos do próprio SimpleUI, do mesmo tamanho e peso. O Repouso é o leitor (tablet). Nas versões antigas do SimpleUI continuam os ícones em SVG.
+- **Dos seus plugins** (painel): uma linha discreta embaixo da data, só quando há algo: "Revisar 4 grifos · Nota do dia: 3 tarefas · 3 salvas para ler" (onde não cabe, "4 grifos · 3 tarefas · 3 salvas"). O toque abre a janela com cada parte. Liga e desliga em **O que aparece no painel**; também em **Ver agora › Dos seus plugins**.
+  - **Page Scrubber**: com o modo Estudo dele ligado, quantos grifos do livro em leitura estão para revisar hoje (os nunca estudados e os vencidos). O botão **Estudar** abre o livro e o Estudo do Page Scrubber.
+  - **Obsidian**: escolha a pasta do cofre sincronizado com o Kindle em **Ver agora › Cofre do Obsidian**. O Repouso lê a nota de hoje (a pasta e o formato do nome vêm das Notas diárias do Obsidian) e mostra as tarefas "- [ ]" abertas, sem as datas e marcas do plugin Tasks. Nunca altera o cofre.
+  - **Para ler depois**: quantas notícias salvas; o botão **Salvas** abre a lista.
+  - Tudo só leitura e só no painel: o bloqueio não lê nada disso. O resultado fica guardado por 5 minutos, para o relógio do painel não reler arquivos a cada minuto.
+- **Avisos que somem sozinhos**: "Salva em salvas", "12 marcadas como lidas", "Feita" e outras confirmações curtas aparecem no alto da tela e somem, sem pedir toque, como os avisos do KOReader. Erros e textos longos continuam na janela de sempre.
+- **Notas salvas mais seguras no Obsidian**: um parágrafo da notícia que começasse com "#", ">", "-" ou "1." virava título, citação ou lista no Obsidian; "[[...]]" virava um link para uma nota inexistente e "%%...%%" escondia o texto. Agora esses trechos ficam como texto, e ao reler no Kindle aparecem iguais.
+
 ## 6.4.0
 O que você pediu: unidade visual nas telas e janelas, notícias melhores e um ícone novo.
 - **A mesma barra em cima de todos os modelos** da tela de descanso (Completa, Leitura, Capa, Mínima, Grifo do dia e Almanaque): o lembrete ou a hora à esquerda, a bateria à direita e, discreto, **o nome do modelo** ("Leitura", "Almanaque"...) no lugar de "Em repouso". A bateria fica sempre ali (saiu do corpo da Mínima e da Capa), e abaixo de 20% a barra fica preta em qualquer modelo.

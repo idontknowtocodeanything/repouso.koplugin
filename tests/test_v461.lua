@@ -109,7 +109,7 @@ d:setSetting("safe_screensaver", nil)
 T.suite("4.6.1: ícone das ações rápidas")
 local f = assert(io.open("icons/repouso.svg")); local svg = f:read("*a"); f:close()
 T.ok(svg:find("<rect", 1, true) and svg:find("<circle", 1, true) and not svg:find("moon", 1, true),
-    "Kindle com relógio (não a lua, que confunde com o modo escuro)")
+    "o leitor (não a lua, que confunde com o modo escuro)")
 
 os.execute("rm -rf '" .. dir .. "'")
 

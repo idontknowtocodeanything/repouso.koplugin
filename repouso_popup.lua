@@ -124,6 +124,28 @@ local function fontNames()
     end
     return "NotoSans-Regular.ttf", "NotoSans-Bold.ttf"
 end
+--- 6.5: aviso curto que some sozinho e não pede toque (a Notification do
+--- KOReader, no alto da tela, como os avisos do próprio KOReader e do
+--- SimpleUI). Texto longo, que não caberia numa linha, ou erro: a janela de
+--- aviso de sempre, com o tempo dado.
+Popup.TOAST_MAX = 44 -- caracteres
+function Popup.toast(text, timeout)
+    text = tostring(text or "")
+    local len = 0
+    for _ in text:gmatch("[^\128-\191]") do len = len + 1 end
+    if len <= Popup.TOAST_MAX and not text:find("\n", 1, true) then
+        local ok = pcall(function()
+            local Notification = require("ui/widget/notification")
+            if not Notification.notify then error("sem notify") end
+            Notification:notify(text, Notification.SOURCE_ALWAYS_SHOW)
+        end)
+        if ok then return "toast" end
+    end
+    local InfoMessage = require("ui/widget/infomessage")
+    UIManager:show(InfoMessage:new{ text = text, timeout = timeout or 3 })
+    return "info"
+end
+
 --- 6.4: "atualizado 21:10" (hoje) ou "atualizado 11/12 21:10": o mesmo
 --- formato no subtítulo de todas as janelas e na página de notícias.
 function Popup.updatedText(ts, now)

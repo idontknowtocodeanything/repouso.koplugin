@@ -286,6 +286,8 @@ Tarefas com data de início no futuro só aparecem quando a data chega, como no 
 
 **Salvar para ler depois (5.1).** Na janela da notícia, **Salvar** grava a notícia como uma nota em Markdown (`AAAA-MM-DD Título.md`), com as propriedades `title`, `source`, `url`, `published`, `saved` e `tags: noticia`, que o Obsidian mostra como propriedades da nota. Escolha a pasta em **Avançado › Notícias › Pasta das notícias salvas** (toque longo volta ao padrão, `koreader/repouso/salvas`). Para levar ao Obsidian, use uma pasta do cofre sincronizada com o Kindle (Syncthing, por exemplo) ou copie a pasta pelo cabo. **Salvas**, na janela das Notícias, lista as notas e abre cada uma para ler sem internet; **Apagar** remove a nota (com confirmação). Uma nota apagada ou movida por fora some da lista sozinha.
 
+**Obsidian (6.5).** Parágrafos que começam com `#`, `>`, `-` ou `1.`, e trechos com `[[` ou `%%`, são escapados para continuarem texto no Obsidian. Veja também "Dos seus plugins e ações rápidas (6.5)".
+
 **Comentário (5.3).** Ao tocar em **Salvar**, uma janela pede um comentário opcional. Ele vai no topo da nota, num destaque do Obsidian (`> [!note] Meu comentário`), e aparece no começo ao reler a nota no Kindle. **Sem comentário** salva direto; para nunca perguntar, desligue **Avançado › Notícias › Pedir um comentário ao salvar**.
 
 ## Leitura da semana e modo foco
@@ -637,6 +639,16 @@ Com um livro aberto, a tela de descanso usa só o que já foi preparado com o ap
 - **Modelo Leitura sem estatísticas**: os personagens e o trecho do dia sumiam quando não havia estatísticas (ou quando elas não cabiam). Corrigido.
 - **Detalhes do livro em leitura** (toque longo no livro, ação rápida **Livro atual** ou o gesto `Repouso: livro em leitura`): agora com os **personagens do capítulo** (os mesmos do X-Ray na tela de descanso, sem spoiler) e, com o plugin **AI Assistant** instalado e o livro aberto no leitor, o botão **Resumo (IA)**, que chama a ação pública "AI Recaps" do Assistant. O Repouso não mexe em nada do que o Assistant altera no KOReader; o Diagnóstico mostra "AI Assistant: ativo".
 - **Código em arquivos menores**: nenhum arquivo passa de 1.000 linhas (um teste confere). O `main.lua` (1.932 linhas) e o `repouso_view.lua` (1.928) foram divididos sem mudar o comportamento: as telas montadas antes e depois da divisão saíram idênticas em todos os modelos, com e sem tema escuro.
+
+## Dos seus plugins e ações rápidas (6.5)
+
+- **Ações rápidas do SimpleUI.** No SimpleUI 3.x, cada ação do Repouso usa um símbolo da mesma fonte de ícones que o SimpleUI usa nos atalhos dele (traço fino, mesmo tamanho): Repouso (o leitor), Agenda (calendário), Clima (sol e nuvem), Notícias (RSS), Tarefas (lista), Nova tarefa (+), Leitura (barras) e Livro atual (óculos). Se você trocou o ícone de uma ação no SimpleUI, vale o seu. Nas versões que não aceitam esses símbolos, ficam os ícones em SVG da pasta `icons`.
+- **A linha "Dos seus plugins".** No painel, embaixo da data, aparece só quando há algo: grifos para revisar, tarefas abertas na nota de hoje e notícias salvas. Se não cabe inteira, fica a forma curta. O toque abre a janela **Dos seus plugins** (também em **Ver agora**). Desligue em **Seções e widgets › O que aparece no painel › Dos seus plugins**.
+- **Page Scrubber.** Com o modo Estudo do Page Scrubber ligado (em todos os livros ou numa pasta), o Repouso conta os grifos e notas do livro em leitura que o Estudo mostraria hoje: os que nunca foram estudados e os que venceram. Ele lê o arquivo `srs_review_data.lua` que o Page Scrubber grava na pasta `.sdr` do livro e os grifos do livro, sem alterar nada. **Estudar** abre o livro (se preciso) e o Estudo do Page Scrubber.
+- **Obsidian.** Em **Ver agora › Cofre do Obsidian**, escolha a pasta do cofre sincronizada com o Kindle (toque longo: nenhum). O Repouso procura a nota de hoje onde as **Notas diárias** do Obsidian a criam (pasta e formato em `.obsidian/daily-notes.json`; sem esse arquivo, `AAAA-MM-DD.md` na raiz do cofre). Mostra as tarefas `- [ ]` e `- [/]` ainda abertas (até 12), sem as datas e prioridades do plugin Tasks e com os links `[[...]]` como texto, e quantas já foram feitas. Só leitura: o Repouso nunca grava no cofre.
+- **Quando lê.** Só no painel (nunca no bloqueio), no máximo a cada 5 minutos; a janela sempre lê na hora.
+- **Avisos curtos.** Confirmações curtas aparecem no alto da tela e somem sozinhas (a Notificação do KOReader, sempre visível). Textos longos e erros continuam na janela de aviso.
+- **Notas salvas.** Ao salvar uma notícia, os parágrafos que o Obsidian leria como Markdown (título, citação, lista, link interno ou comentário) são escapados com `\`; ao reler a nota no Kindle, o texto volta como era.
 
 ## Unidade visual, notícias e janelas (6.4)
 

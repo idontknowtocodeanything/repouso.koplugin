@@ -180,6 +180,48 @@ function Dashboard:_menuSeeNow()
                     require("repouso_panels").showReadingWeek(self)
                 end,
             },
+            {
+                text = "Dos seus plugins",
+                help_text = "Numa janela: os grifos do livro em leitura para revisar hoje (modo Estudo do Page Scrubber), as tarefas abertas da nota de hoje do Obsidian e as notícias salvas. Também abre pela linha discreta do painel (lista O que aparece no painel). Só leitura.",
+                callback = function(tm)
+                    if tm then tm:closeMenu() end
+                    require("repouso_panels").showPlugins(self)
+                end,
+            },
+            {
+                text_func = function()
+                    local d = self:getSetting("obsidian_vault")
+                    return "Cofre do Obsidian: " .. (type(d) == "string" and (d:match("([^/]+)$") or d) or "nenhum")
+                end,
+                help_text = "A pasta do cofre do Obsidian sincronizada com o Kindle (Syncthing, por exemplo). O Repouso lê só a nota de hoje (a pasta e o formato do nome vêm das Notas diárias do Obsidian) e mostra as tarefas \"- [ ]\" ainda abertas. Nunca altera o cofre. Toque longo: nenhum cofre.",
+                keep_menu_open = true,
+                callback = function(tm)
+                    local PathChooser = require("ui/widget/pathchooser")
+                    local lfs = require("libs/libkoreader-lfs")
+                    local start = self:getSetting("obsidian_vault")
+                    if type(start) ~= "string" or lfs.attributes(start, "mode") ~= "directory" then
+                        start = require("repouso_saved").dir(self)
+                        while start:find("/", 2, true) and lfs.attributes(start, "mode") ~= "directory" do
+                            start = start:match("^(.*)/[^/]*$")
+                        end
+                    end
+                    UIManager:show(PathChooser:new{
+                        select_directory = true,
+                        select_file = false,
+                        path = start,
+                        onConfirm = function(path)
+                            self:setSetting("obsidian_vault", path)
+                            require("repouso_plugins").invalidate()
+                            if tm then tm:updateItems() end
+                        end,
+                    })
+                end,
+                hold_callback = function(tm)
+                    self:setSetting("obsidian_vault", nil)
+                    require("repouso_plugins").invalidate()
+                    if tm then tm:updateItems() end
+                end,
+            },
         },
     }
 end

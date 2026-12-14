@@ -62,6 +62,25 @@ local function isoDate(t)
     return t and os.date("%Y-%m-%dT%H:%M", t) or nil
 end
 
+--- 6.5: um parágrafo da notícia como texto, não como Markdown: no Obsidian,
+--- "# ..." virava título, "> ..." citação, "- ..." lista, "[[...]]" um link
+--- para uma nota que não existe e "%%...%%" um comentário escondido.
+function Saved.escape(para)
+    para = para:gsub("%[%[", "\\[\\["):gsub("%%%%", "\\%%\\%%")
+    if para:match("^[#>%-%+%*=|]") then
+        para = "\\" .. para
+    else
+        para = para:gsub("^(%d+)([%.%)])", "%1\\%2")
+    end
+    return para
+end
+
+--- O contrário de Saved.escape (ao reler a nota no Kindle).
+function Saved.unescape(line)
+    line = line:gsub("^\\([#>%-%+%*=|])", "%1"):gsub("^(%d+)\\([%.%)])", "%1%2")
+    return (line:gsub("\\%[\\%[", "[["):gsub("\\%%\\%%", "%%%%"))
+end
+
 --- Texto da nota em Markdown.
 function Saved.markdown(it, body, full, now, comment)
     local out = { "---" }
@@ -86,7 +105,7 @@ function Saved.markdown(it, body, full, now, comment)
     for raw in tostring(body or ""):gmatch("[^\n]+") do
         local para = raw:gsub("^%s+", ""):gsub("%s+$", "")
         if para ~= "" then
-            out[#out + 1] = para
+            out[#out + 1] = Saved.escape(para)
             out[#out + 1] = ""
         end
     end
@@ -120,7 +139,7 @@ function Saved.bodyOf(text)
         elseif line == "_Só o resumo: o texto completo não foi baixado._" then
             full = false
         elseif line ~= "" and not is_link then
-            paras[#paras + 1] = line
+            paras[#paras + 1] = Saved.unescape(line)
         end
     end
     local c = table.concat(comment, "\n"):gsub("^%s+", ""):gsub("%s+$", "")

@@ -34,6 +34,7 @@ Dashboard.SECTIONS = {
     { key = "quote", master = "show_quote", text = "Trecho grifado do dia" },
     { key = "cards", master = "reading_cards", needs = { "show_stats" }, text = "Cartões de leitura", panel_only = true },
     { key = "xray", master = "lock_xray", text = "Personagens do capítulo (X-Ray)", lock_only = true },
+    { key = "plugins", master = "show_plugins_line", text = "Dos seus plugins (Page Scrubber, Obsidian, salvas)", panel_only = true },
 }
 Dashboard.FONT_SCALES = { small = 0.9, medium = 1, large = 1.12 }
 local SECTION_BY_KEY = {}
@@ -201,6 +202,8 @@ function Dashboard:buildContext(mode)
     local lock_tpl = mode == "screensaver" and self:lockTemplate(now) or nil
     local reading_tpl = lock_tpl == "reading"
     local current, exclude = self:currentAndExclude()
+    local plugins_book = current
+    local plugins_short
     local books = {}
     local show_books = self:shows(mode, "books")
     if show_books then
@@ -369,6 +372,17 @@ function Dashboard:buildContext(mode)
         show_icons = self:getSetting("show_icons"),
         today_line = today_line,
         tasks_line = tasks_line,
+        -- 6.5: "Dos seus plugins" (só no painel; nunca lê nada no bloqueio)
+        plugins_line = (mode == "standby" and not focus and self:shows(mode, "plugins", now)) and (function()
+            local ok, line, short = pcall(function()
+                local Plugins = require("repouso_plugins")
+                local data = Plugins.summary(self, plugins_book, now)
+                return Plugins.line(data), Plugins.line(data, true)
+            end)
+            if not ok then logger.warn("Repouso: dos seus plugins:", line) end
+            plugins_short = ok and short or nil
+            return ok and line or nil
+        end)() or nil,
         side_tasks = side_tasks,
         -- economia de bateria: o relógio do painel anda de 5 em 5 minutos (avisado embaixo da data)
         clock_approx = (mode == "standby" and self:batterySaverOn()) or nil,
@@ -403,6 +417,7 @@ function Dashboard:buildContext(mode)
             logger.warn("Repouso: almanaque:", a)
         end)() or nil,
     }
+    ctx.plugins_short = plugins_short -- 6.5: calculada junto com plugins_line
     return ctx
 end
 

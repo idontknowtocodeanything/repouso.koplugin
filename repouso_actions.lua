@@ -42,6 +42,7 @@ function Dashboard:runAction(action)
         elseif action.tasks then require("repouso_panels").showTasks(self)
         elseif action.new_task then require("repouso_panels").newTask(self)
         elseif action.projects then require("repouso_panels").showProjects(self)
+        elseif action.plugins then require("repouso_panels").showPlugins(self)
         elseif action.reading then
             -- cada cartão abre a sua janela: Hoje, Média diária (semana), Sequência.
             -- Com o Reading Insights instalado, a janela equivalente dele; senão

@@ -253,7 +253,8 @@ function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued)
         UIManager:close(msg)
         if not okc then ok, err = nil, tostring(ok) end
         require("repouso_log")[ok and "info" or "warn"]("Mindwtr: " .. label .. ": " .. (ok and "ok" or tostring(err)))
-        UIManager:show(InfoMessage:new{ text = ok and ok_text or (fail_text .. tostring(err)), timeout = ok and 3 or 6 })
+        -- 6.5: o sucesso num aviso curto (some sozinho); o erro, na janela de sempre
+        if ok then Popup.toast(ok_text, 3) else UIManager:show(InfoMessage:new{ text = fail_text .. tostring(err), timeout = 6 }) end
         if ok and plugin.standby_screen and plugin.standby_screen.render then
             pcall(plugin.standby_screen.render, plugin.standby_screen)
             UIManager:setDirty(plugin.standby_screen, "ui")

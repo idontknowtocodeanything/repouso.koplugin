@@ -50,6 +50,8 @@ return {
     screensaver_today_only = false, -- tela de descanso: só a agenda de hoje, letras maiores
     show_pace = true,           -- "termina em ~N dias" no livro atual
     reading_cards = true,       -- painel: cartões Hoje / Média diária / Sequência
+    show_plugins_line = true,   -- 6.5: painel: "Revisar 4 grifos · Nota do dia: 3 tarefas · 2 salvas"
+    obsidian_vault = nil,       -- 6.5: pasta do cofre do Obsidian (nota do dia), só leitura
     weather_graph = true,       -- bloco do clima: gráfico das próximas 12 h no lugar dos dias
     -- tarefas do Mindwtr (sincronização WebDAV, só leitura)
     mindwtr_cloud = nil,        -- servidor do Armazenamento em nuvem: { name, address } (sem senha)

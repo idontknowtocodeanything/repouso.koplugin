@@ -179,8 +179,9 @@ function Panels.showNews(plugin)
             { text = T("Salvas"), close = true, callback = function() Panels.showSaved(plugin) end },
             -- 6.4: todas lidas de uma vez (as próximas novas ficam fáceis de ver)
             { text = T("Lidas ✓"), close = true, enabled = unread > 0, callback = function()
-                Panels.markAllNewsRead(plugin, shown and shown.items)
+                local n = Panels.markAllNewsRead(plugin, shown and shown.items)
                 Panels.showNews(plugin)
+                if (n or 0) > 0 then Popup.toast(n == 1 and T("1 marcada como lida") or string.format(T("%d marcadas como lidas"), n)) end
             end },
         },
     }
@@ -507,7 +508,8 @@ function Panels.showNewsText(plugin, it, body, full, saved_entry)
             if path then
                 save.text, save.enabled = T("Salva ✓"), false
                 if popup then popup:build(); UIManager:setDirty("all", "ui") end
-                UIManager:show(InfoMessage:new{ text = T("Salva em ") .. Saved.dir(plugin), timeout = 3 })
+                local dir = Saved.dir(plugin)
+                Popup.toast(T("Salva em ") .. (dir:match("([^/]+)$") or dir), 3)
             else
                 UIManager:show(InfoMessage:new{ text = T("Não deu para salvar: ") .. tostring(err) })
             end
