@@ -359,38 +359,93 @@ function Dashboard:trimCacheDaily(urls, now)
     end
 end
 
+--- 5.9: o que uma etapa deixa para o KOReader aplicar (o mesmo rodando aqui
+--- ou num processo separado): linhas da mensagem, ajustes, diagnóstico e o
+--- estado da rede. `ctx.settings[k] = NIL` apaga o ajuste.
+Dashboard.BG_NIL = "\0nil"
+local function newCtx()
+    return { lines = {}, settings = {}, diag = {}, has_error = false, cal_ok = 0 }
+end
+
+--- Aplica o resultado de uma etapa (venha de onde vier).
+function Dashboard:applyJobResult(r, lines)
+    if type(r) ~= "table" then return false end
+    local HttpClient = require("repouso_http")
+    for _, l in ipairs(r.lines or {}) do lines[#lines + 1] = tostring(l) end
+    for k, v in pairs(r.settings or {}) do
+        if v == Dashboard.BG_NIL then self:setSetting(k, nil) else self:setSetting(k, v) end
+    end
+    for k, v in pairs(r.diag or {}) do
+        if v == Dashboard.BG_NIL then Dashboard.diag[k] = nil else Dashboard.diag[k] = v end
+    end
+    if type(r.http) == "table" then HttpClient.applyState(r.http) end
+    -- o processo separado gravou arquivos novos: a memória relê
+    if r.files then
+        pcall(CalendarStore.invalidate)
+        pcall(function() require("repouso_weather").invalidate() end)
+        pcall(Mindwtr.invalidate)
+    end
+    return r.has_error and true or false
+end
+
+--- 5.9: dentro do processo separado. Os ajustes NÃO são gravados no arquivo
+--- (o KOReader pode estar gravando o mesmo arquivo): ficam numa tabela que
+--- volta com o resultado e é aplicada pelo KOReader. Devolve essa tabela.
+function Dashboard.childMode(silent)
+    local HttpClient = require("repouso_http")
+    local overlay = {}
+    local real_get = Dashboard.getSetting
+    Dashboard.setSetting = function(_, k, v) overlay[k] = (v == nil) and Dashboard.BG_NIL or v end
+    Dashboard.getSetting = function(plugin, k)
+        local o = overlay[k]
+        if o == Dashboard.BG_NIL then return nil end
+        if o ~= nil then return o end
+        return real_get(plugin, k)
+    end
+    Dashboard._child = true
+    HttpClient.background = silent and true or nil
+    HttpClient.default_timeout = silent and Dashboard.AUTO_TIMEOUT or Dashboard.USER_TIMEOUT
+    return overlay
+end
+
 --- `do_cal`: true (calendários, Mindwtr e notícias), "agenda" (calendários
 --- e Mindwtr) ou "mindwtr" (só as tarefas, ex.: o Atualizar das Tarefas).
 function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
     local HttpClient = require("repouso_http")
+    local Bg = require("repouso_bg")
     local urls = (do_cal == true or do_cal == "agenda") and self:calendarUrls() or {}
     local lines, has_error = {}, false
-    -- cada parte é uma etapa: no automático elas rodam uma por vez, com a tela
-    -- respondendo entre elas (antes era tudo de uma vez e a tela congelava)
+    local cal_ok = 0
+    -- cada parte é uma etapa: uma por vez, com a tela respondendo entre elas.
+    -- 5.9: as que só baixam e gravam arquivos (`bg`) rodam num processo
+    -- separado: a tela nem para enquanto esperam a rede.
     local jobs = {}
-    local labels = {}
+    local function add(label, run, bg, after)
+        jobs[#jobs + 1] = { label = label, run = run, bg = bg, after = after }
+    end
     if #urls > 0 then
         for i, url in ipairs(urls) do
-            labels[#jobs + 1] = #urls > 1 and string.format("calendário %d de %d", i, #urls) or "calendário"
-            jobs[#jobs + 1] = function()
+            add(#urls > 1 and string.format("calendário %d de %d", i, #urls) or "calendário", function(ctx)
                 local okc, errors = CalendarStore.downloadAll(self:icsDir(), { url }, self._cal_labels)
-                self._dl_cal_ok = (self._dl_cal_ok or 0) + okc
+                ctx.cal_ok = okc
+                ctx.files = true
                 for _, e in ipairs(errors) do
-                    table.insert(lines, Dashboard.explainError(e, "calendar"))
-                    has_error = true
+                    table.insert(ctx.lines, Dashboard.explainError(e, "calendar"))
+                    ctx.has_error = true
                 end
-                if i == #urls then
-                    if (self._dl_cal_ok or 0) > 0 then self:setSetting("last_fetch", os.time()) end
-                    self:trimCacheDaily(urls)
-                    table.insert(lines, 1, string.format("Calendários: %d de %d atualizado(s).", self._dl_cal_ok or 0, #urls))
-                    self._dl_cal_ok = nil
-                end
-            end
+            end, true, i == #urls and function()
+                -- depois do último calendário, aqui no KOReader (rápido)
+                if cal_ok > 0 then self:setSetting("last_fetch", os.time()) end
+                self:trimCacheDaily(urls)
+                table.insert(lines, 1, string.format("Calendários: %d de %d atualizado(s).", cal_ok, #urls))
+            end or nil)
         end
     end
     if do_cal and self:mindwtrConfigured() then
-        labels[#jobs + 1] = "tarefas do Mindwtr"
-        jobs[#jobs + 1] = function()
+        -- com mudanças esperando na fila, roda aqui: a fila é um ajuste que a
+        -- pessoa pode mudar enquanto o envio acontece
+        local queued = #require("repouso_mwqueue").list(self) > 0
+        add("tarefas do Mindwtr", function(ctx)
             CalendarStore.ensureDir(self:icsDir())
             local okm, n
             local src_url, src_user, src_pass = self:mindwtrSource()
@@ -404,6 +459,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                     okm, n = true, tasks and #tasks or 0
                 else
                     okm, n = Mindwtr.fetch(self:icsDir(), src_url, src_user, src_pass)
+                    ctx.files = true
                 end
                 -- o data.json decodificado pode ser grande: devolve a memória já
                 collectgarbage("collect")
@@ -411,47 +467,48 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                 okm, n = nil, src_user
             end
             if okm then
-                self:setSetting("mindwtr_last", os.time())
-                Dashboard.diag.mindwtr_error = nil
-                table.insert(lines, string.format("Tarefas do Mindwtr: %d ativa(s).", n or 0))
+                ctx.settings.mindwtr_last = os.time()
+                ctx.diag.mindwtr_error = Dashboard.BG_NIL
+                table.insert(ctx.lines, string.format("Tarefas do Mindwtr: %d ativa(s).", n or 0))
             else
-                Dashboard.diag.mindwtr_error = Dashboard.explainError(n, "mindwtr")
-                table.insert(lines, "Tarefas do Mindwtr: " .. Dashboard.diag.mindwtr_error)
-                has_error = true
+                local e = Dashboard.explainError(n, "mindwtr")
+                ctx.diag.mindwtr_error = e
+                table.insert(ctx.lines, "Tarefas do Mindwtr: " .. e)
+                ctx.has_error = true
             end
-        end
+        end, not queued)
     end
     if do_weather and self:weatherConfigured() then
-        labels[#jobs + 1] = "clima"
-        jobs[#jobs + 1] = function()
+        add("clima", function(ctx)
             CalendarStore.ensureDir(self:icsDir())
             local ok, err = Weather.fetch(self:icsDir(), self:getSetting("weather_lat"), self:getSetting("weather_lon"),
                 { key = self:pirateKey() })
+            ctx.files = true
             if ok then
-                table.insert(lines, err and ("Clima atualizado (" .. Dashboard.explainError(err, "weather") .. ").") or "Clima atualizado.")
-                if err then has_error = true end
+                table.insert(ctx.lines, err and ("Clima atualizado (" .. Dashboard.explainError(err, "weather") .. ").") or "Clima atualizado.")
+                if err then ctx.has_error = true end
             else
-                table.insert(lines, "Clima: " .. Dashboard.explainError(err, "weather"))
-                has_error = true
+                table.insert(ctx.lines, "Clima: " .. Dashboard.explainError(err, "weather"))
+                ctx.has_error = true
             end
-        end
+        end, true)
     end
     -- notícias: no "atualizar" do usuário sempre (agora); no automático, a
-    -- cada 3 h e aos poucos, em segundo plano
+    -- cada 3 h e aos poucos, em segundo plano (já agenda as próprias etapas)
     if (do_news or (do_cal == true and (not silent or self:newsStale()))) and self:newsConfigured() then
-        labels[#jobs + 1] = "notícias"
-        jobs[#jobs + 1] = function()
+        add("notícias", function(ctx)
             if silent then
                 self:fetchNewsInBackground()
             else
                 local line, err = self:fetchNews()
-                if line then table.insert(lines, line) end
-                if err then has_error = true end
+                if line then table.insert(ctx.lines, line) end
+                if err then ctx.has_error = true end
             end
-        end
+        end, false)
     end
     local msg
     local cancelled = false
+    local running -- etapa no processo separado
     local function closeMsg()
         if msg then
             msg.dismiss_callback = nil -- fechar daqui não é "cancelar"
@@ -477,16 +534,20 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         end
         if done_cb then done_cb() end
     end
-    -- 5.3.1: as duas formas rodam uma etapa por vez, com a tela respondendo
-    -- entre elas. No Atualizar do usuário a mensagem mostra a etapa e um
-    -- toque nela cancela o resto; na 1ª falha de rede ruim as outras etapas
-    -- nem tentam (antes cada uma esperava o tempo todo, com a tela parada).
+    -- 5.3.1: no Atualizar do usuário a mensagem mostra a etapa e um toque nela
+    -- cancela o resto (5.9: inclusive a que está baixando agora); na 1ª falha
+    -- de rede ruim as outras etapas nem tentam.
     local function progress(i)
         if silent then return end
         closeMsg()
-        local text = #jobs > 1 and string.format("Atualizando %s… (%d de %d)\nToque para cancelar.", labels[i] or "", i, #jobs)
-            or string.format("Atualizando %s…\nToque para cancelar.", labels[i] or "")
-        msg = InfoMessage:new{ text = text, dismiss_callback = function() cancelled = true; msg = nil end }
+        local label = jobs[i] and jobs[i].label or ""
+        local text = #jobs > 1 and string.format("Atualizando %s… (%d de %d)\nToque para cancelar.", label, i, #jobs)
+            or string.format("Atualizando %s…\nToque para cancelar.", label)
+        msg = InfoMessage:new{ text = text, dismiss_callback = function()
+            cancelled = true
+            msg = nil
+            if running then running.cancel("cancelada") end
+        end }
         UIManager:show(msg)
         UIManager:forceRePaint()
     end
@@ -495,8 +556,26 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         Log.info(string.format("atualização automática: começando (%d etapa(s))", #jobs))
     end
     local mark = HttpClient.mark()
+    local timeouts = silent and Dashboard.AUTO_TIMEOUT or Dashboard.USER_TIMEOUT
     local i = 0
-    local function step()
+    local step
+    local function afterJob(job, r)
+        if type(r) == "table" then
+            cal_ok = cal_ok + (tonumber(r.cal_ok) or 0)
+            if self:applyJobResult(r, lines) then has_error = true end
+        end
+        if job.after then
+            local ok, err = pcall(job.after)
+            if not ok then table.insert(lines, tostring(err)); has_error = true end
+        end
+        if silent then
+            UIManager:scheduleIn(1, function() Dashboard.whenIdle(step) end)
+        else
+            -- deixa a tela desenhar e o toque de cancelar chegar
+            UIManager:scheduleIn(0.2, step)
+        end
+    end
+    step = function()
         i = i + 1
         if i > #jobs then return finish() end
         if cancelled then return finish("cancelada") end
@@ -506,17 +585,43 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             return finish(string.format("%s; %d etapa(s) não tentada(s)", HttpClient.WEAK_TEXT, #jobs - i + 1))
         end
         progress(i)
-        HttpClient.background = silent and true or nil
-        HttpClient.default_timeout = silent and Dashboard.AUTO_TIMEOUT or Dashboard.USER_TIMEOUT
-        local ok, err = pcall(jobs[i])
-        HttpClient.background, HttpClient.default_timeout = nil, nil
-        if not ok then table.insert(lines, tostring(err)); has_error = true end
-        if silent then
-            UIManager:scheduleIn(1, function() Dashboard.whenIdle(step) end)
-        else
-            -- deixa a tela desenhar e o toque de cancelar chegar
-            UIManager:scheduleIn(0.2, step)
+        local job = jobs[i]
+        if job.bg and self:getSetting("bg_downloads") ~= false then
+            -- 5.9: no processo separado; o resultado volta como uma tabela
+            running = Bg.run(job.label, function()
+                local ctx = newCtx()
+                local overlay = Dashboard.childMode(silent)
+                job.run(ctx)
+                for k, v in pairs(overlay) do
+                    if ctx.settings[k] == nil then ctx.settings[k] = v end
+                end
+                ctx.http = HttpClient.state()
+                return ctx
+            end, function(ok, r)
+                running = nil
+                if not ok then
+                    local why = tostring(r or "falhou")
+                    r = newCtx()
+                    if not cancelled then
+                        r.lines[1] = job.label .. ": " .. why
+                        r.has_error = true
+                        -- passou do tempo: a rede está ruim (as próximas esperam)
+                        if why == "tempo esgotado" then HttpClient.markDown("timeout") end
+                    end
+                end
+                afterJob(job, r)
+            end, (timeouts[2] or 20) * 2 + 10)
+            if running then return end
         end
+        -- do jeito de antes, aqui mesmo (sem o recurso, ou etapa que mexe em ajustes)
+        HttpClient.background = silent and true or nil
+        HttpClient.default_timeout = timeouts
+        local ctx = newCtx()
+        local ok, err = pcall(job.run, ctx)
+        HttpClient.background, HttpClient.default_timeout = nil, nil
+        if not ok then table.insert(ctx.lines, tostring(err)); ctx.has_error = true end
+        ctx.files = nil -- aqui mesmo: a memória já está em dia
+        afterJob(job, ctx)
     end
     if #jobs == 0 then return finish() end
     step()

@@ -18,7 +18,7 @@ local function report(where, err)
     toLog(msg)
     pcall(function() require("logger").warn("Repouso: erro em", msg) end)
     pcall(function()
-        local main = package.loaded["main"]
+        local main = package.loaded["repouso_main"]
         if type(main) == "table" and main.diag then main.diag.last_error = msg end
     end)
     pcall(function()
@@ -61,7 +61,7 @@ function Safe.background(where, fn, ...)
     toLog(msg)
     pcall(function() require("logger").warn("Repouso: erro em", msg) end)
     pcall(function()
-        local main = package.loaded["main"]
+        local main = package.loaded["repouso_main"]
         if type(main) == "table" and main.diag then main.diag.last_error = msg end
     end)
 end

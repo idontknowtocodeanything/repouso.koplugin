@@ -1,5 +1,20 @@
 # Novidades do Repouso
 
+## 5.9.0
+Primeiro passo rumo à 6.0: o KOReader não espera mais pela rede, e o Repouso convive melhor com os outros plugins.
+- **Downloads num processo separado**: calendários, clima e tarefas do Mindwtr são baixados num processo à parte, do mesmo jeito que o KOReader faz em outras buscas. Enquanto a rede demora, a tela continua respondendo, e um bloqueio no meio de uma atualização não espera o download acabar. O processo separado só grava os arquivos baixados; quem aplica o resultado é o KOReader.
+  - cada etapa tem limite de tempo; passou dele, o processo é encerrado e a rede fica marcada como fraca, como antes;
+  - "Cancelar" na mensagem de atualização encerra o download na hora, sem esperar a etapa acabar;
+  - desligar ou reiniciar o aparelho encerra o que estiver baixando;
+  - com mudanças do Mindwtr esperando na fila, as tarefas continuam sendo enviadas e baixadas no próprio KOReader, para a fila não se perder;
+  - as notícias continuam como antes (já são baixadas aos poucos).
+- **Novo ajuste** em Atualização e ajuda › Testes e diagnóstico: "Baixar em um processo separado" (ligado). Desligado, ou num KOReader sem esse recurso, tudo roda como na 5.8.
+- **Diagnóstico**: mostra se os downloads estão no processo separado e como foi o último (etapa, resultado e duração). O resumo avisa quando outro plugin também intercepta a tela de descanso.
+- **Convivência com outros plugins**:
+  - o Repouso se registra com um nome próprio (`repouso_main`) em vez do nome genérico `main`, que todo plugin do KOReader usa;
+  - eventos que todos os plugins recebem (abrir livro, virar página, bloquear, acordar, rede conectada) nunca param no Repouso: seguem para os outros plugins mesmo se algo falhar aqui;
+  - testes novos simulam outro plugin por cima da tela de descanso e o SimpleUI, e conferem que o Repouso não cria variáveis globais nem muda o caminho de módulos do KOReader.
+
 ## 5.8.0
 Versão de estabilidade: correção do travamento ao bloquear, a capa do livro aberto de volta à tela de descanso e código mais enxuto.
 - **Kindle parado na tela de bloqueio**: no modo sem framework, ao acordar o Repouso perguntava ao Kindle a lista de serviços (`lipc-probe`) e o KOReader esperava a resposta. Se ela não viesse, o KOReader ficava parado na tela de bloqueio até um reinício manual. Agora essa consulta roda em segundo plano, é encerrada em 4 segundos e o KOReader nunca espera por ela. Uma resposta cortada não é usada.

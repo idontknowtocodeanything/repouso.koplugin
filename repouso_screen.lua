@@ -293,7 +293,7 @@ function DashboardScreen:paintError(bb, x, y, err)
         pcall(function() require("repouso_log").err(msg) end)
         pcall(function() logger.warn("Repouso:", msg) end)
         pcall(function()
-            local main = package.loaded["main"]
+            local main = package.loaded["repouso_main"]
             if type(main) == "table" and main.diag then main.diag.last_error = msg end
         end)
     end

@@ -53,6 +53,19 @@ end
 
 --- Marca para `failedSince`: a rede caiu (disjuntor aberto) desde a marca?
 --- Serve para parar uma série de pedidos na 1ª falha de rede.
+--- 5.9: o estado da rede, para levar de um processo ao outro.
+local STATE_KEYS = { "down_until", "down_err", "down_count", "fail_streak", "last_err", "skipped" }
+function HttpClient.state()
+    local s = {}
+    for _, k in ipairs(STATE_KEYS) do s[k] = HttpClient[k] end
+    s.up = HttpClient.down_until == nil or nil
+    return s
+end
+function HttpClient.applyState(s)
+    if type(s) ~= "table" then return end
+    for _, k in ipairs(STATE_KEYS) do HttpClient[k] = s[k] end
+end
+
 function HttpClient.mark() return HttpClient.down_count or 0 end
 function HttpClient.failedSince(mark, now)
     return (HttpClient.down_count or 0) > (mark or 0) and HttpClient.isDown(now)

@@ -587,11 +587,20 @@ Com um livro aberto, a tela de descanso usa só o que já foi preparado com o ap
 - **Modelo Leitura**: capa de até 36% da altura e 44% da largura. Se não couber com os personagens, os espaços entre os blocos ficam pela metade e depois as barras da semana ficam mais baixas (até 56 px), antes de a capa diminuir. Os 3 personagens cabem também com letra grande.
 - **Painel com as tarefas em destaque**: sem a barra "Semana" (meta de leitura da semana) embaixo da data.
 
+## Convivência e nada que espere (5.9)
+
+- **Downloads num processo separado**: calendários, clima e tarefas do Mindwtr são baixados num processo filho (como o Trapper do KOReader). O KOReader confere a cada meio segundo se ele terminou, contando só o tempo acordado. O filho trabalha numa cópia da memória: só grava os arquivos (sempre de forma atômica) e devolve uma tabela simples com as linhas do resumo, os ajustes e o estado da rede, que o KOReader aplica. Limite por etapa: o dobro do tempo total de um pedido mais 10 segundos; passou dele, o filho é encerrado e a rede fica marcada como fraca. "Cancelar" encerra o filho na hora; desligar ou reiniciar o aparelho também.
+- **Fica no KOReader**: as tarefas do Mindwtr com mudanças na fila (a fila é um ajuste que pode mudar durante o envio) e as notícias (já baixadas aos poucos). Sem `string.buffer` ou sem `ffi/util` com processos, ou com o ajuste "Baixar em um processo separado" desligado, tudo roda como na 5.8.
+- **Diagnóstico**: linha "Downloads em processo separado" com o estado e a última etapa (resultado e duração).
+- **Nome próprio**: o plugin fica em `package.loaded["repouso_main"]`; os módulos do Repouso o procuram por esse nome, e não pelo `main` que todo plugin usa.
+- **Eventos compartilhados nunca consumidos**: `ReaderReady`, `PageUpdate`, `Suspend`, `Resume`, `NetworkConnected`, `CloseDocument`, `EndOfBook`, `FlushSettings`, `PowerOff` e `Reboot` devolvem sempre nada ao KOReader, mesmo com erro, e seguem para os outros plugins.
+- **Testes de convivência**: um plugin simulado por cima da tela de descanso (estilo Storefront), o SimpleUI simulado (inclusive com a interface dele mudada) e a conferência de que o Repouso não cria globais nem muda `package.path`.
+
 ## Rumo à 6.0
 
 Da 5.8 até a 6.0, o foco é conviver com os outros plugins e nunca travar o Kindle a ponto de precisar de um reinício manual:
 
 - **5.8.x**: correções vindas do uso, a partir do Diagnóstico e do crash.log.
-- **5.9 – convivência**: tudo que o Repouso põe no KOReader com nome próprio (módulos, PluginShare, ações) e nada além da tela de descanso interceptado. Os testes passam a rodar junto com SimpleUI, X-Ray e Storefront simulados.
-- **5.9 – nada que espere**: rede, banco de estatísticas, comandos do sistema e decodificação de capas fora do bloqueio e do despertar, sempre com limite de tempo, com testes que impedem a volta de esperas.
+- **5.9 – feito**: downloads de calendários, clima e tarefas num processo separado, com limite de tempo e cancelamento na hora; nome próprio do plugin (`repouso_main`); eventos compartilhados nunca consumidos; testes com outro plugin por cima da tela de descanso e com o SimpleUI simulados.
+- **5.9.x – próximos passos**: notícias e envio da fila do Mindwtr também no processo separado; leitura do banco de estatísticas fora do despertar; teste com o X-Ray simulado.
 - **6.0 – bloqueio só lê um retrato pronto**: a tela de descanso é montada com o aparelho acordado e o bloqueio só desenha o que já está pronto. Também: menu mais enxuto, configurações migradas uma vez e fim das compatibilidades com versões anteriores à 5.0.

@@ -157,6 +157,12 @@ function Dashboard:_menuHelp()
                     callback = function() self:setSetting("auto_quiet", self:getSetting("auto_quiet") == false) end,
                 },
                 {
+                    text = "Baixar em um processo separado",
+                    checked_func = function() return self:getSetting("bg_downloads") ~= false end,
+                    help_text = "Calendários, clima e tarefas são baixados num processo à parte, como o KOReader faz em outras buscas: a tela continua respondendo enquanto a rede demora, e um bloqueio no meio não espera o download. Desligue só se as atualizações pararem de funcionar.",
+                    callback = function() self:setSetting("bg_downloads", self:getSetting("bg_downloads") == false) end,
+                },
+                {
                     text_func = function()
                         local s = self:getSetting("safe_screensaver")
                         return s and (T("Modo seguro da tela de descanso (parou em: ") .. tostring(s) .. ")")

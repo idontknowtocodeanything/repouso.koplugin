@@ -477,6 +477,10 @@ function Dashboard:onReaderReady()
     end
 end
 function Dashboard:onFlushSettings() Dashboard.patchScreensaver() end
+-- 5.9: desligar ou reiniciar o aparelho encerra os downloads em andamento
+-- (o processo separado não fica sozinho gravando arquivos)
+function Dashboard:onPowerOff() require("repouso_bg").cancelAll("desligando") end
+Dashboard.onReboot = Dashboard.onPowerOff
 function Dashboard:onSuspend()
     Dashboard._suspended = true -- downloads automáticos em andamento param na próxima etapa
     -- painel aberto ao bloquear: o tempo dormindo não conta como painel
@@ -1750,14 +1754,22 @@ end
 
 -- Eventos do KOReader protegidos: um erro aqui vira aviso, não fecha o programa.
 for _, name in ipairs({ "onReaderReady", "onFlushSettings", "onSuspend", "onCloseDocument", "onEndOfBook", "onPageUpdate",
-                         "onResume", "onNetworkConnected", "onCloseWidget", "onDispatcherRegisterActions" }) do
+                         "onResume", "onNetworkConnected", "onCloseWidget", "onDispatcherRegisterActions",
+                         "onPowerOff", "onReboot" }) do
     local fn = Dashboard[name]
     if type(fn) == "function" then
-        Dashboard[name] = function(...) return Safe.quiet("evento " .. name, fn, ...) end
+        -- 5.9: eventos que todos os plugins recebem: o Repouso nunca os
+        -- consome (devolver true pararia o evento antes dos outros plugins)
+        Dashboard[name] = function(...) Safe.quiet("evento " .. name, fn, ...); return nil end
     end
 end
 for _, name in ipairs({ "onShowRepouso", "onShowRepousoAgenda", "onShowRepousoWeather", "onShowRepousoTasks", "onShowRepousoNews", "onRefreshRepouso" }) do
     Dashboard[name] = Safe.wrap("ação " .. name, Dashboard[name])
 end
+
+-- 5.9: nome próprio para os módulos do Repouso acharem o plugin. O KOReader
+-- carrega o main.lua de cada plugin com dofile, então "main" não é o
+-- Repouso (e pode ser o módulo de outro plugin que use esse nome).
+package.loaded["repouso_main"] = Dashboard
 
 return Dashboard

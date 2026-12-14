@@ -318,6 +318,7 @@ function Dashboard:diagnosticSummary()
     local okst, stale = pcall(self.staleText, self)
     if okst and stale then add("dados " .. stale) end
     if d.mindwtr_error then add("erro nas tarefas do Mindwtr") end
+    if d.rewrap_limit then add("outro plugin também intercepta a tela de descanso (o Repouso parou de disputar)") end
     if Dashboard.low_memory then add("pouca memória (capas desligadas)") end
     if Dashboard.tight_memory and not Dashboard.low_memory then
         add(string.format("último bloqueio com pouca memória: só capas já preparadas (livro aberto, %s MB livres)", tostring(d.tight_memory or "?")))
@@ -377,6 +378,15 @@ function Dashboard:diagnosticText()
     table.insert(lines, "Tela de descanso no menu: " .. (self:getSetting("screensaver_enabled") and "ligada" or "desligada"))
     table.insert(lines, "Preparo do KOReader (capa em tamanho real): "
         .. ((ok and Screensaver.setup == Dashboard._setup_wrapper) and "pulado quando o Repouso assume" or "não interceptado"))
+    do -- 5.9: downloads num processo separado
+        local okb, Bg = pcall(require, "repouso_bg")
+        local on = self:getSetting("bg_downloads") ~= false
+        local avail = okb and Bg.available()
+        local l = okb and Bg.last
+        table.insert(lines, "Downloads em processo separado: "
+            .. (not on and "desligado no menu" or avail and "ligado" or "indisponível neste KOReader (roda no próprio KOReader)")
+            .. (l and string.format(" · último: %s, %s em %d s", tostring(l.name), l.ok and "ok" or ("erro: " .. tostring(l.err)), l.secs or 0) or ""))
+    end
     if Dashboard.noFramework() then
         local st = Dashboard.kaf_state or {}
         table.insert(lines, "KOReader: sem framework · serviço do bloqueio: " .. tostring(st.last or "não conferido")
