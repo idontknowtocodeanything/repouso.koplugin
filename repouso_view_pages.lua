@@ -50,7 +50,9 @@ local function pageDots(ctx, width)
     local isz = math.floor(f.size * 1.25)
     local bar_h = math.max(2, Size.line.thick or 2)
     local row = HorizontalGroup:new{ align = "top" }
-    local cell_w = math.floor(width / math.max(1, #pages))
+    -- 6.6.2: a última aba fecha o painel (o toque fora das áreas não fecha mais)
+    local close = ctx.mode == "standby"
+    local cell_w = math.floor(width / math.max(1, #pages + (close and 1 or 0)))
     for _, p in ipairs(pages) do
         local cur = p == (ctx.page or "today")
         local tw = TextWidget:new{ text = T(DashboardView.PAGE_TITLES[p] or p),
@@ -63,6 +65,16 @@ local function pageDots(ctx, width)
         if icon then table.insert(cell, icon) end
         table.insert(cell, tw)
         table.insert(row, hitbox(CenterContainer:new{ dimen = Geom:new{ w = cell_w, h = cell:getSize().h }, cell }, { page = p }))
+    end
+    if close then
+        local cell = VerticalGroup:new{ align = "center",
+            LineWidget:new{ dimen = Geom:new{ w = math.floor(cell_w * 0.5), h = bar_h }, background = C.BG },
+            VerticalSpan:new{ width = Size.span.vertical_default },
+        }
+        local icon = DashboardView.icon("nav_fechar", isz)
+        if icon then table.insert(cell, icon) end
+        table.insert(cell, TextWidget:new{ text = T("Fechar"), face = f, fgcolor = C.SUBTLE, max_width = cell_w })
+        table.insert(row, hitbox(CenterContainer:new{ dimen = Geom:new{ w = cell_w, h = cell:getSize().h }, cell }, { close_panel = true }))
     end
     local group = VerticalGroup:new{ align = "left",
         LineWidget:new{ dimen = Geom:new{ w = width, h = Size.line.thin }, background = C.BG },
@@ -526,9 +538,29 @@ local function buildNotesPage(ctx, width, max_h)
             end
             local nh = math.floor(rf.size * 1.6)
             local ph = math.floor(sf.size * 1.6)
-            for _, it in ipairs(list) do
-                local h = nh + (it.preview and ph or 0) + math.floor(gap / 2)
-                if used + h > avail then break end
+            -- 6.6.2: o corpo de cada nota sem precisar abri-la: a mais recente
+            -- com até 6 linhas, as outras com até 2 (o resto, ao tocar)
+            local line_h = math.floor((1 + 0.3) * sf.size + 0.5)
+            for idx, it in ipairs(list) do
+                local ex
+                if it.excerpt then
+                    local cap = (idx == 1 and 6 or 2) * line_h
+                    local room = avail - used - nh - math.floor(gap / 2)
+                    cap = math.min(cap, math.floor(room / line_h) * line_h)
+                    if cap >= line_h then
+                        ex = TextBoxWidget:new{ text = it.excerpt, face = sf, width = width, fgcolor = C.MUTED }
+                        if ex:getSize().h > cap then
+                            ex:free()
+                            ex = TextBoxWidget:new{ text = it.excerpt, face = sf, width = width, fgcolor = C.MUTED,
+                                height = cap, height_overflow_show_ellipsis = true }
+                        end
+                    end
+                end
+                local h = nh + (ex and ex:getSize().h or (it.preview and ph or 0)) + math.floor(gap / 2)
+                if used + h > avail then
+                    if ex then ex:free() end
+                    break
+                end
                 local when = TextWidget:new{ text = it.when or "", face = sf, fgcolor = C.SUBTLE }
                 local ww = when:getSize().w
                 local head = OverlapGroup:new{ dimen = Geom:new{ w = width, h = nh },
@@ -536,7 +568,9 @@ local function buildNotesPage(ctx, width, max_h)
                         TextWidget:new{ text = it.name, face = hf, fgcolor = C.TEXT, bold = true, max_width = math.max(10, width - ww - 12) } },
                     RightContainer:new{ dimen = Geom:new{ w = width, h = nh }, when } }
                 local item = VerticalGroup:new{ align = "left", head }
-                if it.preview then
+                if ex then
+                    table.insert(item, ex)
+                elseif it.preview then
                     table.insert(item, LeftContainer:new{ dimen = Geom:new{ w = width, h = ph },
                         TextWidget:new{ text = it.preview, face = sf, fgcolor = C.MUTED, max_width = width } })
                 end

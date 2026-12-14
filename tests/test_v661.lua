@@ -127,7 +127,7 @@ T.ok(VN.append(dir, "Kindle.md", "anotada no Kindle", os.time{ year = 2026, mont
 dav.log = {}
 res = Vault.sync(cfg, dav)
 T.eq(res.up, 1, "subiu a anotação")
-T.eq(dav.files["Kindle.md"].body, "# Kindle\n\n- 13/12 10:00 · primeira\n- 14/12 18:40 · anotada no Kindle\n",
+T.eq(dav.files["Kindle.md"].body, "# Kindle\n\n- 13/12 10:00 · primeira\n\n## 14/12/2026 · segunda\n\n- 18:40 · anotada no Kindle\n",
     "chegou ao Obsidian no fim da nota")
 T.eq(dav.files["Rascunho.md"], nil, "a nota de fora não sobe")
 dav.put("Kindle.md", dav.files["Kindle.md"].body .. "- escrita no Obsidian\n")
@@ -189,8 +189,8 @@ local blocks = VN.blocks("# A\n\nlinha 1\n- [ ] tarefa\n")
 T.eq(#blocks, 3, "três blocos (linhas vazias de fora)")
 T.ok(blocks[1].heading and not blocks[2].heading, "título marcado")
 local at = os.time{ year = 2026, month = 12, day = 14, hour = 9, min = 5 }
-T.eq(VN.entry("  uma ideia  ", at), "- 14/12 09:05 · uma ideia\n", "anotação com a data")
-T.eq(VN.entry("linha 1\nlinha 2", at), "- 14/12 09:05 · linha 1\n  linha 2\n", "várias linhas no mesmo item")
+T.eq(VN.entry("  uma ideia  ", at), "- 09:05 · uma ideia\n", "anotação com a hora")
+T.eq(VN.entry("linha 1\nlinha 2", at), "- 09:05 · linha 1\n  linha 2\n", "várias linhas no mesmo item")
 T.eq(VN.entry("   ", at), nil, "vazia: nada")
 T.eq(VN.safeName('a/b: c? "d" #e [f]'), "a b c d e f", "nome seguro para o Kindle e o Obsidian")
 T.eq(VN.safeName("  ..ponto. "), "ponto", "sem pontos nas pontas")
@@ -201,14 +201,17 @@ local nd = root .. "/pasta"
 lfs.mkdir(nd)
 writeFile(nd .. "/Sem fim.md", "texto sem quebra")
 T.ok(VN.append(nd, "Sem fim.md", "nova", at), "anotou")
-T.eq(readAll(nd .. "/Sem fim.md"), "texto sem quebra\n- 14/12 09:05 · nova\n", "quebra de linha antes da anotação")
+T.eq(readAll(nd .. "/Sem fim.md"), "texto sem quebra\n\n## 14/12/2026 · segunda\n\n- 09:05 · nova\n",
+    "quebra de linha e o título do dia antes da anotação")
 T.ok(VN.append(nd, "Criada.md", "primeira", at), "nota que falta é criada")
-T.eq(readAll(nd .. "/Criada.md"), "- 14/12 09:05 · primeira\n", "com a anotação")
+T.eq(readAll(nd .. "/Criada.md"), "---\ncriada: 2026-12-14\norigem: Kindle\ntags:\n  - kindle\n---\n\n# Criada\n\n"
+    .. "## 14/12/2026 · segunda\n\n- 09:05 · primeira\n", "com o modelo e a anotação")
 local okv, errv = VN.append(nd, "Criada.md", "  ")
 T.ok(not okv and errv ~= nil, "anotação vazia não grava")
 local rel1 = VN.create(nd, "Ideias: livro?", at)
 T.eq(rel1, "Ideias livro.md", "nota nova com nome seguro")
-T.eq(readAll(nd .. "/" .. rel1), "# Ideias livro\n\n", "começa com o título")
+T.eq(readAll(nd .. "/" .. rel1), "---\ncriada: 2026-12-14\norigem: Kindle\ntags:\n  - kindle\n---\n\n# Ideias livro\n",
+    "começa com as propriedades e o título")
 T.eq(VN.create(nd, "Ideias livro", at), "Ideias livro 2.md", "sem apagar a que já existe")
 T.ok((VN.create(nd, "", at) or ""):match("^Anotação 2026%-12%-14") ~= nil, "sem título: data")
 T.ok(VN.save(nd, rel1, "trocado"), "editou")
@@ -270,7 +273,8 @@ local d1 = VN.pageData(plug, at + 120)
 T.ok(d1.configured and d1.mode == "folder", "pasta")
 T.eq(d1.cloud, nil, "sem servidor")
 T.eq(d1.list[1].rel, "Criada.md", "lista as mais recentes")
-T.eq(d1.list[1].preview, "• 14/12 09:05 · primeira", "prévia sem Markdown")
+T.eq(d1.list[1].preview, "Criada", "prévia: a primeira linha (o título)")
+T.eq(d1.list[1].excerpt, "14/12/2026 · segunda\n• 09:05 · primeira", "corpo da nota sem o título repetido")
 T.eq(d1.list[1].when, "09:06", "hoje: só a hora")
 local v1 = pageView(d1)
 local t1 = textsOf(v1)
@@ -419,6 +423,8 @@ closed_reason = nil
 T.ok(scr:onTapClose(nil, { pos = { x = 5, y = 5 } }), "toque tratado")
 T.eq(closed_reason, nil, "logo depois de fechar uma janela: o painel fica")
 T.ok(tostring(plug.diag.last_tap):find("ignorado", 1, true) ~= nil, "anotado no diagnóstico")
+-- 6.6.2: só com "fechar com um toque fora" ligado o toque fora fecha
+plug:setSetting("panel_tap_close", true)
 Popup.last_closed = Popup.now() - 3
 scr = fakeScreen()
 scr:onTapClose(nil, { pos = { x = 5, y = 5 } })
@@ -429,6 +435,7 @@ scr = fakeScreen()
 closed_reason = nil
 scr:onTapClose(nil, { pos = { x = 5, y = 5 } })
 T.eq(closed_reason, "toque fora das áreas", "bem depois: o motivo de sempre")
+plug:setSetting("panel_tap_close", nil)
 Screen.onCloseWidget = real_close
 -- a janela anota como fechou
 local span = require("ui/widget/verticalspan")

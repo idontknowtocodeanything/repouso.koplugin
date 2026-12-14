@@ -470,6 +470,9 @@ function Dashboard:_menuLooks()
                     withText(self:toggle("panel_pages"), "Páginas: Hoje, Semana, Tarefas", {
                         help_text = "Deslize o dedo para os lados no painel para trocar de página, ou toque nos nomes embaixo. Desligado, o painel tem só a página de hoje.",
                     }),
+                    withText(self:toggle("panel_tap_close"), "Fechar com um toque fora das áreas", {
+                        help_text = "Desligado (de início), o painel fecha só pelo Fechar, a última aba embaixo: um toque sem querer no meio da tela não o fecha. Sem as páginas, o toque fora das áreas sempre fecha.",
+                    }),
                     withText(self:toggle("morning_summary"), "Resumo da manhã", {
                         help_text = "A primeira vez que o painel abre no dia, entre 5 h e 11 h, mostra por cima os eventos, as tarefas e o tempo de hoje em letras grandes. Toque para fechar.",
                     }),

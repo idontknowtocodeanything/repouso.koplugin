@@ -1,6 +1,6 @@
 --[[--
 6.6.1: janelas das anotações do Obsidian (página Notas do painel): ver a
-nota, anotar (uma linha com a data no fim), criar uma nota e editar.
+nota, anotar (uma linha com a hora no fim, embaixo do título do dia), criar uma nota e editar.
 Gravar é sempre inteiro ou nada (repouso_vaultnotes.lua); com o Wi-Fi
 ligado, a sincronização com o servidor roda logo depois, em segundo plano.
 Carregado por repouso_panels.lua: require("repouso_panels_notes")(Panels, P).
@@ -89,7 +89,21 @@ local function closeDialog(dialog, back)
     if back then pcall(back) end
 end
 
---- "Anotar": uma linha com a data no fim da nota (cria a nota se faltar).
+--- O fim da nota (as últimas linhas com texto), para lembrar onde parou.
+function Panels.noteContext(VN, body, n)
+    local blocks = VN.blocks(body or "")
+    if #blocks == 0 then return T("A nota está vazia: esta será a primeira anotação.") end
+    local out = {}
+    for i = math.max(1, #blocks - (n or 5) + 1), #blocks do
+        local t = blocks[i].text
+        if #t > 160 then t = t:sub(1, 160):gsub("[\192-\255][\128-\191]*$", "") .. "…" end
+        out[#out + 1] = t
+    end
+    return table.concat(out, "\n")
+end
+
+--- "Anotar": uma linha com a hora no fim da nota, embaixo do título do dia
+--- (cria a nota se faltar).
 --- `back`: reabre a janela de onde veio (salvando ou cancelando).
 function Panels.noteAppend(plugin, rel, back)
     local VN = require("repouso_vaultnotes")
@@ -97,11 +111,16 @@ function Panels.noteAppend(plugin, rel, back)
     if not sc or type(rel) ~= "string" then return end
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
+    -- 6.6.2: a tela inteira, como a de Editar, com o fim da nota em cima
     dialog = InputDialog:new{
         title = string.format(T("Anotar em %s"), VN.title(rel)),
+        description = Panels.noteContext(VN, VN.read(sc.dir, rel)),
         input = "",
-        input_hint = T("o que você quer guardar"),
+        input_hint = T("o que você quer guardar (a hora entra sozinha)"),
         allow_newline = true,
+        fullscreen = true,
+        condensed = true,
+        add_scroll_buttons = true,
         buttons = {{
             { text = T("Cancelar"), id = "close", callback = function() closeDialog(dialog, back) end },
             { text = T("Salvar"), is_enter_default = true, callback = function()

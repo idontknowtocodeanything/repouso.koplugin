@@ -127,6 +127,7 @@ return {
     year_goal = 0,              -- livros por ano (0 = sem meta)
     lock_hint = true,           -- 4.8: tela de descanso com o rodapé "Bloqueado · como voltar"
     reading_insights = true,    -- 4.7: usa o Reading Insights (se instalado): janela, meta e contagem do ano
+    panel_tap_close = false,    -- 6.6.2: toque fora das áreas fecha o painel (desligado: só o Fechar das abas)
     panel_pages = true,         -- painel com páginas: Hoje, Semana, Tarefas
     language = "auto",          -- "auto" (o do KOReader) | "pt" | "en" | "es"
 }

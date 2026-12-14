@@ -25,7 +25,7 @@ Cada um mostra as seções que você escolher. Pensado para o **Kindle Basic 3**
 - Integração (só leitura) com o **Reading Insights** (janela, meta e contagem do ano) e o **Calibre** (posição na série, livros que acabaram de chegar)
 - **Dos seus plugins**: no painel, os personagens do capítulo do **X-Ray** (original ou offline), os grifos para revisar hoje no modo Estudo do **Page Scrubber**, as tarefas da nota do dia do **Obsidian** e as notícias salvas, numa linha discreta e numa janela
 - **Cofre do Obsidian pelo WebDAV** (Koofr, Nextcloud...): uma cópia no Kindle sincronizada nos dois sentidos, sem perder nada quando a mesma nota muda dos dois lados
-- **Página Notas**: uma nota ou uma pasta do Obsidian no painel; anote no Kindle (com a data) e veja o que mudou no Obsidian, com os seus plugins (X-Ray, Page Scrubber, salvas) no pé da página
+- **Página Notas**: uma nota ou uma pasta do Obsidian no painel; anote no Kindle (um título por dia, a hora em cada anotação), veja o corpo das notas sem abrir e o que mudou no Obsidian, com os seus plugins (X-Ray, Page Scrubber, salvas) no pé da página
 - **Unidade visual**: a mesma barra de status em todos os modelos da tela de descanso, com o nome do modelo discreto e a bateria; janelas e ícones no mesmo estilo do SimpleUI (no SimpleUI 3.x, as ações rápidas usam os símbolos dele)
 - **Português, inglês e espanhol**
 - **CalDAV** com usuário e senha do Armazenamento em nuvem

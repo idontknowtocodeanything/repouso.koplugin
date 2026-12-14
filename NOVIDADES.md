@@ -1,5 +1,20 @@
 # Novidades do Repouso
 
+## 6.6.2
+O que você pediu: o painel não fecha mais com um toque sem querer, um modelo melhor para a nota do Obsidian, o Anotar na tela inteira e o corpo das notas sem precisar abri-las.
+- **O painel fecha pelo Fechar**: a última aba embaixo (depois de Notícias) é **Fechar**. Um toque fora das áreas não fecha mais o painel: era esse toque, sem querer ou repetido, que levava de volta à tela do SimpleUI. Quem prefere o jeito antigo liga **Tela e aparência › Painel › Fechar com um toque fora das áreas**. Com as páginas desligadas (sem as abas), o toque fora continua fechando. As abas e o Fechar funcionam mesmo com os toques nas áreas desligados.
+- **Modelo da nota**: as anotações ficam embaixo de um título por dia, só com a hora:
+  ```
+  ## 14/12/2026 · segunda
+
+  - 18:40 · o que você anotou
+  - 21:05 · outra anotação
+    com uma segunda linha
+  ```
+  O título do dia entra só na primeira anotação do dia. Nota nova (no **+ Nova nota** ou a que o Anotar cria) começa com as propriedades que o Obsidian mostra (`criada`, `origem: Kindle`, `tags: kindle`) e o título. As anotações antigas, com a data na linha, ficam como estão.
+- **Anotar na tela inteira**, como o Editar: em cima, as últimas linhas da nota, para lembrar onde parou; embaixo, o teclado. A hora entra sozinha.
+- **O corpo das notas na página Notas**: com uma pasta escolhida, cada nota da lista mostra o texto, sem precisar abri-la: a mais recente com até 6 linhas, as outras com até 2 (sem o título repetido e sem Markdown). O toque abre a nota inteira. Com uma nota só, a página já mostra o fim dela.
+
 ## 6.6.1
 O que você pediu: os seus plugins no painel, o Fechar das janelas voltando ao painel e o Obsidian como um painel de anotações nos dois sentidos.
 - **Página Notas no painel** (entre Tarefas e Notícias): as suas anotações do Obsidian e, embaixo, **Dos seus plugins**, uma linha para cada um (X-Ray: personagens do capítulo; Page Scrubber: grifos para revisar; Para ler depois: notícias salvas). O toque nessa parte abre a janela Dos seus plugins. A linha discreta embaixo da data continua na página Hoje.

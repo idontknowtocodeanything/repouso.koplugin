@@ -338,8 +338,9 @@ function DashboardScreen:sincePopup()
 end
 
 function DashboardScreen:onTapClose(_, ges)
-    local action = (not self.static and self.plugin:getSetting("tap_actions"))
-        and self:hitAt(ges and ges.pos) or nil
+    local hit = not self.static and self:hitAt(ges and ges.pos) or nil
+    -- as abas e o Fechar funcionam mesmo com os toques nas áreas desligados
+    local action = hit and (self.plugin:getSetting("tap_actions") or hit.page or hit.close_panel) and hit or nil
     -- 6.6.1: o toque repetido de quem fechou uma janela não fecha o painel
     -- nem abre outra janela (ver Popup.GUARD_CLOSE)
     local since = self:sincePopup()
@@ -353,6 +354,17 @@ function DashboardScreen:onTapClose(_, ges)
     self.plugin.diag.last_tap = action and "painel: área tocada" or "painel: fora das áreas"
     if action and action.page then
         self:goPage(action.page)
+        return true
+    end
+    if action and action.close_panel then
+        self._close_reason = "botão Fechar"
+        UIManager:close(self)
+        return true
+    end
+    -- 6.6.2: com as abas (e o Fechar nelas), um toque fora das áreas não
+    -- fecha o painel, a menos que você ligue isso no menu
+    if not action and self:pagesOn() and self.plugin:getSetting("panel_tap_close") ~= true then
+        self.plugin.diag.last_tap = "painel: fora das áreas (não fecha; use Fechar)"
         return true
     end
     if action and action.open then
