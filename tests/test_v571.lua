@@ -24,11 +24,12 @@ plug.ui = { document = { file = "/l/livro.epub" }, toc = toc, menu = plug.ui.men
 Main._xray_chap_key, Main.busy_until, Main.quiet_session = nil, 0, nil
 plug._warm_reading_fn = function() end -- só o capítulo, não o preparo inteiro
 
-plug:setSetting("lock_xray", nil)
+plug:setSetting("lock_xray", false)
 plug:setSetting("lock_template", "full")
 plug:onPageUpdate(3)
 T.eq(plug._xray_chap_fn, nil, "personagens desligados: nada agendado")
 
+plug:setSetting("lock_xray", nil)
 plug:setSetting("lock_template", "reading")
 plug:onPageUpdate(3)
 T.ok(plug._xray_chap_fn ~= nil, "modelo Leitura: capítulo novo agendado")

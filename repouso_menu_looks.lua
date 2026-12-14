@@ -9,9 +9,9 @@ local TbrList = P.TbrList
 local UIManager = P.UIManager
 local withText = P.withText
 
---- 6.2: opções dos modelos da tela de descanso. Cada uma liga e desliga
---- sozinha; as parecidas ficaram juntas (a linha do clima vale para quatro
---- modelos, a agenda em destaque para a Mínima e o Almanaque).
+--- 6.2/6.3: opções dos modelos da tela de descanso. O que cada modelo
+--- mostra segue a lista "O que aparece na tela de descanso"; aqui ficam só
+--- os jeitos de mostrar que não existem em outro lugar.
 function Dashboard:lockTemplateOptionsMenu()
     local function almanacItem(key, text)
         return withText(self:toggle(key), text, {
@@ -20,39 +20,62 @@ function Dashboard:lockTemplateOptionsMenu()
     end
     return {
         text = "Opções dos modelos",
-        help_text = "Detalhes que se ligam e desligam em cada modelo da tela de descanso. O modelo em si se escolhe em Modelo.",
+        help_text = "Jeitos de mostrar que só existem em alguns modelos. O que aparece (clima, agenda, livros, grifo, personagens, estatísticas) se escolhe uma vez só, em Seções e widgets › O que aparece na tela de descanso, e vale para todos os modelos.",
         sub_item_table = {
-            withText(self:toggle("lock_weather_line"), "Clima numa linha (Leitura, Capa, Mínima e Grifo)", {
-                help_text = "Uma linha discreta com o ícone, a temperatura, o céu e a máxima e a mínima do dia, embaixo da data. Usa a previsão já baixada (o bloqueio não usa a rede). Na Capa em tela cheia, o clima entra na linha de baixo.",
-            }),
             withText(self:toggle("lock_agenda_focus"), "Agenda em destaque (Mínima e Almanaque)", {
                 help_text = "Os 2 próximos compromissos de hoje em letra grande, para ler de longe (sem nenhum hoje, os de amanhã). Desligado, a Mínima mostra só o próximo compromisso em letra comum e o Almanaque até 3 compromissos.",
             }),
-            withText(self:toggle("cover_full"), "Capa em tela cheia (modelo Capa)", {
-                help_text = "A capa do livro ocupa a tela; embaixo, uma linha só com a hora, a porcentagem lida e o clima (se a linha do clima estiver ligada). Sem título, autor nem tempo para terminar.",
+            withText(self:toggle("show_tomorrow"), "À noite, o primeiro compromisso de amanhã", {
+                help_text = "Das 18 h às 5 h, nos modelos Mínima, Capa e Grifo do dia, uma linha discreta: \"Amanhã: 08:00 Reunião\" (depois da meia-noite, \"Hoje: …\"). Para a noite inteira com outro modelo, use Modelo › Mudar o modelo conforme a hora.",
+                separator = true,
+            }),
+            almanacItem("almanac_sun", "Almanaque: nascer e pôr do sol"),
+            almanacItem("almanac_moon", "Almanaque: fase da lua"),
+            almanacItem("almanac_holiday", "Almanaque: próximo feriado"),
+        },
+    }
+end
+
+--- 6.3: tudo do grifo do dia num lugar só.
+function Dashboard:quoteMenu()
+    return {
+        text = "Grifo do dia",
+        help_text = "Um trecho que você grifou, escolhido entre os livros do histórico. Onde ele aparece se escolhe nas listas acima (Trecho grifado do dia) e no modelo Grifo do dia. No painel, toque no trecho para ver outro (vale até a meia-noite).",
+        sub_item_table = {
+            {
+                text_func = function()
+                    return "Grifo do dia vem de: " .. (self:getSetting("quote_source") == "current" and "livro atual" or "livros recentes")
+                end,
+                help_text = "Livros recentes: os grifos dos últimos livros abertos. Livro atual: só os do último livro aberto (sem grifos nele, usa os recentes).",
+                sub_item_table = {
+                    self:radio("quote_source", "recent", "Livros recentes"),
+                    self:radio("quote_source", "current", "Só o livro atual"),
+                },
+            },
+            {
+                text_func = function()
+                    local n = math.floor(tonumber(self:getSetting("quote_lines")) or 4)
+                    return string.format("Tamanho do trecho: até %d linhas", n)
+                end,
+                help_text = "Quantas linhas o trecho do dia ocupa no máximo, no painel, na tela de descanso completa e no Almanaque. Um trecho mais longo termina com \"…\". (No modelo Grifo do dia, o trecho ocupa a tela.)",
+                sub_item_table = {
+                    self:radio("quote_lines", 2, "2 linhas"),
+                    self:radio("quote_lines", 3, "3 linhas"),
+                    self:radio("quote_lines", 4, "4 linhas"),
+                },
+            },
+            withText(self:toggle("quote_show_book"), "Livro e autor embaixo do trecho", {
+                help_text = "Mostra \"— Título, Autor\" embaixo do trecho do dia (também no modelo Grifo do dia).",
             }),
             withText(self:toggle("quote_rotate"), "Trocar o grifo a cada bloqueio", {
-                help_text = "Em vez de um grifo por dia, cada bloqueio mostra outro trecho dos seus grifos (no modelo Grifo do dia, no Almanaque, no Leitura e no trecho do dia). A lista é preparada com o Kindle acordado; o bloqueio não abre livros. Com a Tela calma, o grifo fica no lugar das estatísticas.",
+                help_text = "Em vez de um grifo por dia, cada bloqueio mostra outro trecho dos seus grifos, em todos os lugares onde o grifo aparece. A lista é preparada com o Kindle acordado; o bloqueio não abre livros.",
                 callback = function()
                     self:setSetting("quote_rotate", not self:getSetting("quote_rotate"))
                     -- a lista do dia é refeita no próximo preparo
                     pcall(function() require("repouso_extras").Highlight.invalidate() end)
                     pcall(self.scheduleWarm, self, 3)
                 end,
-                separator = true,
             }),
-            {
-                text = "Almanaque: o que mostrar",
-                help_text = "As linhas do modelo Almanaque. O nascer e o pôr do sol vêm da previsão do tempo; a lua e os feriados são calculados no próprio Kindle.",
-                sub_item_table = {
-                    almanacItem("almanac_weather", "Clima"),
-                    almanacItem("almanac_sun", "Nascer e pôr do sol"),
-                    almanacItem("almanac_moon", "Fase da lua"),
-                    almanacItem("almanac_holiday", "Próximo feriado"),
-                    almanacItem("almanac_agenda", "Agenda"),
-                    almanacItem("almanac_quote", "Grifo do dia"),
-                },
-            },
         },
     }
 end
@@ -221,42 +244,7 @@ function Dashboard:_menuLooks()
                 sub_item_table = {
                     self:sectionsMenu("standby", "O que aparece no painel"),
                     self:sectionsMenu("screensaver", "O que aparece na tela de descanso", { separator = true }),
-                    withText(self:toggle("show_agenda"), "Agenda"),
-                    withText(self:toggle("show_books"), "Livros (Lendo agora e próximas)"),
-                    withText(self:toggle("show_quote"), "Trecho grifado do dia", {
-                        help_text = "Um grifo por dia, escolhido entre os livros do histórico. No painel, toque no trecho para ver outro (vale até a meia-noite).",
-                    }),
-                    {
-                        text_func = function()
-                            return "Grifo do dia vem de: " .. (self:getSetting("quote_source") == "current" and "livro atual" or "livros recentes")
-                        end,
-                        help_text = "Livros recentes: os grifos dos últimos livros abertos. Livro atual: só os do último livro aberto (sem grifos nele, usa os recentes). Vale para o trecho do painel e para a tela de descanso Grifo do dia.",
-                        sub_item_table = {
-                            self:radio("quote_source", "recent", "Livros recentes"),
-                            self:radio("quote_source", "current", "Só o livro atual"),
-                        },
-                    },
-                    {
-                        text_func = function()
-                            local n = math.floor(tonumber(self:getSetting("quote_lines")) or 4)
-                            return string.format("Tamanho do trecho: até %d linhas", n)
-                        end,
-                        help_text = "Quantas linhas o trecho do dia ocupa no máximo, no painel e na tela de descanso completa. Um trecho mais longo termina com \"…\".",
-                        sub_item_table = {
-                            self:radio("quote_lines", 2, "2 linhas"),
-                            self:radio("quote_lines", 3, "3 linhas"),
-                            self:radio("quote_lines", 4, "4 linhas"),
-                        },
-                    },
-                    withText(self:toggle("quote_show_book"), "Livro e autor embaixo do trecho", {
-                        help_text = "Mostra \"— Título, Autor\" embaixo do trecho do dia (também no modelo Grifo do dia).",
-                    }),
-                    withText(self:toggle("lock_xray"), "Personagens do capítulo (X-Ray)", {
-                        help_text = "Com um livro aberto, a tela de descanso mostra até 3 personagens do capítulo atual, com uma linha de descrição. Vem do plugin X-Ray, só com o que ele já mostraria nesse ponto do livro (sem spoilers). Precisa do X-Ray com o livro já analisado. Na tela completa aparece só se sobrar espaço; no modelo Leitura aparece sempre, com espaço reservado (mesmo com esta opção desligada).",
-                    }),
-                    withText(self:toggle("show_stats"), "Estatísticas de leitura", {
-                        help_text = "Tempo lido hoje, dias seguidos de leitura e tempo restante do livro atual. Usa o banco do plugin Estatísticas do KOReader.",
-                    }),
+                    self:quoteMenu(),
                     {
                         text_func = function()
                             local g = tonumber(self:getSetting("daily_goal_min")) or 0
@@ -287,10 +275,6 @@ function Dashboard:_menuLooks()
                     },
                     withText(self:toggle("reading_insights"), "Usar o Reading Insights", {
                         help_text = "Se o plugin Reading Insights estiver instalado: tocar nos cartões de leitura abre a janela dele, a meta do ano vem dele quando a do Repouso está em 0, e a contagem de livros terminados é a mesma que ele mostra. Só leitura: o Repouso não muda nada no Reading Insights. Sem ele, nada muda.",
-                    }),
-                    withText(self:toggle("reading_cards"), "Cartões de leitura no painel", {
-                        help_text = "Sob o relógio do painel, três cartões: Hoje (tempo e páginas lidas), Média diária (últimos 7 dias, com uma barrinha por dia) e Sequência (dias seguidos, com um ponto por dia da semana). Toque num cartão para ver a leitura da semana. Precisa das estatísticas de leitura ligadas.",
-                        enabled_func = function() return self:getSetting("show_stats") end,
                     }),
                     withText(self:toggle("show_pace"), "Previsão de término do livro", {
                         help_text = "No livro atual: em quantos dias você termina, pela média de leitura das últimas duas semanas.",
@@ -406,7 +390,7 @@ function Dashboard:_menuLooks()
             },
             {
                 text = "Tela de descanso",
-                help_text = "A tela que aparece quando o Kindle bloqueia. As seções ficam em Seções e widgets › O que aparece na tela de descanso.",
+                help_text = "A tela que aparece quando o Kindle bloqueia. O que ela mostra fica em Seções e widgets › O que aparece na tela de descanso (vale para todos os modelos).",
                 sub_item_table = {
                     withText(self:toggle("screensaver_enabled"), "Usar como tela de descanso", {
                         repouso_essential = "screensaver",
@@ -425,7 +409,7 @@ function Dashboard:_menuLooks()
                             end
                             return txt
                         end,
-                        help_text = "Completa: tudo o que você escolheu em Seções e widgets. Capa: o livro em leitura em tamanho grande, com o progresso e a data. Mínima: só a data, a hora do bloqueio, o próximo compromisso e a bateria (a mais rápida). Grifo do dia: um trecho que você grifou, em letra grande, com a data e o livro (sem grifos ainda, mostra a mínima). Leitura: o livro em leitura, o tempo lido nos últimos 7 dias em barras e os personagens do capítulo (X-Ray), em letra maior. Almanaque: a data, o clima, o nascer e o pôr do sol, a fase da lua, o próximo feriado, a agenda e um grifo, sem metas nem números de leitura.",
+                        help_text = "O que cada modelo mostra segue Seções e widgets › O que aparece na tela de descanso. Completa: tudo o que está marcado lá. Capa: a capa do livro em leitura o maior possível, com o título, o progresso e a hora numa linha embaixo. Mínima: só a data, a hora do bloqueio, o próximo compromisso e a bateria (a mais rápida). Grifo do dia: um trecho que você grifou, em letra grande, com a data e o livro (sem grifos ainda, mostra a mínima). Leitura: o livro em leitura, o tempo lido nos últimos 7 dias em barras e os personagens do capítulo (X-Ray), em letra maior. Almanaque: a data com uma capa pequena do livro em leitura, o clima, o nascer e o pôr do sol, a fase da lua, o próximo feriado, a agenda, os personagens e um grifo, sem metas nem números de leitura.",
                         sub_item_table = {
                             self:radio("lock_template", "full", "Completa"),
                             self:radio("lock_template", "reading", "Leitura (livro, barras e personagens)"),
@@ -491,9 +475,6 @@ function Dashboard:_menuLooks()
                         },
                     },
                     self:lockTemplateOptionsMenu(),
-                    withText(self:toggle("lock_calm"), "Tela calma (sem metas nem números de leitura)", {
-                        help_text = "Vale em todos os modelos da tela de descanso. Tira o que mede produtividade: meta do dia, sequência, minutos lidos, barras da semana, metas da semana e do ano, tarefas e atrasos, dias de bateria e o \"~64 dias no seu ritmo\". Ficam a hora, a data, o clima, a agenda, o livro com a página e a porcentagem, o grifo e os personagens. O painel não muda.",
-                    }),
                     {
                         text_func = function()
                             local v = self:getSetting("locked_clock")
@@ -506,36 +487,9 @@ function Dashboard:_menuLooks()
                             self:radio("locked_clock", "clock", "Relógio grande (fica parado)"),
                         },
                     },
-                    withText(self:toggle("show_week_goal"), "Meta da semana", {
-                        help_text = "Com a meta diária ligada, \"Semana: 3 h 10 de 3 h 30\" com uma barrinha (últimos 7 dias contra 7 vezes a meta). De início só na tela de descanso; escolha onde em Seções e widgets.",
-                        separator = true,
-                    }),
                     self:radio("lock_section_order", "same", "Ordem: igual à do painel"),
                     self:radio("lock_section_order", "agenda", "Ordem: agenda em cima"),
                     withText(self:radio("lock_section_order", "books", "Ordem: livros em cima"), "Ordem: livros em cima", { separator = true }),
-                    withText(self:toggle("lock_by_time"), "À noite, só livro e leitura", {
-                        help_text = "No horário escolhido abaixo, a tela de descanso esconde clima, agenda, faixa da semana e tarefas: fica o livro, as estatísticas, a meta e o trecho do dia. De dia, tudo o que você escolheu.",
-                    }),
-                    {
-                        text_func = function()
-                            return string.format("Noite: das %d h às %d h", tonumber(self:getSetting("lock_night_from")) or 21, tonumber(self:getSetting("lock_night_to")) or 6)
-                        end,
-                        enabled_func = function() return self:getSetting("lock_by_time") and true or false end,
-                        sub_item_table = {
-                            self:radio("lock_night_from", 19, "Começa às 19 h"),
-                            self:radio("lock_night_from", 20, "Começa às 20 h"),
-                            self:radio("lock_night_from", 21, "Começa às 21 h"),
-                            withText(self:radio("lock_night_from", 22, "Começa às 22 h"), "Começa às 22 h", { separator = true }),
-                            self:radio("lock_night_to", 5, "Termina às 5 h"),
-                            self:radio("lock_night_to", 6, "Termina às 6 h"),
-                            self:radio("lock_night_to", 7, "Termina às 7 h"),
-                        },
-                    },
-                    withText(self:toggle("show_tomorrow"), "À noite, o primeiro compromisso", {
-                        enabled_func = function() return self:getSetting("lock_by_time") and true or false end,
-                        help_text = "Com \"À noite, só livro e leitura\", uma linha discreta: \"Amanhã: 08:00 Reunião\" (depois da meia-noite, \"Hoje: …\").",
-                        separator = true,
-                    }),
                     withText(self:toggle("show_battery_days"), "Bateria em dias", {
                         help_text = "Ao lado da bateria, \"~12 dias\": quanto ela ainda dura, pelo ritmo desde a última recarga. Aparece depois de 12 horas fora da tomada.",
                     }),

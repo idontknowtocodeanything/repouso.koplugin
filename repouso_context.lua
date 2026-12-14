@@ -17,7 +17,11 @@ local function getCover(...) return Dashboard._getCover(...) end
 local function pruneCovers(...) return Dashboard._pruneCovers(...) end
 --[[ Seções por modo. A opção geral (show_weather etc.) liga o recurso; cada
      modo pode esconder a seção: o painel (aberto por você) e a tela de
-     descanso (Kindle bloqueado) mostram coisas diferentes. ]]
+     descanso (Kindle bloqueado) mostram coisas diferentes.
+     6.3: as listas "O que aparece no painel / na tela de descanso" são o
+     único lugar de ligar e desligar: a opção geral segue as duas (ligada se
+     alguma tela mostra) e vale para todos os modelos da tela de descanso.
+     `panel_only`/`lock_only`: só existe numa das telas. ]]
 Dashboard.SECTIONS = {
     { key = "weather", master = "show_weather", text = "Clima" },
     { key = "agenda", master = "show_agenda", text = "Agenda" },
@@ -28,13 +32,12 @@ Dashboard.SECTIONS = {
     { key = "week_goal", master = "show_week_goal", needs = { "show_stats" }, goal = true, text = "Meta da semana", panel_off = true },
     { key = "year_goal", yearly = true, text = "Meta do ano (livros)" },
     { key = "quote", master = "show_quote", text = "Trecho grifado do dia" },
+    { key = "cards", master = "reading_cards", needs = { "show_stats" }, text = "Cartões de leitura", panel_only = true },
+    { key = "xray", master = "lock_xray", text = "Personagens do capítulo (X-Ray)", lock_only = true },
 }
 Dashboard.FONT_SCALES = { small = 0.9, medium = 1, large = 1.12 }
 local SECTION_BY_KEY = {}
 for _, s in ipairs(Dashboard.SECTIONS) do SECTION_BY_KEY[s.key] = s end
--- à noite (opção "tela de descanso pela hora"): só o livro e a leitura
-local NIGHT_HIDDEN = { weather = true, agenda = true, week = true, tasks = true }
-
 local function hiddenKey(mode) return mode == "screensaver" and "hide_on_lock" or "hide_on_panel" end
 
 --- A seção está ligada no geral (no menu dela, com o que ela precisa)?
@@ -61,7 +64,8 @@ end
 
 function Dashboard:shows(mode, key, now)
     if not self:sectionEnabled(key) or self:hiddenIn(mode, key) then return false end
-    if mode == "screensaver" and NIGHT_HIDDEN[key] and self:nightLock(now) then return false end
+    local s = SECTION_BY_KEY[key]
+    if s and ((s.panel_only and mode == "screensaver") or (s.lock_only and mode ~= "screensaver")) then return false end
     return true
 end
 
@@ -208,7 +212,8 @@ function Dashboard:buildContext(mode)
     pruneCovers(books, current, self.ui and self.ui.document and self.ui.document.file)
 
     local stats
-    local show_stats = self:shows(mode, "stats") or (reading_tpl and self:sectionEnabled("stats"))
+    -- 6.3: a lista da tela de descanso vale também para o modelo Leitura
+    local show_stats = self:shows(mode, "stats")
     if show_stats then
         local opts = self:statsOpts(mode, current)
         local key = tostring(opts.md5) .. ":" .. tostring(opts.page) .. ":" .. tostring(opts.cards)
@@ -257,8 +262,7 @@ function Dashboard:buildContext(mode)
     end
 
     local quote
-    if self:shows(mode, "quote") or (lock_tpl == "quote")
-        or (lock_tpl == "almanac" and self:getSetting("almanac_quote") ~= false) then
+    if self:shows(mode, "quote") or lock_tpl == "quote" then
         local okq, q = pcall(self.todayQuote, self, false, now, mode == "screensaver")
         if okq then quote = q end
     end
@@ -266,11 +270,10 @@ function Dashboard:buildContext(mode)
 
     local travel = self:getSetting("travel_mode")
     local show_weather = self:shows(mode, "weather", now) and not travel
-    -- 6.2: o Almanaque e a linha do clima leem a previsão mesmo com o clima
-    -- escondido na tela de descanso completa (a escolha do modelo vale)
-    local tpl_weather = lock_tpl and not travel and self:sectionEnabled("weather") and not self:nightLock(now)
-        and ((lock_tpl == "almanac" and (self:getSetting("almanac_weather") ~= false or self:getSetting("almanac_sun") ~= false))
-            or (self:getSetting("lock_weather_line") and Dashboard.WEATHER_LINE_TPL[lock_tpl])) or false
+    -- 6.3: o nascer e o pôr do sol do Almanaque vêm da previsão: ela é lida
+    -- mesmo com o clima fora da tela de descanso (a linha do clima, não)
+    local tpl_weather = lock_tpl == "almanac" and not travel and self:sectionEnabled("weather")
+        and self:getSetting("almanac_sun") ~= false or false
     local weather, weather_hint
     if show_weather or tpl_weather then
         if not self:getSetting("weather_lat") then
@@ -336,7 +339,7 @@ function Dashboard:buildContext(mode)
         books = books,
         current_book = current,
         stats = stats,
-        reading_cards = (mode == "standby" and show_stats and stats and self:getSetting("reading_cards")
+        reading_cards = (mode == "standby" and show_stats and stats and self:shows(mode, "cards")
             and not task_focus) and true or nil,
         weather_graph = self:getSetting("weather_graph") and true or nil,
         quote = quote,
@@ -351,7 +354,7 @@ function Dashboard:buildContext(mode)
         -- com pouca memória, só a tela de descanso, e só com capas já prontas
         show_covers = self:getSetting("show_covers") and (mode == "screensaver" or not Dashboard.low_memory),
         continue_reading = mode == "standby" and not self:isReading() or nil,
-        tomorrow_text = (mode == "screensaver" and self:getSetting("show_tomorrow") and self:nightLock(now)
+        tomorrow_text = (mode == "screensaver" and self:getSetting("show_tomorrow") and self:eveningLock(now)
             and self:sectionEnabled("agenda")) and (function()
             local ok, t = pcall(self.tomorrowText, self, now); return ok and t or nil end)() or nil,
         battery_days = (mode == "screensaver" and self:getSetting("show_battery_days")) and (function()
@@ -391,15 +394,15 @@ function Dashboard:buildContext(mode)
         clock_bold = self:getSetting("clock_bold"),
         -- 6.2: opções dos modelos da tela de descanso
         agenda_focus = (mode == "screensaver" and self:getSetting("lock_agenda_focus")) and true or nil,
-        weather_line = (tpl_weather and lock_tpl ~= "almanac") and true or nil,
-        cover_full = (mode == "screensaver" and self:getSetting("cover_full")) and true or nil,
+        -- 6.3: o clima na tela de descanso aparece em todos os modelos, no
+        -- formato de cada um (nos simples, uma linha discreta)
+        weather_line = (show_weather and Dashboard.WEATHER_LINE_TPL[lock_tpl]) and true or nil,
         almanac = lock_tpl == "almanac" and (function()
-            local ok, a = pcall(self.almanacOptions, self, now, events, tpl_weather)
+            local ok, a = pcall(self.almanacOptions, self, now, events, show_weather)
             if ok then return a end
             logger.warn("Repouso: almanaque:", a)
         end)() or nil,
     }
-    if mode == "screensaver" and self:getSetting("lock_calm") then Dashboard.calmContext(ctx) end
     return ctx
 end
 
@@ -411,12 +414,15 @@ Dashboard.WEATHER_LINE_TPL = { reading = true, cover = true, minimal = true, quo
 --- Só contas: nada de disco nem rede.
 function Dashboard:almanacOptions(now, events, with_weather)
     local function on(key) return self:getSetting(key) ~= false end
+    -- 6.3: clima, agenda, grifo, livros e personagens seguem a lista da tela
+    -- de descanso; aqui, só o que é do Almanaque (sol, lua e feriado)
     local a = {
-        weather = (with_weather and on("almanac_weather")) and true or false,
+        weather = with_weather and true or false,
         sun = on("almanac_sun"),
         moon = on("almanac_moon"),
-        agenda = on("almanac_agenda"),
-        quote = on("almanac_quote"),
+        agenda = self:shows("screensaver", "agenda", now),
+        quote = true,
+        cover = self:shows("screensaver", "books", now),
     }
     if on("almanac_holiday") and self:getSetting("show_holidays") then
         local t = os.date("*t", now)
@@ -442,26 +448,6 @@ function Dashboard:almanacOptions(now, events, with_weather)
         end
     end
     return a
-end
-
---[[ 6.1: tela de descanso calma (opcional). Tira o que é medida de
-     produtividade (meta, sequência, minutos lidos, barras da semana, metas da
-     semana e do ano, tarefas e atrasos, dias de bateria, "~64 dias no seu
-     ritmo") e deixa a informação: hora, data, clima, agenda, o livro com a
-     página e a porcentagem, o grifo e os personagens. ]]
-function Dashboard.calmContext(ctx)
-    ctx.calm = true
-    ctx.stats, ctx.daily_goal_min, ctx.reading_cards, ctx.reading_week = nil, 0, nil, nil
-    ctx.week_goal, ctx.year_goal, ctx.battery_days = nil, nil, nil
-    ctx.tasks_line, ctx.tasks_late, ctx.side_tasks, ctx.fill_tasks, ctx.task_focus = nil, nil, nil, nil, nil
-    ctx.checklist_line, ctx.checklist_task, ctx.checklist_short = nil, nil, nil
-    if type(ctx.current_book) == "table" then
-        local b = {}
-        for k, v in pairs(ctx.current_book) do b[k] = v end
-        b.left_text, b.left_variants, b.read_text = nil, nil, nil
-        ctx.current_book = b
-    end
-    return ctx
 end
 
 --- 5.7: as barras da semana a partir das estatísticas guardadas

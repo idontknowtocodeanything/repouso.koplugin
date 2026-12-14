@@ -119,7 +119,7 @@ add({
 { "atualizar agora", "update now", "actualizar ahora" },
 { "bloqueado às ", "locked at ", "bloqueado a las " },
 { ": agenda livre", ": nothing scheduled", ": agenda libre" },
-{ "CLIMA", "WEATHER", "TIEMPO" },
+{ "CLIMA", "WEATHER", "TIEMPO" }, { "PREVISÃO", "FORECAST", "PRONÓSTICO" },
 { "Clima indisponível", "Weather unavailable", "Tiempo no disponible" },
 { "Sem previsão ainda. Conecte o Wi-Fi e atualize.", "No forecast yet. Connect to Wi-Fi and update.", "Aún sin pronóstico. Conecta el Wi-Fi y actualiza." },
 { "máx", "max", "máx" }, { "mín", "min", "mín" }, { "máx ", "max ", "máx " }, { "mín ", "min ", "mín " },

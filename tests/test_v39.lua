@@ -78,18 +78,11 @@ T.eq(plug:buildContext("screensaver").section_order, "books", "livros em cima no
 T.eq(plug:buildContext("standby").section_order, "agenda", "painel não muda")
 plug:setSetting("lock_section_order", nil); plug:setSetting("section_order", nil)
 
-T.suite("à noite, só livro e leitura")
+T.suite("à noite: o modelo por horário (6.3)")
 local function at(h) return os.time{ year = 2026, month = 12, day = 12, hour = h, min = 0 } end
-T.ok(plug:shows("screensaver", "agenda", at(22)), "desligada: agenda à noite")
-plug:setSetting("lock_by_time", true)
-T.ok(not plug:shows("screensaver", "agenda", at(22)), "22 h: sem agenda")
-T.ok(not plug:shows("screensaver", "weather", at(3)), "3 h: sem clima")
-T.ok(plug:shows("screensaver", "books", at(22)), "livro fica")
-T.ok(plug:shows("screensaver", "agenda", at(10)), "10 h: agenda")
-T.ok(plug:shows("standby", "agenda", at(22)), "painel não muda")
-plug:setSetting("lock_night_from", 19); plug:setSetting("lock_night_to", 7)
-T.ok(not plug:shows("screensaver", "agenda", at(19)) and not plug:shows("screensaver", "agenda", at(6)), "horário escolhido")
-plug:setSetting("lock_by_time", nil); plug:setSetting("lock_night_from", nil); plug:setSetting("lock_night_to", nil)
+-- 6.3: "À noite, só livro e leitura" virou o modelo Leitura na Noite e na Madrugada
+T.ok(plug:shows("screensaver", "agenda", at(22)), "a lista vale a qualquer hora")
+T.ok(plug:eveningLock(at(22)) and plug:eveningLock(at(3)) and not plug:eveningLock(at(10)), "noite: 18 às 5 h")
 
 T.suite("continuar lendo")
 T.ok(plug:buildContext("standby").continue_reading, "painel sem livro aberto")

@@ -232,7 +232,7 @@ end
 --- Opções das estatísticas para `mode` e o livro atual. 5.4.2: na tela de
 --- descanso com um livro aberto, só o que já está na memória (sem banco).
 function Dashboard:statsOpts(mode, current)
-    local opts = { cards = (mode == "standby" and self:getSetting("reading_cards")) and true or nil }
+    local opts = { cards = (mode == "standby" and self:shows(mode, "cards")) and true or nil }
     if current and current.pages and (current.page or current.percent) then
         opts.md5 = bookMd5(self.ui, current.file)
         opts.page, opts.pages, opts.percent = current.page, current.pages, current.percent
@@ -280,7 +280,7 @@ function Dashboard:_warmReading()
     end
     pcall(self.prepareLockCover, self)
     -- 5.6: personagens do capítulo (X-Ray), prontos antes do bloqueio
-    if self:getSetting("lock_xray") or self:usesReadingTemplate() then pcall(self.prepareXrayPeople, self) end
+    if self:shows("screensaver", "xray") then pcall(self.prepareXrayPeople, self) end
 end
 
 --[[ 6.0: retrato do bloqueio. Com o aparelho acordado e parado, lê tudo o

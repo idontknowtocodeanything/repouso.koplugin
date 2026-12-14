@@ -110,7 +110,7 @@ local from = Main.migrateSettings()
 local st7 = Main._store()
 T.eq(from, 6, "converte da 6")
 T.ok(st7:readSetting("week_bars") == nil, "week_bars apagado")
-T.eq(st7:readSetting("settings_version"), 7, "versão 7 guardada")
+T.eq(st7:readSetting("settings_version"), Main.SETTINGS_VERSION, "versão atual guardada")
 T.ok(Main.migrateSettings() == nil, "só uma vez")
 local pctx = { now = now }
 plug:pageData(pctx, "week", now)

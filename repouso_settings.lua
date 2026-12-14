@@ -36,25 +36,71 @@ function Dashboard:spin(touchmenu, key, title, min, max, step, info)
     })
 end
 
---- Submenu "O que aparece no painel / na tela de descanso".
+--- 6.3: o que a seção precisa além dela mesma (outra opção, a meta)?
+function Dashboard:sectionReady(key)
+    for _, s in ipairs(Dashboard.SECTIONS) do
+        if s.key == key then
+            for _, k in ipairs(s.needs or {}) do
+                if not self:getSetting(k) then return false end
+            end
+            if s.goal and (tonumber(self:getSetting("daily_goal_min")) or 0) <= 0 then return false end
+            if s.yearly and not self:effectiveYearGoal(os.date("*t").year) then return false end
+            return true
+        end
+    end
+    return false
+end
+
+--- 6.3: liga ou desliga a seção numa tela. A opção geral segue as duas
+--- listas: ligada se alguma tela mostra (só então o Repouso baixa e
+--- prepara os dados dela). Ligar numa tela não muda a outra.
+function Dashboard:setSectionShown(mode, key, on)
+    local s
+    for _, it in ipairs(Dashboard.SECTIONS) do if it.key == key then s = it end end
+    if not s then return end
+    local other = mode == "screensaver" and "standby" or "screensaver"
+    local only_here = s.panel_only or s.lock_only
+    if on then
+        if s.master and not self:getSetting(s.master) then
+            self:setSetting(s.master, true)
+            -- a opção geral estava desligada: a outra tela continua sem
+            if not only_here then self:setHiddenIn(other, key, true) end
+        end
+        self:setHiddenIn(mode, key, false)
+    else
+        self:setHiddenIn(mode, key, true)
+        -- nenhuma tela mostra mais: a opção geral desliga (nada a preparar)
+        if s.master and (only_here or self:hiddenIn(other, key)) then
+            self:setSetting(s.master, false)
+            self:setHiddenIn(mode, key, false)
+            if not only_here then self:setHiddenIn(other, key, false) end
+        end
+    end
+end
+
+--- Submenu "O que aparece no painel / na tela de descanso": o único lugar
+--- de ligar e desligar cada seção (6.3).
 function Dashboard:sectionsMenu(mode, title, extra)
     local items = {}
     for _, s in ipairs(Dashboard.SECTIONS) do
-        items[#items + 1] = {
-            text = s.text,
-            enabled_func = function() return self:sectionEnabled(s.key) end,
-            checked_func = function() return self:shows(mode, s.key) end,
-            callback = function()
-                self:setHiddenIn(mode, s.key, not self:hiddenIn(mode, s.key))
-                BookAdvisor.invalidate()
-            end,
-        }
+        if not ((s.panel_only and mode == "screensaver") or (s.lock_only and mode ~= "screensaver")) then
+            items[#items + 1] = {
+                text = s.text,
+                enabled_func = function() return self:sectionReady(s.key) end,
+                checked_func = function() return self:shows(mode, s.key) end,
+                callback = function()
+                    self:setSectionShown(mode, s.key, not self:shows(mode, s.key))
+                    BookAdvisor.invalidate()
+                    Dashboard._year_cache = nil
+                end,
+            }
+        end
     end
     local item = {
         text = title,
         help_text = mode == "screensaver"
-            and "O que a tela de descanso mostra com o Kindle bloqueado. Uma seção cinza está desligada para os dois: ligue no menu dela (Tarefas do dia precisa também de Agenda e tarefas › Resumo de hoje sob a data; Meta da semana, da meta diária)."
-            or "O que o painel mostra quando você o abre (menu, gesto ou ação rápida do SimpleUI). Uma seção cinza está desligada para os dois: ligue no menu dela (Tarefas do dia precisa também de Agenda e tarefas › Resumo de hoje sob a data; Meta da semana, da meta diária).",
+            and "O que a tela de descanso mostra com o Kindle bloqueado, em todos os modelos (cada um mostra do seu jeito: no Almanaque, por exemplo, o clima é uma linha da ficha). Para uma tela sem metas nem números de leitura, desmarque Estatísticas, Meta da semana, Meta do ano e Tarefas do dia. Um item cinza precisa de outra coisa: Faixa da semana, da Agenda; Tarefas do dia, de Agenda e tarefas › Resumo de hoje sob a data; Meta da semana, da meta diária; Meta do ano, de uma meta."
+            or "O que o painel mostra quando você o abre (menu, gesto ou ação rápida do SimpleUI). A tela de descanso tem a lista dela. Um item cinza precisa de outra coisa: Faixa da semana, da Agenda; Tarefas do dia, de Agenda e tarefas › Resumo de hoje sob a data; Cartões de leitura, das Estatísticas; Meta da semana, da meta diária; Meta do ano, de uma meta.",
         sub_item_table = items,
     }
     for k, v in pairs(extra or {}) do item[k] = v end

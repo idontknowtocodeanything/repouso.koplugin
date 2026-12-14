@@ -1,5 +1,16 @@
 # Novidades do Repouso
 
+## 6.3.0
+Cada coisa ligada num lugar só, o Almanaque mais completo e a Capa maior.
+- **Um lugar só para ligar e desligar**: as listas **Seções e widgets › O que aparece no painel** e **O que aparece na tela de descanso** valem para todos os modelos. Saíram os interruptores repetidos: "Mostrar clima", "Faixa da semana sob a data", "Mostrar no resumo de hoje", os de agenda, livros, grifo, estatísticas, cartões de leitura e personagens em Seções e widgets, "Clima numa linha", "Capa em tela cheia", **Tela calma**, **À noite, só livro e leitura** e as linhas de clima, agenda e grifo do Almanaque. Marcar um item numa lista liga o que for preciso; desmarcar nas duas telas desliga de vez (nada é baixado ou preparado para ele).
+- **Suas escolhas continuam**: a Tela calma vira Estatísticas, Metas e Tarefas desmarcadas na lista da tela de descanso; "À noite, só livro e leitura" vira o **modelo por horário** com a Leitura na noite e na madrugada, com o compromisso de amanhã; quem usa o modelo Leitura continua vendo os personagens.
+- **Personagens do capítulo (X-Ray)** e **Cartões de leitura** entraram nas listas (o primeiro só na tela de descanso, o segundo só no painel). Os personagens agora aparecem **também no Almanaque** e nos outros modelos, e vêm ligados de início.
+- **Grifo do dia**: a fonte, o tamanho, o livro e autor e a troca a cada bloqueio num submenu só (**Seções e widgets › Grifo do dia**).
+- **Opções dos modelos** ficou só com o que é jeito de mostrar: agenda em destaque, o compromisso de amanhã à noite e as linhas do Almanaque (sol, lua e feriado).
+- **Almanaque**: uma **capa pequena do livro em leitura** à direita da data, com a barra de progresso (toque para abrir o livro); a linha **PREVISÃO** com os 3 dias seguintes; os **personagens do capítulo**; e o espaço que sobrava embaixo agora é distribuído entre os blocos. O que não cabe (com letra grande, por exemplo) fica de fora, na ordem: grifo, personagens, agenda.
+- **Capa**: a capa ficou ainda maior (de ~320×480 para ~415×620 na tela de 600×800). Sem a barra de cima: embaixo, a barra de progresso da largura da capa, o título e o autor, e uma linha com a porcentagem, o tempo para terminar e a hora do bloqueio (a bateria só quando está abaixo de 20%).
+- **Clima nos modelos simples**: com o Clima marcado na lista da tela de descanso, a linha discreta do clima aparece na Leitura, Capa, Mínima e Grifo do dia (antes era uma opção à parte).
+
 ## 6.2.0
 Telas de descanso com menos produtividade e mais informação, cada uma com o seu interruptor.
 - **Modelo Almanaque** (Tela de descanso › Modelo): o dia da semana grande e a data com o ano; embaixo, uma ficha com o **clima**, o **nascer e o pôr do sol** (com as horas de sol), a **fase da lua** ("Lua crescente · cheia em 12 dias"), o **próximo feriado** ("Natal · daqui a 14 dias"), a **agenda** e um **grifo**. Sem metas nem números de leitura. Cada linha liga e desliga em **Opções dos modelos › Almanaque: o que mostrar**. A lua e os feriados são calculados no próprio Kindle; o sol vem da previsão do tempo.

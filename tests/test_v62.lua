@@ -78,9 +78,7 @@ T.ok(a2.holiday and a2.holiday.name == "Natal", "sem agenda: o feriado calculado
 plug:setSetting("almanac_holiday", false)
 T.eq(plug:almanacOptions(now, events(), true).holiday, nil, "linha do feriado desligada")
 plug:setSetting("almanac_holiday", nil)
-plug:setSetting("almanac_weather", false)
-T.eq(plug:almanacOptions(now, events(), true).weather, false, "linha do clima desligada")
-plug:setSetting("almanac_weather", nil)
+T.eq(plug:almanacOptions(now, events(), false).weather, false, "clima escondido na tela de descanso: sem a linha (6.3)")
 
 T.suite("6.2: agenda em destaque")
 local list, label = V.focusEvents(events(), now, 2)
@@ -109,12 +107,10 @@ end
 local okn, nw = pcall(V.build, base({ template = "minimal", weather_line = true, weather = { current = {} } }))
 T.ok(okn and nw, "previsão incompleta: monta sem a linha")
 
-T.suite("6.2: capa em tela cheia")
-local full = texts(V.build(base({ template = "cover", cover_full = true, weather_line = true, show_covers = true })))
-T.ok(full:find("62%", 1, true) and full:find("24° Parc. nublado", 1, true), "embaixo: hora, porcentagem e clima")
-T.ok(not full:find("sexta-feira", 1, true) and not full:find("Em repouso", 1, true), "sem a barra de cima e sem a data longa (só a capa)")
-local nocov = texts(V.build(base({ template = "cover", cover_full = true, show_covers = false })))
-T.ok(nocov:find("sexta-feira", 1, true), "capas desligadas: a Capa de sempre")
+T.suite("6.2: capa em tela cheia (na 6.3, a Capa é sempre grande)")
+local full = texts(V.build(base({ template = "cover", weather_line = true, show_covers = true })))
+T.ok(full:find("62%", 1, true) and full:find("24° Parc. nublado", 1, true), "embaixo: porcentagem e clima")
+T.ok(not full:find("Em repouso", 1, true), "sem a barra de cima (só a capa)")
 
 T.suite("6.2: modelo Almanaque")
 local actx = base({ template = "almanac", stats = { today_secs = 600, streak = 4 }, daily_goal_min = 30,
@@ -151,24 +147,29 @@ local okc, sctx = pcall(plug.buildContext, plug, "screensaver")
 T.ok(okc and sctx.template == "almanac" and type(sctx.almanac) == "table", "a tela de descanso recebe as opções do Almanaque")
 T.ok(okc and sctx.almanac.moon and sctx.almanac.sun and sctx.almanac.agenda and sctx.almanac.quote, "tudo ligado de início")
 local okp, pctx = pcall(plug.buildContext, plug, "standby")
-T.ok(okp and pctx.almanac == nil and pctx.agenda_focus == nil and pctx.cover_full == nil, "o painel não muda")
+T.ok(okp and pctx.almanac == nil and pctx.agenda_focus == nil, "o painel não muda")
 T.ok(plug:lockWantsQuote(), "o grifo é preparado para o Almanaque")
 plug:setSetting("lock_template", nil)
-plug:setSetting("lock_agenda_focus", true); plug:setSetting("cover_full", true)
+plug:setSetting("lock_agenda_focus", true)
 local okc2, sctx2 = pcall(plug.buildContext, plug, "screensaver")
-T.ok(okc2 and sctx2.agenda_focus and sctx2.cover_full, "opções chegam à tela de descanso")
-T.ok(okc2 and sctx2.weather_line == nil, "linha do clima desligada de início")
-plug:setSetting("lock_agenda_focus", nil); plug:setSetting("cover_full", nil)
+T.ok(okc2 and sctx2.agenda_focus, "opções chegam à tela de descanso")
+plug:setSetting("lock_agenda_focus", nil)
 -- menu: o modelo e as opções existem e cada opção tem o seu interruptor
 local okm, menu = pcall(plug.lockTemplateOptionsMenu, plug)
-T.ok(okm and type(menu) == "table" and #menu.sub_item_table == 5, "Opções dos modelos: 4 interruptores e o Almanaque")
+T.ok(okm and type(menu) == "table" and #menu.sub_item_table == 5, "Opções dos modelos: 5 interruptores (6.3)")
 if okm then
-    local alm = menu.sub_item_table[5]
-    T.eq(#alm.sub_item_table, 6, "Almanaque: 6 linhas para ligar e desligar")
-    alm.sub_item_table[3].callback()
-    T.eq(plug:getSetting("almanac_moon"), false, "desliga a lua")
-    alm.sub_item_table[3].callback()
-    T.eq(plug:getSetting("almanac_moon"), true, "e liga de novo")
+    local moon
+    for _, it in ipairs(menu.sub_item_table) do
+        local t = type(it.text_func) == "function" and it.text_func() or it.text
+        if t and t:find("lua", 1, true) then moon = it end
+    end
+    T.ok(moon, "Almanaque: fase da lua")
+    if moon then
+        moon.callback()
+        T.eq(plug:getSetting("almanac_moon"), false, "desliga a lua")
+        moon.callback()
+        T.eq(plug:getSetting("almanac_moon"), true, "e liga de novo")
+    end
 end
 
 T.suite("6.2: grifo em rodízio")

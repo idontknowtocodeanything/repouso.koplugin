@@ -209,7 +209,10 @@ T.ok(Main._xray_people ~= nil, "modelo Leitura: prepara mesmo com a opção da t
 local l, where = plug:xrayPeopleFor("screensaver", "reading")
 T.eq(l and #l, 2, "a lista vale para o modelo Leitura")
 T.ok(where and where:find("…", 1, true) and #where <= 26, "capítulo curto, cortado com …")
-T.eq(plug:xrayPeopleFor("screensaver", "full"), nil, "tela completa com a opção desligada: nada")
+T.eq(#(plug:xrayPeopleFor("screensaver", "full") or {}), 2, "6.3: ligado por padrão, vale também para a tela completa")
+plug:setSetting("lock_xray", false)
+T.eq(plug:xrayPeopleFor("screensaver", "reading"), nil, "desmarcado na lista da tela de descanso: nada, mesmo na Leitura")
+plug:setSetting("lock_xray", nil)
 local okc, ctx = pcall(plug.buildContext, plug, "screensaver")
 T.ok(okc and ctx.template == "reading" and ctx.xray_people ~= nil,
     "contexto do bloqueio: personagens " .. tostring(not okc and ctx or ""))

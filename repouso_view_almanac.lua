@@ -272,37 +272,85 @@ local function rule(width)
     return LineWidget:new{ dimen = Geom:new{ w = width, h = Size.line.thin }, background = C.LINE }
 end
 
-local function buildAlmanacTemplate(ctx, width, height)
-    local a = ctx.almanac or {}
-    local now = ctx.now
-    local gap = Size.span.vertical_large * 2
-    local group = VerticalGroup:new{ align = "left" }
-    local used = 0
-    local function add(w, g)
-        if g and g > 0 then
-            table.insert(group, VerticalSpan:new{ width = g })
-            used = used + g
+--- 6.3: os próximos dias numa linha: "sáb 28°/20° · dom 25°/19° · seg 26°/19°".
+function DashboardView.forecastText(ctx, n)
+    local w = ctx.weather
+    if type(w) ~= "table" or type(w.daily) ~= "table" then return nil end
+    local I18n = P.I18n
+    local names = (I18n and I18n.lang ~= "pt" and I18n.names) and I18n.names("WEEKDAYS_SHORT") or P.WD_PT
+    local today = startOfDay(ctx.now)
+    local out = {}
+    for _, d in ipairs(w.daily) do
+        if d.date and startOfDay(d.date) > today and tonumber(d.tmax) and tonumber(d.tmin) and #out < (n or 3) then
+            local wd = names and names[tonumber(os.date("%w", d.date)) + 1] or os.date("%a", d.date)
+            out[#out + 1] = wd .. " " .. deg(d.tmax) .. "/" .. deg(d.tmin)
         end
-        table.insert(group, w)
-        used = used + w:getSize().h
     end
-    -- a barra de cima sem a meta e a sequência (o Almanaque é informação)
-    local top = P.buildTopBar(setmetatable({ stats = false, battery_days = false }, { __index = ctx }), width)
-    add(top)
-    -- a data: o dia da semana grande, o resto embaixo, com o ano
+    return #out > 0 and table.concat(out, " · ") or nil
+end
+
+--- A data (o dia da semana grande, o resto com o ano, a hora do bloqueio)
+--- e, à direita, a capa pequena do livro em leitura com a barra de progresso.
+local function almanacHeader(ctx, width, with_cover)
+    local now = ctx.now
     local wd = DashboardView.formatLongDate(now)
     local comma = wd:find(",")
     local day_name = comma and wd:sub(1, comma - 1) or wd
     local rest = string.format(T("%s de %s"), comma and wd:sub(comma + 2) or "", os.date("%Y", now))
-    local head = VerticalGroup:new{ align = "left",
-        text(day_name, face(C.FACE_BOLD, fsize(0.070, 20)), C.TEXT, width) }
-    table.insert(head, text(rest, face(C.FACE_REGULAR, fsize(0.036, 12)), C.MUTED, width))
+    local book = with_cover and ctx.show_covers ~= false and ctx.current_book or nil
+    local df = face(C.FACE_BOLD, fsize(0.070, 20))
+    local rf = face(C.FACE_REGULAR, fsize(0.036, 12))
+    local lf = face(C.FACE_REGULAR, fsize(0.026, 9))
+    -- a capa tem a altura do bloco da data (dia, data e hora) e um pouco mais
+    local head_h = math.floor(df.size * 1.35) + math.floor(rf.size * 1.4) + math.floor(lf.size * 1.5)
+    local cover_h = book and math.floor(head_h * 1.15) or 0
+    local cover_w = math.floor(cover_h * 2 / 3)
+    local gap = book and Size.span.horizontal_default * 4 or 0
+    local tw = width - cover_w - gap
+    local head = VerticalGroup:new{ align = "left", text(day_name, df, C.TEXT, tw) }
+    table.insert(head, text(rest, rf, C.MUTED, tw))
     if ctx.locked_clock == "clock" then
-        table.insert(head, text(os.date("%H:%M", now), face(C.FACE_BOLD, fsize(0.050, 16)), C.TEXT, width))
+        table.insert(head, text(os.date("%H:%M", now), face(C.FACE_BOLD, fsize(0.050, 16)), C.TEXT, tw))
     elseif ctx.locked_clock ~= "none" then
-        table.insert(head, text(T("bloqueado às ") .. os.date("%H:%M", now), face(C.FACE_REGULAR, fsize(0.026, 9)), C.MUTED, width))
+        table.insert(head, text(T("bloqueado às ") .. os.date("%H:%M", now), lf, C.MUTED, tw))
     end
-    add(hitbox(head, { month = true }), gap)
+    if not book then return hitbox(head, { month = true }) end
+    local col = VerticalGroup:new{ align = "center", repouso_cover_h = cover_h, P.coverWidget(book, cover_w, cover_h, ctx) }
+    if book.percent and DashboardView.progressPill then
+        local okb, bar = pcall(DashboardView.progressPill, book.percent, cover_w, math.max(4, math.floor(lf.size * 0.3)))
+        if okb and bar then
+            table.insert(col, VerticalSpan:new{ width = Size.span.vertical_default })
+            table.insert(col, bar)
+        end
+    end
+    local h = math.max(head:getSize().h, col:getSize().h)
+    return HorizontalGroup:new{ align = "top",
+        hitbox(LeftContainer:new{ dimen = Geom:new{ w = tw, h = h }, head }, { month = true }),
+        HorizontalSpan:new{ width = gap },
+        hitbox(col, { open = book.file, current = true }),
+    }
+end
+
+--[[ Almanaque. Os blocos entram por ordem de importância enquanto couberem
+     (a ficha do dia, a agenda, os personagens do capítulo, o grifo); a sobra
+     é repartida entre os espaços dos blocos (até o dobro), e o resto fica
+     embaixo, para a barra de cima não sair do lugar. ]]
+local function buildAlmanacTemplate(ctx, width, height)
+    local a = ctx.almanac or {}
+    local now = ctx.now
+    local gap = Size.span.vertical_large * 2
+    local sep = gap * 2 + Size.line.thin -- espaço, filete, espaço
+    -- a barra de cima sem a meta e a sequência (o Almanaque é informação)
+    local top = P.buildTopBar(setmetatable({ stats = false, battery_days = false }, { __index = ctx }), width)
+    local head = almanacHeader(ctx, width, a.cover)
+    local used = top:getSize().h + gap + head:getSize().h
+    local blocks = {}
+    local function room() return height - used - sep end
+    local function push(w)
+        if not w then return end
+        blocks[#blocks + 1] = w
+        used = used + sep + w:getSize().h
+    end
 
     -- a ficha do dia
     local vf = face(C.FACE_REGULAR, fsize(0.030, 10))
@@ -314,6 +362,8 @@ local function buildAlmanacTemplate(ctx, width, height)
             local okr, rain = pcall(function() return require("repouso_weather").rainText(ctx.weather, now) end)
             if okr and rain and rain ~= "" then wt = wt .. " · " .. rain end
             rows[#rows + 1] = { T("CLIMA"), wt, { weather = true } }
+            local okf, ft = pcall(DashboardView.forecastText, ctx, 3)
+            if okf and ft then rows[#rows + 1] = { T("PREVISÃO"), ft, { weather = true } } end
         end
     end
     if a.sun then
@@ -325,48 +375,57 @@ local function buildAlmanacTemplate(ctx, width, height)
         local ht = DashboardView.holidayText(a.holiday)
         if ht then rows[#rows + 1] = { T("FERIADO"), ht } end
     end
-    local facts = VerticalGroup:new{ align = "left" }
-    for i, r in ipairs(rows) do
-        local okf, fw = pcall(factRow, r[1], r[2], width, label_w, vf)
-        if okf and fw then
-            if i > 1 then table.insert(facts, VerticalSpan:new{ width = Size.span.vertical_large }) end
-            table.insert(facts, r[3] and hitbox(fw, r[3]) or fw)
-        elseif not okf then
-            logger.warn("Repouso: almanaque, linha:", fw)
-        end
-    end
-    if #facts > 0 then
-        add(rule(width), gap)
-        add(facts, gap)
-    end
-
-    -- a agenda
-    if a.agenda and ctx.show_agenda then
-        local room = height - used - gap * 2
-        if room > 60 then
-            local oka, aw = pcall(DashboardView.agendaFocus, ctx, width, ctx.agenda_focus, false, room)
-            if oka and aw and aw:getSize().h <= room then
-                add(rule(width), gap)
-                add(aw, gap)
-            elseif not oka then
-                logger.warn("Repouso: almanaque, agenda:", aw)
+    if #rows > 0 then
+        local facts = VerticalGroup:new{ align = "left" }
+        local fh = 0
+        for i, r in ipairs(rows) do
+            local okf, fw = pcall(factRow, r[1], r[2], width, label_w, vf)
+            if okf and fw then
+                local rg = i > 1 and Size.span.vertical_large or 0
+                -- letra grande: as linhas que não cabem ficam de fora
+                if fh + rg + fw:getSize().h > room() then fw:free(); break end
+                if rg > 0 then table.insert(facts, VerticalSpan:new{ width = rg }) end
+                table.insert(facts, r[3] and hitbox(fw, r[3]) or fw)
+                fh = fh + rg + fw:getSize().h
+            elseif not okf then
+                logger.warn("Repouso: almanaque, linha:", fw)
             end
         end
+        if fh > 0 then push(facts) end
     end
 
-    -- o grifo na sobra
-    if a.quote and ctx.quote then
-        local room = height - used - gap * 2
-        if room > 80 then
-            local okq, qw = pcall(DashboardView._buildQuote, ctx, width, room)
-            if okq and qw and qw:getSize().h <= room then
-                add(rule(width), gap)
-                add(qw, gap)
-            end
-        end
+    -- a agenda (a lista "O que aparece na tela de descanso" decide)
+    if a.agenda and ctx.show_agenda and room() > 60 then
+        local oka, aw = pcall(DashboardView.agendaFocus, ctx, width, ctx.agenda_focus, false, room())
+        if oka and aw and aw:getSize().h <= room() then push(aw)
+        elseif not oka then logger.warn("Repouso: almanaque, agenda:", aw) end
     end
-    -- a sobra fica embaixo: a barra de cima no mesmo lugar dos outros modelos
-    if height - used > 0 then table.insert(group, VerticalSpan:new{ width = height - used }) end
+
+    -- os personagens do capítulo (X-Ray), com o livro aberto
+    if type(ctx.xray_people) == "table" and #ctx.xray_people > 0 and room() > 60 and DashboardView.readingPeople then
+        local okp, pw = pcall(DashboardView.readingPeople, ctx, width, room())
+        if okp and pw and pw:getSize().h <= room() then push(pw)
+        elseif not okp then logger.warn("Repouso: almanaque, personagens:", pw) end
+    end
+
+    -- o grifo
+    if a.quote ~= false and ctx.quote and room() > 80 then
+        local okq, qw = pcall(DashboardView._buildQuote, ctx, width, room())
+        if okq and qw and qw:getSize().h <= room() then push(qw) end
+    end
+
+    -- a sobra: até o dobro do espaço em volta de cada filete; o resto embaixo
+    local left = math.max(0, height - used)
+    local extra = #blocks > 0 and math.min(gap, math.floor(left / (#blocks * 2))) or 0
+    local group = VerticalGroup:new{ align = "left", top, VerticalSpan:new{ width = gap }, head }
+    for _, w in ipairs(blocks) do
+        table.insert(group, VerticalSpan:new{ width = gap + extra })
+        table.insert(group, rule(width))
+        table.insert(group, VerticalSpan:new{ width = gap + extra })
+        table.insert(group, w)
+    end
+    local rest = left - extra * 2 * #blocks
+    if rest > 0 then table.insert(group, VerticalSpan:new{ width = rest }) end
     return group
 end
 

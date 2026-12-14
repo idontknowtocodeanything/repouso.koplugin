@@ -20,7 +20,7 @@ Cada um mostra as seções que você escolher. Pensado para o **Kindle Basic 3**
 - **Temas** claro, escuro, automático pelo horário ou pelo pôr do sol
 - **Faixa da semana** e **mês inteiro** num toque no relógio
 - **Seções separadas** para o painel e para a tela de descanso
-- **Painel com páginas** (Hoje, Semana, Tarefas, Notícias) e **modelos da tela de descanso** (Completa, Leitura, Capa, Mínima, Grifo do dia e **Almanaque**: data, clima, sol, lua, feriado e agenda), que podem mudar conforme a hora, com opções para ligar e desligar (clima numa linha, agenda em destaque, capa em tela cheia, grifo diferente a cada bloqueio)
+- **Painel com páginas** (Hoje, Semana, Tarefas, Notícias) e **modelos da tela de descanso** (Completa, Leitura, Capa em tamanho grande, Mínima, Grifo do dia e **Almanaque**: data com a capa do livro, clima e previsão, sol, lua, feriado, agenda e personagens), que podem mudar conforme a hora; o que cada um mostra se escolhe uma vez só, nas listas do painel e da tela de descanso, e o grifo pode mudar a cada bloqueio
 - **Meta do ano** em livros, **gráfico das próximas 24 horas** e **tamanho da letra**
 - Integração (só leitura) com o **Reading Insights** (janela, meta e contagem do ano) e o **Calibre** (posição na série, livros que acabaram de chegar)
 - **Português, inglês e espanhol**
@@ -29,7 +29,7 @@ Cada um mostra as seções que você escolher. Pensado para o **Kindle Basic 3**
 - **Notícias (RSS)**: manchetes dos grupos de feeds do plugin **RSS Reader**, com o texto completo de cada notícia, baixado aos poucos e guardado para ler sem internet numa janela em tela cheia com tamanho de letra ajustável (A− / A+), texto justificado, notícia anterior/próxima e marca de lidas
 - **Salvar notícias** como notas em Markdown, com um comentário seu (para ler depois sem internet ou no Obsidian)
 - **Janela da bateria**: dias que ainda dura, ritmo desde a recarga, consumo do painel e gráfico do nível por dia
-- **Tela calma** (opcional): a tela de descanso sem metas nem números de leitura; e toque nos itens da tela de descanso logo depois de acordar
+- **Tela de descanso sem números**, se quiser (desmarque estatísticas, metas e tarefas na lista dela); e toque nos itens da tela de descanso logo depois de acordar
 - **AI Assistant**: com o plugin instalado, "Resumo (IA)" nos detalhes do livro em leitura
 - **Modo viagem** (sem clima nem downloads) e **modo foco de leitura**
 - **Atualização pelo próprio plugin**, com as novidades antes de instalar e **volta à versão anterior** sem internet

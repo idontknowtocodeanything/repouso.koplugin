@@ -129,8 +129,7 @@ end
 
 --- 6.2: a tela de descanso vai mostrar o grifo (algum modelo usa)?
 function Dashboard:lockWantsQuote()
-    if self:getSetting("show_quote") or self:usesLockTemplate("quote") then return true end
-    return self:usesLockTemplate("almanac") and self:getSetting("almanac_quote") ~= false
+    return (self:getSetting("show_quote") or self:usesLockTemplate("quote")) and true or false
 end
 
 --- 6.2: rodízio do grifo: ao acordar, o próximo trecho da lista do dia
@@ -150,12 +149,12 @@ function Dashboard:usesLockTemplate(name)
     return false
 end
 
-function Dashboard:nightLock(now)
-    if not self:getSetting("lock_by_time") then return false end
-    local from, to = tonumber(self:getSetting("lock_night_from")) or 21, tonumber(self:getSetting("lock_night_to")) or 6
-    local h = os.date("*t", now or os.time()).hour
-    if from > to then return h >= from or h < to end
-    return h >= from and h < to
+--- 6.3: noite (18 às 5 h, as faixas Noite e Madrugada do modelo por
+--- horário): quando "o primeiro compromisso de amanhã" aparece. O antigo
+--- "À noite, só livro e leitura" virou o modelo Leitura nessas faixas.
+function Dashboard:eveningLock(now)
+    local key = Dashboard.lockBand(now).key
+    return key == "evening" or key == "late"
 end
 
 --- O dashboard deve ser desenhado com cores invertidas?

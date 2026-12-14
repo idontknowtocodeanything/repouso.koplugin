@@ -99,12 +99,9 @@ return {
     auto_restart = true,        -- depois de atualizar, reinicia sozinho se estiver no painel
     -- 3.9
     lock_section_order = "same", -- tela de descanso: "same" (como no painel) | "agenda" | "books"
-    lock_by_time = false,       -- à noite, a tela de descanso mostra só livro e leitura
-    lock_night_from = 21,
-    lock_night_to = 6,
     -- 3.10
     hide_declined = true,       -- esconde convites que você recusou
-    show_tomorrow = true,       -- à noite, na tela de descanso: "Amanhã: 08:00 Reunião"
+    show_tomorrow = false,      -- à noite (18 às 5 h), na tela de descanso: "Amanhã: 08:00 Reunião"
     show_battery_days = true,   -- "~12 dias" ao lado da bateria na tela de descanso
     battery_log = nil,          -- { {t, cap}, ... } amostras ao acordar (fora da tomada)
     -- 4.0
@@ -112,20 +109,14 @@ return {
     quote_lines = 4,            -- 5.5: trecho do dia com até N linhas (2, 3 ou 4)
     quote_show_book = true,     -- 5.5: o livro e o autor embaixo do trecho
     auto_quiet = true,          -- 5.6: queda no meio de um preparo: pausa os preparos até reiniciar
-    lock_xray = false,          -- 5.6: personagens do capítulo (X-Ray) na tela de descanso
+    lock_xray = true,           -- 5.6: personagens do capítulo (X-Ray) na tela de descanso (6.3: ligado de início, como as outras seções)
     lock_template_by_time = false, -- 5.3: modelo da tela de descanso conforme a hora
-    lock_calm = false,          -- 6.1: tela de descanso calma (sem metas nem números de leitura)
     -- 6.2: opções dos modelos da tela de descanso
     lock_agenda_focus = false,  -- agenda em destaque: os 2 próximos compromissos em letra grande (Mínima e Almanaque)
-    lock_weather_line = false,  -- clima discreto numa linha nos modelos Leitura, Capa, Mínima e Grifo
-    cover_full = false,         -- Capa em tela cheia (hora, clima e progresso numa linha embaixo)
     quote_rotate = false,       -- grifo em rodízio: outro trecho a cada bloqueio (em vez de um por dia)
-    almanac_weather = true,     -- Almanaque: o que mostrar
-    almanac_sun = true,
+    almanac_sun = true,         -- Almanaque: nascer e pôr do sol, fase da lua e próximo feriado
     almanac_moon = true,
     almanac_holiday = true,
-    almanac_agenda = true,
-    almanac_quote = true,
     lock_template = "full",     -- tela de descanso: "full" (completa) | "cover" (capa) | "minimal" | "quote" (grifo do dia)
     font_size = "medium",       -- "small" | "medium" | "large"
     year_goal = 0,              -- livros por ano (0 = sem meta)

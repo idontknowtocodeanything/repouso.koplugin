@@ -154,7 +154,8 @@ end
 --- A lista pronta vale para o livro aberto agora (nunca a de outro livro).
 function Dashboard:xrayPeopleFor(mode, template)
     if mode ~= "screensaver" or not self:isReading() then return nil end
-    if not (self:getSetting("lock_xray") or template == "reading") then return nil end
+    -- 6.3: a lista da tela de descanso decide, em todos os modelos
+    if not self:shows("screensaver", "xray") then return nil end
     local p = Dashboard._xray_people
     local file = self.ui and self.ui.document and self.ui.document.file
     if not p or not file or p.file ~= file then return nil end
@@ -179,7 +180,7 @@ end
 --- próxima virada de página.
 function Dashboard:checkXrayChapter(pageno)
     if self._xray_chap_fn or Dashboard.quiet_session then return end
-    if not (self:getSetting("lock_xray") or self:usesReadingTemplate()) then return end
+    if not self:shows("screensaver", "xray") then return end
     local key = self:xrayChapterKey(pageno)
     if not key or key == Dashboard._xray_chap_key then return end
     self._xray_chap_fn = function()

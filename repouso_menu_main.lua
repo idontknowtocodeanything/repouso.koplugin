@@ -278,9 +278,6 @@ function Dashboard:_menuAgenda()
                     withText(self:toggle("side_tasks"), "Tarefas de hoje ao lado do clima", {
                         help_text = "Na sobra embaixo do relógio, ao lado do clima, as tarefas de hoje do Mindwtr pelo nome (foco, para hoje e próximas). Toque numa para abrir e marcar como feita.",
                     }),
-                    withText(self:toggle("show_week_strip"), "Faixa da semana sob a data", {
-                        help_text = "No painel, os próximos 7 dias com um ponto nos dias que têm evento. Toque para abrir a agenda.",
-                    }),
                     withText(self:toggle("screensaver_today_only"), "Tela de descanso: só a agenda de hoje", {
                         help_text = "Ao bloquear, mostra só os eventos de hoje, com letras maiores.",
                     }),
@@ -362,9 +359,6 @@ function Dashboard:_menuAgenda()
                     withText(self:toggle("mindwtr_checklist_line"), "Lista da tarefa em foco na tela", {
                         help_text = "Sob \"N tarefas para hoje\", os itens que faltam da lista (checklist) da tarefa em foco — ou da primeira para hoje: \"Lista 2 de 5: Leite · Pão\".",
                     }),
-                    withText(self:toggle("mindwtr_today_line"), "Mostrar no resumo de hoje", {
-                        help_text = "Acrescenta \"2 tarefas para hoje\" (foco e prazos de hoje) à linha sob a data.",
-                    }),
                     {
                         text = "Atualizar tarefas agora",
                         enabled_func = function() return self:mindwtrConfigured() end,
@@ -423,7 +417,6 @@ function Dashboard:_menuWeather()
                 end,
                 separator = true,
             },
-            withText(self:toggle("show_weather"), "Mostrar clima"),
             withText(self:toggle("show_icons"), "Ícones do clima"),
             {
                 text = "Aviso de calor e frio",

@@ -227,7 +227,7 @@ end
 o arquivo já foi convertido; cada passo roda uma só vez por instalação e
 instalações novas começam na versão atual. Antes, as conversões rodavam a
 cada abertura do KOReader. ]]
-Dashboard.SETTINGS_VERSION = 7
+Dashboard.SETTINGS_VERSION = 8
 Dashboard._store = function() return loadSettings() end -- (para os testes)
 
 --- Converte o arquivo de configurações até a versão atual. Devolve a
@@ -249,12 +249,55 @@ function Dashboard.migrateSettings()
     end
     -- 6.0.1: a semana de leitura saiu da página Semana do painel
     if from < 7 then st:delSetting("week_bars") end
+    if from < 8 then Dashboard.migrateOptions63(st) end
     st:saveSetting("settings_version", Dashboard.SETTINGS_VERSION)
     pcall(st.flush, st)
     pcall(function()
         Log.info(string.format("configurações convertidas da versão %d para a %d", from, Dashboard.SETTINGS_VERSION))
     end)
     return from
+end
+
+--[[ 6.3: opções repetidas saíram; o que cada uma fazia passa para o lugar
+     único (as listas "O que aparece…" e o modelo por horário):
+     - Tela calma → metas, estatísticas e tarefas fora da tela de descanso
+       (e a bateria em dias desligada);
+     - "À noite, só livro e leitura" → modelo Leitura na Noite e na Madrugada
+       (o "primeiro compromisso de amanhã" continua, à noite);
+     - o modelo Leitura mostrava os personagens sem a opção: quem usa o
+       modelo fica com "Personagens" ligado;
+     - clima numa linha, capa em tela cheia e as linhas clima, agenda e
+       grifo do Almanaque: agora seguem a lista (e a Capa é sempre grande). ]]
+function Dashboard.migrateOptions63(st)
+    local function hide(key)
+        local h = st:readSetting("hide_on_lock")
+        h = type(h) == "table" and h or {}
+        h[key] = true
+        st:saveSetting("hide_on_lock", h)
+    end
+    if st:readSetting("lock_calm") == true then
+        for _, k in ipairs({ "stats", "week_goal", "year_goal", "tasks" }) do hide(k) end
+        st:saveSetting("show_battery_days", false)
+    end
+    if st:readSetting("lock_by_time") == true then
+        st:saveSetting("lock_template_by_time", true)
+        for _, band in ipairs({ "lock_tpl_evening", "lock_tpl_late" }) do
+            if st:readSetting(band) == nil then st:saveSetting(band, "reading") end
+        end
+        -- o padrão antigo mostrava "Amanhã: …" à noite
+        if st:readSetting("show_tomorrow") == nil then st:saveSetting("show_tomorrow", true) end
+    end
+    local uses_reading = st:readSetting("lock_template") == "reading"
+    if st:readSetting("lock_template_by_time") then
+        for _, band in ipairs({ "late", "morning", "afternoon", "evening" }) do
+            if st:readSetting("lock_tpl_" .. band) == "reading" then uses_reading = true end
+        end
+    end
+    if uses_reading then st:saveSetting("lock_xray", true) end
+    for _, k in ipairs({ "lock_calm", "lock_by_time", "lock_night_from", "lock_night_to", "lock_weather_line",
+        "cover_full", "almanac_weather", "almanac_agenda", "almanac_quote" }) do
+        st:delSetting(k)
+    end
 end
 
 --- Idioma das telas (o escolhido, ou o do KOReader).
@@ -582,7 +625,7 @@ function Dashboard:_warmCaches()
             local urls, labels = self:calendarUrls()
             CalendarStore.upcoming(self:icsDir(), urls, self:getSetting("days_ahead"), os.time(), labels)
             -- agenda de 1 dia com "Amanhã" à noite: prepara também os 2 dias
-            if Dashboard.agendaDays(self, 2) ~= tonumber(self:getSetting("days_ahead")) and self:getSetting("lock_by_time") then
+            if Dashboard.agendaDays(self, 2) ~= tonumber(self:getSetting("days_ahead")) and self:getSetting("show_tomorrow") then
                 CalendarStore.upcoming(self:icsDir(), urls, 2, os.time(), labels)
             end
         end

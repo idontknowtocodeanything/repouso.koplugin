@@ -84,27 +84,17 @@ do
     T.ok(shown_w and shown_w._repouso, "a tela do Repouso fica marcada para a janela de toque")
 end
 
-T.suite("6.1: tela de descanso calma")
+T.suite("6.1: tela de descanso calma (virou a lista da tela de descanso na 6.3)")
 local V = require("repouso_view")
-local base = { mode = "screensaver", now = os.time(), stats = { today_secs = 600, streak = 4 }, daily_goal_min = 30,
-    week_goal = { secs = 1, goal_secs = 2 }, year_goal = { done = 1, goal = 2 }, battery_days = 9,
-    tasks_line = "2 tarefas", tasks_late = 1, checklist_line = "Lista", reading_week = { days = {} },
-    weather = { current = { temp = 20 } }, events = { 1 }, quote = { text = "q" }, xray_people = { { name = "A" } },
-    current_book = { title = "Livro", percent = 0.5, page = 10, pages = 20, left_text = "faltam ~2 h · ~9 dias no seu ritmo",
-        left_variants = { "x" }, read_text = "3 h lidos" } }
-local book_before = base.current_book
-local c = Dashboard.calmContext(base)
-T.ok(c.calm and c.stats == nil and c.daily_goal_min == 0 and c.week_goal == nil and c.year_goal == nil, "sem meta, sequência e metas")
-T.ok(c.tasks_line == nil and c.tasks_late == nil and c.checklist_line == nil and c.battery_days == nil and c.reading_week == nil, "sem tarefas, barras e dias de bateria")
-T.ok(c.weather and c.events and c.quote and c.xray_people, "clima, agenda, grifo e personagens ficam")
-T.ok(c.current_book.percent == 0.5 and c.current_book.page == 10 and c.current_book.left_text == nil and c.current_book.read_text == nil, "livro: página e porcentagem, sem o ritmo")
-T.eq(book_before.left_text, "faltam ~2 h · ~9 dias no seu ritmo", "o livro guardado não muda (cópia)")
-plug:setSetting("lock_calm", true)
-local okc, sctx = pcall(plug.buildContext, plug, "screensaver")
-T.ok(okc and sctx.calm, "ligada: vale na tela de descanso")
-local okp, pctx = pcall(plug.buildContext, plug, "standby")
-T.ok(okp and not pctx.calm, "o painel não muda")
-plug:setSetting("lock_calm", nil)
+local mem = {}
+local st = { readSetting = function(_, k) return mem[k] end, saveSetting = function(_, k, v) mem[k] = v end,
+    delSetting = function(_, k) mem[k] = nil end }
+mem.lock_calm = true
+Dashboard.migrateOptions63(st)
+T.ok(mem.hide_on_lock and mem.hide_on_lock.stats and mem.hide_on_lock.tasks and mem.hide_on_lock.week_goal
+    and mem.hide_on_lock.year_goal, "calma ligada: estatísticas, metas e tarefas saem da tela de descanso")
+T.eq(mem.show_battery_days, false, "e os dias de bateria também")
+T.eq(mem.lock_calm, nil, "a opção antiga some")
 
 T.suite("6.1: modelo Leitura sem estatísticas ainda mostra personagens e grifo")
 local function texts(w)
@@ -136,7 +126,7 @@ end
 p:close()
 T.eq(table.concat(big, ", "), "", "nenhum arquivo passa de 1.000 linhas")
 T.eq(Dashboard._missing_parts, nil, "todas as partes do main carregaram")
-for _, fn in ipairs({ "buildContext", "calmContext", "suggestions", "prepareXrayPeople", "chapterInfo", "pageData", "statsOpts" }) do
+for _, fn in ipairs({ "buildContext", "suggestions", "prepareXrayPeople", "chapterInfo", "pageData", "statsOpts" }) do
     T.ok(type(Dashboard[fn]) == "function", "Dashboard." .. fn)
 end
 local Vw = require("repouso_view")

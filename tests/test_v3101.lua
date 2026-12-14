@@ -22,10 +22,10 @@ plug:setSetting("days_ahead", nil)
 plug:morningData(os.time{ year = 2030, month = 3, day = 10, hour = 7 })
 T.eq(asked[#asked], 7, "resumo da manhã também")
 asked = {}
-plug:setSetting("days_ahead", 1); plug:setSetting("lock_by_time", true)
+plug:setSetting("days_ahead", 1); plug:setSetting("show_tomorrow", true)
 plug:warmCaches()
 T.ok(asked[1] == 1 and asked[2] == 2, "pré-cálculo prepara os 2 dias da noite")
-plug:setSetting("days_ahead", nil); plug:setSetting("lock_by_time", nil)
+plug:setSetting("days_ahead", nil); plug:setSetting("show_tomorrow", nil)
 CS.upcoming = orig
 
 T.suite("bateria: ruído do sensor não zera")

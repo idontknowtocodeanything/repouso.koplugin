@@ -18,14 +18,12 @@ local TextWidget = P.TextWidget
 local VerticalGroup = P.VerticalGroup
 local VerticalSpan = P.VerticalSpan
 local applyPalette = P.applyPalette
-local buildTopBar = P.buildTopBar
 local coverWidget = P.coverWidget
 local face = P.face
 local fsize = P.fsize
 local hitbox = P.hitbox
 local linesBox = P.linesBox
 local mark = P.mark
-local progressLine = P.progressLine
 local startOfDay = P.startOfDay
 
 --- Tela de emergência: o livro que está sendo lido (capa e título), a data,
@@ -160,77 +158,66 @@ local function buildMinimalTemplate(ctx, width, height)
     return CenterContainer:new{ dimen = Geom:new{ w = width, h = height }, group }
 end
 
---- 6.2: Capa em tela cheia: a capa do tamanho que couber e, embaixo, uma
---- linha só com a hora, o progresso e o clima (se a linha do clima estiver ligada).
-local function buildFullCover(ctx, book, width, height)
-    local mf = face(C.FACE_REGULAR, fsize(0.026, 9))
+--- Capa (6.3: a antiga "capa em tela cheia" virou o modelo): a capa do
+--- livro em leitura o maior possível, uma barra fina de progresso do
+--- tamanho dela e, embaixo, o título numa linha e uma linha discreta com a
+--- porcentagem, o tempo que falta e a hora do bloqueio. Com o clima na
+--- tela de descanso, a linha do clima; à noite, o compromisso de amanhã.
+local function buildCoverTemplate(ctx, width, height)
+    local book = ctx.current_book or (ctx.books and ctx.books[1])
+    if not book then return nil end
+    local tf = face(C.FACE_BOLD, fsize(0.032, 11))
+    local mf = face(C.FACE_REGULAR, fsize(0.025, 9))
+    local gap = Size.span.vertical_large
     local bits = {}
+    if ctx.current_book and book.percent then
+        bits[#bits + 1] = string.format("%d%%", math.floor(book.percent * 100 + 0.5))
+    end
+    if ctx.current_book and book.left_text then
+        local okl, lt = pcall(DashboardView.leftText, book, mf, math.floor(width * 0.5))
+        if okl and lt then bits[#bits + 1] = lt end
+    end
     if ctx.locked_clock == "clock" then
         bits[#bits + 1] = os.date("%H:%M", ctx.now)
     elseif ctx.locked_clock ~= "none" then
         bits[#bits + 1] = T("bloqueado às ") .. os.date("%H:%M", ctx.now)
     end
-    if ctx.current_book and book.percent then
-        bits[#bits + 1] = string.format("%d%%", math.floor(book.percent * 100 + 0.5))
+    -- bateria só quando está acabando (a barra de cima saiu para a capa crescer)
+    if ctx.show_battery then
+        local okp, cap = pcall(function() return Device:getPowerDevice():getCapacity() end)
+        if okp and tonumber(cap) and cap < 20 then bits[#bits + 1] = string.format(T("Bateria %d%%"), cap) end
     end
-    if ctx.weather_line and DashboardView.weatherText then
-        local okw, wt = pcall(DashboardView.weatherText, ctx)
-        if okw and wt then bits[#bits + 1] = wt end
-    end
-    local foot = #bits > 0 and centerLine(table.concat(bits, " · "), mf, C.MUTED, width) or nil
-    local foot_h = foot and (foot:getSize().h + Size.span.vertical_large * 2) or 0
-    local cover_h = math.max(60, height - foot_h)
-    local cover_w = math.floor(cover_h * 2 / 3)
-    if cover_w > width then cover_w = width; cover_h = math.floor(width * 3 / 2) end
-    local group = VerticalGroup:new{ align = "center",
-        hitbox(CenterContainer:new{ dimen = Geom:new{ w = width, h = height - foot_h }, coverWidget(book, cover_w, cover_h, ctx) },
-            { open = book.file, current = ctx.current_book ~= nil }),
-    }
-    if foot then
-        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
-        table.insert(group, foot)
-    end
-    return group
-end
-
---- Capa: o livro em leitura em tamanho grande, com título, progresso e a data.
-local function buildCoverTemplate(ctx, width, height)
-    local book = ctx.current_book or (ctx.books and ctx.books[1])
-    if not book then return nil end
-    if ctx.cover_full and ctx.show_covers ~= false then return buildFullCover(ctx, book, width, height) end
-    local top = buildTopBar(ctx, width)
-    local tf = face(C.FACE_BOLD, fsize(0.034, 11))
-    local mf = face(C.FACE_REGULAR, fsize(0.026, 9))
-    local date = DashboardView.formatLongDate(ctx.now) .. " · " .. T("bloqueado às ") .. os.date("%H:%M", ctx.now)
-    -- 6.2: o clima numa linha discreta embaixo da data (opção)
-    local wline
+    local lines = {}
+    local title = book.title or "?"
+    if book.author_text and book.author_text ~= "" then title = title .. " — " .. book.author_text end
+    lines[#lines + 1] = linesBox(title, tf, width, 1, C.TEXT)
+    if #bits > 0 then lines[#lines + 1] = linesBox(table.concat(bits, " · "), mf, width, 1, C.MUTED) end
     if ctx.weather_line and DashboardView.weatherLine then
         local okw, wl = pcall(DashboardView.weatherLine, ctx, width, true)
-        if okw then wline = wl end
+        if okw and wl then lines[#lines + 1] = wl end
     end
-    -- texto embaixo: título (2 linhas), autor, progresso, faltam, data
-    local text_h = math.floor(tf.size * 1.3) * 2 + math.floor(mf.size * 1.4) * 4 + Size.span.vertical_large * 3
-        + (wline and wline:getSize().h or 0)
-    local cover_h = math.max(60, height - top:getSize().h - text_h - Size.span.vertical_large * 2)
+    if ctx.tomorrow_text then lines[#lines + 1] = linesBox(ctx.tomorrow_text, mf, width, 1, C.TEXT) end
+    local text_h = 0
+    for _, l in ipairs(lines) do text_h = text_h + l:getSize().h end
+    local with_bar = ctx.current_book and book.percent and true or false
+    local bar_h = with_bar and math.max(4, math.floor(mf.size * 0.35)) or 0
+    local cover_h = math.max(60, height - text_h - bar_h - gap * (with_bar and 3 or 2))
     local cover_w = math.floor(cover_h * 2 / 3)
     if cover_w > width then cover_w = width; cover_h = math.floor(width * 3 / 2) end
     local group = VerticalGroup:new{ align = "center",
-        top,
-        VerticalSpan:new{ width = Size.span.vertical_large },
-        hitbox(CenterContainer:new{ dimen = Geom:new{ w = width, h = cover_h }, coverWidget(book, cover_w, cover_h, ctx) },
+        hitbox(CenterContainer:new{ dimen = Geom:new{ w = width, h = cover_h }, repouso_cover_h = cover_h, -- (testes)
+            coverWidget(book, cover_w, cover_h, ctx) },
             { open = book.file, current = ctx.current_book ~= nil }),
-        VerticalSpan:new{ width = Size.span.vertical_large },
-        linesBox(book.title, tf, width, 2, C.TEXT),
     }
-    if book.author_text then table.insert(group, linesBox(book.author_text, mf, width, 1, C.MUTED)) end
-    if ctx.current_book and book.percent then table.insert(group, progressLine(book.percent, width)) end
-    if ctx.current_book and book.left_text then
-        table.insert(group, linesBox(DashboardView.leftText(book, mf, width), mf, width, 1, C.SUBTLE))
+    if with_bar and DashboardView.progressPill then
+        local okb, bar = pcall(DashboardView.progressPill, book.percent, cover_w, bar_h)
+        if okb and bar then
+            table.insert(group, VerticalSpan:new{ width = gap })
+            table.insert(group, CenterContainer:new{ dimen = Geom:new{ w = width, h = bar:getSize().h }, bar })
+        end
     end
-    table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
-    table.insert(group, linesBox(date, mf, width, 1, C.MUTED))
-    if wline then table.insert(group, wline) end
-    if ctx.tomorrow_text then table.insert(group, linesBox(ctx.tomorrow_text, mf, width, 1, C.TEXT)) end
+    table.insert(group, VerticalSpan:new{ width = gap })
+    for _, l in ipairs(lines) do table.insert(group, l) end
     return group
 end
 
