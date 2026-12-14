@@ -71,13 +71,54 @@ function Stats.streak(days, now)
     return count
 end
 
---- Tempo restante com o total do livro guardado (nil se não há o bastante).
-local function leftFrom(b, page, pages)
-    if not (b and page and pages and pages > page) then return nil end
-    if b.pages_read and b.pages_read >= 5 and (b.total or 0) > 0 then
-        return math.floor(b.total / b.pages_read * (pages - page))
+--- 6.0.2: limite de tempo por página do plugin Estatísticas ("tempo máximo
+--- por página"; 120 s quando não foi mudado), o mesmo que o SimpleUI usa.
+function Stats.maxSecPerPage()
+    local s = G_reader_settings and G_reader_settings.readSetting and G_reader_settings:readSetting("statistics")
+    local v = type(s) == "table" and tonumber(s.max_sec)
+    return (v and v > 0) and v or 120
+end
+
+--- Tempo restante como o SimpleUI: média por página (com o limite por
+--- página) × páginas do livro × parte que falta. Sem a média do banco, a do
+--- plugin Estatísticas do livro aberto. nil se não há o bastante.
+local function leftFrom(b, opts)
+    local pages = tonumber(opts.pages)
+    local percent = tonumber(opts.percent)
+    if not percent and tonumber(opts.page) and pages and pages > 0 then percent = opts.page / pages end
+    if not (pages and pages > 0 and percent) then return nil end
+    local avg = b and tonumber(b.avg_time)
+    if not (avg and avg > 0) then avg = tonumber(opts.live_avg) end
+    if not (avg and avg > 0) then return nil end
+    local secs = math.floor(avg * pages * (1 - math.max(0, math.min(1, percent))))
+    return secs > 0 and secs or nil
+end
+
+--- 6.0.2: dias "congelados" da sequência do SimpleUI (o recurso que protege
+--- a sequência num dia sem leitura), para a sequência ser a mesma nos dois.
+--- Só leitura: usa o SimpleUI carregado ou lê o arquivo de configurações
+--- dele, sem gravar nada. Vazio sem SimpleUI ou no modo "só dias reais".
+function Stats.simpleUIFrozen()
+    local SF = package.loaded["infra/stats/sui_stats_streak"]
+    if type(SF) == "table" and type(SF.getFrozenDatesInRange) == "function" then
+        local ok, list = pcall(SF.getFrozenDatesInRange, nil, nil)
+        if ok and type(list) == "table" then return list end
     end
-    return nil
+    local out = {}
+    pcall(function()
+        local DataStorage = require("datastorage")
+        local path = DataStorage:getSettingsDir() .. "/simpleui/sui_settings.lua"
+        local f = io.open(path, "rb")
+        if not f then return end
+        f:close()
+        local st = require("luasettings"):open(path)
+        if st:readSetting("simpleui_streak_mode") == "real" then return end
+        for _, d in ipairs(type(st:readSetting("simpleui_streak_frozen_dates")) == "table"
+                and st:readSetting("simpleui_streak_frozen_dates") or {}) do
+            if type(d) == "string" and d:match("^%d%d%d%d%-%d%d%-%d%d$") then out[#out + 1] = d end
+        end
+    end)
+    return out
 end
 
 --- Só o que já está na memória (sem banco). nil se nada foi calculado hoje.
@@ -87,13 +128,40 @@ function Stats.fromCache(opts, day)
     if not c or type(k) ~= "string" or k:sub(1, #day + 1) ~= day .. "|" then return nil end
     local res = {}
     for key, v in pairs(c) do res[key] = v end
-    res.left_secs = nil
+    res.left_secs, res.book_days, res.book_secs = nil, nil, nil
     if opts.md5 then
         local md5 = tostring(opts.md5):gsub("[^%x]", "")
-        res.left_secs = leftFrom(Stats._books and Stats._books[md5], opts.page, opts.pages)
+        local b = Stats._books and Stats._books[md5]
+        res.left_secs = leftFrom(b, opts)
+        res.book_days, res.book_secs = b and b.days, b and b.secs
     end
     res.from_cache = true
     return res
+end
+
+--- 6.0.2: segundos por página do livro como o SimpleUI: a soma do tempo de
+--- cada página (no máximo `cap` por página) dividida pelas páginas lidas, na
+--- visão page_stat do KOReader (páginas na contagem atual do livro). nil sem
+--- leitura do livro.
+function Stats.bookAvgTime(conn, md5, cap)
+    md5 = tostring(md5 or ""):gsub("[^%x]", "")
+    if md5 == "" then return nil end
+    local id = tonumber(conn:rowexec(string.format("SELECT id FROM book WHERE md5 = '%s'", md5)))
+    if not id then return nil end
+    local function q(tbl)
+        local pages, capped, days, secs = conn:rowexec(string.format(
+            "SELECT count(*), sum(min(dur, %d)), count(DISTINCT date(first, 'unixepoch', 'localtime')), sum(dur)"
+            .. " FROM (SELECT page, sum(duration) AS dur, min(start_time) AS first FROM %s"
+            .. " WHERE id_book = %d GROUP BY page)", math.floor(cap or 120), tbl, id))
+        return tonumber(pages) or 0, tonumber(capped) or 0, tonumber(days) or 0, tonumber(secs) or 0
+    end
+    -- bancos antigos sem a visão: as páginas como foram gravadas
+    local ok, pages, capped, days, secs = pcall(q, "page_stat")
+    if not ok then pages, capped, days, secs = q("page_stat_data") end
+    -- dias e tempo lido no livro, como os do SimpleUI ("12 dias", "8 h lidas")
+    local extra = { days = days, secs = secs }
+    if pages > 0 and capped > 0 then return capped / pages, extra end
+    return nil, extra
 end
 
 --[[--
@@ -105,7 +173,8 @@ function Stats.get(opts)
     opts = opts or {}
     local now = opts.now or os.time()
     local day = dayKey(now)
-    local key = table.concat({ day, math.floor(now / 600), tostring(opts.md5), tostring(opts.page), tostring(opts.cards) }, "|")
+    local key = table.concat({ day, math.floor(now / 600), tostring(opts.md5), tostring(opts.page),
+        tostring(opts.percent), tostring(opts.cards) }, "|")
     if Stats._cache_key == key then return Stats._cache end
     -- 5.4.2: bloqueio com livro aberto: NÃO abre o banco (o plugin de
     -- estatísticas e outros gravam nele ao bloquear). Usa o último resultado
@@ -131,9 +200,11 @@ function Stats.get(opts)
             "SELECT sum(duration) FROM page_stat_data WHERE start_time >= %d", today)))
         local d = Stats._day
         if not d then
+            -- 6.0.2: como o SimpleUI: todo o histórico, só registros com
+            -- tempo de leitura, mais os dias congelados da sequência dele
             local rows = conn:exec(string.format(
-                "SELECT DISTINCT date(start_time, 'unixepoch', 'localtime') FROM page_stat_data WHERE start_time >= %d AND start_time < %d",
-                today - 400 * DAY, today))
+                "SELECT DISTINCT date(start_time, 'unixepoch', 'localtime') FROM page_stat_data"
+                .. " WHERE duration > 0 AND start_time < %d", today))
             local days = {}
             if rows and rows[1] then
                 for _, dd in ipairs(rows[1]) do days[tostring(dd)] = true end
@@ -162,13 +233,23 @@ function Stats.get(opts)
         local days = {}
         for k in pairs(d.days) do days[k] = true end
         if res.today_secs > 0 then days[day] = true end
+        -- dias congelados do SimpleUI: lidos a cada vez (ele gasta um ao
+        -- longo do dia), da memória dele ou do arquivo, nunca no bloqueio
+        local frozen = {}
+        local okf, fl = pcall(Stats.simpleUIFrozen)
+        for _, k in ipairs(okf and fl or {}) do
+            if not days[k] then days[k] = true; frozen[k] = true end
+        end
+        Stats._frozen = frozen
         res.streak = Stats.streak(days, now)
         -- cartões do painel: páginas de hoje, média dos últimos 7 dias (hoje
         -- incluído) e quais desses 7 dias tiveram leitura (o último é hoje)
         -- (as páginas só no painel: no bloqueio fica uma consulta só)
         if opts.cards then
+            -- 6.0.2: como o SimpleUI, só páginas com tempo de leitura
             res.today_pages = n(conn:rowexec(string.format(
-                "SELECT count(*) FROM (SELECT DISTINCT id_book, page FROM page_stat_data WHERE start_time >= %d)", today)))
+                "SELECT count(*) FROM (SELECT DISTINCT id_book, page FROM page_stat_data"
+                .. " WHERE start_time >= %d AND duration > 0)", today)))
         end
         res.avg7_secs = math.floor(((d.before7 or 0) + res.today_secs) / 7)
         -- 5.7: segundos de cada um dos últimos 7 dias (o último é hoje)
@@ -177,27 +258,26 @@ function Stats.get(opts)
             for i = 1, 6 do res.week_secs[i] = d.prev[i] end
             res.week_secs[7] = res.today_secs
         end
-        res.week_days = {}
+        res.week_days, res.week_frozen = {}, {}
         for i = 6, 0, -1 do
-            res.week_days[#res.week_days + 1] = days[dayKey(today + 12 * 3600 - i * DAY)] == true
+            local k = dayKey(today + 12 * 3600 - i * DAY)
+            local fz = frozen[k] == true
+            res.week_days[#res.week_days + 1] = days[k] == true and not fz
+            res.week_frozen[#res.week_frozen + 1] = fz
         end
         -- ritmo: média diária das últimas 2 semanas (para "termina em ~N dias")
         res.avg_daily_secs = math.floor((d.before + res.today_secs) / 14)
-        if opts.md5 and opts.page and opts.pages and opts.pages > opts.page then
+        if opts.md5 and opts.pages then
             local md5 = tostring(opts.md5):gsub("[^%x]", "")
             local b = Stats._books[md5]
-            if not b or now - b.at > 1800 then
-                b = { at = now }
-                local id = conn:rowexec(string.format("SELECT id FROM book WHERE md5 = '%s'", md5))
-                if id then
-                    b.total = n(conn:rowexec(string.format(
-                        "SELECT sum(duration) FROM page_stat_data WHERE id_book = %d", n(id))))
-                    b.pages_read = n(conn:rowexec(string.format(
-                        "SELECT count(DISTINCT page) FROM page_stat_data WHERE id_book = %d", n(id))))
-                end
+            local cap = Stats.maxSecPerPage()
+            if not b or now - b.at > 1800 or b.cap ~= cap then
+                local avg, extra = Stats.bookAvgTime(conn, md5, cap)
+                b = { at = now, cap = cap, avg_time = avg, days = extra and extra.days, secs = extra and extra.secs }
                 Stats._books[md5] = b
             end
-            res.left_secs = leftFrom(b, opts.page, opts.pages)
+            res.left_secs = leftFrom(b, opts)
+            res.book_days, res.book_secs = b.days, b.secs
         end
     end)
     pcall(conn.close, conn)
@@ -254,7 +334,8 @@ function Stats.today(opts)
     local ok, err = pcall(function()
         local today = startOfDay(now)
         local rows = conn:exec(string.format(
-            "SELECT b.title, b.authors, sum(p.duration), count(DISTINCT p.page), min(p.start_time), max(p.start_time + p.duration)"
+            "SELECT b.title, b.authors, sum(p.duration), count(DISTINCT CASE WHEN p.duration > 0 THEN p.page END),"
+            .. " min(p.start_time), max(p.start_time + p.duration)"
             .. " FROM page_stat_data p JOIN book b ON b.id = p.id_book WHERE p.start_time >= %d"
             .. " GROUP BY p.id_book ORDER BY 3 DESC", today))
         res = { total = 0, pages = 0, books = {} }
@@ -280,24 +361,36 @@ function Stats.today(opts)
     return res
 end
 
---- Sequência: atual, a maior dos últimos 400 dias e os dias com leitura
+--- Sequência: atual, a maior do histórico e os dias com leitura
 --- (conjunto { ["AAAA-MM-DD"] = true }), do que Stats.get já leu. nil sem dados.
 function Stats.streaks(now)
     now = now or os.time()
     local d = Stats._day
     if not d or not d.days then return nil end
-    local days = {}
+    local days, frozen = {}, {}
     for k in pairs(d.days) do days[k] = true end
     if Stats._cache and (Stats._cache.today_secs or 0) > 0 then days[dayKey(now)] = true end
-    local best, run = 0, 0
-    local t = startOfDay(now) + 12 * 3600 - 400 * DAY
-    for _ = 0, 400 do
-        if days[dayKey(t)] then run = run + 1; if run > best then best = run end else run = 0 end
-        t = t + DAY
+    for k in pairs(Stats._frozen or {}) do
+        if not days[k] then days[k] = true; frozen[k] = true end
+    end
+    -- 6.0.2: a maior de todo o histórico (dias congelados do SimpleUI incluídos)
+    local list = {}
+    for k in pairs(days) do list[#list + 1] = k end
+    table.sort(list)
+    local best, run, prev = 0, 0, nil
+    for _, k in ipairs(list) do
+        local y, mo, dd = k:match("^(%d+)-(%d+)-(%d+)$")
+        local back = y and dayKey(os.time{ year = tonumber(y), month = tonumber(mo), day = tonumber(dd), hour = 12 } - DAY)
+        if prev and back == prev then run = run + 1 else run = 1 end
+        if run > best then best = run end
+        prev = k
     end
     local last30 = 0
-    for i = 0, 29 do if days[dayKey(startOfDay(now) + 12 * 3600 - i * DAY)] then last30 = last30 + 1 end end
-    return { current = Stats.streak(days, now), best = best, last30 = last30, days = days }
+    for i = 0, 29 do
+        local k = dayKey(startOfDay(now) + 12 * 3600 - i * DAY)
+        if days[k] and not frozen[k] then last30 = last30 + 1 end
+    end
+    return { current = Stats.streak(days, now), best = best, last30 = last30, days = days, frozen = frozen }
 end
 Stats.dayKey = dayKey
 

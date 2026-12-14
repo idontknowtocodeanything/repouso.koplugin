@@ -16,18 +16,21 @@ local now = os.time()
 local day = os.date("%Y-%m-%d", now)
 Stats._cache = { today_secs = 600, streak = 3, avg_daily_secs = 900, left_secs = 1 }
 Stats._cache_key = day .. "|0|x|1|nil"
-Stats._books = { abc123 = { at = now, total = 1000, pages_read = 10 } }
+Stats._books = { abc123 = { at = now, cap = 120, avg_time = 100 } }
 local r = Stats.get({ cache_only = true, md5 = "abc123", page = 50, pages = 60, db_path = "/nao/existe.sqlite3" })
 T.ok(r ~= nil, "devolve o último resultado sem abrir o banco")
 T.eq(r and r.today_secs, 600, "tempo de hoje guardado")
-T.eq(r and r.left_secs, 1000, "faltam ~ refeito para a página atual (10 páginas x 100 s)")
+T.eq(r and r.left_secs, math.floor(100 * 60 * (1 - 50 / 60)), "faltam ~ refeito para a página atual (10 páginas x 100 s)")
 T.ok(r and r.from_cache, "marcado como vindo da memória")
 T.eq(Stats._cache.left_secs, 1, "não altera o resultado guardado")
 r = Stats.get({ cache_only = true, md5 = "outro", page = 1, pages = 9 })
 T.eq(r and r.left_secs, nil, "livro sem total guardado: sem faltam ~")
-Stats._books.abc123.pages_read = 3
+Stats._books.abc123.avg_time = nil
 r = Stats.get({ cache_only = true, md5 = "abc123", page = 1, pages = 9 })
-T.eq(r and r.left_secs, nil, "poucas páginas lidas: sem estimativa")
+T.eq(r and r.left_secs, nil, "livro sem média por página: sem estimativa")
+r = Stats.get({ cache_only = true, md5 = "abc123", page = 1, pages = 9, live_avg = 60 })
+T.eq(r and r.left_secs, math.floor(60 * 9 * (1 - 1 / 9)), "sem a média do banco: a do plugin Estatísticas (como o SimpleUI)")
+Stats._books.abc123.avg_time = 100
 Stats._cache_key = "2000-01-01|0|x|1|nil"
 T.eq(Stats.get({ cache_only = true }), nil, "resultado de outro dia: nada (sem banco)")
 Stats._cache, Stats._cache_key = nil, nil

@@ -248,6 +248,7 @@ function Panels.streakItems(w, c, info, now)
     local start = today0 - (wday + 28) * 86400
     local dot = math.max(8, math.floor(col * 0.42))
     local cell_h = math.floor(dot * 1.7)
+    local any_frozen = false
     for wk = 0, 4 do
         local cells = {}
         for d = 0, 6 do
@@ -256,9 +257,16 @@ function Panels.streakItems(w, c, info, now)
             if t > today0 + 3600 then
                 inner = HorizontalSpan:new{ width = 1 } -- dias ainda por vir
             else
-                local read = info.days[Stats.dayKey(t)] == true
+                local key = Stats.dayKey(t)
+                local read = info.days[key] == true
                 local is_today = math.abs(t - today0) < 3600
-                inner = DashboardView.pill(dot, dot, read and c.text or c.line)
+                if info.frozen and info.frozen[key] then
+                    -- 6.0.2: dia congelado no SimpleUI: conta na sequência, vazado
+                    any_frozen = true
+                    inner = DashboardView.ring(dot, c.text, c.bg)
+                else
+                    inner = DashboardView.pill(dot, dot, read and c.text or c.line)
+                end
                 if is_today then
                     inner = FrameContainer:new{ bordersize = math.max(1, Size.border.thin), color = c.text, padding = 2,
                         margin = 0, radius = math.floor(dot / 2) + 3, background = c.bg, inner }
@@ -270,6 +278,9 @@ function Panels.streakItems(w, c, info, now)
     end
     table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default })
     table.insert(items, text(T("ponto cheio = dia com leitura · contorno = hoje"), regular(0.020), c.muted, w))
+    if any_frozen then
+        table.insert(items, text(T("vazado = dia congelado no SimpleUI (conta na sequência)"), regular(0.020), c.muted, w))
+    end
     return items
 end
 

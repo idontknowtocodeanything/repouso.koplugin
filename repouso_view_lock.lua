@@ -133,7 +133,8 @@ local function buildMinimalTemplate(ctx, width, height)
             local txt = string.format(T("Bateria %d%%"), cap)
             if ctx.battery_days then txt = txt .. string.format(" · ~%d %s", ctx.battery_days, ctx.battery_days == 1 and T("dia") or T("dias")) end
             table.insert(group, VerticalSpan:new{ width = gap * 2 })
-            table.insert(group, centerLine(txt, face(C.FACE_REGULAR, fsize(0.024, 8)), cap < 15 and C.TEXT or C.MUTED, width, cap < 15 or nil))
+            table.insert(group, hitbox(centerLine(txt, face(C.FACE_REGULAR, fsize(0.024, 8)), cap < 15 and C.TEXT or C.MUTED, width, cap < 15 or nil),
+                { battery = true }))
         end
     end
     return CenterContainer:new{ dimen = Geom:new{ w = width, h = height }, group }

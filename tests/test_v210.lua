@@ -167,5 +167,14 @@ local withst = { mode = "screensaver", now = now, events = {}, books = {}, show_
     stats = { today_secs = 18 * 60, streak = 6 }, daily_goal_min = 30 }
 local t = topText(withst)
 T.ok(t:find("^Carregando 19%%") and not t:find("+", 1, true), "com estatísticas: sem o \"+\" abreviado")
-T.ok(t:find("faltam 12 min para a meta", 1, true), "meta do dia continua")
+-- 6.0.2: bateria e estatísticas são duas áreas de toque (bateria / semana)
+local all, actions = {}, {}
+local function scan2(w) if type(w) ~= "table" then return end
+    if type(w.text) == "string" then all[#all + 1] = w.text end
+    if type(w.action) == "table" then for k in pairs(w.action) do actions[k] = true end end
+    for _, c in ipairs(w) do scan2(c) end end
+scan2(V.build(withst))
+T.ok(table.concat(all, "\n"):find("faltam 12 min para a meta", 1, true), "meta do dia continua")
+T.ok(actions.battery, "toque na bateria abre a janela da bateria")
+T.ok(actions.reading, "toque nas estatísticas abre a leitura da semana")
 S.charging, S.battery = nil, nil

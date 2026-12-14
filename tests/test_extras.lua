@@ -43,6 +43,8 @@ package.preload["lua-ljsqlite3/init"] = function()
             rowexec = function(_, sql)
                 table.insert(queries, sql)
                 if sql:find("FROM book WHERE md5 = 'abc123'", 1, true) then return 7 end
+                -- 6.0.2: média por página como o SimpleUI (40 páginas, 90 s cada)
+                if sql:find("sum(min(dur", 1, true) then return 40, 40 * 90 end
                 if sql:find("count(DISTINCT page)", 1, true) then return 40 end
                 if sql:find("id_book = 7", 1, true) then return 40 * 90 end -- 90 s por página
                 if sql:find("sum(duration) FROM page_stat_data WHERE start_time", 1, true) then return 1500 end
@@ -55,7 +57,7 @@ end
 local st = Extras.Stats.get{ db_path = db, md5 = "abc123", page = 100, pages = 120 }
 T.eq(st and st.today_secs, 1500, "tempo lido hoje")
 T.eq(st and st.streak, 2, "dias seguidos")
-T.eq(st and st.left_secs, 20 * 90, "tempo restante = páginas restantes × média")
+T.eq(st and st.left_secs, math.floor(90 * 120 * (1 - 100 / 120)), "tempo restante como o SimpleUI: média × páginas × parte que falta")
 local injected = false
 Extras.Stats._cache_key = nil
 Extras.Stats.get{ db_path = db, md5 = "x' OR 1=1 --", page = 1, pages = 9 }
@@ -69,7 +71,7 @@ queries = {}
 Extras.Stats._cache_key = nil
 local st2 = Extras.Stats.get{ db_path = db, md5 = "abc123", page = 110, pages = 120 }
 T.eq(#queries, 1, "página nova: só a consulta do tempo de hoje")
-T.eq(st2 and st2.left_secs, 10 * 90, "tempo restante segue a página atual")
+T.eq(st2 and st2.left_secs, math.floor(90 * 120 * (1 - 110 / 120)), "tempo restante segue a página atual")
 T.eq(st2 and st2.streak, 2, "dias seguidos do cache do dia")
 T.eq(st2 and st2.avg_daily_secs, math.floor((1500 + 1500) / 14), "ritmo = 2 semanas anteriores + hoje")
 T.eq(st2 and st2.avg7_secs, math.floor((1500 + 1500) / 7), "média dos últimos 7 dias (hoje incluído)")

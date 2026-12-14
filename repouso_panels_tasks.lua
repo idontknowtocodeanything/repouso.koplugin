@@ -41,6 +41,7 @@ function Panels.taskItems(w, c, sel, now, hint, on_tap)
         if due then table.insert(meta, due) end
         if it.project and it.project ~= "" then table.insert(meta, it.project) end
         if it.status == "waiting" then table.insert(meta, "aguardando") end
+        if it.pending then table.insert(meta, T("esperando o Wi-Fi")) end
         local right = VerticalGroup:new{ align = "left",
             TextBoxWidget:new{ bgcolor = c.bg, text = it.title, face = title_face, width = title_w, fgcolor = c.text } }
         if #meta > 0 then
@@ -63,13 +64,18 @@ function Panels.taskItems(w, c, sel, now, hint, on_tap)
         table.insert(items, { widget = sectionLabel(label, w, c), keep_with_next = true })
         for _, it in ipairs(list) do row(mark, it) end
     end
-    section("FOCO", sel.focus, "★")
-    section("PARA HOJE", sel.today, "•")
-    section("PRÓXIMAS AÇÕES", sel.next, "›")
+    section(T("FOCO"), sel.focus or {}, "★")
+    section(T("PARA HOJE"), sel.today or {}, "•")
+    -- 6.0.2: todas as listas do Mindwtr, não só foco e próximas ações
+    section(T("CAIXA DE ENTRADA"), sel.inbox or {}, "+")
+    section(T("PRÓXIMAS AÇÕES"), sel.next or {}, "›")
+    section(T("PRÓXIMOS PRAZOS"), sel.later or {}, "›")
+    section(T("AGUARDANDO"), sel.waiting or {}, "›")
+    section(T("ALGUM DIA"), sel.someday or {}, "›")
     if sel.list then section(sel.list_label or "TAREFAS", sel.list, "›") end
     if #items == 0 then
         table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = regular(0.028), width = w, fgcolor = c.muted,
-            text = T("Nada em foco, para hoje ou nas próximas ações.") })
+            text = T("Nenhuma tarefa ativa no Mindwtr.") })
     end
     return items
 end
@@ -204,6 +210,20 @@ function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued)
     -- 5.2: sem Wi-Fi, dá para deixar na fila e enviar quando conectar
     local okw, NM = pcall(require, "ui/network/manager")
     local online = okw and NM.isConnected and NM:isConnected()
+    if queued and not online and queued.auto then
+        -- 6.0.2: + Nova sem Wi-Fi vai direto para a fila (um toque a menos):
+        -- acrescentar na Caixa de entrada não tem o que dar errado depois
+        local ok, err = require("repouso_mwqueue").push(plugin, queued.op, queued.id, queued.title)
+        require("repouso_log")[ok and "info" or "warn"]("Mindwtr: " .. label .. ": " .. (ok and "na fila" or tostring(err)))
+        UIManager:show(InfoMessage:new{ timeout = ok and 3 or 6,
+            text = ok and T("Guardada: vai para a Caixa de entrada do Mindwtr quando o Wi-Fi conectar.") or (fail_text .. tostring(err)) })
+        if ok and plugin.standby_screen and plugin.standby_screen.render then
+            pcall(plugin.standby_screen.render, plugin.standby_screen)
+            UIManager:setDirty(plugin.standby_screen, "ui")
+        end
+        if not queued.quiet then Panels.showTasks(plugin) end
+        return
+    end
     if queued and not online then
         local ConfirmBox = require("ui/widget/confirmbox")
         UIManager:show(ConfirmBox:new{
@@ -274,6 +294,29 @@ function Panels.confirmTaskPostpone(plugin, it, id)
     })
 end
 
+--- 6.0.2: "+ Nova" guardadas na fila (sem Wi-Fi), como itens da Caixa de
+--- entrada (a mais nova primeiro).
+function Panels.pendingInbox(plugin)
+    local out = {}
+    for _, q in ipairs(require("repouso_mwqueue").list(plugin)) do
+        if type(q) == "table" and q.op == "add" and type(q.title) == "string" and q.title ~= "" then
+            table.insert(out, 1, { title = q.title, status = "inbox", pending = true, project = "" })
+        end
+    end
+    return out
+end
+
+--- 6.0.2: atalho de um toque (gesto, ação rápida do SimpleUI, painel):
+--- abre direto o teclado da nova tarefa.
+function Panels.newTask(plugin)
+    if not (plugin.mindwtrConfigured and plugin:mindwtrConfigured()) then
+        UIManager:show(require("ui/widget/infomessage"):new{ timeout = 5,
+            text = T("Escolha o servidor do Mindwtr em Repouso › Agenda e tarefas › Tarefas (Mindwtr) para adicionar tarefas.") })
+        return
+    end
+    return Panels.newTaskDialog(plugin)
+end
+
 --- Nova tarefa na Caixa de entrada do Mindwtr, pelo teclado.
 function Panels.newTaskDialog(plugin)
     local InputDialog = require("ui/widget/inputdialog")
@@ -293,7 +336,7 @@ function Panels.newTaskDialog(plugin)
                 Panels.mindwtrWrite(plugin, "nova tarefa", function(dir, url, user, pass)
                     return require("repouso_mindwtr").add(dir, url, user, pass, title)
                 end, T("Tarefa adicionada à Caixa de entrada."), T("Não deu para adicionar: "),
-                    { op = "add", title = title })
+                    { op = "add", title = title, auto = true })
             end },
         }}, "Janela nova tarefa"),
     }
@@ -309,6 +352,14 @@ function Panels.showTasks(plugin)
     local now = os.time()
     local tasks, fetched = Mindwtr.load(plugin:icsDir())
     local sel = tasks and Mindwtr.select(tasks, now) or nil
+    if sel then pcall(Mindwtr.selectMore, tasks, sel, now) end
+    -- 6.0.2: tarefas novas ainda na fila (sem Wi-Fi) já aparecem na Caixa de entrada
+    local okq, queued = pcall(Panels.pendingInbox, plugin)
+    if okq and queued and #queued > 0 then
+        sel = sel or { focus = {}, today = {}, next = {}, inbox = {} }
+        sel.inbox = sel.inbox or {}
+        for i = #queued, 1, -1 do table.insert(sel.inbox, 1, queued[i]) end
+    end
     local hint
     if not plugin:mindwtrConfigured() then
         hint = T("Escolha o servidor do Mindwtr em Repouso › Agenda e tarefas › Tarefas (Mindwtr).")
@@ -337,6 +388,11 @@ function Panels.showTasks(plugin)
         colors = c,
         fixed = true,
         pages = Popup.paginate(Panels.taskItems(w, c, sel, now, hint, function(it)
+            if it.pending then
+                UIManager:show(require("ui/widget/infomessage"):new{ timeout = 3,
+                    text = T("Guardado: vai para o Mindwtr quando o Wi-Fi conectar.") })
+                return
+            end
             UIManager:close(popup)
             Panels.showTaskDetails(plugin, it, fetched)
         end), Popup.fixedBodyHeight(), w, true),

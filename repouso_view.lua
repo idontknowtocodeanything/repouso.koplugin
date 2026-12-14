@@ -443,13 +443,24 @@ local function buildTopBar(ctx, width)
         LeftContainer:new{
             dimen = Geom:new{ w = width, h = h },
             (function()
-                local tw = TextWidget:new{ text = left_text, face = small, fgcolor = battery_low and COLOR_TEXT or COLOR_MUTED,
-                    bold = battery_low, max_width = left_max }
-                -- com estatísticas, o toque abre a leitura da semana
-                if #stat_parts > 0 then
-                    return hitbox(CenterContainer:new{ dimen = Geom:new{ w = tw:getSize().w, h = h }, tw }, { reading = true })
+                local color = battery_low and COLOR_TEXT or COLOR_MUTED
+                local function area(txt, max_w, action, b)
+                    local tw = TextWidget:new{ text = txt, face = small, fgcolor = color, bold = b, max_width = max_w }
+                    return hitbox(CenterContainer:new{ dimen = Geom:new{ w = tw:getSize().w, h = h }, tw }, action)
                 end
-                return tw
+                -- 6.0.2: cada parte abre a sua janela: a bateria abre a janela
+                -- da bateria; as estatísticas, a leitura da semana
+                if not battery_text then
+                    if #stat_parts == 0 then
+                        return TextWidget:new{ text = left_text, face = small, fgcolor = color, max_width = left_max }
+                    end
+                    return area(left_text, left_max, { reading = true })
+                end
+                local bat = area(battery_text, left_max, { battery = true }, battery_low)
+                local rest = left_text:sub(#battery_text + 1)
+                local room = left_max - bat:getSize().w
+                if rest == "" or room < 20 then return bat end
+                return HorizontalGroup:new{ align = "center", bat, area(rest, room, { reading = true }) }
             end)(),
         },
         RightContainer:new{
@@ -1452,6 +1463,66 @@ end
 DashboardView._buildQuote = buildQuote
 
 --- 5.6: personagens do capítulo (X-Ray): rótulo e uma linha por pessoa,
+-- palavras que não terminam uma frase encurtada ("a irmã de" → "a irmã")
+local DANGLING = {}
+for w in ("a o as os e ou de do da dos das em no na nos nas um uma uns umas com sem por pelo pela"
+        .. " para que se seu sua seus suas ao aos à às mas the of and to in a an with for"
+        .. " el la los las y del al con por para que su sus"):gmatch("%S+") do DANGLING[w] = true end
+
+--- 6.0.2: `t` encurtado em palavras inteiras para caber em `max_w` com a
+--- fonte `f`, sem "…": primeiro a primeira parte da frase (até a vírgula,
+--- o ponto e vírgula, os dois-pontos, o travessão ou o parêntese), depois
+--- palavra por palavra, sem terminar em "de", "a", "com"... nil se nem uma
+--- palavra couber. `prefix` (ex.: " — ") entra na medida e não no resultado.
+function DashboardView.fitPhrase(t, f, max_w, prefix)
+    if type(t) ~= "string" then return nil end
+    t = t:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""):gsub("[%.;,:]+$", "")
+    if t == "" then return nil end
+    prefix = prefix or ""
+    local function fits(str)
+        local w = TextWidget:new{ text = prefix .. str, face = f }
+        local ok = w:getSize().w <= max_w
+        w:free()
+        return ok
+    end
+    if fits(t) then return t end
+    local function clean(str)
+        -- pontuação do fim; os travessões (– —) são vários bytes: fora da
+        -- classe de caracteres, para não comer o fim de um "Ó" ou "À"
+        local prev
+        repeat
+            prev = str
+            str = str:gsub("[%s%.;,:%-%(]+$", ""):gsub("\226\128[\147\148]$", "")
+        until str == prev
+        local words = {}
+        for w in str:gmatch("%S+") do words[#words + 1] = w end
+        while #words > 1 and DANGLING[words[#words]:lower()] do words[#words] = nil end
+        return table.concat(words, " ")
+    end
+    -- a primeira parte da frase que couber (a maior delas)
+    local best
+    for pos in t:gmatch("()[,;:%(]") do
+        local cand = clean(t:sub(1, pos - 1))
+        if cand:find(" ", 1, true) and fits(cand) then best = cand end
+    end
+    for _, sep in ipairs({ " — ", " – ", " - " }) do
+        local i = t:find(sep, 1, true)
+        if i then
+            local cand = clean(t:sub(1, i - 1))
+            if cand:find(" ", 1, true) and fits(cand) and (not best or #cand > #best) then best = cand end
+        end
+    end
+    if best then return best end
+    -- palavra por palavra
+    local words = {}
+    for w in t:gmatch("%S+") do words[#words + 1] = w end
+    for k = #words - 1, 1, -1 do
+        local cand = clean(table.concat(words, " ", 1, k))
+        if cand ~= "" and fits(cand) then return cand end
+    end
+    return nil
+end
+
 --- "Nome — descrição curta". Só na sobra de espaço, como o trecho.
 local function buildPeople(ctx, width, max_height)
     local list = ctx.xray_people
@@ -1471,8 +1542,9 @@ local function buildPeople(ctx, width, max_height)
         local row = HorizontalGroup:new{ align = "center", name }
         if p.desc and p.desc ~= "" then
             local rest = width - name:getSize().w
-            if rest > nf.size * 3 then
-                table.insert(row, TextWidget:new{ text = " — " .. p.desc, face = df, fgcolor = COLOR_MUTED,
+            local desc = rest > nf.size * 3 and DashboardView.fitPhrase(p.desc, df, rest, " — ")
+            if desc then
+                table.insert(row, TextWidget:new{ text = " — " .. desc, face = df, fgcolor = COLOR_MUTED,
                     max_width = rest })
             end
         end

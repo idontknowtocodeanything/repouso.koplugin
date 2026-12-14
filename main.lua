@@ -538,6 +538,9 @@ function Dashboard:onDispatcherRegisterActions()
     Dispatcher:registerAction("repouso_tasks", {
         category = "none", event = "ShowRepousoTasks", title = "Repouso: tarefas do Mindwtr", general = true,
     })
+    Dispatcher:registerAction("repouso_new_task", {
+        category = "none", event = "RepousoNewTask", title = "Repouso: nova tarefa no Mindwtr", general = true,
+    })
     Dispatcher:registerAction("repouso_refresh", {
         category = "none",
         event = "RefreshRepouso",
@@ -555,6 +558,7 @@ function Dashboard:onShowRepousoAgenda() self:showAgendaPopup(); return true end
 function Dashboard:onShowRepousoWeather() self:showWeatherPopup(); return true end
 function Dashboard:onShowRepousoNews() require("repouso_panels").showNews(self); return true end
 function Dashboard:onShowRepousoTasks() require("repouso_panels").showTasks(self); return true end
+function Dashboard:onRepousoNewTask() require("repouso_panels").newTask(self); return true end
 
 function Dashboard:onRefreshRepouso()
     self:refreshAll(false)
@@ -997,9 +1001,18 @@ end
 --- descanso com um livro aberto, só o que já está na memória (sem banco).
 function Dashboard:statsOpts(mode, current)
     local opts = { cards = (mode == "standby" and self:getSetting("reading_cards")) and true or nil }
-    if current and current.page and current.pages then
+    if current and current.pages and (current.page or current.percent) then
         opts.md5 = bookMd5(self.ui, current.file)
-        opts.page, opts.pages = current.page, current.pages
+        opts.page, opts.pages, opts.percent = current.page, current.pages, current.percent
+        -- 6.0.2: como o SimpleUI, sem a média do banco vale a do plugin
+        -- Estatísticas do livro aberto (memória)
+        local ok, avg = pcall(function()
+            local ui = self.ui
+            if ui and ui.document and ui.document.file == current.file and ui.statistics then
+                return tonumber(ui.statistics.avg_time)
+            end
+        end)
+        if ok and avg and avg > 0 then opts.live_avg = avg end
     end
     -- 6.0: o bloqueio nunca abre o banco de estatísticas: usa o resultado
     -- preparado com o aparelho acordado
@@ -1160,11 +1173,59 @@ function Dashboard:prepareXrayPeople()
         local t = self.ui.toc and page and self.ui.toc:getTocTitleByPage(page)
         if type(t) == "string" then
             t = t:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+            -- 6.0.2: capítulo que no sumário é só um número ("1", "12.",
+            -- "IV"): "cap. 1", senão o número fica solto ao lado do rótulo
+            local num = t:match("^(%d+)%.?$") or Dashboard.romanNumeral(t:match("^([IVXLCDMivxlcdm]+)%.?$"))
+            if num then t = string.format(T("cap. %s"), num) end
             if #t > 0 then where = Dashboard.cutText(t, 22) end
         end
     end)
     Dashboard._xray_people = { file = file, page = page, list = list, where = where }
     return list
+end
+
+--- 6.0.2: título do capítulo da página `page` e quantas páginas faltam nele.
+--- Só com o sumário já montado pelo KOReader (memória): nunca o monta, nem
+--- no bloqueio. Título só com número vira "cap. N".
+function Dashboard:chapterInfo(page)
+    local toc = self.ui and self.ui.toc
+    if not (toc and type(toc.toc) == "table" and #toc.toc > 0 and tonumber(page)) then return nil end
+    local t = toc:getTocTitleByPage(page)
+    if type(t) ~= "string" then return nil end
+    t = t:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+    if t == "" then return nil end
+    local num = t:match("^(%d+)%.?$") or Dashboard.romanNumeral(t:match("^([IVXLCDMivxlcdm]+)%.?$"))
+    if num then t = string.format(T("cap. %s"), num) end
+    local left
+    if type(toc.getChapterPagesLeft) == "function" then
+        local okl, l = pcall(toc.getChapterPagesLeft, toc, page)
+        if okl and tonumber(l) and l >= 0 then left = math.floor(l) end
+    end
+    return t, left, num
+end
+
+--- 6.0.2: o texto em maiúsculas se for um numeral romano válido ("iv" →
+--- "IV"); nil para palavras com as mesmas letras ("Mil", "Civil", "Lid").
+function Dashboard.romanNumeral(s)
+    if type(s) ~= "string" or s == "" or #s > 12 then return nil end
+    local up = s:upper()
+    if not (s == up or s == s:lower()) then return nil end
+    -- em minúsculas, só i v x l (o "iv", "xii" dos livros): "mix", "di" e
+    -- "mil" são palavras
+    if s ~= up and s:find("[cdm]") then return nil end
+    local vals = { I = 1, V = 5, X = 10, L = 50, C = 100, D = 500, M = 1000 }
+    local n = 0
+    for i = 1, #up do
+        local v, nx = vals[up:sub(i, i)], vals[up:sub(i + 1, i + 1)]
+        if nx and nx > v then n = n - v else n = n + v end
+    end
+    if n <= 0 or n > 3999 then return nil end
+    local out, m = {}, n
+    for _, p in ipairs({ { 1000, "M" }, { 900, "CM" }, { 500, "D" }, { 400, "CD" }, { 100, "C" }, { 90, "XC" },
+            { 50, "L" }, { 40, "XL" }, { 10, "X" }, { 9, "IX" }, { 5, "V" }, { 4, "IV" }, { 1, "I" } }) do
+        while m >= p[1] do out[#out + 1] = p[2]; m = m - p[1] end
+    end
+    return table.concat(out) == up and up or nil
 end
 
 --- A lista pronta vale para o livro aberto agora (nunca a de outro livro).
@@ -1319,7 +1380,7 @@ function Dashboard:buildContext(mode)
         local oks, sel = pcall(function()
             local sl = Mindwtr.select(tasks, now)
             pcall(Mindwtr.selectMore, tasks, sl, now)
-            for _, group in ipairs({ sl.focus or {}, sl.today or {}, sl.next or {}, sl.later or {}, sl.waiting or {} }) do
+            for _, group in ipairs({ sl.focus or {}, sl.today or {}, sl.inbox or {}, sl.next or {}, sl.later or {}, sl.waiting or {} }) do
                 for _, it in ipairs(group) do
                     local okd, d = pcall(Mindwtr.dueLabel, it, now)
                     it.due_text = okd and d or nil
@@ -1386,7 +1447,7 @@ function Dashboard:buildContext(mode)
         if sel and self:getSetting("side_tasks") ~= false and not task_focus then
             side_tasks = {}
             local seen = {}
-            for _, grp in ipairs({ sel.focus or {}, sel.today or {}, sel.next or {} }) do
+            for _, grp in ipairs({ sel.focus or {}, sel.today or {}, sel.next or {}, sel.inbox or {} }) do
                 for _, it in ipairs(grp) do
                     if #side_tasks >= 6 then break end
                     if not seen[it.order or it] then
@@ -1442,6 +1503,18 @@ function Dashboard:buildContext(mode)
                     .. (days_left == 1 and " · acaba hoje" or string.format(" · %d dias", days_left))
             end
         end
+        -- 6.0.2: tempo e dias de leitura do livro, contados como no SimpleUI
+        if current and stats and (tonumber(stats.book_secs) or 0) >= 60 then
+            local bd = tonumber(stats.book_days) or 0
+            current.read_text = string.format(T("%s lidos"), Extras.Stats.formatDuration(stats.book_secs))
+                .. (bd > 0 and (" · " .. (bd == 1 and T("em 1 dia") or string.format(T("em %d dias"), bd))) or "")
+        end
+    end
+
+    -- 6.0.2: o capítulo em que o leitor está (o espaço ao lado da capa)
+    if current and current.page and self:isReading() then
+        local okc, title, left, num = pcall(self.chapterInfo, self, current.page)
+        if okc and title then current.chapter_text, current.chapter_left, current.chapter_num = title, left, num end
     end
 
     local quote
@@ -1653,10 +1726,19 @@ function Dashboard:pageData(ctx, page, now)
     elseif page == "tasks" then
         if self:mindwtrConfigured() then
             local okt, tasks = pcall(Mindwtr.load, self:icsDir())
-            local sel = okt and tasks and Mindwtr.select(tasks, now) or { focus = {}, today = {}, next = {} }
+            local sel = okt and tasks and Mindwtr.select(tasks, now) or { focus = {}, today = {}, next = {}, inbox = {} }
             if okt and tasks then pcall(Mindwtr.selectMore, tasks, sel, now) end
-            for _, group in ipairs({ sel.focus, sel.today, sel.next, sel.later or {}, sel.waiting or {} }) do
+            for _, group in ipairs({ sel.focus, sel.today, sel.inbox or {}, sel.next, sel.later or {}, sel.waiting or {} }) do
                 for _, it in ipairs(group) do it.due_text = Mindwtr.dueLabel(it, now) end
+            end
+            -- 6.0.2: + Nova sem Wi-Fi já aparece na Caixa de entrada
+            local okq, queued = pcall(function() return require("repouso_panels").pendingInbox(self) end)
+            if okq and queued and #queued > 0 then
+                sel.inbox = sel.inbox or {}
+                for i = #queued, 1, -1 do
+                    queued[i].due_text = T("esperando o Wi-Fi")
+                    table.insert(sel.inbox, 1, queued[i])
+                end
             end
             local okp, projects = pcall(Mindwtr.loadProjects, self:icsDir())
             sel.projects = {}
@@ -1825,7 +1907,7 @@ for _, name in ipairs({ "onReaderReady", "onFlushSettings", "onSuspend", "onClos
         Dashboard[name] = function(...) Safe.quiet("evento " .. name, fn, ...); return nil end
     end
 end
-for _, name in ipairs({ "onShowRepouso", "onShowRepousoAgenda", "onShowRepousoWeather", "onShowRepousoTasks", "onShowRepousoNews", "onRefreshRepouso" }) do
+for _, name in ipairs({ "onShowRepouso", "onShowRepousoAgenda", "onShowRepousoWeather", "onShowRepousoTasks", "onRepousoNewTask", "onShowRepousoNews", "onRefreshRepouso" }) do
     Dashboard[name] = Safe.wrap("ação " .. name, Dashboard[name])
 end
 

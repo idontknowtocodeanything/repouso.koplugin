@@ -40,6 +40,7 @@ function Dashboard:runAction(action)
     local ok, err = pcall(function()
         if action.open then self:openBook(action.open)
         elseif action.tasks then require("repouso_panels").showTasks(self)
+        elseif action.new_task then require("repouso_panels").newTask(self)
         elseif action.projects then require("repouso_panels").showProjects(self)
         elseif action.reading then
             -- cada cartão abre a sua janela: Hoje, Média diária (semana), Sequência.
@@ -89,11 +90,15 @@ function Dashboard:runAction(action)
             end)
         elseif action.diagnostic then UIManager:show(InfoMessage:new{ text = self:diagnosticText() })
         elseif action.event then require("repouso_panels").showEvent(self, action.event)
+        elseif action.task and action.task.pending then
+            UIManager:show(InfoMessage:new{ timeout = 3,
+                text = T("Guardada: vai para a Caixa de entrada do Mindwtr quando o Wi-Fi conectar.") })
         elseif action.task then
             local _, fetched = Mindwtr.load(self:icsDir())
             require("repouso_panels").showTaskDetails(self, action.task, fetched)
         elseif action.news_item then require("repouso_panels").showNewsItem(self, action.news_item)
         elseif action.news then require("repouso_panels").showNews(self)
+        elseif action.battery then require("repouso_panels").showBattery(self)
         elseif action.week then self:showAgendaPopup()
         elseif action.weather then self:showWeatherPopup() end
     end)

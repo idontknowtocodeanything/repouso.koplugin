@@ -99,8 +99,11 @@ function DashboardView.readingBook(ctx, width, cover_h)
         local row = OverlapGroup:new{ dimen = Geom:new{ w = rw, h = row_h },
             LeftContainer:new{ dimen = Geom:new{ w = rw, h = row_h }, pct } }
         if book.page and book.pages then
+            -- 6.0.2: com páginas de referência ligadas no livro, o número lógico
+            local ptext = book.page_label and string.format(T("p. %s de %s"), book.page_label, book.pages_label)
+                or string.format(T("p. %d de %d"), book.page, book.pages)
             table.insert(row, RightContainer:new{ dimen = Geom:new{ w = rw, h = row_h },
-                text(string.format(T("p. %d de %d"), book.page, book.pages), mf, C.MUTED,
+                text(ptext, mf, C.MUTED,
                     math.max(10, rw - pct:getSize().w - 8)) })
         end
         table.insert(col, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
@@ -111,6 +114,49 @@ function DashboardView.readingBook(ctx, width, cover_h)
         if book.left_text then
             table.insert(col, VerticalSpan:new{ width = Size.span.vertical_default })
             table.insert(col, text(book.left_text, mf, C.MUTED, rw))
+        end
+        -- 6.0.2: o espaço ao lado da capa: o capítulo atual (e quanto falta
+        -- nele) e o tempo lido no livro; cada linha só entra se couber na
+        -- altura da capa (o bloco nunca cresce por causa delas)
+        if with_cover then
+            local lf = face(C.FACE_BOLD, fsize(0.021, 8))
+            local function room(extra_h) return col:getSize().h + extra_h <= cover_h end
+            local gap_l = Size.span.vertical_large * 2
+            if book.chapter_text then
+                -- capítulo numerado: "CAPÍTULO 7" no rótulo e só quanto falta;
+                -- com título: o título e quanto falta, numa linha se couber
+                local n = book.chapter_left
+                local left_t = n and (n == 0 and T("última página do capítulo")
+                    or string.format(n == 1 and T("falta %d página") or T("faltam %d páginas"), n)) or nil
+                local label = sectionLabel(book.chapter_num and (T("CAPÍTULO") .. " " .. book.chapter_num) or T("CAPÍTULO"), rw)
+                local lines = {}
+                if book.chapter_num then
+                    if left_t then lines[1] = left_t end
+                else
+                    local one = left_t and DashboardView.fitPhrase(book.chapter_text .. " · " .. left_t, mf, rw)
+                    if one and one == (book.chapter_text .. " · " .. left_t) then
+                        lines[1] = one
+                    else
+                        lines[1] = DashboardView.fitPhrase(book.chapter_text, mf, rw)
+                        lines[2] = left_t
+                    end
+                end
+                local line_h = math.floor(mf.size * 1.5)
+                if #lines > 0 and room(gap_l + label:getSize().h + line_h * #lines) then
+                    table.insert(col, VerticalSpan:new{ width = gap_l })
+                    table.insert(col, label)
+                    for i, l in ipairs(lines) do
+                        table.insert(col, text(l, mf, (i == 1 and not book.chapter_num) and C.TEXT or C.MUTED, rw))
+                    end
+                else
+                    label:free()
+                end
+            end
+            if book.read_text and room(gap_l + math.floor(lf.size * 2) + math.floor(mf.size * 1.5)) then
+                table.insert(col, VerticalSpan:new{ width = gap_l })
+                table.insert(col, sectionLabel(T("NESTE LIVRO"), rw))
+                table.insert(col, text(book.read_text, mf, C.MUTED, rw))
+            end
         end
     elseif book.reason then
         table.insert(col, VerticalSpan:new{ width = Size.span.vertical_default })
@@ -271,15 +317,17 @@ function DashboardView.readingPeople(ctx, width, max_h)
         if use_tall then
             table.insert(g, LeftContainer:new{ dimen = Geom:new{ w = width, h = name_h },
                 text(tostring(p.name), nf, C.TEXT, width) })
+            -- 6.0.2: frase encurtada em palavras inteiras, sem "…"
             table.insert(g, LeftContainer:new{ dimen = Geom:new{ w = width, h = desc_h },
-                text((p.desc and p.desc ~= "") and p.desc or "—", df, C.MUTED, width) })
+                text(DashboardView.fitPhrase(p.desc, df, width) or "—", df, C.MUTED, width) })
             if i < n then table.insert(g, VerticalSpan:new{ width = gap }) end
         else
             local name = text(tostring(p.name), nf, C.TEXT, math.floor(width * 0.45))
             local row = HorizontalGroup:new{ align = "center", name }
             local rest = width - name:getSize().w
-            if p.desc and p.desc ~= "" and rest > nf.size * 3 then
-                table.insert(row, text(" — " .. p.desc, df, C.MUTED, rest))
+            local desc = rest > nf.size * 3 and DashboardView.fitPhrase(p.desc, df, rest, " — ")
+            if desc then
+                table.insert(row, text(" — " .. desc, df, C.MUTED, rest))
             end
             table.insert(g, LeftContainer:new{ dimen = Geom:new{ w = width, h = short }, row })
         end

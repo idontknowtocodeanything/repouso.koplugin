@@ -150,10 +150,11 @@ Com o clima ligado, o relógio vai para a esquerda e o clima para a direita, sep
 
 Fica à esquerda das sugestões, separado por um filete, e mostra capa, título, autor e a porcentagem lida com uma barra de progresso.
 
-- Com um livro aberto, mostra esse livro e a página atual.
+- Com um livro aberto, mostra esse livro e a página atual. Com **páginas de referência** ligadas no livro (menu do KOReader, as páginas do livro impresso), o "p. 153 de 320" usa esse número lógico, como o SimpleUI (6.0.2); a porcentagem, o tempo que falta e o capítulo continuam pelas páginas da tela, que são as que o plugin Estatísticas conta.
+- **Capítulo e tempo no livro** (6.0.2, modelo Leitura da tela de descanso): no espaço ao lado da capa, embaixo do tempo que falta, o capítulo atual ("CAPÍTULO 7 · faltam 12 páginas", ou o título do capítulo quando ele tem nome) e quanto você já leu desse livro ("5 h 20 lidos · em 9 dias"). O capítulo vem do sumário que o KOReader já montou (nunca é montado na hora de bloquear); cada bloco só aparece se couber ao lado da capa.
 - Na biblioteca, mostra o livro mais recente do histórico que ainda está em leitura (os terminados são ignorados).
 - O livro atual nunca aparece nas sugestões. As sugestões que não couberem ao lado dele são omitidas.
-- Com o plugin Estatísticas do KOReader ativo, mostra também o **tempo estimado para terminar** ("faltam ~2 h 10"), calculado pelo seu ritmo médio nesse livro.
+- Com o plugin Estatísticas do KOReader ativo, mostra também o **tempo estimado para terminar** ("faltam ~2 h 10"), calculado pelo seu ritmo médio nesse livro. Desde a 6.0.2 a conta é a mesma do SimpleUI: média por página com o limite de tempo por página do plugin Estatísticas (padrão 120 s), vezes as páginas do livro, vezes a parte que falta (a mesma porcentagem do rodapé do KOReader).
 - Toque no livro (no painel ou na tela de descanso) para abri-lo. O mesmo vale para as capas das próximas leituras.
 - **Toque longo num livro** (no painel) abre os detalhes: título, autor, porcentagem lida, situação e seu último grifo nele, com os botões **Abrir**, **Hoje não** (some das sugestões até amanhã) e **Nunca** (não sugere mais). Para desfazer: **Livros e leitura › Próximas leituras › Voltar a sugerir os livros marcados "Nunca"**.
 - **Nota do livro** (4.5.0, com o plugin **Tomedown**): o Tomedown grava os grifos de cada livro como uma nota em Markdown (`Autor - Título.md`, em `koreader/clipboard/tomedown/` ou na pasta escolhida nele). O Repouso lê essa nota, sem alterar nada e sem internet, e mostra numa janela com páginas: a situação e o número de grifos, o seu texto de **Minhas notas** (acima da parte gerada pelo Tomedown) e os grifos por capítulo, com página, ★ nos especiais e a sua anotação embaixo. Abre pelo botão **Nota** nos detalhes do livro (toque longo) ou em **Ver agora › Nota do livro atual**. A nota é achada pelo registro do próprio Tomedown e, se faltar, pelo título e autor no cabeçalho de cada nota. Se o livro ainda não foi exportado, o aviso diz isso. Com **Keep my notes** e **Bring in edits made in Obsidian** ligados no Tomedown, o que você escreve no Obsidian chega ao Kindle a cada exportação, e aparece aqui.
@@ -163,7 +164,8 @@ Fica à esquerda das sugestões, separado por um filete, e mostra capa, título,
 
 Tudo em **Repouso › Avançado › Tela e aparência › Seções e widgets**.
 
-- **Estatísticas de leitura**: a barra superior mostra o tempo lido hoje e quantos dias seguidos você leu ("lido hoje 42 min · 6 dias seguidos"). Os dados vêm do banco do plugin Estatísticas do KOReader (`settings/statistics.sqlite3`). Sem o plugin, nada aparece.
+- **Estatísticas de leitura**: a barra superior mostra o tempo lido hoje e quantos dias seguidos você leu ("lido hoje 42 min · 6 dias seguidos"). Os dados vêm do banco do plugin Estatísticas do KOReader (`settings/statistics.sqlite3`). Sem o plugin, nada aparece. Toque nesse trecho para abrir a Leitura da semana; toque em "Bateria x%" para abrir a janela da bateria (6.0.2).
+- **Contagem igual à do SimpleUI** (6.0.2): o tempo do dia é a soma do tempo de cada página naquele dia; as páginas de hoje são as páginas diferentes com tempo de leitura; a média diária é a dos últimos 7 dias; um dia só conta na sequência se teve tempo de leitura; a maior sequência olha todo o histórico. **Dias congelados** do SimpleUI (quando a sequência dele não está no modo "real") também contam na sequência do Repouso e aparecem como um ponto vazado no cartão e na janela Sequência. O Repouso só lê esses dias, nunca muda nada no SimpleUI.
 - **Cartões de leitura** (só no painel; **Seções e widgets › Cartões de leitura no painel**, ligado de início): três cartões sob o relógio. **Hoje** mostra o tempo lido e as páginas lidas hoje (sem páginas, a meta diária); **Média diária**, a média dos últimos 7 dias, hoje incluído, com os 7 dias em barrinhas (6.0.1; a mais alta é o dia em que mais leu); **Sequência**, os dias seguidos e um ponto por dia da semana (cheio = dia com leitura, o último é hoje). Cada cartão abre a sua janela: **Hoje** abre *Leitura de hoje* (tempo, páginas, meta, primeira e última leitura e os livros do dia); **Média diária** abre *Leitura da semana*; **Sequência** abre *Sequência* (a atual, a maior e as últimas 5 semanas em pontos). Com o **Reading Insights** instalado, abrem a visão geral, o mapa de leitura e a sequência dele (veja abaixo).
 - **Meta diária de leitura** (desligada, 15, 30, 45 ou 60 min; padrão 30): troca o "lido hoje" por quanto falta, "faltam 12 min para a meta", e, depois, "meta de 30 min cumprida". O mesmo aparece no cartão **Hoje** ("faltam 12 min"), inclusive no modo foco de leitura.
 - **Previsão de término do livro**: junto do tempo restante, quantos dias faltam no seu ritmo das últimas 2 semanas ("~2 h 10 · 4 dias" ou "acaba hoje").
@@ -231,9 +233,9 @@ Em **Repouso › Avançado › Agenda e tarefas › Calendário**:
 
 O [Mindwtr](https://github.com/dongdongbh/Mindwtr) é um app de tarefas no estilo GTD. Se você sincroniza o Mindwtr por **WebDAV**, o Repouso lê as mesmas tarefas.
 
-**O que o Kindle muda no Mindwtr.** Só três coisas, sempre com confirmação e com o Wi-Fi ligado: **Feita ✓** e **Amanhã** nos detalhes de uma tarefa, e **+ Nova** na janela Tarefas (a tarefa vai para a Caixa de entrada). A gravação troca só a tarefa certa e deixa o resto do arquivo igual; se o Mindwtr gravou no meio do caminho, o Repouso relê e tenta de novo uma vez.
+**O que o Kindle muda no Mindwtr.** Só três coisas: **Feita ✓** e **Amanhã** nos detalhes de uma tarefa (com confirmação), e **+ Nova** (a tarefa vai para a Caixa de entrada). A gravação troca só a tarefa certa e deixa o resto do arquivo igual; se o Mindwtr gravou no meio do caminho, o Repouso relê e tenta de novo uma vez.
 
-**Sem Wi-Fi (5.2).** Com o Wi-Fi desligado, Feita ✓, Amanhã e + Nova perguntam: **Enviar depois** põe a mudança numa fila, que vai para o Mindwtr sozinha quando o Wi-Fi conectar (ou na próxima atualização das tarefas), na ordem dos toques; **Ligar Wi-Fi** grava na hora. A janela Tarefas mostra quantas mudanças estão esperando. "Amanhã" conta a partir do dia do toque (se o envio atrasar tanto que esse dia passou, a tarefa fica para hoje). Mudanças que não fazem mais sentido (tarefa apagada ou já feita em outro aparelho) saem da fila e ficam no registro.
+**Sem Wi-Fi (5.2).** Uma tarefa nova sem Wi-Fi vai direto para a fila, sem perguntar (6.0.2), e já aparece na Caixa de entrada com "esperando o Wi-Fi". Com o Wi-Fi desligado, Feita ✓ e Amanhã perguntam: **Enviar depois** põe a mudança numa fila, que vai para o Mindwtr sozinha quando o Wi-Fi conectar (ou na próxima atualização das tarefas), na ordem dos toques; **Ligar Wi-Fi** grava na hora. A janela Tarefas mostra quantas mudanças estão esperando. "Amanhã" conta a partir do dia do toque (se o envio atrasar tanto que esse dia passou, a tarefa fica para hoje). Mudanças que não fazem mais sentido (tarefa apagada ou já feita em outro aparelho) saem da fila e ficam no registro.
 
 **Com o servidor do KOReader (recomendado).** Se o mesmo WebDAV já está em **Ferramentas › Armazenamento em nuvem**:
 
@@ -248,7 +250,11 @@ O Repouso guarda só o nome e o endereço do servidor e a pasta. Usuário e senh
 **Janela "Tarefas"**: botão **Tarefas** na janela da agenda, **Repouso › Avançado › Agenda e tarefas › Tarefas (Mindwtr) › Ver tarefas**, a ação rápida **Tarefas** do SimpleUI ou um gesto. Ela mostra:
 - **Foco**: as tarefas com estrela no Mindwtr;
 - **Para hoje**: as que vencem hoje (com a hora, se houver) e as **atrasadas**, em negrito;
-- **Próximas ações**: as tarefas com situação "próxima".
+- **Caixa de entrada** (6.0.2): as tarefas que acabaram de chegar ao Mindwtr, inclusive as criadas no Kindle, a mais nova primeiro;
+- **Próximas ações**: as tarefas com situação "próxima";
+- **Próximos prazos**, **Aguardando** e **Algum dia** (6.0.2): as demais tarefas ativas. Uma tarefa nunca aparece em duas listas; uma da Caixa de entrada com prazo depois de hoje fica em Próximos prazos.
+
+**Nova tarefa em um toque** (6.0.2): a ação rápida **Nova tarefa** do SimpleUI, o gesto `Repouso: nova tarefa no Mindwtr` e a linha **+ Nova tarefa** no alto da página Tarefas do painel abrem direto o teclado. Escreva e toque em **Adicionar**: com Wi-Fi a tarefa é gravada na hora; sem Wi-Fi, fica na fila. A janela Tarefas também tem o botão **+ Nova**.
 
 **Detalhes**: toque numa tarefa para abrir a descrição, a lista de itens (feitos e pendentes), prazo, início, projeto, contextos, etiquetas, local, prioridade, energia, tempo estimado, responsável e repetição. **‹ Tarefas** volta para a lista. Os detalhes ficam num arquivo à parte (`.cache/mindwtr-detalhes.txt`), lido só ao tocar: a tela de descanso continua leve.
 
@@ -412,8 +418,8 @@ O plugin foi feito para **conviver** com o SimpleUI, sem disputar as mesmas tela
 - **Não altera** o FileManager, a home, a barra de navegação inferior nem a barra superior do SimpleUI. A tela de descanso é uma tela cheia própria, por cima de tudo, e ao fechar o SimpleUI volta como estava.
 - **Visual alinhado**: fundo branco, Noto Sans (as fontes do KOReader), rótulos de seção em maiúsculas pequenas e cinza, separadores finos, capas com borda fina, bastante espaço em branco. Tudo em tons pensados para e-ink, e funciona com o modo noturno do KOReader.
 - **Capas**: vêm do mesmo cache do Navegador de capas usado pelo SimpleUI. Nada é indexado em dobro.
-- **Ações rápidas do SimpleUI**: o Repouso registra quatro ações na lista de ações rápidas do SimpleUI (pela API pública dele, `QA.register`): **Repouso** (abre o painel), **Agenda**, **Clima** e **Tarefas**. Para usar: SimpleUI › Ações rápidas (ou a barra inferior / um módulo da home) › adicionar → escolha "Repouso". O ícone e o nome podem ser trocados no próprio SimpleUI. Se não aparecerem, veja **Repouso › Atualização e ajuda › Testes e diagnóstico › Diagnóstico da tela de descanso** ("Ações rápidas do SimpleUI: 4 registradas").
-- **Ações do Dispatcher**: `Repouso: painel`, `Repouso: atualizar calendários e clima`, `Repouso: agenda (14 dias)` e `Repouso: previsão do tempo`. Ficam em **Configurações › Gestos** e em qualquer atalho ou botão que aceite ações do KOReader, inclusive no SimpleUI, se a sua versão permitir atalhos com ações do sistema.
+- **Ações rápidas do SimpleUI**: o Repouso registra seis ações na lista de ações rápidas do SimpleUI (pela API pública dele, `QA.register`): **Repouso** (abre o painel), **Agenda**, **Clima**, **Notícias**, **Tarefas** e **Nova tarefa** (abre direto o teclado; 6.0.2). Para usar: SimpleUI › Ações rápidas (ou a barra inferior / um módulo da home) › adicionar → escolha "Repouso". O ícone e o nome podem ser trocados no próprio SimpleUI. Se não aparecerem, veja **Repouso › Atualização e ajuda › Testes e diagnóstico › Diagnóstico da tela de descanso** ("Ações rápidas do SimpleUI: 6 registradas").
+- **Ações do Dispatcher**: `Repouso: painel`, `Repouso: atualizar calendários e clima`, `Repouso: agenda (14 dias)`, `Repouso: previsão do tempo`, `Repouso: notícias (RSS)`, `Repouso: tarefas do Mindwtr` e `Repouso: nova tarefa no Mindwtr`. Ficam em **Configurações › Gestos** e em qualquer atalho ou botão que aceite ações do KOReader, inclusive no SimpleUI, se a sua versão permitir atalhos com ações do sistema.
 - **API para outros plugins e patches** (`PluginShare.repouso`):
 
 ```lua
@@ -433,7 +439,7 @@ A cada atualização (5.2 em diante), o Repouso guarda a versão instalada numa 
 
 ## Janela da bateria
 
-**Ver agora › Bateria** (5.1) mostra o nível, quantos dias a bateria ainda dura e o ritmo desde a última recarga (precisa de 12 h fora da tomada e 2% de queda), quanto o painel gastou aberto desde a recarga (fora da tomada; o tempo com o Kindle bloqueado não conta), o estado da economia de bateria e o nível ao fim de cada dia. As medidas recomeçam a cada recarga. O nível de cada dia aparece num gráfico de barras (5.3); se o painel gastar 2% ou mais por hora e a economia de bateria não estiver ligada, a janela sugere ligá-la.
+**Ver agora › Bateria** (5.1), ou um toque em "Bateria x%" no alto do painel e da tela de descanso (6.0.2), mostra o nível, quantos dias a bateria ainda dura e o ritmo desde a última recarga (precisa de 12 h fora da tomada e 2% de queda), quanto o painel gastou aberto desde a recarga (fora da tomada; o tempo com o Kindle bloqueado não conta), o estado da economia de bateria e o nível ao fim de cada dia. As medidas recomeçam a cada recarga. O nível de cada dia aparece num gráfico de barras (5.3); se o painel gastar 2% ou mais por hora e a economia de bateria não estiver ligada, a janela sugere ligá-la.
 
 ## Kindle Basic 3: observações
 
@@ -576,6 +582,8 @@ Com um livro aberto, a tela de descanso usa só o que já foi preparado com o ap
 
 - **Troca de capítulo**: com o modelo Leitura em uso (em qualquer parte do dia) (ou "Personagens do capítulo" ligado), virar a página para um capítulo novo refaz só a lista de personagens, 5 segundos depois e com o leitor parado. O capítulo vem do sumário do KOReader. Virar páginas dentro do mesmo capítulo não refaz nada. Com o X-Ray ou a memória ocupados, ou com os preparos pausados, fica para a próxima virada de página. O preparo completo da leitura continua a cada 10 minutos.
 - **Modelos novos conforme a hora**: cada parte do dia aceita o modelo Leitura. A combinação sugerida agora usa a Mínima de madrugada, a Completa de manhã e a Leitura à tarde e à noite. Os personagens são preparados sempre que o Leitura vale em alguma parte do dia.
+- **Capítulo só com número** (6.0.2): quando o sumário do livro traz só "1", "12." ou "IV", o rótulo dos personagens mostra "cap. 1" (antes aparecia o número solto à direita de PERSONAGENS). Títulos com palavras ficam como estão.
+- **Frases sem reticências** (6.0.2): a descrição de cada personagem é encurtada até uma parte que caiba inteira: a frase toda, ou o trecho antes de uma vírgula ou travessão, ou palavra por palavra, sem terminar em "de", "e", "do"... Se nada couber, fica só o nome.
 - **Seção escondida sem personagens**: se o X-Ray não estiver instalado, não tiver analisado o livro ou ainda não houver ninguém até ali, a seção some da tela de descanso. O motivo fica no Diagnóstico.
 
 ## Estabilidade (5.8)

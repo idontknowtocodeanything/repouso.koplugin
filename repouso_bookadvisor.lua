@@ -319,7 +319,24 @@ local function uiPosition(ui)
         page, pages = cur, total
         percent = cur / total
     end
-    return percent, page, pages
+    -- 6.0.2: a porcentagem do rodapé do KOReader (a que vai para o
+    -- percent_finished e que o SimpleUI mostra): considera os trechos ocultos
+    local okf, fp = pcall(function() return ui.view.footer.percent_finished end)
+    if okf and num(fp) and fp >= 0 and fp <= 1 then percent = fp end
+    -- 6.0.2: páginas de referência (número lógico, a do livro impresso),
+    -- como o SimpleUI: só para mostrar "p. X de Y"; porcentagem, tempo e
+    -- capítulo seguem as páginas da tela (as que a estatística conta)
+    local label, last_label
+    pcall(function()
+        local pm = ui.pagemap
+        if pm and pm:wantsPageLabels() then
+            label, last_label = pm:getCurrentPageLabel(true), pm:getLastPageLabel(true)
+        end
+    end)
+    if type(label) ~= "string" or label == "" or type(last_label) ~= "string" or last_label == "" then
+        label, last_label = nil, nil
+    end
+    return percent, page, pages, label, last_label
 end
 
 local function copyMeta(m)
@@ -339,9 +356,10 @@ function BookAdvisor.current(ui)
         if not memo.meta then return nil end
         local m = copyMeta(memo.meta)
         if open_file then
-            local percent, page, pages = uiPosition(ui)
+            local percent, page, pages, label, last_label = uiPosition(ui)
             if percent then
                 m.percent, m.page, m.pages = math.max(0, math.min(1, percent)), page, pages
+                m.page_label, m.pages_label = label, last_label
             end
             m.last_read = os.time()
         end
@@ -354,11 +372,11 @@ function BookAdvisor.current(ui)
 end
 
 function BookAdvisor._current(ui)
-    local file, percent, page, pages, last_read
+    local file, percent, page, pages, last_read, label, last_label
     if ui and ui.document and ui.document.file then
         file = ui.document.file
         last_read = os.time()
-        percent, page, pages = uiPosition(ui)
+        percent, page, pages, label, last_label = uiPosition(ui)
         if not percent and ui.doc_settings then
             local ok3, pf = pcall(function() return ui.doc_settings:readSetting("percent_finished") end)
             if ok3 then percent = num(pf) end
@@ -377,13 +395,20 @@ function BookAdvisor._current(ui)
             if ok2 and ds then
                 percent = num(ds:readSetting("percent_finished"))
                 pages = num(ds:readSetting("doc_pages"))
-                if percent and pages then page = math.max(1, math.floor(percent * pages + 0.5)) end
             end
         end
+        -- 6.0.2: sem doc_pages, as páginas do BookInfoManager (como o SimpleUI)
+        if not pages then
+            local BIM = getBookInfoManager()
+            local okb, info = pcall(function() return BIM and BIM:getBookInfo(file, false) end)
+            if okb and type(info) == "table" and num(info.pages) and info.pages > 0 then pages = info.pages end
+        end
+        if percent and pages then page = math.max(1, math.floor(percent * pages + 0.5)) end
     end
     local meta = BookAdvisor.getMeta(file)
     meta.percent = percent and math.max(0, math.min(1, percent)) or nil
     meta.page, meta.pages, meta.last_read = page, pages, last_read
+    meta.page_label, meta.pages_label = label, last_label
     return meta
 end
 

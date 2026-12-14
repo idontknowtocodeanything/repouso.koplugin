@@ -1,5 +1,17 @@
 # Novidades do Repouso
 
+## 6.0.2
+Contagem igual à do SimpleUI, Caixa de entrada do Mindwtr e nova tarefa em um toque.
+- **Tempo e páginas como no SimpleUI**: o tempo que falta para terminar o livro usa a mesma conta do SimpleUI (média por página com o limite de tempo por página do plugin Estatísticas, vezes as páginas, vezes a parte que falta, pela porcentagem do rodapé). Páginas de hoje e dias da sequência só contam com tempo de leitura; a maior sequência olha todo o histórico. Num banco de teste, os números do Repouso e do SimpleUI saíram iguais.
+- **Dias congelados do SimpleUI**: contam na sequência do Repouso e aparecem como ponto vazado no cartão e na janela Sequência (só leitura; nada muda no SimpleUI).
+- **Página lógica**: com páginas de referência ligadas no livro, "p. 153 de 320" usa o número do livro impresso, como o SimpleUI. Porcentagem e tempo continuam pelas páginas da tela.
+- **Mais coisas ao lado da capa** (modelo Leitura): o capítulo atual e quantas páginas faltam nele, e quanto você já leu do livro ("5 h 20 lidos · em 9 dias"), só quando cabem.
+- **"1" ao lado de PERSONAGENS**: era o título do capítulo no sumário do livro (só o número). Agora aparece "cap. 1" (também "12." e numerais romanos como "IV").
+- **Frases dos personagens sem "…"**: cada descrição é encurtada até uma parte que caiba inteira (antes de uma vírgula ou travessão, ou palavra por palavra), sem terminar em "de" ou "e".
+- **Tarefas do Mindwtr**: a janela Tarefas e o painel mostram a **Caixa de entrada** (as tarefas novas, a mais nova primeiro) e, na janela, também Próximos prazos, Aguardando e Algum dia. Antes as tarefas novas só apareciam depois de processadas no Mindwtr.
+- **Nova tarefa em um toque**: ação rápida **Nova tarefa** no SimpleUI, gesto "Repouso: nova tarefa no Mindwtr" e linha **+ Nova tarefa** na página Tarefas do painel abrem direto o teclado. Sem Wi-Fi, a tarefa vai para a fila sem perguntar e já aparece na Caixa de entrada.
+- **Toque em "Bateria x%"** abre a janela da bateria (antes abria a Leitura da semana). O toque nas estatísticas, ao lado, continua abrindo a Leitura da semana.
+
 ## 6.0.1
 Estatísticas em barras, painel só com agenda e tarefas na página Semana.
 - **Leitura da semana em barras novas**: a janela (toque nas estatísticas ou Ver agora › Leitura da semana) mostra o total, a média por dia e em quantos dias a meta foi cumprida em números grandes, e os 7 dias nas mesmas barras verticais do modelo Leitura: os minutos em cima, a meta tracejada e hoje em negrito. As barras deitadas antigas saíram.

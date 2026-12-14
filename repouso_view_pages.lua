@@ -117,6 +117,15 @@ end
 
 DashboardView.pill = pill
 
+--- 6.0.2: ponto vazado (só o contorno): dia congelado da sequência do SimpleUI.
+local function ring(d, color, bg)
+    d = math.max(4, math.floor(d))
+    local b = math.max(2, math.floor(d / 6))
+    return FrameContainer:new{ bordersize = b, color = color, background = bg, padding = 0, margin = 0,
+        radius = math.floor(d / 2), Widget:new{ dimen = Geom:new{ w = d - 2 * b, h = d - 2 * b } } }
+end
+DashboardView.ring = ring
+
 --- Barra de progresso arredondada: trilho cinza e a parte feita em preto.
 local function progressPill(frac, width, h)
     frac = math.max(0, math.min(1, frac or 0))
@@ -180,9 +189,17 @@ local function buildWeekPage(ctx, width, max_h)
 end
 
 local TASK_PARTS = {
-    { "focus", "FOCO" }, { "today", "PARA HOJE" }, { "next", "PRÓXIMAS AÇÕES" },
+    { "focus", "FOCO" }, { "today", "PARA HOJE" }, { "inbox", "CAIXA DE ENTRADA" }, { "next", "PRÓXIMAS AÇÕES" },
     { "later", "PRÓXIMOS PRAZOS" }, { "waiting", "AGUARDANDO" },
 }
+
+--- 6.0.2: "+ Nova tarefa" logo no alto: um toque abre o teclado.
+local function newTaskRow(width, k)
+    local f = face(C.FACE_BOLD, fsize(0.026 * (k or 1), 9))
+    local h = math.floor(f.size * 1.8)
+    return hitbox(LeftContainer:new{ dimen = Geom:new{ w = width, h = h },
+        TextWidget:new{ text = T("+ Nova tarefa"), face = f, fgcolor = C.TEXT, max_width = width } }, { new_task = true }), h
+end
 
 --- Linhas de tarefas por grupo até `max_h`; `tap` = cada linha abre a tarefa.
 --- `k` (5.7): escala da letra (1 = a da página Tarefas).
@@ -232,7 +249,10 @@ local function buildTasksPage(ctx, width, max_h)
             face = rf, width = width, fgcolor = C.SUBTLE })
         return group
     end
-    local used, any = taskRows(group, sel, width, max_h, TASK_PARTS, true)
+    local add, add_h = newTaskRow(width)
+    table.insert(group, add)
+    local used, any = taskRows(group, sel, width, max_h - add_h, TASK_PARTS, true)
+    used = used + add_h
     -- projetos ativos com o andamento, no espaço que sobrar
     local projects = sel.projects or {}
     local label_h = sectionLabel("X", width):getSize().h
@@ -463,7 +483,8 @@ function DashboardView.readingCards(ctx, width)
         local step = math.floor((inner - d) / 6)
         dots = HorizontalGroup:new{ align = "center" }
         for i, on in ipairs(st.week_days) do
-            table.insert(dots, pill(d, d, on and C.TEXT or C.LINE))
+            local fz = type(st.week_frozen) == "table" and st.week_frozen[i]
+            table.insert(dots, fz and ring(d, C.TEXT, C.BG) or pill(d, d, on and C.TEXT or C.LINE))
             if i < 7 then table.insert(dots, HorizontalSpan:new{ width = step - d }) end
         end
         dots = LeftContainer:new{ dimen = Geom:new{ w = inner, h = cap_h }, dots }
@@ -483,14 +504,20 @@ end
 --- prazos, em letra maior, logo abaixo do relógio e do clima. Cada linha
 --- abre a tarefa; sem nada pendente, uma linha curta (e o resto é da agenda).
 local FOCUS_PARTS = {
-    { "focus", "FOCO" }, { "today", "PARA HOJE" }, { "next", "PRÓXIMAS AÇÕES" }, { "later", "PRÓXIMOS PRAZOS" },
+    { "focus", "FOCO" }, { "today", "PARA HOJE" }, { "inbox", "CAIXA DE ENTRADA" }, { "next", "PRÓXIMAS AÇÕES" },
+    { "later", "PRÓXIMOS PRAZOS" },
 }
 function DashboardView.buildTaskFocus(ctx, width, max_h)
     local sel = ctx.task_focus
     if type(sel) ~= "table" then return nil end
     local group = VerticalGroup:new{ align = "left" }
-    local _, any = taskRows(group, sel, width, max_h, FOCUS_PARTS, true, 1.12)
-    if any then return group end
+    local used, any = taskRows(group, sel, width, max_h, FOCUS_PARTS, true, 1.12)
+    if any then
+        -- 6.0.2: + Nova tarefa no fim, se couber
+        local add, add_h = newTaskRow(width, 1.12)
+        if used + add_h <= max_h then table.insert(group, add) else add:free() end
+        return group
+    end
     group:free()
     local f = face(C.FACE_REGULAR, fsize(0.029, 10))
     local label = sectionLabel(T("TAREFAS"), width)

@@ -27,6 +27,9 @@ SimpleUI.ACTIONS = {
       run = function(p) require("repouso_panels").showNews(p) end },
     { id = "repouso_tasks", label = "Tarefas", icon = "qa_tarefas",
       run = function(p) require("repouso_panels").showTasks(p) end },
+    -- 6.0.2: um toque e o teclado já abre (vai para a Caixa de entrada)
+    { id = "repouso_new_task", label = "Nova tarefa", icon = "qa_nova_tarefa",
+      run = function(p) require("repouso_panels").newTask(p) end },
 }
 
 --- Módulo de ações rápidas do SimpleUI, se ele estiver carregado.
