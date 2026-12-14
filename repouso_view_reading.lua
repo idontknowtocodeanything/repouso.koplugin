@@ -119,8 +119,21 @@ function DashboardView.readingBook(ctx, width, cover_h)
         -- nele) e o tempo lido no livro; cada linha só entra se couber na
         -- altura da capa (o bloco nunca cresce por causa delas)
         if with_cover then
-            local lf = face(C.FACE_BOLD, fsize(0.021, 8))
-            local function room(extra_h) return col:getSize().h + extra_h <= cover_h end
+            -- 6.6.2: o KOReader guarda a medida do grupo; sem apagá-la, as
+            -- linhas incluídas depois não contavam, o bloco ficava mais baixo
+            -- que o texto e era centralizado: a capa subia por cima do clima
+            local function colH() col:resetLayout(); return col:getSize().h end
+            -- um grupo de linhas entra inteiro, se couber na altura da capa
+            local function addIfRoom(part)
+                local fits = colH() + part:getSize().h <= cover_h
+                col:resetLayout()
+                if fits then
+                    table.insert(col, part)
+                    return true
+                end
+                part:free()
+                return false
+            end
             local gap_l = Size.span.vertical_large * 2
             if book.chapter_text then
                 -- capítulo numerado: "CAPÍTULO 7" no rótulo e só quanto falta;
@@ -141,21 +154,19 @@ function DashboardView.readingBook(ctx, width, cover_h)
                         lines[2] = left_t
                     end
                 end
-                local line_h = math.floor(mf.size * 1.5)
-                if #lines > 0 and room(gap_l + label:getSize().h + line_h * #lines) then
-                    table.insert(col, VerticalSpan:new{ width = gap_l })
-                    table.insert(col, label)
+                if #lines > 0 then
+                    local part = VerticalGroup:new{ align = "left", VerticalSpan:new{ width = gap_l }, label }
                     for i, l in ipairs(lines) do
-                        table.insert(col, text(l, mf, (i == 1 and not book.chapter_num) and C.TEXT or C.MUTED, rw))
+                        table.insert(part, text(l, mf, (i == 1 and not book.chapter_num) and C.TEXT or C.MUTED, rw))
                     end
+                    addIfRoom(part)
                 else
                     label:free()
                 end
             end
-            if book.read_text and room(gap_l + math.floor(lf.size * 2) + math.floor(mf.size * 1.5)) then
-                table.insert(col, VerticalSpan:new{ width = gap_l })
-                table.insert(col, sectionLabel(T("NESTE LIVRO"), rw))
-                table.insert(col, text(book.read_text, mf, C.MUTED, rw))
+            if book.read_text then
+                addIfRoom(VerticalGroup:new{ align = "left", VerticalSpan:new{ width = gap_l },
+                    sectionLabel(T("NESTE LIVRO"), rw), text(book.read_text, mf, C.MUTED, rw) })
             end
         end
     elseif book.reason then
@@ -168,6 +179,7 @@ function DashboardView.readingBook(ctx, width, cover_h)
         table.insert(row, HorizontalSpan:new{ width = gap })
     end
     table.insert(row, col)
+    col:resetLayout()
     local h = math.max(with_cover and cover_h or 0, col:getSize().h)
     return hitbox(LeftContainer:new{ dimen = Geom:new{ w = width, h = h }, row },
         { open = book.file, current = current })

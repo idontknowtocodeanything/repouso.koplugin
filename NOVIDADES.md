@@ -1,5 +1,8 @@
 # Novidades do Repouso
 
+## 6.6.3
+- **Leitura: a capa não sobe mais por cima do clima.** Com a capa grande, as linhas ao lado dela (Capítulo e Neste livro) entravam depois que o bloco do livro já tinha sido medido. O bloco ficava mais baixo que o texto, e o KOReader o centralizava: a capa subia por cima da linha do clima, e o texto descia até "Sua leitura". Agora o bloco mede tudo o que tem, e cada parte só entra ao lado da capa se couber nela inteira. O teste que reproduz o caso (a foto da tela) entrou na verificação.
+
 ## 6.6.2
 O que você pediu: o painel não fecha mais com um toque sem querer, um modelo melhor para a nota do Obsidian, o Anotar na tela inteira e o corpo das notas sem precisar abri-las.
 - **O painel fecha pelo Fechar**: a última aba embaixo (depois de Notícias) é **Fechar**. Um toque fora das áreas não fecha mais o painel: era esse toque, sem querer ou repetido, que levava de volta à tela do SimpleUI. Quem prefere o jeito antigo liga **Tela e aparência › Painel › Fechar com um toque fora das áreas**. Com as páginas desligadas (sem as abas), o toque fora continua fechando. As abas e o Fechar funcionam mesmo com os toques nas áreas desligados.

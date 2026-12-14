@@ -214,3 +214,28 @@ plug.vaultChanged = real_changed
 plug:setSetting("obsidian_vault", nil)
 plug:setSetting("obsidian_note", nil)
 rmrf(root)
+
+---------------------------------------------------------------------------
+T.suite("6.6.2: Leitura: capa não sobe por cima do clima")
+-- o caso da foto: capa grande e, ao lado dela, capítulo e "neste livro";
+-- o bloco do livro tem de medir o texto todo (antes media sem essas linhas,
+-- ficava mais baixo e o KOReader o centralizava: a capa subia)
+local rctx = plug:buildContext("screensaver")
+rctx.show_covers = true
+rctx.current_book = { file = "/l/x.epub", title = "Um livro", author_text = "Autora", percent = 0.13,
+    page = 48, pages = 332, left_text = "faltam ~10 h · ~52 dias no seu ritmo",
+    chapter_text = "cap. 2", chapter_num = "2", chapter_left = 14, read_text = "2 h 10 lidos · em 4 dias" }
+local before = #S.late_inserts
+local function realH(w)
+    V.relayout(w)
+    return w:getSize().h
+end
+for _, ch in ipairs({ 150, 200, 260, 320, 400 }) do
+    local bw = V.readingBook(rctx, 528, ch)
+    local reported = bw:getSize().h
+    local row = (bw.dimen and bw or bw[1])[1] -- LeftContainer › linha (capa e texto)
+    local real = realH(row)
+    T.ok(real <= reported, string.format("capa %d: o bloco mede o texto todo (%d ≤ %d)", ch, real, reported))
+    T.ok(reported >= ch, "e a capa inteira")
+end
+T.eq(#S.late_inserts, before, "nenhuma linha incluída depois da medida")
