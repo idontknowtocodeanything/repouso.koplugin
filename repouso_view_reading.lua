@@ -28,6 +28,11 @@ local face = P.face
 local fsize = P.fsize
 local hitbox = P.hitbox
 local logger = P.logger
+
+-- 6.6.3: apaga a medida guardada de um grupo (o KOReader mede uma vez só)
+local function resetGroup(g)
+    if type(g.resetLayout) == "function" then g:resetLayout() else g._size = nil end
+end
 local mark = P.mark
 local sectionLabel = P.sectionLabel
 
@@ -122,11 +127,11 @@ function DashboardView.readingBook(ctx, width, cover_h)
             -- 6.6.2: o KOReader guarda a medida do grupo; sem apagá-la, as
             -- linhas incluídas depois não contavam, o bloco ficava mais baixo
             -- que o texto e era centralizado: a capa subia por cima do clima
-            local function colH() col:resetLayout(); return col:getSize().h end
+            local function colH() resetGroup(col); return col:getSize().h end
             -- um grupo de linhas entra inteiro, se couber na altura da capa
             local function addIfRoom(part)
                 local fits = colH() + part:getSize().h <= cover_h
-                col:resetLayout()
+                resetGroup(col)
                 if fits then
                     table.insert(col, part)
                     return true
@@ -179,7 +184,7 @@ function DashboardView.readingBook(ctx, width, cover_h)
         table.insert(row, HorizontalSpan:new{ width = gap })
     end
     table.insert(row, col)
-    col:resetLayout()
+    resetGroup(col)
     local h = math.max(with_cover and cover_h or 0, col:getSize().h)
     return hitbox(LeftContainer:new{ dimen = Geom:new{ w = width, h = h }, row },
         { open = book.file, current = current })
@@ -352,7 +357,9 @@ function DashboardView.readingPeople(ctx, width, max_h)
             table.insert(g, (kind == "aside" and p.file) and hitbox(item, { open = p.file }) or item)
             if i < n then table.insert(g, VerticalSpan:new{ width = gap }) end
         else
-            local name = text(tostring(p.name), nf, C.TEXT, math.floor(width * 0.45))
+            -- 6.6.3: o título de um livro vem inteiro (o autor cede o
+            -- espaço ou sai); o nome de um personagem, até 45% da linha
+            local name = text(tostring(p.name), nf, C.TEXT, kind == "aside" and width or math.floor(width * 0.45))
             local row = HorizontalGroup:new{ align = "center", name }
             local rest = width - name:getSize().w
             local desc = rest > nf.size * 3 and DashboardView.fitPhrase(p.desc, df, rest, " — ")
@@ -389,7 +396,8 @@ local function buildReadingTemplate(ctx, width, height)
     local bar_max = math.floor(height * 0.11)
     local stats = DashboardView.readingStats(ctx, width, bar_max)
     -- 5.7.2: capa maior (36% da altura, até 44% da largura)
-    local cover_h = math.floor(math.min(height * 0.36, width * 0.44 * 3 / 2))
+    -- 6.6.3: sem as estatísticas, a capa usa o espaço delas (até metade da altura)
+    local cover_h = math.floor(math.min(height * (stats and 0.36 or 0.5), width * 0.44 * 3 / 2))
     local function roomFor(gap)
         return avail - (stats and stats:getSize().h + gap or 0)
             - (people_raw > 0 and people_raw + gap or 0) - gap

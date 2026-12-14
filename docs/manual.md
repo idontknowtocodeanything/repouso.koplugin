@@ -642,6 +642,10 @@ Com um livro aberto, a tela de descanso usa só o que já foi preparado com o ap
 - **Detalhes do livro em leitura** (toque longo no livro, ação rápida **Livro atual** ou o gesto `Repouso: livro em leitura`): agora com os **personagens do capítulo** (os mesmos do X-Ray na tela de descanso, sem spoiler) e, com o plugin **AI Assistant** instalado e o livro aberto no leitor, o botão **Resumo (IA)**, que chama a ação pública "AI Recaps" do Assistant. O Repouso não mexe em nada do que o Assistant altera no KOReader; o Diagnóstico mostra "AI Assistant: ativo".
 - **Código em arquivos menores**: nenhum arquivo passa de 1.000 linhas (um teste confere). O `main.lua` (1.932 linhas) e o `repouso_view.lua` (1.928) foram divididos sem mudar o comportamento: as telas montadas antes e depois da divisão saíram idênticas em todos os modelos, com e sem tema escuro.
 
+## Leitura: próximas leituras e sem estatísticas (6.6.4)
+- Em **Próximas leituras** (sem personagens do X-Ray), cada livro em uma linha usa a largura toda para o título; o autor entra no que sobra, em palavras inteiras, ou não entra. O nome de um personagem continua limitado a 45% da linha.
+- Sem as estatísticas (desligadas em **Seções e widgets**), a capa do livro aberto pode ir até metade da altura (com elas, 36%), sempre até 44% da largura.
+
 ## Capa do modelo Leitura (6.6.3)
 - Ao lado da capa, **Capítulo** e **Neste livro** só entram se couberem inteiros na altura dela (medidos com a letra de verdade, não por estimativa). O bloco do livro mede a coluna depois de incluir essas linhas; antes, a medida guardada pelo KOReader não as contava, e o bloco era centralizado por cima do clima.
 

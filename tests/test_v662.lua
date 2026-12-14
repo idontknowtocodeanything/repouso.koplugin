@@ -239,3 +239,50 @@ for _, ch in ipairs({ 150, 200, 260, 320, 400 }) do
     T.ok(reported >= ch, "e a capa inteira")
 end
 T.eq(#S.late_inserts, before, "nenhuma linha incluída depois da medida")
+
+---------------------------------------------------------------------------
+T.suite("6.6.4: Leitura: próximas leituras e sem estatísticas")
+local actx = plug:buildContext("screensaver")
+actx.xray_people = nil
+actx.aside = { label = "PRÓXIMAS LEITURAS", list = {
+    { name = "Uma lembrança chamada Império", desc = "Arkady Martine", file = "/c" },
+    { name = "Nós", desc = "Ievguêni Zamiátin", file = "/b" } } }
+-- pouco espaço: uma linha por livro ("Título — Autor")
+local pw = (V.readingPeople(actx, 528, 80))
+local aside_txt = textsOf(pw)
+T.ok(aside_txt:find("Uma lembrança chamada Império", 1, true) ~= nil, "o título do livro vem inteiro (" .. aside_txt:gsub("\n", " | ") .. ")")
+local function maxWidthOf(w, want)
+    if type(w) ~= "table" then return nil end
+    if w.text == want then return w.max_width end
+    for _, c in ipairs(w) do
+        local m = maxWidthOf(c, want)
+        if m then return m end
+    end
+end
+local long_name = "Dona Cecília Albuquerque de Souza Lima"
+local ppl = V.readingPeople({ xray_people = { { name = long_name, desc = "x" } }, xray_where = "cap. 1" }, 300, 60)
+T.eq(maxWidthOf(ppl, long_name), math.floor(300 * 0.45), "o nome de um personagem ainda cede espaço para o papel")
+T.eq(maxWidthOf(pw, "Uma lembrança chamada Império"), 528, "o título pode usar a linha inteira")
+-- sem estatísticas, a capa fica maior (o espaço delas)
+local sctx = plug:buildContext("screensaver")
+sctx.template, sctx.show_covers = "reading", true
+sctx.current_book = { file = "/l/x.epub", title = "Um livro", author_text = "Autora", percent = 0.13, page = 1, pages = 10 }
+sctx.stats = { today_secs = 900, streak = 4, avg7_secs = 1320 }
+sctx.reading_week = { days = {}, total = 0 }
+for i = 1, 7 do sctx.reading_week.days[i] = { day = os.time() - (7 - i) * 86400, secs = i * 300 } end
+local function coverH(c)
+    local found
+    local function walk(w, depth)
+        if type(w) ~= "table" or depth > 40 or found then return end
+        if w.bordersize and w[1] and w[1].dimen and w.color then found = w:getSize().h; return end
+        for _, ch in ipairs(w) do walk(ch, depth + 1) end
+        if w[1] == nil and w.widget then walk(w.widget, depth + 1) end
+    end
+    walk(V._buildReadingTemplate(c, 528, 690), 0)
+    return found
+end
+local with_stats = coverH(sctx)
+sctx.stats, sctx.reading_week = nil, nil
+local without = coverH(sctx)
+T.ok(with_stats and without and without > with_stats,
+    string.format("sem estatísticas a capa cresce (%s → %s)", tostring(with_stats), tostring(without)))

@@ -1,5 +1,10 @@
 # Novidades do Repouso
 
+## 6.6.4
+- **Próximas leituras com o título inteiro**: no modelo Leitura, quando cada livro ocupa uma linha ("Título — Autor"), o título podia ir só até 45% da linha e era cortado ("Uma lembrança chamada I…"). Agora o título usa a linha inteira; o autor encolhe em palavras inteiras ou sai. Os personagens do X-Ray continuam como antes (o nome cede espaço para o papel).
+- **Leitura sem as estatísticas**: com **Estatísticas de leitura** desligadas, a capa usa o espaço delas (até metade da altura, antes um terço), e Capítulo e Neste livro cabem ao lado dela. Antes, o espaço sobrava entre os blocos.
+- **Mais seguro**: a medida da coluna ao lado da capa (6.6.3) funciona também numa versão do KOReader sem a função que apaga a medida guardada; antes, ali o livro sumia do modelo.
+
 ## 6.6.3
 - **Leitura: a capa não sobe mais por cima do clima.** Com a capa grande, as linhas ao lado dela (Capítulo e Neste livro) entravam depois que o bloco do livro já tinha sido medido. O bloco ficava mais baixo que o texto, e o KOReader o centralizava: a capa subia por cima da linha do clima, e o texto descia até "Sua leitura". Agora o bloco mede tudo o que tem, e cada parte só entra ao lado da capa se couber nela inteira. O teste que reproduz o caso (a foto da tela) entrou na verificação.
 
