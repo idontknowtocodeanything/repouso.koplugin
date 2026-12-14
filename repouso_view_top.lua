@@ -1,0 +1,400 @@
+--[[--
+Barra de cima, relógio com as metas e o bloco relógio + clima (6.1: saíram do repouso_view.lua).
+Carregado por repouso_view.lua: require("repouso_view_top")(DashboardView, P).
+]]
+return function(DashboardView, P)
+local C = P.C
+local CenterContainer = P.CenterContainer
+local Device = P.Device
+local FrameContainer = P.FrameContainer
+local Geom = P.Geom
+local HorizontalGroup = P.HorizontalGroup
+local HorizontalSpan = P.HorizontalSpan
+local LeftContainer = P.LeftContainer
+local LineWidget = P.LineWidget
+local OverlapGroup = P.OverlapGroup
+local RightContainer = P.RightContainer
+local Screen = P.Screen
+local Size = P.Size
+local T = P.T
+local TextBoxWidget = P.TextBoxWidget
+local TextWidget = P.TextWidget
+local VerticalGroup = P.VerticalGroup
+local VerticalSpan = P.VerticalSpan
+local face = P.face
+local fsize = P.fsize
+local hitbox = P.hitbox
+local logger = P.logger
+local mark = P.mark
+---------------------------------------------------------------------------
+-- Barra superior (estilo da top bar do SimpleUI)
+---------------------------------------------------------------------------
+local function buildTopBar(ctx, width)
+    local small = face(C.FACE_REGULAR, fsize(0.025, 8))
+    local function blackBar(txt)
+        local h = small.size * 2
+        local bf = face(C.FACE_BOLD, fsize(0.025, 8))
+        return FrameContainer:new{
+            bordersize = 0, margin = 0, padding = 0,
+            padding_left = Size.padding.default, padding_right = Size.padding.default,
+            background = C.TEXT, radius = Size.radius.default,
+            LeftContainer:new{ dimen = Geom:new{ w = width - 2 * Size.padding.default, h = h },
+                TextWidget:new{ text = txt, face = bf, fgcolor = C.BG, bold = true,
+                    max_width = width - 2 * Size.padding.default } },
+        }
+    end
+    -- bloqueado com menos de 10%: faixa preta, é a última coisa vista antes de dormir
+    if ctx.mode == "screensaver" then
+        local okp, powerd = pcall(function() return Device:getPowerDevice() end)
+        local okc, cap = pcall(function() return powerd:getCapacity() end)
+        local okg, charging = pcall(function() return powerd:isCharging() end)
+        if okp and okc and tonumber(cap) and cap < 10 and not (okg and charging) then
+            return blackBar(string.format(T("Bateria %d%% · carregue o Kindle"), cap))
+        end
+    end
+    -- lembrete: um evento começa em poucos minutos (painel)
+    if ctx.reminder then
+        local h = small.size * 2
+        local bf = face(C.FACE_BOLD, fsize(0.024, 8))
+        local bar = FrameContainer:new{
+            bordersize = 0, margin = 0, padding = 0,
+            padding_left = Size.padding.default, padding_right = Size.padding.default,
+            background = C.TEXT, radius = Size.radius.default,
+            LeftContainer:new{ dimen = Geom:new{ w = width - 2 * Size.padding.default, h = h },
+                TextWidget:new{ text = ctx.reminder, face = bf, fgcolor = C.BG, bold = true,
+                    max_width = width - 2 * Size.padding.default } },
+        }
+        return mark("reminder", hitbox(bar, { week = true }), ctx.reminder)
+    end
+    local battery_text, battery_low = nil, false
+    if ctx.show_battery then
+        local ok, powerd = pcall(function() return Device:getPowerDevice() end)
+        if ok and powerd then
+            local ok2, cap = pcall(powerd.getCapacity, powerd)
+            local ok3, charging = pcall(powerd.isCharging, powerd)
+            if ok2 and cap then
+                if ok3 and charging then
+                    battery_text = string.format(T("Carregando %d%%"), cap)
+                elseif cap < 15 then
+                    -- bateria baixa: aviso em destaque, para carregar antes de dormir
+                    battery_text = string.format(T("Bateria %d%% · carregue"), cap)
+                    battery_low = true
+                else
+                    battery_text = string.format(T("Bateria %d%%"), cap)
+                end
+                if ctx.battery_days and not (ok3 and charging) then
+                    battery_text = battery_text .. string.format(" · ~%d %s", ctx.battery_days, ctx.battery_days == 1 and T("dia") or T("dias"))
+                end
+            end
+        end
+    end
+    -- estatísticas de leitura (plugin Estatísticas do KOReader)
+    local stat_parts = {}
+    local st = ctx.stats
+    if st and not ctx.reading_cards and ((st.today_secs or 0) > 0 or (st.streak or 0) >= 2 or (ctx.daily_goal_min or 0) > 0) then
+        local Stats = require("repouso_extras").Stats
+        local goal = Stats.goalLeft(st.today_secs, ctx.daily_goal_min)
+        if goal then
+            table.insert(stat_parts, goal)
+        elseif (st.today_secs or 0) > 0 then
+            table.insert(stat_parts, T("lido hoje ") .. Stats.formatDuration(st.today_secs))
+        end
+        if (st.streak or 0) >= 2 then table.insert(stat_parts, string.format(T("%d dias seguidos"), st.streak)) end
+    end
+    -- o texto inteiro, sem abreviar; se não couber, sai primeiro a sequência
+    local left_max = math.floor(width * 0.70)
+    local left_text = ""
+    local min_keep = battery_text and 0 or math.min(1, #stat_parts)
+    for keep = #stat_parts, min_keep, -1 do
+        local parts = { battery_text }
+        for i = 1, keep do parts[#parts + 1] = stat_parts[i] end
+        left_text = table.concat(parts, " · ")
+        if keep == min_keep then break end
+        local probe = TextWidget:new{ text = left_text, face = small, bold = battery_low }
+        local fits = probe:getSize().w <= left_max
+        probe:free()
+        if fits then break end
+    end
+    -- dados velhos (sem Wi-Fi há horas) aparecem no lugar do texto padrão
+    -- versão nova do plugin: em negrito, o toque abre o aviso de atualização
+    local right_text = ctx.stale_text or ctx.update_text or ctx.lock_text or (ctx.focus_mode and T("Hora de ler"))
+        or (ctx.travel_mode and T("Modo viagem"))
+        or (ctx.mode == "screensaver" and T("Em repouso") or ctx.fresh_text or T("Toque para sair"))
+    local right_update = not ctx.stale_text and ctx.update_text ~= nil
+    -- bloqueio lento: em negrito, chama a atenção (o toque abre o diagnóstico)
+    local right_lock = not ctx.stale_text and not right_update and ctx.lock_text ~= nil
+    -- no painel, "atualizado 21:10" (ou dados velhos): o toque atualiza tudo
+    local right_refresh = ctx.mode ~= "screensaver" and not right_update and not right_lock
+        and (right_text == ctx.stale_text or right_text == ctx.fresh_text) and right_text ~= nil
+    local lock_bold = right_lock and ctx.lock_slow
+    local h = small.size * 2
+    return OverlapGroup:new{
+        dimen = Geom:new{ w = width, h = h },
+        LeftContainer:new{
+            dimen = Geom:new{ w = width, h = h },
+            (function()
+                local color = battery_low and C.TEXT or C.MUTED
+                local function area(txt, max_w, action, b)
+                    local tw = TextWidget:new{ text = txt, face = small, fgcolor = color, bold = b, max_width = max_w }
+                    return hitbox(CenterContainer:new{ dimen = Geom:new{ w = tw:getSize().w, h = h }, tw }, action)
+                end
+                -- 6.0.2: cada parte abre a sua janela: a bateria abre a janela
+                -- da bateria; as estatísticas, a leitura da semana
+                if not battery_text then
+                    if #stat_parts == 0 then
+                        return TextWidget:new{ text = left_text, face = small, fgcolor = color, max_width = left_max }
+                    end
+                    return area(left_text, left_max, { reading = true })
+                end
+                local bat = area(battery_text, left_max, { battery = true }, battery_low)
+                local rest = left_text:sub(#battery_text + 1)
+                local room = left_max - bat:getSize().w
+                if rest == "" or room < 20 then return bat end
+                return HorizontalGroup:new{ align = "center", bat, area(rest, room, { reading = true }) }
+            end)(),
+        },
+        RightContainer:new{
+            dimen = Geom:new{ w = width, h = h },
+            (function()
+                local strong = right_update or lock_bold
+                local tw = TextWidget:new{ text = right_text,
+                    face = strong and face(C.FACE_BOLD, fsize(0.025, 8)) or small,
+                    fgcolor = (ctx.stale_text or strong) and C.TEXT or C.MUTED,
+                    bold = strong or nil, max_width = math.floor(width * 0.30) }
+                if right_update then
+                    return hitbox(CenterContainer:new{ dimen = Geom:new{ w = tw:getSize().w, h = h }, tw }, { update = true })
+                end
+                if right_lock then
+                    return hitbox(CenterContainer:new{ dimen = Geom:new{ w = tw:getSize().w, h = h }, tw }, { diagnostic = true })
+                end
+                if right_refresh then
+                    return hitbox(CenterContainer:new{ dimen = Geom:new{ w = tw:getSize().w, h = h }, tw }, { refresh = true })
+                end
+                return tw
+            end)(),
+        },
+    }
+end
+
+--- Texto pequeno com uma barra de progresso embaixo (metas da semana e do ano).
+local function goalBar(group, Container, width, txt, frac, action)
+    local wf = face(C.FACE_REGULAR, fsize(0.022, 8))
+    local lbl = TextWidget:new{ text = txt, face = wf, fgcolor = C.MUTED, max_width = width }
+    local bar_w = math.floor(math.min(width, math.max(lbl:getSize().w, width * 0.6)))
+    local bar_h = math.max(3, Screen:scaleBySize(4))
+    frac = math.max(0, math.min(1, tonumber(frac) or 0))
+    local done = math.floor(bar_w * frac + 0.5)
+    local bar = HorizontalGroup:new{ align = "center" }
+    if done > 0 then table.insert(bar, LineWidget:new{ dimen = Geom:new{ w = done, h = bar_h }, background = C.TEXT }) end
+    if bar_w - done > 0 then table.insert(bar, LineWidget:new{ dimen = Geom:new{ w = bar_w - done, h = bar_h }, background = C.LINE }) end
+    local block = VerticalGroup:new{ align = "left",
+        Container:new{ dimen = Geom:new{ w = width, h = lbl:getSize().h }, lbl },
+        Container:new{ dimen = Geom:new{ w = width, h = bar_h + Size.padding.small }, bar },
+    }
+    table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
+    table.insert(group, action and hitbox(block, action) or block)
+end
+
+---------------------------------------------------------------------------
+-- Relógio 24h + data
+---------------------------------------------------------------------------
+local function buildClock(ctx, width, scales, align, date_ratio)
+    local now = ctx.now
+    scales = scales or { small = 0.15, medium = 0.19, large = 0.23 }
+    align = align or "center"
+    -- bloqueado, o Kindle dorme e a hora não anda: "bloqueado às", sem relógio ou o relógio de sempre
+    local lock_style = ctx.mode == "screensaver" and ctx.locked_clock or "clock"
+    if lock_style ~= "lock" and lock_style ~= "none" then lock_style = "clock" end
+    local Container = align == "left" and LeftContainer or CenterContainer
+    local group = VerticalGroup:new{ align = align }
+    if lock_style ~= "clock" then
+        -- a data vira o título; com "lock", a hora do bloqueio vai numa linha discreta
+        local dface = face(C.FACE_BOLD, fsize((date_ratio or 0.036) * 1.6, 12))
+        local dtext = DashboardView.formatLongDate(now)
+        -- se não cabe numa linha, quebra depois da vírgula ("sexta-feira," / "11 de dezembro")
+        local probe = TextWidget:new{ text = dtext, face = dface }
+        if probe:getSize().w > width then dtext = dtext:gsub(", ", ",\n", 1) end
+        probe:free()
+        local date = TextBoxWidget:new{
+            text = dtext,
+            face = dface,
+            width = width, fgcolor = C.TEXT, alignment = align == "left" and "left" or "center",
+        }
+        table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = date:getSize().h }, hitbox(date, { month = true }) })
+        if lock_style == "lock" then
+            local lbl = TextWidget:new{ text = T("bloqueado às ") .. os.date("%H:%M", now),
+                face = face(C.FACE_REGULAR, fsize(0.026, 9)), fgcolor = C.MUTED, max_width = width }
+            table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
+            table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = lbl:getSize().h }, lbl })
+        end
+    else
+        local size = fsize(scales[ctx.clock_size] or scales.medium, 30)
+        local clock_face = ctx.clock_bold and C.FACE_BOLD or C.FACE_REGULAR
+        local clock
+        -- encolhe se não couber (telas estreitas / rotação / coluna do clima)
+        for i = 1, 8 do
+            clock = TextWidget:new{
+                text = os.date("%H:%M", now),
+                face = face(clock_face, size),
+                fgcolor = C.TEXT,
+            }
+            if i == 8 or clock:getSize().w <= width * 0.97 then break end
+            clock:free()
+            size = math.floor(size * 0.9)
+        end
+        -- toque no relógio: o mês num calendário pequeno
+        table.insert(group, mark("clock", Container:new{ dimen = Geom:new{ w = width, h = clock:getSize().h },
+            hitbox(clock, { month = true }) }, clock.text, size .. ":" .. clock_face))
+        local dface = face(C.FACE_REGULAR, fsize(date_ratio or 0.036, 10))
+        local dtext = DashboardView.formatLongDate(now)
+        local approx_line
+        if ctx.clock_approx then
+            -- economia de bateria: a hora anda de 5 em 5 minutos; diz isso
+            -- junto da data (ou numa linha pequena, se não couber)
+            local joined = dtext .. " · " .. T("relógio a cada 5 min")
+            local probe = TextWidget:new{ text = joined, face = dface }
+            if probe:getSize().w <= width then
+                dtext = joined
+            else
+                approx_line = TextWidget:new{ text = T("relógio a cada 5 min"),
+                    face = face(C.FACE_REGULAR, fsize(0.022, 8)), fgcolor = C.MUTED, max_width = width }
+            end
+            probe:free()
+        end
+        local date = TextWidget:new{
+            text = dtext,
+            face = dface,
+            fgcolor = C.MUTED,
+            max_width = width,
+        }
+        table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = date:getSize().h }, date })
+        if approx_line then
+            table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = approx_line:getSize().h }, approx_line })
+        end
+    end
+    -- a semana: sete dias com um ponto onde há evento (toque abre a agenda)
+    if ctx.week_strip and #ctx.week_strip == 7 then
+        local lf = face(C.FACE_REGULAR, fsize(0.020, 8))
+        local bf = face(C.FACE_BOLD, fsize(0.020, 8))
+        local col_w = math.floor(math.min(width / 7, fsize(0.020, 8) * 3.2))
+        local row = HorizontalGroup:new{ align = "top" }
+        for _, d in ipairs(ctx.week_strip) do
+            local lbl = TextWidget:new{ text = d.label, face = d.today and bf or lf,
+                fgcolor = d.today and C.TEXT or C.MUTED, bold = d.today or nil, max_width = col_w }
+            local dot = TextWidget:new{ text = d.has and "•" or " ", face = bf, fgcolor = C.TEXT }
+            table.insert(row, VerticalGroup:new{ align = "center",
+                CenterContainer:new{ dimen = Geom:new{ w = col_w, h = lbl:getSize().h }, lbl },
+                CenterContainer:new{ dimen = Geom:new{ w = col_w, h = math.floor(dot:getSize().h * 0.7) }, dot },
+            })
+        end
+        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
+        table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = row:getSize().h },
+            mark("week", hitbox(row, { week = true }), DashboardView.weekStripText(ctx.week_strip)) })
+    end
+    -- à noite, na tela de descanso: "Amanhã: 08:00 Reunião"
+    if ctx.tomorrow_text and ctx.tomorrow_text ~= "" then
+        local tt = TextWidget:new{ text = ctx.tomorrow_text, face = face(C.FACE_REGULAR, fsize(0.026, 9)),
+            fgcolor = C.TEXT, max_width = width }
+        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
+        table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = tt:getSize().h },
+            mark("tomorrow", hitbox(tt, { week = true }), ctx.tomorrow_text) })
+    end
+    local has_tasks = ctx.tasks_line and ctx.tasks_line ~= ""
+    -- "Hoje em uma linha": quantos eventos e qual o próximo (toque abre a agenda)
+    if ctx.today_line and ctx.today_line ~= "" then
+        local tf = face(C.FACE_REGULAR, fsize(0.026, 9))
+        -- numa linha só, "próximo" sai antes de cortar o nome do evento
+        local today_text = ctx.today_line
+        local lines_allowed = has_tasks and 1 or 2
+        local probe = TextWidget:new{ text = today_text, face = tf }
+        if probe:getSize().w > width * lines_allowed then
+            today_text = today_text:gsub(" · próximo ", " · ", 1)
+        end
+        probe:free()
+        local line = TextBoxWidget:new{
+            text = today_text, face = tf, width = width, fgcolor = C.TEXT,
+            alignment = align == "left" and "left" or "center",
+            -- com o botão das tarefas embaixo, uma linha só (cabe na coluna do relógio)
+            height = math.floor((1 + 0.3) * tf.size + 0.5) * (has_tasks and 1 or 2),
+            height_overflow_show_ellipsis = true,
+        }
+        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
+        table.insert(group, mark("today", hitbox(line, { week = true }), ctx.today_line))
+    end
+    -- tarefas do Mindwtr: texto do mesmo tamanho, sem negrito nem borda; o toque abre as tarefas
+    if has_tasks then
+        -- com tarefa atrasada, em negrito (o resto do tempo, texto normal)
+        local late = (tonumber(ctx.tasks_late) or 0) > 0
+        local bf = face(late and C.FACE_BOLD or C.FACE_REGULAR, fsize(0.028, 9))
+        local label = TextWidget:new{ text = ctx.tasks_line .. "  ›", face = bf, fgcolor = C.TEXT, max_width = width, bold = late or nil }
+        -- área de toque um pouco mais alta que o texto
+        local h = label:getSize().h + 2 * Size.padding.small
+        table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = h },
+            hitbox(Container:new{ dimen = Geom:new{ w = math.min(width, label:getSize().w + Size.padding.default), h = h }, label }, { tasks = true }) })
+        -- lista (checklist) da tarefa em foco: só os itens pendentes, numa linha
+        if ctx.checklist_line and ctx.checklist_line ~= "" then
+            local lf = face(C.FACE_REGULAR, fsize(0.022, 8))
+            -- 5.4.3: a linha inteira não cabe: a forma curta ("Lista 2/5: itens")
+            local text = ctx.checklist_line
+            if ctx.checklist_short and ctx.checklist_short ~= text then
+                local probe = TextWidget:new{ text = text, face = lf }
+                if probe:getSize().w > width then text = ctx.checklist_short end
+                probe:free()
+            end
+            local list = TextWidget:new{ text = text, face = lf, fgcolor = C.MUTED, max_width = width }
+            -- o toque abre a própria tarefa da lista (todos os itens); sem ela, as tarefas
+            table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = list:getSize().h },
+                hitbox(list, ctx.checklist_task and { task = ctx.checklist_task } or { tasks = true }) })
+        end
+    end
+    -- leitura da semana contra a meta (tela de descanso)
+    if ctx.week_goal then
+        local wg = ctx.week_goal
+        local Stats = require("repouso_extras").Stats
+        local txt = string.format(T("Semana: %s de %s"), Stats.formatDuration(wg.secs), Stats.formatDuration(wg.goal_secs))
+        goalBar(group, Container, width, txt, wg.secs / math.max(1, wg.goal_secs))
+    end
+    -- livros terminados no ano contra a meta anual
+    if ctx.year_goal then
+        local yg = ctx.year_goal
+        local txt = string.format(T("%d: %d de %d livros"), yg.year or os.date("*t", now).year, yg.done or 0, yg.goal or 0)
+        goalBar(group, Container, width, txt, (yg.done or 0) / math.max(1, yg.goal or 1), { reading = "year" })
+    end
+    return group
+end
+
+local function buildHero(ctx, width)
+    local left_w = math.floor(width * 0.54)
+    local gap = Size.span.horizontal_default * 3
+    local right_w = width - left_w - 2 * gap - Size.line.thin
+    local scales = { small = 0.14, medium = 0.17, large = 0.20 }
+    local clock = buildClock(ctx, left_w, scales, "left", 0.031)
+    local ok, panel = pcall(DashboardView._buildWeatherPanel, ctx, right_w)
+    if not ok then
+        logger.warn("Repouso: erro ao montar clima:", panel)
+        panel = TextWidget:new{ text = T("Clima indisponível"), face = face(C.FACE_REGULAR, fsize(0.024, 8)), fgcolor = C.SUBTLE }
+    end
+    panel = hitbox(panel, { weather = true })
+    -- o clima costuma ser mais alto que o relógio: a sobra embaixo do
+    -- relógio recebe as tarefas de hoje pelo nome (toque abre a tarefa)
+    local okside, side = pcall(DashboardView.sideTasks, ctx, left_w, panel:getSize().h - clock:getSize().h)
+    if okside and side then
+        clock = VerticalGroup:new{ align = "left", clock, side }
+    elseif not okside then
+        logger.warn("Repouso: tarefas ao lado do clima:", side)
+    end
+    local h = math.max(clock:getSize().h, panel:getSize().h)
+    return HorizontalGroup:new{
+        align = "center",
+        LeftContainer:new{ dimen = Geom:new{ w = left_w, h = h }, clock },
+        HorizontalSpan:new{ width = gap },
+        LineWidget:new{ dimen = Geom:new{ w = Size.line.thin, h = math.floor(h * 0.85) }, background = C.BG },
+        HorizontalSpan:new{ width = gap },
+        LeftContainer:new{ dimen = Geom:new{ w = right_w, h = h }, panel },
+    }
+end
+
+P.buildTopBar = buildTopBar
+DashboardView._buildClock, DashboardView._buildHero = buildClock, buildHero
+
+end

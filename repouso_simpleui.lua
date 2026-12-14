@@ -30,6 +30,11 @@ SimpleUI.ACTIONS = {
     -- 6.0.2: um toque e o teclado já abre (vai para a Caixa de entrada)
     { id = "repouso_new_task", label = "Nova tarefa", icon = "qa_nova_tarefa",
       run = function(p) require("repouso_panels").newTask(p) end },
+    -- 6.1: a leitura da semana e o livro em leitura (detalhes, personagens, resumo)
+    { id = "repouso_reading", label = "Leitura", icon = "qa_leitura",
+      run = function(p) require("repouso_panels").showReadingWeek(p) end },
+    { id = "repouso_book", label = "Livro atual", icon = "qa_livro",
+      run = function(p) p:showCurrentBook() end },
 }
 
 --- Módulo de ações rápidas do SimpleUI, se ele estiver carregado.

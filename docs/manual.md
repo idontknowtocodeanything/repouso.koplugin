@@ -30,7 +30,7 @@ O que ele mostra:
 - **Tarefas do Mindwtr**: foco, prazos de hoje e próximas ações, da sincronização WebDAV; dá para marcar como feita, adiar para amanhã e criar uma tarefa rápida
 - **Lembrete de evento**: uma faixa avisa "Em 10 min · Reunião" no painel
 - **Trecho do dia**: um grifo seu, sorteado a cada dia entre os livros do histórico
-- **Janelas de toque** no estilo do SimpleUI: toque no clima, na agenda ou num livro (também na tela de descanso)
+- **Janelas de toque** no estilo do SimpleUI: toque no clima, na agenda ou num livro (também na tela de descanso, nos segundos depois de acordar; 6.1)
 - **Projetos e lista do foco** (Mindwtr), **leitura da semana**, **feriados nacionais**, **modo foco de leitura** e **guarda-chuva no lembrete** (novidades da 3.0, veja [Novidades](../NOVIDADES.md))
 
 **Primeiro uso:** **Repouso › Configuração guiada…** leva por cidade, calendários, tarefas do Mindwtr e fonte do clima, um passo de cada vez. O menu é organizado em grupos: **Agenda e tarefas**, **Clima**, **Livros e leitura**, **Tela e aparência** e **Atualização e ajuda**; no topo ficam os atalhos (painel, agenda, tarefas, previsão, notícias, leitura da semana, nota do livro).
@@ -421,7 +421,7 @@ O plugin foi feito para **conviver** com o SimpleUI, sem disputar as mesmas tela
 - **Não altera** o FileManager, a home, a barra de navegação inferior nem a barra superior do SimpleUI. A tela de descanso é uma tela cheia própria, por cima de tudo, e ao fechar o SimpleUI volta como estava.
 - **Visual alinhado**: fundo branco, Noto Sans (as fontes do KOReader), rótulos de seção em maiúsculas pequenas e cinza, separadores finos, capas com borda fina, bastante espaço em branco. Tudo em tons pensados para e-ink, e funciona com o modo noturno do KOReader.
 - **Capas**: vêm do mesmo cache do Navegador de capas usado pelo SimpleUI. Nada é indexado em dobro.
-- **Ações rápidas do SimpleUI**: o Repouso registra seis ações na lista de ações rápidas do SimpleUI (pela API pública dele, `QA.register`): **Repouso** (abre o painel), **Agenda**, **Clima**, **Notícias**, **Tarefas** e **Nova tarefa** (abre direto o teclado; 6.0.2). Para usar: SimpleUI › Ações rápidas (ou a barra inferior / um módulo da home) › adicionar → escolha "Repouso". O ícone e o nome podem ser trocados no próprio SimpleUI. Se não aparecerem, veja **Repouso › Atualização e ajuda › Testes e diagnóstico › Diagnóstico da tela de descanso** ("Ações rápidas do SimpleUI: 6 registradas").
+- **Ações rápidas do SimpleUI**: o Repouso registra oito ações na lista de ações rápidas do SimpleUI (pela API pública dele, `QA.register`): **Repouso** (abre o painel), **Agenda**, **Clima**, **Notícias**, **Tarefas**, **Nova tarefa** (abre direto o teclado; 6.0.2), **Leitura** (a leitura da semana) e **Livro atual** (os detalhes do livro em leitura; 6.1). As duas últimas também existem como gestos: `Repouso: leitura da semana` e `Repouso: livro em leitura`. Para usar: SimpleUI › Ações rápidas (ou a barra inferior / um módulo da home) › adicionar → escolha "Repouso". O ícone e o nome podem ser trocados no próprio SimpleUI. Se não aparecerem, veja **Repouso › Atualização e ajuda › Testes e diagnóstico › Diagnóstico da tela de descanso** ("Ações rápidas do SimpleUI: 8 registradas").
 - **Ações do Dispatcher**: `Repouso: painel`, `Repouso: atualizar calendários e clima`, `Repouso: agenda (14 dias)`, `Repouso: previsão do tempo`, `Repouso: notícias (RSS)`, `Repouso: tarefas do Mindwtr` e `Repouso: nova tarefa no Mindwtr`. Ficam em **Configurações › Gestos** e em qualquer atalho ou botão que aceite ações do KOReader, inclusive no SimpleUI, se a sua versão permitir atalhos com ações do sistema.
 - **API para outros plugins e patches** (`PluginShare.repouso`):
 
@@ -477,9 +477,12 @@ A cada atualização (5.2 em diante), o Repouso guarda a versão instalada numa 
 | `repouso_http.lua` | Download HTTP/HTTPS e leitura de JSON |
 | `repouso_extras.lua` | Estatísticas de leitura, meta diária, resumo de hoje, lembretes e trecho do dia |
 | `repouso_popup.lua` | Janela no estilo do SimpleUI (título, páginas, botões) |
-| `repouso_panels.lua` | Conteúdo das janelas: previsão do tempo, agenda e detalhes do livro (partes em `repouso_panels_tasks.lua`, `repouso_panels_reading.lua` e `repouso_panels_news.lua`) |
+| `repouso_panels.lua` | Conteúdo das janelas: agenda e detalhes do livro (partes em `repouso_panels_tasks.lua`, `repouso_panels_reading.lua`, `repouso_panels_news.lua` e `repouso_panels_weather.lua`, com o clima e a bateria) |
+| `repouso_defaults.lua` | Configurações padrão (6.1) |
+| `repouso_data.lua`, `repouso_xray.lua`, `repouso_context.lua` | Capas e sugestões; personagens do X-Ray; dados de cada tela (6.1: saíram do `main.lua`) |
+| `repouso_view_top.lua`, `repouso_view_agenda.lua`, `repouso_view_books.lua`, `repouso_view_quote.lua` | Barra de cima e relógio; agenda; livros; grifo e personagens (6.1: saíram do `repouso_view.lua`) |
 | `icons/` | Ícones do clima (SVG) |
-| `repouso_simpleui.lua` | Ações rápidas do SimpleUI (Repouso, Agenda, Clima, Tarefas) |
+| `repouso_simpleui.lua` | Ações rápidas do SimpleUI (Repouso, Agenda, Clima, Notícias, Tarefas, Nova tarefa, Leitura, Livro atual) |
 | `repouso_updater.lua` | Verificação e instalação de novas versões a partir do GitHub |
 | `repouso_safe.lua` | Proteção contra erros nos toques, botões e relógio; gravação atômica |
 | `repouso_mindwtr.lua` | Tarefas do Mindwtr pelo WebDAV (leitura; gravação de feita, amanhã e nova em `repouso_mindwtr_write.lua`) |
@@ -622,6 +625,14 @@ Com um livro aberto, a tela de descanso usa só o que já foi preparado com o ap
 - **Limites por etapa**: calendários e clima, o dobro do tempo de um pedido mais 10 s; tarefas do Mindwtr, 180 s (o `data.json` pode levar 45 s para baixar e 60 s para enviar); notícias, o tempo de um pedido por feed mais 15 s (no máximo 300 s).
 - O que o filho anota no diagnóstico volta com o resultado.
 - **`settings_version`**: as conversões de configurações rodam uma vez. Versão 6: idioma português para quem já usava (configurações guardadas e nenhum idioma escolhido) e remoção das opções que saíram (3.7 a 4.5). Instalação nova começa na 6 e segue o idioma do KOReader.
+
+## Toque ao acordar, tela calma e integrações (6.1)
+
+- **Toque na tela de descanso ao acordar**: no padrão do KOReader (Proteção de tela › Manter a tela de descanso: não manter), a tela de descanso fecha no instante em que o aparelho acorda, e um toque nela nunca chegava; por isso os toques no livro, na agenda e no clima eram ignorados. Agora, com **Toques na tela** ligado, a tela do Repouso fica alguns segundos depois de acordar (**Seções e widgets › Ao acordar: 8 s para tocar**, de início; 5 s, 15 s ou "fechar na hora"): toque num item para abri-lo, em outro lugar para voltar ao que estava aberto; o botão de ligar bloqueia de novo; passado o tempo, volta sozinha. É o mesmo caminho do "manter por N segundos" do próprio KOReader, e nada muda nas configurações dele. Com "tocar para sair" ou "manter por N segundos" escolhidos no KOReader, vale o ajuste de lá. O rodapé diz "Bloqueado · aperte o botão de ligar e toque num item", e o Diagnóstico mostra o tempo em "Desbloqueio do KOReader".
+- **Tela calma** (**Tela de descanso › Tela calma (sem metas nem números de leitura)**, desligada de início): em todos os modelos, tira o que mede produtividade (meta do dia, sequência, minutos lidos, barras da semana, metas da semana e do ano, tarefas e atrasos, dias de bateria e o "~64 dias no seu ritmo") e deixa a informação: hora, data, clima, agenda, o livro com a página e a porcentagem, o grifo e os personagens. O painel não muda.
+- **Modelo Leitura sem estatísticas**: os personagens e o trecho do dia sumiam quando não havia estatísticas (ou quando elas não cabiam). Corrigido.
+- **Detalhes do livro em leitura** (toque longo no livro, ação rápida **Livro atual** ou o gesto `Repouso: livro em leitura`): agora com os **personagens do capítulo** (os mesmos do X-Ray na tela de descanso, sem spoiler) e, com o plugin **AI Assistant** instalado e o livro aberto no leitor, o botão **Resumo (IA)**, que chama a ação pública "AI Recaps" do Assistant. O Repouso não mexe em nada do que o Assistant altera no KOReader; o Diagnóstico mostra "AI Assistant: ativo".
+- **Código em arquivos menores**: nenhum arquivo passa de 1.000 linhas (um teste confere). O `main.lua` (1.932 linhas) e o `repouso_view.lua` (1.928) foram divididos sem mudar o comportamento: as telas montadas antes e depois da divisão saíram idênticas em todos os modelos, com e sem tema escuro.
 
 ## Rumo à 6.0 (concluído)
 

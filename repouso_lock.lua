@@ -244,6 +244,7 @@ function Dashboard:_showAsScreensaver(ss)
     }
     ss.screensaver_widget.modal = true
     ss.screensaver_widget.dithered = true
+    ss.screensaver_widget._repouso = true -- 6.1: para a janela de toque ao acordar
     -- tocar num livro / na agenda / no clima ao desbloquear já abre o item
     if self:getSetting("tap_actions") then
         local widget, plugin = ss.screensaver_widget, self
@@ -513,6 +514,7 @@ function Dashboard.patchScreensaver()
         Dashboard._setup_wrapper = setup_wrapper
         Screensaver.setup = setup_wrapper
     end
+    Dashboard.patchScreensaverClose(Screensaver)
     if Screensaver.show == Dashboard._wrapper then return end
     if not Dashboard.mayWrap("show", Dashboard._wrapper) then return end
     local inner = Screensaver.show
@@ -574,6 +576,51 @@ function Dashboard.patchScreensaver()
     end
     Dashboard._wrapper = wrapper
     Screensaver.show = wrapper
+end
+
+--[[ 6.1: janela de toque ao acordar. No padrão do KOReader (Proteção de tela
+     › Manter a tela de descanso: "não manter"), a tela de descanso fecha no
+     instante em que o aparelho acorda, e um toque nela nunca chegava: os
+     toques no livro, na agenda e no clima eram ignorados. Com a tela do
+     Repouso na frente, ela fica alguns segundos depois de acordar: um toque
+     num item abre o item, um toque fora volta ao que estava aberto, e o
+     botão de ligar bloqueia de novo, como no "manter por N segundos" do
+     próprio KOReader (que é o caminho usado aqui). Nada muda nas
+     configurações do KOReader. Devolve os segundos, ou nil para fechar na hora. ]]
+function Dashboard.tapWindowSecs(ss)
+    if type(ss) ~= "table" then return nil end
+    local w = ss.screensaver_widget
+    if type(w) ~= "table" or not w._repouso or ss.screensaver_lock_widget then return nil end
+    if not (Device.isTouchDevice and Device:isTouchDevice()) then return nil end
+    local delay = G_reader_settings and G_reader_settings:readSetting("screensaver_delay")
+    -- "tocar para sair" e "manter por N s" já deixam tocar
+    if delay ~= nil and delay ~= "disable" then return nil end
+    local plugin = Dashboard.findInstance()
+    if not plugin or not plugin:getSetting("tap_actions") then return nil end
+    local secs = tonumber(plugin:getSetting("lock_tap_secs"))
+    if not secs or secs <= 0 then return nil end
+    return math.min(30, secs)
+end
+
+function Dashboard.patchScreensaverClose(Screensaver)
+    if type(Screensaver.close) ~= "function" or type(Screensaver.close_widget) ~= "function" then return end
+    if Screensaver.close == Dashboard._close_wrapper then return end
+    if not Dashboard.mayWrap("close", Dashboard._close_wrapper) then return end
+    local inner = Screensaver.close
+    local wrapper = function(ss, ...)
+        local okw, secs = pcall(Dashboard.tapWindowSecs, ss)
+        if okw and secs then
+            local oks = pcall(UIManager.scheduleIn, UIManager, secs, ss.close_widget, ss)
+            if oks then
+                ss.delayed_close = true
+                Dashboard.diag.tap_window = secs
+                return nil -- como no "manter por N s" do KOReader: a tela ainda está aberta
+            end
+        end
+        return inner(ss, ...)
+    end
+    Dashboard._close_wrapper = wrapper
+    Screensaver.close = wrapper
 end
 
 ---------------------------------------------------------------------------

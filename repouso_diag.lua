@@ -417,12 +417,24 @@ function Dashboard:diagnosticText()
         .. (ss_type == "disable" and " (\"manter a tela como está\": troque por \"capa do livro\")" or ""))
     local delay = G_reader_settings and G_reader_settings:readSetting("screensaver_delay")
     table.insert(lines, "Desbloqueio do KOReader: " .. tostring(delay or "padrão")
-        .. (delay == "gesture" and " (incompatível: use outro)" or ""))
+        .. (delay == "gesture" and " (incompatível: use outro)" or "")
+        .. ((delay == nil or delay == "disable") and string.format(" · toque ao acordar: %s",
+            ((tonumber(self:getSetting("lock_tap_secs")) or 0) > 0 and self:getSetting("tap_actions"))
+                and (tostring(self:getSetting("lock_tap_secs")) .. " s") or "desligado") or "")
+        .. (Dashboard.diag.tap_window and " (usado no último desbloqueio)" or ""))
     do
         local okn, notes = pcall(Dashboard.sleepConflicts)
         if okn then
             for _, n in ipairs(notes) do table.insert(lines, "Outro plugin: " .. n) end
         end
+    end
+    -- 6.1: AI Assistant (plugin "assistant"): o Repouso só usa a ação pública dele
+    -- (AI Recaps) e não mexe no que ele altera no KOReader
+    do
+        local a = self.ui and self.ui.assistant
+        table.insert(lines, "AI Assistant: " .. (type(a) == "table"
+            and ("ativo" .. ((self.ui and self.ui.document) and " · \"Resumo (IA)\" nos detalhes do livro em leitura" or ""))
+            or "não encontrado"))
     end
     local SUI = package.loaded["repouso_simpleui"]
     table.insert(lines, "Ações rápidas do SimpleUI: " .. ((SUI and (SUI.registered or 0) > 0)

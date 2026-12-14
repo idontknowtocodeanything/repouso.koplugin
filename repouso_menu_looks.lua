@@ -256,6 +256,22 @@ function Dashboard:_menuLooks()
                     withText(self:toggle("tap_actions"), "Toques na tela", {
                         help_text = "Vale para o painel e para a tela de descanso: tocar num livro abre o livro; na agenda ou no clima abre a janela correspondente; em outro lugar fecha.",
                     }),
+                    {
+                        -- 6.1: no padrão do KOReader a tela de descanso fecha ao acordar e o toque nunca chegava
+                        text_func = function()
+                            local n = tonumber(self:getSetting("lock_tap_secs")) or 0
+                            if n <= 0 then return "Ao acordar: fechar na hora" end
+                            return string.format("Ao acordar: %d s para tocar", n)
+                        end,
+                        enabled_func = function() return self:getSetting("tap_actions") and true or false end,
+                        help_text = "No Kindle, a tela de descanso fecha assim que você aperta o botão de ligar, e um toque nela não chegava a lugar nenhum. Com um tempo aqui, a tela do Repouso fica esses segundos depois de acordar: toque num livro, na agenda ou no clima para abrir; toque em outro lugar para voltar ao que estava aberto; o botão de ligar bloqueia de novo. Passado o tempo, volta sozinha. Não muda nada nas configurações do KOReader; se lá estiver \"tocar para sair\" ou \"manter por N segundos\", vale o ajuste do KOReader.",
+                        sub_item_table = {
+                            self:radio("lock_tap_secs", 0, "Fechar na hora (como o KOReader)"),
+                            self:radio("lock_tap_secs", 5, "5 segundos"),
+                            self:radio("lock_tap_secs", 8, "8 segundos"),
+                            self:radio("lock_tap_secs", 15, "15 segundos"),
+                        },
+                    },
                 },
             },
             {
@@ -424,6 +440,9 @@ function Dashboard:_menuLooks()
                             end)(),
                         },
                     },
+                    withText(self:toggle("lock_calm"), "Tela calma (sem metas nem números de leitura)", {
+                        help_text = "Vale em todos os modelos da tela de descanso. Tira o que mede produtividade: meta do dia, sequência, minutos lidos, barras da semana, metas da semana e do ano, tarefas e atrasos, dias de bateria e o \"~64 dias no seu ritmo\". Ficam a hora, a data, o clima, a agenda, o livro com a página e a porcentagem, o grifo e os personagens. O painel não muda.",
+                    }),
                     {
                         text_func = function()
                             local v = self:getSetting("locked_clock")

@@ -415,7 +415,11 @@ local function buildReadingTemplate(ctx, width, height)
         end
     end
     local blocks = {}
-    for _, w in ipairs({ book, stats, people, quote }) do blocks[#blocks + 1] = w end
+    -- 6.1: sem ipairs: um bloco vazio (sem estatísticas) cortava os seguintes
+    local parts = { book, stats, people, quote }
+    for i = 1, 4 do
+        if parts[i] then blocks[#blocks + 1] = parts[i] end
+    end
     -- a sobra vai para os espaços entre os blocos (até o dobro), o resto embaixo
     local extra = 0
     if #blocks > 1 and left > 0 then extra = math.min(block_gap, math.floor(left / #blocks)) end

@@ -29,6 +29,8 @@ Cada um mostra as seções que você escolher. Pensado para o **Kindle Basic 3**
 - **Notícias (RSS)**: manchetes dos grupos de feeds do plugin **RSS Reader**, com o texto completo de cada notícia, baixado aos poucos e guardado para ler sem internet numa janela em tela cheia com tamanho de letra ajustável (A− / A+), texto justificado, notícia anterior/próxima e marca de lidas
 - **Salvar notícias** como notas em Markdown, com um comentário seu (para ler depois sem internet ou no Obsidian)
 - **Janela da bateria**: dias que ainda dura, ritmo desde a recarga, consumo do painel e gráfico do nível por dia
+- **Tela calma** (opcional): a tela de descanso sem metas nem números de leitura; e toque nos itens da tela de descanso logo depois de acordar
+- **AI Assistant**: com o plugin instalado, "Resumo (IA)" nos detalhes do livro em leitura
 - **Modo viagem** (sem clima nem downloads) e **modo foco de leitura**
 - **Atualização pelo próprio plugin**, com as novidades antes de instalar e **volta à versão anterior** sem internet
 - **Exportar e importar** as configurações

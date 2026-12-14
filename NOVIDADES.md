@@ -1,5 +1,15 @@
 # Novidades do Repouso
 
+## 6.1.0
+Toque na tela de descanso que funciona, tela calma e mais integração com os plugins que você usa.
+- **Toque na tela de descanso**: no Kindle, a tela de descanso fechava no instante em que você apertava o botão de ligar (é o padrão do KOReader), e o toque num livro, na agenda ou no clima nunca chegava. Agora ela fica **8 segundos** depois de acordar: toque num item para abri-lo, em outro lugar para voltar, ou espere. Ajuste em **Seções e widgets › Ao acordar**, logo abaixo de Toques na tela (5 s, 8 s, 15 s ou fechar na hora). Nada muda nas configurações do KOReader.
+- **Tela calma** (opcional): **Tela de descanso › Tela calma (sem metas nem números de leitura)** tira meta, sequência, minutos lidos, barras da semana, metas, tarefas, dias de bateria e o "~64 dias no seu ritmo", e deixa hora, data, clima, agenda, o livro, o grifo e os personagens. O painel continua igual.
+- **Modelo Leitura**: sem estatísticas, os personagens e o trecho do dia sumiam. Corrigido.
+- **Livro em leitura**: os detalhes (toque longo) mostram os **personagens do capítulo**. Com o **AI Assistant** instalado e o livro aberto, o botão **Resumo (IA)** pede ao Assistant o resumo do que você já leu.
+- **SimpleUI**: duas ações rápidas novas, **Leitura** (a leitura da semana) e **Livro atual**. Também existem como gestos.
+- **Diagnóstico**: mostra se o AI Assistant está ativo e o tempo para tocar ao acordar.
+- **Código mais enxuto**: nenhum arquivo passa de 1.000 linhas; o `main.lua` e o `repouso_view.lua` foram divididos em partes menores, sem mudar nada na tela (conferido tela a tela).
+
 ## 6.0.3
 O tempo para terminar o livro explicado, o painel que não bloqueia e o bloco do clima mais legível.
 - **"~12 h · 64 dias" explicado**: agora aparece "faltam ~12 h · ~64 dias no seu ritmo" (onde não cabe, uma forma mais curta). As ~12 h são o tempo de leitura que falta no livro (a sua média por página nele vezes as páginas que faltam); os ~64 dias são esse tempo dividido pela sua média de leitura por dia nas últimas 2 semanas, somando todos os livros. O toque longo no livro em leitura, no painel, mostra a conta por extenso em **Para terminar**.

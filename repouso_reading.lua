@@ -98,6 +98,22 @@ function Dashboard:yearGoal(now, compute)
     return { year = year, done = c.done, goal = goal }
 end
 
+--- 6.1: detalhes do livro em leitura (ação rápida do SimpleUI e gesto):
+--- página, "para terminar", personagens e, com o AI Assistant, o resumo.
+function Dashboard:showCurrentBook()
+    local file = self.ui and self.ui.document and self.ui.document.file
+    if not file then
+        local ok, cur = pcall(BookAdvisor.current, self.ui)
+        file = ok and type(cur) == "table" and cur.file or nil
+    end
+    if not file then
+        local T = shared.T or function(x) return x end
+        UIManager:show(InfoMessage:new{ text = T("Nenhum livro em leitura ainda."), timeout = 3 })
+        return nil
+    end
+    return require("repouso_panels").showBook(self, file, true)
+end
+
 --- Abre um livro (a partir do painel ou da tela de descanso).
 function Dashboard:openBook(file)
     Dashboard.diag.last_tap = "abrir " .. tostring(file and file:match("[^/]+$"))

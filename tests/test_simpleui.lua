@@ -17,7 +17,7 @@ local plugin = {
     showAgendaPopup = function() calls[#calls + 1] = "agenda" end,
     showWeatherPopup = function() calls[#calls + 1] = "weather" end,
 }
-T.eq(SUI.register(function() return plugin end), 6, "seis ações (6.0.2: nova tarefa)")
+T.eq(SUI.register(function() return plugin end), 8, "oito ações (6.1: leitura e livro atual)")
 T.ok(reg.repouso_standby and reg.repouso_agenda and reg.repouso_weather and reg.repouso_tasks and reg.repouso_news, "ids estáveis")
 local fnt = io.open(reg.repouso_new_task and reg.repouso_new_task.icon or "", "r"); T.ok(fnt ~= nil, "ícone da nova tarefa existe"); if fnt then fnt:close() end
 local fn = io.open(reg.repouso_news.icon, "r"); T.ok(fn ~= nil, "ícone das notícias existe"); if fn then fn:close() end
