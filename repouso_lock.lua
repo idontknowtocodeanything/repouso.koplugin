@@ -94,7 +94,18 @@ function Dashboard.prepaint(view, bg)
     return pw
 end
 
+--- 6.0: o bloqueio só usa o que está na memória (Safe.locking). O que
+--- precisou ser lido na hora fica anotado para o Diagnóstico.
 function Dashboard:showAsScreensaver(ss)
+    Safe.locking, Safe.lock_misses = true, nil
+    local ok, err = pcall(self._showAsScreensaver, self, ss)
+    Safe.locking = false
+    Dashboard.diag.lock_misses, Dashboard.diag.lock_at = Safe.lock_misses, os.time()
+    Safe.lock_misses = nil
+    if not ok then error(err, 0) end
+end
+
+function Dashboard:_showAsScreensaver(ss)
     local ScreenSaverWidget = require("ui/widget/screensaverwidget")
     local t0 = nowMs()
     -- como o KOReader: a tela de descanso é em retrato. Lendo em paisagem,
@@ -276,7 +287,10 @@ end
 function Dashboard:previewLock()
     local reading = self:isReading()
     Dashboard.lock_light = reading or nil
+    -- 6.0: como no bloqueio, só o que está na memória
+    Safe.locking = true
     local okv, view = pcall(function() return DashboardView.build(self:buildContext("screensaver")) end)
+    Safe.locking = false
     Dashboard.lock_light = nil
     if not okv then
         UIManager:show(InfoMessage:new{ text = T("Erro ao montar a tela de descanso:") .. "\n" .. tostring(view) })
@@ -315,7 +329,11 @@ function Dashboard:lockTest()
     local t0 = nowMs()
     local timing, last = {}, t0
     local function lap(name) local t = nowMs(); timing[#timing + 1] = { name, t - last }; last = t end
-    local ctx = self:buildContext("screensaver")
+    -- 6.0: os dados como no bloqueio (da memória)
+    Safe.locking = true
+    local okc, ctx = pcall(self.buildContext, self, "screensaver")
+    Safe.locking = false
+    if not okc then error(ctx, 0) end
     lap("dados")
     local view = DashboardView.build(ctx)
     lap("montagem")
@@ -347,7 +365,11 @@ function Dashboard:lockBenchmark(n)
     local before = Dashboard.memAvailableKB and Dashboard.memAvailableKB() or nil
     for i = 1, n do
         local t0 = nowMs()
-        local ctx = self:buildContext("screensaver")
+        -- 6.0: os dados como no bloqueio (da memória)
+        Safe.locking = true
+        local okc, ctx = pcall(self.buildContext, self, "screensaver")
+        Safe.locking = false
+        if not okc then error(ctx, 0) end
         local view = DashboardView.build(ctx)
         local painted = Dashboard.prepaint(view, self:isDarkRender() and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_WHITE)
         pcall(painted.free, painted)
@@ -384,8 +406,11 @@ end
 function Dashboard:lockBenchmarkInteractive()
     UIManager:show(InfoMessage:new{ text = "Medindo a tela de descanso (10 vezes)…", timeout = 1 })
     UIManager:scheduleIn(1.2, function()
+        -- uma montagem com o tempo de cada etapa, depois as 10
+        local okt, steps = pcall(self.lockTest, self)
         local ok, r = pcall(self.lockBenchmark, self, 10)
         local text = ok and Dashboard.benchmarkText(r) or ("Erro ao medir:\n" .. tostring(r))
+        if okt then text = "Uma montagem: " .. steps .. "\n\n" .. text end
         if ok then Log.info(string.format("desempenho: média %d ms, pior %d ms", math.floor(r.avg + 0.5), math.floor(r.worst + 0.5))) end
         UIManager:show(InfoMessage:new{ text = text })
     end)

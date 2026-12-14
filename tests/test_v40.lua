@@ -246,7 +246,8 @@ I18n.setLanguage("pt")
 T.ok(textsOf(V.build(ctx({ mode = "standby" }))):find("PRÓXIMAS LEITURAS", 1, true), "de volta ao português")
 -- quem já usava continua em português; instalação nova segue o KOReader
 plug:setSetting("language", nil)
-Main.applyLanguage()
+plug:setSetting("settings_version", nil)
+Main.migrateSettings()
 T.eq(plug:getSetting("language"), "pt", "configuração antiga sem idioma: português")
 I18n.setLanguage("pt")
 local mi = {}

@@ -111,7 +111,9 @@ end
 function Dashboard:todayQuote(force, now, cached_only)
     local opts = self:quoteOptions(now)
     opts.cached_only = cached_only and not force or nil
-    return Extras.Highlight.today(BookAdvisor.history(30), BookAdvisor.getMeta, BookAdvisor.dailyPick, force, opts)
+    -- só o que já está pronto: nem confere o histórico
+    local history = opts.cached_only and {} or BookAdvisor.history(30)
+    return Extras.Highlight.today(history, BookAdvisor.getMeta, BookAdvisor.dailyPick, force, opts)
 end
 
 --- Toque no trecho do dia (painel): o próximo grifo. Vale até a meia-noite.

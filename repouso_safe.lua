@@ -8,6 +8,33 @@ uma mensagem na tela e uma linha no diagnóstico, e o KOReader continua.
 
 local Safe = { last_error = nil }
 
+--[[ 6.0: durante o bloqueio o Repouso só usa o que já está na memória
+(preparado com o aparelho acordado). `locking` fica ligado enquanto a tela de
+descanso é montada; os módulos que leem arquivos devolvem a última leitura
+sem consultar o disco. Sem nada na memória (primeiro bloqueio depois de
+abrir o KOReader), leem do disco como antes e anotam em `lock_misses`, que
+o Diagnóstico mostra. ]]
+Safe.locking = false
+Safe.lock_misses = nil
+-- arquivos gravados pelo próprio Repouso: a memória de quem leu antes
+-- deixa de valer (o bloqueio lê de novo)
+Safe.gen = 0
+Safe.written = {}
+
+--- true se `path` não foi gravado depois da leitura feita em `gen`.
+function Safe.unchanged(path, gen)
+    return gen ~= nil and (Safe.written[path] or 0) <= gen
+end
+
+--- Anota que o bloqueio precisou ler `what` do disco.
+function Safe.lockMiss(what)
+    if not Safe.locking then return end
+    local m = Safe.lock_misses or {}
+    for _, w in ipairs(m) do if w == what then return end end
+    m[#m + 1] = what
+    Safe.lock_misses = m
+end
+
 local function toLog(msg)
     pcall(function() require("repouso_log").err(msg) end)
 end
@@ -111,6 +138,8 @@ function Safe.writeFile(path, data)
     if not ok or not closed then os.remove(tmp) return false end
     local renamed = os.rename(tmp, path)
     if not renamed then os.remove(tmp) return false end
+    Safe.gen = Safe.gen + 1
+    Safe.written[path] = Safe.gen
     return true
 end
 

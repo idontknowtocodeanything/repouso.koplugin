@@ -1,5 +1,23 @@
 # Novidades do Repouso
 
+## 6.0.0
+O bloqueio só mostra o que já está pronto: nada de disco, banco de dados ou rede na hora de bloquear.
+- **Retrato do bloqueio**: com o aparelho acordado e parado (alguns segundos depois de acordar, de fechar um livro ou de uma atualização), o Repouso prepara tudo o que a tela de descanso vai mostrar: agenda, feriados, tarefas, clima, estatísticas, livro atual, sugestões com capa, grifo do dia e personagens do X-Ray. Ao bloquear, ele só usa a memória:
+  - o banco de estatísticas não é aberto, nem sem livro aberto (antes era aberto nesse caso);
+  - o livro atual não lê o histórico, as configurações do livro nem o banco de capas;
+  - capas, agenda e tarefas não são lidas do disco;
+  - só fica a pequena marca de etapa que liga o modo seguro se o aparelho travar no meio.
+  Se algo ainda não estiver pronto (o primeiro bloqueio depois de abrir o KOReader), é lido na hora, como antes, e o Diagnóstico mostra o quê ("Retrato do bloqueio: … lido na hora: clima").
+- **Dados novos aparecem no bloqueio seguinte**: um calendário, a previsão ou as tarefas baixados depois do retrato fazem o bloqueio ler de novo só aquele arquivo, e o retrato é refeito logo depois da atualização.
+- **Notícias e envio das tarefas também no processo separado**:
+  - "Atualizar notícias" e a atualização automática baixam os feeds fora do KOReader. O texto completo das manchetes continua sendo baixado aos poucos;
+  - as mudanças do Mindwtr esperando o Wi-Fi ("Feita", "Amanhã", "+ Nova") são enviadas no processo separado. Uma mudança feita durante o envio continua na fila;
+  - cada etapa tem o seu limite de tempo. Na 5.9 as tarefas do Mindwtr podiam ser encerradas antes de terminar um download grande.
+- **Configurações convertidas uma vez**: o arquivo de configurações guarda a versão dele, e as conversões de versões antigas rodam uma só vez, não a cada abertura. Instalação nova segue o idioma do KOReader; quem já usava continua como estava.
+- **Menu mais enxuto**:
+  - "Ver a tela de descanso agora" fica em Atualização e ajuda, no lugar da pré-visualização antiga, e mostra a tela como no bloqueio de verdade;
+  - "Testar a velocidade do bloqueio" e "Medir o desempenho" viraram "Medir a velocidade do bloqueio" (o tempo de cada etapa e as 10 montagens), em Testes e diagnóstico.
+
 ## 5.9.0
 Primeiro passo rumo à 6.0: o KOReader não espera mais pela rede, e o Repouso convive melhor com os outros plugins.
 - **Downloads num processo separado**: calendários, clima e tarefas do Mindwtr são baixados num processo à parte, do mesmo jeito que o KOReader faz em outras buscas. Enquanto a rede demora, a tela continua respondendo, e um bloqueio no meio de uma atualização não espera o download acabar. O processo separado só grava os arquivos baixados; quem aplica o resultado é o KOReader.

@@ -124,21 +124,32 @@ local function readFileUrls(path)
     return urls, labels
 end
 
+-- cópias: quem recebe pode alterar sem estragar a memória
+local function copyUrls()
+    local urls, labels = {}, {}
+    for i, u in ipairs(urls_memo.urls or {}) do urls[i] = u end
+    for k, v in pairs(urls_memo.labels or {}) do labels[k] = v end
+    return urls, labels
+end
+
 -- O arquivo é lido a cada minuto pelo painel: só relê quando muda.
 function CalendarStore.fileUrls(dir)
     local path = dir .. "/calendarios.txt"
-    local a = lfs.attributes(path)
-    if not a then urls_memo = {}; return {}, {} end
-    local sig = path .. ":" .. tostring(a.modification) .. ":" .. tostring(a.size)
-    if urls_memo.sig ~= sig then
-        local urls, labels = readFileUrls(path)
-        urls_memo = { sig = sig, urls = urls, labels = labels }
+    -- 6.0: no bloqueio, a última leitura
+    local Safe = require("repouso_safe")
+    if not (Safe.locking and urls_memo.path == path and Safe.unchanged(path, urls_memo.gen)) then
+        Safe.lockMiss("lista de calendários")
+        local gen = Safe.gen
+        local a = lfs.attributes(path)
+        if not a then urls_memo = { path = path, gen = gen, urls = {}, labels = {} }; return {}, {} end
+        local sig = path .. ":" .. tostring(a.modification) .. ":" .. tostring(a.size)
+        if urls_memo.sig ~= sig then
+            local urls, labels = readFileUrls(path)
+            urls_memo = { path = path, sig = sig, urls = urls, labels = labels }
+        end
+        urls_memo.path, urls_memo.gen = path, gen
     end
-    -- cópias: quem recebe pode alterar sem estragar a memória
-    local urls, labels = {}, {}
-    for i, u in ipairs(urls_memo.urls) do urls[i] = u end
-    for k, v in pairs(urls_memo.labels) do labels[k] = v end
-    return urls, labels
+    return copyUrls()
 end
 
 --- Nome curto e seguro de uma URL para mensagens (sem o caminho secreto).
@@ -199,12 +210,34 @@ function CalendarStore.between(dir, urls, from, to, labels)
     end)
 end
 
+local function sourceKey(dir, urls)
+    return tostring(dir) .. "\n" .. table.concat(urls or {}, "\n")
+end
+
+--- 6.0: no bloqueio, os eventos já lidos para estas fontes servem.
+local function trusted(dir, urls)
+    local Safe = require("repouso_safe")
+    if not (Safe.locking and CalendarStore._events ~= nil and CalendarStore._source_key == sourceKey(dir, urls)) then
+        return false
+    end
+    -- um calendário baixado aqui depois da leitura: lê de novo
+    for _, url in ipairs(urls or {}) do
+        if not Safe.unchanged(CalendarStore.cacheFileFor(dir, url), CalendarStore._source_gen) then return false end
+    end
+    return true
+end
+
 function CalendarStore.hasSources(dir, urls)
+    if trusted(dir, urls) then return (CalendarStore._source_count or 0) > 0 end
     return #sources(dir, urls) > 0
 end
 
 --- Ocorrências entre agora (início do dia) e N dias à frente.
 function CalendarStore.upcoming(dir, urls, days_ahead, now, labels)
+    if trusted(dir, urls) then return CalendarStore._occurrences(days_ahead, now) end
+    local Safe = require("repouso_safe")
+    Safe.lockMiss("calendários")
+    local gen = Safe.gen
     local list = sources(dir, urls, labels)
     local sig = {}
     for _, s in ipairs(list) do
@@ -241,6 +274,13 @@ function CalendarStore.upcoming(dir, urls, days_ahead, now, labels)
         CalendarStore.calendar_count = n
         CalendarStore.unsupported_count = unsupported
     end
+    CalendarStore._source_key, CalendarStore._source_gen = sourceKey(dir, urls), gen
+    CalendarStore._source_count = #list
+    return CalendarStore._occurrences(days_ahead, now)
+end
+
+--- Ocorrências dos eventos já lidos, de hoje até `days_ahead` dias.
+function CalendarStore._occurrences(days_ahead, now)
     now = now or os.time()
     local d = os.date("*t", now)
     d.hour, d.min, d.sec = 0, 0, 0
@@ -266,6 +306,7 @@ function CalendarStore.invalidate()
     memo = {}
     CalendarStore._events = nil
     CalendarStore._signature = nil
+    CalendarStore._source_key, CalendarStore._source_count = nil, nil
     CalendarStore.calendar_count = nil
 end
 

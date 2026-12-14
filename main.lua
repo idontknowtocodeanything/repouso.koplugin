@@ -218,6 +218,7 @@ local SETTING_TYPES = {
     hide_on_lock = "table", mindwtr_cloud = "table",
     cache_trim_at = "number", last_update_check = "number", last_update_try = "number",
     news_keep_days = "number", news_last = "number", year_goal = "number", weather_lat = "number",
+    settings_version = "number",
     weather_lon = "number",
     hide_words = "string", news_save_dir = "string", pirate_key = "string", ics_dir = "string",
     books_dir = "string", tbr_collection = "string", weather_city = "string",
@@ -342,25 +343,40 @@ function Dashboard.resetSafeModeOnUpdate()
     return cleared
 end
 
-function Dashboard.cleanRemovedSettings()
+--[[ 6.0: configurações migradas uma vez. `settings_version` diz até onde
+o arquivo já foi convertido; cada passo roda uma só vez por instalação e
+instalações novas começam na versão atual. Antes, as conversões rodavam a
+cada abertura do KOReader. ]]
+Dashboard.SETTINGS_VERSION = 6
+Dashboard._store = function() return loadSettings() end -- (para os testes)
+
+--- Converte o arquivo de configurações até a versão atual. Devolve a
+--- versão encontrada (0 = anterior à 6.0) ou nil se já estava em dia.
+function Dashboard.migrateSettings()
     local st = loadSettings()
-    local n = 0
-    for _, k in ipairs(REMOVED_KEYS) do
-        if st:readSetting(k) ~= nil then st:delSetting(k); n = n + 1 end
+    local from = tonumber(st:readSetting("settings_version")) or 0
+    if from >= Dashboard.SETTINGS_VERSION then return nil end
+    if from < 6 then
+        -- quem já usava (configurações guardadas, sem idioma escolhido, de
+        -- antes da 4.0) continua em português; instalação nova segue o KOReader
+        if st:readSetting("language") == nil then
+            for k in pairs(st.data or {}) do
+                if k ~= "safe_checked_version" then st:saveSetting("language", "pt"); break end
+            end
+        end
+        -- opções que saíram em versões antigas
+        for _, k in ipairs(REMOVED_KEYS) do st:delSetting(k) end
     end
-    if n > 0 then st:flush() end
-    return n
+    st:saveSetting("settings_version", Dashboard.SETTINGS_VERSION)
+    pcall(st.flush, st)
+    pcall(function()
+        Log.info(string.format("configurações convertidas da versão %d para a %d", from, Dashboard.SETTINGS_VERSION))
+    end)
+    return from
 end
 
---- Idioma das telas. Quem já usava o plugin antes da 4.0 continua em
---- português (mesmo com o KOReader em inglês); instalações novas seguem o KOReader.
+--- Idioma das telas (o escolhido, ou o do KOReader).
 function Dashboard.applyLanguage()
-    local s = loadSettings()
-    if s:readSetting("language") == nil then
-        local had = false
-        for k in pairs(s.data or {}) do if k ~= "language" then had = true; break end end
-        if had then s:saveSetting("language", "pt"); pcall(s.flush, s) end
-    end
     local ok, I18n = pcall(require, "repouso_i18n")
     if ok and I18n then I18n.setLanguage(Dashboard.getSetting(Dashboard, "language")) end
 end
@@ -372,7 +388,7 @@ function Dashboard:init()
         Log.warn(string.format("atualização interrompida terminada ao abrir: %d arquivo(s) trocados", Updater.finished_pending))
     end
     loadSettings()
-    pcall(Dashboard.cleanRemovedSettings)
+    pcall(Dashboard.migrateSettings)
     pcall(Dashboard.resetSafeModeOnUpdate)
     pcall(Dashboard.applyLanguage)
     pcall(CalendarStore.ensureDir, self:icsDir())
@@ -685,7 +701,10 @@ function Dashboard:_warmCaches()
     -- 5.4.2: lendo: estatísticas do livro e capa atual prontos para o bloqueio
     pcall(self.warmReading, self)
     if not ok then logger.warn("Repouso: pré-cálculo:", err) end
+    -- 6.0: e o retrato do bloqueio (tudo o que a tela de descanso vai ler)
+    pcall(self.prepareLockSnapshot, self)
 end
+
 
 --[[ 4.6.1: o "ensaio" automático do bloqueio (4.5.0) saiu. Ele montava a
      tela de descanso inteira fora da tela logo depois de fechar um livro,
@@ -744,7 +763,7 @@ function Dashboard:flushMindwtrQueue(http)
     -- 5.4: a janela Tarefas mostra quando a fila não conseguiu enviar
     Dashboard.diag.mindwtr_queue_error = (err and left > 0) and tostring(err) or nil
     Dashboard.diag.mindwtr_queue_dropped = dropped > 0 and dropped or nil
-    if sent > 0 and self.standby_screen and self.standby_screen.render then
+    if sent > 0 and not Dashboard._child and self.standby_screen and self.standby_screen.render then
         pcall(self.standby_screen.render, self.standby_screen)
         UIManager:setDirty(self.standby_screen, "ui")
     end
@@ -842,6 +861,7 @@ local function getCover(file, w, h)
     -- 5.8: pouca memória: também só o que já está pronto
     if c == nil and (Dashboard.lock_light or Dashboard.low_memory) then return nil end
     if c == nil then
+        Safe.lockMiss("capas")
         c = BookAdvisor.getCover(file) or false
         cover_cache[file] = c
     end
@@ -940,11 +960,22 @@ function Dashboard:suggestions(allow_stale, exclude)
 end
 
 -- partial_md5_checksum do livro (para achar o livro no banco de estatísticas)
+-- 6.0: guardado por livro (não muda); no bloqueio, só o guardado
+local md5_memo = {}
 local function bookMd5(ui, file)
+    if not file then return nil end
+    if md5_memo[file] ~= nil then return md5_memo[file] or nil end
     if ui and ui.doc_settings and ui.document and ui.document.file == file then
         local ok, v = pcall(ui.doc_settings.readSetting, ui.doc_settings, "partial_md5_checksum")
-        if ok and v then return v end
+        if ok and v then md5_memo[file] = v; return v end
     end
+    if Safe.locking then Safe.lockMiss("identificação do livro"); return nil end
+    local v = Dashboard._bookMd5Disk(file)
+    md5_memo[file] = v or false
+    return v
+end
+
+function Dashboard._bookMd5Disk(file)
     local ok, DocSettings = pcall(require, "docsettings")
     if ok then
         local ok2, ds = pcall(DocSettings.open, DocSettings, file)
@@ -969,7 +1000,9 @@ function Dashboard:statsOpts(mode, current)
         opts.md5 = bookMd5(self.ui, current.file)
         opts.page, opts.pages = current.page, current.pages
     end
-    if mode == "screensaver" and Dashboard.lock_light then opts.cache_only = true end
+    -- 6.0: o bloqueio nunca abre o banco de estatísticas: usa o resultado
+    -- preparado com o aparelho acordado
+    if mode == "screensaver" and (Dashboard.lock_light or Safe.locking) then opts.cache_only = true end
     return opts
 end
 
@@ -1002,6 +1035,37 @@ function Dashboard:_warmReading()
     pcall(self.prepareLockCover, self)
     -- 5.6: personagens do capítulo (X-Ray), prontos antes do bloqueio
     if self:getSetting("lock_xray") or self:usesReadingTemplate() then pcall(self.prepareXrayPeople, self) end
+end
+
+--[[ 6.0: retrato do bloqueio. Com o aparelho acordado e parado, lê tudo o
+que a tela de descanso vai usar (agenda, feriados, tarefas, clima,
+estatísticas, personagens e capas), do mesmo jeito que o bloqueio faria. No
+bloqueio o Repouso só usa a memória (Safe.locking): sem disco, sem banco de
+estatísticas, sem banco de capas. ]]
+function Dashboard:prepareLockSnapshot()
+    if self._closed or Dashboard._suspended or Safe.locking then return end
+    if not self:getSetting("screensaver_enabled") then return end
+    local reading = self:isReading()
+    local saved = Dashboard.lock_light
+    Dashboard.lock_light = reading or nil -- como o bloqueio vai estar
+    local ok, ctx = pcall(self.buildContext, self, "screensaver")
+    Dashboard.lock_light = saved
+    if not ok then
+        logger.warn("Repouso: retrato do bloqueio:", ctx)
+        Dashboard.diag.snapshot_error = tostring(ctx)
+        return
+    end
+    Dashboard.diag.snapshot_error = nil
+    -- sem livro aberto o bloqueio mostra as capas das sugestões: decodifica
+    -- agora (lendo, a do livro aberto já é preparada à parte)
+    if ctx.show_covers and not reading and not Dashboard.low_memory then
+        for _, b in ipairs(ctx.books or {}) do
+            if b.file then pcall(getCover, b.file) end
+        end
+        if ctx.current_book and ctx.current_book.file then pcall(getCover, ctx.current_book.file) end
+    end
+    Dashboard._snapshot_at = os.time()
+    return ctx
 end
 
 --- 5.6: até 3 personagens do capítulo atual, pelo próprio X-Ray (só o que

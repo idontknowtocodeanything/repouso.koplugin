@@ -41,9 +41,11 @@ Main._relieved_at = nil
 
 T.suite("opções antigas apagadas")
 plug:setSetting("open_on_close", true); plug:setSetting("screensaver_not_reading", true)
-T.eq(Main.cleanRemovedSettings(), 2, "duas apagadas")
+plug:setSetting("settings_version", nil)
+T.eq(Main.migrateSettings(), 0, "6.0: convertidas uma vez")
 T.eq(plug:getSetting("open_on_close"), nil, "open_on_close sumiu")
-T.eq(Main.cleanRemovedSettings(), 0, "nada mais a apagar")
+T.eq(plug:getSetting("screensaver_not_reading"), nil, "screensaver_not_reading sumiu")
+T.eq(Main.migrateSettings(), nil, "na próxima abertura nada é refeito")
 
 T.suite("menu: uma só opção de usar a tela de descanso")
 local items = {}

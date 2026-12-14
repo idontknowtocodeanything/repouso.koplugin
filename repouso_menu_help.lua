@@ -68,18 +68,11 @@ function Dashboard:_menuHelp()
                 separator = true,
             },
             {
-                text = "Pré-visualizar tela de descanso",
-                callback = function(touchmenu)
-                    if touchmenu then touchmenu:closeMenu() end
-                    local ok, err = pcall(function()
-                        local DashboardScreen = require("repouso_screen")
-                        self.standby_screen = DashboardScreen:new{ plugin = self, mode = "screensaver", static = true }
-                        UIManager:show(self.standby_screen, "full")
-                    end)
-                    if not ok then
-                        UIManager:show(InfoMessage:new{ text = "Erro ao montar a tela:\n\n" .. tostring(err) })
-                    end
-                end,
+                -- 6.0: uma só prévia, montada como no bloqueio de verdade
+                text = "Ver a tela de descanso agora",
+                keep_menu_open = true,
+                help_text = "Mostra a tela de descanso como ela sairia ao bloquear agora (só com o que já está preparado, como no bloqueio), sem bloquear o aparelho. Toque para fechar.",
+                callback = function() self:previewLock() end,
             },
             {
                 text = "Testar configuração",
@@ -112,21 +105,10 @@ function Dashboard:_menuHelp()
                     end,
                 },
                 {
-                    text = "Ver a tela de descanso agora",
+                    -- 6.0: o teste de uma vez e a medição de 10 vezes juntos
+                    text = "Medir a velocidade do bloqueio",
                     keep_menu_open = true,
-                    help_text = "Mostra a tela de descanso como ela sairia ao bloquear agora (com um livro aberto, do jeito leve do bloqueio), sem bloquear o aparelho. Toque para fechar.",
-                    callback = function() self:previewLock() end,
-                },
-                {
-                    text = "Testar a velocidade do bloqueio",
-                    keep_menu_open = true,
-                    help_text = "Monta a tela de descanso fora da tela e mostra quanto tempo cada etapa levou, sem bloquear o aparelho.",
-                    callback = function() self:lockTestInteractive() end,
-                },
-                {
-                    text = "Medir o desempenho (10 vezes)",
-                    keep_menu_open = true,
-                    help_text = "Monta a tela de descanso 10 vezes com os seus dados reais e mostra a média, o melhor e o pior caso e a memória livre. Leva alguns segundos; nada muda na tela.",
+                    help_text = "Monta a tela de descanso fora da tela, como no bloqueio: o tempo de cada etapa e, em seguida, 10 montagens com a média, o melhor e o pior caso e a memória livre. Leva alguns segundos; nada muda na tela.",
                     callback = function() self:lockBenchmarkInteractive() end,
                 },
                 {

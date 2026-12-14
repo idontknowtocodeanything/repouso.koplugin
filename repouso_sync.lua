@@ -372,7 +372,26 @@ function Dashboard:applyJobResult(r, lines)
     if type(r) ~= "table" then return false end
     local HttpClient = require("repouso_http")
     for _, l in ipairs(r.lines or {}) do lines[#lines + 1] = tostring(l) end
-    for k, v in pairs(r.settings or {}) do
+    local settings_in = r.settings or {}
+    if type(r.queue_before) == "table" then
+        -- 6.0: a fila do Mindwtr não é trocada pela do processo separado: sai
+        -- da fila de agora só o que ele enviou ou descartou
+        local after = settings_in.mindwtr_queue
+        settings_in.mindwtr_queue = nil
+        local function key(it) return tostring(it.op) .. "|" .. tostring(it.id) .. "|" .. tostring(it.at) end
+        local kept = {}
+        for _, it in ipairs(type(after) == "table" and after or {}) do kept[key(it)] = true end
+        local done = {}
+        for _, it in ipairs(r.queue_before) do
+            if type(it) == "table" and not kept[key(it)] then done[key(it)] = true end
+        end
+        local out = {}
+        for _, it in ipairs(require("repouso_mwqueue").list(self)) do
+            if not done[key(it)] then out[#out + 1] = it end
+        end
+        self:setSetting("mindwtr_queue", #out > 0 and out or nil)
+    end
+    for k, v in pairs(settings_in) do
         if v == Dashboard.BG_NIL then self:setSetting(k, nil) else self:setSetting(k, v) end
     end
     for k, v in pairs(r.diag or {}) do
@@ -384,6 +403,7 @@ function Dashboard:applyJobResult(r, lines)
         pcall(CalendarStore.invalidate)
         pcall(function() require("repouso_weather").invalidate() end)
         pcall(Mindwtr.invalidate)
+        pcall(function() require("repouso_rss").invalidate() end)
     end
     return r.has_error and true or false
 end
@@ -416,12 +436,14 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
     local urls = (do_cal == true or do_cal == "agenda") and self:calendarUrls() or {}
     local lines, has_error = {}, false
     local cal_ok = 0
+    local timeouts = silent and Dashboard.AUTO_TIMEOUT or Dashboard.USER_TIMEOUT
     -- cada parte é uma etapa: uma por vez, com a tela respondendo entre elas.
     -- 5.9: as que só baixam e gravam arquivos (`bg`) rodam num processo
     -- separado: a tela nem para enquanto esperam a rede.
     local jobs = {}
-    local function add(label, run, bg, after)
-        jobs[#jobs + 1] = { label = label, run = run, bg = bg, after = after }
+    -- `timeout`: limite próprio no processo separado (segundos acordado)
+    local function add(label, run, bg, after, timeout)
+        jobs[#jobs + 1] = { label = label, run = run, bg = bg, after = after, timeout = timeout }
     end
     if #urls > 0 then
         for i, url in ipairs(urls) do
@@ -442,21 +464,27 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         end
     end
     if do_cal and self:mindwtrConfigured() then
-        -- com mudanças esperando na fila, roda aqui: a fila é um ajuste que a
-        -- pessoa pode mudar enquanto o envio acontece
-        local queued = #require("repouso_mwqueue").list(self) > 0
+        -- 6.0: também com mudanças na fila. O processo separado devolve a fila
+        -- como estava ao começar; o KOReader tira da fila de agora só o que
+        -- foi enviado (uma mudança feita durante o envio não se perde)
         add("tarefas do Mindwtr", function(ctx)
             CalendarStore.ensureDir(self:icsDir())
+            if Dashboard._child then
+                local q = require("repouso_mwqueue").list(self)
+                if #q > 0 then ctx.queue_before = q end
+            end
             local okm, n
             local src_url, src_user, src_pass = self:mindwtrSource()
             if src_url then
                 -- 5.2: manda antes o que ficou na fila, para baixar já com as mudanças
                 local okf, sent = pcall(self.flushMindwtrQueue, self)
                 local Queue = require("repouso_mwqueue")
+                if okf and (sent or 0) > 0 then ctx.queue_sent = sent end
                 if okf and (sent or 0) > 0 and #Queue.list(self) == 0 then
                     -- 5.3.1: o envio já gravou a lista nova: não baixa tudo de novo
                     local tasks = Mindwtr.load(self:icsDir())
                     okm, n = true, tasks and #tasks or 0
+                    ctx.files = true
                 else
                     okm, n = Mindwtr.fetch(self:icsDir(), src_url, src_user, src_pass)
                     ctx.files = true
@@ -476,7 +504,13 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                 table.insert(ctx.lines, "Tarefas do Mindwtr: " .. e)
                 ctx.has_error = true
             end
-        end, not queued)
+        end, true, function(r)
+            -- tarefas enviadas: o painel aberto mostra a lista nova
+            if r and r.queue_sent and self.standby_screen and self.standby_screen.render then
+                pcall(self.standby_screen.render, self.standby_screen)
+                UIManager:setDirty(self.standby_screen, "ui")
+            end
+        end, 180) -- data.json grande: até 45 s para baixar e 60 s para enviar
     end
     if do_weather and self:weatherConfigured() then
         add("clima", function(ctx)
@@ -496,15 +530,25 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
     -- notícias: no "atualizar" do usuário sempre (agora); no automático, a
     -- cada 3 h e aos poucos, em segundo plano (já agenda as próprias etapas)
     if (do_news or (do_cal == true and (not silent or self:newsStale()))) and self:newsConfigured() then
+        local nfeeds = #self:newsFeeds()
         add("notícias", function(ctx)
-            if silent then
+            if silent and not Dashboard._child then
+                -- aqui mesmo: um feed por vez, esperando o usuário parar de mexer
                 self:fetchNewsInBackground()
             else
+                -- 6.0: no processo separado, todos de uma vez (a tela não para)
                 local line, err = self:fetchNews()
-                if line then table.insert(ctx.lines, line) end
-                if err then ctx.has_error = true end
+                ctx.files, ctx.news = true, true
+                if line and not silent then table.insert(ctx.lines, line) end
+                if line and silent then Log.add(err and "aviso" or "info", "atualização automática: " .. line) end
+                if err then ctx.has_error = not silent end
             end
-        end, false)
+        end, true, function(r)
+            -- com o Wi-Fi ainda ligado: o texto completo das manchetes novas, aos poucos
+            if r and r.news and silent then
+                UIManager:scheduleIn(3, function() Dashboard.whenIdle(function() pcall(self.prefetchNews, self) end) end)
+            end
+        end, math.min(300, nfeeds * (timeouts[2] or 20) + 15))
     end
     local msg
     local cancelled = false
@@ -532,6 +576,8 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             end
             UIManager:show(InfoMessage:new{ text = table.concat(lines, "\n"), timeout = (not has_error) and 3 or nil })
         end
+        -- 6.0: dados novos: o retrato do bloqueio é refeito com o aparelho parado
+        if #jobs > 0 and not self._closed then pcall(self.scheduleWarm, self, 5) end
         if done_cb then done_cb() end
     end
     -- 5.3.1: no Atualizar do usuário a mensagem mostra a etapa e um toque nela
@@ -556,7 +602,6 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         Log.info(string.format("atualização automática: começando (%d etapa(s))", #jobs))
     end
     local mark = HttpClient.mark()
-    local timeouts = silent and Dashboard.AUTO_TIMEOUT or Dashboard.USER_TIMEOUT
     local i = 0
     local step
     local function afterJob(job, r)
@@ -565,7 +610,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             if self:applyJobResult(r, lines) then has_error = true end
         end
         if job.after then
-            local ok, err = pcall(job.after)
+            local ok, err = pcall(job.after, r)
             if not ok then table.insert(lines, tostring(err)); has_error = true end
         end
         if silent then
@@ -591,14 +636,25 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             running = Bg.run(job.label, function()
                 local ctx = newCtx()
                 local overlay = Dashboard.childMode(silent)
+                -- o que a etapa anotar no diagnóstico volta junto
+                local diag0 = {}
+                for k, v in pairs(Dashboard.diag) do diag0[k] = v end
                 job.run(ctx)
                 for k, v in pairs(overlay) do
                     if ctx.settings[k] == nil then ctx.settings[k] = v end
+                end
+                for k, v in pairs(Dashboard.diag) do
+                    if diag0[k] ~= v and ctx.diag[k] == nil then ctx.diag[k] = v end
+                end
+                for k in pairs(diag0) do
+                    if Dashboard.diag[k] == nil and ctx.diag[k] == nil then ctx.diag[k] = Dashboard.BG_NIL end
                 end
                 ctx.http = HttpClient.state()
                 return ctx
             end, function(ok, r)
                 running = nil
+                if job.label == "tarefas do Mindwtr" then Dashboard._mw_flushing = nil end
+                if job.label == "notícias" then Dashboard._news_running = nil end
                 if not ok then
                     local why = tostring(r or "falhou")
                     r = newCtx()
@@ -610,8 +666,14 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                     end
                 end
                 afterJob(job, r)
-            end, (timeouts[2] or 20) * 2 + 10)
-            if running then return end
+            end, job.timeout or ((timeouts[2] or 20) * 2 + 10))
+            if running then
+                -- enquanto o processo separado envia a fila ou baixa as
+                -- notícias, o KOReader não começa o mesmo envio por outro caminho
+                if job.label == "tarefas do Mindwtr" then Dashboard._mw_flushing = true end
+                if job.label == "notícias" then Dashboard._news_running = true end
+                return
+            end
         end
         -- do jeito de antes, aqui mesmo (sem o recurso, ou etapa que mexe em ajustes)
         HttpClient.background = silent and true or nil

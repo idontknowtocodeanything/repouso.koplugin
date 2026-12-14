@@ -378,6 +378,15 @@ function Dashboard:diagnosticText()
     table.insert(lines, "Tela de descanso no menu: " .. (self:getSetting("screensaver_enabled") and "ligada" or "desligada"))
     table.insert(lines, "Preparo do KOReader (capa em tamanho real): "
         .. ((ok and Screensaver.setup == Dashboard._setup_wrapper) and "pulado quando o Repouso assume" or "não interceptado"))
+    do -- 6.0: o bloqueio só usa a memória
+        local at = Dashboard._snapshot_at
+        local m = d.lock_misses
+        table.insert(lines, "Retrato do bloqueio: "
+            .. (at and ("preparado às " .. os.date("%H:%M", at)) or "ainda não preparado")
+            .. (d.lock_at and (" · último bloqueio: " .. (m and #m > 0 and ("lido na hora: " .. table.concat(m, ", "))
+                or "tudo da memória")) or "")
+            .. (d.snapshot_error and (" · erro: " .. tostring(d.snapshot_error)) or ""))
+    end
     do -- 5.9: downloads num processo separado
         local okb, Bg = pcall(require, "repouso_bg")
         local on = self:getSetting("bg_downloads") ~= false

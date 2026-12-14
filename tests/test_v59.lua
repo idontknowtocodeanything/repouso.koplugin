@@ -112,7 +112,8 @@ plug:download(true, "agenda", false, function() finished = true end)
 pump(function() return finished end)
 T.eq(U.forks - forks0, 0, "desligado no menu: do jeito de antes")
 plug:setSetting("bg_downloads", nil)
--- tarefas com mudanças esperando na fila: aqui mesmo
+-- 6.0: tarefas com mudanças na fila: também no processo separado; o que
+-- foi posto na fila durante o envio continua lá
 local real_conf, real_src = plug.mindwtrConfigured, plug.mindwtrSource
 local Mw = require("repouso_mindwtr")
 local real_fetch = Mw.fetch
@@ -120,23 +121,66 @@ plug.mindwtrConfigured = function() return true end
 plug.mindwtrSource = function() return "https://exemplo.invalido/dav", "u", "p" end
 plug.calendarUrls = function() return {} end
 Mw.fetch = function() return true, 3 end
-plug:setSetting("mindwtr_queue", { { op = "done", id = "1" } })
+local A = { op = "complete", id = "a", at = 100 }
+local B = { op = "postpone", id = "b", at = 200 }
+plug:setSetting("mindwtr_queue", { A })
 local real_flush = plug.flushMindwtrQueue
-plug.flushMindwtrQueue = function() return 0 end
+plug.flushMindwtrQueue = function(p)
+    -- no filho: envia a única mudança da fila (demora um pouco)
+    U.sleep(300)
+    p:setSetting("mindwtr_queue", nil)
+    Main.diag.mindwtr_queue = "fila do Mindwtr: 1 enviada(s)"
+    return 1
+end
 finished = false
 forks0 = U.forks
 plug:download(true, "agenda", false, function() finished = true end)
+T.eq(U.forks - forks0, 1, "fila do Mindwtr com mudanças: no processo separado")
+T.ok(Main._mw_flushing, "enquanto isso, o KOReader não começa outro envio")
+-- a pessoa marca outra tarefa durante o envio
+plug:setSetting("mindwtr_queue", { A, B })
 pump(function() return finished end)
-T.eq(U.forks - forks0, 0, "fila do Mindwtr com mudanças: aqui mesmo")
+local q = plug:getSetting("mindwtr_queue")
+T.eq(type(q) == "table" and #q or 0, 1, "sai da fila só o que foi enviado")
+T.eq(q and q[1] and q[1].id, "b", "a mudança feita durante o envio continua na fila")
 T.ok(plug:getSetting("mindwtr_last") ~= nil, "e a hora das tarefas é anotada")
+T.eq(Main.diag.mindwtr_queue, "fila do Mindwtr: 1 enviada(s)", "o diagnóstico do filho volta")
+T.eq(Main._mw_flushing, nil, "envio terminado")
+plug.flushMindwtrQueue = function() return 0 end
 plug:setSetting("mindwtr_queue", nil)
 plug:setSetting("mindwtr_last", nil)
 finished = false
 forks0 = U.forks
 plug:download(true, "agenda", false, function() finished = true end)
 pump(function() return finished end)
-T.eq(U.forks - forks0, 1, "fila vazia: as tarefas também no processo separado")
+T.eq(U.forks - forks0, 1, "fila vazia: as tarefas no processo separado")
 T.ok(plug:getSetting("mindwtr_last") ~= nil, "a hora das tarefas volta do filho")
+
+T.suite("6.0: notícias no processo separado")
+local real_nc, real_nf, real_fn, real_pf = plug.newsConfigured, plug.newsFeeds, plug.fetchNews, plug.prefetchNews
+plug.newsConfigured = function() return true end
+plug.newsFeeds = function() return { { url = "https://a.invalido/rss" }, { url = "https://b.invalido/rss" } } end
+plug.fetchNews = function(p)
+    U.sleep(100)
+    p:setSetting("news_last", 12345)
+    return "Notícias: 2 novas.", nil
+end
+local prefetched = false
+plug.prefetchNews = function() prefetched = true end
+finished = false
+forks0 = U.forks
+plug:download(false, false, false, function() finished = true end, true)
+T.eq(U.forks - forks0, 1, "atualizar notícias: no processo separado")
+T.ok(Main._news_running, "enquanto isso, a atualização automática não começa outra")
+pump(function() return finished end)
+T.eq(plug:getSetting("news_last"), 12345, "o ajuste do filho volta")
+T.eq(Main._news_running, nil, "terminado")
+finished = false
+plug:download(true, false, false, function() finished = true end, true)
+pump(function() return finished end)
+for _ = 1, 10 do S.runScheduled() end
+T.ok(prefetched, "automático: depois baixa o texto completo aos poucos (aqui no KOReader)")
+plug.newsConfigured, plug.newsFeeds, plug.fetchNews, plug.prefetchNews = real_nc, real_nf, real_fn, real_pf
 
 T.suite("5.9: cancelar a etapa em andamento")
 Mw.fetch = function() U.sleep(3000); return true, 1 end

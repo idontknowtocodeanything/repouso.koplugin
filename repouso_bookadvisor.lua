@@ -304,24 +304,61 @@ Livro atual: o documento aberto (se houver) ou o mais recente do histórico
 ainda em leitura. Retorna { file, title, author_text, percent (0..1), page,
 pages, last_read } ou nil.
 ]]
+local function uiPosition(ui)
+    local percent, page, pages
+    local ok_t, total = pcall(function() return ui.document:getPageCount() end)
+    local cur
+    local ok1, c1 = pcall(function() return ui:getCurrentPage() end)
+    if ok1 and num(c1) then
+        cur = c1
+    else
+        local ok2, c2 = pcall(function() return ui.document:getCurrentPage() end)
+        if ok2 and num(c2) then cur = c2 end
+    end
+    if ok_t and num(total) and total > 0 and cur then
+        page, pages = cur, total
+        percent = cur / total
+    end
+    return percent, page, pages
+end
+
+local function copyMeta(m)
+    local c = {}
+    for k, v in pairs(m) do c[k] = v end
+    return c
+end
+
 function BookAdvisor.current(ui)
+    -- 6.0: no bloqueio, o livro atual preparado com o aparelho acordado
+    -- (sem histórico, configurações do livro nem banco de capas); lendo,
+    -- só a página vem do leitor (memória)
+    local Safe = require("repouso_safe")
+    local open_file = ui and ui.document and ui.document.file or false
+    local memo = BookAdvisor._current_memo
+    if Safe.locking and memo and memo.open_file == open_file then
+        if not memo.meta then return nil end
+        local m = copyMeta(memo.meta)
+        if open_file then
+            local percent, page, pages = uiPosition(ui)
+            if percent then
+                m.percent, m.page, m.pages = math.max(0, math.min(1, percent)), page, pages
+            end
+            m.last_read = os.time()
+        end
+        return m
+    end
+    Safe.lockMiss("livro atual")
+    local meta = BookAdvisor._current(ui)
+    BookAdvisor._current_memo = { open_file = open_file, meta = meta and copyMeta(meta) or false }
+    return meta
+end
+
+function BookAdvisor._current(ui)
     local file, percent, page, pages, last_read
     if ui and ui.document and ui.document.file then
         file = ui.document.file
         last_read = os.time()
-        local ok_t, total = pcall(function() return ui.document:getPageCount() end)
-        local cur
-        local ok1, c1 = pcall(function() return ui:getCurrentPage() end)
-        if ok1 and num(c1) then
-            cur = c1
-        else
-            local ok2, c2 = pcall(function() return ui.document:getCurrentPage() end)
-            if ok2 and num(c2) then cur = c2 end
-        end
-        if ok_t and num(total) and total > 0 and cur then
-            page, pages = cur, total
-            percent = cur / total
-        end
+        percent, page, pages = uiPosition(ui)
         if not percent and ui.doc_settings then
             local ok3, pf = pcall(function() return ui.doc_settings:readSetting("percent_finished") end)
             if ok3 then percent = num(pf) end
@@ -398,7 +435,9 @@ end
 function BookAdvisor._filter(list, exclude, count)
     local out = {}
     for _, s in ipairs(list) do
-        if not (exclude and (exclude[s.file] or exclude[normPath(s.file)])) and fileExists(s.file) then
+        -- 6.0: no bloqueio a lista já foi conferida com o aparelho acordado
+        if not (exclude and (exclude[s.file] or exclude[normPath(s.file)]))
+            and (require("repouso_safe").locking or fileExists(s.file)) then
             table.insert(out, s)
             if #out >= count then break end
         end

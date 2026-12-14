@@ -387,9 +387,16 @@ end
 --- Lê a previsão em cache (relê só se o arquivo mudou).
 function Weather.load(dir)
     local path = Weather.cachePath(dir)
+    -- 6.0: no bloqueio, a última leitura (também "não há arquivo")
+    local Safe = require("repouso_safe")
+    if Safe.locking and Weather._sig and Weather._path == path and Safe.unchanged(path, Weather._gen) then
+        return Weather._data
+    end
+    Safe.lockMiss("clima")
     local attr = lfs.attributes(path)
+    Weather._path, Weather._gen = path, Safe.gen
     if not attr or attr.mode ~= "file" then
-        Weather._data, Weather._sig = nil, nil
+        Weather._data, Weather._sig, Weather._mtime = nil, "none", nil
         return nil
     end
     local sig = tostring(attr.modification) .. ":" .. tostring(attr.size)
@@ -400,11 +407,17 @@ function Weather.load(dir)
         Weather._data = Weather.parse(text, attr.modification)
         Weather._sig = sig
     end
+    Weather._mtime = attr.modification
     return Weather._data
 end
 
 function Weather.age(dir)
-    local m = lfs.attributes(Weather.cachePath(dir), "modification")
+    local path = Weather.cachePath(dir)
+    local Safe = require("repouso_safe")
+    if Safe.locking and Weather._sig and Weather._path == path and Safe.unchanged(path, Weather._gen) then
+        return Weather._mtime and (os.time() - Weather._mtime) or math.huge
+    end
+    local m = lfs.attributes(path, "modification")
     return m and (os.time() - m) or math.huge
 end
 
@@ -513,7 +526,7 @@ function Weather.geocode(name)
 end
 
 function Weather.invalidate()
-    Weather._data, Weather._sig = nil, nil
+    Weather._data, Weather._sig, Weather._mtime, Weather._path = nil, nil, nil, nil
 end
 
 return Weather

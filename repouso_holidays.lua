@@ -86,10 +86,18 @@ local custom_memo = {}
 function Holidays.loadCustom(dir)
     if not dir then return {} end
     local path = dir .. "/feriados.txt"
+    -- 6.0: no bloqueio, a última leitura (também "não há arquivo")
+    local Safe = require("repouso_safe")
+    if Safe.locking and custom_memo.path == path and Safe.unchanged(path, custom_memo.gen) then return custom_memo.list end
+    Safe.lockMiss("feriados")
+    custom_memo.gen = Safe.gen
     local okl, lfs = pcall(require, "libs/libkoreader-lfs")
     if not okl then okl, lfs = pcall(require, "lfs") end
     local attr = okl and lfs.attributes(path) or nil
-    if not attr then return {} end
+    if not attr then
+        custom_memo.path, custom_memo.stamp, custom_memo.list = path, false, {}
+        return {}
+    end
     local stamp = tostring(attr.modification) .. ":" .. tostring(attr.size)
     if custom_memo.path == path and custom_memo.stamp == stamp then return custom_memo.list end
     local f = io.open(path, "r")

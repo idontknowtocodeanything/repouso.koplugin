@@ -391,6 +391,7 @@ function Mindwtr.checklistLine(dir, sel, fetched)
     if #orders == 0 then return nil end
     local key = tostring(fetched) .. ":" .. tostring(dir) .. ":" .. table.concat(orders, ",")
     if list_memo.key == key then return list_memo.line, list_memo.item, list_memo.short end
+    require("repouso_safe").lockMiss("lista do Mindwtr")
     local f = io.open(Mindwtr.detailsPath(dir), "rb")
     local text = f and f:read("*a")
     if f then f:close() end
@@ -448,10 +449,18 @@ function Mindwtr.invalidate() memo.path = nil end
 --- Lista em cache (sem rede), com memória pela data do arquivo.
 function Mindwtr.load(dir)
     local path = Mindwtr.cachePath(dir)
+    -- 6.0: no bloqueio, a última leitura (também "não há arquivo")
+    local Safe = require("repouso_safe")
+    if Safe.locking and memo.path == path and Safe.unchanged(path, memo.gen) then return memo.tasks, memo.fetched end
+    Safe.lockMiss("tarefas")
+    memo.gen = Safe.gen
     local ok, lfs = pcall(require, "libs/libkoreader-lfs")
     if not ok then ok, lfs = pcall(require, "lfs") end
     local mtime = ok and lfs.attributes(path, "modification") or nil
-    if not mtime then return nil end
+    if not mtime then
+        memo.path, memo.mtime, memo.tasks, memo.fetched = path, false, nil, nil
+        return nil
+    end
     if memo.path == path and memo.mtime == mtime then return memo.tasks, memo.fetched end
     local f = io.open(path, "rb")
     if not f then return nil end

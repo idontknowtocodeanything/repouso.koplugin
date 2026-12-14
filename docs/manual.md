@@ -337,7 +337,7 @@ Se a tela de descanso não aparecer em alguma situação (por exemplo, com o liv
 
 **Dados desatualizados.** Se calendários por URL, clima ou tarefas ficarem sem atualizar por mais que o dobro do intervalo automático (no mínimo 6 h), o canto superior direito troca "Em repouso" por **"atualizado há 7 h"** (ou "há 2 dias"). É o sinal de que falta Wi-Fi.
 
-**Pré-visualizar tela de descanso** mostra a tela exatamente como na suspensão, sem precisar bloquear o aparelho.
+**Ver a tela de descanso agora** (**Atualização e ajuda**) mostra a tela exatamente como na suspensão, sem precisar bloquear o aparelho.
 
 O plugin se mantém por cima de outros plugins que também interceptam a tela de descanso (o KOReader carrega os plugins em ordem alfabética). Ele reaplica a interceptação depois que todos carregam, ao abrir um livro e antes de cada suspensão.
 
@@ -356,7 +356,7 @@ O plugin se mantém por cima de outros plugins que também interceptam a tela de
 
 **Grifo do dia (5.3).** Em **Livros e leitura › Grifo do dia vem de**, escolha **Livros recentes** (padrão) ou **Só o livro atual** (o último aberto; sem grifos nele, usa os recentes). No painel, toque no trecho do dia para ver o próximo grifo; vale até a meia-noite.
 
-**Medir o desempenho.** **Atualização e ajuda › Testes e diagnóstico › Medir o desempenho (10 vezes)** monta a tela de descanso 10 vezes com os seus dados e mostra a média, o melhor e o pior caso, a primeira montagem e a memória livre antes e depois. Acima de 2 segundos, sugere o que desligar.
+**Medir a velocidade.** **Atualização e ajuda › Testes e diagnóstico › Medir a velocidade do bloqueio** monta a tela de descanso uma vez, com o tempo de cada etapa, e depois 10 vezes com os seus dados: média, melhor e pior caso, a primeira montagem e a memória livre antes e depois. Acima de 2 segundos, sugere o que desligar.
 
 ### Painel
 **Repouso › Abrir o painel**, um gesto ou um atalho do SimpleUI (veja abaixo).
@@ -395,7 +395,7 @@ O plugin se mantém por cima de outros plugins que também interceptam a tela de
 - **Lembrete de tarefas** (**Agenda e tarefas**): tarefas do Mindwtr com hora também ganham o aviso "Em 10 min · Tarefa: …".
 - **Esconder eventos por palavra** (**Agenda e tarefas**): uma palavra por linha; eventos com ela no título somem da tela e das janelas (maiúsculas e acentos não importam).
 - **Reiniciar sozinho depois de atualizar** (**Atualização e ajuda › Atualizar plugin**): depois de instalar, pergunta se reinicia agora; se o painel estiver aberto e ninguém mexer, reinicia em 1 minuto. "Depois" cancela.
-- **Testar a velocidade do bloqueio** (**Atualização e ajuda › Testes e diagnóstico**): monta a tela de descanso fora da tela e mostra o tempo de cada etapa.
+- **Medir a velocidade do bloqueio** (**Atualização e ajuda › Testes e diagnóstico**): monta a tela de descanso fora da tela e mostra o tempo de cada etapa (6.0: junto com a medição de 10 vezes).
 - **Pouca memória**: com pouca memória livre (3% da RAM, entre 12 e 40 MB), as capas guardadas são descartadas. Se a memória continuar baixa, o painel fica sem capas até ela voltar (com 10 MB de folga), em vez de decodificar tudo de novo a cada vez; a tela de descanso mostra só capas já prontas, como a pequena do livro aberto (5.8), que nunca é descartada.
 - **Seções por uso** (**Tela e aparência › Seções e widgets**): **O que aparece no painel** e **O que aparece na tela de descanso** escolhem as seções de cada um (clima, agenda, faixa da semana, tarefas do dia, livros, estatísticas, meta da semana, trecho do dia). De início, a faixa da semana fica só no painel e a meta da semana só na tela de descanso. Por exemplo: o painel com agenda e tarefas, a tela de descanso só com o livro e o clima. Uma seção desligada no menu dela fica cinza nas duas listas (Tarefas do dia precisa também de **Resumo de hoje sob a data**; Meta da semana, da meta diária).
 - **Tela de descanso** (**Tela e aparência › Tela de descanso**): ordem própria das seções (igual à do painel, agenda em cima ou livros em cima) e **À noite, só livro e leitura**: no horário escolhido (de 21 h às 6 h, por padrão), esconde clima, agenda, faixa, contagem e tarefas.
@@ -548,7 +548,7 @@ Com um livro aberto, a tela de descanso usa só o que já foi preparado com o ap
 
 ## Diagnóstico e ajustes (5.5)
 
-- **Ver a tela de descanso agora** (Atualização e ajuda › Testes e diagnóstico): monta a tela de descanso com os dados de agora e mostra em tela cheia, sem bloquear. Com um livro aberto, usa o modo leve do bloqueio (sem consultar o banco de leitura e sem capas novas). Um toque fecha.
+- **Ver a tela de descanso agora** (Atualização e ajuda; até a 5.9 ficava em Testes e diagnóstico): monta a tela de descanso com os dados de agora e mostra em tela cheia, sem bloquear. Desde a 6.0 usa só o que já está preparado, como o bloqueio. Um toque fecha.
 - **Reserva**: se a tela do Repouso e a de emergência falharem, quem mostra a tela é a proteção do KOReader. Se ela estiver em "manter a tela como está", o Repouso liga a mensagem de bloqueio do KOReader, para a página do livro não ficar parada na tela. O ajuste do KOReader não muda.
 - **Registro de atividade**: o preparo do bloqueio e o preparo da leitura anotam no crash.log ("Repouso: começou: …" e "Repouso: terminou: …") e em `repouso/.cache/atividade.txt`. O bloqueio anota "Repouso: bloqueio começou" e "Repouso: bloqueio terminou". Se o KOReader fechar no meio de um preparo, a próxima abertura registra o que o Repouso fazia, e o Diagnóstico mostra o horário.
 - **Trecho do dia**: em Tela e aparência › Seções e widgets, "Tamanho do trecho" (até 2, 3 ou 4 linhas) e "Livro e autor embaixo do trecho".
@@ -590,17 +590,35 @@ Com um livro aberto, a tela de descanso usa só o que já foi preparado com o ap
 ## Convivência e nada que espere (5.9)
 
 - **Downloads num processo separado**: calendários, clima e tarefas do Mindwtr são baixados num processo filho (como o Trapper do KOReader). O KOReader confere a cada meio segundo se ele terminou, contando só o tempo acordado. O filho trabalha numa cópia da memória: só grava os arquivos (sempre de forma atômica) e devolve uma tabela simples com as linhas do resumo, os ajustes e o estado da rede, que o KOReader aplica. Limite por etapa: o dobro do tempo total de um pedido mais 10 segundos; passou dele, o filho é encerrado e a rede fica marcada como fraca. "Cancelar" encerra o filho na hora; desligar ou reiniciar o aparelho também.
-- **Fica no KOReader**: as tarefas do Mindwtr com mudanças na fila (a fila é um ajuste que pode mudar durante o envio) e as notícias (já baixadas aos poucos). Sem `string.buffer` ou sem `ffi/util` com processos, ou com o ajuste "Baixar em um processo separado" desligado, tudo roda como na 5.8.
+- **Fica no KOReader** (até a 5.9; na 6.0 também vão para o processo separado): as tarefas do Mindwtr com mudanças na fila (a fila é um ajuste que pode mudar durante o envio) e as notícias (já baixadas aos poucos). Sem `string.buffer` ou sem `ffi/util` com processos, ou com o ajuste "Baixar em um processo separado" desligado, tudo roda como na 5.8.
 - **Diagnóstico**: linha "Downloads em processo separado" com o estado e a última etapa (resultado e duração).
 - **Nome próprio**: o plugin fica em `package.loaded["repouso_main"]`; os módulos do Repouso o procuram por esse nome, e não pelo `main` que todo plugin usa.
 - **Eventos compartilhados nunca consumidos**: `ReaderReady`, `PageUpdate`, `Suspend`, `Resume`, `NetworkConnected`, `CloseDocument`, `EndOfBook`, `FlushSettings`, `PowerOff` e `Reboot` devolvem sempre nada ao KOReader, mesmo com erro, e seguem para os outros plugins.
 - **Testes de convivência**: um plugin simulado por cima da tela de descanso (estilo Storefront), o SimpleUI simulado (inclusive com a interface dele mudada) e a conferência de que o Repouso não cria globais nem muda `package.path`.
 
-## Rumo à 6.0
+## Retrato do bloqueio (6.0)
 
-Da 5.8 até a 6.0, o foco é conviver com os outros plugins e nunca travar o Kindle a ponto de precisar de um reinício manual:
+- **O que é**: com o aparelho acordado e parado, o Repouso monta os dados da tela de descanso do mesmo jeito que o bloqueio faria (`buildContext("screensaver")`) e decodifica as capas das sugestões. Isso acontece no preparo do bloqueio: alguns segundos depois de acordar, ao fechar um livro e depois de cada atualização. Com um livro aberto, a capa pequena e os personagens do X-Ray continuam sendo preparados à parte (5.6 e 5.8).
+- **No bloqueio** (`Safe.locking`), cada fonte devolve o que já leu, sem consultar o disco: calendários e a lista `calendarios.txt`, `feriados.txt`, o clima, as tarefas e a lista de itens do Mindwtr, o livro atual (histórico, configurações do livro e banco de capas), a identificação do livro para as estatísticas, as sugestões, a meta da semana e o grifo do dia. As estatísticas vêm sempre do último cálculo do dia; o banco de leitura nunca é aberto. Lendo, só a página atual vem do leitor (memória).
+- **Ficam no disco**: a marca de etapa (`suspensao.txt`), que liga o modo seguro se o aparelho reiniciar no meio do bloqueio, e a leitura da memória livre em `/proc/meminfo`.
+- **Dado novo**: o que o próprio Repouso grava (`Safe.writeFile`) invalida a memória daquele arquivo; o bloqueio seguinte lê de novo só ele. Downloads no processo separado também invalidam. Depois de cada atualização o retrato é refeito.
+- **Sem retrato** (primeiro bloqueio depois de abrir o KOReader, ou um preparo adiado): lê do disco como na 5.9. O Diagnóstico mostra "Retrato do bloqueio: preparado às HH:MM · último bloqueio: tudo da memória" ou "lido na hora: …".
+- "Ver a tela de descanso agora" e "Medir a velocidade do bloqueio" usam o mesmo modo do bloqueio.
+- Um teste monta o bloqueio em todos os modelos, com e sem livro aberto, e falha se houver qualquer leitura de disco, abertura de banco, consulta ao histórico ou chamada ao X-Ray.
 
-- **5.8.x**: correções vindas do uso, a partir do Diagnóstico e do crash.log.
-- **5.9 – feito**: downloads de calendários, clima e tarefas num processo separado, com limite de tempo e cancelamento na hora; nome próprio do plugin (`repouso_main`); eventos compartilhados nunca consumidos; testes com outro plugin por cima da tela de descanso e com o SimpleUI simulados.
-- **5.9.x – próximos passos**: notícias e envio da fila do Mindwtr também no processo separado; leitura do banco de estatísticas fora do despertar; teste com o X-Ray simulado.
-- **6.0 – bloqueio só lê um retrato pronto**: a tela de descanso é montada com o aparelho acordado e o bloqueio só desenha o que já está pronto. Também: menu mais enxuto, configurações migradas uma vez e fim das compatibilidades com versões anteriores à 5.0.
+## Processo separado e configurações (6.0)
+
+- **Notícias** e **envio da fila do Mindwtr** passam ao processo separado. A fila volta como estava ao começar; o KOReader tira da fila atual só o que foi enviado ou descartado. Enquanto o filho envia, `flushMindwtrQueue` e a atualização automática das notícias não começam outra vez pelo KOReader.
+- **Limites por etapa**: calendários e clima, o dobro do tempo de um pedido mais 10 s; tarefas do Mindwtr, 180 s (o `data.json` pode levar 45 s para baixar e 60 s para enviar); notícias, o tempo de um pedido por feed mais 15 s (no máximo 300 s).
+- O que o filho anota no diagnóstico volta com o resultado.
+- **`settings_version`**: as conversões de configurações rodam uma vez. Versão 6: idioma português para quem já usava (configurações guardadas e nenhum idioma escolhido) e remoção das opções que saíram (3.7 a 4.5). Instalação nova começa na 6 e segue o idioma do KOReader.
+
+## Rumo à 6.0 (concluído)
+
+Da 5.8 até a 6.0, o foco foi conviver com os outros plugins e nunca travar o Kindle a ponto de precisar de um reinício manual:
+
+- **5.8**: o lipc-probe em segundo plano, a disputa limitada pela tela de descanso e a capa do livro aberto preparada à parte.
+- **5.9**: downloads num processo separado, nome próprio do plugin (`repouso_main`), eventos compartilhados nunca consumidos e testes de convivência com SimpleUI e um plugin por cima da tela de descanso.
+- **6.0**: o bloqueio só lê o retrato pronto; notícias e fila do Mindwtr no processo separado; configurações convertidas uma vez; menu mais enxuto; teste com o X-Ray simulado.
+
+Depois da 6.0: correções vindas do uso (Diagnóstico, registro e crash.log), sempre com um teste que impeça a volta do problema.

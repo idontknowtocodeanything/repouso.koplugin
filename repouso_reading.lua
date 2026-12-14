@@ -49,7 +49,13 @@ function Dashboard:weekGoal(now)
     local goal = tonumber(self:getSetting("daily_goal_min")) or 0
     if goal <= 0 or not self:getSetting("show_stats") or not self:getSetting("show_week_goal") then return nil end
     local c = Dashboard._week_cache
-    if not (c and now - c.at < 600 and now >= c.at and c.goal == goal) then
+    -- 6.0: no bloqueio, o último valor (o banco não é aberto)
+    local locking = require("repouso_safe").locking
+    if locking and not (c and c.goal == goal) then
+        require("repouso_safe").lockMiss("meta da semana")
+        return nil
+    end
+    if not locking and not (c and now - c.at < 600 and now >= c.at and c.goal == goal) then
         local ok, wk = pcall(Extras.Stats.week, {})
         c = { at = now, goal = goal, secs = ok and wk and tonumber(wk.total) or nil }
         Dashboard._week_cache = c

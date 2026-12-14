@@ -111,7 +111,11 @@ function Stats.get(opts)
     -- estatísticas e outros gravam nele ao bloquear). Usa o último resultado
     -- do dia, calculado com o aparelho acordado, e refaz só o "faltam ~"
     -- para a página atual com o total do livro já guardado.
-    if opts.cache_only then return Stats.fromCache(opts, day) end
+    if opts.cache_only then
+        local r = Stats.fromCache(opts, day)
+        if not r then require("repouso_safe").lockMiss("estatísticas") end
+        return r
+    end
     local conn = openDb(opts.db_path)
     if not conn then return nil end
     -- O que só muda uma vez por dia (dias com leitura, soma das 2 semanas
