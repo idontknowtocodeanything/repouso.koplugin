@@ -528,5 +528,10 @@ add({
 { "sem chuva", "no rain", "sin lluvia" },
 { "SEU ÚLTIMO GRIFO", "YOUR LAST HIGHLIGHT", "TU ÚLTIMO SUBRAYADO" },
 { "Ajustes", "Settings", "Ajustes" },
+{ "O QUE APARECE NO PAINEL", "WHAT APPEARS ON THE PANEL", "QUÉ APARECE EN EL PANEL" },
+{ "PAINEL", "PANEL", "PANEL" },
+{ "Ajustes do painel", "Panel settings", "Ajustes del panel" },
+{ "Mais ajustes…", "More settings…", "Más ajustes…" },
+{ "toque para ligar ou desligar", "tap to turn on or off", "toca para activar o desactivar" },
 })
 end

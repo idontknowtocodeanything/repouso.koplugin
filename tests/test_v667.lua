@@ -1,0 +1,120 @@
+-- 6.6.7: a janela flutuante "Ajustes do painel" e o painel que muda de verdade
+-- quando uma seção é desligada (assinatura nova = tela toda atualizada).
+local T = require("testlib")
+local S = require("stubs")
+local Dashboard = require("main")
+local V = require("repouso_view")
+
+local plug = Dashboard:new{ ui = { menu = { registerToMainMenu = function() end } } }
+pcall(function() plug:init() end)
+S.runScheduled()
+Dashboard.current = plug
+
+local function textsOf(w, acc)
+    acc = acc or {}
+    if type(w) ~= "table" then return acc end
+    if type(w.text) == "string" then acc[#acc + 1] = w.text end
+    for _, c in ipairs(w) do textsOf(c, acc) end
+    if w[1] == nil and type(w.widget) == "table" then textsOf(w.widget, acc) end
+    return table.concat(acc, "\n"), acc
+end
+local function findTaps(w, acc, seen)
+    acc, seen = acc or {}, seen or {}
+    if type(w) ~= "table" or seen[w] then return acc end
+    seen[w] = true
+    if type(w.tap_callback) == "function" then acc[#acc + 1] = w end
+    for _, c in ipairs(w) do findTaps(c, acc, seen) end
+    for _, k in ipairs({ "widget", "pages" }) do if type(w[k]) == "table" then findTaps(w[k], acc, seen) end end
+    return acc
+end
+local function panel()
+    local c = plug:buildContext("standby"); c.pages, c.page = V.PAGES, "today"
+    return V.build(c)
+end
+
+---------------------------------------------------------------------------
+T.suite("6.6.7: linhas da janela")
+local Panels = require("repouso_panels")
+local rows = Panels.panelSettingsRows(plug)
+local weather_label
+for _, s in ipairs(plug.SECTIONS) do if s.key == "weather" then weather_label = s.text end end
+T.ok(#rows >= 6, "seções e ajustes do painel")
+local lock_only = false
+for _, s in ipairs(plug.SECTIONS) do
+    if s.lock_only then for _, r in ipairs(rows) do if r.label == s.text then lock_only = true end end end
+end
+T.ok(not lock_only, "sem as seções só do bloqueio")
+local wrow
+for _, r in ipairs(rows) do if r.group == "sections" and r.label == weather_label then wrow = r end end
+T.ok(wrow ~= nil, "linha do clima")
+T.eq(wrow and wrow.on, plug:shows("standby", "weather"), "reflete o que aparece")
+
+---------------------------------------------------------------------------
+T.suite("6.6.7: tocar liga e desliga, e o painel muda")
+local before = panel()
+local rendered, dirty = 0, 0
+local fake_screen = { render = function() rendered = rendered + 1 end }
+plug.standby_screen = fake_screen
+local UIManager = require("ui/uimanager")
+local real_dirty = UIManager.setDirty
+UIManager.setDirty = function(_, w) if w == fake_screen then dirty = dirty + 1 end end
+S.shown = {}
+local pop = plug:showPanelSettings(fake_screen)
+T.ok(pop and pop.title and pop.pages and #pop.pages >= 1, "janela flutuante com páginas")
+T.ok(S.shown[#S.shown] == pop, "aberta por cima do painel")
+local taps = findTaps(pop.pages)
+T.ok(#taps >= 5, "linhas tocáveis")
+-- acha e toca a linha do clima
+local target
+for _, t in ipairs(taps) do
+    local txt = textsOf(t)
+    if txt:find(weather_label, 1, true) then target = t end
+end
+T.ok(target ~= nil, "toque na linha do clima")
+local was = plug:shows("standby", "weather")
+target.tap_callback()
+T.eq(plug:shows("standby", "weather"), not was, "o clima foi desligado")
+T.eq(rendered, 1, "o painel é redesenhado")
+T.ok(dirty >= 1, "e atualizado na tela")
+local again = S.shown[#S.shown]
+T.ok(again ~= pop and again.title == pop.title, "a janela reabre para o próximo toque")
+local after = panel()
+T.ok(after.repouso_sig ~= before.repouso_sig, "assinatura nova: a tela toda é atualizada")
+
+-- desliga clima, agenda, livros e estatísticas: somem do painel
+for _, key in ipairs({ "weather", "agenda", "books", "stats", "tasks" }) do
+    plug:setSectionShown("standby", key, false)
+end
+local ctx = plug:buildContext("standby")
+T.ok(not ctx.weather_show and not plug:shows("standby", "agenda") and not plug:shows("standby", "books"), "seções desligadas")
+local t1 = textsOf(before)
+local t2 = textsOf(panel())
+T.ok(#t2 < #t1, "o painel ficou menor")
+
+---------------------------------------------------------------------------
+T.suite("6.6.7: botões da janela")
+local full = 0
+local real_full = plug.showFullSettings
+plug.showFullSettings = function() full = full + 1 end
+local p2 = plug:showPanelSettings(fake_screen)
+p2.buttons[1].callback()
+T.eq(full, 1, "\"Mais ajustes…\" abre o menu completo")
+rendered = 0
+p2.buttons[2].callback()
+T.eq(rendered, 1, "\"Fechar\" redesenha o painel")
+plug.showFullSettings = real_full
+plug.standby_screen = nil
+rendered = 0
+local p3 = plug:showPanelSettings(fake_screen)
+findTaps(p3.pages)[1].tap_callback()
+T.eq(rendered, 0, "painel fechado: nada a redesenhar")
+UIManager.setDirty = real_dirty
+for _, key in ipairs({ "weather", "agenda", "books", "stats", "tasks" }) do plug:setSectionShown("standby", key, true) end
+
+---------------------------------------------------------------------------
+T.suite("6.6.7: assinatura muda com qualquer ajuste")
+local s1 = panel().repouso_sig
+local s2 = panel().repouso_sig
+T.eq(s1, s2, "sem mudança: mesma assinatura (só o relógio é atualizado)")
+plug:setSetting("morning_summary", not plug:getSetting("morning_summary"))
+T.ok(panel().repouso_sig ~= s2, "um ajuste trocado: assinatura nova")

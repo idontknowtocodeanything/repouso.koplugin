@@ -131,6 +131,9 @@ function Dashboard:setSetting(key, value)
         loadSettings():saveSetting(key, value)
     end
     settings:flush()
+    -- 6.6.7: qualquer ajuste muda a assinatura do painel (a tela toda é
+    -- atualizada, não só a faixa do relógio)
+    Dashboard.settings_rev = (Dashboard.settings_rev or 0) + 1
 end
 
 --- Servidor escolhido no Armazenamento em nuvem do KOReader (ou nil).

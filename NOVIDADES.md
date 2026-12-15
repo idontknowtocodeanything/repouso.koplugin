@@ -1,5 +1,10 @@
 # Novidades do Repouso
 
+## 6.6.7
+O que você pediu: os ajustes do painel numa janela flutuante, e o painel que não mudava ao desmarcar itens de "O que aparece no painel".
+- **Ajustes do painel numa janela flutuante**: a aba **Ajustes** abre agora uma janela no estilo das outras do Repouso (Clima, Tarefas), por cima do painel, no lugar do menu suspenso. Ela lista o que aparece no painel (Clima, Agenda, Semana, Tarefas, Livros, Sua leitura…) e os ajustes do painel (barras ou cartões, fechar com um toque fora, resumo da manhã). Um toque liga ou desliga na hora; o painel por baixo é redesenhado em seguida, e a janela continua aberta para o próximo ajuste. **Mais ajustes…** abre o menu completo do Repouso, como antes.
+- **O painel muda de verdade**: o painel compara cada montagem com a anterior e, quando só o relógio parecia mudar, atualizava na tela de tinta apenas a faixa do relógio. Se a mudança feita no menu não alterasse nenhum texto que essa comparação via, o resto da tela continuava mostrando o painel antigo. Agora qualquer ajuste trocado faz a tela toda ser atualizada uma vez.
+
 ## 6.6.6
 O que você pediu: o capítulo, o último grifo, a previsão da noite e o compromisso de amanhã ao lado da capa; a Hora de ler só na tela de descanso; os ajustes dentro do painel; e o SimpleUI que abria por cima da atualização.
 - **Ao lado da capa** (modelo Leitura e Hora de ler), nesta ordem e só o que couber na altura da capa:

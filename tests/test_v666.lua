@@ -139,7 +139,7 @@ package.loaded["ui/widget/touchmenu"] = { new = function(_, o) return o end }
 local rendered = 0
 local fake_screen = { render = function() rendered = rendered + 1 end }
 plug.standby_screen = fake_screen
-local cont = plug:showPanelSettings(fake_screen)
+local cont = plug:showFullSettings(fake_screen)
 local menu = cont and cont[1]
 T.ok(menu and menu.tab_item_table and #menu.tab_item_table == 1, "o menu do Repouso numa aba")
 local has_open = false

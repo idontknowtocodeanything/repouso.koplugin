@@ -775,7 +775,7 @@ end
 do
     local P = { CenterContainer = CenterContainer, DashboardView = DashboardView, FrameContainer = FrameContainer, Geom = Geom, HorizontalGroup = HorizontalGroup, HorizontalSpan = HorizontalSpan, LeftContainer = LeftContainer, MONTHS = MONTHS, Popup = Popup, RightContainer = RightContainer, Size = Size, T = T, TapRow = TapRow, TextBoxWidget = TextBoxWidget, UIManager = UIManager, VerticalGroup = VerticalGroup, VerticalSpan = VerticalSpan, WD_SHORT = WD_SHORT, WEEKDAYS = WEEKDAYS, bar = bar, bold = bold, cappedBox = cappedBox, colors = colors, regular = regular, sectionLabel = sectionLabel, startOfDay = startOfDay, text = text,
         LineWidget = LineWidget, OverlapGroup = OverlapGroup, dayDiff = dayDiff, deg = deg, hline = hline, logger = logger }
-    for _, name in ipairs({ "repouso_panels_tasks", "repouso_panels_reading", "repouso_panels_news", "repouso_panels_weather", "repouso_panels_plugins", "repouso_panels_notes" }) do
+    for _, name in ipairs({ "repouso_panels_tasks", "repouso_panels_reading", "repouso_panels_news", "repouso_panels_weather", "repouso_panels_plugins", "repouso_panels_notes", "repouso_panels_settings" }) do
         local ok, err = pcall(function() require(name)(Panels, P) end)
         if not ok then logger.warn("Repouso:", name, "não carregou:", err) end
     end

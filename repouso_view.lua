@@ -229,6 +229,7 @@ function DashboardView.signature(widget, ctx)
     end
     walk(widget, 0)
     parts[#parts + 1] = tostring(ctx and ctx.dark)
+    parts[#parts + 1] = tostring(ctx and ctx.settings_rev)
     return table.concat(parts, "\1")
 end
 

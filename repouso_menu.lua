@@ -159,10 +159,17 @@ do
     end
 end
 
---[[ 6.6.6: os ajustes do Repouso por cima do painel (aba Ajustes): o mesmo
-menu de Ferramentas › Repouso, sem fechar o painel. Ao fechar, o painel é
-redesenhado com o que mudou. ]]
+--[[ 6.6.7: a aba Ajustes abre uma janela flutuante (repouso_panels_settings)
+com o que aparece no painel; "Mais ajustes…" abre o menu completo. ]]
 function Dashboard:showPanelSettings(screen)
+    local ok, r = pcall(function() return require("repouso_panels").showPanelSettings(self, screen) end)
+    if ok and r then return r end
+    return self:showFullSettings(screen)
+end
+
+--[[ 6.6.6: o menu de Ferramentas › Repouso por cima do painel, sem fechá-lo.
+Ao fechar, o painel é redesenhado com o que mudou. ]]
+function Dashboard:showFullSettings(screen)
     local t = {}
     self:addToMainMenu(t)
     local items = { icon = "appbar.settings" }

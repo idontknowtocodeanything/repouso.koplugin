@@ -388,6 +388,7 @@ function Dashboard:buildContext(mode)
             and stats and Dashboard.weekFromStats(stats, now) or nil,
         cards_style = self:getSetting("panel_stats_style") == "cards" and "cards" or "bars",
         dark = self:isDarkRender(),
+        settings_rev = Dashboard.settings_rev or 0,
         -- 5.8: memória apertada no bloqueio não tira as capas: lá só entram as
         -- já preparadas (nada é decodificado), e reduzir uma delas pede pouco
         -- com pouca memória, só a tela de descanso, e só com capas já prontas
