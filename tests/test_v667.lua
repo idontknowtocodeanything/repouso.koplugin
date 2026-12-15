@@ -38,10 +38,9 @@ local Panels = require("repouso_panels")
 local rows = Panels.panelSettingsRows(plug)
 local nmodes = 0
 for _, r in ipairs(rows) do if r.group == "mode" then nmodes = nmodes + 1 end end
-T.eq(nmodes, #plug.MODES, "uma linha por modo")
-local cur
-for _, r in ipairs(rows) do if r.group == "mode" and r.on then cur = r.label end end
-T.eq(cur, "Completo", "o modo em uso marcado")
+T.eq(nmodes, 2, "7.0.2: uma linha para o modo do painel e outra para o da tela de descanso")
+T.ok(rows[1].label:find("Modo do painel: Completo", 1, true) ~= nil, "o modo do painel em uso")
+T.ok(rows[2].label:find("Modo da tela de descanso: Completo", 1, true) ~= nil, "e o da tela de descanso")
 
 ---------------------------------------------------------------------------
 T.suite("6.6.7: tocar troca o modo, e o painel muda")
@@ -53,9 +52,13 @@ local UIManager = require("ui/uimanager")
 local real_dirty = UIManager.setDirty
 UIManager.setDirty = function(_, w) if w == fake_screen then dirty = dirty + 1 end end
 S.shown = {}
-local pop = plug:showPanelSettings(fake_screen)
-T.ok(pop and pop.title and pop.pages and #pop.pages >= 1, "janela flutuante com páginas")
-T.ok(S.shown[#S.shown] == pop, "aberta por cima do painel")
+local pop0 = plug:showPanelSettings(fake_screen)
+T.ok(pop0 and pop0.title and pop0.pages and #pop0.pages >= 1, "janela flutuante com páginas")
+T.ok(S.shown[#S.shown] == pop0, "aberta por cima do painel")
+-- 7.0.2: a linha do modo do painel abre a escolha dele
+findTaps(pop0.pages)[1].tap_callback()
+local pop = S.shown[#S.shown]
+T.ok(pop ~= pop0 and tostring(pop.title):find("Modo do painel", 1, true) ~= nil, "a escolha do modo do painel")
 local taps = findTaps(pop.pages)
 T.ok(#taps >= #plug.MODES, "linhas tocáveis")
 local target
@@ -65,7 +68,8 @@ for _, t in ipairs(taps) do
 end
 T.ok(target ~= nil, "toque no modo Calmo")
 target.tap_callback()
-T.eq(plug:currentMode(), "calm", "o modo mudou")
+T.eq(plug:currentMode("panel"), "calm", "o modo do painel mudou")
+T.eq(plug:currentMode("lock"), "full", "o da tela de descanso não")
 T.ok(not plug:shows("standby", "stats") and not plug:shows("standby", "tasks"), "sem números nem tarefas no painel")
 T.eq(rendered, 1, "o painel é redesenhado")
 T.ok(dirty >= 1, "e atualizado na tela")

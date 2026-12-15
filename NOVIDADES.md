@@ -1,5 +1,15 @@
 # Novidades do Repouso
 
+## 7.0.2
+O que você pediu: um modo para o painel e outro para a tela de descanso; a nota abrir para editar ao tocar; a faixa da semana na página Semana; projetos opcionais na página Tarefas; o cofre inteiro do Koofr numa janela; páginas do painel mais caprichadas; e menos gasto de bateria.
+- **Modos separados**: o painel e a tela de descanso têm cada um o seu modo. No menu: **Modo do painel** e **Modo da tela de descanso**; no painel, a janela **Ajustes** da página Hoje mostra os dois (toque para escolher). No **Automático**, cada tela tem o seu modo de cada horário (por exemplo: Calmo à noite na tela de descanso e Agenda no painel). Ao atualizar, o modo que você usava vale para as duas telas.
+- **Tocar no texto da nota edita**: na página Notas, um toque no texto da área de leitura abre a nota no teclado para editar. Nota grande demais para o teclado: abre o **Anotar** (uma linha no fim). **Abrir ›** continua mostrando a nota inteira.
+- **Cofre no servidor**: **Cofre ›** na página Notas (e **Navegar no cofre** nos Ajustes da página e no menu do cofre) abre o cofre inteiro do Koofr (ou de outro WebDAV), pasta por pasta, como o navegador do Armazenamento em nuvem. Toque numa pasta para entrar, em **‹ Acima** para voltar e numa nota para ler. A nota que já tem cópia no Kindle pode ir para a página Notas. Só leitura: nada é gravado no servidor.
+- **Faixa da semana na página Semana**: os 7 dias no alto, com o número do dia e um ponto por compromisso (até 3); hoje em destaque. Desligue em **Ajustes › Faixa da semana no alto**.
+- **Projetos opcionais**: **Ajustes › Projetos nesta página**, na página Tarefas.
+- **Páginas do painel**: um respiro entre os grupos da página Tarefas e entre os dias da página Semana; na página Notas, **+ Anotar · Cofre › · Sincronizar** numa linha.
+- **Bateria**: com uma janela por cima do painel (do Repouso, do SimpleUI ou do KOReader), o painel não remonta mais a tela a cada minuto à toa; remonta uma vez quando a janela fecha. E o "sempre acordado" só segura o Kindle acordado com o painel na frente (uma janela esquecida por cima deixa o Kindle dormir).
+
 ## 7.0.1
 O que você pediu: no modo Automático, escolher o modo de cada horário; e os ajustes de cada página do painel dentro da própria página.
 - **Modo de cada horário**: no Automático, escolha o modo da madrugada, da manhã, da tarde e da noite (de início: Calmo, Agenda, Completo e Leitura). No menu, em **Modo › Modo de cada horário**; no painel, em **Ajustes** na página Hoje, que mostra os quatro horários quando o Automático está escolhido. A troca vale na hora, também para a tela de descanso.

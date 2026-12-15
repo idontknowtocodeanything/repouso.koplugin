@@ -300,7 +300,8 @@ T.ok(t2:find("escrita no Obsidian", 1, true) ~= nil, "o fim da nota (o mais rece
 local h2 = hitsOf(v2)
 T.eq(h2.note_add, 1, "+ Anotar")
 T.eq(h2.vault_sync, 1, "Sincronizar")
-T.eq(h2.note, 2, "o texto e o Abrir abrem a nota")
+T.eq(h2.note, 1, "o Abrir abre a nota")
+T.eq(h2.note_edit, 1, "7.0.2: o texto abre a nota para editar")
 -- nota enorme: mostra o fim, com reticências em cima
 local big = {}
 for i = 1, 200 do big[#big + 1] = "- anotação número " .. i end

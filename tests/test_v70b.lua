@@ -158,7 +158,7 @@ h, list = hitsOf(v)
 T.eq(h.note_page, 1, "só Acima na última página")
 local up = find(list, "note_page")
 T.ok(up.note_page.page < 999 and up.note_page.page >= 1, "Acima vai à anterior")
-T.ok(h.note >= 2, "o texto e o Abrir abrem a nota")
+T.ok(h.note >= 1 and h.note_edit == 1, "o Abrir abre a nota; o texto, a edição")
 -- nota enorme: só os últimos parágrafos na área (o resto, ao abrir)
 local huge = {}
 for i = 1, 400 do huge[#huge + 1] = "- item " .. i end

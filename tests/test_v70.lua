@@ -63,7 +63,7 @@ for h, want in pairs(bands) do
     plug:applyMode("auto", at(h))
     T.eq(plug:currentMode(), "auto", h .. " h: continua Automático")
     T.eq(plug:activeMode(at(h)), want, h .. " h: o modo da parte do dia")
-    T.eq(plug:getSetting("mode_auto_applied"), want, h .. " h: ajustes desse modo gravados")
+    T.eq(plug:getSetting("mode_auto_applied"), want .. "/" .. want, h .. " h: ajustes desse modo gravados")
 end
 plug:applyMode("auto", at(9))
 T.ok(plug:getSetting("panel_focus") == "tasks" and not plug:shows("standby", "books", at(9)), "de manhã: o painel do Agenda")
@@ -98,7 +98,7 @@ local real_sync = plug.syncAutoMode
 local synced = 0
 plug.syncAutoMode = function(self, now) synced = synced + 1; return real_sync(self, now) end
 local fake = setmetatable({ plugin = plug, ticks = 0, minutes = 0, render = function() rendered = rendered + 1 end,
-    count = function() end, clockOnlyRect = function() end, isCovered = function() return true end,
+    count = function() end, clockOnlyRect = function() end, isCovered = function() return false end,
     scheduleTick = function() end, updateKeepAwake = function() end }, { __index = DashboardScreen })
 pcall(DashboardScreen.onTick, fake)
 T.ok(synced >= 1 and rendered >= 1, "a cada minuto confere a parte do dia antes de montar")
@@ -134,8 +134,9 @@ local function walk(items, d)
 end
 walk(mi.repouso.sub_item_table, 0)
 local all = table.concat(texts, "\n")
-T.ok(n < 280, "menos itens (" .. n .. ")")
-T.ok(mi.repouso.sub_item_table[2].text_func and mi.repouso.sub_item_table[2].text_func():find("^Modo: ") ~= nil, "Modo logo depois de Abrir o painel")
+T.ok(n < 310, "menos itens (" .. n .. ")") -- 7.0.2: dois modos (painel e descanso)
+T.ok(mi.repouso.sub_item_table[2].text_func and mi.repouso.sub_item_table[2].text_func():find("^Modo do painel: ") ~= nil, "Modo do painel logo depois de Abrir o painel")
+T.ok(mi.repouso.sub_item_table[3].text_func and mi.repouso.sub_item_table[3].text_func():find("^Modo da tela de descanso: ") ~= nil, "e o da tela de descanso")
 for _, gone in ipairs({ "O que aparece no painel", "O que aparece na tela de descanso", "Opções dos modelos", "Modelo por horário",
     "Ordem: livros em cima", "Painel com as tarefas em destaque", "Gráfico das próximas 12 horas", "Hora na tela de descanso" }) do
     T.ok(not all:find(gone, 1, true), "saiu: " .. gone)
@@ -159,14 +160,14 @@ T.suite("7.0: Automático: seções da parte do dia mesmo sem gravar")
 local Safe70 = require("repouso_safe")
 local real_time = os.time
 plug:applyMode("auto", at(17))
-T.eq(plug:getSetting("mode_auto_applied"), "full", "tarde: Completo gravado")
+T.eq(plug:getSetting("mode_auto_applied"), "full/full", "tarde: Completo gravado")
 T.ok(plug:getSetting("lock_xray") and plug:getSetting("show_quote") and plug:getSetting("mindwtr_today_line"),
     "seções de todas as partes do dia ligadas")
 -- bloqueado na virada: nada gravado, mas a tela sai como a do Leitura
 Safe70.locking = true
 rawset(os, "time", function(t) if t then return real_time(t) end return at(18) end)
 T.eq(plug:syncAutoMode(), false, "no bloqueio não grava")
-T.eq(plug:getSetting("mode_auto_applied"), "full", "continua o Completo gravado")
+T.eq(plug:getSetting("mode_auto_applied"), "full/full", "continua o Completo gravado")
 T.eq(plug:hiddenIn("screensaver", "tasks"), true, "18h: sem tarefas (como no Leitura)")
 T.eq(plug:hiddenIn("screensaver", "books"), false, "18h: livros")
 rawset(os, "time", function(t) if t then return real_time(t) end return at(9) end)

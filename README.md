@@ -19,12 +19,12 @@ O **modo** escolhido (Completo, Leitura, Agenda, Almanaque, Capa, Calmo ou Autom
 - **Janelas de toque**: clima, agenda, evento, tarefa, projetos e leitura da semana, também a partir da tela de descanso
 - **Temas** claro, escuro, automático pelo horário ou pelo pôr do sol
 - **Faixa da semana** e **mês inteiro** num toque no relógio
-- **Modos** que decidem o que aparece no painel e na tela de descanso; o **Automático** troca de modo conforme a parte do dia (Calmo de madrugada, Agenda de manhã, Completo à tarde, Leitura à noite)
+- **Modos** que decidem o que aparece: um para o painel e outro para a tela de descanso; o **Automático** troca de modo conforme a parte do dia (Calmo de madrugada, Agenda de manhã, Completo à tarde, Leitura à noite)
 - **Painel com páginas** (Hoje, Semana, Tarefas, Notícias) e **modelos da tela de descanso** (Completa, Leitura, Capa em tamanho grande, Mínima, Grifo do dia e **Almanaque**: data com a capa do livro, clima e previsão, sol, estação do ano, feriado, agenda e personagens), cada um ligado a um modo; o grifo pode mudar a cada bloqueio
 - **Meta do ano** em livros, **gráfico das próximas 24 horas** e **tamanho da letra**
 - Integração (só leitura) com o **Reading Insights** (janela, meta e contagem do ano) e o **Calibre** (posição na série, livros que acabaram de chegar)
 - **Dos seus plugins**: no painel, os personagens do capítulo do **X-Ray** (original ou offline), os grifos para revisar hoje no modo Estudo do **Page Scrubber**, as tarefas da nota do dia do **Obsidian** e as notícias salvas, numa linha discreta e numa janela
-- **Cofre do Obsidian pelo WebDAV** (Koofr, Nextcloud...): uma cópia no Kindle sincronizada nos dois sentidos, sem perder nada quando a mesma nota muda dos dois lados
+- **Cofre do Obsidian pelo WebDAV** (Koofr, Nextcloud...): uma cópia no Kindle sincronizada nos dois sentidos, sem perder nada quando a mesma nota muda dos dois lados; e um navegador do cofre inteiro no servidor, pasta por pasta, para ler qualquer nota
 - **Página Notas**: uma nota ou uma pasta do Obsidian no painel; anote no Kindle (um título por dia, a hora em cada anotação), leia a nota no próprio painel, numa área com páginas (▲ Acima, Abaixo ▼), antes de abrir, e veja o que mudou no Obsidian, com os seus plugins (X-Ray, Page Scrubber, salvas) no pé da página
 - **Unidade visual**: a mesma barra de status em todos os modelos da tela de descanso, com o nome do modelo discreto e a bateria; janelas e ícones no mesmo estilo do SimpleUI (no SimpleUI 3.x, as ações rápidas usam os símbolos dele)
 - **Português, inglês e espanhol**

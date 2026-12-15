@@ -665,6 +665,12 @@ function Dashboard:vaultItems()
                 if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(run) else run() end
             end,
         },
+        {
+            text = "Navegar no cofre",
+            help_text = "O cofre inteiro no servidor WebDAV (Koofr…), pasta por pasta, como no Armazenamento em nuvem. Toque numa nota para ler. Só leitura, com o Wi-Fi.",
+            enabled_func = function() return self:vaultCloudRef() ~= nil end,
+            callback = function() require("repouso_panels").showVault(self) end,
+        },
     }
 end
 

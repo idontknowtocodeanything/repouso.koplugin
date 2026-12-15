@@ -43,21 +43,12 @@ function Panels.panelSettingsRows(plugin, page)
     end
     local mindwtr = plugin:mindwtrConfigured()
     if page == "today" then
-        local current = plugin.currentMode and plugin:currentMode()
-        for _, m in ipairs(plugin.MODES or {}) do
-            local key = m.key
-            rows[#rows + 1] = { group = "mode", label = T(m.name), radio = true, enabled = true,
-                desc = m.auto and plugin:autoSummary(T) or T(m.summary), on = current == key,
-                toggle = function() plugin:applyMode(key) end }
-        end
-        -- 7.0.1: no Automático, o modo de cada parte do dia
-        if current == "auto" then
-            for _, b in ipairs(plugin.LOCK_BANDS or {}) do
-                local band = b
-                local m = plugin.MODE_BY_KEY[plugin:autoBandMode(band.key)]
-                rows[#rows + 1] = { group = "auto", keep = true, label = T(band.name) .. ":  " .. T(m.name) .. "  ›", enabled = true,
-                    action = function(screen) Panels.showAutoBand(plugin, screen, band) end }
-            end
+        -- 7.0.2: o modo do painel e o da tela de descanso, cada um na sua janela
+        for _, scr in ipairs({ "panel", "lock" }) do
+            local m = plugin.MODE_BY_KEY[plugin:currentMode(scr) or "full"]
+            local desc = m.auto and plugin:autoSummary(T, scr) or plugin.modeText(m, scr, T)
+            rows[#rows + 1] = { group = "mode", label = plugin:modeLabel(scr) .. "  ›", desc = desc, enabled = true,
+                action = function(screen) Panels.showModePicker(plugin, screen, scr) end }
         end
         -- quais grupos de tarefas aparecem na página Hoje (6.6.8)
         if mindwtr and plugin.TASK_GROUPS and plugin:shows("standby", "tasks") then
@@ -70,6 +61,7 @@ function Panels.panelSettingsRows(plugin, page)
         flag("panel", "panel_tap_close", "Fechar com um toque fora das áreas")
         flag("panel", "morning_summary", "Resumo da manhã")
     elseif page == "week" then
+        flag("agenda", "week_page_strip", "Faixa da semana no alto")
         flag("agenda", "show_holidays", "Feriados nacionais")
         flag("agenda", "show_calendar_tags", "Calendário de cada evento")
         flag("agenda", "hide_declined", "Esconder convites recusados")
@@ -84,6 +76,7 @@ function Panels.panelSettingsRows(plugin, page)
             action("tasks_page", "Projetos", function() Panels.showProjects(plugin) end)
             action("tasks_page", "Atualizar as tarefas agora", function() plugin:downloadInteractive("mindwtr", false,
                 function() plugin:refreshPanel() end) end)
+            flag("tasks_page", "tasks_page_projects", "Projetos nesta página")
             flag("tasks_page", "mindwtr_in_agenda", "Tarefas com prazo na agenda")
         end
     elseif page == "notes" then
@@ -95,6 +88,9 @@ function Panels.panelSettingsRows(plugin, page)
         if plugin:vaultCloudRef() then
             action("notes", "Sincronizar agora", function() plugin:syncVaultNow() end,
                 plugin.vaultStatus and plugin:vaultStatus(os.time()) or nil)
+            -- 7.0.2: o cofre inteiro no servidor
+            action("notes", "Navegar no cofre", function() require("repouso_panels").showVault(plugin) end,
+                "pastas e notas no servidor")
         end
     elseif page == "news" then
         local okr, groups = pcall(function() return (require("repouso_rss").groups(plugin:icsDir())) end)
@@ -230,28 +226,59 @@ function Panels.showPanelSettings(plugin, screen, page, panel_page)
     if not PAGE_NAMES[panel_page] then panel_page = "today" end
     return Panels.showSettingsRows(plugin, screen, Panels.panelSettingsRows(plugin, panel_page), {
         title = T("Ajustes") .. " · " .. T(PAGE_NAMES[panel_page]),
-        subtitle = panel_page == "today" and T("o modo decide o que aparece") or T("desta página"),
+        subtitle = panel_page == "today" and T("cada tela com o seu modo") or T("desta página"),
         page = page,
         reopen = function(p) Panels.showPanelSettings(plugin, screen, p, panel_page) end,
     })
 end
 
---- 7.0.1: escolher o modo de uma parte do dia (Automático); volta aos Ajustes.
-function Panels.showAutoBand(plugin, screen, band)
+--- 7.0.2: escolher o modo de uma tela ("panel" ou "lock"); no Automático,
+--- também o modo de cada horário. Volta aos Ajustes de Hoje.
+function Panels.showModePicker(plugin, screen, scr, page)
     local rows = {}
-    local cur = plugin:autoBandMode(band.key)
+    local cur = plugin:currentMode(scr)
+    for _, m in ipairs(plugin.MODES or {}) do
+        local key = m.key
+        rows[#rows + 1] = { group = "mode", label = T(m.name), radio = true, enabled = true, on = cur == key,
+            desc = m.auto and plugin:autoSummary(T, scr) or plugin.modeText(m, scr, T),
+            toggle = function() plugin:applyMode(key, nil, scr) end }
+    end
+    if cur == "auto" then
+        for _, b in ipairs(plugin.LOCK_BANDS or {}) do
+            local band = b
+            local bm = plugin.MODE_BY_KEY[plugin:autoBandMode(band.key, scr)]
+            rows[#rows + 1] = { group = "auto", keep = true, label = T(band.name) .. ":  " .. T(bm.name) .. "  ›",
+                enabled = true, action = function(sc) Panels.showAutoBand(plugin, sc, band, scr) end }
+        end
+    end
+    local back = function() Panels.showPanelSettings(plugin, screen, nil, "today") end
+    return Panels.showSettingsRows(plugin, screen, rows, {
+        title = T(scr == "lock" and "Modo da tela de descanso" or "Modo do painel"),
+        page = page,
+        reopen = function(p) Panels.showModePicker(plugin, screen, scr, p) end,
+        back = { text = T("‹ Ajustes"), close = true, callback = back },
+    })
+end
+
+--- 7.0.1: escolher o modo de uma parte do dia (Automático) numa tela; volta
+--- à escolha do modo dessa tela.
+function Panels.showAutoBand(plugin, screen, band, scr)
+    scr = scr or "panel"
+    local rows = {}
+    local cur = plugin:autoBandMode(band.key, scr)
     for _, m in ipairs(plugin.MODES or {}) do
         if not m.auto then
             local key = m.key
-            rows[#rows + 1] = { group = "band", label = T(m.name), desc = T(m.summary), radio = true, enabled = true,
-                on = cur == key, toggle = function() plugin:setAutoBandMode(band.key, key) end }
+            rows[#rows + 1] = { group = "band", label = T(m.name), desc = plugin.modeText(m, scr, T), radio = true,
+                enabled = true, on = cur == key, toggle = function() plugin:setAutoBandMode(band.key, key, scr) end }
         end
     end
+    local back = function() Panels.showModePicker(plugin, screen, scr, 2) end
     return Panels.showSettingsRows(plugin, screen, rows, {
         title = T(band.name),
-        subtitle = T("modo nesta parte do dia"),
-        reopen = function() Panels.showPanelSettings(plugin, screen, nil, "today") end,
-        back = { text = T("‹ Ajustes"), close = true, callback = function() Panels.showPanelSettings(plugin, screen, nil, "today") end },
+        subtitle = T(scr == "lock" and "tela de descanso" or "painel"),
+        reopen = back,
+        back = { text = T("‹ Voltar"), close = true, callback = back },
     })
 end
 end

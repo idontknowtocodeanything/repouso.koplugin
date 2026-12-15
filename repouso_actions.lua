@@ -83,9 +83,19 @@ function Dashboard:runAction(action)
             local np = action.note_page
             require("repouso_vaultnotes").setView(np.rel, np.page, np.mtime)
             self:refreshPanel()
+        -- 7.0.2: tocar no texto da área de leitura abre a nota para editar
+        -- (nota grande demais: Anotar no fim)
+        elseif action.note_edit then
+            local VN = require("repouso_vaultnotes")
+            local sc = VN.scope(self)
+            local P = require("repouso_panels")
+            if sc and VN.editable(sc.dir, action.note_edit) then P.noteEdit(self, action.note_edit)
+            else P.noteAppend(self, action.note_edit) end
         elseif action.note_add then require("repouso_panels").noteAppend(self, action.note_add)
         elseif action.note_new then require("repouso_panels").noteNew(self)
         elseif action.vault_sync then self:syncVaultNow()
+        -- 7.0.2: o cofre inteiro no servidor, pasta por pasta
+        elseif action.vault_browse then require("repouso_panels").showVault(self)
         elseif action.reading then
             -- cada cartão abre a sua janela: Hoje, Média diária (semana), Sequência.
             -- Com o Reading Insights instalado, a janela equivalente dele; senão

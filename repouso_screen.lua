@@ -144,7 +144,9 @@ function DashboardScreen:updateKeepAwake()
     -- "suspender após" (15 min). O aviso de toque que o próprio KOReader
     -- usa (event_hook "InputEvent") reinicia essa conta, a cada minuto
     -- (a cada 5 com a economia de bateria), só com o painel na frente
-    if want and not self.static then
+    -- 7.0.2: só com o painel na frente mesmo (uma janela esquecida por cima
+    -- não segura o Kindle acordado)
+    if want and not self.static and not self:isCovered() then
         local ok = pcall(function() UIManager.event_hook:execute("InputEvent") end)
         if ok then self.keepalive_pings = (self.keepalive_pings or 0) + 1 end
     end
@@ -155,6 +157,7 @@ function DashboardScreen:onShow()
         UIManager:setDirty(self, "full")
         return true
     end
+    DashboardScreen.active = self
     self:scheduleTick()
     self:updateKeepAwake()
     if self.mode == "standby" and self.plugin and self.plugin.panelBattery then
@@ -177,8 +180,18 @@ function DashboardScreen:onTick()
     local saver = self.saver
     -- 7.0: Automático: virou a parte do dia, o painel troca de modo
     if self.plugin.syncAutoMode then pcall(self.plugin.syncAutoMode, self.plugin) end
-    self:render()
-    self:count("renders")
+    -- 7.0.2 (bateria): coberto por uma janela (do Repouso, do SimpleUI, do
+    -- KOReader), o painel não remonta a tela a cada minuto à toa: marca e
+    -- remonta quando a janela do Repouso fechar (ou no minuto seguinte)
+    local covered = self:isCovered()
+    if covered then
+        self._render_stale = true
+        self:count("covered")
+    else
+        self._render_stale = nil
+        self:render()
+        self:count("renders")
+    end
     local every = tonumber(self.plugin:getSetting("full_refresh_every")) or 15
     if saver and every > 0 then every = math.max(every, 60) end
     local mode = crossed(prev, self.minutes, every) and "full" or "ui"
@@ -186,11 +199,9 @@ function DashboardScreen:onTick()
     local dark = self.plugin:isDarkRender()
     if self._dark ~= nil and dark ~= self._dark then mode = "full" end
     self._dark = dark
-    local rect = self:clockOnlyRect(mode)
-    if self:isCovered() then
-        -- a montagem nova fica pronta para quando a janela fechar (o KOReader
-        -- redesenha o que estava por baixo); atualizar o e-ink agora só
-        -- piscaria a janela aberta e gastaria bateria
+    local rect = not covered and self:clockOnlyRect(mode)
+    if covered then
+        -- atualizar o e-ink agora só piscaria a janela aberta e gastaria bateria
         self.skipped_refreshes = (self.skipped_refreshes or 0) + 1
         self._stale_outside = true
         self:count("skipped")
@@ -344,7 +355,7 @@ function DashboardScreen:onTapClose(_, ges)
     -- as abas, o Fechar e a área de leitura das notas funcionam mesmo com os
     -- toques nas áreas desligados
     local action = hit and (self.plugin:getSetting("tap_actions") or hit.page or hit.close_panel or hit.panel_settings
-        or hit.note_pick or hit.note_page)
+        or hit.note_pick or hit.note_page or hit.note_edit)
         and hit or nil
     -- 6.6.1: o toque repetido de quem fechou uma janela não fecha o painel
     -- nem abre outra janela (ver Popup.GUARD_CLOSE)
@@ -448,6 +459,18 @@ function DashboardScreen:onHoldRefresh(_, ges)
     return true
 end
 
+--- 7.0.2: a janela do Repouso que cobria o painel fechou: remonta já o que
+--- ficou parado (o relógio) e atualiza o e-ink sem piscar.
+function DashboardScreen:catchUp()
+    if not self._render_stale or self.static or self:isCovered() then return end
+    if self.plugin and self.plugin.standby_screen ~= self then return end
+    self._render_stale = nil
+    self:render()
+    self:count("renders")
+    self._stale_outside = nil
+    UIManager:setDirty(self, "ui")
+end
+
 function DashboardScreen:onSuspend()
     UIManager:unschedule(self._tick)
 end
@@ -462,6 +485,7 @@ end
 
 function DashboardScreen:onCloseWidget()
     UIManager:unschedule(self._tick)
+    if DashboardScreen.active == self then DashboardScreen.active = nil end
     -- 6.6: por que o painel fechou (Diagnóstico › registro), para achar quem o tirou da frente
     pcall(function() require("repouso_log").info("painel: fechado (" .. tostring(self._close_reason or "por outra tela") .. ")") end)
     if self.mode == "standby" and not self.static and self.plugin and self.plugin.panelBattery then
@@ -476,6 +500,20 @@ function DashboardScreen:onCloseWidget()
     -- libera a última montagem (capas e textos) já ao fechar
     if self[1] and self[1].free then pcall(self[1].free, self[1]) end
     if self._sections then pcall(require("repouso_view").sweepCache, self._sections, true) end
+end
+
+-- 7.0.2: fechou uma janela do Repouso: o painel aberto põe o relógio em dia
+-- (no próximo giro, quando a janela já saiu da pilha)
+do
+    local okp, Popup = pcall(require, "repouso_popup")
+    if okp and type(Popup) == "table" then
+        Popup.after_close = function()
+            local s = DashboardScreen.active
+            if s and s._render_stale then
+                UIManager:nextTick(function() pcall(s.catchUp, s) end)
+            end
+        end
+    end
 end
 
 -- erros nos toques e no relógio não fecham o KOReader

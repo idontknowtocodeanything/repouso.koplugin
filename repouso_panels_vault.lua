@@ -1,0 +1,173 @@
+--[[--
+7.0.2: o navegador do cofre do Obsidian no servidor WebDAV (ex.: Koofr), como
+o navegador de pastas do Armazenamento em nuvem: o cofre inteiro, pasta por
+pasta, e as notas para ler (só leitura; nada é gravado no Kindle nem no
+servidor). A nota que já tem cópia no Kindle pode ir para a página Notas.
+Precisa do Wi-Fi; nunca roda no bloqueio.
+Carregado por repouso_panels.lua: require("repouso_panels_vault")(Panels, P).
+]]
+return function(Panels, P)
+local FrameContainer = P.FrameContainer
+local Geom = P.Geom
+local HorizontalGroup = P.HorizontalGroup
+local LeftContainer = P.LeftContainer
+local Popup = P.Popup
+local Size = P.Size
+local T = P.T
+local TextBoxWidget = P.TextBoxWidget
+local UIManager = P.UIManager
+local VerticalGroup = P.VerticalGroup
+local VerticalSpan = P.VerticalSpan
+local bold = P.bold
+local colors = P.colors
+local regular = P.regular
+local text = P.text
+
+local function failed(msg)
+    local ok, InfoMessage = pcall(require, "ui/widget/infomessage")
+    if ok then UIManager:show(InfoMessage:new{ text = msg, timeout = 6 }) end
+end
+
+--- O servidor e a pasta do cofre (usuário e senha vêm do Armazenamento em
+--- nuvem do KOReader, na hora), ou nil, erro.
+function Panels.vaultServer(plugin)
+    local ref = plugin.vaultCloudRef and plugin:vaultCloudRef()
+    if not ref then return nil, T("Escolha antes o servidor do cofre (Ajustes da página Notas › Servidor WebDAV).") end
+    local Mindwtr = require("repouso_mindwtr")
+    local srv = Mindwtr.findCloud(ref, Mindwtr.cloudServers())
+    if not srv then
+        return nil, string.format(T("O servidor \"%s\" não está mais no Armazenamento em nuvem do KOReader."),
+            tostring(ref.name or ref.address))
+    end
+    return { name = srv.name, address = srv.address, user = srv.username, pass = srv.password,
+        folder = plugin:getSetting("obsidian_remote") or srv.folder, timeout = { 6, 20 } }
+end
+
+--- "Pasta/Sub" → "Pasta"; "Pasta" → ""
+local function parentOf(rel)
+    return rel:match("^(.*)/[^/]+$") or ""
+end
+
+--- Itens da lista: as pastas primeiro, depois as notas (o toque abre).
+function Panels.vaultItems(w, c, list, on_dir, on_note)
+    local items = {}
+    local name_face, meta_face, mark_face = regular(0.029), regular(0.022), bold(0.028)
+    local mark_w = text("▸", mark_face, c.text):getSize().w + Size.span.horizontal_default * 2
+    local name_w = w - mark_w
+    local function row(mark, name, meta, cb)
+        local right = VerticalGroup:new{ align = "left",
+            TextBoxWidget:new{ bgcolor = c.bg, text = name, face = name_face, width = name_w, fgcolor = c.text } }
+        if meta then table.insert(right, text(meta, meta_face, c.muted, name_w)) end
+        local rh = right:getSize().h + Size.span.vertical_default * 2
+        local line = HorizontalGroup:new{ align = "top",
+            LeftContainer:new{ dimen = Geom:new{ w = mark_w, h = math.floor(name_face.size * 1.35) }, text(mark, mark_face, c.text) },
+            VerticalGroup:new{ align = "left", right, VerticalSpan:new{ width = rh - right:getSize().h } },
+        }
+        local box = FrameContainer:new{ bordersize = 0, margin = 0, padding = 0, background = c.bg, line }
+        box.tap_callback = cb
+        items[#items + 1] = box
+    end
+    for _, name in ipairs(list.dirs or {}) do
+        row("▸", name .. "/", nil, function() on_dir(name) end)
+    end
+    for _, n in ipairs(list.notes or {}) do
+        local meta
+        local kb = tonumber(n.size)
+        if kb then meta = kb < 1024 and string.format(T("%d bytes"), kb) or string.format("%.0f KB", kb / 1024) end
+        row("·", (n.name:gsub("%.[mM][dD]$", "")), meta, function() on_note(n) end)
+    end
+    if #items == 0 then
+        items[1] = text(T("Pasta vazia (sem notas nem pastas)."), regular(0.024), c.muted, w)
+    end
+    if (list.others or 0) > 0 then
+        items[#items + 1] = VerticalSpan:new{ width = Size.span.vertical_large }
+        items[#items + 1] = text(string.format(T("+ %d arquivo(s) que não são notas"), list.others), meta_face, c.muted, w)
+    end
+    return items
+end
+
+local function online(fn)
+    local ok, NetworkMgr = pcall(require, "ui/network/manager")
+    if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(fn) else fn() end
+end
+
+--- A janela de uma pasta do cofre ("" = a raiz).
+function Panels.showVault(plugin, rel_dir)
+    local c_srv, err = Panels.vaultServer(plugin)
+    if not c_srv then failed(err); return nil end
+    rel_dir = rel_dir or ""
+    online(function()
+        local Vault = require("repouso_vault")
+        local ok, list, lerr = pcall(Vault.listDir, c_srv, rel_dir, require("repouso_http"))
+        if not ok or not list then
+            failed(T("Não deu para abrir o cofre: ") .. tostring(ok and lerr or list))
+            return
+        end
+        local c = colors(plugin)
+        local w = Popup.contentWidth()
+        local popup
+        local function go(fn) return function() UIManager:close(popup); fn() end end
+        local items = Panels.vaultItems(w, c, list,
+            function(name) go(function() Panels.showVault(plugin, rel_dir == "" and name or (rel_dir .. "/" .. name)) end)() end,
+            function(n) go(function() Panels.showVaultNote(plugin, n.rel) end)() end)
+        local folder = require("repouso_mindwtr").normFolder(c_srv.folder or "/")
+        local where = rel_dir == "" and folder or ((folder == "/" and "" or folder) .. "/" .. rel_dir)
+        local buttons = {}
+        if rel_dir ~= "" then
+            buttons[#buttons + 1] = { text = T("‹ Acima"), close = true, callback = function() Panels.showVault(plugin, parentOf(rel_dir)) end }
+        end
+        buttons[#buttons + 1] = { text = T("Fechar"), close = true, callback = function() end }
+        popup = Popup:new{
+            title = rel_dir == "" and T("Cofre") or (rel_dir:match("([^/]+)$")),
+            subtitle = c_srv.name .. " · " .. where .. " · "
+                .. string.format(T("%d pastas, %d notas"), #list.dirs, #list.notes),
+            colors = c,
+            fixed = true,
+            pages = Popup.paginate(items, Popup.fixedBodyHeight(), w, true),
+            buttons = buttons,
+        }
+        UIManager:show(popup)
+    end)
+end
+
+--- Uma nota do servidor, para ler. Com cópia no Kindle (a pasta da página
+--- Notas), dá para mostrá-la na página Notas.
+function Panels.showVaultNote(plugin, rel)
+    local c_srv, err = Panels.vaultServer(plugin)
+    if not c_srv then failed(err); return nil end
+    online(function()
+        local Vault = require("repouso_vault")
+        local ok, body, ferr = pcall(Vault.fetch, c_srv, rel, require("repouso_http"))
+        if not ok or not body then
+            failed(T("Não deu para abrir a nota: ") .. tostring(ok and ferr or body))
+            return
+        end
+        local VN = require("repouso_vaultnotes")
+        local c = colors(plugin)
+        local w = Popup.contentWidth()
+        local back = function() Panels.showVault(plugin, parentOf(rel)) end
+        local buttons = { { text = T("‹ Pasta"), close = true, callback = back } }
+        local sc = VN.scope(plugin)
+        local lfs = require("libs/libkoreader-lfs")
+        local local_copy = sc and not sc.note and lfs.attributes(sc.dir .. "/" .. rel, "mode") == "file"
+        if local_copy then
+            buttons[#buttons + 1] = { text = T("Na página Notas"), close = true, callback = function()
+                VN.setView(rel)
+                plugin:refreshPanel()
+            end }
+        end
+        buttons[#buttons + 1] = { text = T("Fechar"), close = true, callback = function() end }
+        local pages = Popup.paginate(Panels.noteItems(w, c, VN.blocks(body)), Popup.fixedBodyHeight(), w, true)
+        UIManager:show(Popup:new{
+            title = VN.title(rel),
+            subtitle = (parentOf(rel) ~= "" and (parentOf(rel) .. " · ") or "")
+                .. (local_copy and T("também no Kindle") or T("só no servidor")),
+            colors = c,
+            fixed = true,
+            pages = pages,
+            buttons = buttons,
+        })
+    end)
+end
+
+end

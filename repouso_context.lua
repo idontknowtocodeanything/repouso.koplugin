@@ -58,8 +58,9 @@ end
 function Dashboard:hiddenIn(mode, key, now)
     local h
     -- 7.0: no Automático, o que a parte do dia de agora mostra (sem gravar)
-    if self.activeMode and self:getSetting("mode") == "auto" then
-        h = Dashboard.modeHides(self:activeMode(now), mode == "screensaver" and "lock" or "panel")
+    local scr = mode == "screensaver" and "lock" or "panel"
+    if self.activeMode and self:currentMode(scr) == "auto" then
+        h = Dashboard.modeHides(self:activeMode(now, scr), scr)
     end
     h = h or loadSettings():readSetting(hiddenKey(mode))
     local v
@@ -208,7 +209,10 @@ function Dashboard:buildContext(mode)
         local okl, tline, late = pcall(Mindwtr.todayText, sel)
         if okl then tasks_line, tasks_late = tline, late end
         -- ao lado do clima, embaixo do relógio: as tarefas de hoje pelo nome
-        if sel and self:getSetting("side_tasks") ~= false and not task_focus then
+        -- 7.0.2: na tela de descanso, o do modo dela
+        local side = self:getSetting("side_tasks")
+        if mode == "screensaver" and self:getSetting("lock_side_tasks") ~= nil then side = self:getSetting("lock_side_tasks") end
+        if sel and side ~= false and not task_focus then
             if mode == "standby" then sel = self:panelTaskGroups(sel) end
             side_tasks = {}
             local seen = {}
@@ -457,6 +461,9 @@ function Dashboard:buildContext(mode)
             return ok and line or nil
         end)() or nil,
         side_tasks = side_tasks,
+        -- 7.0.2: os ajustes das páginas Semana e Tarefas
+        week_page_strip = self:getSetting("week_page_strip") ~= false,
+        tasks_page_projects = self:getSetting("tasks_page_projects") ~= false,
         -- economia de bateria: o relógio do painel anda de 5 em 5 minutos (avisado embaixo da data)
         clock_approx = (mode == "standby" and self:batterySaverOn()) or nil,
         footer_lift = tonumber(self:getSetting("footer_lift")) or 0,

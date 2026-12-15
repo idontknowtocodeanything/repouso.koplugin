@@ -117,8 +117,11 @@ function Dashboard.organizeMenu(self, list)
     -- 7.0: o modo na frente (é a escolha principal), depois ver, os
     -- essenciais e os ajustes de cada assunto
     if by["Abrir o painel"] then out[#out + 1] = by["Abrir o painel"] end
-    local okM, mode_item = pcall(self.modeMenu, self)
-    if okM and mode_item then out[#out + 1] = mode_item end
+    -- 7.0.2: um modo para cada tela
+    for _, scr in ipairs({ "panel", "lock" }) do
+        local okM, mode_item = pcall(self.modeMenu, self, scr)
+        if okM and mode_item then out[#out + 1] = mode_item end
+    end
     if view then
         view.separator = true
         out[#out + 1] = view

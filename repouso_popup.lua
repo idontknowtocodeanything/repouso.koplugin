@@ -453,6 +453,8 @@ function Popup:onCloseWidget()
         UIManager:setDirty(nil, "full")
     end
     if self.on_close then self.on_close() end
+    -- 7.0.2: o painel por baixo remonta o que ficou parado (repouso_screen.lua)
+    if Popup.after_close then pcall(Popup.after_close) end
     -- solta a memória das páginas (textos e caixas) já ao fechar: no Kindle
     -- com pouca RAM, várias janelas abertas e fechadas somavam até o coletor
     -- passar. Ícones vêm do cache do KOReader e não são soltos aqui.

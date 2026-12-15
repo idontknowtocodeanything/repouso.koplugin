@@ -448,4 +448,46 @@ function Vault.summary(res)
     return #bits > 0 and table.concat(bits, ", ") or "em dia"
 end
 
+--- 7.0.2: o navegador do cofre (só leitura, pasta por pasta). Lista uma pasta
+--- do cofre no servidor: { dirs = { nomes }, notes = { {name, rel, size, mod} },
+--- others = n } (ocultas de fora, ordem alfabética), ou nil, erro.
+function Vault.listDir(c, rel_dir, http)
+    rel_dir = trim(rel_dir)
+    local base_path = trim(urlDecode(trim((Vault.url(c.address, c.folder, "", true)):match("^%a+://[^/]*(.*)$") or "")))
+    local text, err, code = http.request(Vault.url(c.address, c.folder, rel_dir, true), { method = "PROPFIND",
+        accept = "application/xml",
+        headers = authHeaders(c.user, c.pass, { Depth = "1", ["Content-Type"] = "application/xml; charset=utf-8" }),
+        body = PROPFIND_BODY, timeout = c.timeout or Vault.TIMEOUT })
+    if not text then return nil, httpError(rel_dir == "" and "pasta do cofre" or rel_dir, err, code) end
+    local out = { dirs = {}, notes = {}, others = 0 }
+    local seen = {}
+    for _, e in ipairs(Vault.parsePropfind(text)) do
+        local rel
+        if base_path == "" then rel = e.path
+        elseif e.path == base_path then rel = ""
+        elseif e.path:sub(1, #base_path + 1) == base_path .. "/" then rel = e.path:sub(#base_path + 2) end
+        local name = rel and rel ~= "" and rel ~= rel_dir and rel:match("([^/]+)$")
+        if name and not seen[rel] and name:sub(1, 1) ~= "." then
+            seen[rel] = true
+            if e.dir then out.dirs[#out.dirs + 1] = name
+            elseif name:lower():match("%.md$") then
+                out.notes[#out.notes + 1] = { name = name, rel = rel, size = e.size, mod = e.mod }
+            else out.others = out.others + 1 end
+        end
+    end
+    local function lower(a, b) return a:lower() < b:lower() end
+    table.sort(out.dirs, lower)
+    table.sort(out.notes, function(a, b) return lower(a.name, b.name) end)
+    return out
+end
+
+--- 7.0.2: o texto de uma nota do servidor (só leitura), ou nil, erro.
+function Vault.fetch(c, rel, http)
+    local body, err, code = http.request(Vault.url(c.address, c.folder, rel), {
+        headers = authHeaders(c.user, c.pass), timeout = c.timeout or Vault.TIMEOUT })
+    if not body then return nil, httpError(rel, err, code) end
+    if #body > Vault.MAX_FILE then return nil, "nota grande demais para mostrar" end
+    return body
+end
+
 return Vault

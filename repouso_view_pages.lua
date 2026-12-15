@@ -155,6 +155,36 @@ end
 
 DashboardView.progressPill = progressPill
 
+--- 7.0.2: a faixa da semana no alto da página Semana: os 7 dias, o número
+--- do dia e um ponto por evento (até 3); hoje em destaque (invertido).
+local function weekPageStrip(ctx, width, count)
+    local strip = DashboardView.weekStrip(nil, ctx.now)
+    local col_w = math.floor(width / 7)
+    local lf = face(C.FACE_REGULAR, fsize(0.021, 8))
+    local nf = face(C.FACE_BOLD, fsize(0.030, 10))
+    local df = face(C.FACE_BOLD, fsize(0.020, 8))
+    local row = HorizontalGroup:new{ align = "top" }
+    local today = startOfDay(ctx.now)
+    for i, d in ipairs(strip) do
+        local t = today + (i - 1) * 86400 + 12 * 3600
+        local n = count[startOfDay(t)] or 0
+        local fg = d.today and C.BG or C.TEXT
+        local col = VerticalGroup:new{ align = "center",
+            TextWidget:new{ text = d.label, face = lf, fgcolor = d.today and C.BG or C.MUTED, max_width = col_w - 4 },
+            TextWidget:new{ text = os.date("%d", t):gsub("^0", ""), face = nf, fgcolor = fg, max_width = col_w - 4 },
+            TextWidget:new{ text = n > 0 and string.rep("•", math.min(n, 3)) or " ", face = df, fgcolor = fg },
+        }
+        local h = col:getSize().h + Size.padding.small * 2
+        local cell = CenterContainer:new{ dimen = Geom:new{ w = col_w - 4, h = h }, col }
+        if d.today then
+            cell = FrameContainer:new{ bordersize = 0, padding = 0, margin = 0, radius = Size.radius.window,
+                background = C.TEXT, cell }
+        end
+        table.insert(row, CenterContainer:new{ dimen = Geom:new{ w = col_w, h = h }, cell })
+    end
+    return row, row:getSize().h
+end
+
 local function buildWeekPage(ctx, width, max_h)
     local group = VerticalGroup:new{ align = "left" }
     local rf = face(C.FACE_REGULAR, fsize(0.026, 9))
@@ -170,11 +200,20 @@ local function buildWeekPage(ctx, width, max_h)
         end
     end
     local used = 0
+    if ctx.week_page_strip ~= false then
+        local count = {}
+        for d, list in pairs(by_day) do count[d] = #list end
+        local strip, sh = weekPageStrip(ctx, width, count)
+        table.insert(group, strip)
+        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_large })
+        used = sh + Size.span.vertical_large
+    end
     local label_h = sectionLabel("X", width):getSize().h
     local free_h = math.floor(ff.size * 1.8)
     -- os 7 dias sempre aparecem (os livres numa linha discreta); com espaço
     -- sobrando, seguem os dias com eventos da semana seguinte
     local next_header = false
+    local any_day = false
     for i = 0, 13 do
         local d = startOfDay(today + i * 86400 + 12 * 3600)
         local list = by_day[d]
@@ -188,6 +227,12 @@ local function buildWeekPage(ctx, width, max_h)
         end
         if list then
             if used + label_h * 2 > max_h then break end
+            -- 7.0.2: um respiro entre os dias
+            if any_day then
+                table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
+                used = used + Size.span.vertical_default
+            end
+            any_day = true
             table.insert(group, sectionLabel(name, width))
             used = used + label_h
             for _, ev in ipairs(list) do
@@ -230,6 +275,11 @@ local function taskRows(group, sel, width, max_h, parts, tap, k)
     for _, part in ipairs(parts) do
         local list = sel[part[1]] or {}
         if #list > 0 and used + label_h * 2 <= max_h then
+            -- 7.0.2: um respiro entre os grupos
+            if any then
+                table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
+                used = used + Size.span.vertical_default
+            end
             any = true
             table.insert(group, sectionLabel(T(part[2]), width))
             used = used + label_h
@@ -272,11 +322,16 @@ local function buildTasksPage(ctx, width, max_h)
     local used, any = taskRows(group, sel, width, max_h - add_h, TASK_PARTS, true)
     used = used + add_h
     -- projetos ativos com o andamento, no espaço que sobrar
-    local projects = sel.projects or {}
+    -- 7.0.2: opcional (Ajustes da página Tarefas)
+    local projects = ctx.tasks_page_projects ~= false and sel.projects or {}
     local label_h = sectionLabel("X", width):getSize().h
     local pf = face(C.FACE_REGULAR, fsize(0.025, 9))
     local ph = math.floor(pf.size * 1.45) + math.max(4, math.floor(pf.size * 0.32)) + math.floor(pf.size * 0.6)
-    if #projects > 0 and used + label_h + ph <= max_h then
+    if #projects > 0 and used + label_h + ph + Size.span.vertical_default <= max_h then
+        if any then
+            table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
+            used = used + Size.span.vertical_default
+        end
         any = true
         table.insert(group, sectionLabel(T("PROJETOS"), width))
         used = used + label_h
@@ -476,12 +531,16 @@ local function buildNotesPage(ctx, width, max_h)
         local row = HorizontalGroup:new{ align = "center" }
         local first = d.mode == "note" and { text = T("+ Anotar"), action = { note_add = d.note and d.note.rel } }
             or { text = T("+ Nova nota"), action = { note_new = true } }
-        local half = math.floor(width / 2)
-        local b1 = TextWidget:new{ text = first.text, face = af, fgcolor = C.TEXT, max_width = half }
-        table.insert(row, hitbox(LeftContainer:new{ dimen = Geom:new{ w = d.cloud and half or width, h = ah }, b1 }, first.action))
+        -- 7.0.2: com servidor, três: anotar/nova · Cofre (o cofre inteiro no
+        -- servidor) · Sincronizar
+        local third = math.floor(width / 3)
+        local b1 = TextWidget:new{ text = first.text, face = af, fgcolor = C.TEXT, max_width = d.cloud and third or width }
+        table.insert(row, hitbox(LeftContainer:new{ dimen = Geom:new{ w = d.cloud and third or width, h = ah }, b1 }, first.action))
         if d.cloud then
-            local b2 = TextWidget:new{ text = T("Sincronizar"), face = af, fgcolor = C.TEXT, max_width = half }
-            table.insert(row, hitbox(RightContainer:new{ dimen = Geom:new{ w = width - half, h = ah }, b2 }, { vault_sync = true }))
+            local bc = TextWidget:new{ text = T("Cofre ›"), face = af, fgcolor = C.TEXT, max_width = third }
+            table.insert(row, hitbox(CenterContainer:new{ dimen = Geom:new{ w = third, h = ah }, bc }, { vault_browse = true }))
+            local b2 = TextWidget:new{ text = T("Sincronizar"), face = af, fgcolor = C.TEXT, max_width = width - 2 * third }
+            table.insert(row, hitbox(RightContainer:new{ dimen = Geom:new{ w = width - 2 * third, h = ah }, b2 }, { vault_sync = true }))
         end
         add(row, ah)
         -- onde estão e quando sincronizou
@@ -642,7 +701,7 @@ function DashboardView.noteViewport(nt, width, room_h, f, from_start)
     if inner_h > content_h then table.insert(content, VerticalSpan:new{ width = inner_h - content_h }) end
     local frame = FrameContainer:new{ bordersize = border, radius = Size.radius.window or 7, padding = pad,
         margin = 0, color = C.TEXT, background = C.BG, content }
-    local out = VerticalGroup:new{ align = "left", hitbox(frame, { note = nt.rel }) }
+    local out = VerticalGroup:new{ align = "left", hitbox(frame, { note_edit = nt.rel }) }
     -- embaixo: as páginas e o Abrir
     local cell = math.floor(width / 4)
     local row = HorizontalGroup:new{ align = "center" }

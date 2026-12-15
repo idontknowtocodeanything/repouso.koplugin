@@ -64,7 +64,9 @@ return {
     mindwtr_user = nil,
     mindwtr_pass = nil,
     mindwtr_today_line = true,  -- "2 tarefas para hoje" no resumo de hoje
-    mindwtr_in_agenda = true,   -- tarefas com prazo também aparecem na agenda
+    mindwtr_in_agenda = true,
+    week_page_strip = true,     -- 7.0.2: faixa dos 7 dias no alto da página Semana
+    tasks_page_projects = true, -- 7.0.2: projetos (com o andamento) na página Tarefas   -- tarefas com prazo também aparecem na agenda
     mindwtr_checklist_line = true, -- itens pendentes da lista da tarefa em foco, sob as tarefas
     show_holidays = true,       -- feriados nacionais na agenda (calculados, sem rede)
     rain_reminder = true,       -- "leve guarda-chuva" no lembrete de evento com local
