@@ -97,7 +97,7 @@ local SETTING_TYPES = {
     news_read = "table", news_saved = "table", quote_skip = "table", hide_on_panel = "table",
     hide_on_lock = "table", mindwtr_cloud = "table", obsidian_cloud = "table",
     cache_trim_at = "number", last_update_check = "number", last_update_try = "number",
-    news_keep_days = "number", news_last = "number", year_goal = "number", weather_lat = "number",
+    news_keep_days = "number", news_last = "number", news_per_feed = "number", news_max_age = "number", panel_clock_step = "number", year_goal = "number", weather_lat = "number",
     settings_version = "number",
     weather_lon = "number",
     hide_words = "string", news_save_dir = "string", pirate_key = "string", ics_dir = "string",
@@ -131,6 +131,7 @@ function Dashboard:setSetting(key, value)
         loadSettings():saveSetting(key, value)
     end
     settings:flush()
+    Dashboard._soft_dirty = nil -- 7.1: o que estava pendente foi junto
     -- 6.6.7: qualquer ajuste muda a assinatura do painel (a tela toda é
     -- atualizada, não só a faixa do relógio)
     Dashboard.settings_rev = (Dashboard.settings_rev or 0) + 1
@@ -456,6 +457,7 @@ end
 
 function Dashboard:onCloseWidget()
     self._closed = true
+    pcall(Dashboard.flushSoft, true) -- 7.1: carimbos pendentes
     -- solta o pré-cálculo agendado: não segura o leitor fechado na memória
     if self._warm_fn then pcall(UIManager.unschedule, UIManager, self._warm_fn); self._warm_fn = nil end
     if self._warm_reading_fn then pcall(UIManager.unschedule, UIManager, self._warm_reading_fn); self._warm_reading_fn = nil end
@@ -488,7 +490,7 @@ end
 function Dashboard:onFlushSettings() Dashboard.patchScreensaver() end
 -- 5.9: desligar ou reiniciar o aparelho encerra os downloads em andamento
 -- (o processo separado não fica sozinho gravando arquivos)
-function Dashboard:onPowerOff() require("repouso_bg").cancelAll("desligando") end
+function Dashboard:onPowerOff() require("repouso_bg").cancelAll("desligando"); pcall(Dashboard.flushSoft, true) end
 Dashboard.onReboot = Dashboard.onPowerOff
 function Dashboard:onSuspend()
     Dashboard._suspended = true -- downloads automáticos em andamento param na próxima etapa
@@ -617,11 +619,7 @@ function Dashboard:onResume()
     -- 20 s: tempo de o Wi-Fi reconectar de verdade depois de acordar
     UIManager:scheduleIn(20, function() Dashboard.whenIdle(function()
         if not self._closed then
-            pcall(self.recordBattery, self)
-            -- 7.0.7: o consumo do painel anotado ao bloquear
-            local save = Dashboard._battery_save
-            Dashboard._battery_save = nil
-            if save then pcall(save) end
+            pcall(self.afterWake, self) -- bateria, limpeza do dia (repouso_news)
             self:autoRefresh()
         end
     end) end)

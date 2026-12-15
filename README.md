@@ -103,6 +103,15 @@ O Repouso conversa com estes projetos e segue o jeito deles. Não traz código d
 - [SuspendHack](https://github.com/shezik/SuspendHack): a forma de manter a tela de descanso no Kindle sem o framework.
 - [Customisable Sleep Screen](https://github.com/pxlflux/customisablesleepscreen.koplugin): o Diagnóstico avisa quando os dois disputam a tela de descanso.
 
+**Ideias de outros plugins aplicadas no Repouso (7.1)**
+
+O Repouso não traz código destes projetos: só a ideia, escrita de novo e adaptada ao Kindle.
+
+- [QuickRSS](https://github.com/qewer33/quickrss.koplugin): a limpeza automática das notícias (limite de notícias por feed, validade e textos órfãos apagados depois de cada busca).
+- [E-Ink Feeder](https://github.com/indicreader/feedreader.koplugin): a limpeza das notícias antigas e o "Daily Digest", que inspirou o **Jornal do dia** (as notícias num arquivo aberto no leitor do KOReader).
+- [Deckle](https://github.com/CasaVargas/deckle): o jornal matinal montado com as notícias do dia, outra referência do **Jornal do dia**.
+- [Fleeting Notes](https://github.com/monch1962/fleeting-notes.koplugin): o salvamento automático enquanto digita (aqui, um rascunho local alguns segundos depois de parar de digitar), o botão **Salvar e nova** e a barra de botões de Markdown no editor.
+
 **Dados**
 
 - [Open-Meteo](https://open-meteo.com) (sem chave) e [Pirate Weather](https://pirateweather.net) (com a sua chave): o clima.

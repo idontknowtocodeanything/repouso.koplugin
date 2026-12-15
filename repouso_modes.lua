@@ -148,12 +148,45 @@ end
 --- Vários ajustes de uma vez, gravando o arquivo uma vez só (o modo grava
 --- uns 30). Dashboard.NIL apaga o ajuste.
 Dashboard.NIL = Dashboard.NIL or {}
+--- 7.1: carimbos de hora (última busca, última verificação...) que não
+--- precisam ir para o disco na hora: ficam na memória e são gravados juntos,
+--- uma vez, alguns minutos depois (ou ao sair do KOReader). Se o KOReader
+--- fechar antes, o pior que acontece é buscar de novo uma vez.
+Dashboard.SOFT_DELAY = 300
+function Dashboard:setSoft(key, value)
+    local st = Dashboard._store()
+    if value == nil then st:delSetting(key) else st:saveSetting(key, value) end
+    Dashboard._soft_dirty = true
+    if not Dashboard._soft_fn then
+        Dashboard._soft_fn = function() Dashboard._soft_fn = nil; Dashboard.flushSoft() end
+        require("ui/uimanager"):scheduleIn(Dashboard.SOFT_DELAY, Dashboard._soft_fn)
+    end
+end
+
+--- Grava o que ficou pendente. Com o Kindle bloqueando, espera acordar
+--- (`force`: ao sair do KOReader, grava de qualquer jeito).
+function Dashboard.flushSoft(force)
+    if not Dashboard._soft_dirty then return false end
+    if not force and (Safe.locking or Dashboard._suspended) then
+        if not Dashboard._soft_fn then
+            Dashboard._soft_fn = function() Dashboard._soft_fn = nil; Dashboard.flushSoft() end
+            require("ui/uimanager"):scheduleIn(60, Dashboard._soft_fn)
+        end
+        return false
+    end
+    Dashboard._soft_dirty = nil
+    local st = Dashboard._store()
+    pcall(st.flush, st)
+    return true
+end
+
 function Dashboard:setSettings(t)
     local st = Dashboard._store()
     for k, v in pairs(t) do
         if v == Dashboard.NIL then st:delSetting(k) else st:saveSetting(k, v) end
     end
     pcall(st.flush, st)
+    Dashboard._soft_dirty = nil -- o que estava pendente foi junto
     Dashboard.settings_rev = (Dashboard.settings_rev or 0) + 1
 end
 

@@ -38,6 +38,14 @@ function Panels.panelSettingsRows(plugin, page)
     local function action(group, label, fn, desc)
         rows[#rows + 1] = { group = group, label = T(label) .. "  ›", desc = desc and T(desc), enabled = true, action = fn }
     end
+    --- 7.1: uma linha que troca de valor a cada toque (`after`: depois de trocar)
+    local function cycle(group, key, def, values, fmt, desc, after)
+        local cur = tonumber(plugin:getSetting(key)) or def
+        local nxt = values[1]
+        for i, v in ipairs(values) do if v == cur then nxt = values[i % #values + 1] end end
+        rows[#rows + 1] = { group = group, label = fmt(cur), desc = desc and T(desc), enabled = true, cycle = true,
+            toggle = function() plugin:setSetting(key, nxt ~= def and nxt or nil); if after then after() end end }
+    end
     local function note(group, label)
         rows[#rows + 1] = { group = group, label = T(label), enabled = false, plain = true }
     end
@@ -70,6 +78,10 @@ function Panels.panelSettingsRows(plugin, page)
         end
         flag("panel", "panel_tap_close", "Fechar com um toque fora das áreas")
         flag("panel", "morning_summary", "Resumo da manhã")
+        -- 7.1: menos redesenhos com o painel aberto muito tempo
+        cycle("panel", "panel_clock_step", 1, { 1, 5, 15 }, function(v)
+            return v == 1 and T("Relógio do painel: a cada minuto") or string.format(T("Relógio do painel: a cada %d min"), v) end,
+            "toque para trocar: 1, 5 ou 15 min; menos redesenhos gastam menos bateria")
     elseif page == "week" then
         flag("agenda", "week_page_strip", "Faixa da semana no alto")
         flag("agenda", "show_holidays", "Feriados nacionais")
@@ -141,6 +153,13 @@ function Panels.panelSettingsRows(plugin, page)
             action("news_more", "Atualizar as notícias agora", function()
                 plugin:refreshNewsInteractive(function() plugin:refreshPanel() end) end)
             flag("news_more", "almanac_news", "Manchetes no Almanaque", "na tela de descanso e no painel, no modo Almanaque")
+            -- 7.1: limpeza automática (um toque troca o valor; já limpa)
+            local function prune() pcall(plugin.pruneNews, plugin, nil, true) end
+            cycle("news_clean", "news_per_feed", 20, { 10, 20, 40 }, function(v) return string.format(T("Até %d notícias por feed"), v) end,
+                "toque para trocar: 10, 20 ou 40 (as mais novas ficam)", prune)
+            cycle("news_clean", "news_max_age", 14, { 7, 14, 30, 0 }, function(v)
+                return v == 0 and T("Notícias antigas: guardar") or string.format(T("Apagar notícias com mais de %d dias"), v) end,
+                "toque para trocar: 7, 14, 30 dias ou nunca; as 3 mais novas de cada feed sempre ficam", prune)
         end
     end
     return rows
@@ -148,7 +167,7 @@ end
 
 local GROUP_TITLES = { mode = "MODO", auto = "MODO DE CADA HORÁRIO", tasks = "TAREFAS NA PÁGINA HOJE", panel = "PAINEL",
     agenda = "AGENDA", tasks_page = "TAREFAS (MINDWTR)", notes = "COFRE DO OBSIDIAN", news = "GRUPOS DE NOTÍCIAS",
-    news_more = "NOTÍCIAS", band = "MODO", tasks_src = "TAREFAS DE ONDE", tasks_page_tn = "TAREFAS (TASKNOTES)", almanac = "ALMANAQUE" }
+    news_more = "NOTÍCIAS", news_clean = "LIMPEZA AUTOMÁTICA", band = "MODO", tasks_src = "TAREFAS DE ONDE", tasks_page_tn = "TAREFAS (TASKNOTES)", almanac = "ALMANAQUE" }
 Panels.SETTINGS_GROUP_TITLES = GROUP_TITLES
 
 function Panels.panelSettingsItems(w, c, rows, on_tap)
@@ -165,7 +184,7 @@ function Panels.panelSettingsItems(w, c, rows, on_tap)
             head[#head + 1] = sectionLabel(T(GROUP_TITLES[r.group] or "PAINEL"), w, c)
             last = r.group
         end
-        local mark = (r.action or r.plain) and "" or r.radio and (r.on and "●  " or "○  ") or (r.on and "✓  " or "○  ")
+        local mark = (r.action or r.plain or r.cycle) and "" or r.radio and (r.on and "●  " or "○  ") or (r.on and "✓  " or "○  ")
         local vg = VerticalGroup:new{ align = "left",
             r.plain and cappedBox(r.label, tf, w, c.muted, c.bg, 3)
                 or text(mark .. r.label, r.on and bf or tf, r.enabled and c.text or c.muted, w),

@@ -100,7 +100,10 @@ DashboardScreen.SAVER_STEP = 5 -- minutos entre redesenhos com a economia ligada
 function DashboardScreen:scheduleTick()
     UIManager:unschedule(self._tick)
     local t = os.date("*t")
-    local step = self:saverOn() and DashboardScreen.SAVER_STEP or 1
+    -- 7.1: o intervalo escolhido (1, 5 ou 15 min); com a economia, no mínimo 5
+    local ok, user = pcall(function() return tonumber(self.plugin:getSetting("panel_clock_step")) end)
+    user = ok and user and user >= 1 and math.floor(user) or 1
+    local step = self:saverOn() and math.max(DashboardScreen.SAVER_STEP, user) or user
     self._step = step
     self.next_wait = (step - t.min % step) * 60 - t.sec + 0.2
     UIManager:scheduleIn(self.next_wait, self._tick)

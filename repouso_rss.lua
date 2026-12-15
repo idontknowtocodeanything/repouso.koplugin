@@ -21,6 +21,10 @@ RSS.keep_days = 3         -- manchetes que saíram do feed ficam guardadas por e
 RSS.MAX_BODY = 40 * 1024  -- texto completo de uma notícia, no máximo
 RSS.FULL_ENOUGH = 1500    -- texto do feed com isso já conta como completo
 RSS.MAX_PAGE = 300 * 1024 -- da página de uma notícia, no máximo (para achar o texto)
+-- 7.1: limpeza automática (ideia do QuickRSS e do E-Ink Feeder, veja o README)
+RSS.per_feed_max = 20     -- no máximo, por feed (as mais novas)
+RSS.max_age_days = 14     -- notícia com data mais antiga que isso sai (0 = nunca)
+RSS.KEEP_MIN = 3          -- as 3 mais novas de cada feed ficam, mesmo antigas
 
 ---------------------------------------------------------------------------
 -- Lista de feeds
@@ -522,16 +526,62 @@ local function begin(dir, now)
     local old = RSS.load(dir)
     local by_feed = {}
     for _, it in ipairs(old and old.items or {}) do
-        local k = it.group .. "\0" .. it.feed
+        local k = (it.group or "") .. "\0" .. (it.feed or "")
         by_feed[k] = by_feed[k] or {}
         table.insert(by_feed[k], it)
     end
-    return { dir = dir, now = now or os.time(), old = old, by_feed = by_feed, items = {}, errors = {}, n_ok = 0 }
+    return { dir = dir, now = now or os.time(), old = old, by_feed = by_feed, items = {}, errors = {}, n_ok = 0,
+        validators = RSS.readValidators(dir), new_validators = {}, unchanged = 0 }
+end
+
+--- 7.1: validadores de cada feed (ETag / Last-Modified), um por linha:
+--- "url<TAB>etag<TAB>last-modified". Com eles, um feed que não mudou
+--- responde 304 e não manda o arquivo de novo.
+function RSS.validatorsPath(dir) return dir .. "/.cache/news-validators.txt" end
+function RSS.readValidators(dir)
+    local out = {}
+    local f = io.open(RSS.validatorsPath(dir), "rb")
+    if not f then return out end
+    for line in f:lines() do
+        local url, etag, lm = line:match("^([^\t]+)\t([^\t]*)\t?([^\t]*)$")
+        if url and (etag ~= "" or lm ~= "") then out[url] = { etag = etag ~= "" and etag or nil, lm = lm ~= "" and lm or nil } end
+    end
+    f:close()
+    return out
+end
+local function writeValidators(dir, v)
+    local lines = {}
+    for url, x in pairs(v) do
+        if not url:find("[\t\n]") then lines[#lines + 1] = url .. "\t" .. (x.etag or "") .. "\t" .. (x.lm or "") end
+    end
+    table.sort(lines)
+    local p = RSS.validatorsPath(dir)
+    if #lines == 0 then os.remove(p); return end
+    local text = table.concat(lines, "\n") .. "\n"
+    local f = io.open(p, "rb")
+    local cur = f and f:read("*a")
+    if f then f:close() end
+    if cur == text then return end
+    f = io.open(p .. ".tmp", "wb")
+    if not f then return end
+    f:write(text)
+    f:close()
+    os.rename(p .. ".tmp", p)
 end
 
 local function fetchOne(st, fd, http)
-    local ok, text, err = pcall(http.get, fd.url,
-        "application/rss+xml, application/atom+xml, application/xml, text/xml, */*", nil, nil, RSS.TIMEOUT)
+    local old_items = st.by_feed[(fd.group or "") .. "\0" .. (fd.title or "")]
+    -- 7.1: só pergunta "mudou?" se as manchetes da vez anterior estão guardadas
+    local hdr = old_items and #old_items > 0 and HttpClient.conditionalHeaders(st.validators[fd.url]) or nil
+    local ok, text, err, code, headers = pcall(http.get, fd.url,
+        "application/rss+xml, application/atom+xml, application/xml, text/xml, */*", nil, hdr, RSS.TIMEOUT)
+    if ok and code == 304 and hdr then
+        st.n_ok = st.n_ok + 1
+        st.unchanged = st.unchanged + 1
+        st.new_validators[fd.url] = st.validators[fd.url]
+        for _, it in ipairs(old_items) do table.insert(st.items, it) end
+        return
+    end
     local list, why
     if ok and text then
         if #text > RSS.MAX_BYTES then text = text:sub(1, RSS.MAX_BYTES) end
@@ -542,6 +592,7 @@ local function fetchOne(st, fd, http)
     end
     if list then
         st.n_ok = st.n_ok + 1
+        st.new_validators[fd.url] = HttpClient.validatorsOf(headers)
         for _, it in ipairs(list) do
             it.group, it.feed = fd.group, fd.title
             -- o texto do feed vai já para o disco (não fica na memória)
@@ -552,9 +603,10 @@ local function fetchOne(st, fd, http)
             table.insert(st.items, it)
         end
     else
-        table.insert(st.errors, fd.title .. ": " .. why)
+        st.new_validators[fd.url] = st.validators[fd.url] -- feed fora do ar: guarda os de antes
+        table.insert(st.errors, tostring(fd.title or fd.url) .. ": " .. why)
         -- feed fora do ar: fica com as manchetes da vez anterior
-        for _, it in ipairs(st.by_feed[fd.group .. "\0" .. fd.title] or {}) do table.insert(st.items, it) end
+        for _, it in ipairs(old_items or {}) do table.insert(st.items, it) end
     end
 end
 
@@ -582,27 +634,9 @@ local function finish(st)
         local okk, merged = pcall(RSS.keepOld, items, st.old, st.now, RSS.keep_days)
         if okk then items = merged end
     end
-    -- mais novas primeiro; sem data, no fim (na ordem do feed)
-    for i, it in ipairs(items) do it._i = i end
-    table.sort(items, function(a, b)
-        if (a.time ~= nil) ~= (b.time ~= nil) then return a.time ~= nil end
-        if a.time and b.time and a.time ~= b.time then return a.time > b.time end
-        return a._i < b._i
-    end)
-    while #items > RSS.MAX_ITEMS do table.remove(items) end
-    for _, it in ipairs(items) do it._i = nil end
-    local keep = {}
-    for _, it in ipairs(items) do
-        if it.key then keep[it.key .. ".txt"] = true end
-        it.body = nil
-    end
-    -- apaga os textos das notícias que saíram da lista
-    local okd, iter, dobj = pcall(lfs.dir, RSS.bodyDir(st.dir))
-    if okd then
-        for name in iter, dobj do
-            if name:match("%.txt$") and not keep[name] then os.remove(RSS.bodyDir(st.dir) .. "/" .. name) end
-        end
-    end
+    items = RSS.cleanup(items, st.now)
+    RSS.removeOrphans(st.dir, items)
+    RSS.last_unchanged = st.unchanged
     if st.n_ok > 0 or #items > 0 then
         lfs.mkdir(st.dir .. "/.cache")
         local tmp = RSS.cachePath(st.dir) .. ".tmp"
@@ -611,6 +645,7 @@ local function finish(st)
             f:write(RSS.serialize({ fetched_at = st.n_ok > 0 and st.now or (st.old and st.old.fetched_at or 0), items = items }))
             f:close()
             os.rename(tmp, RSS.cachePath(st.dir))
+            pcall(writeValidators, st.dir, st.new_validators)
         else
             table.insert(st.errors, "não foi possível gravar as notícias")
         end
@@ -618,6 +653,87 @@ local function finish(st)
     end
     collectgarbage("collect")
     return st.n_ok, st.errors
+end
+
+--- 7.1: limpeza automática. Ordena (mais novas primeiro; sem data, no fim,
+--- na ordem do feed), deixa no máximo `RSS.per_feed_max` por feed, tira as
+--- mais antigas que `RSS.max_age_days` (as `RSS.KEEP_MIN` mais novas de cada
+--- feed sempre ficam, para um feed parado não sumir) e corta em MAX_ITEMS.
+--- Devolve a lista e quantas saíram.
+function RSS.cleanup(items, now)
+    items = items or {}
+    local before = #items
+    now = now or os.time()
+    for i, it in ipairs(items) do it._i = i end
+    table.sort(items, function(a, b)
+        if (a.time ~= nil) ~= (b.time ~= nil) then return a.time ~= nil end
+        if a.time and b.time and a.time ~= b.time then return a.time > b.time end
+        return a._i < b._i
+    end)
+    local per = tonumber(RSS.per_feed_max) or 0
+    local age = tonumber(RSS.max_age_days) or 0
+    local cutoff = age > 0 and (now - age * 86400) or nil
+    local count, out = {}, {}
+    for _, it in ipairs(items) do
+        local k = (it.group or "") .. "\0" .. (it.feed or "")
+        local n = (count[k] or 0) + 1
+        local too_many = per > 0 and n > per
+        local too_old = cutoff and it.time and it.time < cutoff and n > RSS.KEEP_MIN
+        if not too_many and not too_old and #out < RSS.MAX_ITEMS then
+            count[k] = n
+            out[#out + 1] = it
+        end
+        it._i = nil
+    end
+    return out, before - #out
+end
+
+--- 7.1: apaga os textos guardados das notícias que saíram da lista e os
+--- restos de gravações interrompidas (.tmp). Devolve quantos apagou.
+function RSS.removeOrphans(dir, items)
+    local keep = {}
+    for _, it in ipairs(items or {}) do
+        if it.key then keep[it.key .. ".txt"] = true end
+        it.body = nil
+    end
+    local n = 0
+    local okd, iter, dobj = pcall(lfs.dir, RSS.bodyDir(dir))
+    if okd then
+        for name in iter, dobj do
+            if (name:match("%.txt$") and not keep[name]) or name:match("%.tmp$") then
+                if os.remove(RSS.bodyDir(dir) .. "/" .. name) then n = n + 1 end
+            end
+        end
+    end
+    local tmp = RSS.cachePath(dir) .. ".tmp"
+    if isFile(tmp) then os.remove(tmp) end
+    return n
+end
+
+--- 7.1: a mesma limpeza sem rede (uma vez por dia, com o Kindle acordado):
+--- regrava a lista só se algo saiu. Devolve { items = n, files = n, keys = set }.
+function RSS.prune(dir, now)
+    local data = RSS.load(dir)
+    if type(data) ~= "table" or type(data.items) ~= "table" then
+        return { items = 0, files = RSS.removeOrphans(dir, {}) }
+    end
+    local items = {}
+    for i, it in ipairs(data.items) do items[i] = it end
+    local kept, removed = RSS.cleanup(items, now)
+    local files = RSS.removeOrphans(dir, kept)
+    if removed > 0 then
+        local tmp = RSS.cachePath(dir) .. ".tmp"
+        local f = io.open(tmp, "wb")
+        if f then
+            f:write(RSS.serialize({ fetched_at = data.fetched_at, items = kept }))
+            f:close()
+            os.rename(tmp, RSS.cachePath(dir))
+        end
+        RSS.invalidate()
+    end
+    local keys = {}
+    for _, it in ipairs(kept) do keys[RSS.newsKey(it)] = true end
+    return { items = removed, files = files, keys = keys }
 end
 
 --- Baixa os feeds e grava o cache. Devolve n_ok, erros ({ "Feed: motivo" })

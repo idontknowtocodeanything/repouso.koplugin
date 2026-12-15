@@ -191,37 +191,77 @@ end
 --- `back`: reabre a janela de onde veio (salvando ou cancelando).
 function Panels.noteAppend(plugin, rel, back)
     local VN = require("repouso_vaultnotes")
+    local Draft = require("repouso_notedraft")
     local sc = VN.scope(plugin)
     if not sc or type(rel) ~= "string" then return end
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
+    -- 7.1: o que você digitou volta, se a janela fechou sem salvar
+    local key = Draft.key("append", rel)
+    local draft, at = Draft.load(key)
+    local context = Panels.noteContext(VN, VN.read(sc.dir, rel))
+    if draft then context = Panels.draftNotice(at) .. "\n\n" .. context end
+    local edited, watch = Draft.watch(function() return dialog end, key, "", function() return plugin._suspended end)
+    local function save(again)
+        watch.stop()
+        local v = dialog:getInputText() or ""
+        local ok, err = true, nil
+        if v:match("%S") then ok, err = VN.append(sc.dir, rel, v) end
+        if not ok then failed(T("Não deu para gravar a anotação: ") .. tostring(err)); return end
+        Draft.clear(key)
+        closeDialog(dialog, not again and back or nil)
+        if v:match("%S") then
+            toast(T("Anotado"))
+            changed(plugin)
+        end
+        -- 7.1: "Salvar e nova": já abre outra anotação em branco
+        if again then Panels.noteAppend(plugin, rel, back) end
+    end
     -- 6.6.2: a tela inteira, como a de Editar, com o fim da nota em cima
     dialog = InputDialog:new{
         title = string.format(T("Anotar em %s"), VN.title(rel)),
-        description = Panels.noteContext(VN, VN.read(sc.dir, rel)),
-        input = "",
+        description = context,
+        input = draft or "",
         input_hint = T("o que você quer guardar (a hora entra sozinha)"),
         allow_newline = true,
         fullscreen = true,
         condensed = true,
         add_scroll_buttons = true,
-        buttons = {{
-            { text = T("Cancelar"), id = "close", callback = function() closeDialog(dialog, back) end },
-            { text = T("Salvar"), is_enter_default = true, callback = function()
-                local v = dialog:getInputText() or ""
-                local ok, err = true, nil
-                if v:match("%S") then ok, err = VN.append(sc.dir, rel, v) end
-                if not ok then failed(T("Não deu para gravar a anotação: ") .. tostring(err)); return end
-                closeDialog(dialog, back)
-                if v:match("%S") then
-                    toast(T("Anotado"))
-                    changed(plugin)
-                end
-            end },
-        }},
+        edited_callback = edited,
+        buttons = {
+            Draft.toolbarRow(function() return dialog end),
+            {
+                { text = T("Fechar"), id = "close", callback = function()
+                    Panels.draftClose(dialog, watch, key, "")
+                    closeDialog(dialog, back)
+                end },
+                { text = T("Salvar e nova"), callback = function() save(true) end },
+                { text = T("Salvar"), is_enter_default = true, callback = function() save(false) end },
+            },
+        },
     }
     UIManager:show(dialog)
     pcall(dialog.onShowKeyboard, dialog)
+    return dialog, watch
+end
+
+--- 7.1: "Rascunho de 14:32 recuperado".
+function Panels.draftNotice(at)
+    return string.format(T("Rascunho de %s recuperado (não salvo ainda)."), os.date("%H:%M", at or os.time()))
+end
+
+--- 7.1: ao fechar sem salvar: o texto fica como rascunho (ou o rascunho sai,
+--- se você voltou ao texto de antes).
+function Panels.draftClose(dialog, watch, key, base)
+    local Draft = require("repouso_notedraft")
+    pcall(watch.flush)
+    watch.stop()
+    local ok, v = pcall(dialog.getInputText, dialog)
+    if ok and type(v) == "string" and v ~= base and v:match("%S") then
+        toast(T("Rascunho guardado: volta quando abrir de novo"))
+    else
+        Draft.clear(key)
+    end
 end
 
 --- "+ Nova nota": pede o título e cria a nota na pasta (e abre a nota).
@@ -291,35 +331,60 @@ function Panels.noteEdit(plugin, rel, back)
     end
     local current = VN.read(sc.dir, rel) or ""
     local InputDialog = require("ui/widget/inputdialog")
+    local Draft = require("repouso_notedraft")
     local dialog
+    -- 7.1: rascunho automático (volta se a janela fechou sem salvar)
+    local key = Draft.key("edit", rel)
+    local draft, at = Draft.load(key)
+    if draft == current then Draft.clear(key); draft = nil end
+    local edited, watch = Draft.watch(function() return dialog end, key, current, function() return plugin._suspended end)
+    local row = {
+        { text = T("Fechar"), id = "close", callback = function()
+            Panels.draftClose(dialog, watch, key, current)
+            closeDialog(dialog, back)
+        end },
+        -- 7.0.4: excluir a nota daqui também (o toque no texto abre esta tela)
+        { text = T("Excluir"), callback = function()
+            watch.stop()
+            Draft.clear(key)
+            closeDialog(dialog)
+            Panels.noteDelete(plugin, rel, back)
+        end },
+    }
+    if draft then
+        row[#row + 1] = { text = T("Descartar"), callback = function()
+            watch.stop()
+            Draft.clear(key)
+            closeDialog(dialog)
+            Panels.noteEdit(plugin, rel, back)
+        end }
+    end
+    row[#row + 1] = { text = T("Salvar"), callback = function()
+        watch.stop()
+        local v = dialog:getInputText() or ""
+        if v == current then Draft.clear(key); closeDialog(dialog, back); return end
+        local ok, err = VN.save(sc.dir, rel, v)
+        if not ok then failed(T("Não deu para gravar a nota: ") .. tostring(err)); return end
+        Draft.clear(key)
+        current = nil
+        closeDialog(dialog, back)
+        toast(T("Nota salva"))
+        changed(plugin)
+    end }
     dialog = InputDialog:new{
         title = VN.title(rel),
-        input = current,
+        description = draft and (Panels.draftNotice(at) .. " " .. T("Descartar volta ao texto salvo.")) or nil,
+        input = draft or current,
         allow_newline = true,
         fullscreen = true,
         condensed = true,
         add_scroll_buttons = true,
-        buttons = {{
-            { text = T("Cancelar"), id = "close", callback = function() closeDialog(dialog, back) end },
-            -- 7.0.4: excluir a nota daqui também (o toque no texto abre esta tela)
-            { text = T("Excluir"), callback = function()
-                closeDialog(dialog)
-                Panels.noteDelete(plugin, rel, back)
-            end },
-            { text = T("Salvar"), callback = function()
-                local v = dialog:getInputText() or ""
-                if v == current then closeDialog(dialog, back); return end
-                local ok, err = VN.save(sc.dir, rel, v)
-                if not ok then failed(T("Não deu para gravar a nota: ") .. tostring(err)); return end
-                current = nil
-                closeDialog(dialog, back)
-                toast(T("Nota salva"))
-                changed(plugin)
-            end },
-        }},
+        edited_callback = edited,
+        buttons = { Draft.toolbarRow(function() return dialog end), row },
     }
     UIManager:show(dialog)
     pcall(dialog.onShowKeyboard, dialog)
+    return dialog, watch
 end
 
 end

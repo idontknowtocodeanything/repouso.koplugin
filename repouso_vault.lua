@@ -658,4 +658,25 @@ function Vault.fetch(c, rel, http)
     return body
 end
 
+--- 7.1: exclui uma nota no servidor agora (navegador do cofre). Se ela tem
+--- cópia no Kindle (`dir`), a cópia sai também, e o guardado (`manifest`)
+--- esquece a nota. true, ou nil, erro (aí nada muda no Kindle).
+function Vault.remove(c, rel, http, dir, manifest)
+    http = http or require("repouso_http")
+    rel = trim(rel)
+    if rel == "" or not rel:lower():match("%.md$") then return nil, "só notas (.md) podem ser excluídas" end
+    local body, err, code = http.request(Vault.url(c.address, c.folder, rel), { method = "DELETE",
+        headers = authHeaders(c.user, c.pass), ok_codes = { 200, 202, 204, 404 }, timeout = c.timeout or Vault.TIMEOUT })
+    if not body and code ~= 404 then return nil, httpError("excluir", err, code) end
+    if dir then os.remove(dir .. "/" .. rel) end
+    if manifest then
+        local man = Vault.loadManifest(manifest)
+        if man.files and man.files[rel] then
+            man.files[rel] = nil
+            Vault.saveManifest(manifest, man)
+        end
+    end
+    return true
+end
+
 return Vault

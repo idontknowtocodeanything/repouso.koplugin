@@ -1,8 +1,8 @@
 --[[--
 7.0.2: o navegador do cofre do Obsidian no servidor WebDAV (ex.: Koofr), como
 o navegador de pastas do Armazenamento em nuvem: o cofre inteiro, pasta por
-pasta, e as notas para ler (só leitura; nada é gravado no Kindle nem no
-servidor). A nota que já tem cópia no Kindle pode ir para a página Notas.
+pasta, e as notas para ler. A nota que já tem cópia no Kindle pode ir para
+a página Notas. 7.1: e uma nota pode ser excluída (no servidor e no Kindle).
 Precisa do Wi-Fi; nunca roda no bloqueio.
 Carregado por repouso_panels.lua: require("repouso_panels_vault")(Panels, P).
 ]]
@@ -130,6 +130,43 @@ function Panels.showVault(plugin, rel_dir)
     end)
 end
 
+--- 7.1: exclui uma nota do cofre no servidor agora (pergunta antes). Com
+--- cópia no Kindle, ela sai também. `done`: depois de excluir (volta à
+--- pasta); `cancel`: se desistir (volta à nota).
+function Panels.vaultDelete(plugin, rel, done, cancel)
+    local c_srv, err = Panels.vaultServer(plugin)
+    if not c_srv then failed(err); return end
+    local VN = require("repouso_vaultnotes")
+    local sc = VN.scope(plugin)
+    local lfs = require("libs/libkoreader-lfs")
+    local copy = sc and lfs.attributes(sc.dir .. "/" .. rel, "mode") == "file"
+    local msg = string.format(T("Excluir a nota \"%s\"?"), VN.title(rel)) .. "\n\n"
+        .. (copy and T("Ela sai do servidor agora e também do Kindle. No Obsidian, some na próxima sincronização dele.")
+            or T("Ela sai do servidor agora. No Obsidian, some na próxima sincronização dele."))
+    local ConfirmBox = require("ui/widget/confirmbox")
+    UIManager:show(ConfirmBox:new{
+        text = msg,
+        ok_text = T("Excluir"),
+        cancel_text = T("Cancelar"),
+        ok_callback = function()
+            online(function()
+                local Vault = require("repouso_vault")
+                local ok, res, rerr = pcall(Vault.remove, c_srv, rel, require("repouso_http"),
+                    copy and sc.dir or nil, plugin:icsDir() .. "/obsidian-sync.lua")
+                if not ok or not res then
+                    failed(T("Não deu para excluir a nota: ") .. tostring(ok and rerr or res))
+                    return
+                end
+                pcall(function() require("repouso_plugins").invalidate() end)
+                Popup.toast(T("Nota excluída"))
+                pcall(plugin.refreshPanel, plugin)
+                if done then done() end
+            end)
+        end,
+        cancel_callback = function() if cancel then pcall(cancel) end end,
+    })
+end
+
 --- Uma nota do servidor, para ler. Com cópia no Kindle (a pasta da página
 --- Notas), dá para mostrá-la na página Notas.
 function Panels.showVaultNote(plugin, rel)
@@ -156,6 +193,10 @@ function Panels.showVaultNote(plugin, rel)
                 plugin:refreshPanel()
             end }
         end
+        -- 7.1: excluir a nota no servidor (e a cópia no Kindle), com confirmação
+        buttons[#buttons + 1] = { text = T("Excluir"), close = true, callback = function()
+            Panels.vaultDelete(plugin, rel, back, function() Panels.showVaultNote(plugin, rel) end)
+        end }
         buttons[#buttons + 1] = { text = T("Fechar"), close = true, callback = function() end }
         local pages = Popup.paginate(Panels.markdownItems(w, c, VN.body(body)), Popup.fixedBodyHeight(), w, true)
         UIManager:show(Popup:new{

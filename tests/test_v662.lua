@@ -199,7 +199,7 @@ T.ok(dlg.allow_newline, "várias linhas")
 T.ok(type(dlg.description) == "string" and dlg.description:find("outro dia", 1, true) ~= nil, "o fim da nota em cima")
 T.ok(not dlg.description:find("criada:", 1, true), "sem as propriedades")
 dlg.input = "pelo teste"
-dlg.buttons[1][2].callback()
+dlg.buttons[2][3].callback()
 T.ok(readAll(root .. "/" .. rel):find("· pelo teste\n$") ~= nil, "gravou")
 T.eq(Panels.noteContext(VN, ""), "A nota está vazia: esta será a primeira anotação.", "nota vazia")
 local ctx5 = Panels.noteContext(VN, "a\nb\nc\nd\ne\nf\ng\n")

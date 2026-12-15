@@ -72,8 +72,8 @@ function Dashboard:checkUpdate(interactive, done_cb, opts)
         if msg then UIManager:close(msg) end
         if not ok then remote, err = nil, remote end
         -- só conta como verificado se deu certo; se falhou, tenta de novo em 2 h
-        self:setSetting("last_update_try", os.time())
-        if remote then self:setSetting("last_update_check", os.time()) end
+        self:setSoft("last_update_try", os.time())
+        if remote then self:setSoft("last_update_check", os.time()) end
         local installed = self:installedVersion()
         if remote then
             self:setSetting("update_available", remote)
@@ -368,7 +368,7 @@ function Dashboard:trimCacheDaily(urls, now)
     now = now or os.time()
     local last = tonumber(self:getSetting("cache_trim_at")) or 0
     if now - last < 86400 and now >= last then return end
-    self:setSetting("cache_trim_at", now)
+    self:setSoft("cache_trim_at", now)
     local ok, n, bytes = pcall(CalendarStore.trimCache, self:icsDir(), urls, now)
     if not ok then
         logger.warn("Repouso: limpeza do cache:", n)
@@ -483,7 +483,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                 end
             end, true, i == #urls and function()
                 -- depois do último calendário, aqui no KOReader (rápido)
-                if cal_ok > 0 then self:setSetting("last_fetch", os.time()) end
+                if cal_ok > 0 then self:setSoft("last_fetch", os.time()) end
                 self:trimCacheDaily(urls)
                 table.insert(lines, 1, string.format("Calendários: %d de %d atualizado(s).", cal_ok, #urls))
             end or nil)
@@ -737,8 +737,9 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         if cancelled then return finish("cancelada") end
         if Dashboard._suspended then return finish("Kindle bloqueado") end
         if silent and self:isReading() then return finish("livro aberto") end
-        -- 7.0.7: o Wi-Fi caiu no meio: as próximas etapas automáticas esperam
-        if silent and Dashboard.offline() then return finish("sem Wi-Fi") end
+        -- 7.0.7: o Wi-Fi caiu no meio: as próximas etapas esperam (7.1: também
+        -- na atualização pedida por você, em vez de esperar cada tempo-limite)
+        if Dashboard.offline() then return finish("sem Wi-Fi") end
         if HttpClient.failedSince(mark) or (silent and HttpClient.isDown()) then
             return finish(string.format("%s; %d etapa(s) não tentada(s)", HttpClient.WEAK_TEXT, #jobs - i + 1))
         end

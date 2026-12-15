@@ -362,7 +362,7 @@ Panels.noteAppend(plug, "Kindle.md", function() Panels.showNote(plug, "Kindle.md
 local dlg = S.shown[#S.shown]
 T.ok(dlg and dlg.title and dlg.title:find("Kindle", 1, true), "caixa de texto")
 dlg.input = "lembrar disto"
-dlg.buttons[1][2].callback()
+dlg.buttons[2][3].callback()
 T.ok((readAll(dir .. "/Kindle.md") or ""):find("· lembrar disto\n$") ~= nil, "gravou no fim da nota")
 T.eq(changed, 1, "avisou para sincronizar")
 local reopened = false
@@ -378,7 +378,7 @@ local back = 0
 Panels.noteAppend(plug, "Kindle.md", function() back = back + 1 end)
 dlg = S.shown[#S.shown]
 dlg.input = "não era isso"
-dlg.buttons[1][1].callback()
+dlg.buttons[2][1].callback()
 T.eq(readAll(dir .. "/Kindle.md"), before, "cancelar não grava")
 T.eq(back, 1, "volta para a nota")
 -- Nova nota
@@ -398,8 +398,8 @@ Panels.noteEdit(plug, "Lista de leitura.md")
 dlg = S.shown[#S.shown]
 T.ok(dlg.fullscreen, "editor em tela cheia")
 dlg.input = "# Lista de leitura\n\n- um livro"
-T.eq(dlg.buttons[1][2].text, "Excluir", "7.0.4: Excluir no editor")
-dlg.buttons[1][3].callback()
+T.eq(dlg.buttons[2][2].text, "Excluir", "7.0.4: Excluir no editor")
+dlg.buttons[2][3].callback()
 T.eq(readAll(dir .. "/Lista de leitura.md"), "# Lista de leitura\n\n- um livro\n", "salvou")
 plug.vaultChanged = real_changed
 plug:setSetting("obsidian_note", "Kindle.md")

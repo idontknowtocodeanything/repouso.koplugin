@@ -153,6 +153,8 @@ function HttpClient.request(url, opts, redirects)
         return HttpClient.request(location, next_opts, redirects + 1)
     end
     local accepted = code == 200 or code == 207
+    -- 7.1: pedido condicional: 304 = "não mudou" (o chamador usa o que já tem)
+    if code == 304 and (h["If-None-Match"] or h["If-Modified-Since"]) then accepted = true end
     for _, c in ipairs(opts.ok_codes or {}) do if code == c then accepted = true end end
     if not accepted then
         return nil, "HTTP " .. tostring(code), code, headers
@@ -164,6 +166,52 @@ end
 --- GET (atalho de request). timeout: { entre blocos, total } opcional.
 function HttpClient.get(url, accept, redirects, extra_headers, timeout)
     return HttpClient.request(url, { accept = accept, headers = extra_headers, timeout = timeout }, redirects)
+end
+
+--- 7.1: "não baixe de novo se não mudou". Os validadores da resposta
+--- anterior ({ etag, lm }) viram cabeçalhos do próximo pedido; com 304 o
+--- servidor não manda o arquivo de novo (menos rede, menos bateria).
+function HttpClient.conditionalHeaders(v, extra)
+    local h = {}
+    for k, x in pairs(extra or {}) do h[k] = x end
+    if type(v) == "table" then
+        if type(v.etag) == "string" and v.etag ~= "" then h["If-None-Match"] = v.etag end
+        if type(v.lm) == "string" and v.lm ~= "" then h["If-Modified-Since"] = v.lm end
+    end
+    return next(h) and h or nil
+end
+
+--- Os validadores de uma resposta (ou nil, se o servidor não manda).
+function HttpClient.validatorsOf(headers)
+    if type(headers) ~= "table" then return nil end
+    local etag, lm
+    for k, x in pairs(headers) do
+        local lk = tostring(k):lower()
+        if lk == "etag" then etag = tostring(x) elseif lk == "last-modified" then lm = tostring(x) end
+    end
+    if not etag and not lm then return nil end
+    -- nada de quebra de linha (vai para um arquivo de uma linha)
+    return { etag = etag and etag:gsub("[\r\n\t]", "") or nil, lm = lm and lm:gsub("[\r\n\t]", "") or nil }
+end
+
+--- Arquivo de validadores: uma linha "etag<TAB>last-modified".
+function HttpClient.readValidators(path)
+    local f = path and io.open(path, "rb")
+    if not f then return nil end
+    local s = f:read("*l") or ""
+    f:close()
+    local etag, lm = s:match("^([^\t]*)\t?([^\t]*)")
+    if (etag or "") == "" and (lm or "") == "" then return nil end
+    return { etag = etag ~= "" and etag or nil, lm = lm ~= "" and lm or nil }
+end
+
+function HttpClient.writeValidators(path, v)
+    if not v then os.remove(path); return end
+    local line = (v.etag or "") .. "\t" .. (v.lm or "")
+    local cur = HttpClient.readValidators(path)
+    if cur and (cur.etag or "") .. "\t" .. (cur.lm or "") == line then return end
+    local f = io.open(path, "wb")
+    if f then f:write(line, "\n"); f:close() end
 end
 
 --- Base64 (para a autenticação básica do WebDAV), sem dependências.

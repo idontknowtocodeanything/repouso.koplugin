@@ -29,6 +29,52 @@ end
 function Dashboard:applyNewsKeep()
     local d = tonumber(self:getSetting("news_keep_days"))
     RSS.keep_days = d or 3
+    -- 7.1: limpeza automática (por feed e por idade)
+    RSS.per_feed_max = tonumber(self:getSetting("news_per_feed")) or 20
+    RSS.max_age_days = tonumber(self:getSetting("news_max_age")) or 14
+end
+
+--- 7.1: tarefas de depois de acordar (com o Kindle acordado e parado):
+--- grava o consumo do painel anotado no bloqueio (7.0.7) e, uma vez por dia,
+--- limpa as notícias velhas sem usar a rede.
+function Dashboard:afterWake(now)
+    pcall(self.recordBattery, self)
+    local save = Dashboard._battery_save
+    Dashboard._battery_save = nil
+    if save then pcall(save) end
+    pcall(self.pruneNews, self, now)
+    -- rascunhos de notas esquecidos há mais de 30 dias (uma vez por dia)
+    local day = os.date("%Y-%m-%d", now or os.time())
+    if Dashboard._drafts_pruned ~= day and not Safe.locking then
+        Dashboard._drafts_pruned = day
+        pcall(function() require("repouso_notedraft").prune(now) end)
+    end
+end
+
+--- 7.1: limpeza diária das notícias: as que passaram do limite por feed ou
+--- da idade, os textos sem notícia e as marcas de "lida" de notícias que já
+--- saíram. Só grava se algo saiu. Devolve o resumo (ou nil se já foi hoje).
+function Dashboard:pruneNews(now, force)
+    if require("repouso_safe").locking or Dashboard._suspended then return nil end
+    now = now or os.time()
+    local day = os.date("%Y-%m-%d", now)
+    if not force and Dashboard._news_pruned == day then return nil end
+    Dashboard._news_pruned = day
+    if Dashboard._news_running or not self:newsConfigured() then return nil end
+    self:applyNewsKeep()
+    local res = RSS.prune(self:icsDir(), now)
+    res.read = 0
+    local read = self:getSetting("news_read")
+    if res.keys and type(read) == "table" and #read > 0 then
+        local list = {}
+        for _, k in ipairs(read) do if res.keys[k] then list[#list + 1] = k end end
+        res.read = #read - #list
+        if res.read > 0 then self:setSetting("news_read", #list > 0 and list or nil) end
+    end
+    if res.items > 0 or res.files > 0 or res.read > 0 then
+        Log.add("info", string.format("notícias: limpeza (%d manchete(s), %d texto(s), %d marca(s) de lida)", res.items, res.files, res.read))
+    end
+    return res
 end
 
 function Dashboard:newsFeeds()
@@ -65,7 +111,7 @@ function Dashboard:fetchNews()
     self:applyNewsKeep()
     local okf, n, errors = pcall(RSS.fetch, self:icsDir(), feeds)
     if not okf then return "Notícias: " .. tostring(n), true end
-    self:setSetting("news_last", os.time())
+    self:setSoft("news_last", os.time())
     return self:newsSummary(n, errors, #feeds)
 end
 
@@ -79,7 +125,7 @@ function Dashboard:fetchNewsInBackground()
     Dashboard._news_running = true
     self:applyNewsKeep()
     local prev_last = self:getSetting("news_last")
-    self:setSetting("news_last", os.time()) -- não começa de novo enquanto baixa
+    self:setSoft("news_last", os.time()) -- não começa de novo enquanto baixa
     local HttpClient = require("repouso_http")
     local ok, err = pcall(RSS.fetch, self:icsDir(), feeds, nil, nil, function(fn)
         -- 5.3.1: pedido de segundo plano (desiste na hora com a rede caída)
@@ -88,7 +134,7 @@ function Dashboard:fetchNewsInBackground()
             -- novo na próxima atualização (sem pedidos que só iam falhar)
             if Dashboard._suspended or (Dashboard.offline and Dashboard.offline()) then
                 Dashboard._news_running = nil
-                self:setSetting("news_last", prev_last)
+                self:setSoft("news_last", prev_last)
                 Log.add("info", "notícias: parou (" .. (Dashboard._suspended and "Kindle bloqueado" or "sem Wi-Fi") .. ")")
                 return
             end

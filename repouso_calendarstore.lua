@@ -64,7 +64,7 @@ function CalendarStore.trimCache(dir, urls, now)
         local attr = lfs.attributes(path)
         if attr and attr.mode == "file" then
             local age = now - (attr.modification or now)
-            if (entry:match("^url_%x+%.ics$") and not keep[entry] and age > 7 * 86400)
+            if ((entry:match("^url_%x+%.ics$") or entry:match("^url_%x+%.ics%.meta$")) and not keep[entry:gsub("%.meta$", "")] and age > 7 * 86400)
                 or (entry:match("%.tmp$") and age > 3600) then
                 victims[#victims + 1] = { path = path, size = attr.size or 0 }
             end
@@ -331,7 +331,20 @@ function CalendarStore.downloadAll(dir, urls, labels)
                 ok, data, err = pcall(CalDav.fetch, url, srv, now - 14 * 86400, now + 400 * 86400)
             end
         else
-            ok, data, err = pcall(HttpClient.get, real, "text/calendar, */*")
+            -- 7.1: com o calendário já guardado, pede só se mudou (304 = igual)
+            local cache = CalendarStore.cacheFileFor(dir, url)
+            local have = lfs.attributes(cache, "mode") == "file"
+            local hdr = have and HttpClient.conditionalHeaders(HttpClient.readValidators(cache .. ".meta")) or nil
+            local code, headers
+            ok, data, err, code, headers = pcall(HttpClient.get, real, "text/calendar, */*", nil, hdr)
+            if ok and code == 304 and have then
+                CalendarStore.unchanged = (CalendarStore.unchanged or 0) + 1
+                okc = okc + 1
+                goto continue
+            end
+            if ok and data and data:find("BEGIN:VCALENDAR", 1, true) then
+                pcall(HttpClient.writeValidators, cache .. ".meta", HttpClient.validatorsOf(headers))
+            end
         end
         if ok and data and data:find("BEGIN:VCALENDAR", 1, true) then
             if writeFile(CalendarStore.cacheFileFor(dir, url), data) then
@@ -345,6 +358,7 @@ function CalendarStore.downloadAll(dir, urls, labels)
             table.insert(errors, CalendarStore.describeUrl(url, labels) .. ": " .. msg)
             logger.warn("Repouso: falha ao baixar", CalendarStore.describeUrl(url, labels), msg)
         end
+        ::continue::
     end
     CalendarStore.invalidate()
     return okc, errors

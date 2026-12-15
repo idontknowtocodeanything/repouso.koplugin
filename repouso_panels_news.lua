@@ -172,21 +172,41 @@ function Panels.showNews(plugin)
             Panels.showNewsItem(plugin, it)
         end), Popup.fixedBodyHeight(), w, true),
         buttons = {
-            { text = T("Grupos"), close = true, enabled = #groups > 0, callback = function() Panels.showNewsGroups(plugin) end },
-            { text = T("Atualizar"), close = true, enabled = plugin:newsConfigured(), callback = function()
-                plugin:refreshNewsInteractive(function() Panels.showNews(plugin) end)
-            end },
-            { text = T("Salvas"), close = true, callback = function() Panels.showSaved(plugin) end },
-            -- 6.4: todas lidas de uma vez (as próximas novas ficam fáceis de ver)
-            { text = T("Lidas ✓"), close = true, enabled = unread > 0, callback = function()
-                local n = Panels.markAllNewsRead(plugin, shown and shown.items)
-                Panels.showNews(plugin)
-                if (n or 0) > 0 then Popup.toast(n == 1 and T("1 marcada como lida") or string.format(T("%d marcadas como lidas"), n)) end
-            end },
+            {
+                { text = T("Grupos"), close = true, enabled = #groups > 0, callback = function() Panels.showNewsGroups(plugin) end },
+                { text = T("Atualizar"), close = true, enabled = plugin:newsConfigured(), callback = function()
+                    plugin:refreshNewsInteractive(function() Panels.showNews(plugin) end)
+                end },
+                { text = T("Salvas"), close = true, callback = function() Panels.showSaved(plugin) end },
+            },
+            {
+                -- 7.1: todas as notícias num arquivo, no leitor do KOReader
+                { text = T("Jornal do dia"), close = true, enabled = shown ~= nil and #shown.items > 0, callback = function()
+                    Panels.openDigest(plugin, shown)
+                end },
+                -- 6.4: todas lidas de uma vez (as próximas novas ficam fáceis de ver)
+                { text = T("Lidas ✓"), close = true, enabled = unread > 0, callback = function()
+                    local n = Panels.markAllNewsRead(plugin, shown and shown.items)
+                    Panels.showNews(plugin)
+                    if (n or 0) > 0 then Popup.toast(n == 1 and T("1 marcada como lida") or string.format(T("%d marcadas como lidas"), n)) end
+                end },
+            },
         },
     }
     UIManager:show(popup)
     return popup
+end
+
+--- 7.1: "Jornal do dia": grava as notícias mostradas num HTML e abre no
+--- leitor do KOReader (sem rede: o texto que já está guardado).
+function Panels.openDigest(plugin, shown, open)
+    local RSS = require("repouso_rss")
+    local Digest = require("repouso_digest")
+    local dir = plugin:icsDir()
+    local path, n = Digest.write(dir, shown and shown.items or {}, function(it) return RSS.loadBody(dir, it) end)
+    if not path then Popup.toast(T("Não deu para montar o jornal: ") .. tostring(n)); return nil end
+    if open then open(path) else plugin:openBook(path) end
+    return path, n
 end
 
 --- 5.3: comentário ao salvar uma notícia (pode ficar em branco).
