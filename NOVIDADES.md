@@ -1,5 +1,12 @@
 # Novidades do Repouso
 
+## 7.0.7
+O que você pediu: uma bateria de testes de estabilidade, procurando pouco gasto de bateria e de rede, erros, interferências e sobreposições. Uma simulação de vários dias (acordando a cada 30 min, um dia sem Wi-Fi, um com a rede falhando, um lendo, o painel aberto por 2 h e 5000 ações ao acaso) achou quatro pontos, corrigidos aqui.
+- **Nada gravado no bloqueio**: duas gravações no disco ainda aconteciam ao bloquear: a lista de agendas conhecidas (quando aparecia uma agenda nova) e o consumo do painel aberto. Agora as duas ficam para depois de acordar.
+- **Wi-Fi caiu no meio**: a fila automática (agenda, clima, notícias, cofre) seguia pedindo mesmo com o Wi-Fi já desligado, e cada pedido esperava o tempo-limite. Agora ela para na hora; as notícias em segundo plano também param se o Kindle bloquear, e tentam de novo na próxima atualização.
+- **Rede ruim por muito tempo**: com a rede falhando a cada despertar, o Repouso tentava de novo toda vez (cerca de 48 pedidos por dia). Agora, depois de duas quedas seguidas, espera cada vez mais: 15 min, 30 min, 1 h, até 2 h (cerca de 15 pedidos por dia). A primeira resposta do servidor zera a espera. A atualização pelo toque longo continua na hora.
+- **Resultado medido**: acordando a cada 30 min por 3 dias, sem nenhum pedido de rede com o Kindle bloqueado, sem ligar o Wi-Fi por conta própria, sem gravação no disco durante o bloqueio e com a memória estável (cerca de 2 a 3 MB) em 10 dias simulados.
+
 ## 7.0.6
 O que você pediu: o TaskNotes funcionando com o cofre sincronizado, as pastas aparecendo no navegador do servidor, Markdown na janela das tarefas, as manchetes opcionais no Almanaque e a ficha de sol, lua, estação e feriado dinâmica.
 - **Pastas do Koofr**: o Koofr marca as pastas de um jeito (`<D:collection xmlns:D="DAV:"/>`, com atributo) que o Repouso não reconhecia. Por isso o navegador do cofre mostrava "0 pastas" e contava as pastas como "arquivos que não são notas", e a sincronização nunca entrava nelas: nem na `.obsidian` nem na pasta das tarefas do TaskNotes. Agora a pasta é reconhecida por qualquer forma de marcação, pelo tipo "directory" ou pela barra no fim do endereço. Vale para o navegador, a sincronização, a busca da raiz do cofre e o seletor de pastas.

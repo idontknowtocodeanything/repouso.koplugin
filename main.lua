@@ -493,7 +493,7 @@ Dashboard.onReboot = Dashboard.onPowerOff
 function Dashboard:onSuspend()
     Dashboard._suspended = true -- downloads automáticos em andamento param na próxima etapa
     -- painel aberto ao bloquear: o tempo dormindo não conta como painel
-    if Dashboard._panel_open then pcall(self.panelBattery, self, "close") end
+    if Dashboard._panel_open then pcall(self.panelBattery, self, "suspend") end
     Dashboard.patchScreensaver()
     pcall(Dashboard.releaseFrameworkFlag)
 end
@@ -618,6 +618,10 @@ function Dashboard:onResume()
     UIManager:scheduleIn(20, function() Dashboard.whenIdle(function()
         if not self._closed then
             pcall(self.recordBattery, self)
+            -- 7.0.7: o consumo do painel anotado ao bloquear
+            local save = Dashboard._battery_save
+            Dashboard._battery_save = nil
+            if save then pcall(save) end
             self:autoRefresh()
         end
     end) end)

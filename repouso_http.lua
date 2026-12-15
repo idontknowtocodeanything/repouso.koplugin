@@ -44,7 +44,20 @@ function HttpClient.markDown(err, now)
         HttpClient.down_until = now + HttpClient.DOWN_SECS
         HttpClient.down_err = HttpClient.last_err
         HttpClient.down_count = (HttpClient.down_count or 0) + 1
+        -- 7.0.7: falhas em seguida (mesmo com o Wi-Fi reconectando entre elas)
+        HttpClient.bad_streak = (HttpClient.bad_streak or 0) + 1
+        HttpClient.bad_at = now
     end
+end
+
+--- 7.0.7: depois de 2 ou mais quedas seguidas, a atualização automática
+--- espera 15 min, 30 min, 1 h, até 2 h. Uma resposta do servidor zera.
+HttpClient.BACKOFF_BASE, HttpClient.BACKOFF_MAX = 900, 7200
+function HttpClient.backoff(now)
+    local n = HttpClient.bad_streak or 0
+    if n < 2 or not HttpClient.bad_at then return false end
+    local wait = math.min(HttpClient.BACKOFF_MAX, HttpClient.BACKOFF_BASE * 2 ^ (n - 2))
+    return (now or os.time()) < HttpClient.bad_at + wait
 end
 
 function HttpClient.markUp()
@@ -54,7 +67,7 @@ end
 --- Marca para `failedSince`: a rede caiu (disjuntor aberto) desde a marca?
 --- Serve para parar uma série de pedidos na 1ª falha de rede.
 --- 5.9: o estado da rede, para levar de um processo ao outro.
-local STATE_KEYS = { "down_until", "down_err", "down_count", "fail_streak", "last_err", "skipped" }
+local STATE_KEYS = { "down_until", "down_err", "down_count", "fail_streak", "last_err", "skipped", "bad_streak", "bad_at" }
 function HttpClient.state()
     local s = {}
     for _, k in ipairs(STATE_KEYS) do s[k] = HttpClient[k] end
@@ -130,7 +143,7 @@ function HttpClient.request(url, opts, redirects)
         return nil, tostring(code or "falha de rede")
     end
     code = tonumber(code)
-    if code then HttpClient.markUp() end
+    if code then HttpClient.markUp(); HttpClient.bad_streak, HttpClient.bad_at = nil, nil end
     local location = headers and (headers.location or headers.Location)
     if code and code >= 300 and code < 400 and location and redirects < 5 then
         local same = hostOf(location) == hostOf(url)

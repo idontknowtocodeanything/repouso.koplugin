@@ -282,6 +282,14 @@ function Dashboard:maybeCheckUpdate()
     pcall(require("repouso_http").inBackground, Dashboard.AUTO_TIMEOUT, self.checkUpdate, self, false)
 end
 
+--- 7.0.7: o KOReader diz que o Wi-Fi está desconectado (sem a resposta dele: não).
+function Dashboard.offline()
+    local ok, NM = pcall(require, "ui/network/manager")
+    if not ok or type(NM) ~= "table" or not NM.isConnected then return false end
+    local ok2, c = pcall(NM.isConnected, NM)
+    return ok2 and c == false
+end
+
 --- Atualização silenciosa: só se o Wi-Fi já estiver conectado.
 function Dashboard:autoRefresh(done_cb)
     -- modo viagem: nada de downloads automáticos (o toque longo ainda atualiza)
@@ -299,7 +307,9 @@ function Dashboard:autoRefresh(done_cb)
     end
     -- 5.3.1: a rede falhou há pouco (conexão fraca): espera uns minutos em
     -- vez de prender a tela de novo a cada vez que o Kindle acorda
-    if require("repouso_http").isDown() then
+    -- 7.0.7: e, se a rede falhou em vários despertares seguidos, espera cada
+    -- vez mais (15 min, 30 min, 1 h, até 2 h) antes de tentar de novo
+    if require("repouso_http").isDown() or require("repouso_http").backoff() then
         Dashboard.diag.refresh_skipped = os.time()
         if done_cb then done_cb() end
         return
@@ -727,6 +737,8 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         if cancelled then return finish("cancelada") end
         if Dashboard._suspended then return finish("Kindle bloqueado") end
         if silent and self:isReading() then return finish("livro aberto") end
+        -- 7.0.7: o Wi-Fi caiu no meio: as próximas etapas automáticas esperam
+        if silent and Dashboard.offline() then return finish("sem Wi-Fi") end
         if HttpClient.failedSince(mark) or (silent and HttpClient.isDown()) then
             return finish(string.format("%s; %d etapa(s) não tentada(s)", HttpClient.WEAK_TEXT, #jobs - i + 1))
         end

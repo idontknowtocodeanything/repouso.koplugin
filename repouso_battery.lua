@@ -116,13 +116,18 @@ function Dashboard:panelBattery(event, now)
     local secs = now - o.t
     -- subiu (ligou na tomada no meio) ou durou quase nada: não conta
     if secs < 60 or secs > 7 * 86400 or cap > o.cap + 2 then return end
-    local acc = self:getSetting("battery_panel")
-    acc = type(acc) == "table" and acc or {}
-    self:setSetting("battery_panel", {
-        secs = (tonumber(acc.secs) or 0) + secs,
-        drop = (tonumber(acc.drop) or 0) + math.max(0, o.cap - cap),
-        n = (tonumber(acc.n) or 0) + 1,
-    })
+    local function save()
+        local acc = self:getSetting("battery_panel")
+        acc = type(acc) == "table" and acc or {}
+        self:setSetting("battery_panel", {
+            secs = (tonumber(acc.secs) or 0) + secs,
+            drop = (tonumber(acc.drop) or 0) + math.max(0, o.cap - cap),
+            n = (tonumber(acc.n) or 0) + 1,
+        })
+    end
+    -- 7.0.7: ao bloquear, nada de gravar no disco: grava ao acordar
+    if event == "suspend" then Dashboard._battery_save = save; return end
+    save()
 end
 
 local function plural(n, one, many) return n == 1 and one or many end

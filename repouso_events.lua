@@ -210,7 +210,8 @@ function Dashboard:filterCalendars(events, now)
                 if n < 30 then known[c] = true; changed = true end
             end
         end
-        if changed then self:setSetting("known_calendars", known) end
+        -- 7.0.7: no bloqueio, nada de gravar (a próxima montagem acordada grava)
+        if changed and not require("repouso_safe").locking then self:setSetting("known_calendars", known) end
         events = Dashboard.hideByWords(events, self:hideWords())
         if self:getSetting("hide_declined") then events = Dashboard.dropDeclined(events) end
         local rules = self:getSetting("calendar_rules")

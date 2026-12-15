@@ -163,7 +163,11 @@ S.battery = 78
 plug:panelBattery("open", os.time() - 600)
 S.battery = 77
 plug:onSuspend()
-T.eq(plug:getSetting("battery_panel").n, 2, "bloquear fecha a medida")
+T.eq(plug:getSetting("battery_panel").n, 1, "7.0.7: no bloqueio, nada gravado")
+T.ok(Main._battery_save ~= nil, "a medida fica para depois")
+Main._battery_save()
+Main._battery_save = nil
+T.eq(plug:getSetting("battery_panel").n, 2, "bloquear fecha a medida (gravada ao acordar)")
 T.ok(not Main._panel_open, "e não fica aberta durante o sono")
 Main._suspended = nil
 S.charging = true

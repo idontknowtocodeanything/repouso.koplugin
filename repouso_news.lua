@@ -78,11 +78,20 @@ function Dashboard:fetchNewsInBackground()
     CalendarStore.ensureDir(self:icsDir())
     Dashboard._news_running = true
     self:applyNewsKeep()
+    local prev_last = self:getSetting("news_last")
     self:setSetting("news_last", os.time()) -- não começa de novo enquanto baixa
     local HttpClient = require("repouso_http")
     local ok, err = pcall(RSS.fetch, self:icsDir(), feeds, nil, nil, function(fn)
         -- 5.3.1: pedido de segundo plano (desiste na hora com a rede caída)
         UIManager:scheduleIn(0.5, function() Dashboard.whenIdle(function()
+            -- 7.0.7: bloqueou ou o Wi-Fi caiu no meio: para aqui e tenta de
+            -- novo na próxima atualização (sem pedidos que só iam falhar)
+            if Dashboard._suspended or (Dashboard.offline and Dashboard.offline()) then
+                Dashboard._news_running = nil
+                self:setSetting("news_last", prev_last)
+                Log.add("info", "notícias: parou (" .. (Dashboard._suspended and "Kindle bloqueado" or "sem Wi-Fi") .. ")")
+                return
+            end
             local okb, e = pcall(HttpClient.inBackground, Dashboard.AUTO_TIMEOUT, fn)
             if not okb then
                 Dashboard._news_running = nil
