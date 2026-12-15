@@ -42,8 +42,22 @@ function Panels.panelSettingsRows(plugin)
     rows[#rows + 1] = { group = "panel", enabled = true, choice = true,
         label = T("Sua leitura no painel") .. ": " .. (cards and T("cartões") or T("barras")),
         toggle = function() plugin:setSetting("panel_stats_style", cards and "bars" or "cards") end }
+    if plugin:mindwtrConfigured() then
+        local focus_on = plugin:getSetting("panel_focus") == "tasks"
+        rows[#rows + 1] = { group = "panel", label = T("Painel com as tarefas em destaque"), on = focus_on, enabled = true,
+            toggle = function() plugin:setSetting("panel_focus", focus_on and "normal" or "tasks") end }
+    end
     flag("panel_tap_close", "Fechar com um toque fora das áreas")
     flag("morning_summary", "Resumo da manhã")
+    -- 6.6.8: quais grupos de tarefas aparecem na página Hoje
+    if plugin:mindwtrConfigured() and plugin.TASK_GROUPS then
+        local tasks_on = plugin:shows("standby", "tasks")
+        for _, g in ipairs(plugin.TASK_GROUPS) do
+            local key = g.key
+            rows[#rows + 1] = { group = "tasks", label = T(g.text), on = plugin:panelTaskGroupShown(key), enabled = tasks_on,
+                toggle = function() plugin:setPanelTaskGroupShown(key, not plugin:panelTaskGroupShown(key)) end }
+        end
+    end
     return rows
 end
 
@@ -54,7 +68,9 @@ function Panels.panelSettingsItems(w, c, rows, on_tap)
     for i, r in ipairs(rows) do
         if r.group ~= last then
             if last then items[#items + 1] = VerticalSpan:new{ width = Size.span.vertical_large } end
-            items[#items + 1] = sectionLabel(r.group == "sections" and T("O QUE APARECE NO PAINEL") or T("PAINEL"), w, c)
+            local title = r.group == "sections" and T("O QUE APARECE NO PAINEL")
+                or r.group == "tasks" and T("TAREFAS NA PÁGINA HOJE") or T("PAINEL")
+            items[#items + 1] = sectionLabel(title, w, c)
             last = r.group
         end
         local mark = r.choice and "⇄" or (r.on and "✓" or "○")

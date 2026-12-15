@@ -533,5 +533,12 @@ add({
 { "Ajustes do painel", "Panel settings", "Ajustes del panel" },
 { "Mais ajustes…", "More settings…", "Más ajustes…" },
 { "toque para ligar ou desligar", "tap to turn on or off", "toca para activar o desactivar" },
+{ "TAREFAS NA PÁGINA HOJE", "TASKS ON THE TODAY PAGE", "TAREAS EN LA PÁGINA HOY" },
+{ "Foco", "Focus", "Enfoque" },
+{ "Para hoje", "For today", "Para hoy" },
+{ "Caixa de entrada", "Inbox", "Bandeja de entrada" },
+{ "Próximas ações", "Next actions", "Próximas acciones" },
+{ "Próximos prazos", "Upcoming deadlines", "Próximos plazos" },
+{ "Painel com as tarefas em destaque", "Panel with tasks up front", "Panel con las tareas destacadas" },
 })
 end

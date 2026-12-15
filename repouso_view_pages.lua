@@ -776,6 +776,8 @@ function DashboardView.buildTaskFocus(ctx, width, max_h)
         return group
     end
     group:free()
+    -- 6.6.8: grupos escondidos nos Ajustes: sem "Nada pendente" (pode haver tarefas neles)
+    if ctx.task_groups_filtered then return nil end
     local f = face(C.FACE_REGULAR, fsize(0.029, 10))
     local label = sectionLabel(T("TAREFAS"), width)
     local line = TextWidget:new{ text = T("Nada pendente para hoje ✓"), face = f, fgcolor = C.MUTED, max_width = width }

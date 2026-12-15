@@ -78,6 +78,32 @@ function Dashboard:setHiddenIn(mode, key, hidden)
     self:setSetting(hiddenKey(mode), h)
 end
 
+--- 6.6.8: grupos de tarefas que o painel (página Hoje) não mostra.
+Dashboard.TASK_GROUPS = {
+    { key = "focus", text = "Foco" }, { key = "today", text = "Para hoje" },
+    { key = "inbox", text = "Caixa de entrada" }, { key = "next", text = "Próximas ações" },
+    { key = "later", text = "Próximos prazos" },
+}
+function Dashboard:panelTaskGroupShown(key)
+    local h = self:getSetting("panel_task_groups_hidden")
+    return not (type(h) == "table" and h[key])
+end
+function Dashboard:setPanelTaskGroupShown(key, on)
+    local h = {}
+    for k, v in pairs(self:getSetting("panel_task_groups_hidden") or {}) do h[k] = v end
+    h[key] = (not on) and true or nil
+    self:setSetting("panel_task_groups_hidden", next(h) and h or nil)
+end
+--- Cópia da seleção sem os grupos escondidos no painel (a original fica intacta).
+function Dashboard:panelTaskGroups(sel)
+    if type(sel) ~= "table" then return sel end
+    local h = self:getSetting("panel_task_groups_hidden")
+    if type(h) ~= "table" or next(h) == nil then return sel end
+    local out = {}
+    for k, v in pairs(sel) do out[k] = h[k] and {} or v end
+    return out
+end
+
 function Dashboard:buildContext(mode)
     local now = os.time()
     local dir = self:icsDir()
@@ -101,7 +127,7 @@ function Dashboard:buildContext(mode)
 
     -- 5.7: painel com as tarefas em destaque (só com o Mindwtr configurado)
     local task_focus = mode == "standby" and not focus and self:getSetting("panel_focus") == "tasks"
-        and self:mindwtrConfigured()
+        and self:shows(mode, "tasks", now) and self:mindwtrConfigured()
     local task_sel_cache
     local function taskSelection()
         if task_sel_cache ~= nil then return task_sel_cache or nil end
@@ -125,8 +151,8 @@ function Dashboard:buildContext(mode)
             if not oks then logger.warn("Repouso: tarefas do painel:", sel) end
             return nil
         end
-        task_sel_cache = sel
-        return sel
+        task_sel_cache = mode == "standby" and self:panelTaskGroups(sel) or sel
+        return task_sel_cache
     end
     -- agenda: resumo de hoje, lembrete e "só hoje" na tela de descanso
     local today_line, tasks_line, tasks_late, checklist_line, checklist_task, checklist_short, reminder, agenda_scale
@@ -178,6 +204,7 @@ function Dashboard:buildContext(mode)
         if okl then tasks_line, tasks_late = tline, late end
         -- ao lado do clima, embaixo do relógio: as tarefas de hoje pelo nome
         if sel and self:getSetting("side_tasks") ~= false and not task_focus then
+            if mode == "standby" then sel = self:panelTaskGroups(sel) end
             side_tasks = {}
             local seen = {}
             for _, grp in ipairs({ sel.focus or {}, sel.today or {}, sel.next or {}, sel.inbox or {} }) do
@@ -361,6 +388,7 @@ function Dashboard:buildContext(mode)
         fill_tasks = (mode == "standby" and not show_agenda and not focus and not task_focus)
             and self:shows(mode, "tasks", now) and taskSelection() or nil,
         task_focus = task_focus and taskSelection() or nil,
+        task_groups_filtered = (mode == "standby" and next(self:getSetting("panel_task_groups_hidden") or {}) ~= nil) or nil,
         focus_mode = focus,
         show_books = show_books,
         section_order = (mode == "screensaver" and self:getSetting("lock_section_order") ~= "same")

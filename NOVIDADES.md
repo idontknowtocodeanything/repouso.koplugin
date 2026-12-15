@@ -1,5 +1,10 @@
 # Novidades do Repouso
 
+## 6.6.8
+O que você pediu: tirar Foco e Caixa de entrada do painel, na página Hoje.
+- **Grupos de tarefas na página Hoje**: a janela **Ajustes do painel** tem agora a parte **Tarefas na página Hoje**, com Foco, Para hoje, Caixa de entrada, Próximas ações e Próximos prazos. Desmarque os que não quer ver: eles saem das tarefas em destaque, da lista que ocupa o lugar da agenda e das tarefas ao lado do clima. A página **Tarefas** continua com a lista inteira, e a tela de descanso não muda.
+- **Tarefas desmarcada vale também para o destaque**: com **Painel com as tarefas em destaque** ligado, desmarcar **Tarefas** em "O que aparece no painel" não tirava a lista do painel. Agora tira. O próprio destaque também pode ser ligado e desligado na janela de Ajustes.
+
 ## 6.6.7
 O que você pediu: os ajustes do painel numa janela flutuante, e o painel que não mudava ao desmarcar itens de "O que aparece no painel".
 - **Ajustes do painel numa janela flutuante**: a aba **Ajustes** abre agora uma janela no estilo das outras do Repouso (Clima, Tarefas), por cima do painel, no lugar do menu suspenso. Ela lista o que aparece no painel (Clima, Agenda, Semana, Tarefas, Livros, Sua leitura…) e os ajustes do painel (barras ou cartões, fechar com um toque fora, resumo da manhã). Um toque liga ou desliga na hora; o painel por baixo é redesenhado em seguida, e a janela continua aberta para o próximo ajuste. **Mais ajustes…** abre o menu completo do Repouso, como antes.
