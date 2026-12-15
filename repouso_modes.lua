@@ -44,8 +44,8 @@ Dashboard.MODES = {
     },
     {
         key = "almanac", summary = "data, sol, estação e feriado", name = "Almanaque",
-        lock_text = "data, clima, sol, estação, feriado, agenda do dia, trecho e capa",
-        panel_text = "o Almanaque: data, sol, estação, feriado, agenda do dia, trecho e capa",
+        lock_text = "data, clima, sol, estação, feriado, agenda do dia, manchetes, trecho e capa",
+        panel_text = "o Almanaque: data, sol, estação, feriado, agenda do dia, manchetes, trecho e capa",
         lock = { "weather", "agenda", "books", "quote" },
         panel = { "weather", "agenda", "week", "books", "quote", "plugins" },
         set = { lock_template = "almanac", almanac_sun = true, almanac_season = true, almanac_holiday = true,

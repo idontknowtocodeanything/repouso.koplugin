@@ -31,7 +31,7 @@ O **modo** escolhido (Completo, Leitura, Agenda, Almanaque, Capa, Calmo ou Autom
 - **Português, inglês e espanhol**
 - **CalDAV** com usuário e senha do Armazenamento em nuvem
 - **Nota do livro**: grifos e anotações da nota que o plugin **Tomedown** grava (só leitura, sem internet)
-- **Notícias (RSS)**: manchetes dos grupos de feeds do plugin **RSS Reader**, com o texto completo de cada notícia, baixado aos poucos e guardado para ler sem internet numa janela em tela cheia com tamanho de letra ajustável (A− / A+), texto justificado, notícia anterior/próxima e marca de lidas; no painel, a página Notícias como uma primeira página (destaque, dias e contagem das novas) e **Lidas ✓** para marcar todas
+- **Notícias (RSS)**: manchetes dos grupos de feeds do plugin **RSS Reader** (também no modelo Almanaque da tela de descanso), com o texto completo de cada notícia, baixado aos poucos e guardado para ler sem internet numa janela em tela cheia com tamanho de letra ajustável (A− / A+), texto justificado, notícia anterior/próxima e marca de lidas; no painel, a página Notícias como uma primeira página (destaque, dias e contagem das novas) e **Lidas ✓** para marcar todas
 - **Salvar notícias** como notas em Markdown, com um comentário seu (para ler depois sem internet ou no Obsidian)
 - **Janela da bateria**: dias que ainda dura, ritmo desde a recarga, consumo do painel e gráfico do nível por dia
 - **Tela de descanso sem números**, se quiser (modos Calmo, Agenda, Almanaque ou Capa); e toque nos itens da tela de descanso logo depois de acordar

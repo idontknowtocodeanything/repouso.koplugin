@@ -1,5 +1,11 @@
 # Novidades do Repouso
 
+## 7.0.5
+O que você pediu: a opção de manchetes de notícias (RSS) no modo da tela de descanso mais adequado.
+- **Manchetes no Almanaque**: o Almanaque já é o "jornal do dia" (data, clima, sol, estação, feriado, agenda e trecho). Agora ele também mostra, depois da agenda, as 3 manchetes mais novas dos seus grupos de notícias, com o feed e a hora em letra pequena. Aparece na tela de descanso e no painel no modo Almanaque. Um toque abre a notícia.
+- **Sem custo no bloqueio**: as manchetes vêm das notícias já baixadas; ao bloquear, o Repouso só usa o que está na memória, sem rede nem disco.
+- **A opção**: em **Ajustes** da página Hoje (**Almanaque › Manchetes das notícias**) ou da página Notícias (**Manchetes no Almanaque**). Vem ligada se você tem grupos de notícias escolhidos.
+
 ## 7.0.4
 O que você pediu: o TaskNotes e a configuração do cofre funcionando, excluir nota na página Notas, os modos Capa, Almanaque e Calmo no painel e as referências dos plugins usados como base.
 - **Cofre com a nota numa subpasta**: ao escolher "Só a nota" dentro de uma subpasta do cofre, o Repouso sincronizava só aquela subpasta, e a pasta do TaskNotes e o `.obsidian` (que ficam na raiz) nunca chegavam ao Kindle. Agora, na primeira sincronização, ele acha a raiz do cofre (a pasta com `.obsidian`) e passa a sincronizar a partir dela; a cópia da nota muda de lugar junto, sem perder anotações. Não precisa escolher de novo.

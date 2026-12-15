@@ -58,6 +58,10 @@ function Panels.panelSettingsRows(plugin, page)
                     toggle = function() plugin:setPanelTaskGroupShown(key, not plugin:panelTaskGroupShown(key)) end }
             end
         end
+        -- 7.0.5: as manchetes no Almanaque (tela de descanso e painel)
+        if plugin.newsConfigured and plugin:newsConfigured() then
+            flag("almanac", "almanac_news", "Manchetes das notícias", "no modo Almanaque (tela de descanso e painel)")
+        end
         flag("panel", "panel_tap_close", "Fechar com um toque fora das áreas")
         flag("panel", "morning_summary", "Resumo da manhã")
     elseif page == "week" then
@@ -130,6 +134,7 @@ function Panels.panelSettingsRows(plugin, page)
         else
             action("news_more", "Atualizar as notícias agora", function()
                 plugin:refreshNewsInteractive(function() plugin:refreshPanel() end) end)
+            flag("news_more", "almanac_news", "Manchetes no Almanaque", "na tela de descanso e no painel, no modo Almanaque")
         end
     end
     return rows
@@ -137,7 +142,7 @@ end
 
 local GROUP_TITLES = { mode = "MODO", auto = "MODO DE CADA HORÁRIO", tasks = "TAREFAS NA PÁGINA HOJE", panel = "PAINEL",
     agenda = "AGENDA", tasks_page = "TAREFAS (MINDWTR)", notes = "COFRE DO OBSIDIAN", news = "GRUPOS DE NOTÍCIAS",
-    news_more = "NOTÍCIAS", band = "MODO", tasks_src = "TAREFAS DE ONDE", tasks_page_tn = "TAREFAS (TASKNOTES)" }
+    news_more = "NOTÍCIAS", band = "MODO", tasks_src = "TAREFAS DE ONDE", tasks_page_tn = "TAREFAS (TASKNOTES)", almanac = "ALMANAQUE" }
 Panels.SETTINGS_GROUP_TITLES = GROUP_TITLES
 
 function Panels.panelSettingsItems(w, c, rows, on_tap)

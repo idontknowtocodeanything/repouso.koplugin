@@ -254,6 +254,48 @@ function DashboardView.agendaFocus(ctx, width, big, center, max_h)
 end
 
 ---------------------------------------------------------------------------
+-- 7.0.5: manchetes das notícias (RSS), como num jornal: o rótulo, e cada
+-- manchete em até 2 linhas com o feed e a hora embaixo, em letra pequena.
+---------------------------------------------------------------------------
+function DashboardView.almanacNews(ctx, width, max_h)
+    local list = ctx.news_headlines
+    if type(list) ~= "table" or #list == 0 then return nil end
+    local lf = face(C.FACE_BOLD, fsize(0.019, 7))
+    local tf = face(C.FACE_REGULAR, fsize(0.027, 9))
+    local mf = face(C.FACE_REGULAR, fsize(0.020, 7))
+    local group = VerticalGroup:new{ align = "left" }
+    local label = DashboardView.trackedText(T("MANCHETES"), lf, C.SUBTLE, width)
+    local used = label:getSize().h + Size.span.vertical_default
+    table.insert(group, label)
+    table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
+    local lh = math.floor((1 + 0.3) * tf.size + 0.5)
+    local n = 0
+    for i, h in ipairs(list) do
+        local box = VerticalGroup:new{ align = "left",
+            TextBoxWidget:new{ text = h.title, face = tf, width = width, fgcolor = C.TEXT, alignment = "left",
+                height = lh * 2, height_overflow_show_ellipsis = true } }
+        -- a caixa de 2 linhas fica com a altura de 1 se a manchete couber
+        local okl, nl = pcall(function() return box[1]:getAllLineCount() end)
+        if okl and nl == 1 then
+            box[1]:free()
+            box[1] = TextBoxWidget:new{ text = h.title, face = tf, width = width, fgcolor = C.TEXT, alignment = "left", height = lh }
+        end
+        local when = h.time and require("repouso_rss").ago(h.time, ctx.now) or nil
+        local meta = (h.feed or "") .. ((h.feed and when) and " · " or "") .. (when or "")
+        if meta ~= "" then table.insert(box, text(meta, mf, C.SUBTLE, width)) end
+        local gap = i > 1 and Size.span.vertical_large or 0
+        local bh = box:getSize().h
+        if max_h and used + gap + bh > max_h then box:free(); break end
+        if gap > 0 then table.insert(group, VerticalSpan:new{ width = gap }) end
+        table.insert(group, hitbox(box, h.item and { news_item = h.item } or { news = true }))
+        used = used + gap + bh
+        n = n + 1
+    end
+    if n == 0 then group:free(); return nil end
+    return mark("news", group, list[1].title)
+end
+
+---------------------------------------------------------------------------
 -- O modelo Almanaque
 ---------------------------------------------------------------------------
 
@@ -401,6 +443,13 @@ local function buildAlmanacTemplate(ctx, width, height)
         local oka, aw = pcall(DashboardView.agendaFocus, ctx, width, ctx.agenda_focus, false, room())
         if oka and aw and aw:getSize().h <= room() then push(aw)
         elseif not oka then logger.warn("Repouso: almanaque, agenda:", aw) end
+    end
+
+    -- 7.0.5: as manchetes das notícias (opção do Almanaque)
+    if ctx.news_headlines and room() > 60 then
+        local okn, nw = pcall(DashboardView.almanacNews, ctx, width, room())
+        if okn and nw and nw:getSize().h <= room() then push(nw)
+        elseif not okn then logger.warn("Repouso: almanaque, manchetes:", nw) end
     end
 
     -- os personagens do capítulo (X-Ray), com o livro aberto

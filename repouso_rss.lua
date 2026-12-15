@@ -352,6 +352,33 @@ end
 
 function RSS.invalidate() RSS._data, RSS._sig = nil, nil end
 
+--- 7.0.5: as manchetes mais recentes dos grupos escolhidos (`groups`:
+--- { [nome] = true }), para o Almanaque: { {title, feed, time} } ou nil.
+--- `memory_only` (no bloqueio): só o que já está na memória, sem tocar no disco.
+function RSS.headlines(dir, groups, n, memory_only)
+    local data
+    if memory_only then data = RSS._data else data = RSS.load(dir) end
+    if type(data) ~= "table" or type(data.items) ~= "table" or type(groups) ~= "table" then return nil end
+    local list = {}
+    for _, it in ipairs(data.items) do
+        if groups[it.group] and type(it.title) == "string" and it.title:match("%S") then list[#list + 1] = it end
+    end
+    if #list == 0 then return nil end
+    -- as mais novas primeiro (as sem data, por último, na ordem do feed)
+    for i, it in ipairs(list) do it._i = i end
+    table.sort(list, function(a, b)
+        if (a.time ~= nil) ~= (b.time ~= nil) then return a.time ~= nil end
+        if a.time and b.time and a.time ~= b.time then return a.time > b.time end
+        return a._i < b._i
+    end)
+    local out = {}
+    for i = 1, math.min(n or 3, #list) do
+        local it = list[i]
+        out[i] = { title = it.title, feed = it.feed, time = it.time, item = it }
+    end
+    return out
+end
+
 --- Pasta dos textos completos (um arquivo por notícia).
 function RSS.bodyDir(dir) return dir .. "/.cache/news" end
 local function bodyPath(dir, key) return RSS.bodyDir(dir) .. "/" .. key .. ".txt" end

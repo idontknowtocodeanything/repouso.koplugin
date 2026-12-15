@@ -494,6 +494,15 @@ function Dashboard:buildContext(mode)
         -- 6.3: o clima na tela de descanso aparece em todos os modelos, no
         -- formato de cada um (nos simples, uma linha discreta)
         weather_line = (show_weather and Dashboard.WEATHER_LINE_TPL[lock_tpl]) and true or nil,
+        -- 7.0.5: manchetes das notícias no Almanaque (opção; no bloqueio, só da memória)
+        news_headlines = (lock_tpl == "almanac" and self:getSetting("almanac_news") ~= false
+            and self:newsConfigured()) and (function()
+            local want = {}
+            for _, t in ipairs(type(self:getSetting("news_groups")) == "table" and self:getSetting("news_groups") or {}) do want[t] = true end
+            local okh, h = pcall(RSS.headlines, self:icsDir(), want, 3, require("repouso_safe").locking == true)
+            if okh then return h end
+            logger.warn("Repouso: manchetes:", h)
+        end)() or nil,
         almanac = lock_tpl == "almanac" and (function()
             local ok, a = pcall(self.almanacOptions, self, now, events, show_weather, mode)
             if ok then return a end
