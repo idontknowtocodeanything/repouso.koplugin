@@ -195,8 +195,10 @@ function Dashboard:vaultSource()
         folder = self:getSetting("obsidian_remote") or srv.folder, dir = dir, only = only,
         -- 7.0.3: com uma nota só, as tarefas do TaskNotes vêm junto
         extra = only and require("repouso_tasknotes").syncDirs(dir) or nil,
-        manifest = self:icsDir() .. "/obsidian-sync.lua" }
+        manifest = self:icsDir() .. "/obsidian-sync.lua", deletes = self:vaultDeletesPath() }
 end
+
+function Dashboard:vaultDeletesPath() return self:icsDir() .. "/obsidian-deletes.lua" end
 
 function Dashboard:icsDir()
     return self:getSetting("ics_dir") or (DataStorage:getDataDir() .. "/repouso")

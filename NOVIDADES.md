@@ -1,5 +1,14 @@
 # Novidades do Repouso
 
+## 7.0.4
+O que você pediu: o TaskNotes e a configuração do cofre funcionando, excluir nota na página Notas, os modos Capa, Almanaque e Calmo no painel e as referências dos plugins usados como base.
+- **Cofre com a nota numa subpasta**: ao escolher "Só a nota" dentro de uma subpasta do cofre, o Repouso sincronizava só aquela subpasta, e a pasta do TaskNotes e o `.obsidian` (que ficam na raiz) nunca chegavam ao Kindle. Agora, na primeira sincronização, ele acha a raiz do cofre (a pasta com `.obsidian`) e passa a sincronizar a partir dela; a cópia da nota muda de lugar junto, sem perder anotações. Não precisa escolher de novo.
+- **TaskNotes na página Tarefas**: escolher TaskNotes nos Ajustes da página não era respeitado enquanto a pasta das tarefas não tinha chegado (a página voltava a pedir o Mindwtr). Agora vale na hora, com um aviso para sincronizar. Sem escolha, o TaskNotes encontrado no cofre vem antes do Mindwtr. As notas das tarefas não aparecem mais na lista da página Notas.
+- **Excluir nota**: botão **Excluir** na janela da nota e no editor que abre ao tocar no texto da página Notas, com confirmação. Sai do Kindle na hora e do servidor na próxima sincronização; se a nota mudou no Obsidian nesse meio-tempo, a versão de lá volta. Sem rede, espera a próxima.
+- **Capa, Almanaque e Calmo no painel**: no painel esses modos só escolhiam as seções, então Capa ficava igual ao Leitura, e Almanaque e Calmo pareciam o painel comum. Agora a página Hoje do painel usa o modelo de cada um (a capa grande; o Almanaque; o trecho grifado grande), com as abas embaixo e a hora de agora. As outras páginas continuam iguais.
+- **Pasta no Kindle**: o item dos Ajustes da página Notas se chamava "Pasta ou nota no Kindle", mas só escolhe a pasta (a nota se escolhe no servidor).
+- **README**: nova seção com as referências dos plugins e serviços usados como base e parâmetro (KOReader, SimpleUI, Obsidian, TaskNotes, Mindwtr, Tomedown, RSS Reader, Page Scrubber, X-Ray, Reading Insights, AI Assistant, SuspendHack, Customisable Sleep Screen, Open-Meteo, Pirate Weather, Koofr).
+
 ## 7.0.3
 O que você pediu: as tarefas do plugin TaskNotes do Obsidian, com uma nota para as anotações e as tarefas seguindo o TaskNotes.
 - **TaskNotes**: o Repouso lê as tarefas do TaskNotes na cópia do cofre no Kindle (uma nota por tarefa, com status, prazo e data marcada no cabeçalho). A pasta das tarefas, como uma nota vira tarefa (etiqueta ou propriedade), os nomes dos campos e quais status contam como feitos vêm da configuração do próprio TaskNotes; sem ela, os padrões dele (pasta TaskNotes/Tasks, etiqueta task, status done).

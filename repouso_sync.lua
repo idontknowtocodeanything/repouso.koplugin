@@ -585,6 +585,20 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             local res
             if src then
                 CalendarStore.ensureDir(self:icsDir())
+                -- 7.0.4: uma nota só, numa subpasta: a sincronização passa a
+                -- partir da raiz do cofre (a pasta com .obsidian), para o
+                -- TaskNotes e as notas diárias acharem a configuração deles
+                pcall(function()
+                    local moved = Vault.adoptRoot(src, self:getSetting("vault_root_checked"))
+                    if moved then
+                        ctx.settings.vault_root_checked = moved.checked
+                        if moved.folder then
+                            ctx.settings.obsidian_remote = moved.folder
+                            ctx.settings.obsidian_note = moved.only
+                            src.extra = require("repouso_tasknotes").syncDirs(src.dir)
+                        end
+                    end
+                end)
                 res, err = Vault.sync(src)
             end
             ctx.files = true

@@ -60,10 +60,14 @@ function Dashboard:tasksSource()
         local root = cfg.tasksFolder ~= "" and (vault .. "/" .. cfg.tasksFolder) or vault
         return cfg.found or lfs.attributes(root, "mode") == "directory"
     end
-    if want == "tasknotes" then return tasknotes() and "tasknotes" or nil end
+    -- 7.0.4: escolhido o TaskNotes, vale mesmo antes de a pasta das tarefas
+    -- chegar (a página diz para sincronizar); no automático, o TaskNotes
+    -- encontrado no cofre vem antes do Mindwtr
+    local vault = self:getSetting("obsidian_vault")
+    if want == "tasknotes" then return (type(vault) == "string" and vault ~= "") and "tasknotes" or nil end
     if want == "mindwtr" then return self:mindwtrConfigured() and "mindwtr" or nil end
-    if self:mindwtrConfigured() then return "mindwtr" end
-    return tasknotes() and "tasknotes" or nil
+    if tasknotes() then return "tasknotes" end
+    return self:mindwtrConfigured() and "mindwtr" or nil
 end
 
 function Dashboard:vaultChanged()

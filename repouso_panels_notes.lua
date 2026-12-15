@@ -60,6 +60,10 @@ function Panels.showNote(plugin, rel)
     if body and VN.editable(sc.dir, rel) then
         buttons[#buttons + 1] = { text = T("Editar"), close = true, callback = function() Panels.noteEdit(plugin, rel, back) end }
     end
+    -- 7.0.4: excluir (com confirmação)
+    if body then
+        buttons[#buttons + 1] = { text = T("Excluir"), close = true, callback = function() Panels.noteDelete(plugin, rel, back) end }
+    end
     buttons[#buttons + 1] = { text = T("Fechar"), close = true, callback = function() end }
     local pages = Popup.paginate(Panels.noteItems(w, c, VN.blocks(body or "")), Popup.fixedBodyHeight(), w, true)
     local popup = Popup:new{
@@ -167,6 +171,34 @@ function Panels.noteNew(plugin)
     pcall(dialog.onShowKeyboard, dialog)
 end
 
+--- 7.0.4: "Excluir": pergunta antes; a nota sai do Kindle e, com servidor,
+--- de lá na próxima sincronização (se não mudou lá nesse meio-tempo).
+--- `back`: reabre a nota se você desistir.
+function Panels.noteDelete(plugin, rel, back)
+    local VN = require("repouso_vaultnotes")
+    local sc = VN.scope(plugin)
+    if not sc or type(rel) ~= "string" then return end
+    local msg = string.format(T("Excluir a nota \"%s\"?"), VN.title(rel)) .. "\n\n"
+        .. (sc.cloud and T("Ela sai do Kindle agora e do servidor na próxima sincronização. Se ela mudar no Obsidian antes disso, a versão de lá volta.")
+            or T("Ela sai do Kindle."))
+    if sc.note == rel then
+        msg = msg .. "\n" .. T("É a nota das anotações: a próxima anotação cria outra, vazia.")
+    end
+    local ConfirmBox = require("ui/widget/confirmbox")
+    UIManager:show(ConfirmBox:new{
+        text = msg,
+        ok_text = T("Excluir"),
+        cancel_text = T("Cancelar"),
+        ok_callback = function()
+            local ok, err = VN.remove(sc.dir, rel, sc.cloud and plugin:vaultDeletesPath() or nil)
+            if not ok then failed(T("Não deu para excluir a nota: ") .. tostring(err)); return end
+            toast(T("Nota excluída"))
+            changed(plugin)
+        end,
+        cancel_callback = function() if back then pcall(back) end end,
+    })
+end
+
 --- "Editar": a nota inteira no teclado (só notas pequenas).
 function Panels.noteEdit(plugin, rel, back)
     local VN = require("repouso_vaultnotes")
@@ -189,6 +221,11 @@ function Panels.noteEdit(plugin, rel, back)
         add_scroll_buttons = true,
         buttons = {{
             { text = T("Cancelar"), id = "close", callback = function() closeDialog(dialog, back) end },
+            -- 7.0.4: excluir a nota daqui também (o toque no texto abre esta tela)
+            { text = T("Excluir"), callback = function()
+                closeDialog(dialog)
+                Panels.noteDelete(plugin, rel, back)
+            end },
             { text = T("Salvar"), callback = function()
                 local v = dialog:getInputText() or ""
                 if v == current then closeDialog(dialog, back); return end

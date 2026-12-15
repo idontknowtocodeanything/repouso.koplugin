@@ -133,7 +133,9 @@ plug.mindwtrConfigured = function() return false end
 plug:setSetting("tasks_source", nil)
 T.eq(plug:tasksSource(), "tasknotes", "sem Mindwtr: o TaskNotes do cofre")
 plug.mindwtrConfigured = function() return true end
-T.eq(plug:tasksSource(), "mindwtr", "com Mindwtr: ele, se não escolher")
+T.eq(plug:tasksSource(), "tasknotes", "7.0.4: com Mindwtr também: o TaskNotes encontrado no cofre vem antes")
+plug:setSetting("tasks_source", "mindwtr")
+T.eq(plug:tasksSource(), "mindwtr", "o Mindwtr, se escolhido")
 plug:setSetting("tasks_source", "tasknotes")
 T.eq(plug:tasksSource(), "tasknotes", "escolhido nos Ajustes da página")
 local sel = TN.pageSel(root, now)

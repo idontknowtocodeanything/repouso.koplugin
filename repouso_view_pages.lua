@@ -358,7 +358,10 @@ local function buildTasksPage(ctx, width, max_h)
         end
     end
     if not any then
-        table.insert(group, TextBoxWidget:new{ text = T("Nenhuma tarefa para hoje."), face = rf, width = width, fgcolor = C.SUBTLE })
+        -- 7.0.4: TaskNotes escolhido, mas a pasta das tarefas ainda não chegou
+        local msg = sel.missing and T("As tarefas do TaskNotes ainda não estão no Kindle. Sincronize o cofre (Ajustes desta página). No servidor, a pasta do cofre precisa ser a de cima, a que tem a pasta .obsidian.")
+            or T("Nenhuma tarefa para hoje.")
+        table.insert(group, TextBoxWidget:new{ text = msg, face = rf, width = width, fgcolor = C.SUBTLE })
     end
     return group
 end

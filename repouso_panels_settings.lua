@@ -96,7 +96,7 @@ function Panels.panelSettingsRows(plugin, page)
         end
     elseif page == "notes" then
         local d = plugin:getSetting("obsidian_vault")
-        action("notes", "Pasta ou nota no Kindle", function() plugin:chooseVaultDir() end,
+        action("notes", "Pasta no Kindle", function() plugin:chooseVaultDir() end,
             type(d) == "string" and (d:match("([^/]+)$") or d) or "nenhuma")
         action("notes", "Servidor WebDAV", function() plugin:chooseVaultServer() end,
             plugin.vaultRemoteText and plugin:vaultCloudRef() and plugin:vaultRemoteText() or "só no Kindle")

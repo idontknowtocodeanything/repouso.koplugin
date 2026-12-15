@@ -237,7 +237,9 @@ function Dashboard:buildContext(mode)
 
     -- 5.7: modelo Leitura: o livro atual e as estatísticas mesmo com essas
     -- seções escondidas na tela de descanso (são o assunto do modelo)
+    -- 7.0.4: no painel, Capa, Almanaque e Calmo usam o modelo deles na página Hoje
     local lock_tpl = mode == "screensaver" and self:lockTemplate(now) or nil
+    if mode == "standby" then lock_tpl = self:panelTemplate(now) end
     local reading_tpl = lock_tpl == "reading"
     local current, exclude = self:currentAndExclude()
     local plugins_book = current
@@ -482,9 +484,10 @@ function Dashboard:buildContext(mode)
         daily_goal_min = show_stats and self:getSetting("daily_goal_min") or 0,
         clock_size = self:getSetting("clock_size"),
         font_scale = Dashboard.FONT_SCALES[self:getSetting("font_size")] or 1,
-        template = mode == "screensaver" and self:lockTemplate(now) or nil,
+        template = lock_tpl,
         lock_hint = (mode == "screensaver" and self:getSetting("lock_hint") ~= false) and Dashboard.unlockHint() or nil,
-        locked_clock = self:getSetting("locked_clock"),
+        -- no painel aberto, a hora de agora (não "bloqueado às")
+        locked_clock = mode == "standby" and "clock" or self:getSetting("locked_clock"),
         clock_bold = self:getSetting("clock_bold"),
         -- 6.2: opções dos modelos da tela de descanso
         agenda_focus = (mode == "screensaver" and self:getSetting("lock_agenda_focus")) and true or nil,
@@ -492,7 +495,7 @@ function Dashboard:buildContext(mode)
         -- formato de cada um (nos simples, uma linha discreta)
         weather_line = (show_weather and Dashboard.WEATHER_LINE_TPL[lock_tpl]) and true or nil,
         almanac = lock_tpl == "almanac" and (function()
-            local ok, a = pcall(self.almanacOptions, self, now, events, show_weather)
+            local ok, a = pcall(self.almanacOptions, self, now, events, show_weather, mode)
             if ok then return a end
             logger.warn("Repouso: almanaque:", a)
         end)() or nil,
@@ -507,7 +510,8 @@ Dashboard.WEATHER_LINE_TPL = { reading = true, cover = true, minimal = true, quo
 --- 6.2: o que o Almanaque mostra, e o próximo feriado (hoje ou nos
 --- próximos 60 dias): o da agenda (inclui o feriados.txt) ou o calculado.
 --- Só contas: nada de disco nem rede.
-function Dashboard:almanacOptions(now, events, with_weather)
+function Dashboard:almanacOptions(now, events, with_weather, mode)
+    mode = mode or "screensaver"
     local function on(key) return self:getSetting(key) ~= false end
     -- 6.3: clima, agenda, grifo, livros e personagens seguem a lista da tela
     -- de descanso; aqui, só o que é do Almanaque (sol, estação e feriado)
@@ -517,9 +521,9 @@ function Dashboard:almanacOptions(now, events, with_weather)
         -- 6.6: estação do ano (no lugar da lua), pelo hemisfério da cidade do clima
         season = on("almanac_season") and tonumber(self:getSetting("weather_lat")) ~= nil,
         south = (tonumber(self:getSetting("weather_lat")) or 0) < 0,
-        agenda = self:shows("screensaver", "agenda", now),
+        agenda = self:shows(mode, "agenda", now),
         quote = true,
-        cover = self:shows("screensaver", "books", now),
+        cover = self:shows(mode, "books", now),
     }
     if on("almanac_holiday") and self:getSetting("show_holidays") then
         local t = os.date("*t", now)

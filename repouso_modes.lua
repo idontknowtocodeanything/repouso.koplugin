@@ -43,26 +43,26 @@ Dashboard.MODES = {
         set = { lock_template = "minimal", lock_agenda_focus = true, section_order = "agenda", panel_focus = "tasks", side_tasks = false },
     },
     {
-        key = "almanac", summary = "data, sol, estação e feriado; painel sem números", name = "Almanaque",
+        key = "almanac", summary = "data, sol, estação e feriado", name = "Almanaque",
         lock_text = "data, clima, sol, estação, feriado, agenda do dia, trecho e capa",
-        panel_text = "clima, agenda e semana, livros e trecho do dia (sem números)",
+        panel_text = "o Almanaque: data, sol, estação, feriado, agenda do dia, trecho e capa",
         lock = { "weather", "agenda", "books", "quote" },
         panel = { "weather", "agenda", "week", "books", "quote", "plugins" },
         set = { lock_template = "almanac", almanac_sun = true, almanac_season = true, almanac_holiday = true,
             lock_agenda_focus = false, section_order = "agenda", panel_focus = "normal", side_tasks = false },
     },
     {
-        key = "cover", summary = "a capa do livro no descanso; painel como no Leitura", name = "Capa",
+        key = "cover", summary = "a capa do livro aberto, grande", name = "Capa",
         lock_text = "a capa do livro aberto, grande, com o progresso",
-        panel_text = "como no modo Leitura",
+        panel_text = "a capa do livro aberto, grande, com o progresso (as outras páginas continuam)",
         lock = { "books" },
         panel = PANEL_READING,
         set = { lock_template = "cover", section_order = "books", panel_focus = "normal", side_tasks = false },
     },
     {
-        key = "calm", summary = "um trecho grifado no descanso; painel sem números", name = "Calmo",
+        key = "calm", summary = "um trecho grifado grande", name = "Calmo",
         lock_text = "um trecho grifado grande, com a data e o clima",
-        panel_text = "clima, agenda, livros e trecho do dia, sem metas nem números",
+        panel_text = "um trecho grifado grande, com a data e o clima",
         lock = { "weather", "quote" },
         panel = { "weather", "agenda", "books", "quote" },
         set = { lock_template = "quote", section_order = "agenda", panel_focus = "normal", side_tasks = false },
@@ -197,6 +197,13 @@ function Dashboard.modeSettings(m, p)
     out.lock_section_order = m.set.section_order or "agenda"
     out.lock_side_tasks = m.set.side_tasks and true or false
     return out
+end
+
+--- 7.0.4: o modelo da página Hoje do painel nos modos que têm um modelo
+--- próprio (nos outros, nil: a página de sempre, com as seções do modo).
+Dashboard.PANEL_TEMPLATES = { cover = "cover", almanac = "almanac", calm = "quote" }
+function Dashboard:panelTemplate(now)
+    return Dashboard.PANEL_TEMPLATES[self:activeMode(now, "panel") or "full"]
 end
 
 --- O modo que vale agora numa tela (no Automático, o da parte do dia).

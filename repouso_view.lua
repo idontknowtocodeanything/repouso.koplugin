@@ -454,12 +454,21 @@ function DashboardView._build(ctx)
     local margin, margin_b, foot_gap = DashboardView.footerMetrics(ctx)
     local width = sw - 2 * margin
     local height = sh - margin - margin_b
-    if ctx.mode == "screensaver" and (ctx.template == "minimal" or ctx.template == "cover" or ctx.template == "quote"
-        or ctx.template == "reading" or ctx.template == "almanac") then
+    -- 7.0.4: no painel, a página Hoje dos modos Capa, Almanaque e Calmo usa o
+    -- modelo deles (as abas embaixo, no lugar do rodapé do bloqueio)
+    local panel_tpl = ctx.mode == "standby" and (ctx.page or "today") == "today"
+        and (ctx.template == "cover" or ctx.template == "quote" or ctx.template == "almanac")
+    if panel_tpl or (ctx.mode == "screensaver" and (ctx.template == "minimal" or ctx.template == "cover" or ctx.template == "quote"
+        or ctx.template == "reading" or ctx.template == "almanac")) then
         local content
         local footer
-        local okf, f = pcall(DashboardView.lockFooter, ctx, width)
-        if okf and f then footer = f end
+        local okf, f
+        if panel_tpl then
+            if ctx.pages then okf, f = pcall(DashboardView.pageDots, ctx, width) end
+        else
+            okf, f = pcall(DashboardView.lockFooter, ctx, width)
+        end
+        if okf and f then footer = f elseif okf == false then logger.warn("Repouso: rodapé:", f) end
         local foot_h = footer and (footer:getSize().h + foot_gap) or 0
         -- 6.4: a mesma barra de cima em todos os modelos (a Leitura e o
         -- Almanaque montam a sua, igual, junto com o resto)

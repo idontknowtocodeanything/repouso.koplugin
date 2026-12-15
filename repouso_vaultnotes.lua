@@ -73,7 +73,8 @@ function VaultNotes.scope(plugin)
     local dir = plugin and plugin:getSetting("obsidian_vault")
     if type(dir) ~= "string" or dir == "" then return nil end
     local note = plugin:getSetting("obsidian_note")
-    if type(note) ~= "string" or not note:lower():match("%.md$") or note:find("/", 1, true) then note = nil end
+    -- 7.0.4: a nota pode estar numa subpasta do cofre ("Diário/Kindle.md")
+    if type(note) ~= "string" or not note:lower():match("%.md$") or note:find("..", 1, true) then note = nil end
     local cloud = plugin.vaultCloudRef and plugin:vaultCloudRef() or nil
     return { dir = (dir:gsub("/+$", "")), note = note, cloud = cloud }
 end
@@ -122,8 +123,16 @@ function VaultNotes.list(dir, max)
     local Vault = require("repouso_vault")
     local files = Vault.listLocal(dir)
     local list = {}
+    -- 7.0.4: as tarefas do TaskNotes ficam na página Tarefas, não aqui
+    local tasks_dir
+    pcall(function()
+        local f = require("repouso_tasknotes").config(dir).tasksFolder
+        if type(f) == "string" and f:gsub("^/+", ""):gsub("/+$", "") ~= "" then
+            tasks_dir = f:gsub("^/+", ""):gsub("/+$", "") .. "/"
+        end
+    end)
     for rel, e in pairs(files) do
-        if not Vault.CONFIGS[rel] then
+        if not Vault.CONFIGS[rel] and not (tasks_dir and rel:sub(1, #tasks_dir) == tasks_dir) then
             list[#list + 1] = { rel = rel, name = VaultNotes.title(rel), mtime = e.mtime or 0, size = e.size or 0 }
         end
     end
@@ -254,6 +263,21 @@ function VaultNotes.save(dir, rel, text)
     text = tostring(text or ""):gsub("\r\n", "\n")
     if text ~= "" and text:sub(-1) ~= "\n" then text = text .. "\n" end
     return VaultNotes.writeFile(dir .. "/" .. rel, text)
+end
+
+--- 7.0.4: exclui a nota do Kindle; com servidor, ela entra na lista do que
+--- sai de lá na próxima sincronização (`deletes`: o arquivo da lista).
+--- Devolve true ou nil, erro.
+function VaultNotes.remove(dir, rel, deletes)
+    if type(rel) ~= "string" or rel == "" or rel:find("..", 1, true) then return nil, "nota inválida" end
+    local path = dir .. "/" .. rel
+    if lfs.attributes(path, "mode") == "file" then
+        local ok, err = os.remove(path)
+        if not ok then return nil, tostring(err) end
+    end
+    if deletes then require("repouso_vault").queueDelete(deletes, rel) end
+    if VaultNotes.view.rel == rel then VaultNotes.view = {} end
+    return true
 end
 
 --- Pode abrir no teclado para editar? (notas grandes: só Anotar)

@@ -148,7 +148,8 @@ T.eq(res.up, 1, "criada no Kindle, sobe")
 T.ok(dav.files["Nova do Kindle.md"] ~= nil, "existe no servidor")
 
 T.suite("6.6.1: cofre: nome de nota inválido não chega à rede")
-for _, bad in ipairs({ "Sub/funda.md", "notas.txt", "a: b.md" }) do
+-- 7.0.4: uma nota numa subpasta vale ("Sub/funda.md")
+for _, bad in ipairs({ "notas.txt", "a: b.md" }) do
     local c = {}
     for k, v in pairs(cfg) do c[k] = v end
     c.only = bad
@@ -351,7 +352,7 @@ T.ok(pop ~= nil, "abriu")
 T.ok(#pop.pages > 1 and pop.page == #pop.pages, "abre na última página (as anotações recentes)")
 local names = {}
 for _, b in ipairs(pop.buttons) do names[#names + 1] = b.text .. (b.close and "*" or "") end
-T.eq(table.concat(names, ","), "Anotar*,Editar*,Fechar*", "botões (fecham antes do teclado aparecer)")
+T.eq(table.concat(names, ","), "Anotar*,Editar*,Excluir*,Fechar*", "botões (fecham antes do teclado aparecer)")
 -- Anotar: fecha a nota, pede o texto, grava, reabre a nota e sincroniza
 local changed = 0
 local real_changed = plug.vaultChanged
@@ -397,7 +398,8 @@ Panels.noteEdit(plug, "Lista de leitura.md")
 dlg = S.shown[#S.shown]
 T.ok(dlg.fullscreen, "editor em tela cheia")
 dlg.input = "# Lista de leitura\n\n- um livro"
-dlg.buttons[1][2].callback()
+T.eq(dlg.buttons[1][2].text, "Excluir", "7.0.4: Excluir no editor")
+dlg.buttons[1][3].callback()
 T.eq(readAll(dir .. "/Lista de leitura.md"), "# Lista de leitura\n\n- um livro\n", "salvou")
 plug.vaultChanged = real_changed
 plug:setSetting("obsidian_note", "Kindle.md")

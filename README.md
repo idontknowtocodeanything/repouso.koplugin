@@ -26,7 +26,7 @@ O **modo** escolhido (Completo, Leitura, Agenda, Almanaque, Capa, Calmo ou Autom
 - Integração (só leitura) com o **Reading Insights** (janela, meta e contagem do ano) e o **Calibre** (posição na série, livros que acabaram de chegar)
 - **Dos seus plugins**: no painel, os personagens do capítulo do **X-Ray** (original ou offline), os grifos para revisar hoje no modo Estudo do **Page Scrubber**, as tarefas da nota do dia do **Obsidian** e as notícias salvas, numa linha discreta e numa janela
 - **Cofre do Obsidian pelo WebDAV** (Koofr, Nextcloud...): uma cópia no Kindle sincronizada nos dois sentidos, sem perder nada quando a mesma nota muda dos dois lados; e um navegador do cofre inteiro no servidor, pasta por pasta, para ler qualquer nota
-- **Página Notas**: uma nota ou uma pasta do Obsidian no painel; anote no Kindle (um título por dia, a hora em cada anotação), leia a nota no próprio painel, numa área com páginas (▲ Acima, Abaixo ▼), antes de abrir, e veja o que mudou no Obsidian, com os seus plugins (X-Ray, Page Scrubber, salvas) no pé da página
+- **Página Notas**: uma nota ou uma pasta do Obsidian no painel; anote, edite ou exclua no Kindle (um título por dia, a hora em cada anotação), leia a nota no próprio painel, numa área com páginas (▲ Acima, Abaixo ▼), antes de abrir, e veja o que mudou no Obsidian, com os seus plugins (X-Ray, Page Scrubber, salvas) no pé da página
 - **Unidade visual**: a mesma barra de status em todos os modelos da tela de descanso, com o nome do modelo discreto e a bateria; janelas e ícones no mesmo estilo do SimpleUI (no SimpleUI 3.x, as ações rápidas usam os símbolos dele)
 - **Português, inglês e espanhol**
 - **CalDAV** com usuário e senha do Armazenamento em nuvem
@@ -72,6 +72,41 @@ As imagens usam dados de exemplo (livros, nomes e agenda inventados).
 Para atualizar depois: **Repouso › Atualização e ajuda › Atualizar plugin**. Calendários e configurações ficam fora da pasta do plugin e não são apagados.
 
 O guia completo, com todas as opções, está em [docs/manual.md](docs/manual.md). As mudanças de cada versão estão em [NOVIDADES.md](NOVIDADES.md).
+
+## Plugins e serviços de referência
+
+O Repouso conversa com estes projetos e segue o jeito deles. Não traz código de nenhum: lê os arquivos que eles gravam ou chama as ações públicas deles, e nunca muda as configurações de outro plugin.
+
+**Base**
+
+- [KOReader](https://github.com/koreader/koreader): o leitor onde o Repouso roda (widgets, tela de descanso, Armazenamento em nuvem, rede).
+- [SimpleUI](https://github.com/doctorhetfield-cmd/simpleui.koplugin): o parâmetro visual (janelas, ícones, ações rápidas) e a lista "Quero ler" das sugestões. O Repouso convive com ele sem interferir.
+
+**Tarefas e notas**
+
+- [Obsidian](https://obsidian.md): o cofre de notas (nota do dia, página Notas, notícias salvas).
+- [TaskNotes](https://github.com/callumalpass/tasknotes) (plugin do Obsidian): o formato das tarefas (uma nota por tarefa) e a configuração dele (pasta, campos, status).
+- [Mindwtr](https://github.com/dongdongbh/Mindwtr): as tarefas pelo WebDAV (foco, prazos, projetos).
+- [Koofr](https://koofr.eu): o servidor WebDAV usado como exemplo para sincronizar o cofre (qualquer WebDAV serve).
+
+**Plugins do KOReader lidos pelo Repouso**
+
+- [Tomedown](https://github.com/imanubdesigner/tomedown.koplugin): grifos e anotações da nota do livro.
+- [RSS Reader](https://github.com/omer-faruq/rssreader.koplugin): os grupos de feeds das notícias.
+- [Page Scrubber](https://github.com/lautaroelkin/page_scrubber.koplugin): os grifos para revisar hoje (modo Estudo).
+- X-Ray, os que se instalam como `xray` ([ultimatejimmy/xray.koplugin](https://github.com/ultimatejimmy/xray.koplugin), [0zd3m1r/koreader-xray-plugin](https://github.com/0zd3m1r/koreader-xray-plugin)), e o [Offline X-Ray](https://github.com/lambda3141/offlinexray.koplugin): os personagens do capítulo.
+- [Reading Insights](https://github.com/peterboda236/readinginsights.koplugin): a meta do ano e as janelas de estatísticas.
+- [AI Assistant](https://github.com/omer-faruq/assistant.koplugin): o resumo do que já foi lido.
+
+**Usados como parâmetro de comportamento**
+
+- [SuspendHack](https://github.com/shezik/SuspendHack): a forma de manter a tela de descanso no Kindle sem o framework.
+- [Customisable Sleep Screen](https://github.com/pxlflux/customisablesleepscreen.koplugin): o Diagnóstico avisa quando os dois disputam a tela de descanso.
+
+**Dados**
+
+- [Open-Meteo](https://open-meteo.com) (sem chave) e [Pirate Weather](https://pirateweather.net) (com a sua chave): o clima.
+- Calendários em iCalendar (.ics), de qualquer serviço que publique um endereço.
 
 ## Créditos
 

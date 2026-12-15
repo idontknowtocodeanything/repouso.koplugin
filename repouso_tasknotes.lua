@@ -129,7 +129,20 @@ local function readHead(path, max)
 end
 
 --- A configuração do TaskNotes no cofre (com os padrões no que faltar).
+local cfg_cache = {}
 function TaskNotes.config(vault)
+    -- 7.0.4: lida de novo só quando o arquivo muda (a página Notas pergunta a cada desenho)
+    local cpath = tostring(vault) .. "/" .. TaskNotes.CONFIG
+    local ca = lfs.attributes(cpath)
+    local ckey = ca and (tostring(ca.modification) .. ":" .. tostring(ca.size)) or "-"
+    local hit = cfg_cache[cpath]
+    if hit and hit.key == ckey then return hit.cfg end
+    local cfg = TaskNotes._readConfig(vault)
+    cfg_cache[cpath] = { key = ckey, cfg = cfg }
+    return cfg
+end
+
+function TaskNotes._readConfig(vault)
     local D = TaskNotes.DEFAULTS
     local cfg = { fieldMapping = {} }
     for k, v in pairs(D) do if type(v) ~= "table" then cfg[k] = v end end
@@ -285,7 +298,7 @@ end
 
 local cache = { files = {} }
 
-function TaskNotes.invalidate() cache = { files = {} } end
+function TaskNotes.invalidate() cache = { files = {} }; cfg_cache = {} end
 
 local function scan(base, rel_dir, out, budget)
     local dir = rel_dir == "" and base or (base .. "/" .. rel_dir)
@@ -393,8 +406,8 @@ end
 --- (Para hoje, Próximas datas e, por último, Sem data), cada item com a
 --- tarefa (`tasknote`) para o toque. nil sem a pasta das tarefas.
 function TaskNotes.pageSel(vault, now)
-    local sum = TaskNotes.summary(vault, now)
-    if not sum then return nil end
+    -- 7.0.4: sem a pasta das tarefas no Kindle: a página vazia, com o aviso
+    local sum = TaskNotes.summary(vault, now) or { today = {}, later = {}, undated_list = {}, missing = true }
     local function item(t)
         local due_text
         if t.when then
@@ -406,7 +419,7 @@ function TaskNotes.pageSel(vault, now)
         return { title = t.title, due_text = due_text, overdue = t.late or nil, tasknote = t }
     end
     local sel = { focus = {}, today = {}, inbox = {}, next = {}, later = {}, waiting = {}, projects = {}, source = "tasknotes",
-        labels = { today = "PARA HOJE", later = "PRÓXIMAS DATAS", waiting = "SEM DATA" } }
+        labels = { today = "PARA HOJE", later = "PRÓXIMAS DATAS", waiting = "SEM DATA" }, missing = sum.missing }
     for _, t in ipairs(sum.today) do sel.today[#sel.today + 1] = item(t) end
     for i, t in ipairs(sum.later) do if i <= TaskNotes.LIST_MAX then sel.later[#sel.later + 1] = item(t) end end
     for i, t in ipairs(sum.undated_list) do if i <= TaskNotes.LIST_MAX then sel.waiting[#sel.waiting + 1] = item(t) end end

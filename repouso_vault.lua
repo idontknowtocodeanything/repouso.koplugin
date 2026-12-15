@@ -163,6 +163,11 @@ function Vault.listRemote(c, http)
     local base_path = trim((Vault.url(c.address, c.folder, "", true)):match("^%a+://[^/]*(.*)$") or "")
     base_path = trim(urlDecode(base_path))
     local only = c.only and trim(c.only) or nil
+    -- 7.0.4: a nota pode estar numa subpasta do cofre ("Diário/Kindle.md")
+    local only_dir = only and only:match("^(.*)/[^/]*$") or nil
+    local function towardOnly(rel)
+        return only_dir ~= nil and (only_dir == rel or only_dir:sub(1, #rel + 1) == rel .. "/")
+    end
     local queue, seen, n_dirs = { "" }, { [""] = true }, 0
     while #queue > 0 do
         local rel_dir = table.remove(queue, 1)
@@ -183,7 +188,7 @@ function Vault.listRemote(c, http)
                 if only then
                     -- uma nota só: nada de subpastas, nada de outras notas
                     -- (7.0.3: só as pastas do TaskNotes, se houver)
-                    if e.dir and not seen[rel] and towardExtra(c, rel) then
+                    if e.dir and not seen[rel] and (towardExtra(c, rel) or towardOnly(rel)) then
                         seen[rel] = true
                         queue[#queue + 1] = rel
                     elseif not e.dir and rel ~= only and inExtra(c, rel) and Vault.wanted(rel) then
@@ -300,6 +305,83 @@ function Vault.conflictName(rel, exists)
     return name
 end
 
+--- 7.0.4: as notas excluídas no Kindle que ainda faltam sair do servidor
+--- (um arquivo com a lista: o Kindle grava, a sincronização tira).
+function Vault.loadDeletes(path)
+    local ok, t = pcall(dofile, path)
+    local out = {}
+    if ok and type(t) == "table" then
+        for _, rel in ipairs(t) do if type(rel) == "string" and rel ~= "" then out[#out + 1] = rel end end
+    end
+    return out
+end
+
+local function saveDeletes(path, list)
+    if #list == 0 then os.remove(path); return true end
+    local rows = {}
+    for _, rel in ipairs(list) do rows[#rows + 1] = string.format("%q,", rel) end
+    return writeFile(path, "return {\n" .. table.concat(rows, "\n") .. "\n}\n")
+end
+
+--- Põe uma nota na lista (sem repetir).
+function Vault.queueDelete(path, rel)
+    local list = Vault.loadDeletes(path)
+    for _, r in ipairs(list) do if r == rel then return true end end
+    list[#list + 1] = rel
+    return saveDeletes(path, list)
+end
+
+--- Tira da lista as já resolvidas (relê: o Kindle pode ter posto outra).
+function Vault.dropDeletes(path, done)
+    local keep = {}
+    for _, rel in ipairs(Vault.loadDeletes(path)) do if not done[rel] then keep[#keep + 1] = rel end end
+    return saveDeletes(path, keep)
+end
+
+--- 7.0.4: a raiz do cofre no servidor: a pasta com ".obsidian", a escolhida
+--- ou uma acima dela (até 6 níveis). Devolve a raiz ("/Obsidian/Cofre") e o
+--- caminho da pasta escolhida dentro dela ("Diário" ou ""), ou nil.
+function Vault.findRoot(c, http)
+    local folder = trim(c.folder)
+    local inner = ""
+    for _ = 1, 6 do
+        local text = http.request(Vault.url(c.address, folder, "", true), { method = "PROPFIND", accept = "application/xml",
+            headers = authHeaders(c.user, c.pass, { Depth = "1", ["Content-Type"] = "application/xml; charset=utf-8" }),
+            body = PROPFIND_BODY, timeout = Vault.TIMEOUT })
+        if not text then return nil end
+        for _, e in ipairs(Vault.parsePropfind(text)) do
+            if e.dir and e.path:match("([^/]+)$") == ".obsidian" then return "/" .. folder, inner end
+        end
+        if folder == "" then return nil end
+        local parent, name = folder:match("^(.*)/([^/]+)$")
+        if not parent then parent, name = "", folder end
+        inner = inner == "" and name or (name .. "/" .. inner)
+        folder = parent
+    end
+    return nil
+end
+
+--- 7.0.4: com uma nota só fora da raiz do cofre, passa a sincronizar a
+--- partir da raiz: `c.folder` e `c.only` mudam e a cópia da nota no Kindle
+--- vai para o caminho novo. `checked`: a última combinação já conferida
+--- (não pergunta ao servidor de novo). Devolve nil (nada a fazer) ou
+--- { checked, folder, only } (folder nil: a pasta já é a raiz ou não há raiz).
+function Vault.adoptRoot(c, checked, http)
+    if not (c and c.only and c.address) then return nil end
+    local key = tostring(c.address) .. "|" .. trim(c.folder) .. "|" .. trim(c.only)
+    if checked == key then return nil end
+    local root, inner = Vault.findRoot(c, http or require("repouso_http"))
+    if not root or inner == "" then return { checked = key } end
+    local only = inner .. "/" .. trim(c.only)
+    local old, new = c.dir .. "/" .. trim(c.only), c.dir .. "/" .. only
+    if lfs.attributes(old, "mode") == "file" and not lfs.attributes(new, "mode") then
+        mkdirs(new:match("^(.*)/[^/]*$"))
+        os.rename(old, new)
+    end
+    c.folder, c.only = root, only
+    return { checked = tostring(c.address) .. "|" .. trim(root) .. "|" .. only, folder = root, only = only }
+end
+
 --[[ Sincroniza. c = { address, user, pass, folder, dir (a cópia no Kindle),
      manifest (arquivo do guardado) }. Devolve { down, up, removed,
      conflicts, errors = { … } } ou nil, erro. ]]
@@ -307,7 +389,7 @@ function Vault.sync(c, http)
     http = http or require("repouso_http")
     if not (c and c.address and c.dir) then return nil, "cofre ou servidor não definido" end
     local only = c.only and trim(c.only) or nil
-    if only and not (only:lower():match("%.md$") and not only:find("/", 1, true)) then
+    if only and not only:lower():match("%.md$") then
         return nil, "a nota escolhida precisa ser um arquivo .md"
     end
     if only and not Vault.wanted(only) then
@@ -321,6 +403,36 @@ function Vault.sync(c, http)
     -- outro servidor ou outra pasta: começa do zero (nada é apagado)
     if man.key ~= key then man = { key = key, files = {} } end
     local known = man.files
+    local res = { down = 0, up = 0, removed = 0, conflicts = 0, deleted = 0, errors = {} }
+    -- 7.0.4: notas excluídas no Kindle saem do servidor (só se lá continuam
+    -- como na última sincronização; mudou lá: a versão de lá volta)
+    local pend = c.deletes and Vault.loadDeletes(c.deletes) or {}
+    local waiting = {} -- exclusões que falharam agora: ficam fora desta rodada (não voltam ao Kindle)
+    if #pend > 0 then
+        local done = {}
+        for _, rel in ipairs(pend) do
+            local r, m = remote[rel], known[rel]
+            if lfs.attributes(c.dir .. "/" .. rel, "mode") then
+                done[rel] = true -- voltou a existir no Kindle: fica
+            elseif not r then
+                known[rel] = nil; done[rel] = true
+            elseif m and not r.skip and r.sig == m.sig then
+                local body, e, code = http.request(Vault.url(c.address, c.folder, rel), { method = "DELETE",
+                    headers = authHeaders(c.user, c.pass), ok_codes = { 200, 202, 204, 404 }, timeout = Vault.TIMEOUT })
+                if body or code == 404 then
+                    remote[rel], known[rel] = nil, nil
+                    res.deleted = res.deleted + 1
+                    done[rel] = true
+                else
+                    res.errors[#res.errors + 1] = rel .. ": " .. httpError("excluir", e, code)
+                    waiting[rel] = true
+                end
+            else
+                done[rel] = true -- mudou no servidor: a versão de lá volta
+            end
+        end
+        Vault.dropDeletes(c.deletes, done)
+    end
     local loc
     if only then
         -- uma nota só: o resto da pasta no Kindle não é da sincronização
@@ -338,7 +450,6 @@ function Vault.sync(c, http)
     else
         loc = Vault.listLocal(c.dir)
     end
-    local res = { down = 0, up = 0, removed = 0, conflicts = 0, errors = {} }
     local function abs(rel) return c.dir .. "/" .. rel end
     local function note(rel, e) res.errors[#res.errors + 1] = rel .. ": " .. tostring(e) end
     local function record(rel, sig)
@@ -403,7 +514,7 @@ function Vault.sync(c, http)
         -- primeira cópia grande: para no tempo e guarda o que já fez
         if os.time() - t0 > budget then res.partial = true; break end
         local r, l, m = remote[rel], loc[rel], known[rel]
-        if r and r.skip then r, l, m = nil, nil, nil end
+        if (r and r.skip) or waiting[rel] then r, l, m = nil, nil, nil end
         local r_changed = r and (not m or r.sig ~= m.sig)
         local l_changed = l and (not m or l.mtime ~= m.lmtime or l.size ~= m.lsize)
         local ok, e = pcall(function()
@@ -478,6 +589,9 @@ function Vault.summary(res)
     if res.down > 0 then bits[#bits + 1] = res.down == 1 and "1 nota baixada" or (res.down .. " notas baixadas") end
     if res.up > 0 then bits[#bits + 1] = res.up == 1 and "1 enviada" or (res.up .. " enviadas") end
     if res.removed > 0 then bits[#bits + 1] = res.removed == 1 and "1 removida" or (res.removed .. " removidas") end
+    if (res.deleted or 0) > 0 then
+        bits[#bits + 1] = res.deleted == 1 and "1 excluída no servidor" or (res.deleted .. " excluídas no servidor")
+    end
     if res.conflicts > 0 then
         bits[#bits + 1] = res.conflicts == 1 and "1 com as duas versões (Kindle)" or (res.conflicts .. " com as duas versões (Kindle)")
     end
