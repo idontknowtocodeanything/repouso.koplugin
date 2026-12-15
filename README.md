@@ -43,9 +43,23 @@ Cada um mostra as seções que você escolher. Pensado para o **Kindle Basic 3**
 
 ## Imagens
 
+Painel, página Hoje, com as abas embaixo (Ajustes e Fechar no fim), nos temas claro e escuro:
+
 ![Painel, tema claro](docs/preview-kindle.png) ![Painel, tema escuro](docs/preview-kindle-escuro.png)
 
+Página Notas (a nota do Obsidian com um título por dia e o corpo à mostra), a tela de Anotar e a janela Ajustes do painel:
+
+![Página Notas](docs/painel-notas.png) ![Anotar em tela cheia](docs/anotar.png) ![Ajustes do painel](docs/popup-ajustes.png)
+
+Modelos da tela de descanso: Completa, Leitura, Capa e Almanaque:
+
+![Tela de descanso, modelo Completa](docs/descanso-completa.png) ![Tela de descanso, modelo Leitura](docs/descanso-leitura.png) ![Tela de descanso, modelo Capa](docs/descanso-capa.png) ![Tela de descanso, modelo Almanaque](docs/descanso-almanaque.png)
+
+Janelas do painel:
+
 ![Janela do clima](docs/popup-clima.png) ![Janela da agenda](docs/popup-agenda.png) ![Janela de tarefas](docs/popup-tarefas.png) ![Detalhes de uma tarefa](docs/popup-tarefa-detalhes.png) ![Projetos do Mindwtr](docs/popup-projetos.png) ![Leitura da semana](docs/popup-semana.png)
+
+As imagens usam dados de exemplo (livros, nomes e agenda inventados).
 
 ## Instalação
 
