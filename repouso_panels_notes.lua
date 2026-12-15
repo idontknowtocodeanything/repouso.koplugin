@@ -26,6 +26,86 @@ local function failed(msg)
     if ok then UIManager:show(InfoMessage:new{ text = msg, timeout = 6 }) end
 end
 
+--- 7.0.6: Markdown desenhado (repouso_markdown.lua): títulos maiores, listas
+--- com recuo e marcador à parte, caixas de seleção, citações e avisos com
+--- filete, código em fonte fixa, linhas e tabelas simples. `md` é o texto
+--- sem as propriedades. Um item por bloco (a paginação corta entre eles).
+function Panels.markdownItems(w, c, md, opts)
+    opts = opts or {}
+    local Markdown = require("repouso_markdown")
+    local blocks = Markdown.blocks(md)
+    local HorizontalGroup, HorizontalSpan = P.HorizontalGroup, P.HorizontalSpan
+    local LineWidget, Geom = P.LineWidget, P.Geom
+    local base = opts.size or 0.027
+    local tf, sf = regular(base), regular(base * 0.92)
+    local H = { bold(base * 1.3), bold(base * 1.15), bold(base * 1.05) }
+    local unit = math.floor(tf.size * 1.2 + 0.5)
+    local function mono()
+        local ok, f = pcall(function() return require("ui/font"):getFace("infont", (sf.orig_size or sf.size)) end)
+        return ok and f or sf
+    end
+    local function span(h) return VerticalSpan:new{ width = h } end
+    local items = {}
+    local function listRow(marker, t, indent, color, done)
+        local left = indent * unit
+        local mw = unit + math.floor(unit / 2)
+        local body = cappedBox(t, tf, math.max(unit * 4, w - left - mw), done and c.muted or color or c.text, c.bg, 30)
+        local row = HorizontalGroup:new{ align = "top" }
+        if left > 0 then row[#row + 1] = HorizontalSpan:new{ width = left } end
+        row[#row + 1] = cappedBox(marker, tf, mw, done and c.muted or c.text, c.bg, 1)
+        row[#row + 1] = body
+        return row
+    end
+    local prev
+    for i, b in ipairs(blocks) do
+        local k = b.kind
+        -- respiro entre tipos diferentes (listas e linhas de tabela ficam juntas)
+        if i > 1 and (k ~= prev or k == "p" or k == "quote" or k == "code") then
+            items[#items + 1] = span(k == "h" and Size.span.vertical_large * 2 or Size.span.vertical_default)
+        end
+        prev = k
+        if k == "h" then
+            items[#items + 1] = { widget = cappedBox(b.text, H[math.min(b.level, 3)], w, b.level > 3 and c.muted or c.text, c.bg, 4), keep_with_next = true }
+        elseif k == "p" then
+            -- parágrafo longo em pedaços: a paginação corta entre eles
+            local para = b.text
+            while #para > 700 do
+                local cut = para:find("%s", 600) or #para
+                items[#items + 1] = cappedBox(para:sub(1, cut), b.strong and bold(base) or tf, w, c.text, c.bg, 30)
+                para = para:sub(cut + 1)
+            end
+            if para:match("%S") then
+                items[#items + 1] = cappedBox(para, b.strong and bold(base) or tf, w, c.text, c.bg, 30)
+            end
+        elseif k == "li" then
+            items[#items + 1] = listRow(b.bullet, b.text, b.indent)
+        elseif k == "task" then
+            items[#items + 1] = listRow(b.done and "✓" or "○", b.text, b.indent, nil, b.done)
+        elseif k == "quote" then
+            local t = b.title and ((b.text ~= "" and (b.title .. "\n" .. b.text)) or b.title) or b.text
+            items[#items + 1] = Panels.quoteBlock(t, sf, w, c, 20, b.title and c.text or c.muted)
+        elseif k == "code" then
+            local lines, chunk = {}, {}
+            for l in (b.text .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = l end
+            for j, l in ipairs(lines) do
+                chunk[#chunk + 1] = l
+                if #chunk == 15 or j == #lines then
+                    items[#items + 1] = cappedBox(table.concat(chunk, "\n"):match("%S") and table.concat(chunk, "\n") or " ", mono(), w, c.muted, c.bg, 20)
+                    chunk = {}
+                end
+            end
+        elseif k == "rule" then
+            items[#items + 1] = LineWidget:new{ dimen = Geom:new{ w = w, h = Size.line.thin }, background = c.line }
+        elseif k == "row" then
+            items[#items + 1] = cappedBox(table.concat(b.cells, "  ·  "), b.header and bold(base * 0.92) or sf, w, c.text, c.bg, 6)
+        end
+    end
+    if #items == 0 and opts.empty ~= false then
+        items[1] = text(opts.empty or T("A nota está vazia."), regular(0.024), c.muted, w)
+    end
+    return items
+end
+
 --- Itens da janela da nota (os blocos do texto, títulos em negrito).
 function Panels.noteItems(w, c, blocks)
     local items = {}
@@ -65,7 +145,7 @@ function Panels.showNote(plugin, rel)
         buttons[#buttons + 1] = { text = T("Excluir"), close = true, callback = function() Panels.noteDelete(plugin, rel, back) end }
     end
     buttons[#buttons + 1] = { text = T("Fechar"), close = true, callback = function() end }
-    local pages = Popup.paginate(Panels.noteItems(w, c, VN.blocks(body or "")), Popup.fixedBodyHeight(), w, true)
+    local pages = Popup.paginate(Panels.markdownItems(w, c, VN.body(body or "")), Popup.fixedBodyHeight(), w, true)
     local popup = Popup:new{
         title = VN.title(rel),
         subtitle = sub,

@@ -157,7 +157,7 @@ function Panels.showVaultNote(plugin, rel)
             end }
         end
         buttons[#buttons + 1] = { text = T("Fechar"), close = true, callback = function() end }
-        local pages = Popup.paginate(Panels.noteItems(w, c, VN.blocks(body)), Popup.fixedBodyHeight(), w, true)
+        local pages = Popup.paginate(Panels.markdownItems(w, c, VN.body(body)), Popup.fixedBodyHeight(), w, true)
         UIManager:show(Popup:new{
             title = VN.title(rel),
             subtitle = (parentOf(rel) ~= "" and (parentOf(rel) .. " · ") or "")

@@ -254,6 +254,16 @@ function DashboardView.formatLongDate(t)
     return string.format("%s, %d de %s", WEEKDAYS[d.wday], d.day, MONTHS[d.month])
 end
 
+--- 7.0.6: "quinta-feira" (no idioma das telas).
+function DashboardView.weekdayName(t)
+    local wday = os.date("*t", t).wday
+    if I18n and I18n.lang ~= "pt" and I18n.names then
+        local ok, names = pcall(I18n.names, "WEEKDAYS")
+        if ok and type(names) == "table" and names[wday] then return names[wday] end
+    end
+    return WEEKDAYS[wday]
+end
+
 function DashboardView.dayLabel(t, now)
     local today = startOfDay(now)
     local day = startOfDay(t)

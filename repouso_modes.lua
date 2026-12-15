@@ -43,13 +43,12 @@ Dashboard.MODES = {
         set = { lock_template = "minimal", lock_agenda_focus = true, section_order = "agenda", panel_focus = "tasks", side_tasks = false },
     },
     {
-        key = "almanac", summary = "data, sol, estação e feriado", name = "Almanaque",
-        lock_text = "data, clima, sol, estação, feriado, agenda do dia, manchetes, trecho e capa",
-        panel_text = "o Almanaque: data, sol, estação, feriado, agenda do dia, manchetes, trecho e capa",
+        key = "almanac", summary = "data, sol, lua, estação e feriado", name = "Almanaque",
+        lock_text = "data, clima, sol, lua, estação, feriado, agenda do dia, manchetes, trecho e capa",
+        panel_text = "o Almanaque: data, sol, lua, estação, feriado, agenda do dia, manchetes, trecho e capa",
         lock = { "weather", "agenda", "books", "quote" },
         panel = { "weather", "agenda", "week", "books", "quote", "plugins" },
-        set = { lock_template = "almanac", almanac_sun = true, almanac_season = true, almanac_holiday = true,
-            lock_agenda_focus = false, section_order = "agenda", panel_focus = "normal", side_tasks = false },
+        set = { lock_template = "almanac", lock_agenda_focus = false, section_order = "agenda", panel_focus = "normal", side_tasks = false },
     },
     {
         key = "cover", summary = "a capa do livro aberto, grande", name = "Capa",
@@ -127,18 +126,16 @@ end
 -- ajustes que só os modos mudam (os que um modo não cita voltam ao padrão)
 local MODE_KEYS = { "lock_template", "lock_template_by_time", "lock_tpl_late", "lock_tpl_morning", "lock_tpl_afternoon",
     "lock_tpl_evening", "lock_agenda_focus", "lock_section_order", "section_order", "panel_focus", "side_tasks",
-    "lock_side_tasks", "screensaver_today_only", "panel_stats_style", "weather_graph", "show_tomorrow", "almanac_sun",
-    "almanac_season", "almanac_holiday", "locked_clock", "show_today_line" }
+    "lock_side_tasks", "screensaver_today_only", "panel_stats_style", "weather_graph", "show_tomorrow",
+    "locked_clock", "show_today_line" }
 Dashboard.MODE_KEYS = MODE_KEYS
 -- os que valem só na tela de descanso (vêm do modo dela)
 local LOCK_KEYS = { lock_template = true, lock_template_by_time = true, lock_tpl_late = true, lock_tpl_morning = true,
     lock_tpl_afternoon = true, lock_tpl_evening = true, lock_agenda_focus = true, lock_section_order = true,
-    lock_side_tasks = true, screensaver_today_only = true, almanac_sun = true, almanac_season = true,
-    almanac_holiday = true, locked_clock = true }
+    lock_side_tasks = true, screensaver_today_only = true, locked_clock = true }
 local MODE_DEFAULTS = {
     lock_template_by_time = false, lock_agenda_focus = false, screensaver_today_only = false,
     panel_stats_style = "bars", weather_graph = true, show_tomorrow = false, locked_clock = "lock", show_today_line = true,
-    almanac_sun = true, almanac_season = true, almanac_holiday = true,
 }
 
 

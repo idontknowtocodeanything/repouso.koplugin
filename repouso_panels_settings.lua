@@ -58,9 +58,15 @@ function Panels.panelSettingsRows(plugin, page)
                     toggle = function() plugin:setPanelTaskGroupShown(key, not plugin:panelTaskGroupShown(key)) end }
             end
         end
-        -- 7.0.5: as manchetes no Almanaque (tela de descanso e painel)
+        -- 7.0.6: o que entra no Almanaque (tela de descanso e painel); a
+        -- ficha muda com a hora e põe primeiro o que está perto
+        flag("almanac", "almanac_sun", "Sol", "o próximo nascer ou pôr do sol")
+        flag("almanac", "almanac_moon", "Lua", "à noite e nas luas cheia e nova")
+        flag("almanac", "almanac_season", "Estação do ano")
+        flag("almanac", "almanac_holiday", "Próximo feriado", "nos próximos 60 dias")
+        -- 7.0.5: as manchetes no Almanaque
         if plugin.newsConfigured and plugin:newsConfigured() then
-            flag("almanac", "almanac_news", "Manchetes das notícias", "no modo Almanaque (tela de descanso e painel)")
+            flag("almanac", "almanac_news", "Manchetes das notícias", "das notícias RSS, as mais novas")
         end
         flag("panel", "panel_tap_close", "Fechar com um toque fora das áreas")
         flag("panel", "morning_summary", "Resumo da manhã")

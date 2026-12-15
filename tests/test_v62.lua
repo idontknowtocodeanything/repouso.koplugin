@@ -49,7 +49,7 @@ local function base(extra)
 end
 
 T.suite("6.2: sol e feriado")
-T.eq(V.moonText, nil, "6.6: a fase da lua saiu (a estação ficou no lugar)")
+T.ok(type(V.moonText) == "function", "7.0.6: a lua voltou (à noite e nas luas cheia e nova)")
 T.eq(V.sunText(weather(), now), "nasce 05:12 · se põe 19:45 · 14 h 33 min de sol", "nascer, pôr e horas de sol")
 T.eq(V.sunText(nil, now), nil, "sem previsão: sem a linha do sol")
 T.eq(V.holidayText({ name = "Natal", start = at(25, 0), days = 14 }), "Natal · daqui a 14 dias (25/12)", "feriado em 14 dias")
@@ -104,7 +104,7 @@ local actx = base({ template = "almanac", stats = { today_secs = 600, streak = 4
 local okA, aw = pcall(V.build, actx)
 T.ok(okA and aw, "monta")
 local at_ = okA and texts(aw) or ""
-for _, want in ipairs({ "sexta-feira", "2026", "CLIMA", "Parcialmente nublado", "SOL", "05:12", "ESTAÇÃO", "FERIADO", "Natal",
+for _, want in ipairs({ "sexta-feira", "2026", "CLIMA", "Parcialmente nublado", "SOL", "19:45", "ESTAÇÃO", "FERIADO", "Natal",
     "HOJE", "Revisar relatório", "chegou devagar" }) do
     T.ok(at_:find(want, 1, true), "mostra: " .. want)
 end
@@ -145,12 +145,14 @@ plug:setSetting("lock_agenda_focus", true)
 local okc2, sctx2 = pcall(plug.buildContext, plug, "screensaver")
 T.ok(okc2 and sctx2.agenda_focus, "opções chegam à tela de descanso")
 plug:setSetting("lock_agenda_focus", nil)
--- 7.0: as opções dos modelos são do modo (o Almanaque liga sol, estação e feriado)
+-- 7.0.6: sol, lua, estação e feriado são escolhas suas (o modo não muda)
 plug:setSetting("almanac_season", false)
 plug:applyMode("almanac")
-T.ok(plug:getSetting("almanac_season") and plug:getSetting("almanac_sun") and plug:getSetting("almanac_holiday"),
-    "modo Almanaque: sol, estação e feriado")
+T.ok(plug:getSetting("almanac_season") == false and plug:getSetting("almanac_sun") and plug:getSetting("almanac_holiday"),
+    "modo Almanaque guarda a escolha da estação")
 plug:applyMode("full")
+T.eq(plug:getSetting("almanac_season"), false, "trocar de modo não religa")
+plug:setSetting("almanac_season", nil)
 
 T.suite("6.2: grifo em rodízio")
 local H = Extras.Highlight

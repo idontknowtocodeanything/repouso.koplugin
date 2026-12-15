@@ -12,7 +12,7 @@ O **modo** escolhido (Completo, Leitura, Agenda, Almanaque, Capa, Calmo ou Autom
 - **Relógio e data** por extenso; na tela de descanso, "bloqueado às 21:47"
 - **Agenda** de calendários `.ics` (arquivos ou URLs, como o endereço iCal secreto do Google Agenda), com feriados nacionais, lembrete "Em 10 min · Reunião" e resumo "3 eventos hoje · próximo 14:00"
 - **Clima** atual, gráfico das próximas 12 horas, previsão de vários dias, avisos de calor, frio e UV (Open-Meteo, sem chave; ou Pirate Weather)
-- **Tarefas do TaskNotes** (Obsidian): para hoje, próximas e sem data, nova tarefa e Feita, pela cópia do cofre
+- **Tarefas do TaskNotes** (Obsidian): para hoje, próximas e sem data, nova tarefa e Feita, com o texto da nota em Markdown, pela cópia do cofre
 - **Tarefas do Mindwtr** (WebDAV): foco, prazos de hoje, listas e projetos; marcar como feita, adiar para amanhã e criar tarefa rápida, também sem Wi-Fi (vai quando conectar)
 - **Livros**: o que você está lendo, com capa e progresso, e sugestões das próximas leituras (lista "Quero ler" do SimpleUI ou do histórico)
 - **Estatísticas de leitura**: a semana em barras no painel (ou cartões: hoje, média diária e sequência), meta diária e tempo para terminar o livro; na tela de descanso, só se você ligar
@@ -21,7 +21,7 @@ O **modo** escolhido (Completo, Leitura, Agenda, Almanaque, Capa, Calmo ou Autom
 - **Temas** claro, escuro, automático pelo horário ou pelo pôr do sol
 - **Faixa da semana** e **mês inteiro** num toque no relógio
 - **Modos** que decidem o que aparece: um para o painel e outro para a tela de descanso; o **Automático** troca de modo conforme a parte do dia (Calmo de madrugada, Agenda de manhã, Completo à tarde, Leitura à noite)
-- **Painel com páginas** (Hoje, Semana, Tarefas, Notícias) e **modelos da tela de descanso** (Completa, Leitura, Capa em tamanho grande, Mínima, Grifo do dia e **Almanaque**: data com a capa do livro, clima e previsão, sol, estação do ano, feriado, agenda e personagens), cada um ligado a um modo; o grifo pode mudar a cada bloqueio
+- **Painel com páginas** (Hoje, Semana, Tarefas, Notícias) e **modelos da tela de descanso** (Completa, Leitura, Capa em tamanho grande, Mínima, Grifo do dia e **Almanaque**: data com a capa do livro, clima e previsão, sol, lua, estação do ano e feriado, que mudam com a hora, agenda, manchetes e personagens, cada linha opcional), cada um ligado a um modo; o grifo pode mudar a cada bloqueio
 - **Meta do ano** em livros, **gráfico das próximas 24 horas** e **tamanho da letra**
 - Integração (só leitura) com o **Reading Insights** (janela, meta e contagem do ano) e o **Calibre** (posição na série, livros que acabaram de chegar)
 - **Dos seus plugins**: no painel, os personagens do capítulo do **X-Ray** (original ou offline), os grifos para revisar hoje no modo Estudo do **Page Scrubber**, as tarefas da nota do dia do **Obsidian** e as notícias salvas, numa linha discreta e numa janela

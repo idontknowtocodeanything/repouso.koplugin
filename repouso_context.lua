@@ -527,6 +527,7 @@ function Dashboard:almanacOptions(now, events, with_weather, mode)
     local a = {
         weather = with_weather and true or false,
         sun = on("almanac_sun"),
+        moon = on("almanac_moon"),
         -- 6.6: estação do ano (no lugar da lua), pelo hemisfério da cidade do clima
         season = on("almanac_season") and tonumber(self:getSetting("weather_lat")) ~= nil,
         south = (tonumber(self:getSetting("weather_lat")) or 0) < 0,

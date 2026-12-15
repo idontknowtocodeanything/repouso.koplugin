@@ -125,12 +125,9 @@ function Panels.pluginItems(w, c, data, vault_set, on_task)
     return items
 end
 
---- 7.0.3: uma tarefa do TaskNotes: as datas, a prioridade e o projeto;
---- Feita (não recorrente) grava na nota e a sincronização leva ao servidor.
---- `back`: nil volta à janela Dos seus plugins; false, ao painel.
-function Panels.showTaskNote(plugin, t, back)
-    local c = colors(plugin)
-    local w = Popup.contentWidth()
+--- 7.0.3: uma tarefa do TaskNotes: as datas, a prioridade e o projeto
+--- (7.0.6: e o texto da nota, com o Markdown desenhado).
+function Panels.taskNoteItems(plugin, t, w, c)
     local mf, tf = regular(0.024), regular(0.027)
     local items = {}
     local function row(label, value)
@@ -145,8 +142,26 @@ function Panels.showTaskNote(plugin, t, back)
         items[#items + 1] = VerticalSpan:new{ width = Size.span.vertical_large }
         items[#items + 1] = cappedBox(T("Tarefa recorrente: marque como feita no Obsidian (o TaskNotes calcula a próxima vez)."), tf, w, c.muted, c.bg, 4)
     end
-    if back == nil then back = function() Panels.showPlugins(plugin) end end
     local vault = plugin:getSetting("obsidian_vault")
+    -- 7.0.6: o texto da tarefa (o corpo da nota), com o Markdown desenhado
+    local okb, body = pcall(function()
+        local VN = require("repouso_vaultnotes")
+        return VN.body(VN.read(vault, t.rel) or "")
+    end)
+    if okb and type(body) == "string" and body:match("%S") then
+        items[#items + 1] = VerticalSpan:new{ width = Size.span.vertical_large }
+        for _, it in ipairs(Panels.markdownItems(w, c, body, { empty = false })) do items[#items + 1] = it end
+    end
+    return items, vault
+end
+
+--- Feita (não recorrente) grava na nota e a sincronização leva ao servidor.
+--- `back`: nil volta à janela Dos seus plugins; false, ao painel.
+function Panels.showTaskNote(plugin, t, back)
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local items, vault = Panels.taskNoteItems(plugin, t, w, c)
+    if back == nil then back = function() Panels.showPlugins(plugin) end end
     local buttons = {}
     if back then buttons[#buttons + 1] = { text = T("‹ Voltar"), close = true, callback = back } end
     buttons[#buttons + 1] = { text = T("Ver a nota"), close = true, callback = function() Panels.showNote(plugin, t.rel) end }

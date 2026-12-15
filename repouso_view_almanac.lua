@@ -87,12 +87,128 @@ function DashboardView.sunText(weather, now)
         os.date("%H:%M", rise), os.date("%H:%M", set), math.floor(mins / 60), mins % 60)
 end
 
+---------------------------------------------------------------------------
+-- 7.0.6: a ficha muda com a hora. O sol diz o que vem a seguir (nascer,
+-- pôr, ou o de amanhã); a lua volta à noite e nas luas cheia e nova; o
+-- feriado e a estação sobem quando estão perto. Só contas: nada de disco.
+---------------------------------------------------------------------------
+local function inTime(secs)
+    local m = math.max(1, math.floor(secs / 60 + 0.5))
+    if m < 60 then return string.format(T("em %d min"), m) end
+    return string.format(T("em %d h %02d"), math.floor(m / 60), m % 60)
+end
+
+--- O sol agora: { text, phase = "before"|"day"|"after" }, ou nil sem previsão.
+function DashboardView.sunNow(weather, now)
+    if type(weather) ~= "table" then return nil end
+    local okw, Weather = pcall(require, "repouso_weather")
+    if not okw then return nil end
+    now = now or os.time()
+    local ok, rise, set = pcall(Weather.sunTimes, weather, now)
+    if not (ok and rise and set and set > rise) then return nil end
+    local mins = math.floor((set - rise) / 60)
+    local len = string.format(T("%d h %02d min de sol"), math.floor(mins / 60), mins % 60)
+    -- os dias crescem ou encurtam? (com a previsão de amanhã)
+    local okt, rise2, set2 = pcall(Weather.sunTimes, weather, now + 86400)
+    local trend
+    if okt and rise2 and set2 and set2 > rise2 then
+        local d = math.floor((set2 - rise2) / 60) - mins
+        if d > 0 then trend = string.format(T("dias crescendo (+%d min)"), d)
+        elseif d < 0 then trend = string.format(T("dias encurtando (%d min)"), d) end
+    end
+    if now < rise then
+        return { phase = "before", soon = rise - now <= 2 * 3600,
+            text = string.format(T("nasce às %s, %s"), os.date("%H:%M", rise), inTime(rise - now)) .. " · " .. len }
+    elseif now < set then
+        return { phase = "day", soon = set - now <= 2 * 3600,
+            text = string.format(T("se põe às %s, %s"), os.date("%H:%M", set), inTime(set - now))
+                .. " · " .. (trend or len) }
+    end
+    local t = string.format(T("se pôs às %s"), os.date("%H:%M", set))
+    if okt and rise2 then t = t .. " · " .. string.format(T("amanhã nasce às %s"), os.date("%H:%M", rise2)) end
+    return { phase = "after", text = t }
+end
+
+-- a lua: idade desde uma lua nova conhecida (6/1/2000 18:14 UTC)
+local SYNODIC = 29.530588853
+local NEW_MOON_2000 = 947182440
+local MOON_NAMES = { "Lua nova", "Lua crescente", "Quarto crescente", "Crescente gibosa",
+    "Lua cheia", "Minguante gibosa", "Quarto minguante", "Lua minguante" }
+
+--- { name, age (dias), full_in, new_in (dias até a próxima cheia e nova), event = "cheia"|"nova"|nil }
+function DashboardView.moonInfo(now)
+    now = now or os.time()
+    local age = ((now - NEW_MOON_2000) / 86400) % SYNODIC
+    local idx = math.floor((age / SYNODIC) * 8 + 0.5) % 8 + 1
+    local half = SYNODIC / 2
+    local full_in = (half - age) % SYNODIC
+    local new_in = (SYNODIC - age) % SYNODIC
+    local event
+    if math.abs(age - half) < 0.75 then event = "cheia"
+    elseif age < 0.75 or SYNODIC - age < 0.75 then event = "nova" end
+    return { name = MOON_NAMES[idx], age = age, full_in = full_in, new_in = new_in, event = event }
+end
+
+--- "Lua crescente · cheia em 4 dias", "Lua cheia hoje", "Lua nova amanhã".
+function DashboardView.moonText(now)
+    local m = DashboardView.moonInfo(now)
+    if m.event == "cheia" then return T("Lua cheia hoje") end
+    if m.event == "nova" then return T("Lua nova hoje") end
+    local which, days = "cheia", m.full_in
+    if m.new_in < m.full_in then which, days = "nova", m.new_in end
+    local n = math.floor(days + 0.5)
+    local nxt = which == "cheia" and T("cheia") or T("nova")
+    if n <= 1 then return T(m.name) .. " · " .. string.format(T("%s amanhã"), nxt) end
+    return T(m.name) .. " · " .. string.format(T("%s em %d dias"), nxt, n)
+end
+
+--- As linhas da ficha (sem o clima), da mais à menos importante agora:
+--- { { label, value, score }, ... }. `a` = ctx.almanac.
+function DashboardView.almanacFacts(ctx, a)
+    a = a or ctx.almanac or {}
+    local now = ctx.now or os.time()
+    local hour = tonumber(os.date("%H", now)) or 12
+    local rows = {}
+    local sun = a.sun and DashboardView.sunNow(ctx.weather, now) or nil
+    local night
+    if sun then night = sun.phase ~= "day" else night = hour >= 18 or hour < 6 end
+    if sun then
+        rows[#rows + 1] = { T("SOL"), sun.text, sun.soon and 70 or (sun.phase == "day" and 30 or 20) }
+    end
+    if a.moon then
+        local m = DashboardView.moonInfo(now)
+        rows[#rows + 1] = { T("LUA"), DashboardView.moonText(now), m.event and 80 or (night and 45 or 8) }
+    end
+    if a.season then
+        local si = DashboardView.seasonInfo(now, a.south)
+        rows[#rows + 1] = { T("ESTAÇÃO"), DashboardView.seasonText(now, a.south),
+            si.first_day and 95 or (si.next_days <= 7 and 40 or 5) }
+    end
+    if a.holiday then
+        local ht = DashboardView.holidayText(a.holiday)
+        local d = tonumber(a.holiday.days) or 99
+        if ht then rows[#rows + 1] = { T("FERIADO"), ht, d <= 0 and 100 or d == 1 and 90 or d <= 7 and 50 or 10 } end
+    end
+    -- a mais importante primeiro (empate: a ordem de sempre)
+    for i, r in ipairs(rows) do r[4] = i end
+    table.sort(rows, function(x, y)
+        if x[3] ~= y[3] then return x[3] > y[3] end
+        return x[4] < y[4]
+    end)
+    return rows
+end
+
 --- "Natal · daqui a 11 dias (25/12)", "Hoje: Natal", "Amanhã: Natal".
 function DashboardView.holidayText(h)
     if type(h) ~= "table" or not h.name then return nil end
     local d = tonumber(h.days) or 0
     if d <= 0 then return string.format(T("Hoje: %s"), h.name) end
     if d == 1 then return string.format(T("Amanhã: %s"), h.name) end
+    -- 7.0.6: na mesma semana, o dia da semana
+    if d < 7 and h.start then
+        local wd = DashboardView.weekdayName and DashboardView.weekdayName(h.start)
+        if wd then return string.format(T("%s · %s, em %d dias"), h.name, wd, d) end
+    end
     return string.format(T("%s · daqui a %d dias (%s)"), h.name, d, os.date("%d/%m", h.start))
 end
 
@@ -409,15 +525,12 @@ local function buildAlmanacTemplate(ctx, width, height)
             if okf and ft then rows[#rows + 1] = { T("PREVISÃO"), ft, { weather = true } } end
         end
     end
-    if a.sun then
-        local st = DashboardView.sunText(ctx.weather, now)
-        if st then rows[#rows + 1] = { T("SOL"), st } end
-    end
-    -- 6.6: a estação no lugar da fase da lua
-    if a.season then rows[#rows + 1] = { T("ESTAÇÃO"), DashboardView.seasonText(now, a.south) } end
-    if a.holiday then
-        local ht = DashboardView.holidayText(a.holiday)
-        if ht then rows[#rows + 1] = { T("FERIADO"), ht } end
+    -- 7.0.6: sol, lua, estação e feriado na ordem do que importa agora
+    local okfa, fact_rows = pcall(DashboardView.almanacFacts, ctx, a)
+    if okfa then
+        for _, r in ipairs(fact_rows) do rows[#rows + 1] = { r[1], r[2] } end
+    else
+        logger.warn("Repouso: almanaque, ficha:", fact_rows)
     end
     if #rows > 0 then
         local facts = VerticalGroup:new{ align = "left" }

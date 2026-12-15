@@ -140,19 +140,9 @@ function Panels.taskDetailItems(w, c, it, d, now)
     if d.description then
         table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
         table.insert(items, { widget = sectionLabel(T("DESCRIÇÃO"), w, c), keep_with_next = true })
-        -- um bloco por parágrafo (e parágrafos longos em pedaços) para a paginação
-        for raw in (d.description .. "\n"):gmatch("(.-)\n") do
-            local para = raw
-            if para:match("%S") then
-                while #para > 700 do
-                    local cut = para:find("%s", 600) or #para
-                    table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, text = para:sub(1, cut), face = face, width = w, fgcolor = c.text })
-                    para = para:sub(cut + 1)
-                end
-                if para:match("%S") then
-                    table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, text = para, face = face, width = w, fgcolor = c.text })
-                end
-            end
+        -- 7.0.6: a descrição em Markdown, desenhada (repouso_markdown.lua)
+        for _, md in ipairs(Panels.markdownItems(w, c, d.description, { empty = false })) do
+            table.insert(items, md)
         end
     end
     if not d.checklist and not d.description then

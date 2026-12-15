@@ -1,5 +1,13 @@
 # Novidades do Repouso
 
+## 7.0.6
+O que você pediu: o TaskNotes funcionando com o cofre sincronizado, as pastas aparecendo no navegador do servidor, Markdown na janela das tarefas, as manchetes opcionais no Almanaque e a ficha de sol, lua, estação e feriado dinâmica.
+- **Pastas do Koofr**: o Koofr marca as pastas de um jeito (`<D:collection xmlns:D="DAV:"/>`, com atributo) que o Repouso não reconhecia. Por isso o navegador do cofre mostrava "0 pastas" e contava as pastas como "arquivos que não são notas", e a sincronização nunca entrava nelas: nem na `.obsidian` nem na pasta das tarefas do TaskNotes. Agora a pasta é reconhecida por qualquer forma de marcação, pelo tipo "directory" ou pela barra no fim do endereço. Vale para o navegador, a sincronização, a busca da raiz do cofre e o seletor de pastas.
+- **TaskNotes de primeira**: se a configuração do TaskNotes chega na sincronização e aponta outra pasta de tarefas, o Repouso faz mais uma rodada logo em seguida, e as tarefas já aparecem.
+- **Markdown nas tarefas**: a janela de uma tarefa do TaskNotes mostra o texto da nota, e a descrição do Mindwtr vem desenhada: títulos maiores, listas com recuo e marcador, caixas de seleção (○ e ✓), citações e avisos do Obsidian com filete, código em fonte fixa, linhas e tabelas simples. Links, `[[ligações]]`, negrito, itálico e comentários aparecem como texto limpo. As notas (página Notas e navegador do cofre) usam o mesmo desenho.
+- **Almanaque dinâmico**: a ficha muda com a hora. O **sol** diz o que vem a seguir (de madrugada, quando nasce e em quanto tempo; de dia, quando se põe e se os dias estão crescendo ou encurtando; à noite, quando se pôs e quando nasce amanhã). A **lua** voltou: aparece à noite e nas luas cheia e nova, com a fase e quantos dias faltam para a próxima cheia ou nova. A **estação** e o **feriado** sobem quando estão perto (o feriado da semana mostra o dia da semana). O mais importante agora vem primeiro.
+- **Cada linha é opcional**: em **Ajustes** da página Hoje, o grupo **Almanaque** liga e desliga **Sol**, **Lua**, **Estação do ano**, **Próximo feriado** e **Manchetes das notícias**. Valem para a tela de descanso e o painel, e trocar de modo não muda mais essas escolhas.
+
 ## 7.0.5
 O que você pediu: a opção de manchetes de notícias (RSS) no modo da tela de descanso mais adequado.
 - **Manchetes no Almanaque**: o Almanaque já é o "jornal do dia" (data, clima, sol, estação, feriado, agenda e trecho). Agora ele também mostra, depois da agenda, as 3 manchetes mais novas dos seus grupos de notícias, com o feed e a hora em letra pequena. Aparece na tela de descanso e no painel no modo Almanaque. Um toque abre a notícia.

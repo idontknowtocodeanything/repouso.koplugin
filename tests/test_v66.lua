@@ -450,7 +450,7 @@ T.suite("6.6: migração e desbloqueio na hora")
 local DEFAULTS = require("repouso_defaults")
 T.eq(DEFAULTS.lock_tap_secs, 0, "padrão: fecha na hora")
 T.eq(DEFAULTS.almanac_season, true, "estação ligada")
-T.eq(DEFAULTS.almanac_moon, nil, "lua fora")
+T.eq(DEFAULTS.almanac_moon, true, "7.0.6: a lua voltou (ligada)")
 local function store(t)
     return { readSetting = function(_, k) return t[k] end, saveSetting = function(_, k, v) t[k] = v end,
         delSetting = function(_, k) t[k] = nil end, data = t }

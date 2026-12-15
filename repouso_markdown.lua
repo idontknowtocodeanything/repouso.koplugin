@@ -1,0 +1,161 @@
+--[[--
+7.0.6: Markdown para as janelas do painel (tarefas e notas). Só o texto:
+transforma a nota em blocos ({ kind, text, ... }) que repouso_panels_notes.lua
+desenha (títulos maiores e em negrito, listas com recuo, caixas de seleção,
+citações com filete, código em fonte fixa, linhas, tabelas simples).
+Sem nada do KOReader aqui: dá para testar no computador.
+]]
+local Markdown = {}
+
+Markdown.MAX_BLOCKS = 400
+
+--- Marcas de um trecho de linha → texto limpo.
+function Markdown.inline(s)
+    s = tostring(s or "")
+    s = s:gsub("%%%%.-%%%%", "")                                  -- %%comentário%%
+    s = s:gsub("<[bB][rR]%s*/?>", "\n"):gsub("</?%a[^<>]*>", "")   -- HTML simples
+    s = s:gsub("!%[%[([^%]|]-)|([^%]]-)%]%]", "%2")                 -- ![[anexo|x]]
+    s = s:gsub("!%[%[([^%]]-)%]%]", "[%1]")                         -- ![[anexo]]
+    s = s:gsub("!%[([^%]]*)%]%b()", "%1")                           -- ![alt](imagem)
+    s = s:gsub("%[%[([^%]|]-)|([^%]]-)%]%]", "%2")                  -- [[nota|apelido]]
+    s = s:gsub("%[%[([^%]]-)%]%]", function(l) return (l:gsub("#%^?", " › ")) end)
+    s = s:gsub("%[([^%]]+)%]%b()", "%1")                            -- [texto](link)
+    s = s:gsub("`([^`]+)`", "%1")
+    s = s:gsub("%*%*%*(.-)%*%*%*", "%1"):gsub("%*%*(.-)%*%*", "%1"):gsub("__(.-)__", "%1")
+    s = s:gsub("~~(.-)~~", "%1"):gsub("==(.-)==", "%1")
+    s = s:gsub("%f[%w%*]%*([^%*%s][^%*]-)%*", "%1")                 -- *itálico*
+    s = s:gsub("%f[%w_]_([^_%s][^_]-)_%f[^%w_]", "%1")              -- _itálico_
+    s = s:gsub("%s+%^[%w%-]+%s*$", "")                              -- ^id-do-bloco
+    s = s:gsub("\\([%p])", "%1")                                    -- \* escapado
+    return s
+end
+
+--- A linha inteira está em negrito ("**Assim**")?
+local function allBold(s)
+    return s:match("^%*%*[^%*].-%*%*$") ~= nil or s:match("^__[^_].-__$") ~= nil
+end
+
+local function indentOf(spaces)
+    local n = 0
+    for ch in spaces:gmatch(".") do n = n + (ch == "\t" and 4 or 1) end
+    return math.min(4, math.floor(n / 2))
+end
+
+local function cells(line)
+    local out = {}
+    line = line:gsub("^%s*|", ""):gsub("|%s*$", "")
+    for cell in (line .. "|"):gmatch("(.-)|") do
+        out[#out + 1] = Markdown.inline((cell:gsub("^%s+", ""):gsub("%s+$", "")))
+    end
+    return out
+end
+
+--- Texto (sem as propriedades) → lista de blocos:
+---   { kind = "h", level = 1..6, text }
+---   { kind = "p", text, strong = true|nil }
+---   { kind = "li", text, bullet = "•"|"3.", indent = 0..4 }
+---   { kind = "task", text, done = bool, indent = 0..4 }
+---   { kind = "quote", text, title = "Atenção"|nil }
+---   { kind = "code", text }
+---   { kind = "rule" }
+---   { kind = "row", cells = {...}, header = bool }
+function Markdown.blocks(text)
+    local out = {}
+    local para, quote, code = nil, nil, nil
+    local function push(b)
+        if #out < Markdown.MAX_BLOCKS then out[#out + 1] = b end
+    end
+    local function flushPara()
+        if para then
+            local t = table.concat(para, "\n")
+            if t:match("%S") then push({ kind = "p", text = Markdown.inline(t), strong = (#para == 1 and allBold(para[1])) or nil }) end
+            para = nil
+        end
+    end
+    local function flushQuote()
+        if quote then
+            local t = Markdown.inline(table.concat(quote.lines, "\n")):gsub("^%s+", ""):gsub("%s+$", "")
+            if t ~= "" or quote.title then push({ kind = "quote", text = t, title = quote.title }) end
+            quote = nil
+        end
+    end
+    local lines = {}
+    for line in (tostring(text or ""):gsub("\r\n", "\n") .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = line end
+    local i = 1
+    while i <= #lines do
+        local line = lines[i]
+        if code then
+            if line:match("^%s*```") or line:match("^%s*~~~") then
+                push({ kind = "code", text = table.concat(code, "\n") })
+                code = nil
+            else
+                code[#code + 1] = line
+            end
+        elseif line:match("^%s*```") or line:match("^%s*~~~") then
+            flushPara(); flushQuote()
+            code = {}
+        elseif line:match("^%s*>") then
+            flushPara()
+            local body = line:gsub("^%s*>%s?", "")
+            local kind, title = body:match("^%[!(%w+)%][%+%-]?%s*(.*)$")
+            if kind then
+                flushQuote()
+                quote = { lines = {}, title = title ~= "" and Markdown.inline(title) or (kind:sub(1, 1):upper() .. kind:sub(2):lower()) }
+            else
+                quote = quote or { lines = {} }
+                quote.lines[#quote.lines + 1] = body
+            end
+        else
+            flushQuote()
+            local hashes, htext = line:match("^%s*(#+)%s+(.-)%s*#*%s*$")
+            local sp_task, mark, ttext = line:match("^(%s*)[-*+]%s+%[(.)%]%s+(.*)$")
+            local sp_li, ltext = line:match("^(%s*)[-*+]%s+(.*)$")
+            local sp_num, num, ntext = line:match("^(%s*)(%d+)[.)]%s+(.*)$")
+            if not line:match("%S") then
+                flushPara()
+            elseif hashes and #hashes <= 6 then
+                flushPara()
+                push({ kind = "h", level = #hashes, text = Markdown.inline(htext) })
+            elseif line:match("^%s*[-*_]%s*[-*_]%s*[-*_][-*_%s]*$") then
+                flushPara()
+                push({ kind = "rule" })
+            elseif sp_task then
+                flushPara()
+                push({ kind = "task", text = Markdown.inline(ttext), done = mark ~= " ", indent = indentOf(sp_task) })
+            elseif sp_li then
+                flushPara()
+                push({ kind = "li", text = Markdown.inline(ltext), bullet = "•", indent = indentOf(sp_li) })
+            elseif sp_num then
+                flushPara()
+                push({ kind = "li", text = Markdown.inline(ntext), bullet = num .. ".", indent = indentOf(sp_num) })
+            elseif line:match("^%s*|.*|%s*$") then
+                flushPara()
+                local nxt = lines[i + 1] or ""
+                local sep = nxt:match("^%s*|[%s:|%-]+|%s*$") ~= nil and nxt:find("-", 1, true)
+                if not line:match("^%s*|[%s:|%-]+|%s*$") then
+                    push({ kind = "row", cells = cells(line), header = sep and true or false })
+                end
+                if sep then i = i + 1 end
+            else
+                para = para or {}
+                para[#para + 1] = (line:gsub("^%s+", ""):gsub("%s+$", ""))
+            end
+        end
+        i = i + 1
+    end
+    if code then push({ kind = "code", text = table.concat(code, "\n") }) end
+    flushPara(); flushQuote()
+    return out
+end
+
+--- Texto simples de um bloco (para contar, procurar, mostrar em uma linha).
+function Markdown.plain(b)
+    if b.kind == "task" then return (b.done and "✓ " or "○ ") .. b.text end
+    if b.kind == "li" then return b.bullet .. " " .. b.text end
+    if b.kind == "row" then return table.concat(b.cells, " · ") end
+    if b.kind == "rule" then return "" end
+    if b.kind == "quote" and b.title then return b.title .. (b.text ~= "" and (": " .. b.text) or "") end
+    return b.text or ""
+end
+
+return Markdown

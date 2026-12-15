@@ -125,6 +125,7 @@ return {
     almanac_sun = true,         -- Almanaque: nascer e pôr do sol, fase da lua e próximo feriado
     almanac_season = true,     -- 6.6: estação do ano no Almanaque (no lugar da lua)
     almanac_holiday = true,
+    almanac_moon = true,       -- 7.0.6: a lua volta (à noite e nas luas cheia e nova)
     almanac_news = true,       -- 7.0.5: manchetes das notícias (RSS) no Almanaque
     lock_template = "full",     -- tela de descanso: "full" (completa) | "cover" (capa) | "minimal" | "quote" (grifo do dia)
     font_size = "medium",       -- "small" | "medium" | "large"

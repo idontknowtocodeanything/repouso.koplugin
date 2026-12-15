@@ -824,7 +824,7 @@ function Mindwtr.parsePropfind(xml, request_url)
             href = urlDecode(xmlUnescape(href))
             local path = trimSlashes(href:match("^%a+://[^/]*(.*)$") or href)
             local name = path:match("([^/]+)$") or ""
-            local is_dir = item:find("<[%w:]*collection%s*/>") or item:find("<[%w:]*collection>%s*</[%w:]*collection>")
+            local is_dir = require("repouso_vault").isCollection(item, href)
             if is_dir then
                 if path ~= req_path and name ~= "" and not seen[name] then
                     seen[name] = true

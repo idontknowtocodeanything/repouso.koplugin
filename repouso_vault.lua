@@ -91,8 +91,24 @@ local function wantedDir(rel)
 end
 
 local PROPFIND_BODY = '<?xml version="1.0" encoding="utf-8"?>'
-    .. '<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getetag/>'
+    .. '<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontenttype/><d:getetag/>'
     .. '<d:getlastmodified/><d:getcontentlength/></d:prop></d:propfind>'
+
+--- 7.0.6: a resposta é de uma pasta? O Koofr (e outros servidores em Go)
+--- escrevem `<D:collection xmlns:D="DAV:"/>`, com atributo, que a busca
+--- antiga não pegava: as pastas viravam "arquivos que não são notas" e a
+--- sincronização nunca entrava nelas (nem na do TaskNotes).
+function Vault.isCollection(item, href)
+    item = tostring(item or "")
+    local rt = item:match("<[%w:]*resourcetype[^>]*>(.-)</[%w:]*resourcetype>")
+    if rt and rt:find("<[%w:]*collection[%s/>]") then return true end
+    if not rt and item:find("<[%w:]*collection[%s/>]") then return true end
+    local ct = item:match("<[%w:]*getcontenttype[^>]*>%s*(.-)%s*</[%w:]*getcontenttype>")
+    if ct and ct:lower():find("directory", 1, true) then return true end
+    -- arquivo nunca tem barra no fim do endereço; pasta costuma ter
+    if tostring(href or ""):match("/%s*$") then return true end
+    return false
+end
 
 --- Resposta do PROPFIND → lista de { path (decodificado, sem barras nas
 --- pontas), dir, etag, mod, size }.
@@ -103,7 +119,7 @@ function Vault.parsePropfind(xml)
         if href then
             href = urlDecode(xmlUnescape(href))
             local path = trim(href:match("^%a+://[^/]*(.*)$") or href)
-            local dir = item:find("<[%w:]*collection%s*/>") or item:find("<[%w:]*collection>%s*</[%w:]*collection>")
+            local dir = Vault.isCollection(item, href)
             local function prop(name)
                 local v = item:match("<[%w:]*" .. name .. "[^>]*>%s*(.-)%s*</[%w:]*" .. name .. ">")
                 return v and v ~= "" and xmlUnescape(v) or nil

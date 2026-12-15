@@ -600,6 +600,25 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                     end
                 end)
                 res, err = Vault.sync(src)
+                -- 7.0.6: a configuração do TaskNotes acabou de chegar e aponta
+                -- outra pasta de tarefas: mais uma rodada, já com ela
+                if res and src.only then
+                    pcall(function()
+                        local TN = require("repouso_tasknotes")
+                        TN.invalidate()
+                        local again = TN.syncDirs(src.dir)
+                        if table.concat(again, "|") ~= table.concat(src.extra or {}, "|") then
+                            src.extra = again
+                            local res2 = Vault.sync(src)
+                            if res2 then
+                                for _, k in ipairs({ "down", "up", "removed", "conflicts", "deleted" }) do
+                                    if type(res2[k]) == "number" then res[k] = (tonumber(res[k]) or 0) + res2[k] end
+                                end
+                                for _, e in ipairs(res2.errors or {}) do res.errors[#res.errors + 1] = e end
+                            end
+                        end
+                    end)
+                end
             end
             ctx.files = true
             if res then
