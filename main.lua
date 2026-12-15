@@ -494,6 +494,7 @@ function Dashboard:onPowerOff() require("repouso_bg").cancelAll("desligando"); p
 Dashboard.onReboot = Dashboard.onPowerOff
 function Dashboard:onSuspend()
     Dashboard._suspended = true -- downloads automáticos em andamento param na próxima etapa
+    Log.asleep = true -- 7.1: o registro espera acordar para ir ao disco
     -- painel aberto ao bloquear: o tempo dormindo não conta como painel
     if Dashboard._panel_open then pcall(self.panelBattery, self, "suspend") end
     Dashboard.patchScreensaver()
@@ -604,6 +605,7 @@ end
 
 function Dashboard:onResume()
     Dashboard._suspended = nil
+    Log.asleep = nil
     Dashboard.lock_light = nil
     if self.standby_screen and not self.standby_screen.static then pcall(self.panelBattery, self, "open") end
     -- sem framework: o Kindle derrubou o serviço "framework iniciado" ao

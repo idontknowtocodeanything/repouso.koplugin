@@ -13,17 +13,40 @@ function Log.path()
     return Log.dir and (Log.dir .. "/.cache/repouso.log") or nil
 end
 
+--- 7.1: com o Kindle bloqueando ou dormindo, nada vai para o disco: a linha
+--- espera na memória e é gravada junto com a próxima, já acordado.
+--- (`Log.asleep` é ligado pelo plugin ao bloquear e desligado ao acordar.)
+local function quiet()
+    if Log.asleep then return true end
+    local Safe = package.loaded["repouso_safe"]
+    return type(Safe) == "table" and Safe.locking and true or false
+end
+
 local function append(line)
     local path = Log.path()
-    if not path then
-        table.insert(Log.pending, line)
-        if #Log.pending > 50 then table.remove(Log.pending, 1) end
+    if not path or (line and quiet()) then
+        if line then
+            table.insert(Log.pending, line)
+            if #Log.pending > 50 then table.remove(Log.pending, 1) end
+        end
         return
     end
     local f = io.open(path, "a")
     if not f then return end
-    f:write(line, "\n")
+    if #Log.pending > 0 then
+        local pending = Log.pending
+        Log.pending = {}
+        for _, l in ipairs(pending) do f:write(l, "\n") end
+    end
+    if line then f:write(line, "\n") end
     f:close()
+end
+
+--- 7.1: grava o que esperou o Kindle acordar (nada, se não há pendentes).
+function Log.flushPending()
+    if #Log.pending == 0 or quiet() then return false end
+    pcall(append, nil)
+    return true
 end
 
 --- Acrescenta uma linha: "12-12-2026 14:03:05 [erro] texto".
@@ -81,9 +104,7 @@ function Log.setDir(dir)
             for i = #lines - Log.MAX_LINES + 1, #lines do keep[#keep + 1] = lines[i] end
             require("repouso_safe").writeFile(Log.path(), table.concat(keep, "\n") .. "\n")
         end
-        local pending = Log.pending
-        Log.pending = {}
-        for _, l in ipairs(pending) do append(l) end
+        if not quiet() then append(nil) end
     end)
 end
 

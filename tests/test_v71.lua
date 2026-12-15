@@ -353,3 +353,43 @@ T.eq(readAll(vdir .. "/Falha.md"), "fica\n", "e a cópia no Kindle fica")
 T.ok(not Vault.remove(srv, "Pasta", vhttp), "pasta não se exclui por aqui")
 local n404 = { request = function() return nil, "HTTP 404", 404 end }
 T.ok(Vault.remove(srv, "Sumiu.md", n404), "já não estava no servidor: conta como excluída")
+
+---------------------------------------------------------------------------
+T.suite("7.1.1: registro sem gravar no disco com o Kindle bloqueado")
+local Log = require("repouso_log")
+local Safe = require("repouso_safe")
+local ldir = root .. "/log"
+os.execute("mkdir -p '" .. ldir .. "/.cache'")
+local log_dir0, old_pending = Log.dir, Log.pending
+Log.dir, Log.pending = ldir, {}
+local lpath = ldir .. "/.cache/repouso.log"
+os.remove(lpath)
+Log.info("acordado")
+T.ok((readAll(lpath) or ""):find("acordado", 1, true) ~= nil, "acordado: grava na hora")
+local log_before = readAll(lpath)
+pcall(plug.onSuspend, plug)
+T.ok(Log.asleep == true, "ao bloquear o registro passa a esperar")
+Log.warn("download parou: Kindle bloqueado")
+T.eq(readAll(lpath), log_before, "dormindo: nada vai para o disco")
+T.eq(#Log.pending, 1, "a linha espera na memória")
+Log.asleep = nil
+Safe.locking = true
+Log.err("durante o bloqueio")
+T.eq(readAll(lpath), log_before, "bloqueando: nada vai para o disco")
+Safe.locking = nil
+T.ok(Log.flushPending(), "acordado: grava o que esperou")
+local after = readAll(lpath) or ""
+T.ok(after:find("Kindle bloqueado", 1, true) and after:find("durante o bloqueio", 1, true), "as duas linhas chegaram, em ordem")
+T.ok(after:find("Kindle bloqueado", 1, true) < after:find("durante o bloqueio", 1, true), "na ordem em que aconteceram")
+T.eq(#Log.pending, 0, "nada mais pendente")
+T.ok(not Log.flushPending(), "sem pendentes não abre o arquivo")
+for i = 1, 60 do Log.asleep = true; Log.info("linha " .. i) end
+T.eq(#Log.pending, 50, "a espera guarda no máximo 50 linhas")
+Log.asleep = nil
+pcall(plug.onResume, plug)
+S.runScheduled()
+T.ok(Log.asleep == nil, "ao acordar o registro volta a gravar")
+Log.flushPending()
+T.ok((readAll(lpath) or ""):find("linha 60", 1, true) ~= nil, "as mais recentes ficam")
+T.ok((readAll(lpath) or ""):find("linha 10\n", 1, true) == nil, "as mais antigas saem")
+Log.dir, Log.pending = log_dir0, old_pending

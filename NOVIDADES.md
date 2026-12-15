@@ -1,5 +1,9 @@
 # Novidades do Repouso
 
+## 7.1.1
+O que você pediu: uma nova bateria de testes de estabilidade. A simulação agora também conta cada arquivo gravado, renomeado ou apagado com o Kindle bloqueado, e cobre as funções da 7.1 (rascunho ao bloquear, Salvar e nova, jornal com 300 notícias, limpeza diária, relógio do painel, exclusão no cofre). Achou um ponto, corrigido aqui.
+- **Registro sem gravar no bloqueio**: se um download automático parava porque o Kindle bloqueou, a linha "Kindle bloqueado" ia para o arquivo de registro naquele momento, com o Kindle já dormindo. Agora, do bloqueio até acordar, as linhas do registro esperam na memória (no máximo 50) e vão para o arquivo juntas, logo depois de acordar.
+
 ## 7.1.0
 O que você pediu: a limpeza automática das notícias, o salvamento automático das notas e as melhorias e sugestões da bateria de testes. As ideias vieram de outros plugins, citados no README.
 - **Limpeza automática das notícias**: cada feed guarda no máximo 20 notícias (as mais novas), e as com mais de 14 dias saem. As 3 mais novas de cada feed sempre ficam, para um feed parado não sumir. Os textos completos de notícias que saíram e os restos de gravações interrompidas são apagados. Uma vez por dia, com o Kindle acordado, a mesma limpeza roda sem rede e tira também as marcas de "lida" de notícias que já saíram. Em **Ajustes** da página Notícias, grupo **Limpeza automática**: um toque troca o limite (10, 20 ou 40 por feed) e a idade (7, 14, 30 dias ou nunca). As notícias salvas no Obsidian não são tocadas. Ideia do QuickRSS e do E-Ink Feeder.

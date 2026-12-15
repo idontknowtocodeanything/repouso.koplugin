@@ -363,7 +363,7 @@ Se a tela de descanso não aparecer em alguma situação (por exemplo, com o liv
 
 **Limpeza do cache.** Uma vez por dia, depois de baixar os calendários, o plugin apaga as cópias de calendários que saíram da lista (há mais de 7 dias) e arquivos temporários esquecidos. O diagnóstico mostra o tamanho do cache.
 
-**Registro do Repouso.** **Repouso › Atualização e ajuda › Registro do Repouso** mostra os últimos eventos do plugin: início (com a versão e o aparelho), cada bloqueio, atualizações e erros. O arquivo fica em `koreader/repouso/.cache/repouso.log` (as últimas 200 linhas); mande-o junto com o `crash.log` se algo der errado.
+**Registro do Repouso.** **Repouso › Atualização e ajuda › Registro do Repouso** mostra os últimos eventos do plugin: início (com a versão e o aparelho), cada bloqueio, atualizações e erros. O arquivo fica em `koreader/repouso/.cache/repouso.log` (as últimas 200 linhas). Do bloqueio até acordar, as linhas esperam na memória e vão para o arquivo logo depois de acordar (7.1.1), para nada ser gravado com o Kindle dormindo. Mande-o junto com o `crash.log` se algo der errado.
 
 **Erros com a solução.** As mensagens de atualização dizem o que fazer: "HTTP 403 → a URL secreta pode ter mudado: copie de novo nas configurações do Google Agenda", "timeout → conexão lenta: chegue mais perto do roteador", "certificate → confira a data e a hora do Kindle" e outras.
 

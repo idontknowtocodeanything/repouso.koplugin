@@ -38,6 +38,7 @@ end
 --- grava o consumo do painel anotado no bloqueio (7.0.7) e, uma vez por dia,
 --- limpa as notícias velhas sem usar a rede.
 function Dashboard:afterWake(now)
+    pcall(Log.flushPending) -- 7.1: o registro que esperou o Kindle acordar
     pcall(self.recordBattery, self)
     local save = Dashboard._battery_save
     Dashboard._battery_save = nil
