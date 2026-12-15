@@ -489,99 +489,41 @@ local function buildNotesPage(ctx, width, max_h)
         if d.status then where = where .. " · " .. d.status end
         add(TextWidget:new{ text = where, face = sf, fgcolor = C.SUBTLE, max_width = width }, math.floor(sf.size * 1.8))
         add(VerticalSpan:new{ width = gap }, gap)
-        if d.mode == "note" and d.note then
-            local nt = d.note
-            local body = VerticalGroup:new{ align = "left" }
-            local body_h = 0
-            local room = avail - used - label_h
-            if nt.missing or #nt.blocks == 0 then
-                local box = TextBoxWidget:new{ face = rf, width = width, fgcolor = C.SUBTLE,
-                    text = nt.missing and T("A nota ainda não está no Kindle: toque em Sincronizar, ou em + Anotar para começar.")
-                        or T("A nota está vazia: toque em + Anotar.") }
-                table.insert(body, box)
-                body_h = box:getSize().h
-            else
-                -- as anotações mais recentes ficam no fim da nota: mostra o fim
-                local picked = {}
-                local more = false
-                local dots_h = math.floor(sf.size * 1.6)
-                for i = #nt.blocks, 1, -1 do
-                    local b = nt.blocks[i]
-                    local box = TextBoxWidget:new{ text = b.text, face = b.heading and hf or rf, width = width,
-                        fgcolor = C.TEXT, bold = b.heading or nil }
-                    local h = box:getSize().h
-                    if body_h + h + (i > 1 and dots_h or 0) > room then
-                        box:free()
-                        more = true
-                        if #picked == 0 and room - dots_h > rf.size * 2 then
-                            -- a última anotação sozinha não cabe: o começo dela, com reticências
-                            box = TextBoxWidget:new{ text = b.text, face = b.heading and hf or rf, width = width,
-                                fgcolor = C.TEXT, bold = b.heading or nil,
-                                height = room - dots_h, height_overflow_show_ellipsis = true }
-                            table.insert(picked, box)
-                            body_h = body_h + math.min(box:getSize().h, room - dots_h)
-                        end
-                        break
-                    end
-                    table.insert(picked, 1, box)
-                    body_h = body_h + h
-                end
-                if more then
-                    table.insert(body, TextWidget:new{ text = "…", face = sf, fgcolor = C.SUBTLE })
-                    body_h = body_h + dots_h
-                end
-                for _, w in ipairs(picked) do table.insert(body, w) end
-            end
-            add(sectionLabel(DashboardView.upper(nt.name), width), label_h)
-            add(hitbox(body, { note = nt.rel }), body_h)
-        elseif d.mode == "folder" then
+        local nt = d.note
+        if d.mode == "folder" then
+            -- 7.0: os títulos (o escolhido com ▸); o toque escolhe a nota e o
+            -- texto dela aparece na área de leitura logo abaixo
             local list = d.list or {}
             local right = (d.total or 0) > #list and string.format(T("%d no total"), d.total) or nil
-            add(sectionLabel(T("NOTAS RECENTES"), width, right), label_h)
+            add(sectionLabel(T("NOTAS"), width, right), label_h)
             if #list == 0 then
                 hint(T("Nenhuma nota ainda. Toque em + Nova nota ou em Sincronizar."))
             end
-            local nh = math.floor(rf.size * 1.6)
-            local ph = math.floor(sf.size * 1.6)
-            -- 6.6.2: o corpo de cada nota sem precisar abri-la: a mais recente
-            -- com até 6 linhas, as outras com até 2 (o resto, ao tocar)
-            local line_h = math.floor((1 + 0.3) * sf.size + 0.5)
-            for idx, it in ipairs(list) do
-                local ex
-                if it.excerpt then
-                    local cap = (idx == 1 and 6 or 2) * line_h
-                    local room = avail - used - nh - math.floor(gap / 2)
-                    cap = math.min(cap, math.floor(room / line_h) * line_h)
-                    if cap >= line_h then
-                        ex = TextBoxWidget:new{ text = it.excerpt, face = sf, width = width, fgcolor = C.MUTED }
-                        if ex:getSize().h > cap then
-                            ex:free()
-                            ex = TextBoxWidget:new{ text = it.excerpt, face = sf, width = width, fgcolor = C.MUTED,
-                                height = cap, height_overflow_show_ellipsis = true }
-                        end
-                    end
-                end
-                local h = nh + (ex and ex:getSize().h or (it.preview and ph or 0)) + math.floor(gap / 2)
-                if used + h > avail then
-                    if ex then ex:free() end
-                    break
-                end
+            local nh = math.floor(rf.size * 1.7)
+            -- a área de leitura fica com pelo menos metade do que sobra
+            local fit = math.floor((avail - used) * 0.45 / nh)
+            local shown = math.max(math.min(#list, fit, DashboardView.NOTE_TITLES), (#list > 0) and 1 or 0)
+            for idx = 1, shown do
+                local it = list[idx]
+                local on = nt and it.rel == nt.rel
                 local when = TextWidget:new{ text = it.when or "", face = sf, fgcolor = C.SUBTLE }
                 local ww = when:getSize().w
-                local head = OverlapGroup:new{ dimen = Geom:new{ w = width, h = nh },
-                    LeftContainer:new{ dimen = Geom:new{ w = width, h = nh },
-                        TextWidget:new{ text = it.name, face = hf, fgcolor = C.TEXT, bold = true, max_width = math.max(10, width - ww - 12) } },
+                local name = TextWidget:new{ text = (on and "▸ " or "   ") .. it.name, face = on and hf or rf,
+                    fgcolor = on and C.TEXT or C.MUTED, bold = on or nil, max_width = math.max(10, width - ww - 12) }
+                local trow = OverlapGroup:new{ dimen = Geom:new{ w = width, h = nh },
+                    LeftContainer:new{ dimen = Geom:new{ w = width, h = nh }, name },
                     RightContainer:new{ dimen = Geom:new{ w = width, h = nh }, when } }
-                local item = VerticalGroup:new{ align = "left", head }
-                if ex then
-                    table.insert(item, ex)
-                elseif it.preview then
-                    table.insert(item, LeftContainer:new{ dimen = Geom:new{ w = width, h = ph },
-                        TextWidget:new{ text = it.preview, face = sf, fgcolor = C.MUTED, max_width = width } })
-                end
-                table.insert(item, VerticalSpan:new{ width = math.floor(gap / 2) })
-                add(hitbox(item, { note = it.rel }), h)
+                -- tocar na nota já escolhida abre a nota
+                add(hitbox(trow, on and { note = it.rel } or { note_pick = it.rel }), nh)
             end
+            if nt then add(VerticalSpan:new{ width = math.floor(gap / 2) }, math.floor(gap / 2)) end
+        elseif nt then
+            add(sectionLabel(DashboardView.upper(nt.name), width), label_h)
+        end
+        if nt then
+            local vp, vh = DashboardView.noteViewport(nt, width, avail - used,
+                { rf = rf, hf = hf, sf = sf, af = af }, d.mode == "folder")
+            if vp then add(vp, vh) end
         end
     end
     if #prows > 0 then
@@ -594,6 +536,133 @@ local function buildNotesPage(ctx, width, max_h)
         table.insert(group, hitbox(pg, { plugins = true }))
     end
     return group
+end
+
+--- 7.0: até quantos títulos a página Notas lista acima da área de leitura.
+DashboardView.NOTE_TITLES = 5
+
+--- 7.0: divide os parágrafos (alturas em `heights`) em páginas que cabem em
+--- `room`: { {primeiro, último}, ... }. from_end: a última página fica cheia
+--- (nas anotações, o mais recente está no fim). Um parágrafo maior que a
+--- área fica sozinho numa página (cortado, com reticências).
+function DashboardView.notePages(heights, room, from_end, heads)
+    heads = heads or {}
+    local pages, n = {}, #heights
+    if from_end then
+        local b = n
+        while b >= 1 do
+            local a, used = b, heights[b]
+            while a > 1 and used + heights[a - 1] <= room do a = a - 1; used = used + heights[a] end
+            -- um título não fecha a página de cima: o primeiro parágrafo dele vai junto
+            if a > 1 and a < b and heads[a - 1] then a = a + 1 end
+            table.insert(pages, 1, { a, b })
+            b = a - 1
+        end
+    else
+        local a = 1
+        while a <= n do
+            local b, used = a, heights[a]
+            while b < n and used + heights[b + 1] <= room do b = b + 1; used = used + heights[b] end
+            -- um título no pé da página passa para a próxima, junto do texto dele
+            if b > a and b < n and heads[b] then b = b - 1 end
+            pages[#pages + 1] = { a, b }
+            a = b + 1
+        end
+    end
+    return pages
+end
+
+-- as páginas da última nota medida (medir é o que custa: cada parágrafo
+-- vira um TextBoxWidget); muda a nota, a largura ou a altura, mede de novo
+local pages_cache = { key = nil, pages = nil }
+
+--- 7.0: a área de leitura da página Notas: o texto da nota numa caixa, uma
+--- página por vez, com "▲ Acima", "2 / 5", "Abaixo ▼" e "Abrir ›" embaixo.
+--- Tocar no texto também abre a nota. Devolve o widget e a altura (ou nil,
+--- sem espaço).
+function DashboardView.noteViewport(nt, width, room_h, f, from_start)
+    local border = math.max(1, Size.border.thin or 1)
+    local pad = math.floor(f.rf.size * 0.6)
+    local nav_h = math.floor(f.af.size * 2.0)
+    local inner_w = width - 2 * (border + pad)
+    local inner_h = room_h - nav_h - 2 * (border + pad)
+    if inner_h < f.rf.size * 3 or inner_w < 40 then return nil end
+    local bgap = math.floor(f.rf.size * 0.45)
+    local from_end = not from_start
+    local function box(b, h)
+        return TextBoxWidget:new{ text = b.text, face = b.heading and f.hf or f.rf, width = inner_w,
+            fgcolor = C.TEXT, bold = b.heading or nil, height = h, height_overflow_show_ellipsis = h and true or nil }
+    end
+    local blocks = nt.blocks or {}
+    local content = VerticalGroup:new{ align = "left" }
+    local content_h = 0
+    local pages, cur = {}, 1
+    if nt.missing or #blocks == 0 then
+        local hint = TextBoxWidget:new{ face = f.rf, width = inner_w, fgcolor = C.SUBTLE,
+            text = nt.missing and T("A nota ainda não está no Kindle: toque em Sincronizar, ou em + Anotar para começar.")
+                or T("A nota está vazia: toque em + Anotar.") }
+        table.insert(content, hint)
+        content_h = hint:getSize().h
+    else
+        local key = table.concat({ nt.rel, tostring(nt.mtime), inner_w, inner_h, #blocks, tostring(from_end) }, "\1")
+        if pages_cache.key == key then
+            pages = pages_cache.pages
+        else
+            local heights, heads = {}, {}
+            for i, b in ipairs(blocks) do
+                local w = box(b)
+                heights[i] = w:getSize().h + bgap
+                heads[i] = b.heading or nil
+                w:free()
+            end
+            pages = DashboardView.notePages(heights, inner_h + bgap, from_end, heads)
+            pages_cache.key, pages_cache.pages = key, pages
+        end
+        cur = tonumber(nt.page) or (from_end and #pages or 1)
+        cur = math.max(1, math.min(#pages, cur))
+        local pg = pages[cur]
+        for i = pg[1], pg[2] do
+            local w = box(blocks[i])
+            local h = w:getSize().h
+            if h > inner_h - content_h then
+                -- sozinho não cabe: o começo dele, com reticências (o resto, ao abrir)
+                w:free()
+                h = math.max(f.rf.size, inner_h - content_h)
+                w = box(blocks[i], h)
+            end
+            table.insert(content, w)
+            content_h = content_h + h
+            if i < pg[2] then
+                table.insert(content, VerticalSpan:new{ width = bgap })
+                content_h = content_h + bgap
+            end
+        end
+    end
+    -- a caixa tem sempre a mesma altura: os botões não mudam de lugar
+    if inner_h > content_h then table.insert(content, VerticalSpan:new{ width = inner_h - content_h }) end
+    local frame = FrameContainer:new{ bordersize = border, radius = Size.radius.window or 7, padding = pad,
+        margin = 0, color = C.TEXT, background = C.BG, content }
+    local out = VerticalGroup:new{ align = "left", hitbox(frame, { note = nt.rel }) }
+    -- embaixo: as páginas e o Abrir
+    local cell = math.floor(width / 4)
+    local row = HorizontalGroup:new{ align = "center" }
+    local function btn(text, action, container, w)
+        local t = TextWidget:new{ text = text, face = f.af, fgcolor = action and C.TEXT or C.SUBTLE, max_width = w }
+        local c = container:new{ dimen = Geom:new{ w = w, h = nav_h }, t }
+        table.insert(row, action and hitbox(c, action) or c)
+    end
+    if #pages > 1 then
+        local function go(p) return { note_page = { rel = nt.rel, page = p, mtime = nt.mtime } } end
+        btn(T("▲ Acima"), cur > 1 and go(cur - 1) or nil, LeftContainer, cell)
+        local pc = TextWidget:new{ text = string.format("%d / %d", cur, #pages), face = f.sf, fgcolor = C.SUBTLE }
+        table.insert(row, CenterContainer:new{ dimen = Geom:new{ w = cell, h = nav_h }, pc })
+        btn(T("Abaixo ▼"), cur < #pages and go(cur + 1) or nil, CenterContainer, cell)
+        btn(T("Abrir ›"), { note = nt.rel }, RightContainer, width - 3 * cell)
+    else
+        btn(T("Abrir ›"), { note = nt.rel }, RightContainer, width)
+    end
+    table.insert(out, row)
+    return out, room_h
 end
 
 DashboardView._buildNotesPage = buildNotesPage

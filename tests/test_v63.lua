@@ -119,17 +119,7 @@ T.ok(plug:shows("standby", "cards"), "no painel, com as estatísticas")
 plug:setSetting("show_stats", false)
 T.ok(not plug:sectionReady("cards"), "sem estatísticas: o item fica cinza")
 reset()
-local okl, lock_list = pcall(plug.sectionsMenu, plug, "screensaver", "x")
-local okp, panel_list = pcall(plug.sectionsMenu, plug, "standby", "x")
-local function names(m)
-    local out = {}
-    for _, it in ipairs(m and m.sub_item_table or {}) do out[#out + 1] = tostring(it.text) end
-    return table.concat(out, "|")
-end
-T.ok(okl and names(lock_list):find("Personagens", 1, true) and not names(lock_list):find("Cartões", 1, true),
-    "lista da tela de descanso: personagens, sem cartões")
-T.ok(okp and names(panel_list):find("Cartões", 1, true) and not names(panel_list):find("Personagens", 1, true),
-    "lista do painel: cartões, sem personagens")
+T.ok(not plug:shows("standby", "xray"), "personagens: nunca no painel")
 
 T.suite("6.3: sem interruptores repetidos no menu")
 local seen = {}

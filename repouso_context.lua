@@ -55,8 +55,13 @@ function Dashboard:sectionEnabled(key)
     return true
 end
 
-function Dashboard:hiddenIn(mode, key)
-    local h = loadSettings():readSetting(hiddenKey(mode))
+function Dashboard:hiddenIn(mode, key, now)
+    local h
+    -- 7.0: no Automático, o que a parte do dia de agora mostra (sem gravar)
+    if self.activeMode and self:getSetting("mode") == "auto" then
+        h = Dashboard.modeHides(self:activeMode(now), mode == "screensaver" and "lock" or "panel")
+    end
+    h = h or loadSettings():readSetting(hiddenKey(mode))
     local v
     if type(h) == "table" then v = h[key] end
     if v == true or v == false then return v end
@@ -65,7 +70,7 @@ function Dashboard:hiddenIn(mode, key)
 end
 
 function Dashboard:shows(mode, key, now)
-    if not self:sectionEnabled(key) or self:hiddenIn(mode, key) then return false end
+    if not self:sectionEnabled(key) or self:hiddenIn(mode, key, now) then return false end
     local s = SECTION_BY_KEY[key]
     if s and ((s.panel_only and mode == "screensaver") or (s.lock_only and mode ~= "screensaver")) then return false end
     return true

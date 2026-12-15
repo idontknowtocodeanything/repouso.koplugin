@@ -5,7 +5,7 @@ Plugin para KOReader com o seu dia num relance: hora, agenda, clima, tarefas e l
 - **Painel**: você abre quando quiser (menu, gesto ou ação rápida do SimpleUI). Fica acordado, com o relógio andando e toques para ver agenda, clima e tarefas.
 - **Tela de descanso**: aparece sozinha quando o Kindle bloqueia, no lugar da imagem do KOReader.
 
-Cada um mostra as seções que você escolher. Pensado para o **Kindle Basic 3** (600×800), funciona em outros aparelhos com KOReader. Tudo em português, sem conta nem servidor próprio.
+O **modo** escolhido (Completo, Leitura, Agenda, Almanaque, Capa, Calmo ou Automático, que muda com a hora do dia) decide o que aparece em cada um. Pensado para o **Kindle Basic 3** (600×800), funciona em outros aparelhos com KOReader. Tudo em português, sem conta nem servidor próprio.
 
 ## Recursos
 
@@ -19,13 +19,13 @@ Cada um mostra as seções que você escolher. Pensado para o **Kindle Basic 3**
 - **Janelas de toque**: clima, agenda, evento, tarefa, projetos e leitura da semana, também a partir da tela de descanso
 - **Temas** claro, escuro, automático pelo horário ou pelo pôr do sol
 - **Faixa da semana** e **mês inteiro** num toque no relógio
-- **Seções separadas** para o painel e para a tela de descanso
-- **Painel com páginas** (Hoje, Semana, Tarefas, Notícias) e **modelos da tela de descanso** (Completa, Leitura, Capa em tamanho grande, Mínima, Grifo do dia e **Almanaque**: data com a capa do livro, clima e previsão, sol, estação do ano, feriado, agenda e personagens), que podem mudar conforme a hora; o que cada um mostra se escolhe uma vez só, nas listas do painel e da tela de descanso, e o grifo pode mudar a cada bloqueio
+- **Modos** que decidem o que aparece no painel e na tela de descanso; o **Automático** troca de modo conforme a parte do dia (Calmo de madrugada, Agenda de manhã, Completo à tarde, Leitura à noite)
+- **Painel com páginas** (Hoje, Semana, Tarefas, Notícias) e **modelos da tela de descanso** (Completa, Leitura, Capa em tamanho grande, Mínima, Grifo do dia e **Almanaque**: data com a capa do livro, clima e previsão, sol, estação do ano, feriado, agenda e personagens), cada um ligado a um modo; o grifo pode mudar a cada bloqueio
 - **Meta do ano** em livros, **gráfico das próximas 24 horas** e **tamanho da letra**
 - Integração (só leitura) com o **Reading Insights** (janela, meta e contagem do ano) e o **Calibre** (posição na série, livros que acabaram de chegar)
 - **Dos seus plugins**: no painel, os personagens do capítulo do **X-Ray** (original ou offline), os grifos para revisar hoje no modo Estudo do **Page Scrubber**, as tarefas da nota do dia do **Obsidian** e as notícias salvas, numa linha discreta e numa janela
 - **Cofre do Obsidian pelo WebDAV** (Koofr, Nextcloud...): uma cópia no Kindle sincronizada nos dois sentidos, sem perder nada quando a mesma nota muda dos dois lados
-- **Página Notas**: uma nota ou uma pasta do Obsidian no painel; anote no Kindle (um título por dia, a hora em cada anotação), veja o corpo das notas sem abrir e o que mudou no Obsidian, com os seus plugins (X-Ray, Page Scrubber, salvas) no pé da página
+- **Página Notas**: uma nota ou uma pasta do Obsidian no painel; anote no Kindle (um título por dia, a hora em cada anotação), leia a nota no próprio painel, numa área com páginas (▲ Acima, Abaixo ▼), antes de abrir, e veja o que mudou no Obsidian, com os seus plugins (X-Ray, Page Scrubber, salvas) no pé da página
 - **Unidade visual**: a mesma barra de status em todos os modelos da tela de descanso, com o nome do modelo discreto e a bateria; janelas e ícones no mesmo estilo do SimpleUI (no SimpleUI 3.x, as ações rápidas usam os símbolos dele)
 - **Português, inglês e espanhol**
 - **CalDAV** com usuário e senha do Armazenamento em nuvem
@@ -33,7 +33,7 @@ Cada um mostra as seções que você escolher. Pensado para o **Kindle Basic 3**
 - **Notícias (RSS)**: manchetes dos grupos de feeds do plugin **RSS Reader**, com o texto completo de cada notícia, baixado aos poucos e guardado para ler sem internet numa janela em tela cheia com tamanho de letra ajustável (A− / A+), texto justificado, notícia anterior/próxima e marca de lidas; no painel, a página Notícias como uma primeira página (destaque, dias e contagem das novas) e **Lidas ✓** para marcar todas
 - **Salvar notícias** como notas em Markdown, com um comentário seu (para ler depois sem internet ou no Obsidian)
 - **Janela da bateria**: dias que ainda dura, ritmo desde a recarga, consumo do painel e gráfico do nível por dia
-- **Tela de descanso sem números**, se quiser (desmarque estatísticas, metas e tarefas na lista dela); e toque nos itens da tela de descanso logo depois de acordar
+- **Tela de descanso sem números**, se quiser (modos Calmo, Agenda, Almanaque ou Capa); e toque nos itens da tela de descanso logo depois de acordar
 - **AI Assistant**: com o plugin instalado, "Resumo (IA)" nos detalhes do livro em leitura
 - **Modo viagem** (sem clima nem downloads) e **modo foco de leitura**
 - **Atualização pelo próprio plugin**, com as novidades antes de instalar e **volta à versão anterior** sem internet
@@ -47,7 +47,7 @@ Painel, página Hoje, com as abas embaixo (Ajustes e Fechar no fim), nos temas c
 
 ![Painel, tema claro](docs/preview-kindle.png) ![Painel, tema escuro](docs/preview-kindle-escuro.png)
 
-Página Notas (a nota do Obsidian com um título por dia e o corpo à mostra), a tela de Anotar e a janela Ajustes do painel:
+Página Notas (a nota do Obsidian numa área de leitura com páginas), a tela de Anotar e a janela Ajustes do painel (com o modo):
 
 ![Página Notas](docs/painel-notas.png) ![Anotar em tela cheia](docs/anotar.png) ![Ajustes do painel](docs/popup-ajustes.png)
 

@@ -128,21 +128,11 @@ plug:setSetting("lock_template", "reading")
 plug:setSetting("lock_template_by_time", true)
 plug:setSetting("lock_tpl_late", "minimal")
 plug:setSetting("lock_tpl_morning", "full")
--- o rótulo do menu mostra o modelo de agora
-local mi = {}
-plug:addToMainMenu(mi)
-local label
-local function walk(list, depth)
-    if depth > 8 or type(list) ~= "table" then return end
-    for _, it in ipairs(list) do
-        local okt, txt = pcall(function() return it.text or (it.text_func and it.text_func()) end)
-        if okt and type(txt) == "string" and txt:find("^Modelo: ") then label = txt end
-        walk(it.sub_item_table, depth + 1)
-    end
-end
-walk(mi.repouso.sub_item_table, 0)
-local expect = Main.LOCK_TEMPLATE_NAMES[plug:lockTemplate(os.time())]
-T.ok(label and label:find("conforme a hora; agora " .. expect, 1, true), "Modelo: leitura (conforme a hora; agora …) " .. tostring(label))
+-- 7.0: o menu mostra o modo; o modelo por horário vem do modo Automático
+T.ok(plug:applyMode("auto") and plug:modeMenu().text_func():find("^Modo: Automático %(agora ") ~= nil, "Modo: Automático (agora …)")
+T.eq(plug:lockTemplate(os.time{ year = 2026, month = 6, day = 2, hour = 9 }), "minimal", "de manhã, Mínima com a agenda")
+T.eq(plug:lockTemplate(os.time{ year = 2026, month = 6, day = 2, hour = 21 }), "reading", "à noite, Leitura")
+plug:setSetting("lock_template_by_time", true)
 -- cada parte do dia aceita os modelos novos
 for _, band in ipairs(Main.LOCK_BANDS) do
     plug:setSetting("lock_tpl_" .. band.key, "reading")
@@ -205,6 +195,7 @@ plug.mindwtrConfigured = function() return true end
 Mw.load = function() return { { title = "x" } }, os.time() end
 Mw.select = function() return { focus = { { title = "T", order = 1 } }, today = {}, next = {} } end
 plug.weekGoal = function() return { secs = 3600, goal_secs = 7200 } end
+plug:applyMode("full") -- ajustes à mão (fora do Automático)
 plug:setSetting("show_week_goal", true)
 plug:setHiddenIn("standby", "week_goal", false)
 plug:setSetting("panel_focus", nil)

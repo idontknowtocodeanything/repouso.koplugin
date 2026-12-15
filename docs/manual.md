@@ -314,7 +314,27 @@ Em **Repouso › Tema** (6.6: saiu de Aparência; o **Horário escuro** fica no 
 
 No escuro, os três níveis de cinza são espelhados (mesmo contraste sobre fundo preto) e as capas mantêm as cores originais, sem inverter. Textos de várias linhas e os botões das janelas também seguem o fundo escuro (até a 2.5.1 eles apareciam como blocos brancos).
 
-## Modos
+## Modos (7.0)
+
+Desde a 7.0, a escolha principal do Repouso é o **modo**, no topo do menu (**Repouso › Modo**) e na janela **Ajustes** do painel. Cada modo decide de uma vez o que aparece na tela de descanso e no painel: o modelo, as seções e a ordem. As listas de seções, as opções de cada modelo e o modelo por horário saíram do menu.
+
+| Modo | Tela de descanso | Painel |
+|---|---|---|
+| **Completo** (padrão) | relógio, clima, agenda, tarefas, livros e o trecho do dia | clima, agenda e semana, tarefas, livros, sua leitura e trecho do dia |
+| **Leitura** | o livro aberto (capa, capítulo, último grifo), a noite e amanhã, próximas leituras e personagens | livros em cima, sua leitura em barras, trecho do dia, clima e agenda (sem tarefas) |
+| **Agenda** | data, clima e os próximos compromissos em letra grande | tarefas em destaque, agenda e semana, clima (sem livros nem estatísticas) |
+| **Almanaque** | data, clima, sol, estação, feriado, agenda do dia, trecho e capa | clima, agenda e semana, livros e trecho do dia (sem números) |
+| **Capa** | a capa do livro aberto, grande, com o progresso | como no modo Leitura |
+| **Calmo** | um trecho grifado grande, com a data e o clima | clima, agenda, livros e trecho do dia, sem metas nem números |
+| **Automático** | muda com a hora (abaixo) | muda com a hora |
+
+**Automático.** Troca o modo inteiro (tela de descanso e painel) conforme a parte do dia: de madrugada (0 às 5 h) **Calmo**, de manhã (5 às 12 h) **Agenda**, à tarde (12 às 18 h) **Completo** e à noite (18 às 24 h) **Leitura**. O menu mostra qual vale agora ("Modo: Automático (agora Leitura)"). A troca acontece ao abrir o painel, a cada minuto com ele aberto e antes de bloquear; com o Kindle bloqueado nada é gravado, e mesmo assim a tela de descanso sai com o modelo e as seções da parte do dia de agora.
+
+**O que continua ajustável.** Ficam no menu só as escolhas que não mudam o que aparece: o grifo do dia, as metas de leitura, o relógio e a letra, o idioma, os toques, a bateria e o rodapé, e o comportamento do painel (resumo da manhã, refresh). Na janela **Ajustes** do painel: o modo, os grupos de tarefas da página Hoje (com o Mindwtr) e o painel (fechar com um toque fora, resumo da manhã).
+
+**Atualizando de uma versão anterior.** Na primeira abertura da 7.0, o Repouso escolhe o modo mais parecido com o que você usava (modelo por horário → Automático; Leitura, Capa, Almanaque; Grifo do dia → Calmo; Mínima ou tarefas em destaque → Agenda; o resto → Completo) e aplica os ajustes dele. As seções que você tinha desmarcado à mão passam a seguir o modo; para ver menos, escolha um modo mais enxuto (Calmo, Agenda).
+
+## Tela de descanso e painel
 
 ### Tela de descanso
 **Repouso › Usar como tela de descanso** (ligado por padrão). Quando o Kindle dorme, a tela de descanso substitui a imagem do KOReader.
@@ -353,7 +373,7 @@ O plugin se mantém por cima de outros plugins que também interceptam a tela de
 
 **Hora na tela de descanso.** Bloqueado, o Kindle dorme e a tela fica parada (é isso que faz a bateria durar semanas), então a hora não anda. Por padrão, a tela de descanso mostra a data em destaque e "bloqueado às 21:47" numa linha discreta, para não parecer a hora atual. Em **Tela e aparência › Aparência › Hora na tela de descanso** escolha também **Só a data** ou **Relógio grande (fica parado)**. O painel sempre mostra o relógio andando.
 
-**Modelo** (4.0, **Tela e aparência › Tela de descanso › Modelo**):
+**Modelo** (4.0; desde a 7.0 cada modo escolhe o seu, veja "Modos (7.0)"):
 - **Completa**: tudo o que você escolheu em Seções e widgets (como antes).
 - **Capa**: a capa do livro em leitura o maior possível (6.3: cerca de 415×620 na tela de 600×800), com a barra de progresso, o título e o autor e uma linha com a porcentagem, o tempo para terminar e "bloqueado às" embaixo; em cima, a barra de status (6.4). Sem livro em leitura, usa a primeira sugestão; sem nenhum livro, vira a Mínima.
 - **Mínima**: o dia da semana grande, a data, "bloqueado às", o próximo compromisso de hoje (ou "Amanhã: …" à noite); a bateria fica na barra de cima (6.4). É a mais rápida de montar.
@@ -363,7 +383,7 @@ O plugin se mantém por cima de outros plugins que também interceptam a tela de
 
 **O que cada modelo mostra (6.3).** Todos seguem a lista **Seções e widgets › O que aparece na tela de descanso**: o clima, a agenda, os livros, o grifo, os personagens e as estatísticas aparecem em cada modelo só se estiverem marcados lá. O que é do próprio modelo fica sempre: o livro na Capa e na Leitura, o trecho no Grifo do dia, a data no Almanaque.
 
-**Modelo conforme a hora (5.3).** Em **Modelo**, ligue **Mudar o modelo conforme a hora** e escolha em **Modelo por horário** um modelo para cada parte do dia: madrugada (0 às 5 h), manhã (5 às 12 h), tarde (12 às 18 h) e noite (18 às 24 h). A parte sem escolha ("A de cima") usa o modelo principal.
+**Modelo conforme a hora (5.3; na 7.0 virou o modo Automático).** Antes da 7.0: em **Modelo**, ligue **Mudar o modelo conforme a hora** e escolha em **Modelo por horário** um modelo para cada parte do dia: madrugada (0 às 5 h), manhã (5 às 12 h), tarde (12 às 18 h) e noite (18 às 24 h). A parte sem escolha ("A de cima") usa o modelo principal.
 
 Com a mudança por horário ligada, o item **Modelo** mostra qual modelo vale agora ("Modelo: leitura (conforme a hora; agora completa)"). (A "combinação sugerida" da 5.3.1 saiu do menu na 6.6: uma boa escolha é madrugada **Mínima**, manhã **Completa** e tarde e noite **Leitura**.)
 
@@ -641,6 +661,11 @@ Com um livro aberto, a tela de descanso usa só o que já foi preparado com o ap
 - **Modelo Leitura sem estatísticas**: os personagens e o trecho do dia sumiam quando não havia estatísticas (ou quando elas não cabiam). Corrigido.
 - **Detalhes do livro em leitura** (toque longo no livro, ação rápida **Livro atual** ou o gesto `Repouso: livro em leitura`): agora com os **personagens do capítulo** (os mesmos do X-Ray na tela de descanso, sem spoiler) e, com o plugin **AI Assistant** instalado e o livro aberto no leitor, o botão **Resumo (IA)**, que chama a ação pública "AI Recaps" do Assistant. O Repouso não mexe em nada do que o Assistant altera no KOReader; o Diagnóstico mostra "AI Assistant: ativo".
 - **Código em arquivos menores**: nenhum arquivo passa de 1.000 linhas (um teste confere). O `main.lua` (1.932 linhas) e o `repouso_view.lua` (1.928) foram divididos sem mudar o comportamento: as telas montadas antes e depois da divisão saíram idênticas em todos os modelos, com e sem tema escuro.
+
+## Modos e notas no painel (7.0)
+- **Modos**: veja "Modos (7.0)". Cada modo liga as seções de uma tela e esconde as outras; o menu ficou com cerca de 260 itens (antes, 340).
+- **Notas no próprio painel**: na página **Notas**, a nota aparece numa área de leitura (uma caixa), uma página por vez, sem abrir. Embaixo, **▲ Acima**, a página ("2 / 5"), **Abaixo ▼** e **Abrir ›**; tocar no texto também abre a nota inteira. Com uma pasta, a lista mostra os títulos (o escolhido com ▸): tocar num título mostra o texto dele na área, e tocar de novo abre. Com uma nota só, a área começa no fim (as anotações mais recentes). A página vista fica guardada até a nota mudar ou o KOReader reiniciar. Um título nunca fica sozinho no pé de uma página. Notas muito longas mostram na área os últimos (ou primeiros) 150 parágrafos; o resto, ao abrir. A lista não lê mais o começo de cada nota: só o nome e a data.
+- **Correções**: no menu em inglês e espanhol, "(agora …)" do Automático ficava em português.
 
 ## Grupos de tarefas no painel (6.6.8)
 - **Ajustes do painel › Tarefas na página Hoje** (só com o Mindwtr configurado): Foco, Para hoje, Caixa de entrada, Próximas ações e Próximos prazos. O ajuste `panel_task_groups_hidden` vale só no painel: tarefas em destaque, tarefas no lugar da agenda e tarefas ao lado do clima. A página Tarefas e a tela de descanso mostram todos os grupos. Com todos os grupos escondidos, o destaque não mostra "Nada pendente para hoje" e a agenda ocupa o espaço. As linhas ficam apagadas com **Tarefas** desmarcada.

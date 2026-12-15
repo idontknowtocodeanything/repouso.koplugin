@@ -1,5 +1,21 @@
 # Novidades do Repouso
 
+## 7.0.0
+O que você pediu: cada modo com as suas informações, menos opções, menus mais claros, as notas visíveis no painel antes de abrir e o modo Automático conforme a hora do dia.
+- **Modos**: a escolha principal agora é o **Modo** (no topo do menu e na janela Ajustes do painel). Cada um decide o que aparece na tela de descanso e no painel:
+  - **Completo**: tudo nas duas telas (clima, agenda, tarefas, livros, sua leitura e trecho do dia).
+  - **Leitura**: o livro aberto no descanso; livros e sua leitura no painel, sem tarefas.
+  - **Agenda**: compromissos em letra grande no descanso; tarefas em destaque e agenda no painel.
+  - **Almanaque**: data, sol, estação e feriado; painel sem números.
+  - **Capa**: a capa do livro, grande; painel como no Leitura.
+  - **Calmo**: um trecho grifado no descanso; painel sem metas nem números.
+  - **Automático**: troca o modo inteiro conforme a hora: Calmo de madrugada, Agenda de manhã, Completo à tarde e Leitura à noite.
+- **Menos opções**: saíram do menu as listas "O que aparece" do painel e da tela de descanso, as opções de cada modelo, o modelo por horário e os ajustes que só mudavam o que aparece (resumo sob a data, tarefas em destaque, tarefas ao lado do clima, só a agenda de hoje, gráfico de 12 horas). O menu caiu de cerca de 340 para 260 itens.
+- **Menu mais claro**: Abrir o painel, **Modo**, Ver agora, os essenciais (tela de descanso, economia de bateria, painel aberto, modo viagem, tema), Configuração guiada, Avançado e Atualização e ajuda. A aparência ficou em grupos: Metas de leitura, Relógio e letra, Toques, Bateria e rodapé, Painel.
+- **Notas no painel, sem abrir**: a página Notas mostra a nota numa área de leitura, uma página por vez, com **▲ Acima**, **Abaixo ▼** e **Abrir ›**. Numa pasta, toque num título para ver o texto dele na área; toque de novo para abrir. Numa nota só, a área começa pelas anotações mais recentes.
+- **Ao atualizar**: o Repouso escolhe o modo mais parecido com o que você usava. As seções desmarcadas à mão passam a seguir o modo.
+- **Correções e otimização**: a tela de descanso do Automático acerta as seções mesmo se o Kindle bloquear na virada de uma parte do dia (sem gravar nada no bloqueio); a lista de notas não lê mais o começo de cada arquivo; o "(agora …)" do Automático aparece traduzido em inglês e espanhol.
+
 ## 6.6.8
 O que você pediu: tirar Foco e Caixa de entrada do painel, na página Hoje.
 - **Grupos de tarefas na página Hoje**: a janela **Ajustes do painel** tem agora a parte **Tarefas na página Hoje**, com Foco, Para hoje, Caixa de entrada, Próximas ações e Próximos prazos. Desmarque os que não quer ver: eles saem das tarefas em destaque, da lista que ocupa o lugar da agenda e das tarefas ao lado do clima. A página **Tarefas** continua com a lista inteira, e a tela de descanso não muda.

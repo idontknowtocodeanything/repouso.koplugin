@@ -480,13 +480,26 @@ function Popup:onTapOutside(_, ges)
         return true
     end
     -- itens tocáveis da página (ex.: uma tarefa): têm tap_callback e dimen (da pintura)
+    -- (7.0: também um nível abaixo, para um título agrupado com a 1ª linha)
     local page = self.pages and self.pages[self.page]
-    for _, w in ipairs(page or {}) do
-        local d = type(w) == "table" and w.tap_callback and w.dimen
-        if d and d.x and pos.x >= d.x and pos.x < d.x + d.w and pos.y >= d.y and pos.y < d.y + d.h then
-            w.tap_callback()
-            return true
+    local function hitIn(list, depth)
+        for _, w in ipairs(list or {}) do
+            if type(w) == "table" then
+                local d = w.tap_callback and w.dimen
+                if d and d.x and pos.x >= d.x and pos.x < d.x + d.w and pos.y >= d.y and pos.y < d.y + d.h then
+                    return w
+                end
+                if depth < 1 and not w.tap_callback then
+                    local inner = hitIn(w, depth + 1)
+                    if inner then return inner end
+                end
+            end
         end
+    end
+    local hit = hitIn(page, 0)
+    if hit then
+        hit.tap_callback()
+        return true
     end
     -- leitura: toque no texto vira a página (metade direita avança)
     local b = self.tap_pages and #self.pages > 1 and self.body and self.body.dimen

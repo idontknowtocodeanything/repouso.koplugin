@@ -33,24 +33,18 @@ local function panel()
 end
 
 ---------------------------------------------------------------------------
-T.suite("6.6.7: linhas da janela")
+T.suite("6.6.7: linhas da janela (7.0: os modos)")
 local Panels = require("repouso_panels")
 local rows = Panels.panelSettingsRows(plug)
-local weather_label
-for _, s in ipairs(plug.SECTIONS) do if s.key == "weather" then weather_label = s.text end end
-T.ok(#rows >= 6, "seções e ajustes do painel")
-local lock_only = false
-for _, s in ipairs(plug.SECTIONS) do
-    if s.lock_only then for _, r in ipairs(rows) do if r.label == s.text then lock_only = true end end end
-end
-T.ok(not lock_only, "sem as seções só do bloqueio")
-local wrow
-for _, r in ipairs(rows) do if r.group == "sections" and r.label == weather_label then wrow = r end end
-T.ok(wrow ~= nil, "linha do clima")
-T.eq(wrow and wrow.on, plug:shows("standby", "weather"), "reflete o que aparece")
+local nmodes = 0
+for _, r in ipairs(rows) do if r.group == "mode" then nmodes = nmodes + 1 end end
+T.eq(nmodes, #plug.MODES, "uma linha por modo")
+local cur
+for _, r in ipairs(rows) do if r.group == "mode" and r.on then cur = r.label end end
+T.eq(cur, "Completo", "o modo em uso marcado")
 
 ---------------------------------------------------------------------------
-T.suite("6.6.7: tocar liga e desliga, e o painel muda")
+T.suite("6.6.7: tocar troca o modo, e o painel muda")
 local before = panel()
 local rendered, dirty = 0, 0
 local fake_screen = { render = function() rendered = rendered + 1 end }
@@ -63,23 +57,23 @@ local pop = plug:showPanelSettings(fake_screen)
 T.ok(pop and pop.title and pop.pages and #pop.pages >= 1, "janela flutuante com páginas")
 T.ok(S.shown[#S.shown] == pop, "aberta por cima do painel")
 local taps = findTaps(pop.pages)
-T.ok(#taps >= 5, "linhas tocáveis")
--- acha e toca a linha do clima
+T.ok(#taps >= #plug.MODES, "linhas tocáveis")
 local target
 for _, t in ipairs(taps) do
     local txt = textsOf(t)
-    if txt:find(weather_label, 1, true) then target = t end
+    if txt:find("○  Calmo", 1, true) or txt:find("●  Calmo", 1, true) then target = t end
 end
-T.ok(target ~= nil, "toque na linha do clima")
-local was = plug:shows("standby", "weather")
+T.ok(target ~= nil, "toque no modo Calmo")
 target.tap_callback()
-T.eq(plug:shows("standby", "weather"), not was, "o clima foi desligado")
+T.eq(plug:currentMode(), "calm", "o modo mudou")
+T.ok(not plug:shows("standby", "stats") and not plug:shows("standby", "tasks"), "sem números nem tarefas no painel")
 T.eq(rendered, 1, "o painel é redesenhado")
 T.ok(dirty >= 1, "e atualizado na tela")
 local again = S.shown[#S.shown]
 T.ok(again ~= pop and again.title == pop.title, "a janela reabre para o próximo toque")
 local after = panel()
 T.ok(after.repouso_sig ~= before.repouso_sig, "assinatura nova: a tela toda é atualizada")
+plug:applyMode("full")
 
 -- desliga clima, agenda, livros e estatísticas: somem do painel
 for _, key in ipairs({ "weather", "agenda", "books", "stats", "tasks" }) do

@@ -15,10 +15,7 @@ T.ok(plug:sectionEnabled("tasks"), "com o resumo: ligada")
 plug:setSetting("show_today_line", false)
 T.ok(not plug:sectionEnabled("tasks"), "sem o resumo: cinza")
 T.ok(not plug:shows("standby", "tasks"), "e não aparece")
-local item = plug:sectionsMenu("standby", "x")
-local tasks_item
-for i, s in ipairs(Main.SECTIONS) do if s.key == "tasks" then tasks_item = item.sub_item_table[i] end end
-T.ok(not tasks_item.enabled_func() and not tasks_item.checked_func(), "menu: cinza e desmarcada")
+T.ok(not plug:sectionReady("tasks"), "não fica pronta sem o resumo")
 plug:setSetting("show_today_line", nil)
 
 T.suite("pouca memória sem vaivém")

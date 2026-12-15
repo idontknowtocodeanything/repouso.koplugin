@@ -78,35 +78,6 @@ function Dashboard:setSectionShown(mode, key, on)
     end
 end
 
---- Submenu "O que aparece no painel / na tela de descanso": o único lugar
---- de ligar e desligar cada seção (6.3).
-function Dashboard:sectionsMenu(mode, title, extra)
-    local items = {}
-    for _, s in ipairs(Dashboard.SECTIONS) do
-        if not ((s.panel_only and mode == "screensaver") or (s.lock_only and mode ~= "screensaver")) then
-            items[#items + 1] = {
-                text = s.text,
-                enabled_func = function() return self:sectionReady(s.key) end,
-                checked_func = function() return self:shows(mode, s.key) end,
-                callback = function()
-                    self:setSectionShown(mode, s.key, not self:shows(mode, s.key))
-                    BookAdvisor.invalidate()
-                    Dashboard._year_cache = nil
-                end,
-            }
-        end
-    end
-    local item = {
-        text = title,
-        help_text = mode == "screensaver"
-            and "O que a tela de descanso mostra com o Kindle bloqueado, em todos os modelos (cada um mostra do seu jeito: no Almanaque, por exemplo, o clima é uma linha da ficha). Para uma tela sem metas nem números de leitura, desmarque Estatísticas, Meta da semana, Meta do ano e Tarefas do dia. Um item cinza precisa de outra coisa: Faixa da semana, da Agenda; Tarefas do dia, de Agenda e tarefas › Resumo de hoje sob a data; Meta da semana, da meta diária; Meta do ano, de uma meta."
-            or "O que o painel mostra quando você o abre (menu, gesto ou ação rápida do SimpleUI). A tela de descanso tem a lista dela. Um item cinza precisa de outra coisa: Faixa da semana, da Agenda; Tarefas do dia, de Agenda e tarefas › Resumo de hoje sob a data; Cartões de leitura, das Estatísticas; Meta da semana, da meta diária; Meta do ano, de uma meta.",
-        sub_item_table = items,
-    }
-    for k, v in pairs(extra or {}) do item[k] = v end
-    return item
-end
-
 function Dashboard:toggle(key)
     return {
         checked_func = function() return self:getSetting(key) and true or false end,

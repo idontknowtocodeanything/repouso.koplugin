@@ -145,23 +145,12 @@ plug:setSetting("lock_agenda_focus", true)
 local okc2, sctx2 = pcall(plug.buildContext, plug, "screensaver")
 T.ok(okc2 and sctx2.agenda_focus, "opções chegam à tela de descanso")
 plug:setSetting("lock_agenda_focus", nil)
--- menu: o modelo e as opções existem e cada opção tem o seu interruptor
-local okm, menu = pcall(plug.lockTemplateOptionsMenu, plug)
-T.ok(okm and type(menu) == "table" and #menu.sub_item_table == 5, "Opções dos modelos: 5 interruptores (6.3)")
-if okm then
-    local season
-    for _, it in ipairs(menu.sub_item_table) do
-        local t = type(it.text_func) == "function" and it.text_func() or it.text
-        if t and t:find("estação", 1, true) then season = it end
-    end
-    T.ok(season, "Almanaque: estação do ano (6.6: no lugar da lua)")
-    if season then
-        season.callback()
-        T.eq(plug:getSetting("almanac_season"), false, "desliga a estação")
-        season.callback()
-        T.eq(plug:getSetting("almanac_season"), true, "e liga de novo")
-    end
-end
+-- 7.0: as opções dos modelos são do modo (o Almanaque liga sol, estação e feriado)
+plug:setSetting("almanac_season", false)
+plug:applyMode("almanac")
+T.ok(plug:getSetting("almanac_season") and plug:getSetting("almanac_sun") and plug:getSetting("almanac_holiday"),
+    "modo Almanaque: sol, estação e feriado")
+plug:applyMode("full")
 
 T.suite("6.2: grifo em rodízio")
 local H = Extras.Highlight

@@ -175,6 +175,8 @@ function DashboardScreen:onTick()
     local prev = self.minutes or 0
     self.minutes = prev + (self._step or 1)
     local saver = self.saver
+    -- 7.0: Automático: virou a parte do dia, o painel troca de modo
+    if self.plugin.syncAutoMode then pcall(self.plugin.syncAutoMode, self.plugin) end
     self:render()
     self:count("renders")
     local every = tonumber(self.plugin:getSetting("full_refresh_every")) or 15
@@ -339,8 +341,10 @@ end
 
 function DashboardScreen:onTapClose(_, ges)
     local hit = not self.static and self:hitAt(ges and ges.pos) or nil
-    -- as abas e o Fechar funcionam mesmo com os toques nas áreas desligados
-    local action = hit and (self.plugin:getSetting("tap_actions") or hit.page or hit.close_panel or hit.panel_settings)
+    -- as abas, o Fechar e a área de leitura das notas funcionam mesmo com os
+    -- toques nas áreas desligados
+    local action = hit and (self.plugin:getSetting("tap_actions") or hit.page or hit.close_panel or hit.panel_settings
+        or hit.note_pick or hit.note_page)
         and hit or nil
     -- 6.6.1: o toque repetido de quem fechou uma janela não fecha o painel
     -- nem abre outra janela (ver Popup.GUARD_CLOSE)

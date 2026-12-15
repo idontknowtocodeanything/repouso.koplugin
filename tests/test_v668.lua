@@ -66,17 +66,21 @@ T.ok(plug:buildContext("standby").task_focus ~= nil, "marcada de novo: volta")
 T.suite("6.6.8: na janela Ajustes do painel")
 local Panels = require("repouso_panels")
 local rows = Panels.panelSettingsRows(plug)
-local inbox, focusrow
+local inbox
 for _, r in ipairs(rows) do
     if r.group == "tasks" and r.label == "Caixa de entrada" then inbox = r end
-    if r.label == "Painel com as tarefas em destaque" then focusrow = r end
 end
 T.ok(inbox and inbox.on and inbox.enabled, "linha Caixa de entrada")
 inbox.toggle()
 T.ok(not plug:panelTaskGroupShown("inbox"), "um toque esconde")
-T.ok(focusrow and focusrow.on, "linha das tarefas em destaque")
-focusrow.toggle()
-T.eq(plug:getSetting("panel_focus"), "normal", "um toque desliga o destaque")
+plug:applyMode("reading")
+local has_tasks = false
+for _, r in ipairs(Panels.panelSettingsRows(plug)) do if r.group == "tasks" then has_tasks = true end end
+T.ok(not has_tasks, "modo sem tarefas no painel: sem as linhas")
+T.eq(plug:getSetting("panel_focus"), "normal", "o modo Leitura desliga o destaque")
+plug:applyMode("agenda")
+T.eq(plug:getSetting("panel_focus"), "tasks", "o modo Agenda liga o destaque")
+plug:applyMode("full")
 plug:setPanelTaskGroupShown("inbox", true)
 
 T.suite("6.6.8: tarefas ao lado do clima")

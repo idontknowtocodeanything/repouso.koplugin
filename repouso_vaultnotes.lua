@@ -20,10 +20,11 @@ local VaultNotes = {
     MAX_LIST = 12,           -- notas na página (as mais recentes)
     MAX_READ = 512 * 1024,   -- notas maiores: só o começo na janela
     MAX_EDIT = 48 * 1024,    -- acima disso, só "Anotar" (o teclado do Kindle fica lento)
-    PREVIEW_BYTES = 3072,    -- para a prévia, lê só o começo da nota
-    PREVIEW_CHARS = 90,
-    EXCERPT_CHARS = 600,     -- 6.6.2: o corpo da nota na lista (até umas linhas)
     TAIL_BYTES = 4096,       -- nota enorme: procura o título do dia só no fim
+    VIEW_BLOCKS = 150,       -- 7.0: parágrafos na área de leitura da página (o resto, ao abrir)
+    -- 7.0: a nota escolhida na página e o trecho visto: { rel, page, mtime }
+    -- (só na memória: some ao reiniciar o KOReader)
+    view = {},
 }
 
 -- 6.6.2: dias da semana do título de cada dia na nota (sem depender do
@@ -102,44 +103,6 @@ function VaultNotes.plain(line)
     s = s:gsub("^%s*[-*+]%s+", "• "):gsub("^#+%s*", "")
     s = s:gsub("%[%[([^%]|]-)|([^%]]-)%]%]", "%2"):gsub("%[%[([^%]]-)%]%]", "%1")
     s = s:gsub("%*%*(.-)%*%*", "%1"):gsub("==(.-)==", "%1")
-    return s
-end
-
---- Primeira linha com texto (para a lista), sem Markdown e curta.
-function VaultNotes.preview(text)
-    for line in (VaultNotes.body(text) .. "\n"):gmatch("(.-)\n") do
-        local p = VaultNotes.plain(line):gsub("^%s+", ""):gsub("%s+$", "")
-        if p ~= "" and not p:match("^```") then
-            if #p > VaultNotes.PREVIEW_CHARS then
-                -- corta num espaço, sem partir uma letra acentuada
-                local cut = p:sub(1, VaultNotes.PREVIEW_CHARS):match("^(.*)%s") or p:sub(1, VaultNotes.PREVIEW_CHARS)
-                cut = cut:gsub("[\192-\255][\128-\191]*$", "")
-                p = cut .. "…"
-            end
-            return p
-        end
-    end
-    return nil
-end
-
---- 6.6.2: o corpo da nota para a lista do painel, sem abri-la: as linhas
---- com texto (sem o título igual ao nome da nota), até EXCERPT_CHARS.
-function VaultNotes.excerpt(text, name, max)
-    max = max or VaultNotes.EXCERPT_CHARS
-    local lines, size = {}, 0
-    for i, b in ipairs(VaultNotes.blocks(text)) do
-        local skip = i == 1 and b.heading and name and b.text:lower() == tostring(name):lower()
-        if not skip and not b.text:match("^```") then
-            lines[#lines + 1] = b.text
-            size = size + #b.text + 1
-            if size > max then break end
-        end
-    end
-    if #lines == 0 then return nil end
-    local s = table.concat(lines, "\n")
-    if #s > max then
-        s = s:sub(1, max):gsub("[\192-\255][\128-\191]*$", ""):gsub("%s+$", "") .. "…"
-    end
     return s
 end
 
@@ -299,8 +262,37 @@ function VaultNotes.editable(dir, rel)
     return not a or (a.size or 0) <= VaultNotes.MAX_EDIT
 end
 
---- Tudo o que a página Notas mostra. Só lê arquivos pequenos (o começo de
---- cada nota da lista) e o resumo dos plugins já guardado por alguns minutos.
+--- 7.0: a nota para a área de leitura da página Notas: o nome, os
+--- parágrafos (até VIEW_BLOCKS: o fim, numa nota de anotações, ou o começo)
+--- e o trecho que você deixou aberto (se a nota não mudou desde então).
+function VaultNotes.viewData(dir, rel, from_end)
+    local text = VaultNotes.read(dir, rel)
+    local a = lfs.attributes(dir .. "/" .. rel)
+    local blocks = VaultNotes.blocks(text or "")
+    local cut_before, cut_after = false, false
+    local n = #blocks
+    if n > VaultNotes.VIEW_BLOCKS then
+        local keep = {}
+        local first = from_end and (n - VaultNotes.VIEW_BLOCKS + 1) or 1
+        for i = first, first + VaultNotes.VIEW_BLOCKS - 1 do keep[#keep + 1] = blocks[i] end
+        blocks = keep
+        cut_before, cut_after = from_end, not from_end
+    end
+    -- a hora e o tamanho: uma anotação nova no mesmo segundo também conta
+    local mtime = a and string.format("%d:%d", a.modification or 0, a.size or 0) or "0"
+    local v = VaultNotes.view
+    local page = (v.rel == rel and v.mtime == mtime) and v.page or nil
+    return { rel = rel, name = VaultNotes.title(rel), missing = text == nil, blocks = blocks,
+        from_end = from_end, cut_before = cut_before, cut_after = cut_after, mtime = mtime, page = page }
+end
+
+--- 7.0: escolhe a nota (e o trecho) da área de leitura.
+function VaultNotes.setView(rel, page, mtime)
+    VaultNotes.view = { rel = rel, page = page, mtime = mtime }
+end
+
+--- Tudo o que a página Notas mostra: a lista (só nomes e datas), o texto da
+--- nota escolhida e o resumo dos plugins já guardado por alguns minutos.
 function VaultNotes.pageData(plugin, now)
     now = now or os.time()
     local data = {}
@@ -312,22 +304,22 @@ function VaultNotes.pageData(plugin, now)
         data.status = plugin.vaultStatus and plugin:vaultStatus(now) or nil
         if sc.note then
             data.mode = "note"
-            local text = VaultNotes.read(sc.dir, sc.note)
-            data.note = { rel = sc.note, name = VaultNotes.title(sc.note), missing = text == nil,
-                blocks = VaultNotes.blocks(text or "") }
+            data.note = VaultNotes.viewData(sc.dir, sc.note, true)
         else
             data.mode = "folder"
             local list, total = VaultNotes.list(sc.dir)
+            -- 7.0: a lista só tem o nome e a hora; o texto, na área de leitura
             for _, it in ipairs(list) do
-                local head = readAll(sc.dir .. "/" .. it.rel, VaultNotes.PREVIEW_BYTES) or ""
-                -- lido pela metade: sem a última linha (pode ter uma letra partida)
-                if #head >= VaultNotes.PREVIEW_BYTES then head = head:match("^(.*\n)") or "" end
-                it.preview = VaultNotes.preview(head)
-                it.excerpt = VaultNotes.excerpt(head, it.name)
                 it.when = os.date("%Y%m%d", it.mtime) == os.date("%Y%m%d", now) and os.date("%H:%M", it.mtime)
                     or os.date("%d/%m", it.mtime)
             end
             data.list, data.total = list, total
+            -- 7.0: a nota escolhida (a mais recente, se nenhuma) na área de leitura
+            local pick = list[1]
+            for _, it in ipairs(list) do
+                if it.rel == VaultNotes.view.rel then pick = it; break end
+            end
+            if pick then data.note = VaultNotes.viewData(sc.dir, pick.rel, false) end
         end
     end
     -- os outros plugins (X-Ray, Page Scrubber, salvas), do mesmo resumo da linha do painel

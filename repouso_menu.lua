@@ -53,14 +53,11 @@ function Dashboard.organizeMenu(self, list)
         end
         view.sub_item_table = keep
     end
+    -- 7.0: tela de descanso, bateria e painel aberto vêm prontos (antes eram
+    -- tirados de dentro de Tela e aparência)
     local essentials = {}
-    -- saem do lugar antigo (Tela de descanso, Painel) e vêm para a frente
-    local ss = takeItem(list, "repouso_essential", "screensaver")
-    if ss then essentials[#essentials + 1] = ss end
-    local bat = takeItem(list, "repouso_essential", "battery")
-    if bat then essentials[#essentials + 1] = bat end
-    local awake = takeItem(list, "repouso_essential", "keep_awake")
-    if awake then essentials[#essentials + 1] = awake end
+    local okE, ess = pcall(self._menuEssentials, self)
+    for _, it in ipairs(okE and ess or {}) do essentials[#essentials + 1] = it end
     if by["Modo viagem"] then
         local mv = by["Modo viagem"]
         mv.separator = nil
@@ -117,13 +114,21 @@ function Dashboard.organizeMenu(self, list)
     local used = { ["Ver agora"] = true, ["Modo viagem"] = true, ["Agenda e tarefas"] = true, ["Clima"] = true,
         ["Livros e leitura"] = true, ["Tela e aparência"] = true, ["Abrir o painel"] = true,
         ["Configuração guiada…"] = true, ["Atualização e ajuda"] = true }
+    -- 7.0: o modo na frente (é a escolha principal), depois ver, os
+    -- essenciais e os ajustes de cada assunto
     if by["Abrir o painel"] then out[#out + 1] = by["Abrir o painel"] end
-    if view then out[#out + 1] = view end
-    if by["Configuração guiada…"] then
-        by["Configuração guiada…"].separator = true
-        out[#out + 1] = by["Configuração guiada…"]
+    local okM, mode_item = pcall(self.modeMenu, self)
+    if okM and mode_item then out[#out + 1] = mode_item end
+    if view then
+        view.separator = true
+        out[#out + 1] = view
     end
     for _, it in ipairs(essentials) do out[#out + 1] = it end
+    if #essentials > 0 then essentials[#essentials].separator = true end
+    if by["Configuração guiada…"] then
+        by["Configuração guiada…"].separator = nil
+        out[#out + 1] = by["Configuração guiada…"]
+    end
     out[#out + 1] = { text = "Avançado", help_text = "Agenda e tarefas, clima, livros, notícias, cofre do Obsidian, tela e aparência.", sub_item_table = advanced }
     -- o que não foi reconhecido (versões futuras) continua no menu
     for _, it in ipairs(list) do

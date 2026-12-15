@@ -150,14 +150,7 @@ T.ok(tail:find("\n\n## 15/12/2026 · terça\n\n%- 07:30 · amanhã\n$") ~= nil, 
 -- o Obsidian lê as propriedades: sem tabs, com o formato YAML de lista
 T.ok(not tpl:find("\t", 1, true), "sem tabulação nas propriedades")
 
-T.suite("6.6.2: corpo da nota na lista")
-T.eq(VN.excerpt("---\na: 1\n---\n# Ideias\n\nprimeira linha\n- [ ] tarefa\n", "Ideias"), "primeira linha\n○ tarefa",
-    "sem o título repetido e sem Markdown")
-T.eq(VN.excerpt("# Outro título\ntexto", "Ideias"), "Outro título\ntexto", "título diferente do nome fica")
-T.eq(VN.excerpt("# Ideias\n\n", "Ideias"), nil, "só o título: sem corpo")
-local long = VN.excerpt(string.rep("ação longa ", 200), "x")
-T.ok(#long <= VN.EXCERPT_CHARS + 3 and long:sub(-3) == "…", "corpo longo cortado")
-T.ok(not long:sub(1, -4):find("[\192-\255]$"), "sem cortar uma letra acentuada")
+T.suite("7.0: texto da nota escolhida na página")
 -- a página Notas mostra o corpo das notas (a mais recente com mais linhas)
 local fd = root .. "/pasta"
 lfs.mkdir(fd)
@@ -166,21 +159,21 @@ writeFile(fd .. "/Nova.md", "# Nova\n\nalfa\nbeta\ngama\ndelta\n")
 lfs.touch(fd .. "/Velha.md", mon - 7200)
 lfs.touch(fd .. "/Nova.md", mon - 60)
 -- nota lida pela metade: a última linha (talvez partida) fica de fora
-writeFile(fd .. "/Grande.md", "# Grande\n\n" .. string.rep("é", VN.PREVIEW_BYTES))
+writeFile(fd .. "/Grande.md", "# Grande\n\n" .. string.rep("é", 3072))
 lfs.touch(fd .. "/Grande.md", mon - 9000)
 plug:setSetting("obsidian_vault", fd)
 plug:setSetting("obsidian_note", nil)
 local d = VN.pageData(plug, mon)
-T.eq(d.list[1].excerpt, "alfa\nbeta\ngama\ndelta", "corpo da mais recente")
-T.eq(d.list[2].excerpt, "um\ndois\ntrês\nquatro", "corpo das outras")
-T.eq(d.list[3].excerpt, nil, "linha partida de fora")
+T.eq(d.list[1].rel, "Nova.md", "a mais recente em cima")
+T.eq(d.note.rel, "Nova.md", "e escolhida")
 local pctx = plug:buildContext("standby")
 pctx.pages, pctx.page, pctx.notes = V.PAGES, "notes", d
 local pv = V.build(pctx)
 local all = textsOf(pv)
 T.ok(all:find("alfa\nbeta\ngama\ndelta", 1, true) ~= nil, "o corpo aparece sem abrir a nota")
-T.ok(all:find("um\ndois", 1, true) ~= nil, "também das outras")
-T.eq(hitsOf(pv).note, 3, "tocar abre a nota inteira")
+T.ok(all:find("um\ndois", 1, true) == nil, "o texto das outras só ao escolher")
+T.eq(hitsOf(pv).note, 3, "o título escolhido, o texto e o Abrir abrem a nota")
+T.eq(hitsOf(pv).note_pick, 2, "as outras notas: tocar escolhe")
 -- muitas notas compridas: a página não passa da tela
 for i = 1, 12 do
     writeFile(fd .. "/N" .. i .. ".md", "# N" .. i .. "\n\n" .. string.rep("texto comprido de uma nota ", 30) .. "\n")

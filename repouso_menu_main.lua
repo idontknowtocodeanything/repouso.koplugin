@@ -258,9 +258,6 @@ function Dashboard:_menuAgenda()
                         end,
                     },
                     withText(self:toggle("show_location"), "Mostrar local do evento"),
-                    withText(self:toggle("show_today_line"), "Resumo de hoje sob a data", {
-                        help_text = "Uma linha com quantos eventos há hoje e qual é o próximo: \"3 eventos hoje · próximo 14:00 Reunião\". Toque nela para abrir a agenda.",
-                    }),
                     {
                         text_func = function()
                             local m = tonumber(self:getSetting("reminder_min")) or 0
@@ -277,20 +274,6 @@ function Dashboard:_menuAgenda()
                     },
                     withText(self:toggle("task_reminder"), "Lembrete também para tarefas com hora", {
                         help_text = "Tarefas do Mindwtr com prazo e horário ganham a mesma faixa: \"Em 10 min · Tarefa: Ligar para o banco\". Eventos da agenda têm preferência.",
-                    }),
-                    {
-                        text = "Painel com as tarefas em destaque",
-                        checked_func = function() return self:getSetting("panel_focus") == "tasks" end,
-                        help_text = "No painel (página Hoje), as tarefas do Mindwtr (foco, para hoje, próximas ações e prazos) ficam logo abaixo do relógio e do clima, em letra maior, e a agenda vem depois, também maior. Os livros, os cartões de leitura e a barra \"Semana\" saem do painel: ficam para a tela de descanso (modelo Leitura). Toque numa tarefa para abrir e marcar como feita. Precisa do Mindwtr configurado. Para tirar grupos (Foco, Caixa de entrada…) da página Hoje, use a aba Ajustes do painel.",
-                        callback = function()
-                            self:setSetting("panel_focus", self:getSetting("panel_focus") == "tasks" and "normal" or "tasks")
-                        end,
-                    },
-                    withText(self:toggle("side_tasks"), "Tarefas de hoje ao lado do clima", {
-                        help_text = "Na sobra embaixo do relógio, ao lado do clima, as tarefas de hoje do Mindwtr pelo nome (foco, para hoje e próximas). Toque numa para abrir e marcar como feita.",
-                    }),
-                    withText(self:toggle("screensaver_today_only"), "Tela de descanso: só a agenda de hoje", {
-                        help_text = "Ao bloquear, mostra só os eventos de hoje, com letras maiores.",
                     }),
                 },
             },
@@ -395,6 +378,10 @@ function Dashboard:_menuAgenda()
                 end,
                 help_text = "Com mais de um calendário, cada evento mostra à direita o nome do calendário ou um símbolo (● ◆ ▲ …), que ocupa menos espaço. Com símbolos, a legenda aparece ao lado de AGENDA.",
                 sub_item_table = {
+                    withText(self:toggle("show_calendar_tags"), "Mostrar o calendário de cada evento", {
+                        help_text = "Com mais de um calendário, mostra de qual veio cada evento. O nome vem do comentário acima da URL no calendarios.txt (ex.: # Trabalho) ou do próprio calendário.",
+                        separator = true,
+                    }),
                     self:radio("calendar_marker", "name", "Nome do calendário"),
                     self:radio("calendar_marker", "symbol", "Símbolo (● ◆ ▲ …)"),
                 },
@@ -486,9 +473,6 @@ function Dashboard:_menuWeather()
                 callback = function(tm) self:spin(tm, "forecast_days", "Dias de previsão (além de hoje)", 0, 4, 1,
                     "Colunas que não couberem na tela são omitidas.") end,
             },
-            withText(self:toggle("weather_graph"), "Gráfico das próximas 12 horas", {
-                help_text = "No bloco do clima, um ponto por hora na altura da temperatura e barras da chance de chuva, no lugar dos próximos dias. Sem a previsão por hora, voltam os dias.",
-            }),
         },
     }
 end

@@ -75,6 +75,14 @@ function Dashboard:runAction(action)
         elseif action.plugins then require("repouso_panels").showPlugins(self)
         -- 6.6.1: página Notas (anotações do Obsidian)
         elseif action.note then require("repouso_panels").showNote(self, action.note)
+        -- 7.0: área de leitura da página Notas: escolher a nota, mudar o trecho
+        elseif action.note_pick then
+            require("repouso_vaultnotes").setView(action.note_pick)
+            self:refreshPanel()
+        elseif action.note_page then
+            local np = action.note_page
+            require("repouso_vaultnotes").setView(np.rel, np.page, np.mtime)
+            self:refreshPanel()
         elseif action.note_add then require("repouso_panels").noteAppend(self, action.note_add)
         elseif action.note_new then require("repouso_panels").noteNew(self)
         elseif action.vault_sync then self:syncVaultNow()

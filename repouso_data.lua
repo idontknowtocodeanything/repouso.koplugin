@@ -293,6 +293,8 @@ estatísticas, sem banco de capas. ]]
 function Dashboard:prepareLockSnapshot()
     if self._closed or Dashboard._suspended or Safe.locking then return end
     if not self:getSetting("screensaver_enabled") then return end
+    -- 7.0: Automático: o modo da parte do dia antes de montar o retrato
+    pcall(self.syncAutoMode, self)
     local reading = self:isReading()
     -- 6.6.6: fora do livro, o último grifo do livro atual (para o modelo Leitura)
     if not reading and self:usesReadingTemplate() then pcall(self.prepareBookHighlight, self) end

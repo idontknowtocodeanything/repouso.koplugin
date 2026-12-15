@@ -258,7 +258,7 @@ end
 o arquivo já foi convertido; cada passo roda uma só vez por instalação e
 instalações novas começam na versão atual. Antes, as conversões rodavam a
 cada abertura do KOReader. ]]
-Dashboard.SETTINGS_VERSION = 10
+Dashboard.SETTINGS_VERSION = 11
 Dashboard._store = function() return loadSettings() end -- (para os testes)
 
 --- Converte o arquivo de configurações até a versão atual. Devolve a
@@ -289,6 +289,11 @@ function Dashboard.migrateSettings()
         h = type(h) == "table" and h or {}
         h.stats = true
         st:saveSetting("hide_on_lock", h)
+    end
+    -- 7.0: os modos. Quem já usava ganha o modo mais parecido com o que via
+    -- (e os ajustes dele); instalação nova começa no Completo.
+    if from < 11 and st:readSetting("mode") == nil then
+        Dashboard._pending_mode = Dashboard.guessMode(function(k) return st:readSetting(k) end)
     end
     st:saveSetting("settings_version", Dashboard.SETTINGS_VERSION)
     pcall(st.flush, st)
@@ -366,6 +371,11 @@ function Dashboard:init()
     end
     loadSettings()
     pcall(Dashboard.migrateSettings)
+    if Dashboard._pending_mode then
+        local m = Dashboard._pending_mode
+        Dashboard._pending_mode = nil
+        pcall(self.applyMode, self, m)
+    end
     pcall(Dashboard.resetSafeModeOnUpdate)
     pcall(Dashboard.applyLanguage)
     pcall(CalendarStore.ensureDir, self:icsDir())
@@ -863,6 +873,7 @@ mixin("repouso_sync", { BookAdvisor = BookAdvisor, CalendarStore = CalendarStore
 ---------------------------------------------------------------------------
 function Dashboard:showStandby(origin)
     if self.standby_screen then return end
+    pcall(self.syncAutoMode, self) -- 7.0: Automático: o modo desta parte do dia
     -- passos no registro (gravados na hora): se o KOReader fechar, a última
     -- linha diz onde parou
     local t0 = Dashboard.nowMs and Dashboard.nowMs() or 0
@@ -892,7 +903,7 @@ end
 do
     local parts = { BookAdvisor = BookAdvisor, CalendarStore = CalendarStore, Device = Device, Extras = Extras, InfoMessage = InfoMessage, Log = Log, Mindwtr = Mindwtr, RSS = RSS, Safe = Safe, T = T, UIManager = UIManager, Updater = Updater, Weather = Weather, isConnected = isConnected, logger = logger, wifiOn = wifiOn }
     for _, name in ipairs({ "repouso_battery", "repouso_looks", "repouso_news", "repouso_wizard",
-                            "repouso_events", "repouso_reading", "repouso_checks", "repouso_actions" }) do
+                            "repouso_events", "repouso_reading", "repouso_checks", "repouso_actions", "repouso_modes" }) do
         mixin(name, parts)
     end
 end
