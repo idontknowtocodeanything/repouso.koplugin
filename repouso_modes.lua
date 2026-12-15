@@ -81,6 +81,25 @@ local BY_KEY = {}
 for _, m in ipairs(Dashboard.MODES) do BY_KEY[m.key] = m end
 Dashboard.MODE_BY_KEY = BY_KEY
 
+--- 7.0.1: o modo de cada parte do dia no Automático (o seu, ou o padrão).
+function Dashboard:autoBandMode(band)
+    local t = self:getSetting("auto_bands")
+    local k = type(t) == "table" and t[band] or nil
+    if BY_KEY[k] and not BY_KEY[k].auto then return k end
+    return Dashboard.AUTO_BANDS[band]
+end
+
+--- 7.0.1: escolhe o modo de uma parte do dia (no Automático, vale já).
+function Dashboard:setAutoBandMode(band, key)
+    if not (BY_KEY[key] and not BY_KEY[key].auto and Dashboard.AUTO_BANDS[band]) then return false end
+    local t = {}
+    for b, k in pairs(type(self:getSetting("auto_bands")) == "table" and self:getSetting("auto_bands") or {}) do t[b] = k end
+    t[band] = key ~= Dashboard.AUTO_BANDS[band] and key or nil
+    self:setSettings({ auto_bands = next(t) and t or Dashboard.NIL })
+    if self:currentMode() == "auto" then self:applyMode("auto") end
+    return true
+end
+
 -- ajustes que só os modos mudam (os que um modo não cita voltam ao padrão)
 local MODE_KEYS = { "lock_template", "lock_template_by_time", "lock_tpl_late", "lock_tpl_morning", "lock_tpl_afternoon",
     "lock_tpl_evening", "lock_agenda_focus", "lock_section_order", "section_order", "panel_focus", "side_tasks",
@@ -149,18 +168,18 @@ function Dashboard:applyMode(key, now)
     local t
     if m.auto then
         local band = Dashboard.lockBand(now or os.time()).key
-        local sub = BY_KEY[Dashboard.AUTO_BANDS[band]]
+        local sub = BY_KEY[self:autoBandMode(band)]
         t = Dashboard.modeSettings(sub)
         -- as seções de todas as partes do dia ficam ligadas: o que cada tela
         -- mostra vem de Dashboard.modeHides (mesmo no bloqueio, sem gravar)
-        for _, k in pairs(Dashboard.AUTO_BANDS) do
-            local other = Dashboard.modeSettings(BY_KEY[k])
+        for b in pairs(Dashboard.AUTO_BANDS) do
+            local other = Dashboard.modeSettings(BY_KEY[self:autoBandMode(b)])
             for _, sec in ipairs(Dashboard.SECTIONS or {}) do
                 if sec.master and other[sec.master] == true then t[sec.master] = true end
             end
         end
         t.lock_template_by_time = true
-        for b, k in pairs(Dashboard.AUTO_BANDS) do t["lock_tpl_" .. b] = BY_KEY[k].set.lock_template end
+        for b in pairs(Dashboard.AUTO_BANDS) do t["lock_tpl_" .. b] = BY_KEY[self:autoBandMode(b)].set.lock_template end
         t.mode_auto_applied = sub.key
     else
         t = Dashboard.modeSettings(m)
@@ -196,7 +215,7 @@ function Dashboard:syncAutoMode(now)
     if self:getSetting("mode") ~= "auto" then return false end
     -- no bloqueio nada é gravado (o modelo de cada parte do dia já está gravado)
     if Safe and Safe.locking then return false end
-    local want = Dashboard.AUTO_BANDS[Dashboard.lockBand(now or os.time()).key]
+    local want = self:autoBandMode(Dashboard.lockBand(now or os.time()).key)
     if self:getSetting("mode_auto_applied") == want then return false end
     return self:applyMode("auto", now)
 end
@@ -204,7 +223,7 @@ end
 --- O modo que vale agora (no Automático, o da parte do dia).
 function Dashboard:activeMode(now)
     local k = self:currentMode()
-    if k == "auto" then return Dashboard.AUTO_BANDS[Dashboard.lockBand(now or os.time()).key] end
+    if k == "auto" then return self:autoBandMode(Dashboard.lockBand(now or os.time()).key) end
     return k
 end
 
@@ -221,9 +240,20 @@ function Dashboard.guessMode(get)
     return "full"
 end
 
+--- 7.0.1: os modos do Automático numa linha ("Calmo, Agenda, Completo e Leitura").
+function Dashboard:autoSummary(T)
+    T = T or function(s) return s end
+    local names = {}
+    for _, b in ipairs(Dashboard.LOCK_BANDS) do names[#names + 1] = T(BY_KEY[self:autoBandMode(b.key)].name) end
+    return T("muda com a hora") .. ": " .. table.concat(names, " · ")
+end
+
 --- Texto de ajuda do modo (menu e janela de Ajustes).
 function Dashboard.modeHelp(m, T)
     T = T or function(s) return s end
+    if m.auto then
+        return T("Tela de descanso e painel mudam juntos, com o modo de cada parte do dia (escolha em Modo de cada horário).")
+    end
     return T("Tela de descanso") .. ": " .. T(m.lock_text) .. ".\n" .. T("Painel") .. ": " .. T(m.panel_text) .. "."
 end
 
@@ -242,6 +272,35 @@ function Dashboard:modeMenu()
             end,
         }
     end
+    -- 7.0.1: o modo de cada parte do dia (vale no Automático)
+    local bands = {}
+    for _, b in ipairs(Dashboard.LOCK_BANDS) do
+        local band = b
+        local choices = {}
+        for _, m in ipairs(Dashboard.MODES) do
+            if not m.auto then
+                local key = m.key
+                choices[#choices + 1] = {
+                    text = m.name, radio = true,
+                    checked_func = function() return self:autoBandMode(band.key) == key end,
+                    callback = function()
+                        self:setAutoBandMode(band.key, key)
+                        self:refreshOpenPanel()
+                    end,
+                }
+            end
+        end
+        bands[#bands + 1] = {
+            text_func = function() return band.name .. ": " .. BY_KEY[self:autoBandMode(band.key)].name end,
+            sub_item_table = choices,
+        }
+    end
+    items[#items].separator = true
+    items[#items + 1] = {
+        text = "Modo de cada horário",
+        help_text = "No modo Automático, o modo de cada parte do dia: madrugada, manhã, tarde e noite. A tela de descanso e o painel seguem o modo da hora.",
+        sub_item_table = bands,
+    }
     return {
         text_func = function()
             local m = BY_KEY[self:currentMode() or ""]

@@ -1,5 +1,15 @@
 # Novidades do Repouso
 
+## 7.0.1
+O que você pediu: no modo Automático, escolher o modo de cada horário; e os ajustes de cada página do painel dentro da própria página.
+- **Modo de cada horário**: no Automático, escolha o modo da madrugada, da manhã, da tarde e da noite (de início: Calmo, Agenda, Completo e Leitura). No menu, em **Modo › Modo de cada horário**; no painel, em **Ajustes** na página Hoje, que mostra os quatro horários quando o Automático está escolhido. A troca vale na hora, também para a tela de descanso.
+- **Ajustes de cada página**: a aba **Ajustes** abre os ajustes da página que está na tela:
+  - **Hoje**: o modo (e o modo de cada horário), os grupos de tarefas e o painel (fechar com um toque fora, resumo da manhã).
+  - **Semana**: feriados, calendário de cada evento, convites recusados, tarefas com prazo na agenda e atualizar os calendários.
+  - **Tarefas**: nova tarefa, projetos, atualizar as tarefas e tarefas com prazo na agenda.
+  - **Notas**: a pasta ou nota no Kindle, o servidor WebDAV e sincronizar agora.
+  - **Notícias**: os grupos de feeds (toque para ligar ou desligar) e atualizar as notícias.
+
 ## 7.0.0
 O que você pediu: cada modo com as suas informações, menos opções, menus mais claros, as notas visíveis no painel antes de abrir e o modo Automático conforme a hora do dia.
 - **Modos**: a escolha principal agora é o **Modo** (no topo do menu e na janela Ajustes do painel). Cada um decide o que aparece na tela de descanso e no painel:

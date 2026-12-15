@@ -22,36 +22,112 @@ local regular = P.regular
 local sectionLabel = P.sectionLabel
 local text = P.text
 
---- As linhas da janela: { group, label, desc, on, enabled, toggle } (dados, sem widgets).
---- 7.0: em cima, os modos (o que cada tela mostra); depois as tarefas da
---- página Hoje (quando o modo as mostra) e dois ajustes do painel.
-function Panels.panelSettingsRows(plugin)
+--- As linhas da janela: { group, label, desc, on, enabled, toggle | action }
+--- (dados, sem widgets). 7.0.1: cada página do painel tem os seus ajustes:
+---   Hoje: o modo (e, no Automático, o modo de cada horário), os grupos de
+---         tarefas e o painel; Semana: a agenda; Tarefas: o Mindwtr;
+---   Notas: o cofre do Obsidian; Notícias: os grupos de feeds.
+--- `toggle` muda na hora (a janela reabre); `action` fecha a janela e faz.
+function Panels.panelSettingsRows(plugin, page)
     local rows = {}
-    local current = plugin.currentMode and plugin:currentMode()
-    for _, m in ipairs(plugin.MODES or {}) do
-        local key = m.key
-        rows[#rows + 1] = { group = "mode", label = T(m.name), desc = T(m.summary), radio = true,
-            on = current == key, enabled = true,
-            toggle = function() plugin:applyMode(key) end }
+    page = page or "today"
+    local function flag(group, key, label, desc)
+        rows[#rows + 1] = { group = group, label = T(label), desc = desc and T(desc), on = plugin:getSetting(key) and true or false,
+            enabled = true, toggle = function() plugin:setSetting(key, not plugin:getSetting(key)) end }
     end
-    -- quais grupos de tarefas aparecem na página Hoje (6.6.8)
-    if plugin:mindwtrConfigured() and plugin.TASK_GROUPS and plugin:shows("standby", "tasks") then
-        for _, g in ipairs(plugin.TASK_GROUPS) do
-            local key = g.key
-            rows[#rows + 1] = { group = "tasks", label = T(g.text), on = plugin:panelTaskGroupShown(key), enabled = true,
-                toggle = function() plugin:setPanelTaskGroupShown(key, not plugin:panelTaskGroupShown(key)) end }
+    local function action(group, label, fn, desc)
+        rows[#rows + 1] = { group = group, label = T(label) .. "  ›", desc = desc and T(desc), enabled = true, action = fn }
+    end
+    local function note(group, label)
+        rows[#rows + 1] = { group = group, label = T(label), enabled = false, plain = true }
+    end
+    local mindwtr = plugin:mindwtrConfigured()
+    if page == "today" then
+        local current = plugin.currentMode and plugin:currentMode()
+        for _, m in ipairs(plugin.MODES or {}) do
+            local key = m.key
+            rows[#rows + 1] = { group = "mode", label = T(m.name), radio = true, enabled = true,
+                desc = m.auto and plugin:autoSummary(T) or T(m.summary), on = current == key,
+                toggle = function() plugin:applyMode(key) end }
+        end
+        -- 7.0.1: no Automático, o modo de cada parte do dia
+        if current == "auto" then
+            for _, b in ipairs(plugin.LOCK_BANDS or {}) do
+                local band = b
+                local m = plugin.MODE_BY_KEY[plugin:autoBandMode(band.key)]
+                rows[#rows + 1] = { group = "auto", keep = true, label = T(band.name) .. ":  " .. T(m.name) .. "  ›", enabled = true,
+                    action = function(screen) Panels.showAutoBand(plugin, screen, band) end }
+            end
+        end
+        -- quais grupos de tarefas aparecem na página Hoje (6.6.8)
+        if mindwtr and plugin.TASK_GROUPS and plugin:shows("standby", "tasks") then
+            for _, g in ipairs(plugin.TASK_GROUPS) do
+                local key = g.key
+                rows[#rows + 1] = { group = "tasks", label = T(g.text), on = plugin:panelTaskGroupShown(key), enabled = true,
+                    toggle = function() plugin:setPanelTaskGroupShown(key, not plugin:panelTaskGroupShown(key)) end }
+            end
+        end
+        flag("panel", "panel_tap_close", "Fechar com um toque fora das áreas")
+        flag("panel", "morning_summary", "Resumo da manhã")
+    elseif page == "week" then
+        flag("agenda", "show_holidays", "Feriados nacionais")
+        flag("agenda", "show_calendar_tags", "Calendário de cada evento")
+        flag("agenda", "hide_declined", "Esconder convites recusados")
+        if mindwtr then flag("agenda", "mindwtr_in_agenda", "Tarefas com prazo na agenda") end
+        action("agenda", "Atualizar os calendários agora", function() plugin:downloadInteractive("agenda", false,
+            function() plugin:refreshPanel() end) end)
+    elseif page == "tasks" then
+        if not mindwtr then
+            note("tasks_page", "Configure o Mindwtr em Mais ajustes › Avançado › Agenda e tarefas.")
+        else
+            action("tasks_page", "Nova tarefa", function() Panels.newTask(plugin) end)
+            action("tasks_page", "Projetos", function() Panels.showProjects(plugin) end)
+            action("tasks_page", "Atualizar as tarefas agora", function() plugin:downloadInteractive("mindwtr", false,
+                function() plugin:refreshPanel() end) end)
+            flag("tasks_page", "mindwtr_in_agenda", "Tarefas com prazo na agenda")
+        end
+    elseif page == "notes" then
+        local d = plugin:getSetting("obsidian_vault")
+        action("notes", "Pasta ou nota no Kindle", function() plugin:chooseVaultDir() end,
+            type(d) == "string" and (d:match("([^/]+)$") or d) or "nenhuma")
+        action("notes", "Servidor WebDAV", function() plugin:chooseVaultServer() end,
+            plugin.vaultRemoteText and plugin:vaultCloudRef() and plugin:vaultRemoteText() or "só no Kindle")
+        if plugin:vaultCloudRef() then
+            action("notes", "Sincronizar agora", function() plugin:syncVaultNow() end,
+                plugin.vaultStatus and plugin:vaultStatus(os.time()) or nil)
+        end
+    elseif page == "news" then
+        local okr, groups = pcall(function() return (require("repouso_rss").groups(plugin:icsDir())) end)
+        local chosen = {}
+        for _, t in ipairs(type(plugin:getSetting("news_groups")) == "table" and plugin:getSetting("news_groups") or {}) do
+            chosen[t] = true
+        end
+        for _, g in ipairs(okr and groups or {}) do
+            local title = g.title
+            rows[#rows + 1] = { group = "news", label = tostring(title), on = chosen[title] or false, enabled = true,
+                toggle = function()
+                    local list, found = {}, false
+                    for _, t in ipairs(type(plugin:getSetting("news_groups")) == "table" and plugin:getSetting("news_groups") or {}) do
+                        if t == title then found = true else list[#list + 1] = t end
+                    end
+                    if not found then list[#list + 1] = title end
+                    plugin:setSetting("news_groups", #list > 0 and list or nil)
+                end }
+        end
+        if not (okr and groups and #groups > 0) then
+            note("news", "Nenhum grupo de feeds: instale o plugin RSS Reader e crie um grupo nele.")
+        else
+            action("news_more", "Atualizar as notícias agora", function()
+                plugin:refreshNewsInteractive(function() plugin:refreshPanel() end) end)
         end
     end
-    local function flag(key, label)
-        rows[#rows + 1] = { group = "panel", label = T(label), on = plugin:getSetting(key) and true or false, enabled = true,
-            toggle = function() plugin:setSetting(key, not plugin:getSetting(key)) end }
-    end
-    flag("panel_tap_close", "Fechar com um toque fora das áreas")
-    flag("morning_summary", "Resumo da manhã")
     return rows
 end
 
-local GROUP_TITLES = { mode = "MODO", tasks = "TAREFAS NA PÁGINA HOJE", panel = "PAINEL" }
+local GROUP_TITLES = { mode = "MODO", auto = "MODO DE CADA HORÁRIO", tasks = "TAREFAS NA PÁGINA HOJE", panel = "PAINEL",
+    agenda = "AGENDA", tasks_page = "TAREFAS (MINDWTR)", notes = "COFRE DO OBSIDIAN", news = "GRUPOS DE NOTÍCIAS",
+    news_more = "NOTÍCIAS", band = "MODO" }
+Panels.SETTINGS_GROUP_TITLES = GROUP_TITLES
 
 function Panels.panelSettingsItems(w, c, rows, on_tap)
     local items = {}
@@ -67,9 +143,10 @@ function Panels.panelSettingsItems(w, c, rows, on_tap)
             head[#head + 1] = sectionLabel(T(GROUP_TITLES[r.group] or "PAINEL"), w, c)
             last = r.group
         end
-        local mark = r.radio and (r.on and "●" or "○") or (r.on and "✓" or "○")
+        local mark = (r.action or r.plain) and "" or r.radio and (r.on and "●  " or "○  ") or (r.on and "✓  " or "○  ")
         local vg = VerticalGroup:new{ align = "left",
-            text(mark .. "  " .. r.label, r.on and bf or tf, r.enabled and c.text or c.muted, w),
+            r.plain and cappedBox(r.label, tf, w, c.muted, c.bg, 3)
+                or text(mark .. r.label, r.on and bf or tf, r.enabled and c.text or c.muted, w),
         }
         if r.desc then
             -- a descrição recuada, embaixo do nome, em até 2 linhas
@@ -83,18 +160,27 @@ function Panels.panelSettingsItems(w, c, rows, on_tap)
         if head then
             head[#head + 1] = box
             items[#items + 1] = head
+        elseif r.keep and items[#items] and items[#items].keep_group == r.group then
+            -- 7.0.1: o bloco fica inteiro numa página da janela
+            local prev = items[#items]
+            prev[#prev + 1] = box
+            if prev.resetLayout then prev:resetLayout() end
         else
             items[#items + 1] = box
         end
+        if head and r.keep then head.keep_group = r.group end
     end
     return items
 end
 
---- Abre a janela. `screen`: o painel aberto (redesenhado a cada mudança).
-function Panels.showPanelSettings(plugin, screen, page)
+local PAGE_NAMES = { today = "Hoje", week = "Semana", tasks = "Tarefas", notes = "Notas", news = "Notícias" }
+
+--- Abre uma janela de ajustes com `rows` (veja panelSettingsRows). `opts`:
+--- title, subtitle, page (da janela), reopen (função que reabre depois de
+--- um toggle), back (texto e função do botão da esquerda).
+function Panels.showSettingsRows(plugin, screen, rows, opts)
     local c = colors(plugin)
     local w = Popup.contentWidth()
-    local rows = Panels.panelSettingsRows(plugin)
     local popup
     local function redraw()
         if screen and plugin.standby_screen == screen and screen.render then
@@ -104,31 +190,68 @@ function Panels.showPanelSettings(plugin, screen, page)
     end
     local function tap(i)
         local r = rows[i]
-        if not (r and r.toggle) then return end
+        if not (r and (r.toggle or r.action)) then return end
+        plugin.diag.last_tap = "ajustes do painel: " .. tostring(r.label)
+        local p = popup and popup.page
+        popup._close_how = r.action and "ajuste: abrir" or "ajuste trocado"
+        UIManager:close(popup)
+        if r.action then
+            local ok, err = pcall(r.action, screen)
+            if not ok then plugin.diag.last_error = "ajustes do painel: " .. tostring(err) end
+            return
+        end
         local ok, err = pcall(r.toggle)
         if not ok then plugin.diag.last_error = "ajustes do painel: " .. tostring(err) end
         pcall(function() require("repouso_bookadvisor").invalidate() end)
-        plugin.diag.last_tap = "ajustes do painel: " .. tostring(r.label)
-        local p = popup and popup.page
-        popup._close_how = "ajuste trocado"
-        UIManager:close(popup)
         redraw()
-        Panels.showPanelSettings(plugin, screen, p)
+        if opts.reopen then opts.reopen(p) end
     end
     popup = Popup:new{
-        title = T("Ajustes do painel"),
-        subtitle = T("o modo decide o que aparece"),
+        title = opts.title,
+        subtitle = opts.subtitle,
         colors = c,
         fixed = true,
-        page = page or 1,
+        page = opts.page or 1,
         pages = Popup.paginate(Panels.panelSettingsItems(w, c, rows, tap), Popup.fixedBodyHeight(), w, true),
         buttons = {
-            { text = T("Mais ajustes…"), close = true, callback = function() plugin:showFullSettings(screen) end },
+            opts.back or { text = T("Mais ajustes…"), close = true, callback = function() plugin:showFullSettings(screen) end },
             { text = T("Fechar"), close = true, callback = function() redraw() end },
         },
     }
     if popup.page > #(popup.pages or {}) then popup.page = 1 end
     UIManager:show(popup)
     return popup
+end
+
+--- Abre a janela. `screen`: o painel aberto (redesenhado a cada mudança);
+--- 7.0.1: os ajustes são os da página do painel que está na tela.
+function Panels.showPanelSettings(plugin, screen, page, panel_page)
+    panel_page = panel_page or (screen and screen.page) or "today"
+    if not PAGE_NAMES[panel_page] then panel_page = "today" end
+    return Panels.showSettingsRows(plugin, screen, Panels.panelSettingsRows(plugin, panel_page), {
+        title = T("Ajustes") .. " · " .. T(PAGE_NAMES[panel_page]),
+        subtitle = panel_page == "today" and T("o modo decide o que aparece") or T("desta página"),
+        page = page,
+        reopen = function(p) Panels.showPanelSettings(plugin, screen, p, panel_page) end,
+    })
+end
+
+--- 7.0.1: escolher o modo de uma parte do dia (Automático); volta aos Ajustes.
+function Panels.showAutoBand(plugin, screen, band)
+    local rows = {}
+    local cur = plugin:autoBandMode(band.key)
+    for _, m in ipairs(plugin.MODES or {}) do
+        if not m.auto then
+            local key = m.key
+            rows[#rows + 1] = { group = "band", label = T(m.name), desc = T(m.summary), radio = true, enabled = true,
+                on = cur == key, toggle = function() plugin:setAutoBandMode(band.key, key) end }
+        end
+    end
+    return Panels.showSettingsRows(plugin, screen, rows, {
+        title = T(band.name),
+        subtitle = T("modo nesta parte do dia"),
+        reopen = function() Panels.showPanelSettings(plugin, screen, nil, "today") end,
+        back = { text = T("‹ Ajustes"), close = true, callback = function() Panels.showPanelSettings(plugin, screen, nil, "today") end },
+    })
 end
 end
