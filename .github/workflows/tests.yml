@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Instalar LuaJIT e luafilesystem
-        run: sudo apt-get update && sudo apt-get install -y luajit lua-filesystem
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list; (sudo apt-get update || true) && sudo apt-get install -y luajit lua-filesystem
       - name: Sintaxe
         run: for f in *.lua tests/*.lua; do luajit -bl "$f" > /dev/null || exit 1; done
       - name: Testes
@@ -30,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Instalar LuaJIT e luafilesystem
-        run: sudo apt-get update && sudo apt-get install -y luajit lua-filesystem
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list; (sudo apt-get update || true) && sudo apt-get install -y luajit lua-filesystem
       - name: Baixar o código do KOReader estável
         run: |
           tag=$(git ls-remote --tags --refs https://github.com/koreader/koreader.git 'v20*' | sed 's#.*refs/tags/##' | grep -E '^v[0-9]{4}\.[0-9]{2}(\.[0-9]+)?$' | sort -V | tail -1)
