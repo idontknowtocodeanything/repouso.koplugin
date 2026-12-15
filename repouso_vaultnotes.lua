@@ -123,7 +123,7 @@ function VaultNotes.list(dir, max)
     local files = Vault.listLocal(dir)
     local list = {}
     for rel, e in pairs(files) do
-        if rel ~= Vault.CONFIG then
+        if not Vault.CONFIGS[rel] then
             list[#list + 1] = { rel = rel, name = VaultNotes.title(rel), mtime = e.mtime or 0, size = e.size or 0 }
         end
     end

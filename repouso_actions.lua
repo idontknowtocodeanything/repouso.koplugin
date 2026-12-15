@@ -46,6 +46,26 @@ end
 --- 6.6.1: uma nota do cofre mudou no Kindle: o painel mostra já e, com o
 --- Wi-Fi ligado, ela sobe para o servidor em segundo plano (sem Wi-Fi, sobe
 --- na próxima sincronização).
+--- 7.0.3: de onde vêm as tarefas da página Tarefas: "mindwtr", "tasknotes"
+--- ou nil (nenhum). Sem escolha nos Ajustes: o Mindwtr, se configurado;
+--- senão o TaskNotes, se a pasta dele está no cofre do Kindle.
+function Dashboard:tasksSource()
+    local want = self:getSetting("tasks_source")
+    local function tasknotes()
+        local vault = self:getSetting("obsidian_vault")
+        if type(vault) ~= "string" or vault == "" then return false end
+        local ok, cfg = pcall(function() return require("repouso_tasknotes").config(vault) end)
+        if not ok then return false end
+        local lfs = require("libs/libkoreader-lfs")
+        local root = cfg.tasksFolder ~= "" and (vault .. "/" .. cfg.tasksFolder) or vault
+        return cfg.found or lfs.attributes(root, "mode") == "directory"
+    end
+    if want == "tasknotes" then return tasknotes() and "tasknotes" or nil end
+    if want == "mindwtr" then return self:mindwtrConfigured() and "mindwtr" or nil end
+    if self:mindwtrConfigured() then return "mindwtr" end
+    return tasknotes() and "tasknotes" or nil
+end
+
 function Dashboard:vaultChanged()
     self:refreshPanel()
     if not self:vaultCloudRef() or not isConnected() then return end
@@ -70,7 +90,10 @@ function Dashboard:runAction(action)
     local ok, err = pcall(function()
         if action.open then self:openBook(action.open)
         elseif action.tasks then require("repouso_panels").showTasks(self)
-        elseif action.new_task then require("repouso_panels").newTask(self)
+        elseif action.new_task then
+            -- 7.0.3: com a página Tarefas no TaskNotes, a tarefa nova vira uma nota dele
+            if self:tasksSource() == "tasknotes" then require("repouso_panels").newTaskNote(self)
+            else require("repouso_panels").newTask(self) end
         elseif action.projects then require("repouso_panels").showProjects(self)
         elseif action.plugins then require("repouso_panels").showPlugins(self)
         -- 6.6.1: página Notas (anotações do Obsidian)
@@ -144,6 +167,8 @@ function Dashboard:runAction(action)
             end)
         elseif action.diagnostic then UIManager:show(InfoMessage:new{ text = self:diagnosticText() })
         elseif action.event then require("repouso_panels").showEvent(self, action.event)
+        elseif action.task and action.task.tasknote then
+            require("repouso_panels").showTaskNote(self, action.task.tasknote, false)
         elseif action.task and action.task.pending then
             UIManager:show(InfoMessage:new{ timeout = 3,
                 text = T("Guardada: vai para a Caixa de entrada do Mindwtr quando o Wi-Fi conectar.") })

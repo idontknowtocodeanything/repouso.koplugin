@@ -584,7 +584,17 @@ function Dashboard:pageData(ctx, page, now)
         -- 6.0.1: a leitura da semana fica para a tela de descanso (modelo
         -- Leitura); a página Semana do painel é só da agenda
     elseif page == "tasks" then
-        if self:mindwtrConfigured() then
+        -- 7.0.3: as tarefas vêm do Mindwtr ou do TaskNotes (Obsidian): o
+        -- escolhido nos Ajustes da página; sem escolha, o Mindwtr se estiver
+        -- configurado, senão o TaskNotes
+        local src = self:tasksSource()
+        if src == "tasknotes" then
+            local okn, sel = pcall(function()
+                return require("repouso_tasknotes").pageSel(self:getSetting("obsidian_vault"), now)
+            end)
+            ctx.task_list = okn and sel or nil
+            ctx.task_source = "tasknotes"
+        elseif src == "mindwtr" then
             local okt, tasks = pcall(Mindwtr.load, self:icsDir())
             local sel = okt and tasks and Mindwtr.select(tasks, now) or { focus = {}, today = {}, next = {}, inbox = {} }
             if okt and tasks then pcall(Mindwtr.selectMore, tasks, sel, now) end

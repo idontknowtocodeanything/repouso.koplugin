@@ -12,6 +12,7 @@ O **modo** escolhido (Completo, Leitura, Agenda, Almanaque, Capa, Calmo ou Autom
 - **Relógio e data** por extenso; na tela de descanso, "bloqueado às 21:47"
 - **Agenda** de calendários `.ics` (arquivos ou URLs, como o endereço iCal secreto do Google Agenda), com feriados nacionais, lembrete "Em 10 min · Reunião" e resumo "3 eventos hoje · próximo 14:00"
 - **Clima** atual, gráfico das próximas 12 horas, previsão de vários dias, avisos de calor, frio e UV (Open-Meteo, sem chave; ou Pirate Weather)
+- **Tarefas do TaskNotes** (Obsidian): para hoje, próximas e sem data, nova tarefa e Feita, pela cópia do cofre
 - **Tarefas do Mindwtr** (WebDAV): foco, prazos de hoje, listas e projetos; marcar como feita, adiar para amanhã e criar tarefa rápida, também sem Wi-Fi (vai quando conectar)
 - **Livros**: o que você está lendo, com capa e progresso, e sugestões das próximas leituras (lista "Quero ler" do SimpleUI ou do histórico)
 - **Estatísticas de leitura**: a semana em barras no painel (ou cartões: hoje, média diária e sequência), meta diária e tempo para terminar o livro; na tela de descanso, só se você ligar

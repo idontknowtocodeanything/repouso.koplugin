@@ -1,5 +1,13 @@
 # Novidades do Repouso
 
+## 7.0.3
+O que você pediu: as tarefas do plugin TaskNotes do Obsidian, com uma nota para as anotações e as tarefas seguindo o TaskNotes.
+- **TaskNotes**: o Repouso lê as tarefas do TaskNotes na cópia do cofre no Kindle (uma nota por tarefa, com status, prazo e data marcada no cabeçalho). A pasta das tarefas, como uma nota vira tarefa (etiqueta ou propriedade), os nomes dos campos e quais status contam como feitos vêm da configuração do próprio TaskNotes; sem ela, os padrões dele (pasta TaskNotes/Tasks, etiqueta task, status done).
+- **Página Tarefas pelo TaskNotes**: sem o Mindwtr, a página Tarefas mostra o TaskNotes: **Para hoje** (as atrasadas primeiro), **Próximas datas** e **Sem data**. Com os dois, escolha nos **Ajustes** da página (Mindwtr ou TaskNotes). **+ Nova tarefa** cria a nota da tarefa na pasta do TaskNotes, como ele mesmo cria; um toque numa tarefa mostra prazo, data marcada, prioridade e projeto, com **Feita** e **Ver a nota**.
+- **Feita**: grava na nota o status de feita e a data de conclusão; a sincronização leva ao Obsidian. As tarefas recorrentes ficam para marcar no Obsidian (o TaskNotes calcula a próxima vez).
+- **Uma nota para anotações, outra para as tarefas**: com o cofre sincronizado em **uma nota só** (a das anotações da página Notas), a sincronização traz junto a pasta das tarefas do TaskNotes e a configuração dele, e nada mais do cofre.
+- **Dos seus plugins**: a linha do painel mostra "TaskNotes: 3 para hoje (1 atrasada)", e a janela lista as tarefas de hoje.
+
 ## 7.0.2
 O que você pediu: um modo para o painel e outro para a tela de descanso; a nota abrir para editar ao tocar; a faixa da semana na página Semana; projetos opcionais na página Tarefas; o cofre inteiro do Koofr numa janela; páginas do painel mais caprichadas; e menos gasto de bateria.
 - **Modos separados**: o painel e a tela de descanso têm cada um o seu modo. No menu: **Modo do painel** e **Modo da tela de descanso**; no painel, a janela **Ajustes** da página Hoje mostra os dois (toque para escolher). No **Automático**, cada tela tem o seu modo de cada horário (por exemplo: Calmo à noite na tela de descanso e Agenda no painel). Ao atualizar, o modo que você usava vale para as duas telas.

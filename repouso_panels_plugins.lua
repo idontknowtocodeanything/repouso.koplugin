@@ -14,6 +14,7 @@ local colors = P.colors
 local regular = P.regular
 local sectionLabel = P.sectionLabel
 local text = P.text
+local FrameContainer = P.FrameContainer
 
 --- 6.6: o que cada estado quer dizer, em uma frase.
 Panels.STUDY_HINTS = {
@@ -30,7 +31,7 @@ Panels.XRAY_HINTS = {
 }
 
 --- Itens da janela (widgets), a partir do resumo de repouso_plugins.
-function Panels.pluginItems(w, c, data, vault_set)
+function Panels.pluginItems(w, c, data, vault_set, on_task)
     local items = {}
     local tf, mf = regular(0.026), regular(0.022)
     local function gap() items[#items + 1] = VerticalSpan:new{ width = Size.span.vertical_large } end
@@ -67,7 +68,8 @@ function Panels.pluginItems(w, c, data, vault_set)
         end
     end
     -- Obsidian
-    if vault_set or data.daily then
+    -- 7.0.3: quem usa o TaskNotes e não tem nota do dia não vê o aviso da nota do dia
+    if (vault_set and not data.tasknotes) or data.daily then
         section("NOTA DO DIA · OBSIDIAN")
         local dn = data.daily
         if dn and #dn.open > 0 then
@@ -82,6 +84,36 @@ function Panels.pluginItems(w, c, data, vault_set)
             hint("Ainda não há nota de hoje no cofre.")
         end
     end
+    -- 7.0.3: TaskNotes (para hoje e atrasadas; o toque abre a tarefa)
+    local tn = data.tasknotes
+    if tn then
+        section("PARA HOJE · TASKNOTES")
+        if #tn.today == 0 then
+            hint(tn.open > 0 and "Nada para hoje nem atrasado." or "Nenhuma tarefa aberta no TaskNotes.")
+        end
+        local Plugins = require("repouso_plugins")
+        for i, t in ipairs(tn.today) do
+            if i > Plugins.TASKS_MAX then
+                items[#items + 1] = text(string.format(T("+ %d tarefa(s)"), #tn.today - Plugins.TASKS_MAX), mf, c.muted, w)
+                break
+            end
+            local meta = {}
+            if t.late then meta[#meta + 1] = T("atrasada") .. " · " .. (t.due or t.when) end
+            if t.priority == "high" or t.priority == "highest" then meta[#meta + 1] = T("prioridade alta") end
+            if t.recurring then meta[#meta + 1] = T("recorrente") end
+            if t.projects[1] then meta[#meta + 1] = t.projects[1] end
+            local box = FrameContainer:new{ bordersize = 0, margin = 0, padding = 0, background = c.bg,
+                P.VerticalGroup:new{ align = "left",
+                    cappedBox("○  " .. t.title, tf, w, c.text, c.bg, 2),
+                    #meta > 0 and text(table.concat(meta, " · "), mf, c.muted, w) or VerticalSpan:new{ width = 0 },
+                    VerticalSpan:new{ width = Size.span.vertical_default } } }
+            if on_task then box.tap_callback = function() on_task(t) end end
+            items[#items + 1] = box
+        end
+        if tn.undated > 0 then
+            items[#items + 1] = text(tn.undated == 1 and T("+ 1 sem data") or string.format(T("+ %d sem data"), tn.undated), mf, c.muted, w)
+        end
+    end
     -- salvas
     if data.saved then
         section("PARA LER DEPOIS")
@@ -91,6 +123,96 @@ function Panels.pluginItems(w, c, data, vault_set)
         hint("Nada por aqui ainda. Com o X-Ray ou o Page Scrubber instalados, ou com o cofre do Obsidian escolhido em Avançado › Cofre do Obsidian, esta janela mostra o que eles têm para você.")
     end
     return items
+end
+
+--- 7.0.3: uma tarefa do TaskNotes: as datas, a prioridade e o projeto;
+--- Feita (não recorrente) grava na nota e a sincronização leva ao servidor.
+--- `back`: nil volta à janela Dos seus plugins; false, ao painel.
+function Panels.showTaskNote(plugin, t, back)
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local mf, tf = regular(0.024), regular(0.027)
+    local items = {}
+    local function row(label, value)
+        if value and value ~= "" then items[#items + 1] = text(T(label) .. ": " .. value, mf, c.text, w) end
+    end
+    row("Status", t.status)
+    row("Prazo", t.due)
+    row("Marcada para", t.scheduled)
+    row("Prioridade", t.priority)
+    row("Projeto", table.concat(t.projects or {}, ", "))
+    if t.recurring then
+        items[#items + 1] = VerticalSpan:new{ width = Size.span.vertical_large }
+        items[#items + 1] = cappedBox(T("Tarefa recorrente: marque como feita no Obsidian (o TaskNotes calcula a próxima vez)."), tf, w, c.muted, c.bg, 4)
+    end
+    if back == nil then back = function() Panels.showPlugins(plugin) end end
+    local vault = plugin:getSetting("obsidian_vault")
+    local buttons = {}
+    if back then buttons[#buttons + 1] = { text = T("‹ Voltar"), close = true, callback = back } end
+    buttons[#buttons + 1] = { text = T("Ver a nota"), close = true, callback = function() Panels.showNote(plugin, t.rel) end }
+    if not t.recurring then
+        buttons[#buttons + 1] = { text = T("Feita"), close = true, callback = function()
+            local ok, err = require("repouso_tasknotes").complete(vault, t.rel)
+            local okm, InfoMessage = pcall(require, "ui/widget/infomessage")
+            if not ok then
+                if okm then UIManager:show(InfoMessage:new{ text = T("Não deu para marcar: ") .. tostring(err), timeout = 6 }) end
+                return
+            end
+            pcall(function() Popup.toast(T("Feita")) end)
+            require("repouso_plugins").invalidate()
+            if plugin.vaultChanged then pcall(plugin.vaultChanged, plugin) end
+            pcall(plugin.refreshPanel, plugin)
+            if back then back() end
+        end }
+    end
+    if not back then buttons[#buttons + 1] = { text = T("Fechar"), close = true, callback = function() end } end
+    local popup = Popup:new{
+        title = t.title,
+        subtitle = t.late and T("atrasada") or "TaskNotes",
+        colors = c,
+        fixed = true,
+        pages = Popup.paginate(items, Popup.fixedBodyHeight(), w, true),
+        buttons = buttons,
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+--- 7.0.3: "+ Nova tarefa" na página Tarefas pelo TaskNotes: o título no
+--- teclado vira uma nota de tarefa na pasta do TaskNotes (sobe na sincronização).
+function Panels.newTaskNote(plugin)
+    local vault = plugin:getSetting("obsidian_vault")
+    if type(vault) ~= "string" or vault == "" then return end
+    local InputDialog = require("ui/widget/inputdialog")
+    local dialog
+    local function close()
+        UIManager:close(dialog)
+        pcall(Popup.markClosed, "caixa de texto")
+    end
+    dialog = InputDialog:new{
+        title = T("Nova tarefa (TaskNotes)"),
+        input = "",
+        buttons = {{
+            { text = T("Cancelar"), id = "close", callback = close },
+            { text = T("Criar"), is_enter_default = true, callback = function()
+                local title = dialog:getInputText() or ""
+                if not title:match("%S") then close(); return end
+                local rel, err = require("repouso_tasknotes").create(vault, title)
+                close()
+                if not rel then
+                    local okm, InfoMessage = pcall(require, "ui/widget/infomessage")
+                    if okm then UIManager:show(InfoMessage:new{ text = T("Não deu para criar a tarefa: ") .. tostring(err), timeout = 6 }) end
+                    return
+                end
+                pcall(function() Popup.toast(T("Tarefa criada")) end)
+                require("repouso_plugins").invalidate()
+                if plugin.vaultChanged then pcall(plugin.vaultChanged, plugin) end
+                pcall(plugin.refreshPanel, plugin)
+            end },
+        }},
+    }
+    UIManager:show(dialog)
+    pcall(dialog.onShowKeyboard, dialog)
 end
 
 function Panels.showPlugins(plugin)
@@ -113,7 +235,10 @@ function Panels.showPlugins(plugin)
         title = T("Dos seus plugins"),
         colors = c,
         fixed = true,
-        pages = Popup.paginate(Panels.pluginItems(w, c, data, plugin:getSetting("obsidian_vault") ~= nil), Popup.fixedBodyHeight(), w, true),
+        pages = Popup.paginate(Panels.pluginItems(w, c, data, plugin:getSetting("obsidian_vault") ~= nil, function(t)
+            UIManager:close(popup)
+            Panels.showTaskNote(plugin, t)
+        end), Popup.fixedBodyHeight(), w, true),
         buttons = {
             { text = T("X-Ray"), close = true, enabled = xfile ~= nil, callback = function()
                 Plugins.openXray(plugin, xfile)

@@ -281,7 +281,8 @@ local function taskRows(group, sel, width, max_h, parts, tap, k)
                 used = used + Size.span.vertical_default
             end
             any = true
-            table.insert(group, sectionLabel(T(part[2]), width))
+            -- 7.0.3: o TaskNotes dá outros nomes aos grupos (sem data…)
+            table.insert(group, sectionLabel(T(sel.labels and sel.labels[part[1]] or part[2]), width))
             used = used + label_h
             for _, it in ipairs(list) do
                 local h = math.floor(rf.size * 1.7)
@@ -313,7 +314,7 @@ local function buildTasksPage(ctx, width, max_h)
     local rf = face(C.FACE_REGULAR, fsize(0.027, 9))
     local sel = ctx.task_list
     if not sel then
-        table.insert(group, TextBoxWidget:new{ text = T("Configure o Mindwtr em Repouso › Agenda e tarefas para ver suas tarefas aqui."),
+        table.insert(group, TextBoxWidget:new{ text = T("Configure o Mindwtr em Repouso › Agenda e tarefas, ou use o TaskNotes no cofre do Obsidian, para ver suas tarefas aqui."),
             face = rf, width = width, fgcolor = C.SUBTLE })
         return group
     end

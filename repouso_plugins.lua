@@ -13,6 +13,7 @@ sempre que o X-Ray, o Page Scrubber ou o cofre existem (mesmo sem números).
   sincronizado com o Kindle. A pasta e o formato do nome vêm da configuração
   do próprio Obsidian (.obsidian/daily-notes.json), como no plugin "Notas
   diárias"; sem ela, AAAA-MM-DD.md na raiz do cofre.
+- **TaskNotes** (7.0.3): as tarefas para hoje e atrasadas (repouso_tasknotes.lua).
 
 Só leitura e só com o Kindle acordado (o painel); nunca no bloqueio. O
 resultado fica guardado por alguns minutos: o relógio do painel não relê nada.
@@ -407,10 +408,15 @@ function Plugins.summary(plugin, book, now)
     if okx and xi then data.xray = xi end
     local okv, dn = pcall(Plugins.daily, plugin and plugin:getSetting("obsidian_vault"), now)
     if okv and dn and not dn.missing then data.daily = dn end
+    -- 7.0.3: as tarefas do TaskNotes (para hoje e atrasadas)
+    local okt, tn = pcall(function()
+        return require("repouso_tasknotes").summary(plugin and plugin:getSetting("obsidian_vault"), now)
+    end)
+    if okt and tn then data.tasknotes = tn end
     local oksv, saved = pcall(function() return #require("repouso_saved").list(plugin) end)
     if oksv and saved and saved > 0 then data.saved = saved end
     -- algo para mostrar na janela (mesmo sem números: plugin instalado ou cofre)
-    data.any = (data.study_info or data.xray or data.daily or data.saved
+    data.any = (data.study_info or data.xray or data.daily or data.tasknotes or data.saved
         or (plugin and plugin:getSetting("obsidian_vault"))) and true or nil
     cache = { at = now, key = key, data = data }
     return data
@@ -425,8 +431,9 @@ function Plugins.line(data, short)
     if short then
         if people then bits[#bits + 1] = people == 1 and T("1 personagem") or string.format(T("%d personagens"), people) end
         if data.study then bits[#bits + 1] = data.study.due == 1 and T("1 grifo") or string.format(T("%d grifos"), data.study.due) end
-        if data.daily and #data.daily.open > 0 then
-            bits[#bits + 1] = #data.daily.open == 1 and T("1 tarefa") or string.format(T("%d tarefas"), #data.daily.open)
+        local n = (data.daily and #data.daily.open or 0) + (data.tasknotes and #data.tasknotes.today or 0)
+        if n > 0 then
+            bits[#bits + 1] = n == 1 and T("1 tarefa") or string.format(T("%d tarefas"), n)
         end
         if data.saved then bits[#bits + 1] = data.saved == 1 and T("1 salva") or string.format(T("%d salvas"), data.saved) end
         if #bits == 0 and data.any then return T("Dos seus plugins") end
@@ -441,6 +448,14 @@ function Plugins.line(data, short)
     if data.daily and #data.daily.open > 0 then
         bits[#bits + 1] = #data.daily.open == 1 and T("Nota do dia: 1 tarefa")
             or string.format(T("Nota do dia: %d tarefas"), #data.daily.open)
+    end
+    local tn = data.tasknotes
+    if tn and #tn.today > 0 then
+        local s = #tn.today == 1 and T("TaskNotes: 1 para hoje") or string.format(T("TaskNotes: %d para hoje"), #tn.today)
+        if tn.overdue > 0 then
+            s = s .. " (" .. (tn.overdue == 1 and T("1 atrasada") or string.format(T("%d atrasadas"), tn.overdue)) .. ")"
+        end
+        bits[#bits + 1] = s
     end
     if data.saved then
         bits[#bits + 1] = data.saved == 1 and T("1 salva para ler") or string.format(T("%d salvas para ler"), data.saved)

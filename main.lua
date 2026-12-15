@@ -193,6 +193,8 @@ function Dashboard:vaultSource()
     if type(only) ~= "string" or only == "" then only = nil end
     return { address = srv.address, user = srv.username, pass = srv.password,
         folder = self:getSetting("obsidian_remote") or srv.folder, dir = dir, only = only,
+        -- 7.0.3: com uma nota só, as tarefas do TaskNotes vêm junto
+        extra = only and require("repouso_tasknotes").syncDirs(dir) or nil,
         manifest = self:icsDir() .. "/obsidian-sync.lua" }
 end
 

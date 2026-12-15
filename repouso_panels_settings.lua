@@ -69,8 +69,23 @@ function Panels.panelSettingsRows(plugin, page)
         action("agenda", "Atualizar os calendários agora", function() plugin:downloadInteractive("agenda", false,
             function() plugin:refreshPanel() end) end)
     elseif page == "tasks" then
-        if not mindwtr then
-            note("tasks_page", "Configure o Mindwtr em Mais ajustes › Avançado › Agenda e tarefas.")
+        -- 7.0.3: de onde vêm as tarefas (Mindwtr ou TaskNotes do Obsidian)
+        local src = plugin:tasksSource()
+        local vault = plugin:getSetting("obsidian_vault")
+        if mindwtr or (type(vault) == "string" and vault ~= "") then
+            for _, o in ipairs({ { "mindwtr", "Mindwtr" }, { "tasknotes", "TaskNotes (Obsidian)" } }) do
+                local key = o[1]
+                rows[#rows + 1] = { group = "tasks_src", label = T(o[2]), radio = true, enabled = true, on = src == key,
+                    toggle = function() plugin:setSetting("tasks_source", key) end }
+            end
+        end
+        if src == "tasknotes" then
+            action("tasks_page_tn", "Nova tarefa", function() Panels.newTaskNote(plugin) end)
+            if plugin:vaultCloudRef() then
+                action("tasks_page_tn", "Sincronizar o cofre agora", function() plugin:syncVaultNow() end)
+            end
+        elseif not mindwtr then
+            note("tasks_page", "Configure o Mindwtr em Mais ajustes › Avançado › Agenda e tarefas, ou use o TaskNotes no cofre do Obsidian.")
         else
             action("tasks_page", "Nova tarefa", function() Panels.newTask(plugin) end)
             action("tasks_page", "Projetos", function() Panels.showProjects(plugin) end)
@@ -122,7 +137,7 @@ end
 
 local GROUP_TITLES = { mode = "MODO", auto = "MODO DE CADA HORÁRIO", tasks = "TAREFAS NA PÁGINA HOJE", panel = "PAINEL",
     agenda = "AGENDA", tasks_page = "TAREFAS (MINDWTR)", notes = "COFRE DO OBSIDIAN", news = "GRUPOS DE NOTÍCIAS",
-    news_more = "NOTÍCIAS", band = "MODO" }
+    news_more = "NOTÍCIAS", band = "MODO", tasks_src = "TAREFAS DE ONDE", tasks_page_tn = "TAREFAS (TASKNOTES)" }
 Panels.SETTINGS_GROUP_TITLES = GROUP_TITLES
 
 function Panels.panelSettingsItems(w, c, rows, on_tap)

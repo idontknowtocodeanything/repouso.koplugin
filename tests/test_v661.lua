@@ -551,4 +551,38 @@ T.eq(readAll(ud .. "/muda.lua"), "return 2", "o diferente foi trocado")
 T.eq(lfs.attributes(ud .. "/.update", "mode"), nil, "pasta temporária apagada")
 T.ok(type(Updater.flush(ud, { "icons/a.svg", "b.lua" })) == "number", "gravar no cartão não falha sem o KOReader")
 
+---------------------------------------------------------------------------
+T.suite("7.0.3: uma nota só e as tarefas do TaskNotes")
+do
+    local tdir = root .. "/KindleTN"
+    local tdav = fakeDav("/dav/Koofr/Cofre")
+    tdav.put("Anotações.md", "# Anotações\n")
+    tdav.put("Outra.md", "# Outra\n")
+    tdav.put("Diário/2026-12-15.md", "dia\n")
+    tdav.put(".obsidian/plugins/tasknotes/data.json", '{"tasksFolder":"Tarefas"}')
+    tdav.put(".obsidian/plugins/outro/data.json", "{}")
+    tdav.put(".obsidian/workspace.json", "{}")
+    tdav.put("Tarefas/Comprar pão.md", "---\nstatus: open\ntags:\n  - task\n---\n")
+    tdav.put("Tarefas/Sub/Ligar.md", "---\nstatus: open\ntags:\n  - task\n---\n")
+    local tcfg = { address = "https://dav.test/dav/Koofr", folder = "/Cofre", user = "u", pass = "p", dir = tdir,
+        manifest = root .. "/estado_tn.lua", only = "Anotações.md",
+        extra = { ".obsidian/plugins/tasknotes", "Tarefas" } }
+    local r = Vault.sync(tcfg, tdav)
+    T.ok(r ~= nil, "sincronizou")
+    T.eq(r and r.down, 4, "a nota, a configuração do TaskNotes e as duas tarefas (com subpastas)")
+    T.ok(readAll(tdir .. "/.obsidian/plugins/tasknotes/data.json") ~= nil, "a configuração do TaskNotes")
+    T.ok(readAll(tdir .. "/Tarefas/Sub/Ligar.md") ~= nil, "a tarefa da subpasta")
+    T.eq(readAll(tdir .. "/Outra.md"), nil, "o resto do cofre fica no servidor")
+    T.eq(readAll(tdir .. "/Diário/2026-12-15.md"), nil, "nem as outras pastas")
+    T.eq(readAll(tdir .. "/.obsidian/plugins/outro/data.json"), nil, "nem a configuração de outros plugins")
+    -- Feita no Kindle sobe para o servidor
+    local TN = require("repouso_tasknotes")
+    T.eq(table.concat(TN.syncDirs(tdir), ","), ".obsidian/plugins/tasknotes,Tarefas", "a pasta vem da configuração copiada")
+    T.ok(TN.complete(tdir, "Tarefas/Comprar pão.md"), "Feita no Kindle")
+    r = Vault.sync(tcfg, tdav)
+    T.eq(r.up, 1, "subiu")
+    T.ok(tdav.files["Tarefas/Comprar pão.md"].body:find("status: done", 1, true) ~= nil, "no servidor")
+    T.eq(tdav.files["Outra.md"].body, "# Outra\n", "o resto intocado")
+end
+
 rmrf(root)

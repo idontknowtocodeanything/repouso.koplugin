@@ -12,8 +12,9 @@ mantém igual à pasta do servidor, nos dois sentidos:
 - apagado no servidor e intocado no Kindle: sai do Kindle também; apagado no
   Kindle: volta do servidor (o Kindle nunca apaga nada no servidor).
 
-Só arquivos Markdown (.md) e a configuração das notas diárias
-(.obsidian/daily-notes.json); pastas ocultas (.trash, .git…) ficam de fora.
+Só arquivos Markdown (.md) e as configurações das notas diárias
+(.obsidian/daily-notes.json) e do TaskNotes (.obsidian/plugins/tasknotes/
+data.json, 7.0.3); pastas ocultas (.trash, .git…) ficam de fora.
 6.6.1: dá para sincronizar uma pasta do cofre ou uma nota só (`c.only`, o
 nome da nota dentro de `c.folder`): as anotações feitas no Kindle (página
 Notas do painel) sobem, e o que mudou no Obsidian desce.
@@ -29,6 +30,8 @@ local Vault = {
     MAX_FILE = 2 * 1024 * 1024, -- arquivos maiores ficam de fora
     TIMEOUT = { 8, 30 },
     CONFIG = ".obsidian/daily-notes.json",
+    -- 7.0.3: a configuração do TaskNotes (pasta das tarefas, campos, status)
+    CONFIGS = { [".obsidian/daily-notes.json"] = true, [".obsidian/plugins/tasknotes/data.json"] = true },
     BUDGET = 240,              -- segundos por vez (o resto fica para a próxima)
     SAVE_EVERY = 25,           -- grava o guardado a cada N arquivos baixados/enviados
 }
@@ -68,7 +71,7 @@ end
 
 --- Entra na cópia? (.md fora de pastas ocultas, ou a configuração das notas diárias)
 function Vault.wanted(rel)
-    if rel == Vault.CONFIG then return true end
+    if Vault.CONFIGS[rel] then return true end
     if not rel:lower():match("%.md$") then return false end
     -- o cartão do Kindle (FAT32) não aceita estes caracteres no nome
     if rel:find('[:%*%?"<>|\\]') then return false end
@@ -80,7 +83,7 @@ end
 
 --- Pasta que vale percorrer (rel sem barras; "" = a raiz do cofre).
 local function wantedDir(rel)
-    if rel == ".obsidian" then return true end
+    if rel == ".obsidian" or rel == ".obsidian/plugins" or rel == ".obsidian/plugins/tasknotes" then return true end
     for part in rel:gmatch("[^/]+") do
         if part:sub(1, 1) == "." then return false end
     end
@@ -134,6 +137,25 @@ local function httpError(what, err, code)
     return what .. ": " .. tostring(err)
 end
 
+--- 7.0.3: com uma nota só, as pastas que vêm junto (`c.extra`: a pasta das
+--- tarefas do TaskNotes e a configuração dele). O caminho está nelas?
+local function inExtra(c, rel)
+    for _, p in ipairs(c.extra or {}) do
+        p = trim(p)
+        if p ~= "" and rel:sub(1, #p + 1) == p .. "/" then return true end
+    end
+    return false
+end
+--- A pasta leva até uma delas (ou está dentro)?
+local function towardExtra(c, rel)
+    for _, p in ipairs(c.extra or {}) do
+        p = trim(p)
+        if p ~= "" and (p == rel or p:sub(1, #rel + 1) == rel .. "/" or rel:sub(1, #p + 1) == p .. "/") then return true end
+    end
+    return false
+end
+Vault.inExtra = inExtra
+
 --- Lista o cofre no servidor (pasta por pasta, Depth 1). Devolve
 --- { [rel] = { sig, size } } ou nil, erro.
 function Vault.listRemote(c, http)
@@ -160,6 +182,16 @@ function Vault.listRemote(c, http)
             if rel and rel ~= "" and rel ~= rel_dir then
                 if only then
                     -- uma nota só: nada de subpastas, nada de outras notas
+                    -- (7.0.3: só as pastas do TaskNotes, se houver)
+                    if e.dir and not seen[rel] and towardExtra(c, rel) then
+                        seen[rel] = true
+                        queue[#queue + 1] = rel
+                    elseif not e.dir and rel ~= only and inExtra(c, rel) and Vault.wanted(rel) then
+                        n_files = n_files + 1
+                        if n_files > Vault.MAX_FILES then return nil, "arquivos demais no cofre (mais de " .. Vault.MAX_FILES .. ")" end
+                        files[rel] = (e.size or 0) > Vault.MAX_FILE and { skip = true }
+                            or { sig = Vault.sig(e), size = e.size }
+                    end
                     if not e.dir and rel == only then
                         n_files = n_files + 1
                         files[rel] = (e.size or 0) > Vault.MAX_FILE and { skip = true }
@@ -296,6 +328,12 @@ function Vault.sync(c, http)
         loc = {}
         if a and a.mode == "file" and (a.size or 0) <= Vault.MAX_FILE then
             loc[only] = { mtime = a.modification, size = a.size }
+        end
+        -- 7.0.3: e as pastas do TaskNotes
+        if c.extra and #c.extra > 0 then
+            for rel, e in pairs(Vault.listLocal(c.dir)) do
+                if inExtra(c, rel) then loc[rel] = e end
+            end
         end
     else
         loc = Vault.listLocal(c.dir)
