@@ -262,7 +262,7 @@ plug:setSetting("obsidian_note", nil)
 local d0 = VN.pageData(plug)
 T.ok(not d0.configured, "sem cofre: não configurada")
 local v0 = pageView(d0)
-T.ok(textsOf(v0):find("Cofre do Obsidian", 1, true) ~= nil, "explica onde escolher")
+T.ok(textsOf(v0):find("Escolher a pasta do cofre", 1, true) ~= nil, "explica onde escolher (7.3: com o botão)")
 T.eq(hitsOf(v0).note_add, nil, "sem botão de anotar")
 -- pasta, sem servidor
 plug:setSetting("obsidian_vault", nd)

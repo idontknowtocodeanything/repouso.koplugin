@@ -29,6 +29,27 @@ local mark = P.mark
 ---------------------------------------------------------------------------
 -- Barra superior (estilo da top bar do SimpleUI)
 ---------------------------------------------------------------------------
+--[==[ 7.3 (Q5): estado vazio com botão: o texto diz o que falta e o botão
+     (alvo de 52 px, borda fina) abre o diálogo certo ({ setup = "calendar" |
+     "city" | "mindwtr" | "tasknotes" | "vault" }, repouso_actions.lua). Na tela
+     de descanso o toque desbloqueia: só o texto. ]==]
+function DashboardView.emptyState(ctx, txt, buttons, width, f)
+    local g = VerticalGroup:new{ align = "left", TextBoxWidget:new{ text = txt, face = f, width = width, fgcolor = C.SUBTLE } }
+    if ctx.mode == "screensaver" then return g end
+    local bf = face(C.FACE_BOLD, fsize(0.026, 9))
+    local h = require("repouso_style").touchMin()
+    local pad = math.floor(bf.size * 1.2)
+    for _, b in ipairs(buttons or {}) do
+        g[#g + 1] = VerticalSpan:new{ width = Size.span.vertical_default }
+        local tw = TextWidget:new{ text = b[1], face = bf, fgcolor = C.TEXT, max_width = width - 2 * pad - 2 }
+        g[#g + 1] = hitbox(FrameContainer:new{ bordersize = 1, radius = Size.radius.window, color = C.TEXT,
+            background = C.BG, padding = 0, margin = 0,
+            CenterContainer:new{ dimen = Geom:new{ w = math.min(width - 2, tw:getSize().w + 2 * pad), h = h - 2 }, tw } },
+            { setup = b[2] })
+    end
+    return g
+end
+
 local function buildTopBar(ctx, width)
     local small = face(C.FACE_REGULAR, fsize(0.025, 8))
     -- 7.3: aviso em negrito com uma régua de 3 px à esquerda, no fundo da

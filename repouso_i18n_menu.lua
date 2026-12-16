@@ -473,5 +473,15 @@ add({
 { "mais %d tarefas", "%d more tasks", "%d tareas más" },
 { "mais 1 compromisso", "1 more event", "1 evento más" },
 { "mais %d compromissos", "%d more events", "%d eventos más" },
+-- 7.3 (Q5): estados vazios com botão
+{ "Suas tarefas aparecem aqui.", "Your tasks show up here.", "Tus tareas aparecen aquí." },
+{ "Conectar o Mindwtr ›", "Connect Mindwtr ›", "Conectar Mindwtr ›" },
+{ "Usar o TaskNotes ›", "Use TaskNotes ›", "Usar TaskNotes ›" },
+{ "Suas notas do Obsidian aparecem aqui, e o que você anotar volta para ele.", "Your Obsidian notes show up here, and what you write goes back to it.", "Tus notas de Obsidian aparecen aquí, y lo que anotes vuelve a él." },
+{ "Escolher a pasta do cofre ›", "Choose the vault folder ›", "Elegir la carpeta de la bóveda ›" },
+{ "Ligue um calendário para ver seus compromissos aqui.", "Connect a calendar to see your events here.", "Conecta un calendario para ver tus eventos aquí." },
+{ "Adicionar calendário ›", "Add calendar ›", "Añadir calendario ›" },
+{ "Escolha a cidade para ver o clima aqui.", "Choose your city to see the weather here.", "Elige tu ciudad para ver el tiempo aquí." },
+{ "Escolher a cidade ›", "Choose the city ›", "Elegir la ciudad ›" },
 })
 end

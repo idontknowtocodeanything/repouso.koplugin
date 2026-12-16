@@ -365,10 +365,9 @@ local function buildTasksPage(ctx, width, max_h)
     local rf = face(C.FACE_REGULAR, fsize(0.027, 9))
     local sel = ctx.task_list
     if not sel then
-        -- 7.3: o caminho vem da tabela de caminhos (repouso_menu.lua, via ctx)
-        local path = type(ctx.menu_path) == "function" and ctx.menu_path("mindwtr") or "Repouso"
-        table.insert(group, TextBoxWidget:new{ text = string.format(T("Configure o Mindwtr em %s, ou use o TaskNotes no cofre do Obsidian, para ver suas tarefas aqui."), path),
-            face = rf, width = width, fgcolor = C.SUBTLE })
+        -- 7.3 (Q5): estado vazio com os botões que resolvem (sem caminho de menu)
+        table.insert(group, DashboardView.emptyState(ctx, T("Suas tarefas aparecem aqui."),
+            { { T("Conectar o Mindwtr ›"), "mindwtr" }, { T("Usar o TaskNotes ›"), "tasknotes" } }, width, rf))
         return group
     end
     local add, add_h = newTaskRow(width)
@@ -565,8 +564,8 @@ local function buildNotesPage(ctx, width, max_h)
         add(box)
     end
     if not d.configured then
-        local path = type(ctx.menu_path) == "function" and ctx.menu_path("vault") or "Repouso" -- 7.3
-        hint(string.format(T("Escolha a pasta do Obsidian em %s. O que você anotar aqui vai para o Obsidian, e o que mudar lá aparece aqui."), path))
+        add(DashboardView.emptyState(ctx, T("Suas notas do Obsidian aparecem aqui, e o que você anotar volta para ele."),
+            { { T("Escolher a pasta do cofre ›"), "vault" } }, width, rf)) -- 7.3 (Q5)
         return group
     end
     -- ações, em células iguais (7.2: "Nota do dia" abre a nota do dia; "Cofre ›",

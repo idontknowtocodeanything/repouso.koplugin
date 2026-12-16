@@ -98,6 +98,20 @@ function Dashboard:syncVaultNow()
 end
 
 --- Executa a ação de uma área tocada (livro, agenda, clima).
+--[==[ 7.3 (Q5): os botões dos estados vazios abrem o diálogo certo, com o
+     painel aberto por baixo (ao fechar, o painel é redesenhado). ]==]
+function Dashboard:runSetup(what)
+    if what == "calendar" then self:addUrlDialog()
+    elseif what == "city" then self:cityDialog()
+    elseif what == "mindwtr" then self:chooseMindwtrServer()
+    elseif what == "vault" then self:chooseVaultDir()
+    elseif what == "tasknotes" then
+        self:setSetting("tasks_source", "tasknotes")
+        local vault = self:getSetting("obsidian_vault")
+        if type(vault) ~= "string" or vault == "" then self:chooseVaultDir() else self:refreshPanel() end
+    end
+end
+
 function Dashboard:runAction(action)
     if type(action) ~= "table" then return end
     local ok, err = pcall(function()
@@ -212,7 +226,8 @@ function Dashboard:runAction(action)
         elseif action.news then require("repouso_panels").showNews(self)
         elseif action.battery then require("repouso_panels").showBattery(self)
         elseif action.week then self:showAgendaPopup()
-        elseif action.weather then self:showWeatherPopup() end
+        elseif action.weather then self:showWeatherPopup()
+        elseif action.setup then self:runSetup(action.setup) end
     end)
     if not ok then
         Dashboard.diag.last_error = "toque: " .. tostring(err)

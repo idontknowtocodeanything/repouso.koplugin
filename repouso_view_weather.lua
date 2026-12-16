@@ -101,6 +101,12 @@ local function buildWeatherPanel(ctx, width)
 
     if not w then
         table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
+        -- 7.3 (Q5): sem cidade, no painel: o botão que escolhe
+        if ctx.weather_hint and ctx.mode ~= "screensaver" then
+            table.insert(group, DashboardView.emptyState(ctx, T("Escolha a cidade para ver o clima aqui."),
+                { { T("Escolher a cidade ›"), "city" } }, width, face(C.FACE_REGULAR, fsize(0.024, 8))))
+            return group
+        end
         table.insert(group, TextBoxWidget:new{
             text = ctx.weather_hint or T("Sem previsão ainda. Conecte o Wi-Fi e atualize."),
             face = face(C.FACE_REGULAR, fsize(0.024, 8)),

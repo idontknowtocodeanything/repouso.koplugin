@@ -850,3 +850,67 @@ plug:setSetting("tap_actions", nil)
 plug:setSetting("obsidian_vault", nil)
 VN.setView(nil)
 os.execute("rm -rf '" .. qd .. "'")
+
+---------------------------------------------------------------------------
+T.suite("7.3 (Q5): estados vazios com botão")
+local function setupHits(w)
+    local out = {}
+    for _, h in ipairs(w.repouso_hits or {}) do
+        if h.action and h.action.setup then out[h.action.setup] = h end
+    end
+    return out
+end
+local base5 = { now = lnow, events = {}, books = {}, pages = V.PAGES }
+local function ctx5(extra)
+    local c5 = {}
+    for k, v in pairs(base5) do c5[k] = v end
+    for k, v in pairs(extra) do c5[k] = v end
+    return c5
+end
+local tk = V.build(ctx5({ mode = "standby", page = "tasks" }))
+local th = setupHits(tk)
+T.ok(th.mindwtr and th.tasknotes, "Tarefas sem fonte: Conectar o Mindwtr e Usar o TaskNotes")
+T.ok(allTexts(tk):find("Suas tarefas aparecem aqui.", 1, true) ~= nil, "com o texto curto")
+T.ok(th.mindwtr and th.mindwtr:getSize().h >= 52, "botão de 52 px")
+local nt5 = V.build(ctx5({ mode = "standby", page = "notes", notes = { configured = false } }))
+T.ok(setupHits(nt5).vault ~= nil, "Notas sem cofre: Escolher a pasta do cofre")
+local ag = V.build(ctx5({ mode = "standby", show_agenda = true, calendar_empty_hint = "x" }))
+T.ok(setupHits(ag).calendar ~= nil, "Hoje sem calendário: Adicionar calendário")
+local wx = V.build(ctx5({ mode = "standby", show_weather = true, weather_hint = "x" }))
+T.ok(setupHits(wx).city ~= nil, "clima sem cidade: Escolher a cidade")
+for name, w in pairs({ tarefas = tk, notas = nt5, agenda = ag, clima = wx }) do
+    T.ok(not allTexts(w):find("Repouso › Avançado", 1, true), name .. ": sem caminho de menu")
+end
+-- tela de descanso: o toque desbloqueia; só o texto
+local ss5 = V.build(ctx5({ mode = "screensaver", show_agenda = true, calendar_empty_hint = "Adicione em Repouso › …",
+    lock_hint = "x" }))
+T.ok(next(setupHits(ss5)) == nil, "tela de descanso: sem botões")
+-- o toque abre o diálogo certo (mesmo com os toques nas áreas desligados)
+local opened5 = {}
+local real5 = {}
+for _, m in ipairs({ "addUrlDialog", "cityDialog", "chooseMindwtrServer", "chooseVaultDir" }) do
+    real5[m] = plug[m]
+    plug[m] = function() opened5[#opened5 + 1] = m end
+end
+plug:setSetting("tap_actions", false)
+local function tapSetup(action)
+    local f = setmetatable({}, { __index = Screen })
+    f.plugin, f.mode, f.static = plug, "standby", false
+    f.hitAt = function() return action end
+    f.sincePopup = function() return nil end
+    f:onTapClose(nil, { pos = { x = 100, y = 300 } })
+    S.runScheduled()
+    return opened5[#opened5]
+end
+T.eq(tapSetup(setupHits(ag).calendar.action), "addUrlDialog", "Adicionar calendário › abre a URL do calendário")
+T.eq(tapSetup(setupHits(wx).city.action), "cityDialog", "Escolher a cidade › abre a cidade")
+T.eq(tapSetup(th.mindwtr.action), "chooseMindwtrServer", "Conectar o Mindwtr › escolhe o servidor")
+T.eq(tapSetup(setupHits(nt5).vault.action), "chooseVaultDir", "Escolher a pasta do cofre › abre a pasta")
+plug:setSetting("obsidian_vault", nil)
+T.eq(tapSetup(th.tasknotes.action), "chooseVaultDir", "Usar o TaskNotes › sem cofre: escolhe a pasta")
+T.eq(plug:getSetting("tasks_source"), "tasknotes", "e o TaskNotes fica escolhido")
+plug:setSetting("tasks_source", nil)
+plug:setSetting("tap_actions", nil)
+for m, fn in pairs(real5) do plug[m] = fn end
+T.ok(I18n.DICT.en["Adicionar calendário ›"] and I18n.DICT.es["Escolher a cidade ›"], "traduzidos")
+T.ok(wx:getSize().h <= 800 and ag:getSize().h <= 800 and tk:getSize().h <= 800, "as telas com botões cabem")

@@ -152,6 +152,12 @@ local function buildAgenda(ctx, width, max_height)
 
     local events = ctx.events or {}
     if #events == 0 then
+        -- 7.3 (Q5): sem calendário, no painel: o botão que liga um
+        if ctx.calendar_empty_hint and ctx.mode ~= "screensaver" then
+            table.insert(group, DashboardView.emptyState(ctx, T("Ligue um calendário para ver seus compromissos aqui."),
+                { { T("Adicionar calendário ›"), "calendar" } }, width, msg_face))
+            return group
+        end
         local text = ctx.calendar_empty_hint
             or string.format(T("Nenhum evento nos próximos %d dias."), ctx.days_ahead or 7)
         table.insert(group, TextBoxWidget:new{

@@ -194,7 +194,7 @@ local today = V.build(ctx({ mode = "standby", pages = V.PAGES }))
 T.ok(navOn(today) == "today" and textsOf(today):find("Hoje", 1, true) and fits(today), "hoje: com as abas embaixo e cabe")
 T.ok(navOn(V.build(ctx({ mode = "standby" }))) == nil, "páginas desligadas: sem abas")
 local notasks = V.build(ctx({ mode = "standby", page = "tasks", pages = V.PAGES }))
-T.ok(textsOf(notasks):find("Configure o Mindwtr", 1, true), "tarefas sem Mindwtr: explica")
+T.ok(textsOf(notasks):find("Conectar o Mindwtr", 1, true), "tarefas sem Mindwtr: explica (7.3: com o botão)")
 -- a tela: deslizar troca de página
 local Screen = require("repouso_screen")
 local built = {}
