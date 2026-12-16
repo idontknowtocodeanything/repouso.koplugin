@@ -328,7 +328,8 @@ end
 
 T.suite("aviso de atualização")
 local Up = require("repouso_updater")
-local real = io.open("NOVIDADES.md"):read("*a")
+-- 7.3: as versões antigas foram para docs/historico.md
+local real = io.open("NOVIDADES.md"):read("*a") .. "\n" .. io.open("docs/historico.md"):read("*a")
 local cut = Up.shorten("Hora na tela de descanso: com o Kindle bloqueado, a tela não muda e um relógio grande ficava parado.", 60)
 T.eq(cut, "Hora na tela de descanso: com o Kindle bloqueado, a tela…", "corta numa palavra inteira")
 T.ok(not cut:find("[\192-\255]…$"), "sem letra partida")
