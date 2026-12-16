@@ -478,7 +478,7 @@ function Panels.noteEdit(plugin, rel, back)
             Panels.draftClose(dialog, watch, key, current)
             closeDialog(dialog, back)
         end },
-        -- 7.0.4: excluir a nota daqui também (o toque no texto abre esta tela)
+        -- 7.0.4: excluir a nota daqui também (7.3: o toque longo no texto abre esta tela)
         { text = T("Excluir"), callback = function()
             watch.stop()
             Draft.clear(key)

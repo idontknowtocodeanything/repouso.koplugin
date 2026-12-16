@@ -739,7 +739,7 @@ function DashboardView.noteViewport(nt, width, room_h, f, from_start)
             -- 7.2: o toque numa caixa marca a tarefa (área menor que a da
             -- caixa inteira, que abre a edição: vence no toque)
             local b = blocks[i]
-            if b.task and b.line then w = hitbox(w, { note_task = { rel = nt.rel, line = b.line } }) end
+            if b.task and b.line then w = hitbox(w, { note_task = { rel = nt.rel, line = b.line }, note_hold = nt.rel }) end
             table.insert(content, w)
             content_h = content_h + h
             if i < pg[2] then
@@ -752,7 +752,20 @@ function DashboardView.noteViewport(nt, width, room_h, f, from_start)
     if inner_h > content_h then table.insert(content, VerticalSpan:new{ width = inner_h - content_h }) end
     local frame = FrameContainer:new{ bordersize = border, radius = Size.radius.window or 7, padding = pad,
         margin = 0, color = C.TEXT, background = C.BG, content }
-    local out = VerticalGroup:new{ align = "left", hitbox(frame, { note_edit = nt.rel }) }
+    --[==[ 7.3 (Q7): tocar no texto vira a página (metade direita: adiante;
+         esquerda: volta), como no leitor de notícias; editar fica no toque
+         longo (note_hold) e no Editar da janela da nota. Nenhum toque
+         simples abre o teclado. ]==]
+    local fs = frame:getSize()
+    local half = math.floor(fs.w / 2)
+    local function side(p, w)
+        local act = { note_hold = nt.rel }
+        if p and pages[p] and p ~= cur then act.note_page = { rel = nt.rel, page = p, mtime = nt.mtime } end
+        return hitbox(CenterContainer:new{ dimen = Geom:new{ w = w, h = fs.h }, VerticalSpan:new{ width = 0 } }, act)
+    end
+    local out = VerticalGroup:new{ align = "left", OverlapGroup:new{ dimen = Geom:new{ w = fs.w, h = fs.h }, frame,
+        LeftContainer:new{ dimen = Geom:new{ w = fs.w, h = fs.h }, side(cur - 1, half) },
+        RightContainer:new{ dimen = Geom:new{ w = fs.w, h = fs.h }, side(cur + 1, fs.w - half) } } }
     -- embaixo: as páginas e o Abrir
     local cell = math.floor(width / 4)
     local row = HorizontalGroup:new{ align = "center" }

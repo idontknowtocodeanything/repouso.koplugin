@@ -173,7 +173,7 @@ local all = textsOf(pv)
 T.ok(all:find("alfa\nbeta\ngama\ndelta", 1, true) ~= nil, "o corpo aparece sem abrir a nota")
 T.ok(all:find("um\ndois", 1, true) == nil, "o texto das outras só ao escolher")
 T.eq(hitsOf(pv).note, 2, "o título escolhido e o Abrir abrem a nota")
-T.eq(hitsOf(pv).note_edit, 1, "7.0.2: o texto abre a edição")
+T.ok((hitsOf(pv).note_edit or 0) == 0 and (hitsOf(pv).note_hold or 0) >= 2, "7.3: editar fica no toque longo do texto")
 T.eq(hitsOf(pv).note_pick, 2, "as outras notas: tocar escolhe")
 -- muitas notas compridas: a página não passa da tela
 for i = 1, 12 do

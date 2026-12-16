@@ -357,7 +357,7 @@ end
 --- toques nas áreas desligados (antes, "Abrir", "+ Anotar", "Cofre" e
 --- "Sincronizar" não respondiam com "Toques na tela" desligado).
 local ALWAYS = { "note", "note_pick", "note_page", "note_edit", "note_add", "note_new", "note_daily", "note_task",
-    "vault_browse", "vault_sync", "vault_remote" }
+    "vault_browse", "vault_sync", "vault_remote", "note_hold" }
 function DashboardScreen.alwaysTap(hit)
     if type(hit) ~= "table" then return false end
     for _, k in ipairs(ALWAYS) do if hit[k] then return true end end
@@ -455,6 +455,11 @@ function DashboardScreen:onHoldRefresh(_, ges)
             -- 7.3: o caminho vem da tabela de caminhos (repouso_menu.lua)
             text = string.format(dark and T("Tema escuro (o automático volta em %s).") or T("Tema claro (o automático volta em %s)."),
                 self.plugin and self.plugin.menuPath and self.plugin.menuPath("theme") or "Repouso › Tema"), timeout = 3 })
+        return true
+    end
+    -- 7.3 (Q7): toque longo no texto da área de leitura das notas: editar
+    if action and action.note_hold then
+        self.plugin:runAction({ note_edit = action.note_hold })
         return true
     end
     if action and action.open then

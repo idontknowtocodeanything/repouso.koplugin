@@ -119,8 +119,8 @@ function Dashboard:runAction(action)
             local np = action.note_page
             require("repouso_vaultnotes").setView(np.rel, np.page, np.mtime)
             self:refreshPanel()
-        -- 7.0.2: tocar no texto da área de leitura abre a nota para editar
-        -- (nota grande demais: Anotar no fim)
+        -- 7.0.2: editar a nota da área de leitura (nota grande demais: Anotar
+        -- no fim); 7.3: pelo toque longo no texto (o toque vira a página)
         elseif action.note_edit then
             local VN = require("repouso_vaultnotes")
             local sc = VN.scope(self)

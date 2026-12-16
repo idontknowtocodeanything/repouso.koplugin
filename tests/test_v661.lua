@@ -302,7 +302,7 @@ local h2 = hitsOf(v2)
 T.eq(h2.note_add, 1, "+ Anotar")
 T.eq(h2.vault_sync, 1, "Sincronizar")
 T.eq(h2.note, 1, "o Abrir abre a nota")
-T.eq(h2.note_edit, 1, "7.0.2: o texto abre a nota para editar")
+T.ok((h2.note_edit or 0) == 0 and (h2.note_hold or 0) >= 2, "7.3: o toque no texto não edita; o toque longo sim")
 -- nota enorme: mostra o fim, com reticências em cima
 local big = {}
 for i = 1, 200 do big[#big + 1] = "- anotação número " .. i end

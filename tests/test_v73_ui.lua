@@ -763,3 +763,90 @@ T.eq((more_ev or 0) + shown_ev, in_range, "a contagem bate (" .. shown_ev .. " +
 local ev_hit = hitWithText(ww, "compromissos ›")
 T.ok(ev_hit and ev_hit.action and ev_hit.action.week, "o toque abre a janela Agenda")
 T.ok(I18n.DICT.en["mais %d tarefas"] and I18n.DICT.es["mais %d compromissos"], "traduzidos")
+
+---------------------------------------------------------------------------
+T.suite("7.3 (Q7): tocar no texto da nota vira a página; editar no toque longo")
+local VN = require("repouso_vaultnotes")
+local Screen = require("repouso_screen")
+local lfs = require("libs/libkoreader-lfs")
+local qd = TESTDIR .. "/cofre73q7"
+os.execute("rm -rf '" .. qd .. "'")
+lfs.mkdir(qd)
+local qlong = {}
+for i = 1, 120 do qlong[#qlong + 1] = "parágrafo " .. i .. " " .. string.rep("palavra ", 12) end
+local qf = io.open(qd .. "/Gama.md", "wb"); qf:write("# Gama\n\n" .. table.concat(qlong, "\n\n") .. "\n"); qf:close()
+plug:setSetting("obsidian_note", nil)
+plug:setSetting("obsidian_vault", qd)
+local qnow = os.time()
+VN.setView(nil)
+local qdata = VN.pageData(plug, qnow)
+VN.setView("Gama.md", 2, qdata.note.mtime)
+qdata = VN.pageData(plug, qnow)
+local qctx = plug:buildContext("standby")
+qctx.pages, qctx.page, qctx.notes = V.PAGES, "notes", qdata
+local qv = V.build(qctx)
+local holds, edits, fwd, back = {}, 0, nil, nil
+for _, h in ipairs(qv.repouso_hits or {}) do
+    local a = h.action or {}
+    if a.note_edit then edits = edits + 1 end
+    if a.note_hold and not a.note_task then
+        holds[#holds + 1] = h
+        if a.note_page and a.note_page.page == 3 then fwd = h end
+        if a.note_page and a.note_page.page == 1 then back = h end
+    end
+end
+T.eq(edits, 0, "nenhum toque simples abre a edição")
+T.eq(#holds, 2, "o texto tem duas metades")
+T.ok(fwd ~= nil and back ~= nil, "uma metade avança (página 3), a outra volta (página 1)")
+if #holds == 2 then
+    local w1, w2 = holds[1]:getSize().w, holds[2]:getSize().w
+    T.ok(math.abs(w1 - w2) <= 1, "metades do mesmo tamanho")
+    T.ok(holds[1]:getSize().h >= 52, "alvos altos")
+end
+-- tocar na metade direita: página +1 (mesmo com os toques nas áreas desligados)
+plug:setSetting("tap_actions", false)
+local q_refresh = 0
+local real_rp = plug.refreshPanel
+plug.refreshPanel = function() q_refresh = q_refresh + 1 end
+local function fakeScreen(action)
+    local f = setmetatable({}, { __index = Screen })
+    f.plugin, f.mode, f.static = plug, "standby", false
+    f.hitAt = function() return action end
+    f.sincePopup = function() return nil end
+    return f
+end
+local P7 = require("repouso_panels")
+local real_edit, real_append = P7.noteEdit, P7.noteAppend
+local edited
+P7.noteEdit = function(_, rel) edited = "editar " .. tostring(rel) end
+P7.noteAppend = function(_, rel) edited = "anotar " .. tostring(rel) end
+if fwd then
+    fakeScreen(fwd.action):onTapClose(nil, { pos = { x = 500, y = 400 } })
+    S.runScheduled()
+    T.eq(VN.view.page, 3, "metade direita: a página seguinte")
+    T.ok(q_refresh >= 1, "o painel redesenha")
+    T.eq(edited, nil, "e nada de teclado")
+end
+-- toque longo no texto: editar
+if holds[1] then
+    fakeScreen(holds[1].action):onHoldRefresh(nil, { pos = { x = 300, y = 400 } })
+    S.runScheduled()
+    T.ok(edited ~= nil and edited:find("Gama.md", 1, true), "o toque longo abre a edição (" .. tostring(edited) .. ")")
+end
+-- na primeira página, a metade esquerda não vira nada (e não fecha o painel)
+VN.setView("Gama.md", 1, qdata.note.mtime)
+qctx.notes = VN.pageData(plug, qnow)
+local qv1 = V.build(qctx)
+local left_noop = false
+for _, h in ipairs(qv1.repouso_hits or {}) do
+    local a = h.action or {}
+    if a.note_hold and not a.note_task and not a.note_page then left_noop = true end
+end
+T.ok(left_noop, "primeira página: a metade esquerda só tem o toque longo")
+T.ok(Screen.alwaysTap({ note_hold = "Gama.md" }), "a metade sem página conta como área (não fecha o painel)")
+P7.noteEdit, P7.noteAppend = real_edit, real_append
+plug.refreshPanel = real_rp
+plug:setSetting("tap_actions", nil)
+plug:setSetting("obsidian_vault", nil)
+VN.setView(nil)
+os.execute("rm -rf '" .. qd .. "'")
