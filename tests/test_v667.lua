@@ -74,8 +74,10 @@ T.eq(plug:currentMode("lock"), "full", "o da tela de descanso não")
 T.ok(not plug:shows("standby", "stats") and not plug:shows("standby", "tasks"), "sem números nem tarefas no painel")
 T.eq(rendered, 1, "o painel é redesenhado")
 T.ok(dirty >= 1, "e atualizado na tela")
-local again = S.shown[#S.shown]
-T.ok(again ~= pop and again.title == pop.title, "a janela reabre para o próximo toque")
+local again -- 7.3: o último aviso (toast) pode vir depois da janela
+for i = #S.shown, 1, -1 do if S.shown[i].pages then again = S.shown[i]; break end end
+-- 7.3 (Q2): escolhido o modelo, a lista volta sozinha para Ajustes
+T.ok(again ~= pop and tostring(again.title):find("Ajustes", 1, true) ~= nil, "volta sozinha para Ajustes")
 local after = panel()
 T.ok(after.repouso_sig ~= before.repouso_sig, "assinatura nova: a tela toda é atualizada")
 plug:applyMode("full")

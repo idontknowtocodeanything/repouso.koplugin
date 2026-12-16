@@ -466,5 +466,8 @@ add({
 { "Apagar…", "Delete…", "Borrar…" },
 -- 7.3 (P0): a hora do bloqueio num lugar só (o rodapé da tela de descanso)
 { "Bloqueado às %s", "Locked at %s", "Bloqueado a las %s" },
+-- 7.3 (Q2): a escolha do modelo volta sozinha para Ajustes, com um aviso
+{ "Modelo do painel: %s", "Panel template: %s", "Plantilla del panel: %s" },
+{ "Modelo da tela de descanso: %s", "Sleep screen template: %s", "Plantilla del salvapantallas: %s" },
 })
 end

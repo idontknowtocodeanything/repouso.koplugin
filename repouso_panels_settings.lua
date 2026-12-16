@@ -1,8 +1,8 @@
 --[[--
 Janela "Ajustes do painel" (6.6.7): uma janela flutuante, no estilo das
 outras do Repouso, aberta pela aba Ajustes. Cada toque liga ou desliga na
-hora e o painel por baixo é redesenhado em seguida. "Mais ajustes…" abre o
-menu completo do Repouso.
+hora; 7.3: a janela é refeita no lugar e o painel por baixo é redesenhado
+quando ela fecha. "Todos os ajustes…" abre o menu completo do Repouso.
 Carregado por repouso_panels.lua: require("repouso_panels_settings")(Panels, P).
 ]]
 return function(Panels, P)
@@ -27,7 +27,8 @@ local text = P.text
 ---   Hoje: o modo (e, no Automático, o modo de cada horário), os grupos de
 ---         tarefas e o painel; Semana: a agenda; Tarefas: o Mindwtr;
 ---   Notas: o cofre do Obsidian; Notícias: os grupos de feeds.
---- `toggle` muda na hora (a janela reabre); `action` fecha a janela e faz.
+--- `toggle` muda na hora (7.3: a janela é refeita no lugar, sem fechar);
+--- `action` fecha a janela e faz.
 function Panels.panelSettingsRows(plugin, page)
     local rows = {}
     page = page or "today"
@@ -195,7 +196,8 @@ function Panels.panelSettingsItems(w, c, rows, on_tap)
             head[#head + 1] = sectionLabel(T(GROUP_TITLES[r.group] or "PAINEL"), w, c)
             last = r.group
         end
-        local mark = (r.action or r.plain or r.cycle) and "" or r.radio and (r.on and "●  " or "○  ") or (r.on and "✓  " or "○  ")
+        -- 7.3: ☑/☐ para ligar e desligar; ●/○ só para escolher um
+        local mark = (r.action or r.plain or r.cycle) and "" or r.radio and (r.on and "●  " or "○  ") or (r.on and "☑  " or "☐  ")
         local vg = VerticalGroup:new{ align = "left",
             r.plain and cappedBox(r.label, tf, w, c.muted, c.bg, 3)
                 or text(mark .. r.label, r.on and bf or tf, r.enabled and c.text or c.muted, w),
@@ -240,14 +242,16 @@ function Panels.showSettingsRows(plugin, screen, rows, opts)
             UIManager:setDirty(screen, "ui")
         end
     end
-    local function tap(i)
+    local changed = false -- 7.3: algo mudou (o painel é redesenhado ao fechar)
+    local tap
+    local function pagesOf(list) return Popup.paginate(Panels.panelSettingsItems(w, c, list, tap), Popup.fixedBodyHeight(), w, true) end
+    function tap(i)
         local r = rows[i]
         if not (r and (r.toggle or r.action)) then return end
         plugin.diag.last_tap = "ajustes do painel: " .. tostring(r.label)
-        local p = popup and popup.page
-        popup._close_how = r.action and "ajuste: abrir" or "ajuste trocado"
-        UIManager:close(popup)
         if r.action then
+            popup._close_how = "ajuste: abrir"
+            UIManager:close(popup)
             local ok, err = pcall(r.action, screen)
             if not ok then plugin.diag.last_error = "ajustes do painel: " .. tostring(err) end
             return
@@ -255,7 +259,27 @@ function Panels.showSettingsRows(plugin, screen, rows, opts)
         local ok, err = pcall(r.toggle)
         if not ok then plugin.diag.last_error = "ajustes do painel: " .. tostring(err) end
         pcall(function() require("repouso_bookadvisor").invalidate() end)
-        redraw()
+        changed = true
+        -- 7.3: a escolha de modelo volta sozinha (opts.chosen); o resto troca
+        -- no lugar: a janela é refeita sem fechar e reabrir (sem piscar)
+        local after = opts.chosen and opts.chosen(r)
+        if after then
+            popup._close_how = "ajuste trocado"
+            UIManager:close(popup)
+            after()
+            return
+        end
+        if opts.rows_fn then
+            rows = opts.rows_fn()
+            popup.pages = pagesOf(rows)
+            if popup.page > #popup.pages then popup.page = #popup.pages end
+            popup:build()
+            UIManager:setDirty(popup, "ui")
+            return
+        end
+        local p = popup and popup.page
+        popup._close_how = "ajuste trocado"
+        UIManager:close(popup)
         if opts.reopen then opts.reopen(p) end
     end
     popup = Popup:new{
@@ -264,14 +288,15 @@ function Panels.showSettingsRows(plugin, screen, rows, opts)
         colors = c,
         fixed = true,
         page = opts.page or 1,
-        pages = Popup.paginate(Panels.panelSettingsItems(w, c, rows, tap), Popup.fixedBodyHeight(), w, true),
+        pages = pagesOf(rows),
         buttons = {
             opts.back or { text = T("Todos os ajustes…"), close = true, callback = function() plugin:showFullSettings(screen) end },
         },
-        -- 7.3: sem "Fechar": fechar pelo ×, tocando fora ou com Voltar redesenha o painel
+        -- 7.3: sem "Fechar": fechar pelo ×, tocando fora ou com Voltar redesenha
+        -- o painel; depois de uma troca, qualquer jeito de fechar redesenha
         on_close = function()
             local how = popup and popup._close_how
-            if how == "×" or how == "toque fora" or how == "voltar" then redraw() end
+            if changed or how == "×" or how == "toque fora" or how == "voltar" then redraw() end
         end,
     }
     if popup.page > #(popup.pages or {}) then popup.page = 1 end
@@ -288,34 +313,47 @@ function Panels.showPanelSettings(plugin, screen, page, panel_page)
         title = T("Ajustes") .. " · " .. T(PAGE_NAMES[panel_page]),
         subtitle = panel_page == "today" and T("cada tela com o seu modelo") or T("desta página"),
         page = page,
-        reopen = function(p) Panels.showPanelSettings(plugin, screen, p, panel_page) end,
+        rows_fn = function() return Panels.panelSettingsRows(plugin, panel_page) end,
     })
 end
 
 --- 7.0.2: escolher o modo de uma tela ("panel" ou "lock"); no Automático,
 --- também o modo de cada horário. Volta aos Ajustes de Hoje.
 function Panels.showModePicker(plugin, screen, scr, page)
-    local rows = {}
-    local cur = plugin:currentMode(scr)
-    for _, m in ipairs(plugin.MODES or {}) do
-        local key = m.key
-        rows[#rows + 1] = { group = "mode", label = T(m.name), radio = true, enabled = true, on = cur == key,
-            desc = m.auto and plugin:autoSummary(T, scr) or plugin.modeText(m, scr, T),
-            toggle = function() plugin:applyMode(key, nil, scr) end }
-    end
-    if cur == "auto" then
-        for _, b in ipairs(plugin.LOCK_BANDS or {}) do
-            local band = b
-            local bm = plugin.MODE_BY_KEY[plugin:autoBandMode(band.key, scr)]
-            rows[#rows + 1] = { group = "auto", keep = true, label = T(band.name) .. ":  " .. T(bm.name) .. "  ›",
-                enabled = true, action = function(sc) Panels.showAutoBand(plugin, sc, band, scr) end }
+    local function build()
+        local rows = {}
+        local cur = plugin:currentMode(scr)
+        for _, m in ipairs(plugin.MODES or {}) do
+            local key = m.key
+            rows[#rows + 1] = { group = "mode", label = T(m.name), radio = true, enabled = true, on = cur == key,
+                desc = m.auto and plugin:autoSummary(T, scr) or plugin.modeText(m, scr, T), mode_key = key,
+                toggle = function() plugin:applyMode(key, nil, scr) end }
         end
+        if cur == "auto" then
+            for _, b in ipairs(plugin.LOCK_BANDS or {}) do
+                local band = b
+                local bm = plugin.MODE_BY_KEY[plugin:autoBandMode(band.key, scr)]
+                rows[#rows + 1] = { group = "auto", keep = true, label = T(band.name) .. ":  " .. T(bm.name) .. "  ›",
+                    enabled = true, action = function(sc) Panels.showAutoBand(plugin, sc, band, scr) end }
+            end
+        end
+        return rows
     end
     local back = function() Panels.showPanelSettings(plugin, screen, nil, "today") end
-    return Panels.showSettingsRows(plugin, screen, rows, {
+    return Panels.showSettingsRows(plugin, screen, build(), {
         title = T(scr == "lock" and "Modelo da tela de descanso" or "Modelo do painel"),
         page = page,
-        reopen = function(p) Panels.showModePicker(plugin, screen, scr, p) end,
+        rows_fn = build,
+        -- 7.3: escolheu um modelo: volta sozinha para Ajustes e avisa qual
+        -- ("Muda com a hora" fica aqui, para escolher o modelo de cada horário)
+        chosen = function(r)
+            local m = r.mode_key and plugin.MODE_BY_KEY[r.mode_key]
+            if not m or m.auto then return nil end
+            return function()
+                back()
+                Popup.toast(string.format(T(scr == "lock" and "Modelo da tela de descanso: %s" or "Modelo do painel: %s"), T(m.name)))
+            end
+        end,
         back = { text = T("‹ Ajustes"), close = true, callback = back },
     })
 end

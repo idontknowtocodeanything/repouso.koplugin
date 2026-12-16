@@ -617,3 +617,105 @@ for _, f in ipairs({ "repouso_view_top.lua", "repouso_view.lua", "repouso_view_p
     T.ok(not src:find('T("Toque para sair")', 1, true), f .. ": sem \"Toque para sair\"")
 end
 S.battery = nil
+
+---------------------------------------------------------------------------
+T.suite("7.3 (Q2): os Ajustes trocam no lugar")
+local UIM = require("ui/uimanager")
+local function tapsOf(w, acc, seen)
+    acc, seen = acc or {}, seen or {}
+    if type(w) ~= "table" or seen[w] then return acc end
+    seen[w] = true
+    if type(w.tap_callback) == "function" then acc[#acc + 1] = w end
+    for _, ch in ipairs(w) do tapsOf(ch, acc, seen) end
+    for _, k in ipairs({ "widget", "pages" }) do if type(w[k]) == "table" then tapsOf(w[k], acc, seen) end end
+    return acc
+end
+local function tapByText(wpop, needle)
+    for _, t in ipairs(tapsOf(wpop.pages)) do
+        if table.concat(textsOf(t), "\n"):find(needle, 1, true) then return t end
+    end
+end
+local real_close, real_dirty2, real_show = UIM.close, UIM.setDirty, UIM.show
+local closes, fulls, ui_pop, renders, shows = 0, 0, 0, 0, 0
+local fscreen = { render = function() renders = renders + 1 end, page = "today" }
+plug.standby_screen = fscreen
+local qp
+UIM.close = function(u, w) closes = closes + 1; return real_close(u, w) end
+UIM.show = function(u, w) shows = shows + 1; return real_show(u, w) end
+UIM.setDirty = function(_, w, how)
+    if how == "full" then fulls = fulls + 1 end
+    if w == qp and how == "ui" then ui_pop = ui_pop + 1 end
+end
+plug:setSetting("almanac_moon", false)
+qp = plug:showPanelSettings(fscreen, nil, "today")
+closes, fulls, ui_pop, renders, shows = 0, 0, 0, 0, 0
+local moon = tapByText(qp, "☐  Lua")
+T.ok(moon ~= nil, "desligado: ☐ (não ○)")
+moon.tap_callback()
+T.ok(plug:getSetting("almanac_moon") == true, "o toque liga")
+T.eq(closes, 0, "sem fechar a janela")
+T.eq(shows, 0, "sem abrir outra janela")
+T.eq(ui_pop, 1, "a janela é atualizada uma vez (ui)")
+T.eq(fulls, 0, "nenhum redesenho inteiro por toque")
+T.eq(renders, 0, "o painel por baixo espera a janela fechar")
+T.ok(tapByText(qp, "☑  Lua") ~= nil, "ligado: ☑ na mesma janela")
+-- desliga de novo, ainda no lugar
+tapByText(qp, "☑  Lua").tap_callback()
+T.ok(not plug:getSetting("almanac_moon"), "o segundo toque desliga")
+plug:setSetting("almanac_moon", nil)
+T.eq(closes + shows, 0, "ainda na mesma janela")
+-- fechar pelo botão de baixo depois de trocar: redesenha o painel
+qp._close_how = "botão Todos os ajustes…"
+qp:onCloseWidget()
+T.eq(renders, 1, "ao fechar, o painel é redesenhado uma vez")
+-- ciclo (Relógio do painel) também troca no lugar
+qp = plug:showPanelSettings(fscreen, nil, "today")
+closes, shows, ui_pop = 0, 0, 0
+local cyc
+for _, t in ipairs(tapsOf(qp.pages)) do
+    local tx = table.concat(textsOf(t), "\n")
+    if tx:find("min", 1, true) and tx:find("Relógio", 1, true) then cyc = t end
+end
+if cyc then
+    local before_step = plug:getSetting("panel_clock_step")
+    cyc.tap_callback()
+    T.ok(plug:getSetting("panel_clock_step") ~= before_step, "o ciclo troca o valor")
+    T.eq(closes + shows, 0, "o ciclo troca no lugar")
+    T.eq(ui_pop, 1, "e atualiza a janela uma vez")
+    plug:setSetting("panel_clock_step", nil)
+else
+    T.ok(true, "sem linha de ciclo nesta página")
+end
+
+T.suite("7.3 (Q2): o modelo se escolhe numa lista e volta sozinho")
+plug:applyMode("full", nil, "panel")
+qp = plug:showPanelSettings(fscreen, nil, "today")
+tapByText(qp, "Modelo do painel").tap_callback()
+local picker = S.shown[#S.shown]
+T.ok(tostring(picker.title):find("Modelo do painel", 1, true) ~= nil, "a linha do modelo abre a lista")
+local leitura = tapByText(picker, "○  Leitura")
+T.ok(leitura ~= nil, "Leitura na lista (○)")
+local toasts0 = #S.infos
+closes = 0
+leitura.tap_callback()
+T.eq(plug:currentMode("panel"), "reading", "um toque escolhe")
+local back_pop
+for i = #S.shown, 1, -1 do if S.shown[i].pages then back_pop = S.shown[i]; break end end
+T.ok(tostring(back_pop.title):find("Ajustes", 1, true) ~= nil, "e volta sozinha para Ajustes")
+T.ok(closes >= 1, "a lista fecha")
+local said = table.concat(S.infos, "\n", toasts0 + 1)
+T.ok(said:find("Modelo do painel: Leitura", 1, true) ~= nil, "com o aviso \"Modelo do painel: Leitura\"")
+T.ok(tapByText(back_pop, "Modelo do painel: Leitura") ~= nil, "a linha mostra o valor novo")
+-- "Muda com a hora" fica na lista (para escolher o modelo de cada horário)
+tapByText(back_pop, "Modelo do painel").tap_callback()
+picker = S.shown[#S.shown]
+closes, shows = 0, 0
+tapByText(picker, "Muda com a hora").tap_callback()
+T.eq(plug:currentMode("panel"), "auto", "Muda com a hora escolhido")
+T.eq(closes + shows, 0, "fica na lista, no lugar")
+T.ok(tapByText(picker, "●  Muda com a hora") ~= nil, "marcado ●")
+T.ok(#tapsOf(picker.pages) > #plug.MODES, "e aparecem os horários")
+T.ok(I18n.DICT.en["Modelo do painel: %s"] and I18n.DICT.es["Modelo da tela de descanso: %s"], "avisos traduzidos")
+plug:applyMode("full", nil, "panel")
+UIM.close, UIM.setDirty, UIM.show = real_close, real_dirty2, real_show
+plug.standby_screen = nil
