@@ -3,3 +3,7 @@ calendarios.txt
 pirateweather.txt
 !exemplo/calendarios.txt
 *.zip
+feriados.txt
+!exemplo/feriados.txt
+*.log
+logs/
