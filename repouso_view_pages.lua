@@ -48,8 +48,12 @@ local function pageDots(ctx, width)
     local f = face(C.FACE_REGULAR, fsize(0.021, 8))
     local bf = face(C.FACE_BOLD, fsize(0.021, 8))
     local isz = math.floor(f.size * 1.25)
-    local bar_h = math.max(2, Size.line.thick or 2)
+    -- 7.3: marcador da aba atual com 3 px e célula de no mínimo 64 px (alvo de toque)
+    local Style = require("repouso_style")
+    local bar_h = math.max(2, Style.px(Style.RULE))
+    local tab_h = Style.px(Style.TAB_H)
     local row = HorizontalGroup:new{ align = "top" }
+    local extra = 0 -- 7.3: o que a barra cresceu para chegar a 64 px
     -- 6.6.2: a última aba fecha o painel (o toque fora das áreas não fecha mais)
     local close = ctx.mode == "standby"
     -- 6.6.6: e a penúltima abre os ajustes do Repouso por cima do painel
@@ -65,7 +69,8 @@ local function pageDots(ctx, width)
         local icon = DashboardView.icon(NAV_ICONS[p] or "nav_hoje", isz)
         if icon then table.insert(cell, icon) end
         table.insert(cell, tw)
-        table.insert(row, hitbox(CenterContainer:new{ dimen = Geom:new{ w = cell_w, h = cell:getSize().h }, cell }, { page = p }))
+        extra = math.max(extra, tab_h - cell:getSize().h)
+        table.insert(row, hitbox(CenterContainer:new{ dimen = Geom:new{ w = cell_w, h = math.max(cell:getSize().h, tab_h) }, cell }, { page = p }))
     end
     local function plainCell(icon_name, label, action)
         local cell = VerticalGroup:new{ align = "center",
@@ -75,7 +80,7 @@ local function pageDots(ctx, width)
         local icon = DashboardView.icon(icon_name, isz)
         if icon then table.insert(cell, icon) end
         table.insert(cell, TextWidget:new{ text = T(label), face = f, fgcolor = C.SUBTLE, max_width = cell_w })
-        table.insert(row, hitbox(CenterContainer:new{ dimen = Geom:new{ w = cell_w, h = cell:getSize().h }, cell }, action))
+        table.insert(row, hitbox(CenterContainer:new{ dimen = Geom:new{ w = cell_w, h = math.max(cell:getSize().h, tab_h) }, cell }, action))
     end
     if close then
         plainCell("nav_ajustes", "Ajustes", { panel_settings = true })
@@ -85,10 +90,20 @@ local function pageDots(ctx, width)
         LineWidget:new{ dimen = Geom:new{ w = width, h = Size.line.thin }, background = C.BG },
         row,
     }
-    return mark("pages", group, ctx.page or "today")
+    local out = mark("pages", group, ctx.page or "today")
+    out.tab_extra = extra
+    return out
 end
 
 DashboardView.pageDots = pageDots
+
+--- 7.3: a barra de abas cresceu até 64 px (o desenho fica no meio da
+--- célula): o espaço acima dela encolhe a metade que cresceu em cima, nunca
+--- a barra. O respiro entre o conteúdo e o traço da aba fica o da 7.2.
+function DashboardView.tabGap(dots, gap)
+    local extra = dots and tonumber(dots.tab_extra) or 0
+    return math.max(Size.span.vertical_large or 0, gap - math.floor(extra / 2))
+end
 
 --- Rodapé da tela de descanso: filete fino, cadeado e como voltar. É o que
 --- separa à primeira vista a tela de descanso (Kindle bloqueado) do painel
@@ -733,6 +748,7 @@ local function buildPage(ctx, width, height)
     local title_f = face(C.FACE_BOLD, fsize(0.045, 14))
     local title = TextWidget:new{ text = T(DashboardView.PAGE_TITLES[ctx.page] or ""), face = title_f, fgcolor = C.TEXT, max_width = width }
     local _, _, dots_gap = DashboardView.footerMetrics(ctx)
+    dots_gap = DashboardView.tabGap(dots, dots_gap)
     -- 6.0.1: os dois espaços que entram de fato (com 3, a página ficava
     -- mais curta e centralizada: lembrete e abas 5 px fora do lugar da Hoje)
     local fixed = top:getSize().h + title:getSize().h + dots:getSize().h + Size.span.vertical_large * 2 + dots_gap

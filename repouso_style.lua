@@ -79,4 +79,23 @@ function Style.touchMin()
     return Style.px(Style.TOUCH_MIN)
 end
 
+--- 7.3: folga de toque. Sem acerto exato, o retângulo `r` cresce até
+--- TOUCH_MIN (centrado, na vertical e na horizontal). Devolve a distância²
+--- do toque ao centro se o ponto cai na área ampliada, ou nil.
+function Style.nearDistance(r, pos, m)
+    if not (r and pos and r.x and r.y and r.w and r.h) then return nil end
+    m = m or Style.touchMin()
+    local cx, cy = r.x + r.w / 2, r.y + r.h / 2
+    local hw, hh = math.max(r.w, m) / 2, math.max(r.h, m) / 2
+    if pos.x >= cx - hw and pos.x < cx + hw and pos.y >= cy - hh and pos.y < cy + hh then
+        return (pos.x - cx) ^ 2 + (pos.y - cy) ^ 2
+    end
+    return nil
+end
+
+--- 7.3: o ponto está dentro do retângulo (toque exato)?
+function Style.inside(r, pos)
+    return r and pos and r.x and pos.x >= r.x and pos.x < r.x + r.w and pos.y >= r.y and pos.y < r.y + r.h
+end
+
 return Style

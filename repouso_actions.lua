@@ -224,6 +224,8 @@ function Dashboard:runAction(action)
 end
 
 --- Área tocável sob um ponto (a menor, se houver sobreposição).
+--- 7.3: sem acerto exato, vale a área ampliada até 52 px (repouso_style)
+--- de centro mais perto; o toque exato continua vencendo.
 function Dashboard.hitAt(hits, pos)
     if not hits or not pos then return nil end
     local best, best_area
@@ -234,7 +236,15 @@ function Dashboard.hitAt(hits, pos)
             if not best_area or area < best_area then best, best_area = box.action, area end
         end
     end
-    return best
+    if best then return best end
+    local Style = require("repouso_style")
+    local m = Style.touchMin()
+    local near, near_d
+    for _, box in ipairs(hits) do
+        local d = Style.nearDistance(box.hit, pos, m)
+        if d and (not near_d or d < near_d) then near, near_d = box.action, d end
+    end
+    return near
 end
 
 function Dashboard:morningData(now)

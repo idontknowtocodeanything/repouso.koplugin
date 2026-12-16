@@ -210,7 +210,8 @@ function Popup:build()
                 max_width = math.max(10, cw - close_w - used) } }
     end
     local title_h = math.floor(tface.size * 1.6)
-    self.close_box = { w = close_w + pad, h = title_h + 2 * pad } -- área generosa
+    -- área generosa (7.3: no mínimo 52 × 52 px)
+    self.close_box = { w = math.max(close_w + pad, Style.touchMin()), h = math.max(title_h + 2 * pad, Style.touchMin()) }
     local title_bar = FrameContainer:new{
         bordersize = 0, margin = 0, padding = pad, padding_bottom = math.floor(pad * 0.6),
         background = c.bg,
@@ -486,6 +487,8 @@ function Popup:onTapOutside(_, ges)
     -- itens tocáveis da página (ex.: uma tarefa): têm tap_callback e dimen (da pintura)
     -- (7.0: também um nível abaixo, para um título agrupado com a 1ª linha)
     local page = self.pages and self.pages[self.page]
+    -- 7.3: sem acerto exato, a área ampliada até 52 px de centro mais perto
+    local m, near, near_d = Style.touchMin(), nil, nil
     local function hitIn(list, depth)
         for _, w in ipairs(list or {}) do
             if type(w) == "table" then
@@ -493,6 +496,8 @@ function Popup:onTapOutside(_, ges)
                 if d and d.x and pos.x >= d.x and pos.x < d.x + d.w and pos.y >= d.y and pos.y < d.y + d.h then
                     return w
                 end
+                local nd = d and d.x and Style.nearDistance(d, pos, m)
+                if nd and (not near_d or nd < near_d) then near, near_d = w, nd end
                 if depth < 1 and not w.tap_callback then
                     local inner = hitIn(w, depth + 1)
                     if inner then return inner end
@@ -500,7 +505,7 @@ function Popup:onTapOutside(_, ges)
             end
         end
     end
-    local hit = hitIn(page, 0)
+    local hit = hitIn(page, 0) or near
     if hit then
         -- 7.3: a posição do toque vai junto (o grafo acha a nota tocada)
         hit.tap_callback(pos)

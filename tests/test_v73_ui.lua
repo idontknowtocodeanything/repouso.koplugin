@@ -81,3 +81,91 @@ T.eq(Style.scale(), 1.12, "painel montado: as janelas seguem a mesma escala")
 ctx.font_scale = 1
 V.build(ctx)
 T.eq(Style.scale(), 1, "e voltam com ele")
+
+---------------------------------------------------------------------------
+T.suite("7.3: alvos de toque de pelo menos 52 px")
+local Geom = require("ui/geometry")
+local A, B = { note = "a" }, { note = "b" }
+-- duas linhas de ~27 px (lista de notas), com folga entre elas
+local hits = { { action = A, hit = { x = 36, y = 100, w = 528, h = 27 } },
+    { action = B, hit = { x = 36, y = 160, w = 528, h = 27 } } }
+T.eq(Dashboard.hitAt(hits, { x = 200, y = 110 }), A, "toque exato")
+T.eq(Dashboard.hitAt(hits, { x = 200, y = 113 + 20 }), A, "20 px abaixo do meio da linha: abre a linha")
+T.eq(Dashboard.hitAt(hits, { x = 200, y = 165 }), B, "toque exato na vizinha: a vizinha")
+T.eq(Dashboard.hitAt(hits, { x = 200, y = 150 }), B, "na folga das duas: a de centro mais perto")
+T.eq(Dashboard.hitAt(hits, { x = 200, y = 400 }), nil, "longe de tudo: nada")
+-- linhas coladas: o toque exato sempre vence a folga
+local glued = { { action = A, hit = { x = 0, y = 100, w = 600, h = 27 } }, { action = B, hit = { x = 0, y = 127, w = 600, h = 27 } } }
+T.eq(Dashboard.hitAt(glued, { x = 10, y = 128 }), B, "coladas: toque exato na de baixo")
+T.eq(Dashboard.hitAt(glued, { x = 10, y = 126 }), A, "coladas: toque exato na de cima")
+-- ícone pequeno: a área cresce também na horizontal
+local icon = { { action = A, hit = { x = 300, y = 300, w = 20, h = 20 } } }
+T.eq(Dashboard.hitAt(icon, { x = 290, y = 290 }), A, "ícone de 20 px: toque a 10 px fora")
+T.eq(Dashboard.hitAt(icon, { x = 270, y = 310 }), nil, "fora dos 52 px: nada")
+
+-- janela: a mesma folga, e a posição vai junto
+local tapped, tapped_pos = nil, nil
+local function row(name, y)
+    local w = { tap_callback = function(p) tapped, tapped_pos = name, p end, dimen = Geom:new{ x = 40, y = y, w = 500, h = 27 } }
+    w.getSize = function() return { w = 500, h = 27 } end
+    return w
+end
+local VG = require("ui/widget/verticalgroup")
+local page = VG:new{ row("a", 200), row("b", 260) }
+local pp = Popup:new{ title = "Notas", content = page }
+pp.frame = pp.frame or {}
+pp.frame.dimen = Geom:new{ x = 20, y = 100, w = 560, h = 500 }
+pp.closed_by = nil
+local closed = false
+local orig_close = pp.close
+pp.close = function(self, why) closed = why; return orig_close and orig_close(self, why) end
+pp:onTapOutside(nil, { pos = { x = 100, y = 213 + 20 } })
+T.eq(tapped, "a", "janela: 20 px abaixo do meio da linha abre a linha")
+T.ok(tapped_pos and tapped_pos.y == 233, "janela: a posição do toque vai para tap_callback")
+tapped = nil
+pp:onTapOutside(nil, { pos = { x = 100, y = 265 } })
+T.eq(tapped, "b", "janela: toque exato na vizinha")
+tapped = nil
+pp:onTapOutside(nil, { pos = { x = 100, y = 450 } })
+T.eq(tapped, nil, "janela: longe das linhas não abre nada")
+T.ok(not closed, "e dentro do cartão não fecha")
+pp:onTapOutside(nil, { pos = { x = 5, y = 50 } })
+T.ok(closed, "toque fora do cartão fecha")
+T.ok(pp.close_box.w >= 52 and pp.close_box.h >= 52, "× com pelo menos 52 × 52 px")
+
+-- abas: 64 px de altura e marcador de 3 px; a página Hoje cabe em todos os modelos
+for _, m in ipairs(Dashboard.MODES) do
+    if not m.auto then
+        plug:applyMode(m.key)
+        for _, fs in ipairs({ "small", "medium", "large" }) do
+            plug:setSetting("font_size", fs)
+            local c = plug:buildContext("standby")
+            c.pages, c.page = V.PAGES, "today"
+            local v = V.build(c)
+            local inner = v[1] and v[1][1] and v[1][1][1]
+            local sum = 0
+            for _, ch in ipairs(inner or {}) do sum = sum + ch:getSize().h end
+            local tabs = v.repouso_marks and v.repouso_marks.pages
+            if not (inner and sum <= 725 and tabs and tabs:getSize().h >= 64) then
+                T.ok(false, m.name .. " (" .. fs .. "): página Hoje com abas de 64 px cabe (" .. sum .. ")")
+            else
+                T.ok(true, m.name .. " (" .. fs .. "): cabe")
+            end
+        end
+    end
+end
+plug:setSetting("font_size", "medium")
+plug:applyMode("full")
+local c = plug:buildContext("standby")
+c.pages, c.page = V.PAGES, "today"
+local tabs = V.pageDots(c, 528)
+local found_rule = false
+local function walkRule(w, seen)
+    seen = seen or {}
+    if type(w) ~= "table" or seen[w] then return end
+    seen[w] = true
+    if w.dimen and w.background and w.dimen.h == 3 then found_rule = true end
+    for _, ch in ipairs(w) do walkRule(ch, seen) end
+end
+walkRule(tabs)
+T.ok(found_rule, "marcador da aba atual com 3 px")

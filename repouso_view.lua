@@ -479,6 +479,7 @@ function DashboardView._build(ctx)
             okf, f = pcall(DashboardView.lockFooter, ctx, width)
         end
         if okf and f then footer = f elseif okf == false then logger.warn("Repouso: rodapé:", f) end
+        if panel_tpl and footer then foot_gap = DashboardView.tabGap(footer, foot_gap) end -- 7.3
         local foot_h = footer and (footer:getSize().h + foot_gap) or 0
         -- 6.4: a mesma barra de cima em todos os modelos (a Leitura e o
         -- Almanaque montam a sua, igual, junto com o resto)
@@ -549,6 +550,7 @@ function DashboardView._buildFull(ctx)
         local okd, d = pcall(DashboardView.pageDots, ctx, width)
         if okd then
             dots = d
+            dots_gap = DashboardView.tabGap(d, dots_gap) -- 7.3: a barra cresceu, o espaço encolhe
             height = height - d:getSize().h - dots_gap
         end
     elseif ctx.mode == "screensaver" and ctx.lock_hint then
