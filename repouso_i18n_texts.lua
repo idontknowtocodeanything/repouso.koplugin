@@ -729,6 +729,8 @@ add({
 { "Parar de sincronizar", "Stop syncing", "Dejar de sincronizar" },
 { "Repouso: algo deu errado, mas nada foi perdido.", "Repouso: something went wrong, but nothing was lost.", "Repouso: algo salió mal, pero no se perdió nada." },
 { "Detalhes em Repouso › Atualização e ajuda › Registro do Repouso.", "Details in Repouso › Updates and help › Repouso log.", "Detalles en Repouso › Actualización y ayuda › Registro de Repouso." },
+{ "por nome ⇅", "by name ⇅", "por nombre ⇅" },
+{ "recentes ⇅", "recent ⇅", "recientes ⇅" },
 { "Usar a pasta padrão", "Use the default folder", "Usar la carpeta predeterminada" },
 })
 end

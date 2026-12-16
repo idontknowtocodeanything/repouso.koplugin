@@ -600,7 +600,10 @@ local function buildNotesPage(ctx, width, max_h)
         -- escolhe a nota e o texto dela aparece na área de leitura logo abaixo
         local list = d.list or {}
         local right = (d.total or 0) > #list and string.format(T("%d no total"), d.total) or nil
-        add(sectionLabel(T("NOTAS"), width, right), label_h)
+        -- 7.3.3: tocar no título da lista troca a ordem (recentes ↔ nome)
+        local order = d.sort == "name" and T("por nome ⇅") or T("recentes ⇅")
+        right = right and (right .. " · " .. order) or order
+        add(hitbox(sectionLabel(T("NOTAS"), width, right), { notes_sort = true }), label_h)
         if #list == 0 then
             hint(T("Nenhuma nota ainda. Toque em + Nota ou em Sincronizar."))
         end

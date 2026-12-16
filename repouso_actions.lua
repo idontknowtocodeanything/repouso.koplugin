@@ -227,7 +227,12 @@ function Dashboard:runAction(action)
         elseif action.battery then require("repouso_panels").showBattery(self)
         elseif action.week then self:showAgendaPopup()
         elseif action.weather then self:showWeatherPopup()
-        elseif action.setup then self:runSetup(action.setup) end
+        elseif action.setup then self:runSetup(action.setup)
+        elseif action.notes_sort then
+            -- 7.3.3: ordem da lista da página Notas (recentes ↔ nome)
+            self:setSetting("notes_sort", self:getSetting("notes_sort") == "name" and "recent" or "name")
+            self:refreshPanel()
+        end
     end)
     if not ok then
         Dashboard.diag.last_error = "toque: " .. tostring(err)

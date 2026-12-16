@@ -65,6 +65,8 @@ function VaultNotes.writeFile(path, data)
         okr, rerr = os.rename(tmp, path)
     end
     if not okr then os.remove(tmp); return nil, tostring(rerr) end
+    -- 7.3.3: a lista das notas (guardada por 2 min) relê já: a nota gravada sobe
+    pcall(function() require("repouso_vaultnav").invalidate() end)
     return true
 end
 
@@ -250,6 +252,7 @@ function VaultNotes.append(dir, rel, text, now)
         local ok, werr = f:write(VaultNotes.addition(tail, entry, now))
         local okc = f:close()
         if not ok or not okc then return nil, tostring(werr or "falha ao gravar") end
+        pcall(function() require("repouso_vaultnav").invalidate() end)
         return true
     end
     local cur = readAll(path)
@@ -371,7 +374,18 @@ function VaultNotes.pageData(plugin, now)
             data.note = VaultNotes.viewData(sc.dir, sc.note, true)
         else
             data.mode = "folder"
-            local recent, total = VaultNotes.list(sc.dir)
+            -- 7.3.3: a ordem da lista (recentes ou nome), a mesma do navegador do cofre
+            local by_name = plugin.getSetting and plugin:getSetting("notes_sort") == "name"
+            data.sort = by_name and "name" or "recent"
+            local recent, total = VaultNotes.list(sc.dir, by_name and math.huge or nil)
+            if by_name then
+                table.sort(recent, function(a, b)
+                    local x, y = a.name:lower(), b.name:lower()
+                    if x ~= y then return x < y end
+                    return a.rel < b.rel
+                end)
+                for i = #recent, VaultNotes.MAX_LIST + 1, -1 do recent[i] = nil end
+            end
             -- 7.2: as fixadas (no Kindle) vêm primeiro, marcadas com ★
             local list, seen = {}, {}
             local pins = plugin.getSetting and plugin:getSetting("notes_pinned")

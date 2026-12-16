@@ -357,7 +357,7 @@ end
 --- toques nas áreas desligados (antes, "Abrir", "+ Anotar", "Cofre" e
 --- "Sincronizar" não respondiam com "Toques na tela" desligado).
 local ALWAYS = { "note", "note_pick", "note_page", "note_edit", "note_add", "note_new", "note_daily", "note_task",
-    "vault_browse", "vault_sync", "vault_remote", "note_hold", "setup" }
+    "vault_browse", "vault_sync", "vault_remote", "note_hold", "setup", "notes_sort" }
 function DashboardScreen.alwaysTap(hit)
     if type(hit) ~= "table" then return false end
     for _, k in ipairs(ALWAYS) do if hit[k] then return true end end

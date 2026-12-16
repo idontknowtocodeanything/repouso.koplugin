@@ -440,3 +440,28 @@ do
     hbox.ok_callback()
     T.eq(plug:getSetting("obsidian_vault"), nil, "confirmou: zera")
 end
+
+-- 7.3.3: ordem da lista da página Notas e nota gravada sobe na hora
+do
+    local d = (os.getenv("TESTDIR") or "/tmp") .. "/v733sort"
+    os.execute("rm -rf '" .. d .. "'; mkdir -p '" .. d .. "'")
+    for i, n in ipairs({ "Banana", "Abacate", "Caju" }) do
+        local f = io.open(d .. "/" .. n .. ".md", "wb"); f:write("x"); f:close()
+        os.execute(string.format("touch -d @%d '%s/%s.md'", 1700000000 + i * 100, d, n))
+    end
+    local sc_keep = VN.scope
+    VN.scope = function() return { dir = d } end
+    plug:setSetting("notes_sort", nil)
+    local data = VN.pageData(plug)
+    T.eq(data.list[1].name, "Caju", "recentes: a mais nova primeiro")
+    VN.writeFile(d .. "/Abacate.md", "novo")
+    data = VN.pageData(plug)
+    T.eq(data.list[1].name, "Abacate", "nota gravada sobe na hora (sem esperar o cache)")
+    plug:setSetting("notes_sort", "name")
+    data = VN.pageData(plug)
+    T.eq(data.sort, "name", "ordem por nome")
+    T.eq(data.list[1].name .. data.list[2].name .. data.list[3].name, "AbacateBananaCaju", "por nome: A-Z")
+    plug:setSetting("notes_sort", nil)
+    VN.scope = sc_keep
+    os.execute("rm -rf '" .. d .. "'")
+end

@@ -1,5 +1,9 @@
 # Novidades do Repouso
 
+## 7.3.3
+- **Ordem da lista da página Notas**: tocar no título NOTAS troca entre **recentes** e **por nome** (a mesma escolha do navegador do cofre).
+- **Notas antigas no alto da lista**: a lista ficava guardada por até 2 minutos; agora a nota que você grava sobe na hora.
+
 ## 7.3.2
 - **Toques e deslizes atravessavam as janelas**: com uma janela do Repouso aberta sobre a tela inicial do SimpleUI, um toque longo, um toque começado ou um deslize que a janela não usava ia para a tela de baixo (abria o livro ou virava a página lá). Agora a janela fica com todos os gestos.
 
