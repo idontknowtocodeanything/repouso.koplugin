@@ -394,6 +394,7 @@ mb.callback(np)
 local dlg = S.shown[#S.shown]
 T.ok(#S.shown == s0 + 1 and dlg ~= np and type(dlg.buttons) == "table", "Mais… abre a lista de ações")
 T.ok(not closed_np, "e a nota fica por baixo (um toque fora fecha só o Mais…)")
+T.ok(dlg.modal == true, "7.3.4: a lista do Mais… é modal (a janela é modal; senão abre por baixo dela)")
 T.eq(#dlg.buttons, #mb.more, "um botão por linha")
 -- Excluir… ainda pede confirmação
 s0 = #S.shown

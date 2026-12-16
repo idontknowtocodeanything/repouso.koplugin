@@ -1,5 +1,8 @@
 # Novidades do Repouso
 
+## 7.3.4
+- **Mais… não abria**: a lista de ações abria por baixo da janela (que fica sempre por cima) e não aparecia. Agora abre por cima, nas janelas da nota, do cofre e da notícia.
+
 ## 7.3.3
 - **Ordem da lista da página Notas**: tocar no título NOTAS troca entre **recentes** e **por nome** (a mesma escolha do navegador do cofre).
 - **Notas antigas no alto da lista**: a lista ficava guardada por até 2 minutos; agora a nota que você grava sobe na hora.

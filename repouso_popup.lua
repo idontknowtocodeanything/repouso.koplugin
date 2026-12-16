@@ -405,7 +405,8 @@ function Popup.moreButton(entries, title)
                     e.callback(parent)
                 end) } }
         end
-        dialog = ButtonDialog:new{ title = title, buttons = rows }
+        -- 7.3.4: a janela é modal; a lista também, senão abre por baixo dela
+        dialog = ButtonDialog:new{ title = title, buttons = rows, modal = true }
         Popup.more_dialog = dialog
         UIManager:show(dialog)
     end }
