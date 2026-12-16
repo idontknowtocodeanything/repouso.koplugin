@@ -9,6 +9,7 @@ return function(Panels, P)
 local Popup = P.Popup
 local T = P.T
 local UIManager = P.UIManager
+local Safe = require("repouso_safe")
 local VerticalSpan = P.VerticalSpan
 local Size = P.Size
 local cappedBox = P.cappedBox
@@ -224,7 +225,7 @@ function Panels.showNote(plugin, rel, opts)
     -- 7.0.4: excluir (com confirmação)
     if body then
         row2[#row2 + 1] = { text = T("Excluir"), close = true, callback = function()
-            Panels.noteDelete(plugin, rel, back, opts.back)
+            Panels.noteDelete(plugin, rel, back, opts.after_delete or opts.back)
         end }
     end
     row2[#row2 + 1] = { text = opts.back and T("‹ Voltar") or T("Fechar"), close = true, callback = function()
@@ -244,6 +245,31 @@ function Panels.showNote(plugin, rel, opts)
 end
 
 --- Depois de gravar: atualiza o painel e sincroniza com o servidor (se der).
+--- 7.3: depois de excluir `rel` (no Kindle ou no servidor): sai das fixadas,
+--- das abertas há pouco, da área de leitura e dos rascunhos.
+function Panels.forgetNote(plugin, rel)
+    if type(rel) ~= "string" then return end
+    local function drop(key)
+        local list = plugin:getSetting(key)
+        if type(list) ~= "table" then return end
+        local keep, gone = {}, false
+        for _, r in ipairs(list) do if r == rel then gone = true else keep[#keep + 1] = r end end
+        if gone then plugin:setSetting(key, #keep > 0 and keep or nil) end
+    end
+    pcall(drop, "notes_pinned")
+    pcall(drop, "notes_recent")
+    pcall(function()
+        local VN = require("repouso_vaultnotes")
+        if VN.view and VN.view.rel == rel then VN.view = {} end
+    end)
+    pcall(function()
+        local Draft = require("repouso_notedraft")
+        Draft.clear(Draft.key("append", rel))
+        Draft.clear(Draft.key("edit", rel))
+    end)
+    pcall(function() require("repouso_vaultnav").invalidate() end)
+end
+
 local function changed(plugin)
     pcall(function() require("repouso_plugins").invalidate() end)
     pcall(function() require("repouso_vaultnav").invalidate() end)
@@ -386,8 +412,11 @@ function Panels.noteDelete(plugin, rel, back, after)
     local VN = require("repouso_vaultnotes")
     local sc = VN.scope(plugin)
     if not sc or type(rel) ~= "string" then return end
+    -- 7.3: com uma nota só sincronizada, as outras notas da pasta não vão ao
+    -- servidor: a exclusão fica só no Kindle (antes prometia o servidor)
+    local remote = sc.cloud and (not sc.note or sc.note == rel)
     local msg = string.format(T("Excluir a nota \"%s\"?"), VN.title(rel)) .. "\n\n"
-        .. (sc.cloud and T("Ela sai do Kindle agora e do servidor na próxima sincronização. Se ela mudar no Obsidian antes disso, a versão de lá volta.")
+        .. (remote and T("Ela sai do Kindle agora e do servidor na próxima sincronização. Se ela mudar no Obsidian antes disso, a versão de lá volta.")
             or T("Ela sai do Kindle."))
     if sc.note == rel then
         msg = msg .. "\n" .. T("É a nota das anotações: a próxima anotação cria outra, vazia.")
@@ -397,15 +426,22 @@ function Panels.noteDelete(plugin, rel, back, after)
         text = msg,
         ok_text = T("Excluir"),
         cancel_text = T("Cancelar"),
-        ok_callback = function()
-            local ok, err = VN.remove(sc.dir, rel, sc.cloud and plugin:vaultDeletesPath() or nil)
+        -- 7.3: o trabalho roda depois que a caixa fecha (o KOReader chama o
+        -- ok_callback com a caixa ainda na tela)
+        ok_callback = Safe.later("excluir nota", function()
+            pcall(Popup.markClosed, "confirmação")
+            local ok, err = VN.remove(sc.dir, rel, remote and plugin:vaultDeletesPath() or nil)
             if not ok then failed(T("Não deu para excluir a nota: ") .. tostring(err)); return end
+            Panels.forgetNote(plugin, rel)
             toast(T("Nota excluída"))
             changed(plugin)
             -- 7.2: aberta pelo cofre ou pela busca: volta para lá
             if after then pcall(after) end
+        end),
+        cancel_callback = function()
+            pcall(Popup.markClosed, "confirmação")
+            if back then pcall(back) end
         end,
-        cancel_callback = function() if back then pcall(back) end end,
     })
 end
 

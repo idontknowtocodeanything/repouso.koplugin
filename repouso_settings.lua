@@ -666,8 +666,8 @@ function Dashboard:vaultItems()
             end,
         },
         {
-            text = "Navegar no cofre",
-            help_text = "O cofre inteiro no servidor WebDAV (Koofr…), pasta por pasta, como no Armazenamento em nuvem. Toque numa nota para ler. Só leitura, com o Wi-Fi.",
+            text = "Cofre no servidor (Wi-Fi)",
+            help_text = "Pastas e notas no servidor WebDAV (Koofr…), pasta por pasta. Toque numa nota para ler; Excluir tira a nota do servidor na hora. Precisa do Wi-Fi. A cópia no Kindle abre pela página Notas (Cofre ›).",
             enabled_func = function() return self:vaultCloudRef() ~= nil end,
             callback = function() require("repouso_panels").showVault(self) end,
         },

@@ -377,6 +377,7 @@ local real_remove = VN.remove
 VN.remove = function() return true end
 Panels.noteDelete(plug, "Lixo.md", nil, function() after = after + 1 end)
 lastShown().ok_callback()
+S.runScheduled() -- 7.3: roda depois que a caixa fecha
 VN.remove = real_remove
 T.eq(after, 1, "depois de excluir, volta para onde estava")
 

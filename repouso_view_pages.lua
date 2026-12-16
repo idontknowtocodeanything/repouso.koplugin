@@ -314,7 +314,7 @@ local function buildTasksPage(ctx, width, max_h)
     local rf = face(C.FACE_REGULAR, fsize(0.027, 9))
     local sel = ctx.task_list
     if not sel then
-        table.insert(group, TextBoxWidget:new{ text = T("Configure o Mindwtr em Repouso › Agenda e tarefas, ou use o TaskNotes no cofre do Obsidian, para ver suas tarefas aqui."),
+        table.insert(group, TextBoxWidget:new{ text = T("Configure o Mindwtr em Repouso › Avançado › Agenda e tarefas, ou use o TaskNotes no cofre do Obsidian, para ver suas tarefas aqui."),
             face = rf, width = width, fgcolor = C.SUBTLE })
         return group
     end
@@ -497,7 +497,7 @@ local function buildNotesPage(ctx, width, max_h)
         add(box)
     end
     if not d.configured then
-        hint(T("Escolha a pasta ou a nota do Obsidian em Repouso › Avançado › Cofre do Obsidian. O que você anotar aqui vai para o Obsidian, e o que mudar lá aparece aqui."))
+        hint(T("Escolha a pasta do Obsidian em Repouso › Avançado › Cofre do Obsidian. O que você anotar aqui vai para o Obsidian, e o que mudar lá aparece aqui."))
         return group
     end
     -- ações, em células iguais (7.2: "Hoje" abre a nota do dia; "Cofre ›",

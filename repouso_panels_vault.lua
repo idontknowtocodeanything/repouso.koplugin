@@ -22,6 +22,7 @@ local bold = P.bold
 local colors = P.colors
 local regular = P.regular
 local text = P.text
+local Safe = require("repouso_safe")
 
 local function failed(msg)
     local ok, InfoMessage = pcall(require, "ui/widget/infomessage")
@@ -162,22 +163,34 @@ function Panels.vaultDelete(plugin, rel, done, cancel)
         text = msg,
         ok_text = T("Excluir"),
         cancel_text = T("Cancelar"),
-        ok_callback = function()
+        -- 7.3: depois que a caixa fecha, com um aviso na tela enquanto o
+        -- servidor responde (antes a caixa ficava parada, sem retorno)
+        ok_callback = Safe.later("excluir no servidor", function()
+            pcall(Popup.markClosed, "confirmação")
             online(function()
+                local InfoMessage = require("ui/widget/infomessage")
+                local wait = InfoMessage:new{ text = T("Excluindo no servidor…") }
+                UIManager:show(wait)
+                UIManager:forceRePaint()
                 local Vault = require("repouso_vault")
                 local ok, res, rerr = pcall(Vault.remove, c_srv, rel, require("repouso_http"),
                     copy and sc.dir or nil, plugin:icsDir() .. "/obsidian-sync.lua")
+                UIManager:close(wait)
                 if not ok or not res then
                     failed(T("Não deu para excluir a nota: ") .. tostring(ok and rerr or res))
                     return
                 end
                 pcall(function() require("repouso_plugins").invalidate() end)
+                pcall(Panels.forgetNote, plugin, rel)
                 Popup.toast(T("Nota excluída"))
                 pcall(plugin.refreshPanel, plugin)
                 if done then done() end
             end)
+        end),
+        cancel_callback = function()
+            pcall(Popup.markClosed, "confirmação")
+            if cancel then pcall(cancel) end
         end,
-        cancel_callback = function() if cancel then pcall(cancel) end end,
     })
 end
 
@@ -205,7 +218,10 @@ function Panels.showVaultNote(plugin, rel)
         -- 7.2: com cópia no Kindle, abre a nota de lá (anotar, editar, títulos, ligações)
         if has_copy then
             top[#top + 1] = { text = T("No Kindle"), close = true, callback = function()
-                Panels.showNote(plugin, rel, { back = function() Panels.showVaultNote(plugin, rel) end })
+                -- 7.3: excluída lá, não reabre a do servidor (que ainda existe
+                -- até a sincronização e parecia não ter sido excluída)
+                Panels.showNote(plugin, rel, { back = function() Panels.showVaultNote(plugin, rel) end,
+                    after_delete = function() Panels.showVaultLocal(plugin, parentOf(rel)) end })
             end }
         end
         if has_copy and not sc.note then

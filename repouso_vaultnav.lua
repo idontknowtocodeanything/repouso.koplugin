@@ -193,6 +193,9 @@ end
 --- As ligações [[ ]] do texto, na ordem e sem repetir:
 --- { {target = "Nota", heading = "Título"|nil, label = "o que aparece"} }.
 --- Ignora blocos de código e ![[ ]] (anexos e imagens) que não são notas.
+Nav.ATTACH = {}
+for e in ("png jpg jpeg gif bmp svg webp avif heic pdf mp3 wav m4a ogg flac webm mp4 mov mkv ogv 3gp canvas excalidraw base"):gmatch("%S+") do Nav.ATTACH[e] = true end
+
 function Nav.links(text)
     local out, seen = {}, {}
     local in_code = false
@@ -205,7 +208,10 @@ function Nav.links(text)
                 target = target or inner
                 local name, heading = target:match("^(.-)#(.*)$")
                 name = (name or target):gsub("^%s+", ""):gsub("%s+$", "")
-                local is_note = bang == "" or name:lower():match("%.md$")
+                -- 7.3: ![[Nota]] (nota incorporada) também é ligação; só
+                -- anexos (imagem, pdf, áudio…) ficam de fora
+                local ext = name:lower():match("%.(%w+)$")
+                local is_note = bang == "" or not ext or ext == "md" or not Nav.ATTACH[ext]
                 if name ~= "" and is_note and not seen[name:lower() .. "#" .. (heading or "")] then
                     seen[name:lower() .. "#" .. (heading or "")] = true
                     out[#out + 1] = { target = name, heading = heading ~= "" and heading or nil,

@@ -162,7 +162,7 @@ plug.newsConfigured = function() return true end
 plug.newsFeeds = function() return { { url = "https://a.invalido/rss" }, { url = "https://b.invalido/rss" } } end
 plug.fetchNews = function(p)
     U.sleep(100)
-    p:setSetting("news_last", 12345)
+    p:setSoft("news_last", 12345) -- 7.3: como o fetchNews de verdade
     return "Notícias: 2 novas.", nil
 end
 local prefetched = false

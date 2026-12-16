@@ -304,7 +304,7 @@ function Dashboard:_menuAgenda()
                                     return (type(u) == "string" and u ~= "") and ("Pasta WebDAV: " .. u) or "Pasta WebDAV…"
                                 end,
                                 keep_menu_open = true,
-                                help_text = "A mesma pasta WebDAV configurada na sincronização do Mindwtr (o plugin lê <pasta>/data.json). Só leitura: o Kindle nunca altera as tarefas.",
+                                help_text = "A mesma pasta WebDAV configurada na sincronização do Mindwtr (o Repouso lê e grava <pasta>/data.json: marcar como feita, adiar e criar tarefas).",
                                 callback = function(tm)
                                     self:textSettingDialog("mindwtr_url", "Pasta WebDAV do Mindwtr", "https://servidor/remote.php/dav/files/voce/mindwtr", false, tm)
                                 end,

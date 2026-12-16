@@ -234,14 +234,8 @@ function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued)
         })
         return
     end
-    local run = function()
-        local msg = InfoMessage:new{ text = T("Gravando no Mindwtr…") }
-        UIManager:show(msg)
-        UIManager:forceRePaint()
-        local url, user, pass = plugin:mindwtrSource()
-        local okc, ok, err = pcall(write, plugin:icsDir(), url, user, pass)
+    local function finish(msg, ok, err)
         UIManager:close(msg)
-        if not okc then ok, err = nil, tostring(ok) end
         require("repouso_log")[ok and "info" or "warn"]("Mindwtr: " .. label .. ": " .. (ok and "ok" or tostring(err)))
         -- 6.5: o sucesso num aviso curto (some sozinho); o erro, na janela de sempre
         if ok then Popup.toast(ok_text, 3) else UIManager:show(InfoMessage:new{ text = fail_text .. tostring(err), timeout = 6 }) end
@@ -250,6 +244,29 @@ function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued)
             UIManager:setDirty(plugin.standby_screen, "ui")
         end
         Panels.showTasks(plugin)
+    end
+    local run = function()
+        local msg = InfoMessage:new{ text = T("Gravando no Mindwtr…") }
+        UIManager:show(msg)
+        UIManager:forceRePaint()
+        local url, user, pass = plugin:mindwtrSource()
+        local dir = plugin:icsDir()
+        -- 7.3: baixar e regravar o data.json vai no processo separado (antes a
+        -- tela ficava parada enquanto o servidor respondia, até minutos)
+        local h = plugin:getSetting("bg_downloads") ~= false and require("repouso_bg").run("Mindwtr: " .. label, function()
+            local okc, ok, err = pcall(write, dir, url, user, pass)
+            if not okc then return { err = tostring(ok) } end
+            return { ok = ok and true or false, err = err and tostring(err) or nil }
+        end, function(okb, res)
+            if not okb or type(res) ~= "table" then return finish(msg, nil, res) end
+            -- o processo separado gravou arquivos: as cópias na memória ficam velhas
+            pcall(function() plugin.invalidateCaches() end)
+            finish(msg, res.ok, res.err)
+        end, 180)
+        if h then return end
+        local okc, ok, err = pcall(write, dir, url, user, pass)
+        if not okc then ok, err = nil, tostring(ok) end
+        finish(msg, ok, err)
     end
     local okn, NetworkMgr = pcall(require, "ui/network/manager")
     local Safe = require("repouso_safe")
@@ -302,7 +319,7 @@ end
 function Panels.newTask(plugin)
     if not (plugin.mindwtrConfigured and plugin:mindwtrConfigured()) then
         UIManager:show(require("ui/widget/infomessage"):new{ timeout = 5,
-            text = T("Escolha o servidor do Mindwtr em Repouso › Agenda e tarefas › Tarefas (Mindwtr) para adicionar tarefas.") })
+            text = T("Escolha o servidor do Mindwtr em Repouso › Avançado › Agenda e tarefas › Tarefas (Mindwtr) para adicionar tarefas.") })
         return
     end
     return Panels.newTaskDialog(plugin)
@@ -357,7 +374,7 @@ function Panels.showTasks(plugin)
     end
     local hint
     if not plugin:mindwtrConfigured() then
-        hint = T("Escolha o servidor do Mindwtr em Repouso › Agenda e tarefas › Tarefas (Mindwtr).")
+        hint = T("Escolha o servidor do Mindwtr em Repouso › Avançado › Agenda e tarefas › Tarefas (Mindwtr).")
     elseif plugin.diag and plugin.diag.mindwtr_error then
         hint = T("Erro na última atualização: ") .. plugin.diag.mindwtr_error
     end

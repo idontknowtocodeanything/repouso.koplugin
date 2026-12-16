@@ -452,8 +452,8 @@ function DashboardScreen:onHoldRefresh(_, ges)
         local okI, I18n = pcall(require, "repouso_i18n")
         local T = okI and type(I18n) == "table" and I18n.T or function(x) return x end
         UIManager:show(require("ui/widget/infomessage"):new{
-            text = dark and T("Tema escuro (o automático volta em Tela e aparência › Aparência).")
-                or T("Tema claro (o automático volta em Tela e aparência › Aparência)."), timeout = 3 })
+            text = dark and T("Tema escuro (o automático volta em Repouso › Tema).")
+                or T("Tema claro (o automático volta em Repouso › Tema)."), timeout = 3 })
         return true
     end
     if action and action.open then

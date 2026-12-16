@@ -146,7 +146,9 @@ function HttpClient.request(url, opts, redirects)
     if code then HttpClient.markUp(); HttpClient.bad_streak, HttpClient.bad_at = nil, nil end
     local location = headers and (headers.location or headers.Location)
     if code and code >= 300 and code < 400 and location and redirects < 5 then
-        local same = hostOf(location) == hostOf(url)
+        -- 7.3: e sem cair de https para http (a senha iria às claras)
+        local downgrade = tostring(url):lower():match("^https:") and tostring(location):lower():match("^http:")
+        local same = hostOf(location) == hostOf(url) and not downgrade
         local next_opts = {}
         for k, v in pairs(opts) do next_opts[k] = v end
         if not same then next_opts.headers = nil end

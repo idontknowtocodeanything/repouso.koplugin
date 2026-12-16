@@ -75,9 +75,12 @@ function Dashboard:vaultChanged()
     if not self:vaultCloudRef() or not isConnected() then return end
     if Dashboard.vaultBusy() then Dashboard._vault_again = true; return end
     Dashboard._vault_force = true
-    Safe.background("cofre do Obsidian", self.download, self, true, "vault", false, function()
-        pcall(function() require("repouso_vaultnav").invalidate() end)
-        self:refreshPanel()
+    -- 7.3: no próximo giro (a janela que pediu já fechou e a tela já respondeu)
+    UIManager:nextTick(function()
+        Safe.background("cofre do Obsidian", self.download, self, true, "vault", false, function()
+            pcall(function() require("repouso_vaultnav").invalidate() end)
+            self:refreshPanel()
+        end)
     end)
 end
 

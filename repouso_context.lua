@@ -127,7 +127,7 @@ function Dashboard:buildContext(mode)
         if ok then events = self:dropSyncedEvents(res) else logger.warn("Repouso: calendário:", res) end
         events = self:filterCalendars(events, now)
         if #events == 0 and not CalendarStore.hasSources(dir, urls) then
-            hint = "Coloque arquivos .ics em " .. dir .. " ou adicione uma URL em Repouso › Agenda e tarefas › Calendário (ou use a Configuração guiada)."
+            hint = "Coloque arquivos .ics em " .. dir .. " ou adicione uma URL em Repouso › Avançado › Agenda e tarefas › Calendário (ou use a Configuração guiada)."
         end
     end
 
@@ -328,7 +328,7 @@ function Dashboard:buildContext(mode)
     local weather, weather_hint
     if show_weather or tpl_weather then
         if not self:getSetting("weather_lat") then
-            weather_hint = "Defina sua cidade em Repouso › Clima."
+            weather_hint = "Defina sua cidade em Repouso › Avançado › Clima › Cidade."
         else
             local okw, w = pcall(Weather.load, dir)
             weather = okw and w or nil

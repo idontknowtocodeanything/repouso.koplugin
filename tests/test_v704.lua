@@ -238,6 +238,7 @@ local box = S.shown[#S.shown]
 T.ok(box and type(box.text) == "string" and box.text:find("Lista", 1, true) ~= nil, "pergunta antes")
 T.ok(box.text:find("sai do Kindle", 1, true) ~= nil, "sem servidor: só do Kindle")
 box.ok_callback()
+S.runScheduled() -- 7.3: roda depois que a caixa fecha
 T.eq(readAll(d5 .. "/Lista.md"), nil, "excluída")
 T.eq(VN.list(d5)[1], nil, "some da lista")
 -- a lista da página Notas não mostra as tarefas do TaskNotes

@@ -753,8 +753,15 @@ function Dashboard:onNetworkConnected()
         -- 5.3.1: rede nova: a falha de antes não vale mais
         local HttpClient = require("repouso_http")
         HttpClient.markUp()
-        -- 5.2: primeiro o que ficou na fila do Mindwtr sem Wi-Fi
-        pcall(HttpClient.inBackground, nil, self.flushMindwtrQueue, self)
+        -- 5.2: primeiro o que ficou na fila do Mindwtr sem Wi-Fi (7.3: no
+        -- processo separado, pela etapa das tarefas; antes era aqui na tela)
+        local okq, q = pcall(function() return require("repouso_mwqueue").list(self) end)
+        if okq and type(q) == "table" and #q > 0 and self:mindwtrConfigured() then
+            Safe.background("fila do Mindwtr", self.download, self, true, "mindwtr", false, function()
+                if not self._closed then self:autoRefresh() end
+            end)
+            return
+        end
         self:autoRefresh()
     end) end)
 end

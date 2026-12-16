@@ -188,6 +188,8 @@ function Vault.listRemote(c, http)
     while #queue > 0 do
         local rel_dir = table.remove(queue, 1)
         n_dirs = n_dirs + 1
+        -- 7.3: prazo total (sincronização fora do processo separado)
+        if c.deadline and os.time() > c.deadline then return nil, "tempo esgotado ao listar o cofre" end
         if n_dirs > Vault.MAX_DIRS then return nil, "pastas demais no cofre (mais de " .. Vault.MAX_DIRS .. ")" end
         local url = Vault.url(c.address, c.folder, rel_dir, true)
         local text, err, code = http.request(url, { method = "PROPFIND", accept = "application/xml",
@@ -239,10 +241,12 @@ end
 --- Os arquivos da cópia no Kindle: { [rel] = { mtime, size } }.
 function Vault.listLocal(dir)
     local files, n = {}, 0
+    local full = false -- 7.3: passou do limite: para o percurso inteiro (antes só a pasta)
     local function walk(abs, rel)
         local ok, iter, state = pcall(lfs.dir, abs)
         if not ok then return end
         for name in iter, state do
+            if full then return end
             if name ~= "." and name ~= ".." then
                 local r = rel == "" and name or (rel .. "/" .. name)
                 local a = abs .. "/" .. name
@@ -251,14 +255,14 @@ function Vault.listLocal(dir)
                     if wantedDir(r) then walk(a, r) end
                 elseif attr and attr.mode == "file" and Vault.wanted(r) and (attr.size or 0) <= Vault.MAX_FILE then
                     n = n + 1
-                    if n > Vault.MAX_FILES then return end
+                    if n > Vault.MAX_FILES then full = true; return end
                     files[r] = { mtime = attr.modification, size = attr.size }
                 end
             end
         end
     end
     walk(dir, "")
-    return files
+    return files, full
 end
 
 local function readAll(path)
@@ -428,7 +432,9 @@ function Vault.sync(c, http)
         local done = {}
         for _, rel in ipairs(pend) do
             local r, m = remote[rel], known[rel]
-            if lfs.attributes(c.dir .. "/" .. rel, "mode") then
+            if c.deadline and os.time() > c.deadline then
+                waiting[rel] = true -- 7.3: sem tempo: fica para a próxima
+            elseif lfs.attributes(c.dir .. "/" .. rel, "mode") then
                 done[rel] = true -- voltou a existir no Kindle: fica
             elseif not r then
                 known[rel] = nil; done[rel] = true
@@ -465,6 +471,13 @@ function Vault.sync(c, http)
         end
     else
         loc = Vault.listLocal(c.dir)
+    end
+    -- 7.3: excluída no Kindle enquanto a cópia era lida: não baixa de novo
+    -- (sai do servidor na próxima rodada)
+    if c.deletes then
+        for _, rel in ipairs(Vault.loadDeletes(c.deletes)) do
+            if not loc[rel] then waiting[rel] = true end
+        end
     end
     local function abs(rel) return c.dir .. "/" .. rel end
     local function note(rel, e) res.errors[#res.errors + 1] = rel .. ": " .. tostring(e) end
@@ -528,7 +541,7 @@ function Vault.sync(c, http)
     local budget = c.budget or Vault.BUDGET
     for _, rel in ipairs(all) do
         -- primeira cópia grande: para no tempo e guarda o que já fez
-        if os.time() - t0 > budget then res.partial = true; break end
+        if os.time() - t0 > budget or (c.deadline and os.time() > c.deadline) then res.partial = true; break end
         local r, l, m = remote[rel], loc[rel], known[rel]
         if (r and r.skip) or waiting[rel] then r, l, m = nil, nil, nil end
         local r_changed = r and (not m or r.sig ~= m.sig)

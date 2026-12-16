@@ -149,7 +149,10 @@ end
 --- As notas da pasta, as mais recentes primeiro: { rel, name, mtime, size }.
 function VaultNotes.list(dir, max)
     local Vault = require("repouso_vault")
-    local files = Vault.listLocal(dir)
+    -- 7.3: o mesmo índice do navegador do cofre (2 min; esquecido a cada
+    -- mudança): o painel não percorre o cofre inteiro a cada redesenho
+    local okn, files = pcall(function() return require("repouso_vaultnav").index(dir) end)
+    if not okn or type(files) ~= "table" then files = Vault.listLocal(dir) end
     local list = {}
     -- 7.0.4: as tarefas do TaskNotes ficam na página Tarefas, não aqui
     local tasks_dir

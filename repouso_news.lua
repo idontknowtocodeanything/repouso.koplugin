@@ -189,6 +189,28 @@ function Dashboard:prefetchNews()
         if okp and full then got = got + 1 end
         UIManager:scheduleIn(2, function() Dashboard.whenIdle(step) end)
     end
+    -- 7.3: todos de uma vez no processo separado (antes, um a um aqui na
+    -- tela: até 15 s parada por notícia enquanto o painel estava em uso)
+    if self:getSetting("bg_downloads") ~= false and isConnected() then
+        local dir = self:icsDir()
+        local h = require("repouso_bg").run("textos completos", function()
+            local HttpClient = require("repouso_http")
+            HttpClient.background, HttpClient.default_timeout = true, Dashboard.AUTO_TIMEOUT
+            local n = 0
+            for _, it in ipairs(list) do
+                if HttpClient.isDown() then break end
+                local okp, full = pcall(RSS.prefetchOne, dir, it)
+                if okp and full then n = n + 1 end
+            end
+            return { got = n }
+        end, function(okb, res)
+            got = (okb and type(res) == "table" and tonumber(res.got)) or 0
+            i = #list + 1
+            pcall(function() Dashboard.invalidateCaches() end)
+            stop(not okb and tostring(res) or nil)
+        end, #list * 20 + 15)
+        if h then return #list end
+    end
     step()
     return #list
 end
@@ -197,6 +219,15 @@ end
 function Dashboard:refreshNewsInteractive(done)
     local was_on = wifiOn()
     local run = function()
+        -- 7.3: pela atualização de sempre (notícias no processo separado, com
+        -- a mensagem que mostra a etapa e cancela); antes, aqui na tela
+        if self:getSetting("bg_downloads") ~= false and require("repouso_bg").available() then
+            self:download(false, false, false, function()
+                self:saverWifiOff(was_on)
+                if done then done() end
+            end, true)
+            return
+        end
         local msg = InfoMessage:new{ text = "Baixando notícias…" }
         UIManager:show(msg)
         UIManager:forceRePaint()

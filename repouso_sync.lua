@@ -68,7 +68,13 @@ function Dashboard:checkUpdate(interactive, done_cb, opts)
             UIManager:show(msg)
             UIManager:forceRePaint()
         end
-        local ok, remote, err, sha = pcall(Updater.check)
+        local ok, remote, err, sha, pre_notes
+        if opts.result then
+            -- 7.3: já veio do processo separado
+            ok, remote, err, sha, pre_notes = true, opts.result.remote, opts.result.err, opts.result.sha, opts.result.notes
+        else
+            ok, remote, err, sha = pcall(Updater.check)
+        end
         if msg then UIManager:close(msg) end
         if not ok then remote, err = nil, remote end
         -- só conta como verificado se deu certo; se falhou, tenta de novo em 2 h
@@ -83,7 +89,8 @@ function Dashboard:checkUpdate(interactive, done_cb, opts)
             if interactive or again or self:getSetting("update_notified") ~= remote then
                 self:setSetting("update_notified", remote)
                 Dashboard._update_shown = remote
-                local okc, notes = pcall(Updater.changes, installed, nil, sha)
+                local okc, notes = true, pre_notes
+                if not notes then okc, notes = pcall(Updater.changes, installed, nil, sha) end
                 self:offerUpdate(remote, installed, okc and notes or nil)
             end
         elseif interactive then
@@ -279,7 +286,32 @@ function Dashboard:maybeCheckUpdate()
     local now = os.time()
     if now - (self:getSetting("last_update_check") or 0) < 20 * 3600 then return end
     if now - (self:getSetting("last_update_try") or 0) < 2 * 3600 then return end
-    pcall(require("repouso_http").inBackground, Dashboard.AUTO_TIMEOUT, self.checkUpdate, self, false)
+    -- 7.3: os pedidos ao GitHub vão no processo separado (antes a tela
+    -- podia ficar parada até 30 s logo depois de acordar)
+    local installed = self:installedVersion()
+    local h = self:getSetting("bg_downloads") ~= false and require("repouso_bg").run("verificar atualização", function()
+        local HttpClient = require("repouso_http")
+        HttpClient.background, HttpClient.default_timeout = true, Dashboard.AUTO_TIMEOUT
+        local ok, remote, err, sha = pcall(Updater.check)
+        if not ok then return { err = tostring(remote) } end
+        local notes
+        if remote and Updater.compare(remote, installed) > 0 then
+            local okc, n = pcall(Updater.changes, installed, nil, sha)
+            notes = okc and n or nil
+        end
+        return { remote = remote, err = err, sha = sha, notes = notes }
+    end, function(okb, res)
+        if self._closed then return end
+        if not okb or type(res) ~= "table" then
+            self:setSoft("last_update_try", os.time())
+            return
+        end
+        Safe.call("verificar atualização", self.checkUpdate, self, false, nil, { result = res })
+    end, 60)
+    if h then return end
+    Dashboard.whenIdle(function()
+        pcall(require("repouso_http").inBackground, Dashboard.AUTO_TIMEOUT, self.checkUpdate, self, false)
+    end)
 end
 
 --- 7.0.7: o KOReader diz que o Wi-Fi está desconectado (sem a resposta dele: não).
@@ -329,8 +361,8 @@ local FIXES = {
     { "chave do Pirate Weather recusada", "confira a chave em Clima › Fonte" },
     { "limite de consultas", "aumente o intervalo em Clima › Atualização automática" },
     { "usuário ou senha", "confira o usuário e a senha em Armazenamento em nuvem" },
-    { "cidade não definida", "escolha a cidade em Repouso › Clima › Cidade" },
-    { "endereço WebDAV não definido", "escolha o servidor em Repouso › Agenda e tarefas › Tarefas (Mindwtr)" },
+    { "cidade não definida", "escolha a cidade em Repouso › Avançado › Clima › Cidade" },
+    { "endereço WebDAV não definido", "escolha o servidor em Repouso › Avançado › Agenda e tarefas › Tarefas (Mindwtr)" },
     { "HTTP 40[13]", { calendar = "a URL secreta pode ter mudado: copie de novo nas configurações do Google Agenda",
         default = "acesso recusado pelo servidor" } },
     { "HTTP 404", { mindwtr = "confira a pasta do Mindwtr (precisa ter o data.json)",
@@ -441,6 +473,10 @@ function Dashboard.childMode(silent)
     local overlay = {}
     local real_get = Dashboard.getSetting
     Dashboard.setSetting = function(_, k, v) overlay[k] = (v == nil) and Dashboard.BG_NIL or v end
+    -- 7.3: o "gravar depois" (setSoft) também volta com o resultado; antes
+    -- ficava só no processo separado (a hora das notícias se perdia e toda
+    -- atualização automática baixava os feeds de novo)
+    Dashboard.setSoft = Dashboard.setSetting
     Dashboard.getSetting = function(plugin, k)
         local o = overlay[k]
         if o == Dashboard.BG_NIL then return nil end
@@ -593,6 +629,13 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             local Vault = require("repouso_vault")
             local src, err = self:vaultSource()
             local res
+            -- 7.2.1: fora do processo separado (o Kindle não conseguiu abrir
+            -- outro, p. ex. com pouca memória), a tela fica parada enquanto
+            -- sincroniza: no máximo 45 s por vez (era o limite de 240 s)
+            if src and not Dashboard._child then
+                src.budget = Dashboard.FG_VAULT_SECS
+                src.deadline = os.time() + Dashboard.FG_VAULT_SECS -- 7.3: também a lista e as exclusões
+            end
             if src then
                 CalendarStore.ensureDir(self:icsDir())
                 -- 7.0.4: uma nota só, numa subpasta: a sincronização passa a
@@ -687,7 +730,8 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             UIManager:show(InfoMessage:new{ text = table.concat(lines, "\n"), timeout = (not has_error) and 3 or nil })
         end
         -- 6.0: dados novos: o retrato do bloqueio é refeito com o aparelho parado
-        if #jobs > 0 and not self._closed then pcall(self.scheduleWarm, self, 5) end
+        -- (7.3: não depois de só sincronizar o cofre: nada do bloqueio mudou)
+        if #jobs > 0 and not self._closed and do_cal ~= "vault" then pcall(self.scheduleWarm, self, 5) end
         if done_cb then done_cb() end
     end
     -- 5.3.1: no Atualizar do usuário a mensagem mostra a etapa e um toque nela
@@ -790,6 +834,14 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                 return
             end
         end
+        -- 7.2.1: sincronização automática do cofre (logo depois de excluir ou
+        -- anotar) sem o processo separado: fica para depois, para a tela
+        -- não congelar. A que você pede em Sincronizar roda aqui, limitada.
+        if job.bg and silent and job.label == "cofre do Obsidian" then
+            table.insert(lines, "cofre do Obsidian: adiada (sem processo separado)")
+            Dashboard._vault_skipped = os.time()
+            return afterJob(job, nil)
+        end
         -- do jeito de antes, aqui mesmo (sem o recurso, ou etapa que mexe em ajustes)
         HttpClient.background = silent and true or nil
         HttpClient.default_timeout = timeouts
@@ -807,6 +859,7 @@ end
 -- logo) e 15 s no total por pedido; pedido do usuário: 8 s e 20 s. Arquivos
 -- grandes (data.json do Mindwtr) têm tempo próprio.
 Dashboard.AUTO_TIMEOUT = { 5, 15 }
+Dashboard.FG_VAULT_SECS = 45 -- 7.2.1: cofre sincronizado sem o processo separado
 Dashboard.USER_TIMEOUT = { 8, 20 }
 
 --- Recalcula sugestões e baixa calendários + clima.
@@ -821,7 +874,12 @@ function Dashboard:refreshAll(silent, done_cb)
         return
     end
     local ok, NetworkMgr = pcall(require, "ui/network/manager")
-    if ok and NetworkMgr.runWhenOnline then
+    -- 7.3: silencioso (já conectado): direto. O runWhenOnline do KOReader
+    -- consulta o DNS aqui na tela e, sem internet, pode perguntar pelo Wi-Fi
+    -- sem nunca chamar de volta (o painel não se redesenhava)
+    if silent then
+        Safe.background("download", self.download, self, silent, true, true, done_cb)
+    elseif ok and NetworkMgr.runWhenOnline then
         NetworkMgr:runWhenOnline(function() Safe.background("download", self.download, self, silent, true, true, done_cb) end)
     else
         self:download(silent, true, true, done_cb)
