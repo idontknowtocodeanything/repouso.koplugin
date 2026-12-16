@@ -102,6 +102,12 @@ function Panels.showVault(plugin, rel_dir, page)
     local c_srv, err = Panels.vaultServer(plugin)
     if not c_srv then failed(err); return nil end
     rel_dir = rel_dir or ""
+    -- 7.4: a pasta vista há pouco volta sem rede (voltar é instantâneo no
+    -- e-ink); 5 minutos na memória, esquecida ao excluir uma nota
+    local hit = Panels._vault_lists[rel_dir]
+    if hit and os.time() - hit.t < 300 then
+        return Panels._showVaultList(plugin, c_srv, rel_dir, page, hit.list)
+    end
     online(function()
         local Vault = require("repouso_vault")
         local ok, list, lerr = pcall(Vault.listDir, c_srv, rel_dir, require("repouso_http"))
@@ -109,6 +115,15 @@ function Panels.showVault(plugin, rel_dir, page)
             failed(T("Não deu para abrir o cofre: ") .. tostring(ok and lerr or list))
             return
         end
+        Panels._vault_lists[rel_dir] = { list = list, t = os.time() }
+        Panels._showVaultList(plugin, c_srv, rel_dir, page, list)
+    end)
+end
+
+Panels._vault_lists = {}
+
+function Panels._showVaultList(plugin, c_srv, rel_dir, page, list)
+    do
         local c = colors(plugin)
         local w = Popup.contentWidth()
         local popup
@@ -143,13 +158,14 @@ function Panels.showVault(plugin, rel_dir, page)
             buttons = buttons,
         }
         UIManager:show(popup)
-    end)
+    end
 end
 
 --- 7.1: exclui uma nota do cofre no servidor agora (pergunta antes). Com
 --- cópia no Kindle, ela sai também. `done`: depois de excluir (volta à
 --- pasta); `cancel`: se desistir (volta à nota).
 function Panels.vaultDelete(plugin, rel, done, cancel)
+    Panels._vault_lists = {}
     local c_srv, err = Panels.vaultServer(plugin)
     if not c_srv then failed(err); return end
     local VN = require("repouso_vaultnotes")

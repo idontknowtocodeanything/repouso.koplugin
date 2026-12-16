@@ -655,3 +655,20 @@ do
     Panels.fetchFigure = real_fetch
     package.loaded["ui/network/manager"] = real_online
 end
+
+T.suite("7.4: pasta do servidor vista há pouco volta sem rede")
+do
+    local n = 0
+    local real_list, real_srv = Vault.listDir, Panels.vaultServer
+    Vault.listDir = function() n = n + 1; return { dirs = { "A" }, notes = {}, others = 0 } end
+    Panels.vaultServer = function() return { name = "Srv", address = "https://dav.exemplo.net", folder = "/" } end
+    Panels._vault_lists = {}
+    Panels.showVault(plug, "")
+    Panels.showVault(plug, "")
+    T.eq(n, 1, "a segunda vez vem da memória")
+    Panels.vaultDelete(plug, "A/x.md", function() end, function() end)
+    Panels.showVault(plug, "")
+    T.eq(n, 2, "depois de excluir, lista de novo")
+    Vault.listDir, Panels.vaultServer = real_list, real_srv
+    Panels._vault_lists = {}
+end

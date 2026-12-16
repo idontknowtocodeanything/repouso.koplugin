@@ -132,6 +132,8 @@ Cada modo usa um destes desenhos (o nome do modelo aparece discreto na barra de 
 
 Todos têm a mesma **barra de cima** (o lembrete do próximo evento ou nada à esquerda; à direita, o nome do modelo e a bateria). **Bateria em dias** ("Bateria 86% · ~22 dias", pelo ritmo desde a última recarga, depois de 12 h fora da tomada) liga em **Tela e aparência › Bateria e rodapé**. Abaixo de 10% e fora da tomada, a tela de descanso mostra no alto "Bateria 8% · carregue o Kindle".
 
+**Clima nos modelos (7.4)**: o bloco grande do clima, no alto, fica no painel do **Completo**, do **Agenda** e do **Almanaque**, onde ele ajuda a planejar o dia. **Leitura**, **Capa** e **Grifo** mostram o clima numa linha curta junto da data ("22° · nublado"), sem repetir o bloco. Quem quiser o bloco nesses modelos o liga de novo em **O que aparece › Clima**.
+
 ### Grifo do dia
 
 Um grifo seu, sorteado uma vez por dia entre os livros do histórico. Em **Tela e aparência › Grifo do dia**:
@@ -248,7 +250,7 @@ No painel: ícone e temperatura atual com a **máxima** e a **mínima** de hoje;
 
 ### Aba Semana
 
-Os próximos 7 dias, um bloco por dia, com os dias livres numa linha discreta; sobrando espaço, a semana seguinte. Toque num evento para ver os detalhes. Veja [Agenda](#4-agenda).
+Os próximos 7 dias, um bloco por dia, com os dias livres numa linha discreta; sobrando espaço, a semana seguinte. Toque num evento para ver os detalhes. **7.4**: na faixa dos dias no alto, toque num dia para ver numa janela os eventos dele e as tarefas com prazo nesse dia (Mindwtr). Veja [Agenda](#4-agenda).
 
 ### Aba Tarefas
 
@@ -480,6 +482,14 @@ O índice do cofre (só nomes, horas e tamanhos) fica na memória por 2 minutos 
 - **Etiquetas**: na raiz do cofre, **Etiquetas** lista as `#etiquetas` (também as das propriedades `tags:`), com as subetiquetas dentro das de cima; toque para ver as notas.
 - **Índice das ligações**: guardado em `koreader/repouso/vault-index.lua` e atualizado aos poucos (só o que mudou), com o painel aberto. Para com a tela bloqueada ou com um livro aberto. Enquanto não termina, o grafo avisa "índice incompleto".
 
+### Locais e Obsidian, leitura em tela cheia e grafo (7.4)
+
+- **Duas seções na aba Notas**: no alto, **Locais** e **Obsidian**. As **Locais** ficam só no Kindle (`koreader/repouso/notas`), nunca sincronizam e funcionam sem configurar nada: anotações rápidas, com a mesma área de leitura. **Obsidian** é o cofre: sincroniza, abre o servidor, cria notas que sobem para ele e mostra os grafos. O toque troca de seção na própria página. Sem cofre escolhido, só as Locais (e um atalho para escolher a pasta).
+- **Leitura em tela cheia**: as notas (do Kindle e do servidor) abrem como as notícias. Tocar no texto vira a página; o **toque longo seleciona** palavras e mostra **Copiar** e **Anotar trecho em Trechos** (o trecho vai como citação, com a origem, para a nota `Trechos`).
+- **Mais…** abre dentro da janela, no lugar do texto, com **‹ Voltar** embaixo.
+- **Grafo em tela cheia e interativo**: o primeiro toque numa nota mostra o nome; o segundo a põe no meio (anda pelo grafo); **‹ Anterior** volta à de antes; **Abrir** abre a nota marcada. **Global** (ou **Cofre › Grafo**) mostra as notas mais ligadas do cofre e as ligações entre elas: o grafo global inteiro não caberia na tela nem na memória do Kindle.
+- **Cofre no servidor**: uma pasta vista há menos de 5 minutos volta sem usar a rede.
+
 ## 7. Notícias
 
 **Ver agora › Notícias**, a aba Notícias, a ação rápida **Notícias** ou o gesto `Repouso: notícias (RSS)` mostram as manchetes dos grupos de feeds que você escolher, das mais novas para as mais antigas, separadas por dia, com o nome do feed e a hora. O subtítulo conta as novas ("3 novas", "todas lidas"); **Lidas ✓** marca todas.
@@ -491,6 +501,10 @@ O índice do cofre (só nomes, horas e tamanhos) fica na memória por 2 minutos 
 ### Ler uma notícia
 
 Tocar numa manchete abre a notícia com o texto completo (o do feed, quando já é o texto todo, ou a página da notícia baixada e limpa), numa janela em tela cheia com **A− / A+**, texto justificado (**Avançado › Notícias**) e notícia anterior/próxima. O texto fica guardado para ler sem internet. Sem Wi-Fi ou com a rede fraca, aparece o resumo, com **Texto completo**. Com o Wi-Fi já ligado (e, com a economia de bateria, só na tomada), o Repouso baixa aos poucos o texto completo das mais novas (até 8 por vez). Com o RSS Reader instalado, **Ler artigo** abre a notícia no KOReader pelo próprio RSS Reader.
+
+**Figuras (7.4)**: no texto completo, cada figura aparece como **▣ Figura · toque para ver**, com a legenda. Com o Wi-Fi ligado, o toque baixa só essa imagem para a memória; **Mais… › Ver as figuras** baixa todas. Nada vai para o disco: ao fechar a notícia, as imagens saem da memória. Sem Wi-Fi, fica a legenda. Imagens acima de 1,5 MB não são baixadas.
+
+**Selecionar texto (7.4)**: toque longo numa palavra (ou arraste) para **Copiar** ou **Anotar trecho em Trechos**.
 
 ### Jornal do dia
 

@@ -1,5 +1,15 @@
 # Novidades do Repouso
 
+## 7.4.0
+- **Notas Locais e Obsidian na mesma página**: no alto da aba Notas, **Locais** (só no Kindle, anotações rápidas, sem configurar nada) e **Obsidian** (o cofre: sincroniza, servidor, grafos). O toque troca.
+- **Leitura em tela cheia** nas notas, como nas notícias; o toque no texto vira a página.
+- **Selecionar texto** com toque longo, nas notícias e nas notas: **Copiar** ou **Anotar trecho em Trechos**.
+- **Grafo em tela cheia e interativo**: o 2º toque põe a nota no meio, **‹ Anterior** volta; **Global** mostra as notas mais ligadas do cofre.
+- **Figuras nas notícias**, sem cache: só o endereço fica guardado; a imagem vem para a memória quando você toca nela (com Wi-Fi) e sai ao fechar.
+- **Toque num dia da semana** (aba Semana) abre os eventos e as tarefas do dia.
+- **Clima sem repetição**: Leitura, Capa e Grifo mostram o clima numa linha junto da data; o bloco grande fica no Completo, no Agenda e no Almanaque.
+- **Cofre no servidor**: voltar a uma pasta vista há pouco não usa a rede.
+
 ## 7.3.6
 - **Mais… agora abre dentro da janela**: a lista de ações aparece no lugar do texto, com botões largos e **‹ Voltar** embaixo. Funciona nas notícias, nas notas grandes e em qualquer janela de várias páginas, e no e-ink é um redesenho a menos.
 - **Notas grandes do servidor**: parágrafos longos passavam da altura da janela, que saía da tela e deixava os botões fora do lugar. Agora todo bloco cabe numa página.
