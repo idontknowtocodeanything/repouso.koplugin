@@ -228,6 +228,7 @@ add({
 { "Pasta vazia (sem notas nem pastas).", "Empty folder (no notes or folders).", "Carpeta vacía (sin notas ni carpetas)." },
 { "Não deu para abrir o cofre: ", "Could not open the vault: ", "No se pudo abrir la bóveda: " },
 { "Não deu para abrir a nota: ", "Could not open the note: ", "No se pudo abrir la nota: " },
+{ "o servidor demorou a responder; tente de novo com Wi-Fi mais forte", "the server took too long to answer; try again with a stronger Wi-Fi", "el servidor tardó en responder; inténtalo de nuevo con un Wi-Fi más fuerte" },
 { "Escolha antes o servidor do cofre (Ajustes da página Notas › Servidor WebDAV).", "First choose the vault server (Notes page Settings › WebDAV server).", "Primero elija el servidor de la bóveda (Ajustes de la página Notas › Servidor WebDAV)." },
 { "O servidor \"%s\" não está mais no Armazenamento em nuvem do KOReader.", "The server \"%s\" is no longer in KOReader's Cloud storage.", "El servidor \"%s\" ya no está en el Almacenamiento en la nube de KOReader." },
 { "Atualizar", "Update", "Actualizar" },

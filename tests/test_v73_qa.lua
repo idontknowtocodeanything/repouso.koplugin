@@ -465,3 +465,35 @@ do
     VN.scope = sc_keep
     os.execute("rm -rf '" .. d .. "'")
 end
+
+T.suite("7.3.6: nota grande cabe na janela (Mais… no lugar)")
+do
+    local w = Popup.contentWidth()
+    local cc = { text = 0, bg = 255, muted = 128, line = 128 }
+    local para = string.rep("palavra comprida no parágrafo do cofre ", 400)
+    local items = Panels.markdownItems(w, cc, para .. "\n\n- " .. para)
+    local max_h = Popup.fixedBodyHeight()
+    local tallest = 0
+    for _, it in ipairs(items) do tallest = math.max(tallest, (it.widget or it):getSize().h) end
+    T.ok(#items > 2, "parágrafo longo em vários blocos")
+    T.ok(tallest <= max_h, "nenhum bloco mais alto que a página (" .. tallest .. " <= " .. max_h .. ")")
+end
+
+T.suite("7.3.6: wantread tenta de novo com mais tempo")
+do
+    local real_fetch = Vault.fetch
+    local ncalls, tos = 0, {}
+    Vault.fetch = function(cs)
+        ncalls = ncalls + 1; tos[ncalls] = cs.timeout or false
+        if ncalls == 1 then return nil, "wantread" end
+        return "# Nota\n\ntexto"
+    end
+    local real_srv = Panels.vaultServer
+    Panels.vaultServer = function() return { name = "Srv", address = "https://dav.exemplo.net", folder = "/" } end
+    local s0 = #S.shown
+    Panels.showVaultNote(plug, "Nota.md")
+    T.eq(ncalls, 2, "duas tentativas")
+    T.ok(type(tos[2]) == "table" and tos[2][2] >= 60, "segunda com mais tempo")
+    T.ok(#S.shown > s0, "nota aberta na segunda")
+    Vault.fetch, Panels.vaultServer = real_fetch, real_srv
+end

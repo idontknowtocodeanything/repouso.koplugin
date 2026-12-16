@@ -223,7 +223,8 @@ function Popup:build()
         },
     }
 
-    local page = self.pages[self.page] or VerticalSpan:new{ width = 0 }
+    -- 7.3.6: o Mais… abre na própria janela, no lugar da página
+    local page = self._more and self:moreList(cw) or self.pages[self.page] or VerticalSpan:new{ width = 0 }
     -- altura do corpo: fixa (janela sempre do mesmo tamanho) ou a da maior
     -- página, para a janela não encolher ao virar a página
     local body_h = 0
@@ -263,14 +264,18 @@ function Popup:build()
         table.insert(vg, filler)
     end
     local rows = {}
-    if #self.pages > 1 then
+    if self._more then
+        local okI, I18n = pcall(require, "repouso_i18n")
+        local T = okI and type(I18n) == "table" and I18n.T or function(x) return x end
+        table.insert(rows, { { text = T("‹ Voltar"), callback = function() self:closeMore() end } })
+    elseif #self.pages > 1 then
         table.insert(rows, {
             { text = "‹", enabled = self.page > 1, callback = function() self:goPage(self.page - 1) end },
             { text = string.format("%d / %d", self.page, #self.pages), enabled = false, callback = function() end },
             { text = "›", enabled = self.page < #self.pages, callback = function() self:goPage(self.page + 1) end },
         })
     end
-    for _, list in ipairs(Popup.buttonRows(self.buttons)) do
+    for _, list in ipairs(self._more and {} or Popup.buttonRows(self.buttons)) do
         local row = {}
         for _, b in ipairs(list) do
             table.insert(row, { text = b.text, enabled = b.enabled ~= false, callback = Safe.wrap("botão " .. tostring(b.text), function()
@@ -377,6 +382,7 @@ function Popup.darkenButtons(widget, c, depth)
 end
 
 function Popup:goPage(n)
+    if self._more then return end
     if n < 1 or n > #self.pages or n == self.page then return end
     self.page = n
     self:build()
@@ -395,6 +401,14 @@ function Popup.moreButton(entries, title)
     local list = {}
     for _, e in ipairs(entries or {}) do if type(e) == "table" and e.text then list[#list + 1] = e end end
     return { text = T("Mais…"), more = list, callback = function(parent)
+        -- 7.3.6: dentro da janela (lista no lugar da página, "‹ Voltar"
+        -- embaixo). Um ButtonDialog por cima não respondia nas janelas de
+        -- várias páginas e na leitura em tela cheia; e no e-ink uma janela
+        -- só é um redesenho a menos.
+        if type(parent) == "table" and parent.openMore then
+            parent:openMore(list, title)
+            return
+        end
         local ButtonDialog = require("ui/widget/buttondialog")
         local dialog
         local rows = {}
@@ -402,15 +416,52 @@ function Popup.moreButton(entries, title)
             rows[#rows + 1] = { { text = e.text, enabled = e.enabled ~= false,
                 callback = Safe.wrap("Mais… › " .. tostring(e.text), function()
                     UIManager:close(dialog)
-                    if not e.keep and parent and parent.close then parent:close("Mais… › " .. tostring(e.text)) end
                     e.callback(parent)
                 end) } }
         end
-        -- 7.3.4: a janela é modal; a lista também, senão abre por baixo dela
         dialog = ButtonDialog:new{ title = title, buttons = rows, modal = true }
         Popup.more_dialog = dialog
         UIManager:show(dialog)
     end }
+end
+
+function Popup:openMore(list, title)
+    self._more = list
+    self._more_title = title
+    self:build()
+    UIManager:setDirty("all", "ui")
+end
+
+function Popup:closeMore()
+    if not self._more then return end
+    self._more = nil
+    self:build()
+    UIManager:setDirty("all", "ui")
+end
+
+--- As ações do Mais…, uma por linha, botões largos (alvo de toque grande).
+function Popup:moreList(cw)
+    local c = self.colors
+    local rows = {}
+    for _, e in ipairs(self._more or {}) do
+        rows[#rows + 1] = { { text = e.text, enabled = e.enabled ~= false,
+            callback = Safe.wrap("Mais… › " .. tostring(e.text), function()
+                self._more = nil
+                if e.keep then
+                    self:build()
+                    UIManager:setDirty("all", "ui")
+                else
+                    self:close("Mais… › " .. tostring(e.text))
+                end
+                e.callback(self)
+            end) } }
+    end
+    local ok, ButtonTable = pcall(require, "ui/widget/buttontable")
+    if not ok or #rows == 0 then return VerticalSpan:new{ width = 0 } end
+    local bt = ButtonTable:new{ width = cw, buttons = rows, zero_sep = true, show_parent = self }
+    if c.dark then Popup.darkenButtons(bt, c) end
+    self.more_table = bt
+    return bt
 end
 
 --- 7.3: todas as ações de uma janela, as do Mais… incluídas (testes, busca).
@@ -546,6 +597,7 @@ function Popup:onTapOutside(_, ges)
     end
     -- itens tocáveis da página (ex.: uma tarefa): têm tap_callback e dimen (da pintura)
     -- (7.0: também um nível abaixo, para um título agrupado com a 1ª linha)
+    if self._more then return true end -- a lista do Mais… responde pelos próprios botões
     local page = self.pages and self.pages[self.page]
     -- 7.3: sem acerto exato, a área ampliada até 52 px de centro mais perto
     local m, near, near_d = Style.touchMin(), nil, nil
@@ -581,6 +633,7 @@ function Popup:onTapOutside(_, ges)
 end
 
 function Popup:onSwipePage(_, ges)
+    if self._more then return true end
     if #self.pages <= 1 or not ges then return false end
     if ges.direction == "west" then self:goPage(self.page + 1) return true end
     if ges.direction == "east" then self:goPage(self.page - 1) return true end

@@ -386,16 +386,22 @@ T.eq(mb.more[#mb.more].text, "Excluir…", "Excluir… por último no Mais…")
 local row_names = {}
 for _, b in ipairs(Popup.flatButtons(np.buttons)) do row_names[#row_names + 1] = b.text end
 T.eq(table.concat(row_names, " · "), "Anotar · Editar · Ligações · Mais…", "nota: a linha de botões")
--- o Mais… abre uma lista do KOReader por cima, sem fechar a nota
+-- 7.3.6: o Mais… abre a lista na própria janela (no lugar da página)
 local closed_np = false
 np.close = function() closed_np = true end
 local s0 = #S.shown
 mb.callback(np)
-local dlg = S.shown[#S.shown]
-T.ok(#S.shown == s0 + 1 and dlg ~= np and type(dlg.buttons) == "table", "Mais… abre a lista de ações")
-T.ok(not closed_np, "e a nota fica por baixo (um toque fora fecha só o Mais…)")
-T.ok(dlg.modal == true, "7.3.4: a lista do Mais… é modal (a janela é modal; senão abre por baixo dela)")
+T.ok(#S.shown == s0 and np._more == mb.more, "Mais… abre a lista dentro da janela (nenhuma por cima)")
+T.ok(not closed_np, "e a nota continua aberta")
+local dlg = np.more_table
+T.ok(type(dlg) == "table" and type(dlg.buttons) == "table", "lista de botões no corpo")
 T.eq(#dlg.buttons, #mb.more, "um botão por linha")
+np:onSwipePage(nil, { direction = "west" })
+T.ok(np._more ~= nil, "deslizar não vira página com o Mais… aberto")
+np:closeMore()
+T.ok(np._more == nil, "‹ Voltar volta à página")
+mb.callback(np)
+dlg = np.more_table
 -- Excluir… ainda pede confirmação
 s0 = #S.shown
 dlg.buttons[#dlg.buttons][1].callback()
@@ -432,12 +438,14 @@ nwp.close = function() closed_nw = true end
 local fbefore = Panels.newsFontIndex(plug)
 local nmb = moreOf(nwp)
 nmb.callback(nwp)
-local ndlg = S.shown[#S.shown]
+local ndlg = nwp.more_table
+T.ok(nwp._more ~= nil, "7.3.6: Mais… da notícia abre dentro da leitura")
 for _, drow in ipairs(ndlg.buttons) do
     if drow[1].text == "Letra maior (A+)" then drow[1].callback() end
 end
 T.ok(Panels.newsFontIndex(plug) == fbefore + 1, "A+ pelo Mais… muda a letra")
 T.ok(not closed_nw, "e a notícia continua aberta")
+T.ok(nwp._more == nil, "A+ volta ao texto")
 plug:setSetting("news_font", nil)
 -- notícia salva: ‹ Salvas · Mais… (Apagar… com confirmação)
 local svp = Panels.showNewsText(plug, news_it, body_n, true, { path = root .. "/salva.md", title = "Notícia" })

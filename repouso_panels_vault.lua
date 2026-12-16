@@ -200,12 +200,32 @@ function Panels.showVaultNote(plugin, rel)
     if not c_srv then failed(err); return nil end
     online(function()
         local Vault = require("repouso_vault")
-        local ok, body, ferr = pcall(Vault.fetch, c_srv, rel, require("repouso_http"))
-        if not ok or not body then
-            failed(T("Não deu para abrir a nota: ") .. tostring(ok and ferr or body))
-            return
+        local Http = require("repouso_http")
+        local ok, body, ferr = pcall(Vault.fetch, c_srv, rel, Http)
+        -- 7.3.6: "wantread"/"timeout" é o servidor demorando (nota grande,
+        -- Wi-Fi fraco): tenta de novo uma vez, com mais tempo
+        local function slow(e) e = tostring(e or ""):lower(); return e:find("wantread", 1, true) or e:find("timeout", 1, true) or e:find("closed", 1, true) end
+        if ok and not body and slow(ferr) then
+            local c2 = {}
+            for k, v in pairs(c_srv) do c2[k] = v end
+            c2.timeout = { 20, 90 }
+            ok, body, ferr = pcall(Vault.fetch, c2, rel, Http)
         end
         local VN = require("repouso_vaultnotes")
+        if not ok or not body then
+            local e = tostring(ok and ferr or body)
+            -- com cópia no Kindle, abre a cópia (sem rede)
+            local sc0 = VN.scope(plugin)
+            local lfs0 = require("libs/libkoreader-lfs")
+            if sc0 and lfs0.attributes(sc0.dir .. "/" .. rel, "mode") == "file" then
+                Panels.showNote(plugin, rel, { back = function() Panels.showVault(plugin, parentOf(rel), positions[parentOf(rel)]) end,
+                    after_delete = function() Panels.showVaultLocal(plugin, parentOf(rel)) end })
+                return
+            end
+            if slow(e) then e = T("o servidor demorou a responder; tente de novo com Wi-Fi mais forte") end
+            failed(T("Não deu para abrir a nota: ") .. e)
+            return
+        end
         local c = colors(plugin)
         local w = Popup.contentWidth()
         local back = function() Panels.showVault(plugin, parentOf(rel), positions[parentOf(rel)]) end

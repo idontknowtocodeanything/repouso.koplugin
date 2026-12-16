@@ -1,5 +1,10 @@
 # Novidades do Repouso
 
+## 7.3.6
+- **Mais… agora abre dentro da janela**: a lista de ações aparece no lugar do texto, com botões largos e **‹ Voltar** embaixo. Funciona nas notícias, nas notas grandes e em qualquer janela de várias páginas, e no e-ink é um redesenho a menos.
+- **Notas grandes do servidor**: parágrafos longos passavam da altura da janela, que saía da tela e deixava os botões fora do lugar. Agora todo bloco cabe numa página.
+- **"Não deu para abrir a nota: wantread"**: era o servidor demorando (nota grande ou Wi-Fi fraco). O Repouso tenta de novo com mais tempo; se ainda falhar e houver cópia no Kindle, abre a cópia.
+
 ## 7.3.5
 - **Deslizar numa janela mudava a página do painel**: com qualquer janela do Repouso aberta, o painel por baixo agora ignora todos os gestos (deslizar, tocar, toque longo); só a janela responde.
 

@@ -47,10 +47,34 @@ function Panels.markdownItems(w, c, md, opts)
     end
     local function span(h) return VerticalSpan:new{ width = h } end
     local items = {}
+    -- 7.3.6: nenhum bloco mais alto que a página da janela. Um parágrafo
+    -- longo (comum no Obsidian) passava da altura do corpo, a janela saía da
+    -- tela e os botões de baixo (Mais…) ficavam fora do lugar do toque.
+    local line_h = math.floor((1 + 0.3) * tf.size + 0.5)
+    local page_h = opts.max_h or (P.Popup and P.Popup.fixedBodyHeight and P.Popup.fixedBodyHeight()) or line_h * 20
+    local max_lines = math.max(3, math.min(30, math.floor(page_h / line_h) - 1))
+    local function fitText(t, face)
+        local TB = P.TextBoxWidget
+        local probe = TB and TB:new{ text = t, face = face, width = w, bgcolor = c.bg, fgcolor = c.text }
+        local h = probe and probe:getSize().h or 0
+        if probe and probe.free then probe:free() end
+        local limit = max_lines * line_h
+        if h <= limit or #t < 80 then
+            items[#items + 1] = cappedBox(t, face, w, c.text, c.bg, max_lines)
+            return
+        end
+        -- corta numa fração que caiba (com folga), sempre num espaço
+        local n = math.max(60, math.floor(#t * limit / h * 0.85))
+        local cut = t:find("%s", n) or #t
+        if cut >= #t then cut = (t:sub(1, n):match(".*()%s") or n) end
+        items[#items + 1] = cappedBox(t:sub(1, cut), face, w, c.text, c.bg, max_lines)
+        local rest = t:sub(cut + 1)
+        if rest:match("%S") then fitText(rest, face) end
+    end
     local function listRow(marker, t, indent, color, done)
         local left = indent * unit
         local mw = unit + math.floor(unit / 2)
-        local body = cappedBox(t, tf, math.max(unit * 4, w - left - mw), done and c.muted or color or c.text, c.bg, 30)
+        local body = cappedBox(t, tf, math.max(unit * 4, w - left - mw), done and c.muted or color or c.text, c.bg, max_lines)
         local row = HorizontalGroup:new{ align = "top" }
         if left > 0 then row[#row + 1] = HorizontalSpan:new{ width = left } end
         row[#row + 1] = cappedBox(marker, tf, mw, done and c.muted or c.text, c.bg, 1)
@@ -72,15 +96,7 @@ function Panels.markdownItems(w, c, md, opts)
             items[#items + 1] = { widget = hw, keep_with_next = true }
         elseif k == "p" then
             -- parágrafo longo em pedaços: a paginação corta entre eles
-            local para = b.text
-            while #para > 700 do
-                local cut = para:find("%s", 600) or #para
-                items[#items + 1] = cappedBox(para:sub(1, cut), b.strong and bold(base) or tf, w, c.text, c.bg, 30)
-                para = para:sub(cut + 1)
-            end
-            if para:match("%S") then
-                items[#items + 1] = cappedBox(para, b.strong and bold(base) or tf, w, c.text, c.bg, 30)
-            end
+            if b.text:match("%S") then fitText(b.text, b.strong and bold(base) or tf) end
         elseif k == "li" then
             items[#items + 1] = listRow(b.bullet, b.text, b.indent)
         elseif k == "task" then
@@ -94,14 +110,14 @@ function Panels.markdownItems(w, c, md, opts)
             items[#items + 1] = row
         elseif k == "quote" then
             local t = b.title and ((b.text ~= "" and (b.title .. "\n" .. b.text)) or b.title) or b.text
-            items[#items + 1] = Panels.quoteBlock(t, sf, w, c, 20, b.title and c.text or c.muted)
+            items[#items + 1] = Panels.quoteBlock(t, sf, w, c, max_lines, b.title and c.text or c.muted)
         elseif k == "code" then
             local lines, chunk = {}, {}
             for l in (b.text .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = l end
             for j, l in ipairs(lines) do
                 chunk[#chunk + 1] = l
                 if #chunk == 15 or j == #lines then
-                    items[#items + 1] = cappedBox(table.concat(chunk, "\n"):match("%S") and table.concat(chunk, "\n") or " ", mono(), w, c.muted, c.bg, 20)
+                    items[#items + 1] = cappedBox(table.concat(chunk, "\n"):match("%S") and table.concat(chunk, "\n") or " ", mono(), w, c.muted, c.bg, max_lines)
                     chunk = {}
                 end
             end
