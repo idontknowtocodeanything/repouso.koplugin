@@ -335,6 +335,18 @@ function Dashboard:buildContext(mode)
     local tpl_weather = lock_tpl == "almanac" and not travel and self:sectionEnabled("weather")
         and self:getSetting("almanac_sun") ~= false or false
     local weather, weather_hint
+    -- 7.4: no painel, modelo sem o bloco do clima: uma linha curta na data
+    local inline_weather = mode == "standby" and not show_weather and not travel and self:sectionEnabled("weather")
+        and self:getSetting("weather_lat") and self:getSetting("weather_inline") ~= false
+    local weather_inline
+    if inline_weather then
+        local okw, w = pcall(Weather.load, dir)
+        local cur = okw and type(w) == "table" and w.current
+        if type(cur) == "table" and cur.temp then
+            local okd, desc = pcall(Weather.describe, cur.code, true)
+            weather_inline = string.format("%d°", math.floor(cur.temp + 0.5)) .. ((okd and desc and desc ~= "") and (" · " .. desc) or "")
+        end
+    end
     if show_weather or tpl_weather then
         if not self:getSetting("weather_lat") then
             weather_hint = string.format(T("Defina a cidade em %s."), Dashboard.menuPath("city"))
@@ -376,6 +388,7 @@ function Dashboard:buildContext(mode)
         mode = mode,
         now = now,
         show_weather = show_weather,
+        weather_inline = weather_inline,
         travel_mode = travel,
         week_strip = week_strip,
         -- 5.7.2: painel com as tarefas em destaque: sem a barra "Semana" (é leitura)

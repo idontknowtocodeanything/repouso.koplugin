@@ -515,3 +515,44 @@ do
     plug.eventsBetween = real
     T.ok(DV ~= nil, "view carregada")
 end
+
+T.suite("7.4: clima numa linha nos modelos sem o bloco do clima")
+do
+    local W = require("repouso_weather")
+    local real_load = W.load
+    W.load = function() return { current = { temp = 21.6, code = 0 }, daily = {} } end
+    plug:setSetting("weather_lat", -23.5); plug:setSetting("weather_lon", -46.6)
+    plug:setHiddenIn("standby", "weather", true)
+    local ctx = plug:buildContext("standby")
+    T.ok(not ctx.show_weather, "sem o bloco do clima")
+    T.ok(type(ctx.weather_inline) == "string" and ctx.weather_inline:find("22°", 1, true), "linha curta com a temperatura")
+    local V = require("repouso_view")
+    ctx.pages, ctx.page = V.PAGES, "today"
+    local ok = pcall(V.build, ctx)
+    T.ok(ok, "painel monta com a linha do clima")
+    plug:setSetting("weather_inline", false)
+    T.ok(plug:buildContext("standby").weather_inline == nil, "dá para desligar")
+    plug:setSetting("weather_inline", nil)
+    plug:setHiddenIn("standby", "weather", false)
+    local M = plug.MODES or require("main").MODES
+    local names = {}
+    for _, m in ipairs(M) do
+        if m.panel then
+            local has = false
+            for _, k in ipairs(m.panel) do if k == "weather" then has = true end end
+            names[#names + 1] = m.key .. "=" .. tostring(has)
+        end
+    end
+    T.eq(table.concat(names, " "), "full=true reading=false agenda=true almanac=true cover=false calm=false", "bloco do clima só onde ajuda")
+    W.load = real_load
+    plug:setSetting("weather_lat", nil); plug:setSetting("weather_lon", nil)
+end
+do
+    local data = { mode_panel = "reading" }
+    local st = { readSetting = function(_, k) return data[k] end, saveSetting = function(_, k, v) data[k] = v end }
+    Dashboard.migrateWeather74(st)
+    T.ok(data.hide_on_panel and data.hide_on_panel.weather == true, "7.4: quem usa Leitura no painel perde o bloco do clima uma vez")
+    data = { mode_panel = "full" }
+    Dashboard.migrateWeather74(st)
+    T.ok(data.hide_on_panel == nil, "Completo continua com o bloco")
+end

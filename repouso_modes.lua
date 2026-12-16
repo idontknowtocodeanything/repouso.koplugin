@@ -15,7 +15,10 @@ local ALL = { "weather", "agenda", "week", "tasks", "books", "stats", "week_goal
 
 -- painéis comuns a mais de um modo
 local PANEL_FULL = { "weather", "agenda", "week", "tasks", "books", "stats", "year_goal", "quote", "cards", "plugins" }
-local PANEL_READING = { "weather", "agenda", "books", "stats", "year_goal", "quote", "cards", "plugins" }
+-- 7.4: os modelos de leitura não repetem o bloco do clima no alto: o clima
+-- vai numa linha curta junto da data ("22° · nublado"); o bloco grande fica
+-- no Completo e no Agenda, onde ele ajuda a planejar o dia
+local PANEL_READING = { "agenda", "books", "stats", "year_goal", "quote", "cards", "plugins" }
 
 Dashboard.MODES = {
     {
@@ -29,7 +32,7 @@ Dashboard.MODES = {
     {
         key = "reading", summary = "o livro aberto no descanso; livros e sua leitura no painel", name = "Leitura",
         lock_text = "o livro aberto (capa, capítulo, último grifo), a noite e amanhã, próximas leituras e personagens",
-        panel_text = "livros em cima, sua leitura em barras, grifo do dia, clima e agenda (sem tarefas)",
+        panel_text = "livros em cima, sua leitura em barras, grifo do dia e agenda; o clima numa linha junto da data (sem tarefas)",
         lock = { "weather", "agenda", "books", "quote", "xray" },
         panel = PANEL_READING,
         set = { lock_template = "reading", section_order = "books", panel_focus = "normal", side_tasks = false },
@@ -62,9 +65,9 @@ Dashboard.MODES = {
         -- 7.3: o nome que se lê é "Grifo" (a chave continua "calm")
         key = "calm", summary = "um trecho grifado grande", name = "Grifo",
         lock_text = "um trecho grifado grande, com a data e o clima",
-        panel_text = "um trecho grifado grande, com a data e o clima",
+        panel_text = "um trecho grifado grande, com a data e o clima numa linha",
         lock = { "weather", "quote" },
-        panel = { "weather", "agenda", "books", "quote" },
+        panel = { "agenda", "books", "quote" },
         set = { lock_template = "quote", section_order = "agenda", panel_focus = "normal", side_tasks = false },
     },
     {
@@ -439,6 +442,18 @@ function Dashboard:refreshOpenPanel()
     if s and s.render then
         pcall(s.render, s)
         pcall(function() require("ui/uimanager"):setDirty(s, "full") end)
+    end
+end
+
+--- 7.4: painel nos modelos Leitura, Capa e Grifo sem o bloco do clima (vira
+--- uma linha junto da data); quem quiser o bloco o liga de novo na lista.
+function Dashboard.migrateWeather74(st)
+    local mp = st:readSetting("mode_panel")
+    if mp == "reading" or mp == "cover" or mp == "calm" then
+        local h = st:readSetting("hide_on_panel")
+        h = type(h) == "table" and h or {}
+        h.weather = true
+        st:saveSetting("hide_on_panel", h)
     end
 end
 end

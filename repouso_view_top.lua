@@ -282,6 +282,13 @@ local function buildClock(ctx, width, scales, align, date_ratio)
         local dface = face(C.FACE_REGULAR, fsize(date_ratio or 0.036, 10))
         local dtext = DashboardView.formatLongDate(now)
         local approx_line
+        -- 7.4: clima numa linha junto da data (modelos sem o bloco do clima)
+        if ctx.weather_inline and not ctx.show_weather then
+            local joined = dtext .. " · " .. ctx.weather_inline
+            local probe = TextWidget:new{ text = joined, face = dface }
+            if probe:getSize().w <= width then dtext = joined end
+            probe:free()
+        end
         if ctx.clock_approx then
             -- economia de bateria: a hora anda de 5 em 5 minutos; diz isso
             -- junto da data (ou numa linha pequena, se não couber)

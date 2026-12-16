@@ -263,7 +263,7 @@ end
 o arquivo já foi convertido; cada passo roda uma só vez por instalação e
 instalações novas começam na versão atual. Antes, as conversões rodavam a
 cada abertura do KOReader. ]]
-Dashboard.SETTINGS_VERSION = 12
+Dashboard.SETTINGS_VERSION = 13
 Dashboard._store = function() return loadSettings() end -- (para os testes)
 
 --- Converte o arquivo de configurações até a versão atual. Devolve a
@@ -302,6 +302,7 @@ function Dashboard.migrateSettings()
     end
     -- 7.0.2: um modo para cada tela (o de antes vale nas duas)
     if from < 12 then pcall(Dashboard.migrateModes, st) end
+    if from >= 11 and from < 13 then pcall(Dashboard.migrateWeather74, st) end
     st:saveSetting("settings_version", Dashboard.SETTINGS_VERSION)
     pcall(st.flush, st)
     pcall(function()
