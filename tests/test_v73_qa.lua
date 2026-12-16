@@ -497,3 +497,21 @@ do
     T.ok(#S.shown > s0, "nota aberta na segunda")
     Vault.fetch, Panels.vaultServer = real_fetch, real_srv
 end
+
+T.suite("7.4: toque num dia da faixa da semana")
+do
+    local DV = require("repouso_view")
+    local Screen = require("repouso_screen")
+    T.ok(Screen.alwaysTap({ week_day = 1 }), "o dia responde mesmo com toques nas áreas desligados")
+    local day = os.time{ year = 2026, month = 12, day = 16, hour = 0 }
+    local real = plug.eventsBetween
+    plug.eventsBetween = function() return { { title = "Consulta", start = day + 10 * 3600, finish = day + 11 * 3600 } } end
+    local s0 = #S.shown
+    local p = Panels.showDay(plug, day)
+    T.ok(#S.shown > s0 and p.title and p.title:find("16/12", 1, true), "janela do dia com a data")
+    plug.eventsBetween = function() return {} end
+    p = Panels.showDay(plug, day)
+    T.ok(p and #p.pages >= 1, "dia vazio também abre")
+    plug.eventsBetween = real
+    T.ok(DV ~= nil, "view carregada")
+end

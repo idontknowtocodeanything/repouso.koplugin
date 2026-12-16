@@ -405,6 +405,54 @@ function Panels.showAgenda(plugin, page, opts)
     return popup
 end
 
+--- 7.4: um dia da faixa da semana: os eventos dele (toque abre o evento) e
+--- as tarefas com prazo nele, se o Mindwtr estiver ligado.
+function Panels.showDay(plugin, day)
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local events = plugin:eventsBetween(day, day + 86400) or {}
+    local items = {}
+    local popup
+    if #events > 0 then
+        items = Panels.agendaItems(plugin, w, c, events, day, function(e)
+            UIManager:close(popup)
+            Panels.showEvent(plugin, e)
+        end)
+    end
+    local ok_t, tasks = pcall(function()
+        if not (plugin.tasksSource and plugin:tasksSource() == "mindwtr") then return nil end
+        local all = require("repouso_mindwtr").load(plugin:icsDir()) or {}
+        local key, out = os.date("%Y-%m-%d", day + 43200), {}
+        for _, t in ipairs(all) do
+            if type(t.due) == "string" and t.due:sub(1, 10) == key and t.status ~= "done" and t.status ~= "archived" then
+                out[#out + 1] = t
+            end
+        end
+        return out
+    end)
+    if ok_t and type(tasks) == "table" and #tasks > 0 then
+        table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
+        table.insert(items, { widget = sectionLabel(T("TAREFAS"), w, c), keep_with_next = true })
+        for _, it in ipairs(tasks) do
+            table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, text = "□  " .. tostring(it.title or ""),
+                face = regular(0.028), width = w, fgcolor = c.text })
+        end
+    end
+    if #items == 0 then
+        items[1] = TextBoxWidget:new{ bgcolor = c.bg, text = T("Nada marcado neste dia."), face = regular(0.028), width = w, fgcolor = c.muted }
+    end
+    local wd = WEEKDAYS[tonumber(os.date("%w", day + 43200)) + 1]
+    popup = Popup:new{
+        title = (wd and (T(wd) .. ", ") or "") .. os.date("%d/%m", day + 43200),
+        subtitle = #events == 1 and T("1 evento") or string.format(T("%d eventos"), #events),
+        colors = c,
+        pages = Popup.paginate(items, Popup.fixedBodyHeight(), w, true),
+        buttons = { { text = T("Agenda"), close = true, callback = function() Panels.showAgenda(plugin) end } },
+    }
+    UIManager:show(popup)
+    return popup
+end
+
 ---------------------------------------------------------------------------
 -- Tarefas do Mindwtr (7.3: lê e grava pela fila, repouso_mwqueue.lua)
 ---------------------------------------------------------------------------

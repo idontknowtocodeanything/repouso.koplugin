@@ -195,7 +195,8 @@ local function weekPageStrip(ctx, width, count)
             cell = FrameContainer:new{ bordersize = 0, padding = 0, margin = 0, radius = Size.radius.window,
                 background = C.TEXT, cell }
         end
-        table.insert(row, CenterContainer:new{ dimen = Geom:new{ w = col_w, h = h }, cell })
+        -- 7.4: o toque no dia abre a janela com o que há nele
+        table.insert(row, hitbox(CenterContainer:new{ dimen = Geom:new{ w = col_w, h = h }, cell }, { week_day = startOfDay(t) }))
     end
     return row, row:getSize().h
 end
