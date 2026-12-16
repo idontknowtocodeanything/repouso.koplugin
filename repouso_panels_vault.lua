@@ -227,7 +227,7 @@ function Panels.showVaultNote(plugin, rel)
             return
         end
         local c = colors(plugin)
-        local w = Popup.contentWidth()
+        local w = Popup.contentWidth(true) -- 7.4: leitura em tela cheia
         local back = function() Panels.showVault(plugin, parentOf(rel), positions[parentOf(rel)]) end
         -- 7.3: uma linha: ‹ Pasta · No Kindle · Mais… (Mostrar na aba Notas e,
         -- por último, Excluir do servidor…, que pede confirmação)
@@ -257,13 +257,18 @@ function Panels.showVaultNote(plugin, rel)
         end }
         row[#row + 1] = Popup.moreButton(more, VN.title(rel))
         local buttons = row
-        local pages = Popup.paginate(Panels.markdownItems(w, c, VN.body(body)), Popup.fixedBodyHeight(), w, true)
+        local page_h = Popup.fixedBodyHeight(0, true)
+        local pages = Popup.paginate(Panels.markdownItems(w, c, VN.body(body), { max_h = page_h }), page_h, w, true)
         UIManager:show(Popup:new{
             title = VN.title(rel),
             subtitle = (parentOf(rel) ~= "" and (parentOf(rel) .. " · ") or "")
                 .. (has_copy and T("também no Kindle") or T("só no servidor")),
             colors = c,
             fixed = true,
+            fullscreen = true,
+            tap_pages = true,
+            text_select = true,
+            select_actions = Panels.quoteSelectActions(plugin, VN.title(rel)),
             pages = pages,
             buttons = buttons,
         })

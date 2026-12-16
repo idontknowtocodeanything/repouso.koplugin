@@ -175,7 +175,10 @@ function Panels.showNote(plugin, rel, opts)
     if not sc or type(rel) ~= "string" then return nil end
     local body = VN.read(sc.dir, rel)
     local c = colors(plugin)
-    local w = Popup.contentWidth()
+    -- 7.4: leitura em tela cheia, como a das notícias (toque no texto vira a
+    -- página; toque longo seleciona)
+    local w = Popup.contentWidth(true)
+    local page_h = Popup.fixedBodyHeight(0, true)
     local lfs = require("libs/libkoreader-lfs")
     local mt = lfs.attributes(sc.dir .. "/" .. rel, "modification")
     local sub = mt and string.format(T("alterada %s"), os.date("%d/%m %H:%M", mt)) or T("ainda não está no Kindle")
@@ -205,8 +208,8 @@ function Panels.showNote(plugin, rel, opts)
         Panels.noteChanged(plugin)
         reopen(page)
     end
-    local items = Panels.markdownItems(w, c, VN.body(body or ""), { heads = heads, on_task = body and onTask or nil })
-    local pages = Popup.paginate(items, Popup.fixedBodyHeight(), w, true) -- 7.3: uma linha de botões
+    local items = Panels.markdownItems(w, c, VN.body(body or ""), { heads = heads, on_task = body and onTask or nil, max_h = page_h })
+    local pages = Popup.paginate(items, page_h, w, true) -- 7.3: uma linha de botões
     local pinned = false
     for _, r in ipairs(type(plugin:getSetting("notes_pinned")) == "table" and plugin:getSetting("notes_pinned") or {}) do
         if r == rel then pinned = true end
@@ -261,6 +264,10 @@ function Panels.showNote(plugin, rel, opts)
         subtitle = sub,
         colors = c,
         fixed = true,
+        fullscreen = true,
+        tap_pages = true,
+        text_select = true,
+        select_actions = Panels.quoteSelectActions(plugin, VN.title(rel)),
         pages = pages,
         page = math.max(1, math.min(#pages, tonumber(opts.page) or #pages)),
         buttons = row,
