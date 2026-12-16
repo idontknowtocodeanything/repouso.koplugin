@@ -163,12 +163,11 @@ end
 
 -- Tamanho de fonte (pt KOReader) proporcional ao lado menor da tela.
 -- tamanho da letra escolhido no menu (pequena 0,9 · média 1 · grande 1,12)
+-- 7.3: a conta fica em repouso_style.lua (a mesma das janelas)
 DashboardView.font_scale = 1
+local Style = require("repouso_style")
 local function fsize(ratio, min)
-    local short = math.min(Screen:getWidth(), Screen:getHeight())
-    local base = short / Screen:scaleBySize(1)
-    local scale = DashboardView.font_scale or 1
-    return math.max(min or 8, math.floor(base * ratio * scale + 0.5))
+    return Style.fsize(ratio, min, DashboardView.font_scale)
 end
 
 -- Área tocável: repassa tudo ao filho e anota onde foi pintada.
@@ -444,6 +443,7 @@ function DashboardView.build(ctx)
     DashboardView.icons_enabled = ctx.show_icons ~= false
     local fs = tonumber(ctx.font_scale)
     DashboardView.font_scale = (fs and fs >= 0.8 and fs <= 1.3) and fs or 1
+    Style.setScale(DashboardView.font_scale) -- 7.3: as janelas abertas depois seguem
     current_hits = {}
     current_marks = {}
     local hits, marks = current_hits, current_marks

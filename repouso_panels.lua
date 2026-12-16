@@ -40,10 +40,9 @@ local Panels = {}
 local WEEKDAYS = { "domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado" }
 local WD_SHORT = { "dom", "seg", "ter", "qua", "qui", "sex", "sáb" }
 
-local function fsize(ratio)
-    local short = math.min(Screen:getWidth(), Screen:getHeight())
-    return math.max(8, math.floor(short / Screen:scaleBySize(1) * ratio + 0.5))
-end
+-- 7.3: a letra das janelas segue a escala escolhida (repouso_style.lua)
+local Style = require("repouso_style")
+local function fsize(ratio) return Style.fsize(ratio, 8) end
 local function fontNames()
     local ok, r, b = pcall(function() return DashboardView.resolveFonts() end)
     if ok and r and b then return r, b end

@@ -1,0 +1,82 @@
+--[==[--
+7.3: medidas do Repouso num lugar só (plano 7.3, seção 2.3).
+
+Os números são para 600×800 a 167 dpi; `Style.px` converte para a tela do
+aparelho. A letra segue o lado menor da tela e a escala escolhida no menu
+(pequena 0,9 · média 1 · grande 1,12), em todas as telas, janelas incluídas.
+
+    local Style = require("repouso_style")
+    Style.fsize(0.026)          -- tamanho de letra (pt do KOReader)
+    Style.px(Style.TOUCH_MIN)   -- 52 px na tela do aparelho
+]==]
+
+local Device = require("device")
+local Screen = Device.screen
+
+local Style = {
+    TOUCH_MIN = 52,   -- 7.3: alvo de toque mínimo (área tocável)
+    TAB_H = 64,       -- 7.3: altura da barra de abas
+    RULE = 3,         -- 7.3: marcador da aba atual e régua dos avisos
+    DIVIDER = 1,      -- 7.3: divisória
+    GRAY_LINE = 0x88, -- 7.3: cinza das linhas (grade de 16 tons)
+    SIZES = { hero = 42, title = 22, lead = 18, body = 16, detail = 14, label = 13 },
+    -- 7.3: o mesmo que Dashboard.FONT_SCALES (repouso_context.lua)
+    SCALES = { small = 0.9, medium = 1, large = 1.12 },
+}
+
+local current     -- escala guardada (número) ou nil
+Style.source = nil -- 7.3: função que lê a escala dos ajustes (posta pelo plugin)
+
+local function valid(v)
+    if type(v) == "string" then v = Style.SCALES[v] end
+    v = tonumber(v)
+    if v and v >= 0.8 and v <= 1.3 then return v end
+    return nil
+end
+
+--- 7.3: guarda a escala da letra ("small"/"medium"/"large" ou o número).
+--- Sem valor (nil), volta a ler dos ajustes na próxima vez.
+function Style.setScale(v)
+    current = valid(v)
+    return current
+end
+
+--- 7.3: escala da letra; lê os ajustes uma vez se ninguém guardou ainda (a
+--- janela de tarefas aberta por gesto, com o painel nunca aberto).
+function Style.scale()
+    if current then return current end
+    if type(Style.source) == "function" then
+        local ok, v = pcall(Style.source)
+        current = ok and valid(v) or nil
+    end
+    return current or 1
+end
+
+local function shortSide()
+    return math.min(Screen:getWidth(), Screen:getHeight())
+end
+
+--- 7.3: px de 600×800 a 167 dpi → px da tela do aparelho.
+function Style.px(n)
+    n = tonumber(n) or 0
+    if Screen.scaleBySize then
+        local ok, v = pcall(Screen.scaleBySize, Screen, n)
+        if ok and tonumber(v) then return math.floor(v + 0.5) end
+    end
+    return math.floor(n * shortSide() / 600 + 0.5)
+end
+
+--- 7.3: tamanho de letra proporcional ao lado menor da tela, na escala
+--- escolhida. `scale` força outra escala (só quem já tem a sua).
+function Style.fsize(ratio, min, scale)
+    local base = shortSide() / Screen:scaleBySize(1)
+    local s = tonumber(scale) or Style.scale()
+    return math.max(min or 8, math.floor(base * ratio * s + 0.5))
+end
+
+--- 7.3: área tocável de pelo menos TOUCH_MIN (px da tela).
+function Style.touchMin()
+    return Style.px(Style.TOUCH_MIN)
+end
+
+return Style

@@ -35,6 +35,7 @@ local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local VerticalSpan = require("ui/widget/verticalspan")
 local Safe = require("repouso_safe")
+local Style = require("repouso_style")
 local Screen = Device.screen
 
 local Popup = InputContainer:extend{
@@ -160,8 +161,9 @@ function Popup.updatedText(ts, now)
     return T("atualizado") .. " " .. os.date("%d/%m %H:%M", ts)
 end
 
-function Popup.titleFace() return Font:getFace(select(2, fontNames()), math.floor(short() / Screen:scaleBySize(1) * 0.036 + 0.5)) end
-function Popup.subFace() return Font:getFace((fontNames()), math.floor(short() / Screen:scaleBySize(1) * 0.026 + 0.5)) end
+-- 7.3: título e subtítulo na escala da letra escolhida (repouso_style.lua)
+function Popup.titleFace() return Font:getFace(select(2, fontNames()), Style.fsize(0.036, 1)) end
+function Popup.subFace() return Font:getFace((fontNames()), Style.fsize(0.026, 1)) end
 
 function Popup:init()
     self.colors = self.colors or {

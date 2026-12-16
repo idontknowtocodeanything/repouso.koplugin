@@ -38,6 +38,14 @@ Dashboard.SECTIONS = {
     { key = "plugins", master = "show_plugins_line", text = "Dos seus plugins (X-Ray, Page Scrubber, Obsidian, salvas)", panel_only = true },
 }
 Dashboard.FONT_SCALES = { small = 0.9, medium = 1, large = 1.12 }
+-- 7.3: a escala das janelas lê o ajuste na primeira vez (janela aberta por
+-- gesto, com o painel nunca aberto); mudar a letra no menu guarda de novo
+do
+    local okS, Style = pcall(require, "repouso_style")
+    if okS and type(Style) == "table" then
+        Style.source = function() return Dashboard.FONT_SCALES[Dashboard.getSetting(Dashboard, "font_size")] end
+    end
+end
 local SECTION_BY_KEY = {}
 for _, s in ipairs(Dashboard.SECTIONS) do SECTION_BY_KEY[s.key] = s end
 local function hiddenKey(mode) return mode == "screensaver" and "hide_on_lock" or "hide_on_panel" end

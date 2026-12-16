@@ -216,6 +216,16 @@ function Dashboard:_menuLooks()
         for k, v in pairs(extra or {}) do it[k] = v end
         return it
     end
+    -- 7.3: mudar a letra muda na hora também as janelas (repouso_style.lua)
+    local function fontRadio(value, text)
+        local it = self:radio("font_size", value, text)
+        local set = it.callback
+        it.callback = function()
+            set()
+            pcall(function() require("repouso_style").setScale(value) end)
+        end
+        return it
+    end
     return {
         text = "Tela e aparência",
         help_text = "Grifo, metas, relógio, letra, idioma, toques e rodapé. O que aparece em cada tela se escolhe em Modo.",
@@ -263,9 +273,9 @@ function Dashboard:_menuLooks()
                 self:radio("clock_size", "medium", "Relógio médio"),
                 withText(self:radio("clock_size", "large", "Relógio grande"), "Relógio grande", { separator = true }),
                 withText(self:toggle("clock_bold"), "Relógio em negrito", { separator = true }),
-                self:radio("font_size", "small", "Letra pequena"),
-                self:radio("font_size", "medium", "Letra média"),
-                self:radio("font_size", "large", "Letra grande"),
+                fontRadio("small", "Letra pequena"),
+                fontRadio("medium", "Letra média"),
+                fontRadio("large", "Letra grande"),
             }, { help_text = "O tamanho da letra muda todos os textos do painel e da tela de descanso (o relógio acompanha)." }),
             {
                 text_func = function()
