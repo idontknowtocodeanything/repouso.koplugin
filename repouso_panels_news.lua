@@ -398,7 +398,14 @@ function Panels.newsItemContent(w, c, it, now, body, full, font_i, page_h, style
         -- cada caixa cabe numa página, com folga para o espaço entre parágrafos
         local max_h = math.max(f.size * 2, page_h - gap)
         for line in (body .. "\n"):gmatch("([^\n]*)\n") do
-            if line:match("%S") then
+            local fig_url, fig_cap = line:match("^%s*⟦img (%S+)%s?(.-)⟧%s*$")
+            if fig_url then
+                local fig = Panels.newsFigure(w, c, fig_url, fig_cap, max_h, style)
+                if fig then
+                    table.insert(items, fig)
+                    table.insert(items, VerticalSpan:new{ width = gap })
+                end
+            elseif line:match("%S") then
                 paragraphBoxes((line:gsub("^%s+", ""):gsub("%s+$", "")), f, w, c.text, c.bg, max_h, items, 0, style)
                 table.insert(items, VerticalSpan:new{ width = gap })
             end
@@ -410,6 +417,58 @@ function Panels.newsItemContent(w, c, it, now, body, full, font_i, page_h, style
         table.insert(items, text(T("O feed não traz resumo desta notícia."), regular(0.024), c.muted, w))
     end
     return items
+end
+
+--- 7.4: uma figura da notícia. Carregada (na memória, `style.figures`): a
+--- imagem e a legenda. Senão, uma linha "▣ Figura · toque para ver" (com
+--- Wi-Fi ligado, baixa só ela, sem guardar; sem Wi-Fi, só a legenda).
+function Panels.newsFigure(w, c, url, cap, max_h, style)
+    style = style or {}
+    local bb = style.figures and style.figures[url]
+    local cf = regular(0.021)
+    local g = VerticalGroup:new{ align = "center" }
+    if bb and bb ~= false then
+        local ok, ImageWidget = pcall(require, "ui/widget/imagewidget")
+        if ok then
+            local cap_h = (cap and cap ~= "") and math.floor(cf.size * 3.2) or 0
+            local iw, ih = bb:getWidth(), bb:getHeight()
+            local scale = math.min(1, w / iw, math.max(40, max_h - cap_h) / ih)
+            table.insert(g, ImageWidget:new{ image = bb, image_disposable = false,
+                width = math.floor(iw * scale), height = math.floor(ih * scale) })
+        end
+        if cap and cap ~= "" then
+            table.insert(g, TextBoxWidget:new{ bgcolor = c.bg, text = cap, face = cf, width = w, fgcolor = c.muted,
+                height = math.floor(cf.size * 3.2), height_overflow_show_ellipsis = true })
+        end
+        return g
+    end
+    local label = bb == false and T("▣ Figura (não deu para carregar)") or T("▣ Figura · toque para ver")
+    local box = VerticalGroup:new{ align = "left",
+        text(label, bold(0.021), bb == false and c.muted or c.text, w) }
+    if cap and cap ~= "" then
+        table.insert(box, TextBoxWidget:new{ bgcolor = c.bg, text = cap, face = cf, width = w, fgcolor = c.muted,
+            height = math.floor(cf.size * 2.6), height_overflow_show_ellipsis = true })
+    end
+    local frame = FrameContainer:new{ bordersize = Size.border.thin, color = c.line, radius = Size.radius.window,
+        padding = Size.padding.default, margin = 0, background = c.bg, box }
+    if bb ~= false and style.on_figure then frame.tap_callback = function() style.on_figure(url) end end
+    return frame
+end
+
+--- 7.4: baixa uma figura para a memória (nunca para o disco). Devolve o
+--- BlitBuffer já no tamanho da tela, ou nil, erro.
+function Panels.fetchFigure(url, w, h)
+    local Http = require("repouso_http")
+    local RSS = require("repouso_rss")
+    local body, err = Http.request(url, { timeout = { 5, 20 }, accept = "image/*" })
+    if not body then return nil, err end
+    if #body > RSS.MAX_FIGURE_BYTES then return nil, "figura grande demais" end
+    local ok, RenderImage = pcall(require, "ui/renderimage")
+    if not ok then return nil, "sem leitor de imagens" end
+    -- decodifica já no tamanho (menos memória que a imagem inteira)
+    local okr, bb = pcall(RenderImage.renderImageData, RenderImage, body, #body, false, w, h)
+    if not okr or not bb then return nil, okr and "imagem inválida" or tostring(bb) end
+    return bb
 end
 
 local function newsOnline()
@@ -471,10 +530,38 @@ function Panels.showNewsText(plugin, it, body, full, saved_entry)
     -- 7.3: uma linha de botões (‹ Anterior · Salvar · Mais… · Próxima ›)
     local page_h = Popup.fixedBodyHeight(0, true)
     if not saved_entry then pcall(Panels.markNewsRead, plugin, it) end
+    -- 7.4: as figuras, só na memória enquanto a notícia está aberta
+    local figures = {}
+    local style = Panels.newsStyle(plugin) or {}
+    style.figures = figures
+    local popup
     local function pagesFor()
         return Popup.paginate(Panels.newsItemContent(w, c, it, os.time(), body, full, Panels.newsFontIndex(plugin), page_h,
-            Panels.newsStyle(plugin)), page_h, w, true)
+            style), page_h, w, true)
     end
+    local function rebuild()
+        if not popup then return end
+        local cur, old = popup.page, popup.pages
+        popup.pages = pagesFor()
+        popup.page = math.max(1, math.min(#popup.pages, cur))
+        popup:build()
+        for _, pg in ipairs(old) do if pg.free then pcall(pg.free, pg) end end
+        UIManager:setDirty("all", "ui")
+    end
+    local function loadFigures(urls)
+        if not newsOnline() then Popup.toast(T("Ligue o Wi-Fi para ver as figuras."), 3); return end
+        for _, url in ipairs(urls) do
+            if figures[url] == nil then
+                local bb, ferr = Panels.fetchFigure(url, w, page_h)
+                figures[url] = bb or false
+                if not bb then pcall(function() require("repouso_log").add("aviso", "figura: " .. tostring(ferr)) end) end
+            end
+        end
+        rebuild()
+    end
+    style.on_figure = function(url) loadFigures({ url }) end
+    local fig_urls = {}
+    for u in tostring(body or ""):gmatch("⟦img (%S+)") do fig_urls[#fig_urls + 1] = u end
     local nav
     if saved_entry then
         -- lendo uma salva: volta à lista das salvas; Apagar pede confirmação
@@ -518,7 +605,6 @@ function Panels.showNewsText(plugin, it, body, full, saved_entry)
         bigger.enabled = i < #Panels.NEWS_FONTS
     end
     setEnabled()
-    local popup
     if not saved_entry then
         -- 5.1: salvar para ler depois (nota em Markdown, também para o Obsidian)
         local Saved = require("repouso_saved")
@@ -547,6 +633,9 @@ function Panels.showNewsText(plugin, it, body, full, saved_entry)
         -- lendo uma salva: Apagar pede confirmação (por último, no Mais…)
         tools[#tools + 1] = { text = T("Apagar…"), keep = true, callback = function(pop) Panels.confirmSavedRemove(plugin, saved_entry, pop) end }
     end
+    if #fig_urls > 0 then
+        tools[#tools + 1] = { text = string.format(T("Ver as figuras (%d)"), #fig_urls), keep = true, callback = function() loadFigures(fig_urls) end }
+    end
     -- 7.3: Mais… antes de "Próxima ›" (a última fica à direita)
     table.insert(nav, saved_entry and #nav + 1 or #nav, Popup.moreButton(tools, T("Notícia")))
     local function resize(delta)
@@ -574,6 +663,13 @@ function Panels.showNewsText(plugin, it, body, full, saved_entry)
         fullscreen = true,
         tap_pages = true,
         text_select = true, -- 7.4: toque longo seleciona (Copiar, Anotar trecho)
+        on_close = function()
+            -- as figuras saem da memória com a notícia
+            for k, bb in pairs(figures) do
+                if bb and bb.free then pcall(bb.free, bb) end
+                figures[k] = nil
+            end
+        end,
         select_actions = Panels.quoteSelectActions(plugin, it.title),
         pages = pagesFor(),
         buttons = nav,

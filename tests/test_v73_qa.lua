@@ -608,3 +608,50 @@ do
     plug:setSetting("obsidian_vault", keep_v); plug:setSetting("obsidian_note", keep_n)
     os.execute("rm -rf '" .. nd .. "'")
 end
+
+T.suite("7.4: figuras nas notícias, sem cache")
+do
+    local RSS = require("repouso_rss")
+    local para = string.rep("Texto do artigo com bastante conteúdo para contar. ", 12)
+    local html = "<html><body><article><p>" .. para .. "</p>"
+        .. '<figure><img src="https://img.exemplo.net/a.jpg?x=1&amp;y=2" alt="alt"><figcaption>Uma <b>legenda</b></figcaption></figure>'
+        .. '<figure><img src="/relativa.jpg"></figure>'
+        .. "<p>" .. para .. "</p></article></body></html>"
+    local out = RSS.extractArticle(html)
+    T.ok(out and out:find("⟦img https://img.exemplo.net/a.jpg?x=1&y=2 Uma legenda⟧", 1, true), "figura vira uma linha com endereço e legenda")
+    T.ok(not out:find("relativa", 1, true), "endereço relativo fica de fora")
+    local w = Popup.contentWidth(true)
+    local cf = { text = 0, bg = 255, muted = 128, line = 128 }
+    local it = { title = "T", feed = "F", time = os.time() }
+    local tapped
+    local items = Panels.newsItemContent(w, cf, it, os.time(), out, true, nil, Popup.fixedBodyHeight(0, true),
+        { figures = {}, on_figure = function(u) tapped = u end })
+    local fig
+    for _, x in ipairs(items) do if x.tap_callback then fig = x end end
+    T.ok(fig ~= nil, "placeholder tocável")
+    fig.tap_callback()
+    T.eq(tapped, "https://img.exemplo.net/a.jpg?x=1&y=2", "toque pede a figura")
+    -- na janela: baixa para a memória, mostra, e solta ao fechar
+    local real_fetch = Panels.fetchFigure
+    local freed = 0
+    Panels.fetchFigure = function() return { getWidth = function() return 300 end, getHeight = function() return 200 end,
+        free = function() freed = freed + 1 end } end
+    local real_online = package.loaded["ui/network/manager"]
+    package.loaded["ui/network/manager"] = { isConnected = function() return true end }
+    local p = Panels.showNewsText(plug, it, out, true)
+    local acts = Popup.allActions(p.buttons)
+    local see
+    for _, a in ipairs(acts) do if a.text and a.text:find("Ver as figuras", 1, true) then see = a end end
+    T.ok(see ~= nil, "Ver as figuras no Mais…")
+    if see then see.callback(p) end
+    local has_img = false
+    local function walk(x, d) if type(x) ~= "table" or d > 30 then return end
+        if x.image then has_img = true end
+        for _, ch in ipairs(x) do walk(ch, d + 1) end end
+    for _, pg in ipairs(p.pages) do walk(pg, 0) end
+    T.ok(has_img, "figura aparece depois de baixada")
+    p:close("teste")
+    T.eq(freed, 1, "figura sai da memória ao fechar")
+    Panels.fetchFigure = real_fetch
+    package.loaded["ui/network/manager"] = real_online
+end

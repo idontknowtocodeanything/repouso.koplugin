@@ -21,6 +21,8 @@ RSS.keep_days = 3         -- manchetes que saíram do feed ficam guardadas por e
 RSS.MAX_BODY = 40 * 1024  -- texto completo de uma notícia, no máximo
 RSS.FULL_ENOUGH = 1500    -- texto do feed com isso já conta como completo
 RSS.MAX_PAGE = 300 * 1024 -- da página de uma notícia, no máximo (para achar o texto)
+RSS.MAX_FIGURES = 6        -- 7.4: figuras por notícia (só o endereço; a imagem fica na memória)
+RSS.MAX_FIGURE_BYTES = 1536 * 1024 -- uma figura maior que isso não é baixada
 -- 7.1: limpeza automática (ideia do QuickRSS e do E-Ink Feeder, veja o README)
 RSS.per_feed_max = 20     -- no máximo, por feed (as mais novas)
 RSS.max_age_days = 14     -- notícia com data mais antiga que isso sai (0 = nunca)
@@ -419,7 +421,26 @@ function RSS.extractArticle(html)
     if type(html) ~= "string" or html == "" then return nil end
     if #html > RSS.MAX_PAGE then html = html:sub(1, RSS.MAX_PAGE) end
     html = html:gsub("<!%-%-.-%-%->", "")
-    for _, t in ipairs({ "script", "style", "noscript", "nav", "header", "footer", "aside", "form", "figure", "svg", "iframe" }) do
+    -- 7.4: as figuras viram uma linha "⟦img endereço legenda⟧" (só o
+    -- endereço: a imagem é baixada para a memória quando você toca nela,
+    -- nunca guardada). Legenda: <figcaption> ou o texto alternativo
+    -- (como faz o Deckle). No máximo RSS.MAX_FIGURES.
+    local figs = 0
+    html = html:gsub("<figure[%s>].-</figure>", function(fig)
+        if figs >= RSS.MAX_FIGURES then return " " end
+        local src = fig:match('<img[^>]-%sdata%-src="([^"]+)"') or fig:match('<img[^>]-%ssrc="([^"]+)"')
+            or fig:match('<source[^>]-%ssrcset="([^"%s,]+)')
+        if type(src) ~= "string" then return " " end
+        src = src:gsub("&amp;", "&")
+        if src:match("^//") then src = "https:" .. src end
+        if not src:match("^https?://[^%s]+$") then return " " end
+        local cap = fig:match("<figcaption[^>]*>(.-)</figcaption>") or fig:match('<img[^>]-%salt="([^"]*)"') or ""
+        cap = RSS.plain(cap):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""):gsub("⟧", "")
+        if #cap > 200 then cap = cut(cap, 200) end
+        figs = figs + 1
+        return "<p>⟦img " .. src .. (cap ~= "" and (" " .. cap) or "") .. "⟧</p>"
+    end)
+    for _, t in ipairs({ "script", "style", "noscript", "nav", "header", "footer", "aside", "form", "svg", "iframe" }) do
         html = html:gsub("<" .. t .. "[%s>].-</" .. t .. ">", " ")
     end
     -- o maior <article>; sem ele, o <main>; sem ele, a página toda
@@ -448,10 +469,11 @@ function RSS.extractArticle(html)
             end
             if nc and nc - open_end <= 16384 then
                 local txt = RSS.plain(best:sub(open_end + 1, nc - 1)):gsub("\n", " ")
-                local keep = (name == "h2" or name == "h3") and #txt > 3 or #txt >= 40
+                local fig = txt:sub(1, 7) == "⟦img"
+                local keep = fig or (name == "h2" or name == "h3") and #txt > 3 or #txt >= 40
                 if keep then
                     table.insert(paras, txt)
-                    total = total + #txt
+                    if not fig then total = total + #txt end
                     if total > RSS.MAX_BODY then break end
                 end
                 pos = nc + #tag_close
