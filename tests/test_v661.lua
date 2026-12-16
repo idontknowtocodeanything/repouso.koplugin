@@ -309,7 +309,7 @@ for i = 1, 200 do big[#big + 1] = "- anotação número " .. i end
 writeFile(dir .. "/Kindle.md", table.concat(big, "\n") .. "\n")
 local t3 = textsOf(pageView(VN.pageData(plug)))
 T.ok(t3:find("número 200", 1, true) ~= nil and t3:find("número 1\n", 1, true) == nil, "nota longa: só o fim")
-T.ok(t3:find("▲ Acima", 1, true) ~= nil and t3:find("Abaixo ▼", 1, true) ~= nil, "páginas para ver o que há em cima")
+T.ok(t3:find("▲", 1, true) ~= nil and t3:find("▼", 1, true) ~= nil, "páginas para ver o que há em cima (7.3: setas sem texto)")
 -- nota que ainda não desceu
 plug:setSetting("obsidian_note", "Falta.md")
 local d4 = VN.pageData(plug)

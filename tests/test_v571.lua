@@ -129,7 +129,7 @@ plug:setSetting("lock_template_by_time", true)
 plug:setSetting("lock_tpl_late", "minimal")
 plug:setSetting("lock_tpl_morning", "full")
 -- 7.0: o menu mostra o modo; o modelo por horário vem do modo Automático
-T.ok(plug:applyMode("auto") and plug:modeMenu("panel").text_func():find("^Modo do painel: Automático %(agora ") ~= nil, "Modo: Automático (agora …)")
+T.ok(plug:applyMode("auto") and plug:modeMenu("panel").text_func():find("^Modelo do painel: Muda com a hora %(agora ") ~= nil, "Modo: Automático (agora …)")
 T.eq(plug:lockTemplate(os.time{ year = 2026, month = 6, day = 2, hour = 9 }), "minimal", "de manhã, Mínima com a agenda")
 T.eq(plug:lockTemplate(os.time{ year = 2026, month = 6, day = 2, hour = 21 }), "reading", "à noite, Leitura")
 plug:setSetting("lock_template_by_time", true)

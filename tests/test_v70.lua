@@ -77,7 +77,7 @@ T.eq(Dashboard.settings_rev, rev, "e nada é gravado")
 T.ok(plug:syncAutoMode(at(19)), "virou a noite: troca")
 T.ok(plug:getSetting("panel_focus") == "normal" and plug:shows("standby", "books", at(19)) and plug:getSetting("section_order") == "books",
     "à noite: o painel do Leitura")
-T.ok(plug:modeMenu().text_func():find("Automático", 1, true) ~= nil, "o menu diz Automático")
+T.ok(plug:modeMenu().text_func():find("Muda com a hora", 1, true) ~= nil, "o menu diz Muda com a hora (7.3: era Automático)")
 -- no bloqueio nada é gravado
 local Safe = require("repouso_safe")
 Safe.locking = true
@@ -135,8 +135,8 @@ end
 walk(mi.repouso.sub_item_table, 0)
 local all = table.concat(texts, "\n")
 T.ok(n < 310, "menos itens (" .. n .. ")") -- 7.0.2: dois modos (painel e descanso)
-T.ok(mi.repouso.sub_item_table[2].text_func and mi.repouso.sub_item_table[2].text_func():find("^Modo do painel: ") ~= nil, "Modo do painel logo depois de Abrir o painel")
-T.ok(mi.repouso.sub_item_table[3].text_func and mi.repouso.sub_item_table[3].text_func():find("^Modo da tela de descanso: ") ~= nil, "e o da tela de descanso")
+T.ok(mi.repouso.sub_item_table[2].text_func and mi.repouso.sub_item_table[2].text_func():find("^Modelo do painel: ") ~= nil, "Modelo do painel logo depois de Abrir o painel")
+T.ok(mi.repouso.sub_item_table[3].text_func and mi.repouso.sub_item_table[3].text_func():find("^Modelo da tela de descanso: ") ~= nil, "e o da tela de descanso")
 for _, gone in ipairs({ "O que aparece no painel", "O que aparece na tela de descanso", "Opções dos modelos", "Modelo por horário",
     "Ordem: livros em cima", "Painel com as tarefas em destaque", "Gráfico das próximas 12 horas", "Hora na tela de descanso" }) do
     T.ok(not all:find(gone, 1, true), "saiu: " .. gone)

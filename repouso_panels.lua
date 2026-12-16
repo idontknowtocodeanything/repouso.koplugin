@@ -408,7 +408,7 @@ function Panels.showAgenda(plugin, page, opts)
 end
 
 ---------------------------------------------------------------------------
--- Tarefas do Mindwtr (só leitura)
+-- Tarefas do Mindwtr (7.3: lê e grava pela fila, repouso_mwqueue.lua)
 ---------------------------------------------------------------------------
 --- Barra de progresso das janelas. 6.0.1: a mesma barra arredondada do
 --- painel e da tela de descanso (trilho cinza, parte feita na cor do texto).

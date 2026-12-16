@@ -414,8 +414,9 @@ P.buildTopBar = buildTopBar
      esquerda e, à direita, o nome do modelo em letra discreta. As
      estatísticas ficam só na Completa (os outros modelos têm as suas, ou
      não mostram números). ]]
-DashboardView.TEMPLATE_LABELS = { full = "Completa", reading = "Leitura", cover = "Capa", minimal = "Mínima",
-    quote = "Grifo do dia", almanac = "Almanaque" }
+-- 7.3: os nomes do glossário (Completo, Agenda, Grifo)
+DashboardView.TEMPLATE_LABELS = { full = "Completo", reading = "Leitura", cover = "Capa", minimal = "Agenda",
+    quote = "Grifo", almanac = "Almanaque" }
 
 --- Nome do modelo da tela de descanso, para a barra de cima.
 function DashboardView.templateLabel(ctx)

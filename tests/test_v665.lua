@@ -105,11 +105,11 @@ before = #S.late_inserts
 local lc = lockCtx()
 local bw = V.readingBook(lc, 528, 348)
 T.ok(bw.repouso_quote == true, "o trecho entra ao lado da capa")
-T.ok(textsOf(bw):find("TRECHO DO DIA", 1, true) ~= nil, "com o rótulo")
+T.ok(textsOf(bw):find("GRIFO DO DIA", 1, true) ~= nil, "com o rótulo (7.3: era TRECHO DO DIA)")
 T.ok(bw:getSize().h <= 348, "sem passar da altura da capa (" .. bw:getSize().h .. ")")
 local tpl = V._buildReadingTemplate(lockCtx(), 528, 690)
 local all = textsOf(tpl)
-T.eq(count(all, "TRECHO DO DIA"), 1, "não se repete embaixo")
+T.eq(count(all, "GRIFO DO DIA"), 1, "não se repete embaixo")
 T.eq(#S.late_inserts, before, "nenhuma linha incluída depois da medida")
 -- capa baixa: não cabe ao lado; o trecho vai para baixo como antes
 local small = V.readingBook(lockCtx(), 528, 120)

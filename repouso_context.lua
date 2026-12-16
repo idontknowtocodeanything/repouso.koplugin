@@ -32,7 +32,7 @@ Dashboard.SECTIONS = {
     { key = "stats", master = "show_stats", text = "Estatísticas de leitura", lock_off = true },
     { key = "week_goal", master = "show_week_goal", needs = { "show_stats" }, goal = true, text = "Meta da semana", panel_off = true },
     { key = "year_goal", yearly = true, text = "Meta do ano (livros)" },
-    { key = "quote", master = "show_quote", text = "Trecho grifado do dia" },
+    { key = "quote", master = "show_quote", text = "Grifo do dia" }, -- 7.3: glossário
     { key = "cards", master = "reading_cards", needs = { "show_stats" }, text = "Cartões de leitura", panel_only = true },
     { key = "xray", master = "lock_xray", text = "Personagens do capítulo (X-Ray)", lock_only = true },
     { key = "plugins", master = "show_plugins_line", text = "Dos seus plugins (X-Ray, Page Scrubber, Obsidian, salvas)", panel_only = true },
@@ -135,7 +135,8 @@ function Dashboard:buildContext(mode)
         if ok then events = self:dropSyncedEvents(res) else logger.warn("Repouso: calendário:", res) end
         events = self:filterCalendars(events, now)
         if #events == 0 and not CalendarStore.hasSources(dir, urls) then
-            hint = "Coloque arquivos .ics em " .. dir .. " ou adicione uma URL em Repouso › Avançado › Agenda e tarefas › Calendário (ou use a Configuração guiada)."
+            -- 7.3: o caminho vem da tabela de caminhos (repouso_menu.lua)
+            hint = "Coloque arquivos .ics em " .. dir .. " ou adicione uma URL em " .. Dashboard.menuPath("calendar", true) .. " (ou use a Configuração guiada)."
         end
     end
 
@@ -336,7 +337,7 @@ function Dashboard:buildContext(mode)
     local weather, weather_hint
     if show_weather or tpl_weather then
         if not self:getSetting("weather_lat") then
-            weather_hint = "Defina sua cidade em Repouso › Avançado › Clima › Cidade."
+            weather_hint = string.format(T("Defina a cidade em %s."), Dashboard.menuPath("city"))
         else
             local okw, w = pcall(Weather.load, dir)
             weather = okw and w or nil
@@ -414,6 +415,7 @@ function Dashboard:buildContext(mode)
             and self:getSetting("lock_section_order") or self:getSetting("section_order"),
         events = events,
         calendar_empty_hint = hint,
+        menu_path = Dashboard.menuPath, -- 7.3: dicas da tela citam o caminho do ajuste
         calendar_tags = self:getSetting("show_calendar_tags") and (CalendarStore.calendar_count or 0) > 1,
         days_ahead = days,
         max_events = self:getSetting("max_events"),

@@ -319,7 +319,8 @@ end
 function Panels.newTask(plugin)
     if not (plugin.mindwtrConfigured and plugin:mindwtrConfigured()) then
         UIManager:show(require("ui/widget/infomessage"):new{ timeout = 5,
-            text = T("Escolha o servidor do Mindwtr em Repouso › Avançado › Agenda e tarefas › Tarefas (Mindwtr) para adicionar tarefas.") })
+            text = string.format(T("Escolha o servidor do Mindwtr em %s para adicionar tarefas."),
+                plugin.menuPath and plugin.menuPath("mindwtr") or "Repouso") }) -- 7.3: tabela de caminhos
         return
     end
     return Panels.newTaskDialog(plugin)
@@ -374,7 +375,7 @@ function Panels.showTasks(plugin)
     end
     local hint
     if not plugin:mindwtrConfigured() then
-        hint = T("Escolha o servidor do Mindwtr em Repouso › Avançado › Agenda e tarefas › Tarefas (Mindwtr).")
+        hint = string.format(T("Escolha o servidor do Mindwtr em %s."), plugin.menuPath and plugin.menuPath("mindwtr") or "Repouso")
     elseif plugin.diag and plugin.diag.mindwtr_error then
         hint = T("Erro na última atualização: ") .. plugin.diag.mindwtr_error
     end
@@ -410,7 +411,7 @@ function Panels.showTasks(plugin)
             Panels.showTaskDetails(plugin, it, fetched)
         end), Popup.fixedBodyHeight(), w, true),
         buttons = {
-            { text = T("+ Nova"), close = true, enabled = plugin:mindwtrConfigured() and true or false,
+            { text = T("+ Tarefa"), close = true, enabled = plugin:mindwtrConfigured() and true or false,
                 callback = function() Panels.newTaskDialog(plugin) end },
             { text = T("Projetos"), close = true, callback = function() Panels.showProjects(plugin) end },
             { text = T("Agenda"), close = true, callback = function() Panels.showAgenda(plugin) end },

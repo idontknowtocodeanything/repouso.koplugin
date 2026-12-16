@@ -39,8 +39,8 @@ local rows = Panels.panelSettingsRows(plug)
 local nmodes = 0
 for _, r in ipairs(rows) do if r.group == "mode" then nmodes = nmodes + 1 end end
 T.eq(nmodes, 2, "7.0.2: uma linha para o modo do painel e outra para o da tela de descanso")
-T.ok(rows[1].label:find("Modo do painel: Completo", 1, true) ~= nil, "o modo do painel em uso")
-T.ok(rows[2].label:find("Modo da tela de descanso: Completo", 1, true) ~= nil, "e o da tela de descanso")
+T.ok(rows[1].label:find("Modelo do painel: Completo", 1, true) ~= nil, "o modo do painel em uso")
+T.ok(rows[2].label:find("Modelo da tela de descanso: Completo", 1, true) ~= nil, "e o da tela de descanso")
 
 ---------------------------------------------------------------------------
 T.suite("6.6.7: tocar troca o modo, e o painel muda")
@@ -58,13 +58,13 @@ T.ok(S.shown[#S.shown] == pop0, "aberta por cima do painel")
 -- 7.0.2: a linha do modo do painel abre a escolha dele
 findTaps(pop0.pages)[1].tap_callback()
 local pop = S.shown[#S.shown]
-T.ok(pop ~= pop0 and tostring(pop.title):find("Modo do painel", 1, true) ~= nil, "a escolha do modo do painel")
+T.ok(pop ~= pop0 and tostring(pop.title):find("Modelo do painel", 1, true) ~= nil, "a escolha do modo do painel")
 local taps = findTaps(pop.pages)
 T.ok(#taps >= #plug.MODES, "linhas tocáveis")
 local target
 for _, t in ipairs(taps) do
     local txt = textsOf(t)
-    if txt:find("○  Calmo", 1, true) or txt:find("●  Calmo", 1, true) then target = t end
+    if txt:find("○  Grifo", 1, true) or txt:find("●  Grifo", 1, true) then target = t end -- 7.3: era Calmo
 end
 T.ok(target ~= nil, "toque no modo Calmo")
 target.tap_callback()

@@ -31,7 +31,8 @@ Panels.XRAY_HINTS = {
 }
 
 --- Itens da janela (widgets), a partir do resumo de repouso_plugins.
-function Panels.pluginItems(w, c, data, vault_set, on_task)
+--- 7.3: `vault_path`: o caminho do ajuste do cofre (tabela de caminhos)
+function Panels.pluginItems(w, c, data, vault_set, on_task, vault_path)
     local items = {}
     local tf, mf = regular(0.026), regular(0.022)
     local function gap() items[#items + 1] = VerticalSpan:new{ width = Size.span.vertical_large } end
@@ -120,7 +121,9 @@ function Panels.pluginItems(w, c, data, vault_set, on_task)
         items[#items + 1] = text(data.saved == 1 and T("1 notícia salva") or string.format(T("%d notícias salvas"), data.saved), tf, c.text, w)
     end
     if first then
-        hint("Nada por aqui ainda. Com o X-Ray ou o Page Scrubber instalados, ou com o cofre do Obsidian escolhido em Avançado › Cofre do Obsidian, esta janela mostra o que eles têm para você.")
+        -- 7.3: o caminho vem da tabela de caminhos (repouso_menu.lua)
+        hint(string.format(T("Nada por aqui ainda. Com o X-Ray ou o Page Scrubber instalados, ou com o cofre do Obsidian escolhido em %s, esta janela mostra o que eles têm para você."),
+            vault_path or "Repouso"))
     end
     return items
 end
@@ -253,7 +256,7 @@ function Panels.showPlugins(plugin)
         pages = Popup.paginate(Panels.pluginItems(w, c, data, plugin:getSetting("obsidian_vault") ~= nil, function(t)
             UIManager:close(popup)
             Panels.showTaskNote(plugin, t)
-        end), Popup.fixedBodyHeight(), w, true),
+        end, plugin.menuPath and plugin.menuPath("vault")), Popup.fixedBodyHeight(), w, true),
         buttons = {
             { text = T("X-Ray"), close = true, enabled = xfile ~= nil, callback = function()
                 Plugins.openXray(plugin, xfile)

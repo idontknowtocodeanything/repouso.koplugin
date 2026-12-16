@@ -20,8 +20,8 @@ local PANEL_READING = { "weather", "agenda", "books", "stats", "year_goal", "quo
 Dashboard.MODES = {
     {
         key = "full", summary = "tudo nas duas telas: clima, agenda, tarefas e livros", name = "Completo",
-        lock_text = "relógio, clima, agenda, tarefas, livros e o trecho do dia",
-        panel_text = "clima, agenda e semana, tarefas, livros, sua leitura e trecho do dia",
+        lock_text = "relógio, clima, agenda, tarefas, livros e o grifo do dia",
+        panel_text = "clima, agenda e semana, tarefas, livros, sua leitura e grifo do dia",
         lock = { "weather", "agenda", "tasks", "books", "week_goal", "year_goal", "quote", "xray" },
         panel = PANEL_FULL,
         set = { lock_template = "full", section_order = "agenda", panel_focus = "normal", side_tasks = true },
@@ -29,7 +29,7 @@ Dashboard.MODES = {
     {
         key = "reading", summary = "o livro aberto no descanso; livros e sua leitura no painel", name = "Leitura",
         lock_text = "o livro aberto (capa, capítulo, último grifo), a noite e amanhã, próximas leituras e personagens",
-        panel_text = "livros em cima, sua leitura em barras, trecho do dia, clima e agenda (sem tarefas)",
+        panel_text = "livros em cima, sua leitura em barras, grifo do dia, clima e agenda (sem tarefas)",
         lock = { "weather", "agenda", "books", "quote", "xray" },
         panel = PANEL_READING,
         set = { lock_template = "reading", section_order = "books", panel_focus = "normal", side_tasks = false },
@@ -59,7 +59,8 @@ Dashboard.MODES = {
         set = { lock_template = "cover", section_order = "books", panel_focus = "normal", side_tasks = false },
     },
     {
-        key = "calm", summary = "um trecho grifado grande", name = "Calmo",
+        -- 7.3: o nome que se lê é "Grifo" (a chave continua "calm")
+        key = "calm", summary = "um trecho grifado grande", name = "Grifo",
         lock_text = "um trecho grifado grande, com a data e o clima",
         panel_text = "um trecho grifado grande, com a data e o clima",
         lock = { "weather", "quote" },
@@ -67,8 +68,9 @@ Dashboard.MODES = {
         set = { lock_template = "quote", section_order = "agenda", panel_focus = "normal", side_tasks = false },
     },
     {
-        key = "auto", summary = "muda com a hora: Calmo, Agenda, Completo e Leitura", name = "Automático",
-        lock_text = "de madrugada como o Calmo, de manhã como o Agenda, à tarde como o Completo e à noite como o Leitura",
+        -- 7.3: o nome que se lê é "Muda com a hora" (a chave continua "auto")
+        key = "auto", summary = "muda com a hora: Grifo, Agenda, Completo e Leitura", name = "Muda com a hora",
+        lock_text = "de madrugada como o Grifo, de manhã como o Agenda, à tarde como o Completo e à noite como o Leitura",
         panel_text = "o mesmo da parte do dia: Agenda de manhã, Completo à tarde, Leitura à noite",
         auto = true,
     },
@@ -352,7 +354,7 @@ end
 --- O que o modo mostra numa tela (menu e janela de Ajustes).
 function Dashboard.modeText(m, screen, T)
     T = T or function(s) return s end
-    if m.auto then return T("muda com a hora; escolha o modo de cada horário") end
+    if m.auto then return T("muda com a hora; escolha o modelo de cada horário") end
     return T(screen == "lock" and m.lock_text or m.panel_text)
 end
 
@@ -360,17 +362,17 @@ end
 function Dashboard.modeHelp(m, T)
     T = T or function(s) return s end
     if m.auto then
-        return T("Muda com a parte do dia, com o modo de cada horário (escolha em Modo de cada horário).")
+        return T("Muda com a parte do dia, com o modelo de cada horário (escolha em Modelo de cada horário).")
     end
     return T("Tela de descanso") .. ": " .. T(m.lock_text) .. ".\n" .. T("Painel") .. ": " .. T(m.panel_text) .. "."
 end
 
---- "Modo do painel: Automático (agora Agenda)" (traduzido aqui: o menu só
+--- "Modelo do painel: Muda com a hora (agora Agenda)" (traduzido aqui: o menu só
 --- traduz o rótulo e um valor inteiro).
 function Dashboard:modeLabel(screen)
     local T = require("repouso_i18n").T
     local m = BY_KEY[self:currentMode(screen) or ""]
-    local head = T(screen == "lock" and "Modo da tela de descanso" or "Modo do painel") .. ": "
+    local head = T(screen == "lock" and "Modelo da tela de descanso" or "Modelo do painel") .. ": "
     if m and m.auto then
         local now_m = BY_KEY[self:activeMode(nil, screen) or ""]
         return head .. T(m.name) .. (now_m and (" (" .. T("agora") .. " " .. T(now_m.name) .. ")") or "")
@@ -419,8 +421,8 @@ function Dashboard:modeMenu(screen)
     end
     items[#items].separator = true
     items[#items + 1] = {
-        text = "Modo de cada horário",
-        help_text = "No modo Automático, o modo de cada parte do dia: madrugada, manhã, tarde e noite.",
+        text = "Modelo de cada horário",
+        help_text = "No Muda com a hora, o modelo de cada parte do dia: madrugada, manhã, tarde e noite.",
         sub_item_table = bands,
     }
     return {

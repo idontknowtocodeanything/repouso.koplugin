@@ -45,7 +45,8 @@ local function base(extra)
 end
 
 T.suite("6.4: a mesma barra de cima em todos os modelos")
-local LABELS = { full = "Completa", reading = "Leitura", cover = "Capa", minimal = "Mínima", quote = "Grifo do dia", almanac = "Almanaque" }
+-- 7.3: os nomes do glossário
+local LABELS = { full = "Completo", reading = "Leitura", cover = "Capa", minimal = "Agenda", quote = "Grifo", almanac = "Almanaque" }
 for tpl, label in pairs(LABELS) do
     local ok, w = pcall(V.build, base({ template = tpl }))
     local t = ok and texts(w) or ""
@@ -59,9 +60,9 @@ for tpl, label in pairs(LABELS) do
 end
 T.ok(texts(V.build(base({ template = "full" }))):find("para a meta", 1, true), "Completa: a meta continua na barra")
 local fb = texts(V.build(base({ template = "quote", quote = false })))
-T.ok(fb:find("Mínima", 1, true) and not fb:find("Grifo do dia", 1, true), "sem grifo, a Mínima aparece e a barra diz Mínima")
+T.ok(fb:find("Agenda", 1, true) and not fb:find("Grifo", 1, true), "sem grifo, a Agenda aparece e a barra diz Agenda")
 local nb = texts(V.build(base({ template = "cover", current_book = false, books = {} })))
-T.ok(nb:find("Mínima", 1, true), "Capa sem livro: a barra diz Mínima")
+T.ok(nb:find("Agenda", 1, true), "Capa sem livro: a barra diz Agenda")
 S.battery = 7
 local low = texts(V.build(base({ template = "cover" })))
 T.ok(low:find("carregue o Kindle", 1, true), "bateria acabando: a faixa preta também na Capa")
@@ -69,7 +70,7 @@ S.battery = nil
 I18n.setLanguage("en")
 T.ok(texts(V.build(base({ template = "almanac" }))):find("Almanac", 1, true), "em inglês: Almanac")
 I18n.setLanguage("pt")
-T.eq(V.templateLabel({ template = nil }), "Completa", "sem modelo: Completa")
+T.eq(V.templateLabel({ template = nil }), "Completo", "sem modelo: Completo")
 T.eq(V.templateLabel({ template = "xyz" }), "Em repouso", "modelo desconhecido: o texto de antes")
 -- o painel não muda
 local panel = texts(V.build(base({ mode = "standby", template = nil, fresh_text = "atualizado 21:10" })))

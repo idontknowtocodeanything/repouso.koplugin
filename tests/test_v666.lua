@@ -98,7 +98,7 @@ end
 local before = #S.late_inserts
 local c1 = lockCtx()
 local all = textsOf(V.readingBook(c1, 528, 400))
-for _, want in ipairs({ "CAPÍTULO", "Esta noite: 22°", "Amanhã: 08:00 Reunião", "TRECHO DO DIA" }) do
+for _, want in ipairs({ "CAPÍTULO", "Esta noite: 22°", "Amanhã: 08:00 Reunião", "GRIFO DO DIA" }) do
     T.ok(all:find(want, 1, true) ~= nil, "mostra " .. want)
 end
 local c2 = lockCtx(); c2.focus_mode = true

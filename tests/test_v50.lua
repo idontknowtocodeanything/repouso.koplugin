@@ -106,7 +106,7 @@ end
 -- com Wi-Fi (sem ele, 5.2 pergunta se deixa na fila)
 package.loaded["ui/network/manager"] = { isConnected = function() return true end }
 local tp = Panels.showTasks(plug)
-T.ok(names(tp)["+ Nova"] ~= nil, "Tarefas: botão + Nova")
+T.ok(names(tp)["+ Tarefa"] ~= nil, "Tarefas: botão + Tarefa (7.3: era + Nova)")
 local calls = {}
 local real_add, real_post = Mindwtr.add, Mindwtr.postpone
 Mindwtr.add = function(_, _, _, _, title) calls[#calls + 1] = "add:" .. title; return true end

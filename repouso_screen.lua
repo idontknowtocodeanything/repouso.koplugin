@@ -452,8 +452,9 @@ function DashboardScreen:onHoldRefresh(_, ges)
         local okI, I18n = pcall(require, "repouso_i18n")
         local T = okI and type(I18n) == "table" and I18n.T or function(x) return x end
         UIManager:show(require("ui/widget/infomessage"):new{
-            text = dark and T("Tema escuro (o automático volta em Repouso › Tema).")
-                or T("Tema claro (o automático volta em Repouso › Tema)."), timeout = 3 })
+            -- 7.3: o caminho vem da tabela de caminhos (repouso_menu.lua)
+            text = string.format(dark and T("Tema escuro (o automático volta em %s).") or T("Tema claro (o automático volta em %s)."),
+                self.plugin and self.plugin.menuPath and self.plugin.menuPath("theme") or "Repouso › Tema"), timeout = 3 })
         return true
     end
     if action and action.open then

@@ -35,6 +35,30 @@ end
 
 return function(Dashboard)
 
+--[==[ 7.3: tabela de caminhos. Toda dica que cita um ajuste monta o caminho
+     daqui (Dashboard.menuPath), e um teste confere que cada caminho existe
+     no menu montado. Cada parte é o rótulo do item (sem o ": valor"). ]==]
+Dashboard.MENU_PATH = {
+    mindwtr = { "Avançado", "Agenda e tarefas", "Tarefas (Mindwtr)" },
+    calendar = { "Avançado", "Agenda e tarefas", "Calendário" },
+    city = { "Avançado", "Clima", "Cidade" },
+    vault = { "Avançado", "Cofre do Obsidian" },
+    theme = { "Tema" },
+    battery = { "Economia de bateria" },
+}
+
+--- 7.3: "Repouso › Avançado › Clima › Cidade", no idioma escolhido.
+--- `plain`: sem traduzir (frases que continuam em português).
+function Dashboard.menuPath(key, plain)
+    local parts = Dashboard.MENU_PATH[key]
+    if not parts then return "Repouso" end
+    local ok, I18n = pcall(require, "repouso_i18n")
+    local T = (not plain) and ok and type(I18n) == "table" and I18n.T or function(s) return s end
+    local out = { "Repouso" }
+    for _, p in ipairs(parts) do out[#out + 1] = T(p) end
+    return table.concat(out, " › ")
+end
+
 --- 5.0: o essencial na frente (abrir, ver, configuração guiada, tela de
 --- descanso, economia de bateria, modo viagem, tema) e o resto em Avançado.
 --- As opções de notícias saem de "Ver agora" para Avançado › Notícias.

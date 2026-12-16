@@ -64,10 +64,10 @@ T.eq(plug:hiddenIn("screensaver", "agenda", at(21)), true, "a Capa no bloqueio, 
 plug:setAutoBandMode("evening", "reading")
 plug:setAutoBandMode("morning", "agenda")
 T.eq(plug:getSetting("auto_bands"), nil, "tudo no padrão: nada guardado")
-T.ok(plug:modeMenu().text_func():find("Automático", 1, true) ~= nil, "menu mostra o Automático")
+T.ok(plug:modeMenu().text_func():find("Muda com a hora", 1, true) ~= nil, "menu mostra o Muda com a hora (7.3: era Automático)")
 local sub = plug:modeMenu().sub_item_table
 local per
-for _, it in ipairs(sub) do if it.text == "Modo de cada horário" then per = it end end
+for _, it in ipairs(sub) do if it.text == "Modelo de cada horário" then per = it end end
 T.ok(per ~= nil and #per.sub_item_table == 4, "menu: Modo de cada horário com 4 partes do dia")
 T.ok(per.sub_item_table[2].text_func():find("Manhã", 1, true) ~= nil, "manhã com o modo dela")
 T.eq(#per.sub_item_table[2].sub_item_table, #plug.MODES - 1, "os modos, menos o Automático")
@@ -131,16 +131,16 @@ plug.downloadInteractive = real_dl
 plug:applyMode("auto", at(15))
 fake_screen.page = "today"
 pop = plug:showPanelSettings(fake_screen)
-T.ok(tapText(pop, "Modo da tela de descanso"), "toque no modo da tela de descanso")
+T.ok(tapText(pop, "Modelo da tela de descanso"), "toque no modo da tela de descanso")
 local mp = S.shown[#S.shown]
-T.ok(tostring(mp.title):find("Modo da tela de descanso", 1, true) ~= nil, "a escolha do modo da tela de descanso")
+T.ok(tostring(mp.title):find("Modelo da tela de descanso", 1, true) ~= nil, "a escolha do modo da tela de descanso")
 T.ok(tapText(mp, "Manhã (5 às 12 h)"), "no Automático: toque na manhã")
 local picker = S.shown[#S.shown]
 T.ok(tostring(picker.title):find("Manhã", 1, true) ~= nil, "a escolha do modo da manhã")
-T.ok(tapText(picker, "○  Calmo"), "escolhe o Calmo")
+T.ok(tapText(picker, "○  Grifo"), "escolhe o Grifo (7.3: era Calmo)")
 T.eq(plug:autoBandMode("morning", "lock"), "calm", "manhã na tela de descanso: Calmo")
 T.eq(plug:autoBandMode("morning", "panel"), "agenda", "no painel, continua o Agenda")
-T.ok(tostring(S.shown[#S.shown].title):find("Modo da tela de descanso", 1, true) ~= nil, "volta à escolha do modo")
+T.ok(tostring(S.shown[#S.shown].title):find("Modelo da tela de descanso", 1, true) ~= nil, "volta à escolha do modo")
 plug:setAutoBandMode("morning", "agenda", "lock")
 -- sem página (painel sem abas): Hoje
 fake_screen.page = nil

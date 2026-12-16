@@ -237,7 +237,7 @@ if pg then
     labels = {}
     if okp then scanLabels(page) end
     joined = table.concat(labels, "\n")
-    T.ok(joined:find("+ Nova tarefa", 1, true), "+ Nova tarefa no alto da página")
+    T.ok(joined:find("+ Tarefa", 1, true), "+ Tarefa no alto da página (7.3: era + Nova tarefa)")
     T.ok(joined:find("CAIXA DE ENTRADA", 1, true), "caixa de entrada no painel")
 end
 

@@ -13,7 +13,7 @@ local withText = P.withText
 function Dashboard:quoteMenu()
     return {
         text = "Grifo do dia",
-        help_text = "Um trecho que você grifou, escolhido entre os livros do histórico. Onde ele aparece se escolhe nas listas acima (Trecho grifado do dia) e no modelo Grifo do dia. No painel, toque no trecho para ver outro (vale até a meia-noite).",
+        help_text = "Um trecho que você grifou, escolhido entre os livros do histórico. Onde ele aparece se escolhe nas listas acima (Grifo do dia) e no modelo Grifo. No painel, toque no trecho para ver outro (vale até a meia-noite).",
         sub_item_table = {
             {
                 text_func = function()
@@ -228,7 +228,7 @@ function Dashboard:_menuLooks()
     end
     return {
         text = "Tela e aparência",
-        help_text = "Grifo, metas, relógio, letra, idioma, toques e rodapé. O que aparece em cada tela se escolhe em Modo.",
+        help_text = "Grifo, metas, relógio, letra, idioma, toques e rodapé. O que aparece em cada tela se escolhe em Modelo do painel e Modelo da tela de descanso.",
         sub_item_table = {
             self:quoteMenu(),
             sub("Metas de leitura", {

@@ -124,7 +124,7 @@ function Panels.showVault(plugin, rel_dir, page)
         local where = rel_dir == "" and folder or ((folder == "/" and "" or folder) .. "/" .. rel_dir)
         local buttons = {}
         if rel_dir ~= "" then
-            buttons[#buttons + 1] = { text = T("‹ Acima"), close = true, callback = function()
+            buttons[#buttons + 1] = { text = T("‹ Pasta acima"), close = true, callback = function()
                 local up = parentOf(rel_dir)
                 Panels.showVault(plugin, up, positions[up])
             end }

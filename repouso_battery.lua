@@ -182,7 +182,9 @@ function Dashboard.batteryReport(log, cap, charging, panel, saver, saver_active)
             h, m, drop, drop / (secs / 3600)))
         -- 5.3: gasta muito? sugere a economia (só se ela não está ligada)
         if not saver_active and secs >= 3600 and drop / (secs / 3600) >= 2 then
-            add(T("O painel está gastando bastante: ligue a economia de bateria (menu do Repouso › Economia de bateria)."))
+            -- 7.3: o caminho vem da tabela de caminhos (repouso_menu.lua)
+            local path = Dashboard.menuPath and Dashboard.menuPath("battery") or "Repouso"
+            add(string.format(T("O painel está gastando bastante: ligue a economia de bateria (%s)."), path))
         end
     else
         add(T("Consumo do painel: aparece depois de 10 minutos de painel aberto fora da tomada."), true)

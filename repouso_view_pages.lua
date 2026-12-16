@@ -276,7 +276,7 @@ local function newTaskRow(width, k)
     local f = face(C.FACE_BOLD, fsize(0.026 * (k or 1), 9))
     local h = math.floor(f.size * 1.8)
     return hitbox(LeftContainer:new{ dimen = Geom:new{ w = width, h = h },
-        TextWidget:new{ text = T("+ Nova tarefa"), face = f, fgcolor = C.TEXT, max_width = width } }, { new_task = true }), h
+        TextWidget:new{ text = T("+ Tarefa"), face = f, fgcolor = C.TEXT, max_width = width } }, { new_task = true }), h
 end
 
 --- Linhas de tarefas por grupo até `max_h`; `tap` = cada linha abre a tarefa.
@@ -329,7 +329,9 @@ local function buildTasksPage(ctx, width, max_h)
     local rf = face(C.FACE_REGULAR, fsize(0.027, 9))
     local sel = ctx.task_list
     if not sel then
-        table.insert(group, TextBoxWidget:new{ text = T("Configure o Mindwtr em Repouso › Avançado › Agenda e tarefas, ou use o TaskNotes no cofre do Obsidian, para ver suas tarefas aqui."),
+        -- 7.3: o caminho vem da tabela de caminhos (repouso_menu.lua, via ctx)
+        local path = type(ctx.menu_path) == "function" and ctx.menu_path("mindwtr") or "Repouso"
+        table.insert(group, TextBoxWidget:new{ text = string.format(T("Configure o Mindwtr em %s, ou use o TaskNotes no cofre do Obsidian, para ver suas tarefas aqui."), path),
             face = rf, width = width, fgcolor = C.SUBTLE })
         return group
     end
@@ -512,18 +514,19 @@ local function buildNotesPage(ctx, width, max_h)
         add(box)
     end
     if not d.configured then
-        hint(T("Escolha a pasta do Obsidian em Repouso › Avançado › Cofre do Obsidian. O que você anotar aqui vai para o Obsidian, e o que mudar lá aparece aqui."))
+        local path = type(ctx.menu_path) == "function" and ctx.menu_path("vault") or "Repouso" -- 7.3
+        hint(string.format(T("Escolha a pasta do Obsidian em %s. O que você anotar aqui vai para o Obsidian, e o que mudar lá aparece aqui."), path))
         return group
     end
-    -- ações, em células iguais (7.2: "Hoje" abre a nota do dia; "Cofre ›",
+    -- ações, em células iguais (7.2: "Nota do dia" abre a nota do dia; "Cofre ›",
     -- a cópia do cofre no Kindle, sem Wi-Fi; o servidor fica dentro dela)
     local ah = math.floor(af.size * 1.9)
     local acts = {}
     if d.mode == "note" then
-        acts[#acts + 1] = { T("+ Anotar"), { note_add = d.note and d.note.rel } }
+        acts[#acts + 1] = { T("Anotar"), { note_add = d.note and d.note.rel } } -- 7.3: glossário
     else
-        acts[#acts + 1] = { T("+ Nova"), { note_new = true } }
-        acts[#acts + 1] = { T("Hoje"), { note_daily = true } }
+        acts[#acts + 1] = { T("+ Nota"), { note_new = true } }
+        acts[#acts + 1] = { T("Nota do dia"), { note_daily = true } }
     end
     acts[#acts + 1] = { T("Cofre ›"), { vault_browse = true } }
     if d.cloud then acts[#acts + 1] = { T("Sincronizar"), { vault_sync = true } } end
@@ -549,7 +552,7 @@ local function buildNotesPage(ctx, width, max_h)
         local right = (d.total or 0) > #list and string.format(T("%d no total"), d.total) or nil
         add(sectionLabel(T("NOTAS"), width, right), label_h)
         if #list == 0 then
-            hint(T("Nenhuma nota ainda. Toque em + Nova ou em Sincronizar."))
+            hint(T("Nenhuma nota ainda. Toque em + Nota ou em Sincronizar."))
         end
         local nh = math.floor(rf.size * 1.7)
         -- a área de leitura fica com pelo menos metade do que sobra
@@ -629,7 +632,7 @@ end
 local pages_cache = { key = nil, pages = nil }
 
 --- 7.0: a área de leitura da página Notas: o texto da nota numa caixa, uma
---- página por vez, com "▲ Acima", "2 / 5", "Abaixo ▼" e "Abrir ›" embaixo.
+--- página por vez, com "▲", "2 / 5", "▼" e "Abrir ›" embaixo (7.3: setas sem texto).
 --- Tocar no texto também abre a nota. Devolve o widget e a altura (ou nil,
 --- sem espaço).
 function DashboardView.noteViewport(nt, width, room_h, f, from_start)
@@ -709,10 +712,10 @@ function DashboardView.noteViewport(nt, width, room_h, f, from_start)
     end
     if #pages > 1 then
         local function go(p) return { note_page = { rel = nt.rel, page = p, mtime = nt.mtime } } end
-        btn(T("▲ Acima"), cur > 1 and go(cur - 1) or nil, LeftContainer, cell)
+        btn("▲", cur > 1 and go(cur - 1) or nil, LeftContainer, cell)
         local pc = TextWidget:new{ text = string.format("%d / %d", cur, #pages), face = f.sf, fgcolor = C.SUBTLE }
         table.insert(row, CenterContainer:new{ dimen = Geom:new{ w = cell, h = nav_h }, pc })
-        btn(T("Abaixo ▼"), cur < #pages and go(cur + 1) or nil, CenterContainer, cell)
+        btn("▼", cur < #pages and go(cur + 1) or nil, CenterContainer, cell)
         btn(T("Abrir ›"), { note = nt.rel }, RightContainer, width - 3 * cell)
     else
         btn(T("Abrir ›"), { note = nt.rel }, RightContainer, width)

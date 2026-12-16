@@ -57,7 +57,7 @@ return {
     obsidian_remote = nil,      -- 6.6: pasta do cofre nesse servidor ("/Obsidian")
     obsidian_note = nil,        -- 6.6.1: uma nota só dessa pasta ("Kindle.md"); nil = a pasta inteira
     weather_graph = true,       -- bloco do clima: gráfico das próximas 12 h no lugar dos dias
-    -- tarefas do Mindwtr (sincronização WebDAV, só leitura)
+    -- tarefas do Mindwtr (sincronização WebDAV; 7.3: lê e grava data.json pela fila)
     mindwtr_cloud = nil,        -- servidor do Armazenamento em nuvem: { name, address } (sem senha)
     mindwtr_folder = nil,       -- pasta do Mindwtr nesse servidor ("/mindwtr")
     mindwtr_url = nil,          -- configuração manual: pasta WebDAV do Mindwtr (ou endereço do data.json)

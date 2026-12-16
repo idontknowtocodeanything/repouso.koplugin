@@ -4,6 +4,7 @@
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
+local Panels = require("repouso_panels")
 local Popup = require("repouso_popup")
 local Style = require("repouso_style")
 local V = require("repouso_view")
@@ -169,3 +170,125 @@ local function walkRule(w, seen)
 end
 walkRule(tabs)
 T.ok(found_rule, "marcador da aba atual com 3 px")
+
+---------------------------------------------------------------------------
+T.suite("7.3: nomes do glossário e a tabela de caminhos")
+local I18n = require("repouso_i18n")
+local function menuTree()
+    local mi = {}
+    plug:addToMainMenu(mi)
+    return mi.repouso.sub_item_table
+end
+local function label(it)
+    local t = it.text
+    if not t and type(it.text_func) == "function" then local ok, v = pcall(it.text_func); t = ok and v or nil end
+    return t
+end
+local function subOf(it)
+    if type(it.sub_item_table) == "table" then return it.sub_item_table end
+    if type(it.sub_item_table_func) == "function" then local ok, v = pcall(it.sub_item_table_func); return ok and v or nil end
+end
+local function findPath(items, parts)
+    for i, want in ipairs(parts) do
+        local found
+        for _, it in ipairs(items or {}) do
+            local l = type(it) == "table" and label(it)
+            if l and (l == want or l:sub(1, #want + 1) == want .. ":") then found = it break end
+        end
+        if not found then return false, want end
+        if i < #parts then items = subOf(found) end
+    end
+    return true
+end
+local tree = menuTree()
+local n_paths = 0
+for key, parts in pairs(Dashboard.MENU_PATH) do
+    n_paths = n_paths + 1
+    local ok, missing = findPath(tree, parts)
+    T.ok(ok, "o caminho " .. key .. " existe no menu" .. (ok and "" or (" (falta " .. tostring(missing) .. ")")))
+end
+T.eq(n_paths, 6, "seis caminhos na tabela")
+T.eq(Dashboard.menuPath("city"), "Repouso › Avançado › Clima › Cidade", "caminho montado")
+I18n.setLanguage("en")
+T.eq(Dashboard.menuPath("city"), "Repouso › Advanced › Weather › City", "em inglês")
+T.eq(Dashboard.menuPath("city", true), "Repouso › Avançado › Clima › Cidade", "sem traduzir (frases em português)")
+I18n.setLanguage("pt")
+-- dicas que citam um ajuste usam a tabela
+local hint_ok = pcall(Panels.newTask, plug)
+T.ok(hint_ok, "tarefa nova sem Mindwtr: avisa")
+local info = S.infos and S.infos[#S.infos]
+local itext = type(info) == "table" and (info.text or "") or tostring(info or "")
+T.ok(itext:find(Dashboard.menuPath("mindwtr"), 1, true) ~= nil, "o aviso cita o caminho da tabela")
+T.ok(Dashboard.explainError("cidade não definida", "weather"):find(Dashboard.menuPath("city", true), 1, true) ~= nil, "o erro explicado também")
+
+-- todo texto novo tem inglês e espanhol
+local NEW = { "Grifo", "Muda com a hora", "Modelo do painel", "Modelo da tela de descanso", "Modelo de cada horário",
+    "muda com a hora; escolha o modelo de cada horário", "cada tela com o seu modelo", "Todos os ajustes…", "GRIFO DO DIA",
+    "+ Nota", "+ Tarefa", "‹ Pasta acima", "Nota do dia", "Anotar", "Completo", "Agenda",
+    "Nenhuma nota ainda. Toque em + Nota ou em Sincronizar.", "Pasta vazia. Toque em + Nota ou sincronize o cofre.",
+    "O painel está gastando bastante: ligue a economia de bateria (%s).", "Defina a cidade em %s.",
+    "Configure o Mindwtr em %s, ou use o TaskNotes no cofre do Obsidian.",
+    "Configure o Mindwtr em %s, ou use o TaskNotes no cofre do Obsidian, para ver suas tarefas aqui.",
+    "Escolha o servidor do Mindwtr em %s para adicionar tarefas.", "Escolha o servidor do Mindwtr em %s.",
+    "Tema escuro (o automático volta em %s).", "Tema claro (o automático volta em %s)." }
+local missing_tr = {}
+for _, s in ipairs(NEW) do
+    if not (I18n.DICT.en[s] and I18n.DICT.es[s]) then missing_tr[#missing_tr + 1] = s end
+end
+T.eq(table.concat(missing_tr, " | "), "", "textos novos com inglês e espanhol")
+for _, m in ipairs(Dashboard.MODES) do
+    T.ok(I18n.DICT.en[m.name] and I18n.DICT.es[m.name], "nome do modelo traduzido: " .. m.name)
+end
+
+-- nenhum texto visível com os nomes velhos
+local OLD = { "Modo do painel", "Modo da tela de descanso", "Calmo", "Automático", "Mínima", "+ Nova", "Trecho do dia", "TRECHO DO DIA", "Mais ajustes" }
+local function textsOf(w, acc, seen)
+    acc, seen = acc or {}, seen or {}
+    if type(w) ~= "table" or seen[w] then return acc end
+    seen[w] = true
+    if type(w.text) == "string" then acc[#acc + 1] = w.text end
+    for _, ch in ipairs(w) do textsOf(ch, acc, seen) end
+    for _, k in ipairs({ "widget", "pages", "buttons" }) do if type(w[k]) == "table" then textsOf(w[k], acc, seen) end end
+    return acc
+end
+local function menuTexts(items, acc, depth)
+    acc, depth = acc or {}, depth or 0
+    for _, it in ipairs(items or {}) do
+        if type(it) == "table" then
+            local l = label(it)
+            if l then acc[#acc + 1] = l end
+            if depth < 4 then menuTexts(subOf(it), acc, depth + 1) end
+        end
+    end
+    return acc
+end
+local function oldIn(list)
+    local bad = {}
+    for _, s in ipairs(list) do
+        for _, o in ipairs(OLD) do if s:find(o, 1, true) then bad[#bad + 1] = s end end
+    end
+    return table.concat(bad, " | ")
+end
+T.eq(oldIn(menuTexts(menuTree())), "", "menu sem os nomes velhos")
+local screens = {}
+for _, m in ipairs(Dashboard.MODES) do
+    plug:applyMode(m.key)
+    for _, pg in ipairs({ "today", "tasks", "notes" }) do
+        local cc = plug:buildContext("standby"); cc.pages, cc.page = V.PAGES, pg
+        for _, s in ipairs(textsOf(V.build(cc))) do screens[#screens + 1] = s end
+    end
+    for _, s in ipairs(textsOf(V.build(plug:buildContext("screensaver")))) do screens[#screens + 1] = s end
+end
+T.eq(oldIn(screens), "", "painel e tela de descanso sem os nomes velhos")
+local n1 = #S.shown
+pcall(Panels.showPanelSettings, plug, nil, nil, "today")
+local sp = S.shown[#S.shown]
+T.ok(#S.shown > n1, "ajustes abertos")
+T.eq(oldIn(textsOf(sp)), "", "janela de ajustes sem os nomes velhos")
+
+-- quem gravou "calm" na 7.2 vê "Grifo", e o modelo continua funcionando
+plug:setSetting("mode_lock", "calm")
+pcall(plug.applyModes, plug)
+T.ok(plug:modeLabel("lock"):find("Grifo", 1, true) ~= nil, "calm gravado pela 7.2: o menu diz Grifo")
+T.eq(plug:lockTemplate(os.time()), "quote", "e a tela de descanso continua no modelo Grifo")
+plug:applyMode("full")

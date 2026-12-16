@@ -134,17 +134,17 @@ function Panels.showVaultLocal(plugin, rel_dir, page)
         items[#items + 1] = Panels.vaultRow(w, c, "·", n.name, noteMeta(n, now), openNote(n.rel))
     end
     if #list.dirs + #list.notes == 0 then
-        items[#items + 1] = text(T("Pasta vazia. Toque em + Nova aqui ou sincronize o cofre."), regular(0.024), c.muted, w)
+        items[#items + 1] = text(T("Pasta vazia. Toque em + Nota ou sincronize o cofre."), regular(0.024), c.muted, w)
     end
     local row1, row2 = {}, {}
     if rel_dir ~= "" then
-        row1[#row1 + 1] = { text = T("‹ Acima"), close = true, callback = function()
+        row1[#row1 + 1] = { text = T("‹ Pasta acima"), close = true, callback = function()
             local up = Nav.parent(rel_dir)
             Panels.showVaultLocal(plugin, up, positions[up])
         end }
     end
     row1[#row1 + 1] = { text = T("Buscar"), close = true, callback = function() Panels.vaultSearch(plugin, here()) end }
-    row1[#row1 + 1] = { text = T("+ Nova aqui"), close = true, callback = function() Panels.noteNew(plugin, rel_dir, here()) end }
+    row1[#row1 + 1] = { text = T("+ Nota"), close = true, callback = function() Panels.noteNew(plugin, rel_dir, here()) end }
     row1[#row1 + 1] = { text = sort == "name" and T("Ordem: nome") or T("Ordem: recentes"), close = true, callback = function()
         plugin:setSetting("notes_sort", sort == "name" and "recent" or "name")
         Panels.showVaultLocal(plugin, rel_dir)

@@ -100,8 +100,8 @@ T.eq(st2.auto_bands.lock.late, "calm", "nem os horários")
 T.eq(st2.auto_bands.panel, nil, "nada inventado")
 
 T.suite("7.0.2: menus de cada tela")
-T.ok(plug:modeMenu("panel").text_func():find("^Modo do painel: ") ~= nil, "menu do painel")
-T.ok(plug:modeMenu("lock").text_func():find("^Modo da tela de descanso: ") ~= nil, "menu da tela de descanso")
+T.ok(plug:modeMenu("panel").text_func():find("^Modelo do painel: ") ~= nil, "menu do painel")
+T.ok(plug:modeMenu("lock").text_func():find("^Modelo da tela de descanso: ") ~= nil, "menu da tela de descanso")
 
 ---------------------------------------------------------------------------
 T.suite("7.0.2: o texto da nota abre a edição")
@@ -199,7 +199,7 @@ T.ok(tostring(pop.subtitle):find("2 pastas, 2 notas", 1, true) ~= nil, "contagem
 T.ok(tapText(pop, "Projetos/"), "toca na pasta")
 pop = lastShown()
 T.eq(pop.title, "Projetos", "entrou na pasta")
-T.eq(pop.buttons[1].text, "‹ Acima", "dá para subir")
+T.eq(pop.buttons[1].text, "‹ Pasta acima", "dá para subir (7.3: era ‹ Acima)")
 T.ok(tapText(pop, "Tese"), "toca na nota")
 pop = lastShown()
 T.eq(pop.title, "Tese", "a nota aberta")

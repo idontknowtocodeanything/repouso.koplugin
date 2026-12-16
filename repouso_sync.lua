@@ -361,8 +361,9 @@ local FIXES = {
     { "chave do Pirate Weather recusada", "confira a chave em Clima › Fonte" },
     { "limite de consultas", "aumente o intervalo em Clima › Atualização automática" },
     { "usuário ou senha", "confira o usuário e a senha em Armazenamento em nuvem" },
-    { "cidade não definida", "escolha a cidade em Repouso › Avançado › Clima › Cidade" },
-    { "endereço WebDAV não definido", "escolha o servidor em Repouso › Avançado › Agenda e tarefas › Tarefas (Mindwtr)" },
+    -- 7.3: os caminhos vêm da tabela de caminhos (repouso_menu.lua)
+    { "cidade não definida", function() return "escolha a cidade em " .. Dashboard.menuPath("city", true) end },
+    { "endereço WebDAV não definido", function() return "escolha o servidor em " .. Dashboard.menuPath("mindwtr", true) end },
     { "HTTP 40[13]", { calendar = "a URL secreta pode ter mudado: copie de novo nas configurações do Google Agenda",
         default = "acesso recusado pelo servidor" } },
     { "HTTP 404", { mindwtr = "confira a pasta do Mindwtr (precisa ter o data.json)",
@@ -388,6 +389,7 @@ function Dashboard.explainError(err, kind)
         if err:find(f[1]) then
             local fix = f[2]
             if type(fix) == "table" then fix = fix[kind] or fix.default end
+            if type(fix) == "function" then local okf, v = pcall(fix); fix = okf and v or nil end
             if fix and not err:find(fix, 1, true) then return err .. " → " .. fix end
             return err
         end

@@ -107,7 +107,9 @@ function Panels.panelSettingsRows(plugin, page)
                 action("tasks_page_tn", "Sincronizar o cofre agora", function() plugin:syncVaultNow() end)
             end
         elseif not mindwtr then
-            note("tasks_page", "Configure o Mindwtr em Mais ajustes › Avançado › Agenda e tarefas, ou use o TaskNotes no cofre do Obsidian.")
+            -- 7.3: o caminho vem da tabela de caminhos (repouso_menu.lua)
+            note("tasks_page", string.format(T("Configure o Mindwtr em %s, ou use o TaskNotes no cofre do Obsidian."),
+                plugin.menuPath and plugin.menuPath("mindwtr") or "Repouso"))
         else
             action("tasks_page", "Nova tarefa", function() Panels.newTask(plugin) end)
             action("tasks_page", "Projetos", function() Panels.showProjects(plugin) end)
@@ -264,7 +266,7 @@ function Panels.showSettingsRows(plugin, screen, rows, opts)
         page = opts.page or 1,
         pages = Popup.paginate(Panels.panelSettingsItems(w, c, rows, tap), Popup.fixedBodyHeight(), w, true),
         buttons = {
-            opts.back or { text = T("Mais ajustes…"), close = true, callback = function() plugin:showFullSettings(screen) end },
+            opts.back or { text = T("Todos os ajustes…"), close = true, callback = function() plugin:showFullSettings(screen) end },
             { text = T("Fechar"), close = true, callback = function() redraw() end },
         },
     }
@@ -280,7 +282,7 @@ function Panels.showPanelSettings(plugin, screen, page, panel_page)
     if not PAGE_NAMES[panel_page] then panel_page = "today" end
     return Panels.showSettingsRows(plugin, screen, Panels.panelSettingsRows(plugin, panel_page), {
         title = T("Ajustes") .. " · " .. T(PAGE_NAMES[panel_page]),
-        subtitle = panel_page == "today" and T("cada tela com o seu modo") or T("desta página"),
+        subtitle = panel_page == "today" and T("cada tela com o seu modelo") or T("desta página"),
         page = page,
         reopen = function(p) Panels.showPanelSettings(plugin, screen, p, panel_page) end,
     })
@@ -307,7 +309,7 @@ function Panels.showModePicker(plugin, screen, scr, page)
     end
     local back = function() Panels.showPanelSettings(plugin, screen, nil, "today") end
     return Panels.showSettingsRows(plugin, screen, rows, {
-        title = T(scr == "lock" and "Modo da tela de descanso" or "Modo do painel"),
+        title = T(scr == "lock" and "Modelo da tela de descanso" or "Modelo do painel"),
         page = page,
         reopen = function(p) Panels.showModePicker(plugin, screen, scr, p) end,
         back = { text = T("‹ Ajustes"), close = true, callback = back },

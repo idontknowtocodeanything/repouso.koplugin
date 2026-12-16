@@ -92,7 +92,7 @@ local function buildQuote(ctx, width, max_height, max_lines, label)
     end
     local src = ctx.quote_show_book == false and "" or DashboardView.quoteSource(q)
     local group = VerticalGroup:new{ align = "left" }
-    if with_label then table.insert(group, sectionLabel(label or T("TRECHO DO DIA"), width)) end
+    if with_label then table.insert(group, sectionLabel(label or T("GRIFO DO DIA"), width)) end
     table.insert(group, box)
     if src ~= "" then
         -- a fonte encostada à direita, como a assinatura de uma citação
