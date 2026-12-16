@@ -1,5 +1,8 @@
 # Novidades do Repouso
 
+## 7.3.2
+- **Toques e deslizes atravessavam as janelas**: com uma janela do Repouso aberta sobre a tela inicial do SimpleUI, um toque longo, um toque começado ou um deslize que a janela não usava ia para a tela de baixo (abria o livro ou virava a página lá). Agora a janela fica com todos os gestos.
+
 ## 7.3.1
 - **Imagens do README e do manual** refeitas com a 7.3 (painel, tela de descanso, cofre, Ajustes e janelas).
 - **Ajustes**: os grupos "MODO" e "MODO DE CADA HORÁRIO" agora dizem **MODELO**, como o resto.

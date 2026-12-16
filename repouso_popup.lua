@@ -510,6 +510,15 @@ function Popup:onCloseWidget()
     end
 end
 
+--- 7.3.2: a janela fica com todos os gestos (toque, toque longo, arrastar...).
+--- O KOReader passa o gesto que ninguém usou aos widgets "sempre ativos" de
+--- baixo, e a tela inicial do SimpleUI abria o livro tocado por baixo da janela.
+function Popup:onGesture(ev)
+    local ok, handled = pcall(InputContainer.onGesture, self, ev)
+    if ok and handled then return handled end
+    return true
+end
+
 function Popup:onTapOutside(_, ges)
     local f = self.frame and self.frame.dimen
     local pos = ges and ges.pos

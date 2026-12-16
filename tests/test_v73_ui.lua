@@ -914,3 +914,12 @@ plug:setSetting("tap_actions", nil)
 for m, fn in pairs(real5) do plug[m] = fn end
 T.ok(I18n.DICT.en["Adicionar calendário ›"] and I18n.DICT.es["Escolher a cidade ›"], "traduzidos")
 T.ok(wx:getSize().h <= 800 and ag:getSize().h <= 800 and tk:getSize().h <= 800, "as telas com botões cabem")
+
+-- 7.3.2: a janela fica com todos os gestos (o SimpleUI por baixo abria o livro)
+do
+    local P = require("repouso_popup")
+    local gp = setmetatable({}, { __index = P })
+    T.ok(gp:onGesture({ ges = "hold", pos = { x = 10, y = 10 } }) == true, "toque longo não passa para baixo")
+    T.ok(gp:onGesture({ ges = "touch", pos = { x = 10, y = 10 } }) == true, "toque inicial não passa para baixo")
+    T.ok(gp:onGesture({ ges = "swipe", direction = "north", pos = { x = 10, y = 10 } }) == true, "deslizar não passa para baixo")
+end
