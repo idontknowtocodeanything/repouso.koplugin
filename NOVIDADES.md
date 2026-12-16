@@ -1,5 +1,12 @@
 # Novidades do Repouso
 
+## 7.4.1
+- **Kindle reiniciando**: um parágrafo muito longo numa nota era medido inteiro, várias vezes, ao montar a página, e isso podia esgotar a memória do Kindle. Agora o texto é cortado em pedaços pequenos antes de medir.
+- **Nota nova num passo só**: depois do título, a nota abre já em edição (antes abria só para ler).
+- **Data das notas em dd-mm-aaaa**: a propriedade `criada` das notas novas sai como `16-12-2026`.
+- **Figuras nas notícias**: agora também as imagens soltas no texto (sem `<figure>`) e as que vêm no próprio feed. Ícones, logotipos e imagens pequenas ficam de fora. Notícias já baixadas antes continuam sem figuras; as próximas trazem.
+- **Lista de notícias em tela cheia**: cabem mais manchetes por página, então você vira menos páginas (e a tela do Kindle atualiza menos).
+
 ## 7.4.0
 - **Notas Locais e Obsidian na mesma página**: no alto da aba Notas, **Locais** (só no Kindle, anotações rápidas, sem configurar nada) e **Obsidian** (o cofre: sincroniza, servidor, grafos). O toque troca.
 - **Leitura em tela cheia** nas notas, como nas notícias; o toque no texto vira a página.

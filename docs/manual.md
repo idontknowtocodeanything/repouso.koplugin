@@ -487,6 +487,7 @@ O índice do cofre (só nomes, horas e tamanhos) fica na memória por 2 minutos 
 - **Duas seções na aba Notas**: no alto, **Locais** e **Obsidian**. As **Locais** ficam só no Kindle (`koreader/repouso/notas`), nunca sincronizam e funcionam sem configurar nada: anotações rápidas, com a mesma área de leitura. **Obsidian** é o cofre: sincroniza, abre o servidor, cria notas que sobem para ele e mostra os grafos. O toque troca de seção na própria página. Sem cofre escolhido, só as Locais (e um atalho para escolher a pasta).
 - **Leitura em tela cheia**: as notas (do Kindle e do servidor) abrem como as notícias. Tocar no texto vira a página; o **toque longo seleciona** palavras e mostra **Copiar** e **Anotar trecho em Trechos** (o trecho vai como citação, com a origem, para a nota `Trechos`).
 - **Mais…** abre dentro da janela, no lugar do texto, com **‹ Voltar** embaixo.
+- **Nota nova num passo só** (7.4.1): depois do título, a nota abre já em edição. A propriedade `criada` vem em dd-mm-aaaa (`criada: 16-12-2026`).
 - **Grafo em tela cheia e interativo**: o primeiro toque numa nota mostra o nome; o segundo a põe no meio (anda pelo grafo); **‹ Anterior** volta à de antes; **Abrir** abre a nota marcada. **Global** (ou **Cofre › Grafo**) mostra as notas mais ligadas do cofre e as ligações entre elas: o grafo global inteiro não caberia na tela nem na memória do Kindle.
 - **Cofre no servidor**: uma pasta vista há menos de 5 minutos volta sem usar a rede.
 

@@ -140,7 +140,7 @@ end
 function Panels.showNews(plugin)
     local RSS = require("repouso_rss")
     local c = colors(plugin)
-    local w = Popup.contentWidth()
+    local w = Popup.contentWidth(true) -- 7.4.1: lista em tela cheia, como a leitura
     local now = os.time()
     local groups, source = RSS.groups(plugin:icsDir())
     -- só as manchetes dos grupos escolhidos agora
@@ -167,10 +167,11 @@ function Panels.showNews(plugin)
         subtitle = sub,
         colors = c,
         fixed = true,
+        fullscreen = true,
         pages = Popup.paginate(Panels.newsItems(w, c, shown, now, hint, function(it)
             UIManager:close(popup)
             Panels.showNewsItem(plugin, it)
-        end), Popup.fixedBodyHeight(), w, true),
+        end), Popup.fixedBodyHeight(0, true), w, true),
         buttons = {
             {
                 { text = T("Grupos"), close = true, enabled = #groups > 0, callback = function() Panels.showNewsGroups(plugin) end },

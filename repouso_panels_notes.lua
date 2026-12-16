@@ -53,23 +53,43 @@ function Panels.markdownItems(w, c, md, opts)
     local line_h = math.floor((1 + 0.3) * tf.size + 0.5)
     local page_h = opts.max_h or (P.Popup and P.Popup.fixedBodyHeight and P.Popup.fixedBodyHeight()) or line_h * 20
     local max_lines = math.max(3, math.min(30, math.floor(page_h / line_h) - 1))
+    -- 7.4.1: corta em pedaços de ~700 bytes ANTES de medir. A 7.3.6 media o
+    -- parágrafo inteiro a cada passo (uma TextBoxWidget do texto todo), e um
+    -- parágrafo enorme esgotava a memória do Kindle até ele reiniciar.
+    local CHUNK = 700
+    local function chunks(t)
+        local out, i, n = {}, 1, #t
+        while i <= n do
+            if n - i + 1 <= CHUNK + 200 then out[#out + 1] = t:sub(i); break end
+            local cut = t:find("%s", i + CHUNK - 100)
+            if not cut or cut > i + CHUNK + 200 then
+                cut = i + CHUNK - 1
+                while cut > i and (t:byte(cut + 1) or 0) >= 0x80 and (t:byte(cut + 1) or 0) < 0xC0 do cut = cut - 1 end
+            end
+            out[#out + 1] = t:sub(i, cut)
+            i = cut + 1
+        end
+        return out
+    end
     local function fitText(t, face)
         local TB = P.TextBoxWidget
-        local probe = TB and TB:new{ text = t, face = face, width = w, bgcolor = c.bg, fgcolor = c.text }
-        local h = probe and probe:getSize().h or 0
-        if probe and probe.free then probe:free() end
         local limit = max_lines * line_h
-        if h <= limit or #t < 80 then
-            items[#items + 1] = cappedBox(t, face, w, c.text, c.bg, max_lines)
-            return
+        while t and t:match("%S") do
+            local probe = TB and #t >= 80 and TB:new{ text = t, face = face, width = w, bgcolor = c.bg, fgcolor = c.text }
+            local h = probe and probe:getSize().h or 0
+            if probe and probe.free then probe:free() end
+            if h <= limit or #t < 80 then
+                items[#items + 1] = cappedBox(t, face, w, c.text, c.bg, max_lines)
+                return
+            end
+            -- corta numa fração que caiba (com folga), sempre num espaço
+            local n = math.max(60, math.floor(#t * limit / h * 0.85))
+            local cut = t:find("%s", n) or #t
+            if cut >= #t then cut = (t:sub(1, n):match(".*()%s") or n) end
+            while cut > 1 and (t:byte(cut + 1) or 0) >= 0x80 and (t:byte(cut + 1) or 0) < 0xC0 do cut = cut - 1 end
+            items[#items + 1] = cappedBox(t:sub(1, cut), face, w, c.text, c.bg, max_lines)
+            t = t:sub(cut + 1)
         end
-        -- corta numa fração que caiba (com folga), sempre num espaço
-        local n = math.max(60, math.floor(#t * limit / h * 0.85))
-        local cut = t:find("%s", n) or #t
-        if cut >= #t then cut = (t:sub(1, n):match(".*()%s") or n) end
-        items[#items + 1] = cappedBox(t:sub(1, cut), face, w, c.text, c.bg, max_lines)
-        local rest = t:sub(cut + 1)
-        if rest:match("%S") then fitText(rest, face) end
     end
     local function listRow(marker, t, indent, color, done)
         local left = indent * unit
@@ -96,7 +116,10 @@ function Panels.markdownItems(w, c, md, opts)
             items[#items + 1] = { widget = hw, keep_with_next = true }
         elseif k == "p" then
             -- parágrafo longo em pedaços: a paginação corta entre eles
-            if b.text:match("%S") then fitText(b.text, b.strong and bold(base) or tf) end
+            if b.text:match("%S") then
+                local face = b.strong and bold(base) or tf
+                for _, part in ipairs(chunks(b.text)) do fitText(part, face) end
+            end
         elseif k == "li" then
             items[#items + 1] = listRow(b.bullet, b.text, b.indent)
         elseif k == "task" then
@@ -425,7 +448,7 @@ function Panels.draftClose(dialog, watch, key, base)
     end
 end
 
---- "+ Nova nota": pede o título e cria a nota na pasta (e abre a nota).
+--- "+ Nova nota": pede o título, cria a nota na pasta e abre já em edição.
 --- 7.2: `sub` é a pasta aberta no navegador do cofre ("" ou nil: a raiz);
 --- `back` volta ao navegador (cancelando, ou depois na nota).
 function Panels.noteNew(plugin, sub, back)
@@ -446,7 +469,8 @@ function Panels.noteNew(plugin, sub, back)
                 if not rel then failed(T("Não deu para criar a nota: ") .. tostring(err)); return end
                 closeDialog(dialog)
                 changed(plugin)
-                Panels.showNote(plugin, rel, { back = back })
+                -- 7.4.1: um passo só: do título direto para a edição
+                Panels.noteEdit(plugin, rel, back)
             end },
         }},
     }

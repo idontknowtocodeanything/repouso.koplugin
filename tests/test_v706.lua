@@ -170,6 +170,24 @@ end
 local long = Panels.markdownItems(400, cc, string.rep("palavra ", 400))
 T.ok(#long > 1, "parágrafo longo em pedaços (a paginação corta entre eles)")
 T.ok(#Panels.markdownItems(400, cc, "", { empty = false }) == 0, "sem texto e sem aviso, quando pedido")
+-- 7.4.1: parágrafo enorme nunca vira uma caixa de texto gigante (memória do Kindle)
+do
+    local TB = require("ui/widget/textboxwidget")
+    local orig, maxlen = rawget(TB, "new"), 0
+    TB.new = function(self, o)
+        if o and o.text and #o.text > maxlen then maxlen = #o.text end
+        return (orig or getmetatable(TB).__index.new)(self, o)
+    end
+    local big = Panels.markdownItems(400, cc, string.rep("palavra ", 20000))
+    local nosp = Panels.markdownItems(400, cc, string.rep("ção", 8000))
+    TB.new = orig
+    T.ok(#big > 20 and #nosp > 5, "parágrafo enorme em muitos pedaços")
+    T.ok(maxlen <= 1000, "nenhuma medida com o parágrafo inteiro (" .. maxlen .. " bytes)")
+    for _, it in ipairs(nosp) do
+        local t = it.text or (it.widget and it.widget.text)
+        if t then T.ok(not t:match("^[\128-\191]") and t ~= "", "corte sem quebrar letra") break end
+    end
+end
 
 -- a janela da tarefa do TaskNotes mostra o corpo da nota
 plug:setSetting("obsidian_vault", dir)

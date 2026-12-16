@@ -125,7 +125,7 @@ T.eq(VN.dayHeading(os.time{ year = 2026, month = 12, day = 13, hour = 12 }), "##
 T.eq(VN.lastHeading("# A\n## 1\nx\n## 2  \ny"), "## 2", "o último título do dia")
 T.eq(VN.lastHeading("# A\nx"), nil, "sem título do dia")
 local tpl = VN.template("Diário", mon)
-T.ok(tpl:find("^%-%-%-\ncriada: 2026%-12%-14\norigem: Kindle\n") ~= nil, "propriedades no começo")
+T.ok(tpl:find("^%-%-%-\ncriada: 14%-12%-2026\norigem: Kindle\n") ~= nil, "propriedades no começo")
 T.ok(tpl:find("\n# Diário\n$") ~= nil, "e o título")
 T.eq(VN.body(tpl), "\n# Diário\n", "as propriedades não aparecem no Kindle")
 -- várias anotações no mesmo dia: um título só

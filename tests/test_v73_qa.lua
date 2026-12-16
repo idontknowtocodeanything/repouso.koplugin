@@ -620,6 +620,18 @@ do
     local out = RSS.extractArticle(html)
     T.ok(out and out:find("⟦img https://img.exemplo.net/a.jpg?x=1&y=2 Uma legenda⟧", 1, true), "figura vira uma linha com endereço e legenda")
     T.ok(not out:find("relativa", 1, true), "endereço relativo fica de fora")
+    -- 7.4.1: <img> solta e figuras do próprio feed; ícones de fora
+    local html2 = "<html><body><article><p>" .. para .. '</p><p><img data-src="https://img.exemplo.net/b.jpg" src="data:image/gif;base64,AA" alt="Foto b"></p>'
+        .. '<img src="https://img.exemplo.net/logo.png"><img src="https://img.exemplo.net/c.jpg" width="40">'
+        .. "<p>" .. para .. "</p></article></body></html>"
+    local out2 = RSS.extractArticle(html2)
+    T.ok(out2 and out2:find("⟦img https://img.exemplo.net/b.jpg Foto b⟧", 1, true), "img solta (carregamento tardio) vira figura")
+    T.ok(not out2:find("logo", 1, true) and not out2:find("c.jpg", 1, true), "logotipo e imagem pequena ficam de fora")
+    local feed = '<rss><channel><item><title>Com foto</title><link>https://exemplo.net/n</link><content:encoded><![CDATA[<p>' .. para
+        .. '</p><img src="https://img.exemplo.net/d.jpg" alt="Legenda d"><p>' .. para .. ']]></content:encoded></item></channel></rss>'
+    local fi = RSS.parse(feed)[1]
+    T.ok(fi and fi.body and fi.body:find("\n⟦img https://img.exemplo.net/d.jpg Legenda d⟧\n", 1, true), "figura do feed numa linha própria")
+    T.ok(fi and fi.summary and not fi.summary:find("⟦img", 1, true), "resumo sem a linha da figura")
     local w = Popup.contentWidth(true)
     local cf = { text = 0, bg = 255, muted = 128, line = 128 }
     local it = { title = "T", feed = "F", time = os.time() }

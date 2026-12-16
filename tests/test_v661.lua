@@ -201,13 +201,13 @@ T.ok(VN.append(nd, "Sem fim.md", "nova", at), "anotou")
 T.eq(readAll(nd .. "/Sem fim.md"), "texto sem quebra\n\n## 14/12/2026 · segunda\n\n- 09:05 · nova\n",
     "quebra de linha e o título do dia antes da anotação")
 T.ok(VN.append(nd, "Criada.md", "primeira", at), "nota que falta é criada")
-T.eq(readAll(nd .. "/Criada.md"), "---\ncriada: 2026-12-14\norigem: Kindle\ntags:\n  - kindle\n---\n\n# Criada\n\n"
+T.eq(readAll(nd .. "/Criada.md"), "---\ncriada: 14-12-2026\norigem: Kindle\ntags:\n  - kindle\n---\n\n# Criada\n\n"
     .. "## 14/12/2026 · segunda\n\n- 09:05 · primeira\n", "com o modelo e a anotação")
 local okv, errv = VN.append(nd, "Criada.md", "  ")
 T.ok(not okv and errv ~= nil, "anotação vazia não grava")
 local rel1 = VN.create(nd, "Ideias: livro?", at)
 T.eq(rel1, "Ideias livro.md", "nota nova com nome seguro")
-T.eq(readAll(nd .. "/" .. rel1), "---\ncriada: 2026-12-14\norigem: Kindle\ntags:\n  - kindle\n---\n\n# Ideias livro\n",
+T.eq(readAll(nd .. "/" .. rel1), "---\ncriada: 14-12-2026\norigem: Kindle\ntags:\n  - kindle\n---\n\n# Ideias livro\n",
     "começa com as propriedades e o título")
 T.eq(VN.create(nd, "Ideias livro", at), "Ideias livro 2.md", "sem apagar a que já existe")
 T.ok((VN.create(nd, "", at) or ""):match("^Anotação 2026%-12%-14") ~= nil, "sem título: data")
@@ -389,9 +389,8 @@ dlg = S.shown[#S.shown]
 dlg.input = "Lista de leitura"
 dlg.buttons[1][2].callback()
 T.ok(readAll(dir .. "/Lista de leitura.md") ~= nil, "criou a nota")
-local opened_new = false
-for _, w in ipairs(S.shown) do if w.name == "repouso_popup" and w.title == "Lista de leitura" then opened_new = true end end
-T.ok(opened_new, "abre a nota criada")
+local ed = S.shown[#S.shown]
+T.ok(ed and ed.input and ed.input:find("# Lista de leitura", 1, true) ~= nil, "abre a nota criada já em edição")
 -- Editar: grava o texto inteiro
 S.shown = {}
 Panels.noteEdit(plug, "Lista de leitura.md")

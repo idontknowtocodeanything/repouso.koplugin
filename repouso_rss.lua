@@ -287,7 +287,10 @@ function RSS.parse(xml, limit)
         local desc = tag(b, "description") or tag(b, "summary")
         local full = tag(b, "content:encoded") or tag(b, "content")
         -- texto completo: o conteúdo inteiro do feed, quando ele traz
-        local body = RSS.plain(full or desc or "")
+        -- 7.4.1: as figuras do feed também (conteúdo completo no próprio feed)
+        local raw = tostring(full or desc or ""):gsub("<!%[CDATA%[(.-)%]%]>", "%1")
+        if raw:find("&lt;", 1, true) then raw = decode(raw) end
+        local body = RSS.plain(RSS.figures(raw))
         if #body > RSS.MAX_BODY then body = cut(body, RSS.MAX_BODY) end
         local summary = RSS.plain(desc or full or "")
         if #summary > 600 then summary = cut(summary, 600) end
@@ -413,6 +416,60 @@ end
 
 local WANT = { p = true, h2 = true, h3 = true, blockquote = true, li = true }
 
+local function imgSrc(tagtxt)
+    for _, at in ipairs({ "data%-src", "data%-lazy%-src", "data%-original", "src" }) do
+        local v = tagtxt:match("%s" .. at .. "=[\"']([^\"']+)")
+        if v and not v:match("^data:") then return v end
+    end
+    return tagtxt:match("%ssrcset=[\"']([^\"'%s,]+)")
+end
+
+local function okSrc(src)
+    if type(src) ~= "string" then return nil end
+    src = src:gsub("&amp;", "&")
+    if src:match("^//") then src = "https:" .. src end
+    if not src:match("^https?://[^%s]+$") then return nil end
+    local low = src:lower()
+    -- ícones, logotipos, pixels de rastreio: não são figuras da notícia
+    if low:match("%.svg") or low:match("%.gif") or low:match("logo") or low:match("icon")
+        or low:match("avatar") or low:match("sprite") or low:match("pixel") or low:match("feedburner") then
+        return nil
+    end
+    return src
+end
+
+--- 7.4: as figuras viram uma linha "⟦img endereço legenda⟧" (só o
+--- endereço: a imagem é baixada para a memória quando você toca nela,
+--- nunca guardada). Legenda: <figcaption> ou o texto alternativo (como faz
+--- o Deckle). 7.4.1: também <img> solta (muitos sites e feeds não usam
+--- <figure>), sem ícones nem imagens pequenas. No máximo RSS.MAX_FIGURES.
+function RSS.figures(html)
+    local figs = 0
+    local function line(src, cap)
+        cap = RSS.plain(cap or ""):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""):gsub("⟧", "")
+        if #cap > 200 then cap = cut(cap, 200) end
+        figs = figs + 1
+        return "</p><p>⟦img " .. src .. (cap ~= "" and (" " .. cap) or "") .. "⟧</p>"
+    end
+    html = html:gsub("<figure[%s>].-</figure>", function(fig)
+        if figs >= RSS.MAX_FIGURES then return " " end
+        local img = fig:match("<img[^>]*>") or fig:match("<source[^>]*>") or ""
+        local src = okSrc(imgSrc(img))
+        if not src then return " " end
+        return line(src, fig:match("<figcaption[^>]*>(.-)</figcaption>") or img:match('%salt="([^"]*)"'))
+    end)
+    html = html:gsub("<img[^>]*>", function(img)
+        if figs >= RSS.MAX_FIGURES then return " " end
+        local wd = tonumber(img:match("%swidth=[\"']?(%d+)") or "")
+        local ht = tonumber(img:match("%sheight=[\"']?(%d+)") or "")
+        if (wd and wd < 200) or (ht and ht < 120) then return " " end
+        local src = okSrc(imgSrc(img))
+        if not src then return " " end
+        return line(src, img:match('%salt="([^"]*)"'))
+    end)
+    return html
+end
+
 --- Texto do artigo numa página de notícia: os parágrafos do <article>
 --- (ou do <main>, ou da página), sem menus, rodapés e scripts. nil se não
 --- achar texto que pareça um artigo. Lê no máximo RSS.MAX_PAGE e procura
@@ -421,25 +478,7 @@ function RSS.extractArticle(html)
     if type(html) ~= "string" or html == "" then return nil end
     if #html > RSS.MAX_PAGE then html = html:sub(1, RSS.MAX_PAGE) end
     html = html:gsub("<!%-%-.-%-%->", "")
-    -- 7.4: as figuras viram uma linha "⟦img endereço legenda⟧" (só o
-    -- endereço: a imagem é baixada para a memória quando você toca nela,
-    -- nunca guardada). Legenda: <figcaption> ou o texto alternativo
-    -- (como faz o Deckle). No máximo RSS.MAX_FIGURES.
-    local figs = 0
-    html = html:gsub("<figure[%s>].-</figure>", function(fig)
-        if figs >= RSS.MAX_FIGURES then return " " end
-        local src = fig:match('<img[^>]-%sdata%-src="([^"]+)"') or fig:match('<img[^>]-%ssrc="([^"]+)"')
-            or fig:match('<source[^>]-%ssrcset="([^"%s,]+)')
-        if type(src) ~= "string" then return " " end
-        src = src:gsub("&amp;", "&")
-        if src:match("^//") then src = "https:" .. src end
-        if not src:match("^https?://[^%s]+$") then return " " end
-        local cap = fig:match("<figcaption[^>]*>(.-)</figcaption>") or fig:match('<img[^>]-%salt="([^"]*)"') or ""
-        cap = RSS.plain(cap):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""):gsub("⟧", "")
-        if #cap > 200 then cap = cut(cap, 200) end
-        figs = figs + 1
-        return "<p>⟦img " .. src .. (cap ~= "" and (" " .. cap) or "") .. "⟧</p>"
-    end)
+    html = RSS.figures(html)
     for _, t in ipairs({ "script", "style", "noscript", "nav", "header", "footer", "aside", "form", "svg", "iframe" }) do
         html = html:gsub("<" .. t .. "[%s>].-</" .. t .. ">", " ")
     end
@@ -469,7 +508,7 @@ function RSS.extractArticle(html)
             end
             if nc and nc - open_end <= 16384 then
                 local txt = RSS.plain(best:sub(open_end + 1, nc - 1)):gsub("\n", " ")
-                local fig = txt:sub(1, 7) == "⟦img"
+                local fig = txt:sub(1, 6) == "⟦img"
                 local keep = fig or (name == "h2" or name == "h3") and #txt > 3 or #txt >= 40
                 if keep then
                     table.insert(paras, txt)

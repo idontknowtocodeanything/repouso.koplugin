@@ -287,9 +287,9 @@ function VaultNotes.append(dir, rel, text, now)
 end
 
 --- 6.6.2: o começo de uma nota nova (propriedades que o Obsidian mostra
---- e o título).
+--- e o título). 7.4.1: data em dd-mm-aaaa.
 function VaultNotes.template(name, now)
-    return "---\ncriada: " .. os.date("%Y-%m-%d", now or os.time()) .. "\norigem: Kindle\ntags:\n  - kindle\n---\n\n# "
+    return "---\ncriada: " .. os.date("%d-%m-%Y", now or os.time()) .. "\norigem: Kindle\ntags:\n  - kindle\n---\n\n# "
         .. tostring(name or "") .. "\n"
 end
 
