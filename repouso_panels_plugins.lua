@@ -183,7 +183,7 @@ function Panels.showTaskNote(plugin, t, back)
             if back then back() end
         end }
     end
-    if not back then buttons[#buttons + 1] = { text = T("Fechar"), close = true, callback = function() end } end
+    -- 7.3: sem "Fechar" (há o ×)
     local popup = Popup:new{
         title = t.title,
         subtitle = t.late and T("atrasada") or "TaskNotes",
@@ -265,7 +265,6 @@ function Panels.showPlugins(plugin)
                 Plugins.openStudy(plugin, sfile)
             end },
             { text = T("Salvas"), close = true, enabled = data.saved ~= nil, callback = function() Panels.showSaved(plugin) end },
-            { text = T("Fechar"), close = true, callback = function() end },
         },
     }
     UIManager:show(popup)

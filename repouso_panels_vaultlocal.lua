@@ -157,7 +157,6 @@ function Panels.showVaultLocal(plugin, rel_dir, page)
     if plugin.vaultCloudRef and plugin:vaultCloudRef() then
         row2[#row2 + 1] = { text = T("No servidor"), close = true, callback = function() Panels.showVault(plugin, rel_dir) end }
     end
-    row2[#row2 + 1] = { text = T("Fechar"), close = true, callback = function() end }
     local pages = Popup.paginate(items, Popup.fixedBodyHeight(1), w, true)
     popup = Popup:new{
         title = rel_dir == "" and T("Cofre") or Nav.title(rel_dir),
@@ -246,7 +245,8 @@ function Panels.vaultResults(plugin, q, content, back, page)
         page = math.max(1, math.min(#pages, tonumber(page) or 1)),
         buttons = {
             { text = T("Nova busca"), close = true, callback = function() Panels.vaultSearch(plugin, back, q) end },
-            { text = back and T("‹ Voltar") or T("Fechar"), close = true, callback = function() if back then back() end end },
+            -- 7.3: sem "Fechar" (há o ×); "‹ Voltar" fica, ele navega
+            back and { text = T("‹ Voltar"), close = true, callback = function() back() end } or nil,
         },
     }
     UIManager:show(popup)
@@ -562,7 +562,8 @@ function Panels.vaultTags(plugin, back, page)
         fixed = true,
         pages = pages,
         page = math.max(1, math.min(#pages, tonumber(page) or 1)),
-        buttons = { { text = back and T("‹ Voltar") or T("Fechar"), close = true, callback = function() if back then back() end end } },
+        -- 7.3: sem "Fechar" (há o ×); "‹ Voltar" fica, ele navega
+        buttons = back and { { text = T("‹ Voltar"), close = true, callback = function() back() end } } or {},
     }
     UIManager:show(popup)
     return popup

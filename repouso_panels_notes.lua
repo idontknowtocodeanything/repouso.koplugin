@@ -228,9 +228,10 @@ function Panels.showNote(plugin, rel, opts)
             Panels.noteDelete(plugin, rel, back, opts.after_delete or opts.back)
         end }
     end
-    row2[#row2 + 1] = { text = opts.back and T("‹ Voltar") or T("Fechar"), close = true, callback = function()
-        if opts.back then opts.back() end
-    end }
+    -- 7.3: sem "Fechar" (há o ×); "‹ Voltar" fica, ele navega
+    if opts.back then
+        row2[#row2 + 1] = { text = T("‹ Voltar"), close = true, callback = function() opts.back() end }
+    end
     popup = Popup:new{
         title = VN.title(rel),
         subtitle = sub,

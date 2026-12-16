@@ -60,11 +60,11 @@ plug.eventsBetween = function() return evs end
 local pop = P.showMonth(plug, 0)
 local labels = {}
 for _, b in ipairs(pop.buttons) do labels[#labels + 1] = b.text end
-T.eq(table.concat(labels, "|"), "Próximo ›|Semana|Fechar", "este mês: sem anterior")
+T.eq(table.concat(labels, "|"), "Próximo ›|Semana", "este mês: sem anterior (7.3: sem Fechar)")
 pop = P.showMonth(plug, 1)
 labels = {}
 for _, b in ipairs(pop.buttons) do labels[#labels + 1] = b.text end
-T.eq(table.concat(labels, "|"), "‹ Anterior|Próximo ›|Semana|Fechar", "meses seguintes: dá para voltar")
+T.eq(table.concat(labels, "|"), "‹ Anterior|Próximo ›|Semana", "meses seguintes: dá para voltar")
 plug.eventsBetween = orig_eb
 local opened
 local orig_month = P.showMonth

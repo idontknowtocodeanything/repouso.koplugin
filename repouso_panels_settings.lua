@@ -267,8 +267,12 @@ function Panels.showSettingsRows(plugin, screen, rows, opts)
         pages = Popup.paginate(Panels.panelSettingsItems(w, c, rows, tap), Popup.fixedBodyHeight(), w, true),
         buttons = {
             opts.back or { text = T("Todos os ajustes…"), close = true, callback = function() plugin:showFullSettings(screen) end },
-            { text = T("Fechar"), close = true, callback = function() redraw() end },
         },
+        -- 7.3: sem "Fechar": fechar pelo ×, tocando fora ou com Voltar redesenha o painel
+        on_close = function()
+            local how = popup and popup._close_how
+            if how == "×" or how == "toque fora" or how == "voltar" then redraw() end
+        end,
     }
     if popup.page > #(popup.pages or {}) then popup.page = 1 end
     UIManager:show(popup)

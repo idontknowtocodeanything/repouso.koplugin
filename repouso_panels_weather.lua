@@ -238,7 +238,6 @@ function Panels.showWeather(plugin)
             { text = T("Atualizar"), enabled = plugin:weatherConfigured(), close = true, callback = function()
                 plugin:downloadInteractive(false, true, function() Panels.showWeather(plugin) end)
             end },
-            { text = T("Fechar"), close = true, callback = function() end },
         },
     }
     UIManager:show(popup)
@@ -297,9 +296,7 @@ function Panels.showBattery(plugin)
         colors = c,
         fixed = true,
         pages = Popup.paginate(items, Popup.fixedBodyHeight(), w, true),
-        buttons = {
-            { text = T("Fechar"), close = true, callback = function() end },
-        },
+        buttons = {}, -- 7.3: fecha pelo ×, tocando fora ou com Voltar
     }
     UIManager:show(popup)
     return popup

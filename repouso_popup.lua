@@ -228,7 +228,8 @@ function Popup:build()
     local body_h = 0
     if self.fixed then
         local nrows = #Popup.buttonRows(self.buttons)
-        body_h = Popup.fixedBodyHeight(math.max(0, nrows - 1), full)
+        -- 7.3: sem botões (só o ×), o corpo ganha a altura do rodapé
+        body_h = Popup.contentHeight(full, nrows + 1)
         -- 6.4: com uma página só, sem a linha "‹ 1 / 1 ›" (botões apagados
         -- não dizem nada); o espaço dela fica no corpo e a janela não muda
         if #self.pages <= 1 then

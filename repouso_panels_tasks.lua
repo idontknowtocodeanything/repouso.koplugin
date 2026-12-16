@@ -181,9 +181,7 @@ function Panels.showTaskDetails(plugin, it, fetched, back)
                 table.insert(b, { text = T("Amanhã"), close = true, callback = function()
                     Panels.confirmTaskPostpone(plugin, it, d.id)
                 end })
-            else
-                table.insert(b, { text = T("Fechar"), close = true, callback = function() end })
-            end
+            end -- 7.3: sem "Fechar" (há o ×)
             return b
         end)(),
     }
@@ -498,7 +496,6 @@ function Panels.showProjects(plugin)
         end), Popup.fixedBodyHeight(), w, true),
         buttons = {
             { text = T("‹ Tarefas"), close = true, callback = function() Panels.showTasks(plugin) end },
-            { text = T("Fechar"), close = true, callback = function() end },
         },
     }
     UIManager:show(popup)
@@ -524,7 +521,6 @@ function Panels.showProject(plugin, e)
         end), Popup.fixedBodyHeight(), w, true),
         buttons = {
             { text = T("‹ Projetos"), close = true, callback = function() Panels.showProjects(plugin) end },
-            { text = T("Fechar"), close = true, callback = function() end },
         },
     }
     UIManager:show(popup)

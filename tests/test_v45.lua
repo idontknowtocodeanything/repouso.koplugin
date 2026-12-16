@@ -192,7 +192,7 @@ bp = Panels.showBook(plugin, "/livros/gsv.epub", true)
 names = {}
 for _, b in ipairs(bp.buttons) do table.insert(names, b.text) end
 T.ok(not table.concat(names, ","):find("Nota", 1, true), "sem Tomedown, sem botão")
-T.ok(table.concat(names, ","):find("Fechar", 1, true), "sem Tomedown, com Fechar")
+T.ok(not table.concat(names, ","):find("Fechar", 1, true), "sem Tomedown: sem Fechar também (7.3: há o ×)")
 Panels.bookInfo = orig_info
 S.settings.tomedown = nil
 Notes.forget()

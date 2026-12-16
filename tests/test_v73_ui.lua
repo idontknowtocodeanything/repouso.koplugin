@@ -292,3 +292,55 @@ pcall(plug.applyModes, plug)
 T.ok(plug:modeLabel("lock"):find("Grifo", 1, true) ~= nil, "calm gravado pela 7.2: o menu diz Grifo")
 T.eq(plug:lockTemplate(os.time()), "quote", "e a tela de descanso continua no modelo Grifo")
 plug:applyMode("full")
+
+---------------------------------------------------------------------------
+T.suite("7.3: sem \"Fechar\" nas janelas que têm ×")
+-- no código: só os diálogos do KOReader (sem ×) têm Fechar
+local bad_src = {}
+for f in io.popen("ls repouso_panels*.lua repouso_popup.lua"):lines() do
+    local src = io.open(f):read("*a")
+    local n = 0
+    for line in src:gmatch("[^\n]+") do
+        n = n + 1
+        if line:find('T("Fechar")', 1, true) and not line:find('id = "close"', 1, true) then bad_src[#bad_src + 1] = f .. ":" .. n end
+    end
+end
+T.eq(table.concat(bad_src, " "), "", "nenhuma janela com Fechar no código")
+-- as janelas que se abrem por aí
+local opened = {}
+local seen_pop = {}
+local function sweep(fn, ...)
+    local s0 = #S.shown
+    pcall(fn, ...)
+    for i = s0 + 1, #S.shown do
+        local w = S.shown[i]
+        if type(w) == "table" and w.buttons and not seen_pop[w] then seen_pop[w] = true; opened[#opened + 1] = w end
+    end
+end
+sweep(Panels.showAgenda, plug)
+sweep(Panels.showWeather, plug)
+sweep(Panels.showBattery, plug)
+sweep(Panels.showTasks, plug)
+sweep(Panels.showReadingWeek, plug)
+sweep(Panels.showReadingToday, plug)
+sweep(Panels.showStreak, plug)
+sweep(Panels.showMonth, plug, 0)
+sweep(Panels.showPlugins, plug)
+sweep(Panels.showMorning, plug, { now = os.time(), events = {}, tasks = {} })
+sweep(Panels.showPanelSettings, plug, nil, nil, "today")
+sweep(Panels.showPanelSettings, plug, nil, nil, "notes")
+sweep(Panels.showEvent, plug, { title = "Reunião", start = os.time() + 3600, calendar = "Casa" })
+local with_close = {}
+for _, w in ipairs(opened) do
+    for _, b in ipairs(Popup.flatButtons(w.buttons)) do
+        if b.text == "Fechar" then with_close[#with_close + 1] = tostring(w.title) end
+    end
+end
+T.ok(#opened >= 10, "janelas abertas: " .. #opened)
+T.eq(table.concat(with_close, ", "), "", "nenhuma janela aberta tem Fechar")
+-- janela fixa sem botões: o corpo fica com a altura do rodapé
+local VG2 = require("ui/widget/verticalgroup")
+local function bodyH(p) return p.body and p.body[1] and p.body[1].dimen and p.body[1].dimen.h end
+local p0b = Popup:new{ title = "A", fixed = true, content = VG2:new{}, buttons = {} }
+local p1b = Popup:new{ title = "A", fixed = true, content = VG2:new{}, buttons = { { text = "Um", callback = function() end } } }
+T.eq(bodyH(p0b) - bodyH(p1b), Popup.footerHeight(1), "sem botões: o corpo ganha a altura de uma linha de botões")

@@ -312,7 +312,7 @@ T.suite("7.2: a nota: títulos, ligações, fixar e caixas")
 S.shown = {}
 local plano = Panels.showNote(plug, "Projetos/Plano.md")
 T.ok(button(plano, "Títulos") and button(plano, "Ligações") and button(plano, "☆ Fixar") and button(plano, "Na página"), "a primeira linha")
-T.ok(button(plano, "Anotar") and button(plano, "Fechar"), "a segunda linha")
+T.ok(button(plano, "Anotar") and not button(plano, "Fechar"), "a segunda linha (7.3: sem Fechar)")
 T.ok(tostring(plano.subtitle):find("Projetos", 1, true), "a pasta no subtítulo")
 local rec2 = plug:getSetting("notes_recent")
 T.eq(type(rec2) == "table" and rec2[1] or nil, "Projetos/Plano.md", "entrou nas abertas há pouco")

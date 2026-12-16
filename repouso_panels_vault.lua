@@ -129,7 +129,6 @@ function Panels.showVault(plugin, rel_dir, page)
                 Panels.showVault(plugin, up, positions[up])
             end }
         end
-        buttons[#buttons + 1] = { text = T("Fechar"), close = true, callback = function() end }
         local pages = Popup.paginate(items, Popup.fixedBodyHeight(), w, true)
         popup = Popup:new{
             title = rel_dir == "" and T("Cofre no servidor") or (rel_dir:match("([^/]+)$")),
@@ -234,7 +233,6 @@ function Panels.showVaultNote(plugin, rel)
         bottom[#bottom + 1] = { text = T("Excluir"), close = true, callback = function()
             Panels.vaultDelete(plugin, rel, back, function() Panels.showVaultNote(plugin, rel) end)
         end }
-        bottom[#bottom + 1] = { text = T("Fechar"), close = true, callback = function() end }
         local buttons = #top > 0 and { top, bottom } or bottom
         local pages = Popup.paginate(Panels.markdownItems(w, c, VN.body(body)), Popup.fixedBodyHeight(#top > 0 and 1 or 0), w, true)
         UIManager:show(Popup:new{

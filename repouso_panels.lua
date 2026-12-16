@@ -362,7 +362,6 @@ function Panels.showEvent(plugin, e, page)
         pages = Popup.paginate(Panels.eventDetailItems(w, c, e), Popup.fixedBodyHeight(), w, true),
         buttons = (function()
             local b = { { text = back.text, close = true, callback = back.callback } }
-            b[#b + 1] = { text = T("Fechar"), close = true, callback = function() end }
             return b
         end)(),
     }
@@ -398,7 +397,6 @@ function Panels.showAgenda(plugin, page, opts)
             table.insert(b, { text = T("Atualizar"), close = true, callback = function()
                 plugin:downloadInteractive("agenda", false, function() Panels.showAgenda(plugin) end)
             end })
-            table.insert(b, { text = T("Fechar"), close = true, callback = function() end })
             return b
         end)(),
     }
@@ -472,7 +470,7 @@ function Panels.showMorning(plugin, data)
         colors = c,
         fixed = true,
         pages = Popup.paginate(Panels.morningItems(w, c, data), Popup.fixedBodyHeight(), w, true),
-        buttons = { { text = T("Fechar"), close = true, callback = function() end } },
+        buttons = {}, -- 7.3: fecha pelo ×, tocando fora ou com Voltar
     }
     UIManager:show(popup)
     return popup
@@ -645,10 +643,8 @@ function Panels.showBook(plugin, file, is_current, on_change)
         table.insert(buttons, { text = T("Nota"), close = true, callback = function()
             Panels.showBookNote(plugin, file)
         end })
-    else
-        -- com "Nota" a linha já tem botões demais: fecha-se pelo × ou tocando fora
-        table.insert(buttons, { text = T("Fechar"), close = true, callback = function() end })
     end
+    -- 7.3: sem "Fechar": fecha-se pelo ×, tocando fora ou com Voltar
     local popup = Popup:new{
         title = is_current and T("Lendo agora") or T("Próxima leitura"),
         colors = c,
@@ -760,7 +756,7 @@ function Panels.showBookNote(plugin, file)
         colors = c,
         fixed = true,
         pages = Popup.paginate(Panels.bookNoteItems(w, c, note), Popup.fixedBodyHeight(), w, true),
-        buttons = { { text = T("Fechar"), close = true, callback = function() end } },
+        buttons = {}, -- 7.3: fecha pelo ×, tocando fora ou com Voltar
     }
     UIManager:show(popup)
     return popup

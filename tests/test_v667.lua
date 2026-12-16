@@ -3,6 +3,7 @@
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
+local Popup = require("repouso_popup")
 local V = require("repouso_view")
 
 local plug = Dashboard:new{ ui = { menu = { registerToMainMenu = function() end } } }
@@ -96,10 +97,14 @@ local real_full = plug.showFullSettings
 plug.showFullSettings = function() full = full + 1 end
 local p2 = plug:showPanelSettings(fake_screen)
 p2.buttons[1].callback()
-T.eq(full, 1, "\"Mais ajustes…\" abre o menu completo")
+T.eq(full, 1, "\"Todos os ajustes…\" abre o menu completo")
+-- 7.3: sem "Fechar": fechar pelo × (ou tocando fora) redesenha o painel
+local p2b = plug:showPanelSettings(fake_screen)
 rendered = 0
-p2.buttons[2].callback()
-T.eq(rendered, 1, "\"Fechar\" redesenha o painel")
+p2b._close_how = "×"
+p2b:onCloseWidget()
+T.eq(rendered, 1, "fechar pelo × redesenha o painel")
+T.eq(#Popup.flatButtons(p2b.buttons), 1, "sem o botão Fechar")
 plug.showFullSettings = real_full
 plug.standby_screen = nil
 rendered = 0

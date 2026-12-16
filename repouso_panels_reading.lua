@@ -96,7 +96,7 @@ function Panels.showReadingWeek(plugin)
         pages = Popup.paginate(Panels.readingWeekItems(w, c, ok and week or nil,
             plugin:getSetting("show_stats") and plugin:getSetting("daily_goal_min") or 0,
             okf and finished or nil), Popup.fixedBodyHeight(), w, true),
-        buttons = { { text = T("Fechar"), close = true, callback = function() end } },
+        buttons = {}, -- 7.3: fecha pelo ×, tocando fora ou com Voltar
     }
     UIManager:show(popup)
     return popup
@@ -209,7 +209,6 @@ function Panels.showReadingToday(plugin)
             okg and st and st.streak or 0), Popup.fixedBodyHeight(), w, true),
         buttons = {
             { text = T("Semana"), callback = function() Panels.showReadingWeek(plugin) end, close = true },
-            { text = T("Fechar"), close = true, callback = function() end },
         },
     }
     UIManager:show(popup)
@@ -298,7 +297,6 @@ function Panels.showStreak(plugin)
         pages = Popup.paginate(Panels.streakItems(w, c, ok and info or nil), Popup.fixedBodyHeight(), w, true),
         buttons = {
             { text = T("Semana"), callback = function() Panels.showReadingWeek(plugin) end, close = true },
-            { text = T("Fechar"), close = true, callback = function() end },
         },
     }
     UIManager:show(popup)
@@ -413,7 +411,6 @@ function Panels.showMonth(plugin, offset)
                 pages = Popup.paginate(Panels.agendaItems(plugin, w, c, list, now, nil, { single_day = true }), Popup.fixedBodyHeight(), w, true),
                 buttons = {
                     { text = "‹ " .. md.title, close = true, callback = function() Panels.showMonth(plugin, offset) end },
-                    { text = T("Fechar"), close = true, callback = function() end },
                 },
             }
             UIManager:show(p2)
@@ -427,7 +424,6 @@ function Panels.showMonth(plugin, offset)
                 Panels.showAgenda(plugin, nil, { days = 7, title = T("Semana"),
                     back = { text = T("‹ Mês"), callback = function() Panels.showMonth(plugin, offset) end } })
             end }
-            b[#b + 1] = { text = T("Fechar"), close = true, callback = function() end }
             return b
         end)(),
     }
