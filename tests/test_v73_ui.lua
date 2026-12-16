@@ -927,17 +927,17 @@ end
 
 -- 7.3.5: com uma janela do Repouso aberta, o painel não recebe gestos
 do
-    local UIM = require("ui/uimanager")
+    local UIW = require("ui/uimanager")
     local P = require("repouso_popup")
     local DS = require("repouso_screen")
-    local keep = UIM._window_stack
-    UIM._window_stack = { { widget = { is_repouso_popup = true } } }
+    local keep = UIW._window_stack
+    UIW._window_stack = { { widget = { is_repouso_popup = true } } }
     T.ok(P.anyOpen(), "acha a janela aberta na pilha")
     local turned = false
     local fake = setmetatable({ onSwipePage = function() turned = true; return true end }, { __index = DS })
     T.ok(fake:onGesture({ ges = "swipe", direction = "west", pos = { x = 300, y = 400 } }) == true and not turned,
         "deslize com janela aberta não muda a página do painel")
-    UIM._window_stack = {}
+    UIW._window_stack = {}
     T.ok(not P.anyOpen(), "sem janela: o painel volta a receber")
-    UIM._window_stack = keep
+    UIW._window_stack = keep
 end
