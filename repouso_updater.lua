@@ -347,9 +347,19 @@ function Updater.restore(dir, lfs)
     -- a atual vira a "anterior"; se não der, desfaz e para
     local okb, berr = Updater.backup(dir, lfs)
     if not okb then os.rename(swap, saved); return nil, "não deu para guardar a versão atual: " .. tostring(berr) end
+    local current = Updater.localFiles(dir, lfs)
     local n, cerr = copyFiles(lfs, files, swap, dir, false, true)
     rmTree(lfs, swap)
     if not n then return nil, cerr end
+    -- 7.2: módulos que só a versão atual tinha saem da pasta (seguem
+    -- guardados em `.anterior`); só arquivos do próprio plugin
+    local keep = {}
+    for _, f in ipairs(files) do keep[f] = true end
+    for _, f in ipairs(current) do
+        if not keep[f] and (f:match("^repouso_[%w_]+%.lua$") or f:match("^icons/[%w_%-]+%.svg$")) then
+            os.remove(dir .. "/" .. f)
+        end
+    end
     return version, n
 end
 

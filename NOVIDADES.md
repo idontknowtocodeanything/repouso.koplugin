@@ -11,6 +11,7 @@ O que você pediu: tirar a seção "Dos seus plugins" da página Notas, melhorar
 - **Nota do dia**: **Hoje** abre a nota de hoje do plugin Notas diárias do Obsidian, na pasta e no formato dele. Se ela ainda não existe, é criada com o **modelo** escolhido no Obsidian (com {{date}}, {{time}} e {{title}} preenchidos).
 - **Navegador do servidor**: também volta à página onde você estava, tem **No Kindle** (abre a cópia, com anotar, títulos e ligações) e os botões em duas linhas.
 - **Ajustes da página Notas**: **Navegar no cofre**, **Buscar no cofre** e **Nota do dia**; o do servidor virou **Navegar no servidor**.
+- **Voltar à versão anterior mais limpo**: ao voltar, os arquivos que só a versão mais nova tinha saem da pasta do plugin (continuam guardados, para voltar de novo).
 
 ## 7.1.1
 O que você pediu: uma nova bateria de testes de estabilidade. A simulação agora também conta cada arquivo gravado, renomeado ou apagado com o Kindle bloqueado, e cobre as funções da 7.1 (rascunho ao bloquear, Salvar e nova, jornal com 300 notícias, limpeza diária, relógio do painel, exclusão no cofre). Achou um ponto, corrigido aqui.
