@@ -118,6 +118,35 @@ T.ok(path and path:find("/.cache/jornal/jornal-", 1, true) ~= nil, "um arquivo p
 writeAll(Digest.dir(dir) .. "/jornal-2000-01-01.html", "velho")
 Digest.write(dir, {}, function() end, NOW)
 T.eq(readAll(Digest.dir(dir) .. "/jornal-2000-01-01.html"), nil, "o jornal de outro dia sai")
+-- 7.5: capa própria, fora do histórico e das estatísticas
+T.ok(Digest.isJornal(path) and not Digest.isJornal("/livros/jornal-2000.html"), "reconhece o jornal do Repouso")
+T.ok(Dashboard.lockCover(path) ~= nil, "a capa do jornal fica pronta para o bloqueio")
+lfs.mkdir(Digest.dir(dir) .. "/jornal-2000-01-02.sdr")
+writeAll(Digest.dir(dir) .. "/jornal-2000-01-02.sdr/metadata.html.lua", "return {}")
+Digest.write(dir, {}, function() end, NOW)
+T.eq(lfs.attributes(Digest.dir(dir) .. "/jornal-2000-01-02.sdr", "mode"), nil, "os dados do jornal velho saem")
+do
+    local hist_removed = {}
+    package.loaded["readhistory"] = { removeItemByPath = function(_, f) hist_removed[#hist_removed + 1] = f end, ensureLastFile = function() end }
+    local real = root .. "/livro.epub"
+    writeAll(real, "x")
+    Dashboard.setJornalPrev(real)
+    local gsave = G_reader_settings.saveSetting
+    local last
+    G_reader_settings.saveSetting = function(_, k, v) if k == "lastfile" then last = v end end
+    local st = { settings = { is_enabled = true, keep = 1 }, is_doc = true, id_curr_book = 7 }
+    local jp = { ui = { document = { file = path }, statistics = st } }
+    Dashboard.hideJornal(jp)
+    T.eq(hist_removed[1], path, "sai do histórico de leitura")
+    local saved = last
+    G_reader_settings.saveSetting = gsave
+    T.eq(saved, real, "o último livro volta a ser o de antes")
+    T.ok(st.settings.is_enabled == false and st.settings.keep == 1 and st.id_curr_book == nil, "estatísticas desligadas só para o jornal")
+    local other = { ui = { document = { file = real }, statistics = { settings = { is_enabled = true } } } }
+    Dashboard.hideJornal(other)
+    T.eq(#hist_removed, 1, "um livro de verdade não é tocado")
+    package.loaded["readhistory"] = nil
+end
 plug.icsDir, plug.newsConfigured = old_dir, old_conf
 
 ---------------------------------------------------------------------------

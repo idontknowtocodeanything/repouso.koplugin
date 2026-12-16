@@ -198,14 +198,111 @@ function Panels.showNews(plugin)
     return popup
 end
 
+--- 7.5: a capa do jornal do dia (preto no branco, do tamanho da capa do
+--- bloqueio): nome, data, quantas notícias e as três primeiras manchetes.
+--- Devolve um Blitbuffer (de quem chamou) ou nil.
+function Panels.jornalCover(items, now, bw, bh)
+    local Blitbuffer = require("ffi/blitbuffer")
+    local LineWidget, Geom, CenterContainer = P.LineWidget or require("ui/widget/linewidget"), P.Geom, P.CenterContainer
+    local black, white, gray = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE, Blitbuffer.COLOR_DARK_GRAY
+    local pad = math.floor(bw * 0.07)
+    local iw = bw - 2 * pad - 4
+    local scale = bh / 800
+    local function face(f, r) return f(r * scale) end
+    local function line(th) return LineWidget:new{ dimen = Geom:new{ w = iw, h = th }, background = black } end
+    local function box(t, f, color, align, lines)
+        local lh = math.floor((1 + 0.3) * f.size + 0.5)
+        local tb = TextBoxWidget:new{ text = t, face = f, width = iw, fgcolor = color or black, bgcolor = white,
+            alignment = align or "left" }
+        if tb:getSize().h > lh * (lines or 2) then
+            tb:free()
+            tb = TextBoxWidget:new{ text = t, face = f, width = iw, fgcolor = color or black, bgcolor = white,
+                alignment = align or "left", height = lh * (lines or 2), height_overflow_show_ellipsis = true }
+        end
+        return tb
+    end
+    local d = os.date("*t", now)
+    local wd = P.WEEKDAYS and P.WEEKDAYS[d.wday] or ""
+    local mo = P.MONTHS and P.MONTHS[d.month] or tostring(d.month)
+    local list = {}
+    for _, it in ipairs(items or {}) do
+        if type(it.title) == "string" and it.title:match("%S") then list[#list + 1] = it end
+    end
+    local g = VerticalGroup:new{ align = "center" }
+    local function add(w) g[#g + 1] = w end
+    add(VerticalSpan:new{ width = math.floor(bh * 0.03) })
+    add(box(T("Edição de") .. " " .. tostring(wd):lower(), face(regular, 0.022), gray, "center", 1))
+    add(VerticalSpan:new{ width = math.floor(bh * 0.015) })
+    add(box(T("Jornal do dia"), face(bold, 0.058), black, "center", 2))
+    add(VerticalSpan:new{ width = math.floor(bh * 0.015) })
+    add(line(3)); add(VerticalSpan:new{ width = 3 }); add(line(1))
+    add(VerticalSpan:new{ width = math.floor(bh * 0.012) })
+    add(box(string.format(T("%d de %s de %d"), d.day, tostring(mo):lower(), d.year), face(regular, 0.026), black, "center", 1))
+    add(VerticalSpan:new{ width = math.floor(bh * 0.012) })
+    add(line(1))
+    add(VerticalSpan:new{ width = math.floor(bh * 0.025) })
+    for i = 1, math.min(3, #list) do
+        if i > 1 then
+            add(VerticalSpan:new{ width = math.floor(bh * 0.015) })
+            add(LineWidget:new{ dimen = Geom:new{ w = math.floor(iw * 0.3), h = 1 }, background = gray })
+            add(VerticalSpan:new{ width = math.floor(bh * 0.015) })
+        end
+        add(box(list[i].title, i == 1 and face(bold, 0.032) or face(regular, 0.027), black, "center", i == 1 and 4 or 3))
+    end
+    local inner = FrameContainer:new{
+        bordersize = 0, padding = 0, margin = 0, background = white,
+        CenterContainer:new{ dimen = Geom:new{ w = iw, h = bh - 2 * pad - 4 - math.floor(bh * 0.06) }, g },
+    }
+    local foot = box(#list == 1 and T("1 notícia") or string.format(T("%d notícias"), #list), face(regular, 0.022), gray, "center", 1)
+    local frame = FrameContainer:new{
+        bordersize = 2, color = black, background = white, margin = 0,
+        padding = pad, padding_top = math.floor(pad / 2), padding_bottom = math.floor(pad / 2),
+        dimen = Geom:new{ w = bw, h = bh },
+        VerticalGroup:new{ align = "center", inner, foot },
+    }
+    local bb = Blitbuffer.new(bw, bh, Blitbuffer.TYPE_BB8)
+    bb:fill(white)
+    local ok = pcall(frame.paintTo, frame, bb, 0, 0)
+    pcall(frame.free, frame)
+    if not ok then bb:free(); return nil end
+    return bb
+end
+
+--- 7.5: grava a capa ao lado do jornal (como a capa personalizada do
+--- KOReader) e a guarda para a tela de bloqueio. Nada disso usa a rede.
+function Panels.jornalSetCover(plugin, path, items, now)
+    local bw, bh = plugin.lockCoverBox()
+    local bb = Panels.jornalCover(items, now, bw, bh)
+    if not bb then return false end
+    local png = path:gsub("%.html$", "") .. "-capa.png"
+    local okw = pcall(bb.writePNG, bb, png)
+    if okw then
+        pcall(function()
+            local DocSettings = require("docsettings")
+            local old = DocSettings:findCustomCoverFile(path)
+            if old then os.remove(old) end
+            DocSettings:flushCustomCover(path, png)
+        end)
+        os.remove(png)
+    end
+    plugin.setLockCover(path, bb)
+    return true
+end
+
 --- 7.1: "Jornal do dia": grava as notícias mostradas num HTML e abre no
 --- leitor do KOReader (sem rede: o texto que já está guardado).
+--- 7.5: com capa própria, fora do histórico e das estatísticas de leitura.
 function Panels.openDigest(plugin, shown, open)
     local RSS = require("repouso_rss")
     local Digest = require("repouso_digest")
     local dir = plugin:icsDir()
-    local path, n = Digest.write(dir, shown and shown.items or {}, function(it) return RSS.loadBody(dir, it) end)
+    local now = os.time()
+    local path, n = Digest.write(dir, shown and shown.items or {}, function(it) return RSS.loadBody(dir, it) end, now)
     if not path then Popup.toast(T("Não deu para montar o jornal: ") .. tostring(n)); return nil end
+    -- o livro de antes volta a ser o "último livro" quando o jornal fechar
+    local last = G_reader_settings and G_reader_settings:readSetting("lastfile")
+    if not Digest.isJornal(last) then plugin.setJornalPrev(last) end
+    pcall(Panels.jornalSetCover, plugin, path, shown and shown.items or {}, now)
     if open then open(path) else plugin:openBook(path) end
     return path, n
 end

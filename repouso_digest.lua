@@ -29,6 +29,25 @@ end
 
 function Digest.dir(dir) return dir .. "/.cache/jornal" end
 
+--- 7.5: o arquivo é o jornal do Repouso? (fica fora do histórico)
+function Digest.isJornal(file)
+    return type(file) == "string" and file:match("/%.cache/jornal/jornal%-[^/]*%.html$") ~= nil
+end
+
+--- Apaga uma pasta pequena (a .sdr de um jornal antigo), um nível abaixo.
+function Digest.removeDir(p)
+    local ok, iter, dobj = pcall(lfs.dir, p)
+    if ok then
+        for f in iter, dobj do
+            if f ~= "." and f ~= ".." then
+                local q = p .. "/" .. f
+                if lfs.attributes(q, "mode") == "directory" then Digest.removeDir(q) else os.remove(q) end
+            end
+        end
+    end
+    lfs.rmdir(p)
+end
+
 --- Monta o HTML. `items`: as notícias (mais novas primeiro); `body_of(it)`:
 --- o texto guardado (ou nil). Devolve o HTML e quantas notícias entraram.
 function Digest.build(items, body_of, now, title)
@@ -87,6 +106,8 @@ function Digest.write(dir, items, body_of, now)
     if ok then
         for f in iter, dobj do
             if f:match("^jornal%-.*%.html$") and f ~= name then os.remove(d .. "/" .. f) end
+            -- 7.5: e os dados do leitor (progresso, capa) dos outros dias
+            if f:match("^jornal%-.*%.sdr$") and f ~= name:gsub("%.html$", ".sdr") then Digest.removeDir(d .. "/" .. f) end
         end
     end
     local path = d .. "/" .. name

@@ -472,7 +472,7 @@ end
 function Dashboard:onReaderReady()
     Dashboard.markBusy(8) -- o leitor ainda está paginando
     Dashboard.current = self
-    Dashboard.patchScreensaver()
+    Dashboard.patchScreensaver(); pcall(self.hideJornal, self)
     -- 5.4.2: o primeiro bloqueio com o livro já encontra tudo pronto
     Dashboard._warm_reading_at = nil
     self:onPageUpdate()
@@ -573,7 +573,7 @@ end
 -- Livro terminado/fechado: as sugestões mudam
 function Dashboard:onCloseDocument()
     -- 6.6.6: capítulo e último grifo guardados antes de o livro fechar
-    pcall(self.rememberReading, self)
+    pcall(self.rememberReading, self); pcall(self.hideJornal, self, true)
     BookAdvisor.invalidate(); Dashboard.scheduleWarmAny(3)
     -- livro fechado: a atualização automática adiada durante a leitura acontece agora
     UIManager:scheduleIn(8, function() Dashboard.whenIdle(function()

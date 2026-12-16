@@ -52,6 +52,7 @@ O Repouso não traz código destes projetos: só a ideia, escrita de novo e adap
 - Notas diárias e Modelos (plugins do próprio Obsidian): a nota do dia com o modelo escolhido.
 - [KOReader](https://github.com/koreader/koreader) (TextViewer e TextBoxWidget): o toque longo que seleciona palavras no texto (7.4), nas notícias e nas notas.
 - [Deckle](https://github.com/CasaVargas/deckle) (jornal para e-readers feito a partir de RSS): as figuras das notícias com a legenda do `<figcaption>` ou o texto alternativo, o limite de tamanho antes de abrir a imagem e a figura que some sem quebrar o texto (7.4). O Repouso não guarda as imagens: baixa para a memória só a que você toca.
+- [KOReader](https://github.com/koreader/koreader) (`DocSettings` e `ReadHistory`): a capa personalizada ao lado do arquivo (a mesma do menu "Capa do livro") e a retirada de um arquivo do histórico, usadas no **Jornal do dia** (7.4.2). As estatísticas de leitura (`statistics.koplugin`) ficam desligadas só na janela do jornal.
 
 **Dados**
 

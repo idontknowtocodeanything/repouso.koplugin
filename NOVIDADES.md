@@ -1,5 +1,11 @@
 # Novidades do Repouso
 
+## 7.4.2
+- **Jornal do dia só no Repouso**: não entra mais no histórico de leitura nem nas estatísticas do KOReader, e a tela inicial continua mostrando o livro de antes.
+- **Capa do jornal**: nome, data, as três primeiras manchetes e quantas notícias. Aparece na tela de bloqueio quando o Kindle bloqueia com o jornal aberto (Almanaque, Capa, Leitura e outros modelos com a capa do livro).
+- **Sem fantasma ao fechar o jornal**: a tela é redesenhada por inteiro.
+- **Grafo**: os botões dizem o que mostram: **Só as diretas** (as notas ligadas à nota) ou **Ver 2 passos** (também as ligadas a essas).
+
 ## 7.4.1
 - **Kindle reiniciando**: um parágrafo muito longo numa nota era medido inteiro, várias vezes, ao montar a página, e isso podia esgotar a memória do Kindle. Agora o texto é cortado em pedaços pequenos antes de medir.
 - **Nota nova num passo só**: depois do título, a nota abre já em edição (antes abria só para ler).

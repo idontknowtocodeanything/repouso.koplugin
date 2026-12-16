@@ -472,6 +472,10 @@ function Panels.noteGraph(plugin, rel, back, depth, trail)
     end
     local sub = nn == 1 and T("1 nota") or string.format(T("%d notas"), nn)
     if global then sub = string.format(T("as %d notas mais ligadas do cofre"), nn + 1) end
+    -- 7.5: o que a profundidade quer dizer, com palavras
+    if not global then
+        sub = sub .. " · " .. (depth == 1 and T("só as ligações diretas") or T("até 2 passos: as ligações das ligações"))
+    end
     if data.dropped > 0 and not global then sub = sub .. " · " .. string.format(T("+%d na lista"), data.dropped) end
     if left > 0 then sub = sub .. " · " .. T("índice incompleto") end
     local row1 = {
@@ -482,7 +486,7 @@ function Panels.noteGraph(plugin, rel, back, depth, trail)
         end },
     }
     if not global then
-        row1[#row1 + 1] = { text = depth == 1 and T("Profundidade 2") or T("Profundidade 1"), close = true, callback = function()
+        row1[#row1 + 1] = { text = depth == 1 and T("Ver 2 passos") or T("Só as diretas"), close = true, callback = function()
             Panels.noteGraph(plugin, rel, back, depth == 1 and 2 or 1, trail)
         end }
     end

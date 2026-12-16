@@ -146,7 +146,7 @@ Nada é lido do disco no bloqueio. ]]
 function Dashboard:rememberReading(page)
     local doc = self.ui and self.ui.document
     local file = doc and doc.file
-    if type(file) ~= "string" then return end
+    if type(file) ~= "string" or require("repouso_digest").isJornal(file) then return end
     page = tonumber(page)
     if not page and self.ui and type(self.ui.getCurrentPage) == "function" then
         local okp, p = pcall(self.ui.getCurrentPage, self.ui)

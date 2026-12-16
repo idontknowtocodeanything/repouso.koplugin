@@ -82,6 +82,57 @@ function Dashboard:prepareLockCover()
     return bb
 end
 
+--- 7.5: a capa do jornal do dia, feita pelo Repouso (já do tamanho do
+--- bloqueio). Fica como a capa do "livro aberto" enquanto o jornal estiver
+--- no leitor: a tela de bloqueio não decodifica nada.
+function Dashboard.setLockCover(file, bb)
+    local lc = Dashboard._lock_cover
+    if lc and lc.bb and lc.bb ~= bb then pcall(lc.bb.free, lc.bb) end
+    Dashboard._lock_cover = { file = file, bb = bb or false }
+    if cover_cache[file] == false then cover_cache[file] = nil end
+end
+
+--- 7.5: o livro aberto antes do jornal (volta a ser o "último livro").
+function Dashboard.setJornalPrev(file) Dashboard._jornal_prev = file end
+
+--- 7.5: o jornal do dia não aparece fora do Repouso: sai do histórico de
+--- leitura (e o "último livro" volta a ser o de antes) e não conta nas
+--- estatísticas de leitura do KOReader.
+function Dashboard:hideJornal(closing)
+    local doc = self.ui and self.ui.document
+    local file = doc and doc.file
+    if not require("repouso_digest").isJornal(file) then return end
+    local st = self.ui.statistics
+    if st and not closing and not st._repouso_off then
+        -- só nesta janela do leitor: a configuração geral não muda
+        st._repouso_off = true
+        st.settings = setmetatable({ is_enabled = false }, { __index = st.settings })
+        st.is_doc, st.is_doc_not_frozen, st.id_curr_book = false, false, nil
+    end
+    local function forget()
+        local okh, RH = pcall(require, "readhistory")
+        if okh and RH then pcall(RH.removeItemByPath, RH, file) end
+        local prev = Dashboard._jornal_prev
+        local lfs = require("libs/libkoreader-lfs")
+        if prev and lfs.attributes(prev, "mode") == "file" then
+            pcall(G_reader_settings.saveSetting, G_reader_settings, "lastfile", prev)
+        elseif okh and RH and RH.ensureLastFile then
+            pcall(RH.ensureLastFile, RH)
+        end
+    end
+    forget()
+    -- ao fechar, o leitor ainda grava o histórico depois de nós
+    -- e a tela inteira é redesenhada com um "flash": o texto do jornal não
+    -- fica como fantasma por trás da tela inicial
+    if closing then
+        local UIManager = require("ui/uimanager")
+        UIManager:scheduleIn(1, function()
+            forget()
+            UIManager:setDirty(nil, "full")
+        end)
+    end
+end
+
 --- A capa preparada para o bloqueio, se for deste livro (nunca decodifica).
 function Dashboard.lockCover(file)
     local lc = Dashboard._lock_cover
