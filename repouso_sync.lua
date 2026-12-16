@@ -688,9 +688,16 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                 table.insert(ctx.lines, "Cofre do Obsidian: " .. tostring(err))
                 ctx.has_error = true
             end
-        end, true, function()
+        end, true, function(r)
             -- nota do dia e salvas relidas do cofre novo
             pcall(function() require("repouso_plugins").invalidate() end)
+            -- 7.3: o índice das ligações relê o que mudou (aos poucos, depois)
+            if type(r) == "table" then
+                pcall(function()
+                    require("repouso_vaultnav").invalidate()
+                    require("repouso_panels").vaultIndexRefresh(self)
+                end)
+            end
         end, 300)
     end
     local function markVault(job, on)

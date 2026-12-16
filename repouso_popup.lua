@@ -500,7 +500,8 @@ function Popup:onTapOutside(_, ges)
     end
     local hit = hitIn(page, 0)
     if hit then
-        hit.tap_callback()
+        -- 7.3: a posição do toque vai junto (o grafo acha a nota tocada)
+        hit.tap_callback(pos)
         return true
     end
     -- leitura: toque no texto vira a página (metade direita avança)

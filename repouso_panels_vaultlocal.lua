@@ -5,6 +5,8 @@ volta à página onde você estava, notas fixadas e abertas há pouco, busca
 pelo nome ou pelo texto, nota nova na pasta aberta e a nota do dia. Na nota:
 os títulos (pular para um) e as ligações [[ ]] (e as notas que apontam para
 ela). A lógica fica em repouso_vaultnav.lua.
+7.3: o grafo local da nota (repouso_graph.lua) e as etiquetas, com o índice
+das ligações (repouso_vaultindex.lua), atualizado aos poucos.
 Carregado por repouso_panels.lua: require("repouso_panels_vaultlocal")(Panels, P).
 ]==]
 return function(Panels, P)
@@ -148,6 +150,10 @@ function Panels.showVaultLocal(plugin, rel_dir, page)
         Panels.showVaultLocal(plugin, rel_dir)
     end }
     row2[#row2 + 1] = { text = T("Hoje"), close = true, callback = function() Panels.openDaily(plugin, here()) end }
+    -- 7.3: na raiz, as etiquetas (#) das notas
+    if rel_dir == "" then
+        row2[#row2 + 1] = { text = T("Etiquetas"), close = true, callback = function() Panels.vaultTags(plugin, here()) end }
+    end
     if plugin.vaultCloudRef and plugin:vaultCloudRef() then
         row2[#row2 + 1] = { text = T("No servidor"), close = true, callback = function() Panels.showVault(plugin, rel_dir) end }
     end
@@ -164,6 +170,8 @@ function Panels.showVaultLocal(plugin, rel_dir, page)
         buttons = { row1, row2 },
     }
     UIManager:show(popup)
+    -- 7.3: o índice das ligações, se ficou para trás (aos poucos, depois)
+    pcall(Panels.vaultIndexRefresh, plugin, sc)
     return popup
 end
 
@@ -304,6 +312,14 @@ function Panels.noteLinks(plugin, rel, reopen, backs)
         UIManager:close(popup)
         Panels.showNote(plugin, target, { back = again })
     end end
+    -- 7.3: com o índice em dia, as que apontam para esta já aparecem
+    if not backs then
+        pcall(function()
+            local Index = require("repouso_vaultindex")
+            Index.load(Index.pathFor(plugin))
+            if Index.fresh(sc.dir, files) then backs = { list = Nav.backlinks(sc.dir, files, rel), cut = false } end
+        end)
+    end
     local items = {}
     local links = Nav.links(VN.read(sc.dir, rel) or "")
     items[#items + 1] = { widget = sectionLabel(T("NESTA NOTA"), w, c), keep_with_next = true }
@@ -338,7 +354,251 @@ function Panels.noteLinks(plugin, rel, reopen, backs)
         colors = c,
         fixed = true,
         pages = Popup.paginate(items, Popup.fixedBodyHeight(), w, true),
-        buttons = { { text = T("‹ Voltar"), close = true, callback = function() reopen() end } },
+        buttons = {
+            -- 7.3: o grafo local (as mesmas ligações, desenhadas em volta da nota)
+            { text = T("Ver o grafo"), close = true, callback = function() Panels.noteGraph(plugin, rel, again) end },
+            { text = T("‹ Voltar"), close = true, callback = function() reopen() end },
+        },
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+
+---------------------------------------------------------------------------
+-- 7.3: índice das ligações, grafo local e etiquetas
+
+local function toast(msg) pcall(Popup.toast, msg) end
+
+--- O índice das ligações pronto para perguntar: lê o que mudou, até um
+--- pouco agora (`first` antes das outras); o resto fica para depois, aos
+--- poucos. Devolve Index, as notas da cópia e quantas faltam ler.
+local function indexReady(plugin, sc, first)
+    local Index = require("repouso_vaultindex")
+    local Nav = require("repouso_vaultnav")
+    Index.load(Index.pathFor(plugin))
+    local files = Nav.index(sc.dir)
+    local left = 0
+    if not Index.fresh(sc.dir, files) then
+        local res = Index.update(sc.dir, files, { first = first, max_files = 200, max_secs = 1.0 })
+        left = res.pending
+        if left > 0 then pcall(Panels.vaultIndexRefresh, plugin, sc) end
+    end
+    return Index, files, left
+end
+Panels.vaultIndexReady = indexReady
+
+--- Atualiza o índice das ligações em segundo plano, se ficou para trás
+--- (nunca com o Kindle bloqueado nem com um livro aberto).
+function Panels.vaultIndexRefresh(plugin, sc)
+    sc = sc or require("repouso_vaultnotes").scope(plugin)
+    if not sc then return false end
+    local Index = require("repouso_vaultindex")
+    return Index.refresh(plugin, sc.dir, Index.pathFor(plugin))
+end
+
+--- O grafo local da nota: as ligadas a ela (e, na profundidade 2, as
+--- ligadas a essas). O 1º toque numa nota mostra o nome embaixo; o 2º (ou
+--- Abrir) abre. "Lista": as mesmas notas numa lista.
+function Panels.noteGraph(plugin, rel, back, depth)
+    local sc = scope(plugin)
+    if not sc then return nil end
+    depth = depth == 2 and 2 or 1
+    local Nav = require("repouso_vaultnav")
+    local Graph = require("repouso_graph")
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local okd, data, left = pcall(function()
+        local Index, _, n = indexReady(plugin, sc, rel)
+        return Index.neighbors(rel, depth, { max_nodes = Graph.MAX_NODES }), n
+    end)
+    if not okd then
+        failed(T("Não deu para montar o grafo: ") .. tostring(data))
+        if back then back() end
+        return nil
+    end
+    local popup, gw
+    local function again() Panels.noteGraph(plugin, rel, back, depth) end
+    local function toList()
+        if popup then UIManager:close(popup) end
+        Panels.graphList(plugin, rel, back, depth)
+    end
+    local function openNode(n)
+        if not n then return end
+        if n.unresolved then toast(T("Esta nota não está no Kindle")); return end
+        if popup then UIManager:close(popup) end
+        Panels.showNote(plugin, n.rel or n.id, { back = again })
+    end
+    local nn = #data.nodes
+    local idle = nn == 0 and T("Nenhuma ligação: esta nota está sozinha.")
+        or T("Toque numa nota para ver o nome; de novo para abrir.")
+    -- a área toda da janela (com uma página só, sem a linha "‹ 1 / 1 ›")
+    local h = Popup.fixedBodyHeight(1) + math.max(0, Popup.footerHeight(3) - Popup.footerHeight(2))
+    local okw, err = pcall(function()
+        gw = Graph.Widget:new{ width = w, height = h, data = data, colors = c,
+            face = regular(0.019), cap_face = regular(0.022), idle_text = idle,
+            on_open = openNode,
+            on_error = function(e)
+                pcall(function() require("repouso_log").add("aviso", "grafo: " .. tostring(e)) end)
+                toast(T("Não deu para desenhar o grafo: veja a lista"))
+                toList()
+            end }
+    end)
+    if not okw then
+        pcall(function() require("repouso_log").add("aviso", "grafo: " .. tostring(err)) end)
+        toast(T("Não deu para desenhar o grafo: veja a lista"))
+        return Panels.graphList(plugin, rel, back, depth)
+    end
+    local sub = nn == 1 and T("1 nota") or string.format(T("%d notas"), nn)
+    if data.dropped > 0 then sub = sub .. " · " .. string.format(T("+%d na lista"), data.dropped) end
+    if left > 0 then sub = sub .. " · " .. T("índice incompleto") end
+    popup = Popup:new{
+        title = Nav.title(rel),
+        subtitle = sub,
+        colors = c,
+        fixed = true,
+        pages = { VerticalGroup:new{ align = "left", gw } },
+        buttons = {
+            {
+                { text = T("Abrir"), callback = function()
+                    local n = gw:selectedNode()
+                    if not n then toast(T("Toque antes numa nota do grafo")); return end
+                    openNode(n)
+                end },
+                { text = depth == 1 and T("Profundidade 2") or T("Profundidade 1"), close = true, callback = function()
+                    Panels.noteGraph(plugin, rel, back, depth == 1 and 2 or 1)
+                end },
+            },
+            {
+                { text = T("Lista"), close = true, callback = function() Panels.graphList(plugin, rel, back, depth) end },
+                { text = T("‹ Voltar"), close = true, callback = function() if back then back() end end },
+            },
+        },
+    }
+    gw.show_parent = popup
+    UIManager:show(popup)
+    return popup, gw
+end
+
+--- As notas do grafo numa lista (também quando o desenho falha).
+function Panels.graphList(plugin, rel, back, depth)
+    local sc = scope(plugin)
+    if not sc then return nil end
+    depth = depth == 2 and 2 or 1
+    local Nav = require("repouso_vaultnav")
+    local Index = indexReady(plugin, sc, rel)
+    local data = Index.neighbors(rel, depth, { max_nodes = 400 })
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local popup
+    local function again() Panels.graphList(plugin, rel, back, depth) end
+    local items = {}
+    for d = 1, depth do
+        local first = true
+        for _, n in ipairs(data.nodes) do
+            if n.depth == d then
+                if first then
+                    items[#items + 1] = { widget = sectionLabel(d == 1 and T("LIGADAS A ESTA") or T("A DOIS PASSOS"), w, c), keep_with_next = true }
+                    first = false
+                end
+                if n.unresolved then
+                    items[#items + 1] = Panels.vaultRow(w, c, "·", n.name, T("não está no Kindle"), nil, true)
+                else
+                    items[#items + 1] = Panels.vaultRow(w, c, "›", n.name, n.folder ~= "" and n.folder or nil, function()
+                        UIManager:close(popup)
+                        Panels.showNote(plugin, n.rel or n.id, { back = again })
+                    end)
+                end
+            end
+        end
+    end
+    if #items == 0 then items[1] = text(T("Nenhuma ligação: esta nota está sozinha."), regular(0.024), c.muted, w) end
+    popup = Popup:new{
+        title = Nav.title(rel),
+        subtitle = #data.nodes == 1 and T("1 nota") or string.format(T("%d notas"), #data.nodes),
+        colors = c,
+        fixed = true,
+        pages = Popup.paginate(items, Popup.fixedBodyHeight(), w, true),
+        buttons = {
+            { text = T("Ver o grafo"), close = true, callback = function() Panels.noteGraph(plugin, rel, back, depth) end },
+            { text = T("‹ Voltar"), close = true, callback = function() if back then back() end end },
+        },
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+--- As etiquetas (#) das notas, com quantas notas cada uma tem (as de
+--- dentro, como a/b, recuadas embaixo da de fora). O toque mostra as notas.
+function Panels.vaultTags(plugin, back, page)
+    local sc = scope(plugin)
+    if not sc then return nil end
+    local Index, _, left = indexReady(plugin, sc)
+    local tags = Index.tags()
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local popup
+    local function again() Panels.vaultTags(plugin, back, popup and popup.page) end
+    local items = {}
+    for _, t in ipairs(tags) do
+        local _, level = t.tag:gsub("/", "")
+        local name = t.tag:match("([^/]+)$") or t.tag
+        items[#items + 1] = Panels.vaultRow(w, c, "#", string.rep("   ", math.min(level, 4)) .. name,
+            t.count == 1 and T("1 nota") or string.format(T("%d notas"), t.count), function()
+                UIManager:close(popup)
+                Panels.vaultTagNotes(plugin, t.tag, again)
+            end)
+    end
+    if #tags == 0 then items[1] = text(T("Nenhuma etiqueta (#) nas notas do Kindle."), regular(0.024), c.muted, w) end
+    if left > 0 then
+        items[#items + 1] = VerticalSpan:new{ width = Size.span.vertical_large }
+        items[#items + 1] = text(T("Ainda lendo as notas: volte daqui a pouco para ver todas."), regular(0.022), c.muted, w)
+    end
+    local pages = Popup.paginate(items, Popup.fixedBodyHeight(), w, true)
+    popup = Popup:new{
+        title = T("Etiquetas"),
+        subtitle = #tags == 1 and T("1 etiqueta") or string.format(T("%d etiquetas"), #tags),
+        colors = c,
+        fixed = true,
+        pages = pages,
+        page = math.max(1, math.min(#pages, tonumber(page) or 1)),
+        buttons = { { text = back and T("‹ Voltar") or T("Fechar"), close = true, callback = function() if back then back() end end } },
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+--- As notas com uma etiqueta (ou uma de dentro dela: #a pega #a/b).
+function Panels.vaultTagNotes(plugin, tag, back, page)
+    local sc = scope(plugin)
+    if not sc then return nil end
+    local Index, files = indexReady(plugin, sc)
+    local Nav = require("repouso_vaultnav")
+    local now = os.time()
+    local rels = Index.notesWithTag(tag)
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local popup
+    local function again() Panels.vaultTagNotes(plugin, tag, back, popup and popup.page) end
+    local items = {}
+    for _, r in ipairs(rels) do
+        local e = files[r] or {}
+        local n = { rel = r, name = Nav.title(r), mtime = e.mtime or 0 }
+        items[#items + 1] = Panels.vaultRow(w, c, "·", n.name, noteMeta(n, now, true), function()
+            UIManager:close(popup)
+            Panels.showNote(plugin, r, { back = again })
+        end)
+    end
+    if #items == 0 then items[1] = text(T("Nenhuma nota com esta etiqueta."), regular(0.024), c.muted, w) end
+    local pages = Popup.paginate(items, Popup.fixedBodyHeight(), w, true)
+    popup = Popup:new{
+        title = "#" .. tostring(tag),
+        subtitle = #rels == 1 and T("1 nota") or string.format(T("%d notas"), #rels),
+        colors = c,
+        fixed = true,
+        pages = pages,
+        page = math.max(1, math.min(#pages, tonumber(page) or 1)),
+        buttons = { { text = T("‹ Voltar"), close = true, callback = function() if back then back() end end } },
     }
     UIManager:show(popup)
     return popup

@@ -706,5 +706,25 @@ add({
 { "no Kindle", "on the Kindle", "en el Kindle" },
 -- 7.3
 { "Excluindo no servidor…", "Deleting on the server…", "Eliminando en el servidor…" },
+-- 7.3: grafo local, etiquetas e índice das ligações
+{ "Etiquetas", "Tags", "Etiquetas" },
+{ "Ver o grafo", "See the graph", "Ver el grafo" },
+{ "Não deu para montar o grafo: ", "Could not build the graph: ", "No se pudo armar el grafo: " },
+{ "Esta nota não está no Kindle", "This note is not on the Kindle", "Esta nota no está en el Kindle" },
+{ "Nenhuma ligação: esta nota está sozinha.", "No links: this note stands alone.", "Ningún enlace: esta nota está sola." },
+{ "Toque numa nota para ver o nome; de novo para abrir.", "Tap a note to see its name; tap again to open it.", "Toque una nota para ver el nombre; otra vez para abrirla." },
+{ "Não deu para desenhar o grafo: veja a lista", "Could not draw the graph: see the list", "No se pudo dibujar el grafo: vea la lista" },
+{ "+%d na lista", "+%d in the list", "+%d en la lista" },
+{ "índice incompleto", "index incomplete", "índice incompleto" },
+{ "Toque antes numa nota do grafo", "First tap a note in the graph", "Toque antes una nota del grafo" },
+{ "Profundidade 1", "Depth 1", "Profundidad 1" },
+{ "Profundidade 2", "Depth 2", "Profundidad 2" },
+{ "LIGADAS A ESTA", "LINKED TO THIS", "ENLAZADAS A ESTA" },
+{ "A DOIS PASSOS", "TWO STEPS AWAY", "A DOS PASOS" },
+{ "Nenhuma etiqueta (#) nas notas do Kindle.", "No tags (#) in the notes on the Kindle.", "Ninguna etiqueta (#) en las notas del Kindle." },
+{ "Ainda lendo as notas: volte daqui a pouco para ver todas.", "Still reading the notes: come back soon to see them all.", "Aún leyendo las notas: vuelva en un rato para verlas todas." },
+{ "1 etiqueta", "1 tag", "1 etiqueta" },
+{ "%d etiquetas", "%d tags", "%d etiquetas" },
+{ "Nenhuma nota com esta etiqueta.", "No note with this tag.", "Ninguna nota con esta etiqueta." },
 })
 end

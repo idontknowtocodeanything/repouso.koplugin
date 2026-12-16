@@ -253,9 +253,23 @@ function Nav.resolve(files, target, from_rel)
     return cands[1]
 end
 
---- Notas que apontam para `rel` (lê as notas: só quando pedido).
+--- Notas que apontam para `rel` (sem o índice em dia, lê as notas: só quando pedido).
 --- Devolve { {rel, name, mtime} } e true se parou num limite.
 function Nav.backlinks(dir, files, rel)
+    -- 7.3: com o índice das ligações em dia, na hora (sem ler as notas)
+    local okI, Index = pcall(require, "repouso_vaultindex")
+    if okI and Index.fresh(dir, files) then
+        local out = {}
+        for _, r in ipairs(Index.backlinks(rel)) do
+            local e = files[r]
+            out[#out + 1] = { rel = r, name = Nav.title(r), mtime = e and e.mtime or 0 }
+        end
+        table.sort(out, function(a, b)
+            if a.mtime ~= b.mtime then return a.mtime > b.mtime end
+            return a.rel < b.rel
+        end)
+        return out, false
+    end
     local title = Nav.title(rel):lower()
     local path_no_ext = rel:gsub("%.[mM][dD]$", ""):lower()
     local all = {}
