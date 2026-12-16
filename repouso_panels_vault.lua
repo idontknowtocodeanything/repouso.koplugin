@@ -97,6 +97,8 @@ local positions = {}
 
 --- A janela de uma pasta do cofre ("" = a raiz). `page` (7.2): a página da lista.
 function Panels.showVault(plugin, rel_dir, page)
+    -- 7.4: abrir o cofre é estar na seção Obsidian da página Notas
+    if plugin:getSetting("notes_space") == "local" then plugin:setSetting("notes_space", "vault") end
     local c_srv, err = Panels.vaultServer(plugin)
     if not c_srv then failed(err); return nil end
     rel_dir = rel_dir or ""
@@ -151,7 +153,7 @@ function Panels.vaultDelete(plugin, rel, done, cancel)
     local c_srv, err = Panels.vaultServer(plugin)
     if not c_srv then failed(err); return end
     local VN = require("repouso_vaultnotes")
-    local sc = VN.scope(plugin)
+    local sc = VN.scope(plugin, { vault = true })
     local lfs = require("libs/libkoreader-lfs")
     local copy = sc and lfs.attributes(sc.dir .. "/" .. rel, "mode") == "file"
     local msg = string.format(T("Excluir a nota \"%s\"?"), VN.title(rel)) .. "\n\n"
@@ -215,7 +217,7 @@ function Panels.showVaultNote(plugin, rel)
         if not ok or not body then
             local e = tostring(ok and ferr or body)
             -- com cópia no Kindle, abre a cópia (sem rede)
-            local sc0 = VN.scope(plugin)
+            local sc0 = VN.scope(plugin, { vault = true })
             local lfs0 = require("libs/libkoreader-lfs")
             if sc0 and lfs0.attributes(sc0.dir .. "/" .. rel, "mode") == "file" then
                 Panels.showNote(plugin, rel, { back = function() Panels.showVault(plugin, parentOf(rel), positions[parentOf(rel)]) end,
@@ -233,7 +235,7 @@ function Panels.showVaultNote(plugin, rel)
         -- por último, Excluir do servidor…, que pede confirmação)
         local row = { { text = T("‹ Pasta"), close = true, callback = back } }
         local more = {}
-        local sc = VN.scope(plugin)
+        local sc = VN.scope(plugin, { vault = true })
         local lfs = require("libs/libkoreader-lfs")
         local has_copy = sc and lfs.attributes(sc.dir .. "/" .. rel, "mode") == "file"
         -- 7.2: com cópia no Kindle, abre a nota de lá (anotar, editar, títulos, ligações)

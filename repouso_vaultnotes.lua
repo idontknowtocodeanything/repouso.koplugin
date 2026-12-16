@@ -71,7 +71,33 @@ function VaultNotes.writeFile(path, data)
 end
 
 --- Onde estão as notas: { dir, note (nome do arquivo ou nil), cloud } ou nil.
-function VaultNotes.scope(plugin)
+--- 7.4: as notas locais (só no Kindle, nunca sincronizam): koreader/repouso/notas
+function VaultNotes.localDir(plugin)
+    local base = plugin and plugin.icsDir and plugin:icsDir()
+    if type(base) ~= "string" then return nil end
+    local dir = base:gsub("/+$", "") .. "/notas"
+    if not VaultNotes._local_made then
+        if lfs.attributes(dir, "mode") ~= "directory" then lfs.mkdir(base); lfs.mkdir(dir) end
+        VaultNotes._local_made = lfs.attributes(dir, "mode") == "directory"
+    end
+    return dir
+end
+
+--- 7.4: qual seção da página Notas está aberta: "local" ou "vault" (o
+--- cofre do Obsidian, se houver; sem cofre, sempre "local").
+function VaultNotes.space(plugin)
+    local v = plugin and plugin:getSetting("obsidian_vault")
+    if type(v) ~= "string" or v == "" then return "local" end
+    return plugin:getSetting("notes_space") == "local" and "local" or "vault"
+end
+
+--- A pasta das notas da seção aberta. `opts.vault`: sempre o cofre (nil sem
+--- cofre). As notas locais não têm nota única nem servidor.
+function VaultNotes.scope(plugin, opts)
+    if not (opts and opts.vault) and VaultNotes.space(plugin) == "local" then
+        local ld = VaultNotes.localDir(plugin)
+        return ld and { dir = ld, is_local = true } or nil
+    end
     local dir = plugin and plugin:getSetting("obsidian_vault")
     if type(dir) ~= "string" or dir == "" then return nil end
     local note = plugin:getSetting("obsidian_note")
@@ -364,6 +390,9 @@ function VaultNotes.pageData(plugin, now)
     now = now or os.time()
     local data = {}
     local sc = VaultNotes.scope(plugin)
+    data.space = VaultNotes.space(plugin)
+    local v = plugin and plugin:getSetting("obsidian_vault")
+    data.has_vault = type(v) == "string" and v ~= ""
     if sc then
         data.configured = true
         data.cloud = sc.cloud and (sc.cloud.name or sc.cloud.address) or nil

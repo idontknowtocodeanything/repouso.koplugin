@@ -124,6 +124,38 @@ function DashboardView.weekStrip(events, now)
     return out
 end
 
+--- 7.0.2: a faixa da semana no alto da página Semana: os 7 dias, o número
+--- do dia e um ponto por evento (até 3); hoje em destaque (invertido).
+function DashboardView.weekPageStrip(ctx, width, count)
+    local CenterContainer, FrameContainer, Size = P.CenterContainer, P.FrameContainer, P.Size
+    local strip = DashboardView.weekStrip(nil, ctx.now)
+    local col_w = math.floor(width / 7)
+    local lf = face(C.FACE_REGULAR, fsize(0.021, 8))
+    local nf = face(C.FACE_BOLD, fsize(0.030, 10))
+    local df = face(C.FACE_BOLD, fsize(0.020, 8))
+    local row = HorizontalGroup:new{ align = "top" }
+    local today = startOfDay(ctx.now)
+    for i, d in ipairs(strip) do
+        local t = today + (i - 1) * 86400 + 12 * 3600
+        local n = count[startOfDay(t)] or 0
+        local fg = d.today and C.BG or C.TEXT
+        local col = VerticalGroup:new{ align = "center",
+            TextWidget:new{ text = d.label, face = lf, fgcolor = d.today and C.BG or C.MUTED, max_width = col_w - 4 },
+            TextWidget:new{ text = os.date("%d", t):gsub("^0", ""), face = nf, fgcolor = fg, max_width = col_w - 4 },
+            TextWidget:new{ text = n > 0 and string.rep("•", math.min(n, 3)) or " ", face = df, fgcolor = fg },
+        }
+        local h = col:getSize().h + Size.padding.small * 2
+        local cell = CenterContainer:new{ dimen = Geom:new{ w = col_w - 4, h = h }, col }
+        if d.today then
+            cell = FrameContainer:new{ bordersize = 0, padding = 0, margin = 0, radius = Size.radius.window,
+                background = C.TEXT, cell }
+        end
+        -- 7.4: o toque no dia abre a janela com o que há nele
+        table.insert(row, hitbox(CenterContainer:new{ dimen = Geom:new{ w = col_w, h = h }, cell }, { week_day = startOfDay(t) }))
+    end
+    return row, row:getSize().h
+end
+
 --- Legenda dos símbolos: "● Pessoal  ◆ Trabalho" (só os que aparecem).
 function DashboardView.symbolLegend(events, symbols)
     if not symbols then return nil end

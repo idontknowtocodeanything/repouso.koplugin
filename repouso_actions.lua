@@ -229,6 +229,12 @@ function Dashboard:runAction(action)
         elseif action.weather then self:showWeatherPopup()
         elseif action.setup then self:runSetup(action.setup)
         elseif action.week_day then require("repouso_panels").showDay(self, action.week_day)
+        elseif action.notes_space then
+            -- 7.4: Locais ↔ Obsidian na página Notas
+            if self:getSetting("notes_space") ~= action.notes_space then
+                self:setSetting("notes_space", action.notes_space)
+                self:refreshPanel()
+            end
         elseif action.notes_sort then
             -- 7.3.3: ordem da lista da página Notas (recentes ↔ nome)
             self:setSetting("notes_sort", self:getSetting("notes_sort") == "name" and "recent" or "name")

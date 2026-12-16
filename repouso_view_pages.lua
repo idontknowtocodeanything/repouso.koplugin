@@ -170,36 +170,6 @@ end
 
 DashboardView.progressPill = progressPill
 
---- 7.0.2: a faixa da semana no alto da página Semana: os 7 dias, o número
---- do dia e um ponto por evento (até 3); hoje em destaque (invertido).
-local function weekPageStrip(ctx, width, count)
-    local strip = DashboardView.weekStrip(nil, ctx.now)
-    local col_w = math.floor(width / 7)
-    local lf = face(C.FACE_REGULAR, fsize(0.021, 8))
-    local nf = face(C.FACE_BOLD, fsize(0.030, 10))
-    local df = face(C.FACE_BOLD, fsize(0.020, 8))
-    local row = HorizontalGroup:new{ align = "top" }
-    local today = startOfDay(ctx.now)
-    for i, d in ipairs(strip) do
-        local t = today + (i - 1) * 86400 + 12 * 3600
-        local n = count[startOfDay(t)] or 0
-        local fg = d.today and C.BG or C.TEXT
-        local col = VerticalGroup:new{ align = "center",
-            TextWidget:new{ text = d.label, face = lf, fgcolor = d.today and C.BG or C.MUTED, max_width = col_w - 4 },
-            TextWidget:new{ text = os.date("%d", t):gsub("^0", ""), face = nf, fgcolor = fg, max_width = col_w - 4 },
-            TextWidget:new{ text = n > 0 and string.rep("•", math.min(n, 3)) or " ", face = df, fgcolor = fg },
-        }
-        local h = col:getSize().h + Size.padding.small * 2
-        local cell = CenterContainer:new{ dimen = Geom:new{ w = col_w - 4, h = h }, col }
-        if d.today then
-            cell = FrameContainer:new{ bordersize = 0, padding = 0, margin = 0, radius = Size.radius.window,
-                background = C.TEXT, cell }
-        end
-        -- 7.4: o toque no dia abre a janela com o que há nele
-        table.insert(row, hitbox(CenterContainer:new{ dimen = Geom:new{ w = col_w, h = h }, cell }, { week_day = startOfDay(t) }))
-    end
-    return row, row:getSize().h
-end
 
 --[==[ 7.3: a linha "mais N tarefas ›" / "mais N compromissos ›" quando a
      lista corta (o toque abre a janela com tudo) ]==]
@@ -233,7 +203,7 @@ local function buildWeekPage(ctx, width, max_h)
     if ctx.week_page_strip ~= false then
         local count = {}
         for d, list in pairs(by_day) do count[d] = #list end
-        strip, strip_h = weekPageStrip(ctx, width, count)
+        strip, strip_h = DashboardView.weekPageStrip(ctx, width, count)
     end
     local total = 0
     for _, list in pairs(by_day) do total = total + #list end
@@ -569,9 +539,26 @@ local function buildNotesPage(ctx, width, max_h)
             { { T("Escolher a pasta do cofre ›"), "vault" } }, width, rf)) -- 7.3 (Q5)
         return group
     end
+    -- 7.4: duas seções na mesma página: Locais (só no Kindle, anotações
+    -- rápidas) e Obsidian (o cofre: sincroniza, servidor, grafo). O toque troca.
+    local ah = math.floor(af.size * 1.9)
+    if d.has_vault then
+        local seg = HorizontalGroup:new{ align = "center" }
+        local half = math.floor(width / 2)
+        for i, sp in ipairs({ { "local", T("Locais") }, { "vault", T("Obsidian") } }) do
+            local on = d.space == sp[1]
+            local cw = i == 1 and half or (width - half)
+            local t = TextWidget:new{ text = sp[2], face = on and af or rf, fgcolor = on and C.BG or C.TEXT, max_width = cw - 8 }
+            local inner = CenterContainer:new{ dimen = Geom:new{ w = cw - 4, h = ah }, t }
+            local box = FrameContainer:new{ bordersize = on and 0 or Size.border.thin, padding = 0, margin = 0,
+                radius = Size.radius.window, background = on and C.TEXT or C.BG, color = C.TEXT, inner }
+            table.insert(seg, hitbox(CenterContainer:new{ dimen = Geom:new{ w = cw, h = ah + 4 }, box }, { notes_space = sp[1] }))
+        end
+        add(seg, ah + 4)
+        add(VerticalSpan:new{ width = math.floor(gap / 2) }, math.floor(gap / 2))
+    end
     -- ações, em células iguais (7.2: "Nota do dia" abre a nota do dia; "Cofre ›",
     -- a cópia do cofre no Kindle, sem Wi-Fi; o servidor fica dentro dela)
-    local ah = math.floor(af.size * 1.9)
     local acts = {}
     if d.mode == "note" then
         acts[#acts + 1] = { T("Anotar"), { note_add = d.note and d.note.rel } } -- 7.3: glossário
@@ -579,8 +566,10 @@ local function buildNotesPage(ctx, width, max_h)
         acts[#acts + 1] = { T("+ Nota"), { note_new = true } }
         acts[#acts + 1] = { T("Nota do dia"), { note_daily = true } }
     end
-    acts[#acts + 1] = { T("Cofre ›"), { vault_browse = true } }
-    if d.cloud then acts[#acts + 1] = { T("Sincronizar"), { vault_sync = true } } end
+    if d.space ~= "local" then
+        acts[#acts + 1] = { T("Cofre ›"), { vault_browse = true } }
+        if d.cloud then acts[#acts + 1] = { T("Sincronizar"), { vault_sync = true } } end
+    end
     local row = HorizontalGroup:new{ align = "center" }
     local cell = math.floor(width / #acts)
     for i, a in ipairs(acts) do
@@ -591,9 +580,17 @@ local function buildNotesPage(ctx, width, max_h)
     end
     add(row, ah)
     -- onde estão e quando sincronizou
-    local where = d.cloud and (tostring(d.cloud) .. " · " .. tostring(d.where or "/")) or T("só no Kindle (sem servidor)")
-    if d.status then where = where .. " · " .. d.status end
-    add(TextWidget:new{ text = where, face = sf, fgcolor = C.SUBTLE, max_width = width }, math.floor(sf.size * 1.8))
+    if d.space == "local" and not d.has_vault then
+        -- sem cofre: as notas locais funcionam; o Obsidian é um toque adiante
+        add(hitbox(LeftContainer:new{ dimen = Geom:new{ w = width, h = math.floor(sf.size * 1.8) },
+            TextWidget:new{ text = T("Só no Kindle · Escolher a pasta do cofre ›"), face = sf, fgcolor = C.SUBTLE, max_width = width } },
+            { setup = "vault" }), math.floor(sf.size * 1.8))
+    else
+        local where = d.space == "local" and T("só no Kindle, não sincroniza")
+            or d.cloud and (tostring(d.cloud) .. " · " .. tostring(d.where or "/")) or T("só no Kindle (sem servidor)")
+        if d.space ~= "local" and d.status then where = where .. " · " .. d.status end
+        add(TextWidget:new{ text = where, face = sf, fgcolor = C.SUBTLE, max_width = width }, math.floor(sf.size * 1.8))
+    end
     add(VerticalSpan:new{ width = gap }, gap)
     local nt = d.note
     if d.mode == "folder" then

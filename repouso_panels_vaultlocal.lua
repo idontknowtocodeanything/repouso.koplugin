@@ -34,7 +34,9 @@ end
 
 local function scope(plugin)
     local VN = require("repouso_vaultnotes")
-    local sc = VN.scope(plugin)
+    -- 7.4: abrir o cofre é estar na seção Obsidian da página Notas
+    if plugin:getSetting("notes_space") == "local" then plugin:setSetting("notes_space", "vault") end
+    local sc = VN.scope(plugin, { vault = true })
     if not sc then failed(T("Escolha antes a pasta do cofre no Kindle (Ajustes da página Notas › Pasta no Kindle).")) end
     return sc
 end
@@ -391,7 +393,7 @@ Panels.vaultIndexReady = indexReady
 --- Atualiza o índice das ligações em segundo plano, se ficou para trás
 --- (nunca com o Kindle bloqueado nem com um livro aberto).
 function Panels.vaultIndexRefresh(plugin, sc)
-    sc = sc or require("repouso_vaultnotes").scope(plugin)
+    sc = sc or require("repouso_vaultnotes").scope(plugin, { vault = true })
     if not sc then return false end
     local Index = require("repouso_vaultindex")
     return Index.refresh(plugin, sc.dir, Index.pathFor(plugin))

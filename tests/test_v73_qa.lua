@@ -580,3 +580,31 @@ do
     VN.scope = sc_keep
     os.execute("rm -rf '" .. d .. "'")
 end
+
+T.suite("7.4: notas Locais e Obsidian na mesma página")
+do
+    local nd = TESTDIR .. "/cofre74"
+    os.execute("rm -rf '" .. nd .. "'; mkdir -p '" .. nd .. "'")
+    local keep_v, keep_n = plug:getSetting("obsidian_vault"), plug:getSetting("obsidian_note")
+    plug:setSetting("obsidian_vault", nil); plug:setSetting("obsidian_note", nil)
+    T.eq(VN.space(plug), "local", "sem cofre: Locais")
+    local sc = VN.scope(plug)
+    T.ok(sc and sc.is_local and sc.dir:match("/notas$"), "pasta local koreader/repouso/notas")
+    T.eq(VN.scope(plug, { vault = true }), nil, "sem cofre, nada para sincronizar")
+    plug:setSetting("obsidian_vault", nd)
+    T.eq(VN.space(plug), "vault", "com cofre: Obsidian por padrão")
+    plug:setSetting("notes_space", "local")
+    T.ok(VN.scope(plug).is_local, "Locais escolhido")
+    T.eq(VN.scope(plug, { vault = true }).dir, nd, "o cofre continua para sincronizar")
+    local d = VN.pageData(plug)
+    T.ok(d.has_vault and d.space == "local", "página sabe da seção")
+    plug:runAction({ notes_space = "vault" })
+    T.eq(VN.space(plug), "vault", "toque em Obsidian troca")
+    T.ok(require("repouso_screen").alwaysTap({ notes_space = "local" }), "o seletor responde sempre")
+    plug:setSetting("notes_space", "local")
+    Panels.showVaultLocal(plug, "")
+    T.eq(VN.space(plug), "vault", "abrir o cofre vai para a seção Obsidian")
+    plug:setSetting("notes_space", nil)
+    plug:setSetting("obsidian_vault", keep_v); plug:setSetting("obsidian_note", keep_n)
+    os.execute("rm -rf '" .. nd .. "'")
+end
