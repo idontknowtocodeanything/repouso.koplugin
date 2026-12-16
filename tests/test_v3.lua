@@ -60,7 +60,7 @@ local ctx = plug:buildContext("screensaver")
 T.ok(ctx.focus_mode and not ctx.show_agenda and ctx.tasks_line == nil and ctx.today_line == nil, "sem agenda e sem tarefas")
 local right
 local function scan(w) if type(w) ~= "table" then return end
-    if w.text == "Hora de ler" then right = true end
+    if type(w.text) == "string" and w.text:find("Hora de ler", 1, true) then right = true end -- 7.3: depois da bateria
     for _, c in ipairs(w) do scan(c) end end
 local okv, view = pcall(V.build, ctx)
 T.ok(okv, "tela monta no modo foco")

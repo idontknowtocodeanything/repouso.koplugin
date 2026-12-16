@@ -592,3 +592,28 @@ pcall(plug.showAsScreensaver, plug, {})
 io.open = real_open -- luacheck: ignore
 S.runScheduled()
 T.ok(step_writes <= 2, "segundo bloqueio: no máximo 2 gravações (" .. step_writes .. ")")
+
+---------------------------------------------------------------------------
+T.suite("7.3 (Q1): sem \"Toque para sair\"; estados à esquerda")
+S.battery = 82
+local function topParts(tc)
+    -- a bateria e o resto são dois textos lado a lado: juntos sem quebra
+    return (allTexts(V.build(tc)):gsub("\n", ""))
+end
+local ptxt = topParts({ mode = "standby", now = lnow, events = {}, books = {}, show_battery = true })
+T.ok(not ptxt:find("Toque para sair", 1, true), "painel sem dados de rede: sem \"Toque para sair\"")
+local tv = topParts({ mode = "standby", now = lnow, events = {}, books = {}, show_battery = true, travel_mode = true })
+T.ok(tv:find("Bateria 82% · Modo viagem", 1, true) ~= nil, "modo viagem: \"Bateria 82% · Modo viagem\" à esquerda")
+local fv = topParts({ mode = "screensaver", now = lnow, events = {}, books = {}, show_battery = true, focus_mode = true,
+    lock_hint = "x" })
+T.ok(fv:find("Bateria 82% · Hora de ler", 1, true) ~= nil, "Hora de ler: depois da bateria")
+local fresh = topParts({ mode = "standby", now = lnow, events = {}, books = {}, show_battery = true,
+    fresh_text = "↻ atualizado 21:10" })
+T.ok(fresh:find("↻ atualizado 21:10", 1, true) ~= nil, "com dados: \"atualizado\" à direita")
+for _, f in ipairs({ "repouso_view_top.lua", "repouso_view.lua", "repouso_view_pages.lua", "repouso_context.lua" }) do
+    local fh = io.open(f, "r")
+    local src = fh and fh:read("*a") or ""
+    if fh then fh:close() end
+    T.ok(not src:find('T("Toque para sair")', 1, true), f .. ": sem \"Toque para sair\"")
+end
+S.battery = nil

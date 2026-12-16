@@ -99,12 +99,31 @@ local function buildTopBar(ctx, width)
         end
         if (st.streak or 0) >= 2 then table.insert(stat_parts, string.format(T("%d dias seguidos"), st.streak)) end
     end
+    -- dados velhos (sem Wi-Fi há horas) aparecem no lugar do texto padrão
+    -- versão nova do plugin: em negrito, o toque abre o aviso de atualização
+    -- 7.3: sem o nome do modelo e sem "Toque para sair" (não era verdade):
+    -- dados velhos, versão nova, bloqueio lento ou "atualizado 21:10"; fora
+    -- isso, vazia (ou a hora do bloqueio, com o rodapé desligado)
+    local right_text = ctx.stale_text or ctx.update_text or ctx.lock_text
+    if not right_text then
+        if ctx.mode == "screensaver" then
+            right_text = DashboardView.lockedTopText(ctx) or ""
+        else
+            right_text = ctx.fresh_text or ""
+        end
+    end
     -- o texto inteiro, sem abreviar; se não couber, sai primeiro a sequência
-    local left_max = math.floor(width * 0.70)
+    -- 7.3: com a direita vazia, a esquerda pode usar a largura toda
+    local left_max = math.floor(width * (right_text == "" and 0.95 or 0.70))
     local left_text = ""
-    local min_keep = battery_text and 0 or math.min(1, #stat_parts)
+    -- 7.3: "Hora de ler" e "Modo viagem" são estados do aparelho: ficam à
+    -- esquerda, logo depois da bateria ("Bateria 82% · Modo viagem")
+    local state_text = (ctx.focus_mode and T("Hora de ler")) or (ctx.travel_mode and T("Modo viagem")) or nil
+    local lead = battery_text
+    if state_text then lead = lead and (lead .. " · " .. state_text) or state_text end
+    local min_keep = lead and 0 or math.min(1, #stat_parts)
     for keep = #stat_parts, min_keep, -1 do
-        local parts = { battery_text }
+        local parts = { lead }
         for i = 1, keep do parts[#parts + 1] = stat_parts[i] end
         left_text = table.concat(parts, " · ")
         if keep == min_keep then break end
@@ -112,20 +131,6 @@ local function buildTopBar(ctx, width)
         local fits = probe:getSize().w <= left_max
         probe:free()
         if fits then break end
-    end
-    -- dados velhos (sem Wi-Fi há horas) aparecem no lugar do texto padrão
-    -- versão nova do plugin: em negrito, o toque abre o aviso de atualização
-    -- 7.3: na tela de descanso, sem o nome do modelo: dados velhos, versão
-    -- nova, bloqueio lento ou o estado (Hora de ler, Modo viagem); fora isso,
-    -- vazia (ou a hora do bloqueio, com o rodapé desligado)
-    local right_text = ctx.stale_text or ctx.update_text or ctx.lock_text or (ctx.focus_mode and T("Hora de ler"))
-        or (ctx.travel_mode and T("Modo viagem"))
-    if not right_text then
-        if ctx.mode == "screensaver" then
-            right_text = DashboardView.lockedTopText(ctx) or ""
-        else
-            right_text = ctx.fresh_text or T("Toque para sair")
-        end
     end
     local right_update = not ctx.stale_text and ctx.update_text ~= nil
     -- bloqueio lento: em negrito, chama a atenção (o toque abre o diagnóstico)
@@ -148,7 +153,7 @@ local function buildTopBar(ctx, width)
                 -- 6.0.2: cada parte abre a sua janela: a bateria abre a janela
                 -- da bateria; as estatísticas, a leitura da semana
                 if not battery_text then
-                    if #stat_parts == 0 then
+                    if #stat_parts == 0 or left_text == lead then
                         return TextWidget:new{ text = left_text, face = small, fgcolor = color, max_width = left_max }
                     end
                     return area(left_text, left_max, { reading = true })
@@ -157,6 +162,11 @@ local function buildTopBar(ctx, width)
                 local rest = left_text:sub(#battery_text + 1)
                 local room = left_max - bat:getSize().w
                 if rest == "" or room < 20 then return bat end
+                -- 7.3: só o estado (sem estatísticas): texto sem toque
+                if left_text == lead then
+                    return HorizontalGroup:new{ align = "center", bat,
+                        TextWidget:new{ text = rest, face = small, fgcolor = color, max_width = room } }
+                end
                 return HorizontalGroup:new{ align = "center", bat, area(rest, room, { reading = true }) }
             end)(),
         },
