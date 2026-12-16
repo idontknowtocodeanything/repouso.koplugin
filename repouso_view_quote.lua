@@ -60,7 +60,8 @@ end
 
 -- 6.6.5: max_lines (opcional) deixa o trecho mais longo ao lado da capa;
 -- 6.6.6: label (opcional) troca o rótulo ("SEU ÚLTIMO GRIFO")
-local function buildQuote(ctx, width, max_height, max_lines, label)
+-- 7.3: whole (opcional): o grifo inteiro ou nada (nunca cortado com "…")
+local function buildQuote(ctx, width, max_height, max_lines, label, whole)
     local q = ctx.quote
     if not q or not q.text then return nil end
     local qf = face(C.FACE_REGULAR, fsize(0.025, 9))
@@ -85,6 +86,10 @@ local function buildQuote(ctx, width, max_height, max_lines, label)
         alignment = "left", height = lh * lines, height_overflow_show_ellipsis = true,
     }
     local ok, n = pcall(function() return box:getAllLineCount() end)
+    if whole and (not ok or type(n) ~= "number" or n > lines) then
+        box:free()
+        return nil
+    end
     if ok and type(n) == "number" and n > 0 and n < lines then
         box:free()
         box = TextBoxWidget:new{ text = text, face = qf, width = width,

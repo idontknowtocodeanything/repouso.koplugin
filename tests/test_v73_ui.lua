@@ -472,3 +472,123 @@ Mindwtr.cloudServers, Http.request = real_servers, real_request
 plug:setSetting("obsidian_cloud", nil)
 plug:setSetting("obsidian_vault", nil)
 os.execute("rm -rf '" .. root .. "'")
+
+---------------------------------------------------------------------------
+T.suite("7.3: tela de descanso: a hora do bloqueio num lugar só")
+local function allTexts(w)
+    local out = {}
+    local function walk(x, d)
+        if type(x) ~= "table" or d > 60 then return end
+        if type(x.text) == "string" then out[#out + 1] = x.text end
+        for _, ch in ipairs(x) do walk(ch, d + 1) end
+    end
+    walk(w, 0)
+    return table.concat(out, "\n")
+end
+local function countOf(hay, needle)
+    local n, p = 0, 1
+    while true do
+        local a, b = hay:find(needle, p, true)
+        if not a then return n end
+        n, p = n + 1, b + 1
+    end
+end
+local lnow = os.time{ year = 2026, month = 12, day = 11, hour = 21, min = 47 }
+local function lockCtx(extra)
+    local lc = { mode = "screensaver", now = lnow, events = {}, show_agenda = true, books = {}, show_battery = true,
+        lock_hint = plug.unlockHint(lnow, "lock"), locked_clock = "lock", show_covers = true,
+        stats = { today_secs = 600, streak = 4 }, daily_goal_min = 30,
+        current_book = { file = "/l/a.epub", title = "Livro", author_text = "Autora", percent = 0.62 },
+        quote = { text = "A chuva chegou devagar.", title = "Livro", author = "Autora" }, quote_lines = 4,
+        almanac = { moon = true, cover = true } }
+    for k, v in pairs(extra or {}) do lc[k] = v end
+    return lc
+end
+Style.setScale("medium")
+local TPLS = { "full", "minimal", "reading", "cover", "almanac", "quote" }
+for _, tpl in ipairs(TPLS) do
+    local ok, w = pcall(V.build, lockCtx({ template = tpl }))
+    T.ok(ok, tpl .. ": monta")
+    local t = ok and allTexts(w) or ""
+    T.eq(countOf(t, "loqueado às"), 1, tpl .. ": a hora do bloqueio aparece uma vez")
+    T.ok(t:find("21:47", 1, true) ~= nil, tpl .. ": com a hora")
+    local bar = allTexts(V.lockBar(lockCtx({ template = tpl }), 528))
+    for _, tlabel in pairs(V.TEMPLATE_LABELS or {}) do
+        T.ok(not bar:find(tlabel, 1, true), tpl .. ": sem nome de modelo na barra (" .. tlabel .. ")")
+    end
+end
+-- sem dica de desbloqueio (rodapé desligado): a hora vai para a barra de cima
+local nohint = allTexts(V.build(lockCtx({ template = "full", lock_hint = false })))
+T.eq(countOf(nohint, "loqueado às"), 1, "sem rodapé: a hora uma vez, na barra")
+-- relógio: o relógio grande já é a hora, sem "bloqueado às"
+local clock = allTexts(V.build(lockCtx({ template = "full", locked_clock = "clock",
+    lock_hint = plug.unlockHint(lnow, "clock") })))
+T.eq(countOf(clock, "loqueado às"), 0, "estilo relógio: sem \"bloqueado às\"")
+
+T.suite("7.3: tela de descanso sem faixas pretas")
+local function darkFrames(w)
+    local n = 0
+    local function walk(x, d)
+        if type(x) ~= "table" or d > 60 then return end
+        -- 7.3: faixa preta = fundo escuro com texto dentro (régua e barra de
+        -- progresso não contam)
+        if type(x.background) ~= "nil" and x.background == V.C.TEXT and allTexts(x) ~= "" then n = n + 1 end
+        for _, ch in ipairs(x) do walk(ch, d + 1) end
+        if type(x[1]) ~= "table" and type(x.widget) == "table" then walk(x.widget, d + 1) end
+    end
+    walk(w, 0)
+    return n
+end
+S.battery = 7
+for _, tpl in ipairs(TPLS) do
+    local w = V.build(lockCtx({ template = tpl }))
+    T.ok(allTexts(w):find("carregue o Kindle", 1, true) ~= nil, tpl .. ": o aviso de bateria aparece")
+    T.eq(darkFrames(w), 0, tpl .. ": bateria acabando sem faixa preta")
+end
+S.battery = nil
+local rem = V.build({ mode = "panel", now = lnow, events = {}, books = {}, template = "full",
+    reminder = "Hora do remédio", show_battery = true })
+T.ok(allTexts(rem):find("Hora do remédio", 1, true) ~= nil, "o lembrete aparece")
+T.eq(darkFrames(rem), 0, "lembrete do painel sem faixa preta")
+
+T.suite("7.3: o Grifo da Leitura só aparece inteiro")
+local long_q = string.rep("Uma frase comprida que não acaba nunca. ", 23)
+T.ok(#long_q >= 900, "trecho de 900 letras")
+local lr = allTexts(V.build(lockCtx({ template = "reading",
+    quote = { text = long_q, title = "Livro", author = "Autora" } })))
+T.ok(not lr:find("Uma frase comprida", 1, true), "trecho longo demais: não aparece cortado")
+local short_q = "A chuva chegou devagar, molhando os telhados e as janelas, e todos ficaram em casa ouvindo."
+local sr = allTexts(V.build(lockCtx({ template = "reading",
+    quote = { text = short_q, title = "Livro", author = "Autora" } })))
+T.ok(sr:find("A chuva chegou", 1, true) and sr:find("ouvindo", 1, true), "trecho de 120 letras: inteiro")
+T.ok(not sr:find("…", 1, true), "sem reticências")
+
+T.suite("7.3: bloquear grava menos no disco e não usa a rede")
+Http = require("repouso_http")
+local real_open, real_set, real_req = io.open, Dashboard.setSetting, Http.request
+local step_writes, flushes, http_calls = 0, 0, 0
+plug:setSetting("safe_screensaver", nil)
+Dashboard._step_written = nil
+io.open = function(p, mode, ...) -- luacheck: ignore
+    if mode and mode:find("w") and tostring(p):find("suspensao") then step_writes = step_writes + 1 end
+    return real_open(p, mode, ...)
+end
+Dashboard.setSetting = function(...) flushes = flushes + 1; return real_set(...) end
+Http.request = function() http_calls = http_calls + 1; return nil, "sem rede" end
+local lok, lerr = pcall(plug.showAsScreensaver, plug, {})
+io.open, Dashboard.setSetting, Http.request = real_open, real_set, real_req -- luacheck: ignore
+S.runScheduled()
+T.ok(lok, "bloqueou: " .. tostring(lerr))
+T.ok(step_writes >= 1 and step_writes <= 2, "a marca de etapa é gravada no máximo 2 vezes (" .. step_writes .. ")")
+T.eq(flushes, 0, "nenhum ajuste gravado na hora do bloqueio")
+T.eq(http_calls, 0, "nenhuma chamada de rede no bloqueio")
+-- um segundo bloqueio igual não regrava a mesma etapa à toa
+step_writes = 0
+io.open = function(p, mode, ...) -- luacheck: ignore
+    if mode and mode:find("w") and tostring(p):find("suspensao") then step_writes = step_writes + 1 end
+    return real_open(p, mode, ...)
+end
+pcall(plug.showAsScreensaver, plug, {})
+io.open = real_open -- luacheck: ignore
+S.runScheduled()
+T.ok(step_writes <= 2, "segundo bloqueio: no máximo 2 gravações (" .. step_writes .. ")")

@@ -31,39 +31,37 @@ local mark = P.mark
 ---------------------------------------------------------------------------
 local function buildTopBar(ctx, width)
     local small = face(C.FACE_REGULAR, fsize(0.025, 8))
-    local function blackBar(txt)
+    -- 7.3: aviso em negrito com uma régua de 3 px à esquerda, no fundo da
+    -- tela (faixa preta deixava fantasma no e-ink)
+    local function ruleBar(txt, ratio)
         local h = small.size * 2
-        local bf = face(C.FACE_BOLD, fsize(0.025, 8))
+        local bf = face(C.FACE_BOLD, fsize(ratio or 0.025, 8))
+        local Style = require("repouso_style")
+        local rule_w = math.max(2, Style.px(Style.RULE))
+        local gap = Size.padding.default
+        local tw = width - rule_w - gap
         return FrameContainer:new{
-            bordersize = 0, margin = 0, padding = 0,
-            padding_left = Size.padding.default, padding_right = Size.padding.default,
-            background = C.TEXT, radius = Size.radius.default,
-            LeftContainer:new{ dimen = Geom:new{ w = width - 2 * Size.padding.default, h = h },
-                TextWidget:new{ text = txt, face = bf, fgcolor = C.BG, bold = true,
-                    max_width = width - 2 * Size.padding.default } },
+            bordersize = 0, margin = 0, padding = 0, background = C.BG,
+            HorizontalGroup:new{ align = "center",
+                LineWidget:new{ dimen = Geom:new{ w = rule_w, h = h }, background = C.TEXT },
+                HorizontalSpan:new{ width = gap },
+                LeftContainer:new{ dimen = Geom:new{ w = tw, h = h },
+                    TextWidget:new{ text = txt, face = bf, fgcolor = C.TEXT, bold = true, max_width = tw } },
+            },
         }
     end
-    -- bloqueado com menos de 10%: faixa preta, é a última coisa vista antes de dormir
+    -- bloqueado com menos de 10%: o aviso é a última coisa vista antes de dormir
     if ctx.mode == "screensaver" then
         local okp, powerd = pcall(function() return Device:getPowerDevice() end)
         local okc, cap = pcall(function() return powerd:getCapacity() end)
         local okg, charging = pcall(function() return powerd:isCharging() end)
         if okp and okc and tonumber(cap) and cap < 10 and not (okg and charging) then
-            return blackBar(string.format(T("Bateria %d%% · carregue o Kindle"), cap))
+            return ruleBar(string.format(T("Bateria %d%% · carregue o Kindle"), cap))
         end
     end
     -- lembrete: um evento começa em poucos minutos (painel)
     if ctx.reminder then
-        local h = small.size * 2
-        local bf = face(C.FACE_BOLD, fsize(0.024, 8))
-        local bar = FrameContainer:new{
-            bordersize = 0, margin = 0, padding = 0,
-            padding_left = Size.padding.default, padding_right = Size.padding.default,
-            background = C.TEXT, radius = Size.radius.default,
-            LeftContainer:new{ dimen = Geom:new{ w = width - 2 * Size.padding.default, h = h },
-                TextWidget:new{ text = ctx.reminder, face = bf, fgcolor = C.BG, bold = true,
-                    max_width = width - 2 * Size.padding.default } },
-        }
+        local bar = ruleBar(ctx.reminder, 0.024) -- 7.3: sem faixa preta
         return mark("reminder", hitbox(bar, { week = true }), ctx.reminder)
     end
     local battery_text, battery_low = nil, false
@@ -117,9 +115,18 @@ local function buildTopBar(ctx, width)
     end
     -- dados velhos (sem Wi-Fi há horas) aparecem no lugar do texto padrão
     -- versão nova do plugin: em negrito, o toque abre o aviso de atualização
+    -- 7.3: na tela de descanso, sem o nome do modelo: dados velhos, versão
+    -- nova, bloqueio lento ou o estado (Hora de ler, Modo viagem); fora isso,
+    -- vazia (ou a hora do bloqueio, com o rodapé desligado)
     local right_text = ctx.stale_text or ctx.update_text or ctx.lock_text or (ctx.focus_mode and T("Hora de ler"))
         or (ctx.travel_mode and T("Modo viagem"))
-        or (ctx.mode == "screensaver" and DashboardView.templateLabel(ctx) or ctx.fresh_text or T("Toque para sair"))
+    if not right_text then
+        if ctx.mode == "screensaver" then
+            right_text = DashboardView.lockedTopText(ctx) or ""
+        else
+            right_text = ctx.fresh_text or T("Toque para sair")
+        end
+    end
     local right_update = not ctx.stale_text and ctx.update_text ~= nil
     -- bloqueio lento: em negrito, chama a atenção (o toque abre o diagnóstico)
     local right_lock = not ctx.stale_text and not right_update and ctx.lock_text ~= nil
@@ -221,12 +228,8 @@ local function buildClock(ctx, width, scales, align, date_ratio)
             width = width, fgcolor = C.TEXT, alignment = align == "left" and "left" or "center",
         }
         table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = date:getSize().h }, hitbox(date, { month = true }) })
-        if lock_style == "lock" then
-            local lbl = TextWidget:new{ text = T("bloqueado às ") .. os.date("%H:%M", now),
-                face = face(C.FACE_REGULAR, fsize(0.026, 9)), fgcolor = C.MUTED, max_width = width }
-            table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
-            table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = lbl:getSize().h }, lbl })
-        end
+        -- 7.3: a hora do bloqueio fica no rodapé (ou na barra de cima, com o
+        -- rodapé desligado): um lugar só em todos os modelos
     else
         local size = fsize(scales[ctx.clock_size] or scales.medium, 30)
         local clock_face = ctx.clock_bold and C.FACE_BOLD or C.FACE_REGULAR
@@ -433,10 +436,21 @@ end
 --- A hora do bloqueio, igual em todos os modelos (conforme "Hora na tela
 --- de descanso"): "bloqueado às 21:47", o relógio parado ou nada.
 --- Devolve o texto e se é o relógio grande.
+--- 7.3: com "bloqueado às", a hora vai para o rodapé (ou para a barra de
+--- cima): os modelos não desenham mais a sua.
 function DashboardView.lockedAtText(ctx)
     if ctx.locked_clock == "none" then return nil, false end
     if ctx.locked_clock == "clock" then return os.date("%H:%M", ctx.now), true end
+    if ctx.mode == "screensaver" then return nil, false end
     return T("bloqueado às ") .. os.date("%H:%M", ctx.now), false
+end
+
+--- 7.3: "bloqueado às 21:47" na direita da barra de cima, só quando o
+--- rodapé está desligado (com ele, a hora vai no rodapé).
+function DashboardView.lockedTopText(ctx)
+    if ctx.mode ~= "screensaver" or ctx.lock_hint then return nil end
+    if ctx.locked_clock ~= "lock" then return nil end
+    return T("bloqueado às ") .. os.date("%H:%M", ctx.now or os.time())
 end
 
 --- Letra das informações discretas (hora do bloqueio, porcentagem, livro).

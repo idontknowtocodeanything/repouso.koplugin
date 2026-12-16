@@ -45,30 +45,31 @@ local function base(extra)
 end
 
 T.suite("6.4: a mesma barra de cima em todos os modelos")
--- 7.3: os nomes do glossário
+-- 7.3: a barra não mostra mais o nome do modelo (não ajudava quem olha)
 local LABELS = { full = "Completo", reading = "Leitura", cover = "Capa", minimal = "Agenda", quote = "Grifo", almanac = "Almanaque" }
+local function barText(c) return texts(V.lockBar(c, 528)) end
 for tpl, label in pairs(LABELS) do
     local ok, w = pcall(V.build, base({ template = tpl }))
     local t = ok and texts(w) or ""
     T.ok(ok, tpl .. ": monta")
-    T.ok(t:find(label, 1, true) ~= nil, tpl .. ": o nome do modelo na barra (" .. label .. ")")
+    T.ok(not barText(base({ template = tpl })):find(label, 1, true), tpl .. ": sem o nome do modelo na barra (7.3)")
     T.eq(count(t, "Bateria 82%"), 1, tpl .. ": a bateria uma vez, na barra")
-    T.ok(not t:find("Em repouso", 1, true), tpl .. ": o nome no lugar de \"Em repouso\"")
+    T.ok(not t:find("Em repouso", 1, true), tpl .. ": sem \"Em repouso\"")
     if tpl ~= "full" then
         T.ok(not t:find("para a meta", 1, true), tpl .. ": a meta fica fora da barra (só na Completa)")
     end
 end
 T.ok(texts(V.build(base({ template = "full" }))):find("para a meta", 1, true), "Completa: a meta continua na barra")
 local fb = texts(V.build(base({ template = "quote", quote = false })))
-T.ok(fb:find("Agenda", 1, true) and not fb:find("Grifo", 1, true), "sem grifo, a Agenda aparece e a barra diz Agenda")
+T.ok(not fb:find("GRIFO DO DIA", 1, true), "sem grifo, cai na Agenda")
 local nb = texts(V.build(base({ template = "cover", current_book = false, books = {} })))
-T.ok(nb:find("Agenda", 1, true), "Capa sem livro: a barra diz Agenda")
+T.ok(not nb:find("Livro", 1, true), "Capa sem livro: cai na Agenda")
 S.battery = 7
 local low = texts(V.build(base({ template = "cover" })))
-T.ok(low:find("carregue o Kindle", 1, true), "bateria acabando: a faixa preta também na Capa")
+T.ok(low:find("carregue o Kindle", 1, true), "bateria acabando: o aviso também na Capa")
 S.battery = nil
 I18n.setLanguage("en")
-T.ok(texts(V.build(base({ template = "almanac" }))):find("Almanac", 1, true), "em inglês: Almanac")
+T.ok(not barText(base({ template = "almanac" })):find("Almanac", 1, true), "em inglês: sem o nome na barra")
 I18n.setLanguage("pt")
 T.eq(V.templateLabel({ template = nil }), "Completo", "sem modelo: Completo")
 T.eq(V.templateLabel({ template = "xyz" }), "Em repouso", "modelo desconhecido: o texto de antes")
@@ -83,7 +84,7 @@ T.ok(tc == "21:47" and is_clock, "relógio: a hora")
 T.eq(V.lockedAtText({ now = now, locked_clock = "none" }), nil, "só a data: nada")
 for tpl in pairs(LABELS) do
     local t = texts(V.build(base({ template = tpl, locked_clock = "none" })))
-    T.ok(not t:find("bloqueado às", 1, true), tpl .. ": \"Só a data\" vale (a Mínima ignorava)")
+    T.ok(not t:find("loqueado às", 1, true), tpl .. ": \"Só a data\" vale (a Mínima ignorava)")
 end
 
 T.suite("6.4: notícias lidas não voltam como novas")

@@ -125,9 +125,11 @@ T.ok(not V.readingBook(nc, 528, 348).repouso_quote, "sem capa: nada ao lado")
 for _, ch in ipairs({ 260, 300, 348, 400 }) do
     local cc = lockCtx()
     cc.current_book.chapter_text, cc.current_book.chapter_left = "Parte um", 6
-    cc.quote.text = string.rep("Uma frase comprida do trecho grifado. ", 8)
+    -- 7.3: o grifo entra inteiro ou não entra (um de 8 frases não cabe ao lado)
+    cc.quote.text = string.rep("Uma frase comprida do trecho grifado. ", 2)
     local b2 = V.readingBook(cc, 528, ch)
     T.ok(b2:getSize().h <= ch, string.format("capa %d: com capítulo, dentro da altura (%d)", ch, b2:getSize().h))
-    if ch >= 300 then T.ok(b2.repouso_quote == true, "capa " .. ch .. ": capítulo e trecho") end
+    if ch >= 348 then T.ok(b2.repouso_quote == true, "capa " .. ch .. ": capítulo e trecho") end
+    T.ok(not textsOf(b2):find("…", 1, true), "capa " .. ch .. ": o grifo nunca cortado (7.3)")
 end
 T.eq(#S.late_inserts, before, "nenhuma linha incluída depois da medida (capítulo)")

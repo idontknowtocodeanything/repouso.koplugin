@@ -31,7 +31,10 @@ function Dashboard:stepFile()
     return CalendarStore.cacheDir(self:icsDir()) .. "/suspensao.txt"
 end
 
+--- 7.3: grava só quando a etapa muda ("montando" e "ok": 2 gravações por
+--- bloqueio; antes eram 3, com "exibindo").
 function Dashboard:markStep(step)
+    if step == Dashboard._step_written then return end
     pcall(function()
         -- as pastas só precisam ser criadas uma vez por sessão
         if not Dashboard._step_dir_ok then
@@ -40,8 +43,27 @@ function Dashboard:markStep(step)
             Dashboard._step_dir_ok = true
         end
         local f = io.open(self:stepFile(), "w")
-        if f then f:write(step); f:close() end
+        if f then f:write(step); f:close(); Dashboard._step_written = step end
     end)
+end
+
+--[==[ 7.3: um lugar só para a hora do bloqueio: o rodapé diz "Bloqueado às
+     21:47 · aperte o botão de ligar para voltar" (com a Hora na tela de
+     descanso "bloqueado às"). Sem hora ("none") ou com o relógio grande
+     ("clock", que já é a hora): "Bloqueado · …". O texto de como voltar vem
+     do main.lua (Dashboard.unlockHint de antes). ]==]
+do
+    local baseHint = Dashboard.unlockHint
+    if type(baseHint) == "function" and not Dashboard._unlock_hint_base then
+        Dashboard._unlock_hint_base = baseHint
+        function Dashboard.unlockHint(now, clock)
+            local s = baseHint()
+            if not now or (clock ~= nil and clock ~= "lock") then return s end
+            local rest = type(s) == "string" and s:match("^.- · (.*)$")
+            if not rest then return s end
+            return string.format(T("Bloqueado às %s"), os.date("%H:%M", now)) .. " · " .. rest
+        end
+    end
 end
 
 --- Etapa em que a última suspensão parou, se não terminou ("ok").
@@ -148,7 +170,8 @@ function Dashboard:_showAsScreensaver(ss)
     local unfinished = self:unfinishedStep()
     if unfinished then
         -- fica ligado até ser desligado no menu
-        self:setSetting("safe_screensaver", unfinished)
+        -- 7.3: espera acordar para gravar (nada de disco antes de dormir)
+        self:setSoft("safe_screensaver", unfinished)
         logger.warn("Repouso: a última suspensão parou em", unfinished, "- usando modo seguro")
         Log.warn("a última suspensão parou em \"" .. tostring(unfinished) .. "\": modo seguro ligado")
     end
@@ -236,7 +259,7 @@ function Dashboard:_showAsScreensaver(ss)
         end
     end
     Device.screen_saver_mode = true
-    self:markStep("exibindo")
+    -- 7.3: sem a marca "exibindo" (uma gravação a menos antes de dormir)
     ss.screensaver_widget = ScreenSaverWidget:new{
         widget = painted,
         background = bg,

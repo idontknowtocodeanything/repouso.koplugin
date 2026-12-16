@@ -204,8 +204,9 @@ function DashboardView.readingBook(ctx, width, cover_h)
                 -- a medida do trecho é estimada: passou da sobra, monta de novo
                 -- com menos espaço (no máximo 3 vezes)
                 for _ = 1, 3 do
+                    -- 7.3: inteiro ou nada (o modelo Grifo mostra inteiro)
                     local okq, q = pcall(DashboardView._buildQuote, qctx, rw, budget,
-                        math.max(ctx.quote_lines or 4, 8), hl and T("SEU ÚLTIMO GRIFO") or nil)
+                        math.max(ctx.quote_lines or 4, 8), hl and T("SEU ÚLTIMO GRIFO") or nil, true)
                     if not (okq and q) then break end
                     local over = q:getSize().h - spare
                     if over <= 0 then
@@ -510,7 +511,8 @@ local function buildReadingTemplate(ctx, width, height)
     -- sobrou bastante: o trecho do dia embaixo
     local quote
     if left > block_gap * 3 and ctx.quote and not (book and book.repouso_quote) then
-        local okq, q = pcall(DashboardView._buildQuote, ctx, width, left - block_gap)
+        -- 7.3: o grifo inteiro, ou nada (nunca cortado com "…")
+        local okq, q = pcall(DashboardView._buildQuote, ctx, width, left - block_gap, math.max(ctx.quote_lines or 4, 8), nil, true)
         if okq and q then
             quote = q
             left = left - q:getSize().h - block_gap

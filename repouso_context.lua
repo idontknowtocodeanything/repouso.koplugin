@@ -495,7 +495,9 @@ function Dashboard:buildContext(mode)
         clock_size = self:getSetting("clock_size"),
         font_scale = Dashboard.FONT_SCALES[self:getSetting("font_size")] or 1,
         template = lock_tpl,
-        lock_hint = (mode == "screensaver" and self:getSetting("lock_hint") ~= false) and Dashboard.unlockHint() or nil,
+        -- 7.3: a hora do bloqueio fica só no rodapé ("Bloqueado às 21:47 · …")
+        lock_hint = (mode == "screensaver" and self:getSetting("lock_hint") ~= false)
+            and Dashboard.unlockHint(now, self:getSetting("locked_clock")) or nil,
         -- no painel aberto, a hora de agora (não "bloqueado às")
         locked_clock = mode == "standby" and "clock" or self:getSetting("locked_clock"),
         clock_bold = self:getSetting("clock_bold"),

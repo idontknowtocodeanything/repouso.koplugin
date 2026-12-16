@@ -464,5 +464,7 @@ add({
 { "Letra menor (A−)", "Smaller text (A−)", "Letra más pequeña (A−)" },
 { "Letra maior (A+)", "Larger text (A+)", "Letra más grande (A+)" },
 { "Apagar…", "Delete…", "Borrar…" },
+-- 7.3 (P0): a hora do bloqueio num lugar só (o rodapé da tela de descanso)
+{ "Bloqueado às %s", "Locked at %s", "Bloqueado a las %s" },
 })
 end
