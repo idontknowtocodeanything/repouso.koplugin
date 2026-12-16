@@ -1,5 +1,9 @@
 # Novidades do Repouso
 
+## 7.3.1
+- **Imagens do README e do manual** refeitas com a 7.3 (painel, tela de descanso, cofre, Ajustes e janelas).
+- **Ajustes**: os grupos "MODO" e "MODO DE CADA HORÁRIO" agora dizem **MODELO**, como o resto.
+
 ## 7.3.0
 O que você pediu: consertar o travamento ao excluir uma nota, revisar a função Notas, ver o grafo do Obsidian e uma revisão geral (técnica, visual e de uso) do Repouso, com atalhos e sem excesso.
 - **Travamento ao excluir nota (corrigido)**: excluir uma nota com o cofre ligado a um servidor podia congelar a tela por minutos (a sincronização caía na tela, sem limite de tempo, e listava o servidor inteiro). Agora a exclusão é na hora, a sincronização automática sem processo separado fica para depois, a pedida tem limite de 45 s e cada pasta respeita o prazo. Também saíram da tela a gravação no Mindwtr, a verificação de atualização e os textos completos das notícias (vão para o processo separado).

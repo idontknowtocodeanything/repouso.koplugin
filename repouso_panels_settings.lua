@@ -177,9 +177,9 @@ function Panels.panelSettingsRows(plugin, page)
     return rows
 end
 
-local GROUP_TITLES = { mode = "MODO", auto = "MODO DE CADA HORÁRIO", tasks = "TAREFAS NA PÁGINA HOJE", panel = "PAINEL",
+local GROUP_TITLES = { mode = "MODELO", auto = "MODELO DE CADA HORÁRIO", tasks = "TAREFAS NA PÁGINA HOJE", panel = "PAINEL",
     agenda = "AGENDA", tasks_page = "TAREFAS (MINDWTR)", notes = "COFRE DO OBSIDIAN", news = "GRUPOS DE NOTÍCIAS",
-    news_more = "NOTÍCIAS", news_clean = "LIMPEZA AUTOMÁTICA", band = "MODO", tasks_src = "TAREFAS DE ONDE", tasks_page_tn = "TAREFAS (TASKNOTES)", almanac = "ALMANAQUE" }
+    news_more = "NOTÍCIAS", news_clean = "LIMPEZA AUTOMÁTICA", band = "MODELO", tasks_src = "TAREFAS DE ONDE", tasks_page_tn = "TAREFAS (TASKNOTES)", almanac = "ALMANAQUE" }
 Panels.SETTINGS_GROUP_TITLES = GROUP_TITLES
 
 function Panels.panelSettingsItems(w, c, rows, on_tap)
