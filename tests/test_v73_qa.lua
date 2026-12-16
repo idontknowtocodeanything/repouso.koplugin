@@ -435,8 +435,8 @@ do
     S.shown = {}
     item.hold_callback(nil)
     T.eq(plug:getSetting("obsidian_vault"), "/tmp/cofre-teste", "toque longo não zera sem confirmar")
-    local box = S.shown[#S.shown]
-    T.ok(box and box.ok_callback and tostring(box.text):find("Esquecer a pasta", 1, true), "mostra a ajuda e pergunta")
-    box.ok_callback()
+    local hbox = S.shown[#S.shown]
+    T.ok(hbox and hbox.ok_callback and tostring(hbox.text):find("Esquecer a pasta", 1, true), "mostra a ajuda e pergunta")
+    hbox.ok_callback()
     T.eq(plug:getSetting("obsidian_vault"), nil, "confirmou: zera")
 end
