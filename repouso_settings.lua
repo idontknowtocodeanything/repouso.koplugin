@@ -598,6 +598,22 @@ function Dashboard:chooseVaultServer(touchmenu)
     UIManager:show(chooser)
 end
 
+--- 7.3: toque longo num item do menu. O KOReader dá o toque longo ao
+--- hold_callback antes da ajuda: quem segurava para ler a ajuda zerava o
+--- ajuste sem aviso. Agora mostra a ajuda e pergunta antes.
+function Dashboard:confirmHold(help, label, fn)
+    return function(tm)
+        local ConfirmBox = require("ui/widget/confirmbox")
+        local T = require("repouso_i18n").T
+        UIManager:show(ConfirmBox:new{
+            text = T(help) .. "\n\n" .. T(label) .. "?",
+            ok_text = T(label),
+            cancel_text = T("Cancelar"),
+            ok_callback = function() fn(tm) end,
+        })
+    end
+end
+
 function Dashboard:stopVaultSync(touchmenu)
     for _, k in ipairs({ "obsidian_cloud", "obsidian_remote", "obsidian_note", "vault_last", "vault_text" }) do
         self:setSetting(k, nil)
@@ -631,11 +647,13 @@ function Dashboard:vaultItems()
             help_text = "A cópia do cofre no Kindle. Sem servidor, ela pode vir por outro caminho (Syncthing, cabo USB). O Repouso lê a nota de hoje (a pasta e o nome vêm das Notas diárias do Obsidian). Toque longo: nenhuma pasta.",
             keep_menu_open = true,
             callback = function(tm) self:chooseVaultDir(tm) end,
-            hold_callback = function(tm)
+            hold_callback = self:confirmHold(
+                "A cópia do cofre no Kindle. Sem servidor, ela pode vir por outro caminho (Syncthing, cabo USB). O Repouso lê a nota de hoje (a pasta e o nome vêm das Notas diárias do Obsidian). Toque longo: nenhuma pasta.",
+                "Esquecer a pasta", function(tm)
                 self:setSetting("obsidian_vault", nil)
                 require("repouso_plugins").invalidate()
                 if tm then tm:updateItems() end
-            end,
+            end),
         },
         {
             text_func = function()
@@ -644,10 +662,11 @@ function Dashboard:vaultItems()
                 return "Sincronizar com WebDAV: " .. tostring(ref.name or ref.address)
                     .. " · " .. self:vaultRemoteText()
             end,
-            help_text = "Escolha no servidor WebDAV (Koofr, Nextcloud…) a pasta inteira do cofre, uma subpasta ou uma nota só. A cópia no Kindle fica igual nos dois sentidos: o que você anota na página Notas do painel sobe; o que mudou no Obsidian desce. Mudou dos dois lados: ficam as duas versões. Só notas .md; o Kindle nunca apaga nada no servidor. O servidor é o do Armazenamento em nuvem do KOReader (a senha fica lá). Roda com as atualizações (no automático, 1x por hora) e logo depois de cada anotação, com o Wi-Fi ligado.",
+            help_text = "Escolha no servidor WebDAV (Koofr, Nextcloud…) a pasta inteira do cofre, uma subpasta ou uma nota só. A cópia no Kindle fica igual nos dois sentidos: o que você anota na página Notas do painel sobe; o que mudou no Obsidian desce. Mudou dos dois lados: ficam as duas versões. Só notas .md. Excluir uma nota pelo Repouso também a exclui no servidor na próxima sincronização. O servidor é o do Armazenamento em nuvem do KOReader (a senha fica lá). Roda com as atualizações (no automático, 1x por hora) e logo depois de cada anotação, com o Wi-Fi ligado.",
             keep_menu_open = true,
             callback = function(tm) self:chooseVaultServer(tm) end,
-            hold_callback = function(tm) self:stopVaultSync(tm) end,
+            hold_callback = self:confirmHold("Para de sincronizar o cofre com o servidor. As notas no Kindle continuam.",
+                "Parar de sincronizar", function(tm) self:stopVaultSync(tm) end),
         },
         {
             text_func = function()

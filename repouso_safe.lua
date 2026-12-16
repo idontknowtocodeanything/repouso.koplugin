@@ -51,7 +51,10 @@ local function report(where, err)
     pcall(function()
         local UIManager = require("ui/uimanager")
         local InfoMessage = require("ui/widget/infomessage")
-        UIManager:show(InfoMessage:new{ text = "Repouso: algo deu errado, mas nada foi perdido.\n\n" .. msg, timeout = 6 })
+        -- 7.3: frase simples; o erro inteiro fica só no registro
+        local T = require("repouso_i18n").T
+        UIManager:show(InfoMessage:new{ text = T("Repouso: algo deu errado, mas nada foi perdido.") .. "\n\n"
+            .. T("Detalhes em Repouso › Atualização e ajuda › Registro do Repouso."), timeout = 6 })
     end)
 end
 

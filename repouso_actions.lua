@@ -217,7 +217,9 @@ function Dashboard:runAction(action)
     if not ok then
         Dashboard.diag.last_error = "toque: " .. tostring(err)
         logger.warn("Repouso: erro no toque", err)
-        UIManager:show(InfoMessage:new{ text = "Erro:\n" .. tostring(err) })
+        pcall(function() require("repouso_log").add("erro", "toque: " .. tostring(err)) end)
+        UIManager:show(InfoMessage:new{ text = T("Repouso: algo deu errado, mas nada foi perdido.") .. "\n\n"
+            .. T("Detalhes em Repouso › Atualização e ajuda › Registro do Repouso."), timeout = 6 })
     end
 end
 

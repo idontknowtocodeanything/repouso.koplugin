@@ -10,7 +10,7 @@ mantém igual à pasta do servidor, nos dois sentidos:
 - mudou dos dois lados desde a última vez: as duas versões ficam (a do
   Kindle vira "nome (Kindle).md") — nada se perde;
 - apagado no servidor e intocado no Kindle: sai do Kindle também; apagado no
-  Kindle: volta do servidor (o Kindle nunca apaga nada no servidor).
+  Kindle por fora do Repouso: volta do servidor (excluir pelo Repouso entra na fila e sai do servidor).
 
 Só arquivos Markdown (.md) e as configurações das notas diárias
 (.obsidian/daily-notes.json) e do TaskNotes (.obsidian/plugins/tasknotes/

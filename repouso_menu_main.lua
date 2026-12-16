@@ -84,10 +84,11 @@ function Dashboard:_menuSeeNow()
                         end,
                     })
                 end,
-                hold_callback = function(tm)
+                hold_callback = self:confirmHold("Volta a guardar as notícias na pasta padrão.",
+                    "Usar a pasta padrão", function(tm)
                     self:setSetting("news_save_dir", nil)
                     if tm then tm:updateItems() end
-                end,
+                end),
             },
             {
                 repouso_news = true,

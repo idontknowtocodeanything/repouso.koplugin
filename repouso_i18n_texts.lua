@@ -726,5 +726,11 @@ add({
 { "1 etiqueta", "1 tag", "1 etiqueta" },
 { "%d etiquetas", "%d tags", "%d etiquetas" },
 { "Nenhuma nota com esta etiqueta.", "No note with this tag.", "Ninguna nota con esta etiqueta." },
+-- 7.3: toque longo no menu pergunta antes
+{ "Esquecer a pasta", "Forget the folder", "Olvidar la carpeta" },
+{ "Parar de sincronizar", "Stop syncing", "Dejar de sincronizar" },
+{ "Repouso: algo deu errado, mas nada foi perdido.", "Repouso: something went wrong, but nothing was lost.", "Repouso: algo salió mal, pero no se perdió nada." },
+{ "Detalhes em Repouso › Atualização e ajuda › Registro do Repouso.", "Details in Repouso › Updates and help › Repouso log.", "Detalles en Repouso › Actualización y ayuda › Registro de Repouso." },
+{ "Usar a pasta padrão", "Use the default folder", "Usar la carpeta predeterminada" },
 })
 end
