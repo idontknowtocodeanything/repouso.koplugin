@@ -338,6 +338,14 @@ function DashboardScreen:paintError(bb, x, y, err)
     end)
 end
 
+--- 7.3.5: com uma janela do Repouso aberta por cima, o painel não recebe
+--- gesto nenhum (o deslize para mudar a página da janela mudava a do painel).
+function DashboardScreen:onGesture(ev)
+    local P = package.loaded["repouso_popup"]
+    if type(P) == "table" and P.anyOpen and P.anyOpen() then return true end
+    return InputContainer.onGesture(self, ev)
+end
+
 function DashboardScreen:onSwipePage(_, ges)
     if not self:pagesOn() or not ges then return false end
     if ges.direction == "west" then self:goPage(1); return true end

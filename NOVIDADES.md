@@ -1,5 +1,8 @@
 # Novidades do Repouso
 
+## 7.3.5
+- **Deslizar numa janela mudava a página do painel**: com qualquer janela do Repouso aberta, o painel por baixo agora ignora todos os gestos (deslizar, tocar, toque longo); só a janela responde.
+
 ## 7.3.4
 - **Mais… não abria**: a lista de ações abria por baixo da janela (que fica sempre por cima) e não aparecia. Agora abre por cima, nas janelas da nota, do cofre e da notícia.
 

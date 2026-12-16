@@ -41,6 +41,7 @@ local Screen = Device.screen
 local Popup = InputContainer:extend{
     name = "repouso_popup",
     modal = true,
+    is_repouso_popup = true,
     title = "",
     subtitle = nil,
     pages = nil,
@@ -480,6 +481,16 @@ function Popup.markClosed(how)
 end
 
 --- Segundos desde que a última janela fechou (nil: nenhuma fechou ainda) e como.
+--- 7.3.5: há uma janela do Repouso aberta (na pilha de janelas do KOReader)?
+function Popup.anyOpen()
+    local stack = UIManager._window_stack
+    if type(stack) ~= "table" then return false end
+    for _, w in ipairs(stack) do
+        if type(w) == "table" and type(w.widget) == "table" and w.widget.is_repouso_popup then return true end
+    end
+    return false
+end
+
 function Popup.sinceClosed()
     if not Popup.last_closed then return nil end
     return math.max(0, Popup.now() - Popup.last_closed), Popup.last_how
