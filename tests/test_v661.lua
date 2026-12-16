@@ -315,15 +315,14 @@ plug:setSetting("obsidian_note", "Falta.md")
 local d4 = VN.pageData(plug)
 T.ok(d4.note.missing, "nota ainda não está no Kindle")
 T.ok(textsOf(pageView(d4)):find("Sincronizar", 1, true) ~= nil, "explica o que fazer")
--- os outros plugins na mesma página
+-- 7.2: os outros plugins saíram da página Notas
 local v5 = pageView({ configured = false, plugins = { xray = { state = "people", list = { {}, {}, {}, {} } },
     study_info = { state = "due", due = 2 }, saved = 3 } })
 local t5 = textsOf(v5)
-T.ok(t5:find("DOS SEUS PLUGINS", 1, true) ~= nil, "seção dos plugins")
-T.ok(t5:find("X-Ray: 4 personagens", 1, true) ~= nil, "X-Ray")
-T.ok(t5:find("Page Scrubber: 2 grifos", 1, true) ~= nil, "Page Scrubber")
-T.ok(t5:find("Para ler depois: 3 salvas", 1, true) ~= nil, "salvas")
-T.eq(hitsOf(v5).plugins, 1, "toque abre a janela dos plugins")
+T.ok(t5:find("DOS SEUS PLUGINS", 1, true) == nil, "7.2: sem a seção dos plugins")
+T.ok(t5:find("X-Ray", 1, true) == nil and t5:find("Page Scrubber", 1, true) == nil, "7.2: nem X-Ray nem Page Scrubber")
+T.eq(hitsOf(v5).plugins, nil, "7.2: nenhum toque para a janela dos plugins")
+T.eq(VN.pageData(plug).plugins, nil, "7.2: a página nem calcula o resumo dos plugins")
 plug:setSetting("obsidian_note", "Kindle.md")
 
 T.suite("6.6.1: ações da página Notas")
@@ -351,7 +350,7 @@ local pop = Panels.showNote(plug, "Kindle.md")
 T.ok(pop ~= nil, "abriu")
 T.ok(#pop.pages > 1 and pop.page == #pop.pages, "abre na última página (as anotações recentes)")
 local names = {}
-for _, b in ipairs(pop.buttons) do names[#names + 1] = b.text .. (b.close and "*" or "") end
+for _, b in ipairs(pop.buttons[2]) do names[#names + 1] = b.text .. (b.close and "*" or "") end
 T.eq(table.concat(names, ","), "Anotar*,Editar*,Excluir*,Fechar*", "botões (fecham antes do teclado aparecer)")
 -- Anotar: fecha a nota, pede o texto, grava, reabre a nota e sincroniza
 local changed = 0

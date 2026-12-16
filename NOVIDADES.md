@@ -1,5 +1,17 @@
 # Novidades do Repouso
 
+## 7.2.0
+O que você pediu: tirar a seção "Dos seus plugins" da página Notas, melhorar a área de leitura e a navegação pelo cofre, consertar as seleções que não funcionavam, e uma versão dedicada ao Obsidian com ideias de outros plugins (citados no README).
+- **Seleções que não respondiam**: com **Toques na tela** desligado, os botões da página Notas (**Abrir ›**, **+ Anotar**, **Cofre**, **Sincronizar** e o toque na nota já escolhida) eram ignorados. Agora sempre respondem, como as abas. E **Na página Notas** (no navegador do cofre) só funcionava com as 12 notas mais recentes; agora qualquer nota com cópia no Kindle vai para a área de leitura e aparece marcada (▸) na lista.
+- **Página Notas mais limpa**: sem a seção dos outros plugins (eles continuam na linha do painel e no menu). A área de leitura ganhou o espaço. Em cima, **+ Nova**, **Hoje** (a nota do dia), **Cofre ›** e **Sincronizar**. As notas **fixadas** aparecem primeiro na lista, com ★.
+- **Marcar tarefas na área de leitura**: um toque numa caixa "○" da nota marca a tarefa ("✓") e grava na nota; outro toque desmarca. O resto da área continua abrindo a edição.
+- **Cofre no Kindle, sem Wi-Fi**: **Cofre ›** abre agora a cópia do cofre no Kindle, na hora e sem rede. No alto, o caminho ("Cofre › Projetos") e quantas pastas e notas há; as pastas mostram quantas notas têm. Na raiz, as **fixadas** e as **abertas há pouco** vêm primeiro. **‹ Acima** volta à página da lista onde você estava. Botões: **Buscar**, **+ Nova aqui** (a nota nasce na pasta aberta), **Ordem** (recentes ou nome, fica guardada), **Hoje** e **No servidor** (o navegador do servidor de antes, que precisa do Wi-Fi). Tocar numa nota abre a nota no Kindle, e **‹ Voltar** volta à pasta.
+- **Buscar no cofre**: pelo nome (na hora; sem diferença de acentos nem maiúsculas) ou **pelo nome e pelo texto** (lê as notas, com um limite de tempo e de notas), com o trecho onde a palavra aparece.
+- **A nota, por dentro**: a janela da nota ganhou uma linha de cima com **Títulos** (a lista dos # da nota; o toque abre na página dele), **Ligações** (as [[ligações]] da nota, que abrem a nota ligada, e, quando você pede, as notas que apontam para esta), **☆ Fixar** e **Na página**. As caixas "○" também se marcam com um toque aqui. O subtítulo mostra a pasta.
+- **Nota do dia**: **Hoje** abre a nota de hoje do plugin Notas diárias do Obsidian, na pasta e no formato dele. Se ela ainda não existe, é criada com o **modelo** escolhido no Obsidian (com {{date}}, {{time}} e {{title}} preenchidos).
+- **Navegador do servidor**: também volta à página onde você estava, tem **No Kindle** (abre a cópia, com anotar, títulos e ligações) e os botões em duas linhas.
+- **Ajustes da página Notas**: **Navegar no cofre**, **Buscar no cofre** e **Nota do dia**; o do servidor virou **Navegar no servidor**.
+
 ## 7.1.1
 O que você pediu: uma nova bateria de testes de estabilidade. A simulação agora também conta cada arquivo gravado, renomeado ou apagado com o Kindle bloqueado, e cobre as funções da 7.1 (rascunho ao bloquear, Salvar e nova, jornal com 300 notícias, limpeza diária, relógio do painel, exclusão no cofre). Achou um ponto, corrigido aqui.
 - **Registro sem gravar no bloqueio**: se um download automático parava porque o Kindle bloqueou, a linha "Kindle bloqueado" ia para o arquivo de registro naquele momento, com o Kindle já dormindo. Agora, do bloqueio até acordar, as linhas do registro esperam na memória (no máximo 50) e vão para o arquivo juntas, logo depois de acordar.

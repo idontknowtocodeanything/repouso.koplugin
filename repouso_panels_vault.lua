@@ -91,8 +91,11 @@ local function online(fn)
     if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(fn) else fn() end
 end
 
---- A janela de uma pasta do cofre ("" = a raiz).
-function Panels.showVault(plugin, rel_dir)
+-- 7.2: a página de cada pasta, para "‹ Acima" voltar aonde você estava
+local positions = {}
+
+--- A janela de uma pasta do cofre ("" = a raiz). `page` (7.2): a página da lista.
+function Panels.showVault(plugin, rel_dir, page)
     local c_srv, err = Panels.vaultServer(plugin)
     if not c_srv then failed(err); return nil end
     rel_dir = rel_dir or ""
@@ -106,24 +109,35 @@ function Panels.showVault(plugin, rel_dir)
         local c = colors(plugin)
         local w = Popup.contentWidth()
         local popup
-        local function go(fn) return function() UIManager:close(popup); fn() end end
+        local function go(fn) return function()
+            positions[rel_dir] = popup and popup.page or 1
+            UIManager:close(popup); fn()
+        end end
         local items = Panels.vaultItems(w, c, list,
-            function(name) go(function() Panels.showVault(plugin, rel_dir == "" and name or (rel_dir .. "/" .. name)) end)() end,
+            function(name)
+                local sub = rel_dir == "" and name or (rel_dir .. "/" .. name)
+                go(function() Panels.showVault(plugin, sub, positions[sub]) end)()
+            end,
             function(n) go(function() Panels.showVaultNote(plugin, n.rel) end)() end)
         local folder = require("repouso_mindwtr").normFolder(c_srv.folder or "/")
         local where = rel_dir == "" and folder or ((folder == "/" and "" or folder) .. "/" .. rel_dir)
         local buttons = {}
         if rel_dir ~= "" then
-            buttons[#buttons + 1] = { text = T("‹ Acima"), close = true, callback = function() Panels.showVault(plugin, parentOf(rel_dir)) end }
+            buttons[#buttons + 1] = { text = T("‹ Acima"), close = true, callback = function()
+                local up = parentOf(rel_dir)
+                Panels.showVault(plugin, up, positions[up])
+            end }
         end
         buttons[#buttons + 1] = { text = T("Fechar"), close = true, callback = function() end }
+        local pages = Popup.paginate(items, Popup.fixedBodyHeight(), w, true)
         popup = Popup:new{
-            title = rel_dir == "" and T("Cofre") or (rel_dir:match("([^/]+)$")),
+            title = rel_dir == "" and T("Cofre no servidor") or (rel_dir:match("([^/]+)$")),
             subtitle = c_srv.name .. " · " .. where .. " · "
                 .. string.format(T("%d pastas, %d notas"), #list.dirs, #list.notes),
             colors = c,
             fixed = true,
-            pages = Popup.paginate(items, Popup.fixedBodyHeight(), w, true),
+            pages = pages,
+            page = math.max(1, math.min(#pages, tonumber(page) or 1)),
             buttons = buttons,
         }
         UIManager:show(popup)
@@ -182,27 +196,35 @@ function Panels.showVaultNote(plugin, rel)
         local VN = require("repouso_vaultnotes")
         local c = colors(plugin)
         local w = Popup.contentWidth()
-        local back = function() Panels.showVault(plugin, parentOf(rel)) end
-        local buttons = { { text = T("‹ Pasta"), close = true, callback = back } }
+        local back = function() Panels.showVault(plugin, parentOf(rel), positions[parentOf(rel)]) end
+        -- 7.2: duas linhas (eram até cinco botões numa só)
+        local top, bottom = {}, { { text = T("‹ Pasta"), close = true, callback = back } }
         local sc = VN.scope(plugin)
         local lfs = require("libs/libkoreader-lfs")
-        local local_copy = sc and not sc.note and lfs.attributes(sc.dir .. "/" .. rel, "mode") == "file"
-        if local_copy then
-            buttons[#buttons + 1] = { text = T("Na página Notas"), close = true, callback = function()
+        local has_copy = sc and lfs.attributes(sc.dir .. "/" .. rel, "mode") == "file"
+        -- 7.2: com cópia no Kindle, abre a nota de lá (anotar, editar, títulos, ligações)
+        if has_copy then
+            top[#top + 1] = { text = T("No Kindle"), close = true, callback = function()
+                Panels.showNote(plugin, rel, { back = function() Panels.showVaultNote(plugin, rel) end })
+            end }
+        end
+        if has_copy and not sc.note then
+            top[#top + 1] = { text = T("Na página Notas"), close = true, callback = function()
                 VN.setView(rel)
                 plugin:refreshPanel()
             end }
         end
         -- 7.1: excluir a nota no servidor (e a cópia no Kindle), com confirmação
-        buttons[#buttons + 1] = { text = T("Excluir"), close = true, callback = function()
+        bottom[#bottom + 1] = { text = T("Excluir"), close = true, callback = function()
             Panels.vaultDelete(plugin, rel, back, function() Panels.showVaultNote(plugin, rel) end)
         end }
-        buttons[#buttons + 1] = { text = T("Fechar"), close = true, callback = function() end }
-        local pages = Popup.paginate(Panels.markdownItems(w, c, VN.body(body)), Popup.fixedBodyHeight(), w, true)
+        bottom[#bottom + 1] = { text = T("Fechar"), close = true, callback = function() end }
+        local buttons = #top > 0 and { top, bottom } or bottom
+        local pages = Popup.paginate(Panels.markdownItems(w, c, VN.body(body)), Popup.fixedBodyHeight(#top > 0 and 1 or 0), w, true)
         UIManager:show(Popup:new{
             title = VN.title(rel),
             subtitle = (parentOf(rel) ~= "" and (parentOf(rel) .. " · ") or "")
-                .. (local_copy and T("também no Kindle") or T("só no servidor")),
+                .. (has_copy and T("também no Kindle") or T("só no servidor")),
             colors = c,
             fixed = true,
             pages = pages,

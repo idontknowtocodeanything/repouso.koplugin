@@ -108,14 +108,42 @@ function VaultNotes.plain(line)
 end
 
 --- Blocos para mostrar: { text, heading = true|nil } (linhas vazias separam).
+--- 7.2: as caixas de tarefa levam `task` ("open"/"done") e `line` (a linha
+--- no texto inteiro, contando o cabeçalho de propriedades), para o toque
+--- na área de leitura marcar a tarefa.
 function VaultNotes.blocks(text)
     local out = {}
-    for line in (VaultNotes.body(text) .. "\n"):gmatch("(.-)\n") do
+    local body = VaultNotes.body(text)
+    local offset = 0
+    if body ~= tostring(text or ""):gsub("\r\n", "\n") then
+        offset = require("repouso_vaultnav").frontLines(text)
+    end
+    local n = 0
+    for line in (body .. "\n"):gmatch("(.-)\n") do
+        n = n + 1
         local heading = line:match("^#+%s") ~= nil
+        local mark = line:match("^%s*[-*+]%s+%[(.)%]") or line:match("^%s*%d+[.)]%s+%[(.)%]")
+        local task = (mark == " " and "open") or ((mark == "x" or mark == "X") and "done") or nil
         local p = VaultNotes.plain(line):gsub("%s+$", "")
-        if p:match("%S") then out[#out + 1] = { text = p, heading = heading or nil } end
+        if p:match("%S") then out[#out + 1] = { text = p, heading = heading or nil, task = task, line = task and (offset + n) or nil } end
     end
     return out
+end
+
+--- 7.2: marca ou desmarca a caixa da linha `line` (do texto inteiro) e grava.
+--- Devolve true e se ficou feita, ou nil, erro. Notas enormes ficam de fora
+--- (só o começo delas é lido).
+function VaultNotes.toggleTask(dir, rel, line)
+    local a = lfs.attributes(dir .. "/" .. rel)
+    if not a or a.mode ~= "file" then return nil, "a nota não está no Kindle" end
+    if (a.size or 0) > VaultNotes.MAX_READ then return nil, "nota grande demais" end
+    local text = readAll(dir .. "/" .. rel)
+    if not text then return nil, "não deu para ler" end
+    local new, done = require("repouso_vaultnav").toggleTask(text:gsub("\r\n", "\n"), tonumber(line) or 0)
+    if not new then return nil, "a linha não é mais uma caixa" end
+    local ok, err = VaultNotes.writeFile(dir .. "/" .. rel, new)
+    if not ok then return nil, err end
+    return true, done
 end
 
 --- As notas da pasta, as mais recentes primeiro: { rel, name, mtime, size }.
@@ -243,14 +271,18 @@ function VaultNotes.safeName(title)
     return t
 end
 
---- Cria uma nota nova na raiz da pasta. Devolve o caminho relativo ou nil, erro.
-function VaultNotes.create(dir, title, now)
+--- Cria uma nota nova na raiz da pasta (7.2: ou na subpasta `sub`).
+--- Devolve o caminho relativo ou nil, erro.
+function VaultNotes.create(dir, title, now, sub)
     local name = VaultNotes.safeName(title)
     if name == "" then name = "Anotação " .. os.date("%Y-%m-%d %H%M", now or os.time()) end
-    local rel = name .. ".md"
+    sub = tostring(sub or ""):gsub("^/+", ""):gsub("/+$", "")
+    if sub:find("..", 1, true) then sub = "" end
+    local pre = sub ~= "" and (sub .. "/") or ""
+    local rel = pre .. name .. ".md"
     local i = 2
     while lfs.attributes(dir .. "/" .. rel, "mode") do
-        rel = string.format("%s %d.md", name, i)
+        rel = string.format("%s%s %d.md", pre, name, i)
         i = i + 1
     end
     local ok, err = VaultNotes.writeFile(dir .. "/" .. rel, VaultNotes.template(name, now))
@@ -304,6 +336,10 @@ function VaultNotes.viewData(dir, rel, from_end)
     end
     -- a hora e o tamanho: uma anotação nova no mesmo segundo também conta
     local mtime = a and string.format("%d:%d", a.modification or 0, a.size or 0) or "0"
+    -- 7.2: nota grande demais para regravar: as caixas não marcam daqui
+    if a and (a.size or 0) > VaultNotes.MAX_READ then
+        for _, b in ipairs(blocks) do b.line = nil end
+    end
     local v = VaultNotes.view
     local page = (v.rel == rel and v.mtime == mtime) and v.page or nil
     return { rel = rel, name = VaultNotes.title(rel), missing = text == nil, blocks = blocks,
@@ -315,8 +351,9 @@ function VaultNotes.setView(rel, page, mtime)
     VaultNotes.view = { rel = rel, page = page, mtime = mtime }
 end
 
---- Tudo o que a página Notas mostra: a lista (só nomes e datas), o texto da
---- nota escolhida e o resumo dos plugins já guardado por alguns minutos.
+--- Tudo o que a página Notas mostra: a lista (só nomes e datas; 7.2: as
+--- fixadas primeiro) e o texto da nota escolhida. (7.2: os outros plugins
+--- saíram desta página; continuam na linha do painel e no menu.)
 function VaultNotes.pageData(plugin, now)
     now = now or os.time()
     local data = {}
@@ -331,27 +368,47 @@ function VaultNotes.pageData(plugin, now)
             data.note = VaultNotes.viewData(sc.dir, sc.note, true)
         else
             data.mode = "folder"
-            local list, total = VaultNotes.list(sc.dir)
+            local recent, total = VaultNotes.list(sc.dir)
+            -- 7.2: as fixadas (no Kindle) vêm primeiro, marcadas com ★
+            local list, seen = {}, {}
+            local pins = plugin.getSetting and plugin:getSetting("notes_pinned")
+            for _, rel in ipairs(type(pins) == "table" and pins or {}) do
+                local a = type(rel) == "string" and not rel:find("..", 1, true) and lfs.attributes(sc.dir .. "/" .. rel)
+                if a and a.mode == "file" and not seen[rel] then
+                    seen[rel] = true
+                    list[#list + 1] = { rel = rel, name = VaultNotes.title(rel), mtime = a.modification or 0,
+                        size = a.size or 0, pinned = true }
+                end
+            end
+            for _, it in ipairs(recent) do
+                if not seen[it.rel] then seen[it.rel] = true; list[#list + 1] = it end
+            end
             -- 7.0: a lista só tem o nome e a hora; o texto, na área de leitura
             for _, it in ipairs(list) do
                 it.when = os.date("%Y%m%d", it.mtime) == os.date("%Y%m%d", now) and os.date("%H:%M", it.mtime)
                     or os.date("%d/%m", it.mtime)
             end
             data.list, data.total = list, total
-            -- 7.0: a nota escolhida (a mais recente, se nenhuma) na área de leitura
+            -- 7.0: a nota escolhida (a primeira, se nenhuma) na área de leitura.
+            -- 7.2: também uma nota fora das recentes (escolhida no navegador do
+            -- cofre ou na janela da nota), se ela existe no Kindle
             local pick = list[1]
-            for _, it in ipairs(list) do
-                if it.rel == VaultNotes.view.rel then pick = it; break end
+            local want = VaultNotes.view.rel
+            if type(want) == "string" and not want:find("..", 1, true) then
+                local found = false
+                for _, it in ipairs(list) do
+                    if it.rel == want then pick = it; found = true; break end
+                end
+                local a = not found and lfs.attributes(sc.dir .. "/" .. want)
+                if a and a.mode == "file" then
+                    pick = { rel = want, name = VaultNotes.title(want), mtime = a.modification or 0, size = a.size or 0 }
+                    pick.when = os.date("%d/%m", pick.mtime)
+                    data.extra = pick
+                end
             end
             if pick then data.note = VaultNotes.viewData(sc.dir, pick.rel, false) end
         end
     end
-    -- os outros plugins (X-Ray, Page Scrubber, salvas), do mesmo resumo da linha do painel
-    local okp, sum = pcall(function()
-        local okb, book = pcall(require("repouso_bookadvisor").current, plugin.ui)
-        return require("repouso_plugins").summary(plugin, okb and book or nil, now)
-    end)
-    if okp and type(sum) == "table" then data.plugins = sum end
     return data
 end
 

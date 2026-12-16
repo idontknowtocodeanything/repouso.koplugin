@@ -122,12 +122,21 @@ function Panels.panelSettingsRows(plugin, page)
             type(d) == "string" and (d:match("([^/]+)$") or d) or "nenhuma")
         action("notes", "Servidor WebDAV", function() plugin:chooseVaultServer() end,
             plugin.vaultRemoteText and plugin:vaultCloudRef() and plugin:vaultRemoteText() or "só no Kindle")
+        if type(d) == "string" and d ~= "" then
+            -- 7.2: o cofre pela cópia no Kindle (sem Wi-Fi), a busca e a nota do dia
+            action("notes_nav", "Navegar no cofre", function() require("repouso_panels").showVaultLocal(plugin) end,
+                "a cópia no Kindle, sem Wi-Fi")
+            action("notes_nav", "Buscar no cofre", function() require("repouso_panels").vaultSearch(plugin) end,
+                "pelo nome ou pelo texto")
+            action("notes_nav", "Nota do dia", function() require("repouso_panels").openDaily(plugin) end,
+                "pasta e formato das Notas diárias do Obsidian")
+        end
         if plugin:vaultCloudRef() then
             action("notes", "Sincronizar agora", function() plugin:syncVaultNow() end,
                 plugin.vaultStatus and plugin:vaultStatus(os.time()) or nil)
             -- 7.0.2: o cofre inteiro no servidor
-            action("notes", "Navegar no cofre", function() require("repouso_panels").showVault(plugin) end,
-                "pastas e notas no servidor")
+            action("notes", "Navegar no servidor", function() require("repouso_panels").showVault(plugin) end,
+                "pastas e notas no servidor (com Wi-Fi)")
         end
     elseif page == "news" then
         local okr, groups = pcall(function() return (require("repouso_rss").groups(plugin:icsDir())) end)

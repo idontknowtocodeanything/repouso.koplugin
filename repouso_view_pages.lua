@@ -472,38 +472,11 @@ local function buildNewsPage(ctx, width, max_h)
     return group
 end
 
---- 6.6.1: os outros plugins numa linha cada (X-Ray, Page Scrubber, salvas).
-function DashboardView.pluginRows(p)
-    local rows = {}
-    if type(p) ~= "table" then return rows end
-    local x = p.xray
-    if x then
-        local n = x.state == "people" and type(x.list) == "table" and #x.list or 0
-        rows[#rows + 1] = n > 0 and (n == 1 and T("X-Ray: 1 personagem no capítulo")
-                or string.format(T("X-Ray: %d personagens no capítulo"), n))
-            or x.state == "no_data" and T("X-Ray: gere a análise deste livro no X-Ray")
-            or x.state == "none_yet" and T("X-Ray: nenhum personagem até aqui")
-            or T("X-Ray: abra um livro para ver os personagens")
-    end
-    local si = p.study_info
-    if si then
-        rows[#rows + 1] = si.state == "due" and (si.due == 1 and T("Page Scrubber: 1 grifo para revisar")
-                or string.format(T("Page Scrubber: %d grifos para revisar"), si.due))
-            or si.state == "done" and T("Page Scrubber: revisão em dia")
-            or si.state == "off" and T("Page Scrubber: modo Estudo desligado")
-            or si.state == "empty" and T("Page Scrubber: este livro ainda não tem grifos")
-            or T("Page Scrubber: abra um livro para revisar")
-    end
-    if p.saved then
-        rows[#rows + 1] = p.saved == 1 and T("Para ler depois: 1 salva") or string.format(T("Para ler depois: %d salvas"), p.saved)
-    end
-    return rows
-end
-
---[[ 6.6.1: Notas. Em cima, "+ Anotar" (uma nota só) ou "+ Nova nota" (uma
-     pasta) e "Sincronizar"; depois a nota (as anotações mais recentes, que
-     ficam no fim dela) ou as notas mais recentes da pasta; embaixo, os
-     outros plugins. Cada toque abre a nota ou a janela dos plugins. ]]
+--[[ 6.6.1: Notas. Em cima, as ações ("+ Anotar" numa nota só, ou "+ Nova" e
+     "Hoje" numa pasta; "Cofre ›" e "Sincronizar"); depois a nota (as
+     anotações mais recentes, que ficam no fim dela) ou as notas da pasta,
+     as fixadas primeiro. 7.2: sem a seção dos outros plugins (a área de
+     leitura ganhou o espaço). Cada toque abre a nota ou a janela. ]]
 local function buildNotesPage(ctx, width, max_h)
     local group = VerticalGroup:new{ align = "left" }
     local d = ctx.notes or {}
@@ -513,11 +486,7 @@ local function buildNotesPage(ctx, width, max_h)
     local af = face(C.FACE_BOLD, fsize(0.026, 9))
     local label_h = math.floor(face(C.FACE_BOLD, fsize(0.021, 8)).size * 2.0)
     local gap = Size.span.vertical_large
-    -- os plugins embaixo: a altura fica reservada antes
-    local prow_h = math.floor(sf.size * 1.9)
-    local prows = DashboardView.pluginRows(d.plugins)
-    local plug_h = #prows > 0 and (gap * 2 + label_h + #prows * prow_h) or 0
-    local avail = max_h - plug_h
+    local avail = max_h
     local used = 0
     local function add(w, h)
         table.insert(group, w)
@@ -529,74 +498,79 @@ local function buildNotesPage(ctx, width, max_h)
     end
     if not d.configured then
         hint(T("Escolha a pasta ou a nota do Obsidian em Repouso › Avançado › Cofre do Obsidian. O que você anotar aqui vai para o Obsidian, e o que mudar lá aparece aqui."))
-    else
-        -- ações: anotar / nova nota e sincronizar
-        local ah = math.floor(af.size * 1.9)
-        local row = HorizontalGroup:new{ align = "center" }
-        local first = d.mode == "note" and { text = T("+ Anotar"), action = { note_add = d.note and d.note.rel } }
-            or { text = T("+ Nova nota"), action = { note_new = true } }
-        -- 7.0.2: com servidor, três: anotar/nova · Cofre (o cofre inteiro no
-        -- servidor) · Sincronizar
-        local third = math.floor(width / 3)
-        local b1 = TextWidget:new{ text = first.text, face = af, fgcolor = C.TEXT, max_width = d.cloud and third or width }
-        table.insert(row, hitbox(LeftContainer:new{ dimen = Geom:new{ w = d.cloud and third or width, h = ah }, b1 }, first.action))
-        if d.cloud then
-            local bc = TextWidget:new{ text = T("Cofre ›"), face = af, fgcolor = C.TEXT, max_width = third }
-            table.insert(row, hitbox(CenterContainer:new{ dimen = Geom:new{ w = third, h = ah }, bc }, { vault_browse = true }))
-            local b2 = TextWidget:new{ text = T("Sincronizar"), face = af, fgcolor = C.TEXT, max_width = width - 2 * third }
-            table.insert(row, hitbox(RightContainer:new{ dimen = Geom:new{ w = width - 2 * third, h = ah }, b2 }, { vault_sync = true }))
-        end
-        add(row, ah)
-        -- onde estão e quando sincronizou
-        local where = d.cloud and (tostring(d.cloud) .. " · " .. tostring(d.where or "/")) or T("só no Kindle (sem servidor)")
-        if d.status then where = where .. " · " .. d.status end
-        add(TextWidget:new{ text = where, face = sf, fgcolor = C.SUBTLE, max_width = width }, math.floor(sf.size * 1.8))
-        add(VerticalSpan:new{ width = gap }, gap)
-        local nt = d.note
-        if d.mode == "folder" then
-            -- 7.0: os títulos (o escolhido com ▸); o toque escolhe a nota e o
-            -- texto dela aparece na área de leitura logo abaixo
-            local list = d.list or {}
-            local right = (d.total or 0) > #list and string.format(T("%d no total"), d.total) or nil
-            add(sectionLabel(T("NOTAS"), width, right), label_h)
-            if #list == 0 then
-                hint(T("Nenhuma nota ainda. Toque em + Nova nota ou em Sincronizar."))
-            end
-            local nh = math.floor(rf.size * 1.7)
-            -- a área de leitura fica com pelo menos metade do que sobra
-            local fit = math.floor((avail - used) * 0.45 / nh)
-            local shown = math.max(math.min(#list, fit, DashboardView.NOTE_TITLES), (#list > 0) and 1 or 0)
-            for idx = 1, shown do
-                local it = list[idx]
-                local on = nt and it.rel == nt.rel
-                local when = TextWidget:new{ text = it.when or "", face = sf, fgcolor = C.SUBTLE }
-                local ww = when:getSize().w
-                local name = TextWidget:new{ text = (on and "▸ " or "   ") .. it.name, face = on and hf or rf,
-                    fgcolor = on and C.TEXT or C.MUTED, bold = on or nil, max_width = math.max(10, width - ww - 12) }
-                local trow = OverlapGroup:new{ dimen = Geom:new{ w = width, h = nh },
-                    LeftContainer:new{ dimen = Geom:new{ w = width, h = nh }, name },
-                    RightContainer:new{ dimen = Geom:new{ w = width, h = nh }, when } }
-                -- tocar na nota já escolhida abre a nota
-                add(hitbox(trow, on and { note = it.rel } or { note_pick = it.rel }), nh)
-            end
-            if nt then add(VerticalSpan:new{ width = math.floor(gap / 2) }, math.floor(gap / 2)) end
-        elseif nt then
-            add(sectionLabel(DashboardView.upper(nt.name), width), label_h)
-        end
-        if nt then
-            local vp, vh = DashboardView.noteViewport(nt, width, avail - used,
-                { rf = rf, hf = hf, sf = sf, af = af }, d.mode == "folder")
-            if vp then add(vp, vh) end
-        end
+        return group
     end
-    if #prows > 0 then
-        add(VerticalSpan:new{ width = math.max(gap * 2, avail - used + gap * 2) }, 0)
-        local pg = VerticalGroup:new{ align = "left", sectionLabel(T("DOS SEUS PLUGINS"), width) }
-        for _, t in ipairs(prows) do
-            table.insert(pg, LeftContainer:new{ dimen = Geom:new{ w = width, h = prow_h },
-                TextWidget:new{ text = t .. "  ›", face = sf, fgcolor = C.TEXT, max_width = width } })
+    -- ações, em células iguais (7.2: "Hoje" abre a nota do dia; "Cofre ›",
+    -- a cópia do cofre no Kindle, sem Wi-Fi; o servidor fica dentro dela)
+    local ah = math.floor(af.size * 1.9)
+    local acts = {}
+    if d.mode == "note" then
+        acts[#acts + 1] = { T("+ Anotar"), { note_add = d.note and d.note.rel } }
+    else
+        acts[#acts + 1] = { T("+ Nova"), { note_new = true } }
+        acts[#acts + 1] = { T("Hoje"), { note_daily = true } }
+    end
+    acts[#acts + 1] = { T("Cofre ›"), { vault_browse = true } }
+    if d.cloud then acts[#acts + 1] = { T("Sincronizar"), { vault_sync = true } } end
+    local row = HorizontalGroup:new{ align = "center" }
+    local cell = math.floor(width / #acts)
+    for i, a in ipairs(acts) do
+        local cw = (i == #acts) and (width - cell * (#acts - 1)) or cell
+        local container = (i == 1) and LeftContainer or ((i == #acts) and RightContainer or CenterContainer)
+        local t = TextWidget:new{ text = a[1], face = af, fgcolor = C.TEXT, max_width = cw }
+        table.insert(row, hitbox(container:new{ dimen = Geom:new{ w = cw, h = ah }, t }, a[2]))
+    end
+    add(row, ah)
+    -- onde estão e quando sincronizou
+    local where = d.cloud and (tostring(d.cloud) .. " · " .. tostring(d.where or "/")) or T("só no Kindle (sem servidor)")
+    if d.status then where = where .. " · " .. d.status end
+    add(TextWidget:new{ text = where, face = sf, fgcolor = C.SUBTLE, max_width = width }, math.floor(sf.size * 1.8))
+    add(VerticalSpan:new{ width = gap }, gap)
+    local nt = d.note
+    if d.mode == "folder" then
+        -- 7.0: os títulos (o escolhido com ▸, as fixadas com ★); o toque
+        -- escolhe a nota e o texto dela aparece na área de leitura logo abaixo
+        local list = d.list or {}
+        local right = (d.total or 0) > #list and string.format(T("%d no total"), d.total) or nil
+        add(sectionLabel(T("NOTAS"), width, right), label_h)
+        if #list == 0 then
+            hint(T("Nenhuma nota ainda. Toque em + Nova ou em Sincronizar."))
         end
-        table.insert(group, hitbox(pg, { plugins = true }))
+        local nh = math.floor(rf.size * 1.7)
+        -- a área de leitura fica com pelo menos metade do que sobra
+        local fit = math.floor((avail - used) * 0.45 / nh)
+        local shown = math.max(math.min(#list, fit, DashboardView.NOTE_TITLES), (#list > 0) and 1 or 0)
+        local rows = {}
+        for idx = 1, shown do rows[idx] = list[idx] end
+        -- 7.2: a nota escolhida sempre aparece na lista (no lugar da última)
+        local on_list = false
+        for _, it in ipairs(rows) do if nt and it.rel == nt.rel then on_list = true end end
+        if nt and not on_list and #rows > 0 then
+            local chosen = d.extra
+            for _, it in ipairs(list) do if it.rel == nt.rel then chosen = it end end
+            if chosen then rows[#rows] = chosen end
+        end
+        for _, it in ipairs(rows) do
+            local on = nt and it.rel == nt.rel
+            local when = TextWidget:new{ text = it.when or "", face = sf, fgcolor = C.SUBTLE }
+            local ww = when:getSize().w
+            local lead = on and "▸ " or (it.pinned and "★ " or "   ")
+            local name = TextWidget:new{ text = lead .. it.name, face = on and hf or rf,
+                fgcolor = on and C.TEXT or C.MUTED, bold = on or nil, max_width = math.max(10, width - ww - 12) }
+            local trow = OverlapGroup:new{ dimen = Geom:new{ w = width, h = nh },
+                LeftContainer:new{ dimen = Geom:new{ w = width, h = nh }, name },
+                RightContainer:new{ dimen = Geom:new{ w = width, h = nh }, when } }
+            -- tocar na nota já escolhida abre a nota
+            add(hitbox(trow, on and { note = it.rel } or { note_pick = it.rel }), nh)
+        end
+        if nt then add(VerticalSpan:new{ width = math.floor(gap / 2) }, math.floor(gap / 2)) end
+    elseif nt then
+        add(sectionLabel(DashboardView.upper(nt.name), width), label_h)
+    end
+    if nt then
+        local vp, vh = DashboardView.noteViewport(nt, width, avail - used,
+            { rf = rf, hf = hf, sf = sf, af = af }, d.mode == "folder")
+        if vp then add(vp, vh) end
     end
     return group
 end
@@ -693,6 +667,10 @@ function DashboardView.noteViewport(nt, width, room_h, f, from_start)
                 h = math.max(f.rf.size, inner_h - content_h)
                 w = box(blocks[i], h)
             end
+            -- 7.2: o toque numa caixa marca a tarefa (área menor que a da
+            -- caixa inteira, que abre a edição: vence no toque)
+            local b = blocks[i]
+            if b.task and b.line then w = hitbox(w, { note_task = { rel = nt.rel, line = b.line } }) end
             table.insert(content, w)
             content_h = content_h + h
             if i < pg[2] then

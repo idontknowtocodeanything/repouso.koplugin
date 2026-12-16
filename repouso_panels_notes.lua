@@ -65,7 +65,10 @@ function Panels.markdownItems(w, c, md, opts)
         end
         prev = k
         if k == "h" then
-            items[#items + 1] = { widget = cappedBox(b.text, H[math.min(b.level, 3)], w, b.level > 3 and c.muted or c.text, c.bg, 4), keep_with_next = true }
+            local hw = cappedBox(b.text, H[math.min(b.level, 3)], w, b.level > 3 and c.muted or c.text, c.bg, 4)
+            -- 7.2: os títulos, para a lista "Títulos" achar a página de cada um
+            if opts.heads then opts.heads[#opts.heads + 1] = { text = b.text, level = b.level, widget = hw } end
+            items[#items + 1] = { widget = hw, keep_with_next = true }
         elseif k == "p" then
             -- parágrafo longo em pedaços: a paginação corta entre eles
             local para = b.text
@@ -80,7 +83,14 @@ function Panels.markdownItems(w, c, md, opts)
         elseif k == "li" then
             items[#items + 1] = listRow(b.bullet, b.text, b.indent)
         elseif k == "task" then
-            items[#items + 1] = listRow(b.done and "✓" or "○", b.text, b.indent, nil, b.done)
+            local row = listRow(b.done and "✓" or "○", b.text, b.indent, nil, b.done)
+            -- 7.2: o toque na caixa marca ou desmarca (grava na nota)
+            if opts.on_task and b.line then
+                local box = P.FrameContainer:new{ bordersize = 0, margin = 0, padding = 0, background = c.bg, row }
+                box.tap_callback = function() opts.on_task(b) end
+                row = box
+            end
+            items[#items + 1] = row
         elseif k == "quote" then
             local t = b.title and ((b.text ~= "" and (b.title .. "\n" .. b.text)) or b.title) or b.text
             items[#items + 1] = Panels.quoteBlock(t, sf, w, c, 20, b.title and c.text or c.muted)
@@ -120,9 +130,30 @@ function Panels.noteItems(w, c, blocks)
     return items
 end
 
+--- Em que página de `pages` está cada título (`heads` de markdownItems).
+function Panels.headPages(heads, pages)
+    local out = {}
+    for _, h in ipairs(heads or {}) do
+        local pg = 1
+        for i, page in ipairs(pages or {}) do
+            local hit = false
+            for _, wd in ipairs(page) do if wd == h.widget then hit = true; break end end
+            if hit then pg = i; break end
+        end
+        out[#out + 1] = { text = h.text, level = h.level, page = pg }
+    end
+    return out
+end
+
 --- Janela de uma nota. Devolve o popup (ou nil).
-function Panels.showNote(plugin, rel)
+--- 7.2: `opts.back` (função): "‹ Voltar" no lugar de Fechar (volta ao cofre,
+--- à busca ou às ligações); `opts.page`: abre nessa página (senão, na
+--- última: as anotações mais recentes ficam no fim). Em cima, Títulos,
+--- Ligações, Fixar e Na página; o toque numa caixa "○" marca a tarefa.
+function Panels.showNote(plugin, rel, opts)
+    opts = type(opts) == "table" and opts or {}
     local VN = require("repouso_vaultnotes")
+    local Nav = require("repouso_vaultnav")
     local sc = VN.scope(plugin)
     if not sc or type(rel) ~= "string" then return nil end
     local body = VN.read(sc.dir, rel)
@@ -131,29 +162,82 @@ function Panels.showNote(plugin, rel)
     local lfs = require("libs/libkoreader-lfs")
     local mt = lfs.attributes(sc.dir .. "/" .. rel, "modification")
     local sub = mt and string.format(T("alterada %s"), os.date("%d/%m %H:%M", mt)) or T("ainda não está no Kindle")
+    if Nav.parent(rel) ~= "" then sub = Nav.parent(rel) .. " · " .. sub end
+    local popup
     -- o teclado do KOReader fica por baixo de uma janela modal: a nota fecha
     -- antes e volta (já com a mudança) quando a caixa de texto fecha
-    local function back() Panels.showNote(plugin, rel) end
-    local buttons = {
+    local function reopen(page) Panels.showNote(plugin, rel, { back = opts.back, page = page or (popup and popup.page) }) end
+    local function back() reopen() end
+    -- 7.2: abertas há pouco (na memória; vão para o disco junto com as outras)
+    if body then
+        local recent = Nav.touchRecent(plugin:getSetting("notes_recent"), rel)
+        if plugin.setSoft then pcall(plugin.setSoft, plugin, "notes_recent", recent) else plugin:setSetting("notes_recent", recent) end
+    end
+    local heads = {}
+    local function onTask(b)
+        local raw = VN.read(sc.dir, rel)
+        if not raw then return end
+        local norm = raw:gsub("\r\n", "\n")
+        local new, done = Nav.toggleTask(norm, Nav.frontLines(norm) + b.line)
+        if not new then failed(T("Não deu para marcar: a nota mudou. Abra de novo.")); return end
+        local okw, err = VN.writeFile(sc.dir .. "/" .. rel, new)
+        if not okw then failed(T("Não deu para gravar a nota: ") .. tostring(err)); return end
+        local page = popup and popup.page
+        if popup then UIManager:close(popup) end
+        toast(done and T("Tarefa feita ✓") or T("Tarefa reaberta"))
+        Panels.noteChanged(plugin)
+        reopen(page)
+    end
+    local items = Panels.markdownItems(w, c, VN.body(body or ""), { heads = heads, on_task = body and onTask or nil })
+    local pages = Popup.paginate(items, Popup.fixedBodyHeight(1), w, true)
+    local pinned = false
+    for _, r in ipairs(type(plugin:getSetting("notes_pinned")) == "table" and plugin:getSetting("notes_pinned") or {}) do
+        if r == rel then pinned = true end
+    end
+    local row1 = {
+        { text = T("Títulos"), close = true, callback = function()
+            Panels.noteOutline(plugin, rel, Panels.headPages(heads, pages), reopen)
+        end },
+        { text = T("Ligações"), close = true, callback = function() Panels.noteLinks(plugin, rel, reopen) end },
+        { text = pinned and T("★ Desafixar") or T("☆ Fixar"), close = true, callback = function()
+            local list, on = Nav.togglePin(plugin:getSetting("notes_pinned"), rel)
+            plugin:setSetting("notes_pinned", #list > 0 and list or nil)
+            toast(on and T("Fixada no alto da página Notas") or T("Não está mais fixada"))
+            pcall(plugin.refreshPanel, plugin)
+            reopen()
+        end },
+    }
+    -- numa pasta: mostrar esta nota na área de leitura da página Notas
+    if not sc.note and body then
+        row1[#row1 + 1] = { text = T("Na página"), close = true, callback = function()
+            VN.setView(rel)
+            pcall(plugin.refreshPanel, plugin)
+            toast(T("Na área de leitura da página Notas"))
+        end }
+    end
+    local row2 = {
         { text = T("Anotar"), close = true, callback = function() Panels.noteAppend(plugin, rel, back) end },
     }
     if body and VN.editable(sc.dir, rel) then
-        buttons[#buttons + 1] = { text = T("Editar"), close = true, callback = function() Panels.noteEdit(plugin, rel, back) end }
+        row2[#row2 + 1] = { text = T("Editar"), close = true, callback = function() Panels.noteEdit(plugin, rel, back) end }
     end
     -- 7.0.4: excluir (com confirmação)
     if body then
-        buttons[#buttons + 1] = { text = T("Excluir"), close = true, callback = function() Panels.noteDelete(plugin, rel, back) end }
+        row2[#row2 + 1] = { text = T("Excluir"), close = true, callback = function()
+            Panels.noteDelete(plugin, rel, back, opts.back)
+        end }
     end
-    buttons[#buttons + 1] = { text = T("Fechar"), close = true, callback = function() end }
-    local pages = Popup.paginate(Panels.markdownItems(w, c, VN.body(body or "")), Popup.fixedBodyHeight(), w, true)
-    local popup = Popup:new{
+    row2[#row2 + 1] = { text = opts.back and T("‹ Voltar") or T("Fechar"), close = true, callback = function()
+        if opts.back then opts.back() end
+    end }
+    popup = Popup:new{
         title = VN.title(rel),
         subtitle = sub,
         colors = c,
         fixed = true,
         pages = pages,
-        page = #pages, -- abre na última página: as anotações mais recentes ficam no fim
-        buttons = buttons,
+        page = math.max(1, math.min(#pages, tonumber(opts.page) or #pages)),
+        buttons = { row1, row2 },
     }
     UIManager:show(popup)
     return popup
@@ -162,8 +246,10 @@ end
 --- Depois de gravar: atualiza o painel e sincroniza com o servidor (se der).
 local function changed(plugin)
     pcall(function() require("repouso_plugins").invalidate() end)
+    pcall(function() require("repouso_vaultnav").invalidate() end)
     if plugin.vaultChanged then pcall(plugin.vaultChanged, plugin) end
 end
+Panels.noteChanged = changed
 
 --- Fecha a caixa de texto. O toque repetido de quem fechou não cai no
 --- painel (Popup.markClosed); `back` (se houver) reabre a janela de onde veio.
@@ -265,25 +351,27 @@ function Panels.draftClose(dialog, watch, key, base)
 end
 
 --- "+ Nova nota": pede o título e cria a nota na pasta (e abre a nota).
-function Panels.noteNew(plugin)
+--- 7.2: `sub` é a pasta aberta no navegador do cofre ("" ou nil: a raiz);
+--- `back` volta ao navegador (cancelando, ou depois na nota).
+function Panels.noteNew(plugin, sub, back)
     local VN = require("repouso_vaultnotes")
     local sc = VN.scope(plugin)
     if not sc then return end
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
     dialog = InputDialog:new{
-        title = T("Nova nota"),
+        title = (type(sub) == "string" and sub ~= "") and string.format(T("Nova nota em %s"), sub) or T("Nova nota"),
         input = "",
         input_hint = T("título da nota"),
         buttons = {{
-            { text = T("Cancelar"), id = "close", callback = function() closeDialog(dialog) end },
+            { text = T("Cancelar"), id = "close", callback = function() closeDialog(dialog, back) end },
             { text = T("Criar"), is_enter_default = true, callback = function()
                 local v = dialog:getInputText() or ""
-                local rel, err = VN.create(sc.dir, v)
+                local rel, err = VN.create(sc.dir, v, nil, sub)
                 if not rel then failed(T("Não deu para criar a nota: ") .. tostring(err)); return end
                 closeDialog(dialog)
                 changed(plugin)
-                Panels.showNote(plugin, rel)
+                Panels.showNote(plugin, rel, { back = back })
             end },
         }},
     }
@@ -293,8 +381,8 @@ end
 
 --- 7.0.4: "Excluir": pergunta antes; a nota sai do Kindle e, com servidor,
 --- de lá na próxima sincronização (se não mudou lá nesse meio-tempo).
---- `back`: reabre a nota se você desistir.
-function Panels.noteDelete(plugin, rel, back)
+--- `back`: reabre a nota se você desistir; `after` (7.2): depois de excluir.
+function Panels.noteDelete(plugin, rel, back, after)
     local VN = require("repouso_vaultnotes")
     local sc = VN.scope(plugin)
     if not sc or type(rel) ~= "string" then return end
@@ -314,6 +402,8 @@ function Panels.noteDelete(plugin, rel, back)
             if not ok then failed(T("Não deu para excluir a nota: ") .. tostring(err)); return end
             toast(T("Nota excluída"))
             changed(plugin)
+            -- 7.2: aberta pelo cofre ou pela busca: volta para lá
+            if after then pcall(after) end
         end,
         cancel_callback = function() if back then pcall(back) end end,
     })

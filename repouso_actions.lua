@@ -75,14 +75,20 @@ function Dashboard:vaultChanged()
     if not self:vaultCloudRef() or not isConnected() then return end
     if Dashboard.vaultBusy() then Dashboard._vault_again = true; return end
     Dashboard._vault_force = true
-    Safe.background("cofre do Obsidian", self.download, self, true, "vault", false, function() self:refreshPanel() end)
+    Safe.background("cofre do Obsidian", self.download, self, true, "vault", false, function()
+        pcall(function() require("repouso_vaultnav").invalidate() end)
+        self:refreshPanel()
+    end)
 end
 
 --- 6.6.1: "Sincronizar" da página Notas (liga o Wi-Fi se precisar).
 function Dashboard:syncVaultNow()
     if not self:vaultCloudRef() then return end
     local run = function()
-        self:download(false, "vault", false, function() self:refreshPanel() end)
+        self:download(false, "vault", false, function()
+            pcall(function() require("repouso_vaultnav").invalidate() end) -- 7.2: o navegador relê a cópia
+            self:refreshPanel()
+        end)
     end
     local ok, NetworkMgr = pcall(require, "ui/network/manager")
     if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap("cofre com Wi-Fi", run)) else Safe.call("cofre", run) end
@@ -118,11 +124,31 @@ function Dashboard:runAction(action)
             local P = require("repouso_panels")
             if sc and VN.editable(sc.dir, action.note_edit) then P.noteEdit(self, action.note_edit)
             else P.noteAppend(self, action.note_edit) end
+        -- 7.2: caixa de tarefa na área de leitura: marca ou desmarca e grava
+        elseif action.note_task then
+            local VN = require("repouso_vaultnotes")
+            local sc = VN.scope(self)
+            local t = action.note_task
+            local okt, done = nil, nil
+            if sc then okt, done = VN.toggleTask(sc.dir, t.rel, t.line) end
+            local Popup = require("repouso_popup")
+            if okt then
+                pcall(Popup.toast, done and T("Tarefa feita ✓") or T("Tarefa reaberta"))
+                pcall(function() require("repouso_vaultnav").invalidate() end)
+                if self.vaultChanged then self:vaultChanged() else self:refreshPanel() end
+            else
+                pcall(Popup.toast, T("Não deu para marcar: a nota mudou. Abra de novo."))
+                self:refreshPanel()
+            end
         elseif action.note_add then require("repouso_panels").noteAppend(self, action.note_add)
         elseif action.note_new then require("repouso_panels").noteNew(self)
+        -- 7.2: a nota do dia (Notas diárias do Obsidian), criada se faltar
+        elseif action.note_daily then require("repouso_panels").openDaily(self)
         elseif action.vault_sync then self:syncVaultNow()
+        -- 7.2: o cofre na cópia do Kindle, sem Wi-Fi (o servidor fica dentro)
+        elseif action.vault_browse then require("repouso_panels").showVaultLocal(self)
         -- 7.0.2: o cofre inteiro no servidor, pasta por pasta
-        elseif action.vault_browse then require("repouso_panels").showVault(self)
+        elseif action.vault_remote then require("repouso_panels").showVault(self)
         elseif action.reading then
             -- cada cartão abre a sua janela: Hoje, Média diária (semana), Sequência.
             -- Com o Reading Insights instalado, a janela equivalente dele; senão

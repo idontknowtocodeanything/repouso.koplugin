@@ -189,9 +189,9 @@ Panels.showVault(plug)
 T.eq(#S.infos, n0 + 1, "sem servidor: um aviso, nada de janela")
 plug:setSetting("obsidian_cloud", { name = "Koofr", address = "https://dav.exemplo.net/dav/Koofr" })
 plug:setSetting("obsidian_remote", "/Obsidian")
-plug:runAction({ vault_browse = true })
+plug:runAction({ vault_remote = true })
 local pop = lastShown()
-T.eq(pop.title, "Cofre", "a raiz do cofre")
+T.eq(pop.title, "Cofre no servidor", "a raiz do cofre")
 local tx = textsOf(pop.pages)
 T.ok(tx:find("Projetos/", 1, true) and tx:find("Abacate", 1, true) and not tx:find(".obsidian", 1, true),
     "pastas e notas, sem as ocultas")
@@ -210,7 +210,7 @@ Panels.showVaultNote(plug, "Kindle.md")
 pop = lastShown()
 T.ok(tostring(pop.subtitle):find("também no Kindle", 1, true) ~= nil, "com cópia no Kindle")
 local to_page
-for _, b in ipairs(pop.buttons) do if b.text == "Na página Notas" then to_page = b end end
+for _, b in ipairs(require("repouso_popup").flatButtons(pop.buttons)) do if b.text == "Na página Notas" then to_page = b end end
 T.ok(to_page ~= nil, "botão Na página Notas")
 local real_refresh = plug.refreshPanel
 plug.refreshPanel = function() end

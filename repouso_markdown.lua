@@ -54,7 +54,7 @@ end
 ---   { kind = "h", level = 1..6, text }
 ---   { kind = "p", text, strong = true|nil }
 ---   { kind = "li", text, bullet = "•"|"3.", indent = 0..4 }
----   { kind = "task", text, done = bool, indent = 0..4 }
+---   { kind = "task", text, done = bool, indent = 0..4, line = n (7.2: a linha no texto) }
 ---   { kind = "quote", text, title = "Atenção"|nil }
 ---   { kind = "code", text }
 ---   { kind = "rule" }
@@ -121,7 +121,7 @@ function Markdown.blocks(text)
                 push({ kind = "rule" })
             elseif sp_task then
                 flushPara()
-                push({ kind = "task", text = Markdown.inline(ttext), done = mark ~= " ", indent = indentOf(sp_task) })
+                push({ kind = "task", text = Markdown.inline(ttext), done = mark ~= " ", indent = indentOf(sp_task), line = i })
             elseif sp_li then
                 flushPara()
                 push({ kind = "li", text = Markdown.inline(ltext), bullet = "•", indent = indentOf(sp_li) })

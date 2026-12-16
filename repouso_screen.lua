@@ -353,12 +353,23 @@ function DashboardScreen:sincePopup()
     return Popup.sinceClosed()
 end
 
+--- 7.2: os botões da página Notas são botões: funcionam mesmo com os
+--- toques nas áreas desligados (antes, "Abrir", "+ Anotar", "Cofre" e
+--- "Sincronizar" não respondiam com "Toques na tela" desligado).
+local ALWAYS = { "note", "note_pick", "note_page", "note_edit", "note_add", "note_new", "note_daily", "note_task",
+    "vault_browse", "vault_sync", "vault_remote" }
+function DashboardScreen.alwaysTap(hit)
+    if type(hit) ~= "table" then return false end
+    for _, k in ipairs(ALWAYS) do if hit[k] then return true end end
+    return false
+end
+
 function DashboardScreen:onTapClose(_, ges)
     local hit = not self.static and self:hitAt(ges and ges.pos) or nil
     -- as abas, o Fechar e a área de leitura das notas funcionam mesmo com os
     -- toques nas áreas desligados
     local action = hit and (self.plugin:getSetting("tap_actions") or hit.page or hit.close_panel or hit.panel_settings
-        or hit.note_pick or hit.note_page or hit.note_edit)
+        or DashboardScreen.alwaysTap(hit))
         and hit or nil
     -- 6.6.1: o toque repetido de quem fechou uma janela não fecha o painel
     -- nem abre outra janela (ver Popup.GUARD_CLOSE)

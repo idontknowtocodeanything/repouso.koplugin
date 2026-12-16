@@ -26,7 +26,8 @@ O **modo** escolhido (Completo, Leitura, Agenda, Almanaque, Capa, Calmo ou Autom
 - Integração (só leitura) com o **Reading Insights** (janela, meta e contagem do ano) e o **Calibre** (posição na série, livros que acabaram de chegar)
 - **Dos seus plugins**: no painel, os personagens do capítulo do **X-Ray** (original ou offline), os grifos para revisar hoje no modo Estudo do **Page Scrubber**, as tarefas da nota do dia do **Obsidian** e as notícias salvas, numa linha discreta e numa janela
 - **Cofre do Obsidian pelo WebDAV** (Koofr, Nextcloud...): uma cópia no Kindle sincronizada nos dois sentidos, sem perder nada quando a mesma nota muda dos dois lados; e um navegador do cofre inteiro no servidor, pasta por pasta, para ler qualquer nota
-- **Página Notas**: uma nota ou uma pasta do Obsidian no painel; anote, edite ou exclua no Kindle (um título por dia, a hora em cada anotação), leia a nota no próprio painel, numa área com páginas (▲ Acima, Abaixo ▼), antes de abrir, e veja o que mudou no Obsidian, com os seus plugins (X-Ray, Page Scrubber, salvas) no pé da página
+- **Página Notas**: uma nota ou uma pasta do Obsidian no painel; anote, edite ou exclua no Kindle (um título por dia, a hora em cada anotação), leia a nota no próprio painel, numa área com páginas (▲ Acima, Abaixo ▼), antes de abrir, e veja o que mudou no Obsidian; marque as caixas de tarefa com um toque
+- **Cofre do Obsidian no Kindle** (7.2): navegue pelo cofre sem Wi-Fi (pastas, notas fixadas e abertas há pouco), busque pelo nome ou pelo texto, abra a nota do dia (com o modelo do Obsidian), veja os títulos e siga as [[ligações]] de uma nota, e as notas que apontam para ela
 - **Unidade visual**: a mesma barra de status em todos os modelos da tela de descanso, com o nome do modelo discreto e a bateria; janelas e ícones no mesmo estilo do SimpleUI (no SimpleUI 3.x, as ações rápidas usam os símbolos dele)
 - **Português, inglês e espanhol**
 - **CalDAV** com usuário e senha do Armazenamento em nuvem
@@ -51,6 +52,10 @@ Painel, página Hoje, com as abas embaixo (Ajustes e Fechar no fim), nos temas c
 Página Notas (a nota do Obsidian numa área de leitura com páginas), a tela de Anotar e a janela Ajustes do painel (com o modo):
 
 ![Página Notas](docs/painel-notas.png) ![Anotar em tela cheia](docs/anotar.png) ![Ajustes do painel](docs/popup-ajustes.png)
+
+O cofre do Obsidian no Kindle (7.2): o navegador, sem Wi-Fi, e a nota com Títulos e Ligações:
+
+![Cofre no Kindle](docs/cofre.png) ![Nota com títulos e ligações](docs/cofre-nota.png)
 
 Modelos da tela de descanso: Completa, Leitura, Capa e Almanaque:
 
@@ -111,6 +116,16 @@ O Repouso não traz código destes projetos: só a ideia, escrita de novo e adap
 - [E-Ink Feeder](https://github.com/indicreader/feedreader.koplugin): a limpeza das notícias antigas e o "Daily Digest", que inspirou o **Jornal do dia** (as notícias num arquivo aberto no leitor do KOReader).
 - [Deckle](https://github.com/CasaVargas/deckle): o jornal matinal montado com as notícias do dia, outra referência do **Jornal do dia**.
 - [Fleeting Notes](https://github.com/monch1962/fleeting-notes.koplugin): o salvamento automático enquanto digita (aqui, um rascunho local alguns segundos depois de parar de digitar), o botão **Salvar e nova** e a barra de botões de Markdown no editor.
+
+**Ideias de outros plugins aplicadas no Repouso (7.2: cofre do Obsidian)**
+
+- [gitnotes.koplugin](https://github.com/artengin/gitnotes.koplugin): a ordem para achar a nota de uma [[ligação]] (caminho exato, mesma pasta, caminho mais curto), as caixas "- [ ]" que se marcam com um toque e a lista de títulos da nota.
+- [markdownreader.koplugin](https://github.com/denialbb/markdownreader.koplugin): o sumário pelos títulos (#) da nota.
+- [obsidian-sync.koplugin](https://github.com/right9code/obsidian-sync.koplugin): o cofre do Obsidian pelo WebDAV no KOReader, referência para o navegador do cofre.
+- [RemoteLibrary.koplugin](https://github.com/dani84bs/RemoteLibrary.koplugin): navegar sem rede pela cópia guardada (aqui, a cópia do cofre no Kindle).
+- [KOReader](https://github.com/koreader/koreader) (navegador de arquivos): o caminho no alto e o "subir" que volta à página onde você estava.
+- [Quick Switcher++](https://github.com/darlal/obsidian-switcher-plus) e [Another Quick Switcher](https://github.com/tadashi-aikawa/obsidian-another-quick-switcher) (plugins do Obsidian): a busca pelo nome com as notas abertas há pouco e as fixadas no alto.
+- Notas diárias e Modelos (plugins do próprio Obsidian): a nota do dia com o modelo escolhido.
 
 **Dados**
 
