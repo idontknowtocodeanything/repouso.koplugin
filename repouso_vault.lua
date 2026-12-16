@@ -72,7 +72,9 @@ end
 --- Entra na cópia? (.md fora de pastas ocultas, ou a configuração das notas diárias)
 function Vault.wanted(rel)
     if Vault.CONFIGS[rel] then return true end
-    if not rel:lower():match("%.md$") then return false end
+    -- 7.5: .base (Obsidian Bases) também vem, para abrir a tabela no Kindle
+    local low = rel:lower()
+    if not low:match("%.md$") and not low:match("%.base$") then return false end
     -- o cartão do Kindle (FAT32) não aceita estes caracteres no nome
     if rel:find('[:%*%?"<>|\\]') then return false end
     for part in rel:gmatch("[^/]+") do
@@ -172,8 +174,77 @@ local function towardExtra(c, rel)
 end
 Vault.inExtra = inExtra
 
---- Lista o cofre no servidor (pasta por pasta, Depth 1). Devolve
---- { [rel] = { sig, size } } ou nil, erro.
+local function mkdirs(path)
+    local acc = path:sub(1, 1) == "/" and "" or "."
+    for part in path:gmatch("[^/]+") do
+        acc = acc .. "/" .. part
+        if lfs.attributes(acc, "mode") ~= "directory" then lfs.mkdir(acc) end
+    end
+end
+
+--- Grava `data` em `path` (arquivo temporário e troca: nunca fica pela metade).
+local function writeFile(path, data)
+    local dir = path:match("^(.*)/[^/]*$")
+    if dir then mkdirs(dir) end
+    local tmp = path .. ".repouso-tmp"
+    local f = io.open(tmp, "wb")
+    if not f then return false end
+    local ok = f:write(data)
+    f:close()
+    if not ok then os.remove(tmp); return false end
+    os.remove(path)
+    return os.rename(tmp, path) and true or false
+end
+
+--- 7.5: GET com uma segunda tentativa, mais paciente, quando a conexão cai
+--- no meio ("wantread", tempo esgotado): erros HTTP (404, 401…) não repetem.
+Vault.RETRY_TIMEOUT = { 15, 90 }
+function Vault.getRetry(c, rel, http, timeout)
+    local url = Vault.url(c.address, c.folder, rel)
+    local body, err, code = http.request(url, { headers = authHeaders(c.user, c.pass), timeout = timeout or Vault.TIMEOUT })
+    if body or code then return body, err, code end
+    local left = c.deadline and (c.deadline - os.time()) or 999
+    if left < 10 then return body, err, code end
+    return http.request(url, { headers = authHeaders(c.user, c.pass),
+        timeout = { Vault.RETRY_TIMEOUT[1], math.min(Vault.RETRY_TIMEOUT[2], left) } })
+end
+
+--- 7.5: servidores que recusaram "Depth: infinity" nesta sessão.
+Vault._no_infinity = {}
+Vault.LIST_CACHE_SECS = 15 * 60
+
+--- 7.5: listagem em partes. Quando o prazo acaba no meio, as pastas já
+--- listadas ficam guardadas (por 15 min) e a próxima rodada continua dali.
+local function loadListCache(path, key, now)
+    if not path then return nil end
+    local ok, t = pcall(dofile, path)
+    if not ok or type(t) ~= "table" or t.key ~= key or type(t.dirs) ~= "table" then return nil end
+    if not tonumber(t.at) or now - t.at > Vault.LIST_CACHE_SECS or t.at > now + 60 then return nil end
+    return t
+end
+
+local function saveListCache(path, key, at, dirs)
+    if not path then return end
+    local out = { "return {key=" .. string.format("%q", key) .. ",at=" .. math.floor(at) .. ",dirs={" }
+    for rel_dir, list in pairs(dirs) do
+        out[#out + 1] = "[" .. string.format("%q", rel_dir) .. "]={"
+        for _, e in ipairs(list) do
+            out[#out + 1] = string.format("{path=%q,dir=%s,etag=%s,mod=%s,size=%s},", e.path, tostring(e.dir == true),
+                e.etag and string.format("%q", e.etag) or "nil", e.mod and string.format("%q", e.mod) or "nil",
+                tonumber(e.size) and tostring(math.floor(e.size)) or "nil")
+        end
+        out[#out + 1] = "},"
+    end
+    out[#out + 1] = "}}\n"
+    writeFile(path, table.concat(out, "\n"))
+end
+
+--- Lista o cofre no servidor. Devolve { [rel] = { sig, size } } ou nil, erro.
+--- 7.5: primeiro tenta o cofre inteiro numa consulta só ("Depth: infinity");
+--- se o servidor recusar (ou só devolver um nível), segue pasta por pasta
+--- (Depth 1). Prazo vencido no meio: guarda o que já listou e continua na
+--- próxima rodada (nada que não foi listado é tratado como apagado: sem a
+--- lista completa a sincronização não segue).
 function Vault.listRemote(c, http)
     local files, n_files = {}, 0
     local base_path = trim((Vault.url(c.address, c.folder, "", true)):match("^%a+://[^/]*(.*)$") or "")
@@ -184,57 +255,132 @@ function Vault.listRemote(c, http)
     local function towardOnly(rel)
         return only_dir ~= nil and (only_dir == rel or only_dir:sub(1, #rel + 1) == rel .. "/")
     end
+    local now = os.time()
+    local cache_path = c.list_cache or (c.manifest and (c.manifest .. ".lista"))
+    local cache_key = tostring(c.address) .. "|" .. trim(c.folder) .. "|" .. tostring(only or "")
+        .. "|" .. table.concat(c.extra or {}, ";")
+    local cache = loadListCache(cache_path, cache_key, now)
+    local done_dirs = cache and cache.dirs or {}
+    local cache_at = cache and cache.at or now
     local queue, seen, n_dirs = { "" }, { [""] = true }, 0
-    while #queue > 0 do
-        local rel_dir = table.remove(queue, 1)
-        n_dirs = n_dirs + 1
-        -- 7.3: prazo total (sincronização fora do processo separado)
-        if c.deadline and os.time() > c.deadline then return nil, "tempo esgotado ao listar o cofre" end
-        if n_dirs > Vault.MAX_DIRS then return nil, "pastas demais no cofre (mais de " .. Vault.MAX_DIRS .. ")" end
-        local url = Vault.url(c.address, c.folder, rel_dir, true)
-        local text, err, code = http.request(url, { method = "PROPFIND", accept = "application/xml",
-            headers = authHeaders(c.user, c.pass, { Depth = "1", ["Content-Type"] = "application/xml; charset=utf-8" }),
-            body = PROPFIND_BODY, timeout = Vault.TIMEOUT })
-        if not text then return nil, httpError(rel_dir == "" and "pasta do cofre" or rel_dir, err, code) end
-        for _, e in ipairs(Vault.parsePropfind(text)) do
-            -- o caminho relativo ao cofre
-            local rel
-            if base_path == "" then rel = e.path
-            elseif e.path == base_path then rel = ""
-            elseif e.path:sub(1, #base_path + 1) == base_path .. "/" then rel = e.path:sub(#base_path + 2) end
-            if rel and rel ~= "" and rel ~= rel_dir then
-                if only then
-                    -- uma nota só: nada de subpastas, nada de outras notas
-                    -- (7.0.3: só as pastas do TaskNotes, se houver)
-                    if e.dir and not seen[rel] and (towardExtra(c, rel) or towardOnly(rel)) then
-                        seen[rel] = true
-                        queue[#queue + 1] = rel
-                    elseif not e.dir and rel ~= only and inExtra(c, rel) and Vault.wanted(rel) then
-                        n_files = n_files + 1
-                        if n_files > Vault.MAX_FILES then return nil, "arquivos demais no cofre (mais de " .. Vault.MAX_FILES .. ")" end
-                        files[rel] = (e.size or 0) > Vault.MAX_FILE and { skip = true }
-                            or { sig = Vault.sig(e), size = e.size }
-                    end
-                    if not e.dir and rel == only then
-                        n_files = n_files + 1
-                        files[rel] = (e.size or 0) > Vault.MAX_FILE and { skip = true }
-                            or { sig = Vault.sig(e), size = e.size }
-                    end
-                elseif e.dir then
-                    if not seen[rel] and wantedDir(rel) then
-                        seen[rel] = true
-                        queue[#queue + 1] = rel
-                    end
-                elseif Vault.wanted(rel) then
-                    n_files = n_files + 1
-                    if n_files > Vault.MAX_FILES then return nil, "arquivos demais no cofre (mais de " .. Vault.MAX_FILES .. ")" end
-                    -- grande demais: fica de fora, mas conta como existente (não apaga a cópia)
-                    files[rel] = (e.size or 0) > Vault.MAX_FILE and { skip = true }
-                        or { sig = Vault.sig(e), size = e.size }
+    local function relOf(path)
+        if base_path == "" then return path end
+        if path == base_path then return "" end
+        if path:sub(1, #base_path + 1) == base_path .. "/" then return path:sub(#base_path + 2) end
+        return nil
+    end
+    local function parentOf(rel) return rel:match("^(.*)/[^/]*$") or "" end
+    -- uma entrada da resposta: pasta (entra na fila) ou arquivo (na lista)
+    local function consider(e, rel)
+        if not rel or rel == "" or not seen[parentOf(rel)] then return nil end
+        if only then
+            -- uma nota só: nada de subpastas, nada de outras notas
+            -- (7.0.3: só as pastas do TaskNotes, se houver)
+            if e.dir then
+                if not seen[rel] and (towardExtra(c, rel) or towardOnly(rel)) then
+                    seen[rel] = true
+                    return "dir"
+                end
+            elseif (rel == only) or (inExtra(c, rel) and Vault.wanted(rel)) then
+                n_files = n_files + 1
+                if n_files > Vault.MAX_FILES then return "full" end
+                files[rel] = (e.size or 0) > Vault.MAX_FILE and { skip = true } or { sig = Vault.sig(e), size = e.size }
+            end
+        elseif e.dir then
+            if not seen[rel] and wantedDir(rel) then
+                seen[rel] = true
+                return "dir"
+            end
+        elseif Vault.wanted(rel) then
+            n_files = n_files + 1
+            if n_files > Vault.MAX_FILES then return "full" end
+            -- grande demais: fica de fora, mas conta como existente (não apaga a cópia)
+            files[rel] = (e.size or 0) > Vault.MAX_FILE and { skip = true } or { sig = Vault.sig(e), size = e.size }
+        end
+        return nil
+    end
+    local full_err = function() return nil, "arquivos demais no cofre (mais de " .. Vault.MAX_FILES .. ")" end
+    -- 1) o cofre inteiro numa consulta (sem cache em andamento)
+    -- (uma nota só: segue o caminho até ela, sem pedir o cofre inteiro)
+    if not cache and not only and not Vault._no_infinity[tostring(c.address)] and not (c.deadline and now > c.deadline) then
+        local left = c.deadline and math.max(10, c.deadline - now) or 120
+        local text, _, code = http.request(Vault.url(c.address, c.folder, "", true), { method = "PROPFIND", accept = "application/xml",
+            headers = authHeaders(c.user, c.pass, { Depth = "infinity", ["Content-Type"] = "application/xml; charset=utf-8" }),
+            body = PROPFIND_BODY, timeout = { Vault.TIMEOUT[1], math.min(120, left) } })
+        if code == 401 then return nil, httpError("pasta do cofre", nil, code) end
+        if not text then
+            -- recusado (403, 400, 501…) ou lento demais: pasta por pasta
+            Vault._no_infinity[tostring(c.address)] = true
+        else
+            local entries = Vault.parsePropfind(text)
+            -- pais antes dos filhos
+            for _, e in ipairs(entries) do e.rel = relOf(e.path) end
+            table.sort(entries, function(x, y)
+                local dx, dy = select(2, (x.rel or ""):gsub("/", "")), select(2, (y.rel or ""):gsub("/", ""))
+                if dx ~= dy then return dx < dy end
+                return (x.rel or "") < (y.rel or "")
+            end)
+            local has_child = {}
+            local root_seen = false
+            for _, e in ipairs(entries) do
+                if e.rel == "" then root_seen = true
+                elseif e.rel then has_child[parentOf(e.rel)] = true end
+            end
+            if root_seen then
+                n_dirs = 1
+                queue = {}
+                local dirs = {}
+                for _, e in ipairs(entries) do
+                    local r = consider(e, e.rel)
+                    if r == "full" then return full_err() end
+                    if r == "dir" then dirs[#dirs + 1] = e.rel end
+                end
+                -- pasta sem nada dentro na resposta: vazia, ou o servidor só
+                -- devolveu um nível; essas são pedidas uma a uma (Depth 1)
+                for _, d in ipairs(dirs) do
+                    if not has_child[d] then queue[#queue + 1] = d end
                 end
             end
         end
     end
+    -- 2) pasta por pasta
+    local partial = false
+    while #queue > 0 do
+        local rel_dir = table.remove(queue, 1)
+        n_dirs = n_dirs + 1
+        if n_dirs > Vault.MAX_DIRS then return nil, "pastas demais no cofre (mais de " .. Vault.MAX_DIRS .. ")" end
+        local entries = done_dirs[rel_dir]
+        if not entries then
+            -- 7.3: prazo total (sincronização fora do processo separado)
+            if c.deadline and os.time() > c.deadline then partial = true; break end
+            local url = Vault.url(c.address, c.folder, rel_dir, true)
+            local text, err, code = http.request(url, { method = "PROPFIND", accept = "application/xml",
+                headers = authHeaders(c.user, c.pass, { Depth = "1", ["Content-Type"] = "application/xml; charset=utf-8" }),
+                body = PROPFIND_BODY, timeout = Vault.TIMEOUT })
+            if not text then
+                if next(done_dirs) then saveListCache(cache_path, cache_key, cache_at, done_dirs) end
+                return nil, httpError(rel_dir == "" and "pasta do cofre" or rel_dir, err, code)
+            end
+            entries = Vault.parsePropfind(text)
+            done_dirs[rel_dir] = entries
+        end
+        for _, e in ipairs(entries) do
+            local rel = relOf(e.path)
+            if rel and rel ~= rel_dir then
+                local r = consider(e, rel)
+                if r == "full" then return full_err() end
+                if r == "dir" then queue[#queue + 1] = rel end
+            end
+        end
+    end
+    if partial then
+        local listed = 0
+        for _ in pairs(done_dirs) do listed = listed + 1 end
+        saveListCache(cache_path, cache_key, cache_at, done_dirs)
+        if listed == 0 then return nil, "tempo esgotado ao listar o cofre" end
+        return nil, string.format("tempo esgotado ao listar o cofre (%d pastas listadas; continua daí na próxima sincronização)", listed)
+    end
+    if cache_path then os.remove(cache_path) end
     return files
 end
 
@@ -271,28 +417,6 @@ local function readAll(path)
     local s = f:read("*a")
     f:close()
     return s
-end
-
-local function mkdirs(path)
-    local acc = path:sub(1, 1) == "/" and "" or "."
-    for part in path:gmatch("[^/]+") do
-        acc = acc .. "/" .. part
-        if lfs.attributes(acc, "mode") ~= "directory" then lfs.mkdir(acc) end
-    end
-end
-
---- Grava `data` em `path` (arquivo temporário e troca: nunca fica pela metade).
-local function writeFile(path, data)
-    local dir = path:match("^(.*)/[^/]*$")
-    if dir then mkdirs(dir) end
-    local tmp = path .. ".repouso-tmp"
-    local f = io.open(tmp, "wb")
-    if not f then return false end
-    local ok = f:write(data)
-    f:close()
-    if not ok then os.remove(tmp); return false end
-    os.remove(path)
-    return os.rename(tmp, path) and true or false
 end
 
 --- Guardado da última sincronização: { files = { [rel] = { sig, lmtime, lsize } } }.
@@ -498,8 +622,7 @@ function Vault.sync(c, http)
         end
     end
     local function download(rel, sig)
-        local body, e, code = http.request(Vault.url(c.address, c.folder, rel), {
-            headers = authHeaders(c.user, c.pass), timeout = Vault.TIMEOUT })
+        local body, e, code = Vault.getRetry(c, rel, http)
         if not body then note(rel, httpError("baixar", e, code)); return false end
         if not writeFile(abs(rel), body) then note(rel, "não deu para gravar no Kindle"); return false end
         record(rel, sig)
@@ -560,8 +683,7 @@ function Vault.sync(c, http)
             elseif r and l then
                 if not m then
                     -- os dois lados já tinham: iguais, só anota; diferentes, guarda os dois
-                    local body = http.request(Vault.url(c.address, c.folder, rel), {
-                        headers = authHeaders(c.user, c.pass), timeout = Vault.TIMEOUT })
+                    local body = Vault.getRetry(c, rel, http)
                     if body and body == readAll(abs(rel)) then
                         record(rel, r.sig)
                     elseif body then
@@ -664,8 +786,7 @@ end
 
 --- 7.0.2: o texto de uma nota do servidor (só leitura), ou nil, erro.
 function Vault.fetch(c, rel, http)
-    local body, err, code = http.request(Vault.url(c.address, c.folder, rel), {
-        headers = authHeaders(c.user, c.pass), timeout = c.timeout or Vault.TIMEOUT })
+    local body, err, code = Vault.getRetry(c, rel, http, c.timeout)
     if not body then return nil, httpError(rel, err, code) end
     if #body > Vault.MAX_FILE then return nil, "nota grande demais para mostrar" end
     return body

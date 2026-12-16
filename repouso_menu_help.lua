@@ -44,9 +44,6 @@ function Dashboard:_menuHelp()
                             self:restorePrevious()
                         end,
                     },
-                    withText(self:toggle("auto_restart"), "Reiniciar sozinho depois de atualizar", {
-                        help_text = "Se a atualização terminar com o painel aberto, o KOReader reinicia sozinho em 60 segundos (toque em Depois para cancelar). Com um livro aberto, só pergunta.",
-                    }),
                     withText(self:toggle("update_check"), "Avisar quando houver nova versão", {
                         help_text = "Uma vez por dia, com o Wi-Fi já conectado, o plugin verifica se há versão nova no GitHub e mostra um aviso com o botão Atualizar.",
                     }),

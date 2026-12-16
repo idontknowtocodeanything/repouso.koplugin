@@ -187,6 +187,12 @@ function Dashboard.memoryTight(meminfo)
     return avail / 1024 < 2 * Dashboard.memoryLimitMB(meminfo), math.floor(avail / 1024)
 end
 
+--- 7.5: uma linha no registro a cada despertar, com a memória livre: se o
+--- Kindle reiniciar dormindo, o registro mostra como ele estava antes.
+function Dashboard.logWake()
+    Log.info("acordou · " .. Dashboard.memoryText())
+end
+
 function Dashboard.memoryText(meminfo)
     local text = meminfo
     if not text then

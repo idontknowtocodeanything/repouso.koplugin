@@ -275,16 +275,22 @@ function Panels.jornalSetCover(plugin, path, items, now)
     local bb = Panels.jornalCover(items, now, bw, bh)
     if not bb then return false end
     local png = path:gsub("%.html$", "") .. "-capa.png"
-    local okw = pcall(bb.writePNG, bb, png)
+    local okw, werr = pcall(bb.writePNG, bb, png)
+    local okc, cerr = false, nil
     if okw then
-        pcall(function()
+        okc, cerr = pcall(function()
             local DocSettings = require("docsettings")
             local old = DocSettings:findCustomCoverFile(path)
             if old then os.remove(old) end
-            DocSettings:flushCustomCover(path, png)
+            return DocSettings:flushCustomCover(path, png)
         end)
         os.remove(png)
     end
+    -- 7.5: no Registro, para saber no Kindle onde a capa parou
+    pcall(function()
+        require("repouso_log").info(string.format("jornal: capa %dx%d · png %s · capa do livro %s", bw, bh,
+            okw and "ok" or ("falhou (" .. tostring(werr) .. ")"), okc and tostring(cerr) or ("falhou (" .. tostring(cerr) .. ")")))
+    end)
     plugin.setLockCover(path, bb)
     return true
 end
@@ -576,6 +582,56 @@ local function newsOnline()
     return ok2 and on and true or false
 end
 
+--- 7.5: galeria das figuras da notícia: uma por página, em tela cheia. Cada
+--- figura só é baixada quando a página dela abre (só na memória; sai junto
+--- com a notícia, em `figures`). `list` = { {url, cap} }.
+Panels.GALLERY_MAX = 12
+function Panels.figureGallery(plugin, list, figures, start)
+    local c = colors(plugin)
+    local w = Popup.contentWidth(true)
+    local page_h = Popup.fixedBodyHeight(0, true)
+    local nf = regular(0.02)
+    local img_h = page_h - math.floor(nf.size * 2.5)
+    local n = math.min(#list, Panels.GALLERY_MAX)
+    local function ensure(i)
+        local f = list[i]
+        if not f or figures[f.url] ~= nil then return end
+        if not newsOnline() then return end
+        local bb, ferr = Panels.fetchFigure(f.url, w, img_h)
+        figures[f.url] = bb or false
+        if not bb then pcall(function() require("repouso_log").add("aviso", "figura: " .. tostring(ferr)) end) end
+    end
+    local function pageOf(i)
+        local f = list[i]
+        return VerticalGroup:new{ align = "center",
+            Panels.newsFigure(w, c, f.url, f.cap, img_h, { figures = figures }),
+            text(string.format(T("Figura %d de %d"), i, n) .. (figures[f.url] == nil and not newsOnline() and (" · " .. T("ligue o Wi-Fi")) or ""),
+                nf, c.muted, w),
+        }
+    end
+    start = math.max(1, math.min(n, tonumber(start) or 1))
+    ensure(start)
+    local pages = {}
+    for i = 1, n do pages[i] = pageOf(i) end
+    local popup = Popup:new{
+        title = T("Figuras"),
+        subtitle = n < #list and string.format(T("as %d primeiras"), n) or nil,
+        colors = c, fixed = true, fullscreen = true, tap_pages = true,
+        pages = pages, page = start,
+        buttons = { { text = T("‹ Notícia"), close = true, callback = function() end } },
+    }
+    -- a próxima figura é baixada ao virar a página (uma de cada vez)
+    popup.goPage = function(self, k)
+        if k >= 1 and k <= n and k ~= self.page then
+            ensure(k)
+            self.pages[k] = pageOf(k)
+        end
+        return Popup.goPage(self, k)
+    end
+    UIManager:show(popup)
+    return popup
+end
+
 --- Abre uma notícia sempre com o texto completo: o guardado do feed, ou a
 --- página dessa notícia baixada agora (só ela, com Wi-Fi ligado).
 --- force: tenta baixar o texto completo mesmo com a rede fraca (botão Completo).
@@ -659,7 +715,13 @@ function Panels.showNewsText(plugin, it, body, full, saved_entry)
     end
     style.on_figure = function(url) loadFigures({ url }) end
     local fig_urls = {}
-    for u in tostring(body or ""):gmatch("⟦img (%S+)") do fig_urls[#fig_urls + 1] = u end
+    local fig_list = {}
+    for inner in tostring(body or ""):gmatch("⟦img (.-)⟧") do
+        local u, cap = inner:match("^(%S+)%s*(.*)$")
+        u = u or inner
+        fig_urls[#fig_urls + 1] = u
+        fig_list[#fig_list + 1] = { url = u, cap = cap }
+    end
     local nav
     if saved_entry then
         -- lendo uma salva: volta à lista das salvas; Apagar pede confirmação
@@ -732,7 +794,11 @@ function Panels.showNewsText(plugin, it, body, full, saved_entry)
         tools[#tools + 1] = { text = T("Apagar…"), keep = true, callback = function(pop) Panels.confirmSavedRemove(plugin, saved_entry, pop) end }
     end
     if #fig_urls > 0 then
-        tools[#tools + 1] = { text = string.format(T("Ver as figuras (%d)"), #fig_urls), keep = true, callback = function() loadFigures(fig_urls) end }
+        -- 7.5: galeria (uma figura por página), não mais todas no meio do texto
+        tools[#tools + 1] = { text = string.format(T("Ver as figuras (%d)"), #fig_urls), callback = function()
+            if not newsOnline() then Popup.toast(T("Ligue o Wi-Fi para ver as figuras."), 3) end
+            Panels.figureGallery(plugin, fig_list, figures, 1)
+        end }
     end
     -- 7.3: Mais… antes de "Próxima ›" (a última fica à direita)
     table.insert(nav, saved_entry and #nav + 1 or #nav, Popup.moreButton(tools, T("Notícia")))

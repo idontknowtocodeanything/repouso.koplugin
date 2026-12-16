@@ -504,9 +504,14 @@ local function buildNewsPage(ctx, width, max_h)
             add(cell)
         end
     end
-    table.insert(group, hitbox(LeftContainer:new{ dimen = Geom:new{ w = width, h = more_h },
-        TextWidget:new{ text = T("Todas as notícias ›"), face = face(C.FACE_BOLD, fsize(0.024, 8)), fgcolor = C.TEXT, max_width = width } },
-        { news = true }))
+    -- 7.5: um toque para o Jornal do dia e para Atualizar (sem abrir a lista)
+    local bf, third = face(C.FACE_BOLD, fsize(0.024, 8)), math.floor(width / 3)
+    local function act(label, a, w2)
+        return hitbox(LeftContainer:new{ dimen = Geom:new{ w = w2, h = more_h },
+            TextWidget:new{ text = label, face = bf, fgcolor = C.TEXT, max_width = w2 - Size.span.horizontal_default } }, a)
+    end
+    table.insert(group, HorizontalGroup:new{ act(T("Jornal do dia"), { news_digest = true }, third),
+        act(T("Atualizar"), { news_refresh = true }, third), act(T("Todas ›"), { news = true }, width - 2 * third) })
     return group
 end
 

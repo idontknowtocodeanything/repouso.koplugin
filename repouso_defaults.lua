@@ -104,7 +104,6 @@ return {
     hide_words = nil,           -- texto: palavras que escondem eventos da tela ("aniversário, …")
     hide_on_panel = nil,        -- { weather = true, ... }: seções escondidas só no painel
     hide_on_lock = nil,         -- ... e só na tela de descanso (bloqueado)
-    auto_restart = true,        -- depois de atualizar, reinicia sozinho se estiver no painel
     -- 3.9
     lock_section_order = "same", -- tela de descanso: "same" (como no painel) | "agenda" | "books"
     -- 3.10

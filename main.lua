@@ -607,7 +607,7 @@ end
 function Dashboard:onResume()
     Dashboard._suspended = nil
     Log.asleep = nil
-    Dashboard.lock_light = nil
+    Dashboard.lock_light = nil; pcall(Dashboard.logWake)
     if self.standby_screen and not self.standby_screen.static then pcall(self.panelBattery, self, "open") end
     -- sem framework: o Kindle derrubou o serviço "framework iniciado" ao
     -- dormir; sem ele o próximo bloqueio não chega ao KOReader

@@ -109,9 +109,20 @@ function Dashboard:hideJornal(closing)
         st.settings = setmetatable({ is_enabled = false }, { __index = st.settings })
         st.is_doc, st.is_doc_not_frozen, st.id_curr_book = false, false, nil
     end
+    local Digest = require("repouso_digest")
     local function forget()
         local okh, RH = pcall(require, "readhistory")
-        if okh and RH then pcall(RH.removeItemByPath, RH, file) end
+        -- 7.5: o histórico guarda o caminho "real" (realpath) e compara o
+        -- texto exato: com // ou um atalho no caminho, a 7.4.2 não achava a
+        -- entrada. Agora sai toda entrada que seja um jornal.
+        if okh and RH and type(RH.hist) == "table" then
+            local removed = false
+            for i = #RH.hist, 1, -1 do
+                local v = RH.hist[i]
+                if type(v) == "table" and Digest.isJornal(v.file) then table.remove(RH.hist, i); removed = true end
+            end
+            if removed and RH._flush then pcall(RH._flush, RH) end
+        end
         local prev = Dashboard._jornal_prev
         local lfs = require("libs/libkoreader-lfs")
         if prev and lfs.attributes(prev, "mode") == "file" then
@@ -126,10 +137,18 @@ function Dashboard:hideJornal(closing)
     -- fica como fantasma por trás da tela inicial
     if closing then
         local UIManager = require("ui/uimanager")
-        UIManager:scheduleIn(1, function()
+        UIManager:scheduleIn(0.5, function()
             forget()
+            -- 7.5: fechou o jornal: volta à tela inicial do SimpleUI (não à
+            -- biblioteca), se não abriu outro livro no lugar
+            local RUI = package.loaded["apps/reader/readerui"]
+            if package.loaded["engines/sui_screen_engine"] and not (RUI and RUI.instance) then
+                pcall(function() UIManager:broadcastEvent(require("ui/event"):new("SimpleUIGoHomescreen")) end)
+            end
             UIManager:setDirty(nil, "full")
         end)
+        -- a capa do jornal sai da memória com ele
+        Dashboard.setLockCover(nil, nil)
     end
 end
 

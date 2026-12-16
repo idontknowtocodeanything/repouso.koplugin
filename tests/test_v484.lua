@@ -142,11 +142,14 @@ ctxn.pages, ctxn.page = Vn.PAGES, "news"
 ctxn.news_items = {}
 for i = 1, 25 do ctxn.news_items[i] = { title = "Manchete " .. i .. " com um texto que pode ocupar duas linhas na tela do Kindle", meta = "Feed · há 2 h", link = "https://x/" .. i } end
 local vn = Vn.build(ctxn)
-local n_items, n_all = 0, 0
+local n_items, n_all, n_dig, n_ref = 0, 0, 0, 0
 for _, h in ipairs(vn.repouso_hits or {}) do
     if h.action and h.action.news_item then n_items = n_items + 1 end
     if h.action and h.action.news then n_all = n_all + 1 end
+    if h.action and h.action.news_digest then n_dig = n_dig + 1 end
+    if h.action and h.action.news_refresh then n_ref = n_ref + 1 end
 end
+T.ok(n_dig == 1 and n_ref == 1, "7.5: Jornal do dia e Atualizar com um toque")
 T.ok(n_items >= 3 and n_items < 25, "manchetes tocáveis, só as que cabem (" .. n_items .. ")")
 T.eq(n_all, 1, "'Todas as notícias' abre a janela")
 ctxn.news_items, ctxn.news_hint = {}, "Escolha os grupos"

@@ -149,8 +149,10 @@ function Dashboard:installUpdate()
         end
         self:setSetting("update_available", version)
         local text = string.format("Repouso atualizado para a versão %s (%d arquivos).\nReinicie o KOReader para usar a nova versão.", version, count)
-        if self:getSetting("auto_restart") and self.standby_screen and UIManager.restartKOReader then
-            self:offerRestart(text, 60)
+        -- 7.5: nunca reinicia sozinho (na 7.4 o reinício automático em 60 s
+        -- parecia o Kindle reiniciando); a pessoa toca quando quiser
+        if self.standby_screen and UIManager.restartKOReader then
+            self:offerRestart(text)
         elseif UIManager.askForRestart then
             UIManager:askForRestart(text)
         else
@@ -193,35 +195,20 @@ function Dashboard:restorePrevious()
     })
 end
 
---- No painel (ninguém lendo): reinicia sozinho em `secs`, a menos
---- que a pessoa toque em "Depois" ou feche a janela.
-function Dashboard:offerRestart(text, secs)
+--- No painel: pergunta se reinicia agora. 7.5: sem contagem; só reinicia
+--- com o toque em "Reiniciar agora" (Depois, ou tocar fora, só fecha).
+function Dashboard:offerRestart(text)
     local ConfirmBox = require("ui/widget/confirmbox")
-    local closed = false
     local box = ConfirmBox:new{
-        text = text .. string.format("\n\nReiniciando sozinho em %d segundos.", secs),
+        text = text .. "\n\nReinicie quando quiser; nada muda até lá.",
         ok_text = "Reiniciar agora",
         cancel_text = "Depois",
-        ok_callback = function() UIManager:restartKOReader() end,
+        ok_callback = function()
+            Log.info("atualização: reiniciando (pedido no aviso)")
+            UIManager:restartKOReader()
+        end,
     }
-    local orig_close = box.onCloseWidget
-    box.onCloseWidget = function(w, ...)
-        closed = true
-        if orig_close then return orig_close(w, ...) end
-    end
     UIManager:show(box)
-    UIManager:scheduleIn(secs, function()
-        if closed or self:isReading() or not self.standby_screen then return end
-        -- bloqueado: não reinicia; a janela continua aberta e reaparece ao
-        -- desbloquear, para a pessoa escolher "Reiniciar agora" ou "Depois"
-        if Dashboard._suspended then
-            Log.info("atualização: reinício sozinho cancelado (aparelho bloqueado)")
-            return
-        end
-        Log.info("atualização: reiniciando sozinho no painel")
-        UIManager:close(box)
-        UIManager:restartKOReader()
-    end)
     return box
 end
 

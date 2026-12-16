@@ -51,7 +51,7 @@ O Repouso nunca abre sozinho com o Kindle acordado: o painel só aparece quando 
 - **Repouso › Atualização e ajuda › Atualizar plugin › Procurar atualização agora** compara a versão instalada com a do GitHub. Se houver versão nova, o item vira **Instalar versão X agora**.
 - Antes de atualizar, o aviso mostra as **novidades** de todas as versões depois da instalada, em páginas. As da versão instalada ficam em **Atualização e ajuda › Novidades desta versão**.
 - **Avisar quando houver nova versão** (ligado): uma vez por dia, se o Wi-Fi já estiver conectado, o plugin verifica (se falhar, tenta de novo em 2 horas) e mostra um aviso com **Atualizar** e **Depois**. Cada versão é avisada uma vez; o menu continua mostrando "(X disponível)" e o painel mostra **"nova versão X"** em negrito no canto de cima (toque para ver e instalar). Com um livro aberto, o aviso espera você fechar o livro.
-- A instalação baixa só os arquivos do plugin, todos do mesmo commit, para uma pasta temporária (`.update`), e só troca os instalados se tudo chegou inteiro. Se o KOReader fechar no meio da troca, a próxima abertura termina o que faltava. Depois, reinicie o KOReader (o plugin oferece; com o painel aberto e ninguém mexendo, reinicia sozinho em 1 minuto, e **Depois** cancela).
+- A instalação baixa só os arquivos do plugin, todos do mesmo commit, para uma pasta temporária (`.update`), e só troca os instalados se tudo chegou inteiro. Se o KOReader fechar no meio da troca, a próxima abertura termina o que faltava. Depois, reinicie o KOReader (o plugin pergunta; desde a 7.5 ele nunca reinicia sozinho: **Reiniciar agora** ou **Depois**).
 - **Voltar à versão anterior** (**Atualização e ajuda › Atualizar plugin**): a cada atualização, a versão instalada fica guardada em `.anterior`, dentro da pasta do plugin. O item troca as duas de lugar, sem internet, e dá para voltar de novo. Antes de trocar, cada arquivo da cópia é conferido; arquivos que só a versão nova tinha saem da pasta (e continuam guardados).
 - Configurações (`koreader/settings/repouso.lua`), calendários, `calendarios.txt` e notícias salvas (`koreader/repouso/`) ficam fora da pasta do plugin e não são tocados.
 - Se mesmo assim o KOReader não abrir depois de uma atualização: ligue o Kindle no computador, apague `koreader/plugins/repouso.koplugin` e copie a pasta da versão nova no lugar.
@@ -491,6 +491,26 @@ O índice do cofre (só nomes, horas e tamanhos) fica na memória por 2 minutos 
 - **Grafo em tela cheia e interativo**: o primeiro toque numa nota mostra o nome; o segundo a põe no meio (anda pelo grafo); **‹ Anterior** volta à de antes; **Abrir** abre a nota marcada. **Global** (ou **Cofre › Grafo**) mostra as notas mais ligadas do cofre e as ligações entre elas: o grafo global inteiro não caberia na tela nem na memória do Kindle.
 - **Cofre no servidor**: uma pasta vista há menos de 5 minutos volta sem usar a rede.
 
+### Dataview, Bases e ligações (7.5)
+
+Tudo é calculado só quando você abre a nota, na cópia do cofre no Kindle, sem rede. Num cofre grande, o Repouso lê no máximo 600 notas por consulta e o começo de cada uma, por até 2,5 segundos; quando corta, avisa embaixo do resultado ("parcial").
+
+- **Dataview simples**: um bloco ```` ```dataview ```` vira o resultado.
+  - `LIST` ou `TABLE campo, outro AS "Nome"`.
+  - `FROM "pasta"` ou `FROM #etiqueta`, com `and`, `or` e `-` para tirar.
+  - `WHERE` com `=`, `!=`, `<`, `>`, `<=`, `>=`, `contains(campo, "x")`, `and`, `or` e `!`.
+  - `SORT campo DESC` e `LIMIT 10`.
+  - Os campos vêm das propriedades, de `campo:: valor` no texto e de `file.name`, `file.folder`, `file.path`, `file.mtime`, `file.ctime`, `file.size` e `file.tags`. Datas em `16-12-2026` ou `2026-12-16` entram na ordem certa.
+  - `TASK`, `CALENDAR`, `GROUP BY` e `FLATTEN` mostram um aviso.
+  - Blocos `dataviewjs` são JavaScript e não rodam no Kindle: no lugar aparece um aviso. No máximo 5 consultas por nota.
+- **Obsidian Bases** (`.base`): os arquivos `.base` sincronizam junto com as notas e abrem em tela cheia.
+  - A vista **tabela** mostra uma nota por linha, com as colunas da vista embaixo do nome (`order`, com o `displayName` das propriedades). A vista **cartões** mostra as mesmas linhas em quadros.
+  - Valem os filtros do arquivo e os da vista (`and`, `or`, `not`, `file.inFolder("…")`, `file.hasTag("…")`, `file.hasLink("…")` e comparações de propriedades), o `sort`, o `limit` e fórmulas simples (contas, textos, `if`).
+  - **Vista…** troca entre as vistas, e o toque numa linha abre a nota.
+  - Na nota, `![[Projetos.base]]` mostra a primeira vista, ou a vista do nome em `![[Projetos.base#Ativos]]`.
+  - O Repouso só lê o `.base` e nunca grava nele.
+- **Ligações com um toque**: na leitura de uma nota, um item de lista, uma linha de tabela ou um parágrafo curto com uma só `[[ligação]]` (também `![[nota]]`) mostra **›** e abre a nota ligada; **‹ Voltar** volta. Só o toque exato abre; tocar ao lado continua virando a página. Com o índice das ligações em dia, o fim da nota mostra **N notas apontam para esta**, que abre a janela **Ligações**.
+
 ## 7. Notícias
 
 **Ver agora › Notícias**, a aba Notícias, a ação rápida **Notícias** ou o gesto `Repouso: notícias (RSS)` mostram as manchetes dos grupos de feeds que você escolher, das mais novas para as mais antigas, separadas por dia, com o nome do feed e a hora. O subtítulo conta as novas ("3 novas", "todas lidas"); **Lidas ✓** marca todas.
@@ -503,15 +523,15 @@ O índice do cofre (só nomes, horas e tamanhos) fica na memória por 2 minutos 
 
 Tocar numa manchete abre a notícia com o texto completo (o do feed, quando já é o texto todo, ou a página da notícia baixada e limpa), numa janela em tela cheia com **A− / A+**, texto justificado (**Avançado › Notícias**) e notícia anterior/próxima. O texto fica guardado para ler sem internet. Sem Wi-Fi ou com a rede fraca, aparece o resumo, com **Texto completo**. Com o Wi-Fi já ligado (e, com a economia de bateria, só na tomada), o Repouso baixa aos poucos o texto completo das mais novas (até 8 por vez). Com o RSS Reader instalado, **Ler artigo** abre a notícia no KOReader pelo próprio RSS Reader.
 
-**Figuras (7.4)**: no texto completo, cada figura aparece como **▣ Figura · toque para ver**, com a legenda. Com o Wi-Fi ligado, o toque baixa só essa imagem para a memória; **Mais… › Ver as figuras** baixa todas. Nada vai para o disco: ao fechar a notícia, as imagens saem da memória. Sem Wi-Fi, fica a legenda. Imagens acima de 1,5 MB não são baixadas.
+**Figuras (7.4)**: no texto completo, cada figura aparece como **▣ Figura · toque para ver**, com a legenda. Com o Wi-Fi ligado, o toque baixa só essa imagem para a memória. **Mais… › Ver as figuras** (7.5) abre a **galeria**: uma figura por página, em tela cheia, com a legenda e "Figura 2 de 5". Cada figura só é baixada quando a página dela abre, e a galeria mostra até 12. Nada vai para o disco: ao fechar a notícia, as imagens saem da memória. Sem Wi-Fi, fica a legenda. Imagens acima de 1,5 MB não são baixadas.
 
-**Selecionar texto (7.4)**: toque longo numa palavra (ou arraste) para **Copiar** ou **Anotar trecho em Trechos**.
+**Selecionar texto (7.4)**: toque longo numa palavra (ou arraste) para **Copiar** ou **Anotar trecho em Trechos**. Desde a 7.5, como no KOReader, também **Traduzir** e, com um livro ou a biblioteca abertos, **Dicionário**. Com o Page Scrubber ativo, o toque longo continua com ele.
 
 ### Jornal do dia
 
-Botão na janela Notícias: junta as notícias mostradas (até 40) num arquivo com índice e abre no leitor do KOReader, com páginas, dicionário, grifos e o tamanho de letra de sempre. Usa o texto completo guardado ou o resumo; não usa a rede. O jornal de outro dia é apagado.
+Botão na janela Notícias e, desde a 7.5, também direto na aba Notícias do painel (**Jornal do dia · Atualizar · Todas ›**, um toque cada): junta as notícias mostradas (até 40) num arquivo com índice e abre no leitor do KOReader, com páginas, dicionário, grifos e o tamanho de letra de sempre. Usa o texto completo guardado ou o resumo; não usa a rede. O jornal de outro dia é apagado.
 
-Desde a 7.4.2, o jornal fica **só dentro do Repouso**: não entra no histórico de leitura, não muda o "último livro" (a tela inicial continua mostrando o livro de antes) e não conta nas estatísticas de leitura do KOReader. Ele tem **capa própria** (nome, data, as três primeiras manchetes e quantas notícias), que aparece na tela de bloqueio quando o Kindle bloqueia com o jornal aberto, nos modelos que mostram a capa do livro aberto (Almanaque, Capa, Leitura e outros). A capa é feita ao abrir o jornal; o bloqueio não lê nada do disco. Ao fechar o jornal, a tela é redesenhada por inteiro, sem o fantasma do texto.
+Desde a 7.4.2, o jornal fica **só dentro do Repouso**: não entra no histórico de leitura, não muda o "último livro" (a tela inicial continua mostrando o livro de antes) e não conta nas estatísticas de leitura do KOReader. Ele tem **capa própria** (nome, data, as três primeiras manchetes e quantas notícias), que aparece na tela de bloqueio quando o Kindle bloqueia com o jornal aberto, nos modelos que mostram a capa do livro aberto (Almanaque, Capa, Leitura e outros). A capa é feita ao abrir o jornal; o bloqueio não lê nada do disco. Ao fechar o jornal, a tela é redesenhada por inteiro, sem o fantasma do texto. Desde a 7.5, ao fechar o jornal você volta à tela inicial do SimpleUI, e a retirada do histórico acha a entrada mesmo quando o caminho do arquivo foi escrito de outro jeito.
 
 ### Salvar para ler depois
 

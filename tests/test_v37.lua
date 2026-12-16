@@ -103,29 +103,22 @@ T.eq(#plug:filterCalendars(list, now), 1, "vale para a tela")
 plug:setSetting("hide_words", nil)
 T.eq(#plug:filterCalendars(list, now), 4, "sem palavras: tudo")
 
-T.suite("reiniciar sozinho depois de atualizar")
+T.suite("7.5: depois de atualizar, só reinicia com o toque")
 local shown, scheduled = {}, {}
-local orig_show, orig_sched, orig_close = UI.show, UI.scheduleIn, UI.close
+local orig_show, orig_sched = UI.show, UI.scheduleIn
 UI.show = function(_, w) table.insert(shown, w) end
 UI.scheduleIn = function(_, secs, f) table.insert(scheduled, { secs = secs, f = f }) end
-UI.close = function(_, w) if w and w.onCloseWidget then w:onCloseWidget() end end
 local restarted = 0
 UI.restartKOReader = function() restarted = restarted + 1 end
 plug.standby_screen = { name = "repouso_screen" }
-local box = plug:offerRestart("Atualizado.", 60)
-T.ok(box.text:find("60 segundos", 1, true), "avisa quanto falta")
-T.eq(scheduled[#scheduled].secs, 60, "espera 60 s")
-scheduled[#scheduled].f()
-T.eq(restarted, 1, "ninguém mexeu: reinicia")
-box = plug:offerRestart("Atualizado.", 60)
-box:onCloseWidget() -- "Depois" (ou tocar fora) fecha a janela
-scheduled[#scheduled].f()
-T.eq(restarted, 1, "\"Depois\": não reinicia")
-plug:offerRestart("Atualizado.", 60)
+local box = plug:offerRestart("Atualizado.")
+T.eq(#scheduled, 0, "nenhuma contagem para reiniciar sozinho")
+T.ok(not box.text:find("segundos", 1, true), "sem aviso de contagem")
+T.eq(restarted, 0, "não reinicia sem toque")
+box.ok_callback()
+T.eq(restarted, 1, "\"Reiniciar agora\" reinicia")
 plug.standby_screen = nil
-scheduled[#scheduled].f()
-T.eq(restarted, 1, "saiu do painel: não reinicia")
-UI.show, UI.scheduleIn, UI.close = orig_show, orig_sched, orig_close
+UI.show, UI.scheduleIn = orig_show, orig_sched
 UI.restartKOReader = nil
 
 T.suite("teste da velocidade do bloqueio")

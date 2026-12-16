@@ -126,9 +126,12 @@ writeAll(Digest.dir(dir) .. "/jornal-2000-01-02.sdr/metadata.html.lua", "return 
 Digest.write(dir, {}, function() end, NOW)
 T.eq(lfs.attributes(Digest.dir(dir) .. "/jornal-2000-01-02.sdr", "mode"), nil, "os dados do jornal velho saem")
 do
-    local hist_removed = {}
-    package.loaded["readhistory"] = { removeItemByPath = function(_, f) hist_removed[#hist_removed + 1] = f end, ensureLastFile = function() end }
+    local flushed = 0
     local real = root .. "/livro.epub"
+    -- 7.5: o histórico guarda o caminho "real" (sem //): sai mesmo assim
+    local RH = { hist = { { file = (path:gsub("/%.cache", "//.cache")) }, { file = real } },
+        _flush = function() flushed = flushed + 1 end, ensureLastFile = function() end }
+    package.loaded["readhistory"] = RH
     writeAll(real, "x")
     Dashboard.setJornalPrev(real)
     local gsave = G_reader_settings.saveSetting
@@ -137,14 +140,14 @@ do
     local st = { settings = { is_enabled = true, keep = 1 }, is_doc = true, id_curr_book = 7 }
     local jp = { ui = { document = { file = path }, statistics = st } }
     Dashboard.hideJornal(jp)
-    T.eq(hist_removed[1], path, "sai do histórico de leitura")
+    T.ok(#RH.hist == 1 and RH.hist[1].file == real and flushed == 1, "sai do histórico de leitura (mesmo com outro caminho)")
     local saved = last
     G_reader_settings.saveSetting = gsave
     T.eq(saved, real, "o último livro volta a ser o de antes")
     T.ok(st.settings.is_enabled == false and st.settings.keep == 1 and st.id_curr_book == nil, "estatísticas desligadas só para o jornal")
     local other = { ui = { document = { file = real }, statistics = { settings = { is_enabled = true } } } }
     Dashboard.hideJornal(other)
-    T.eq(#hist_removed, 1, "um livro de verdade não é tocado")
+    T.ok(#RH.hist == 1 and flushed == 1, "um livro de verdade não é tocado")
     package.loaded["readhistory"] = nil
 end
 plug.icsDir, plug.newsConfigured = old_dir, old_conf

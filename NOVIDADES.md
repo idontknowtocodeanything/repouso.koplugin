@@ -1,5 +1,19 @@
 # Novidades do Repouso
 
+## 7.5.0
+- **Nunca reinicia sozinho depois de atualizar**: o aviso agora pergunta **Reiniciar agora** ou **Depois**, sem contagem regressiva. Nada muda até você tocar.
+- **Cofre grande sem "tempo esgotado"**: o Repouso pede a lista do cofre inteiro numa consulta só. Se o servidor não aceitar, lista pasta por pasta. Se o tempo acabar no meio, guarda o que já listou e continua de onde parou na próxima sincronização (por até 15 minutos). Enquanto a lista não fica completa, nenhuma nota é apagada.
+- **Nota que falhava com "wantread"**: o download tenta mais uma vez, com mais paciência, antes de desistir.
+- **Dataview simples**: blocos ```` ```dataview ```` com `LIST` e `TABLE`, `FROM "pasta"` ou `#etiqueta`, `WHERE`, `SORT` e `LIMIT` viram o resultado dentro da nota. Os campos vêm das propriedades, de `campo:: valor` e de `file.name`, `file.mtime` e os outros `file.*`. Blocos `dataviewjs` (JavaScript) só mostram um aviso.
+- **Obsidian Bases**: arquivos `.base` agora sincronizam e abrem em tela cheia, como tabela ou cartões, com filtros, ordem, limite e fórmulas simples. **Vista…** troca entre as vistas do arquivo, e o toque numa linha abre a nota. `![[arquivo.base]]` dentro de uma nota mostra a primeira vista.
+- **Ligações com um toque**: numa nota, um item de lista, uma linha de tabela ou um parágrafo curto com uma `[[ligação]]` abre a nota ligada, e **‹ Voltar** volta. No fim da nota aparece quantas notas apontam para ela. Só o toque exato abre a ligação; o resto da tela continua virando a página.
+- **Jornal do dia, de novo**: a 7.4.2 procurava no histórico o caminho do jornal escrito de outro jeito e não achava a entrada. Agora toda entrada que é um jornal sai do histórico. Ao fechar o jornal, você volta à **tela inicial do SimpleUI**, não à biblioteca. O Registro anota se a capa foi criada.
+- **Galeria de figuras**: **Mais… › Ver as figuras** abre uma figura por página, em tela cheia. Cada uma só é baixada quando a página dela abre.
+- **Jornal do dia e Atualizar com um toque**, direto na aba Notícias do painel.
+- **Seleção de texto como no KOReader**: além de Copiar e Anotar trecho, **Traduzir** e (com um livro ou a biblioteca abertos) **Dicionário**. Com o Page Scrubber ativo, o toque longo continua com ele.
+- **Janela aberta não fica por cima da tela de descanso** quando o Kindle bloqueia.
+- **Ao acordar**, o Registro anota a memória livre. Isso ajuda a entender reinícios do Kindle durante o descanso: o Repouso não roda nada enquanto o Kindle dorme.
+
 ## 7.4.2
 - **Jornal do dia só no Repouso**: não entra mais no histórico de leitura nem nas estatísticas do KOReader, e a tela inicial continua mostrando o livro de antes.
 - **Capa do jornal**: nome, data, as três primeiras manchetes e quantas notícias. Aparece na tela de bloqueio quando o Kindle bloqueia com o jornal aberto (Almanaque, Capa, Leitura e outros modelos com a capa do livro).

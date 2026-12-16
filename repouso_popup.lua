@@ -621,6 +621,21 @@ function Popup:onTextSelected(text)
         local ok, extra = pcall(self.select_actions, text)
         if ok and type(extra) == "table" then for _, e in ipairs(extra) do list[#list + 1] = e end end
     end
+    -- 7.5: como no KOReader: Dicionário e Traduzir. A janela deixa de ser
+    -- "modal" por um instante, para a resposta aparecer por cima dela.
+    local function above(fn)
+        return function()
+            self.modal = false
+            pcall(fn)
+            UIManager:scheduleIn(3, function() self.modal = true end)
+        end
+    end
+    local RUI, FM = package.loaded["apps/reader/readerui"], package.loaded["apps/filemanager/filemanager"]
+    local ui = (RUI and RUI.instance) or (FM and FM.instance)
+    if ui and ui.dictionary and ui.dictionary.onLookupWord then
+        list[#list + 1] = { text = T("Dicionário"), callback = above(function() ui.dictionary:onLookupWord(text) end) }
+    end
+    list[#list + 1] = { text = T("Traduzir"), callback = above(function() require("ui/translator"):showTranslation(text, true) end) }
     local shown = #text > 60 and (text:sub(1, 57):gsub("[\128-\191]*$", "") .. "…") or text
     self:openMore(list, "“" .. shown .. "”")
 end
@@ -651,7 +666,8 @@ function Popup:onTapOutside(_, ges)
                 if d and d.x and pos.x >= d.x and pos.x < d.x + d.w and pos.y >= d.y and pos.y < d.y + d.h then
                     return w
                 end
-                local nd = d and d.x and Style.nearDistance(d, pos, m)
+                -- 7.5: ligações no texto só pelo toque exato (o resto vira a página)
+                local nd = d and d.x and not w.exact_tap and Style.nearDistance(d, pos, m)
                 if nd and (not near_d or nd < near_d) then near, near_d = w, nd end
                 if depth < 1 and not w.tap_callback then
                     local inner = hitIn(w, depth + 1)

@@ -571,7 +571,7 @@ do
     T.ok(p._more_title:find("parágrafo", 1, true), "o trecho aparece em cima")
     local names = {}
     for _, e in ipairs(p._more) do names[#names + 1] = e.text end
-    T.eq(table.concat(names, " · "), "Copiar · Anotar trecho em Trechos", "ações da seleção")
+    T.eq(table.concat(names, " · "), "Copiar · Anotar trecho em Trechos · Traduzir", "ações da seleção (7.5: + Traduzir, como no KOReader)")
     p._more[1].callback()
     T.eq(Popup.clipboard, "parágrafo", "copiado")
     p._more[2].callback()
@@ -655,13 +655,19 @@ do
     local see
     for _, a in ipairs(acts) do if a.text and a.text:find("Ver as figuras", 1, true) then see = a end end
     T.ok(see ~= nil, "Ver as figuras no Mais…")
+    S.shown = {}
     if see then see.callback(p) end
+    -- 7.5: abre a galeria (uma figura por página)
+    local gal = S.shown[#S.shown]
+    T.eq(gal and gal.title, "Figuras", "abre a galeria")
     local has_img = false
     local function walk(x, d) if type(x) ~= "table" or d > 30 then return end
         if x.image then has_img = true end
         for _, ch in ipairs(x) do walk(ch, d + 1) end end
-    for _, pg in ipairs(p.pages) do walk(pg, 0) end
+    for _, pg in ipairs(gal and gal.pages or {}) do walk(pg, 0) end
     T.ok(has_img, "figura aparece depois de baixada")
+    T.ok(gal and #gal.pages >= 1, "uma página por figura")
+    if gal then gal:close("teste") end
     p:close("teste")
     T.eq(freed, 1, "figura sai da memória ao fechar")
     Panels.fetchFigure = real_fetch

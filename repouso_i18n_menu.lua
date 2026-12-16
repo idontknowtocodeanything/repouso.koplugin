@@ -183,7 +183,6 @@ add({
 { "Previsão de término do livro", "Book finish estimate", "Previsión de fin del libro" },
 { "Procurar atualização agora", "Check for update now", "Buscar actualización ahora" },
 { "Recalcular sugestões", "Recalculate suggestions", "Recalcular sugerencias" },
-{ "Reiniciar sozinho depois de atualizar", "Restart by itself after updating", "Reiniciar solo después de actualizar" },
 { "Relógio grande (fica parado)", "Large clock (stays still)", "Reloj grande (queda fijo)" },
 { "Resumo de hoje sob a data", "Today's summary under the date", "Resumen de hoy bajo la fecha" },
 { "Rodapé (abas e \"Bloqueado\")", "Footer (tabs and \"Locked\")", "Pie (pestañas y \"Bloqueado\")" },

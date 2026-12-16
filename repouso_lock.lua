@@ -288,6 +288,9 @@ function Dashboard:_showAsScreensaver(ss)
     end
     -- como o KOReader: toques liberados, para o fechamento não se confundir
     pcall(UIManager.setIgnoreTouchInput, UIManager, false)
+    -- 7.5: "modal" põe a tela de descanso no topo: uma janela do Repouso
+    -- aberta (que é modal) não fica mais por cima dela
+    ss.screensaver_widget.modal = true
     UIManager:show(ss.screensaver_widget, "full")
     -- garante que a tela seja pintada antes de o aparelho dormir
     pcall(UIManager.forceRePaint, UIManager)

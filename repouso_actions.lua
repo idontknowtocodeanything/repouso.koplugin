@@ -224,6 +224,13 @@ function Dashboard:runAction(action)
             require("repouso_panels").showTaskDetails(self, action.task, fetched)
         elseif action.news_item then require("repouso_panels").showNewsItem(self, action.news_item)
         elseif action.news then require("repouso_panels").showNews(self)
+        elseif action.news_digest then
+            local P = require("repouso_panels")
+            local shown = P.newsShown(self)
+            if shown and #shown.items > 0 then P.openDigest(self, shown) else P.showNews(self) end
+        elseif action.news_refresh then
+            if self:newsConfigured() then self:refreshNewsInteractive(function() pcall(self.refreshPanel, self) end)
+            else require("repouso_panels").showNews(self) end
         elseif action.battery then require("repouso_panels").showBattery(self)
         elseif action.week then self:showAgendaPopup()
         elseif action.weather then self:showWeatherPopup()

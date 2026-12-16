@@ -41,10 +41,38 @@ local function indentOf(spaces)
     return math.min(4, math.floor(n / 2))
 end
 
+--- 7.5: a ligação [[ ]] de um trecho, se houver uma só (o toque abre a nota).
+function Markdown.oneLink(raw)
+    local found
+    for bang, inner in tostring(raw or ""):gmatch("(!?)%[%[(.-)%]%]") do
+        local ext = (inner:match("^([^|#]*)") or ""):lower():match("%.(%w+)$")
+        if bang == "" or not ext or ext == "md" or ext == "base" then
+            if found then return nil end
+            found = (inner:match("^(.-)|") or inner):match("^(.-)#") or (inner:match("^(.-)|") or inner)
+        end
+    end
+    return found and found ~= "" and found or nil
+end
+
+-- 7.5: as células cruas; "|" dentro de [[nota|apelido]] (ou escapado \|) não divide
+local function rawCells(line)
+    line = line:gsub("^%s*|", ""):gsub("|%s*$", "")
+    local out, buf, depth, i = {}, {}, 0, 1
+    while i <= #line do
+        local ch, two = line:sub(i, i), line:sub(i, i + 1)
+        if two == "[[" then depth = depth + 1; buf[#buf + 1] = two; i = i + 2
+        elseif two == "]]" and depth > 0 then depth = depth - 1; buf[#buf + 1] = two; i = i + 2
+        elseif two == "\\|" then buf[#buf + 1] = "|"; i = i + 2
+        elseif ch == "|" and depth == 0 then out[#out + 1] = table.concat(buf); buf = {}; i = i + 1
+        else buf[#buf + 1] = ch; i = i + 1 end
+    end
+    out[#out + 1] = table.concat(buf)
+    return out
+end
+
 local function cells(line)
     local out = {}
-    line = line:gsub("^%s*|", ""):gsub("|%s*$", "")
-    for cell in (line .. "|"):gmatch("(.-)|") do
+    for _, cell in ipairs(rawCells(line)) do
         out[#out + 1] = Markdown.inline((cell:gsub("^%s+", ""):gsub("%s+$", "")))
     end
     return out
@@ -68,7 +96,10 @@ function Markdown.blocks(text)
     local function flushPara()
         if para then
             local t = table.concat(para, "\n")
-            if t:match("%S") then push({ kind = "p", text = Markdown.inline(t), strong = (#para == 1 and allBold(para[1])) or nil }) end
+            if t:match("%S") then
+                push({ kind = "p", text = Markdown.inline(t), strong = (#para == 1 and allBold(para[1])) or nil,
+                    link = #t <= 140 and Markdown.oneLink(t) or nil })
+            end
             para = nil
         end
     end
@@ -124,16 +155,16 @@ function Markdown.blocks(text)
                 push({ kind = "task", text = Markdown.inline(ttext), done = mark ~= " ", indent = indentOf(sp_task), line = i })
             elseif sp_li then
                 flushPara()
-                push({ kind = "li", text = Markdown.inline(ltext), bullet = "•", indent = indentOf(sp_li) })
+                push({ kind = "li", text = Markdown.inline(ltext), bullet = "•", indent = indentOf(sp_li), link = Markdown.oneLink(ltext) })
             elseif sp_num then
                 flushPara()
-                push({ kind = "li", text = Markdown.inline(ntext), bullet = num .. ".", indent = indentOf(sp_num) })
+                push({ kind = "li", text = Markdown.inline(ntext), bullet = num .. ".", indent = indentOf(sp_num), link = Markdown.oneLink(ntext) })
             elseif line:match("^%s*|.*|%s*$") then
                 flushPara()
                 local nxt = lines[i + 1] or ""
                 local sep = nxt:match("^%s*|[%s:|%-]+|%s*$") ~= nil and nxt:find("-", 1, true)
                 if not line:match("^%s*|[%s:|%-]+|%s*$") then
-                    push({ kind = "row", cells = cells(line), header = sep and true or false })
+                    push({ kind = "row", cells = cells(line), header = sep and true or false, link = Markdown.oneLink(rawCells(line)[1]) })
                 end
                 if sep then i = i + 1 end
             else
