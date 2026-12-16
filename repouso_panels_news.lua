@@ -468,8 +468,8 @@ function Panels.showNewsText(plugin, it, body, full, saved_entry)
     local c = colors(plugin)
     -- 5.3.1: a leitura ocupa a tela toda (continua popup: ×, Voltar e botões)
     local w = Popup.contentWidth(true)
-    -- duas linhas de botões: notícias (anterior, lista, próxima) e letra
-    local page_h = Popup.fixedBodyHeight(1, true)
+    -- 7.3: uma linha de botões (‹ Anterior · Salvar · Mais… · Próxima ›)
+    local page_h = Popup.fixedBodyHeight(0, true)
     if not saved_entry then pcall(Panels.markNewsRead, plugin, it) end
     local function pagesFor()
         return Popup.paginate(Panels.newsItemContent(w, c, it, os.time(), body, full, Panels.newsFontIndex(plugin), page_h,
@@ -480,7 +480,6 @@ function Panels.showNewsText(plugin, it, body, full, saved_entry)
         -- lendo uma salva: volta à lista das salvas; Apagar pede confirmação
         nav = {
             { text = T("‹ Salvas"), close = true, callback = function() Panels.showSaved(plugin) end },
-            { text = T("Apagar"), close = false, callback = function(pop) Panels.confirmSavedRemove(plugin, saved_entry, pop) end },
         }
     else
         local prev_it, next_it = Panels.newsNeighbors(plugin, it)
@@ -489,17 +488,20 @@ function Panels.showNewsText(plugin, it, body, full, saved_entry)
         end
         nav = {
             { text = T("‹ Anterior"), close = true, enabled = prev_it ~= nil, callback = prev_it and open(prev_it) or function() end },
-            { text = T("Lista"), close = true, callback = function() Panels.showNews(plugin) end },
             { text = T("Próxima ›"), close = true, enabled = next_it ~= nil, callback = next_it and open(next_it) or function() end },
         }
     end
     -- a leitura é só aqui, na janela: A− / A+ mudam a letra (fica guardada)
-    local smaller = { text = "A−", close = false }
-    local bigger = { text = "A+", close = false }
+    -- 7.3: ficam no Mais… (keep: a notícia continua aberta)
+    local smaller = { text = T("Letra menor (A−)"), keep = true }
+    local bigger = { text = T("Letra maior (A+)"), keep = true }
     local tools = { smaller, bigger }
+    if not saved_entry then
+        table.insert(tools, 1, { text = T("Lista"), callback = function() Panels.showNews(plugin) end })
+    end
     if not full and it.link and not saved_entry then
         -- sem Wi-Fi agora: liga e carrega o texto completo
-        table.insert(tools, { text = T("Completo"), close = true, callback = function()
+        table.insert(tools, { text = T("Texto completo"), callback = function()
             it.tried = nil
             local ok, NetworkMgr = pcall(require, "ui/network/manager")
             local was_on = plugin.wifiOn and plugin.wifiOn()
@@ -539,8 +541,14 @@ function Panels.showNewsText(plugin, it, body, full, saved_entry)
             if plugin:getSetting("news_save_comment") == false then return doSave(nil) end
             Panels.saveCommentDialog(doSave)
         end
-        table.insert(tools, save)
+        table.insert(nav, 2, save) -- 7.3: entre Anterior e Próxima
     end
+    if saved_entry then
+        -- lendo uma salva: Apagar pede confirmação (por último, no Mais…)
+        tools[#tools + 1] = { text = T("Apagar…"), keep = true, callback = function(pop) Panels.confirmSavedRemove(plugin, saved_entry, pop) end }
+    end
+    -- 7.3: Mais… antes de "Próxima ›" (a última fica à direita)
+    table.insert(nav, saved_entry and #nav + 1 or #nav, Popup.moreButton(tools, T("Notícia")))
     local function resize(delta)
         local cur = Panels.newsFontIndex(plugin)
         local i = math.max(1, math.min(#Panels.NEWS_FONTS, cur + delta))
@@ -566,7 +574,7 @@ function Panels.showNewsText(plugin, it, body, full, saved_entry)
         fullscreen = true,
         tap_pages = true,
         pages = pagesFor(),
-        buttons = { nav, tools },
+        buttons = nav,
     }
     UIManager:show(popup)
     return popup

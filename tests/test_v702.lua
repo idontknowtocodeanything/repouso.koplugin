@@ -210,8 +210,8 @@ Panels.showVaultNote(plug, "Kindle.md")
 pop = lastShown()
 T.ok(tostring(pop.subtitle):find("também no Kindle", 1, true) ~= nil, "com cópia no Kindle")
 local to_page
-for _, b in ipairs(require("repouso_popup").flatButtons(pop.buttons)) do if b.text == "Na página Notas" then to_page = b end end
-T.ok(to_page ~= nil, "botão Na página Notas")
+for _, b in ipairs(require("repouso_popup").allActions(pop.buttons)) do if b.text == "Mostrar na aba Notas" then to_page = b end end
+T.ok(to_page ~= nil, "Mostrar na aba Notas (7.3: no Mais…)")
 local real_refresh = plug.refreshPanel
 plug.refreshPanel = function() end
 to_page.callback()

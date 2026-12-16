@@ -52,8 +52,8 @@ plug:setSetting("news_font", nil)
 local it = { title = "Notícia longa", feed = "Feed", group = "G", time = os.time() }
 local pop = Panels.showNewsText(plug, it, body, true)
 local by = {}
-for _, b in ipairs(require("repouso_popup").flatButtons(pop.buttons)) do by[b.text] = b end
-T.ok(by["A−"] and by["A+"], "botões A− e A+")
+for _, b in ipairs(require("repouso_popup").allActions(pop.buttons)) do by[b.text] = b end -- 7.3: A−/A+ no Mais…
+T.ok(by["Letra menor (A−)"] and by["Letra maior (A+)"], "botões A− e A+")
 T.ok(not by["Ler artigo"] and not by["Fechar"], "sem abrir fora da janela")
 T.ok(by["Lista"] and by["‹ Anterior"] and by["Próxima ›"], "anterior, lista e próxima")
 T.eq(Panels.newsFontIndex(plug), Panels.NEWS_FONT_DEFAULT, "começa na letra média")
@@ -61,18 +61,18 @@ local n_before = #pop.pages
 pop:goPage(2)
 local closed = false
 pop.close = function() closed = true end
-by["A+"].callback(pop)
+by["Letra maior (A+)"].callback(pop)
 T.eq(plug:getSetting("news_font"), Panels.NEWS_FONT_DEFAULT + 1, "A+ guarda a letra maior")
 T.ok(#pop.pages >= n_before, "mais (ou as mesmas) páginas")
 T.ok(pop.page >= 2, "continua perto do mesmo ponto do texto")
 T.ok(not closed, "a janela continua aberta")
-for _ = 1, 10 do by["A+"].callback(pop) end
+for _ = 1, 10 do by["Letra maior (A+)"].callback(pop) end
 T.eq(plug:getSetting("news_font"), #Panels.NEWS_FONTS, "para no maior")
-T.eq(by["A+"].enabled, false, "A+ apagado no maior")
-for _ = 1, 10 do by["A−"].callback(pop) end
+T.eq(by["Letra maior (A+)"].enabled, false, "A+ apagado no maior")
+for _ = 1, 10 do by["Letra menor (A−)"].callback(pop) end
 T.eq(plug:getSetting("news_font"), 1, "para no menor")
-T.eq(by["A−"].enabled, false, "A− apagado no menor")
-T.ok(by["A+"].enabled, "A+ volta a funcionar")
+T.eq(by["Letra menor (A−)"].enabled, false, "A− apagado no menor")
+T.ok(by["Letra maior (A+)"].enabled, "A+ volta a funcionar")
 plug:setSetting("news_font", 99)
 T.eq(Panels.newsFontIndex(plug), #Panels.NEWS_FONTS, "valor estranho: fica no limite")
 plug:setSetting("news_font", nil)

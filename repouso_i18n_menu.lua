@@ -455,5 +455,14 @@ add({
 { "Escolha a pasta do Obsidian em %s. O que você anotar aqui vai para o Obsidian, e o que mudar lá aparece aqui.", "Choose the Obsidian folder or note in %s. What you note here goes to Obsidian, and what changes there shows up here.", "Elige la carpeta o la nota de Obsidian en %s. Lo que anotes aquí va a Obsidian, y lo que cambie allá aparece aquí." },
 { "Tema escuro (o automático volta em %s).", "Dark theme (automatic comes back in %s).", "Tema oscuro (el automático vuelve en %s)." },
 { "Tema claro (o automático volta em %s).", "Light theme (automatic comes back in %s).", "Tema claro (el automático vuelve en %s)." },
+-- 7.3 (P0): "Mais…" nas janelas de nota, cofre e notícia
+{ "Mais…", "More…", "Más…" },
+{ "Grafo", "Graph", "Grafo" },
+{ "Mostrar na aba Notas", "Show in the Notes tab", "Mostrar en la pestaña Notas" },
+{ "Excluir…", "Delete…", "Eliminar…" },
+{ "Excluir do servidor…", "Delete from the server…", "Eliminar del servidor…" },
+{ "Letra menor (A−)", "Smaller text (A−)", "Letra más pequeña (A−)" },
+{ "Letra maior (A+)", "Larger text (A+)", "Letra más grande (A+)" },
+{ "Apagar…", "Delete…", "Borrar…" },
 })
 end

@@ -88,7 +88,7 @@ T.eq(RSS.newsKey({ feed = "F", title = "T" }):find("\0", 1, true), nil, "chave s
 T.suite("4.8.8: anterior, lista e próxima")
 local function buttons(pop)
     local by = {}
-    for _, b in ipairs(require("repouso_popup").flatButtons(pop.buttons)) do by[b.text] = b end
+    for _, b in ipairs(require("repouso_popup").allActions(pop.buttons)) do by[b.text] = b end -- 7.3: Lista no Mais…
     return by
 end
 S.shown = {}

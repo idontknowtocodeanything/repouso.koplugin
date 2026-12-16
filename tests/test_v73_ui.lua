@@ -344,3 +344,131 @@ local function bodyH(p) return p.body and p.body[1] and p.body[1].dimen and p.bo
 local p0b = Popup:new{ title = "A", fixed = true, content = VG2:new{}, buttons = {} }
 local p1b = Popup:new{ title = "A", fixed = true, content = VG2:new{}, buttons = { { text = "Um", callback = function() end } } }
 T.eq(bodyH(p0b) - bodyH(p1b), Popup.footerHeight(1), "sem botões: o corpo ganha a altura de uma linha de botões")
+
+---------------------------------------------------------------------------
+T.suite("7.3: \"Mais…\" nas janelas de nota, cofre e notícia")
+local root = (os.getenv("TESTDIR") or "/tmp") .. "/v73ui"
+os.execute("rm -rf '" .. root .. "'; mkdir -p '" .. root .. "/cofre/Pasta'")
+local function put(p, s) local f = assert(io.open(p, "wb")); f:write(s); f:close() end
+put(root .. "/cofre/Pasta/Nota.md", "# Nota\n\nTexto [[Outra]].\n\n## Parte\n\nmais\n")
+put(root .. "/cofre/Outra.md", "# Outra\n\n[[Pasta/Nota]]\n")
+plug:setSetting("obsidian_vault", root .. "/cofre")
+plug:setSetting("obsidian_note", nil)
+plug:setSetting("obsidian_cloud", nil)
+local function actionsOf(w)
+    local out = {}
+    for _, b in ipairs(Popup.allActions(w.buttons)) do out[b.text] = b end
+    return out
+end
+local function checkRows(w, what)
+    local rows = Popup.buttonRows(w.buttons)
+    local total, ok_rows = 0, true
+    for _, r in ipairs(rows) do
+        if #r > 4 then ok_rows = false end
+        total = total + #r
+    end
+    T.ok(ok_rows, what .. ": cada linha com no máximo 4 botões")
+    T.ok(total <= 4, what .. ": no máximo 4 ações fora da paginação (" .. total .. ")")
+end
+local function moreOf(w)
+    for _, b in ipairs(Popup.flatButtons(w.buttons)) do if b.more then return b end end
+end
+-- nota sem Voltar
+local np = Panels.showNote(plug, "Pasta/Nota.md")
+checkRows(np, "nota")
+local na = actionsOf(np)
+for _, name in ipairs({ "Anotar", "Editar", "Ligações", "Títulos", "☆ Fixar", "Mostrar na aba Notas", "Excluir…", "Grafo" }) do
+    T.ok(na[name] ~= nil, "nota: " .. name .. " alcançável")
+end
+local mb = moreOf(np)
+T.ok(mb and mb.text == "Mais…", "nota: botão Mais…")
+T.eq(mb.more[#mb.more].text, "Excluir…", "Excluir… por último no Mais…")
+local row_names = {}
+for _, b in ipairs(Popup.flatButtons(np.buttons)) do row_names[#row_names + 1] = b.text end
+T.eq(table.concat(row_names, " · "), "Anotar · Editar · Ligações · Mais…", "nota: a linha de botões")
+-- o Mais… abre uma lista do KOReader por cima, sem fechar a nota
+local closed_np = false
+np.close = function() closed_np = true end
+local s0 = #S.shown
+mb.callback(np)
+local dlg = S.shown[#S.shown]
+T.ok(#S.shown == s0 + 1 and dlg ~= np and type(dlg.buttons) == "table", "Mais… abre a lista de ações")
+T.ok(not closed_np, "e a nota fica por baixo (um toque fora fecha só o Mais…)")
+T.eq(#dlg.buttons, #mb.more, "um botão por linha")
+-- Excluir… ainda pede confirmação
+s0 = #S.shown
+dlg.buttons[#dlg.buttons][1].callback()
+local confirm = S.shown[#S.shown]
+T.ok(closed_np, "escolher no Mais… fecha a nota")
+T.ok(#S.shown > s0 and confirm and (confirm.ok_callback or confirm.ok_text), "Excluir… pede confirmação")
+T.ok(io.open(root .. "/cofre/Pasta/Nota.md") ~= nil, "nada excluído sem confirmar")
+-- nota com Voltar: Ligações vai para o Mais…
+local nb2 = Panels.showNote(plug, "Pasta/Nota.md", { back = function() end })
+checkRows(nb2, "nota com Voltar")
+row_names = {}
+for _, b in ipairs(Popup.flatButtons(nb2.buttons)) do row_names[#row_names + 1] = b.text end
+T.eq(table.concat(row_names, " · "), "‹ Voltar · Anotar · Editar · Mais…", "nota com Voltar: a linha")
+T.ok(actionsOf(nb2)["Ligações"] ~= nil, "Ligações no Mais…")
+-- o Grafo abre o grafo da nota
+s0 = #S.shown
+actionsOf(nb2)["Grafo"].callback()
+T.ok(#S.shown > s0, "Grafo abre uma janela")
+
+-- notícia
+local body_n = string.rep("Um parágrafo de notícia com bastante texto para quebrar.\n\n", 30)
+local news_it = { title = "Notícia", feed = "Feed", group = "G", time = os.time(), link = "https://n.example/a" }
+local nwp = Panels.showNewsText(plug, news_it, body_n, false)
+checkRows(nwp, "notícia")
+row_names = {}
+for _, b in ipairs(Popup.flatButtons(nwp.buttons)) do row_names[#row_names + 1] = b.text end
+T.eq(table.concat(row_names, " · "), "‹ Anterior · Salvar · Mais… · Próxima ›", "notícia: a linha")
+local nwa = actionsOf(nwp)
+for _, name in ipairs({ "Lista", "Letra menor (A−)", "Letra maior (A+)", "Texto completo" }) do
+    T.ok(nwa[name] ~= nil, "notícia: " .. name .. " no Mais…")
+end
+local closed_nw = false
+nwp.close = function() closed_nw = true end
+local fbefore = Panels.newsFontIndex(plug)
+local nmb = moreOf(nwp)
+nmb.callback(nwp)
+local ndlg = S.shown[#S.shown]
+for _, drow in ipairs(ndlg.buttons) do
+    if drow[1].text == "Letra maior (A+)" then drow[1].callback() end
+end
+T.ok(Panels.newsFontIndex(plug) == fbefore + 1, "A+ pelo Mais… muda a letra")
+T.ok(not closed_nw, "e a notícia continua aberta")
+plug:setSetting("news_font", nil)
+-- notícia salva: ‹ Salvas · Mais… (Apagar… com confirmação)
+local svp = Panels.showNewsText(plug, news_it, body_n, true, { path = root .. "/salva.md", title = "Notícia" })
+checkRows(svp, "notícia salva")
+row_names = {}
+for _, b in ipairs(Popup.flatButtons(svp.buttons)) do row_names[#row_names + 1] = b.text end
+T.eq(table.concat(row_names, " · "), "‹ Salvas · Mais…", "notícia salva: a linha")
+s0 = #S.shown
+actionsOf(svp)["Apagar…"].callback(svp)
+T.ok(#S.shown > s0 and S.shown[#S.shown].ok_callback ~= nil, "Apagar… pede confirmação")
+
+-- nota do servidor
+local Mindwtr = require("repouso_mindwtr")
+local Http = require("repouso_http")
+local real_servers, real_request = Mindwtr.cloudServers, Http.request
+Mindwtr.cloudServers = function()
+    return { { name = "Koofr", address = "https://dav.exemplo.net/dav/Koofr", username = "u", password = "p", folder = "/" } }
+end
+Http.request = function() return "# Nota\n\nDo servidor.\n", nil, 200 end
+plug:setSetting("obsidian_cloud", { name = "Koofr", address = "https://dav.exemplo.net/dav/Koofr" })
+plug:setSetting("obsidian_remote", "/Obsidian")
+s0 = #S.shown
+Panels.showVaultNote(plug, "Pasta/Nota.md")
+local vp = S.shown[#S.shown]
+T.ok(#S.shown > s0 and vp.title, "nota do servidor aberta")
+checkRows(vp, "nota do servidor")
+row_names = {}
+for _, b in ipairs(Popup.flatButtons(vp.buttons)) do row_names[#row_names + 1] = b.text end
+T.eq(table.concat(row_names, " · "), "‹ Pasta · No Kindle · Mais…", "nota do servidor: a linha")
+local va = actionsOf(vp)
+T.ok(va["Mostrar na aba Notas"] and va["Excluir do servidor…"], "Mostrar na aba Notas e Excluir do servidor… no Mais…")
+Mindwtr.cloudServers, Http.request = real_servers, real_request
+plug:setSetting("obsidian_cloud", nil)
+plug:setSetting("obsidian_vault", nil)
+os.execute("rm -rf '" .. root .. "'")

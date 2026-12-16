@@ -50,8 +50,9 @@ local function tapText(pop, needle)
     end
     return false
 end
+-- 7.3: as ações que foram para o Mais… continuam alcançáveis pelo nome
 local function button(pop, label)
-    for _, b in ipairs(Popup.flatButtons(pop.buttons)) do if b.text == label then return b end end
+    for _, b in ipairs(Popup.allActions(pop.buttons)) do if b.text == label then return b end end
 end
 local function lastShown() return S.shown[#S.shown] end
 local NOW = os.time{ year = 2026, month = 12, day = 16, hour = 10, min = 0 }
@@ -311,7 +312,7 @@ T.ok(textsOf(epop.pages):find("Nome e texto", 1, true), "nada no nome: sugere bu
 T.suite("7.2: a nota: títulos, ligações, fixar e caixas")
 S.shown = {}
 local plano = Panels.showNote(plug, "Projetos/Plano.md")
-T.ok(button(plano, "Títulos") and button(plano, "Ligações") and button(plano, "☆ Fixar") and button(plano, "Na página"), "a primeira linha")
+T.ok(button(plano, "Títulos") and button(plano, "Ligações") and button(plano, "☆ Fixar") and button(plano, "Mostrar na aba Notas"), "a primeira linha (7.3: no Mais…)")
 T.ok(button(plano, "Anotar") and not button(plano, "Fechar"), "a segunda linha (7.3: sem Fechar)")
 T.ok(tostring(plano.subtitle):find("Projetos", 1, true), "a pasta no subtítulo")
 local rec2 = plug:getSetting("notes_recent")
@@ -352,7 +353,7 @@ button(lastShown(), "★ Desafixar").callback()
 pl = plug:getSetting("notes_pinned")
 T.ok(not pl or pl[#pl] ~= "Receitas.md", "desfixada")
 -- na página
-button(lastShown(), "Na página").callback()
+button(lastShown(), "Mostrar na aba Notas").callback()
 T.eq(VN.view.rel, "Receitas.md", "vai para a área de leitura da página Notas")
 VN.setView(nil)
 -- caixa: o toque marca e grava (o cabeçalho de propriedades não atrapalha)

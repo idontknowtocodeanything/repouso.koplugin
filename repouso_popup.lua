@@ -383,6 +383,44 @@ function Popup:goPage(n)
     UIManager:setDirty("all", "ui")
 end
 
+--[==[ 7.3: "Mais…": as ações que não cabem na janela (no máximo 4 por
+     janela) num ButtonDialog do KOReader, um botão por linha. `entries`:
+     { text, callback(parent), enabled, keep } (keep: não fecha a janela de
+     baixo). Um toque fora fecha só o Mais…. O botão guarda as entradas em
+     `more` (para procurar uma ação pelo nome). ]==]
+function Popup.moreButton(entries, title)
+    local okI, I18n = pcall(require, "repouso_i18n")
+    local T = okI and type(I18n) == "table" and I18n.T or function(x) return x end
+    local list = {}
+    for _, e in ipairs(entries or {}) do if type(e) == "table" and e.text then list[#list + 1] = e end end
+    return { text = T("Mais…"), more = list, callback = function(parent)
+        local ButtonDialog = require("ui/widget/buttondialog")
+        local dialog
+        local rows = {}
+        for _, e in ipairs(list) do
+            rows[#rows + 1] = { { text = e.text, enabled = e.enabled ~= false,
+                callback = Safe.wrap("Mais… › " .. tostring(e.text), function()
+                    UIManager:close(dialog)
+                    if not e.keep and parent and parent.close then parent:close("Mais… › " .. tostring(e.text)) end
+                    e.callback(parent)
+                end) } }
+        end
+        dialog = ButtonDialog:new{ title = title, buttons = rows }
+        Popup.more_dialog = dialog
+        UIManager:show(dialog)
+    end }
+end
+
+--- 7.3: todas as ações de uma janela, as do Mais… incluídas (testes, busca).
+function Popup.allActions(buttons)
+    local out = {}
+    for _, b in ipairs(Popup.flatButtons(buttons)) do
+        out[#out + 1] = b
+        for _, e in ipairs(b.more or {}) do out[#out + 1] = e end
+    end
+    return out
+end
+
 --- Botões em linhas: uma lista simples é uma linha só.
 function Popup.buttonRows(buttons)
     if type(buttons) ~= "table" or #buttons == 0 then return {} end

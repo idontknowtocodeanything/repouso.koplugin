@@ -14,7 +14,7 @@ pcall(function() plug:init() end)
 S.runScheduled()
 local function names(pop)
     local out = {}
-    for _, b in ipairs(Popup.flatButtons(pop.buttons)) do out[b.text] = b end
+    for _, b in ipairs(Popup.allActions(pop.buttons)) do out[b.text] = b end -- 7.3: as do Mais… também
     return out
 end
 
@@ -103,10 +103,10 @@ T.eq(sp.subtitle, "2 nota(s)", "lista das salvas")
 local e = Saved.list(plug)[1]
 local rp = Panels.showSavedItem(plug, e)
 local rb = names(rp)
-T.ok(rb["‹ Salvas"] and rb["Apagar"], "lendo uma salva: ‹ Salvas e Apagar")
+T.ok(rb["‹ Salvas"] and rb["Apagar…"], "lendo uma salva: ‹ Salvas e Apagar… (7.3: no Mais…)")
 T.ok(not rb["Salvar"] and not rb["Lista"], "sem Salvar nem a navegação das notícias")
 S.shown = {}
-rb["Apagar"].callback(rp)
+rb["Apagar…"].callback(rp)
 local box = S.shown[#S.shown]
 T.ok(box and box.ok_callback, "pede confirmação")
 if box and box.ok_callback then box.ok_callback() end

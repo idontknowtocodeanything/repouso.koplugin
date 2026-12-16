@@ -147,10 +147,10 @@ function Panels.headPages(heads, pages)
 end
 
 --- Janela de uma nota. Devolve o popup (ou nil).
---- 7.2: `opts.back` (função): "‹ Voltar" no lugar de Fechar (volta ao cofre,
---- à busca ou às ligações); `opts.page`: abre nessa página (senão, na
---- última: as anotações mais recentes ficam no fim). Em cima, Títulos,
---- Ligações, Fixar e Na página; o toque numa caixa "○" marca a tarefa.
+--- 7.2: `opts.back` (função): "‹ Voltar" (volta ao cofre, à busca ou às
+--- ligações); `opts.page`: abre nessa página (senão, na última: as
+--- anotações mais recentes ficam no fim). 7.3: Anotar, Editar e Mais… (o
+--- resto); o toque numa caixa "○" marca a tarefa.
 function Panels.showNote(plugin, rel, opts)
     opts = type(opts) == "table" and opts or {}
     local VN = require("repouso_vaultnotes")
@@ -190,48 +190,56 @@ function Panels.showNote(plugin, rel, opts)
         reopen(page)
     end
     local items = Panels.markdownItems(w, c, VN.body(body or ""), { heads = heads, on_task = body and onTask or nil })
-    local pages = Popup.paginate(items, Popup.fixedBodyHeight(1), w, true)
+    local pages = Popup.paginate(items, Popup.fixedBodyHeight(), w, true) -- 7.3: uma linha de botões
     local pinned = false
     for _, r in ipairs(type(plugin:getSetting("notes_pinned")) == "table" and plugin:getSetting("notes_pinned") or {}) do
         if r == rel then pinned = true end
     end
-    local row1 = {
-        { text = T("Títulos"), close = true, callback = function()
+    --[==[ 7.3: uma linha só, com no máximo 4 ações: [‹ Voltar] · Anotar ·
+         Editar · Mais… (sem Voltar, entra Ligações). O resto fica em Mais…
+         (Títulos, Ligações, Grafo, Fixar, Mostrar na aba Notas e, por
+         último, Excluir…, que pede confirmação). ]==]
+    local row = {}
+    if opts.back then
+        row[#row + 1] = { text = T("‹ Voltar"), close = true, callback = function() opts.back() end }
+    end
+    row[#row + 1] = { text = T("Anotar"), close = true, callback = function() Panels.noteAppend(plugin, rel, back) end }
+    if body and VN.editable(sc.dir, rel) then
+        row[#row + 1] = { text = T("Editar"), close = true, callback = function() Panels.noteEdit(plugin, rel, back) end }
+    end
+    local links = { text = T("Ligações"), close = true, callback = function() Panels.noteLinks(plugin, rel, reopen) end }
+    if not opts.back then row[#row + 1] = links end
+    local more = {
+        { text = T("Títulos"), callback = function()
             Panels.noteOutline(plugin, rel, Panels.headPages(heads, pages), reopen)
         end },
-        { text = T("Ligações"), close = true, callback = function() Panels.noteLinks(plugin, rel, reopen) end },
-        { text = pinned and T("★ Desafixar") or T("☆ Fixar"), close = true, callback = function()
-            local list, on = Nav.togglePin(plugin:getSetting("notes_pinned"), rel)
-            plugin:setSetting("notes_pinned", #list > 0 and list or nil)
-            toast(on and T("Fixada no alto da página Notas") or T("Não está mais fixada"))
-            pcall(plugin.refreshPanel, plugin)
-            reopen()
-        end },
     }
+    if opts.back then more[#more + 1] = links end
+    if Panels.noteGraph then
+        more[#more + 1] = { text = T("Grafo"), callback = function() Panels.noteGraph(plugin, rel, back) end }
+    end
+    more[#more + 1] = { text = pinned and T("★ Desafixar") or T("☆ Fixar"), callback = function()
+        local list, on = Nav.togglePin(plugin:getSetting("notes_pinned"), rel)
+        plugin:setSetting("notes_pinned", #list > 0 and list or nil)
+        toast(on and T("Fixada no alto da página Notas") or T("Não está mais fixada"))
+        pcall(plugin.refreshPanel, plugin)
+        reopen()
+    end }
     -- numa pasta: mostrar esta nota na área de leitura da página Notas
     if not sc.note and body then
-        row1[#row1 + 1] = { text = T("Na página"), close = true, callback = function()
+        more[#more + 1] = { text = T("Mostrar na aba Notas"), callback = function()
             VN.setView(rel)
             pcall(plugin.refreshPanel, plugin)
             toast(T("Na área de leitura da página Notas"))
         end }
     end
-    local row2 = {
-        { text = T("Anotar"), close = true, callback = function() Panels.noteAppend(plugin, rel, back) end },
-    }
-    if body and VN.editable(sc.dir, rel) then
-        row2[#row2 + 1] = { text = T("Editar"), close = true, callback = function() Panels.noteEdit(plugin, rel, back) end }
-    end
-    -- 7.0.4: excluir (com confirmação)
+    -- 7.0.4: excluir (com confirmação), sempre por último
     if body then
-        row2[#row2 + 1] = { text = T("Excluir"), close = true, callback = function()
+        more[#more + 1] = { text = T("Excluir…"), callback = function()
             Panels.noteDelete(plugin, rel, back, opts.after_delete or opts.back)
         end }
     end
-    -- 7.3: sem "Fechar" (há o ×); "‹ Voltar" fica, ele navega
-    if opts.back then
-        row2[#row2 + 1] = { text = T("‹ Voltar"), close = true, callback = function() opts.back() end }
-    end
+    row[#row + 1] = Popup.moreButton(more, VN.title(rel))
     popup = Popup:new{
         title = VN.title(rel),
         subtitle = sub,
@@ -239,7 +247,7 @@ function Panels.showNote(plugin, rel, opts)
         fixed = true,
         pages = pages,
         page = math.max(1, math.min(#pages, tonumber(opts.page) or #pages)),
-        buttons = { row1, row2 },
+        buttons = row,
     }
     UIManager:show(popup)
     return popup

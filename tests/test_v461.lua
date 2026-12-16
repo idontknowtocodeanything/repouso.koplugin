@@ -71,12 +71,12 @@ local items = Panels.newsItemContent(400, c, full_it, os.time(), b1, true)
 T.ok(#items > 4, "texto completo em vários blocos")
 local p1 = Panels.showNewsText(plugin, short_it, "Resumo.", false)
 local names = {}
-for _, b in ipairs(require("repouso_popup").flatButtons(p1.buttons)) do names[#names + 1] = b.text end
-T.ok(("," .. table.concat(names, ",") .. ","):find(",Completo,", 1, true), "só o resumo: botão Completo")
+for _, b in ipairs(require("repouso_popup").allActions(p1.buttons)) do names[#names + 1] = b.text end
+T.ok(("," .. table.concat(names, ",") .. ","):find(",Texto completo,", 1, true), "só o resumo: Texto completo (7.3: no Mais…)")
 local p2 = Panels.showNewsText(plugin, full_it, b1, true)
 names = {}
-for _, b in ipairs(require("repouso_popup").flatButtons(p2.buttons)) do names[#names + 1] = b.text end
-T.ok(not ("," .. table.concat(names, ",") .. ","):find(",Completo,", 1, true), "texto completo: sem o botão")
+for _, b in ipairs(require("repouso_popup").allActions(p2.buttons)) do names[#names + 1] = b.text end
+T.ok(not ("," .. table.concat(names, ",") .. ","):find(",Texto completo,", 1, true), "texto completo: sem o botão")
 
 T.suite("4.6.1: tela de emergência com o livro")
 local bb = require("ffi/blitbuffer").new(120, 180)

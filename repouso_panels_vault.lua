@@ -209,14 +209,16 @@ function Panels.showVaultNote(plugin, rel)
         local c = colors(plugin)
         local w = Popup.contentWidth()
         local back = function() Panels.showVault(plugin, parentOf(rel), positions[parentOf(rel)]) end
-        -- 7.2: duas linhas (eram até cinco botões numa só)
-        local top, bottom = {}, { { text = T("‹ Pasta"), close = true, callback = back } }
+        -- 7.3: uma linha: ‹ Pasta · No Kindle · Mais… (Mostrar na aba Notas e,
+        -- por último, Excluir do servidor…, que pede confirmação)
+        local row = { { text = T("‹ Pasta"), close = true, callback = back } }
+        local more = {}
         local sc = VN.scope(plugin)
         local lfs = require("libs/libkoreader-lfs")
         local has_copy = sc and lfs.attributes(sc.dir .. "/" .. rel, "mode") == "file"
         -- 7.2: com cópia no Kindle, abre a nota de lá (anotar, editar, títulos, ligações)
         if has_copy then
-            top[#top + 1] = { text = T("No Kindle"), close = true, callback = function()
+            row[#row + 1] = { text = T("No Kindle"), close = true, callback = function()
                 -- 7.3: excluída lá, não reabre a do servidor (que ainda existe
                 -- até a sincronização e parecia não ter sido excluída)
                 Panels.showNote(plugin, rel, { back = function() Panels.showVaultNote(plugin, rel) end,
@@ -224,17 +226,18 @@ function Panels.showVaultNote(plugin, rel)
             end }
         end
         if has_copy and not sc.note then
-            top[#top + 1] = { text = T("Na página Notas"), close = true, callback = function()
+            more[#more + 1] = { text = T("Mostrar na aba Notas"), callback = function()
                 VN.setView(rel)
                 plugin:refreshPanel()
             end }
         end
         -- 7.1: excluir a nota no servidor (e a cópia no Kindle), com confirmação
-        bottom[#bottom + 1] = { text = T("Excluir"), close = true, callback = function()
+        more[#more + 1] = { text = T("Excluir do servidor…"), callback = function()
             Panels.vaultDelete(plugin, rel, back, function() Panels.showVaultNote(plugin, rel) end)
         end }
-        local buttons = #top > 0 and { top, bottom } or bottom
-        local pages = Popup.paginate(Panels.markdownItems(w, c, VN.body(body)), Popup.fixedBodyHeight(#top > 0 and 1 or 0), w, true)
+        row[#row + 1] = Popup.moreButton(more, VN.title(rel))
+        local buttons = row
+        local pages = Popup.paginate(Panels.markdownItems(w, c, VN.body(body)), Popup.fixedBodyHeight(), w, true)
         UIManager:show(Popup:new{
             title = VN.title(rel),
             subtitle = (parentOf(rel) ~= "" and (parentOf(rel) .. " · ") or "")
