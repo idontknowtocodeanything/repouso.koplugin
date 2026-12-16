@@ -429,6 +429,28 @@ gpop.pages[1][1]:paintTo(fakeBB(), 0, 0)
 S.runScheduled()
 BB.new = real_new
 T.ok(lastShown() ~= gpop and button(lastShown(), "Ver o grafo") ~= nil, "desenho falhou: abre a lista")
+-- 7.4: tela cheia; o 2º toque põe a nota no meio; ‹ Anterior; Global
+S.shown = {}
+local g1 = Panels.noteGraph(plug, "Mapa.md", function() end)
+T.ok(g1.fullscreen, "grafo em tela cheia")
+local gw1 = g1.pages[1][1]
+local first
+for _, id in ipairs(gw1.lay.order) do
+    local n = gw1.lay.nodes[id]
+    if n.depth == 1 and not n.unresolved then first = n; break end
+end
+gw1.on_open(first)
+local g2 = lastShown()
+T.eq(g2.title, first.name, "2º toque: a nota vai para o meio")
+T.ok(button(g2, "‹ Anterior") ~= nil, "com ‹ Anterior")
+button(g2, "‹ Anterior").callback()
+T.eq(lastShown().title, "Mapa", "volta à de antes")
+button(lastShown(), "Global").callback()
+local gg = lastShown()
+T.eq(gg.title, "Grafo do cofre", "grafo global")
+T.ok(#gg.pages[1][1].lay.order >= 3, "com as notas mais ligadas")
+button(gg, "‹ Anterior").callback()
+T.eq(lastShown().title, "Mapa", "do global volta à nota")
 -- etiquetas no cofre
 S.shown = {}
 local vpop = Panels.showVaultLocal(plug)

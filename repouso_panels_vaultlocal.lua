@@ -155,6 +155,8 @@ function Panels.showVaultLocal(plugin, rel_dir, page)
     -- 7.3: na raiz, as etiquetas (#) das notas
     if rel_dir == "" then
         row2[#row2 + 1] = { text = T("Etiquetas"), close = true, callback = function() Panels.vaultTags(plugin, here()) end }
+        -- 7.4: o grafo do cofre (as notas mais ligadas)
+        row2[#row2 + 1] = { text = T("Grafo"), close = true, callback = function() Panels.noteGraph(plugin, nil, here()) end }
     end
     if plugin.vaultCloudRef and plugin:vaultCloudRef() then
         row2[#row2 + 1] = { text = T("No servidor"), close = true, callback = function() Panels.showVault(plugin, rel_dir) end }
@@ -402,44 +404,60 @@ end
 --- O grafo local da nota: as ligadas a ela (e, na profundidade 2, as
 --- ligadas a essas). O 1º toque numa nota mostra o nome embaixo; o 2º (ou
 --- Abrir) abre. "Lista": as mesmas notas numa lista.
-function Panels.noteGraph(plugin, rel, back, depth)
+function Panels.noteGraph(plugin, rel, back, depth, trail)
     local sc = scope(plugin)
     if not sc then return nil end
     depth = depth == 2 and 2 or 1
+    trail = trail or {}
     local Nav = require("repouso_vaultnav")
     local Graph = require("repouso_graph")
     local c = colors(plugin)
-    local w = Popup.contentWidth()
+    -- 7.4: tela cheia (como a leitura); rel = nil: o grafo global
+    local w = Popup.contentWidth(true)
+    local global = rel == nil
     local okd, data, left = pcall(function()
         local Index, _, n = indexReady(plugin, sc, rel)
+        if global then return Index.hubs(Graph.MAX_NODES), n end
         return Index.neighbors(rel, depth, { max_nodes = Graph.MAX_NODES }), n
     end)
-    if not okd then
-        failed(T("Não deu para montar o grafo: ") .. tostring(data))
+    if not okd or (global and not data) then
+        failed(okd and T("O índice do cofre ainda está vazio. Tente de novo daqui a pouco.")
+            or (T("Não deu para montar o grafo: ") .. tostring(data)))
         if back then back() end
         return nil
     end
     local popup, gw
-    local function again() Panels.noteGraph(plugin, rel, back, depth) end
+    local function again() Panels.noteGraph(plugin, rel, back, depth, trail) end
     local function toList()
         if popup then UIManager:close(popup) end
+        if global then return Panels.noteGraph(plugin, data.center.rel, again, 1) end
         Panels.graphList(plugin, rel, back, depth)
     end
-    local function openNode(n)
+    local function openNote(n)
         if not n then return end
         if n.unresolved then toast(T("Esta nota não está no Kindle")); return end
         if popup then UIManager:close(popup) end
         Panels.showNote(plugin, n.rel or n.id, { back = again })
     end
+    -- 7.4: o 2º toque numa nota põe ela no meio (anda pelo grafo, como no
+    -- Obsidian); "‹ Anterior" volta à de antes; Abrir abre a nota marcada
+    local function recenter(n)
+        if not n then return end
+        if n.unresolved then toast(T("Esta nota não está no Kindle")); return end
+        if popup then UIManager:close(popup) end
+        local t2 = {}
+        for k, v in ipairs(trail) do t2[k] = v end
+        t2[#t2 + 1] = rel or false
+        Panels.noteGraph(plugin, n.rel or n.id, back, depth, t2)
+    end
     local nn = #data.nodes
     local idle = nn == 0 and T("Nenhuma ligação: esta nota está sozinha.")
-        or T("Toque numa nota para ver o nome; de novo para abrir.")
-    -- a área toda da janela (com uma página só, sem a linha "‹ 1 / 1 ›")
-    local h = Popup.fixedBodyHeight(1) + math.max(0, Popup.footerHeight(3) - Popup.footerHeight(2))
+        or T("Toque numa nota para ver o nome; de novo para pô-la no meio.")
+    local h = Popup.fixedBodyHeight(1, true) + math.max(0, Popup.footerHeight(3) - Popup.footerHeight(2))
     local okw, err = pcall(function()
         gw = Graph.Widget:new{ width = w, height = h, data = data, colors = c,
             face = regular(0.019), cap_face = regular(0.022), idle_text = idle,
-            on_open = openNode,
+            on_open = recenter,
             on_error = function(e)
                 pcall(function() require("repouso_log").add("aviso", "grafo: " .. tostring(e)) end)
                 toast(T("Não deu para desenhar o grafo: veja a lista"))
@@ -449,33 +467,53 @@ function Panels.noteGraph(plugin, rel, back, depth)
     if not okw then
         pcall(function() require("repouso_log").add("aviso", "grafo: " .. tostring(err)) end)
         toast(T("Não deu para desenhar o grafo: veja a lista"))
+        if global then return nil end
         return Panels.graphList(plugin, rel, back, depth)
     end
     local sub = nn == 1 and T("1 nota") or string.format(T("%d notas"), nn)
-    if data.dropped > 0 then sub = sub .. " · " .. string.format(T("+%d na lista"), data.dropped) end
+    if global then sub = string.format(T("as %d notas mais ligadas do cofre"), nn + 1) end
+    if data.dropped > 0 and not global then sub = sub .. " · " .. string.format(T("+%d na lista"), data.dropped) end
     if left > 0 then sub = sub .. " · " .. T("índice incompleto") end
+    local row1 = {
+        { text = T("Abrir"), callback = function()
+            local n = gw:selectedNode()
+            if not n then toast(T("Toque antes numa nota do grafo")); return end
+            openNote(n)
+        end },
+    }
+    if not global then
+        row1[#row1 + 1] = { text = depth == 1 and T("Profundidade 2") or T("Profundidade 1"), close = true, callback = function()
+            Panels.noteGraph(plugin, rel, back, depth == 1 and 2 or 1, trail)
+        end }
+    end
+    row1[#row1 + 1] = { text = global and T("Lista") or T("Global"), close = true, callback = function()
+        if global then return toList() end
+        local t2 = {}
+        for k, v in ipairs(trail) do t2[k] = v end
+        t2[#t2 + 1] = rel
+        Panels.noteGraph(plugin, nil, back, 1, t2)
+    end }
+    local row2 = {}
+    if #trail > 0 then
+        row2[#row2 + 1] = { text = T("‹ Anterior"), close = true, callback = function()
+            local t2 = {}
+            for k = 1, #trail - 1 do t2[k] = trail[k] end
+            local prev = trail[#trail]
+            Panels.noteGraph(plugin, prev or nil, back, depth, t2)
+        end }
+    end
+    if not global then
+        row2[#row2 + 1] = { text = T("Lista"), close = true, callback = function() Panels.graphList(plugin, rel, back, depth) end }
+    end
+    row2[#row2 + 1] = { text = T("‹ Voltar"), close = true, callback = function() if back then back() end end }
     popup = Popup:new{
-        title = Nav.title(rel),
+        title = global and T("Grafo do cofre") or Nav.title(rel),
         subtitle = sub,
         colors = c,
         fixed = true,
+        fullscreen = true,
         pages = { VerticalGroup:new{ align = "left", gw } },
-        buttons = {
-            {
-                { text = T("Abrir"), callback = function()
-                    local n = gw:selectedNode()
-                    if not n then toast(T("Toque antes numa nota do grafo")); return end
-                    openNode(n)
-                end },
-                { text = depth == 1 and T("Profundidade 2") or T("Profundidade 1"), close = true, callback = function()
-                    Panels.noteGraph(plugin, rel, back, depth == 1 and 2 or 1)
-                end },
-            },
-            {
-                { text = T("Lista"), close = true, callback = function() Panels.graphList(plugin, rel, back, depth) end },
-                { text = T("‹ Voltar"), close = true, callback = function() if back then back() end end },
-            },
-        },
+        buttons = { row1, row2 },
     }
     gw.show_parent = popup
     UIManager:show(popup)

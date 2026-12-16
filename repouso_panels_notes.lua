@@ -226,15 +226,16 @@ function Panels.showNote(plugin, rel, opts)
     if body and VN.editable(sc.dir, rel) then
         row[#row + 1] = { text = T("Editar"), close = true, callback = function() Panels.noteEdit(plugin, rel, back) end }
     end
-    local links = { text = T("Ligações"), close = true, callback = function() Panels.noteLinks(plugin, rel, reopen) end }
-    if not opts.back then row[#row + 1] = links end
+    -- 7.4: nas notas locais não há cofre: sem Ligações nem Grafo
+    local links = not sc.is_local and { text = T("Ligações"), close = true, callback = function() Panels.noteLinks(plugin, rel, reopen) end } or nil
+    if links and not opts.back then row[#row + 1] = links end
     local more = {
         { text = T("Títulos"), callback = function()
             Panels.noteOutline(plugin, rel, Panels.headPages(heads, pages), reopen)
         end },
     }
-    if opts.back then more[#more + 1] = links end
-    if Panels.noteGraph then
+    if links and opts.back then more[#more + 1] = links end
+    if Panels.noteGraph and not sc.is_local then
         more[#more + 1] = { text = T("Grafo"), callback = function() Panels.noteGraph(plugin, rel, back) end }
     end
     more[#more + 1] = { text = pinned and T("★ Desafixar") or T("☆ Fixar"), callback = function()

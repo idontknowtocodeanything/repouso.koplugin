@@ -526,6 +526,43 @@ function Index.neighbors(rel, depth, opts)
         dropped = #all - #nodes }
 end
 
+--- 7.4: o "grafo global" possível no Kindle: as notas mais ligadas do cofre
+--- (a mais ligada no meio, as outras numa volta) e as ligações entre elas.
+--- Mesmo formato de Index.neighbors; nil com o índice vazio.
+function Index.hubs(max)
+    max = max or 40
+    local d = derive()
+    local list = {}
+    for r in pairs(st.notes) do
+        list[#list + 1] = { id = r, rel = r, name = title(r), folder = parent(r), degree = d.degree[r] or 0 }
+    end
+    if #list == 0 then return nil end
+    table.sort(list, function(a, b)
+        if a.degree ~= b.degree then return a.degree > b.degree end
+        return byFolderName(a, b)
+    end)
+    local center = table.remove(list, 1)
+    local nodes, kept = {}, { [center.id] = true }
+    for i = 1, math.min(max, #list) do
+        local n = list[i]
+        if n.degree > 0 then
+            n.depth, n.parent = 1, center.id
+            nodes[#nodes + 1] = n
+            kept[n.id] = true
+        end
+    end
+    local edges, eseen = {}, {}
+    for a in pairs(kept) do
+        for _, b in ipairs((st.notes[a] and st.notes[a].out) or {}) do
+            if kept[b] and a ~= b then
+                local k = a < b and (a .. "\0" .. b) or (b .. "\0" .. a)
+                if not eseen[k] then eseen[k] = true; edges[#edges + 1] = { a = a, b = b } end
+            end
+        end
+    end
+    return { center = center, nodes = nodes, edges = edges, dropped = #list - #nodes, global = true }
+end
+
 ---------------------------------------------------------------------------
 -- atualização em segundo plano, em pedaços
 
