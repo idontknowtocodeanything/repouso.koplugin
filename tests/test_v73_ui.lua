@@ -719,3 +719,47 @@ T.ok(I18n.DICT.en["Modelo do painel: %s"] and I18n.DICT.es["Modelo da tela de de
 plug:applyMode("full", nil, "panel")
 UIM.close, UIM.setDirty, UIM.show = real_close, real_dirty2, real_show
 plug.standby_screen = nil
+
+---------------------------------------------------------------------------
+T.suite("7.3 (Q6): \"mais N ›\" quando a lista corta")
+local function hitWithText(w, needle)
+    for _, h in ipairs(w.repouso_hits or {}) do
+        if allTexts(h):find(needle, 1, true) then return h end
+    end
+end
+local many = {}
+for i = 1, 20 do many[i] = { title = "Tarefa número " .. i } end
+local tw = V.build({ mode = "standby", now = lnow, events = {}, books = {}, page = "tasks", pages = V.PAGES,
+    task_list = { focus = {}, today = {}, inbox = many, next = {}, later = {}, waiting = {}, projects = {} } })
+local tt = allTexts(tw)
+local shown_tasks = countOf(tt, "Tarefa número ")
+local more_n = tonumber(tt:match("mais (%d+) tarefas ›"))
+T.ok(more_n ~= nil, "20 tarefas: a última linha é \"mais N tarefas ›\"")
+T.ok(shown_tasks < 20 and shown_tasks > 0, "a lista cortou (" .. shown_tasks .. " de 20)")
+T.eq((more_n or 0) + shown_tasks, 20, "a contagem bate")
+local more_hit = hitWithText(tw, "tarefas ›")
+T.ok(more_hit and more_hit.action and more_hit.action.tasks, "o toque abre a janela Tarefas")
+T.ok(more_hit and more_hit:getSize().h >= 52, "alvo de pelo menos 52 px")
+-- poucas tarefas: sem a linha
+local few = allTexts(V.build({ mode = "standby", now = lnow, events = {}, books = {}, page = "tasks", pages = V.PAGES,
+    task_list = { focus = {}, today = {}, inbox = { { title = "Só uma" } }, next = {}, later = {}, waiting = {}, projects = {} } }))
+T.ok(few:find("Só uma", 1, true) and not few:find("mais ", 1, true), "lista inteira: sem \"mais\"")
+-- agenda cortada
+local evs = {}
+for d = 0, 6 do
+    for h = 8, 13 do
+        local t = os.time{ year = 2026, month = 12, day = 11 + d, hour = h, min = 0 }
+        evs[#evs + 1] = { summary = "Compromisso " .. d .. "-" .. h, start = t, finish = t + 1800 }
+    end
+end
+local ww = V.build({ mode = "standby", now = lnow, events = evs, books = {}, page = "week", pages = V.PAGES })
+local wtx = allTexts(ww)
+local shown_ev = countOf(wtx, "Compromisso ")
+local more_ev = tonumber(wtx:match("mais (%d+) compromissos ›"))
+T.ok(more_ev ~= nil, "eventos cortados: \"mais N compromissos ›\"")
+local in_range = 0
+for _, e in ipairs(evs) do if e.start >= os.time{ year = 2026, month = 12, day = 11, hour = 0 } then in_range = in_range + 1 end end
+T.eq((more_ev or 0) + shown_ev, in_range, "a contagem bate (" .. shown_ev .. " + " .. tostring(more_ev) .. ")")
+local ev_hit = hitWithText(ww, "compromissos ›")
+T.ok(ev_hit and ev_hit.action and ev_hit.action.week, "o toque abre a janela Agenda")
+T.ok(I18n.DICT.en["mais %d tarefas"] and I18n.DICT.es["mais %d compromissos"], "traduzidos")

@@ -469,5 +469,10 @@ add({
 -- 7.3 (Q2): a escolha do modelo volta sozinha para Ajustes, com um aviso
 { "Modelo do painel: %s", "Panel template: %s", "Plantilla del panel: %s" },
 { "Modelo da tela de descanso: %s", "Sleep screen template: %s", "Plantilla del salvapantallas: %s" },
+-- 7.3 (Q6): quando a lista corta
+{ "mais 1 tarefa", "1 more task", "1 tarea más" },
+{ "mais %d tarefas", "%d more tasks", "%d tareas más" },
+{ "mais 1 compromisso", "1 more event", "1 evento más" },
+{ "mais %d compromissos", "%d more events", "%d eventos más" },
 })
 end

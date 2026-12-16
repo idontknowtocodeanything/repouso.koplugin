@@ -200,6 +200,20 @@ local function weekPageStrip(ctx, width, count)
     return row, row:getSize().h
 end
 
+--[==[ 7.3: a linha "mais N tarefas ›" / "mais N compromissos ›" quando a
+     lista corta (o toque abre a janela com tudo) ]==]
+local function moreHeight()
+    local f = face(C.FACE_BOLD, fsize(0.025, 9))
+    return math.max(math.floor(f.size * 1.8), require("repouso_style").touchMin())
+end
+local function moreRow(n, one, many, width, action)
+    local f = face(C.FACE_BOLD, fsize(0.025, 9))
+    local h = moreHeight()
+    local txt = n == 1 and T(one) or string.format(T(many), n)
+    return hitbox(LeftContainer:new{ dimen = Geom:new{ w = width, h = h },
+        TextWidget:new{ text = txt .. " ›", face = f, fgcolor = C.TEXT, max_width = width } }, action), h
+end
+
 local function buildWeekPage(ctx, width, max_h)
     local group = VerticalGroup:new{ align = "left" }
     local rf = face(C.FACE_REGULAR, fsize(0.026, 9))
@@ -214,55 +228,73 @@ local function buildWeekPage(ctx, width, max_h)
             table.insert(by_day[d], ev)
         end
     end
-    local used = 0
+    local strip, strip_h
     if ctx.week_page_strip ~= false then
         local count = {}
         for d, list in pairs(by_day) do count[d] = #list end
-        local strip, sh = weekPageStrip(ctx, width, count)
-        table.insert(group, strip)
-        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_large })
-        used = sh + Size.span.vertical_large
+        strip, strip_h = weekPageStrip(ctx, width, count)
     end
+    local total = 0
+    for _, list in pairs(by_day) do total = total + #list end
     local label_h = sectionLabel("X", width):getSize().h
     local free_h = math.floor(ff.size * 1.8)
     -- os 7 dias sempre aparecem (os livres numa linha discreta); com espaço
     -- sobrando, seguem os dias com eventos da semana seguinte
-    local next_header = false
-    local any_day = false
-    for i = 0, 13 do
-        local d = startOfDay(today + i * 86400 + 12 * 3600)
-        local list = by_day[d]
-        local name = DashboardView.upper(DashboardView.dayLabel(d + 12 * 3600, ctx.now))
-        if i >= 7 and list and not next_header then
-            if used + label_h * 3 > max_h then break end
-            next_header = true
-            table.insert(group, VerticalSpan:new{ width = Size.span.vertical_large })
-            table.insert(group, sectionLabel(T("SEMANA SEGUINTE"), width))
-            used = used + label_h + Size.span.vertical_large
+    -- 7.3: devolve também quantos compromissos couberam
+    local function fill(limit)
+        local g = VerticalGroup:new{ align = "left" }
+        local used, shown = 0, 0
+        if strip then
+            table.insert(g, strip)
+            table.insert(g, VerticalSpan:new{ width = Size.span.vertical_large })
+            used = strip_h + Size.span.vertical_large
         end
-        if list then
-            if used + label_h * 2 > max_h then break end
-            -- 7.0.2: um respiro entre os dias
-            if any_day then
-                table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
-                used = used + Size.span.vertical_default
+        local next_header = false
+        local any_day = false
+        for i = 0, 13 do
+            local d = startOfDay(today + i * 86400 + 12 * 3600)
+            local list = by_day[d]
+            local name = DashboardView.upper(DashboardView.dayLabel(d + 12 * 3600, ctx.now))
+            if i >= 7 and list and not next_header then
+                if used + label_h * 3 > limit then break end
+                next_header = true
+                table.insert(g, VerticalSpan:new{ width = Size.span.vertical_large })
+                table.insert(g, sectionLabel(T("SEMANA SEGUINTE"), width))
+                used = used + label_h + Size.span.vertical_large
             end
-            any_day = true
-            table.insert(group, sectionLabel(name, width))
-            used = used + label_h
-            for _, ev in ipairs(list) do
-                local row, h = eventRow(ev, ctx, width, rf, time_w)
-                if used + h > max_h then break end
-                table.insert(group, hitbox(row, { event = ev }))
-                used = used + h
+            if list then
+                if used + label_h * 2 > limit then break end
+                -- 7.0.2: um respiro entre os dias
+                if any_day then
+                    table.insert(g, VerticalSpan:new{ width = Size.span.vertical_default })
+                    used = used + Size.span.vertical_default
+                end
+                any_day = true
+                table.insert(g, sectionLabel(name, width))
+                used = used + label_h
+                for _, ev in ipairs(list) do
+                    local row, h = eventRow(ev, ctx, width, rf, time_w)
+                    if used + h > limit then break end
+                    table.insert(g, hitbox(row, { event = ev }))
+                    used = used + h
+                    shown = shown + 1
+                end
+            elseif i < 7 then
+                if used + free_h > limit then break end
+                table.insert(g, LeftContainer:new{ dimen = Geom:new{ w = width, h = free_h },
+                    TextWidget:new{ text = DashboardView.sentence(name) .. "  ·  " .. T("livre"), face = ff, fgcolor = C.SUBTLE, max_width = width } })
+                used = used + free_h
             end
-        elseif i < 7 then
-            if used + free_h > max_h then break end
-            table.insert(group, LeftContainer:new{ dimen = Geom:new{ w = width, h = free_h },
-                TextWidget:new{ text = DashboardView.sentence(name) .. "  ·  " .. T("livre"), face = ff, fgcolor = C.SUBTLE, max_width = width } })
-            used = used + free_h
         end
+        return g, shown
     end
+    local g, shown = fill(max_h)
+    if shown < total then
+        -- 7.3: a lista cortou: monta de novo com lugar para "mais N compromissos ›"
+        g, shown = fill(max_h - moreHeight())
+        table.insert(g, (moreRow(total - shown, "mais 1 compromisso", "mais %d compromissos", width, { week = true })))
+    end
+    table.insert(group, g)
     return group
 end
 
@@ -286,9 +318,11 @@ local function taskRows(group, sel, width, max_h, parts, tap, k)
     local rf = face(C.FACE_REGULAR, fsize(0.027 * k, 9))
     local sf = face(C.FACE_REGULAR, fsize(0.022 * k, 8))
     local used, any = 0, false
+    local shown, total = 0, 0 -- 7.3: quantas couberam e quantas há
     local label_h = sectionLabel("X", width):getSize().h
     for _, part in ipairs(parts) do
         local list = sel[part[1]] or {}
+        total = total + #list
         if #list > 0 and used + label_h * 2 <= max_h then
             -- 7.0.2: um respiro entre os grupos
             if any then
@@ -317,11 +351,13 @@ local function taskRows(group, sel, width, max_h, parts, tap, k)
                 if due_widget then table.insert(row, RightContainer:new{ dimen = Geom:new{ w = due_w, h = h }, due_widget }) end
                 table.insert(group, tap and hitbox(row, { task = it }) or row)
                 used = used + h
+                shown = shown + 1
             end
         end
     end
-    return used, any
+    return used, any, shown, total
 end
+
 
 --- Tarefas: foco, para hoje, próximas, prazos, aguardando e projetos.
 local function buildTasksPage(ctx, width, max_h)
@@ -337,7 +373,22 @@ local function buildTasksPage(ctx, width, max_h)
     end
     local add, add_h = newTaskRow(width)
     table.insert(group, add)
-    local used, any = taskRows(group, sel, width, max_h - add_h, TASK_PARTS, true)
+    -- 7.3: se a lista corta, monta de novo com lugar para "mais N tarefas ›"
+    local rows_g = VerticalGroup:new{ align = "left" }
+    local used, any, shown, n_tasks = taskRows(rows_g, sel, width, max_h - add_h, TASK_PARTS, true)
+    local more_h = 0
+    if shown < n_tasks then
+        more_h = moreHeight()
+        rows_g = VerticalGroup:new{ align = "left" }
+        used, any, shown, n_tasks = taskRows(rows_g, sel, width, max_h - add_h - more_h, TASK_PARTS, true)
+    end
+    table.insert(group, rows_g)
+    if shown < n_tasks then
+        table.insert(group, (moreRow(n_tasks - shown, "mais 1 tarefa", "mais %d tarefas", width, { tasks = true })))
+        used = used + more_h
+        -- o que sobrar fica vazio: os projetos não entram depois do "mais"
+        max_h = used + add_h
+    end
     used = used + add_h
     -- projetos ativos com o andamento, no espaço que sobrar
     -- 7.0.2: opcional (Ajustes da página Tarefas)
