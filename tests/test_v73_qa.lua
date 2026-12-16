@@ -556,3 +556,27 @@ do
     Dashboard.migrateWeather74(st)
     T.ok(data.hide_on_panel == nil, "Completo continua com o bloco")
 end
+
+T.suite("7.4: seleção de texto na notícia")
+do
+    local it = { title = "Manchete", feed = "F", time = os.time(), link = "https://n.example/b" }
+    local p = Panels.showNewsText(plug, it, "Um parágrafo para selecionar.", true)
+    T.ok(p.text_select and p.ges_events and p.ges_events.HoldReleaseText, "toque longo seleciona")
+    local d = TESTDIR .. "/trechos74"
+    os.execute("rm -rf '" .. d .. "'; mkdir -p '" .. d .. "'")
+    local sc_keep = VN.scope
+    VN.scope = function() return { dir = d } end
+    p:onTextSelected("  parágrafo  ")
+    T.ok(p._more and p._more[1].text == "Copiar", "Copiar primeiro")
+    T.ok(p._more_title:find("parágrafo", 1, true), "o trecho aparece em cima")
+    local names = {}
+    for _, e in ipairs(p._more) do names[#names + 1] = e.text end
+    T.eq(table.concat(names, " · "), "Copiar · Anotar trecho em Trechos", "ações da seleção")
+    p._more[1].callback()
+    T.eq(Popup.clipboard, "parágrafo", "copiado")
+    p._more[2].callback()
+    local f = io.open(d .. "/Trechos.md"); local body = f and f:read("*a") or ""; if f then f:close() end
+    T.ok(body:find("> parágrafo", 1, true) and body:find("— Manchete", 1, true), "trecho como citação com a origem")
+    VN.scope = sc_keep
+    os.execute("rm -rf '" .. d .. "'")
+end

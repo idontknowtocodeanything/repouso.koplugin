@@ -180,6 +180,14 @@ function Popup:init()
             TapOutside = { GestureRange:new{ ges = "tap", range = self.dimen } },
             SwipePage = { GestureRange:new{ ges = "swipe", range = self.dimen } },
         }
+        -- 7.4: toque longo seleciona palavras no texto (como no TextViewer do
+        -- KOReader); ao soltar, Copiar e as ações de quem abriu a janela
+        if self.text_select then
+            self.ges_events.HoldStartText = { GestureRange:new{ ges = "hold", range = self.dimen } }
+            self.ges_events.HoldPanText = { GestureRange:new{ ges = "hold_pan", range = self.dimen } }
+            self.ges_events.HoldReleaseText = { GestureRange:new{ ges = "hold_release", range = self.dimen },
+                args = function(text) self:onTextSelected(text) end }
+        end
     end
     if Device:hasKeys() then
         self.key_events = { Close = { { Device.input.group.Back } } }
@@ -461,6 +469,15 @@ function Popup:moreList(cw)
     local bt = ButtonTable:new{ width = cw, buttons = rows, zero_sep = true, show_parent = self }
     if c.dark then Popup.darkenButtons(bt, c) end
     self.more_table = bt
+    -- o nome da lista (ou o trecho selecionado) em cima, discreto
+    if type(self._more_title) == "string" and self._more_title ~= "" then
+        local okT, TB = pcall(require, "ui/widget/textboxwidget")
+        if okT then
+            return VerticalGroup:new{ align = "left",
+                TB:new{ text = self._more_title, face = Popup.subFace(), width = cw, fgcolor = c.muted, bgcolor = c.bg },
+                VerticalSpan:new{ width = Size.span.vertical_large }, bt }
+        end
+    end
     return bt
 end
 
@@ -580,6 +597,32 @@ function Popup:onGesture(ev)
     local ok, handled = pcall(InputContainer.onGesture, self, ev)
     if ok and handled then return handled end
     return true
+end
+
+-- o que nenhum texto pegou (toque longo fora das palavras) fica aqui
+function Popup:onHoldStartText() return true end
+function Popup:onHoldPanText() return true end
+function Popup:onHoldReleaseText() return true end
+
+--- 7.4: texto selecionado: a lista no lugar da página (Copiar e as ações
+--- de `select_actions(text)`, de quem abriu a janela).
+function Popup:onTextSelected(text)
+    if type(text) ~= "string" or not text:match("%S") then return end
+    text = text:gsub("^%s+", ""):gsub("%s+$", "")
+    local okI, I18n = pcall(require, "repouso_i18n")
+    local T = okI and type(I18n) == "table" and I18n.T or function(x) return x end
+    local list = { { text = T("Copiar"), keep = true, callback = function()
+        local okD, Device2 = pcall(require, "device")
+        if okD and Device2.input and Device2.input.setClipboardText then pcall(Device2.input.setClipboardText, text) end
+        Popup.clipboard = text
+        Popup.toast(T("Copiado."), 2)
+    end } }
+    if type(self.select_actions) == "function" then
+        local ok, extra = pcall(self.select_actions, text)
+        if ok and type(extra) == "table" then for _, e in ipairs(extra) do list[#list + 1] = e end end
+    end
+    local shown = #text > 60 and (text:sub(1, 57):gsub("[\128-\191]*$", "") .. "…") or text
+    self:openMore(list, "“" .. shown .. "”")
 end
 
 function Popup:onTapOutside(_, ges)

@@ -573,6 +573,8 @@ function Panels.showNewsText(plugin, it, body, full, saved_entry)
         fixed = true,
         fullscreen = true,
         tap_pages = true,
+        text_select = true, -- 7.4: toque longo seleciona (Copiar, Anotar trecho)
+        select_actions = Panels.quoteSelectActions(plugin, it.title),
         pages = pagesFor(),
         buttons = nav,
     }

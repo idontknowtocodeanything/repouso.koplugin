@@ -323,6 +323,22 @@ function Panels.noteContext(VN, body, n)
     return table.concat(out, "\n")
 end
 
+--- 7.4: um trecho selecionado vai para a nota "Trechos" (na pasta das
+--- notas, sincroniza com o cofre), como citação com a origem.
+function Panels.quoteSelectActions(plugin, source)
+    return function(text)
+        local VN = require("repouso_vaultnotes")
+        local sc = VN.scope(plugin)
+        if not sc or sc.note then return {} end
+        return { { text = T("Anotar trecho em Trechos"), keep = true, callback = function()
+            local body = "> " .. text:gsub("\n", "\n> ") .. ((source and source ~= "") and ("\n— " .. source) or "")
+            local ok, err = VN.append(sc.dir, "Trechos.md", body)
+            if ok then Popup.toast(T("Anotado em Trechos."), 2)
+            else failed(T("Não deu para gravar a anotação: ") .. tostring(err)) end
+        end } }
+    end
+end
+
 --- "Anotar": uma linha com a hora no fim da nota, embaixo do título do dia
 --- (cria a nota se faltar).
 --- `back`: reabre a janela de onde veio (salvando ou cancelando).
