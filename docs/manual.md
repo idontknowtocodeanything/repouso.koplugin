@@ -262,7 +262,7 @@ Uma nota ou uma pasta do cofre do Obsidian, numa área de leitura com páginas. 
 
 ### Aba Notícias
 
-No alto, dois botões grandes: **Jornal do dia** e **Atualizar** (7.5.1). Embaixo, quantas notícias são novas e a hora da última atualização, e as manchetes por dia, com ✓ nas lidas. **Todas as notícias ›** abre a janela. Veja [Notícias](#7-notícias).
+No alto, dois botões grandes: **Jornal do dia** e **Atualizar** (7.5.1). Embaixo, quantas notícias são novas e a hora da última atualização; a primeira não lida em destaque; as outras por dia, com ✓ nas lidas. **Todas as notícias ›** abre a janela. Veja [Notícias](#7-notícias).
 
 ### Atalhos e gestos
 
@@ -531,7 +531,7 @@ Tocar numa manchete abre a notícia com o texto completo (o do feed, quando já 
 
 ### Jornal do dia
 
-Botão na janela Notícias e, desde a 7.5, também direto na aba Notícias do painel (**Jornal do dia · Atualizar · Todas ›**, um toque cada): junta as notícias mostradas (até 40) num arquivo com índice e abre no leitor do KOReader, com páginas, dicionário, grifos e o tamanho de letra de sempre. Usa o texto completo guardado ou o resumo; não usa a rede. O jornal de outro dia é apagado.
+Botão na janela Notícias e, desde a 7.5, também direto na aba Notícias do painel (**Jornal do dia** e **Atualizar** no alto, um toque cada): junta as notícias mostradas (até 40) num arquivo com índice e abre no leitor do KOReader, com páginas, dicionário e o tamanho de letra de sempre (7.5.2: sem o botão Destacar na seleção). Usa o texto completo guardado ou o resumo; não usa a rede. O jornal de outro dia é apagado.
 
 Desde a 7.4.2, o jornal fica **só dentro do Repouso**: não entra no histórico de leitura, não muda o "último livro" (a tela inicial continua mostrando o livro de antes) e não conta nas estatísticas de leitura do KOReader. Ele tem **capa própria** (nome, data, as três primeiras manchetes e quantas notícias), que aparece na tela de bloqueio quando o Kindle bloqueia com o jornal aberto, nos modelos que mostram a capa do livro aberto (Almanaque, Capa, Leitura e outros). A capa é feita ao abrir o jornal; o bloqueio não lê nada do disco. Ao fechar o jornal, a tela é redesenhada por inteiro, sem o fantasma do texto. Desde a 7.5, ao fechar o jornal você volta à tela inicial do SimpleUI, e a retirada do histórico acha a entrada mesmo quando o caminho do arquivo foi escrito de outro jeito.
 

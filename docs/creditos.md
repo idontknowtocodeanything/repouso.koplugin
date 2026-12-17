@@ -58,6 +58,7 @@ O Repouso não traz código destes projetos: só a ideia, escrita de novo e adap
 - [SimpleUI](https://github.com/doctorhetfield-cmd/simpleui.koplugin) (plugin do KOReader): o evento `SimpleUIGoHomescreen`, usado para voltar à tela inicial ao fechar o Jornal do dia (7.5). O código foi lido, não executado.
 - [KOReader](https://github.com/koreader/koreader) (`ReaderDictionary` e `Translator`): **Dicionário** e **Traduzir** na seleção de texto (7.5), como no TextViewer do KOReader.
 - [KOReader](https://github.com/koreader/koreader) (`ScreenSaverWidget` e `RenderImage`): a tela de descanso marcada como modal para ficar acima das janelas, e `scaleBlitBuffer` para reduzir uma figura sem distorcer (7.5.1).
+- [KOReader](https://github.com/koreader/koreader) (`ReaderHighlight:removeFromHighlightDialog`): o botão Destacar tirado da seleção só na janela do Jornal do dia (7.5.2).
 - Formatos [PNG](https://www.w3.org/TR/png/), [JPEG](https://www.w3.org/Graphics/JPEG/itu-t81.pdf), [GIF](https://www.w3.org/Graphics/GIF/spec-gif89a.txt) e [WebP](https://developers.google.com/speed/webp/docs/riff_container): a largura e a altura lidas do cabeçalho de cada imagem (7.5.1).
 
 **Dados**

@@ -169,3 +169,20 @@ do
     walk(nw, {})
     T.ok(found.j and found.a, "Jornal do dia e Atualizar com borda")
 end
+
+T.suite("7.5.1: sem Destacar na seleção do Jornal do dia")
+do
+    local function reader(file)
+        local removed = {}
+        local hl = { removeFromHighlightDialog = function(_, idx) removed[#removed + 1] = idx end }
+        return { ui = { document = { file = file }, highlight = hl } }, removed
+    end
+    local jp, removed = reader("/mnt/us/koreader/.cache/jornal/jornal-2026-12-17.html")
+    Dashboard.hideJornal(jp)
+    T.eq(table.concat(removed, ","), "02_highlight", "jornal: o botão Destacar sai")
+    Dashboard.hideJornal(jp)
+    T.eq(#removed, 1, "uma vez só")
+    local other, r2 = reader("/mnt/us/livros/um livro.epub")
+    Dashboard.hideJornal(other)
+    T.eq(#r2, 0, "outro livro: Destacar continua")
+end

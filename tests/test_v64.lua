@@ -143,14 +143,14 @@ T.ok(okp and pw2, "monta")
 local pt = okp and texts(pw2) or ""
 T.ok(pt:find("7 novas · atualizado 21:10", 1, true), "a contagem discreta no alto")
 T.ok(pt:find("Jornal do dia", 1, true) and pt:find("Atualizar", 1, true), "7.5.1: os dois botões grandes no alto")
-T.ok(not pt:find("A linha fina da primeira.", 1, true), "7.5.1: sem manchete em destaque")
+T.ok(pt:find("A linha fina da primeira.", 1, true), "a manchete principal com a linha fina")
 T.ok(pt:find("HOJE", 1, true), "as outras separadas por dia")
-T.eq(count(pt, "Manchete 1"), 1, "cada manchete uma vez só")
+T.eq(count(pt, "Manchete 1"), 1, "a principal não se repete na lista")
 T.ok(pt:find("✓ F", 1, true), "a lida com ✓")
 -- todas lidas: sem manchete principal, só a lista
 for _, n in ipairs(news) do n.read = true end
 local all = texts(V.build(pctx))
-T.ok(all:find("Manchete 1", 1, true), "todas lidas: a lista continua")
+T.ok(not all:find("A linha fina da primeira.", 1, true), "todas lidas: sem destaque")
 local okc, nctx = pcall(V.build, { mode = "standby", now = now, pages = V.PAGES, page = "news", news_items = {}, events = {}, books = {} })
 T.ok(okc and texts(nctx):find("Abrir Notícias", 1, true), "sem notícias: o convite de sempre")
 

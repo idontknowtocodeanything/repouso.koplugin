@@ -465,37 +465,46 @@ local function buildNewsPage(ctx, width, max_h)
         return TextWidget:new{ text = (it.read and "✓ " or "") .. (it.meta or ""), face = mf, fgcolor = C.SUBTLE, max_width = width }
     end
     -- 7.5.1: Jornal do dia e Atualizar em cima, botões grandes com borda
-    -- (um toque cada); as manchetes todas iguais, sem a principal em destaque
-    local bf = face(C.FACE_BOLD, fsize(0.028, 10))
-    local bh = math.floor(bf.size * 2.8)
+    -- (um toque cada); embaixo, a manchete principal e as outras por dia
+    local bf, bb = face(C.FACE_BOLD, fsize(0.028, 10)), Size.border.button or Size.border.thin * 2
     local half = math.floor((width - Size.span.horizontal_default) / 2)
     local function button(label, a)
-        return hitbox(FrameContainer:new{ bordersize = Size.border.button or Size.border.thin * 2, color = C.TEXT,
-            radius = Size.radius.window, padding = 0, margin = 0, background = C.BG,
-            CenterContainer:new{ dimen = Geom:new{ w = half - 2 * (Size.border.button or Size.border.thin * 2), h = bh },
+        return hitbox(FrameContainer:new{ bordersize = bb, color = C.TEXT, radius = Size.radius.window, padding = 0, margin = 0,
+            background = C.BG, CenterContainer:new{ dimen = Geom:new{ w = half - 2 * bb, h = math.floor(bf.size * 2.8) },
                 TextWidget:new{ text = label, face = bf, fgcolor = C.TEXT, max_width = half - Size.span.horizontal_default * 2 } } }, a)
     end
     add(HorizontalGroup:new{ align = "center", button(T("Jornal do dia"), { news_digest = true }),
         HorizontalSpan:new{ width = width - 2 * half }, button(T("Atualizar"), { news_refresh = true }) })
     add(VerticalSpan:new{ width = gap })
-    if ctx.news_status then
-        add(TextWidget:new{ text = ctx.news_status, face = mf, fgcolor = C.SUBTLE, max_width = width })
+    if ctx.news_status then add(TextWidget:new{ text = ctx.news_status, face = mf, fgcolor = C.SUBTLE, max_width = width }) end
+    -- a manchete principal: a primeira não lida (todas lidas: nenhuma)
+    local lead
+    for _, it in ipairs(items) do if not it.read then lead = it; break end end
+    if lead then
+        local hg = math.floor(gap / 2)
+        local cell = VerticalGroup:new{ align = "left", VerticalSpan:new{ width = gap },
+            boxLines(lead.title, face(C.FACE_BOLD, fsize(0.034, 11)), C.TEXT, width, 3) }
+        if lead.summary and lead.summary ~= "" and lead.summary ~= lead.title then
+            table.insert(cell, VerticalSpan:new{ width = hg }); table.insert(cell, boxLines(lead.summary, tf, C.MUTED, width, 3))
+        end
+        table.insert(cell, VerticalSpan:new{ width = hg }); table.insert(cell, meta(lead)); table.insert(cell, VerticalSpan:new{ width = gap })
+        if fits(cell) then add(hitbox(cell, { news_item = lead })) else cell:free(); lead = nil end
     end
     local last_label
     for _, it in ipairs(items) do
-        local label = DashboardView.newsDayLabel(it.time, ctx.now or os.time())
-        local cell = VerticalGroup:new{ align = "left" }
-        if label ~= last_label then
+        local label = it ~= lead and DashboardView.newsDayLabel(it.time, ctx.now or os.time())
+        local cell = label and VerticalGroup:new{ align = "left" }
+        if label and label ~= last_label then
             table.insert(cell, VerticalSpan:new{ width = gap })
             table.insert(cell, sectionLabel(label, width))
         end
-        local row = VerticalGroup:new{ align = "left",
-            boxLines(it.title, tf, it.read and C.SUBTLE or C.TEXT, width, 2), meta(it),
-            VerticalSpan:new{ width = gap } }
-        table.insert(cell, hitbox(row, { news_item = it }))
-        if not fits(cell) then cell:free(); break end
-        last_label = label
-        add(cell)
+        if cell then
+            table.insert(cell, hitbox(VerticalGroup:new{ align = "left", boxLines(it.title, tf, it.read and C.SUBTLE or C.TEXT, width, 2),
+                meta(it), VerticalSpan:new{ width = gap } }, { news_item = it }))
+            if not fits(cell) then cell:free(); break end
+            last_label = label
+            add(cell)
+        end
     end
     table.insert(group, hitbox(LeftContainer:new{ dimen = Geom:new{ w = width, h = more_h },
         TextWidget:new{ text = T("Todas as notícias ›"), face = face(C.FACE_BOLD, fsize(0.024, 8)), fgcolor = C.TEXT, max_width = width } },

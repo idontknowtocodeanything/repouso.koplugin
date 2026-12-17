@@ -1,8 +1,12 @@
 # Novidades do Repouso
 
+## 7.5.2
+- **Manchete em destaque de volta** na aba Notícias, logo abaixo dos botões **Jornal do dia** e **Atualizar**.
+- **Sem "Destacar" no Jornal do dia**: ao selecionar um trecho do jornal, o botão Destacar não aparece mais (o jornal é refeito a cada dia, e o grifo ficaria num arquivo que some). Nos livros, a seleção continua igual.
+
 ## 7.5.1
 - **Tela de descanso sempre por cima**: a 7.5.0 marcava só a tela de descanso do Repouso. Quando o KOReader mostrava a dele (outro modelo, ou o Repouso deixando a vez), uma janela do painel ainda podia ficar na frente. Agora toda tela de descanso fica acima das janelas.
-- **Jornal do dia e Atualizar maiores**, com borda, no alto da aba Notícias. A manchete em destaque saiu: todas as notícias aparecem iguais, por dia.
+- **Jornal do dia e Atualizar maiores**, com borda, no alto da aba Notícias.
 - **Galeria sem distorção**: cada figura mantém a proporção original e cabe inteira na tela. O tamanho é lido do cabeçalho da imagem antes de abrir; imagens com mais de 12 megapixels não são abertas.
 - **Obsidian opcional**: **Integração com o Obsidian** (nos Ajustes da aba Notas e em Avançado › Cofre do Obsidian) liga e desliga o cofre. Desligada, a aba Notas fica só com as notas locais, que ocupam a página inteira, sem sincronização nem TaskNotes. A pasta e o servidor escolhidos ficam guardados para quando você ligar de novo.
 - **Ligações e grafo nas notas locais**: `[[ligações]]` entre notas locais abrem com um toque, e **Ligações** e **Grafo** funcionam como no cofre, com um índice separado.

@@ -109,6 +109,13 @@ function Dashboard:hideJornal(closing)
         st.settings = setmetatable({ is_enabled = false }, { __index = st.settings })
         st.is_doc, st.is_doc_not_frozen, st.id_curr_book = false, false, nil
     end
+    -- 7.5.1: na seleção de texto do jornal, sem "Destacar" (o jornal é
+    -- refeito todo dia; o grifo ficaria num arquivo que some). Só nesta janela.
+    local hl = self.ui.highlight
+    if hl and not closing and not hl._repouso_nohl and hl.removeFromHighlightDialog then
+        hl._repouso_nohl = true
+        pcall(hl.removeFromHighlightDialog, hl, "02_highlight")
+    end
     local Digest = require("repouso_digest")
     local function forget()
         local okh, RH = pcall(require, "readhistory")
