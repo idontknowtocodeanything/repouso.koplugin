@@ -1,5 +1,14 @@
 # Novidades do Repouso
 
+## 7.5.1
+- **Tela de descanso sempre por cima**: a 7.5.0 marcava só a tela de descanso do Repouso. Quando o KOReader mostrava a dele (outro modelo, ou o Repouso deixando a vez), uma janela do painel ainda podia ficar na frente. Agora toda tela de descanso fica acima das janelas.
+- **Jornal do dia e Atualizar maiores**, com borda, no alto da aba Notícias. A manchete em destaque saiu: todas as notícias aparecem iguais, por dia.
+- **Galeria sem distorção**: cada figura mantém a proporção original e cabe inteira na tela. O tamanho é lido do cabeçalho da imagem antes de abrir; imagens com mais de 12 megapixels não são abertas.
+- **Obsidian opcional**: **Integração com o Obsidian** (nos Ajustes da aba Notas e em Avançado › Cofre do Obsidian) liga e desliga o cofre. Desligada, a aba Notas fica só com as notas locais, que ocupam a página inteira, sem sincronização nem TaskNotes. A pasta e o servidor escolhidos ficam guardados para quando você ligar de novo.
+- **Ligações e grafo nas notas locais**: `[[ligações]]` entre notas locais abrem com um toque, e **Ligações** e **Grafo** funcionam como no cofre, com um índice separado.
+- **Ligação sublinhada**: na leitura de uma nota, o nome da ligação que abre com um toque aparece sublinhado. Ao copiar um trecho, o sublinhado não vai junto.
+- **Botões da aba Notas** com borda e do mesmo tamanho.
+
 ## 7.5.0
 - **Nunca reinicia sozinho depois de atualizar**: o aviso agora pergunta **Reiniciar agora** ou **Depois**, sem contagem regressiva. Nada muda até você tocar.
 - **Cofre grande sem "tempo esgotado"**: o Repouso pede a lista do cofre inteiro numa consulta só. Se o servidor não aceitar, lista pasta por pasta. Se o tempo acabar no meio, guarda o que já listou e continua de onde parou na próxima sincronização (por até 15 minutos). Enquanto a lista não fica completa, nenhuma nota é apagada.

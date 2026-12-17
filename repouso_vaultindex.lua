@@ -47,6 +47,7 @@ end
 function Index.load(path, force)
     if not path then return false end
     if st.path == path and not force then return true end
+    if st.path and st.path ~= path and st.unsaved then pcall(Index.save) end -- 7.5.1: troca cofre ↔ locais
     st.path, st.notes, st.dir, st.unsaved, st.derived = path, {}, nil, false, nil
     local chunk = loadfile(path)
     if not chunk then return false end
@@ -589,6 +590,7 @@ function Index.refresh(plugin, dir, path, done_cb)
     local function step()
         if blocked() then running = nil; return end
         running = os.time()
+        Index.load(path) -- 7.5.1: o grafo das notas locais pode ter trocado o índice aberto
         -- a lista das notas, uma vez (o Nav guarda por 2 min)
         if not files then
             files = require("repouso_vaultnav").index(dir)
@@ -616,9 +618,10 @@ end
 function Index.busy() return running ~= nil end
 
 --- O caminho do arquivo do índice deste plugin.
-function Index.pathFor(plugin)
+function Index.pathFor(plugin, is_local)
     local ok, d = pcall(plugin.icsDir, plugin)
-    return ok and d and (d .. "/vault-index.lua") or nil
+    -- 7.5.1: as notas locais têm o índice delas
+    return ok and d and (d .. (is_local and "/local-index.lua" or "/vault-index.lua")) or nil
 end
 
 return Index

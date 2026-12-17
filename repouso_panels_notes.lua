@@ -34,7 +34,7 @@ end
 function Panels.markdownItems(w, c, md, opts)
     opts = opts or {}
     local Markdown = require("repouso_markdown")
-    local blocks = Markdown.blocks(md)
+    local blocks = Markdown.blocks(md, { underline = opts.on_link and true or nil }) -- 7.5.1
     local HorizontalGroup, HorizontalSpan = P.HorizontalGroup, P.HorizontalSpan
     local LineWidget, Geom = P.LineWidget, P.Geom
     local base = opts.size or 0.027
@@ -355,10 +355,10 @@ function Panels.showNote(plugin, rel, opts)
     local items = Panels.markdownItems(w, c, shown, { heads = heads, on_task = body and onTask or nil, max_h = page_h,
         on_link = body and onLink or nil })
     -- 7.5: quem aponta para esta (com o índice em dia; sem ler as notas)
-    if not sc.is_local and body then
+    if body then -- 7.5.1: também nas notas locais (índice próprio)
         pcall(function()
             local Index = require("repouso_vaultindex")
-            Index.load(Index.pathFor(plugin))
+            Index.load(Index.pathFor(plugin, sc.is_local))
             if not Index.fresh(sc.dir, Nav.index(sc.dir)) then return end
             local n = #(Index.backlinks(rel) or {})
             if n == 0 then return end
@@ -387,8 +387,8 @@ function Panels.showNote(plugin, rel, opts)
     if body and VN.editable(sc.dir, rel) then
         row[#row + 1] = { text = T("Editar"), close = true, callback = function() Panels.noteEdit(plugin, rel, back) end }
     end
-    -- 7.4: nas notas locais não há cofre: sem Ligações nem Grafo
-    local links = not sc.is_local and { text = T("Ligações"), close = true, callback = function() Panels.noteLinks(plugin, rel, reopen) end } or nil
+    -- 7.5.1: Ligações e Grafo também nas notas locais
+    local links = { text = T("Ligações"), close = true, callback = function() Panels.noteLinks(plugin, rel, reopen) end } or nil
     if links and not opts.back then row[#row + 1] = links end
     local more = {
         { text = T("Títulos"), callback = function()
@@ -396,7 +396,7 @@ function Panels.showNote(plugin, rel, opts)
         end },
     }
     if links and opts.back then more[#more + 1] = links end
-    if Panels.noteGraph and not sc.is_local then
+    if Panels.noteGraph then
         more[#more + 1] = { text = T("Grafo"), callback = function() Panels.noteGraph(plugin, rel, back) end }
     end
     more[#more + 1] = { text = pinned and T("★ Desafixar") or T("☆ Fixar"), callback = function()

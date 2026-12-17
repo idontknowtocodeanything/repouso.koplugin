@@ -637,9 +637,20 @@ function Dashboard:vaultStatus(now)
     return #bits > 0 and table.concat(bits, " · ") or nil
 end
 
+--- 7.5.1: liga ou desliga a integração com o Obsidian. Desligada, o
+--- Repouso age como se não houvesse cofre nem servidor (a escolha fica
+--- guardada para quando ligar de novo).
+function Dashboard:setObsidianEnabled(on)
+    self:setSetting("obsidian_off", (not on) or nil)
+    pcall(function() require("repouso_plugins").invalidate() end)
+    pcall(function() require("repouso_vaultnotes").view = {} end)
+end
+
 function Dashboard:vaultItems()
+    local function on() return not self:getSetting("obsidian_off") end
     return {
         {
+            enabled_func = on,
             text_func = function()
                 local d = self:getSetting("obsidian_vault")
                 return "Pasta no Kindle: " .. (type(d) == "string" and (d:match("([^/]+)$") or d) or "nenhuma")
@@ -662,6 +673,7 @@ function Dashboard:vaultItems()
                 return "Sincronizar com WebDAV: " .. tostring(ref.name or ref.address)
                     .. " · " .. self:vaultRemoteText()
             end,
+            enabled_func = on,
             help_text = "Escolha no servidor WebDAV (Koofr, Nextcloud…) a pasta inteira do cofre, uma subpasta ou uma nota só. A cópia no Kindle fica igual nos dois sentidos: o que você anota na página Notas do painel sobe; o que mudou no Obsidian desce. Mudou dos dois lados: ficam as duas versões. Só notas .md. Excluir uma nota pelo Repouso também a exclui no servidor na próxima sincronização. O servidor é o do Armazenamento em nuvem do KOReader (a senha fica lá). Roda com as atualizações (no automático, 1x por hora) e logo depois de cada anotação, com o Wi-Fi ligado.",
             keep_menu_open = true,
             callback = function(tm) self:chooseVaultServer(tm) end,
@@ -689,6 +701,16 @@ function Dashboard:vaultItems()
             help_text = "Pastas e notas no servidor WebDAV (Koofr…), pasta por pasta. Toque numa nota para ler; Excluir tira a nota do servidor na hora. Precisa do Wi-Fi. A cópia no Kindle abre pela página Notas (Cofre ›).",
             enabled_func = function() return self:vaultCloudRef() ~= nil end,
             callback = function() require("repouso_panels").showVault(self) end,
+        },
+        {
+            text = "Integração com o Obsidian",
+            help_text = "Desligada, a página Notas mostra só as notas locais (no Kindle), sem cofre, sincronização nem TaskNotes. A pasta e o servidor escolhidos ficam guardados para quando ligar de novo.",
+            checked_func = on,
+            keep_menu_open = true,
+            callback = function(tm)
+                self:setObsidianEnabled(not on())
+                if tm then tm:updateItems() end
+            end,
         },
     }
 end

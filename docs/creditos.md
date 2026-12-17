@@ -57,6 +57,8 @@ O Repouso não traz código destes projetos: só a ideia, escrita de novo e adap
 - [Obsidian Bases](https://help.obsidian.md/bases/syntax) (recurso do próprio Obsidian): o formato dos arquivos `.base` (filtros, fórmulas, vistas tabela e cartões) (7.5), lido pelo Repouso sem gravar nada.
 - [SimpleUI](https://github.com/doctorhetfield-cmd/simpleui.koplugin) (plugin do KOReader): o evento `SimpleUIGoHomescreen`, usado para voltar à tela inicial ao fechar o Jornal do dia (7.5). O código foi lido, não executado.
 - [KOReader](https://github.com/koreader/koreader) (`ReaderDictionary` e `Translator`): **Dicionário** e **Traduzir** na seleção de texto (7.5), como no TextViewer do KOReader.
+- [KOReader](https://github.com/koreader/koreader) (`ScreenSaverWidget` e `RenderImage`): a tela de descanso marcada como modal para ficar acima das janelas, e `scaleBlitBuffer` para reduzir uma figura sem distorcer (7.5.1).
+- Formatos [PNG](https://www.w3.org/TR/png/), [JPEG](https://www.w3.org/Graphics/JPEG/itu-t81.pdf), [GIF](https://www.w3.org/Graphics/GIF/spec-gif89a.txt) e [WebP](https://developers.google.com/speed/webp/docs/riff_container): a largura e a altura lidas do cabeçalho de cada imagem (7.5.1).
 
 **Dados**
 

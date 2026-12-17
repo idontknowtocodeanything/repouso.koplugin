@@ -569,10 +569,76 @@ function Panels.fetchFigure(url, w, h)
     if #body > RSS.MAX_FIGURE_BYTES then return nil, "figura grande demais" end
     local ok, RenderImage = pcall(require, "ui/renderimage")
     if not ok then return nil, "sem leitor de imagens" end
-    -- decodifica já no tamanho (menos memória que a imagem inteira)
-    local okr, bb = pcall(RenderImage.renderImageData, RenderImage, body, #body, false, w, h)
+    -- 7.5.1: cabe em w×h sem distorcer. Com o tamanho no cabeçalho, já
+    -- decodifica na proporção certa; sem ele, decodifica e reduz depois.
+    local iw, ih = Panels.imageSize(body)
+    if iw and iw * ih > Panels.FIGURE_MAX_PIXELS then return nil, "figura grande demais" end
+    local tw, th
+    if iw then
+        local s = math.min(1, w / iw, h / ih)
+        tw, th = math.max(1, math.floor(iw * s)), math.max(1, math.floor(ih * s))
+    end
+    local okr, bb = pcall(RenderImage.renderImageData, RenderImage, body, #body, false, tw, th)
     if not okr or not bb then return nil, okr and "imagem inválida" or tostring(bb) end
+    if not iw then
+        local bw, bh = bb:getWidth(), bb:getHeight()
+        local s = math.min(1, w / bw, h / bh)
+        if s < 1 then
+            local oks, sb = pcall(RenderImage.scaleBlitBuffer, RenderImage, bb,
+                math.max(1, math.floor(bw * s)), math.max(1, math.floor(bh * s)), true)
+            if oks and sb then bb = sb end
+        end
+    end
     return bb
+end
+
+--- 7.5.1: largura e altura lidas do cabeçalho (PNG, JPEG, GIF, WebP), sem decodificar.
+Panels.FIGURE_MAX_PIXELS = 12 * 1000 * 1000
+local function be16(s, i) local a, b = s:byte(i, i + 1); return a and b and a * 256 + b end
+local function le16(s, i) local a, b = s:byte(i, i + 1); return a and b and b * 256 + a end
+function Panels.imageSize(s)
+    if type(s) ~= "string" or #s < 30 then return nil end
+    if s:sub(1, 8) == "\137PNG\r\n\26\n" then
+        local w = be16(s, 17) * 65536 + be16(s, 19)
+        local h = be16(s, 21) * 65536 + be16(s, 23)
+        if w > 0 and h > 0 then return w, h end
+    elseif s:sub(1, 3) == "GIF" then
+        local w, h = le16(s, 7), le16(s, 9)
+        if w > 0 and h > 0 then return w, h end
+    elseif s:sub(1, 4) == "RIFF" and s:sub(9, 12) == "WEBP" then
+        local kind = s:sub(13, 16)
+        if kind == "VP8 " then
+            local w, h = le16(s, 27) % 16384, le16(s, 29) % 16384
+            if w > 0 and h > 0 then return w, h end
+        elseif kind == "VP8L" then
+            local b1, b2, b3, b4 = s:byte(22, 25)
+            local w = 1 + b1 + (b2 % 64) * 256
+            local h = 1 + math.floor(b2 / 64) + b3 * 4 + (b4 % 16) * 1024
+            return w, h
+        elseif kind == "VP8X" then
+            local function le24(i) local a, b, c = s:byte(i, i + 2); return a + b * 256 + c * 65536 end
+            return 1 + le24(25), 1 + le24(28)
+        end
+    elseif s:byte(1) == 0xFF and s:byte(2) == 0xD8 then
+        local i, n = 3, #s
+        while i + 8 < n do
+            if s:byte(i) ~= 0xFF then return nil end
+            local m = s:byte(i + 1)
+            if m == 0xFF then i = i + 1
+            elseif m == 0xD8 or m == 0x01 or (m >= 0xD0 and m <= 0xD7) then i = i + 2
+            else
+                if m >= 0xC0 and m <= 0xCF and m ~= 0xC4 and m ~= 0xC8 and m ~= 0xCC then
+                    local h, w = be16(s, i + 5), be16(s, i + 7)
+                    if w and h and w > 0 and h > 0 then return w, h end
+                    return nil
+                end
+                local len = be16(s, i + 2)
+                if not len or len < 2 then return nil end
+                i = i + 2 + len
+            end
+        end
+    end
+    return nil
 end
 
 local function newsOnline()

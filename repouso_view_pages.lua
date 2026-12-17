@@ -439,11 +439,10 @@ function DashboardView.newsDayLabel(t, now)
     return os.date("%d/%m", t)
 end
 
---[[ Notícias (6.4): como a primeira página de um jornal. Em cima, discreta,
-     a contagem de novas e a hora da atualização; depois a manchete
-     principal (a primeira ainda não lida) em letra maior, com a linha fina
-     (o resumo do feed); depois as outras, separadas por dia com os mesmos
-     rótulos das outras páginas. O toque em qualquer uma abre a notícia. ]]
+--[[ Notícias (6.4; 7.5.1): em cima, os botões Jornal do dia e Atualizar;
+     depois a contagem de novas e a hora da atualização e as manchetes,
+     todas do mesmo tamanho, separadas por dia com os mesmos rótulos das
+     outras páginas. O toque numa manchete abre a notícia. ]]
 local function buildNewsPage(ctx, width, max_h)
     local group = VerticalGroup:new{ align = "left" }
     local tf = face(C.FACE_REGULAR, fsize(0.026, 9))
@@ -465,53 +464,42 @@ local function buildNewsPage(ctx, width, max_h)
     local function meta(it)
         return TextWidget:new{ text = (it.read and "✓ " or "") .. (it.meta or ""), face = mf, fgcolor = C.SUBTLE, max_width = width }
     end
+    -- 7.5.1: Jornal do dia e Atualizar em cima, botões grandes com borda
+    -- (um toque cada); as manchetes todas iguais, sem a principal em destaque
+    local bf = face(C.FACE_BOLD, fsize(0.028, 10))
+    local bh = math.floor(bf.size * 2.8)
+    local half = math.floor((width - Size.span.horizontal_default) / 2)
+    local function button(label, a)
+        return hitbox(FrameContainer:new{ bordersize = Size.border.button or Size.border.thin * 2, color = C.TEXT,
+            radius = Size.radius.window, padding = 0, margin = 0, background = C.BG,
+            CenterContainer:new{ dimen = Geom:new{ w = half - 2 * (Size.border.button or Size.border.thin * 2), h = bh },
+                TextWidget:new{ text = label, face = bf, fgcolor = C.TEXT, max_width = half - Size.span.horizontal_default * 2 } } }, a)
+    end
+    add(HorizontalGroup:new{ align = "center", button(T("Jornal do dia"), { news_digest = true }),
+        HorizontalSpan:new{ width = width - 2 * half }, button(T("Atualizar"), { news_refresh = true }) })
+    add(VerticalSpan:new{ width = gap })
     if ctx.news_status then
         add(TextWidget:new{ text = ctx.news_status, face = mf, fgcolor = C.SUBTLE, max_width = width })
-        add(VerticalSpan:new{ width = gap })
-    end
-    -- a manchete principal: a primeira não lida (todas lidas: nenhuma)
-    local lead
-    for _, it in ipairs(items) do
-        if not it.read then lead = it; break end
-    end
-    if lead then
-        local cell = VerticalGroup:new{ align = "left",
-            boxLines(lead.title, face(C.FACE_BOLD, fsize(0.034, 11)), C.TEXT, width, 3) }
-        if lead.summary and lead.summary ~= "" and lead.summary ~= lead.title then
-            table.insert(cell, VerticalSpan:new{ width = math.floor(gap / 2) })
-            table.insert(cell, boxLines(lead.summary, tf, C.MUTED, width, 3))
-        end
-        table.insert(cell, VerticalSpan:new{ width = math.floor(gap / 2) })
-        table.insert(cell, meta(lead))
-        table.insert(cell, VerticalSpan:new{ width = gap })
-        if fits(cell) then add(hitbox(cell, { news_item = lead })) else cell:free(); lead = nil end
     end
     local last_label
     for _, it in ipairs(items) do
-        if it ~= lead then
-            local label = DashboardView.newsDayLabel(it.time, ctx.now or os.time())
-            local cell = VerticalGroup:new{ align = "left" }
-            if label ~= last_label then
-                table.insert(cell, VerticalSpan:new{ width = gap })
-                table.insert(cell, sectionLabel(label, width))
-            end
-            local row = VerticalGroup:new{ align = "left",
-                boxLines(it.title, tf, it.read and C.SUBTLE or C.TEXT, width, 2), meta(it),
-                VerticalSpan:new{ width = gap } }
-            table.insert(cell, hitbox(row, { news_item = it }))
-            if not fits(cell) then cell:free(); break end
-            last_label = label
-            add(cell)
+        local label = DashboardView.newsDayLabel(it.time, ctx.now or os.time())
+        local cell = VerticalGroup:new{ align = "left" }
+        if label ~= last_label then
+            table.insert(cell, VerticalSpan:new{ width = gap })
+            table.insert(cell, sectionLabel(label, width))
         end
+        local row = VerticalGroup:new{ align = "left",
+            boxLines(it.title, tf, it.read and C.SUBTLE or C.TEXT, width, 2), meta(it),
+            VerticalSpan:new{ width = gap } }
+        table.insert(cell, hitbox(row, { news_item = it }))
+        if not fits(cell) then cell:free(); break end
+        last_label = label
+        add(cell)
     end
-    -- 7.5: um toque para o Jornal do dia e para Atualizar (sem abrir a lista)
-    local bf, third = face(C.FACE_BOLD, fsize(0.024, 8)), math.floor(width / 3)
-    local function act(label, a, w2)
-        return hitbox(LeftContainer:new{ dimen = Geom:new{ w = w2, h = more_h },
-            TextWidget:new{ text = label, face = bf, fgcolor = C.TEXT, max_width = w2 - Size.span.horizontal_default } }, a)
-    end
-    table.insert(group, HorizontalGroup:new{ act(T("Jornal do dia"), { news_digest = true }, third),
-        act(T("Atualizar"), { news_refresh = true }, third), act(T("Todas ›"), { news = true }, width - 2 * third) })
+    table.insert(group, hitbox(LeftContainer:new{ dimen = Geom:new{ w = width, h = more_h },
+        TextWidget:new{ text = T("Todas as notícias ›"), face = face(C.FACE_BOLD, fsize(0.024, 8)), fgcolor = C.TEXT, max_width = width } },
+        { news = true }))
     return group
 end
 
@@ -575,17 +563,24 @@ local function buildNotesPage(ctx, width, max_h)
         acts[#acts + 1] = { T("Cofre ›"), { vault_browse = true } }
         if d.cloud then acts[#acts + 1] = { T("Sincronizar"), { vault_sync = true } } end
     end
+    -- 7.5.1: botões com borda, do mesmo tamanho (como os da página Notícias)
     local row = HorizontalGroup:new{ align = "center" }
-    local cell = math.floor(width / #acts)
+    local bgap = Size.span.horizontal_small or 4
+    local bb = Size.border.button or Size.border.thin
+    local cell = math.floor((width - bgap * (#acts - 1)) / #acts)
     for i, a in ipairs(acts) do
-        local cw = (i == #acts) and (width - cell * (#acts - 1)) or cell
-        local container = (i == 1) and LeftContainer or ((i == #acts) and RightContainer or CenterContainer)
-        local t = TextWidget:new{ text = a[1], face = af, fgcolor = C.TEXT, max_width = cw }
-        table.insert(row, hitbox(container:new{ dimen = Geom:new{ w = cw, h = ah }, t }, a[2]))
+        local cw = (i == #acts) and (width - (cell + bgap) * (#acts - 1)) or cell
+        local t = TextWidget:new{ text = a[1], face = af, fgcolor = C.TEXT, max_width = cw - 8 }
+        table.insert(row, hitbox(FrameContainer:new{ bordersize = bb, color = C.TEXT, radius = Size.radius.window,
+            padding = 0, margin = 0, background = C.BG,
+            CenterContainer:new{ dimen = Geom:new{ w = cw - 2 * bb, h = ah }, t } }, a[2]))
+        if i < #acts then table.insert(row, HorizontalSpan:new{ width = bgap }) end
     end
-    add(row, ah)
-    -- onde estão e quando sincronizou
-    if d.space == "local" and not d.has_vault then
+    add(row, ah + 2 * bb)
+    -- onde estão e quando sincronizou (7.5.1: Obsidian desligado, nada: as notas locais ocupam a página)
+    if d.obsidian_off then
+        add(VerticalSpan:new{ width = math.floor(gap / 2) }, math.floor(gap / 2))
+    elseif d.space == "local" and not d.has_vault then
         -- sem cofre: as notas locais funcionam; o Obsidian é um toque adiante
         add(hitbox(LeftContainer:new{ dimen = Geom:new{ w = width, h = math.floor(sf.size * 1.8) },
             TextWidget:new{ text = T("Só no Kindle · Escolher a pasta do cofre ›"), face = sf, fgcolor = C.SUBTLE, max_width = width } },
@@ -608,7 +603,8 @@ local function buildNotesPage(ctx, width, max_h)
         right = right and (right .. " · " .. order) or order
         add(hitbox(sectionLabel(T("NOTAS"), width, right), { notes_sort = true }), label_h)
         if #list == 0 then
-            hint(T("Nenhuma nota ainda. Toque em + Nota ou em Sincronizar."))
+            hint(d.space == "local" and T("Nenhuma nota ainda. Toque em + Nota.")
+                or T("Nenhuma nota ainda. Toque em + Nota ou em Sincronizar."))
         end
         local nh = math.floor(rf.size * 1.7)
         -- a área de leitura fica com pelo menos metade do que sobra

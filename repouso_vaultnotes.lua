@@ -393,6 +393,7 @@ function VaultNotes.pageData(plugin, now)
     data.space = VaultNotes.space(plugin)
     local v = plugin and plugin:getSetting("obsidian_vault")
     data.has_vault = type(v) == "string" and v ~= ""
+    data.obsidian_off = plugin and plugin:getSetting("obsidian_off") and true or nil -- 7.5.1
     if sc then
         data.configured = true
         data.cloud = sc.cloud and (sc.cloud.name or sc.cloud.address) or nil

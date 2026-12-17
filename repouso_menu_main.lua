@@ -184,6 +184,7 @@ function Dashboard:_menuSeeNow()
             },
             {
                 text_func = function()
+                    if self:getSetting("obsidian_off") then return "Cofre do Obsidian: desligado" end
                     local d = self:getSetting("obsidian_vault")
                     return "Cofre do Obsidian: " .. (type(d) == "string" and (d:match("([^/]+)$") or d) or "nenhum")
                         .. (self:vaultCloudRef() and " ⇅" or "")

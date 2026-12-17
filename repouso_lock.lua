@@ -510,6 +510,10 @@ function Dashboard.mayWrap(kind, previous)
 end
 
 function Dashboard.patchScreensaver()
+    -- 7.5.1: toda tela de descanso (a do Repouso e a do próprio KOReader)
+    -- fica acima das janelas modais do Repouso; a 7.5.0 só marcava a nossa
+    local okW, SSW = pcall(require, "ui/widget/screensaverwidget")
+    if okW and type(SSW) == "table" and SSW.modal ~= true then SSW.modal = true end
     local ok, Screensaver = pcall(require, "ui/screensaver")
     if not ok or type(Screensaver) ~= "table" or type(Screensaver.show) ~= "function" then return end
     -- preparo (setup): com o Repouso assumindo, o KOReader NÃO renderiza a

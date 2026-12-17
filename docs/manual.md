@@ -262,7 +262,7 @@ Uma nota ou uma pasta do cofre do Obsidian, numa área de leitura com páginas. 
 
 ### Aba Notícias
 
-Quantas notícias são novas e a hora da última atualização; a primeira não lida em destaque; as outras por dia, com ✓ nas lidas. **Todas as notícias ›** abre a janela. Veja [Notícias](#7-notícias).
+No alto, dois botões grandes: **Jornal do dia** e **Atualizar** (7.5.1). Embaixo, quantas notícias são novas e a hora da última atualização, e as manchetes por dia, com ✓ nas lidas. **Todas as notícias ›** abre a janela. Veja [Notícias](#7-notícias).
 
 ### Atalhos e gestos
 
@@ -485,6 +485,8 @@ O índice do cofre (só nomes, horas e tamanhos) fica na memória por 2 minutos 
 ### Locais e Obsidian, leitura em tela cheia e grafo (7.4)
 
 - **Duas seções na aba Notas**: no alto, **Locais** e **Obsidian**. As **Locais** ficam só no Kindle (`koreader/repouso/notas`), nunca sincronizam e funcionam sem configurar nada: anotações rápidas, com a mesma área de leitura. **Obsidian** é o cofre: sincroniza, abre o servidor, cria notas que sobem para ele e mostra os grafos. O toque troca de seção na própria página. Sem cofre escolhido, só as Locais (e um atalho para escolher a pasta).
+- **Obsidian opcional (7.5.1)**: **Integração com o Obsidian**, nos Ajustes da aba Notas ou em **Avançado › Cofre do Obsidian**, desliga o cofre sem esquecer a pasta e o servidor. Desligada, a aba Notas mostra só as notas locais, ocupando a página toda, e nada sincroniza; as tarefas vêm do Mindwtr, se ele estiver configurado.
+- **Notas locais com ligações (7.5.1)**: `[[ligações]]` entre notas locais funcionam como no cofre: toque, **Ligações**, **Grafo** e "N notas apontam para esta". O índice delas fica separado do índice do cofre.
 - **Leitura em tela cheia**: as notas (do Kindle e do servidor) abrem como as notícias. Tocar no texto vira a página; o **toque longo seleciona** palavras e mostra **Copiar** e **Anotar trecho em Trechos** (o trecho vai como citação, com a origem, para a nota `Trechos`).
 - **Mais…** abre dentro da janela, no lugar do texto, com **‹ Voltar** embaixo.
 - **Nota nova num passo só** (7.4.1): depois do título, a nota abre já em edição. A propriedade `criada` vem em dd-mm-aaaa (`criada: 16-12-2026`).
@@ -509,7 +511,7 @@ Tudo é calculado só quando você abre a nota, na cópia do cofre no Kindle, se
   - **Vista…** troca entre as vistas, e o toque numa linha abre a nota.
   - Na nota, `![[Projetos.base]]` mostra a primeira vista, ou a vista do nome em `![[Projetos.base#Ativos]]`.
   - O Repouso só lê o `.base` e nunca grava nele.
-- **Ligações com um toque**: na leitura de uma nota, um item de lista, uma linha de tabela ou um parágrafo curto com uma só `[[ligação]]` (também `![[nota]]`) mostra **›** e abre a nota ligada; **‹ Voltar** volta. Só o toque exato abre; tocar ao lado continua virando a página. Com o índice das ligações em dia, o fim da nota mostra **N notas apontam para esta**, que abre a janela **Ligações**.
+- **Ligações com um toque**: na leitura de uma nota, um item de lista, uma linha de tabela ou um parágrafo curto com uma só `[[ligação]]` (também `![[nota]]`) mostra **›**, tem o nome sublinhado (7.5.1) e abre a nota ligada; **‹ Voltar** volta. Só o toque exato abre; tocar ao lado continua virando a página. Com o índice das ligações em dia, o fim da nota mostra **N notas apontam para esta**, que abre a janela **Ligações**.
 
 ## 7. Notícias
 
@@ -523,7 +525,7 @@ Tudo é calculado só quando você abre a nota, na cópia do cofre no Kindle, se
 
 Tocar numa manchete abre a notícia com o texto completo (o do feed, quando já é o texto todo, ou a página da notícia baixada e limpa), numa janela em tela cheia com **A− / A+**, texto justificado (**Avançado › Notícias**) e notícia anterior/próxima. O texto fica guardado para ler sem internet. Sem Wi-Fi ou com a rede fraca, aparece o resumo, com **Texto completo**. Com o Wi-Fi já ligado (e, com a economia de bateria, só na tomada), o Repouso baixa aos poucos o texto completo das mais novas (até 8 por vez). Com o RSS Reader instalado, **Ler artigo** abre a notícia no KOReader pelo próprio RSS Reader.
 
-**Figuras (7.4)**: no texto completo, cada figura aparece como **▣ Figura · toque para ver**, com a legenda. Com o Wi-Fi ligado, o toque baixa só essa imagem para a memória. **Mais… › Ver as figuras** (7.5) abre a **galeria**: uma figura por página, em tela cheia, com a legenda e "Figura 2 de 5". Cada figura só é baixada quando a página dela abre, e a galeria mostra até 12. Nada vai para o disco: ao fechar a notícia, as imagens saem da memória. Sem Wi-Fi, fica a legenda. Imagens acima de 1,5 MB não são baixadas.
+**Figuras (7.4)**: no texto completo, cada figura aparece como **▣ Figura · toque para ver**, com a legenda. Com o Wi-Fi ligado, o toque baixa só essa imagem para a memória. **Mais… › Ver as figuras** (7.5) abre a **galeria**: uma figura por página, em tela cheia, com a legenda e "Figura 2 de 5". Cada figura só é baixada quando a página dela abre, e a galeria mostra até 12. A figura mantém a proporção original (7.5.1); imagens com mais de 12 megapixels não são abertas. Nada vai para o disco: ao fechar a notícia, as imagens saem da memória. Sem Wi-Fi, fica a legenda. Imagens acima de 1,5 MB não são baixadas.
 
 **Selecionar texto (7.4)**: toque longo numa palavra (ou arraste) para **Copiar** ou **Anotar trecho em Trechos**. Desde a 7.5, como no KOReader, também **Traduzir** e, com um livro ou a biblioteca abertos, **Dicionário**. Com o Page Scrubber ativo, o toque longo continua com ele.
 

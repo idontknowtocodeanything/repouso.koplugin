@@ -608,7 +608,7 @@ function Popup:onHoldReleaseText() return true end
 --- de `select_actions(text)`, de quem abriu a janela).
 function Popup:onTextSelected(text)
     if type(text) ~= "string" or not text:match("%S") then return end
-    text = text:gsub("^%s+", ""):gsub("%s+$", "")
+    text = text:gsub("\204\178", ""):gsub("^%s+", ""):gsub("%s+$", "") -- 7.5.1: sem o sublinhado das ligações
     local okI, I18n = pcall(require, "repouso_i18n")
     local T = okI and type(I18n) == "table" and I18n.T or function(x) return x end
     local list = { { text = T("Copiar"), keep = true, callback = function()

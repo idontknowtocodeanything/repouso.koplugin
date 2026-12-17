@@ -300,7 +300,7 @@ end
 T.eq(plug:vaultCloudRef(), nil, "sem servidor de início")
 T.eq((plug:vaultSource()), nil, "nada a sincronizar")
 local items = plug:vaultItems()
-T.eq(#items, 4, "quatro itens no submenu do cofre (7.0.2: Navegar no cofre)")
+T.eq(#items, 5, "cinco itens no submenu do cofre (7.0.2: Navegar no cofre; 7.5.1: ligar/desligar)")
 T.eq(items[4].text, "Cofre no servidor (Wi-Fi)", "7.3: o cofre no servidor (nome único)")
 T.eq(items[4].enabled_func(), false, "7.0.2: sem servidor, navegar fica desligado")
 T.eq(items[2].text_func(), "Sincronizar com WebDAV: não", "sincronização desligada")

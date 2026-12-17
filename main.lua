@@ -109,7 +109,8 @@ Dashboard.SETTING_TYPES = SETTING_TYPES
 --- editado à mão, importado ou de outra versão) vale como ausente; número
 --- guardado como texto ("30") é convertido.
 function Dashboard:getSetting(key)
-    local v = loadSettings():readSetting(key)
+    local v = loadSettings():readSetting(key) -- 7.5.1: Obsidian desligado = sem cofre nem servidor
+    if (key == "obsidian_vault" or key == "obsidian_cloud") and loadSettings():readSetting("obsidian_off") then return nil end
     if v ~= nil then
         local def = DEFAULTS[key]
         local want = (def ~= nil and type(def)) or SETTING_TYPES[key]

@@ -252,7 +252,7 @@ do
         acc, seen = acc or {}, seen or {}
         if type(w) ~= "table" or seen[w] then return table.concat(acc, "\n") end
         seen[w] = true
-        if type(w.text) == "string" then acc[#acc + 1] = w.text end
+        if type(w.text) == "string" then acc[#acc + 1] = (w.text:gsub("\204\178", "")) end -- 7.5.1: sem o sublinhado
         for _, ch in ipairs(w) do textsOf(ch, acc, seen) end
         for _, k in ipairs({ "widget", "pages" }) do if type(w[k]) == "table" then textsOf(w[k], acc, seen) end end
         return table.concat(acc, "\n")

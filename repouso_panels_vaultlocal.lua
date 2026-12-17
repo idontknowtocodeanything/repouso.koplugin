@@ -41,6 +41,13 @@ local function scope(plugin)
     return sc
 end
 
+--- 7.5.1: ligações e grafo valem também para as notas locais (na seção Locais).
+local function noteScope(plugin)
+    local sc = require("repouso_vaultnotes").scope(plugin)
+    if sc and sc.is_local then return sc end
+    return scope(plugin)
+end
+
 -- a página de cada pasta, para "‹ Acima" voltar aonde você estava
 local positions = {}
 
@@ -302,7 +309,7 @@ end
 --- 7.2: as ligações [[ ]] da nota e, se pedido, as notas que apontam para
 --- ela. O toque abre a nota ligada ("‹ Voltar" volta aqui).
 function Panels.noteLinks(plugin, rel, reopen, backs)
-    local sc = scope(plugin)
+    local sc = noteScope(plugin)
     if not sc then return nil end
     local Nav = require("repouso_vaultnav")
     local VN = require("repouso_vaultnotes")
@@ -320,7 +327,7 @@ function Panels.noteLinks(plugin, rel, reopen, backs)
     if not backs then
         pcall(function()
             local Index = require("repouso_vaultindex")
-            Index.load(Index.pathFor(plugin))
+            Index.load(Index.pathFor(plugin, sc.is_local))
             if Index.fresh(sc.dir, files) then backs = { list = Nav.backlinks(sc.dir, files, rel), cut = false } end
         end)
     end
@@ -380,7 +387,7 @@ local function toast(msg) pcall(Popup.toast, msg) end
 local function indexReady(plugin, sc, first)
     local Index = require("repouso_vaultindex")
     local Nav = require("repouso_vaultnav")
-    Index.load(Index.pathFor(plugin))
+    Index.load(Index.pathFor(plugin, sc.is_local))
     local files = Nav.index(sc.dir)
     local left = 0
     if not Index.fresh(sc.dir, files) then
@@ -398,14 +405,14 @@ function Panels.vaultIndexRefresh(plugin, sc)
     sc = sc or require("repouso_vaultnotes").scope(plugin, { vault = true })
     if not sc then return false end
     local Index = require("repouso_vaultindex")
-    return Index.refresh(plugin, sc.dir, Index.pathFor(plugin))
+    return Index.refresh(plugin, sc.dir, Index.pathFor(plugin, sc.is_local))
 end
 
 --- O grafo local da nota: as ligadas a ela (e, na profundidade 2, as
 --- ligadas a essas). O 1º toque numa nota mostra o nome embaixo; o 2º (ou
 --- Abrir) abre. "Lista": as mesmas notas numa lista.
 function Panels.noteGraph(plugin, rel, back, depth, trail)
-    local sc = scope(plugin)
+    local sc = noteScope(plugin)
     if not sc then return nil end
     depth = depth == 2 and 2 or 1
     trail = trail or {}
@@ -526,7 +533,7 @@ end
 
 --- As notas do grafo numa lista (também quando o desenho falha).
 function Panels.graphList(plugin, rel, back, depth)
-    local sc = scope(plugin)
+    local sc = noteScope(plugin)
     if not sc then return nil end
     depth = depth == 2 and 2 or 1
     local Nav = require("repouso_vaultnav")

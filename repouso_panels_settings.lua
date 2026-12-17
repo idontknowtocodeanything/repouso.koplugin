@@ -120,6 +120,15 @@ function Panels.panelSettingsRows(plugin, page)
             flag("tasks_page", "mindwtr_in_agenda", "Tarefas com prazo na agenda")
         end
     elseif page == "notes" then
+        -- 7.5.1: a integração com o Obsidian é opcional; desligada, a página
+        -- fica só com as notas locais (a pasta e o servidor continuam guardados)
+        local off = plugin:getSetting("obsidian_off") and true or false
+        local function obsRow()
+            rows[#rows + 1] = { group = "notes_obs", label = T("Integração com o Obsidian"), on = not off, enabled = true,
+                desc = T(off and "desligada: só as notas locais" or "cofre, sincronização e TaskNotes"),
+                toggle = function() plugin:setObsidianEnabled(off) end }
+        end
+        if off then obsRow(); return rows end
         local d = plugin:getSetting("obsidian_vault")
         action("notes", "Pasta no Kindle", function() plugin:chooseVaultDir() end,
             type(d) == "string" and (d:match("([^/]+)$") or d) or "nenhuma")
@@ -141,6 +150,7 @@ function Panels.panelSettingsRows(plugin, page)
             action("notes", "Navegar no servidor", function() require("repouso_panels").showVault(plugin) end,
                 "pastas e notas no servidor (com Wi-Fi)")
         end
+        obsRow()
     elseif page == "news" then
         local okr, groups = pcall(function() return (require("repouso_rss").groups(plugin:icsDir())) end)
         local chosen = {}

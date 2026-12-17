@@ -10,6 +10,10 @@ local Markdown = {}
 Markdown.MAX_BLOCKS = 400
 
 --- Marcas de um trecho de linha → texto limpo.
+--- 7.5.1: com `Markdown.mark_links`, o nome de cada [[ligação]] vem entre
+--- \1 e \2 (blocks() sublinha ou tira a marca).
+local function lbl(s) return Markdown.mark_links and ("\1" .. s .. "\2") or s end
+
 function Markdown.inline(s)
     s = tostring(s or "")
     s = s:gsub("%%%%.-%%%%", "")                                  -- %%comentário%%
@@ -17,8 +21,8 @@ function Markdown.inline(s)
     s = s:gsub("!%[%[([^%]|]-)|([^%]]-)%]%]", "%2")                 -- ![[anexo|x]]
     s = s:gsub("!%[%[([^%]]-)%]%]", "[%1]")                         -- ![[anexo]]
     s = s:gsub("!%[([^%]]*)%]%b()", "%1")                           -- ![alt](imagem)
-    s = s:gsub("%[%[([^%]|]-)|([^%]]-)%]%]", "%2")                  -- [[nota|apelido]]
-    s = s:gsub("%[%[([^%]]-)%]%]", function(l) return (l:gsub("#%^?", " › ")) end)
+    s = s:gsub("%[%[([^%]|]-)|([^%]]-)%]%]", function(_, a) return lbl(a) end) -- [[nota|apelido]]
+    s = s:gsub("%[%[([^%]]-)%]%]", function(l) return lbl((l:gsub("#%^?", " › "))) end)
     s = s:gsub("%[([^%]]+)%]%b()", "%1")                            -- [texto](link)
     s = s:gsub("`([^`]+)`", "%1")
     s = s:gsub("%*%*%*(.-)%*%*%*", "%1"):gsub("%*%*(.-)%*%*", "%1"):gsub("__(.-)__", "%1")
@@ -87,7 +91,37 @@ end
 ---   { kind = "code", text }
 ---   { kind = "rule" }
 ---   { kind = "row", cells = {...}, header = bool }
-function Markdown.blocks(text)
+--- 7.5.1: sublinhado com U+0332 depois de cada letra (os espaços ficam
+--- sem, para a linha poder quebrar ali). Markdown.plainText tira de volta.
+function Markdown.underline(s)
+    return (tostring(s or ""):gsub("([%z\1-\127\194-\244][\128-\191]*)", function(ch)
+        if ch:match("^%s$") then return ch end
+        return ch .. "\204\178"
+    end))
+end
+function Markdown.plainText(s) return (tostring(s or ""):gsub("\204\178", "")) end
+
+local blocksOf
+--- `opts.underline`: a ligação que o toque abre (b.link) vem sublinhada.
+function Markdown.blocks(text, opts)
+    if not (opts and opts.underline) then return blocksOf(text) end
+    Markdown.mark_links = true
+    local ok, out = pcall(blocksOf, text)
+    Markdown.mark_links = nil
+    if not ok then error(out, 0) end
+    local function strip(t) return t and (t:gsub("\1(.-)\2", "%1")) end
+    local function under(t) return t and (t:gsub("\1(.-)\2", Markdown.underline)) end
+    for _, b in ipairs(out) do
+        local fix = b.link and under or strip
+        b.text, b.title = fix(b.text), strip(b.title)
+        if b.cells then
+            for k, v in ipairs(b.cells) do b.cells[k] = (k == 1 and fix or strip)(v) end
+        end
+    end
+    return out
+end
+
+blocksOf = function(text)
     local out = {}
     local para, quote, code = nil, nil, nil
     local function push(b)
