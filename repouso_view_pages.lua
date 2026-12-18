@@ -271,7 +271,7 @@ end
 
 local TASK_PARTS = {
     { "focus", "FOCO" }, { "today", "PARA HOJE" }, { "inbox", "CAIXA DE ENTRADA" }, { "next", "PRÓXIMAS AÇÕES" },
-    { "later", "PRÓXIMOS PRAZOS" }, { "waiting", "AGUARDANDO" },
+    { "upcoming", "POR VIR · PRÓXIMOS 7 DIAS", true }, { "later", "PRÓXIMOS PRAZOS" }, { "waiting", "AGUARDANDO" },
 }
 
 --- 6.0.2: "+ Nova tarefa" logo no alto: um toque abre o teclado.
@@ -302,7 +302,7 @@ local function taskRows(group, sel, width, max_h, parts, tap, k)
             end
             any = true
             -- 7.0.3: o TaskNotes dá outros nomes aos grupos (sem data…)
-            table.insert(group, sectionLabel(T(sel.labels and sel.labels[part[1]] or part[2]), width))
+            table.insert(group, sectionLabel(T(sel.labels and sel.labels[part[1]] or part[2]) .. (part[3] and " (" .. #list .. ")" or ""), width))
             used = used + label_h
             for _, it in ipairs(list) do
                 local h = math.floor(rf.size * 1.7)

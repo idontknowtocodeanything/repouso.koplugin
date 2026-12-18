@@ -366,7 +366,7 @@ O Repouso guarda só o nome e o endereço do servidor e a pasta; usuário e senh
 
 **Sem Wi-Fi.** Uma tarefa nova vai direto para a fila e já aparece na Caixa de entrada com "esperando o Wi-Fi". **Feita ✓** e **Amanhã** perguntam: **Enviar depois** põe a mudança na fila, que vai sozinha quando o Wi-Fi conectar, na ordem dos toques; **Ligar Wi-Fi** grava na hora. A janela Tarefas mostra quantas mudanças esperam e, se o envio falhar, "N não enviada(s)" com o erro.
 
-**Próximos 7 dias** (7.5.4): no alto da janela Tarefas, a linha **Próximos 7 dias · N tarefas ›** mostra hoje e os 7 dias seguintes, um título por dia. Cada tarefa aparece no dia do prazo; sem prazo nesse intervalo, no dia em que começa (marcada "começa"). As atrasadas ficam em Para hoje. **‹ 7 dias** volta dos detalhes.
+**Por vir · próximos 7 dias** (7.5.5): na janela Tarefas, depois das próximas ações, e na página Tarefas do painel. Segue a regra da tela Foco do Mindwtr: próximas ações com início depois de hoje e até o 7º dia seguinte, em ordem de início. Cada tarefa mostra projeto, contextos, prazo e lista (por exemplo, "lista 0/6"), e abaixo **→ Início: Amanhã · 14:00**. O número entre parênteses é o total.
 
 **Detalhes**: toque numa tarefa para ver descrição (com Markdown), lista de itens (7.5.3: um toque num item marca ✓ ou desmarca ○; os itens mudados vão para o Mindwtr numa gravação só, alguns segundos depois do último toque, ou esperam o Wi-Fi na fila), prazo, início, projeto, contextos, etiquetas, local, prioridade, energia, tempo estimado, responsável e repetição. **‹ Tarefas** volta.
 

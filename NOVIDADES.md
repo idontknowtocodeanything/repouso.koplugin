@@ -1,5 +1,8 @@
 # Novidades do Repouso
 
+## 7.5.5
+- **Por vir · próximos 7 dias, como no Mindwtr**: a visão da 7.5.4 (por prazo, numa janela à parte) saiu. Agora a seção **POR VIR · PRÓXIMOS 7 DIAS (N)** fica dentro da lista de Tarefas, logo depois das próximas ações, e também na página Tarefas do painel. Ela segue a regra da tela Foco do Mindwtr: próximas ações que começam depois de hoje e até o 7º dia seguinte, em ordem de início e depois de título. Cada tarefa mostra o projeto, os contextos, o prazo e o progresso da lista (por exemplo, "lista 0/6"), e abaixo **→ Início: Amanhã · 14:00**. Um toque abre os detalhes.
+
 ## 7.5.4
 - **Próximos 7 dias (Mindwtr)**: no alto da janela Tarefas, **Próximos 7 dias · N tarefas ›** abre o que vem por aí, dia a dia (Hoje, Amanhã, sex, 19 dez…): cada tarefa no dia do prazo ou, sem prazo nesse intervalo, no dia em que começa ("começa"). Atrasadas continuam em Para hoje. O toque abre os detalhes, e **‹ 7 dias** volta.
 

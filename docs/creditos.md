@@ -15,7 +15,7 @@ O Repouso conversa com estes projetos e segue o jeito deles. Não traz código d
 
 - [Obsidian](https://obsidian.md): o cofre de notas (nota do dia, página Notas, notícias salvas).
 - [TaskNotes](https://github.com/callumalpass/tasknotes) (plugin do Obsidian): o formato das tarefas (uma nota por tarefa) e a configuração dele (pasta, campos, status).
-- [Mindwtr](https://github.com/dongdongbh/Mindwtr): as tarefas pelo WebDAV (foco, prazos, projetos).
+- [Mindwtr](https://github.com/dongdongbh/Mindwtr): as tarefas pelo WebDAV (foco, prazos, projetos). A seção Por vir segue a regra de `getUpcomingDeferredTasks` (`packages/core/src/task-utils.ts`).
 - [Koofr](https://koofr.eu): o servidor WebDAV usado como exemplo para sincronizar o cofre (qualquer WebDAV serve).
 
 **Plugins do KOReader lidos pelo Repouso**

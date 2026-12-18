@@ -160,6 +160,7 @@ function Dashboard:buildContext(mode)
                     it.due_text = okd and d or nil
                 end
             end
+            for _, it in ipairs(sl.upcoming or {}) do it.due_text = "→ " .. require("repouso_view").dayLabel(it.start_ts, now) end
             return sl
         end)
         if not (oks and type(sel) == "table") then
@@ -640,6 +641,11 @@ function Dashboard:pageData(ctx, page, now)
             for _, group in ipairs({ sel.focus, sel.today, sel.inbox or {}, sel.next, sel.later or {}, sel.waiting or {} }) do
                 for _, it in ipairs(group) do it.due_text = Mindwtr.dueLabel(it, now) end
             end
+            -- 7.5.5: por vir: o dia em que começa ("→ Amanhã · 14:00")
+            pcall(function()
+                local when = require("repouso_panels").whenLabel
+                for _, it in ipairs(sel.upcoming or {}) do it.due_text = "→ " .. when(it.start_ts, it.start_has_time, now) end
+            end)
             -- 6.0.2: + Nova sem Wi-Fi já aparece na Caixa de entrada
             local okq, queued = pcall(function() return require("repouso_panels").pendingInbox(self) end)
             if okq and queued and #queued > 0 then

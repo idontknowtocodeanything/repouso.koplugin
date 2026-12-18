@@ -550,43 +550,59 @@ function Mindwtr.selectMore(tasks, sel, now)
         end
     end
     table.sort(sel.later, function(a, b) if a.due ~= b.due then return a.due < b.due end return a.order < b.order end)
+    sel.upcoming = Mindwtr.upcoming(tasks, now, 7)
     return sel
 end
 
---- 7.5.4: por vir, dia a dia: hoje e os próximos `days` dias (7). Cada
---- tarefa entra no dia do prazo; sem prazo nesse intervalo, no dia em que
---- começa (`starts`). Atrasadas ficam de fora (já estão em Para hoje).
---- Devolve { { day = início do dia, list = { item... } } } e o total.
+--- 7.5.5: "Por vir · próximos 7 dias", como na tela Foco do Mindwtr
+--- (getUpcomingDeferredTasks): próximas ações que começam depois de hoje e
+--- até o fim do 7º dia seguinte, pela data de início e depois pelo título.
+--- Cada item ganha `start_ts` e `start_has_time`. Devolve a lista e o total.
 function Mindwtr.upcoming(tasks, now, days)
     now = now or os.time()
-    days = days or 7
-    local sod = startOfDay(now)
-    local last = startOfDay(sod + days * 86400 + 43200) + 86400 - 1
-    local by, total = {}, 0
+    local eod = startOfDay(now) + 86400 - 1
+    local last = startOfDay(eod + 1 + (days or 7) * 86400 - 43200) + 86400 - 1
+    local out = {}
     for i, t in ipairs(tasks or {}) do
-        local item = Mindwtr.item(t, i, now)
-        local start = Mindwtr.parseDate(t.start)
-        local when = item.due and item.due >= sod and item.due <= last and item.due
-        if not when and start and start >= sod and start <= last then when = start; item.starts = true end
-        if when then
-            local d = startOfDay(when)
-            by[d] = by[d] or {}
-            table.insert(by[d], item)
-            total = total + 1
+        if t.status == "next" then
+            local start, has_time = Mindwtr.parseDate(t.start)
+            if start and start > eod and start <= last then
+                local item = Mindwtr.item(t, i, now)
+                item.start_ts, item.start_has_time = start, has_time
+                out[#out + 1] = item
+            end
         end
     end
-    local out = {}
-    for d, list in pairs(by) do
-        table.sort(list, function(a, b)
-            local x, y = a.due or 0, b.due or 0
-            if (a.starts and true or false) ~= (b.starts and true or false) then return not a.starts end
-            if x ~= y then return x < y end
-            return a.order < b.order
-        end)
-        out[#out + 1] = { day = d, list = list }
+    table.sort(out, function(a, b)
+        if a.start_ts ~= b.start_ts then return a.start_ts < b.start_ts end
+        local x, y = (a.title or ""):lower(), (b.title or ""):lower()
+        if x ~= y then return x < y end
+        return a.order < b.order
+    end)
+    return out, #out
+end
+
+--- Contextos e progresso da lista de várias tarefas, lendo o arquivo de
+--- detalhes uma vez só: { [nº] = { contexts = "@a @b", done = 0, total = 6 } }.
+function Mindwtr.detailsSummary(dir, orders, fetched)
+    local want, out = {}, {}
+    for _, n in ipairs(orders or {}) do want[tostring(n)] = true end
+    if not next(want) then return out end
+    local f = io.open(Mindwtr.detailsPath(dir), "rb")
+    if not f then return out end
+    local text = f:read("*a"); f:close()
+    local head, stamp = text:match("^([^\t\n]*)\t(%d+)\n")
+    if head ~= DETAILS_HEADER or (fetched and tonumber(stamp) ~= tonumber(fetched)) then return out end
+    for line in text:gmatch("[^\n]+") do
+        local n, key, val = line:match("^(%d+)\t(%w+)\t(.*)$")
+        if n and want[n] and (key == "contexts" or key == "check") then
+            local e = out[tonumber(n)] or { done = 0, total = 0 }
+            out[tonumber(n)] = e
+            if key == "contexts" then e.contexts = unesc(val)
+            else e.total = e.total + 1; if val:sub(1, 1) == "1" then e.done = e.done + 1 end end
+        end
     end
-    table.sort(out, function(a, b) return a.day < b.day end)
-    return out, total
+    return out
 end
 
 --- Separa as tarefas para hoje, no espírito da tela Foco do Mindwtr:

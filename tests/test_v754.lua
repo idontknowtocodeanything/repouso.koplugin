@@ -1,68 +1,84 @@
--- 7.5.4: tarefas do Mindwtr por vir nos próximos 7 dias, dia a dia.
+-- 7.5.4/7.5.5: "Por vir · próximos 7 dias", como na tela Foco do Mindwtr:
+-- próximas ações que começam depois de hoje e até o 7º dia seguinte.
 local T = require("testlib")
 local S = require("stubs")
 local Mindwtr = require("repouso_mindwtr")
 local Panels = require("repouso_panels")
 local Dashboard = require("main")
 
-T.suite("7.5.4: por vir, dia a dia")
+T.suite("7.5.5: por vir (regra do Mindwtr)")
 local now = os.time{ year = 2026, month = 12, day = 18, hour = 10 }
 local function d(n, h) return os.date("%Y-%m-%d", now + n * 86400) .. (h and ("T" .. h) or "") end
 local tasks = {
-    { title = "Hoje tarde", due = d(0, "16:00"), status = "next" },
-    { title = "Amanhã", due = d(1), status = "next" },
-    { title = "Começa sexta", start = d(3), status = "next" },
-    { title = "Fim da janela", due = d(7), status = "next" },
-    { title = "Longe", due = d(9), status = "next" },
-    { title = "Atrasada", due = d(-2), status = "next" },
-    { title = "Sem data", status = "next" },
-    { title = "Prazo longe, começa amanhã", due = d(20), start = d(1), status = "next" },
+    { title = "Beta começa amanhã", start = d(1, "14:00"), due = d(1, "16:00"), status = "next", project = "Projeto X" },
+    { title = "Alfa começa amanhã", start = d(1, "14:00"), status = "next" },
+    { title = "Começa hoje", start = d(0, "18:00"), status = "next" },
+    { title = "Começa no 7º dia", start = d(7), status = "next" },
+    { title = "Começa longe", start = d(8), status = "next" },
+    { title = "Algum dia", start = d(2), status = "someday" },
+    { title = "Só prazo", due = d(2), status = "next" },
+    { title = "Começa cedo", start = d(1, "08:00"), status = "next" },
 }
-local days, total = Mindwtr.upcoming(tasks, now, 7)
-T.eq(total, 5, "hoje, amanhã (2), começa sexta e o 7º dia")
-T.eq(#days, 4, "quatro dias com algo")
-T.eq(days[1].list[1].title, "Hoje tarde", "hoje primeiro")
-T.eq(#days[2].list, 2, "amanhã: duas")
-T.eq(days[2].list[1].title, "Amanhã", "prazo antes de começo")
-T.ok(days[2].list[2].starts, "a que começa vem marcada")
-T.eq(days[4].list[1].title, "Fim da janela", "o 7º dia entra")
+local list, total = Mindwtr.upcoming(tasks, now, 7)
+T.eq(total, 4, "amanhã (3) e o 7º dia")
+T.eq(list[1].title, "Começa cedo", "pela hora de início")
+T.eq(list[2].title, "Alfa começa amanhã", "mesmo início: pelo título")
+T.eq(list[3].title, "Beta começa amanhã", "depois Beta")
+T.eq(list[4].title, "Começa no 7º dia", "o 7º dia entra")
+T.ok(list[3].start_ts and list[3].start_has_time, "guarda o início e se tem hora")
 local names = {}
-for _, g in ipairs(days) do for _, it in ipairs(g.list) do names[it.title] = true end end
-T.ok(not names["Longe"] and not names["Atrasada"] and not names["Sem data"], "fora da janela, atrasada e sem data ficam de fora")
+for _, it in ipairs(list) do names[it.title] = true end
+T.ok(not names["Começa hoje"] and not names["Começa longe"] and not names["Algum dia"] and not names["Só prazo"],
+    "hoje, depois da janela, fora de próximas ações e sem início ficam de fora")
 local empty, n0 = Mindwtr.upcoming({}, now, 7)
 T.ok(#empty == 0 and n0 == 0, "sem tarefas: vazio")
+local sel = Mindwtr.select(tasks, now)
+Mindwtr.selectMore(tasks, sel, now)
+T.eq(#sel.upcoming, 4, "selectMore traz a seção por vir")
+local seen = {}
+for _, g in ipairs({ sel.focus, sel.today, sel.next, sel.inbox, sel.later, sel.waiting, sel.someday }) do
+    for _, it in ipairs(g) do seen[it.title] = true end
+end
+T.ok(not seen["Beta começa amanhã"], "por vir não repete em outra seção")
 
-T.suite("7.5.4: janela Próximos 7 dias")
+T.suite("7.5.5: detalhes de várias tarefas numa leitura")
+do
+    local dir = TESTDIR .. "/mw755"
+    os.execute("mkdir -p '" .. dir .. "/.cache'")
+    local full = {
+        { title = "A", status = "next", details = { contexts = "@casa", checklist = { { done = true, title = "x" }, { done = false, title = "y" } } } },
+        { title = "B", status = "next" },
+    }
+    local f = io.open(Mindwtr.detailsPath(dir), "wb"); f:write(Mindwtr.serializeDetails(full, 77)); f:close()
+    local sum = Mindwtr.detailsSummary(dir, { 1, 2 }, 77)
+    T.eq(sum[1] and sum[1].contexts, "@casa", "contextos")
+    T.ok(sum[1] and sum[1].done == 1 and sum[1].total == 2, "lista 1/2")
+    T.ok(sum[2] == nil, "sem detalhes: nada")
+    T.ok(next(Mindwtr.detailsSummary(dir, { 1 }, 78)) == nil, "outro download: ignora")
+end
+
+T.suite("7.5.5: seção na janela Tarefas")
 do
     local plug = Dashboard:new{ ui = { menu = { registerToMainMenu = function() end } } }
     pcall(function() plug:init() end)
     S.runScheduled()
     local real_load = Mindwtr.load
     Mindwtr.load = function() return tasks, now end
-    local function texts(w, acc, seen)
-        acc, seen = acc or {}, seen or {}
-        if type(w) ~= "table" or seen[w] then return table.concat(acc, "\n") end
-        seen[w] = true
+    local function texts(w, acc, seen2)
+        acc, seen2 = acc or {}, seen2 or {}
+        if type(w) ~= "table" or seen2[w] then return table.concat(acc, "\n") end
+        seen2[w] = true
         if type(w.text) == "string" then acc[#acc + 1] = w.text end
-        for _, ch in ipairs(w) do texts(ch, acc, seen) end
+        for _, ch in ipairs(w) do texts(ch, acc, seen2) end
         return table.concat(acc, "\n")
     end
-    local pop = Panels.showUpcoming(plug)
-    T.eq(pop.title, "Próximos 7 dias", "abre")
-    local all = texts(pop.pages)
-    T.ok(all:find("Amanhã", 1, true) and all:find("começa", 1, true), "por dia, com as que começam")
     local tp = Panels.showTasks(plug)
-    local row
-    local function walk(w, seen)
-        if row or type(w) ~= "table" or seen[w] then return end
-        seen[w] = true
-        if w.tap_callback and texts(w):find("Próximos 7 dias", 1, true) then row = w; return end
-        for _, ch in ipairs(w) do walk(ch, seen) end
-    end
-    walk(tp.pages, {})
-    T.ok(row ~= nil, "a janela Tarefas tem a linha Próximos 7 dias")
-    S.shown = {}
-    row.tap_callback()
-    T.eq(S.shown[#S.shown] and S.shown[#S.shown].title, "Próximos 7 dias", "o toque abre a visão")
+    local all = texts(tp.pages)
+    T.ok(all:find("POR VIR · PRÓXIMOS 7 DIAS (", 1, true), "título com a contagem")
+    T.ok(all:find("→ Início: ", 1, true), "linha do início")
+    T.ok(all:find("Projeto X", 1, true), "projeto no cartão")
+    T.ok(not all:find("Próximos 7 dias ·", 1, true), "sem a linha/janela da 7.5.4")
+    T.eq(Panels.whenLabel(now + 86400 + 4 * 3600, true, now), "Amanhã · 14:00", "Amanhã · hora")
+    T.eq(Panels.whenLabel(now + 86400, false, now), "Amanhã", "sem hora: só o dia")
     Mindwtr.load = real_load
 end
