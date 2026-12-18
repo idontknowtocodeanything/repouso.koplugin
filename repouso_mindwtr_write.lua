@@ -243,6 +243,43 @@ function Mindwtr.postponeInText(text, id, now, out)
     end)
 end
 
+--- 7.5.3: marca ou desmarca um item da lista (checklist) da tarefa `id`.
+--- O item é achado pelo nome (a `nth` ocorrência, para nomes repetidos);
+--- só o "isCompleted" dele muda, o resto da lista fica igual.
+local function cleanTitle(s) return (tostring(s or ""):gsub("[\t\r\n]+", " "):gsub("^%s+", ""):gsub("%s+$", "")) end
+function Mindwtr.checkInText(text, id, item, nth, done, now)
+    nth = tonumber(nth) or 1
+    return editTask(text, id, function(raw)
+        local cs = raw("checklist")
+        if not cs or cs:sub(1, 1) ~= "[" then return nil, "item não encontrado" end
+        local els = elements(cs, 1)
+        if not els then return nil, "item não encontrado" end
+        local seen = 0
+        for _, el in ipairs(els) do
+            local mem, close
+            if cs:sub(el[1], el[1]) == "{" then mem, close = Mindwtr._members(cs, el[1]) end
+            local title, flag
+            for _, m in ipairs(mem or {}) do
+                if m.key == "title" then
+                    local arr = HttpClient.decodeJSON("[" .. cs:sub(m.vstart, m.vend) .. "]")
+                    title = type(arr) == "table" and type(arr[1]) == "string" and cleanTitle(arr[1]) or nil
+                elseif m.key == "isCompleted" then flag = m end
+            end
+            if title and title ~= "" and title == cleanTitle(item) then
+                seen = seen + 1
+                if seen == nth then
+                    local v = done and "true" or "false"
+                    local new = flag and (cs:sub(1, flag.vstart - 1) .. v .. cs:sub(flag.vend + 1))
+                        or (cs:sub(1, close - 1) .. ',"isCompleted":' .. v .. cs:sub(close))
+                    local iso = jsonStr(Mindwtr.isoNow(now))
+                    return { checklist = new, updatedAt = iso, rev = revNext(raw), revBy = jsonStr(Mindwtr.REV_BY) }
+                end
+            end
+        end
+        return nil, "item não encontrado"
+    end)
+end
+
 --- Identificador novo (UUID v4, como o do app).
 function Mindwtr.newId()
     local bytes
@@ -293,6 +330,7 @@ local REASONS = {
     ["apagada no Mindwtr"] = "a tarefa foi apagada no Mindwtr",
     ["sem título"] = "escreva o nome da tarefa",
     ["já adicionada"] = "a tarefa já estava no Mindwtr",
+    ["item não encontrado"] = "o item da lista mudou no Mindwtr",
 }
 function Mindwtr.reasonText(r) return REASONS[r] or r end
 
@@ -369,6 +407,20 @@ function Mindwtr.postponeOp(id, now)
         function(data)
             local t = taskById(data, id)
             return t ~= nil and t.isFocusedToday == false and out.field ~= nil and t[out.field] == out.value
+        end
+end
+
+function Mindwtr.checkOp(id, item, nth, done, now)
+    return function(text) return Mindwtr.checkInText(text, id, item, nth, done, now) end,
+        function(data)
+            local t, seen = taskById(data, id), 0
+            for _, c in ipairs(t and type(t.checklist) == "table" and t.checklist or {}) do
+                if type(c) == "table" and cleanTitle(c.title) == cleanTitle(item) then
+                    seen = seen + 1
+                    if seen == (tonumber(nth) or 1) then return (c.isCompleted == true) == (done and true or false) end
+                end
+            end
+            return false
         end
 end
 

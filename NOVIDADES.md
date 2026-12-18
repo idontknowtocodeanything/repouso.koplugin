@@ -1,5 +1,8 @@
 # Novidades do Repouso
 
+## 7.5.3
+- **Lista da tarefa com toque**: nos detalhes de uma tarefa do Mindwtr, um toque num item da lista marca ✓ ou desmarca ○, na hora. Alguns segundos depois do último toque, todos os itens mudados vão para o Mindwtr numa gravação só, em segundo plano. Sem Wi-Fi, eles esperam na fila e vão com a próxima atualização das tarefas; enquanto isso, a janela mostra o que você marcou.
+
 ## 7.5.2
 - **Manchete em destaque de volta** na aba Notícias, logo abaixo dos botões **Jornal do dia** e **Atualizar**.
 - **Sem "Destacar" no Jornal do dia**: ao selecionar um trecho do jornal, o botão Destacar não aparece mais (o jornal é refeito a cada dia, e o grifo ficaria num arquivo que some). Nos livros, a seleção continua igual.

@@ -362,11 +362,11 @@ O Repouso guarda só o nome e o endereço do servidor e a pasta; usuário e senh
 
 **Grupos na aba Hoje** (**Ajustes** da aba Hoje, só com o Mindwtr): escolha quais grupos aparecem no painel (Foco, Para hoje, Caixa de entrada, Próximas ações, Próximos prazos). A aba Tarefas e a tela de descanso mostram todos.
 
-**Marcar, adiar e criar.** O Kindle muda só três coisas no Mindwtr: **Feita ✓** e **Amanhã** nos detalhes de uma tarefa (com confirmação), e **+ Nota** (a tarefa vai para a Caixa de entrada). A ação rápida **Nova tarefa**, o gesto `Repouso: nova tarefa no Mindwtr` e **+ Nova tarefa** no alto da aba Tarefas abrem direto o teclado. A gravação troca só a tarefa certa; se o Mindwtr gravou no meio do caminho, o Repouso relê e tenta de novo uma vez.
+**Marcar, adiar e criar.** O Kindle muda só quatro coisas no Mindwtr: **Feita ✓** e **Amanhã** nos detalhes de uma tarefa (com confirmação), os itens da lista de uma tarefa (7.5.3) e **+ Nota** (a tarefa vai para a Caixa de entrada). A ação rápida **Nova tarefa**, o gesto `Repouso: nova tarefa no Mindwtr` e **+ Nova tarefa** no alto da aba Tarefas abrem direto o teclado. A gravação troca só a tarefa certa; se o Mindwtr gravou no meio do caminho, o Repouso relê e tenta de novo uma vez.
 
 **Sem Wi-Fi.** Uma tarefa nova vai direto para a fila e já aparece na Caixa de entrada com "esperando o Wi-Fi". **Feita ✓** e **Amanhã** perguntam: **Enviar depois** põe a mudança na fila, que vai sozinha quando o Wi-Fi conectar, na ordem dos toques; **Ligar Wi-Fi** grava na hora. A janela Tarefas mostra quantas mudanças esperam e, se o envio falhar, "N não enviada(s)" com o erro.
 
-**Detalhes**: toque numa tarefa para ver descrição (com Markdown), lista de itens, prazo, início, projeto, contextos, etiquetas, local, prioridade, energia, tempo estimado, responsável e repetição. **‹ Tarefas** volta.
+**Detalhes**: toque numa tarefa para ver descrição (com Markdown), lista de itens (7.5.3: um toque num item marca ✓ ou desmarca ○; os itens mudados vão para o Mindwtr numa gravação só, alguns segundos depois do último toque, ou esperam o Wi-Fi na fila), prazo, início, projeto, contextos, etiquetas, local, prioridade, energia, tempo estimado, responsável e repetição. **‹ Tarefas** volta.
 
 **Projetos**: **Projetos** na janela de tarefas ou **Tarefas (Mindwtr) › Ver projetos**. Cada projeto ativo com "4 de 9 feitas", barra de progresso, os contextos das tarefas abertas e o prazo ("Prazo 20/12 · faltam 8 dias", em negrito quando vence hoje ou está atrasado).
 

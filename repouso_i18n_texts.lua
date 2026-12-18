@@ -245,6 +245,8 @@ add({
 { "%d notas apontam para esta", "%d notes link here", "%d notas apuntan a esta" },
 { "toque para ver as ligações", "tap to see the links", "toca para ver los enlaces" },
 { "Todas ›", "All ›", "Todas ›" },
+{ "Marcado. Vai para o Mindwtr quando o Wi-Fi conectar.", "Checked. It goes to Mindwtr when Wi-Fi connects.", "Marcado. Va a Mindwtr cuando se conecte el Wi-Fi." },
+{ "A lista não foi para o Mindwtr agora; vai na próxima atualização.", "The checklist didn't reach Mindwtr now; it goes with the next update.", "La lista no llegó a Mindwtr ahora; va en la próxima actualización." },
 { "Integração com o Obsidian", "Obsidian integration", "Integración con Obsidian" },
 { "desligada: só as notas locais", "off: local notes only", "desactivada: solo las notas locales" },
 { "cofre, sincronização e TaskNotes", "vault, sync and TaskNotes", "bóveda, sincronización y TaskNotes" },

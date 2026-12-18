@@ -98,7 +98,8 @@ local function estimatePt(v)
 end
 
 --- Itens da janela de detalhes de uma tarefa (`it` de Mindwtr.select, `d` de loadDetails).
-function Panels.taskDetailItems(w, c, it, d, now)
+--- 7.5.3: `on_check(i)`: o toque num item da lista marca ou desmarca.
+function Panels.taskDetailItems(w, c, it, d, now, on_check)
     local Mindwtr = require("repouso_mindwtr")
     d = d or {}
     local items = {}
@@ -132,9 +133,19 @@ function Panels.taskDetailItems(w, c, it, d, now)
         local done = 0
         for _, ch in ipairs(d.checklist) do if ch.done then done = done + 1 end end
         table.insert(items, { widget = sectionLabel(string.format("LISTA %d/%d", done, #d.checklist), w, c), keep_with_next = true })
-        for _, ch in ipairs(d.checklist) do
-            table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = face, width = w,
-                fgcolor = ch.done and c.muted or c.text, text = (ch.done and "✓ " or "○ ") .. ch.title })
+        for i, ch in ipairs(d.checklist) do
+            local tb = TextBoxWidget:new{ bgcolor = c.bg, face = face, width = w,
+                fgcolor = ch.done and c.muted or c.text, text = (ch.done and "✓ " or "○ ") .. ch.title }
+            if on_check then
+                -- uma linha inteira tocável, com folga em cima e embaixo
+                local row = FrameContainer:new{ bordersize = 0, margin = 0, background = c.bg,
+                    padding = 0, padding_top = Size.padding.small, padding_bottom = Size.padding.small, tb }
+                row.tap_callback = function() on_check(i) end
+                row.exact_tap = true
+                table.insert(items, row)
+            else
+                table.insert(items, tb)
+            end
         end
     end
     if d.description then
@@ -158,12 +169,47 @@ function Panels.showTaskDetails(plugin, it, fetched, back)
     local w = Popup.contentWidth()
     local now = os.time()
     local d = Mindwtr.loadDetails(plugin:icsDir(), it.order, fetched)
-    local popup = Popup:new{
+    local Queue = require("repouso_mwqueue")
+    local popup
+    -- 7.5.3: itens da lista com toque. O que espera envio aparece como você deixou.
+    local can_check = d and d.id and d.checklist and plugin.mindwtrConfigured and plugin:mindwtrConfigured()
+    local nths = {}
+    if d and d.checklist then
+        local seen, waiting = {}, (d.id and Queue.checks(plugin, d.id)) or {}
+        for i, ch in ipairs(d.checklist) do
+            seen[ch.title] = (seen[ch.title] or 0) + 1
+            nths[i] = seen[ch.title]
+            local q = waiting[ch.title .. "\0" .. nths[i]]
+            if q ~= nil then ch.done = q end
+        end
+    end
+    local onCheck
+    local function pagesNow()
+        return Popup.paginate(Panels.taskDetailItems(w, c, it, d, now, can_check and onCheck or nil), Popup.fixedBodyHeight(), w, true)
+    end
+    onCheck = function(i)
+        local ch = d.checklist[i]
+        if not ch then return end
+        ch.done = not ch.done
+        local ok, err = Queue.pushCheck(plugin, d.id, it.title, ch.title, nths[i], ch.done)
+        if not ok then
+            ch.done = not ch.done
+            Popup.toast(T("Não deu para marcar: ") .. tostring(err), 4)
+            return
+        end
+        local page = popup.page
+        popup.pages = pagesNow()
+        popup.page = math.min(page, #popup.pages)
+        popup:build()
+        UIManager:setDirty(popup, "ui")
+        Panels.sendChecksSoon(plugin)
+    end
+    popup = Popup:new{
         title = T("Tarefa"),
         subtitle = "Mindwtr",
         colors = c,
         fixed = true,
-        pages = Popup.paginate(Panels.taskDetailItems(w, c, it, d, now), Popup.fixedBodyHeight(), w, true),
+        pages = pagesNow(),
         buttons = (function()
             local b = {
                 back and { text = back.text, close = true, callback = back.callback }
@@ -187,6 +233,61 @@ function Panels.showTaskDetails(plugin, it, fetched, back)
     }
     UIManager:show(popup)
     return popup
+end
+
+--- 7.5.3: envia os itens da lista marcados, alguns segundos depois do
+--- último toque (vários toques, uma gravação só), no processo separado.
+--- Sem Wi-Fi, ficam na fila e vão com a próxima atualização das tarefas.
+Panels.CHECK_SEND_DELAY = 6
+function Panels.sendChecksSoon(plugin)
+    if Panels._check_task then UIManager:unschedule(Panels._check_task) end
+    Panels._check_task = function()
+        Panels._check_task = nil
+        Panels.sendChecks(plugin)
+    end
+    UIManager:scheduleIn(Panels.CHECK_SEND_DELAY, Panels._check_task)
+end
+
+function Panels.sendChecks(plugin, http)
+    local Queue, Mindwtr = require("repouso_mwqueue"), require("repouso_mindwtr")
+    local Log = require("repouso_log")
+    local okn, NM = pcall(require, "ui/network/manager")
+    local online = okn and NM.isConnected and select(2, pcall(NM.isConnected, NM))
+    local sent = {}
+    for _, q in ipairs(Queue.list(plugin)) do if q.op == "check" then sent[#sent + 1] = q end end
+    if #sent == 0 then return end
+    if not online then
+        if not Panels._check_offline_told then
+            Panels._check_offline_told = true
+            Popup.toast(T("Marcado. Vai para o Mindwtr quando o Wi-Fi conectar."), 3)
+        end
+        return
+    end
+    if Panels._check_running then return Panels.sendChecksSoon(plugin) end
+    local url, user, pass = plugin:mindwtrSource()
+    if not url then return end
+    local dir = plugin:icsDir()
+    local function write()
+        local ops = {}
+        for _, q in ipairs(sent) do ops[#ops + 1] = { Mindwtr.checkOp(q.id, q.item, q.nth, q.done, q.at) } end
+        local isFinal = function(why) return why == "item não encontrado" or why == "não encontrada" or why == "apagada no Mindwtr" end
+        local ok, err = Mindwtr.writeMany(dir, url, user, pass, ops, isFinal, http)
+        return { ok = ok and true or false, err = err and tostring(err) or nil }
+    end
+    local function done(res)
+        Panels._check_running = nil
+        res = type(res) == "table" and res or { err = tostring(res) }
+        Log[res.ok and "info" or "warn"]("Mindwtr: lista: " .. (res.ok and (#sent .. " item(ns) enviado(s)") or tostring(res.err)))
+        if res.ok or res.err == Mindwtr.reasonText("item não encontrado") then Queue.dropChecks(plugin, sent) end
+        pcall(function() plugin.invalidateCaches() end)
+        if not res.ok then Popup.toast(T("A lista não foi para o Mindwtr agora; vai na próxima atualização."), 4) end
+    end
+    Panels._check_running = true
+    local h = plugin:getSetting("bg_downloads") ~= false and require("repouso_bg").run("Mindwtr: lista", write,
+        function(okb, res) done(okb and res or tostring(res)) end, 180)
+    if h then return end
+    local okc, res = pcall(write)
+    done(okc and res or tostring(res))
 end
 
 --- Marca a tarefa como feita no Mindwtr (pergunta antes; liga o Wi-Fi se preciso).

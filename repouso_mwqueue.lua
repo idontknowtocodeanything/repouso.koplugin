@@ -16,7 +16,7 @@ local Queue = {}
 Queue.MAX = 50
 
 -- motivos que não melhoram tentando de novo: a mudança sai da fila
-local FINAL = { "não encontrada", "já feita", "repetida", "apagada no Mindwtr", "sem título", "já adicionada" }
+local FINAL = { "não encontrada", "já feita", "repetida", "apagada no Mindwtr", "sem título", "já adicionada", "item não encontrado" }
 
 function Queue.list(plugin)
     local q = plugin and plugin:getSetting("mindwtr_queue")
@@ -47,11 +47,47 @@ function Queue.push(plugin, op, id, title, now)
     return true
 end
 
+--- 7.5.3: um item da lista (checklist) marcado ou desmarcado. Fica só o
+--- último toque de cada item (marcar e desmarcar de novo não vira duas).
+function Queue.pushCheck(plugin, id, task_title, item, nth, done, now)
+    if type(id) ~= "string" or id == "" then return nil, "atualize as tarefas e tente de novo" end
+    local out = {}
+    for _, it in ipairs(Queue.list(plugin)) do
+        if not (it.op == "check" and it.id == id and it.item == item and it.nth == nth) then out[#out + 1] = it end
+    end
+    if #out >= Queue.MAX then return nil, "fila cheia" end
+    out[#out + 1] = { op = "check", id = id, title = task_title, item = item, nth = nth, done = done and true or false,
+        at = now or os.time() }
+    save(plugin, out)
+    return true
+end
+
+--- Os itens da lista da tarefa `id` esperando envio: { ["nome\0n"] = feito }.
+function Queue.checks(plugin, id)
+    local out = {}
+    for _, it in ipairs(Queue.list(plugin)) do
+        if it.op == "check" and it.id == id then out[tostring(it.item) .. "\0" .. tostring(it.nth)] = it.done end
+    end
+    return out
+end
+
+--- Tira da fila os itens enviados (só os que não mudaram de novo no meio).
+function Queue.dropChecks(plugin, sent)
+    local gone = {}
+    for _, s in ipairs(sent or {}) do gone[s.id .. "\0" .. tostring(s.item) .. "\0" .. tostring(s.nth) .. "\0" .. tostring(s.done)] = true end
+    local rest = {}
+    for _, it in ipairs(Queue.list(plugin)) do
+        local k = it.op == "check" and (it.id .. "\0" .. tostring(it.item) .. "\0" .. tostring(it.nth) .. "\0" .. tostring(it.done))
+        if not (k and gone[k]) then rest[#rest + 1] = it end
+    end
+    save(plugin, rest)
+end
+
 --- A tarefa `id` tem mudança esperando o Wi-Fi? Devolve "complete"/"postpone".
 function Queue.pending(plugin, id)
     if not id then return nil end
     for _, it in ipairs(Queue.list(plugin)) do
-        if it.id == id and it.op ~= "add" then return it.op end
+        if it.id == id and it.op ~= "add" and it.op ~= "check" then return it.op end
     end
 end
 
@@ -71,6 +107,9 @@ local function opFor(it)
         -- enviado dias depois: "amanhã" do toque já passou; fica no máximo para hoje
         local when = math.max(tonumber(it.at) or 0, os.time() - 86400)
         return { Mindwtr.postponeOp(it.id, when) }
+    end
+    if it.op == "check" and type(it.id) == "string" and it.id ~= "" and type(it.item) == "string" then
+        return { Mindwtr.checkOp(it.id, it.item, it.nth, it.done, it.at) }
     end
     if it.op == "add" and type(it.title) == "string" and it.title ~= "" then
         return { Mindwtr.addOp(it.title, it.at, it.id) }
