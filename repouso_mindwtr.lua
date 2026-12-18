@@ -553,6 +553,42 @@ function Mindwtr.selectMore(tasks, sel, now)
     return sel
 end
 
+--- 7.5.4: por vir, dia a dia: hoje e os próximos `days` dias (7). Cada
+--- tarefa entra no dia do prazo; sem prazo nesse intervalo, no dia em que
+--- começa (`starts`). Atrasadas ficam de fora (já estão em Para hoje).
+--- Devolve { { day = início do dia, list = { item... } } } e o total.
+function Mindwtr.upcoming(tasks, now, days)
+    now = now or os.time()
+    days = days or 7
+    local sod = startOfDay(now)
+    local last = startOfDay(sod + days * 86400 + 43200) + 86400 - 1
+    local by, total = {}, 0
+    for i, t in ipairs(tasks or {}) do
+        local item = Mindwtr.item(t, i, now)
+        local start = Mindwtr.parseDate(t.start)
+        local when = item.due and item.due >= sod and item.due <= last and item.due
+        if not when and start and start >= sod and start <= last then when = start; item.starts = true end
+        if when then
+            local d = startOfDay(when)
+            by[d] = by[d] or {}
+            table.insert(by[d], item)
+            total = total + 1
+        end
+    end
+    local out = {}
+    for d, list in pairs(by) do
+        table.sort(list, function(a, b)
+            local x, y = a.due or 0, b.due or 0
+            if (a.starts and true or false) ~= (b.starts and true or false) then return not a.starts end
+            if x ~= y then return x < y end
+            return a.order < b.order
+        end)
+        out[#out + 1] = { day = d, list = list }
+    end
+    table.sort(out, function(a, b) return a.day < b.day end)
+    return out, total
+end
+
 --- Separa as tarefas para hoje, no espírito da tela Foco do Mindwtr:
 --- foco (estrela), para hoje (vence hoje ou atrasada) e próximas ações.
 --- Tarefas com início no futuro (depois de hoje) ficam de fora.

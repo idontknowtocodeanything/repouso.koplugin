@@ -1,5 +1,8 @@
 # Novidades do Repouso
 
+## 7.5.4
+- **Próximos 7 dias (Mindwtr)**: no alto da janela Tarefas, **Próximos 7 dias · N tarefas ›** abre o que vem por aí, dia a dia (Hoje, Amanhã, sex, 19 dez…): cada tarefa no dia do prazo ou, sem prazo nesse intervalo, no dia em que começa ("começa"). Atrasadas continuam em Para hoje. O toque abre os detalhes, e **‹ 7 dias** volta.
+
 ## 7.5.3
 - **Lista da tarefa com toque**: nos detalhes de uma tarefa do Mindwtr, um toque num item da lista marca ✓ ou desmarca ○, na hora. Alguns segundos depois do último toque, todos os itens mudados vão para o Mindwtr numa gravação só, em segundo plano. Sem Wi-Fi, eles esperam na fila e vão com a próxima atualização das tarefas; enquanto isso, a janela mostra o que você marcou.
 

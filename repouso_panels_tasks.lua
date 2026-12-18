@@ -41,6 +41,7 @@ function Panels.taskItems(w, c, sel, now, hint, on_tap)
         if due then table.insert(meta, due) end
         if it.project and it.project ~= "" then table.insert(meta, it.project) end
         if it.status == "waiting" then table.insert(meta, "aguardando") end
+        if it.starts then table.insert(meta, T("começa")) end
         if it.pending then table.insert(meta, T("esperando o Wi-Fi")) end
         local right = VerticalGroup:new{ align = "left",
             TextBoxWidget:new{ bgcolor = c.bg, text = it.title, face = title_face, width = title_w, fgcolor = c.text } }
@@ -73,6 +74,10 @@ function Panels.taskItems(w, c, sel, now, hint, on_tap)
     section(T("AGUARDANDO"), sel.waiting or {}, "›")
     section(T("ALGUM DIA"), sel.someday or {}, "›")
     if sel.list then section(sel.list_label or "TAREFAS", sel.list, "›") end
+    -- 7.5.4: por vir, um título por dia
+    for _, d in ipairs(sel.days or {}) do
+        section(require("repouso_view").dayLabel(d.day, now):upper(), d.list, d.day < now and "•" or "›")
+    end
     if #items == 0 then
         table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = regular(0.028), width = w, fgcolor = c.muted,
             text = T("Nenhuma tarefa ativa no Mindwtr.") })
@@ -457,6 +462,54 @@ function Panels.newTaskDialog(plugin)
     return dialog
 end
 
+--- 7.5.4: a linha "Próximos 7 dias · N ›" no alto da janela Tarefas.
+function Panels.withUpcomingRow(plugin, w, c, tasks, now, items, close)
+    if not tasks then return items end
+    local _, total = require("repouso_mindwtr").upcoming(tasks, now, Panels.UPCOMING_DAYS)
+    local label = T("Próximos 7 dias") .. " · " .. (total == 1 and T("1 tarefa") or string.format(T("%d tarefas"), total)) .. "  ›"
+    local box = FrameContainer:new{ bordersize = Size.border.thin, color = c.line, radius = Size.radius.window,
+        margin = 0, padding = Size.padding.default, background = c.bg, text(label, bold(0.026), c.text, w - 2 * Size.padding.default) }
+    box.tap_callback = function() close(); Panels.showUpcoming(plugin) end
+    table.insert(items, 1, VerticalSpan:new{ width = Size.span.vertical_large })
+    table.insert(items, 1, box)
+    return items
+end
+
+--- 7.5.4: por vir nos próximos 7 dias (hoje e os 7 seguintes), dia a dia.
+Panels.UPCOMING_DAYS = 7
+function Panels.showUpcoming(plugin)
+    local Mindwtr = require("repouso_mindwtr")
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local now = os.time()
+    local tasks, fetched = Mindwtr.load(plugin:icsDir())
+    local days, total = Mindwtr.upcoming(tasks or {}, now, Panels.UPCOMING_DAYS)
+    local popup
+    local items
+    if total == 0 then
+        items = { TextBoxWidget:new{ bgcolor = c.bg, face = regular(0.028), width = w, fgcolor = c.muted,
+            text = tasks and T("Nada com prazo ou início nos próximos 7 dias.") or T("Ainda não há tarefas. Conecte o Wi-Fi e toque em Atualizar.") } }
+    else
+        items = Panels.taskItems(w, c, { days = days }, now, nil, function(it)
+            UIManager:close(popup)
+            Panels.showTaskDetails(plugin, it, fetched, { text = T("‹ 7 dias"), callback = function() Panels.showUpcoming(plugin) end })
+        end)
+    end
+    popup = Popup:new{
+        title = T("Próximos 7 dias"),
+        subtitle = "Mindwtr · " .. (total == 1 and T("1 tarefa") or string.format(T("%d tarefas"), total)),
+        colors = c,
+        fixed = true,
+        pages = Popup.paginate(items, Popup.fixedBodyHeight(), w, true),
+        buttons = {
+            { text = T("‹ Tarefas"), close = true, callback = function() Panels.showTasks(plugin) end },
+            { text = T("Agenda"), close = true, callback = function() Panels.showAgenda(plugin) end },
+        },
+    }
+    UIManager:show(popup)
+    return popup
+end
+
 function Panels.showTasks(plugin)
     local Mindwtr = require("repouso_mindwtr")
     local c = colors(plugin)
@@ -500,7 +553,7 @@ function Panels.showTasks(plugin)
         subtitle = sub,
         colors = c,
         fixed = true,
-        pages = Popup.paginate(Panels.taskItems(w, c, sel, now, hint, function(it)
+        pages = Popup.paginate(Panels.withUpcomingRow(plugin, w, c, tasks, now, Panels.taskItems(w, c, sel, now, hint, function(it)
             if it.pending then
                 UIManager:show(require("ui/widget/infomessage"):new{ timeout = 3,
                     text = T("Guardado: vai para o Mindwtr quando o Wi-Fi conectar.") })
@@ -508,7 +561,7 @@ function Panels.showTasks(plugin)
             end
             UIManager:close(popup)
             Panels.showTaskDetails(plugin, it, fetched)
-        end), Popup.fixedBodyHeight(), w, true),
+        end), function() UIManager:close(popup) end), Popup.fixedBodyHeight(), w, true),
         buttons = {
             { text = T("+ Tarefa"), close = true, enabled = plugin:mindwtrConfigured() and true or false,
                 callback = function() Panels.newTaskDialog(plugin) end },
