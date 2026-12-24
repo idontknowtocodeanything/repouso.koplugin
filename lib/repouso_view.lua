@@ -120,7 +120,7 @@ function DashboardView.palette(dark)
 end
 
 -- Pasta do plugin (para os ícones em icons/)
-local PLUGIN_DIR = (debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$")) or "."
+local PLUGIN_DIR = (debug.getinfo(1, "S").source:match("^@(.*)/lib/[^/]*$")) or "."
 DashboardView.PLUGIN_DIR = PLUGIN_DIR
 
 --- Ícone SVG do plugin (icons/<name>.svg), quadrado de lado `size`.

@@ -16,11 +16,11 @@ for name in ([[
 local interp = arg and arg[-1] or "luajit"
 T.suite("sem globais esquecidos")
 local files = {}
-for f in lfs.dir(".") do
-    if f:match("%.lua$") then table.insert(files, f) end
+for _, d in ipairs({ "", "lib/", "bookshelf_modules/" }) do
+    for f in lfs.dir("./" .. d) do if f:match("%.lua$") then table.insert(files, d .. f) end end
 end
 table.sort(files)
-T.ok(#files >= 15, "encontrou os arquivos do plugin")
+T.ok(#files >= 100, "encontrou os arquivos do plugin")
 for _, f in ipairs(files) do
     local p = io.popen(string.format("%s -bl %s 2>&1", interp, f))
     local out = p:read("*a"); p:close()

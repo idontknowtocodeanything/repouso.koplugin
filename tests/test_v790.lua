@@ -207,9 +207,10 @@ local rows = more and more.buttons or {}
 T.eq(more and more.title, "Mais", "título curto")
 T.eq(rows[1] and rows[1][1].text, "Atualizar agora", "7.10: atualizar primeiro")
 T.eq(rows[1] and rows[1][2].text, "Nota à mão", "e escrever ao lado")
-T.eq(#rows, 3, "7.17: três linhas de dois botões")
+T.eq(#rows, 4, "7.22.1: quatro linhas, com Jogos ao lado do relógio")
+T.ok(rows[2] and rows[2][2].text:find("^Jogos") ~= nil, "Jogos ao lado do relógio de mesa")
 T.ok(rows[#rows] and rows[#rows][2].text == "Fechar" and not rows[#rows - 1][1].text:find("Sudoku", 1, true), "embaixo, ajustes e fechar")
-T.ok(rows[2][2].text:find("^Modelo: .+›$") ~= nil, "7.17: o modelo em uso, no botão")
+T.ok(rows[3][1].text:find("^Modelo: .+›$") ~= nil, "7.17: o modelo em uso, no botão")
 do -- 7.17: a lista de modelos aberta por Mais volta para Mais e mostra a página Hoje
     local UIManager = require("ui/uimanager")
     local shown, o_show = nil, UIManager.show

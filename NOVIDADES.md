@@ -1,5 +1,14 @@
 # Novidades do Repouso
 
+## 7.22.1
+- **Esta atualização tem duas partes:** vindo da 7.22 ou anterior, a janela de atualização aparece de novo depois de reiniciar. Toque em **Atualizar** outra vez para terminar. Até lá, a versão anterior continua funcionando.
+- **Nota do dia sem o Obsidian:** funciona também nas notas locais, só no Kindle. Com o cofre ligado, o botão abre a nota da seção em que você está, **Locais** ou **Obsidian**.
+- **Fixar uma nota** com um toque: **☆ Fixar** embaixo do texto, na aba Notas.
+- **Mais › Jogos:** abre os jogos instalados como plugins do KOReader.
+- **Corrigido:** com **Preencher a largura no Bookshelf** ligado, o módulo levado para uma página nova voltava para a primeira ao concluir a edição. Agora fica na página que você criou.
+- **Arquivos:** os módulos do plugin foram para a pasta `lib/`.
+- **Painel:** as tarefas da nota do dia local aparecem na linha dos seus plugins.
+
 ## 7.22
 - **Desfazer:** **Feita** e **Amanhã** valem no toque, sem pergunta. **Desfazer** fica 8 segundos na tela, também no relógio de mesa. Só depois a mudança vai para o Mindwtr.
 - **Pomodoro:** a pausa mostra a tarefa em que você estava, com **Feita ✓**.

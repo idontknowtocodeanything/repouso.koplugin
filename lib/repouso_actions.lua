@@ -149,6 +149,17 @@ function Dashboard:runAction(action)
         elseif action.note_pick then
             require("repouso_vaultnotes").setView(action.note_pick)
             self:refreshPanel()
+        -- 7.22.1: ☆ Fixar embaixo da nota; a nota à vista continua a mesma
+        elseif action.note_pin then
+            local VN, rel = require("repouso_vaultnotes"), action.note_pin
+            local list, on = require("repouso_vaultnav").togglePin(self:getSetting("notes_pinned"), rel)
+            self:setSetting("notes_pinned", #list > 0 and list or nil)
+            if VN.view.rel ~= rel then VN.setView(rel) end
+            self:refreshPanel()
+            pcall(
+                require("repouso_popup").toast,
+                on and T("Fixada no alto da página Notas") or T("Não está mais fixada")
+            )
         elseif action.note_page then
             local np = action.note_page
             require("repouso_vaultnotes").setView(np.rel, np.page, np.mtime)
@@ -180,7 +191,7 @@ function Dashboard:runAction(action)
         elseif action.note_add then require("repouso_panels").noteAppend(self, action.note_add)
         elseif action.note_new then require("repouso_panels").noteNew(self)
         elseif action.handnote then self:openHandnote() -- 7.7
-        -- 7.2: a nota do dia (Notas diárias do Obsidian), criada se faltar
+        -- 7.2: a nota do dia (a do cofre ou a local), criada se faltar
         elseif action.note_daily then require("repouso_panels").openDaily(self)
         elseif action.vault_sync then self:syncVaultNow()
         -- 7.2: o cofre na cópia do Kindle, sem Wi-Fi (o servidor fica dentro)

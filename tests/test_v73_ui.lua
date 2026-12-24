@@ -304,7 +304,7 @@ plug:applyMode("full")
 T.suite("7.3: sem \"Fechar\" nas janelas que têm ×")
 -- no código: só os diálogos do KOReader (sem ×) têm Fechar
 local bad_src = {}
-for f in io.popen("ls repouso_panels*.lua repouso_popup.lua"):lines() do
+for f in io.popen("ls lib/repouso_panels*.lua lib/repouso_popup.lua"):lines() do
     local src = io.open(f):read("*a")
     local n = 0
     for line in src:gmatch("[^\n]+") do
@@ -623,7 +623,7 @@ T.ok(tv:find("Bateria 82% · Modo viagem", 1, true) ~= nil, "modo viagem: \"Bate
 local fresh = topParts({ mode = "standby", now = lnow, events = {}, books = {}, show_battery = true,
     fresh_text = "↻ atualizado 21:10" })
 T.ok(fresh:find("↻ atualizado 21:10", 1, true) ~= nil, "com dados: \"atualizado\" à direita")
-for _, f in ipairs({ "repouso_view_top.lua", "repouso_view.lua", "repouso_view_pages.lua", "repouso_view_notes.lua", "repouso_view_full.lua", "repouso_context.lua" }) do
+for _, f in ipairs({ "lib/repouso_view_top.lua", "lib/repouso_view.lua", "lib/repouso_view_pages.lua", "lib/repouso_view_notes.lua", "lib/repouso_view_full.lua", "lib/repouso_context.lua" }) do
     local fh = io.open(f, "r")
     local src = fh and fh:read("*a") or ""
     if fh then fh:close() end

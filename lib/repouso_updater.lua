@@ -17,7 +17,7 @@ local Updater = {
     READY = ".pronto", -- marca em .update: tudo baixado, a troca pode começar
 }
 
-local PLUGIN_DIR = (debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$")) or "."
+local PLUGIN_DIR = (debug.getinfo(1, "S").source:match("^@(.*)/lib/[^/]*$")) or "."
 Updater.PLUGIN_DIR = PLUGIN_DIR
 
 --- Versão declarada num texto de `_meta.lua` ("2.2.0").
@@ -107,6 +107,7 @@ function Updater.wanted(path)
     if path:match("^%.") or path:match("/%.") then return false end
     if path:match("^tests/") or path:match("^docs/") then return false end
     if path:match("^[%w_%-]+%.lua$") then return true end
+    if path:match("^lib/[%w_%-]+%.lua$") then return true end -- 7.22.1
     if path:match("^icons/[%w_%-]+%.svg$") then return true end
     -- 7.6.1: o cartão do Repouso para o Bookshelf
     if path:match("^bookshelf_modules/[%w_%-]+%.lua$") then return true end
@@ -253,7 +254,7 @@ function Updater.localFiles(dir, lfs)
                 elseif
                     mode == "directory"
                     and not sub
-                    and (name == "icons" or name == "exemplo" or name == "bookshelf_modules")
+                    and (name == "lib" or name == "icons" or name == "exemplo" or name == "bookshelf_modules")
                 then
                     scan(name)
                 end
@@ -377,6 +378,7 @@ function Updater.restore(dir, lfs)
             not keep[f]
             and (
                 f:match("^repouso_[%w_]+%.lua$")
+                or f:match("^lib/repouso_[%w_]+%.lua$")
                 or f:match("^icons/[%w_%-]+%.svg$")
                 or f:match("^bookshelf_modules/[%w_%-]+%.lua$")
             )
@@ -384,6 +386,7 @@ function Updater.restore(dir, lfs)
             os.remove(dir .. "/" .. f)
         end
     end
+    pcall(lfs.rmdir, dir .. "/lib") -- vazia, se a versão guardada não a usa
     return version, n
 end
 
@@ -541,12 +544,33 @@ function Updater.finishPending(dir, lfs)
     return ok and #files or nil
 end
 
+--- 7.22.1: os módulos passaram da raiz para lib/. Os da arrumação que o main.lua
+--- instalado não usa saem (o main.lua é o último a ser trocado: vale o que ele
+--- diz). O repouso_updater.lua por último: interrompida, a próxima termina.
+function Updater.tidy(dir, lfs)
+    dir = dir or PLUGIN_DIR
+    if not (readFile(dir .. "/repouso_updater.lua") and readFile(dir .. "/lib/repouso_updater.lua")) then return 0 end
+    local main = readFile(dir .. "/main.lua")
+    if not main or not main:find("%S") then return 0 end
+    lfs = lfs or require("libs/libkoreader-lfs")
+    local base = main:find("carregar.lua", 1, true) and dir or (dir .. "/lib")
+    local names = {}
+    for name in lfs.dir(base) do
+        if name:match("^repouso_[%w_]+%.lua$") and name ~= "repouso_updater.lua" then names[#names + 1] = name end
+    end
+    names[#names + 1] = "repouso_updater.lua"
+    for _, name in ipairs(names) do os.remove(base .. "/" .. name) end
+    if base ~= dir then pcall(lfs.rmdir, base) end
+    return #names
+end
+
 -- ao carregar (antes do resto do plugin usar os arquivos): termina uma troca
 -- interrompida; um erro aqui nunca impede o plugin de abrir
 do
     pcall(Updater.removeRetired)
     local ok, n = pcall(Updater.finishPending)
     if ok and n then Updater.finished_pending = n end
+    pcall(Updater.tidy)
 end
 
 return Updater

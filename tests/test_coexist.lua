@@ -19,7 +19,7 @@ S.runScheduled()
 
 T.suite("5.9: nome próprio, sem globais, sem mexer no caminho")
 T.eq(package.loaded["repouso_main"], Main, "o plugin se registra como repouso_main")
-local ls = io.popen("ls *.lua")
+local ls = io.popen("ls *.lua lib/*.lua")
 for f in ls:lines() do
     local h = io.open(f); local src = h:read("*a"); h:close()
     T.ok(not src:find('package.loaded["main"]', 1, true) and not src:find('require("main")', 1, true),

@@ -122,7 +122,7 @@ T.ok(rt:find("PERSONAGENS", 1, true) and rt:find("Lia", 1, true), "personagens a
 T.suite("6.1: arquivos em tamanho aceitável e partes carregadas")
 local dir = (debug.getinfo(1, "S").source:match("^@(.*)/tests/[^/]*$")) or "."
 local big = {}
-local p = io.popen('ls "' .. dir .. '"/*.lua')
+local p = io.popen('ls "' .. dir .. '"/*.lua "' .. dir .. '"/lib/*.lua')
 for f in p:lines() do
     local n = 0
     for _ in io.lines(f) do n = n + 1 end

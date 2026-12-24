@@ -17,7 +17,7 @@ jobs:
       - name: Instalar LuaJIT e luafilesystem
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list; (sudo apt-get update || true) && sudo apt-get install -y luajit lua-filesystem
       - name: Sintaxe
-        run: for f in *.lua tests/*.lua; do luajit -bl "$f" > /dev/null || exit 1; done
+        run: for f in *.lua lib/*.lua bookshelf_modules/*.lua tests/*.lua; do luajit -bl "$f" > /dev/null || exit 1; done
       - name: Testes
         env:
           TZ: ${{ matrix.tz }}

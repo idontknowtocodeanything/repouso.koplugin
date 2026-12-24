@@ -409,6 +409,10 @@ function Plugins.summary(plugin, book, now)
     local okx, xi = pcall(Plugins.xrayInfo, plugin, book)
     if okx and xi then data.xray = xi end
     local okv, dn = pcall(Plugins.daily, plugin and plugin:getSetting("obsidian_vault"), now)
+    if not okv or not dn or dn.missing then -- 7.22.1: sem nota de hoje no cofre, a das notas locais
+        okv, dn = pcall(function() return Plugins.daily(require("repouso_vaultnotes").localDir(plugin), now) end)
+        if okv and dn then dn.is_local = true end
+    end
     if okv and dn and not dn.missing then data.daily = dn end
     -- 7.0.3: as tarefas do TaskNotes (para hoje e atrasadas)
     local okt, tn = pcall(function()

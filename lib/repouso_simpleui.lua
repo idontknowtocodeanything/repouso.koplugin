@@ -13,7 +13,7 @@ acontece depois que todos os plugins carregaram.
 
 local SimpleUI = {}
 
-local PLUGIN_DIR = (debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$")) or "."
+local PLUGIN_DIR = (debug.getinfo(1, "S").source:match("^@(.*)/lib/[^/]*$")) or "."
 
 --- Ações oferecidas. `run(plugin)` recebe a instância viva do Repouso.
 --- 6.5: `glyph` é o símbolo da fonte de ícones do KOReader (nerdfonts/symbols.ttf)

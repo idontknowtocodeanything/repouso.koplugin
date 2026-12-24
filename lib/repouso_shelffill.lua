@@ -137,8 +137,9 @@ local function fitPage(list, cols, rows, flow)
 end
 
 --- A arrumação guardada, desenhada nesta grade: sempre a partir do que está
---- guardado, por isso ampliar e reduzir volta ao mesmo desenho. Tudo numa página
---- quando cabe; senão, cada página por si. nil: use a do Bookshelf.
+--- guardado, por isso ampliar e reduzir volta ao mesmo desenho. Cada página por
+--- si: a que você criou no editor continua (7.22.1; antes, tudo o que cabia numa
+--- só era reunido nela). nil: use a do Bookshelf.
 function Fill.fit(stored, dims)
     if
         type(stored) ~= "table"
@@ -163,13 +164,6 @@ function Fill.fit(stored, dims)
         if x.col ~= y.col then return x.col < y.col end
         return tostring(x.id) < tostring(y.id)
     end)
-    local many = (list[1].page or 1) ~= (list[#list].page or 1)
-    local one = not many and fitPage(list, dims.cols, dims.rows) or fitPage(list, dims.cols, dims.rows, true)
-    if one then
-        for _, b in ipairs(one) do b.page = 1 end
-        return one
-    end
-    if not many then return nil end
     local out, i = {}, 1
     while i <= #list do
         local p, page = list[i].page or 1, {}

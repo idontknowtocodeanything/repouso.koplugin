@@ -224,7 +224,7 @@ T.eq(I18n.fromCode("es_AR"), "es", "es_AR → espanhol")
 T.eq(I18n.fromCode("de"), "en", "outros → inglês")
 -- todo texto marcado com T("…") tem tradução nos dois idiomas
 local missing = {}
-for _, file in ipairs({ "main.lua", "repouso_sources.lua", "repouso_view.lua", "repouso_view_full.lua", "repouso_panels.lua", "repouso_weather.lua", "repouso_extras.lua", "repouso_mindwtr.lua" }) do
+for _, file in ipairs({ "main.lua", "lib/repouso_sources.lua", "lib/repouso_view.lua", "lib/repouso_view_full.lua", "lib/repouso_panels.lua", "lib/repouso_weather.lua", "lib/repouso_extras.lua", "lib/repouso_mindwtr.lua" }) do
     local srcf = io.open(file):read("*a")
     for s in srcf:gmatch('T%("(.-)"%)') do
         if s ~= "texto em português" and not (I18n.DICT.en[s] and I18n.DICT.es[s]) then missing[#missing + 1] = file .. ": " .. s end

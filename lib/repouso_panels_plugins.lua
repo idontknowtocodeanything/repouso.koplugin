@@ -81,8 +81,8 @@ function Panels.pluginItems(w, c, data, vault_set, on_task, vault_path)
     -- Obsidian
     -- 7.0.3: quem usa o TaskNotes e não tem nota do dia não vê o aviso da nota do dia
     if (vault_set and not data.tasknotes) or data.daily then
-        section("NOTA DO DIA · OBSIDIAN")
         local dn = data.daily
+        section(dn and dn.is_local and "NOTA DO DIA" or "NOTA DO DIA · OBSIDIAN")
         if dn and #dn.open > 0 then
             for i, t in ipairs(dn.open) do
                 if i > require("repouso_plugins").TASKS_MAX then break end

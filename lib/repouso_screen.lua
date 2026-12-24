@@ -366,7 +366,7 @@ end
 --- 7.2: os botões da página Notas são botões: funcionam mesmo com os
 --- toques nas áreas desligados (antes, "Abrir", "+ Anotar", "Cofre" e
 --- "Sincronizar" não respondiam com "Toques na tela" desligado).
-local ALWAYS = { "note", "note_pick", "note_page", "note_edit", "note_add", "note_new", "note_daily", "note_task",
+local ALWAYS = { "note", "note_pick", "note_page", "note_edit", "note_add", "note_pin", "note_new", "note_daily", "note_task",
     "vault_browse", "vault_sync", "vault_remote", "note_hold", "setup", "notes_sort", "week_day", "notes_space",
     "handnote", "new_task", "news_digest", "news_refresh", "news" }
 function DashboardScreen.alwaysTap(hit)

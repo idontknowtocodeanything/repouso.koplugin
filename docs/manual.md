@@ -84,9 +84,10 @@ Com um modelo Dia, a última linha do menu escolhe as partes dele: **Seções do
 </p>
 
 - **Abas:** Hoje, Semana, Tarefas, Notas, Notícias, **Mais** e **Fechar**. Toque ou deslize para os lados.
-- **Mais:** atualizar, nota à mão, relógio de mesa, o modelo da página Hoje e os ajustes da página aberta.
+- **Mais:** atualizar, nota à mão, relógio de mesa, jogos, o modelo da página Hoje e os ajustes da página aberta.
 - **Toque:** agenda, clima, tarefa ou livro abrem os detalhes; o relógio e a data abrem o mês; um dia da faixa da semana ou do mês abre os eventos e as tarefas dele.
 - **Toque longo:** num livro, os detalhes; no relógio, claro ou escuro; no resto, atualiza tudo.
+- **Jogos:** em **Mais**, a lista dos jogos instalados como plugins do KOReader. O Repouso não traz jogos: instale pelo Storefront ou por cabo e reinicie o KOReader.
 - **Atualizar:** toque em "atualizado 21:10", no alto, em **Mais › Atualizar agora** ou em **Atualizar tudo agora**, no menu. "Atualizado há 7 h" quer dizer que faltou Wi-Fi.
 - **Voltar:** o botão com ‹ leva à lista de onde você veio; × ou um toque fora da janela volta ao painel.
 
@@ -208,9 +209,9 @@ Sem servidor, escolha apenas a **Pasta no Kindle** e copie o cofre por cabo ou S
 
 ### Ler e escrever
 
-- **Área de leitura:** o toque vira a página; o toque longo edita. Tocar numa caixa ○ marca a tarefa.
+- **Área de leitura:** o toque vira a página; o toque longo edita. Tocar numa caixa ○ marca a tarefa. **☆ Fixar** põe a nota no alto da lista.
 - **+ Nota**, **Anotar** (uma linha com a hora, no fim da nota), **Editar** e **Excluir**. O rascunho é guardado enquanto você digita.
-- **Hoje:** a nota do dia, com a pasta, o nome e o modelo das Notas diárias do Obsidian.
+- **Nota do dia:** a nota de hoje, criada se faltar. No Obsidian, com a pasta, o nome e o modelo das Notas diárias. Em **Locais** ou sem o Obsidian, fica só no Kindle.
 - **Cofre ›:** pastas, busca por nome ou texto, etiquetas, fixadas e as abertas há pouco.
 - **Numa nota:** títulos, ligações, as notas que apontam para ela e o **grafo**. O toque longo seleciona texto.
 - **Dataview:** blocos `LIST` e `TABLE` com `FROM`, `WHERE`, `SORT` e `LIMIT`. `TASK`, `GROUP BY` e `dataviewjs` não funcionam.
@@ -288,13 +289,13 @@ O Repouso convive com os dois e não altera os arquivos nem as telas deles.
 | Agenda · Tarefas · Clima · Notícias | cada assunto sozinho |
 | Datas | a contagem regressiva |
 | Nota à mão | a página mais nova |
-| Nota fixada | o texto da nota fixada na aba Notas (**Mais… › Fixar**), inteira ou só o que falta fazer |
+| Nota fixada | o texto da nota fixada na aba Notas (**☆ Fixar**), inteira ou só o que falta fazer |
 | Atalhos | painel, nota, tarefa nova, relógio de mesa e outros |
 
 - **Pôr:** na lista de módulos do Bookshelf, grupo Repouso, ou em **Avançado › Cartões do Repouso no Bookshelf**.
 - **Ajustar:** no Bookshelf, toque e segure o cartão **› Ajustes do módulo**. Em Tarefas, **Ao tocar** pode ser **marcar como feita**.
 - **Tamanho:** o cartão ocupa a célula inteira, em qualquer zoom.
-- **Espaço vazio ou páginas a mais ao mudar o zoom:** ligue **Preencher a largura no Bookshelf**, na mesma lista de cartões. Os cartões do painel de cima, também os que não são do Repouso, ocupam a largura toda na mesma proporção e ficam numa página só quando cabem. A arrumação guardada só muda se você mudar algo no editor do Bookshelf.
+- **Espaço vazio ou páginas a mais ao mudar o zoom:** ligue **Preencher a largura no Bookshelf**, na mesma lista de cartões. Os cartões do painel de cima, também os que não são do Repouso, ocupam a largura toda na mesma proporção, e mudar o zoom não cria páginas enquanto eles cabem. As páginas que você cria no editor do Bookshelf continuam separadas. A arrumação guardada só muda se você mudar algo no editor do Bookshelf.
 - No modo lista do Bookshelf, os cartões aparecem só no painel de cima.
 
 ### SimpleUI e gestos

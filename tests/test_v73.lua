@@ -498,7 +498,7 @@ T.eq(Index.writes, 1, "gravou uma vez")
 T.eq(Panels.vaultIndexRefresh(plug), true, "em dia, a volta começa…")
 for _ = 1, 10 do if Index.busy() then S.runScheduled() end end
 T.eq(Index.writes, 1, "…mas não grava nada")
-T.ok((readAll("repouso_sync.lua") or ""):find("vaultIndexRefresh", 1, true) ~= nil, "depois de sincronizar o cofre também")
+T.ok((readAll("lib/repouso_sync.lua") or ""):find("vaultIndexRefresh", 1, true) ~= nil, "depois de sincronizar o cofre também")
 
 plug:setSetting("obsidian_vault", nil)
 os.execute("rm -rf '" .. root .. "'")

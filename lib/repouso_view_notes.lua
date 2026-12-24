@@ -8,6 +8,7 @@ local CenterContainer = P.CenterContainer
 local FrameContainer = P.FrameContainer
 local Geom = P.Geom
 local HorizontalGroup = P.HorizontalGroup
+local HorizontalSpan = P.HorizontalSpan
 local LeftContainer = P.LeftContainer
 local LineWidget = P.LineWidget
 local OverlapGroup = P.OverlapGroup
@@ -323,13 +324,19 @@ function DashboardView.noteViewport(nt, width, room_h, f, from_start)
     local out = VerticalGroup:new{ align = "left", OverlapGroup:new{ dimen = Geom:new{ w = fs.w, h = fs.h }, frame,
         LeftContainer:new{ dimen = Geom:new{ w = fs.w, h = fs.h }, side(cur - 1, half) },
         RightContainer:new{ dimen = Geom:new{ w = fs.w, h = fs.h }, side(cur + 1, fs.w - half) } } }
-    -- embaixo: as páginas e o Abrir
-    local cell = math.floor(width / 4)
+    -- embaixo: as páginas, Fixar (7.22.1, nas listas de notas) e o Abrir
+    local cell = math.floor(width * (nt.can_pin and 0.15 or 0.25))
+    local pin_w = nt.can_pin and math.floor(width * 0.29) or 0
     local row = HorizontalGroup:new{ align = "center" }
     local function btn(text, action, container, w)
         local t = TextWidget:new{ text = text, face = f.af, fgcolor = action and C.TEXT or C.SUBTLE, max_width = w }
         local c = container:new{ dimen = Geom:new{ w = w, h = nav_h }, t }
         table.insert(row, action and hitbox(c, action) or c)
+    end
+    local function pinButton()
+        if nt.can_pin then
+            btn(nt.pinned and T("★ Fixada") or T("☆ Fixar"), { note_pin = nt.rel }, CenterContainer, pin_w)
+        end
     end
     if #pages > 1 then
         local function go(p) return { note_page = { rel = nt.rel, page = p, mtime = nt.mtime } } end
@@ -337,9 +344,12 @@ function DashboardView.noteViewport(nt, width, room_h, f, from_start)
         local pc = TextWidget:new{ text = string.format("%d / %d", cur, #pages), face = f.sf, fgcolor = C.SUBTLE }
         table.insert(row, CenterContainer:new{ dimen = Geom:new{ w = cell, h = nav_h }, pc })
         btn("▼", cur < #pages and go(cur + 1) or nil, CenterContainer, cell)
-        btn(T("Abrir ›"), { note = nt.rel }, RightContainer, width - 3 * cell)
+        pinButton()
+        btn(T("Abrir ›"), { note = nt.rel }, RightContainer, width - 3 * cell - pin_w)
     else
-        btn(T("Abrir ›"), { note = nt.rel }, RightContainer, width)
+        if nt.can_pin then table.insert(row, HorizontalSpan:new{ width = 3 * cell }) end
+        pinButton()
+        btn(T("Abrir ›"), { note = nt.rel }, RightContainer, nt.can_pin and width - 3 * cell - pin_w or width)
     end
     table.insert(out, row)
     return out, room_h

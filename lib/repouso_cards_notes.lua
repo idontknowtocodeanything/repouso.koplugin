@@ -176,7 +176,7 @@ local function pinModel(n, opts)
             big = "★",
             word = T("Nota fixada"),
             line = { T("Nota fixada") },
-            empty = T("Fixe uma nota na aba Notas do Repouso: Mais… › Fixar"),
+            empty = T("Fixe uma nota na aba Notas do Repouso: ☆ Fixar"),
         }
     end
     local rows, open = {}, 0

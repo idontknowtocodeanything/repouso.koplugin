@@ -108,7 +108,7 @@ T.eq(closed_reason, "toque fora das áreas", "sem páginas: o toque fora fecha")
 plug:setSetting("panel_pages", nil)
 Screen.onCloseWidget = real_close
 -- o menu tem a opção
-local src = readAll("repouso_menu_looks.lua") or ""
+local src = readAll("lib/repouso_menu_looks.lua") or ""
 T.ok(src:find('toggle("panel_tap_close")', 1, true) ~= nil, "opção no menu")
 
 ---------------------------------------------------------------------------

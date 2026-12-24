@@ -32,7 +32,7 @@ local okd = pcall(Popup.darkenButtons, { btn }, { bg = Blitbuffer.COLOR_BLACK, t
 T.ok(okd and lbl.bgcolor == Blitbuffer.COLOR_BLACK, "botão escuro com fundo próprio: troca sem quebrar")
 -- conferência no código: nenhuma comparação de cor com nil
 local bad = {}
-local p = io.popen("ls *.lua 2>/dev/null")
+local p = io.popen("ls *.lua lib/*.lua 2>/dev/null")
 for file in (p and p:read("*a") or ""):gmatch("[^\n]+") do
     local f = io.open(file, "r")
     local n = 0

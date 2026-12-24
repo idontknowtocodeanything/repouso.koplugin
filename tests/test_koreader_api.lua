@@ -24,8 +24,10 @@ end
 
 -- arquivos do plugin (sem os testes)
 local sources = {}
-for name in lfs.dir(".") do
-    if name:match("%.lua$") then sources[name] = read(name) end
+for _, d in ipairs({ "", "lib/" }) do
+    for name in lfs.dir("./" .. d) do
+        if name:match("%.lua$") then sources[d .. name] = read(d .. name) end
+    end
 end
 
 -- 1) todo require de módulo do KOReader aponta para um arquivo que existe

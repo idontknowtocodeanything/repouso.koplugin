@@ -17,9 +17,9 @@ S.runScheduled()
 T.ok(plug:diagnosticText():find("Partes que não carregaram", 1, true), "o diagnóstico mostra a parte que faltou")
 Main._missing_parts = nil
 -- as partes existem como arquivos próprios
-for _, f in ipairs({ "repouso_sync.lua", "repouso_diag.lua", "repouso_settings.lua", "repouso_export.lua",
-    "repouso_battery.lua", "repouso_looks.lua", "repouso_news.lua", "repouso_wizard.lua", "repouso_events.lua",
-    "repouso_reading.lua", "repouso_checks.lua", "repouso_actions.lua" }) do
+for _, f in ipairs({ "lib/repouso_sync.lua", "lib/repouso_diag.lua", "lib/repouso_settings.lua", "lib/repouso_export.lua",
+    "lib/repouso_battery.lua", "lib/repouso_looks.lua", "lib/repouso_news.lua", "lib/repouso_wizard.lua", "lib/repouso_events.lua",
+    "lib/repouso_reading.lua", "lib/repouso_checks.lua", "lib/repouso_actions.lua" }) do
     local h = io.open(f)
     T.ok(h ~= nil, f .. " existe")
     if h then h:close() end
@@ -34,7 +34,7 @@ T.ok(not takes and tostring(why):find("pausada", 1, true), "pausada: proteção 
 T.ok(plug:diagnosticText():find("PAUSADA", 1, true), "o diagnóstico avisa")
 Main.paused_session = nil
 local src = ""
-for _, f in ipairs({ "repouso_menu.lua", "repouso_menu_main.lua", "repouso_menu_looks.lua", "repouso_menu_help.lua" }) do
+for _, f in ipairs({ "lib/repouso_menu.lua", "lib/repouso_menu_main.lua", "lib/repouso_menu_looks.lua", "lib/repouso_menu_help.lua" }) do
     local h = io.open(f); if h then src = src .. h:read("*a"); h:close() end
 end
 T.ok(src:find("Pausar a tela do Repouso até reiniciar o KOReader", 1, true), "item no menu")

@@ -143,14 +143,14 @@ plug:setSetting("handnote_app", nil)
 plug.ui.ia = nil
 plug._inkaway_repouso_dir = nil
 plug:setSetting("handnote_inkaway_path", nil)
-local src = io.open("repouso_handnote_ui.lua"):read("*a")
+local src = io.open("lib/repouso_handnote_ui.lua"):read("*a")
 T.ok(src:find("pcall(ia.onInkAwayLibrary, ia)", 1, true) ~= nil, "Biblioteca do Ink Away abre a biblioteca dele")
 
 T.suite("7.7.1: cartões do Bookshelf protegidos")
-for _, m in ipairs({ "repouso_cards.lua" }) do
+for _, m in ipairs({ "lib/repouso_cards.lua" }) do
     local s = io.open(m):read("*a")
     T.ok(s:find("pcall(Kit.plugin, dir)", 1, true) ~= nil, m .. ": Kit.plugin com pcall")
 end
-local ss = io.open("repouso_screen.lua"):read("*a")
+local ss = io.open("lib/repouso_screen.lua"):read("*a")
 T.ok(ss:find("if self:isCovered() then self._render_stale = true return end", 1, true) ~= nil, "painel coberto não redesenha a cada 30 min")
 os.execute("rm -rf '" .. root .. "'")

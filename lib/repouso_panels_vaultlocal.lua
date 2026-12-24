@@ -288,10 +288,11 @@ function Panels.vaultResults(plugin, q, content, back, page)
     return popup
 end
 
---- 7.2: a nota do dia (pasta, formato e modelo das Notas diárias do
---- Obsidian); cria se faltar e abre.
+--- 7.2: a nota do dia; cria se faltar e abre. No cofre, a pasta, o formato e
+--- o modelo vêm das Notas diárias do Obsidian. 7.22.1: sem cofre, ou na seção
+--- Locais, é uma nota só no Kindle ("2026-03-10.md").
 function Panels.openDaily(plugin, back)
-    local sc = scope(plugin)
+    local sc = noteScope(plugin)
     if not sc then return nil end
     local rel, created_or_err = require("repouso_vaultnav").daily(sc.dir, os.time())
     if not rel then failed(T("Não deu para criar a nota do dia: ") .. tostring(created_or_err)); return nil end

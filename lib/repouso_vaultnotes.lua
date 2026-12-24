@@ -76,6 +76,7 @@ function VaultNotes.writeFile(path, data)
     if dir then pcall(Safe.syncDirs, { [dir] = true }) end
     -- 7.3.3: a lista das notas (guardada por 2 min) relê já: a nota gravada sobe
     pcall(function() require("repouso_vaultnav").invalidate() end)
+    pcall(function() require("repouso_plugins").invalidate() end) -- 7.22.1: as tarefas da nota do dia, no painel
     return true
 end
 
@@ -491,7 +492,10 @@ function VaultNotes.pageData(plugin, now)
             end
             if pick and pick.hand then
                 data.note = { rel = pick.rel, name = pick.name, hand = pick.hand, plugin = plugin }
-            elseif pick then data.note = VaultNotes.viewData(sc.dir, pick.rel, false) end
+            elseif pick then
+                data.note = VaultNotes.viewData(sc.dir, pick.rel, false)
+                if data.note then data.note.can_pin, data.note.pinned = true, pick.pinned end -- 7.22.1
+            end
         end
     end
     return data

@@ -151,7 +151,7 @@ Main._lock_cover = nil
 T.suite("5.8: nada no plugin espera um comando do sistema")
 local popen, sync_exec = {}, {}
 for _, file in ipairs((function()
-    local list, p = {}, io.popen("ls *.lua 2>/dev/null")
+    local list, p = {}, io.popen("ls *.lua lib/*.lua 2>/dev/null")
     for l in p:lines() do list[#list + 1] = l end
     p:close()
     return list

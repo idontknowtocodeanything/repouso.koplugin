@@ -38,8 +38,8 @@ end
 local three = Fill.fit(WIDE, dims(3, 2))
 T.eq(three[1].w .. three[2].w .. three[3].w .. three[4].w, "1221", "ao reduzir as colunas, a mesma proporção")
 local SPLIT = { box("clima", 1, 1, 2, 1), box("tarefas", 1, 2, 2, 1), box("noticias", 1, 1, 2, 1, 2), box("painel", 1, 2, 2, 1, 2) }
-local joined = Fill.fit(SPLIT, dims(6, 2))
-T.ok(pagesOf(joined) == 1 and check(joined, dims(6, 2)) == 0, "o que ficou dividido em páginas volta a uma")
+local two = Fill.fit(SPLIT, dims(6, 2))
+T.ok(pagesOf(two) == 2 and check(two, dims(6, 2), 1) == 0 and check(two, dims(6, 2), 2) == 0, "a página criada por você continua, cada uma sem espaço vazio")
 local ten = {}
 for i = 1, 10 do ten[i] = box("m" .. i, (i - 1) % 5 + 1, 1, 1, 2, i > 5 and 2 or 1) end
 local o10 = Fill.fit(ten, dims(4, 2))
@@ -57,13 +57,17 @@ for _ = 1, 600 do
     local d = dims(math.random(2, 8), math.random(1, 3))
     local o = Fill.fit(list, d)
     if o then
-        if #o ~= #list or check(o, d, 1) ~= 0 or (pagesOf(o) > 1 and check(o, d, 2) ~= 0) then wrong = wrong + 1 end
+        local used = {}
+        for _, b in ipairs(o) do used[b.page] = true end
+        if #o ~= #list then wrong = wrong + 1 end
+        for pg in pairs(used) do if check(o, d, pg) ~= 0 then wrong = wrong + 1 end end
         for _, b in ipairs(o) do if b.w < 1 or b.h < 1 then wrong = wrong + 1 end end
         if sizes(o) ~= sizes(Fill.fit(list, d)) then wrong = wrong + 1 end
     end
-    if (not o or pagesOf(o) > 1) and #list <= d.cols * d.rows and #list > 0 then wrong = wrong + 1 end
+    if #list > 0 and #list <= d.cols * d.rows and (not o or pagesOf(o) ~= pagesOf(list)) then wrong = wrong + 1 end
+    for i, b in ipairs(o or {}) do for _, x in ipairs(list) do if x.id == b.id and x.page ~= b.page then wrong = wrong + i end end end
 end
-T.eq(wrong, 0, "600 arrumações ao acaso: nada sobreposto, sumido ou em página a mais")
+T.eq(wrong, 0, "600 arrumações ao acaso: nada sobreposto, sumido ou fora da sua página")
 
 T.suite("no Bookshelf")
 local src = os.getenv("BSHELF_SRC")
@@ -148,6 +152,27 @@ T.ok(saved == 1 and sizes(ats()) == sizes(PHOTO), "abrir e fechar sem mudar nada
 local s2 = session(); s2.boxes[1].col, s2.boxes[2].col = s2.boxes[2].col, s2.boxes[1].col
 local want = sizes(s2.boxes); s2:commit()
 T.ok(saved == 2 and sizes(ats()) == want and pagesOf(ats()) == 1, "uma mudança sua é guardada, numa página só")
+-- 7.22.1: um módulo levado para uma página nova fica nela depois de Concluir
+for i, p in ipairs(PHOTO) do ITEMS[i].at = { page = 1, col = p.col, row = p.row, w = p.w, h = p.h } end
+for _, c2 in ipairs({ 6, 3 }) do
+    for i, p in ipairs(PHOTO) do ITEMS[i].at = { page = 1, col = p.col, row = p.row, w = p.w, h = p.h } end
+    bw.dims = dims(c2, 2); H.build(bw, 564, 190, 9)
+    local s3 = session()
+    if src then
+        s3.host.render = function() end
+        s3:select("painel"); T.ok(s3:moveToPage(s3:newPage()), "Nova página")
+    else
+        for _, x in ipairs(s3.boxes) do if x.id == "painel" then x.page, x.col, x.row = 2, 1, 1 end end
+    end
+    s3:commit(); H.build(bw, 564, 190, 9)
+    T.ok(pagesOf(ats()) == 2 and pagesOf(bw.drawn) == 2, c2 .. " colunas: Concluir mantém a página 2")
+    T.ok(check(bw.drawn, bw.dims, 1) == 0 and check(bw.drawn, bw.dims, 2) == 0, c2 .. " colunas: as duas preenchidas")
+    T.eq(pagesOf(bw._module_grid.boxes), 2, c2 .. " colunas: o editor reabre com as duas")
+    local kept = sizes(ats()); session():commit()
+    T.eq(sizes(ats()), kept, c2 .. " colunas: abrir e concluir de novo não muda nada")
+    bw.dims = dims(2, 2); H.build(bw, 564, 460, 9)
+    T.eq(pagesOf(bw.drawn), 2, "e o zoom também não junta")
+end
 for i, p in ipairs(PHOTO) do ITEMS[i].at = { page = 1, col = p.col, row = p.row, w = p.w, h = p.h } end
 bw.dims = dims(6, 2)
 H.build(bw, 564, 190, 9, { surface = "fullscreen" })
@@ -173,6 +198,6 @@ package.loaded["lib/bookshelf_hero_modules"], package.loaded["lib/bookshelf_modu
 package.loaded["lib/bookshelf_module_grid_session"] = nil
 
 T.suite("clima largo e baixo")
-local src_cards = S.read and io.open("repouso_cards_data.lua"):read("*a") or ""
-T.ok(src_cards:find("m.low = { temp", 1, true) and io.open("repouso_cards.lua"):read("*a"):find("m.kicker, m.kickers = m.low[1], m.low", 1, true),
+local src_cards = S.read and io.open("lib/repouso_cards_data.lua"):read("*a") or ""
+T.ok(src_cards:find("m.low = { temp", 1, true) and io.open("lib/repouso_cards.lua"):read("*a"):find("m.kicker, m.kickers = m.low[1], m.low", 1, true),
     "sem altura para o destaque, a temperatura vai no título")

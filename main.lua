@@ -22,6 +22,14 @@ Compatibilidade com o SimpleUI:
   * API em PluginShare.repouso para outros plugins/patches
 ]]
 
+do -- 7.22.1: os módulos ficam em lib/ (veja carregar.lua)
+    local dir = debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$") or "."
+    local Load = dofile(dir .. "/carregar.lua")
+    Load.install()
+    local previous = Load.bridge()
+    if previous then return previous end
+end
+
 local DataStorage = require("datastorage")
 local Device = require("device")
 local Dispatcher = require("dispatcher")

@@ -417,7 +417,7 @@ function Dashboard:showPanelMore(screen)
     local T = require("repouso_i18n").T
     local dlg
     local function run(f) return function() UIManager:close(dlg); f() end end
-    -- 7.17: seis botões; o modelo se escolhe na lista e o relógio do painel
+    -- 7.17: poucos botões; o modelo se escolhe na lista e o relógio do painel
     -- fica nos Ajustes de Hoje
     local mode = Dashboard.MODE_BY_KEY[self:currentMode("panel") or ""]
     local buttons = {
@@ -427,6 +427,9 @@ function Dashboard:showPanelMore(screen)
         },
         {
             { text = T("Relógio de mesa"), callback = run(function() self:openStand() end) },
+            { text = T("Jogos") .. "  ›", callback = run(function() self:openGames() end) }, -- 7.22.1
+        },
+        {
             {
                 text = T("Modelo")
                     .. (mode and ": " .. T(Dashboard.FAMILY_NAME[mode.family] or mode.name) or "")
@@ -448,6 +451,11 @@ function Dashboard:showPanelMore(screen)
     }
     UIManager:show(dlg)
     return dlg
+end
+
+--- 7.22.1: os jogos instalados como plugins do KOReader (repouso_games.lua).
+function Dashboard:openGames()
+    return Safe.call("jogos", function() return require("repouso_games").show(self) end)
 end
 
 --- 7.10: o relógio de mesa (repouso_stand.lua), com proteção.
@@ -524,6 +532,17 @@ function Dashboard:showFullSettings(screen)
     for _, it in ipairs(t.repouso and t.repouso.sub_item_table or {}) do
         if not it.repouso_open_panel then items[#items + 1] = it end
     end
+    return self:menuOverPanel(items, "ajustes do painel", function()
+        -- o painel volta com as mudanças (se ainda estiver aberto)
+        if screen and self.standby_screen == screen and screen.render then
+            pcall(screen.render, screen)
+            UIManager:setDirty(screen, "ui")
+        end
+    end)
+end
+
+--- Um menu do KOReader com `items` por cima do painel. `after`: ao fechar.
+function Dashboard:menuOverPanel(items, name, after)
     local Screen = require("device").screen
     local CenterContainer = require("ui/widget/container/centercontainer")
     local TouchMenu = require("ui/widget/touchmenu")
@@ -537,12 +556,8 @@ function Dashboard:showFullSettings(screen)
         show_parent = container,
         close_callback = function()
             UIManager:close(container)
-            pcall(function() require("repouso_popup").markClosed("ajustes do painel") end)
-            -- o painel volta com as mudanças (se ainda estiver aberto)
-            if screen and self.standby_screen == screen and screen.render then
-                pcall(screen.render, screen)
-                UIManager:setDirty(screen, "ui")
-            end
+            pcall(function() require("repouso_popup").markClosed(name) end)
+            if after then after() end
         end,
     }
     container[1] = menu
