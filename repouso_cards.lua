@@ -1,0 +1,789 @@
+--[[--
+7.12: o desenho comum dos cartões do Repouso no Bookshelf
+(https://github.com/AndyHazz/bookshelf.koplugin, micromodules/README.md).
+
+Um cartão pode cair numa célula de qualquer tamanho: uma coluna estreita entre
+capas, uma faixa de uma linha no painel de cima, a tela inteira. Quem decide
+quanto mostrar é a célula (ctx.width × ctx.height); quem decide o tamanho da
+letra é o Bookshelf (ctx.scale: ele desenha várias vezes até achar o que cabe).
+
+  mínimo   um número (ou a hora) e uma palavra
+  linha    tudo numa linha, do mais importante ao menos
+  lista    as linhas que couberem; o que falta vira "+3". Sobrou lugar: o
+           detalhe de cada item, depois os textos longos em mais de uma linha
+  largo    o destaque à esquerda e as listas à direita
+
+Quantos itens cabem é contado no tamanho 100% (ou menor): ao aumentar a letra,
+o Bookshelf não perde itens. E se, maior, algum texto ficaria cortado, o cartão
+diz que não coube (veja `over`), e ele fica no tamanho de antes.
+
+Só o desenho; os dados de cada cartão: repouso_cards_data.lua.
+]]
+local Cards = {}
+
+Cards.MIN = 12 -- a menor letra (no Kindle de 167 ppi, 1,8 mm)
+
+local function T(s)
+    local ok, I18n = pcall(require, "repouso_i18n")
+    if ok and type(I18n) == "table" and I18n.T then return I18n.T(s) end
+    return s
+end
+Cards.T = T
+
+--- A instância do Repouso (nil: desligado).
+function Cards.plugin(dir)
+    local okk, Kit = pcall(require, "lib/bookshelf_module_kit")
+    if okk and Kit and Kit.plugin then
+        local ok, p = pcall(Kit.plugin, dir)
+        if ok and p then return p end
+    end
+    -- Bookshelf antigo (sem Kit.plugin): a instância do Repouso no leitor ou na biblioteca
+    local ok, inst = pcall(function()
+        local FM = package.loaded["apps/filemanager/filemanager"]
+        local RUI = package.loaded["apps/reader/readerui"]
+        local ui = (RUI and RUI.instance) or (FM and FM.instance)
+        return ui and ui.repouso
+    end)
+    return ok and inst or nil
+end
+
+--- Um ajuste deste cartão (cada cartão posto tem os seus).
+function Cards.opt(ctx, key, default)
+    local ok, v = pcall(function() return ctx.config and ctx.config:get(key) end)
+    if ok and v ~= nil then return v end
+    return default
+end
+
+-- ---------------------------------------------------------------- medidas
+--- As ferramentas de um desenho: letras, medidas e as cores do cartão.
+function Cards.env(ctx)
+    local Kit = require("lib/bookshelf_module_kit")
+    local W = {
+        Text = require("ui/widget/textwidget"), VG = require("ui/widget/verticalgroup"),
+        HG = require("ui/widget/horizontalgroup"), HS = require("ui/widget/horizontalspan"),
+        VS = require("ui/widget/verticalspan"), Left = require("ui/widget/container/leftcontainer"),
+        Center = require("ui/widget/container/centercontainer"), Geom = require("ui/geometry"),
+    }
+    local card = ctx.card or {}
+    local E = { W = W, Kit = Kit, ctx = ctx, w = math.max(1, ctx.width or 1), s = ctx.scale or 100,
+        ink = card.ink or Kit.COLOR_PRIMARY, muted = card.muted or Kit.COLOR_MUTED, cuts = 0, spread = ctx.spread }
+    -- a altura da célula; sem ela (menu Iniciar), o teto, se houver
+    E.h = ctx.height or ctx.max_height
+    E.free_h = ctx.height == nil
+    -- o tamanho em que se conta o que cabe: aumentar a letra não tira nenhum item
+    E.ref = ctx.base or E.s
+    local heights = {}
+    local function scaleFor(size, s) return math.max(s, math.ceil(Cards.MIN * 100 / size)) end
+
+    local function make(text, size, s, bold, color, max_w)
+        -- Kit.face devolve a letra e, se não há versão negrita, o negrito sintético
+        local face, fake = Kit.face(size, scaleFor(size, s), bold and { bold = true } or nil)
+        return W.Text:new{ text = text, face = face, bold = fake or nil, fgcolor = color, max_width = max_w }
+    end
+    --- A largura e a altura de um texto no tamanho `s`.
+    function E.measure(text, size, bold, s)
+        local w = make(text, size, s or E.s, bold)
+        local sz = w:getSize()
+        local mw, mh = sz.w, sz.h
+        w:free()
+        return mw, mh
+    end
+    --- A altura de uma linha (guardada: é pedida muitas vezes).
+    function E.lineH(size, bold, s)
+        s = s or E.s
+        local k = size .. (bold and "b" or "") .. s
+        if not heights[k] then local _, h = E.measure("Ág0", size, bold, s); heights[k] = h end
+        return heights[k]
+    end
+    --- Um texto numa linha, com reticências se passar de `max_w`; `E.cuts`
+    --- conta os cortados (a letra só aumenta se nenhum outro for cortado).
+    function E.text(text, size, color, bold, max_w)
+        max_w = math.max(1, math.floor(max_w or E.w))
+        text = tostring(text or "")
+        if E.measure(text, size, bold) > max_w then E.cuts = E.cuts + 1 end
+        return make(text, size, E.s, bold, color or E.ink, max_w)
+    end
+    --- Parte um texto em até `lines` linhas de `max_w` (a última pode passar).
+    function E.split(text, size, bold, max_w, lines, sc)
+        text = tostring(text or "")
+        local out = {}
+        while lines > 1 do
+            local tw = E.measure(text, size, bold, sc)
+            if tw <= max_w then break end
+            -- um corte por estimativa, no espaço antes dele; encurta até caber
+            local cut = math.max(1, math.floor(#text * max_w / tw))
+            local head
+            repeat
+                local at
+                for i = math.min(cut, #text), 1, -1 do if text:sub(i, i) == " " then at = i; break end end
+                head = at and text:sub(1, at - 1) or nil
+                cut = at and at - 1 or 0
+            until not head or E.measure(head, size, bold, sc) <= max_w
+            -- e estica enquanto a palavra seguinte couber
+            while true do
+                local at = text:find(" ", head and #head + 2 or 1, true)
+                local more = at and text:sub(1, at - 1)
+                if not more or E.measure(more, size, bold, sc) > max_w then break end
+                head = more
+            end
+            if not head or head == "" then break end
+            out[#out + 1] = head
+            text = text:sub(#head + 2)
+            lines = lines - 1
+        end
+        out[#out + 1] = text
+        return out
+    end
+    --- O mesmo, já como widgets.
+    function E.wrap(text, size, color, bold, max_w, lines)
+        local out = E.split(text, size, bold, max_w, lines)
+        for i, l in ipairs(out) do out[i] = E.text(l, size, color, bold, max_w) end
+        return out
+    end
+    function E.sc(n) return math.max(1, math.floor(n * E.s / 100 + 0.5)) end
+    function E.gap(n, s) return math.max(1, math.floor(n * (s or E.s) / 100 + 0.5)) end
+    --- Um ícone do Repouso na cor da letra do cartão.
+    function E.icon(name, size)
+        local ok, w = pcall(function()
+            local dir = require("repouso_view").PLUGIN_DIR
+            return require("ui/widget/iconwidget"):new{
+                file = dir .. "/icons/" .. name .. ".svg",
+                width = size,
+                height = size,
+                alpha = true,
+            }
+        end)
+        if not ok or not w then return nil end
+        return Kit.tintIcon and Kit.tintIcon(w, E.ink) or w
+    end
+    -- quantos algarismos cabem na largura, e quantas linhas na altura
+    local cw = math.max(1, E.measure("0000000000", 14, false, E.ref) / 10)
+    E.cols = E.w / cw
+    E.rows = E.h and E.h / E.lineH(14, false, E.ref) or 99
+    if E.cols < 12 then E.level = "min"
+    elseif E.rows < 2.4 then E.level = E.cols < 14 and "min" or "line"
+    else E.level = "list" end
+    E.narrow = E.cols < 24
+    E.wide = E.level == "list" and E.cols >= 32 and E.w >= (E.h or E.w) * 1.6 and not E.free_h
+    return E
+end
+
+--- O cartão pronto. Com a altura da célula, ele a ocupa inteira: as listas a
+--- partir de cima, o mínimo e a linha no meio.
+function Cards.done(E, widget)
+    local sz = widget:getSize()
+    if not E.spread or E.free_h or sz.h > E.h or sz.w > E.w then
+        if E.level == "list" and sz.w < E.w then
+            return E.W.Left:new{ dimen = E.W.Geom:new{ w = E.w, h = sz.h }, widget }
+        end
+        return widget
+    end
+    if E.level ~= "list" then return E.W.Center:new{ dimen = E.W.Geom:new{ w = E.w, h = E.h }, widget } end
+    return E.W.VG:new{
+        align = "left",
+        E.W.Left:new{ dimen = E.W.Geom:new{ w = E.w, h = sz.h }, widget },
+        E.W.VS:new{ width = E.h - sz.h },
+    }
+end
+
+-- ---------------------------------------------------------------- níveis
+--- mínimo: um valor grande e uma palavra embaixo, no meio.
+local function minimum(E, m)
+    local big, word = tostring(m.big or m.count or ""), m.word or m.kicker or ""
+    local g = E.W.VG:new{ align = "center" }
+    local size = 30
+    while size > 14 and E.measure(big, size, true) > E.w do size = size - 4 end
+    local word_h = E.lineH(12)
+    local room = not E.h or E.h >= E.lineH(size, true, E.ref) + word_h
+    if not room then while size > 14 and E.h < E.lineH(size, true, E.ref) do size = size - 4 end end
+    -- baixo e estreito: só o ícone, se houver lugar para ele e não para o texto
+    if m.icon and room and E.h and E.h >= E.lineH(size, true, E.ref) + word_h + E.w * 0.5 then
+        g[#g + 1] = E.icon(m.icon, math.floor(E.w * 0.45))
+    end
+    g[#g + 1] = E.text(big, size, E.ink, true)
+    if room and word ~= "" then
+        local spare = E.h and math.floor((E.h - E.lineH(size, true, E.ref)) / word_h) or 1
+        for _, l in ipairs(E.wrap(word, 12, E.muted, false, E.w, math.max(1, math.min(2, spare)))) do g[#g + 1] = l end
+    end
+    return g
+end
+
+--- linha: as partes, da mais importante à menos, com um ponto entre elas.
+local function strip(E, m)
+    local size = 14
+    while size > 12 and E.h and E.lineH(size, false, E.ref) > E.h do size = size - 1 end
+    local parts, hidden = {}, m.more or 0
+    for _, p in ipairs(m.line or {}) do parts[#parts + 1] = p end
+    if #parts == 0 then parts[1] = m.empty or m.kicker or "" end
+    local SEP = "  ·  "
+    -- entra o que couber inteiro; o seguinte, cortado, se sobrar um pedaço que se leia
+    local function tail(n) return n > 0 and SEP .. "+" .. n or "" end
+    local function wide(t) return (E.measure(t, size, false, E.ref)) end
+    local text = parts[1]
+    for i = 2, #parts do
+        local after = hidden + #parts - i
+        local spare = E.w - wide(text .. SEP .. tail(after))
+        if wide(parts[i]) > spare then
+            if spare < wide("0000000000") then hidden = after + 1; break end
+            text = text .. SEP .. parts[i]; hidden = after
+            break
+        end
+        text = text .. SEP .. parts[i]
+    end
+    local t = tail(hidden)
+    if t == "" then return E.text(text, size, E.ink) end
+    local w = E.text(t, size, E.ink)
+    return E.W.HG:new{ align = "center", E.text(text, size, E.ink, false, E.w - w:getSize().w), w }
+end
+
+local function rowH(E, s) return E.lineH(14, false, s) + E.gap(4, s) end
+local function labelH(E, s) return E.lineH(12, true, s) + E.gap(2, s) end
+
+--- Quantos itens de cada seção entram em `h` (contados no tamanho de
+--- referência) e quantas linhas cada texto ganha (no tamanho do desenho).
+--- `width(sec, s)`: a largura dos textos da seção.
+local function plan(E, secs, h, h_ref, cap, width)
+    local out = { n = {}, lines = {} }
+    if not h then
+        for i, sec in ipairs(secs) do out.n[i] = math.min(#sec.rows, cap or 3) end
+        out.all = 2
+        return out
+    end
+    local MAXL = E.narrow and 4 or 3
+    local function needs(i, r, s) return #E.split(r.text, 14, false, width(secs[i], s), MAXL, s) end
+    -- uma linha do item, com a hora em cima e o detalhe embaixo, se for o caso
+    local function base(i, r, s)
+        return rowH(E, s)
+            + (secs[i].stack and r.lead and E.lineH(12, false, s) or 0)
+            + (secs[i].below and r.note and E.lineH(12, false, s) or 0)
+    end
+    local function headH(i, s) return secs[i].label and (labelH(E, s) + (i > 1 and E.gap(8, s) or 0)) or 0 end
+    -- numa seção de textos longos (notícias), menos itens e mais inteiros
+    local ref, lr = E.ref, E.lineH(14, false, E.ref)
+    local function cost(i, k)
+        local r = secs[i].rows[k]
+        return base(i, r, ref) + (secs[i].wrap and needs(i, r, ref) - 1 or 0) * lr
+    end
+    local left, open = h_ref + E.gap(4, ref), {}
+    for i, sec in ipairs(secs) do
+        out.n[i] = 0
+        if #sec.rows > 0 then
+            -- nem um item inteiro: sem o detalhe
+            if sec.below and left < headH(i, ref) + base(i, sec.rows[1], ref) then sec.below = false end
+            if left >= headH(i, ref) + base(i, sec.rows[1], ref) then
+                left = left - headH(i, ref) - math.min(cost(i, 1), left - headH(i, ref))
+                out.n[i] = 1
+                open[#open + 1] = i
+            end
+        end
+    end
+    -- um item por vez para cada seção: nenhuma toma o lugar da outra
+    local grew = true
+    while grew do
+        grew = false
+        for _, i in ipairs(open) do
+            if out.n[i] < math.min(#secs[i].rows, cap or 99) then
+                local c = cost(i, out.n[i] + 1)
+                if left >= c then out.n[i], left, grew = out.n[i] + 1, left - c, true end
+            end
+        end
+    end
+    -- o que sobrou, para os textos que não cabem numa linha
+    local s, lh = E.s, E.lineH(14)
+    left = h + E.gap(4)
+    for i, sec in ipairs(secs) do
+        if out.n[i] > 0 then left = left - headH(i, s) end
+        for k = 1, out.n[i] do left = left - base(i, sec.rows[k], s) end
+    end
+    for i, sec in ipairs(secs) do
+        for k = 1, out.n[i] do
+            local r = sec.rows[k]
+            local more = math.min(left >= lh and needs(i, r, s) - 1 or 0, math.max(0, math.floor(left / lh)))
+            out.lines[r] = 1 + more
+            left = left - more * lh
+        end
+    end
+    return out
+end
+
+--- Uma linha da lista: o que vem antes (hora, número), o texto e o detalhe
+--- (embaixo, ou numa coluna à direita de largura `note_w`).
+local function row(E, sec, r, w, lead_w, note_w, lines)
+    local W = E.W
+    local g = W.VG:new{ align = "left" }
+    local tx = 0
+    if sec.stack then
+        if r.lead then g[1] = E.text(r.lead, 12, E.muted, false, w) end
+    elseif lead_w > 0 then tx = lead_w + E.sc(8) end
+    local tw = math.max(10, w - tx - (note_w > 0 and note_w + E.sc(8) or 0))
+    for _, l in ipairs(E.wrap(r.text, 14, E.ink, false, tw, lines)) do g[#g + 1] = l end
+    if sec.below and r.note then g[#g + 1] = E.text(r.note, 12, E.muted, false, tw) end
+    if tx == 0 and note_w == 0 then return g end
+    local out = W.HG:new{ align = "top" }
+    if tx > 0 then
+        out[1] = W.Left:new{ dimen = W.Geom:new{ w = lead_w, h = E.lineH(14) },
+            r.lead and E.text(r.lead, 13, E.muted, r.strong, lead_w) or W.HS:new{ width = 1 } }
+        out[2] = W.HS:new{ width = E.sc(8) }
+    end
+    if note_w > 0 then
+        out[#out + 1] = W.Left:new{ dimen = W.Geom:new{ w = tw, h = g:getSize().h }, g }
+        out[#out + 1] = W.HS:new{ width = E.sc(8) }
+        local t = r.note and E.text(r.note, 12, E.muted, false, note_w)
+        local nw = t and t:getSize().w or 0
+        out[#out + 1] = W.HS:new{ width = math.max(0, note_w - nw) }
+        if t then out[#out + 1] = W.Left:new{ dimen = W.Geom:new{ w = nw, h = E.lineH(14) }, t } end
+    else out[#out + 1] = g end
+    return out
+end
+
+--- As seções numa coluna de largura `w`, dentro de `h` (`h_ref`: a altura no
+--- tamanho de referência). O que sobrar da altura vai para entre os itens.
+local function sections(E, secs, w, h, cap, h_ref)
+    local W = E.W
+    h_ref = h_ref or h
+    -- a coluna da hora: a mais larga das que aparecem; se toma muito da
+    -- largura, a hora vai em cima do texto
+    local function widest(sec, n, s, key, size, bold)
+        local lw = 0
+        for k = 1, math.min(n, #sec.rows) do
+            local r = sec.rows[k]
+            if r[key] then lw = math.max(lw, (E.measure(r[key], size, bold and r.strong, s)) + 1) end
+        end
+        return lw
+    end
+    local guess = h_ref and math.max(1, math.floor(h_ref / rowH(E, E.ref))) or cap or 3
+    for _, sec in ipairs(secs) do
+        sec.stack = widest(sec, guess, E.ref, "lead", 13, true) > w * 0.4
+        local nw = widest(sec, guess, E.ref, "note", 12)
+        -- detalhe curto (uma data): à direita; longo, de texto longo, ou se
+        -- uma palavra ficaria cortada: embaixo
+        sec.below = nw > 0 and (sec.wrap or sec.stack or E.cols < 20 or nw > w * 0.3)
+        if nw > 0 and not sec.below then
+            local lw = widest(sec, guess, E.ref, "lead", 13, true)
+            local room = w - nw - (lw > 0 and lw + E.gap(8, E.ref) or 0) - E.gap(8, E.ref)
+            for k = 1, math.min(guess, #sec.rows) do
+                for word in tostring(sec.rows[k].text or ""):gmatch("%S+") do
+                    if E.measure(word, 14, false, E.ref) > room then sec.below = true end
+                end
+            end
+        end
+        sec.side = nw > 0 and not sec.below
+    end
+    local function sidesOf(sec, n, s)
+        return sec.stack and 0 or widest(sec, n, s, "lead", 13, true), sec.side and widest(sec, n, s, "note", 12) or 0
+    end
+    local memo = {}
+    local p = plan(E, secs, h, h_ref, cap, function(sec, s)
+        local k = memo[sec] or {}; memo[sec] = k
+        if not k[s] then
+            local lw, nw = sidesOf(sec, guess, s)
+            k[s] = math.max(10, w - (lw > 0 and lw + E.gap(8, s) or 0) - (nw > 0 and nw + E.gap(8, s) or 0))
+        end
+        return k[s]
+    end)
+    local shown, gaps = 0, 0
+    local function compose(extra)
+        local g = W.VG:new{ align = "left" }
+        shown, gaps = 0, 0
+        for i, sec in ipairs(secs) do
+            local n = p.n[i] or 0
+            local more = (sec.total or #sec.rows) - n
+            shown = shown + n
+            if n > 0 then
+                if sec.label then
+                    if #g > 0 then g[#g + 1] = W.VS:new{ width = E.sc(8) + extra }; gaps = gaps + 1 end
+                    local mw = more > 0 and E.measure("+" .. more, 12) + E.sc(8) or 0
+                    local l = E.text(sec.label, 12, E.muted, true, w - mw)
+                    g[#g + 1] = more > 0
+                            and W.HG:new{
+                                align = "center",
+                                l,
+                                W.HS:new{ width = E.sc(8) },
+                                E.text("+" .. more, 12, E.muted),
+                            }
+                        or l
+                    g[#g + 1] = W.VS:new{ width = E.sc(2) }
+                end
+                local lead_w, note_w = sidesOf(sec, n, E.s)
+                for k = 1, n do
+                    if k > 1 then g[#g + 1] = W.VS:new{ width = E.sc(4) + extra }; gaps = gaps + 1 end
+                    g[#g + 1] = row(E, sec, sec.rows[k], w, lead_w, note_w, p.lines[sec.rows[k]] or p.all or 1)
+                end
+            end
+        end
+        return g
+    end
+    local g = compose(0)
+    if E.spread and h and gaps > 0 then
+        local extra = math.floor((h - g:getSize().h) / gaps)
+        if extra > 0 then
+            local cuts = E.cuts
+            if g.free then g:free() end
+            g = compose(math.min(extra, math.floor(E.lineH(14) * 1.6)))
+            E.cuts = cuts
+        end
+    end
+    return g, shown
+end
+
+--- O destaque: título em cinza, o valor grande e o complemento.
+local function headOf(E, m, w, more)
+    local W = E.W
+    local g = W.VG:new{ align = "left" }
+    if m.kicker then
+        -- várias formas do título ("quarta-feira, 23 de dezembro", "23 de
+        -- dezembro"...): a primeira que couber inteira
+        local title = m.kicker
+        for _, t in ipairs(m.kickers or {}) do title = t; if E.measure(t, 13, true, E.ref) <= w then break end end
+        local mw = more and more > 0 and E.measure("+" .. more, 13) + E.sc(8) or 0
+        local k = E.text(title, 13, E.muted, true, w - mw)
+        g[1] = mw > 0
+                and W.HG:new{ align = "center", k, W.HS:new{ width = E.sc(8) }, E.text("+" .. more, 13, E.muted) }
+            or k
+    end
+    if m.value then
+        local v = E.text(m.value, 26, E.ink, true, w)
+        local ic = m.icon and E.icon(m.icon, E.lineH(26, true))
+        g[#g + 1] = ic and W.HG:new{ align = "center", ic, W.HS:new{ width = E.sc(8) }, v } or v
+        local sub = m.sub
+        if sub and m.sub_short and E.measure(sub, 13, false, E.ref) > w then sub = m.sub_short end
+        if sub and sub ~= "" then g[#g + 1] = E.text(sub, 13, E.muted, false, w) end
+    end
+    return g
+end
+
+--- O destaque numa coluna só dele: com a maior letra que couber, no meio.
+local function headColumn(E, m, w, h)
+    local s0, cuts0 = E.s, E.cuts
+    local best, cuts = headOf(E, m, w), E.cuts
+    for _ = 1, 7 do
+        E.s, E.cuts = math.ceil(E.s * 1.1), cuts0
+        local g = headOf(E, m, w)
+        local sz = g:getSize()
+        if sz.h > h or sz.w > w or E.cuts > cuts then g:free(); break end
+        best:free(); best = g
+    end
+    E.s, E.cuts = s0, cuts
+    return E.W.Left:new{ dimen = E.W.Geom:new{ w = w, h = E.spread and h or best:getSize().h }, best }
+end
+
+--- O destaque numa linha: o título à esquerda, o valor à direita.
+local function headLine(E, m)
+    local W = E.W
+    local v = W.HG:new{ align = "center" }
+    local ic = m.icon and E.icon(m.icon, E.lineH(18, true))
+    if ic then v[1] = ic; v[2] = W.HS:new{ width = E.sc(6) } end
+    v[#v + 1] = E.text(m.value, 18, E.ink, true)
+    if m.sub and m.sub ~= "" then
+        v[#v + 1] = W.HS:new{ width = E.sc(8) }
+        v[#v + 1] = E.text(m.sub, 13, E.muted, false, E.w * 0.35)
+    end
+    local vw = v:getSize().w
+    local room, title = E.w - vw - E.sc(12), m.kicker
+    for _, t in ipairs(m.kickers or {}) do title = t; if E.measure(t, 13, true) <= room then break end end
+    local k = E.text(title, 13, E.muted, true, room)
+    return W.HG:new{ align = "center", k, W.HS:new{ width = math.max(0, E.w - vw - k:getSize().w) }, v }
+end
+
+--- O cartão de um modelo: { kicker, value, sub, icon (o destaque), big, word (o
+--- mínimo), line, more (a linha), sections = { { label, rows =
+--- { { lead, text, note } }, total, wrap (textos longos) } }, empty, cap
+--- (itens no máximo), extra (E, w, h) → outro desenho no lugar das listas }.
+function Cards.build(E, m)
+    if E.level == "min" then return Cards.done(E, minimum(E, m)) end
+    if E.level == "line" then return Cards.done(E, strip(E, m)) end
+    local W = E.W
+    local secs, items = {}, 0
+    for _, sec in ipairs(m.sections or {}) do
+        if #sec.rows > 0 then secs[#secs + 1] = sec; items = items + (sec.total or #sec.rows) end
+    end
+    local loose = #secs == 1 and not secs[1].label and not m.uncounted -- o "+N" vai no título
+    local function lists(w, h, h_ref)
+        if m.extra then local x = m.extra(E, w, h, h_ref or h); if x then return x end end
+        if #secs == 0 then
+            if not m.empty or (h_ref and h_ref < rowH(E, E.ref)) then return nil end
+            local g = W.VG:new{ align = "left" }
+            for _, l in
+                ipairs(
+                    E.wrap(
+                        m.empty,
+                        14,
+                        E.muted,
+                        false,
+                        w,
+                        h and math.min(4, math.max(1, math.floor(h / rowH(E, E.s)))) or 2
+                    )
+                )
+            do
+                g[#g + 1] = l
+            end
+            return g
+        end
+        return sections(E, secs, w, h, m.cap, h_ref)
+    end
+    if E.wide and m.value and (#secs > 0 or m.extra) then
+        -- duas listas: o destaque numa linha e elas lado a lado
+        if #secs == 2 and not m.extra and E.rows >= 5 then
+            local head = headLine(E, m)
+            local gap, gh = E.sc(8), E.sc(20)
+            local cw = math.floor((E.w - gh) / 2)
+            local room = E.h - head:getSize().h - gap
+            local room_ref = E.h - E.lineH(18, true, E.ref) - E.gap(8, E.ref)
+            local a = sections(E, { secs[1] }, cw, room, m.cap, room_ref)
+            local b = sections(E, { secs[2] }, cw, room, m.cap, room_ref)
+            return Cards.done(
+                E,
+                W.VG:new{
+                    align = "left",
+                    head,
+                    W.VS:new{ width = gap },
+                    W.HG:new{
+                        align = "top",
+                        W.Left:new{ dimen = W.Geom:new{ w = cw, h = a:getSize().h }, a },
+                        W.HS:new{ width = gh },
+                        b,
+                    },
+                }
+            )
+        end
+        -- senão, o destaque à esquerda e a lista ao lado
+        local hw = math.floor(E.w * 0.36)
+        local body = lists(E.w - hw - E.sc(16), E.h)
+        if body then
+            return Cards.done(
+                E,
+                W.HG:new{ align = "top", headColumn(E, m, hw, E.h), W.HS:new{ width = E.sc(16) }, body }
+            )
+        end
+    end
+    local function headH(s)
+        return (m.kicker and E.lineH(13, true, s) or 0)
+            + (m.value and E.lineH(26, true, s) + (m.sub and m.sub ~= "" and E.lineH(13, false, s) or 0) or 0)
+    end
+    local function roomAt(s) local hh = headH(s); return E.h and E.h - hh - (hh > 0 and E.gap(6, s) or 0) or nil end
+    -- pouca altura: o destaque sai, fica o título
+    if E.h and m.value and roomAt(E.ref) < rowH(E, E.ref) and #secs > 0 then
+        m.value = nil
+        if m.low then m.kicker, m.kickers = m.low[1], m.low end -- 7.14: o valor vai no título ("24° · Limpo")
+    end
+    local body, shown = lists(E.w, roomAt(E.s), roomAt(E.ref))
+    local g = headOf(E, m, E.w, loose and items - (shown or 0) or 0)
+    if body then
+        if #g > 0 then
+            local free = E.spread and E.h and E.h - g:getSize().h - E.sc(6) - body:getSize().h or 0
+            -- o que nem os itens ocuparam: um respiro depois do destaque
+            g = W.VG:new{
+                align = "left",
+                g,
+                W.VS:new{ width = E.sc(6) + math.max(0, math.min(math.floor(free / 2), E.lineH(14) * 2)) },
+                body,
+            }
+        else
+            g[1] = body
+        end
+    end
+    return Cards.done(E, g)
+end
+
+--- 7.12.2: desenha no maior tamanho em que tudo o que cabia continua inteiro, e
+--- então reparte o que sobrou. O Bookshelf recebe a célula já cheia e não
+--- precisa procurar o tamanho. `draw(E, ctx)`: o desenho num tamanho.
+function Cards.fill(ctx, draw)
+    local base = ctx.scale or 100
+    local function at(s, spread)
+        local c = setmetatable({ scale = s, base = base, spread = spread }, { __index = ctx })
+        local E = Cards.env(c)
+        local w = draw(E, c)
+        return w, E, w:getSize()
+    end
+    if not ctx.height then return (at(base)) end -- menu Iniciar: a altura é a do conteúdo
+    local w, E, sz = at(base)
+    if sz.h > E.h or sz.w > E.w then return w end -- não coube: o Bookshelf diminui
+    local best, cuts = base, E.cuts
+    local top = base * (E.level == "list" and 2 or 2.4)
+    while true do
+        if w.free then w:free() end
+        local s = math.ceil(best * 1.1)
+        if s > top then break end
+        w, E, sz = at(s)
+        if sz.h > E.h or sz.w > E.w or E.cuts > cuts then if w.free then w:free() end break end
+        best = s
+    end
+    return (at(best, true))
+end
+
+-- ---------------------------------------------------------------- ajustes
+--- "Ajustes do módulo" (toque longo no cartão): cada linha passa ao próximo
+--- valor. `fields`: { { key, label, values = { { valor, nome } }, default } }.
+function Cards.settings(ctx, title, fields)
+    if not (ctx and ctx.config) then return end
+    local UIManager = require("ui/uimanager")
+    local dlg
+    local function open()
+        local buttons = {}
+        for _, f in ipairs(fields) do
+            local cur, at = Cards.opt(ctx, f.key, f.default), 1
+            for i, v in ipairs(f.values) do
+                if v[1] == cur then at = i end
+            end
+            buttons[#buttons + 1] = {
+                {
+                    text = T(f.label) .. ":  " .. T(f.values[at][2]),
+                    align = "left",
+                    callback = function()
+                        UIManager:close(dlg)
+                        local nxt = f.values[at % #f.values + 1][1]
+                if nxt == f.default then ctx.config:delete(f.key) else ctx.config:set(f.key, nxt) end
+                        -- (ao gravar, o próprio Bookshelf redesenha o cartão)
+                        open()
+                    end,
+                },
+            }
+        end
+        buttons[#buttons + 1] = { { text = T("Fechar"), callback = function() UIManager:close(dlg) end } }
+        dlg = require("ui/widget/buttondialog"):new{ title = T(title), title_align = "center", buttons = buttons }
+        UIManager:show(dlg)
+    end
+    open()
+end
+
+-- 7.12.1: o que cada cartão na tela está mostrando, para saber se ficou velho.
+-- Um registro por cartão (o mesmo cartão pode estar em dois lugares); a tela do
+-- Bookshelf fica por referência fraca, para não segurar a memória dela.
+local shown = {}
+
+local function idOf(ctx, key)
+    return table.concat({
+        tostring(ctx.surface),
+        ctx.surface == "shelf" and tostring(ctx.bw and ctx.bw.chip) or "",
+        tostring(ctx.entry and ctx.entry.id),
+        key,
+    }, "/")
+end
+
+local function signature(key, plugin)
+    local D = require("repouso_cards_data")
+    local ok, sig = pcall(D[key].signature or D.signature, plugin, key)
+    return ok and sig or nil
+end
+
+function Cards.remember(ctx, key, plugin)
+    if ctx.preview or type(ctx.bw) ~= "table" or not ctx.entry or ctx.surface == "start_menu" then return end
+    shown[idOf(ctx, key)] = { key = key, sig = signature(key, plugin), id = ctx.entry.id, surface = ctx.surface,
+        chip = ctx.bw.chip, ref = setmetatable({ bw = ctx.bw }, { __mode = "v" }) }
+end
+
+--- 7.14: a tela aberta do Bookshelf que mostra um cartão do Repouso, se houver.
+function Cards.openShelf()
+    for _, r in pairs(shown) do
+        local bw = r.ref.bw
+        if bw and not bw._closed then return bw end
+    end
+end
+
+--- O painel fechou: os cartões que mostram outra coisa são redesenhados já,
+--- sem esperar a conferência de 5 minutos.
+function Cards.poke(plugin)
+    if next(shown) == nil then return end
+    require("repouso_cards_data").reset()
+    require("repouso_bookshelf")._reset()
+    local shelves = {}
+    for k, r in pairs(shown) do
+        local bw = r.ref.bw
+        if not bw or bw._closed then shown[k] = nil
+        elseif signature(r.key, plugin) ~= r.sig then
+            if r.surface == "shelf" then
+                if bw.chip == r.chip then shelves[r.chip or ""] = true end
+            else
+                pcall(function() require("lib/bookshelf_hero_modules")._reloadCellById(bw, r.id) end)
+            end
+        end
+    end
+    for chip in pairs(shelves) do
+        pcall(
+            function()
+                require("ui/uimanager"):broadcastEvent(require("ui/event"):new("BookshelfShelfModulesChanged", chip))
+            end
+        )
+    end
+end
+
+--- 7.15: a última janela aberta por um cartão fechou (sem o painel por baixo).
+function Cards.settle()
+    local plugin = Cards.touched
+    if not plugin or require("repouso_popup").anyOpen() then return end
+    Cards.touched = nil
+    Cards.poke(plugin)
+end
+
+--- A descrição de um cartão para o Bookshelf. `d` (repouso_cards_data):
+--- { title, summary, category, fields, model(plugin, ctx, E, now), sample(E),
+--- render (no lugar do modelo), tap(plugin, ctx) }.
+function Cards.spec(key, dir)
+    local d = require("repouso_cards_data")[key]
+    pcall(function() require("repouso_shelffill").install() end) -- 7.14: Bookshelf aberto depois do Repouso
+    local spec = {
+        key = "repouso_" .. key, title = T(d.title), summary = T(d.summary), category = d.category, pack = "Repouso",
+        min_w = 1, min_h = 1, start_w = d.start_w, start_h = d.start_h, aspect = d.aspect, tap_feedback = true,
+        available = function()
+            local p = Cards.plugin(dir)
+            local off = p and p.getSetting and p:getSetting("bookshelf_cards_off")
+            return not (type(off) == "table" and off[key])
+        end,
+        render = function(ctx)
+            local plugin = not ctx.preview and Cards.plugin(dir) or nil
+            if plugin then Cards.remember(ctx, key, plugin) end
+            return Cards.fill(ctx, function(E, c)
+                local now = os.time()
+                if not ctx.preview and not plugin then
+                    return Cards.build(E, {
+                        kicker = T(d.title),
+                        big = "–",
+                        word = T(d.title),
+                        line = { T(d.title), T("O Repouso está desligado") },
+                        empty = T("O Repouso está desligado"),
+                    })
+                end
+                if d.render then return d.render(E, plugin, c, now) end
+                local m
+                if plugin then
+                    local ok, res = pcall(d.model, plugin, c, E, now)
+                    if not ok then require("logger").warn("Repouso: cartão " .. key .. ":", res) end
+                    m = ok and res
+                        or {
+                            kicker = T(d.title),
+                            big = "–",
+                            word = T(d.title),
+                            empty = T("Não deu para ler os dados"),
+                        }
+                else
+                    m = d.sample(E)
+                end
+                local cap = tonumber(Cards.opt(c, "count", 0)) or 0
+                m.cap = m.cap or (cap > 0 and cap) or nil
+                return Cards.build(E, m)
+            end)
+        end,
+        on_tap = function(ctx)
+            local plugin = Cards.plugin(dir)
+            if not plugin then return end
+            Cards.touched = plugin
+            require("ui/uimanager"):nextTick(function()
+                pcall(function() require("repouso_safe").call("cartão do Bookshelf", d.tap, plugin, ctx or {}) end)
+            end)
+        end,
+        -- a cada 5 minutos, com o cartão à vista: só redesenha se o que ele
+        -- mostra mudou (o Bookshelf chama; o Repouso não tem relógio próprio)
+        on_minute = d.model and function(ctx)
+            if not (ctx and ctx.refresh) or os.date("*t").min % 5 ~= 0 then return end
+            local plugin = Cards.plugin(dir)
+            if not plugin then return end
+            local was = shown[idOf(ctx, key)]
+            if was and signature(key, plugin) ~= was.sig then ctx.refresh() end
+        end or nil,
+    }
+    if d.fields then spec.show_settings = function(ctx) Cards.settings(ctx, d.title, d.fields) end end
+    return spec
+end
+
+return Cards

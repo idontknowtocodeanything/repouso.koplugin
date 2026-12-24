@@ -1,0 +1,410 @@
+--[[--
+Menu: Ver agora e, em Avançado, Calendário, Tarefas, Clima, Notícias e Cofre.
+Carregado por repouso_menu.lua: require("repouso_menu_main")(Dashboard, MP).
+7.16: uma linha por ajuste (número numa janela, ou um toque que troca o valor).
+]]
+return function(Dashboard, MP)
+local InfoMessage = MP.InfoMessage
+local UIManager = MP.UIManager
+local Weather = MP.Weather
+local withText = MP.withText
+
+function Dashboard:_menuSeeNow()
+    return {
+        text = "Ver agora",
+        help_text = "Agenda, tarefas, previsão do tempo, notícias, leitura da semana e nota do livro, cada uma na "
+            .. "sua janela.",
+        sub_item_table = {
+            {
+                text = "Agenda",
+                callback = function(tm)
+                    if tm then tm:closeMenu() end
+                    self:showAgendaPopup()
+                end,
+            },
+            {
+                text = "Tarefas",
+                enabled_func = function() return self:mindwtrConfigured() end,
+                help_text = "Toque numa tarefa para ver a descrição, a lista de itens, contextos, etiquetas e "
+                    .. "prioridade.",
+                callback = function(tm)
+                    if tm then tm:closeMenu() end
+                    require("repouso_panels").showTasks(self)
+                end,
+            },
+            {
+                text = "Clima",
+                callback = function(tm)
+                    if tm then tm:closeMenu() end
+                    self:showWeatherPopup()
+                end,
+            },
+            {
+                text = "Notícias",
+                help_text = "Manchetes dos grupos escolhidos (botão Grupos na janela). Os feeds vêm do plugin RSS "
+                    .. "Reader (os locais dele) ou de repouso/feeds.txt. Baixa com o Wi-Fi já ligado, no máximo a "
+                    .. "cada 3 horas; o que já foi baixado abre sem internet.",
+                callback = function(tm)
+                    if tm then tm:closeMenu() end
+                    require("repouso_panels").showNews(self)
+                end,
+            },
+            {
+                text = "Bateria",
+                help_text = "Quanto a bateria ainda dura, o ritmo desde a última recarga, quanto o painel gastou e o "
+                    .. "nível de cada dia.",
+                callback = function(tm)
+                    if tm then tm:closeMenu() end
+                    require("repouso_panels").showBattery(self)
+                end,
+            },
+            {
+                text = "Nota do livro atual",
+                help_text = "Grifos e anotações do livro em leitura, da nota que o plugin Tomedown gravou (só "
+                    .. "leitura, sem internet). Também abre por Nota, ao tocar e segurar num livro do painel.",
+                enabled_func = function()
+                    local ok, d = pcall(function() return require("repouso_notes").dir() end)
+                    return ok and d ~= nil
+                end,
+                callback = function(tm)
+                    if tm then tm:closeMenu() end
+                    local okc, cur = pcall(require("repouso_bookadvisor").current, self.ui)
+                    if okc and cur and cur.file then
+                        require("repouso_panels").showBookNote(self, cur.file)
+                    else
+                        UIManager:show(InfoMessage:new{ text = "Nenhum livro em leitura." })
+                    end
+                end,
+            },
+            {
+                text = "Leitura da semana",
+                help_text = "Minutos lidos em cada um dos últimos 7 dias, total e média (plugin Estatísticas do "
+                    .. "KOReader).",
+                callback = function(tm)
+                    if tm then tm:closeMenu() end
+                    require("repouso_panels").showReadingWeek(self)
+                end,
+            },
+            {
+                text = "Dos seus plugins",
+                help_text = "Os personagens do capítulo (X-Ray), os grifos para revisar hoje (Page Scrubber), as "
+                    .. "tarefas abertas da nota de hoje do Obsidian e as notícias salvas.",
+                callback = function(tm)
+                    if tm then tm:closeMenu() end
+                    require("repouso_panels").showPlugins(self)
+                end,
+            },
+        },
+    }
+end
+
+function Dashboard:_menuCalendar()
+    return {
+        text = "Calendário",
+        help_text = "De onde vêm os eventos, o que aparece e os lembretes.",
+        sub_item_table = {
+            {
+                text_func = function() return string.format("Calendários por URL: %d", #self:calendarUrls()) end,
+                help_text = "Adicione o endereço de um calendário (.ics ou CalDAV) ou toque num para tirar.",
+                sub_item_table_func = function()
+                    local items = self:urlItems()
+                    table.insert(items, 1, { text = "Adicionar URL…", keep_menu_open = true, separator = true,
+                        callback = function(tm) self:addUrlDialog(tm) end })
+                    return items
+                end,
+            },
+            {
+                text = "Pasta de arquivos .ics",
+                keep_menu_open = true,
+                callback = function()
+                    UIManager:show(InfoMessage:new{
+                        text = "Copie arquivos .ics para:\n\n" .. self:icsDir()
+                            .. "\n\nNo Kindle via USB: koreader/repouso/"
+                            .. "\n\nPara URLs (ex.: endereço secreto do Google Agenda), crie "
+                            .. "calendarios.txt nessa pasta com uma URL por linha.",
+                    })
+                end,
+            },
+            {
+                text = "Calendários na tela",
+                help_text = "Para cada calendário: sempre, só em dias úteis ou nunca, no painel e na tela de "
+                    .. "descanso. A janela \"Ver agenda\" continua mostrando tudo.",
+                sub_item_table_func = function() return self:calendarRulesMenu() end,
+                separator = true,
+            },
+            self:spinRow("days_ahead", "Dias à frente: %d", "Dias à frente", 1, 60),
+            self:spinRow(
+                "auto_refresh_hours",
+                function(h)
+                    return h > 0 and string.format("Atualização automática: %d h", h)
+                        or "Atualização automática: desligada"
+                end,
+                "Atualizar a cada (horas)",
+                0,
+                48,
+                1,
+                "Só baixa quando o Wi-Fi já está conectado. 0 = desligado."
+            ),
+            self:spinRow(
+                "reminder_min",
+                function(m)
+                    return m > 0 and string.format("Lembrete antes do evento: %d min", m)
+                        or "Lembrete antes do evento: desligado"
+                end,
+                "Lembrete antes do evento (minutos)",
+                0,
+                120,
+                5,
+                "No painel, uma faixa no topo avisa quando um evento (ou uma tarefa com hora) vai começar. 0 = "
+                    .. "desligado.",
+                { separator = true }
+            ),
+            withText(self:toggle("show_location"), "Mostrar local do evento"),
+            withText(self:toggle("show_calendar_tags"), "Mostrar o calendário de cada evento", {
+                help_text = "Com mais de um calendário, mostra de qual veio cada evento. O nome vem do comentário "
+                    .. "acima da URL no calendarios.txt (ex.: # Trabalho) ou do próprio calendário.",
+            }),
+            withText(self:toggle("show_holidays"), "Mostrar feriados na agenda", {
+                help_text = "Feriados do Brasil, calculados no próprio Kindle (com Carnaval, Sexta-feira Santa e "
+                    .. "Corpus Christi). Para os da sua cidade, crie koreader/repouso/feriados.txt, com uma data por "
+                    .. "linha: 23/03 Aniversário da cidade (todo ano) ou 15/08/2027 Ponte (só naquele ano).",
+            }),
+            {
+                text_func = function()
+                    return "Feriados estaduais: " .. (self:getSetting("holiday_state") or "nenhum")
+                end,
+                enabled_func = function() return self:getSetting("show_holidays") and true or false end,
+                help_text = "Acrescenta os feriados estaduais de data fixa. A lista pode ter falhas: confira com o "
+                    .. "calendário oficial do seu estado.",
+                keep_menu_open = true,
+                callback = function(tm) self:chooseHolidayState(tm) end,
+            },
+            {
+                text_func = function()
+                    local n = #self:hideWords()
+                    return n > 0 and string.format("Esconder eventos por palavra (%d)", n)
+                        or "Esconder eventos por palavra"
+                end,
+                keep_menu_open = true,
+                help_text = "Eventos com uma destas palavras no título somem do painel e da tela de descanso (ex.: "
+                    .. "aniversário, folga). A janela \"Ver agenda\" continua mostrando tudo.",
+                callback = function(tm) self:editHideWords(tm) end,
+            },
+            withText(self:toggle("hide_declined"), "Esconder convites recusados", {
+                help_text = "Google Agenda: o endereço iCal secreto traz também os convites que você recusou; com "
+                    .. "esta opção, eles somem. A sua resposta é reconhecida pelo nome do calendário principal (o "
+                    .. "seu e-mail); nada é enviado.",
+            }),
+        },
+    }
+end
+
+function Dashboard:_menuTasks()
+    return {
+        text = "Tarefas (Mindwtr)",
+        sub_item_table = {
+            {
+                text_func = function()
+                    local ref = self:mindwtrCloudRef()
+                    if ref then
+                        return "Servidor: "
+                            .. tostring(ref.name or ref.address)
+                            .. " · "
+                            .. tostring(self:getSetting("mindwtr_folder") or "/")
+                    end
+                    return "Servidor do KOReader…"
+                end,
+                keep_menu_open = true,
+                help_text = "Escolhe um servidor WebDAV de Ferramentas › Armazenamento em nuvem e, nele, a pasta do "
+                    .. "Mindwtr. Usuário e senha continuam só no Armazenamento em nuvem.",
+                callback = function(tm) self:chooseMindwtrServer(tm) end,
+            },
+            {
+                text = "Configurar à mão",
+                enabled_func = function() return not self:mindwtrCloudRef() end,
+                help_text = "Sem o Armazenamento em nuvem: digite a pasta WebDAV, o usuário e a senha. Ignorado "
+                    .. "quando há um servidor do KOReader escolhido.",
+                separator = true,
+                sub_item_table = {
+                    {
+                        text_func = function()
+                            local u = self:getSetting("mindwtr_url")
+                            return (type(u) == "string" and u ~= "") and ("Pasta WebDAV: " .. u) or "Pasta WebDAV…"
+                        end,
+                        keep_menu_open = true,
+                        help_text = "A mesma pasta WebDAV da sincronização do Mindwtr. O Repouso lê e grava "
+                            .. "<pasta>/data.json: marcar como feita, adiar e criar tarefas.",
+                        callback = function(tm)
+                            self:textSettingDialog(
+                                "mindwtr_url",
+                                "Pasta WebDAV do Mindwtr",
+                                "https://servidor/remote.php/dav/files/voce/mindwtr",
+                                false,
+                                tm
+                            )
+                        end,
+                    },
+                    {
+                        text_func = function()
+                            local u = self:getSetting("mindwtr_user")
+                            return (type(u) == "string" and u ~= "") and ("Usuário: " .. u) or "Usuário…"
+                        end,
+                        keep_menu_open = true,
+                        callback = function(tm)
+                            self:textSettingDialog("mindwtr_user", "Usuário do WebDAV", "", false, tm)
+                        end,
+                    },
+                    {
+                        text_func = function()
+                            local p = self:getSetting("mindwtr_pass")
+                            return (type(p) == "string" and p ~= "") and "Senha: ••••••" or "Senha…"
+                        end,
+                        keep_menu_open = true,
+                        help_text = "Use uma senha de aplicativo do seu servidor WebDAV, se ele oferecer. Ela fica "
+                            .. "gravada no Kindle, em koreader/settings/repouso.lua.",
+                        callback = function(tm)
+                            self:textSettingDialog("mindwtr_pass", "Senha do WebDAV", "", true, tm)
+                        end,
+                    },
+                },
+            },
+            withText(self:toggle("mindwtr_in_agenda"), "Tarefas com prazo na agenda", {
+                help_text = "As tarefas com prazo hoje ou nos próximos dias aparecem na agenda, com a etiqueta "
+                    .. "\"Tarefa\". As atrasadas ficam só na janela de tarefas.",
+            }),
+        },
+    }
+end
+
+function Dashboard:_menuWeather()
+    return {
+        text = "Clima",
+        sub_item_table = {
+            {
+                text_func = function() return "Cidade: " .. (self:getSetting("weather_city") or "não definida") end,
+                keep_menu_open = true,
+                callback = function(tm) self:cityDialog(tm) end,
+            },
+            {
+                text_func = function() return "Fonte: " .. self:weatherSourceText() end,
+                help_text = "Automática: Pirate Weather se houver chave; senão, Open-Meteo (sem chave). Se o Pirate "
+                    .. "Weather falhar, o clima vem do Open-Meteo.",
+                keep_menu_open = true,
+                callback = function(tm)
+                    local nxt = { auto = "openmeteo", openmeteo = "pirate", pirate = "auto" }
+                    self:setSetting("weather_provider", nxt[self:getSetting("weather_provider")] or "auto")
+                    if tm and tm.updateItems then tm:updateItems() end
+                end,
+            },
+            {
+                text_func = function()
+                    if self:getSetting("pirate_key") then return "Chave do Pirate Weather: salva" end
+                    local ok, fk = pcall(Weather.keyFromFile, self:icsDir())
+                    return (ok and fk) and "Chave do Pirate Weather: no arquivo" or "Chave do Pirate Weather…"
+                end,
+                help_text = "Chave gratuita em pirateweather.net. Também pode ficar na primeira linha de "
+                    .. "repouso/pirateweather.txt. Se o Pirate Weather falhar, o clima vem do Open-Meteo.",
+                keep_menu_open = true,
+                callback = function(tm) self:pirateKeyDialog(tm) end,
+            },
+            self:spinRow("forecast_days", "Dias de previsão: %d", "Dias de previsão (além de hoje)", 0, 4, 1,
+                "Colunas que não couberem na tela são omitidas.", { separator = true }),
+            withText(self:toggle("weather_alerts"), "Aviso de calor e frio", {
+                help_text = "Quando a previsão passa dos limites, um aviso em negrito entra no lugar de \"sensação · "
+                    .. "umidade\" no painel (\"Calor forte hoje: até 36°\"). Sem aviso de temperatura, mostra UV "
+                    .. "muito alto (8 ou mais).",
+            }),
+            self:spinRow("alert_hot", "Calor a partir de %d°", "Calor a partir de (°C)", 25, 45, 1, nil,
+                { enabled_func = function() return self:getSetting("weather_alerts") and true or false end }),
+            self:spinRow("alert_cold", "Frio a partir de %d°", "Frio a partir de (°C)", -10, 20, 1, nil,
+                { enabled_func = function() return self:getSetting("weather_alerts") and true or false end }),
+        },
+    }
+end
+
+function Dashboard:_menuNews()
+    return {
+        text = "Notícias",
+        help_text = "Por quanto tempo guardar, texto completo, espaço da leitura e pasta das salvas. O tamanho da "
+            .. "letra muda na janela da notícia (A− e A+).",
+        sub_item_table = {
+            self:spinRow(
+                "news_keep_days",
+                "Guardar notícias por: %d dia(s)",
+                "Guardar notícias por (dias)",
+                1,
+                30,
+                1,
+                "As manchetes que saíram do feed, e os textos já baixados, continuam na lista por esse tempo, "
+                    .. "contado da data da notícia."
+            ),
+            withText(self:toggle("news_prefetch"), "Baixar o texto completo aos poucos", {
+                help_text = "Com o Wi-Fi já ligado, baixa também o texto completo das notícias mais novas (até 8 por "
+                    .. "vez), para ler sem internet. Para se o Kindle bloquear, um livro abrir ou a economia de "
+                    .. "bateria ligar.",
+            }),
+            withText(self:toggle("news_justify"), "Texto justificado", {
+                help_text = "Na janela da notícia, as linhas ocupam a largura toda, como num livro.",
+            }),
+            self:cycleRow(
+                "news_spacing",
+                "Espaço entre linhas",
+                { { "compact", "pequeno" }, { "normal", "normal" }, { "wide", "grande" } }
+            ),
+            withText(self:toggle("news_save_comment"), "Pedir um comentário ao salvar", {
+                help_text = "Ao tocar em Salvar, pede um comentário (opcional), que vai no topo da nota. Desligado, "
+                    .. "salva direto.",
+            }),
+            {
+                text_func = function()
+                    local d = require("repouso_saved").dir(self)
+                    return "Pasta das notícias salvas: " .. (d:match("([^/]+)$") or d)
+                end,
+                help_text = "A pasta onde o botão Salvar grava cada notícia, em Markdown. Para vê-las no Obsidian, "
+                    .. "escolha uma pasta do cofre sincronizada com o Kindle. Padrão: koreader/repouso/salvas (toque "
+                    .. "longo volta a ele).",
+                keep_menu_open = true,
+                callback = function(tm)
+                    local PathChooser = require("ui/widget/pathchooser")
+                    UIManager:show(PathChooser:new{
+                        select_directory = true,
+                        select_file = false,
+                        path = (function()
+                            local d = require("repouso_saved").dir(self)
+                            local lfs = require("libs/libkoreader-lfs")
+                            while d:find("/", 2, true) and lfs.attributes(d, "mode") ~= "directory" do
+                                d = d:match("^(.*)/[^/]*$")
+                            end
+                            return d
+                        end)(),
+                        onConfirm = function(path)
+                            self:setSetting("news_save_dir", path)
+                            if tm then tm:updateItems() end
+                        end,
+                    })
+                end,
+                hold_callback = self:confirmHold("Volta a guardar as notícias na pasta padrão.",
+                    "Usar a pasta padrão", function(tm)
+                    self:setSetting("news_save_dir", nil)
+                    if tm then tm:updateItems() end
+                end),
+            },
+        },
+    }
+end
+
+function Dashboard:_menuVault()
+    return {
+        text_func = function()
+            if self:getSetting("obsidian_off") then return "Cofre do Obsidian: desligado" end
+            local d = self:getSetting("obsidian_vault")
+            return "Cofre do Obsidian: " .. (type(d) == "string" and (d:match("([^/]+)$") or d) or "nenhum")
+                .. (self:vaultCloudRef() and " ⇅" or "")
+        end,
+        help_text = "A cópia do cofre do Obsidian no Kindle. O Repouso lê a nota de hoje (tarefas \"- [ ]\" abertas) "
+            .. "e, com um servidor WebDAV (Koofr, por exemplo), mantém as duas cópias iguais.",
+        sub_item_table_func = function() return self:vaultItems() end,
+    }
+end
+
+end

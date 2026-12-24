@@ -1,0 +1,343 @@
+--[[--
+Janelas do clima e da bateria (6.1: saíram do repouso_panels.lua).
+Carregado por repouso_panels.lua: require("repouso_panels_weather")(Panels, P).
+]]
+return function(Panels, P)
+local CenterContainer = P.CenterContainer
+local DashboardView = P.DashboardView
+local Geom = P.Geom
+local HorizontalGroup = P.HorizontalGroup
+local HorizontalSpan = P.HorizontalSpan
+local LeftContainer = P.LeftContainer
+local LineWidget = P.LineWidget
+local OverlapGroup = P.OverlapGroup
+local Popup = P.Popup
+local RightContainer = P.RightContainer
+local Size = P.Size
+local T = P.T
+local TextBoxWidget = P.TextBoxWidget
+local UIManager = P.UIManager
+local VerticalGroup = P.VerticalGroup
+local VerticalSpan = P.VerticalSpan
+local WD_SHORT = P.WD_SHORT
+local bar = P.bar
+local bold = P.bold
+local colors = P.colors
+local dayDiff = P.dayDiff
+local deg = P.deg
+local hline = P.hline
+local logger = P.logger
+local regular = P.regular
+local sectionLabel = P.sectionLabel
+local text = P.text
+---------------------------------------------------------------------------
+-- Clima
+---------------------------------------------------------------------------
+function Panels.weatherContent(plugin, w, c, data, now)
+    now = now or os.time()
+    local Weather = require("repouso_weather")
+    local g = VerticalGroup:new{ align = "left" }
+    if not data then
+        table.insert(g, TextBoxWidget:new{ bgcolor = c.bg,
+            text = plugin:getSetting("weather_lat")
+                and T("Ainda não há previsão. Conecte o Wi-Fi e toque em Atualizar.")
+                or string.format(T("Defina a cidade em %s."), plugin.menuPath and plugin.menuPath("city") or "Repouso"),
+            face = regular(0.028), width = w, fgcolor = c.muted })
+        return g
+    end
+    local cur = data.current or {}
+    local today
+    for _, d in ipairs(data.daily or {}) do
+        if dayDiff(d.date, now) == 0 then today = d end
+    end
+
+    -- bloco do momento: ícone grande | temperatura + condição + detalhes
+    local big = math.floor(w * 0.2)
+    local gap = Size.span.horizontal_default * 2
+    local icon = DashboardView.icon(Weather.icon(cur.code, Weather.isNight(data, now)), big)
+    local right_w = w - (icon and (big + gap * 2) or 0)
+    local temp = text(deg(cur.temp), bold(0.075), c.text)
+    local desc = text(Weather.describe(cur.code), bold(0.03), c.text)
+    local col = VerticalGroup:new{ align = "left" }
+    if desc:getSize().w <= right_w - temp:getSize().w - gap then
+        col[1] = HorizontalGroup:new{ align = "center", temp, HorizontalSpan:new{ width = gap }, desc }
+    else -- 7.20: numa coluna estreita, a condição na linha de baixo
+        desc:free()
+        col[1], col[2] = temp, text(Weather.describe(cur.code), bold(0.03), c.text, right_w)
+    end
+    local l1, l2 = {}, {}
+    if today then
+        table.insert(l1, T("mín ") .. deg(today.tmin))
+        table.insert(l1, T("máx ") .. deg(today.tmax))
+        if today.pop then table.insert(l1, string.format(T("chuva %d%%"), today.pop)) end
+        if today.rain_mm and today.rain_mm >= 1 then
+            table.insert(l1, string.format("%d mm", math.floor(today.rain_mm + 0.5)))
+        end
+    end
+    local rain_at = Weather.rainText(data, now)
+    if cur.feels then table.insert(l2, T("sensação ") .. deg(cur.feels)) end
+    if cur.humidity then table.insert(l2, string.format(T("umidade %d%%"), math.floor(cur.humidity + 0.5))) end
+    if cur.wind then table.insert(l2, string.format(T("vento %d km/h"), math.floor(cur.wind + 0.5))) end
+    local alert
+    if plugin and plugin.getSetting and plugin:getSetting("weather_alerts") then
+        alert = Weather.alert(data, now, plugin:getSetting("alert_hot"), plugin:getSetting("alert_cold"))
+    end
+    local rise, set = Weather.sunTimes(data, now)
+    local l3 = rise and set and string.format(T("sol %s às %s"), os.date("%H:%M", rise), os.date("%H:%M", set)) or nil
+    if today and today.uv then
+        local uv = string.format("UV %d (%s)", math.floor(today.uv + 0.5), T(Weather.uvLevel(today.uv)))
+        l3 = l3 and (l3 .. " · " .. uv) or uv
+    end
+    for _, l in ipairs{ l1, l2 } do
+        local line
+        for i, part in ipairs(l) do -- o que não cabe na linha passa para a de baixo
+            local longer = line and line .. " · " .. part or part
+            local tw = text(longer, regular(0.027), c.muted)
+            if line and tw:getSize().w > right_w then
+                table.insert(col, text(line, regular(0.027), c.muted, right_w))
+                longer = part
+            end
+            tw:free()
+            line = longer
+            if i == #l then table.insert(col, text(line, regular(0.027), c.muted, right_w)) end
+        end
+    end
+    if alert then table.insert(col, text(alert, bold(0.027), c.text, right_w)) end
+    if rain_at then table.insert(col, text(rain_at, bold(0.027), c.text, right_w)) end
+    if l3 then table.insert(col, text(l3, regular(0.027), c.muted, right_w)) end
+    local block = HorizontalGroup:new{ align = "center" }
+    if icon then
+        table.insert(block, icon)
+        table.insert(block, HorizontalSpan:new{ width = gap * 2 })
+    end
+    table.insert(block, col)
+    table.insert(g, block)
+    table.insert(g, hline(w, c))
+    -- próximas horas: de 2 em 2 horas, uma coluna por hora (só com a previsão nova)
+    local hours = Weather.nextHours(data, now, 6, 2)
+    if #hours >= 3 then
+        table.insert(g, sectionLabel(T("PRÓXIMAS HORAS"), w, c))
+        local col_w = math.floor(w / #hours)
+        local hf, tf = regular(0.024), bold(0.026)
+        local isz = math.floor(hf.size * 1.8)
+        local cols = HorizontalGroup:new{ align = "top" }
+        for _, h in ipairs(hours) do
+            local hcol = VerticalGroup:new{ align = "center",
+                text(os.date("%H", h.time) .. "h", hf, c.muted, col_w) }
+            local ic = h.code and DashboardView.icon(Weather.icon(h.code, Weather.isNight(data, h.time)), isz)
+            table.insert(hcol, ic or VerticalSpan:new{ width = isz })
+            table.insert(hcol, text(deg(h.temp), tf, c.text, col_w))
+            table.insert(hcol, text(h.pop and string.format("%d%%", h.pop) or "–", hf, c.muted, col_w))
+            table.insert(cols, CenterContainer:new{ dimen = Geom:new{ w = col_w, h = hcol:getSize().h }, hcol })
+        end
+        table.insert(g, cols)
+        table.insert(g, VerticalSpan:new{ width = Size.span.vertical_default })
+        table.insert(g, hline(w, c))
+    end
+    -- gráfico das próximas 24 h: temperatura (pontos) e chance de chuva (barras)
+    local okg, graph = pcall(Panels.hourGraph, data, now, w, c)
+    if okg and graph then
+        g.graph_at = #g + 1
+        table.insert(g, graph)
+        table.insert(g, VerticalSpan:new{ width = Size.span.vertical_default })
+        table.insert(g, hline(w, c))
+    elseif not okg then
+        logger.warn("Repouso: gráfico do clima:", graph)
+    end
+    -- o título na mesma peça do primeiro dia: nunca sozinho no fim da página
+    local days = VerticalGroup:new{ align = "left", sectionLabel(T("PRÓXIMOS DIAS"), w, c) }
+    table.insert(g, days)
+    g.days_at = #g -- (e graph_at) onde o relógio de mesa deitado divide em duas colunas
+
+    -- uma linha por dia: dia | ícone | condição | gota + chuva | máx / mín
+    local row_face, small = regular(0.028), regular(0.024)
+    local icon_s = math.floor(row_face.size * 1.9)
+    local row_h = icon_s + Size.span.vertical_default * 2
+    local day_w = math.floor(w * (w < 480 and 0.27 or 0.2))
+    local temp_w = math.floor(w * 0.23)
+    local rain_w = math.floor(w * 0.17)
+    local desc_w = w - day_w - icon_s - gap * 2 - rain_w - temp_w
+    local n = 0
+    for _, d in ipairs(data.daily or {}) do
+        local diff = dayDiff(d.date, now)
+        if diff >= 0 then
+            n = n + 1
+            local dt = os.date("*t", d.date)
+            local label = diff == 0 and T("Hoje") or diff == 1 and T("Amanhã")
+                or string.format("%s %d", WD_SHORT[dt.wday], dt.day)
+            local drop = DashboardView.icon("gota", math.floor(small.size * 1.2))
+            local rain = HorizontalGroup:new{ align = "center" }
+            if drop then table.insert(rain, drop); table.insert(rain, HorizontalSpan:new{ width = 3 }) end
+            table.insert(rain, text(d.pop and string.format("%d%%", d.pop) or "–", row_face, c.text))
+            local temps = HorizontalGroup:new{ align = "center",
+                text(deg(d.tmax), bold(0.028), c.text), text(" / " .. deg(d.tmin), row_face, c.muted) }
+            local ic = DashboardView.icon(Weather.icon(d.code), icon_s) or HorizontalSpan:new{ width = icon_s }
+            if n > 1 then
+                table.insert(g, LineWidget:new{ dimen = Geom:new{ w = w, h = Size.line.thin }, background = c.bg })
+            end
+            table.insert(n > 1 and g or days, HorizontalGroup:new{ align = "center",
+                LeftContainer:new{ dimen = Geom:new{ w = day_w, h = row_h },
+                    text(label, diff == 0 and bold(0.028) or row_face, c.text, day_w) },
+                CenterContainer:new{ dimen = Geom:new{ w = icon_s, h = row_h }, ic },
+                HorizontalSpan:new{ width = gap * 2 },
+                LeftContainer:new{ dimen = Geom:new{ w = desc_w, h = row_h },
+                    desc_w >= 110 and text(Weather.describe(d.code, true), row_face, c.muted, desc_w)
+                        or HorizontalSpan:new{ width = 1 } }, -- estreito demais: basta o ícone
+                LeftContainer:new{ dimen = Geom:new{ w = rain_w, h = row_h }, rain },
+                RightContainer:new{ dimen = Geom:new{ w = temp_w, h = row_h }, temps },
+            })
+        end
+    end
+    return g
+end
+
+--- Gráfico das próximas 24 horas (nil sem a previsão por hora).
+function Panels.hourGraph(data, now, w, c)
+    local Weather = require("repouso_weather")
+    local pts, lo, hi = Weather.graphPoints(data, now or os.time(), 24)
+    if #pts < 12 then return nil end
+    local g = VerticalGroup:new{ align = "left" }
+    local lf = regular(0.022)
+    -- rótulo e legenda na mesma linha (cabe na 1ª página da janela)
+    local head = sectionLabel(T("PRÓXIMAS 24 HORAS"), w, c)
+    local legend = text(string.format(T("%s a %s · barras: chuva"), deg(lo), deg(hi)), lf, c.muted, math.floor(w * 0.5))
+    table.insert(g, OverlapGroup:new{ dimen = Geom:new{ w = w, h = head:getSize().h }, head,
+        RightContainer:new{ dimen = Geom:new{ w = w, h = head:getSize().h }, legend } })
+    local col_w = math.floor(w / #pts)
+    local temp_h = math.floor(w * 0.11)
+    local rain_h = math.floor(w * 0.06)
+    local dot = math.max(4, math.floor(col_w * 0.45))
+    local cols = HorizontalGroup:new{ align = "top" }
+    for _, p in ipairs(pts) do
+        local y = math.floor((1 - p.t) * (temp_h - dot) + 0.5)
+        local bh = math.floor(rain_h * math.max(0, math.min(100, p.pop)) / 100 + 0.5)
+        local col = VerticalGroup:new{ align = "center",
+            VerticalSpan:new{ width = y },
+            LineWidget:new{ dimen = Geom:new{ w = dot, h = dot }, background = c.text },
+            VerticalSpan:new{ width = temp_h - dot - y + Size.span.vertical_default },
+            VerticalSpan:new{ width = rain_h - bh },
+        }
+        if bh > 0 then
+            table.insert(
+                col,
+                LineWidget:new{ dimen = Geom:new{ w = math.max(2, col_w - 2), h = bh }, background = c.muted }
+            )
+        end
+        table.insert(col, LineWidget:new{ dimen = Geom:new{ w = col_w, h = Size.line.thin }, background = c.line })
+        table.insert(cols, CenterContainer:new{ dimen = Geom:new{ w = col_w, h = col:getSize().h }, col })
+    end
+    table.insert(g, cols)
+    -- horas embaixo, de 6 em 6
+    local labels = HorizontalGroup:new{ align = "top" }
+    local i = 1
+    while i <= #pts do
+        local span = math.min(6, #pts - i + 1)
+        table.insert(labels, LeftContainer:new{ dimen = Geom:new{ w = col_w * span, h = math.floor(lf.size * 1.5) },
+            text(os.date("%H", pts[i].time) .. "h", lf, c.muted, col_w * span) })
+        i = i + 6
+    end
+    table.insert(g, labels)
+    return g
+end
+
+function Panels.showWeather(plugin)
+    local Weather = require("repouso_weather")
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local data = Weather.load(plugin:icsDir())
+    local sub = {}
+    if plugin:getSetting("weather_city") then table.insert(sub, plugin:getSetting("weather_city")) end
+    local upd = data and Popup.updatedText(data.fetched_at)
+    if upd then table.insert(sub, upd) end
+    if data and data.source == "pirate" then table.insert(sub, "Pirate Weather") end
+    local content = Panels.weatherContent(plugin, w, c, data)
+    local popup
+    popup = Popup:new{
+        title = T("Clima"),
+        subtitle = table.concat(sub, " · "),
+        colors = c,
+        fixed = true,
+        pages = Popup.paginate(content, Popup.fixedBodyHeight(), w, true),
+        buttons = {
+            { text = T("Atualizar"), enabled = plugin:weatherConfigured(), close = true, callback = function()
+                plugin:downloadInteractive(false, true, function() Panels.showWeather(plugin) end)
+            end },
+        },
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+
+--- 5.3: nível da bateria por dia: rótulo, barra e porcentagem.
+function Panels.batteryBars(w, c, daily)
+    local f = regular(0.022)
+    local label_w = math.floor(w * 0.16)
+    local pct_w = math.floor(w * 0.14)
+    local bar_w = w - label_w - pct_w - Size.span.horizontal_default * 2
+    local group = VerticalGroup:new{ align = "left" }
+    table.insert(group, text(T("NÍVEL POR DIA"), bold(0.022), c.muted, w))
+    table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
+    for _, d in ipairs(daily) do
+        local row = HorizontalGroup:new{ align = "center",
+            text(d.day, f, c.muted, label_w),
+            HorizontalSpan:new{ width = Size.span.horizontal_default },
+            bar(bar_w, (tonumber(d.cap) or 0) / 100, c),
+            HorizontalSpan:new{ width = Size.span.horizontal_default },
+            text(
+                string.format("%d%%", tonumber(d.cap) or 0),
+                f,
+                (tonumber(d.cap) or 0) < 15 and c.text or c.muted,
+                pct_w
+            ),
+        }
+        table.insert(group, row)
+        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
+    end
+    return group
+end
+
+--- 5.1: janela da bateria (previsão, ritmo, consumo do painel, por dia).
+function Panels.showBattery(plugin)
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local ok, lines = pcall(plugin.batteryLines, plugin)
+    local items = {}
+    for i, ln in ipairs(ok and lines or {}) do
+        if ln.daily then
+            -- 5.3: uma barra por dia, como os cartões do SimpleUI
+            local okb, chart = pcall(Panels.batteryBars, w, c, ln.daily)
+            if okb and chart then
+                table.insert(items, chart)
+            else
+                table.insert(
+                    items,
+                    TextBoxWidget:new{
+                        bgcolor = c.bg,
+                        face = regular(0.023),
+                        width = w,
+                        fgcolor = c.muted,
+                        text = ln.text,
+                    }
+                )
+            end
+        else
+            local f = i == 1 and bold(0.032) or regular(ln.muted and 0.023 or 0.027)
+            table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = f, width = w,
+                fgcolor = ln.muted and c.muted or c.text, text = ln.text })
+        end
+        table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
+    end
+    local popup
+    popup = Popup:new{
+        title = T("Bateria"),
+        colors = c,
+        fixed = true,
+        pages = Popup.paginate(items, Popup.fixedBodyHeight(), w, true),
+        buttons = {}, -- 7.3: fecha pelo ×, tocando fora ou com Voltar
+    }
+    UIManager:show(popup)
+    return popup
+end
+
+end

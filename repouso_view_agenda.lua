@@ -1,0 +1,253 @@
+--[[--
+Agenda: linhas dos eventos, faixa da semana e o bloco da agenda (6.1: saíram do repouso_view.lua).
+Carregado por repouso_view.lua: require("repouso_view_agenda")(DashboardView, P).
+]]
+return function(DashboardView, P)
+local C = P.C
+local I18n = P.I18n
+local Geom = P.Geom
+local HorizontalGroup = P.HorizontalGroup
+local LeftContainer = P.LeftContainer
+local RightContainer = P.RightContainer
+local T = P.T
+local TextBoxWidget = P.TextBoxWidget
+local TextWidget = P.TextWidget
+local VerticalGroup = P.VerticalGroup
+local face = P.face
+local fsize = P.fsize
+local hitbox = P.hitbox
+local sectionLabel = P.sectionLabel
+local startOfDay = P.startOfDay
+---------------------------------------------------------------------------
+-- Agenda
+---------------------------------------------------------------------------
+--- 5.5: título do evento com o local, sem cortar o local no meio. Tenta o
+--- local inteiro, depois sem as últimas partes ("Rua X, 10, Bairro, Cidade"
+--- → "Rua X, 10" → "Rua X"); se nem a primeira parte couber, fica só o
+--- título. `fits(text)` diz se o texto cabe.
+function DashboardView.titleWithLocation(summary, location, fits)
+    summary = summary or ""
+    location = tostring(location or ""):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+    if location == "" then return summary end
+    local parts = {}
+    for raw in location:gmatch("[^,]+") do
+        local part = raw:gsub("^ ", ""):gsub(" $", "")
+        if part ~= "" then parts[#parts + 1] = part end
+    end
+    for n = #parts, 1, -1 do
+        local text = summary .. " · " .. table.concat(parts, ", ", 1, n)
+        if fits(text) then return text end
+    end
+    return summary
+end
+
+local function eventRow(ev, ctx, width, row_face, time_w)
+    local now = ctx.now
+    local time_text
+    if ev.all_day then
+        time_text = T("Dia todo")
+    elseif ev.start <= now and (ev.finish or ev.start) > now then
+        time_text = T("Agora")
+    else
+        time_text = os.date("%H:%M", ev.start)
+    end
+    local title = ev.summary or ""
+    local h = math.floor(row_face.size * 1.55)
+    -- etiqueta do calendário (só quando há mais de um)
+    local tag, tag_w = nil, 0
+    if ctx.calendar_tags and ev.calendar and ev.calendar ~= "" then
+        tag = TextWidget:new{ text = "  " .. ev.calendar, face = face(C.FACE_REGULAR, fsize(0.022, 8)),
+                              fgcolor = C.SUBTLE, max_width = math.floor(width * 0.24) }
+        tag_w = tag:getSize().w
+    end
+    local title_w = width - time_w - tag_w
+    if ctx.show_location and ev.location and ev.location ~= "" then
+        title = DashboardView.titleWithLocation(title, ev.location, function(t)
+            local probe = TextWidget:new{ text = t, face = row_face }
+            local fits = probe:getSize().w <= title_w
+            probe:free()
+            return fits
+        end)
+    end
+    local row = HorizontalGroup:new{
+        align = "center",
+        LeftContainer:new{
+            dimen = Geom:new{ w = time_w, h = h },
+            TextWidget:new{ text = time_text, face = row_face, bold = true,
+                            fgcolor = C.TEXT, max_width = time_w },
+        },
+        LeftContainer:new{
+            dimen = Geom:new{ w = title_w, h = h },
+            TextWidget:new{ text = title, face = row_face, fgcolor = C.TEXT,
+                            max_width = title_w },
+        },
+    }
+    if tag then
+        table.insert(row, RightContainer:new{ dimen = Geom:new{ w = tag_w, h = h }, tag })
+    end
+    return row, h
+end
+
+--- Faixa da semana como texto (para saber se mudou de um minuto para o outro).
+function DashboardView.weekStripText(strip)
+    local parts = {}
+    for _, d in ipairs(strip or {}) do
+        parts[#parts + 1] = d.label .. (d.today and "*" or "") .. (d.has and "." or "")
+    end
+    return table.concat(parts, " ")
+end
+
+--- Os próximos 7 dias a partir de hoje: { label = "sáb", today, has }.
+local WD_PT = { "dom", "seg", "ter", "qua", "qui", "sex", "sáb" }
+function DashboardView.weekStrip(events, now)
+    local d = os.date("*t", now)
+    d.hour, d.min, d.sec, d.isdst = 12, 0, 0, nil
+    local noon = os.time(d)
+    local has = {}
+    for _, ev in ipairs(events or {}) do
+        local s = ev.start
+        local f = math.max(ev.finish or s, s + 1) - 1
+        local t = s
+        local guard = 0
+        while t <= f and guard < 8 do
+            has[os.date("%Y-%m-%d", t)] = true
+            t = t + 86400
+            guard = guard + 1
+        end
+        has[os.date("%Y-%m-%d", f)] = true
+    end
+    local out = {}
+    for i = 0, 6 do
+        local t = noon + i * 86400
+        out[#out + 1] = {
+            label = ((I18n and I18n.lang ~= "pt") and I18n.names("WEEKDAYS_SHORT") or WD_PT)[tonumber(
+                os.date("%w", t)
+            ) + 1],
+            today = i == 0,
+            has = has[os.date("%Y-%m-%d", t)] or false,
+        }
+    end
+    return out
+end
+
+--- 7.0.2: a faixa da semana no alto da página Semana: os 7 dias, o número
+--- do dia e um ponto por evento (até 3); hoje em destaque (invertido).
+function DashboardView.weekPageStrip(ctx, width, count)
+    local CenterContainer, FrameContainer, Size = P.CenterContainer, P.FrameContainer, P.Size
+    local strip = DashboardView.weekStrip(nil, ctx.now)
+    local col_w = math.floor(width / 7)
+    local lf = face(C.FACE_REGULAR, fsize(0.021, 8))
+    local nf = face(C.FACE_BOLD, fsize(0.030, 10))
+    local df = face(C.FACE_BOLD, fsize(0.020, 8))
+    local row = HorizontalGroup:new{ align = "top" }
+    local today = startOfDay(ctx.now)
+    for i, d in ipairs(strip) do
+        local t = today + (i - 1) * 86400 + 12 * 3600
+        local n = count[startOfDay(t)] or 0
+        local fg = d.today and C.BG or C.TEXT
+        local col = VerticalGroup:new{ align = "center",
+            TextWidget:new{ text = d.label, face = lf, fgcolor = d.today and C.BG or C.MUTED, max_width = col_w - 4 },
+            TextWidget:new{ text = os.date("%d", t):gsub("^0", ""), face = nf, fgcolor = fg, max_width = col_w - 4 },
+            TextWidget:new{ text = n > 0 and string.rep("•", math.min(n, 3)) or " ", face = df, fgcolor = fg },
+        }
+        local h = col:getSize().h + Size.padding.small * 2
+        local cell = CenterContainer:new{ dimen = Geom:new{ w = col_w - 4, h = h }, col }
+        if d.today then
+            cell = FrameContainer:new{ bordersize = 0, padding = 0, margin = 0, radius = Size.radius.window,
+                background = C.TEXT, cell }
+        end
+        -- 7.4: o toque no dia abre a janela com o que há nele
+        table.insert(
+            row,
+            hitbox(
+                CenterContainer:new{ dimen = Geom:new{ w = col_w, h = h }, cell },
+                { week_day = startOfDay(t) }
+            )
+        )
+    end
+    return row, row:getSize().h
+end
+
+local function buildAgenda(ctx, width, max_height)
+    local group = VerticalGroup:new{ align = "left" }
+    local label = sectionLabel(T("AGENDA"), width)
+    table.insert(group, label)
+    local used = label:getSize().h
+    local k = ctx.agenda_scale or 1 -- letras maiores na agenda só de hoje
+    local row_face = face(C.FACE_REGULAR, fsize(0.03 * k, 10))
+    local day_face = face(C.FACE_BOLD, fsize(0.028 * k, 9))
+    local msg_face = face(C.FACE_REGULAR, fsize(0.028 * k, 9))
+
+    local events = ctx.events or {}
+    if #events == 0 then
+        -- 7.3 (Q5): sem calendário, no painel: o botão que liga um
+        if ctx.calendar_empty_hint and ctx.mode ~= "screensaver" then
+            table.insert(group, DashboardView.emptyState(ctx, T("Ligue um calendário para ver seus compromissos aqui."),
+                { { T("Adicionar calendário ›"), "calendar" } }, width, msg_face))
+            return group
+        end
+        local text = ctx.calendar_empty_hint
+            or string.format(T("Nenhum evento nos próximos %d dias."), ctx.days_ahead or 7)
+        table.insert(group, TextBoxWidget:new{
+            text = text, face = msg_face, width = width, fgcolor = C.SUBTLE,
+        })
+        return group
+    end
+
+    local time_w = TextWidget:new{ text = T("Dia todo") .. "  ", face = row_face, bold = true }
+    local time_width = time_w:getSize().w
+    time_w:free()
+
+    local shown, last_day = 0, nil
+    -- 7.13.2: o primeiro dia e um compromisso não cabem: o dia vai para o
+    -- rótulo ("AGENDA · HOJE") e a linha dele fica para o compromisso
+    local label_text = T("AGENDA")
+    do
+        local day = DashboardView.dayLabel(math.max(events[1].start, startOfDay(ctx.now)), ctx.now)
+        local probe, row_h = eventRow(events[1], ctx, width, row_face, time_width)
+        if probe.free then pcall(probe.free, probe) end
+        if used + math.floor(day_face.size * 1.6) + row_h > max_height and used + row_h <= max_height then
+            last_day = day
+            label_text = label_text .. " · " .. DashboardView.upper(day)
+            group[1] = sectionLabel(label_text, width)
+        end
+    end
+    local max_events = ctx.max_events or 8
+    for _, ev in ipairs(events) do
+        if shown >= max_events then break end
+        local day_text = DashboardView.dayLabel(math.max(ev.start, startOfDay(ctx.now)), ctx.now)
+        local need_header = day_text ~= last_day
+        local header, header_h
+        if need_header then
+            header = LeftContainer:new{
+                dimen = Geom:new{ w = width, h = math.floor(day_face.size * 1.6) },
+                TextWidget:new{ text = day_text, face = day_face, fgcolor = C.MUTED },
+            }
+            header_h = header:getSize().h
+        end
+        local row, row_h = eventRow(ev, ctx, width, row_face, time_width)
+        local needed = row_h + (header_h or 0)
+        if used + needed > max_height then
+            break
+        end
+        if header then
+            table.insert(group, header)
+            last_day = day_text
+        end
+        -- cada evento é tocável (abre os detalhes); o resto da agenda abre a semana
+        table.insert(group, hitbox(row, { event = ev }))
+        used = used + needed
+        shown = shown + 1
+    end
+    -- 7.9.2: o que não coube, no rótulo (não ocupa linha: aparece sempre)
+    if shown < #events then
+        local n = #events - shown
+        group[1] = sectionLabel(label_text, width, n > 1 and string.format(T("+ %d eventos"), n) or T("+ 1 evento"))
+    end
+    return group, shown
+end
+
+P.eventRow, P.WD_PT = eventRow, WD_PT
+DashboardView._buildAgenda = buildAgenda
+
+end

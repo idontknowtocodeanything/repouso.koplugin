@@ -1,0 +1,431 @@
+--[[--
+7.6.0: modelo Folha, inspirado no layout do EinkDashboard: faixas na largura
+toda, separadas por um traço. No alto, o dia da semana espaçado, o relógio
+grande e a data; depois o clima (cidade e condição à esquerda, temperatura
+grande à direita, máxima, mínima, umidade e vento embaixo), a agenda
+(rótulo, o dia em negrito, hora em cinza e o título) e as tarefas numeradas.
+O que não couber fica de fora, de baixo para cima.
+Carregado por repouso_view.lua: require("repouso_view_sheet")(DashboardView, P).
+]]
+return function(DashboardView, P)
+local C = P.C
+local CenterContainer = P.CenterContainer
+local Geom = P.Geom
+local HorizontalGroup = P.HorizontalGroup
+local HorizontalSpan = P.HorizontalSpan
+local LeftContainer = P.LeftContainer
+local LineWidget = P.LineWidget
+local OverlapGroup = P.OverlapGroup
+local RightContainer = P.RightContainer
+local Size = P.Size
+local T = P.T
+local TextWidget = P.TextWidget
+local VerticalGroup = P.VerticalGroup
+local VerticalSpan = P.VerticalSpan
+local face = P.face
+local fsize = P.fsize
+local hitbox = P.hitbox
+local mark = P.mark
+local startOfDay = P.startOfDay
+local function ts(kind) return DashboardView.tsize(kind) end
+local function gray() return C.SECONDARY or C.MUTED end
+
+local function deg(v) return v and string.format("%d°", math.floor(v + 0.5)) or "--°" end
+
+local function line(text, f, color, width)
+    return TextWidget:new{ text = text, face = f, fgcolor = color, max_width = width }
+end
+
+local function rule(width)
+    return LineWidget:new{ dimen = Geom:new{ w = width, h = math.max(1, Size.line.medium or 2) }, background = C.TEXT }
+end
+
+--- Rótulo pequeno e espaçado ("AGENDA"), em cinza, como os do EinkDashboard.
+local function label(text, width)
+    return DashboardView.capsLabel(T(text), width)
+end
+
+-- topo: dia da semana espaçado, relógio, data
+local function header(ctx, width)
+    local now = ctx.now
+    local g = VerticalGroup:new{ align = "center" }
+    local wd = DashboardView.formatLongDate(now)
+    local comma = wd:find(",")
+    local day_name = comma and wd:sub(1, comma - 1) or wd
+    local rest = comma and wd:sub(comma + 2) or ""
+    local dn = DashboardView.trackedText(day_name, face(C.FACE_REGULAR, fsize(0.028, 10)), C.TEXT, width)
+    g[#g + 1] = CenterContainer:new{ dimen = Geom:new{ w = width, h = dn:getSize().h }, dn }
+    g[#g + 1] = VerticalSpan:new{ width = Size.span.vertical_default }
+    local locked, is_clock = DashboardView.lockedAtText(ctx)
+    if ctx.mode ~= "screensaver" or is_clock or not locked then
+        local txt = os.date("%H:%M", now)
+        -- 7.10.2: o tamanho e o negrito escolhidos valem aqui também
+        local size = fsize(0.17 * (({ small = 0.75, large = 1.35 })[ctx.clock_size] or 1), 26)
+        local cface = ctx.clock_bold == false and C.FACE_REGULAR or C.FACE_BOLD
+        local style = (ctx.clock_style == "flip" or ctx.clock_style == "module") and ctx.clock_style or nil
+        local clock
+        for i = 1, 8 do
+            if style then
+                clock = require("repouso_clockstyles").build(style, txt, cface, math.floor(size * 0.8), {
+                    C = C,
+                    FrameContainer = P.FrameContainer,
+                    HorizontalGroup = HorizontalGroup,
+                    HorizontalSpan = HorizontalSpan,
+                    OverlapGroup = OverlapGroup,
+                    LineWidget = LineWidget,
+                    CenterContainer = CenterContainer,
+                    TextWidget = TextWidget,
+                    Geom = Geom,
+                    Size = Size,
+                    face = face,
+                })
+            else
+                clock = TextWidget:new{ text = txt, face = face(cface, size), fgcolor = C.TEXT }
+            end
+            local cw = clock:getSize().w
+            if i == 8 or cw <= width * 0.97 then break end
+            clock:free()
+            size = math.min(size - 1, math.floor(size * width * 0.97 / cw))
+        end
+        g[#g + 1] = mark(
+            "clock",
+            CenterContainer:new{
+                dimen = Geom:new{ w = width, h = clock:getSize().h + (style and 2 * fsize(0.010, 4) or 0) },
+                hitbox(clock, { month = true }),
+            },
+            txt,
+            "sheet:" .. size .. ":" .. cface .. ":" .. (style or "")
+        )
+    elseif locked then
+        g[#g + 1] = CenterContainer:new{ dimen = Geom:new{ w = width, h = fsize(0.06, 16) },
+            line(locked, face(C.FACE_BOLD, fsize(0.045, 14)), C.TEXT, width) }
+    end
+    if rest ~= "" then
+        local d = line(rest, face(C.FACE_REGULAR, ts("body")), gray(), width)
+        g[#g + 1] = CenterContainer:new{ dimen = Geom:new{ w = width, h = d:getSize().h }, hitbox(d, { month = true }) }
+    end
+    return g
+end
+
+-- clima: cidade e condição | temperatura grande; os números embaixo
+local function weather(ctx, width)
+    local w = ctx.weather
+    if type(w) ~= "table" or not w.current then return nil end
+    local cur = w.current
+    local today = startOfDay(ctx.now)
+    local fc
+    for _, d in ipairs(w.daily or {}) do if startOfDay(d.date) == today then fc = d; break end end
+    local temp = TextWidget:new{ text = deg(cur.temp), face = face(C.FACE_BOLD, ts("big")), fgcolor = C.TEXT }
+    local tw = temp:getSize().w
+    local left_w = math.max(10, width - tw - Size.span.horizontal_default * 2)
+    local left = VerticalGroup:new{ align = "left" }
+    local city = ctx.weather_city and ctx.weather_city ~= "" and ctx.weather_city:gsub(",.*$", "") or T("Clima")
+    left[#left + 1] = line(city, face(C.FACE_BOLD, ts("title")), C.TEXT, left_w)
+    local okd, desc = pcall(function() return require("repouso_weather").describe(cur.code) end)
+    if okd and desc and desc ~= "" then
+        left[#left + 1] = line(desc, face(C.FACE_REGULAR, ts("body")), gray(), left_w)
+    end
+    local h = math.max(left:getSize().h, temp:getSize().h)
+    local top = OverlapGroup:new{ dimen = Geom:new{ w = width, h = h },
+        LeftContainer:new{ dimen = Geom:new{ w = width, h = h }, left },
+        RightContainer:new{ dimen = Geom:new{ w = width, h = h }, temp } }
+    local bits = {}
+    if fc and fc.tmax then
+        bits[#bits + 1] = T("Máx") .. " " .. deg(fc.tmax)
+        bits[#bits + 1] = T("Mín") .. " " .. deg(fc.tmin)
+    end
+    if cur.humidity then bits[#bits + 1] = string.format(T("Umidade %d%%"), math.floor(cur.humidity + 0.5)) end
+    if cur.wind then bits[#bits + 1] = string.format(T("Vento %d km/h"), math.floor(cur.wind + 0.5)) end
+    local g = VerticalGroup:new{ align = "left", top }
+    if #bits > 0 then
+        g[#g + 1] = VerticalSpan:new{ width = Size.span.vertical_default }
+        g[#g + 1] = line(table.concat(bits, "    "), face(C.FACE_REGULAR, ts("label")), C.TEXT, width)
+    end
+    return hitbox(g, { weather = true })
+end
+
+-- 7.8: "+3" em cinza quando faltou lugar
+local function more(n, f, width)
+    return line("+" .. n, f, gray(), width)
+end
+
+-- agenda: o dia em negrito; "09:00  Reunião" (7.18: a hora em negrito, como nas
+-- outras telas; o "+N" fica na linha do rótulo, como nas tarefas)
+local function agenda(ctx, width, max_h)
+    local events = ctx.events or {}
+    local g = VerticalGroup:new{ align = "left", label("AGENDA", width) }
+    local df = face(C.FACE_BOLD, ts("body"))
+    local tf, ef = df, face(C.FACE_REGULAR, ts("body"))
+    local tw = 0
+    for _, s0 in ipairs({ "00:00", T("dia todo") }) do
+        local m = TextWidget:new{ text = s0, face = tf }
+        tw = math.max(tw, m:getSize().w)
+        m:free()
+    end
+    local gap = Size.span.horizontal_default * 2
+    local row_h = math.floor(ef.size * 1.6)
+    local used, last_day, shown, left = DashboardView.heightOf(g), nil, 0, 0
+    local now = ctx.now
+    local pending = {}
+    for _, e in ipairs(events) do
+        local fin = e.finish or e.start
+        if e.start and (fin or 0) >= now - 60 then pending[#pending + 1] = e end
+    end
+    for k, e in ipairs(pending) do
+        local day = startOfDay(math.max(e.start, startOfDay(now)))
+        local rows = {}
+        if day ~= last_day then rows[#rows + 1] = line(DashboardView.dayLabel(day, now), df, C.TEXT, width) end
+        local row = HorizontalGroup:new{ align = "center",
+            LeftContainer:new{ dimen = Geom:new{ w = tw, h = row_h },
+                line(e.all_day and T("dia todo") or os.date("%H:%M", e.start), tf, C.TEXT, tw) },
+            HorizontalSpan:new{ width = gap },
+            line(e.summary or "", ef, C.TEXT, width - tw - gap) }
+        rows[#rows + 1] = hitbox(row, { event = e })
+        local need = 0
+        for _, r in ipairs(rows) do need = need + r:getSize().h end
+        if used + need > max_h or shown >= 6 then
+            for _, r in ipairs(rows) do r:free() end
+            left = #pending - k + 1
+            break
+        end
+        for _, r in ipairs(rows) do g[#g + 1] = r end
+        used, last_day, shown = used + need, day, shown + 1
+    end
+    if #pending == 0 then
+        local empty = line(T("Nada na agenda."), ef, gray(), width)
+        if used + empty:getSize().h > max_h then g:free(); return nil end
+        g[#g + 1] = empty
+    elseif left > 0 then
+        local h = g[1]:getSize().h
+        g[1] = OverlapGroup:new{
+            dimen = Geom:new{ w = width, h = h },
+            g[1],
+            RightContainer:new{
+                dimen = Geom:new{ w = width, h = h },
+                more(left, face(C.FACE_REGULAR, ts("label")), width),
+            },
+        }
+    end
+    return hitbox(g, { week = true })
+end
+
+-- tarefas numeradas: "1.  Devolver os livros". 7.10: a altura toda para elas:
+-- o "+N" fica na linha de TAREFAS, e o grupo (Próximas ações, Caixa de
+-- entrada), em cinza, à direita da primeira tarefa dele
+local function tasks(ctx, width, max_h)
+    local list = ctx.sheet_tasks
+    if type(list) ~= "table" or #list == 0 then return nil end
+    local nf, tf = face(C.FACE_BOLD, ts("body")), face(C.FACE_REGULAR, ts("body"))
+    local lf = face(C.FACE_REGULAR, ts("label"))
+    local group = list.group or {}
+    local last = group[1] or ctx.sheet_tasks_title or "Para hoje"
+    local caps = label("TAREFAS", width)
+    local title = line(T(last), nf, C.TEXT, width)
+    local caps_h = caps:getSize().h
+    local h = math.floor(tf.size * 1.6)
+    local total = tonumber(list.total) or #list
+    local shown = math.min(#list, math.floor((max_h - caps_h - title:getSize().h) / h))
+    if shown < 1 then caps:free(); title:free(); return nil end
+    if total > shown then
+        caps = OverlapGroup:new{ dimen = Geom:new{ w = width, h = caps_h }, caps,
+            RightContainer:new{ dimen = Geom:new{ w = width, h = caps_h }, more(total - shown, lf, width) } }
+    end
+    local g = VerticalGroup:new{ align = "left", caps, title }
+    local num_w = TextWidget:new{ text = shown > 9 and "00. " or "0.  ", face = nf }
+    local nw = num_w:getSize().w
+    num_w:free()
+    for i = 1, shown do
+        local it, tag, tag_w = list[i], nil, 0
+        if group[i] and group[i] ~= last then
+            last = group[i]
+            tag = line(T(last), lf, gray(), math.floor(width * 0.4))
+            tag_w = tag:getSize().w + Size.span.horizontal_default * 2
+        end
+        local row = HorizontalGroup:new{ align = "center",
+            LeftContainer:new{ dimen = Geom:new{ w = nw, h = h }, line(i .. ".", nf, gray(), nw) },
+            LeftContainer:new{
+                dimen = Geom:new{ w = width - nw - tag_w, h = h },
+                line(it.title or "", tf, C.TEXT, width - nw - tag_w),
+            },
+            tag and RightContainer:new{ dimen = Geom:new{ w = tag_w, h = h }, tag } or nil,
+        }
+        g[#g + 1] = hitbox(row, { task = it })
+    end
+    return g, shown, total
+end
+
+-- 7.8: sol, lua, estação e feriado (o que era o Almanaque), as duas linhas
+-- mais importantes agora: "SOL   põe-se às 18:42"
+local function almanacBand(ctx, width)
+    if not ctx.almanac or not DashboardView.almanacFacts then return nil end
+    local ok, rows = pcall(DashboardView.almanacFacts, ctx, ctx.almanac)
+    if not ok or type(rows) ~= "table" or #rows == 0 then return nil end
+    local lf, vf = face(C.FACE_REGULAR, ts("label")), face(C.FACE_REGULAR, ts("body"))
+    local lw = 0
+    for k = 1, math.min(2, #rows) do
+        local m = TextWidget:new{ text = rows[k][1], face = lf }
+        lw = math.max(lw, m:getSize().w)
+        m:free()
+    end
+    local gap = Size.span.horizontal_default * 2
+    local g = VerticalGroup:new{ align = "left" }
+    for k = 1, math.min(2, #rows) do
+        local h = math.floor(vf.size * 1.6)
+        g[#g + 1] = HorizontalGroup:new{ align = "center",
+            LeftContainer:new{ dimen = Geom:new{ w = lw, h = h }, line(rows[k][1], lf, gray(), lw) },
+            HorizontalSpan:new{ width = gap },
+            line(rows[k][2] or "", vf, C.TEXT, width - lw - gap) }
+    end
+    return g
+end
+
+-- 7.8: o livro aberto numa linha: "LENDO  O nome do livro · 42%"
+local function bookBand(ctx, width, b)
+    b = b or ctx.sheet_book
+    if type(b) ~= "table" or not b.title then return nil end
+    local lf, bf = face(C.FACE_REGULAR, ts("label")), face(C.FACE_BOLD, ts("body"))
+    local lab = DashboardView.capsLabel(T("LENDO"), width)
+    local lw = lab:getSize().w
+    local gap = Size.span.horizontal_default * 2
+    local pct = b.percent and string.format("%d%%", math.floor(b.percent * 100 + 0.5)) or nil
+    local pw_w = pct and line(pct, lf, gray(), width) or nil
+    local pw = pw_w and pw_w:getSize().w + gap or 0
+    local h = math.floor(bf.size * 1.6)
+    local row = HorizontalGroup:new{ align = "center",
+        LeftContainer:new{ dimen = Geom:new{ w = lw, h = h }, lab },
+        HorizontalSpan:new{ width = gap },
+        LeftContainer:new{
+            dimen = Geom:new{ w = width - lw - gap - pw, h = h },
+            line(b.title, bf, C.TEXT, width - lw - gap - pw),
+        },
+    }
+    if pw_w then
+        row[#row + 1] = HorizontalSpan:new{ width = gap }
+        row[#row + 1] = pw_w
+    end
+    return hitbox(row, { open = b.file, current = true })
+end
+
+--- 7.9: nos modelos da tela de descanso que não mostram a capa, o livro
+--- aberto numa linha, logo acima do rodapé ("LENDO  título · 42%").
+DashboardView.OPEN_BOOK_TEMPLATES = { minimal = true, quote = true, month = true, handnote = true, sheet = true }
+function DashboardView.lockFooterBook(ctx, width)
+    local footer = DashboardView.lockFooter(ctx, width)
+    local b = ctx.open_book
+    if not (type(b) == "table" and b.title and DashboardView.OPEN_BOOK_TEMPLATES[ctx.template]) then return footer end
+    if ctx.template == "sheet" and ctx.sheet_book then return footer end -- a Folha já tem a faixa do livro
+    local row = bookBand(ctx, width, b)
+    if not row then return footer end
+    local g = VerticalGroup:new{ align = "left",
+        LineWidget:new{ dimen = Geom:new{ w = width, h = Size.line.thin }, background = C.LINE or C.MUTED },
+        VerticalSpan:new{ width = Size.span.vertical_default }, row }
+    if footer then g[#g + 1] = VerticalSpan:new{ width = Size.span.vertical_default }; g[#g + 1] = footer end
+    return g
+end
+
+--- Folha: as faixas umas embaixo das outras, cada uma entre traços.
+function DashboardView._buildSheetTemplate(ctx, width, height)
+    local pad = Size.span.vertical_large * 2
+    local g = VerticalGroup:new{ align = "left" }
+    local used = 0
+    local function add(w)
+        if not w then return end
+        if #g > 0 then
+            g[#g + 1] = VerticalSpan:new{ width = pad }
+            g[#g + 1] = rule(width)
+            g[#g + 1] = VerticalSpan:new{ width = pad }
+            used = used + 2 * pad + math.max(1, Size.line.medium or 2)
+        end
+        g[#g + 1] = w
+        used = used + w:getSize().h
+    end
+    local sep = 2 * pad + math.max(1, Size.line.medium or 2)
+    add(header(ctx, width))
+    local function fits(w) return w and used + sep + w:getSize().h <= height end
+    local okw, ww = pcall(weather, ctx, width)
+    if okw and ww then if fits(ww) then add(ww) else ww:free() end end
+    -- 7.6.5: a contagem regressiva, se houver e couber
+    if DashboardView.countdownBand then
+        local okc, cw = pcall(
+            DashboardView.countdownBand,
+            ctx,
+            width,
+            ((ctx.events and #ctx.events > 0) or (ctx.sheet_tasks and #ctx.sheet_tasks > 0)) and 1 or 3
+        )
+        if okc and cw then
+            if fits(cw) then
+                add(cw)
+            else
+                cw:free()
+            end
+        end
+    end
+    -- 7.8: as faixas curtas do fim (sol e lua, o livro) ficam reservadas antes
+    local oka2, alw = pcall(almanacBand, ctx, width)
+    if not oka2 then alw = nil end
+    local okb, bkw = pcall(bookBand, ctx, width)
+    if not okb then bkw = nil end
+    local reserve = (alw and alw:getSize().h + sep or 0) + (bkw and bkw:getSize().h + sep or 0)
+    -- as tarefas ficam com até metade do que sobra; a agenda, com o resto
+    local okt, tw, shown, total = pcall(tasks, ctx, width, math.floor((height - used - reserve - 2 * sep) * 0.5))
+    if not okt then tw = nil end
+    if ctx.show_agenda ~= false then
+        local room = height - used - sep - reserve - (tw and (tw:getSize().h + sep) or 0)
+        local oka, aw = pcall(agenda, ctx, width, room)
+        if oka and aw then add(aw) end
+    end
+    -- 7.10: agenda curta: as tarefas que faltavam ("+7") ocupam a sobra. O
+    -- grifo que cabe, as manchetes e a nota à mão mantêm o lugar deles
+    if tw and total > shown and not ctx.handnote then
+        local room = height - used - sep - reserve
+        local keep = ctx.news_headlines and 60 + sep or 0
+        if ctx.quote and DashboardView.highlightBand then
+            local okq, qw = pcall(
+                DashboardView.highlightBand,
+                ctx,
+                width,
+                room - DashboardView.heightOf(tw) - sep,
+                4,
+                nil,
+                true
+            )
+            if okq and qw then
+                keep = keep + qw:getSize().h + sep
+                if qw.free then qw:free() end
+            end
+        end
+        if room - keep > DashboardView.heightOf(tw) then
+            local okm, bigger, n = pcall(tasks, ctx, width, room - keep)
+            if okm and bigger then
+                if n > shown then tw:free(); tw = bigger else bigger:free() end
+            end
+        end
+    end
+    if tw then add(tw) end
+    for _, w in ipairs({ alw or false, bkw or false }) do
+        if w then if fits(w) then add(w) else w:free() end end
+    end
+    -- 7.8: as manchetes (opção da faixa do sol e da lua, como era no Almanaque)
+    if ctx.news_headlines and DashboardView.almanacNews and height - used - sep > 60 then
+        local okn, nw = pcall(DashboardView.almanacNews, ctx, width, height - used - sep)
+        if okn and nw then if fits(nw) then add(nw) else nw:free() end end
+    end
+    -- 7.6.7: o grifo do dia na sobra, se houver (inteiro ou nada); 7.8: ou a nota à mão
+    if ctx.quote and DashboardView.highlightBand then
+        local okq, qw = pcall(DashboardView.highlightBand, ctx, width, height - used - sep, 4, nil, true)
+        if okq and qw then add(qw) end
+    end
+    if ctx.handnote and DashboardView.handnoteBand then
+        local okh, hw = pcall(DashboardView.handnoteBand, ctx, width, height - used - sep)
+        if okh and hw then add(hw) end
+    end
+    return LeftContainer:new{
+        dimen = Geom:new{ w = width, h = height },
+        VerticalGroup:new{
+            align = "left",
+            g,
+            VerticalSpan:new{ width = math.max(0, height - DashboardView.heightOf(g)) },
+        },
+    }
+end
+end

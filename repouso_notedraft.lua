@@ -1,0 +1,182 @@
+--[[--
+7.1: rascunho automático das notas e barra de Markdown do editor.
+
+Ideia do Fleeting Notes (salvar enquanto digita, "Salvar e nova" e botões de
+Markdown; veja o README). Adaptada ao Kindle: o texto vai para um rascunho
+local poucos segundos depois de você parar de digitar (não a cada tecla, e
+sem sincronizar com o servidor a cada vez). Se o KOReader fechar, a bateria
+acabar ou a janela fechar por engano, o texto volta na próxima vez que você
+abrir a mesma nota. "Salvar" grava a nota de verdade e apaga o rascunho.
+]]
+local lfs = require("libs/libkoreader-lfs")
+
+local Draft = {}
+
+Draft.DELAY = 3          -- segundos sem digitar até gravar o rascunho
+Draft.MAX = 256 * 1024   -- rascunho maior que isso não é gravado
+Draft.MAX_AGE = 30 * 86400 -- rascunho esquecido some depois de 30 dias
+
+function Draft.dir()
+    local ok, DataStorage = pcall(require, "datastorage")
+    local base = ok and DataStorage and DataStorage.getSettingsDir and DataStorage:getSettingsDir()
+    base = base or os.getenv("TESTDIR") or "/tmp"
+    return base .. "/repouso-rascunhos"
+end
+
+--- Nome do arquivo do rascunho: o tipo ("edit", "append") e a nota.
+local function hash(s)
+    local h1, h2 = 5381, 52711
+    for i = 1, #s do
+        local b = s:byte(i)
+        h1 = (h1 * 33 + b) % 4294967296
+        h2 = (h2 * 31 + b) % 4294967296
+    end
+    return string.format("%08x%08x", h1, h2)
+end
+
+function Draft.key(kind, rel)
+    return tostring(kind or "nota") .. "-" .. hash(tostring(rel or ""))
+end
+
+function Draft.path(key) return Draft.dir() .. "/" .. key .. ".md" end
+
+--- Nada de disco com o Kindle bloqueando ou dormindo (`asleep`: o plugin diz).
+local function quiet(asleep)
+    local okS, Safe = pcall(require, "repouso_safe")
+    if okS and Safe.locking then return true end
+    return asleep and asleep() and true or false
+end
+
+function Draft.save(key, text)
+    if type(text) ~= "string" or #text > Draft.MAX then return false end
+    lfs.mkdir(Draft.dir())
+    local p = Draft.path(key)
+    local f = io.open(p .. ".tmp", "wb")
+    if not f then return false end
+    local ok = f:write(text)
+    local Safe = require("repouso_safe")
+    if ok and Safe.syncFile then ok = Safe.syncFile(f) end
+    if not f:close() or not ok then os.remove(p .. ".tmp"); return false end
+    if not os.rename(p .. ".tmp", p) then return false end
+    pcall(Safe.syncDirs, { [Draft.dir()] = true })
+    return true
+end
+
+--- O rascunho guardado: texto e hora em que foi gravado (ou nil).
+--- (A validade de 30 dias fica só na limpeza diária: um relógio que pula
+--- para a frente não apaga um rascunho na hora de abrir a nota.)
+function Draft.load(key)
+    local p = Draft.path(key)
+    local mtime = lfs.attributes(p, "modification")
+    if not mtime then return nil end
+    local f = io.open(p, "rb")
+    if not f then return nil end
+    local s = f:read("*a")
+    f:close()
+    if not s or s == "" then return nil end
+    return s, mtime
+end
+
+function Draft.clear(key) os.remove(Draft.path(key)) end
+
+--- Liga o rascunho automático a uma caixa de texto (InputDialog).
+--- Devolve a função para `edited_callback` e um objeto com `flush()` (grava
+--- agora, se mudou) e `stop()` (esquece o que estava agendado).
+--- `base`: o texto inicial (o rascunho só é gravado se for diferente).
+--- `asleep`: função que diz se o Kindle está dormindo (aí espera acordar).
+function Draft.watch(get_dialog, key, base, asleep)
+    local UIManager = require("ui/uimanager")
+    local w = { last = base or "", gen = 0, stopped = false, writes = 0 }
+    function w.flush()
+        if w.stopped then return false end
+        local d = get_dialog()
+        if not d or not d.getInputText then return false end
+        local ok, text = pcall(d.getInputText, d)
+        if not ok or type(text) ~= "string" or text == w.last then return false end
+        if text == (base or "") then
+            Draft.clear(key)
+        elseif not Draft.save(key, text) then
+            return false
+        end
+        w.last = text
+        w.writes = w.writes + 1
+        return true
+    end
+    function w.stop() w.stopped = true; w.gen = w.gen + 1 end
+    local function fire(gen)
+        if w.stopped or gen ~= w.gen then return end
+        if quiet(asleep) then
+            -- bloqueado: tenta de novo depois de acordar
+            UIManager:scheduleIn(Draft.DELAY, function() fire(gen) end)
+            return
+        end
+        pcall(w.flush)
+    end
+    local function edited()
+        if w.stopped then return end
+        w.gen = w.gen + 1
+        local gen = w.gen
+        UIManager:scheduleIn(Draft.DELAY, function() fire(gen) end)
+    end
+    return edited, w
+end
+
+--- Apaga os rascunhos esquecidos (mais de 30 dias). Devolve quantos.
+function Draft.prune(now)
+    now = now or os.time()
+    local n = 0
+    local ok, iter, dobj = pcall(lfs.dir, Draft.dir())
+    if not ok then return 0 end
+    for name in iter, dobj do
+        if name:match("%.md$") or name:match("%.tmp$") then
+            local p = Draft.dir() .. "/" .. name
+            local m = lfs.attributes(p, "modification")
+            if m and (now - m > Draft.MAX_AGE or name:match("%.tmp$")) then
+                if os.remove(p) then n = n + 1 end
+            end
+        end
+    end
+    return n
+end
+
+---------------------------------------------------------------------------
+-- Barra de Markdown (o teclado do Kindle não tem esses símbolos à mão)
+---------------------------------------------------------------------------
+--- { rótulo, texto a inserir, quantos caracteres voltar o cursor, começa linha }
+Draft.TOOLBAR = {
+    { "B", "****", 2 },
+    { "I", "__", 1 },
+    { "#", "## ", 0, true },
+    { "•", "- ", 0, true },
+    { "☐", "- [ ] ", 0, true },
+    { "[[ ]]", "[[]]", 2 },
+}
+
+--- Insere no cursor. Itens que começam linha ganham uma quebra antes, se o
+--- cursor não estiver no começo de uma linha.
+function Draft.insert(dialog, spec)
+    local iw = dialog and dialog._input_widget
+    local s, back, line = spec[2], spec[3] or 0, spec[4]
+    if line and iw and type(iw.charlist) == "table" and type(iw.charpos) == "number" then
+        local prev = iw.charlist[iw.charpos - 1]
+        if prev and prev ~= "\n" then s = "\n" .. s end
+    end
+    dialog:addTextToInput(s)
+    if iw and iw.leftChar then
+        for _ = 1, back do pcall(iw.leftChar, iw) end
+    end
+end
+
+--- A linha de botões da barra, para `buttons` do InputDialog.
+function Draft.toolbarRow(get_dialog)
+    local row = {}
+    for _, spec in ipairs(Draft.TOOLBAR) do
+        row[#row + 1] = { text = spec[1], callback = function()
+            local d = get_dialog()
+            if d then pcall(Draft.insert, d, spec) end
+        end }
+    end
+    return row
+end
+
+return Draft

@@ -1,0 +1,312 @@
+--[[--
+Tela de descanso: modelos Mínima, Capa e Grifo do dia e a versão de emergência.
+Carregado por repouso_view.lua: require("repouso_view_lock")(DashboardView, P).
+]]
+return function(DashboardView, P)
+local C = P.C
+local CenterContainer = P.CenterContainer
+local FrameContainer = P.FrameContainer
+local Geom = P.Geom
+local LeftContainer = P.LeftContainer
+local LineWidget = P.LineWidget
+local Screen = P.Screen
+local Size = P.Size
+local T = P.T
+local TextBoxWidget = P.TextBoxWidget
+local TextWidget = P.TextWidget
+local VerticalGroup = P.VerticalGroup
+local VerticalSpan = P.VerticalSpan
+local applyPalette = P.applyPalette
+local coverWidget = P.coverWidget
+local face = P.face
+local fsize = P.fsize
+local hitbox = P.hitbox
+local linesBox = P.linesBox
+local mark = P.mark
+local startOfDay = P.startOfDay
+
+--- Tela de emergência: o livro que está sendo lido (capa e título), a data,
+--- a hora do bloqueio e a bateria. Usada quando as outras versões falham.
+--- `book` (opcional): { title, author, cover = blitbuffer }. Cada parte é
+--- protegida: se a capa falhar fica só o título; se o título falhar, só a data.
+function DashboardView.buildMinimal(now, battery, book)
+    applyPalette(false)
+    now = now or os.time()
+    local sw, sh = Screen:getWidth(), Screen:getHeight()
+    local w = math.floor(sw * 0.88)
+    local group = VerticalGroup:new{ align = "center" }
+    local gap = math.floor(sh * 0.015)
+    local function line(text, f, color)
+        local tw = TextWidget:new{ text = text, face = f, fgcolor = color or C.TEXT, max_width = w }
+        table.insert(group, tw)
+        table.insert(group, VerticalSpan:new{ width = gap })
+    end
+    if type(book) == "table" then
+        if book.cover then
+            pcall(function()
+                local ImageWidget = require("ui/widget/imagewidget")
+                local ch = math.floor(sh * 0.36)
+                local cw = math.floor(ch * 2 / 3)
+                -- a capa vem do KOReader só para esta tela (book.cover_owned):
+                -- o ImageWidget reduz e libera ao fechar
+                local img = ImageWidget:new{ image = book.cover, image_disposable = book.cover_owned and true or false,
+                    width = cw, height = ch, scale_factor = 0 }
+                table.insert(group, FrameContainer:new{ bordersize = Size.border.thin, color = C.LINE,
+                    padding = 0, margin = 0, background = C.BG, img })
+                table.insert(group, VerticalSpan:new{ width = gap * 2 })
+            end)
+        end
+        if type(book.title) == "string" and book.title ~= "" then
+            pcall(line, book.title, face(C.FACE_BOLD, fsize(0.034, 11)))
+            if type(book.author) == "string" and book.author ~= "" then
+                pcall(line, book.author, face(C.FACE_REGULAR, fsize(0.026, 9)), C.MUTED)
+            end
+            table.insert(group, VerticalSpan:new{ width = gap * 2 })
+        end
+    end
+    line(DashboardView.formatLongDate(now), face(C.FACE_BOLD, fsize(0.045, 14)))
+    line(T("bloqueado às ") .. os.date("%H:%M", now), face(C.FACE_REGULAR, fsize(0.030, 10)), C.MUTED)
+    if battery then line(string.format(T("Bateria %d%%"), battery), face(C.FACE_REGULAR, fsize(0.026, 9)), C.MUTED) end
+    local view = CenterContainer:new{ dimen = Geom:new{ w = sw, h = sh }, group }
+    pcall(DashboardView.relayout, view)
+    view.repouso_hits = {}
+    view.repouso_marks = {}
+    return view
+end
+
+---------------------------------------------------------------------------
+-- 4.0: modelos da tela de descanso (Capa, Mínima) e páginas do painel
+---------------------------------------------------------------------------
+
+local function screenFrame(content, sw, sh, margin, margin_b, width, height)
+    return FrameContainer:new{
+        width = sw, height = sh, bordersize = 0, padding = 0, margin = 0, background = C.BG,
+        CenterContainer:new{
+            dimen = Geom:new{ w = sw, h = sh - (margin_b - margin) },
+            LeftContainer:new{ dimen = Geom:new{ w = width, h = height }, content },
+        },
+    }
+end
+
+local function centerLine(text, f, color, width, bold)
+    local tw = TextWidget:new{ text = text, face = f, fgcolor = color or C.TEXT, max_width = width, bold = bold }
+    return CenterContainer:new{ dimen = Geom:new{ w = width, h = tw:getSize().h }, tw }
+end
+
+--- Primeiro evento ainda por vir (ou em andamento) hoje: "14:00 Reunião".
+function DashboardView.nextEventText(events, now)
+    local eod = startOfDay(now) + 86400
+    for _, ev in ipairs(events or {}) do
+        if not ev.all_day and (ev.finish or ev.start) > now and ev.start < eod then
+            return os.date("%H:%M", ev.start) .. " " .. (ev.summary or "")
+        end
+    end
+    return nil
+end
+
+--- Mínima: a data grande, a hora do bloqueio e o próximo compromisso.
+local function buildMinimalTemplate(ctx, width, height)
+    local now = ctx.now
+    local group = VerticalGroup:new{ align = "center" }
+    local gap = math.floor(height * 0.025)
+    local wd = DashboardView.formatLongDate(now)
+    local comma = wd:find(",")
+    local day_name = comma and wd:sub(1, comma - 1) or wd
+    local rest = comma and wd:sub(comma + 2) or ""
+    table.insert(
+        group,
+        hitbox(centerLine(day_name, face(C.FACE_BOLD, fsize(0.075, 20)), C.TEXT, width), { month = true })
+    )
+    if rest ~= "" then
+        table.insert(group, centerLine(rest, face(C.FACE_REGULAR, fsize(0.045, 14)), C.MUTED, width))
+    end
+    -- 6.4: a hora do bloqueio como nos outros modelos (Hora na tela de descanso)
+    local locked, is_clock = DashboardView.lockedAtText(ctx)
+    if locked then
+        table.insert(group, VerticalSpan:new{ width = gap })
+        table.insert(
+            group,
+            centerLine(
+                locked,
+                is_clock and face(C.FACE_BOLD, fsize(0.070, 20)) or DashboardView.metaFace(),
+                is_clock and C.TEXT or C.MUTED,
+                width
+            )
+        )
+    end
+    -- 6.2: o clima numa linha discreta (opção)
+    if ctx.weather_line and DashboardView.weatherLine then
+        local okw, wl = pcall(DashboardView.weatherLine, ctx, width, true)
+        if okw and wl then
+            table.insert(group, VerticalSpan:new{ width = gap })
+            table.insert(group, wl)
+        end
+    end
+    -- 6.2: agenda em destaque: os 2 próximos compromissos em letra grande
+    local focus
+    if ctx.agenda_focus and ctx.show_agenda ~= false and DashboardView.agendaFocus then
+        local okf, fw = pcall(DashboardView.agendaFocus, ctx, width, true, true, math.floor(height * 0.4))
+        if okf then focus = fw else P.logger.warn("Repouso: agenda em destaque:", fw) end
+    end
+    local next_text = (not focus) and (ctx.tomorrow_text or DashboardView.nextEventText(ctx.events, now)) or nil
+    if focus then
+        table.insert(group, VerticalSpan:new{ width = gap * 2 })
+        table.insert(
+            group,
+            LineWidget:new{
+                dimen = Geom:new{ w = math.floor(width * 0.3), h = Size.line.thin },
+                background = C.BG,
+            }
+        )
+        table.insert(group, VerticalSpan:new{ width = gap * 2 })
+        table.insert(group, focus)
+    end
+    if next_text and next_text ~= "" then
+        table.insert(group, VerticalSpan:new{ width = gap * 2 })
+        table.insert(
+            group,
+            LineWidget:new{
+                dimen = Geom:new{ w = math.floor(width * 0.3), h = Size.line.thin },
+                background = C.BG,
+            }
+        )
+        table.insert(group, VerticalSpan:new{ width = gap * 2 })
+        table.insert(
+            group,
+            mark(
+                "next",
+                hitbox(
+                    centerLine(next_text, face(C.FACE_REGULAR, fsize(0.034, 11)), C.TEXT, width),
+                    { week = true }
+                ),
+                next_text
+            )
+        )
+    end
+    -- 6.4: a bateria fica na barra de cima, como nos outros modelos
+    return CenterContainer:new{ dimen = Geom:new{ w = width, h = height }, group }
+end
+
+--- Capa (6.3: a antiga "capa em tela cheia" virou o modelo): a capa do
+--- livro em leitura o maior possível, uma barra fina de progresso do
+--- tamanho dela e, embaixo, o título numa linha e uma linha discreta com a
+--- porcentagem, o tempo que falta e a hora do bloqueio. Com o clima na
+--- tela de descanso, a linha do clima; à noite, o compromisso de amanhã.
+local function buildCoverTemplate(ctx, width, height)
+    local book = ctx.current_book or (ctx.books and ctx.books[1])
+    if not book then return nil end
+    local tf = face(C.FACE_BOLD, fsize(0.032, 11))
+    local mf = DashboardView.metaFace()
+    local gap = Size.span.vertical_large
+    local bits = {}
+    if ctx.current_book and book.percent then
+        bits[#bits + 1] = string.format("%d%%", math.floor(book.percent * 100 + 0.5))
+    end
+    if ctx.current_book and book.left_text then
+        bits[#bits + 1] = book.left_text
+    end
+    local locked = DashboardView.lockedAtText(ctx)
+    if locked then bits[#bits + 1] = locked end
+    local lines = {}
+    local title = book.title or "?"
+    if book.author_text and book.author_text ~= "" then title = title .. " — " .. book.author_text end
+    lines[#lines + 1] = linesBox(title, tf, width, 1, C.TEXT)
+    if #bits > 0 then lines[#lines + 1] = linesBox(table.concat(bits, " · "), mf, width, 1, C.MUTED) end
+    if ctx.weather_line and DashboardView.weatherLine then
+        local okw, wl = pcall(DashboardView.weatherLine, ctx, width, true)
+        if okw and wl then lines[#lines + 1] = wl end
+    end
+    if ctx.tomorrow_text then lines[#lines + 1] = linesBox(ctx.tomorrow_text, mf, width, 1, C.TEXT) end
+    local text_h = 0
+    for _, l in ipairs(lines) do text_h = text_h + l:getSize().h end
+    local with_bar = ctx.current_book and book.percent and true or false
+    local bar_h = with_bar and math.max(4, math.floor(mf.size * 0.35)) or 0
+    local cover_h = math.max(60, height - text_h - bar_h - gap * (with_bar and 3 or 2))
+    local cover_w = math.floor(cover_h * 2 / 3)
+    if cover_w > width then cover_w = width; cover_h = math.floor(width * 3 / 2) end
+    local group = VerticalGroup:new{ align = "center",
+        hitbox(CenterContainer:new{ dimen = Geom:new{ w = width, h = cover_h }, repouso_cover_h = cover_h, -- (testes)
+            coverWidget(book, cover_w, cover_h, ctx) },
+            { open = book.file, current = ctx.current_book ~= nil }),
+    }
+    if with_bar and DashboardView.progressPill then
+        local okb, bar = pcall(DashboardView.progressPill, book.percent, cover_w, bar_h)
+        if okb and bar then
+            table.insert(group, VerticalSpan:new{ width = gap })
+            table.insert(group, CenterContainer:new{ dimen = Geom:new{ w = width, h = bar:getSize().h }, bar })
+        end
+    end
+    table.insert(group, VerticalSpan:new{ width = gap })
+    for _, l in ipairs(lines) do table.insert(group, l) end
+    return group
+end
+
+--- 5.1: grifo do dia. Um trecho grifado em letra grande no meio da tela,
+--- com a data e a hora do bloqueio em cima e o livro embaixo. A letra é a
+--- maior que deixa o trecho inteiro caber; trecho enorme: a menor, com "…".
+DashboardView.QUOTE_SIZES = { 0.052, 0.046, 0.040, 0.035, 0.031, 0.028 }
+
+local function buildQuoteTemplate(ctx, width, height)
+    local q = ctx.quote
+    if not (q and q.text and q.text ~= "") then return nil end
+    local now = ctx.now
+    local top = VerticalGroup:new{ align = "center" }
+    table.insert(top, centerLine(DashboardView.formatLongDate(now), face(C.FACE_BOLD, fsize(0.036, 12)), C.TEXT, width))
+    local locked, is_clock = DashboardView.lockedAtText(ctx)
+    if locked then
+        table.insert(
+            top,
+            centerLine(
+                locked,
+                is_clock and face(C.FACE_BOLD, fsize(0.070, 20)) or DashboardView.metaFace(),
+                is_clock and C.TEXT or C.MUTED,
+                width
+            )
+        )
+    end
+    -- 6.2: o clima numa linha discreta (opção)
+    if ctx.weather_line and DashboardView.weatherLine then
+        local okw, wl = pcall(DashboardView.weatherLine, ctx, width, true)
+        if okw and wl then table.insert(top, wl) end
+    end
+    local sf = DashboardView.metaFace()
+    local src = ctx.quote_show_book == false and "" or DashboardView.quoteSource(q)
+    local src_h = src ~= "" and math.floor(sf.size * 1.5) * 2 or 0
+    local gap = math.floor(height * 0.04)
+    local inner = math.floor(width * 0.9)
+    local avail = height - top:getSize().h - src_h - gap * 3
+    if avail < 40 then return nil end
+    local text = DashboardView.quoteText(q.text)
+    if not text then return nil end
+    local box
+    for _, r in ipairs(DashboardView.QUOTE_SIZES) do
+        local qf = face(C.FACE_REGULAR, fsize(r, 10))
+        local b = TextBoxWidget:new{ text = text, face = qf, width = inner, alignment = "center", fgcolor = C.TEXT }
+        if b:getSize().h <= avail then box = b; break end
+        b:free()
+    end
+    if not box then
+        local qf = face(C.FACE_REGULAR, fsize(DashboardView.QUOTE_SIZES[#DashboardView.QUOTE_SIZES], 10))
+        local lh = math.floor((1 + 0.3) * qf.size + 0.5)
+        box = linesBox(text, qf, inner, math.max(1, math.floor(avail / lh)), C.TEXT)
+    end
+    local group = VerticalGroup:new{ align = "center",
+        top,
+        VerticalSpan:new{ width = gap },
+        CenterContainer:new{ dimen = Geom:new{ w = width, h = avail + gap }, box },
+    }
+    if src ~= "" then table.insert(group, linesBox(src, sf, inner, 2, C.MUTED)) end
+    if ctx.tomorrow_text then
+        table.insert(group, VerticalSpan:new{ width = math.floor(gap / 2) })
+        table.insert(group, linesBox(ctx.tomorrow_text, sf, width, 1, C.TEXT))
+    end
+    return group
+end
+
+DashboardView._buildQuoteTemplate = buildQuoteTemplate
+
+DashboardView._buildCoverTemplate = buildCoverTemplate
+DashboardView._buildMinimalTemplate = buildMinimalTemplate
+DashboardView._screenFrame = screenFrame
+
+end
