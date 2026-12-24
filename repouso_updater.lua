@@ -206,6 +206,22 @@ function Updater.fileList(http, ref)
     return files
 end
 
+--- 7.22: arquivos da versão instalada que não estão no Kindle (uma versão
+--- antiga atualizada não trazia as pastas novas). Só quando a do GitHub é a
+--- mesma; nil: não deu para saber.
+function Updater.missing(http, dir, lfs)
+    dir = dir or PLUGIN_DIR
+    lfs = lfs or require("libs/libkoreader-lfs")
+    local remote, _, sha = Updater.check(http)
+    if not (remote and sha and remote == Updater.installed(dir)) then return nil end
+    local files = Updater.fileList(http, sha)
+    if not files then return nil end
+    local have, out = {}, {}
+    for _, f in ipairs(Updater.localFiles(dir, lfs)) do have[f] = true end
+    for _, f in ipairs(files) do if not have[f] then out[#out + 1] = f end end
+    return out
+end
+
 local function mkdirs(lfs, path)
     local acc = ""
     for part in path:gmatch("[^/]+") do
@@ -480,7 +496,8 @@ end
 --- 7.10.2: arquivos que saíram do plugin. A atualização só troca e cria: sem
 --- isto, o cartão da vida continuaria aparecendo no Bookshelf.
 Updater.RETIRED = { "repouso_lifecal.lua", "repouso_view_life.lua", "bookshelf_modules/repouso_life.lua",
-    "repouso_games_ui.lua", "repouso_sudoku.lua", "repouso_schulte.lua", "repouso_ri.lua" } -- 7.16
+    "repouso_games_ui.lua", "repouso_sudoku.lua", "repouso_schulte.lua", "repouso_ri.lua", -- 7.16
+    "icons/hn_barra.svg" } -- 7.22: saiu na 7.21, ficou nos Kindles
 function Updater.removeRetired(dir)
     for _, f in ipairs(Updater.RETIRED) do os.remove((dir or PLUGIN_DIR) .. "/" .. f) end
 end

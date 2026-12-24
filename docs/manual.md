@@ -173,14 +173,14 @@ A aba usa o **Mindwtr** ou o **TaskNotes**. Escolha em **Mais › Ajustes do pai
 2. No KOReader, cadastre o mesmo servidor em **Armazenamento em nuvem**.
 3. No Repouso, **Avançado › Tarefas (Mindwtr) › Servidor do KOReader…** e escolha a pasta do Mindwtr.
 
-Dá para criar uma tarefa, marcar **Feita ✓**, adiar para **Amanhã**, marcar os itens da lista e **Editar** o nome, o prazo, o início e a descrição. Sem Wi-Fi, as mudanças esperam numa fila e vão na ordem em que você tocou. Depois de concluir ou adiar, você volta para onde abriu a tarefa.
+Dá para criar uma tarefa, marcar **Feita ✓**, adiar para **Amanhã**, marcar os itens da lista e **Editar** o nome, o prazo, o início e a descrição. **Feita** e **Amanhã** valem no toque: a tarefa sai da lista e **Desfazer** fica 8 segundos na tela. Só depois a mudança vai para o Mindwtr. Sem Wi-Fi, espera numa fila e vai quando ele conectar.
 
 - **Por vir** mostra as tarefas que começam nos próximos 7 dias.
 - **Tarefas com prazo na agenda** junta as duas coisas, sem repetir as que já vêm do Google Agenda.
 
 ### TaskNotes
 
-Lê as tarefas da cópia do cofre no Kindle ([Notas](#7-notas)), com a pasta, os campos e os status da configuração do próprio TaskNotes. Dá para criar e marcar como feita. As recorrentes são marcadas no Obsidian.
+Lê as tarefas da cópia do cofre no Kindle ([Notas](#7-notas)), com a pasta, os campos e os status da configuração do próprio TaskNotes. Dá para criar, marcar como feita e desfazer. As recorrentes são marcadas no Obsidian.
 
 ## 7. Notas
 
@@ -310,7 +310,7 @@ O Repouso convive com os dois e não altera os arquivos nem as telas deles.
 
 Fica em **Mais › Relógio de mesa**. O Kindle não dorme com ele aberto: prefira a tomada. Abaixo de 15% de bateria, volta a bloquear. Depois de meia hora fora da tomada, **Testar configuração** mostra o gasto por hora.
 
-Toque na data, no clima, numa tarefa ou num compromisso para abrir. Em paisagem, a hora volta depois de 5 minutos sem toque. Para editar uma tarefa, use o relógio em pé.
+Toque na data, no clima, numa tarefa ou num compromisso para abrir. Em paisagem, a hora volta depois de 5 minutos sem toque. Os avisos do Repouso saem na posição do relógio; os do próprio KOReader, em pé. Para editar uma tarefa, use o relógio em pé.
 
 O botão ≡, no canto de cima, abre o menu:
 
@@ -324,7 +324,7 @@ O botão ≡, no canto de cima, abre o menu:
 | Nota à mão | uma folha para escrever, com a hora em cima |
 
 - **Noite:** a luz fica apagada de dia e acende à noite no nível escolhido. Se você mudar a luz à mão, ela fica assim até a troca seguinte. Ao sair do relógio, volta ao que era.
-- **Pomodoro:** mostra os minutos que faltam e a primeira tarefa em foco de hoje. O fim de cada etapa pisca a tela. A pausa começa sozinha; o foco seguinte espera **Começar**. Sair do relógio encerra a contagem.
+- **Pomodoro:** mostra os minutos que faltam e a primeira tarefa em foco de hoje. O fim de cada etapa pisca a tela. A pausa começa sozinha e mostra a tarefa em que você estava, com **Feita ✓**; o foco seguinte espera **Começar**. Sair do relógio encerra a contagem.
 - **Nota à mão:** abre a página de hoje do caderno. O botão de baixo mostra as [ferramentas](#8-notas-à-mão). **Fechar** grava e volta.
 
 ## 13. Bateria e rede
@@ -352,6 +352,7 @@ O botão ≡, no canto de cima, abre o menu:
 | Livros sem capa | abra a pasta uma vez no modo mosaico do KOReader |
 | O Mindwtr não lê | desligue a criptografia da sincronização dele |
 | Personagens não aparecem | analise o livro antes, no X-Ray |
+| Faltam cartões do Repouso no Bookshelf | **Testar configuração** percebe os arquivos que faltam e oferece **Reinstalar** |
 | O KOReader não abre depois de atualizar | pelo cabo, apague `koreader/plugins/repouso.koplugin` e copie a pasta da versão nova |
 
 **Certificados HTTPS:** se o certificado de um servidor já conferiu e deixa de conferir, o Repouso para antes de mandar a senha; **Testar configuração** explica e pergunta se você quer usá-lo mesmo assim. Um que nunca conferiu só gera aviso. "Vencido" ou "ainda não vale": confira a data do Kindle.

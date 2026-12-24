@@ -1,5 +1,13 @@
 # Novidades do Repouso
 
+## 7.22
+- **Desfazer:** **Feita** e **Amanhã** valem no toque, sem pergunta. **Desfazer** fica 8 segundos na tela, também no relógio de mesa. Só depois a mudança vai para o Mindwtr.
+- **Pomodoro:** a pausa mostra a tarefa em que você estava, com **Feita ✓**.
+- **Relógio de mesa em paisagem:** os avisos do Repouso saem na posição do relógio, e o compromisso de amanhã não some mais da faixa do dia.
+- **Clima em paisagem com letra grande:** o gráfico fica embaixo das horas.
+- **Testar configuração** percebe arquivos do Repouso que faltam, como os cartões do Bookshelf, e oferece **Reinstalar**.
+- **Corrigido:** nomes antigos nas ajudas do menu e a contagem do projeto enquanto uma tarefa espera o envio.
+
 ## 7.21
 Relógio de mesa em paisagem completo.
 

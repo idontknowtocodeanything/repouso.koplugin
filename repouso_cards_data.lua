@@ -284,7 +284,7 @@ D.tasks = {
 }
 
 --- 7.15: qual tarefa marcar: uma linha larga para cada (as do cartão são
---- estreitas para o dedo). Marcar ainda pede confirmação.
+--- estreitas para o dedo). 7.22: marcou, dá para desfazer.
 function D.tasks.choose(plugin, list)
     local UIManager = require("ui/uimanager")
     local dlg
@@ -292,7 +292,7 @@ function D.tasks.choose(plugin, list)
         if it.tasknote then return panels().showTaskNote(plugin, it.tasknote, false) end
         local d = it.order and require("repouso_mindwtr").loadDetails(plugin:icsDir(), it.order)
         if d and d.id and not require("repouso_mwqueue").pending(plugin, d.id) then
-            return panels().confirmTaskDone(plugin, it, d.id)
+            return panels().taskDone(plugin, it, d.id)
         end
         return panels().showTaskDetails(plugin, it)
     end

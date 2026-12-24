@@ -49,7 +49,7 @@ end
 
 -- uma pilha de janelas de verdade; a confirmação e o teclado ficam à mão
 local o = { show = UIManager.show, close = UIManager.close, tick = UIManager.nextTick, stack = UIManager._window_stack,
-    complete = M.complete, postpone = M.postpone, add = M.add, conf = plug.mindwtrConfigured, src = plug.mindwtrSource,
+    add = M.add, conf = plug.mindwtrConfigured, src = plug.mindwtrSource,
     from = plug.tasksSource, between = plug.eventsBetween, scr = plug.standby_screen, nm = package.loaded["ui/network/manager"],
     cards = package.loaded["repouso_cards"] }
 local stack, ticks = {}, {}
@@ -69,9 +69,9 @@ plug.mindwtrConfigured = function() return true end
 plug.mindwtrSource = function() return "https://exemplo.com", "u", "p" end
 plug.tasksSource = function() return "mindwtr" end
 plug.eventsBetween = function() return {} end
-local during
-local function write() settle(); if during then during() end; put(true); return true end
-M.complete, M.postpone, M.add = write, write, write
+M.add = function() settle(); put(true); return true end
+local Queue, soon = require("repouso_mwqueue"), Panels.sendSoon
+Panels.sendSoon = function() end
 
 local function popups()
     local out = {}
@@ -91,8 +91,9 @@ local function tapTask(p, s)
     for _, pg in ipairs(p.pages) do for _, it in ipairs(pg) do if it.tap_callback and hasText(it, s) then it.tap_callback(); return true end end end
 end
 local function top() local p = popups(); return p[#p] end
-local function confirm() local d = stack[#stack].widget; UIManager:close(d); d.ok_callback(); S.runScheduled(); settle() end
-local function clean() for i = #stack, 1, -1 do stack[i] = nil end; ticks = {}; put(false) end
+-- 7.22: a faixa Desfazer some; `undo`: com um toque nela
+local function bar(undo) local d = stack[#stack].widget; T.ok(d.fn, "a faixa Desfazer"); UIManager:close(d); if undo then d.fn() end; settle() end
+local function clean() for i = #stack, 1, -1 do stack[i] = nil end; ticks = {}; plug:setSetting("mindwtr_queue", nil); put(false) end
 local renders = 0
 local function panel(page) plug.standby_screen = page and { page = page, render = function() renders = renders + 1 end } or nil; renders = 0 end
 
@@ -101,28 +102,28 @@ for _, act in ipairs({ "Feita ✓", "Amanhã" }) do
     for _, page in ipairs({ "tasks", "today" }) do
         clean(); panel(page)
         Panels.showTaskDetails(plug, M.select(M.load(root), os.time()).today[1] or { title = "Pagar a luz", order = 1 }, select(2, M.load(root)))
-        press(top(), act); T.eq(titles(), "Tarefa", "a janela espera a confirmação")
-        confirm()
+        press(top(), act)
+        bar()
         T.ok(titles() == "" and renders == 1, act .. ", na página " .. page .. ": só a página, redesenhada")
     end
     clean(); panel("tasks"); Panels.showTasks(plug); T.ok(tapTask(top(), "Pagar a luz"), "toque na lista")
-    press(top(), act); confirm(); T.eq(titles(), "Tarefas", act .. ", da lista: a lista, uma vez só")
+    press(top(), act); bar(); T.eq(titles(), "Tarefas", act .. ", da lista: a lista, uma vez só")
     clean(); panel("tasks"); Panels.showProject(plug, M.loadProjects(root)[1]); T.eq(top().subtitle, "0 de 2 feitas", "projeto antes")
-    tapTask(top(), "Pagar a luz"); press(top(), act); confirm()
-    T.eq(titles() .. " " .. tostring(top() and top().subtitle), "Casa 1 de 2 feitas", act .. ", do projeto: o projeto, com a contagem de agora")
+    tapTask(top(), "Pagar a luz"); press(top(), act); bar()
+    T.eq(titles() .. " " .. tostring(top() and top().subtitle), act == "Amanhã" and "Casa 0 de 2 feitas" or "Casa 1 de 2 feitas", act .. ", do projeto: o projeto, com a contagem de agora")
     local t = os.date("*t"); clean(); panel("today")
     Panels.showDay(plug, os.time{ year = t.year, month = t.month, day = t.day, hour = 0 }, { text = "‹ Mês", callback = function() end })
-    T.ok(tapTask(top(), "Pagar a luz"), "toque no dia"); press(top(), act); confirm()
+    T.ok(tapTask(top(), "Pagar a luz"), "toque no dia"); press(top(), act); bar()
     T.ok(#popups() == 1 and top().title:find(os.date("%d/%m"), 1, true) and button(top(), "‹ Mês"), act .. ", do dia: o dia, que ainda volta ao mês")
 end
 
-T.suite("7.18: a gravação demorou e você já está noutro lugar")
-clean(); panel("tasks"); Panels.showTasks(plug); tapTask(top(), "Pagar a luz"); press(top(), "Feita ✓")
-during = function() during = nil; Panels.showTasks(plug) end
-confirm(); T.eq(titles(), "Tarefas", "a lista não abre duas vezes")
-clean(); panel("tasks"); Panels.showTasks(plug); tapTask(top(), "Pagar a luz"); press(top(), "Feita ✓")
-during = function() during = nil; plug.standby_screen = nil end
-confirm(); T.eq(titles(), "", "painel fechado: nada aparece por cima do livro")
+T.suite("7.22: desfazer")
+for _, act in ipairs({ "Feita ✓", "Amanhã" }) do
+    clean(); panel("tasks"); Panels.showTasks(plug); tapTask(top(), "Pagar a luz"); press(top(), act)
+    T.ok(not hasText(top().pages, "Pagar a luz") and hasText(top().pages, "Regar"), act .. ": já saiu da lista")
+    bar(true); T.eq(titles(), "Tarefas", "a lista, uma vez só")
+    T.ok(hasText(top().pages, "Pagar a luz") and #Queue.list(plug) == 0, "de volta, e nada a enviar")
+end
 
 T.suite("7.18: o relógio de mesa e o cartão mostram a mudança")
 clean(); panel(nil)
@@ -131,18 +132,18 @@ local st = Stand.open(plug)
 local n, real = 0, st.changed
 st.changed = function(...) n = n + 1; return real(...) end
 Panels.showTaskDetails(plug, { title = "Pagar a luz", order = 1 }, select(2, M.load(root)))
-press(top(), "Feita ✓"); confirm()
-T.ok(titles() == "" and n == 1, "o relógio relê e redesenha na hora")
+press(top(), "Feita ✓"); settle()
+T.ok(titles() == "" and n == 1 and st.notice and st.notice.button, "o relógio relê, redesenha e mostra a faixa")
 st:onCloseWidget(); T.eq(plug.stand_screen, nil, "fechado: o plugin solta o relógio")
 clean()
 local poked = 0
 package.loaded["repouso_cards"] = { settle = function()
     local C = package.loaded["repouso_cards"]
-    if C.touched and not Popup.anyOpen() then C.touched = nil; poked = poked + (M.load(root)[1].title == "Pagar a luz" and 0 or 1) end
+    if C.touched and not Popup.anyOpen() then C.touched = nil; poked = poked + (M.load(root)[1].gone and 1 or 0) end
 end }
 package.loaded["repouso_cards"].touched = plug
 Panels.showTaskDetails(plug, { title = "Pagar a luz", order = 1 }, select(2, M.load(root)))
-press(top(), "Feita ✓"); confirm()
+press(top(), "Feita ✓"); bar()
 T.eq(poked, 1, "cartão: conferido depois de gravar, e não só ao fechar a janela")
 
 T.suite("7.18: tarefa nova")
@@ -161,7 +162,8 @@ clean(); panel("tasks"); Panels.showTasks(plug); press(top(), "+ Tarefa"); add("
 ID.new = o_new
 
 UIManager.show, UIManager.close, UIManager.nextTick, UIManager._window_stack = o.show, o.close, o.tick, o.stack
-M.complete, M.postpone, M.add = o.complete, o.postpone, o.add
+M.add, Panels.sendSoon = o.add, soon
+plug:setSetting("mindwtr_queue", nil)
 plug.mindwtrConfigured, plug.mindwtrSource, plug.tasksSource, plug.eventsBetween, plug.standby_screen = o.conf, o.src, o.from, o.between, o.scr
 package.loaded["ui/network/manager"], package.loaded["repouso_cards"] = o.nm, o.cards
 os.execute("rm -rf '" .. root .. "'")

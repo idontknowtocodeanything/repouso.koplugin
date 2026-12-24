@@ -14,6 +14,7 @@ local Mindwtr = require("repouso_mindwtr")
 
 local Queue = {}
 Queue.MAX = 50
+Queue.HOLD = 10 -- 7.22: segundos em que "Feita" e "Amanhã" ainda podem ser desfeitas
 
 -- motivos que não melhoram tentando de novo: a mudança sai da fila
 local FINAL = {
@@ -43,9 +44,40 @@ local function save(plugin, list)
     plugin:setSetting("mindwtr_queue", #list > 0 and list or nil)
 end
 
---- Põe na fila. `op`: "complete" | "postpone" | "add". Devolve true, ou
---- nil e o motivo (fila cheia, repetido).
-function Queue.push(plugin, op, id, title, now)
+--- 7.22: ainda dá para desfazer (não vai para o servidor)? Com o relógio do
+--- Kindle atrasado depois do toque, não espera para sempre.
+local function held(it)
+    local left = (tonumber(it.hold) or 0) - os.time()
+    return left > 0 and left <= Queue.HOLD
+end
+
+--- O que já pode ir para o servidor.
+function Queue.ready(plugin)
+    local out = {}
+    for _, it in ipairs(Queue.list(plugin)) do if not held(it) then out[#out + 1] = it end end
+    return out
+end
+
+--- Tira da fila estas mudanças (as próprias, não outras iguais).
+function Queue.drop(plugin, items)
+    local gone, rest = {}, {}
+    for _, it in ipairs(items or {}) do gone[it] = true end
+    for _, it in ipairs(Queue.list(plugin)) do if not gone[it] then rest[#rest + 1] = it end end
+    save(plugin, rest)
+end
+
+--- 7.22: desfaz uma mudança que ainda não foi. false: já foi.
+function Queue.cancel(plugin, item)
+    for _, it in ipairs(Queue.list(plugin)) do
+        if it == item then Queue.drop(plugin, { item }); return true end
+    end
+    return false
+end
+
+--- Põe na fila. `op`: "complete" | "postpone" | "add". Devolve true e a
+--- mudança, ou nil e o motivo (fila cheia, repetido). `opts`: { order = nº da
+--- tarefa na lista guardada, undo = true (espera Queue.HOLD segundos) }.
+function Queue.push(plugin, op, id, title, now, opts)
     local list = Queue.list(plugin)
     if #list >= Queue.MAX then return nil, "fila cheia" end
     if op ~= "add" then
@@ -56,11 +88,12 @@ function Queue.push(plugin, op, id, title, now)
     end
     local item = { op = op, id = id, title = title, at = now or os.time() }
     if op == "add" then item.id = Mindwtr.newId() end
+    if opts then item.order, item.hold = opts.order, opts.undo and os.time() + Queue.HOLD or nil end
     local out = {}
     for i, it in ipairs(list) do out[i] = it end
     out[#out + 1] = item
     save(plugin, out)
-    return true
+    return true, item
 end
 
 --- 7.5.3: um item da lista (checklist) marcado ou desmarcado. Fica só o
@@ -85,21 +118,6 @@ function Queue.checks(plugin, id)
         if it.op == "check" and it.id == id then out[tostring(it.item) .. "\0" .. tostring(it.nth)] = it.done end
     end
     return out
-end
-
---- Tira da fila os itens enviados (só os que não mudaram de novo no meio).
-function Queue.dropChecks(plugin, sent)
-    local gone = {}
-    for _, s in ipairs(sent or {}) do
-        gone[s.id .. "\0" .. tostring(s.item) .. "\0" .. tostring(s.nth) .. "\0" .. tostring(s.done)] = true
-    end
-    local rest = {}
-    for _, it in ipairs(Queue.list(plugin)) do
-        local k = it.op == "check"
-            and (it.id .. "\0" .. tostring(it.item) .. "\0" .. tostring(it.nth) .. "\0" .. tostring(it.done))
-        if not (k and gone[k]) then rest[#rest + 1] = it end
-    end
-    save(plugin, rest)
 end
 
 --- A tarefa `id` tem mudança esperando o Wi-Fi? Devolve "complete"/"postpone".
@@ -178,17 +196,16 @@ local function opFor(it)
     end
 end
 
---- Envia a fila. 5.3.1: tudo numa gravação só (um download e um envio do
+--- Envia as mudanças de `list`. 5.3.1: tudo numa gravação só (um download e um envio do
 --- data.json, em vez de um par por mudança: no Kindle cada par levava
 --- vários segundos com a tela parada). Uma mudança que não dá mais certo
 --- (tarefa apagada, já feita) sai da fila; num erro de rede ou do
---- servidor a fila inteira fica para depois. Devolve enviados,
---- descartados, erro (ou nil).
-function Queue.flush(plugin, http)
-    local list = Queue.list(plugin)
-    if #list == 0 then return 0, 0 end
+--- servidor a fila inteira fica para depois. Não mexe na fila: devolve
+--- enviados, descartados, erro (ou nil) e as posições que saem dela.
+function Queue.send(plugin, list, http)
+    if #list == 0 then return 0, 0, nil, {} end
     local url, user, pass = plugin:mindwtrSource()
-    if not url then return 0, 0, user or "Mindwtr não configurado" end
+    if not url then return 0, 0, user or "Mindwtr não configurado", {} end
     local log = require("repouso_log")
     local ops, idx, dropped = {}, {}, 0
     for i, it in ipairs(list) do
@@ -225,11 +242,23 @@ function Queue.flush(plugin, http)
     for i, it in ipairs(list) do
         if not opFor(it) then gone[i] = true end
     end
-    local rest = {}
-    for i, it in ipairs(list) do
-        if not gone[i] then rest[#rest + 1] = it end
-    end
-    save(plugin, rest)
+    local out = {}
+    for i = 1, #list do if gone[i] then out[#out + 1] = i end end
+    return sent, dropped, err, out
+end
+
+--- As mudanças nas posições `at` de `list`.
+function Queue.pick(list, at)
+    local out = {}
+    for _, i in ipairs(at or {}) do out[#out + 1] = list[i] end
+    return out
+end
+
+--- Envia o que já pode ir e tira da fila. Devolve enviados, descartados, erro (ou nil).
+function Queue.flush(plugin, http)
+    local list = Queue.ready(plugin)
+    local sent, dropped, err, gone = Queue.send(plugin, list, http)
+    Queue.drop(plugin, Queue.pick(list, gone))
     return sent, dropped, err
 end
 

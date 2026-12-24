@@ -67,6 +67,8 @@ do
         Style.source = function() return Dashboard.FONT_SCALES[Dashboard.getSetting(Dashboard, "font_size")] end
     end
 end
+-- 7.22: uma tarefa concluída ou adiada na fila já sai das listas
+Mindwtr.queue = function() return Dashboard.getSetting(Dashboard, "mindwtr_queue") end
 local SECTION_BY_KEY = {}
 for _, s in ipairs(Dashboard.SECTIONS) do SECTION_BY_KEY[s.key] = s end
 local function hiddenKey(mode) return mode == "screensaver" and "hide_on_lock" or "hide_on_panel" end

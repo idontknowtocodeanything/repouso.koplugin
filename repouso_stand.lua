@@ -44,6 +44,7 @@ local Day = require("repouso_standday")
 local Focus = require("repouso_standfocus")
 local Page = require("repouso_standpage")
 local Power = require("repouso_standpower")
+local Undo = require("repouso_undo")
 local Screen = Device.screen
 
 -- FLASH_EVERY: de tantos em tantos minutos, só a área da hora pisca (tira a
@@ -488,13 +489,15 @@ function StandScreen:paintTo(bb, x, y)
     if a == 0 then
         self[1]:paintTo(bb, x, y)
         self:paintButton(bb, x, y)
-        return self:paintMenu(bb, x, y)
+        self:paintMenu(bb, x, y)
+        return Undo.paintClock(self, bb, x, y)
     end
     local flat = Blitbuffer.new(self.view_w, self.view_h, bb:getType())
     flat:fill(self.bg)
     self[1]:paintTo(flat, 0, 0)
     self:paintButton(flat, 0, 0)
     self:paintMenu(flat, 0, 0)
+    Undo.paintClock(self, flat, 0, 0) -- 7.22: a faixa Desfazer e os avisos
     local turned = flat:rotatedCopy(a)
     flat:free()
     bb:blitFrom(turned, x, y, 0, 0, self.dimen.w, self.dimen.h)
@@ -733,6 +736,7 @@ end
 function StandScreen:reload()
     if self.closed then return end
     self._events_at, self._tasks_at = nil, nil
+    if self.page then self.page.d = nil end
     self:changed("ui")
 end
 
@@ -760,11 +764,13 @@ end
 
 function StandScreen:onTapStand(_, ges)
     local ok, err = pcall(function()
-        if self.menu and ges and ges.pos then return self:tapMenu(ges.pos) end
         if not (ges and ges.pos) then return end
+        if self.notice and Undo.tapClock(self, self:toView(ges.pos.x, ges.pos.y)) then return end
+        if self.menu then return self:tapMenu(ges.pos) end
         -- 7.20: o botão abre os ajustes; um item, a janela dele; o resto, nada
         local px, py = self:toView(ges.pos.x, ges.pos.y)
         if self:onButton(px, py) then
+            Undo.leaveClock(self)
             self.menu = true
             return self:changed("ui")
         end
@@ -789,6 +795,7 @@ end
 function StandScreen:onSuspend()
     Power.finish(self)
     UIManager:unschedule(self._tick)
+    Undo.leaveClock(self)
     Focus.unblink(self)
 end
 function StandScreen:onResume()
@@ -814,6 +821,8 @@ end
 
 function StandScreen:onCloseWidget()
     self.closed = true
+    if Stand.active == self then Stand.active = nil end
+    Undo.leaveClock(self)
     if self.plugin.stand_screen == self then self.plugin.stand_screen = nil end
     UIManager:unschedule(self._tick)
     Focus.stop(self)
@@ -827,7 +836,7 @@ end
 
 function Stand.open(plugin)
     local scr = StandScreen:new{ plugin = plugin }
-    plugin.stand_screen = scr
+    plugin.stand_screen, Stand.active = scr, scr
     UIManager:show(scr, "full")
     return scr
 end

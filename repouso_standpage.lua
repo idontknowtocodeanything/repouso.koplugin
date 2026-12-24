@@ -60,9 +60,10 @@ local function moved(from, a, b)
 end
 
 -- ------------------------------------------------------------------- clima
-local function weather(scr, p, lw, rw, h)
-    local Panels, Weather = require("repouso_panels"), require("repouso_weather")
-    local data = Weather.load(scr.plugin:icsDir())
+local weather
+function weather(scr, p, lw, rw, h, data)
+    local Panels, Weather, Style = require("repouso_panels"), require("repouso_weather"), require("repouso_style")
+    data = data or Weather.load(scr.plugin:icsDir())
     local sub = { scr:get("weather_city") or nil }
     sub[#sub + 1] = data and require("repouso_popup").updatedText(data.fetched_at) or nil
     local title, where = T("Clima"), table.concat(sub, " · ")
@@ -74,6 +75,14 @@ local function weather(scr, p, lw, rw, h)
         local now = moved(left, 1, left.graph_at - 2) -- sem o traço de antes: ele já traz o dele
         now[#now + 1] = left[left.graph_at]
         if now:getSize().h <= h then return title, where, now, right end
+        -- 7.22: com a letra grande não coube: a página inteira em letra média
+        local scale = Style.scale()
+        if scale > 1 then
+            Style.setScale(1)
+            local r = { pcall(weather, scr, p, lw, rw, h, data) }
+            Style.setScale(scale)
+            if r[1] then return unpack(r, 2, 5) end
+        end
     end
     if all.graph_at then -- ou embaixo dos dias
         local tall, gap = right:getSize().h, math.floor(p.short * 0.03)
@@ -165,16 +174,12 @@ local function split(out, x, h)
     end
 end
 
--- a pergunta no próprio relógio, girada com ele; o sim volta à hora
-local function ask(scr, question, name, yes, fn)
+-- 7.22: sem pergunta: grava, volta à hora e a faixa do relógio deixa desfazer
+local function act(scr, fn)
     return function()
-        scr.menu = { rows = { { { text = question, label = true } }, { { text = name, label = true } }, {
-            { text = yes, close = true, fn = function()
-                scr.page = nil
-                scr._reread = scr.minutes + 10 -- a gravação pode demorar
-                fn()
-            end },
-            { text = T("Cancelar"), close = true } } } }
+        scr.page = nil
+        scr._reread = scr.minutes + 10 -- o envio vem depois
+        fn()
     end
 end
 
@@ -192,10 +197,7 @@ local function item(scr, p, w, h)
         title, sub = t.title, t.late and T("atrasada") or "TaskNotes"
         items, vault = Panels.taskNoteItems(plugin, t, w, p.c)
         if not t.recurring then
-            buttons[1] = { T("Feita ✓"), ask(scr, T("Marcar como feita") .. "?", t.title, T("Feita"), function()
-                Panels.taskNoteDone(plugin, vault, t)
-                scr:reload()
-            end) }
+            buttons[1] = { T("Feita ✓"), act(scr, function() Panels.taskNoteDone(plugin, vault, t) end) }
         end
     else
         if page.d == nil then -- lida uma vez por página aberta
@@ -212,10 +214,8 @@ local function item(scr, p, w, h)
         if pending then
             sub = pending == "complete" and T("Feita: esperando o Wi-Fi") or T("Amanhã: esperando o Wi-Fi")
         elseif page.can then
-            buttons[1] = { T("Feita ✓"), ask(scr, T("Marcar como feita no Mindwtr?"), it.title, T("Feita"),
-                function() Panels.taskDone(plugin, it, d.id) end) }
-            buttons[2] = { T("Amanhã"), ask(scr, T("Adiar para amanhã no Mindwtr?"), it.title, T("Amanhã"),
-                function() Panels.taskTomorrow(plugin, it, d.id) end) }
+            buttons[1] = { T("Feita ✓"), act(scr, function() Panels.taskDone(plugin, it, d.id) end) }
+            buttons[2] = { T("Amanhã"), act(scr, function() Panels.taskTomorrow(plugin, it, d.id) end) }
         end
     end
     local fitting = {}

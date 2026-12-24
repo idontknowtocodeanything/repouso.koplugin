@@ -266,8 +266,9 @@ function Day.model(scr, now, every)
                 x.order = next_day and 4 or 2
             elseif going then
                 x.now, x.order = true, 0
-                x.lead = T("agora")
-                    .. (finish <= tomorrow and " · " .. string.format(T("até %s"), os.date("%H:%M", finish)) or "")
+                local till = finish <= tomorrow and string.format(T("até %s"), os.date("%H:%M", finish)) or nil
+                x.lead = T("agora") .. (till and " · " .. till or "")
+                x.short = till or T("agora")
             else
                 x.lead = (next_day and T("amanhã") .. " " or "") .. os.date("%H:%M", start)
                 x.day, x.hour = next_day and T("amanhã") or nil, os.date("%H:%M", start)
@@ -352,7 +353,7 @@ local function section(p, s, n, w, gap)
                 },
                 pad
             )
-        elseif r.now then
+        elseif r.now and not p.one then
             g[#g + 1] = tappable(p, { event = r.event }, w, VerticalGroup:new{ align = "left",
                 text(p, r.lead, p.k_small, p.reg, p.c.text, w), text(p, r.text, p.k, p.bold, p.c.text, w) }, pad)
         else
@@ -364,8 +365,8 @@ local function section(p, s, n, w, gap)
                 used = used + x:getSize().w + sp
             end
             if r.day then add(text(p, r.day, p.k_small, p.reg, p.c.text, math.floor(w * 0.35))) end
-            add(text(p, r.hour or r.lead, p.k, p.bold, p.c.text, math.floor(w * 0.35)))
-            line[#line + 1] = fitText(p, r.text, p.k, p.k_small, p.reg, p.c.text, w - used)
+            add(text(p, r.short or r.hour or r.lead, p.k, p.bold, p.c.text, math.floor(w * 0.35)))
+            line[#line + 1] = fitText(p, r.text, p.k, p.k_small, r.now and p.bold or p.reg, p.c.text, w - used)
             g[#g + 1] = tappable(p, { event = r.event }, w, line, pad)
         end
     end
@@ -376,6 +377,7 @@ end
 --- lado; `loose`, as linhas se espalham um pouco no que sobrar; `row`, a altura
 --- mínima de cada linha com o vão dela. Devolve o widget e a altura (nil: não cabe).
 function Day.strip(p, m, w, max_h, cols, loose, row)
+    p.one = row ~= nil -- 7.22: deitado, uma linha só para o que está acontecendo: amanhã continua cabendo
     p.k, p.k_small, p.pad = 0.042, 0.036, math.floor(p.short * 0.012)
     local probe, small = text(p, "Ag", p.k, p.bold), text(p, "Ag", p.k_small, p.reg)
     p.row_h, p.small_h = probe:getSize().h, small:getSize().h
@@ -417,7 +419,7 @@ function Day.strip(p, m, w, max_h, cols, loose, row)
     local between = math.floor(p.short * 0.022)
     local function height(s, g)
         local h = (Size.line.medium or 1) + p.pad + s.label_h
-        for i = 1, s.n do h = h + g + p.row_h + (s.rows[i].now and p.small_h or 0) end
+        for i = 1, s.n do h = h + g + p.row_h + (s.rows[i].now and not p.one and p.small_h or 0) end
         return h
     end
     local function total(g)

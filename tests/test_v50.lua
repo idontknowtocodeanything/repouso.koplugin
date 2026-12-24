@@ -126,10 +126,10 @@ if det then
     T.ok(nb["Feita ✓"] and nb["Amanhã"], "detalhes: Feita ✓ e Amanhã")
     S.shown = {}
     nb["Amanhã"].callback(det)
-    local box = S.shown[#S.shown]
-    T.ok(box and box.ok_callback, "pede confirmação antes de adiar")
-    if box and box.ok_callback then box.ok_callback(); S.runScheduled() end
-    T.eq(calls[#calls], "post:t1", "confirmado: adia no Mindwtr")
+    T.eq(require("repouso_mwqueue").pending(plug, "t1"), "postpone", "7.22: sem pergunta, vai para a fila")
+    T.ok(S.shown[#S.shown].fn, "e a faixa Desfazer aparece")
+    S.shown[#S.shown].fn()
+    T.eq(#require("repouso_mwqueue").list(plug), 0, "desfeita: nada a enviar")
 else
     T.ok(false, "detalhes da tarefa abriram")
 end

@@ -477,6 +477,30 @@ end
 local memo = { path = nil, mtime = nil, tasks = nil, fetched = nil }
 function Mindwtr.invalidate() memo.path, dates, n_dates = nil, {}, 0 end
 
+--- 7.22: função que devolve a fila de mudanças (posta pelo plugin).
+Mindwtr.queue = nil
+
+-- uma tarefa concluída que ainda não foi para o servidor já sai das listas; uma
+-- adiada, só no dia do toque (sem Wi-Fi, amanhã ela volta a aparecer)
+local function markGone(tasks)
+    if memo.marked then for _, t in ipairs(tasks or {}) do t.gone = nil end end
+    memo.marked = nil
+    local ok, list = pcall(Mindwtr.queue or error)
+    local today = os.date("%Y%m%d")
+    for _, q in ipairs(ok and type(list) == "table" and list or {}) do
+        local hide = q.order and tasks and (q.op == "complete"
+            or q.op == "postpone" and os.date("%Y%m%d", q.at) == today)
+        local t = hide and tasks[q.order]
+        if hide and not (t and t.title == q.title) then -- lista baixada de novo: a única com esse nome
+            local n = 0
+            for _, x in ipairs(tasks) do if x.title == q.title then t, n = x, n + 1 end end
+            if n ~= 1 then t = nil end
+        end
+        if t then t.gone, memo.marked = q.op, true end
+    end
+    return tasks
+end
+
 --- Lista em cache (sem rede), com memória pela data do arquivo.
 function Mindwtr.load(dir)
     checkZone()
@@ -493,13 +517,13 @@ function Mindwtr.load(dir)
         memo.path, memo.mtime, memo.tasks, memo.fetched = path, false, nil, nil
         return nil
     end
-    if memo.path == path and memo.mtime == mtime then return memo.tasks, memo.fetched end
+    if memo.path == path and memo.mtime == mtime then return markGone(memo.tasks), memo.fetched end
     local f = io.open(path, "rb")
     if not f then return nil end
     local text = f:read("*a"); f:close()
     local tasks, fetched = Mindwtr.deserialize(text)
     memo.path, memo.mtime, memo.tasks, memo.fetched = path, mtime, tasks, fetched
-    return tasks, fetched
+    return markGone(tasks), fetched
 end
 
 --- Baixa o data.json do WebDAV e grava a lista reduzida. true ou nil, erro.
@@ -581,7 +605,7 @@ function Mindwtr.selectMore(tasks, sel, now)
     sel.later, sel.waiting, sel.someday = {}, {}, {}
     for i, t in ipairs(tasks or {}) do
         local start = Mindwtr.parseDate(t.start)
-        if not (start and start > eod) and not t.focused and t.status ~= "next" then
+        if not t.gone and not (start and start > eod) and not t.focused and t.status ~= "next" then
             local item = Mindwtr.item(t, i, now)
             if t.status == "waiting" then table.insert(sel.waiting, item)
             elseif item.due and item.due > eod then table.insert(sel.later, item)
@@ -603,7 +627,7 @@ function Mindwtr.upcoming(tasks, now, days)
     local last = startOfDay(eod + 1 + (days or 7) * 86400 - 43200) + 86400 - 1
     local out = {}
     for i, t in ipairs(tasks or {}) do
-        if t.status == "next" then
+        if t.status == "next" and not t.gone then
             local start, has_time = Mindwtr.parseDate(t.start)
             if start and start > eod and start <= last then
                 local item = Mindwtr.item(t, i, now)
@@ -654,7 +678,7 @@ function Mindwtr.select(tasks, now)
     local res = { focus = {}, today = {}, next = {}, inbox = {} }
     for i, t in ipairs(tasks or {}) do
         local start = Mindwtr.parseDate(t.start)
-        if not (start and start > eod) then
+        if not t.gone and not (start and start > eod) then
             local item = Mindwtr.item(t, i, now)
             local due = item.due
             if t.focused then table.insert(res.focus, item)
@@ -678,7 +702,7 @@ function Mindwtr.projectTasks(tasks, project, now)
     now = now or os.time()
     local out = {}
     for i, t in ipairs(tasks or {}) do
-        if t.project == project then
+        if t.project == project and not t.gone then
             local it = Mindwtr.item(t, i, now)
             it.project = ""
             out[#out + 1] = it
@@ -701,7 +725,7 @@ function Mindwtr.dueEvents(tasks, from, to, now)
     local out = {}
     for i, t in ipairs(tasks or {}) do
         local due, has_time = Mindwtr.parseDate(t.due)
-        if due and due >= first and due <= to then
+        if due and due >= first and due <= to and not t.gone then
             -- `task`: para abrir os detalhes da tarefa ao tocar na agenda
             local ev = { summary = t.title, calendar = "Tarefa", is_task = true, task = Mindwtr.item(t, i, now) }
             if has_time then

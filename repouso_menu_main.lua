@@ -128,7 +128,7 @@ function Dashboard:_menuCalendar()
             {
                 text = "Calendários na tela",
                 help_text = "Para cada calendário: sempre, só em dias úteis ou nunca, no painel e na tela de "
-                    .. "descanso. A janela \"Ver agenda\" continua mostrando tudo.",
+                    .. "descanso. A janela \"Ver agora › Agenda\" continua mostrando tudo.",
                 sub_item_table_func = function() return self:calendarRulesMenu() end,
                 separator = true,
             },
@@ -187,7 +187,7 @@ function Dashboard:_menuCalendar()
                 end,
                 keep_menu_open = true,
                 help_text = "Eventos com uma destas palavras no título somem do painel e da tela de descanso (ex.: "
-                    .. "aniversário, folga). A janela \"Ver agenda\" continua mostrando tudo.",
+                    .. "aniversário, folga). A janela \"Ver agora › Agenda\" continua mostrando tudo.",
                 callback = function(tm) self:editHideWords(tm) end,
             },
             withText(self:toggle("hide_declined"), "Esconder convites recusados", {

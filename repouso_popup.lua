@@ -160,6 +160,13 @@ function Popup.toast(text, timeout)
         pcall(function() require("repouso_log").info("aviso com a tela bloqueada: " .. text) end)
         return "bloqueado"
     end
+    -- 7.22: sobre o relógio de mesa deitado, o aviso é desenhado por ele, na posição dele
+    local stand = package.loaded["repouso_stand"]
+    local scr = type(stand) == "table" and stand.active
+    if scr and not scr.closed and not scr.over and scr:angle() ~= 0 and not Popup.anyOpen() then
+        require("repouso_undo").inClock(scr, text, timeout or 3)
+        return "relógio"
+    end
     local len = 0
     for _ in text:gmatch("[^\128-\191]") do len = len + 1 end
     if len <= Popup.TOAST_MAX and not text:find("\n", 1, true) then

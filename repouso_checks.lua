@@ -197,10 +197,29 @@ function Dashboard:testSetupInteractive()
         local okt, screen, anon, summary, refused = pcall(function() return require("repouso_tls").run(self) end)
         if okt then self:setSetting("tls_text", summary)
         else screen, anon = { "✗ Certificados: não deu para testar" }, { "✗ Certificados: " .. tostring(screen) } end
+        -- 7.22: atualizado de uma versão antiga, podem faltar arquivos (os cartões do Bookshelf)
+        local okm, missing = pcall(Updater.missing)
+        missing = okm and missing or nil
+        if missing then
+            text = text .. "\n" .. (#missing == 0 and "✓ Arquivos do Repouso: completos"
+                or string.format("✗ Arquivos do Repouso: faltam %d", #missing))
+        end
         UIManager:close(msg)
         Log.add("info", "teste de configuração: " .. (text .. "\n" .. table.concat(anon, "\n")):gsub("\n", " | "))
         text = text .. "\n" .. table.concat(screen, "\n")
         UIManager:show(require("ui/widget/textviewer"):new{ title = "Testar configuração", text = text })
+        if missing and #missing > 0 then
+            local cards = 0
+            for _, f in ipairs(missing) do if f:match("^bookshelf_modules/") then cards = cards + 1 end end
+            UIManager:show(require("ui/widget/confirmbox"):new{
+                text = string.format("Faltam %d arquivos do Repouso neste Kindle%s. Baixar de novo a mesma versão?"
+                    .. " As configurações são mantidas.", #missing,
+                    cards > 0 and ", entre eles os cartões do Bookshelf" or ""),
+                ok_text = "Reinstalar",
+                cancel_text = "Agora não",
+                ok_callback = Safe.later("reinstalar", function() self:installUpdate() end),
+            })
+        end
         for _, t in ipairs(okt and refused or {}) do -- 7.21: a saída, para quem trocou o certificado
             UIManager:show(require("ui/widget/confirmbox"):new{
                 text = "O certificado de " .. t.host .. " já foi conferido neste Kindle e agora não confere mais. "

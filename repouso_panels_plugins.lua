@@ -195,20 +195,28 @@ function Panels.taskNoteItems(plugin, t, w, c)
     return items, vault
 end
 
---- Conclui a tarefa na nota dela. true: gravou.
-function Panels.taskNoteDone(plugin, vault, t)
-    local ok, err = require("repouso_tasknotes").complete(vault, t.rel)
+--- Conclui a tarefa na nota dela. true: gravou. 7.22: dá para desfazer.
+function Panels.taskNoteDone(plugin, vault, t, undone)
+    local ok, undo = require("repouso_tasknotes").complete(vault, t.rel)
     if not ok then
-        local okm, InfoMessage = pcall(require, "ui/widget/infomessage")
-        if okm then
-            UIManager:show(InfoMessage:new{ text = T("Não deu para marcar: ") .. tostring(err), timeout = 6 })
-        end
+        Popup.toast(T("Não deu para marcar: ") .. tostring(undo), 6)
         return false
     end
-    pcall(function() Popup.toast(T("Feita")) end)
-    require("repouso_plugins").invalidate()
-    if plugin.vaultChanged then pcall(plugin.vaultChanged, plugin) end
-    pcall(plugin.refreshPanel, plugin)
+    local function changed()
+        require("repouso_plugins").invalidate()
+        if plugin.vaultChanged then pcall(plugin.vaultChanged, plugin) end
+        Panels.tasksChanged(plugin)
+    end
+    changed()
+    if not undo then Popup.toast(T("Feita"))
+    else
+        require("repouso_undo").show(plugin, T("Feita") .. ": " .. tostring(t.title or ""), function()
+            local oku, eu = undo()
+            if not oku then return Popup.toast(T("Não deu para desfazer: ") .. tostring(eu), 6) end
+            if undone then undone() end
+            changed()
+        end)
+    end
     return true
 end
 

@@ -79,7 +79,7 @@ UIManager.show = function(_, w) dlg = w end
 local M = require("repouso_mindwtr")
 M.loadDetails = function(_, order) return order == 1 and { id = "t1" } or nil end
 local confirmed, details, tasknote
-P.confirmTaskDone = function(_, it, id) confirmed = id .. it.title end
+P.taskDone = function(_, it, id) confirmed = id .. it.title end
 P.showTaskDetails = function(_, it) details = it.title end
 P.showTaskNote = function(_, t) tasknote = t.title end
 sel = { focus = { { title = "Livros", order = 1 } }, today = { { title = "Sem ficha", order = 2 } }, next = { { title = "Nota", tasknote = { title = "Nota" } } } }

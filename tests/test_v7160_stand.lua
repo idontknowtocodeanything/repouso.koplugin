@@ -140,9 +140,8 @@ for _, a in ipairs({ 0, 90, 270 }) do
     for _, layout in ipairs({ "line", "stack" }) do
         local tag = a .. " " .. layout
         use{ day = true, angle = a, layout = layout }; clock = base; open()
-        T.ok(has("agora · até 15:00|Reunião de planejamento") and has("17:30|Dentista"), tag .. ": o que está acontecendo e o que vem")
-        -- 7.21: em paisagem, linhas de 48 px: numa linha só, cabem duas
-        T.ok(layout == "stack" and a == 0 or layout == "line" and a ~= 0 or has("amanhã|09:00|Café com a Ana"), tag .. ": o de amanhã")
+        T.ok(has((a == 0 and "agora · " or "") .. "até 15:00|Reunião de planejamento") and has("17:30|Dentista"), tag .. ": o que está acontecendo e o que vem")
+        T.ok(layout == "stack" and a == 0 or has("amanhã|09:00|Café com a Ana"), tag .. ": o de amanhã")
         T.ok(has("AGENDA") and has("TAREFAS") and has("Devolver os livros"), tag .. ": as tarefas")
         T.ok(not has("Já acabou") and not has("Depois de amanhã"), tag .. ": nada além")
         local s, c = st._areas.strip, st._areas.clock

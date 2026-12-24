@@ -21,7 +21,7 @@ local keep = { sched = UIManager.scheduleIn, un = UIManager.unschedule, dirty = 
     today = Data.todayTasks, weather = StandScreen.weatherText, load = Weather.load, mload = Mindwtr.load,
     details = Mindwtr.loadDetails, done = Panels.taskDone, later = Panels.taskTomorrow, note = Panels.taskNoteDone,
     items = Panels.taskNoteItems, push = Queue.pushCheck, pending = Queue.pending, checks = Queue.checks,
-    conf = plug.mindwtrConfigured, send = Panels.sendChecksSoon }
+    conf = plug.mindwtrConfigured, send = Panels.sendSoon }
 UIManager.scheduleIn, UIManager.unschedule = function() end, function() end
 UIManager.setDirty = function() end
 StandScreen.weatherText = function() return "24° · Nublado" end
@@ -44,7 +44,7 @@ plug.mindwtrConfigured = function() return true end
 Queue.pending, Queue.checks = function() end, function() return {} end
 local pushed, wrote
 Queue.pushCheck = function(_, id, _, title, nth, done) pushed = id .. title .. nth .. tostring(done); return true end
-Panels.sendChecksSoon = function() end
+Panels.sendSoon = function() end
 Panels.taskDone = function(_, it, id) wrote = "feita " .. it.title .. " " .. id end
 Panels.taskTomorrow = function(_, it, id) wrote = "amanhã " .. it.title .. " " .. id end
 Panels.taskNoteItems = function() return { require("ui/widget/verticalspan"):new{ width = 10 } }, "/cofre" end
@@ -110,13 +110,9 @@ for _, a in ipairs({ 90, 270 }) do
             T.ok(has("Revisar") and has("✓ Um") and has("○ Dois") and has("Amanhã"), tag .. ": tarefa")
             fits()
             press(hits("fn")[2]); T.ok(pushed == "t1Dois1true" and has("✓ Dois"), "marca o item da lista")
-            press(button(2)); T.ok(st.menu and st.page and not wrote, "Feita pergunta antes")
-            local box = st:menuLayout()
-            T.ok(box.y >= 0 and box.y + box.h <= st.view_h, tag .. ": a pergunta cabe")
-            cell("Cancelar"); T.ok(not st.menu and st.page and not wrote, "Cancelar volta à tarefa")
-            press(button(2)); cell("Feita")
-            T.ok(wrote == "feita Revisar t1" and not st.page and st._reread, "o sim grava e volta à hora")
-            press(hits("task")[2]); press(button(1)); cell("Amanhã"); T.eq(wrote, "amanhã Revisar t1", "adiar")
+            press(button(2))
+            T.ok(wrote == "feita Revisar t1" and not st.page and st._reread, "7.22: sem pergunta, grava e volta à hora")
+            press(hits("task")[2]); press(button(1)); T.eq(wrote, "amanhã Revisar t1", "adiar")
             long = 60
             press(hits("task")[2]); T.ok(has("›"), tag .. ": texto comprido: outra página"); fits()
             local n = 0
@@ -138,7 +134,7 @@ Queue.pending = function() return "complete" end
 press(hits("task")[2])
 T.ok(has("esperando o Wi-Fi") and not has("Feita ✓"), "já na fila: sem os botões")
 Queue.pending = function() end; st:onClose()
-press(hits("task")[3]); press(button(1)); cell("Feita"); T.eq(wrote, "nota /cofrex.md", "tarefa de uma nota")
+press(hits("task")[3]); press(button(1)); T.eq(wrote, "nota /cofrex.md", "tarefa de uma nota")
 note.recurring = true; press(hits("task")[3]); T.ok(not has("Feita ✓"), "que se repete: só na nota"); st:onClose()
 plug.mindwtrConfigured = function() return false end
 press(hits("task")[2]); T.ok(has("○ Dois") and not has("Feita ✓"), "sem servidor: só para ler"); st:onClose()
@@ -337,6 +333,6 @@ UIManager.scheduleIn, UIManager.unschedule, UIManager.setDirty = keep.sched, kee
 Data.todayTasks, StandScreen.weatherText, Weather.load = keep.today, keep.weather, keep.load
 Mindwtr.load, Mindwtr.loadDetails = keep.mload, keep.details
 Panels.taskDone, Panels.taskTomorrow, Panels.taskNoteDone = keep.done, keep.later, keep.note
-Panels.taskNoteItems, Panels.sendChecksSoon = keep.items, keep.send
+Panels.taskNoteItems, Panels.sendSoon = keep.items, keep.send
 Queue.pushCheck, Queue.pending, Queue.checks = keep.push, keep.pending, keep.checks
 plug.mindwtrConfigured = keep.conf

@@ -556,7 +556,8 @@ function TaskNotes.completedText(text, cfg, now)
     return "---\n" .. head .. rest
 end
 
---- Marca a tarefa como feita na cópia do cofre (inteiro ou nada).
+--- Marca a tarefa como feita na cópia do cofre (inteiro ou nada). Devolve
+--- true e (7.22) a função que desfaz, se a nota não mudou depois.
 function TaskNotes.complete(vault, rel, now)
     local cfg = TaskNotes.config(vault)
     local path = vault .. "/" .. rel
@@ -569,7 +570,12 @@ function TaskNotes.complete(vault, rel, now)
     local ok, err = require("repouso_vaultnotes").save(vault, rel, new)
     if not ok then return nil, err end
     cache.files[rel] = nil
-    return true
+    return true, function()
+        if readHead(path) ~= new then return nil, "a nota mudou depois" end
+        local oku, eu = require("repouso_vaultnotes").save(vault, rel, text)
+        cache.files[rel] = nil
+        return oku, eu
+    end
 end
 
 return TaskNotes

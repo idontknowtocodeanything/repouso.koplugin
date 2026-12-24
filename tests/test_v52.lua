@@ -204,7 +204,6 @@ T.eq(sent, 0, "servidor recusou: nada enviado")
 T.eq(#Queue.list(plug), 1, "e a mudança continua na fila")
 qdav.request = realReq
 plug:setSetting("mindwtr_queue", nil)
-local realMw = { c = Mindwtr.complete, p = Mindwtr.postpone, a = Mindwtr.add }
 
 T.suite("5.2: tarefa nova enviada duas vezes não duplica")
 local DOC = '{"version":3,"tasks":[{"id":"t1","title":"A","status":"next"}],"projects":[]}'
@@ -223,65 +222,47 @@ local count, pos = 0, 1
 while true do local a, b = store.text:find(fixed, pos, true); if not a then break end; count = count + 1; pos = b + 1 end
 T.eq(count, 1, "a tarefa aparece uma vez")
 
-T.suite("5.2: sem Wi-Fi, pergunta se deixa na fila")
+T.suite("5.2: sem Wi-Fi, fica na fila")
 local wifi = false
 package.loaded["ui/network/manager"] = { isConnected = function() return wifi end,
     runWhenOnline = function(_, f) wifi = true; f() end }
-local real_details = Mindwtr.loadDetails
+local real_details, real_time = Mindwtr.loadDetails, os.time
 Mindwtr.loadDetails = function() return { id = "t9" } end
 S.shown = {}
-Panels.confirmTaskDone(plug, { title = "Lavar" }, "t9")
-local confirm = S.shown[#S.shown]
-confirm.ok_callback(); S.runScheduled()
-local ask = S.shown[#S.shown]
-T.ok(ask and ask.ok_text == "Enviar depois" and ask.cancel_text == "Ligar Wi-Fi", "Enviar depois / Ligar Wi-Fi")
-T.eq(ask.dismissable, false, "toque fora não decide sozinho")
-ask.ok_callback(); S.runScheduled()
-T.eq(Queue.pending(plug, "t9"), "complete", "Enviar depois: na fila")
+Panels.taskDone(plug, { title = "Lavar" }, "t9")
+T.ok(S.shown[#S.shown].text:find("quando o Wi-Fi conectar", 1, true), "7.22: sem pergunta, e diz que espera o Wi-Fi")
+T.eq(Queue.pending(plug, "t9"), "complete", "na fila")
 local det = Panels.showTaskDetails(plug, { title = "Lavar", order = 1 }, 0)
 local labels = {}
 for _, b in ipairs(Popup.flatButtons(det.buttons)) do labels[#labels + 1] = b.text .. (b.enabled == false and "(x)" or "") end
 T.eq(table.concat(labels, ","), "Tarefas,Feita: esperando o Wi-Fi(x)", "detalhes mostram que está esperando")
+os.time = function(t) return t and real_time(t) or real_time() + Queue.HOLD + 1 end -- luacheck: ignore
 local tp = Panels.showTasks(plug)
 T.ok(tp.subtitle:find("1 esperando o Wi-Fi", 1, true), "lista mostra a fila")
--- Ligar Wi-Fi: grava na hora
-local wrote = 0
-Mindwtr.postpone = function() wrote = wrote + 1; return true end
-wifi = false
-S.shown = {}
-Panels.confirmTaskPostpone(plug, { title = "Lavar" }, "t9")
-S.shown[#S.shown].ok_callback(); S.runScheduled()
-S.shown[#S.shown].cancel_callback(); S.runScheduled()
-T.eq(wrote, 1, "Ligar Wi-Fi: grava já")
-T.eq(Queue.pending(plug, "t9"), "complete", "a fila continua com a outra")
-Mindwtr.postpone = realMw.p
+local wrote = 1
 -- 7.18: depois de concluir, volta para onde a tarefa foi aberta
 do
     local real_tasks, lists, back_n = Panels.showTasks, 0, 0
     Panels.showTasks = function() lists = lists + 1 end
-    Mindwtr.postpone = function() return true end
     wifi = true
     local function finish(back)
         Mindwtr.loadDetails = function() return { id = "t8" } end
         local pop = Panels.showTaskDetails(plug, { title = "Varrer", order = 1 }, 0, back)
-        local closed = 0
-        pop.close = function() closed = closed + 1 end
         for _, b in ipairs(Popup.flatButtons(pop.buttons)) do
-            if b.text == "Amanhã" then T.ok(not b.close, "a janela espera a confirmação"); b.callback(pop) end
+            if b.text == "Amanhã" then T.ok(b.close, "7.22: a janela fecha no toque"); b.callback(pop) end
         end
-        T.eq(closed, 0, "perguntando: a tarefa continua aberta (Cancelar volta a ela)")
-        S.shown[#S.shown].ok_callback(); S.runScheduled()
-        T.eq(closed, 1, "confirmou: a janela da tarefa fecha")
+        S.shown[#S.shown].fn()
     end
     finish(nil)
     T.eq(lists, 0, "aberta do painel, do relógio ou de um cartão: nenhuma lista por cima")
     finish({ text = "‹ Agenda", callback = function() back_n = back_n + 1 end })
-    T.eq(back_n .. "," .. lists, "1,0", "aberta da agenda: volta à agenda")
+    T.eq(back_n .. "," .. lists, "2,0", "aberta da agenda: volta à agenda (e, desfeita, a agenda de novo)")
+    T.eq(#Queue.list(plug), 1, "desfeitas: só a primeira continua na fila")
     plug.standby_screen = { page = "tasks", render = function() end }
     local pop = Panels.showTaskDetails(plug, { title = "Varrer", order = 1 }, 0)
     T.eq(Popup.flatButtons(pop.buttons)[1].text, "Feita ✓", "na aba Tarefas: sem o botão que repete a lista")
     plug.standby_screen = nil
-    Panels.showTasks, Mindwtr.postpone = real_tasks, realMw.p
+    Panels.showTasks = real_tasks
 end
 -- conectou: envia sozinho
 local realMany = Mindwtr.writeMany
@@ -302,5 +283,5 @@ T.ok(Main.diag.mindwtr_queue:find("1 enviada", 1, true), "diagnóstico")
 T.eq(#Queue.list(plug), 0, "fila vazia")
 plug:onNetworkConnected()
 Mindwtr.writeMany = realMany
-Mindwtr.loadDetails = real_details
+Mindwtr.loadDetails, os.time = real_details, real_time -- luacheck: ignore
 package.loaded["ui/network/manager"] = nil

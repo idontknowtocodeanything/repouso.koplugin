@@ -429,6 +429,7 @@ function Dashboard:onResume()
         if not self._closed then
             pcall(self.afterWake, self) -- bateria, limpeza do dia (repouso_news)
             self:autoRefresh()
+            self:sendLeftover()
         end
     end) end)
     self:scheduleWarm(6)
@@ -439,6 +440,14 @@ mixin("repouso_warm", {
     BookAdvisor = BookAdvisor, CalendarStore = CalendarStore, Extras = Extras, Log = Log, Mindwtr = Mindwtr,
     RSS = RSS, UIManager = UIManager, Weather = Weather, logger = logger,
 })
+
+--- 7.22: bloqueou antes de a fila do Mindwtr sair e o Wi-Fi não caiu: vai agora.
+function Dashboard:sendLeftover()
+    local Queue = require("repouso_mwqueue")
+    if #Queue.ready(self) == 0 or not self:mindwtrConfigured() then return end
+    local Panels = require("repouso_panels")
+    if Panels.isOnline() then Panels.sendSoon(self) end
+end
 
 function Dashboard:onNetworkConnected()
     UIManager:scheduleIn(2, function() Dashboard.whenIdle(function()

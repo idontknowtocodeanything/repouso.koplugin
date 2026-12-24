@@ -104,11 +104,11 @@ do
     local real_nm = package.loaded["ui/network/manager"]
     local NM = { isConnected = function() return false end }
     package.loaded["ui/network/manager"] = NM
-    Panels.sendChecks(plug, dav)
+    Panels.sendQueue(plug, dav)
     T.eq(store.puts, 0, "sem Wi-Fi: nada sai")
     T.eq(#Queue.list(plug), 1, "e fica na fila")
     NM.isConnected = function() return true end
-    Panels.sendChecks(plug, dav)
+    Panels.sendQueue(plug, dav)
     T.eq(store.puts, 1, "com Wi-Fi: uma gravação")
     T.eq(HttpClient.decodeJSON(store.text).tasks[1].checklist[1].isCompleted, true, "no Mindwtr")
     T.eq(#Queue.list(plug), 0, "a fila esvazia")

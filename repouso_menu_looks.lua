@@ -151,7 +151,7 @@ function Dashboard:_menuLooks()
             {
                 text = "Relógio do painel",
                 help_text = "Estilo (clássico, placas ou módulos), tamanho, negrito e tema. A mesma janela abre em "
-                    .. "Mais, no painel.",
+                    .. "Mais › Ajustes do painel, na página Hoje.",
                 keep_menu_open = true,
                 callback = function() self:showClockPicker() end,
             },
