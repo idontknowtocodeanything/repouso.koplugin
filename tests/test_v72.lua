@@ -312,7 +312,7 @@ T.ok(textsOf(epop.pages):find("Nome e texto", 1, true), "nada no nome: sugere bu
 T.suite("7.2: a nota: títulos, ligações, fixar e caixas")
 S.shown = {}
 local plano = Panels.showNote(plug, "Projetos/Plano.md")
-T.ok(button(plano, "Títulos") and button(plano, "Ligações") and button(plano, "☆ Fixar") and button(plano, "Mostrar na aba Notas"), "a primeira linha (7.3: no Mais…)")
+T.ok(button(plano, "Títulos") and button(plano, "Ligações") and button(plano, "Fixar") and button(plano, "Mostrar na aba Notas"), "a primeira linha (7.3: no Mais…)")
 T.ok(button(plano, "Anotar") and not button(plano, "Fechar"), "a segunda linha (7.3: sem Fechar)")
 T.ok(tostring(plano.subtitle):find("Projetos", 1, true), "a pasta no subtítulo")
 local rec2 = plug:getSetting("notes_recent")
@@ -334,7 +334,7 @@ local lpop = lastShown()
 T.eq(lpop.title, "Ligações", "a janela das ligações")
 local lt = textsOf(lpop.pages)
 T.ok(lt:find("Projetos/Plano", 1, true) and lt:find("as receitas", 1, true), "as ligações da nota (com o apelido)")
-T.ok(lt:find("Procurar as notas que apontam para esta", 1, true), "as de volta só quando pedidas")
+T.ok(lt:find("Procurar as notas que levam a esta", 1, true), "as de volta só quando pedidas")
 T.ok(tapText(lpop, "Procurar as notas"), "procura")
 lpop = lastShown()
 T.ok(textsOf(lpop.pages):find("Plano", 1, true), "Plano aponta para Início")
@@ -345,11 +345,11 @@ T.eq(lastShown().title, "Ligações", "‹ Voltar volta às ligações")
 -- fixar
 S.shown = {}
 local rpop2 = Panels.showNote(plug, "Receitas.md")
-button(rpop2, "☆ Fixar").callback()
+button(rpop2, "Fixar").callback()
 local pl = plug:getSetting("notes_pinned")
 T.ok(type(pl) == "table" and pl[#pl] == "Receitas.md", "fixada")
-T.ok(button(lastShown(), "★ Desafixar") ~= nil, "o botão vira Desafixar")
-button(lastShown(), "★ Desafixar").callback()
+T.ok(button(lastShown(), "Desafixar") ~= nil, "o botão vira Desafixar")
+button(lastShown(), "Desafixar").callback()
 pl = plug:getSetting("notes_pinned")
 T.ok(not pl or pl[#pl] ~= "Receitas.md", "desfixada")
 -- na página
@@ -392,7 +392,7 @@ plug.vaultChanged = function() end
 local dpop = Panels.openDaily(plug)
 plug.vaultChanged = real_changed2
 local today = os.date("%Y-%m-%d")
-T.eq(dpop and dpop.title, today, "cria e abre a nota de hoje")
+T.eq(dpop and dpop.title, os.date("%d/%m/%Y"), "cria e abre a nota de hoje")
 T.ok(readAll(dir .. "/Diário/" .. today .. ".md") ~= nil, "na pasta das Notas diárias")
 
 plug:setSetting("obsidian_vault", nil)

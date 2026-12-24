@@ -39,9 +39,8 @@ end
 T.suite("7.20.1: parar o Pomodoro pergunta antes")
 local scr = {}
 Focus.start(scr)
-local cell = Focus.menuCell(scr)
-T.ok(cell.page and not cell.fn and scr.focus, "o botão abre a pergunta")
-scr.menu = cell.page
+Focus.tap(scr)
+T.ok(scr.menu.focus == "stop" and scr.focus, "o tomate abre a pergunta")
 local rows = Focus.cardRows(scr)
 T.ok(rows[1][1].label and #rows[2] == 2, "Parar ou Cancelar")
 T.ok(rows[2][2].close and not rows[2][2].fn, "Cancelar só fecha")

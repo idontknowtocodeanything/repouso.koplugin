@@ -149,7 +149,7 @@ function Dashboard:runAction(action)
         elseif action.note_pick then
             require("repouso_vaultnotes").setView(action.note_pick)
             self:refreshPanel()
-        -- 7.22.1: ☆ Fixar embaixo da nota; a nota à vista continua a mesma
+        -- 7.22.1: Fixar embaixo da nota; a nota à vista continua a mesma
         elseif action.note_pin then
             local VN, rel = require("repouso_vaultnotes"), action.note_pin
             local list, on = require("repouso_vaultnav").togglePin(self:getSetting("notes_pinned"), rel)
@@ -195,7 +195,9 @@ function Dashboard:runAction(action)
         elseif action.note_daily then require("repouso_panels").openDaily(self)
         elseif action.vault_sync then self:syncVaultNow()
         -- 7.2: o cofre na cópia do Kindle, sem Wi-Fi (o servidor fica dentro)
-        elseif action.vault_browse then require("repouso_panels").showVaultLocal(self)
+        elseif action.vault_browse then
+            local Panels = require("repouso_panels")
+            if action.vault_browse == "local" then Panels.showLocalNotes(self) else Panels.showVaultLocal(self) end
         -- 7.0.2: o cofre inteiro no servidor, pasta por pasta
         elseif action.vault_remote then require("repouso_panels").showVault(self)
         elseif action.reading then

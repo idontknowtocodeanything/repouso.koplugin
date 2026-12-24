@@ -209,7 +209,7 @@ end
 -- ---------------------------------------------------------------- folhas
 --- Os ajustes de cada ferramenta. `st`: o estado da tela ({ pen_kind, size,
 --- stab, eraser_mode, eraser, shape, straighten, side, folded, paper, gap,
---- raw, raw_ok, ids, index, has_inkaway }). Cada item: { label, action, on }
+--- raw, raw_ok, ids, index, can_type, has_inkaway }). Cada item: { label, action, on }
 --- ou { head, cells = { {label, action, on, sample} } }.
 function Tools.panelItems(kind, st, T)
     local items = {}
@@ -298,13 +298,14 @@ function Tools.panelItems(kind, st, T)
             items[#items + 1] = { label = T("Mais novas"), action = { pages_top = math.min(n, top + 5) } }
         end
         for i = top, math.max(1, top - 4), -1 do
-            items[#items + 1] = { label = string.format(T("Página %d"), i) .. "  ·  " .. HN.idLabel(ids[i]),
+            items[#items + 1] = { label = string.format(T("Página %d"), i) .. "  ·  " .. HN.idDate(ids[i]),
                 action = { open_page = i }, pick = true, on = st.index == i }
         end
         if top > 5 then items[#items + 1] = { label = T("Mais antigas"), action = { pages_top = top - 5 } } end
         if n == 0 then items[#items + 1] = { label = T("Nenhuma página gravada ainda"), action = { noop = true } } end
     elseif kind == "file" then
-        items[#items + 1] = { label = T("Nova página"), action = { new = true } }
+        -- 7.23: a página nova é no "+"; aqui, a folha vira uma nota com texto
+        if st.can_type then items[#items + 1] = { label = T("Escrever com o teclado"), action = { type_note = true } } end
         items[#items + 1] = { label = T("Duplicar esta página"), action = { duplicate = true } }
         items[#items + 1] = { label = T("Camadas"), action = { layers = true } }
         items[#items + 1] = { label = T("Guardar como imagem (PNG)"), action = { export = true } }

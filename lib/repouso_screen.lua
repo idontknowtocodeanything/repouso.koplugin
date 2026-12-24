@@ -549,6 +549,8 @@ function DashboardScreen:onCloseWidget()
     if self._sections then pcall(require("repouso_view").sweepCache, self._sections, true) end
     local HNotes = self.mode == "standby" and not self.static and package.loaded["repouso_handnote_notes"]
     if HNotes then pcall(HNotes.release) end -- a imagem da nota à mão da página Notas
+    local HT = self.mode == "standby" and not self.static and package.loaded["repouso_handtext"]
+    if HT then HT.release() end -- 7.23: e os desenhos dentro das notas
     -- 7.12.1: os cartões do Bookshelf (se algum foi desenhado) mostram o que mudou
     local C = self.mode == "standby" and not self.static and package.loaded["repouso_cards"]
     if C then UIManager:nextTick(function() pcall(C.poke, self.plugin) end) end

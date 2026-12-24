@@ -240,12 +240,18 @@ local function tasks(scr, now, every)
     return scr._tasks
 end
 
---- 7.21: a tarefa do Pomodoro: a primeira em foco hoje, no Mindwtr, ou, sem
---- foco, a primeira de hoje.
-function Day.focusTask(scr, now, every)
-    local list = tasks(scr, now, every) or {}
-    for _, x in ipairs(list) do if x.task.focused then return x end end
-    return list[1]
+--- 7.23: as tarefas de hoje para escolher no Pomodoro: as em foco (★) primeiro.
+--- nil: não deu para ler.
+function Day.pickTasks(scr, now, every)
+    local list = tasks(scr, now, every)
+    if not list then return nil end
+    local out = {}
+    for _, focused in ipairs({ true, false }) do
+        for _, x in ipairs(list) do
+            if (x.task.focused and true or false) == focused then out[#out + 1] = x end
+        end
+    end
+    return out
 end
 
 --- O que a faixa mostra: { events = { { lead, text, now, event } }, tasks = { { title, task } } }.

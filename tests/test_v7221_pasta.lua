@@ -96,6 +96,25 @@ T.eq(count(dir), 0, "os módulos antigos saem da raiz")
 T.eq(count(dir .. "/lib"), 4, "e os novos ficam em lib/")
 T.eq(p.U.PLUGIN_DIR, dir, "a pasta do plugin é a de cima de lib/")
 
+T.suite("o aviso da segunda parte")
+do
+local dir = fresh(OLD)
+write(dir .. "/main.lua", OLD["main.lua"]:gsub("^return {", "return { notifyUpdateOnOpen = function() return 'antigo' end, "
+    .. "isReading = function(s) return s.reading end, installUpdate = function(s) s.tapped = true end,"))
+open(dir).U.install(http, dir, lfs)
+local p = open(dir)
+p.reading = true
+T.ok(p:notifyUpdateOnOpen() == false and p._update_deferred, "lendo: espera o livro fechar")
+p.reading = nil
+local UIM = require("ui/uimanager")
+local real_show, box = UIM.show, nil
+UIM.show = function(_, w) box = w end
+T.ok(p:notifyUpdateOnOpen() and box and box.text:find("segunda parte", 1, true), "diz que falta a segunda parte, mesmo sem Wi-Fi")
+box.ok_callback(); T.ok(p.tapped, "e Atualizar instala")
+box = nil; T.ok(not p:notifyUpdateOnOpen() and not box, "uma vez por sessão")
+UIM.show = real_show
+end
+
 T.suite("voltar à anterior e de novo")
 T.eq(p.U.restore(), "7.22", "volta à 7.22")
 T.ok(count(dir) == 3 and not lfs.attributes(dir .. "/lib", "mode"), "a arrumação dela, sem lib/")

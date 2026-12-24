@@ -51,7 +51,7 @@ for _, gone in ipairs({ "Jogos", "Sudoku", "Schulte", "Relógio mundial", "Modo 
     "Símbolo", "uarda-chuva", "oordenadas", "Previsão de término", "Reading Insights", "Virar placas", "Letra fina" }) do
     T.ok(not all:find(gone, 1, true) and not helps:find(gone, 1, true), "saiu: " .. gone)
 end
-for _, f in ipairs({ "repouso_games_ui", "repouso_sudoku", "repouso_schulte", "repouso_ri" }) do
+for _, f in ipairs({ "repouso_ri" }) do
     T.ok(not pcall(require, f), "sem o arquivo " .. f)
     local retired = false
     for _, r in ipairs(require("repouso_updater").RETIRED) do retired = retired or r == f .. ".lua" end

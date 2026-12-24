@@ -499,7 +499,7 @@ end
 --- 7.10.2: arquivos que saíram do plugin. A atualização só troca e cria: sem
 --- isto, o cartão da vida continuaria aparecendo no Bookshelf.
 Updater.RETIRED = { "repouso_lifecal.lua", "repouso_view_life.lua", "bookshelf_modules/repouso_life.lua",
-    "repouso_games_ui.lua", "repouso_sudoku.lua", "repouso_schulte.lua", "repouso_ri.lua", -- 7.16
+    "repouso_games_ui.lua", "repouso_sudoku.lua", "repouso_schulte.lua", "repouso_ri.lua", -- 7.16 (os jogos voltaram na 7.23, em lib/)
     "icons/hn_barra.svg" } -- 7.22: saiu na 7.21, ficou nos Kindles
 function Updater.removeRetired(dir)
     for _, f in ipairs(Updater.RETIRED) do os.remove((dir or PLUGIN_DIR) .. "/" .. f) end

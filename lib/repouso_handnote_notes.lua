@@ -39,10 +39,6 @@ end
 
 function HNotes.isHand(rel) return type(rel) == "string" and (rel:sub(1, 5) == "hand:" or rel:sub(1, 4) == "ink:") end
 
-local function when(mtime, now)
-    return os.date("%Y%m%d", mtime) == os.date("%Y%m%d", now) and os.date("%H:%M", mtime) or os.date("%d/%m", mtime)
-end
-
 --- Os cadernos do Ink Away que o Repouso usa: { path, mtime }.
 function HNotes.inkAwayBooks(plugin)
     local l = lfs()
@@ -73,18 +69,21 @@ end
 
 --- Os itens da lista da página Notas (mais novos primeiro).
 function HNotes.items(plugin, now)
-    now = now or os.time()
     -- 7.13: antes, o que mudou no caderno do Ink Away (sem mudança, só a hora do arquivo é vista)
     pcall(function() plugin.HandnoteLock.pullInk(plugin) end)
     local items = {}
     local l = lfs()
     if plugin and plugin.icsDir and l then
         local dir = plugin:icsDir() .. "/maos"
-        for _, id in ipairs(HN.list(dir)) do
+        local day, of_day
+        -- 7.23: só as soltas (as de uma nota aparecem nela), da mais antiga à mais nova
+        for _, id in ipairs(require("repouso_handtext").loose(plugin)) do
+            of_day = HN.idDate(id) == day and of_day + 1 or 1
+            day = HN.idDate(id)
             local m = l.attributes(HN.path(dir, id), "modification") or 0
             items[#items + 1] = {
                 rel = "hand:" .. id,
-                name = T("À mão") .. " · " .. HN.idLabel(id),
+                name = T("À mão") .. (of_day > 1 and " " .. of_day or ""), -- a data fica à direita
                 mtime = m,
                 hand = "repouso",
                 id = id,
@@ -102,7 +101,7 @@ function HNotes.items(plugin, now)
         }
     end
     table.sort(items, function(a, b) return a.mtime > b.mtime end)
-    for _, it in ipairs(items) do it.when = when(it.mtime, now) end
+    for _, it in ipairs(items) do it.when = it.id and HN.idDate(it.id) or os.date("%d/%m/%Y", it.mtime) end
     return items
 end
 
@@ -283,7 +282,7 @@ function HNotes.preview(plugin, rel, maxw, maxh)
             bb:fill(Blitbuffer.COLOR_WHITE)
             HN.drawPage(bb, 0, 0, page, Blitbuffer.COLOR_BLACK, k, HN.toneFor(Blitbuffer, false))
         end
-        label = HN.idLabel(id)
+        label = HN.idDate(id)
     else
         local data = HNotes.loadInkAway(path)
         if data then
@@ -291,7 +290,7 @@ function HNotes.preview(plugin, rel, maxw, maxh)
             local pw, ph = tonumber(data.w) or 1000, tonumber(data.h) or 1400
             local okr, img = pcall(HNotes.renderInkAway, page, pw, ph, maxw, maxh, false)
             bb = okr and img or nil
-            label = string.format(T("Página %d de %d"), i or 1, n or 1) .. " · " .. os.date("%d/%m %H:%M", m)
+            label = string.format(T("Página %d de %d"), i or 1, n or 1) .. " · " .. os.date("%d/%m/%Y", m)
         end
     end
     cache.key, cache.bb, cache.label = key, bb, label
@@ -319,13 +318,9 @@ function HNotes.open(plugin, rel)
         return false
     end
     local id = rel:sub(6)
-    local UI = require("repouso_handnote_ui")
-    local scr = UI.open(plugin)
-    if scr and scr.ids then
-        for i, v in ipairs(scr.ids) do
-            if v == id then scr:openPage(i); scr:refresh("full") end
-        end
-    end
+    -- 7.23: a folha de uma nota abre entre as folhas dela
+    local oko, owned = pcall(require("repouso_handtext").owned, plugin)
+    require("repouso_handnote_ui").open(plugin, { id = id, note = oko and owned[id] or nil })
     return true
 end
 

@@ -16,7 +16,9 @@ Erro no desenho: on_error (a janela mostra a lista no lugar).
 ]==]
 local Graph = {
     MAX_NODES = 40,  -- notas no grafo (além da do meio)
-    LABEL_CHARS = 14, -- nomes cortados (a do meio e a 1ª volta)
+    LABEL_LONG = 22,  -- letras do nome num grafo pequeno, se houver lugar
+    LABEL_CHARS = 14, -- senão, cortado nestas
+    NAME_ALL = 12,    -- grafo pequeno: até estas notas (o nome aparece também no 2º passo)
     LINE = 2,        -- espessura das linhas (px)
 }
 
@@ -63,7 +65,7 @@ function Graph.layout(center, neighbors, w, h, opts)
             y = math.floor(y + 0.5),
             r = r,
             depth = depth,
-            name = n.name,
+            name = require("repouso_vaultnotes").shown(n.name),
             folder = n.folder,
             unresolved = n.unresolved,
             rel = n.rel or (not n.unresolved and n.id or nil),
@@ -195,8 +197,45 @@ local function overlaps(a, list)
     return false
 end
 
+--- A linha de (x0, y0) a (x1, y1) passa pelo retângulo `r`? (Liang-Barsky)
+function Graph.crosses(x0, y0, x1, y1, r)
+    local t0, t1, dx, dy = 0, 1, x1 - x0, y1 - y0
+    for _, e in ipairs({ { -dx, x0 - r.x }, { dx, r.x + r.w - x0 }, { -dy, y0 - r.y }, { dy, r.y + r.h - y0 } }) do
+        if e[1] == 0 then
+            if e[2] < 0 then return false end
+        elseif e[1] < 0 then t0 = math.max(t0, e[2] / e[1])
+        else t1 = math.min(t1, e[2] / e[1]) end
+    end
+    return t0 <= t1
+end
+
+--- O lugar do nome de `n` (tamanho `sz`): o primeiro, dos seis em volta, que
+--- não cruza ligação; senão, o que cruza menos. nil: nenhum cabe.
+function Graph.labelSpot(lay, edges, n, sz, dots, placed)
+    local g = n.r + 5
+    local mid = math.max(0, math.min(lay.w - sz.w, n.x - math.floor(sz.w / 2)))
+    local below, above = { mid, n.y + g }, { mid, n.y - g - sz.h }
+    if n.y < lay.cy then below, above = above, below end -- na metade de cima, o nome vai acima
+    local side_y, right, left = n.y - math.floor(sz.h / 2), n.x + g + 1, n.x - g - 1 - sz.w
+    local best, least
+    for _, s in ipairs({ below, above, { right, side_y }, { left, side_y }, { right, n.y + n.r }, { left, n.y + n.r } }) do
+        local spot = { x = s[1], y = s[2], w = sz.w, h = sz.h }
+        if spot.x >= 0 and spot.x + spot.w <= lay.w and spot.y >= 0 and spot.y + spot.h <= lay.h
+            and not overlaps(spot, dots) and not overlaps(spot, placed) then
+            local cuts = 0
+            for _, e in ipairs(edges or {}) do
+                local a, b = lay.nodes[e.a], lay.nodes[e.b]
+                if a and b and Graph.crosses(a.x, a.y, b.x, b.y, spot) then cuts = cuts + 1 end
+            end
+            if cuts == 0 then return spot end
+            if not least or cuts < least then best, least = spot, cuts end
+        end
+    end
+    return best
+end
+
 --- Desenha o grafo em `bb` (linhas, nós e os nomes da nota do meio e da 1ª
---- volta). `edges`: { {a, b} }; `c`: as cores (bg, text, muted);
+--- volta; num grafo pequeno, de todas). `edges`: { {a, b} }; `c`: as cores (bg, text, muted);
 --- `face`: a letra dos nomes (sem ela, sem nomes).
 function Graph.render(bb, lay, edges, c, face)
     bb:paintRect(0, 0, lay.w, lay.h, c.bg)
@@ -218,33 +257,34 @@ function Graph.render(bb, lay, edges, c, face)
         end
     end
     if not face then return end
+    -- 7.23: cada nome procura um lugar livre em volta do nó, sem tapar outro
+    -- nó nem outro nome e, se der, sem passar por cima de uma ligação
     local TextWidget = require("ui/widget/textwidget")
-    local placed = {}
+    local dots, placed = {}, {}
     for _, id in ipairs(lay.order) do
         local n = lay.nodes[id]
-        if n.depth <= 1 then
-            local tw = TextWidget:new{
-                text = Graph.short(n.name),
-                face = face,
-                fgcolor = n.unresolved and c.muted or c.text,
-            }
-            local sz = tw:getSize()
-            local lx = math.max(0, math.min(lay.w - sz.w, n.x - math.floor(sz.w / 2)))
-            local below = { x = lx, y = n.y + n.r + (n.depth == 0 and 5 or 1), w = sz.w, h = sz.h }
-            local above = { x = lx, y = n.y - n.r - (n.depth == 0 and 5 or 1) - sz.h, w = sz.w, h = sz.h }
-            -- na metade de cima, o nome vai acima do nó (longe do meio)
-            local first, second = below, above
-            if n.depth == 1 and n.y < lay.cy then first, second = above, below end
-            local spot
-            for _, s in ipairs({ first, second }) do
-                if not spot and s.y >= 0 and s.y + s.h <= lay.h and not overlaps(s, placed) then spot = s end
+        local r = n.r + (n.depth == 0 and 4 or 0)
+        dots[#dots + 1] = { x = n.x - r, y = n.y - r, w = 2 * r + 1, h = 2 * r + 1 }
+    end
+    local small = #lay.order <= Graph.NAME_ALL + 1
+    for _, id in ipairs(lay.order) do
+        local n = lay.nodes[id]
+        if n.depth <= 1 or small then
+            for _, limit in ipairs(small and { Graph.LABEL_LONG, Graph.LABEL_CHARS } or { Graph.LABEL_CHARS }) do
+                local tw = TextWidget:new{
+                    text = Graph.short(n.name, limit),
+                    face = face,
+                    fgcolor = n.unresolved and c.muted or c.text,
+                }
+                local spot = Graph.labelSpot(lay, edges, n, tw:getSize(), dots, placed)
+                if spot then
+                    placed[#placed + 1] = spot
+                    bb:paintRect(spot.x, spot.y, spot.w, spot.h, c.bg)
+                    tw:paintTo(bb, spot.x, spot.y)
+                end
+                if tw.free then tw:free() end
+                if spot then break end
             end
-            if spot then
-                placed[#placed + 1] = spot
-                bb:paintRect(spot.x, spot.y, spot.w, spot.h, c.bg)
-                tw:paintTo(bb, spot.x, spot.y)
-            end
-            if tw.free then tw:free() end
         end
     end
 end
@@ -310,7 +350,7 @@ function Graph.Widget:paintTo(bb, x, y)
         local c = self.colors
         local n = self.selected and self.lay.nodes[self.selected]
         if n then
-            bb:paintCircle(x + n.x, y + n.y, n.r + 6, c.text, 2)
+            bb:paintCircle(x + n.x, y + n.y, n.r + (n.depth == 0 and 8 or 4), c.text, 2)
         end
         bb:paintRect(x, y + gh, self.width, self.cap_h, c.bg)
         if self.cap_face or self.face then

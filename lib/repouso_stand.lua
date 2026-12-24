@@ -3,8 +3,9 @@
 (Mais › Relógio de mesa). Anda a cada minuto, sem rede e sem disco (o clima é
 o já guardado, relido a cada meia hora). Tocar numa tarefa ou num compromisso
 abre o item (7.17); na data, o mês; no clima, a previsão (7.20). O botão no alto
-abre o menu: estilo, arranjo e posição, o que aparece com a hora, tema,
-Pomodoro (repouso_standfocus.lua) e Sair.
+abre o menu: estilo, arranjo e posição, o que aparece com a hora, tema
+e Sair; ao lado, só com os ícones, a caneta abre a Nota à mão e o tomate, o
+Pomodoro (7.23, repouso_standfocus.lua).
 
 7.10.1: o arranjo do relógio do EinkDashboard (einkdashboard.com/templates/
 kindle-clock): a data em cima e a cidade com o clima embaixo, com traços
@@ -49,7 +50,8 @@ local Screen = Device.screen
 
 -- FLASH_EVERY: de tantos em tantos minutos, só a área da hora pisca (tira a
 -- sombra do e-ink); FULL_EVERY: a tela toda
-local Stand = { LOW = 15, FLASH_EVERY = 15, FULL_EVERY = 60, WEATHER_EVERY = 30 }
+local Stand = { LOW = 15, FLASH_EVERY = 15, FULL_EVERY = 60, WEATHER_EVERY = 30,
+    ICONS = { note = "hn_caneta", focus = "tomate" } }
 
 local function battery()
     local ok, cap, charging = pcall(function()
@@ -313,15 +315,31 @@ function StandScreen:render()
     local p = { short = short, V = V, c = c, reg = reg, bold = bold, hits = {} }
     -- 7.20: o botão do menu, no canto de cima
     local btn = { w = math.floor(short * 0.045), h = math.floor(short * 0.033) }
+    -- 7.23: e, antes dele, a caneta (Nota à mão) e o tomate (Pomodoro)
+    local pitch, icon = math.floor(short * 0.10), math.floor(short * 0.06)
+    local btns_w = math.floor((btn.w + icon) / 2) + 2 * pitch + gap
     local model = day and Day.model(self, os.time(), Stand.WEATHER_EVERY) or nil
     local top, top_h = nil, 0
     if not only and not side then
         local right = HorizontalGroup:new{ align = "center" }
-        if cap then right[1] = text(string.format("%d%%", cap), 0.036, reg, c.muted) end
-        right[#right + 1] = HorizontalSpan:new{ width = btn.w + gap }
+        if cap and W > H then right[1] = text(string.format("%d%%", cap), 0.036, reg, c.muted) end
+        right[#right + 1] = HorizontalSpan:new{ width = btns_w }
         top, top_h = bar(right, function(w)
             local date = V.formatLongDate(os.time()) .. Day.MORE -- 7.21: "›": abre algo
-            local l = V.trackedText(date, Font:getFace(reg, math.floor(short * 0.034)), c.muted, w)
+            local l
+            for _, k in ipairs({ 0.034, 0.032, 0.030, 0.028 }) do -- "SEGUNDA-FEIRA, 28 DE SETEMBRO": inteira
+                l = text(V.upper(date), k, reg, c.muted)
+                if l:getSize().w <= w then
+                    if k == 0.034 then -- com lugar, as letras espaçadas
+                        l:free()
+                        l = V.trackedText(date, Font:getFace(reg, math.floor(short * k)), c.muted, w)
+                    end
+                    break
+                end
+                l:free()
+                l = nil
+            end
+            l = l or text(V.upper(date), 0.028, reg, c.muted, w)
             return Day.tappable(p, { month = date }, l:getSize().w, l)
         end)
     end
@@ -343,10 +361,27 @@ function StandScreen:render()
                 )
             end
         )
-    elseif wt and not side then
-        foot, foot_h = bar(text(wt .. Day.MORE, 0.04, bold, c.text, math.floor(width * (city ~= "" and 0.7 or 1))),
-            function(w) return city ~= "" and text(city, 0.04, reg, c.text, w) or nil end)
-        foot = Day.tappable(p, { weather = wt, city = city }, width, foot)
+    elseif (wt or cap and W < H) and not only and not side then
+        -- 7.23: em pé, a bateria fica aqui: em cima, os três botões precisam do lugar
+        local place = wt and city or ""
+        local bat = cap and W < H and string.format("%d%%", cap) or nil
+        local left = place .. (place ~= "" and bat and " · " or "") .. (bat or "")
+        for _, k in ipairs({ 0.04, 0.037, 0.034 }) do -- encolhe um pouco antes de cortar a cidade
+            local r = wt and text(wt .. Day.MORE, k, bold, c.text, math.floor(width * (left ~= "" and 0.7 or 1)))
+            local l = left ~= "" and text(left, k, reg, c.text) or nil
+            local room = width - (r and r:getSize().w + gap or 0)
+            if l and l:getSize().w > room and k == 0.034 then -- nem assim: fica só a cidade
+                l:free()
+                l = text(place ~= "" and place or left, k, reg, c.text, room)
+            end
+            if not l or l:getSize().w <= room then
+                foot, foot_h = bar(r, function() return l end)
+                break
+            end
+            l:free()
+            if r then r:free() end
+        end
+        if wt then foot = Day.tappable(p, { weather = wt, city = city }, width, foot) end
     end
     local line_h = Size.line.medium or 1
     local nxt, next_event
@@ -369,7 +404,7 @@ function StandScreen:render()
             model = model,
             next = nxt,
             next_event = next_event,
-            btn = btn.w + gap,
+            btn = btns_w,
         }
         extra = Day.side(p, col, mid, d)
         area = {
@@ -395,7 +430,7 @@ function StandScreen:render()
         area = { x = m, w = width, h = strip_h, sig = Day.sigOf(model) }
     elseif focus then
         local strip_h, sig
-        extra, strip_h, sig = Focus.strip(self, p, width, Day.focusTask(self, os.time(), Stand.WEATHER_EVERY))
+        extra, strip_h, sig = Focus.strip(self, p, width)
         ch, fill = mid - strip_h - gap, 0.8
         area = { x = m, w = width, h = strip_h + gap, sig = sig }
     end
@@ -444,7 +479,7 @@ function StandScreen:render()
             y = 0,
             w = width,
             h = mid_y,
-            sig = only and "" or V.formatLongDate(os.time()) .. "|" .. tostring(cap),
+            sig = only and "" or V.formatLongDate(os.time()) .. "|" .. tostring(W > H and cap),
         },
         foot = {
             x = m,
@@ -454,7 +489,7 @@ function StandScreen:render()
             sig = table.concat({
                 tostring(nxt),
                 tostring(wt),
-                cap and cap < Stand.LOW and not charging and "fraca" .. cap or "",
+                cap and cap < Stand.LOW and not charging and "fraca" .. cap or not only and W < H and tostring(cap) or "",
                 mid,
             }, "|"),
         },
@@ -462,8 +497,13 @@ function StandScreen:render()
     self._areas.strip = area
     self._hits = p.hits -- 7.17: o que o toque abre
     btn.x, btn.y = W - m - btn.w, m + math.floor((math.max(top_h, btn.h) - btn.h) / 2)
-    btn.color, btn.reach = c.text, math.floor(short * 0.05)
+    btn.color, btn.reach = c.text, math.floor((pitch - btn.w) / 2)
     self._btn = btn
+    self._quick = {}
+    for k, name in ipairs({ "focus", "note" }) do -- da direita para a esquerda
+        self._quick[k] = { name = name, x = btn.x + math.floor((btn.w - icon) / 2) - k * pitch,
+            y = btn.y + math.floor((btn.h - icon) / 2), w = icon, h = icon, color = c.text }
+    end
     local look = tostring(night) .. tostring(self:isDark())
     self._look_new, self._look = self._look and self._look ~= look, look -- a noite começou ou acabou
     if self[1] and self[1].free then self[1]:free() end
@@ -477,7 +517,7 @@ end
 function StandScreen:renderPage(p, W, H)
     local content = Page.render(self, p, W, H)
     if self[1] and self[1].free then self[1]:free() end
-    self._hits, self._btn = p.hits, nil
+    self._hits, self._btn, self._quick = p.hits, nil, nil
     self.view_w, self.view_h, self.bg = W, H, p.c.bg
     self[1] = FrameContainer:new{ width = W, height = H, bordersize = 0, margin = 0, padding = 0,
         background = p.c.bg, content }
@@ -510,12 +550,32 @@ function StandScreen:paintButton(bb, x, y)
     if not b then return end -- numa página
     local t = math.max(2, math.floor(b.h * 0.16))
     for k = 0, 2 do bb:paintRect(x + b.x, y + b.y + math.floor(k * (b.h - t) / 2), b.w, t, b.color) end
+    for _, q in ipairs(self._quick) do
+        local V = require("repouso_view")
+        local w = V.icon(Stand.ICONS[q.name], q.w)
+        if w then
+            w.invert = self:isDark() or nil -- o tema é o do relógio, não o do painel
+            w:paintTo(bb, x + q.x, y + q.y)
+            if w.free then w:free() end
+        else -- sem ícones (modo seguro): a inicial
+            local tw = TextWidget:new{ text = q.name == "note" and "N" or "P", face = Font:getFace(
+                select(2, V.resolveFonts()), math.floor(q.h * 0.7)), fgcolor = q.color }
+            local z = tw:getSize()
+            tw:paintTo(bb, x + q.x + math.floor((q.w - z.w) / 2), y + q.y + math.floor((q.h - z.h) / 2))
+            tw:free()
+        end
+    end
 end
 
---- O toque caiu nele? Vale do canto da tela até uma folga em volta.
+--- O toque caiu num deles? "menu", "focus" (o tomate) ou "note" (a caneta):
+--- cada um vale até o meio do caminho para o vizinho.
 function StandScreen:onButton(px, py)
     local b = self._btn
-    return b and px >= b.x - b.reach and py < b.y + b.h + b.reach
+    if not b or py >= b.y + b.h + 2 * b.reach + b.w / 2 then return nil end
+    if px >= b.x - b.reach then return "menu" end
+    for _, q in ipairs(self._quick) do
+        if px >= q.x + q.w / 2 - b.w / 2 - b.reach then return q.name end
+    end
 end
 
 function StandScreen:getSize() return self.dimen end
@@ -631,7 +691,7 @@ function StandScreen:menuRows()
     local night = G_reader_settings and G_reader_settings:isTrue("night_mode") or false
     local dark = self:get("stand_dark") -- a escolha, mesmo durante o Modo noite
     if dark == nil then dark = self.plugin:isDarkRender() ~= night end
-    -- 7.16: quatro linhas (7.20: e o Pomodoro). O que aparece com a hora é um só dos três
+    -- 7.16: quatro linhas. O que aparece com a hora é um só dos três
     local only, day = self:get("stand_minimal") == true, self:get("stand_day") == true
     return {
         {
@@ -657,7 +717,6 @@ function StandScreen:menuRows()
             opt("Escuro", dark, { stand_dark = true }),
             { text = T("Noite ›"), on = self:get("stand_night") == true, page = "night" },
         },
-        { Focus.menuCell(self), { text = T("Nota à mão"), note = true } },
         { { text = T("Sair do relógio"), exit = true }, { text = T("Fechar"), close = true } },
     }
 end
@@ -671,7 +730,7 @@ function StandScreen:menuLayout()
         math.floor(short * 0.015),
         math.floor(short * 0.03)
     local rows = self:menuRows()
-    local box = { w = w, h = 2 * pad + #rows * h + (#rows - 1) * gap + pad }
+    local box = { w = w, h = 3 * pad + #rows * h + (#rows - 1) * gap }
     box.x, box.y = math.floor((self.view_w - w) / 2), math.floor((self.view_h - box.h) / 2)
     local cells, y = {}, box.y + pad
     for k, row in ipairs(rows) do
@@ -698,15 +757,16 @@ function StandScreen:paintMenu(bb, x, y)
     local size, r, bw = math.floor(math.min(self.view_w, self.view_h) * 0.036), Size.radius.window, Size.border.window
     bb:paintRoundedRect(x + box.x, y + box.y, box.w, box.h, c.bg, r)
     bb:paintBorder(x + box.x, y + box.y, box.w, box.h, bw, c.text, r)
-    bb:paintRect(x + box.x + r, y + box.rule, box.w - 2 * r, Size.line.medium or 1, c.line)
-    for _, cell in ipairs(cells) do
+    if box.rule then bb:paintRect(x + box.x + r, y + box.rule, box.w - 2 * r, Size.line.medium or 1, c.line) end
+    for i, cell in ipairs(cells) do
+        local strong = cell.on or cell.label and i == 1 -- 7.23: o título do quadro em negrito
         local cx, cy = x + cell.x, y + cell.y
         if cell.on then bb:paintRoundedRect(cx, cy, cell.w, cell.h, c.text, r)
         elseif not cell.label then bb:paintBorder(cx, cy, cell.w, cell.h, Size.border.thin, c.text, r) end
         local tw, z
         for k = 0, 3 do -- um nome comprido (noutro idioma) encolhe antes de ser cortado
             if tw then tw:free() end
-            tw = TextWidget:new{ text = cell.text, face = Font:getFace(cell.on and bold or reg, size - 2 * k),
+            tw = TextWidget:new{ text = cell.text, face = Font:getFace(strong and bold or reg, size - 2 * k),
                 fgcolor = cell.on and c.bg or c.text, max_width = k == 3 and cell.w - 8 or nil }
             z = tw:getSize()
             if z.w <= cell.w - 16 then break end
@@ -751,7 +811,6 @@ function StandScreen:tapMenu(pos)
         if px >= cell.x and py >= cell.y and px < cell.x + cell.w and py < cell.y + cell.h then
             if cell.exit then self.menu = nil; return self:onClose() end
             if cell.label then return end
-            if cell.note then self.menu = nil; return require("repouso_standnote").open(self) end
             if cell.close then
                 self.menu = nil
                 if cell.fn then cell.fn() end
@@ -769,10 +828,12 @@ function StandScreen:onTapStand(_, ges)
         if self.menu then return self:tapMenu(ges.pos) end
         -- 7.20: o botão abre os ajustes; um item, a janela dele; o resto, nada
         local px, py = self:toView(ges.pos.x, ges.pos.y)
-        if self:onButton(px, py) then
+        local button = self:onButton(px, py)
+        if button then
             Undo.leaveClock(self)
-            self.menu = true
-            return self:changed("ui")
+            if button == "note" then return require("repouso_standnote").open(self) end
+            if button == "menu" then self.menu = true else Focus.tap(self) end
+            return self:changed(self.menu and "ui" or "full")
         end
         local item, dx = Day.itemAt(self, px, py)
         if self.page then self.page.at = self.minutes end

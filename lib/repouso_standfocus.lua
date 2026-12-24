@@ -20,7 +20,10 @@ local VerticalSpan = require("ui/widget/verticalspan")
 
 -- 7.22: no fim do foco, a tarefa em que você estava, com "Feita ✓", na pausa
 -- e no cartão do fim dela
-local Focus = { FOCUS = 25, PAUSE = 5, LONG = 15, ROUNDS = 4, BLINKS = 4, BLINK_SECS = 0.8 }
+-- 7.23: você escolhe a tarefa, ou só o tempo, antes de começar (como no
+-- Mindwtr: docs.mindwtr.app/use/pomodoro-focus; só a ideia). Ela continua nos
+-- focos seguintes até ficar pronta ou você trocar
+local Focus = { FOCUS = 25, PAUSE = 5, LONG = 15, ROUNDS = 4, BLINKS = 4, BLINK_SECS = 0.8, PICK = 5, READ = 30 }
 
 local function T(s) return require("repouso_i18n").T(s) end
 
@@ -32,9 +35,44 @@ local function begin(scr, step, minutes, from)
     f.stop = math.floor((from + minutes * 60 + 30) / 60) * 60
 end
 
---- Começa (ou, se esperava, segue com) o próximo foco.
-function Focus.start(scr)
+--- As tarefas de hoje, para escolher; nil: não deu para ler.
+local function todayList(scr)
+    local ok, list = pcall(function()
+        return require("repouso_standday").pickTasks(scr, os.time(), Focus.READ)
+    end)
+    return ok and list or nil
+end
+
+--- A tarefa escolhida, como está agora. Pronta, adiada ou apagada: nenhuma.
+local function chosen(scr)
+    local f = scr.focus
+    local list = f and f.task and todayList(scr)
+    if not list then return f and f.task or nil end
+    local id, found = f.task.task.id, nil
+    for _, x in ipairs(list) do
+        if id and x.task.id == id or not id and x.title == f.task.title then found = x; break end
+    end
+    f.task = found
+    return found
+end
+
+--- O toque no tomate: escolher a tarefa e começar; correndo, a pergunta de parar.
+function Focus.tap(scr)
+    local f = scr.focus
+    if f then
+        scr.menu = { focus = Focus.running(scr) and "stop" or true }
+    elseif #(todayList(scr) or {}) > 0 then
+        scr.menu = { focus = "pick" }
+    else
+        Focus.start(scr)
+    end
+end
+
+--- Começa (ou, se esperava, segue com) o próximo foco. `task`: { title, task };
+--- false: só o tempo; nil: a mesma de antes.
+function Focus.start(scr, task)
     scr.focus = scr.focus or { round = 1 }
+    if task ~= nil then scr.focus.task = task or nil end
     scr.focus.shown, scr.focus.last = nil, nil
     begin(scr, "focus", Focus.FOCUS, os.time())
 end
@@ -113,19 +151,32 @@ local function last(scr)
     return l and not l.done and l or nil
 end
 
-local function finishLast(l)
-    l.done = true
-    if l.fn(function() l.done = nil end) == false then l.done = nil end
+local function finishLast(scr, l)
+    local f = scr.focus
+    local task = f.task
+    l.done, f.task = true, nil -- pronta: o foco seguinte não continua nela
+    local function undo() l.done, f.task = nil, task end
+    if l.fn(undo) == false then undo() end
 end
 
---- O botão no menu do relógio.
-function Focus.menuCell(scr)
-    local f = scr.focus
-    if Focus.running(scr) then
-        return { text = T("Parar o Pomodoro"), on = true, page = { focus = "stop" } }
+--- Escolher a tarefa: um toque nela já começa. `from`: a primeira que aparece.
+local function pickRows(scr)
+    local list, from = todayList(scr) or {}, scr.menu.from or 1
+    local rows = { { { text = T("Pomodoro") .. " · " .. Focus.FOCUS .. " min", label = true } } }
+    for i = from, math.min(#list, from + Focus.PICK - 1) do
+        local x = list[i]
+        rows[#rows + 1] = { { text = x.title, close = true,
+            fn = function() Focus.start(scr, x) end } }
     end
-    return { text = f and T("Começar") .. ": " .. roundText(f) or T("Pomodoro") .. " · 25 min", close = true,
-        fn = function() Focus.start(scr) end }
+    if #list > Focus.PICK then
+        local nxt = from + Focus.PICK
+        rows[#rows + 1] = { { text = T("Outras tarefas ›"), page = { focus = "pick", from = nxt <= #list and nxt or 1 } } }
+    end
+    rows[#rows + 1] = {
+        { text = T("Só o tempo"), close = true, fn = function() Focus.start(scr, false) end },
+        { text = T("Cancelar"), close = not scr.focus, page = scr.focus and { focus = true } or nil },
+    }
+    return rows
 end
 
 --- O cartão do fim da pausa.
@@ -136,23 +187,28 @@ function Focus.cardRows(scr)
             { text = T("Cancelar"), close = true },
         } }
     end
+    if scr.menu.focus == "pick" then return pickRows(scr) end
     local f = scr.focus or { round = 1 }
     local rows = { { { text = T("A pausa terminou"), label = true } }, { { text = roundText(f), label = true } }, {
         { text = T("Começar"), close = true, fn = function() Focus.start(scr) end },
         { text = T("Parar"), close = true, fn = function() Focus.stop(scr) end },
     } }
     local l = last(scr)
+    if #(todayList(scr) or {}) > 0 then
+        table.insert(rows, #rows, { { text = f.task and T("Trocar a tarefa ›") or T("Escolher uma tarefa ›"),
+            page = { focus = "pick" } } })
+    end
     if l then
         table.insert(rows, 3, { { text = l.title, label = true, wide = 2 },
-            { text = T("Feita ✓"), mode = "ui", fn = function() finishLast(l) end } })
+            { text = T("Feita ✓"), mode = "ui", fn = function() finishLast(scr, l) end } })
     end
     return rows
 end
 
---- Embaixo do número: a etapa, a barra, as horas e (7.21) a tarefa de hoje, que
---- abre com um toque. `p` e a largura vêm do relógio; `task`: { title, task }. Devolve o widget, a altura e o que está escrito.
-function Focus.strip(scr, p, w, task)
-    local f, left = scr.focus, Focus.left(scr)
+--- Embaixo do número: a etapa, a barra, as horas e (7.23) a tarefa
+--- escolhida, que abre com um toque. `p` e a largura vêm do relógio. Devolve o widget, a altura e o que está escrito.
+function Focus.strip(scr, p, w)
+    local f, left, task = scr.focus, Focus.left(scr), chosen(scr)
     local gap = math.floor(p.short * 0.03)
     local function text(t, k, name, color)
         return TextWidget:new{ text = t, face = Font:getFace(name, math.floor(p.short * k)), fgcolor = color,
@@ -181,7 +237,7 @@ function Focus.strip(scr, p, w, task)
             fgcolor = p.c.text, max_width = w - bw - pad }
         g[#g + 1] = VerticalSpan:new{ width = gap }
         g[#g + 1] = HorizontalGroup:new{ align = "center", name, HorizontalSpan:new{ width = pad },
-            require("repouso_standday").tappable(p, { fn = function() finishLast(l) end }, bw, FrameContainer:new{
+            require("repouso_standday").tappable(p, { fn = function() finishLast(scr, l) end }, bw, FrameContainer:new{
                 bordersize = b, margin = 0, padding = 0, color = p.c.text, background = p.c.bg,
                 radius = Size.radius.window,
                 CenterContainer:new{ dimen = Geom:new{ w = bw - 2 * b, h = bh - 2 * b }, tw } }) }

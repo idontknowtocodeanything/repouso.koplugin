@@ -840,6 +840,55 @@ function Vault.sync(c, http)
     return res
 end
 
+--[[ 7.23: depois da sincronização: as folhas à mão das notas (`c.images`:
+     { id, path, sig }) vão para "Repouso/<id>.png" no cofre, só daqui para lá.
+     `c.images_record`: o que já foi e com que hora e tamanho; só sobe de novo
+     a que mudou. Nada é apagado no servidor. ]]
+Vault.IMAGES_DIR = "Repouso"
+Vault.IMAGES_BUDGET = 60 -- segundos por vez
+function Vault.sendImages(c, res, http)
+    http = http or require("repouso_http")
+    local list = c.images or {}
+    if #list == 0 or res.partial then return res end
+    local key = tostring(c.address) .. "|" .. trim(c.folder)
+    local ok, rec = pcall(dofile, c.images_record)
+    if not ok or type(rec) ~= "table" or rec.key ~= key or type(rec.sent) ~= "table" then rec = { sent = {} } end
+    local stop, made = os.time() + Vault.IMAGES_BUDGET, false
+    if c.deadline then stop = math.min(stop, c.deadline) end
+    local function save()
+        local rows = {}
+        for id, sig in pairs(rec.sent) do rows[#rows + 1] = string.format("[%q]=%q,", id, tostring(sig)) end
+        table.sort(rows)
+        writeFile(c.images_record, string.format("return {key=%q,sent={\n%s\n}}\n", key, table.concat(rows, "\n")))
+    end
+    for _, it in ipairs(list) do
+        if rec.sent[it.id] ~= it.sig then
+            if os.time() > stop then res.partial = true; break end
+            local rel = Vault.IMAGES_DIR .. "/" .. it.id .. ".png"
+            local data = readAll(it.path)
+            if data and data ~= "" then
+                if not made then
+                    http.request(Vault.url(c.address, c.folder, Vault.IMAGES_DIR, true), { method = "MKCOL",
+                        headers = authHeaders(c.user, c.pass), ok_codes = { 201, 301, 405 }, timeout = Vault.TIMEOUT })
+                    made = true
+                end
+                local body, e, code = http.request(Vault.url(c.address, c.folder, rel), { method = "PUT",
+                    headers = authHeaders(c.user, c.pass, { ["Content-Type"] = "image/png" }),
+                    body = data, ok_codes = { 201, 204 }, timeout = Vault.TIMEOUT })
+                if body then
+                    rec.sent[it.id] = it.sig
+                    res.up = res.up + 1
+                    save()
+                else
+                    res.errors[#res.errors + 1] = rel .. ": " .. httpError("enviar", e, code)
+                    if not code or code == 401 or code == 403 then break end -- sem rede ou sem acesso: as outras também não iriam
+                end
+            end
+        end
+    end
+    return res
+end
+
 --- "Cofre: 3 baixadas, 1 enviada" (ou "em dia").
 function Vault.summary(res)
     if type(res) ~= "table" then return nil end

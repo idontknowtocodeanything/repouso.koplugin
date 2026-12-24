@@ -415,7 +415,7 @@ function Dashboard:prepareLockHandnote(force)
     release()
     Dashboard._lock_handnote_none = not bb and key or nil
     if not bb then return nil end
-    local label = c.kind == "repouso" and HN.idLabel(c.id) or os.date("%d/%m · %H:%M", c.mtime)
+    local label = c.kind == "repouso" and HN.idDate(c.id) or os.date("%d/%m/%Y", c.mtime)
     HL.rev = (HL.rev or 0) + 1
     Dashboard._lock_handnote = { key = key, bb = bb, label = label, kind = c.kind, rev = HL.rev,
         rel = c.kind == "repouso" and "hand:" .. c.id or c.kind == "notebook" and "ink:" .. c.path or nil }

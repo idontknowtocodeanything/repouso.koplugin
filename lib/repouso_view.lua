@@ -116,7 +116,7 @@ applyPalette(false)
 function DashboardView.palette(dark)
     applyPalette(dark)
     return { bg = COLOR_BG, text = COLOR_TEXT, muted = COLOR_MUTED, subtle = COLOR_SUBTLE,
-             line = COLOR_LINE, card = COLOR_CARD, placeholder = COLOR_PLACEHOLDER, dark = dark }
+             line = COLOR_LINE, secondary = C.SECONDARY, card = COLOR_CARD, placeholder = COLOR_PLACEHOLDER, dark = dark }
 end
 
 -- Pasta do plugin (para os ícones em icons/)

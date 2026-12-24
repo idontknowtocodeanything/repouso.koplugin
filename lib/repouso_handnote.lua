@@ -640,6 +640,12 @@ function HN.idLabel(id)
     return string.format("%s/%s · %s:%s", d, m, hh, mm)
 end
 
+--- 7.23: a data que aparece: "22/12/2026".
+function HN.idDate(id)
+    local y, m, d = tostring(id):match("^(%d%d%d%d)%-(%d%d)%-(%d%d)")
+    return y and d .. "/" .. m .. "/" .. y or tostring(id)
+end
+
 function HN.path(dir, id, ext) return dir .. "/" .. id .. (ext or ".tinta") end
 
 --- Grava a página (primeiro num arquivo provisório, depois troca: uma queda

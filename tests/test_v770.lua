@@ -32,7 +32,7 @@ T.ok(plug:prepareLockHandnote() == nil, "sem página nenhuma: nada")
 HN.save(dir, "2026-12-22-213005", p)
 local hn = plug:prepareLockHandnote()
 T.ok(hn and hn.bb and hn.kind == "repouso", "a página mais nova fica na memória")
-T.eq(hn.label, "22/12 · 21:30", "com a data da página")
+T.eq(hn.label, "22/12/2026", "com a data da página")
 T.ok(plug:prepareLockHandnote() == hn, "a mesma página: não refaz")
 local Safe = require("repouso_safe")
 Safe.locking = true

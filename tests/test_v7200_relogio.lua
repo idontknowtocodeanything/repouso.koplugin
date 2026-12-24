@@ -96,7 +96,18 @@ for _, a in ipairs({ 0, 90, 270 }) do
         tap(math.floor(st.view_w / 2), math.floor(st.view_h / 2)); T.ok(not st.menu, tag .. ": a tela não abre o menu")
         tap(b.x + 5, b.y + 5); T.eq(st.menu, true, tag .. ": o botão abre")
         T.ok(cell("Módulos") == nil and cell("Placas") ~= nil, "sem Módulos")
+        T.ok(not cell("Nota à mão") and not cell("Pomodoro · 25 min"), "7.23: a nota e o Pomodoro saíram do menu")
         choose("Fechar"); T.ok(not st.menu, "e fecha")
+        local tom, pen = st._quick[1], st._quick[2]
+        T.ok(tom.name == "focus" and pen.name == "note" and pen.x > 0 and pen.x + pen.w < tom.x and tom.x + tom.w < b.x,
+            tag .. ": a caneta, o tomate e o menu, sem encostar")
+        T.ok(b.x - tom.x >= 54 and tom.x - pen.x >= 54, tag .. ": área do dedo de cada um")
+        for _, h in ipairs(st._hits) do
+            T.ok(not h.y or h.y > pen.y + pen.h or h.x + h.w <= pen.x, tag .. ": nada escrito embaixo dos botões")
+        end
+        T.eq(st:onButton(tom.x + tom.w / 2, tom.y + 5), "focus", tag .. ": o tomate")
+        T.eq(st:onButton(pen.x + pen.w / 2, pen.y + 5), "note", tag .. ": a caneta")
+        T.eq(st:onButton(pen.x - 40, pen.y + 5), nil, tag .. ": antes da caneta, nada")
         st:onCloseWidget()
     end
 end
@@ -175,6 +186,7 @@ st:onClose(); press(hit("month")); T.ok(st.page and has("Nada marcado"), "agenda
 st:onCloseWidget()
 
 T.suite("7.20: Pomodoro")
+local function tomate() local q = st._quick[1]; tap(q.x + 5, q.y + 5) end
 local function step(min) clock = clock + min * 60; st:onTick() end
 local function blinks()
     local n = 0
@@ -182,7 +194,7 @@ local function blinks()
     return n
 end
 for _, o in ipairs({ {}, { style = "flip", layout = "stack", day = true }, { angle = 90, night = true } }) do
-    open(o); tap(st._btn.x + 5, st._btn.y + 5); choose("Pomodoro · 25 min")
+    open(o); tomate()
     T.ok(not st.menu and Focus.running(st) and has("25") and has("Foco 1 de 4") and has("até 14:55"), "começa com 25")
     T.ok(st._btn and #st._hits == 0 and not has("Dentista") and not has("Nublado"), "só o número, a barra e o botão")
     step(1); T.ok(has("Foco 1 de 4") and Focus.left(st) == 24, "um minuto depois, 24")
@@ -211,13 +223,11 @@ for _, o in ipairs({ {}, { style = "flip", layout = "stack", day = true }, { ang
     T.ok(st.focus.step == "wait" and st.focus.round == 1, "acordou muito depois: a pausa já acabou")
     choose("Parar")
     T.ok(st.focus == nil and not st.menu, "Parar")
-    tap(st._btn.x + 5, st._btn.y + 5)
-    choose("Pomodoro · 25 min")
-    tap(st._btn.x + 5, st._btn.y + 5)
-    choose("Parar o Pomodoro"); T.ok(st.focus and st.menu, "7.20.1: pergunta antes")
+    tomate()
+    tomate(); T.ok(st.focus and cell("Parar o Pomodoro?"), "7.20.1: pergunta antes")
     choose("Cancelar"); T.ok(st.focus and not st.menu, "Cancelar: a contagem segue")
-    tap(st._btn.x + 5, st._btn.y + 5); choose("Parar o Pomodoro"); choose("Parar")
-    T.ok(st.focus == nil, "e pelo menu")
+    tomate(); choose("Parar")
+    T.ok(st.focus == nil, "e pelo botão")
     st.menu = nil
     Focus.start(st)
     Focus.blink(st)

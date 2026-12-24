@@ -1,5 +1,20 @@
 # Novidades do Repouso
 
+## 7.23
+- **Texto e desenho na mesma nota:** o botão **À mão**, na janela da nota, abre uma folha do caderno, e o desenho aparece no texto. Tocar nele abre a folha de novo. No caderno, **Arquivo › Escrever com o teclado** transforma uma folha solta em nota. Com o Obsidian no servidor, a imagem sobe para a pasta `Repouso` do cofre.
+- **Relógio de mesa:** dois botões só com o ícone ao lado do ≡: a caneta abre a nota à mão e o tomate, o Pomodoro. Os dois saíram do menu.
+- **Pomodoro:** você escolhe uma tarefa de hoje ou **Só o tempo** antes de começar. Ela continua nos focos seguintes até ficar pronta ou você trocar.
+- **Fixar uma nota:** agora com um botão de alfinete, **Fixar** ou **Desafixar**. O alfinete marca a nota fixada na lista.
+- **Data das notas** em dd/mm/aaaa. **Anotar** acrescenta só o texto, sem data, dia da semana nem hora, e o título não se repete na janela da nota. As notas que você já tem não mudam.
+- **Ligações entre notas**, também em **Locais**, sem o Obsidian: **+ Ligação** escolhe a outra nota numa lista, sem digitar, e **Desfazer** tira a última.
+- **Grafo** só no cofre do Obsidian, com os nomes mais legíveis. Nas notas locais, a lista de ligações mostra mais.
+- **Mais fácil de tocar:** linhas mais altas nas listas de notas e botões maiores embaixo do texto. **Todas ›** mostra as notas locais que não cabem na aba.
+- **Sudoku e Tabela de Schulte** estão de volta, em **Mais › Jogos**. Eles tinham saído na 7.16; o jogo e os recordes de antes não voltam.
+- **Escolher os jogos** é um catálogo com nove jogos de outros repositórios (paciência, xadrez, damas, 2048, sokoban, nonograma e outros), com desenho, autor e licença. **Instalar** baixa do repositório original; depois, reinicie o KOReader.
+- **Mais › Jogos** reconhece muito mais plugins de jogos. O que aparece na lista se marca em **Mostrar na lista**.
+- **Corrigido:** no Bookshelf, depois de **Concluir**, o painel voltava para a primeira página. Agora fica na página do módulo que você moveu.
+- **Atualização em duas partes:** se faltar a segunda, uma janela avisa e oferece **Atualizar**.
+
 ## 7.22.1
 - **Esta atualização tem duas partes:** vindo da 7.22 ou anterior, a janela de atualização aparece de novo depois de reiniciar. Toque em **Atualizar** outra vez para terminar. Até lá, a versão anterior continua funcionando.
 - **Nota do dia sem o Obsidian:** funciona também nas notas locais, só no Kindle. Com o cofre ligado, o botão abre a nota da seção em que você está, **Locais** ou **Obsidian**.

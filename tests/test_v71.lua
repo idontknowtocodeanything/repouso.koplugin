@@ -223,7 +223,7 @@ T.eq(d1.buttons[2][2].text, "Salvar e nova", "Salvar e nova")
 T.ok(type(d1.edited_callback) == "function", "rascunho ligado")
 d1.input = "primeira"
 d1.buttons[2][2].callback()
-T.ok(readAll(ndir .. "/Diário.md"):find("· primeira", 1, true) ~= nil, "gravou")
+T.ok(readAll(ndir .. "/Diário.md"):find("\nprimeira", 1, true) ~= nil, "gravou")
 local d2 = S.shown[#S.shown]
 T.ok(d2 ~= d1 and d2.input == "", "e abriu outra em branco")
 d2.input = "esqueci de salvar"

@@ -60,7 +60,7 @@ return function(add) add({
 -- 7.15: a nota fixada e marcar a tarefa
 { "Nota fixada", "Pinned note", "Nota fijada" }, { "marcar como feita", "mark one as done", "marcar como hecha" }, { "Marcar como feita", "Mark as done", "Marcar como hecha" },
 { "O texto da nota que você fixou na aba Notas, com as caixas de marcar. Funciona sem rede.", "The text of the note you pinned in the Notes tab, with its checkboxes. Works offline.", "El texto de la nota que fijaste en la pestaña Notas, con sus casillas. Funciona sin conexión." },
-{ "Fixe uma nota na aba Notas do Repouso: ☆ Fixar", "Pin a note in Repouso's Notes tab: ☆ Pin", "Fija una nota en la pestaña Notas de Repouso: ☆ Fijar" },
+{ "Fixe uma nota na aba Notas do Repouso, com o botão Fixar", "Pin a note in Repouso's Notes tab with the Pin button", "Fija una nota en la pestaña Notas de Repouso con el botón Fijar" },
 { "a fazer", "to do", "por hacer" }, { "Nada a fazer nesta nota", "Nothing to do in this note", "Nada por hacer en esta nota" }, { "a nota toda", "the whole note", "toda la nota" }, { "só o que falta fazer", "only what is left to do", "solo lo que falta por hacer" },
 { "as Notas no painel", "Notes in the panel", "Notas en el panel" }, { "Lista da feira", "Shopping list", "Lista de la compra" },
 -- as notas e o caderno do Ink Away

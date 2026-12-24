@@ -6,8 +6,7 @@ sincronização (repouso_vault.lua) leva o que foi anotado aqui para o
 Obsidian e traz o que mudou lá. Duas formas, escolhidas no menu:
 
 - **uma nota só** (`obsidian_note`): a página mostra a nota; "Anotar"
-  acrescenta uma linha com a hora no fim dela, embaixo do título do dia
-  ("## 14/12/2026 · segunda", só quando muda o dia);
+  acrescenta o texto no fim dela, sem data nem hora;
 - **uma pasta** (a do cofre inteiro ou uma subpasta): a página lista as
   notas mais recentes; "+ Nova nota" cria uma.
 
@@ -20,7 +19,7 @@ local VaultNotes = {
     MAX_LIST = 12,           -- notas na página (as mais recentes)
     MAX_READ = 512 * 1024,   -- notas maiores: só o começo na janela
     MAX_EDIT = 48 * 1024,    -- acima disso, só "Anotar" (o teclado do Kindle fica lento)
-    TAIL_BYTES = 4096,       -- nota enorme: procura o título do dia só no fim
+    TAIL_BYTES = 4096,       -- nota enorme: lê só o fim para acrescentar
     VIEW_BLOCKS = 150,       -- 7.0: parágrafos na área de leitura da página (o resto, ao abrir)
     -- 7.0: a nota escolhida na página e o trecho visto: { rel, page, mtime }
     -- (só na memória: some ao reiniciar o KOReader)
@@ -29,7 +28,6 @@ local VaultNotes = {
 
 -- 6.6.2: dias da semana do título de cada dia na nota (sem depender do
 -- idioma do sistema, que no Kindle costuma ser o inglês)
-VaultNotes.WEEKDAYS = { "domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado" }
 
 local function readAll(path, max)
     local f = io.open(path, "rb")
@@ -122,6 +120,14 @@ function VaultNotes.title(rel)
     return ((tostring(rel or ""):match("([^/]+)$") or ""):gsub("%.[mM][dD]$", ""))
 end
 
+--- 7.23: a data do nome do arquivo (que não aceita "/") como se lê:
+--- "2026-12-24" ou "24-12-2026" → "24/12/2026".
+function VaultNotes.shown(name)
+    local s = tostring(name or "")
+    s = s:gsub("%f[%d](%d%d%d%d)%-(%d%d)%-(%d%d)%f[%D]", "%3/%2/%1")
+    return (s:gsub("%f[%d](%d%d)%-(%d%d)%-(%d%d%d%d)%f[%D]", "%1/%2/%3"))
+end
+
 --- Tira o cabeçalho de propriedades (--- … ---) do começo da nota.
 function VaultNotes.body(text)
     text = tostring(text or ""):gsub("\r\n", "\n")
@@ -148,7 +154,7 @@ end
 --- Blocos para mostrar: { text, heading = true|nil } (linhas vazias separam).
 --- 7.2: as caixas de tarefa levam `task` ("open"/"done") e `line` (a linha
 --- no texto inteiro, contando o cabeçalho de propriedades), para o toque
---- na área de leitura marcar a tarefa.
+--- na área de leitura marcar a tarefa. 7.23: a folha à mão leva `hand` (o id).
 function VaultNotes.blocks(text)
     local out = {}
     local body = VaultNotes.body(text)
@@ -162,7 +168,8 @@ function VaultNotes.blocks(text)
         local heading = line:match("^#+%s") ~= nil
         local mark = line:match("^%s*[-*+]%s+%[(.)%]") or line:match("^%s*%d+[.)]%s+%[(.)%]")
         local task = (mark == " " and "open") or ((mark == "x" or mark == "X") and "done") or nil
-        local p = VaultNotes.plain(line):gsub("%s+$", "")
+        local hand = line:find("![[", 1, true) and require("repouso_handtext").lineId(line) or nil
+        local p = hand and require("repouso_i18n").T("Nota à mão") or VaultNotes.plain(line):gsub("%s+$", "")
         -- 7.6.6: linha recuada que não é item de lista continua o item de cima
         local cont = not heading
                 and line:match("^%s+%S")
@@ -176,6 +183,7 @@ function VaultNotes.blocks(text)
                 task = task,
                 line = task and (offset + n) or nil,
                 cont = cont and true or nil,
+                hand = hand,
             }
         end
     end
@@ -233,60 +241,28 @@ function VaultNotes.read(dir, rel)
     return readAll(dir .. "/" .. rel, VaultNotes.MAX_READ)
 end
 
---- Hora das anotações: "18:40" (o dia fica no título acima delas).
-function VaultNotes.stamp(now)
-    return os.date("%H:%M", now or os.time())
-end
-
---- 6.6.2: o título de cada dia na nota: "## 14/12/2026 · segunda".
-function VaultNotes.dayHeading(now)
-    now = now or os.time()
-    local wd = VaultNotes.WEEKDAYS[tonumber(os.date("%w", now)) + 1] or ""
-    return "## " .. os.date("%d/%m/%Y", now) .. " · " .. wd
-end
-
---- O último título "## …" do texto (ou nil).
-function VaultNotes.lastHeading(text)
-    local last
-    for line in tostring(text or ""):gmatch("[^\n]+") do
-        if line:match("^##%s") then last = line:gsub("%s+$", "") end
-    end
-    return last
-end
-
---- A linha que "Anotar" acrescenta: "- 18:40 · texto" (as outras linhas do
---- texto ficam dentro do mesmo item da lista, recuadas).
-function VaultNotes.entry(text, now)
+--- 7.23: o que "Anotar" acrescenta: só o texto, sem data nem hora.
+function VaultNotes.entry(text)
     local t = tostring(text or ""):gsub("\r\n", "\n"):gsub("^%s+", ""):gsub("%s+$", "")
-    if t == "" then return nil end
-    local first = true
-    local out = {}
-    for line in (t .. "\n"):gmatch("(.-)\n") do
-        if first then
-            out[#out + 1] = "- " .. VaultNotes.stamp(now) .. " · " .. line
-            first = false
-        else
-            out[#out + 1] = "  " .. line
-        end
-    end
-    return table.concat(out, "\n") .. "\n"
+    return t ~= "" and t .. "\n" or nil
 end
 
---- O que vai depois de `cur` (o texto atual, ou só o fim dele): o título
---- do dia, se a última anotação não for de hoje, e a anotação.
-function VaultNotes.addition(cur, entry, now)
-    local head = VaultNotes.dayHeading(now)
-    local pre = ""
-    if cur ~= "" and cur:sub(-1) ~= "\n" then pre = "\n" end
-    if VaultNotes.lastHeading(cur) == head then return pre .. entry end
-    if cur ~= "" and not (cur .. pre):match("\n\n$") then pre = pre .. "\n" end
-    return pre .. head .. "\n\n" .. entry
+local function isItem(line) return line:match("^%s*[-*+]%s") ~= nil or line:match("^%s*%d+[.)]%s") ~= nil end
+
+--- O que vai depois de `cur` (o texto atual, ou só o fim dele): uma linha em
+--- branco e a anotação (um item de lista continua a lista de cima).
+function VaultNotes.addition(cur, entry)
+    if cur == "" then return entry end
+    local pre = cur:sub(-1) ~= "\n" and "\n" or ""
+    local above = cur:gsub("%s+$", ""):match("([^\n]*)$")
+    local together = isItem(entry) and isItem(above)
+    if not together and not (cur .. pre):match("\n\n$") then pre = pre .. "\n" end
+    return pre .. entry
 end
 
---- Acrescenta uma anotação no fim da nota, embaixo do título do dia (cria a
---- nota se não existir). Devolve true ou nil, erro.
+--- Acrescenta uma anotação no fim da nota (cria a nota se não existir). Devolve true ou nil, erro.
 function VaultNotes.append(dir, rel, text, now)
-    local entry = VaultNotes.entry(text, now)
+    local entry = VaultNotes.entry(text)
     if not entry then return nil, "anotação vazia" end
     local path = dir .. "/" .. rel
     local a = lfs.attributes(path)
@@ -299,7 +275,7 @@ function VaultNotes.append(dir, rel, text, now)
         f:close()
         f, err = io.open(path, "ab")
         if not f then return nil, tostring(err) end
-        local ok, werr = f:write(VaultNotes.addition(tail, entry, now))
+        local ok, werr = f:write(VaultNotes.addition(tail, entry))
         local okc = f:close()
         if not ok or not okc then return nil, tostring(werr or "falha ao gravar") end
         pcall(function() require("repouso_vaultnav").invalidate() end)
@@ -308,14 +284,14 @@ function VaultNotes.append(dir, rel, text, now)
     local cur = readAll(path)
     if not cur and a then return nil, "não deu para ler" end -- a nota existe: não a troca por uma vazia
     if not cur then cur = VaultNotes.template(VaultNotes.title(rel), now) end
-    return VaultNotes.writeFile(path, cur .. VaultNotes.addition(cur, entry, now))
+    return VaultNotes.writeFile(path, cur .. VaultNotes.addition(cur, entry))
 end
 
 --- 6.6.2: o começo de uma nota nova (propriedades que o Obsidian mostra
---- e o título). 7.4.1: data em dd-mm-aaaa.
+--- e o título). A data, só nas propriedades (e em dd/mm/aaaa).
 function VaultNotes.template(name, now)
-    return "---\ncriada: " .. os.date("%d-%m-%Y", now or os.time()) .. "\norigem: Kindle\ntags:\n  - kindle\n---\n\n# "
-        .. tostring(name or "") .. "\n"
+    return "---\ncriada: " .. os.date("%d/%m/%Y", now or os.time()) .. "\norigem: Kindle\ntags:\n  - kindle\n---\n\n# "
+        .. VaultNotes.shown(name) .. "\n"
 end
 
 --- Nome de arquivo seguro para o cartão do Kindle (FAT32) e para o Obsidian.
@@ -332,7 +308,7 @@ end
 --- Devolve o caminho relativo ou nil, erro.
 function VaultNotes.create(dir, title, now, sub)
     local name = VaultNotes.safeName(title)
-    if name == "" then name = "Anotação " .. os.date("%Y-%m-%d %H%M", now or os.time()) end
+    if name == "" then name = "Anotação " .. os.date("%d-%m-%Y", now or os.time()) end
     sub = tostring(sub or ""):gsub("^/+", ""):gsub("/+$", "")
     if sub:find("..", 1, true) then sub = "" end
     local pre = sub ~= "" and (sub .. "/") or ""
@@ -441,7 +417,7 @@ function VaultNotes.pageData(plugin, now)
                 end)
                 for i = #recent, VaultNotes.MAX_LIST + 1, -1 do recent[i] = nil end
             end
-            -- 7.2: as fixadas (no Kindle) vêm primeiro, marcadas com ★
+            -- 7.2: as fixadas (no Kindle) vêm primeiro
             local list, seen = {}, {}
             local pins = plugin.getSetting and plugin:getSetting("notes_pinned")
             for _, rel in ipairs(type(pins) == "table" and pins or {}) do
@@ -455,10 +431,9 @@ function VaultNotes.pageData(plugin, now)
             for _, it in ipairs(recent) do
                 if not seen[it.rel] then seen[it.rel] = true; list[#list + 1] = it end
             end
-            -- 7.0: a lista só tem o nome e a hora; o texto, na área de leitura
+            -- 7.0: a lista só tem o nome e a data; o texto, na área de leitura
             for _, it in ipairs(list) do
-                it.when = os.date("%Y%m%d", it.mtime) == os.date("%Y%m%d", now) and os.date("%H:%M", it.mtime)
-                    or os.date("%d/%m", it.mtime)
+                it.when = os.date("%d/%m/%Y", it.mtime)
             end
             -- 7.9: as notas à mão (do Repouso e os cadernos do Ink Away) na mesma lista
             local okh, HNotes = pcall(require, "repouso_handnote_notes")
@@ -486,7 +461,7 @@ function VaultNotes.pageData(plugin, now)
                 if a and a.mode == "file" then
                     pick =
                         { rel = want, name = VaultNotes.title(want), mtime = a.modification or 0, size = a.size or 0 }
-                    pick.when = os.date("%d/%m", pick.mtime)
+                    pick.when = os.date("%d/%m/%Y", pick.mtime)
                     data.extra = pick
                 end
             end
@@ -495,6 +470,17 @@ function VaultNotes.pageData(plugin, now)
             elseif pick then
                 data.note = VaultNotes.viewData(sc.dir, pick.rel, false)
                 if data.note then data.note.can_pin, data.note.pinned = true, pick.pinned end -- 7.22.1
+            end
+        end
+    end
+    -- 7.23: as folhas à mão da nota (a hora da tinta entra na conta das páginas)
+    if data.note and data.note.blocks and plugin.icsDir then
+        data.note.plugin = plugin
+        local HT, n = require("repouso_handtext"), 0
+        for _, b in ipairs(data.note.blocks) do
+            if b.hand then
+                n = n + 1
+                if n <= HT.MAX_SHOWN then b.stamp = HT.stamp(plugin, b.hand) end
             end
         end
     end

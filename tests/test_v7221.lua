@@ -28,7 +28,7 @@ local here = plug:icsDir():gsub("/+$", "") .. "/notas/" .. day .. ".md"
 T.ok(not isFile(here), "ainda sem a nota de hoje")
 T.ok(Panels.openDaily(plug), "sem cofre: a nota do dia abre")
 T.ok(isFile(here), "e fica nas notas locais")
-T.ok((get(here) or ""):find("# " .. day, 1, true), "com o título do dia")
+T.ok((get(here) or ""):find("# " .. os.date("%d/%m/%Y"), 1, true), "com a data no título")
 T.eq(plug:getSetting("notes_space"), nil, "sem trocar de seção")
 put(here, get(here) .. "\n- [ ] Regar as plantas\n- [x] Pão\n")
 T.ok(Panels.openDaily(plug), "abre de novo")
@@ -63,7 +63,7 @@ Plugins.invalidate()
 data = Plugins.summary(plug, nil, os.time())
 T.ok(data.daily and not data.daily.is_local, "com a nota do cofre, vale a do cofre")
 
--- ☆ Fixar embaixo da nota
+-- Fixar embaixo da nota
 plug:setSetting("notes_space", "local"); plug:setSetting("notes_pinned", nil)
 local ldir = plug:icsDir():gsub("/+$", "") .. "/notas/"
 put(ldir .. "Alfa.md", "# Alfa\n\num\n"); put(ldir .. "Beta.md", "# Beta\n\ndois\n")
@@ -111,10 +111,10 @@ T.eq(played, 1, "o toque abre o jogo")
 local over
 plug.menuOverPanel = function(_, items, name) over = { items, name }; return over end
 Games.show(plug, loaded)
-T.ok(over and #over[1] == 2 and over[1].icon and over[2] == "jogos", "a lista abre por cima do painel")
-over = nil; local n0 = #shown
+T.ok(over and #over[1] == 6 and over[1][5].callback and over[1][6].sub_item_table and over[1].icon and over[2] == "jogos", "a lista abre por cima do painel")
+over = nil
 Games.show(plug, {})
-T.ok(not over and #shown == n0 + 1, "sem jogos: só o aviso")
+T.ok(over and #over[1] == 3, "sem jogos instalados: os dois do Repouso e o catálogo (7.23)")
 plug.menuOverPanel = nil
 local dlg, has = plug:showPanelMore(nil), false
 for _, r in ipairs(dlg.buttons) do for _, b in ipairs(r) do if (b.text or ""):find("Jogos", 1, true) then has = true end end end

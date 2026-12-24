@@ -98,13 +98,50 @@ function NoteScreen:init()
     self:layout()
     self:setGestures()
     if Device:hasKeys() then self.key_events = { Close = { { Device.input.group.Back } } } end
-    self.ids = HN.list(self.dir)
+    self.ids = self:listIds()
+    self.had_note = self.note and self:noteThere() -- a nota ainda sem arquivo é criada na 1ª folha
     self:openPage(self:firstPage())
     self:installRaw()
 end
 
+--- 7.23: as folhas deste caderno: as da nota (`self.note`) ou, sem ela, as soltas.
+function NoteScreen:listIds()
+    if not (self.plugin and self.plugin.icsDir) then return HN.list(self.dir) end
+    local HT = require("repouso_handtext")
+    if self.note then return HT.sheets(self.plugin, self.note.sc, self.note.rel) end
+    return HT.loose(self.plugin)
+end
+
+--- Nomes já usados: os de todas as folhas, também as das notas.
+function NoteScreen:taken()
+    local t = {}
+    for _, id in ipairs(HN.list(self.dir)) do t[id] = true end
+    for _, id in ipairs(self.ids) do t[id] = true end
+    return t
+end
+
+function NoteScreen:noteThere()
+    return require("libs/libkoreader-lfs").attributes(self.note.sc.dir .. "/" .. self.note.rel, "mode") == "file"
+end
+
+--- 7.23: a folha nova `id` entra no texto da nota. Não gravou: ela fica solta
+--- na lista (a tinta já está no disco) e a próxima gravação tenta de novo.
+function NoteScreen:noteSync(id)
+    if not self.note then return end
+    self.to_link = self.to_link or {}
+    if id then self.to_link[#self.to_link + 1] = id end
+    if #self.to_link == 0 then self.to_link = nil; return end
+    local ok, done, err = pcall(require("repouso_handtext").write, self.plugin, self.note.sc, self.note.rel, self.to_link,
+        self.had_note)
+    if ok and done then self.to_link, self.had_note = nil, true; return end
+    require("logger").warn("Repouso: a folha não entrou na nota:", tostring(ok and err or done))
+end
+
 --- A página em que o caderno abre (nil: uma nova).
-function NoteScreen:firstPage() return #self.ids > 0 and #self.ids or nil end
+function NoteScreen:firstPage()
+    for i, id in ipairs(self.ids) do if id == self.start_id then return i end end
+    return #self.ids > 0 and #self.ids or nil
+end
 
 function NoteScreen:isDark() return self.plugin and self.plugin.isDarkRender and self.plugin:isDarkRender() or false end
 
@@ -226,6 +263,7 @@ function NoteScreen:state()
         index = self.index,
         pages_top = self.pages_top,
         clock = self.stand ~= nil,
+        can_type = not (self.stand or self.note) and self.plugin ~= nil and not HN.empty(self.page),
         has_inkaway = p and p.inkAway and p:inkAway() and true or false,
     }
 end
@@ -252,9 +290,7 @@ function NoteScreen:openPage(i)
         self.page = self.page or HN.new(self.canvas.w, self.canvas.h)
     else
         self.unread = nil
-        local taken = {}
-        for _, id in ipairs(self.ids) do taken[id] = true end
-        self.id = HN.newId(os.time(), taken)
+        self.id = HN.newId(os.time(), self:taken())
         self.index = nil
         self.page = HN.new(self.canvas.w, self.canvas.h)
     end
@@ -284,13 +320,15 @@ function NoteScreen:savePage(light)
     end
     local okc, saved = pcall(HN.save, self.dir, self.id, self.page)
     local ok = okc and saved ~= false
-    if ok and not self.index then
+    local fresh = ok and not self.index
+    if fresh then
         self.ids[#self.ids + 1] = self.id
         table.sort(self.ids)
         for k, id in ipairs(self.ids) do if id == self.id then self.index = k end end
     end
     if ok then
         self.saved_any, self.last_saved = true, self.id
+        self:noteSync(fresh and self.id or nil)
         self.png_pending = self.png_pending or {}
         self.png_pending[self.id] = self.page
         if not light then self:exportPending() end
@@ -324,6 +362,10 @@ end
 --- Tira a página da lista, do disco e da fila das imagens.
 function NoteScreen:dropPage()
     if self.index then
+        if self.plugin and self.plugin.icsDir then pcall(require("repouso_handtext").drop, self.plugin, self.id) end
+        for i = #(self.to_link or {}), 1, -1 do
+            if self.to_link[i] == self.id then table.remove(self.to_link, i) end
+        end
         pcall(HN.delete, self.dir, self.id)
         if self.png_pending then self.png_pending[self.id] = nil end
         local HL = self:lockHelper()
@@ -470,7 +512,7 @@ function NoteScreen:press(a, from_panel)
         local r = self.plugin:sendHandnotes()
         -- 7.13: o que veio do Ink Away (a página aberta, ou outras)
         if type(r) == "table" and r.notes and #r.notes > 0 then
-            self.ids = HN.list(self.dir)
+            self.ids = self:listIds()
             local at
             for i, id in ipairs(self.ids) do if id == self.id then at = i end end
             if at or #self.page.strokes == 0 then self:openPage(at or #self.ids); self:refresh("ui") end
@@ -529,6 +571,8 @@ function NoteScreen:press(a, from_panel)
         return
     elseif a.delete then
         return self:confirmDelete()
+    elseif a.type_note then
+        return self:typeNote()
     end
     -- os ajustes de tamanho, folha etc. deixam a folha aberta (para ver a mudança)
     if reopen and self:keepOpen(a) then self:togglePanel(reopen) end
@@ -565,15 +609,40 @@ function NoteScreen:duplicatePage()
     self:savePage()
     if HN.empty(self.page) then return end
     local copy = HN.deserialize(HN.serialize(HN.unfit(self.page)))
-    local taken = {}
-    for _, id in ipairs(self.ids) do taken[id] = true end
-    local id = HN.newId(os.time(), taken)
+    local id = HN.newId(os.time(), self:taken())
     if not copy or not HN.save(self.dir, id, copy) then return end
     self.ids[#self.ids + 1] = id
     table.sort(self.ids)
     self.saved_any = true
+    self:noteSync(id)
     for k, v in ipairs(self.ids) do if v == id then self:openPage(k) end end
     self:refresh("ui")
+end
+
+--- 7.23: "Escrever com o teclado": a folha solta vira uma nota (ou entra na
+--- nota única que sincroniza) e o teclado abre embaixo dela.
+function NoteScreen:typeNote()
+    self:savePage()
+    if self.dirty then return self:afterFail() end
+    if not self.index or self.note then self:rebuild(); return self:refresh("ui") end
+    local VN, Panels = require("repouso_vaultnotes"), require("repouso_panels")
+    local plugin, sc = self.plugin, VN.scope(self.plugin)
+    local rel, err = sc and sc.note, nil
+    if sc and not rel then rel, err = VN.create(sc.dir, "") end
+    local ok = rel
+    if rel then ok, err = require("repouso_handtext").write(plugin, sc, rel, { self.id }) end
+    if not ok then
+        self:rebuild(); self:refresh("ui")
+        UIManager:show(require("ui/widget/infomessage"):new{
+            text = T("Não deu para criar a nota: ") .. tostring(err), timeout = 5 })
+        return
+    end
+    self.note, self.saved_any = { sc = sc, rel = rel }, true
+    self.ids = self:listIds()
+    self.done = function()
+        Panels.noteAppend(plugin, rel, function() Panels.showNote(plugin, rel) end)
+    end
+    return self:onClose()
 end
 
 function NoteScreen:confirmDelete()
@@ -604,8 +673,22 @@ function NoteScreen:onClose()
         return true
     end
     self:uninstallRaw()
+    self:noteSync() -- o que ficou por pôr na nota: mais uma vez
+    if self.to_link then
+        UIManager:show(require("ui/widget/infomessage"):new{
+            text = T("Não deu para gravar na nota. O desenho está na lista, como À mão."), timeout = 5 })
+    end
     UIManager:close(self)
     UIManager:setDirty(nil, "full")
+    -- 7.23: de volta à nota, já com o desenho (e a sincronização, se mudou)
+    local done, plugin, edited = self.done, self.plugin, self.note and self.saved_any
+    if done or edited then
+        self.done = nil
+        UIManager:nextTick(function()
+            if edited then pcall(require("repouso_panels").noteChanged, plugin) end
+            if done then require("repouso_safe").call("voltar à nota", done) end
+        end)
+    end
     return true
 end
 
@@ -621,7 +704,15 @@ function NoteScreen:onCloseWidget()
     -- 7.9: a página aparece na área de leitura da página Notas, logo ao voltar
     if self.saved_any then
         local show = self.index and self.id or self.last_saved
-        for _, id in ipairs(self.ids or {}) do
+        local nt = self.note
+        if nt then
+            pcall(function()
+                local VN = require("repouso_vaultnotes")
+                local sc = VN.scope(self.plugin)
+                if sc and sc.dir == nt.sc.dir then VN.setView(nt.rel) end
+            end)
+        end
+        for _, id in ipairs(not nt and self.ids or {}) do
             if id == show then pcall(function() require("repouso_vaultnotes").setView("hand:" .. show) end) end
         end
         -- 7.7: a tela de descanso já encontra a página nova (acordado, logo depois);
@@ -646,11 +737,13 @@ function NoteScreen:onSuspend()
     self:stopTimers()
 end
 
---- Abre o caderno na última página (ou numa nova, se não houver).
-function UI.open(plugin)
+--- Abre o caderno na última página (ou numa nova, se não houver). 7.23: `opts`:
+--- note = { sc, rel } (as folhas dessa nota), id (a folha) e done (ao fechar).
+function UI.open(plugin, opts)
+    opts = type(opts) == "table" and opts or {}
     -- 7.13: antes, o que mudou no caderno do Ink Away
     pcall(function() plugin.HandnoteLock.pullInk(plugin) end)
-    local scr = NoteScreen:new{ plugin = plugin }
+    local scr = NoteScreen:new{ plugin = plugin, note = opts.note, start_id = opts.id, done = opts.done }
     UIManager:show(scr, "full")
     return scr
 end

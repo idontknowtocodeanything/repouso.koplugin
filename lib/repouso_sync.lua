@@ -683,6 +683,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             local Vault = require("repouso_vault")
             local src, err = self:vaultSource()
             local res
+            local t0 = os.time()
             -- 7.2.1: fora do processo separado (o Kindle não conseguiu abrir
             -- outro, p. ex. com pouca memória), a tela fica parada enquanto
             -- sincroniza: no máximo 45 s por vez (era o limite de 240 s)
@@ -726,6 +727,16 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                         end
                     end)
                 end
+            end
+            if res then -- 7.23: os desenhos das notas, depois delas
+                local oki, e = pcall(function()
+                    -- a etapa inteira tem 300 s: cortada no meio, o resultado das notas se perderia
+                    src.deadline = src.deadline or t0 + 240
+                    src.images = require("repouso_handtext").images(self, src.only)
+                    src.images_record = self:icsDir() .. "/obsidian-imagens.lua"
+                    Vault.sendImages(src, res)
+                end)
+                if not oki then res.errors[#res.errors + 1] = "desenhos: " .. tostring(e) end
             end
             ctx.files = true
             if res then

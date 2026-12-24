@@ -113,7 +113,7 @@ do
     local names = {}
     for _, b in ipairs(Popup.allActions(pop.buttons)) do names[b.text] = true end
     T.ok(names["Ligações"], "com Ligações")
-    T.ok(names["Grafo"], "com Grafo")
+    T.ok(not names["Grafo"], "7.23: o Grafo fica em Ligações")
     local Index = require("repouso_vaultindex")
     T.ok(Index.pathFor(plug, true) ~= Index.pathFor(plug), "índice próprio das notas locais")
     T.ok(tostring(Index.pathFor(plug, true)):find("local%-index%.lua$"), "local-index.lua")

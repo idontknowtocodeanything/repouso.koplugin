@@ -257,7 +257,7 @@ for _, a in ipairs({ 0, 90, 270 }) do
     use{ style = "flip", angle = a }; clock = base; open(); st.menu = true
     fits(a .. ": o menu cabe")
     press("Empilhada"); T.ok(st:isStack() and cellOf("Empilhada").on, a .. ": Empilhada"); press("Uma linha"); T.ok(not st:isStack(), "e de volta")
-    T.eq(#st:menuRows(), 6, a .. ": quatro linhas, o Pomodoro e a de sair")
+    T.eq(#st:menuRows(), 5, a .. ": quatro linhas e a de sair")
     local function lit()
         local out = {}
         for _, k in ipairs({ "Só a hora", "Compromisso", "Dia" }) do if cellOf(k).on then out[#out + 1] = k end end

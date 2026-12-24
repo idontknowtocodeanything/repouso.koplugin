@@ -171,14 +171,17 @@ local text = words():gsub("|", "")
 T.ok(text:find("PRÓXIMAS 24 HORAS", 1, true) < text:find("PRÓXIMOS DIAS", 1, true), "o gráfico embaixo das horas")
 st:onCloseWidget()
 for _, a in ipairs({ 0, 90 }) do
-    open{ angle = a }; Focus.start(st); st:changed()
-    T.ok(has("Foco 1 de 4") and has("Revisar") and not has("Regar"), a .. ": a tarefa em foco no Pomodoro")
+    open{ angle = a }; Focus.tap(st); st:changed()
+    local rows = Focus.cardRows(st)
+    T.eq(rows[2][1].text, "Revisar", a .. ": 7.23: para escolher, a tarefa em foco primeiro")
+    st.menu = nil; rows[2][1].fn(); st:changed()
+    T.ok(has("Foco 1 de 4") and has("Revisar") and not has("Regar"), a .. ": a tarefa escolhida no Pomodoro")
     T.ok(st._areas.strip.sig:find("Revisar", 1, true), "redesenha se ela mudar")
     st:onCloseWidget()
 end
 local list = Data.todayTasks
 Data.todayTasks = function() return { { title = "Regar", order = 2 } } end
-open{}; Focus.start(st); st:changed(); T.ok(has("Regar"), "sem foco: a primeira de hoje"); st:onCloseWidget()
+open{}; Focus.start(st, false); st:changed(); T.ok(has("Foco 1 de 4") and not has("Regar"), "7.23: só o tempo, sem tarefa"); st:onCloseWidget()
 Data.todayTasks = function() error("estragado") end
 open{}; Focus.start(st); st:changed(); T.ok(has("Foco 1 de 4"), "tarefas com erro: o Pomodoro segue"); st:onCloseWidget()
 Data.todayTasks = list

@@ -127,7 +127,7 @@ T.ok(VN.append(dir, "Kindle.md", "anotada no Kindle", os.time{ year = 2026, mont
 dav.log = {}
 res = Vault.sync(cfg, dav)
 T.eq(res.up, 1, "subiu a anotação")
-T.eq(dav.files["Kindle.md"].body, "# Kindle\n\n- 13/12 10:00 · primeira\n\n## 14/12/2026 · segunda\n\n- 18:40 · anotada no Kindle\n",
+T.eq(dav.files["Kindle.md"].body, "# Kindle\n\n- 13/12 10:00 · primeira\n\nanotada no Kindle\n",
     "chegou ao Obsidian no fim da nota")
 T.eq(dav.files["Rascunho.md"], nil, "a nota de fora não sobe")
 dav.put("Kindle.md", dav.files["Kindle.md"].body .. "- escrita no Obsidian\n")
@@ -186,8 +186,8 @@ local blocks = VN.blocks("# A\n\nlinha 1\n- [ ] tarefa\n")
 T.eq(#blocks, 3, "três blocos (linhas vazias de fora)")
 T.ok(blocks[1].heading and not blocks[2].heading, "título marcado")
 local at = os.time{ year = 2026, month = 12, day = 14, hour = 9, min = 5 }
-T.eq(VN.entry("  uma ideia  ", at), "- 09:05 · uma ideia\n", "anotação com a hora")
-T.eq(VN.entry("linha 1\nlinha 2", at), "- 09:05 · linha 1\n  linha 2\n", "várias linhas no mesmo item")
+T.eq(VN.entry("  uma ideia  ", at), "uma ideia\n", "a anotação, sem data nem hora")
+T.eq(VN.entry("linha 1\nlinha 2", at), "linha 1\nlinha 2\n", "várias linhas, como você escreveu")
 T.eq(VN.entry("   ", at), nil, "vazia: nada")
 T.eq(VN.safeName('a/b: c? "d" #e [f]'), "a b c d e f", "nome seguro para o Kindle e o Obsidian")
 T.eq(VN.safeName("  ..ponto. "), "ponto", "sem pontos nas pontas")
@@ -198,19 +198,19 @@ local nd = root .. "/pasta"
 lfs.mkdir(nd)
 writeFile(nd .. "/Sem fim.md", "texto sem quebra")
 T.ok(VN.append(nd, "Sem fim.md", "nova", at), "anotou")
-T.eq(readAll(nd .. "/Sem fim.md"), "texto sem quebra\n\n## 14/12/2026 · segunda\n\n- 09:05 · nova\n",
-    "quebra de linha e o título do dia antes da anotação")
+T.eq(readAll(nd .. "/Sem fim.md"), "texto sem quebra\n\nnova\n",
+    "uma linha em branco antes da anotação")
 T.ok(VN.append(nd, "Criada.md", "primeira", at), "nota que falta é criada")
-T.eq(readAll(nd .. "/Criada.md"), "---\ncriada: 14-12-2026\norigem: Kindle\ntags:\n  - kindle\n---\n\n# Criada\n\n"
-    .. "## 14/12/2026 · segunda\n\n- 09:05 · primeira\n", "com o modelo e a anotação")
+T.eq(readAll(nd .. "/Criada.md"), "---\ncriada: 14/12/2026\norigem: Kindle\ntags:\n  - kindle\n---\n\n# Criada\n\n"
+    .. "primeira\n", "com o modelo e a anotação")
 local okv, errv = VN.append(nd, "Criada.md", "  ")
 T.ok(not okv and errv ~= nil, "anotação vazia não grava")
 local rel1 = VN.create(nd, "Ideias: livro?", at)
 T.eq(rel1, "Ideias livro.md", "nota nova com nome seguro")
-T.eq(readAll(nd .. "/" .. rel1), "---\ncriada: 14-12-2026\norigem: Kindle\ntags:\n  - kindle\n---\n\n# Ideias livro\n",
+T.eq(readAll(nd .. "/" .. rel1), "---\ncriada: 14/12/2026\norigem: Kindle\ntags:\n  - kindle\n---\n\n# Ideias livro\n",
     "começa com as propriedades e o título")
 T.eq(VN.create(nd, "Ideias livro", at), "Ideias livro 2.md", "sem apagar a que já existe")
-T.ok((VN.create(nd, "", at) or ""):match("^Anotação 2026%-12%-14") ~= nil, "sem título: data")
+T.ok((VN.create(nd, "", at) or ""):match("^Anotação 14%-12%-2026%.md$") ~= nil, "sem título: data")
 T.ok(VN.save(nd, rel1, "trocado"), "editou")
 T.eq(readAll(nd .. "/" .. rel1), "trocado\n", "texto novo, com quebra no fim")
 T.ok(VN.editable(nd, rel1), "nota pequena: dá para editar")
@@ -272,7 +272,7 @@ T.ok(d1.configured and d1.mode == "folder", "pasta")
 T.eq(d1.cloud, nil, "sem servidor")
 T.eq(d1.list[1].rel, "Criada.md", "lista as mais recentes")
 T.eq(d1.note and d1.note.rel, "Criada.md", "a mais recente aparece na área de leitura")
-T.eq(d1.list[1].when, "09:06", "hoje: só a hora")
+T.eq(d1.list[1].when, "14/12/2026", "a data, em dd/mm/aaaa")
 local v1 = pageView(d1)
 local t1 = textsOf(v1)
 T.ok(t1:find("NOTAS", 1, true) ~= nil and t1:find("só no Kindle", 1, true) ~= nil, "lista e onde está")
@@ -352,7 +352,7 @@ T.ok(pop ~= nil, "abriu")
 T.ok(#pop.pages > 1 and pop.page == #pop.pages, "abre na última página (as anotações recentes)")
 local names = {}
 for _, b in ipairs(require("repouso_popup").flatButtons(pop.buttons)) do names[#names + 1] = b.text .. (b.close and "*" or "") end
-T.eq(table.concat(names, ","), "Anotar*,Editar*,Ligações*,Mais…", "botões (fecham antes do teclado aparecer; 7.3: o resto no Mais…)")
+T.eq(table.concat(names, ","), "Anotar*,À mão*,Editar*,Mais…", "botões (fecham antes do teclado aparecer; 7.3: o resto no Mais…)")
 -- Anotar: fecha a nota, pede o texto, grava, reabre a nota e sincroniza
 local changed = 0
 local real_changed = plug.vaultChanged
@@ -363,7 +363,7 @@ local dlg = S.shown[#S.shown]
 T.ok(dlg and dlg.title and dlg.title:find("Kindle", 1, true), "caixa de texto")
 dlg.input = "lembrar disto"
 dlg.buttons[2][3].callback()
-T.ok((readAll(dir .. "/Kindle.md") or ""):find("· lembrar disto\n$") ~= nil, "gravou no fim da nota")
+T.ok((readAll(dir .. "/Kindle.md") or ""):find("\nlembrar disto\n$") ~= nil, "gravou no fim da nota")
 T.eq(changed, 1, "avisou para sincronizar")
 local reopened = false
 for _, w in ipairs(S.shown) do if w.name == "repouso_popup" and w.title == "Kindle" then reopened = true end end

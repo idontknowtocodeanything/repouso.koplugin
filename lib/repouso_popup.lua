@@ -340,6 +340,11 @@ function Popup:build()
                 footer,
                 LineWidget:new{ dimen = Geom:new{ w = inner_w, h = Size.line.thin }, background = c.bg }
             )
+            -- 7.23: a letra dos botões é a da janela (o negrito vem do Button)
+            local face = require("repouso_view").resolveFonts()
+            for _, r in ipairs(rows) do
+                for _, b in ipairs(r) do b.font_face = b.font_face or face end
+            end
             if c.dark then
                 -- o Button do KOReader tem fundo branco e texto preto fixos:
                 -- no tema escuro, fundo do tema (via `background`) e texto claro

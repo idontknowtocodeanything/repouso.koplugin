@@ -23,6 +23,7 @@ local face = P.face
 local fsize = P.fsize
 local hitbox = P.hitbox
 local sectionLabel = P.sectionLabel
+local function shownName(name) return require("repouso_vaultnotes").shown(name) end
 
 --[[ 6.6.1: Notas. Em cima, as ações ("+ Anotar" numa nota só, ou "+ Nova" e
      "Hoje" numa pasta; "Cofre ›" e "Sincronizar"); depois a nota (as
@@ -109,6 +110,8 @@ local function buildNotesPage(ctx, width, max_h)
     if d.space ~= "local" then
         acts[#acts + 1] = { T("Cofre ›"), { vault_browse = true } }
         if d.cloud then acts[#acts + 1] = { T("Sincronizar"), { vault_sync = true } } end
+    elseif d.mode == "folder" and (d.total or 0) > 3 then
+        acts[#acts + 1] = { T("Todas ›"), { vault_browse = "local" } } -- 7.23: as que não cabem na lista
     end
     add(DashboardView.actionRow(acts, width))
     add(VerticalSpan:new{ width = Size.span.vertical_default }, Size.span.vertical_default)
@@ -141,7 +144,7 @@ local function buildNotesPage(ctx, width, max_h)
     add(VerticalSpan:new{ width = gap }, gap)
     local nt = d.note
     if d.mode == "folder" then
-        -- 7.0: os títulos (o escolhido com ▸, as fixadas com ★); o toque
+        -- 7.0: os títulos (o escolhido com ▸, as fixadas com o alfinete); o toque
         -- escolhe a nota e o texto dela aparece na área de leitura logo abaixo
         local list = d.list or {}
         local right = (d.total or 0) > #list and string.format(T("%d no total"), d.total) or nil
@@ -153,7 +156,7 @@ local function buildNotesPage(ctx, width, max_h)
             hint((d.space == "local" or not d.cloud) and T("Nenhuma nota ainda. Toque em + Nota.")
                 or T("Nenhuma nota ainda. Toque em + Nota ou em Sincronizar."))
         end
-        local nh = math.floor(rf.size * 1.7)
+        local nh = math.max(math.floor(rf.size * 2.2), require("repouso_style").px(48)) -- 7.23: linhas mais altas, para o dedo
         -- a área de leitura fica com pelo menos metade do que sobra
         local fit = math.floor((avail - used) * 0.45 / nh)
         local shown = math.max(math.min(#list, fit, DashboardView.NOTE_TITLES), (#list > 0) and 1 or 0)
@@ -169,10 +172,15 @@ local function buildNotesPage(ctx, width, max_h)
         end
         for _, it in ipairs(rows) do
             local on = nt and it.rel == nt.rel
-            local when = TextWidget:new{ text = it.when or "", face = sf, fgcolor = C.SUBTLE }
+            local when = TextWidget:new{ text = it.when ~= shownName(it.name) and it.when or "", face = sf, fgcolor = C.SUBTLE }
+            if it.pinned then -- 7.23: o alfinete antes da data, também na escolhida
+                local mark = DashboardView.icon("pin_on", math.floor(sf.size * 1.2))
+                    or TextWidget:new{ text = T("fixada") .. " ·", face = sf, fgcolor = C.SUBTLE }
+                when = HorizontalGroup:new{ align = "center", mark, HorizontalSpan:new{ width = 6 }, when }
+            end
             local ww = when:getSize().w
-            local lead = on and "▸ " or (it.pinned and "★ " or "   ")
-            local name = TextWidget:new{ text = lead .. it.name, face = on and hf or rf,
+            local lead = on and "▸ " or "   "
+            local name = TextWidget:new{ text = lead .. shownName(it.name), face = on and hf or rf,
                 fgcolor = on and C.TEXT or C.MUTED, bold = on or nil, max_width = math.max(10, width - ww - 12) }
             local trow = OverlapGroup:new{ dimen = Geom:new{ w = width, h = nh },
                 LeftContainer:new{ dimen = Geom:new{ w = width, h = nh }, name },
@@ -187,7 +195,7 @@ local function buildNotesPage(ctx, width, max_h)
                 VerticalSpan:new{ width = math.floor(gap / 2) } }, math.floor(gap / 2) * 2 + lh)
         end
     elseif nt then
-        add(sectionLabel(DashboardView.upper(nt.name), width), label_h)
+        add(sectionLabel(DashboardView.upper(shownName(nt.name)), width), label_h)
     end
     if nt then
         local vp, vh = DashboardView.noteViewport(nt, width, avail - used,
@@ -244,15 +252,25 @@ function DashboardView.noteViewport(nt, width, room_h, f, from_start)
     local flat = DashboardView.bands ~= false and DashboardView.einkNotes ~= false -- 7.6.6: sem caixa, como na Folha
     local border = flat and 0 or math.max(1, Size.border.thin or 1)
     local pad = flat and 0 or math.floor(f.rf.size * 0.6)
-    local nav_h = math.floor(f.af.size * 2.0)
+    local nav_h = math.floor(f.af.size * 2.5)
+    -- 7.23: Fixar e Abrir com a altura de um botão, se a área de leitura não ficar pequena
+    local touch = require("repouso_style").touchMin()
+    if room_h - touch > f.rf.size * 8 then nav_h = math.max(nav_h, touch) end
     local inner_w = width - 2 * (border + pad)
     local inner_h = room_h - nav_h - 2 * (border + pad)
     if inner_h < f.rf.size * 3 or inner_w < 40 then return nil end
     local bgap = math.floor(f.rf.size * 0.45)
     local from_end = not from_start
     local col_w = DashboardView.noteColumn(f) -- 7.6.6: no desenho da Folha (repouso_view_noterow)
-    local function box(b, h) return DashboardView.noteRow(b, f, inner_w, h, col_w) end
+    -- 7.23: a folha à mão da nota é o desenho dela (sem tinta aqui, o nome)
+    local function box(b, h)
+        local img = b.stamp and nt.plugin
+            and require("repouso_handtext").widget(nt.plugin, b.hand, inner_w, inner_h, C.dark)
+        return img or DashboardView.noteRow(b, f, inner_w, h, col_w)
+    end
     local blocks = nt.blocks or {}
+    local stamps = {}
+    for _, b in ipairs(blocks) do stamps[#stamps + 1] = b.stamp end
     local content = VerticalGroup:new{ align = "left" }
     local content_h = 0
     local pages, cur = {}, 1
@@ -264,7 +282,8 @@ function DashboardView.noteViewport(nt, width, room_h, f, from_start)
         content_h = hint:getSize().h
     else
         local key = table.concat(
-            { nt.rel, tostring(nt.mtime), inner_w, inner_h, #blocks, tostring(from_end), tostring(flat) },
+            { nt.rel, tostring(nt.mtime), inner_w, inner_h, #blocks, tostring(from_end), tostring(flat),
+                table.concat(stamps, ",") },
             "\1"
         )
         if pages_cache.key == key then
@@ -325,8 +344,8 @@ function DashboardView.noteViewport(nt, width, room_h, f, from_start)
         LeftContainer:new{ dimen = Geom:new{ w = fs.w, h = fs.h }, side(cur - 1, half) },
         RightContainer:new{ dimen = Geom:new{ w = fs.w, h = fs.h }, side(cur + 1, fs.w - half) } } }
     -- embaixo: as páginas, Fixar (7.22.1, nas listas de notas) e o Abrir
-    local cell = math.floor(width * (nt.can_pin and 0.15 or 0.25))
-    local pin_w = nt.can_pin and math.floor(width * 0.29) or 0
+    local cell = math.floor(width * (nt.can_pin and 0.17 or 0.25))
+    local pin_w = nt.can_pin and math.floor(width * 0.26) or 0
     local row = HorizontalGroup:new{ align = "center" }
     local function btn(text, action, container, w)
         local t = TextWidget:new{ text = text, face = f.af, fgcolor = action and C.TEXT or C.SUBTLE, max_width = w }
@@ -334,9 +353,19 @@ function DashboardView.noteViewport(nt, width, room_h, f, from_start)
         table.insert(row, action and hitbox(c, action) or c)
     end
     local function pinButton()
-        if nt.can_pin then
-            btn(nt.pinned and T("★ Fixada") or T("☆ Fixar"), { note_pin = nt.rel }, CenterContainer, pin_w)
-        end
+        if not nt.can_pin then return end
+        -- 7.23: um botão com moldura (a dos de cima), o alfinete e o que o toque faz
+        local b, side_w = Size.border.button or Size.border.thin * 2, math.floor(f.af.size * 1.15)
+        local label = HorizontalGroup:new{ align = "center" }
+        local ic = DashboardView.icon(nt.pinned and "pin_on" or "pin", side_w)
+        if ic then label[1] = ic; label[2] = HorizontalSpan:new{ width = 6 } end
+        label[#label + 1] = TextWidget:new{ text = nt.pinned and T("Desafixar") or T("Fixar"), face = f.af,
+            fgcolor = C.TEXT, max_width = pin_w - side_w - 20 }
+        local dim = Geom:new{ w = pin_w - 2 * b, h = nav_h - 8 - 2 * b }
+        local frame_btn = FrameContainer:new{ bordersize = b, margin = 0, padding = 0, radius = Size.radius.window or 7,
+            color = C.TEXT, background = C.BG, CenterContainer:new{ dimen = dim, label } }
+        table.insert(row, hitbox(CenterContainer:new{ dimen = Geom:new{ w = pin_w, h = nav_h }, frame_btn },
+            { note_pin = nt.rel }))
     end
     if #pages > 1 then
         local function go(p) return { note_page = { rel = nt.rel, page = p, mtime = nt.mtime } } end

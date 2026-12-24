@@ -44,18 +44,14 @@ local function screenAt(x, y) -- da imagem para a tela
     if nt.angle == 90 then return y, nt.dimen.w - 1 - x elseif nt.angle == 270 then return nt.dimen.h - 1 - y, x end
     return x, y
 end
-local function menuTap(text)
-    st.menu = true
-    local _, cells = st:menuLayout()
-    for _, c in ipairs(cells) do
-        if c.text == text then
-            local x, y = c.x + 10, c.y + 10
-            if st:angle() == 90 then x, y = y, st.view_w - 1 - x
-            elseif st:angle() == 270 then x, y = st.view_h - 1 - y, x end
-            return st:onTapStand(nil, { pos = { x = x, y = y } })
-        end
-    end
-    error("sem " .. text)
+local function menuTap(text) -- 7.23: a caneta, no alto do relógio
+    assert(text == "Nota à mão")
+    st.menu = nil
+    local q = st._quick[2]
+    local x, y = q.x + 10, q.y + 10
+    if st:angle() == 90 then x, y = y, st.view_w - 1 - x
+    elseif st:angle() == 270 then x, y = st.view_h - 1 - y, x end
+    return st:onTapStand(nil, { pos = { x = x, y = y } })
 end
 local function open(angle, dark)
     plug:setSetting("stand_angle", angle); plug:setSetting("stand_dark", dark)

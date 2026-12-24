@@ -116,14 +116,15 @@ if not src then
     package.loaded["lib/bookshelf_module_grid_session"] = Ses
 end
 local plain = H.build
-T.ok(not Fill.on() and not Fill.install(plug) and H.build == plain, "desligada por padrão: nada é tocado")
+local layout0 = H._storedLayout
+T.ok(not Fill.on() and not Fill.install(plug) and not H._repouso_fill and H._storedLayout == layout0, "desligada por padrão: a arrumação não é tocada")
 local item
 for _, it in ipairs(plug:bookshelfCardItem().sub_item_table) do if tostring(it.text):find("^Preencher") then item = it end end
 T.ok(item and not item.checked_func(), "a opção está na lista, desmarcada")
 local rebuilt = 0
 local bw = { dims = dims(6, 2), _rebuild = function() rebuilt = rebuilt + 1 end }
 item.callback()
-T.ok(item.checked_func() and H.build ~= plain, "liga")
+T.ok(item.checked_func() and H._repouso_fill, "liga")
 local a, b, c = H.build(bw, 564, 190, 9)
 T.ok(a == "grade" and b == nil and c == 3, "devolve o mesmo que o Bookshelf")
 T.eq(check(bw.drawn, bw.dims), 0, "desenha na largura toda")
@@ -172,6 +173,27 @@ for _, c2 in ipairs({ 6, 3 }) do
     T.eq(sizes(ats()), kept, c2 .. " colunas: abrir e concluir de novo não muda nada")
     bw.dims = dims(2, 2); H.build(bw, 564, 460, 9)
     T.eq(pagesOf(bw.drawn), 2, "e o zoom também não junta")
+end
+-- 7.23: ao concluir, o painel fica na página em que a edição terminou
+for _, on in ipairs({ true, false }) do
+    local way = on and "opção ligada" or "opção desligada"
+    plug:setSetting(Fill.KEY, on)
+    for i, p in ipairs(PHOTO) do ITEMS[i].at = { page = i == 4 and 2 or 1, col = p.col, row = p.row, w = p.w, h = p.h } end
+    bw.dims = dims(6, 2); bw._hero_page = 1
+    H.build(bw, 564, 190, 9, { edit = { page = 2, boxes = PHOTO } }); H.build(bw, 564, 190, 9)
+    T.eq(bw._hero_page, 2, way .. ": Concluir mostra a página do módulo")
+    H.build(bw, 564, 190, 9, { surface = "fullscreen", edit = { page = 1, boxes = PHOTO } })
+    H.build(bw, 564, 190, 9, { edit = { boxes = PHOTO } })
+    T.eq(bw._hero_page, 2, way .. ": a tela cheia e uma edição sem página não mexem")
+    bw._hero_page = 1; H.build(bw, 564, 190, 9)
+    T.eq(bw._hero_page, 1, way .. ": depois, a página é a que você escolher")
+end
+plug:setSetting(Fill.KEY, true); bw._hero_page = nil
+-- páginas guardadas com um buraco (1 e 3): Concluir sem mudança usa a numeração do editor
+if src then
+    for i, p in ipairs(PHOTO) do ITEMS[i].at = { page = i == 4 and 3 or 1, col = p.col, row = p.row, w = p.w, h = p.h } end
+    H.build(bw, 564, 190, 9); session():commit()
+    T.eq(ITEMS[4].at.page, 2, "sem página vazia no meio")
 end
 for i, p in ipairs(PHOTO) do ITEMS[i].at = { page = 1, col = p.col, row = p.row, w = p.w, h = p.h } end
 bw.dims = dims(6, 2)

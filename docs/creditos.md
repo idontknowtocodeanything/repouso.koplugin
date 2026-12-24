@@ -8,7 +8,7 @@ O Repouso usa ideias destes projetos e conversa com alguns deles. **Nenhum códi
 |---|---|
 | [KOReader](https://github.com/koreader/koreader) | o leitor onde tudo roda: telas, gestos, rede e Armazenamento em nuvem |
 | [LuaSec](https://github.com/lunarmodules/luasec) e [LuaSocket](https://github.com/lunarmodules/luasocket) | as conexões e os certificados HTTPS, pelo próprio KOReader |
-| [EinkDashboard](https://einkdashboard.com) | o layout em faixas, os estilos de relógio; o [relógio de mesa](https://einkdashboard.com/templates/kindle-clock); o [calendário do mês](https://einkdashboard.com/templates/kindle-calendar) e a [contagem regressiva](https://einkdashboard.com/life-calendar) |
+| [EinkDashboard](https://einkdashboard.com) | o layout em faixas, os estilos de relógio; o [relógio de mesa](https://einkdashboard.com/templates/kindle-clock); o [calendário do mês](https://einkdashboard.com/templates/kindle-calendar) e a [contagem regressiva](https://einkdashboard.com/life-calendar); o [Sudoku](https://einkdashboard.com/games/sudoku) e a [Tabela de Schulte](https://einkdashboard.com/games/schulte) |
 | [SimpleUI](https://github.com/doctorhetfield-cmd/simpleui.koplugin) | o estilo das janelas, as ações rápidas, a lista "Quero ler" e a contagem de leitura |
 
 ## Integrações
@@ -17,7 +17,7 @@ O Repouso usa ideias destes projetos e conversa com alguns deles. **Nenhum códi
 |---|---|
 | [Bookshelf](https://github.com/AndyHazz/bookshelf.koplugin) (AndyHazz) | o guia de módulos e de estilo, para os cartões |
 | [Ink Away](https://github.com/EmirErtorer/ink-away.koplugin) (Emir Devlet Ertörer, licença MIT) | o arranjo da barra, o toque direto, o zoom e as camadas do caderno; o formato dos cadernos, para sincronizar |
-| [Mindwtr](https://github.com/dongdongbh/Mindwtr) | o formato das tarefas e a regra da seção Por vir |
+| [Mindwtr](https://github.com/dongdongbh/Mindwtr) | o formato das tarefas, a regra da seção Por vir e a ideia de escolher a tarefa do Pomodoro ([documentação](https://docs.mindwtr.app/use/pomodoro-focus)) |
 | [Obsidian](https://obsidian.md) | notas diárias, modelos e [Bases](https://help.obsidian.md/bases/syntax) |
 | [TaskNotes](https://github.com/callumalpass/tasknotes) | o formato das tarefas e a configuração |
 | [Dataview](https://github.com/blacksmithgu/obsidian-dataview) | a linguagem das consultas |
@@ -27,6 +27,22 @@ O Repouso usa ideias destes projetos e conversa com alguns deles. **Nenhum códi
 | [Page Scrubber](https://github.com/lautaroelkin/page_scrubber.koplugin) | os grifos para revisar |
 | X-Ray ([ultimatejimmy](https://github.com/ultimatejimmy/xray.koplugin), [0zd3m1r](https://github.com/0zd3m1r/koreader-xray-plugin), [offline](https://github.com/lambda3141/offlinexray.koplugin)) | os personagens do capítulo |
 | [AI Assistant](https://github.com/omer-faruq/assistant.koplugin) | o resumo do livro |
+
+## Jogos do catálogo
+
+Os jogos de **Mais › Jogos › Escolher os jogos** não vêm com o Repouso: cada um é baixado do repositório de origem, quando você toca em Instalar, com a licença dele. Os desenhos do catálogo são do Repouso; a imagem em **Ver a tela do jogo** também vem do repositório.
+
+| Jogo | Autor | Licença |
+|---|---|---|
+| [Paciência](https://github.com/Lalocaballero/solitaire.koplugin) | Lalocaballero | MIT |
+| [Jogos de tabuleiro](https://github.com/KitanaCode/boardgames.koplugin) | KitanaCode | MIT |
+| [2048](https://github.com/stefan-misik/game2048.koplugin) | Stefan Misik | MIT |
+| [Sokoban](https://github.com/kbarni/sokoban.koplugin) | kbarni | GPL-3.0 |
+| [Damas](https://github.com/kbarni/checkers.koplugin) | kbarni | GPL-3.0 |
+| [Nonograma](https://github.com/omer-faruq/nonogram.koplugin) | omer-faruq | GPL-3.0 |
+| [Caça-palavras](https://github.com/omer-faruq/wordsearch.koplugin) | omer-faruq | GPL-3.0 |
+| [Quebra-cabeça de deslizar](https://github.com/omer-faruq/slidepuzzle.koplugin) | omer-faruq | GPL-3.0 |
+| [Mercador](https://github.com/omer-faruq/merchant.koplugin) | omer-faruq | AGPL-3.0 |
 
 ## Ideias
 
@@ -50,4 +66,4 @@ O Repouso usa ideias destes projetos e conversa com alguns deles. **Nenhum códi
 
 ## Ícones
 
-[Solar Icons](https://icon-sets.iconify.design/solar/), de 480 Design, licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Foram ajustados para o e-ink: cor preta e traço mais grosso. São do Repouso: `cadeado`, `hn_formas`, `nav_ajustes`, `nav_fechar`, `nav_mais`, `nav_notas` e `repouso`.
+[Solar Icons](https://icon-sets.iconify.design/solar/), de 480 Design, licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Foram ajustados para o e-ink: cor preta e traço mais grosso. São do Repouso: `cadeado`, `hn_formas`, `pin`, `pin_on`, `tomate`, `nav_ajustes`, `nav_fechar`, `nav_mais`, `nav_notas` e `repouso`.

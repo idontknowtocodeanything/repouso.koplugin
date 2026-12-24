@@ -1,6 +1,6 @@
 --[[--
 6.6.1: janelas das anotações do Obsidian (página Notas do painel): ver a
-nota, anotar (uma linha com a hora no fim, embaixo do título do dia), criar uma nota e editar.
+nota, anotar (o texto no fim), criar uma nota e editar.
 Gravar é sempre inteiro ou nada (repouso_vaultnotes.lua); com o Wi-Fi
 ligado, a sincronização com o servidor roda logo depois, em segundo plano.
 Carregado por repouso_panels.lua: require("repouso_panels_notes")(Panels, P).
@@ -118,11 +118,28 @@ function Panels.markdownItems(w, c, md, opts)
         box.exact_tap = true
         return box
     end
+    -- 7.23: a folha à mão da nota: o desenho; o toque abre a folha
+    local hands = 0
+    local function handItem(id)
+        local HT = require("repouso_handtext")
+        hands = hands + 1
+        local img = opts.plugin and hands <= HT.MAX_SHOWN and HT.widget(opts.plugin, id, w, page_h, c.dark)
+        local tap = opts.on_hand and function() opts.on_hand(id) end
+        local pad = 0
+        if not img then
+            img = cappedBox((tap and "› " or "") .. T("Nota à mão"), tf, w, c.muted, c.bg, 1)
+            pad = tap and math.max(0, math.ceil((require("repouso_style").touchMin() - img:getSize().h) / 2)) or 0
+        end
+        local box = P.FrameContainer:new{ bordersize = 0, margin = 0, padding = 0, padding_top = pad,
+            padding_bottom = pad, background = c.bg, img }
+        if tap then box.tap_callback, box.exact_tap = tap, true end
+        return box
+    end
     local prev
     for i, b in ipairs(blocks) do
         local k = b.kind
         -- respiro entre tipos diferentes (listas e linhas de tabela ficam juntas)
-        if i > 1 and (k ~= prev or k == "p" or k == "quote" or k == "code") then
+        if i > 1 and (k ~= prev or k == "p" or k == "quote" or k == "code" or k == "hand") then
             items[#items + 1] = span(k == "h" and Size.span.vertical_large * 2 or Size.span.vertical_default)
         end
         prev = k
@@ -177,6 +194,8 @@ function Panels.markdownItems(w, c, md, opts)
                     chunk = {}
                 end
             end
+        elseif k == "hand" then
+            items[#items + 1] = handItem(b.id)
         elseif k == "rule" then
             items[#items + 1] = LineWidget:new{ dimen = Geom:new{ w = w, h = Size.line.thin }, background = c.line }
         elseif k == "row" then
@@ -329,7 +348,8 @@ end
 --- 7.2: `opts.back` (função): "‹ Voltar" (volta ao cofre, à busca ou às
 --- ligações); `opts.page`: abre nessa página (senão, na última: as
 --- anotações mais recentes ficam no fim). 7.3: Anotar, Editar e Mais… (o
---- resto); o toque numa caixa "○" marca a tarefa.
+--- resto); o toque numa caixa "○" marca a tarefa. 7.23: À mão (as folhas da
+--- nota); com "‹ Voltar", Editar vai para Mais….
 function Panels.showNote(plugin, rel, opts)
     opts = type(opts) == "table" and opts or {}
     local VN = require("repouso_vaultnotes")
@@ -346,7 +366,7 @@ function Panels.showNote(plugin, rel, opts)
     local page_h = Popup.fixedBodyHeight(0, true)
     local lfs = require("libs/libkoreader-lfs")
     local mt = lfs.attributes(sc.dir .. "/" .. rel, "modification")
-    local sub = mt and string.format(T("alterada %s"), os.date("%d/%m %H:%M", mt)) or T("ainda não está no Kindle")
+    local sub = mt and string.format(T("alterada %s"), os.date("%d/%m/%Y", mt)) or T("ainda não está no Kindle")
     if Nav.parent(rel) ~= "" then sub = Nav.parent(rel) .. " · " .. sub end
     local popup
     -- o teclado do KOReader fica por baixo de uma janela modal: a nota fecha
@@ -376,11 +396,20 @@ function Panels.showNote(plugin, rel, opts)
         end)
         if okE and t2 then shown, line_map = t2, m2 end
     end
+    -- 7.23: o título já está no alto da janela: a 1ª linha "# título" igual a ele não se repete
+    -- (fica uma linha vazia, para as caixas ○ continuarem na linha certa)
+    local function flat(s) return (VN.shown(s):gsub("[%s_]+", " "):gsub(" $", "")) end
+    shown = shown:gsub("^(%s*)#%s+([^\n]*)", function(gap, t)
+        return flat(t) == flat(VN.title(rel)) and gap or nil
+    end, 1)
     -- 7.5: o toque num trecho com [[ligação]] abre a nota (‹ Voltar volta aqui)
     local function onLink(target)
         local files = Nav.index(sc.dir)
         local to = target:lower():match("%.base$") and Panels.findFile(files, target) or Nav.resolve(files, target, rel)
-        if not to then toast(T("Essa nota não está no Kindle")); return end
+        if not to then
+            toast(sc.is_local and T("Nota apagada ou com outro nome") or T("Essa nota não está no Kindle"))
+            return
+        end
         if to == rel then return end
         local page = popup and popup.page
         if popup then UIManager:close(popup) end
@@ -402,8 +431,23 @@ function Panels.showNote(plugin, rel, opts)
         Panels.noteChanged(plugin)
         reopen(page)
     end
+    -- 7.23: as folhas à mão desta nota; na volta, a nota de novo (a folha nova está no fim)
+    local HT = require("repouso_handtext")
+    local okh, sheets = pcall(HT.learn, plugin, sc, rel, body)
+    local function openHand(id)
+        local page, n = popup and popup.page, okh and #sheets or 0
+        Panels.noteHand(plugin, rel, id, function()
+            local okn, now = pcall(HT.learn, plugin, sc, rel)
+            Panels.showNote(plugin, rel, { back = opts.back, page = not (okn and #now > n) and page or nil })
+        end)
+    end
+    local function onHand(id)
+        if HT.stamp(plugin, id) == 0 then toast(T("Esta folha não está neste Kindle")); return end
+        if popup then UIManager:close(popup) end
+        openHand(id)
+    end
     local items = Panels.markdownItems(w, c, shown, { heads = heads, on_task = body and onTask or nil, max_h = page_h,
-        on_link = body and onLink or nil })
+        on_link = body and onLink or nil, on_hand = body and onHand or nil, plugin = plugin })
     -- 7.5: quem aponta para esta (com o índice em dia; sem ler as notas)
     if body then -- 7.5.1: também nas notas locais (índice próprio)
         pcall(function()
@@ -417,7 +461,7 @@ function Panels.showNote(plugin, rel, opts)
                 w,
                 c,
                 "‹",
-                n == 1 and T("1 nota aponta para esta") or string.format(T("%d notas apontam para esta"), n),
+                n == 1 and T("1 nota leva a esta") or string.format(T("%d notas levam a esta"), n),
                 T("toque para ver as ligações"),
                 function()
                     if popup then UIManager:close(popup) end
@@ -432,36 +476,31 @@ function Panels.showNote(plugin, rel, opts)
     do
         if r == rel then pinned = true end
     end
-    --[==[ 7.3: uma linha só, com no máximo 4 ações: [‹ Voltar] · Anotar ·
-         Editar · Mais… (sem Voltar, entra Ligações). O resto fica em Mais…
-         (Títulos, Ligações, Grafo, Fixar, Mostrar na aba Notas e, por
-         último, Excluir…, que pede confirmação). ]==]
+    --[==[ 7.3: uma linha só, com no máximo 4 ações. 7.23: Anotar · À mão ·
+         Editar · Mais… ou ‹ Voltar · Anotar · À mão · Mais…. O resto fica em
+         Mais… (Editar, Títulos, Ligações, Grafo, Fixar, Mostrar na aba Notas
+         e, por último, Excluir…, que pede confirmação). ]==]
     local row = {}
     if opts.back then
         row[#row + 1] = { text = T("‹ Voltar"), close = true, callback = function() opts.back() end }
     end
     row[#row + 1] = { text = T("Anotar"), close = true, callback = function() Panels.noteAppend(plugin, rel, back) end }
+    row[#row + 1] = { text = T("À mão"), close = true, callback = function() openHand() end }
+    local more = {}
     if body and VN.editable(sc.dir, rel) then
-        row[#row + 1] =
-            { text = T("Editar"), close = true, callback = function() Panels.noteEdit(plugin, rel, back) end }
+        local edit = { text = T("Editar"), close = true, callback = function() Panels.noteEdit(plugin, rel, back) end }
+        if opts.back then more[1] = edit else row[#row + 1] = edit end
     end
+    more[#more + 1] = { text = T("Títulos"), callback = function()
+        Panels.noteOutline(plugin, rel, Panels.headPages(heads, pages), reopen)
+    end }
     -- 7.5.1: Ligações e Grafo também nas notas locais
-    local links = {
-        text = T("Ligações"),
-        close = true,
-        callback = function() Panels.noteLinks(plugin, rel, reopen) end,
-    } or nil
-    if links and not opts.back then row[#row + 1] = links end
-    local more = {
-        { text = T("Títulos"), callback = function()
-            Panels.noteOutline(plugin, rel, Panels.headPages(heads, pages), reopen)
-        end },
-    }
-    if links and opts.back then more[#more + 1] = links end
-    if Panels.noteGraph then
+    more[#more + 1] = { text = T("Ligações"), callback = function() Panels.noteLinks(plugin, rel, reopen) end }
+    -- 7.23: o Grafo é só do cofre do Obsidian
+    if Panels.noteGraph and not sc.is_local then
         more[#more + 1] = { text = T("Grafo"), callback = function() Panels.noteGraph(plugin, rel, back) end }
     end
-    more[#more + 1] = { text = pinned and T("★ Desafixar") or T("☆ Fixar"), callback = function()
+    more[#more + 1] = { text = pinned and T("Desafixar") or T("Fixar"), callback = function()
         local list, on = Nav.togglePin(plugin:getSetting("notes_pinned"), rel)
         plugin:setSetting("notes_pinned", #list > 0 and list or nil)
         toast(on and T("Fixada no alto da página Notas") or T("Não está mais fixada"))
@@ -482,9 +521,9 @@ function Panels.showNote(plugin, rel, opts)
             Panels.noteDelete(plugin, rel, back, opts.after_delete or opts.back)
         end }
     end
-    row[#row + 1] = Popup.moreButton(more, VN.title(rel))
+    row[#row + 1] = Popup.moreButton(more, VN.shown(VN.title(rel)))
     popup = Popup:new{
-        title = VN.title(rel),
+        title = VN.shown(VN.title(rel)),
         subtitle = sub,
         colors = c,
         fixed = true,
@@ -499,6 +538,16 @@ function Panels.showNote(plugin, rel, opts)
     return popup
 end
 
+--- 7.23: "À mão": as folhas da nota no caderno: a `id`, a última ou uma nova.
+--- `back`: ao fechar o caderno.
+function Panels.noteHand(plugin, rel, id, back)
+    local sc = require("repouso_vaultnotes").scope(plugin)
+    if not sc or type(rel) ~= "string" then return end
+    return Safe.call("nota à mão", function()
+        return require("repouso_handnote_ui").open(plugin, { note = { sc = sc, rel = rel }, id = id, done = back })
+    end)
+end
+
 --- Depois de gravar: atualiza o painel e sincroniza com o servidor (se der).
 --- 7.3: depois de excluir `rel` (no Kindle ou no servidor): sai das fixadas,
 --- das abertas há pouco, da área de leitura e dos rascunhos.
@@ -511,6 +560,7 @@ function Panels.forgetNote(plugin, rel)
         for _, r in ipairs(list) do if r == rel then gone = true else keep[#keep + 1] = r end end
         if gone then plugin:setSetting(key, #keep > 0 and keep or nil) end
     end
+    pcall(function() require("repouso_handtext").forget(plugin, rel) end) -- 7.23
     pcall(drop, "notes_pinned")
     pcall(drop, "notes_recent")
     pcall(function()
@@ -553,8 +603,7 @@ function Panels.noteContext(VN, body, n)
     return table.concat(out, "\n")
 end
 
---- "Anotar": uma linha com a hora no fim da nota, embaixo do título do dia
---- (cria a nota se faltar).
+--- "Anotar": o texto no fim da nota (cria a nota se faltar).
 --- `back`: reabre a janela de onde veio (salvando ou cancelando).
 function Panels.noteAppend(plugin, rel, back)
     local VN = require("repouso_vaultnotes")
@@ -574,6 +623,7 @@ function Panels.noteAppend(plugin, rel, back)
         local v = dialog:getInputText() or ""
         local ok, err = true, nil
         if v:match("%S") then ok, err = VN.append(sc.dir, rel, v) end
+        if ok then pcall(require("repouso_handtext").learn, plugin, sc, rel) end
         if not ok then failed(T("Não deu para gravar a anotação: ") .. tostring(err)); return end
         Draft.clear(key)
         closeDialog(dialog, not again and back or nil)
@@ -586,10 +636,10 @@ function Panels.noteAppend(plugin, rel, back)
     end
     -- 6.6.2: a tela inteira, como a de Editar, com o fim da nota em cima
     dialog = InputDialog:new{
-        title = string.format(T("Anotar em %s"), VN.title(rel)),
+        title = string.format(T("Anotar em %s"), VN.shown(VN.title(rel))),
         description = context,
         input = draft or "",
-        input_hint = T("o que você quer guardar (a hora entra sozinha)"),
+        input_hint = T("o que você quer guardar"),
         allow_newline = true,
         fullscreen = true,
         condensed = true,
@@ -671,12 +721,16 @@ function Panels.noteDelete(plugin, rel, back, after)
     -- 7.3: com uma nota só sincronizada, as outras notas da pasta não vão ao
     -- servidor: a exclusão fica só no Kindle (antes prometia o servidor)
     local remote = sc.cloud and (not sc.note or sc.note == rel)
-    local msg = string.format(T("Excluir a nota \"%s\"?"), VN.title(rel)) .. "\n\n"
+    local msg = string.format(T("Excluir a nota \"%s\"?"), VN.shown(VN.title(rel))) .. "\n\n"
         .. (remote and T("Ela sai do Kindle agora e do servidor na próxima sincronização. Se ela mudar no Obsidian "
             .. "antes disso, a versão de lá volta.")
             or T("Ela sai do Kindle."))
     if sc.note == rel then
         msg = msg .. "\n" .. T("É a nota das anotações: a próxima anotação cria outra, vazia.")
+    end
+    local okh, sheets = pcall(require("repouso_handtext").sheets, plugin, sc, rel)
+    if okh and #sheets > 0 then
+        msg = msg .. "\n" .. T("As folhas à mão dela continuam na lista, como \"À mão\".")
     end
     local ConfirmBox = require("ui/widget/confirmbox")
     UIManager:show(ConfirmBox:new{
@@ -757,13 +811,14 @@ function Panels.noteEdit(plugin, rel, back)
         local ok, err = VN.save(sc.dir, rel, v)
         if not ok then failed(T("Não deu para gravar a nota: ") .. tostring(err)); return end
         Draft.clear(key)
+        pcall(require("repouso_handtext").learn, plugin, sc, rel)
         current = nil
         closeDialog(dialog, back)
         toast(T("Nota salva"))
         changed(plugin)
     end }
     dialog = InputDialog:new{
-        title = VN.title(rel),
+        title = VN.shown(VN.title(rel)),
         description = draft and (Panels.draftNotice(at) .. " " .. T("Descartar volta ao texto salvo.")) or nil,
         input = draft or current,
         allow_newline = true,

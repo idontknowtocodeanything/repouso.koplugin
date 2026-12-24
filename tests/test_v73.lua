@@ -50,7 +50,7 @@ local function tapText(pop, needle)
     return false
 end
 local function button(pop, label)
-    for _, b in ipairs(Popup.flatButtons(pop.buttons)) do if b.text == label then return b end end
+    for _, b in ipairs(Popup.allActions(pop.buttons)) do if b.text == label then return b end end
 end
 local function lastShown() return S.shown[#S.shown] end
 local NOW = os.time{ year = 2026, month = 12, day = 16, hour = 10, min = 0 }
@@ -384,8 +384,8 @@ for _, row in ipairs(Popup.buttonRows(npop.buttons)) do T.ok(#row <= 4, "no máx
 button(npop, "Ligações").callback()
 local lpop = lastShown()
 T.eq(lpop.title, "Ligações", "as ligações")
-T.ok(button(lpop, "Ver o grafo") ~= nil, "com Ver o grafo")
-button(lpop, "Ver o grafo").callback()
+T.ok(button(lpop, "Grafo") ~= nil, "com Grafo")
+button(lpop, "Grafo").callback()
 local gpop = lastShown()
 T.eq(gpop.title, "Mapa", "o grafo da nota")
 local gwid = gpop.pages[1][1]

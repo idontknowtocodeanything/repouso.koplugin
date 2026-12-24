@@ -199,7 +199,7 @@ end
 
 T.suite("7.22: a tarefa do foco na pausa")
 for _, a in ipairs({ 0, 90 }) do
-    open{ angle = a }; Focus.start(st); st:changed(); T.ok(has("Pagar a luz") and not has("Feita ✓"), a .. ": no foco, sem o botão")
+    open{ angle = a }; Focus.start(st, require("repouso_standday").pickTasks(st, clock, 30)[1]); st:changed(); T.ok(has("Pagar a luz") and not has("Feita ✓"), a .. ": no foco, sem o botão")
     clock = clock + 25 * 60; st:onTick(); Focus.unblink(st); st:changed()
     T.ok(st.focus.step == "pause" and has("Pagar a luz") and has("Feita ✓"), a .. ": na pausa, Feita ✓")
     local fn; for _, h in ipairs(st._hits) do fn = h.item.fn or fn end
@@ -209,7 +209,8 @@ for _, a in ipairs({ 0, 90 }) do
     local rows = Focus.cardRows(st)
     T.ok(st.menu and rows[3][2].text == "Feita ✓", a .. ": e no cartão do fim da pausa")
     local box = st:menuLayout(); T.ok(box.y >= 0 and box.y + box.h <= st.view_h, a .. ": o cartão cabe")
-    rows[3][2].fn(); T.eq(#Focus.cardRows(st), 3, a .. ": feita no cartão")
+    rows[3][2].fn(); local r3 = Focus.cardRows(st)[3]
+    T.ok(not (r3[2] and r3[2].text == "Feita ✓") and not st.focus.task, a .. ": feita no cartão")
     Focus.start(st); T.eq(st.focus.last, nil, a .. ": o foco seguinte começa limpo")
     st:onCloseWidget(); for f in pairs(due) do due[f] = nil end
 end

@@ -94,7 +94,7 @@ D.note = {
                 empty = T("Toque para escrever"),
             })
         end
-        local label = n and (n.id and require("repouso_handnote").idLabel(n.id) or os.date("%d/%m · %H:%M", n.mtime))
+        local label = n and (n.id and require("repouso_handnote").idDate(n.id) or os.date("%d/%m/%Y", n.mtime))
             or title
         if E.level == "line" or (E.h and E.h < E.lineH(14, false, E.ref) * 2) then
             return Cards.build(E, { kicker = title, big = label:match("^%S+"), word = title, line = { title, label } })
@@ -143,7 +143,7 @@ D.note = {
 }
 
 -- ========================================================== Nota fixada
---- A primeira nota fixada (★) que está no Kindle; com uma nota só
+--- A primeira nota fixada que está no Kindle; com uma nota só
 --- sincronizada, ela. { rel, name, blocks, sig }.
 local function pinned(plugin, now)
     return cached(plugin, "pin", now, function()
@@ -173,10 +173,11 @@ local function pinModel(n, opts)
     if not n then
         return {
             kicker = T("Nota fixada"),
-            big = "★",
+            icon = "pin_on",
+            big = T("Fixar"),
             word = T("Nota fixada"),
             line = { T("Nota fixada") },
-            empty = T("Fixe uma nota na aba Notas do Repouso: ☆ Fixar"),
+            empty = T("Fixe uma nota na aba Notas do Repouso, com o botão Fixar"),
         }
     end
     local rows, open = {}, 0
@@ -193,8 +194,8 @@ local function pinModel(n, opts)
         end
     end
     local m = {
-        kicker = n.name,
-        big = open > 0 and tostring(open) or "★",
+        kicker = require("repouso_vaultnotes").shown(n.name),
+        big = open > 0 and tostring(open) or T("Nota"),
         word = open > 0 and T("a fazer") or n.name,
         uncounted = true,
         empty = opts.what == "open" and T("Nada a fazer nesta nota") or T("A nota está vazia."),

@@ -242,6 +242,10 @@ local function guardEditor()
         local kept = start and same(start, s.boxes) and storedOf(s.items, s.key == "at_land")
         if not kept then s._repouso_start = nil; return commit(s, ...) end
         local shown = s.boxes
+        -- a numeração das páginas é a do editor, sem as que ficaram vazias
+        local page = {}
+        for _, b in ipairs(shown) do page[b.id] = b.page end
+        for _, b in ipairs(kept) do b.page = page[b.id] or b.page end
         s.boxes = kept
         local res = { pcall(commit, s, ...) }
         s.boxes = shown
@@ -250,13 +254,30 @@ local function guardEditor()
     end
 end
 
+--- 7.23: ao concluir a edição, o painel de cima do Bookshelf voltava à página
+--- de antes, e o módulo levado para uma página nova parecia não ter ido. Aqui
+--- ele fica na página em que a edição terminou, com a opção ligada ou não.
+local function follow(H)
+    local build = H.build
+    if H._repouso_follow or type(build) ~= "function" then return end
+    H._repouso_follow = true
+    H.build = function(bw, w, h, pad, opts, ...)
+        pcall(function()
+            local edit = opts and opts.surface ~= "fullscreen" and opts.edit
+            if edit and whole(edit.page) then bw._hero_page = edit.page end
+        end)
+        return build(bw, w, h, pad, opts, ...)
+    end
+end
+
 --- Liga o esticamento no Bookshelf que está na memória (uma vez).
 function Fill.install(plugin)
     if plugin then Fill._plugin = plugin end
-    if not Fill.on() then return false end
     if not require("repouso_bookshelf").present() then return false end
     local ok, H = pcall(require, MOD)
     if not ok or type(H) ~= "table" then return false end
+    pcall(follow, H)
+    if not Fill.on() then return false end
     if H._repouso_fill then return true end
     local layout, build = H._storedLayout, H.build
     if type(layout) ~= "function" or type(build) ~= "function" then return false end

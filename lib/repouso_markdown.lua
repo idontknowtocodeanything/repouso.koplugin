@@ -91,6 +91,7 @@ end
 ---   { kind = "code", text }
 ---   { kind = "rule" }
 ---   { kind = "row", cells = {...}, header = bool }
+---   { kind = "hand", id = "2026-12-22-213005" } (7.23: a folha à mão desta nota)
 --- 7.5.1: sublinhado com U+0332 depois de cada letra (os espaços ficam
 --- sem, para a linha poder quebrar ali). Markdown.plainText tira de volta.
 function Markdown.underline(s)
@@ -179,8 +180,12 @@ blocksOf = function(text)
             local sp_task, mark, ttext = line:match("^(%s*)[-*+]%s+%[(.)%]%s+(.*)$")
             local sp_li, ltext = line:match("^(%s*)[-*+]%s+(.*)$")
             local sp_num, num, ntext = line:match("^(%s*)(%d+)[.)]%s+(.*)$")
+            local hand = line:find("![[", 1, true) and require("repouso_handtext").lineId(line)
             if not line:match("%S") then
                 flushPara()
+            elseif hand then
+                flushPara()
+                push({ kind = "hand", id = hand })
             elseif hashes and #hashes <= 6 then
                 flushPara()
                 push({ kind = "h", level = #hashes, text = Markdown.inline(htext) })

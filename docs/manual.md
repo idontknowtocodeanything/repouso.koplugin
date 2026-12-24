@@ -87,7 +87,7 @@ Com um modelo Dia, a última linha do menu escolhe as partes dele: **Seções do
 - **Mais:** atualizar, nota à mão, relógio de mesa, jogos, o modelo da página Hoje e os ajustes da página aberta.
 - **Toque:** agenda, clima, tarefa ou livro abrem os detalhes; o relógio e a data abrem o mês; um dia da faixa da semana ou do mês abre os eventos e as tarefas dele.
 - **Toque longo:** num livro, os detalhes; no relógio, claro ou escuro; no resto, atualiza tudo.
-- **Jogos:** em **Mais**, a lista dos jogos instalados como plugins do KOReader. O Repouso não traz jogos: instale pelo Storefront ou por cabo e reinicie o KOReader.
+- **Jogos:** em **Mais**, o Sudoku, a Tabela de Schulte e os jogos instalados como plugins do KOReader. **Escolher os jogos** mostra um catálogo de jogos de outros repositórios: toque em um para ver o desenho, a licença e a tela dele, e em **Instalar** para baixá-lo. Depois, reinicie o KOReader. **Mostrar na lista** marca quais dos instalados aparecem.
 - **Atualizar:** toque em "atualizado 21:10", no alto, em **Mais › Atualizar agora** ou em **Atualizar tudo agora**, no menu. "Atualizado há 7 h" quer dizer que faltou Wi-Fi.
 - **Voltar:** o botão com ‹ leva à lista de onde você veio; × ou um toque fora da janela volta ao painel.
 
@@ -205,22 +205,26 @@ Sem servidor, escolha apenas a **Pasta no Kindle** e copie o cofre por cabo ou S
 - Vale nos dois sentidos, em segundo plano e só com o Wi-Fi ligado. **Sincronizar** faz na hora.
 - Se a nota mudou nos dois lados, ficam as duas: a do Kindle vira `nota (Kindle).md`.
 - Uma nota vazia no Kindle não sobe: a do servidor volta. Para tirar a nota dos dois lados, use **Excluir**.
-- Entram as notas `.md` até 2 MB e os arquivos `.base`. Imagens e pastas ocultas ficam de fora.
+- Entram as notas `.md` até 2 MB e os arquivos `.base`. Imagens e pastas ocultas ficam de fora; dos desenhos do caderno, só o envio.
 
 ### Ler e escrever
 
-- **Área de leitura:** o toque vira a página; o toque longo edita. Tocar numa caixa ○ marca a tarefa. **☆ Fixar** põe a nota no alto da lista.
-- **+ Nota**, **Anotar** (uma linha com a hora, no fim da nota), **Editar** e **Excluir**. O rascunho é guardado enquanto você digita.
+- **Todas ›**, em **Locais**, lista todas as notas quando elas não cabem na aba.
+- **Área de leitura:** o toque vira a página; o toque longo edita. Tocar numa caixa ○ marca a tarefa. O botão do alfinete, **Fixar**, põe a nota no alto da lista; **Desafixar** tira.
+- **+ Nota**, **Anotar** (acrescenta o texto no fim da nota, sem data nem hora), **Editar** e **Excluir**. A data de cada nota fica na lista, em dd/mm/aaaa. O rascunho é guardado enquanto você digita.
+- **Escrever e desenhar na mesma nota:** **À mão**, na janela da nota, abre uma folha do [caderno](#8-notas-à-mão); ao fechar, o desenho aparece no texto. Tocar nele abre a folha de novo. No caderno, **Arquivo › Escrever com o teclado** transforma uma folha solta numa nota com texto. As folhas de uma nota saem da lista; se você excluir a nota, elas voltam como "À mão". Com o servidor do Obsidian, a imagem sobe para a pasta `Repouso` do cofre, só do Kindle para lá.
 - **Nota do dia:** a nota de hoje, criada se faltar. No Obsidian, com a pasta, o nome e o modelo das Notas diárias. Em **Locais** ou sem o Obsidian, fica só no Kindle.
 - **Cofre ›:** pastas, busca por nome ou texto, etiquetas, fixadas e as abertas há pouco.
-- **Numa nota:** títulos, ligações, as notas que apontam para ela e o **grafo**. O toque longo seleciona texto.
+- **Numa nota:** títulos e ligações. O toque longo seleciona texto.
+- **Ligações:** as notas a que esta leva e as que levam a ela. **+ Ligação** escolhe outra nota numa lista e põe `[[Nome]]` no fim do texto; **Desfazer** tira a última. Funciona também em **Locais**, sem o Obsidian.
+- **Grafo:** o desenho das notas ligadas, só no cofre do Obsidian.
 - **Dataview:** blocos `LIST` e `TABLE` com `FROM`, `WHERE`, `SORT` e `LIMIT`. `TASK`, `GROUP BY` e `dataviewjs` não funcionam.
 - **Bases:** arquivos `.base` como tabela ou cartões, só para ler.
 - **Cofre no servidor (Wi-Fi):** lê ou exclui notas direto no servidor.
 
 ## 8. Notas à mão
 
-Um caderno para escrever com o dedo. Abra em **Notas à mão › Abrir o caderno**, em **Mais**, no botão **À mão** da aba Notas ou no menu do relógio de mesa.
+Um caderno para escrever com o dedo. Abra em **Notas à mão › Abrir o caderno**, em **Mais**, no botão **À mão** da aba Notas ou na caneta do relógio de mesa.
 
 <p>
 <img src="caderno.png" width="32%" alt="Caderno">
@@ -289,7 +293,7 @@ O Repouso convive com os dois e não altera os arquivos nem as telas deles.
 | Agenda · Tarefas · Clima · Notícias | cada assunto sozinho |
 | Datas | a contagem regressiva |
 | Nota à mão | a página mais nova |
-| Nota fixada | o texto da nota fixada na aba Notas (**☆ Fixar**), inteira ou só o que falta fazer |
+| Nota fixada | o texto da nota fixada na aba Notas (botão do alfinete), inteira ou só o que falta fazer |
 | Atalhos | painel, nota, tarefa nova, relógio de mesa e outros |
 
 - **Pôr:** na lista de módulos do Bookshelf, grupo Repouso, ou em **Avançado › Cartões do Repouso no Bookshelf**.
@@ -321,11 +325,11 @@ O botão ≡, no canto de cima, abre o menu:
 | Posição | Uma linha, Empilhada (horas em cima, minutos embaixo) ou Girar |
 | O que aparece | Só a hora, o próximo Compromisso ou a faixa do Dia |
 | Tema | Claro, Escuro ou **Noite ›**, com o horário e o nível da luz |
-| Pomodoro | 25 minutos de foco, 5 de pausa e, depois de quatro focos, 15 |
-| Nota à mão | uma folha para escrever, com a hora em cima |
+
+Ao lado dele, dois botões só com o ícone: a **caneta** abre a Nota à mão, uma folha para escrever, com a hora em cima; o **tomate** abre o Pomodoro. Em pé, a bateria fica embaixo, junto da cidade.
 
 - **Noite:** a luz fica apagada de dia e acende à noite no nível escolhido. Se você mudar a luz à mão, ela fica assim até a troca seguinte. Ao sair do relógio, volta ao que era.
-- **Pomodoro:** mostra os minutos que faltam e a primeira tarefa em foco de hoje. O fim de cada etapa pisca a tela. A pausa começa sozinha e mostra a tarefa em que você estava, com **Feita ✓**; o foco seguinte espera **Começar**. Sair do relógio encerra a contagem.
+- **Pomodoro:** 25 minutos de foco, 5 de pausa e, depois de quatro focos, 15. Toque no tomate e escolha uma tarefa de hoje, com as que estão em foco (★) primeiro, ou **Só o tempo**: a contagem já começa. A tarefa continua nos focos seguintes até ficar pronta ou você trocar. O fim de cada etapa pisca a tela. A pausa começa sozinha e mostra a tarefa, com **Feita ✓**; o foco seguinte espera **Começar**. Para parar, toque no tomate de novo. Sair do relógio encerra a contagem.
 - **Nota à mão:** abre a página de hoje do caderno. O botão de baixo mostra as [ferramentas](#8-notas-à-mão). **Fechar** grava e volta.
 
 ## 13. Bateria e rede

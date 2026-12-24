@@ -120,33 +120,22 @@ lfs.mkdir(root)
 T.suite("6.6.2: modelo da nota")
 local mon = os.time{ year = 2026, month = 12, day = 14, hour = 9, min = 5 }
 local tue = os.time{ year = 2026, month = 12, day = 15, hour = 7, min = 30 }
-T.eq(VN.dayHeading(mon), "## 14/12/2026 · segunda", "título do dia em português")
-T.eq(VN.dayHeading(os.time{ year = 2026, month = 12, day = 13, hour = 12 }), "## 13/12/2026 · domingo", "domingo")
-T.eq(VN.lastHeading("# A\n## 1\nx\n## 2  \ny"), "## 2", "o último título do dia")
-T.eq(VN.lastHeading("# A\nx"), nil, "sem título do dia")
 local tpl = VN.template("Diário", mon)
-T.ok(tpl:find("^%-%-%-\ncriada: 14%-12%-2026\norigem: Kindle\n") ~= nil, "propriedades no começo")
+T.ok(tpl:find("^%-%-%-\ncriada: 14/12/2026\norigem: Kindle\n") ~= nil, "propriedades no começo")
 T.ok(tpl:find("\n# Diário\n$") ~= nil, "e o título")
 T.eq(VN.body(tpl), "\n# Diário\n", "as propriedades não aparecem no Kindle")
--- várias anotações no mesmo dia: um título só
+-- 7.23: só o texto de cada anotação, sem data, dia da semana nem hora
 local rel = VN.create(root, "Diário", mon)
 T.ok(VN.append(root, rel, "primeira", mon), "anotou")
 T.ok(VN.append(root, rel, "segunda\ncom duas linhas", mon + 600), "anotou de novo")
-T.ok(VN.append(root, rel, "outro dia", tue), "anotou no dia seguinte")
-local txt = readAll(root .. "/" .. rel)
-T.eq(VN.body(txt), "\n# Diário\n\n## 14/12/2026 · segunda\n\n- 09:05 · primeira\n- 09:15 · segunda\n  com duas linhas\n"
-    .. "\n## 15/12/2026 · terça\n\n- 07:30 · outro dia\n", "um título por dia, as horas embaixo")
-local _, count = txt:gsub("## 14/12/2026", "")
-T.eq(count, 1, "o título de hoje não se repete")
--- nota enorme: lê só o fim para achar o título do dia
+T.ok(VN.append(root, rel, "- [ ] leite", tue) and VN.append(root, rel, "- [ ] pão", tue), "duas tarefas")
+T.eq(VN.body(readAll(root .. "/" .. rel)), "\n# Diário\n\nprimeira\n\nsegunda\ncom duas linhas\n\n- [ ] leite\n- [ ] pão\n",
+    "uma linha em branco entre elas; a lista continua junta")
+-- nota enorme: acrescenta sem reescrever o arquivo
 local big = string.rep("linha de texto comprida o bastante\n", math.ceil(VN.MAX_READ / 34) + 10)
-writeFile(root .. "/Enorme.md", big .. "\n## 14/12/2026 · segunda\n\n- 08:00 · antes\n")
+writeFile(root .. "/Enorme.md", big .. "\n- 08:00 · antes\n")
 T.ok(VN.append(root, "Enorme.md", "depois", mon), "anotou na nota enorme")
-local tail = readAll(root .. "/Enorme.md"):sub(-80)
-T.ok(tail:find("%- 08:00 · antes\n%- 09:05 · depois\n$") ~= nil, "mesmo dia: sem outro título (" .. tail .. ")")
-T.ok(VN.append(root, "Enorme.md", "amanhã", tue), "no dia seguinte")
-tail = readAll(root .. "/Enorme.md"):sub(-60)
-T.ok(tail:find("\n\n## 15/12/2026 · terça\n\n%- 07:30 · amanhã\n$") ~= nil, "novo título no fim")
+T.eq(readAll(root .. "/Enorme.md"):sub(-26), "\n- 08:00 · antes\n\ndepois\n", "no fim; o que já estava não muda")
 -- o Obsidian lê as propriedades: sem tabs, com o formato YAML de lista
 T.ok(not tpl:find("\t", 1, true), "sem tabulação nas propriedades")
 
@@ -196,11 +185,11 @@ Panels.noteAppend(plug, rel, function() end)
 local dlg = S.shown[#S.shown]
 T.ok(dlg and dlg.fullscreen and dlg.add_scroll_buttons, "tela cheia, como Editar")
 T.ok(dlg.allow_newline, "várias linhas")
-T.ok(type(dlg.description) == "string" and dlg.description:find("outro dia", 1, true) ~= nil, "o fim da nota em cima")
+T.ok(type(dlg.description) == "string" and dlg.description:find("pão", 1, true) ~= nil, "o fim da nota em cima")
 T.ok(not dlg.description:find("criada:", 1, true), "sem as propriedades")
 dlg.input = "pelo teste"
 dlg.buttons[2][3].callback()
-T.ok(readAll(root .. "/" .. rel):find("· pelo teste\n$") ~= nil, "gravou")
+T.ok(readAll(root .. "/" .. rel):find("\npelo teste\n$") ~= nil, "gravou")
 T.eq(Panels.noteContext(VN, ""), "A nota está vazia: esta será a primeira anotação.", "nota vazia")
 local ctx5 = Panels.noteContext(VN, "a\nb\nc\nd\ne\nf\ng\n")
 T.eq(ctx5, "c\nd\ne\nf\ng", "as cinco últimas linhas")

@@ -63,6 +63,34 @@ local function refill()
     end
 end
 
+--- Falta a segunda parte da atualização: avisa uma vez por sessão, mesmo sem
+--- Wi-Fi (o botão pede a conexão). O aviso da 7.22 depende de o Wi-Fi já estar
+--- ligado e não diz que a primeira parte ainda roda a versão anterior.
+local function askSecond(plugin)
+    if type(plugin) ~= "table" or type(plugin.notifyUpdateOnOpen) ~= "function"
+        or type(plugin.installUpdate) ~= "function" then return end
+    local usual, shown = plugin.notifyUpdateOnOpen, false
+    function plugin.notifyUpdateOnOpen(self)
+        if shown then return false end
+        if type(self.isReading) == "function" and self:isReading() then
+            plugin._update_deferred = true -- ao fechar o livro
+            return false
+        end
+        local ok = pcall(function()
+            local box = require("ui/widget/confirmbox"):new{
+                text = "Falta a segunda parte da atualização do Repouso. Até lá, a versão anterior continua "
+                    .. "funcionando, sem as correções da nova.\n\nAtualizar agora?",
+                ok_text = "Atualizar", cancel_text = "Depois",
+                ok_callback = function() self:installUpdate() end,
+            }
+            require("ui/uimanager"):show(box)
+        end)
+        shown = ok
+        if not ok then return usual(self) end
+        return true
+    end
+end
+
 --- O plugin da versão anterior, quando faltam os módulos desta; senão nil.
 function Load.bridge()
     if has(".update/.pronto") and has("repouso_updater.lua") then
@@ -91,6 +119,7 @@ function Load.bridge()
     -- .anterior já tem a versão completa; a pasta agora está pela metade
     function Updater.backup() return 0 end
     Load.bridged = true
+    pcall(askSecond, plugin)
     return plugin
 end
 

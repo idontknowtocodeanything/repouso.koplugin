@@ -626,12 +626,6 @@ Dashboard.REMOVED_716 = {
     "rain_reminder",
     "show_pace",
     "reading_insights",
-    "sudoku_save",
-    "sudoku_level",
-    "sudoku_best_easy",
-    "sudoku_best_medium",
-    "sudoku_best_hard",
-    "schulte_best",
     "stand_bold",
     "stand_flip",
 }

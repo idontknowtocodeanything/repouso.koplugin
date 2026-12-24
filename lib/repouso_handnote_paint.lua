@@ -23,6 +23,13 @@ end
 
 NoteScreen.centered = centered
 
+--- Embaixo do número da página: a data ou, nas folhas de uma nota, o nome dela.
+function NoteScreen:pageName()
+    if not self.note then return HN.idDate(self.id) end
+    local VN = require("repouso_vaultnotes")
+    return VN.shown(VN.title(self.note.rel))
+end
+
 --- A imagem da tela (7.20: em paisagem, o relógio de mesa a guarda girada).
 function NoteScreen:newFrame(W, H) return Blitbuffer.new(W, H, Blitbuffer.TYPE_BB8) end
 
@@ -91,7 +98,7 @@ function NoteScreen:rebuild()
             if nl > 1 then tool = " · " .. string.format(T("Camada %d"), at) end
             centered(
                 bb,
-                HN.idLabel(self.id) .. tool,
+                self:pageName() .. tool,
                 self.f_label,
                 c.subtle or c.muted,
                 b.x,
