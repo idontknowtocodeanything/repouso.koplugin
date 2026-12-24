@@ -191,6 +191,7 @@ end
 local function onlyTable(text)
     local pos, first = text:match("^\239\187\191()") or 1, true
     while true do
+        if pos > #text + 1 then return false end -- texto que não fecha (o match daria nil)
         pos = text:match("^%s*()", pos)
         if pos > #text then return not first end
         local c, stop = text:sub(pos, pos), nil
