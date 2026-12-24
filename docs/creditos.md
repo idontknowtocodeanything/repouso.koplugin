@@ -1,6 +1,6 @@
 # Créditos
 
-O Repouso usa ideias destes projetos e conversa com alguns deles. **Nenhum código, arte ou texto foi copiado**, exceto os ícones, citados no fim. O Repouso também não muda as configurações de outro plugin.
+O Repouso usa ideias destes projetos e conversa com alguns deles. **Nenhum código, arte ou texto foi copiado**, exceto os ícones, citados no fim.
 
 ## Base e desenho
 
@@ -49,4 +49,4 @@ O Repouso usa ideias destes projetos e conversa com alguns deles. **Nenhum códi
 
 ## Ícones
 
-[Solar Icons](https://icon-sets.iconify.design/solar/), de 480 Design, licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Foram ajustados para o e-ink: cor preta e traço mais grosso. Só `hn_formas.svg` foi desenhado para o Repouso.
+[Solar Icons](https://icon-sets.iconify.design/solar/), de 480 Design, licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Foram ajustados para o e-ink: cor preta e traço mais grosso. São do Repouso: `cadeado`, `hn_formas`, `nav_ajustes`, `nav_fechar`, `nav_mais`, `nav_notas` e `repouso`.

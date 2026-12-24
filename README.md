@@ -13,17 +13,14 @@ Tela de descanso e painel do dia para o [KOReader](https://github.com/koreader/k
 
 ## O que faz
 
-| | |
-|---|---|
-| **Agenda** | calendários `.ics` e CalDAV, feriados do Brasil e lembretes |
-| **Clima** | agora, as próximas horas e os próximos dias, com avisos de calor, frio e UV |
-| **Tarefas** | Mindwtr ou TaskNotes: criar, editar, adiar e concluir, também sem Wi-Fi |
-| **Notas** | cofre do Obsidian por WebDAV e um caderno para escrever com o dedo, sincronizado nos dois sentidos com o Ink Away |
-| **Notícias** | os feeds do RSS Reader, com o texto completo para ler sem internet |
-| **Livros** | leitura atual, sugestões, estatísticas e grifos |
-| **Bookshelf** | nove cartões que se ajustam ao tamanho da estante |
-| **Relógio de mesa** | a hora na tela toda, em pé ou em paisagem, com o dia, Pomodoro e nota à mão |
-| **Extras** | contagem regressiva e tema escuro |
+- **Agenda:** calendários `.ics` e CalDAV, feriados e lembretes.
+- **Clima:** agora, as próximas horas e os próximos dias, com avisos de calor, frio e UV.
+- **Tarefas:** do Mindwtr (criar, editar, adiar e concluir) ou do TaskNotes (criar e concluir), também sem Wi-Fi.
+- **Notas:** cofre do Obsidian por WebDAV e um caderno para escrever com o dedo, que sincroniza com o Ink Away.
+- **Notícias:** os feeds do RSS Reader, para ler sem internet.
+- **Livros:** leitura atual, sugestões, metas e grifos.
+- **Relógio de mesa:** a hora na tela toda, com Pomodoro e nota à mão.
+- **Bookshelf:** nove cartões para a estante.
 
 Tudo é opcional: use só o que quiser.
 
@@ -39,16 +36,11 @@ Feito e ajustado para o Kindle Basic 3 (600×800, toque). Em Kindles com propaga
 
 ## Bateria e privacidade
 
-- Bloqueado, não usa rede nem disco. Os downloads automáticos esperam o Wi-Fi já ligado.
-- Só fala com as fontes que você configurou: calendários, clima, WebDAV, feeds e o GitHub, para atualizar.
-- Endereços secretos e chaves não aparecem na tela nem nos relatórios.
-- Um servidor cujo certificado HTTPS deixa de conferir não recebe a sua senha.
+Bloqueado, o Repouso não usa rede nem disco. Ele só fala com as fontes que você configurou e com o GitHub, para atualizar. Senhas e endereços secretos não aparecem na tela nem nos relatórios.
 
 ## Documentação
 
-[Manual](docs/manual.md) · [Novidades](NOVIDADES.md) · [Histórico](docs/historico.md) · [Créditos completos](docs/creditos.md)
-
-Testes, fora do Kindle: `luajit tests/run_all.lua` ([detalhes](docs/manual.md#testes)).
+[Manual](docs/manual.md) · [Novidades](NOVIDADES.md) · [Histórico](docs/historico.md) · [Créditos](docs/creditos.md)
 
 ## Referências
 

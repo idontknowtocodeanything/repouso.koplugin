@@ -1,13 +1,13 @@
 # Novidades do Repouso
 
 ## 7.21
-Relógio de mesa em paisagem completo. Nenhuma opção nova.
+Relógio de mesa em paisagem completo.
 
 - **Compromisso e tarefa** abrem em paisagem, em duas colunas, com **Feita**, **Amanhã** e os itens da lista.
-- **Mais fácil de tocar:** linhas de 48 px na faixa do dia e um "›" na data e no clima, que abrem algo.
+- **Mais fácil de tocar:** linhas de 48 px na faixa do dia; a data e o clima têm "›" e abrem.
 - **Clima em paisagem:** o gráfico das próximas 24 horas fica embaixo das horas.
 - **Pomodoro** mostra a primeira tarefa em foco de hoje. Um toque abre a tarefa.
-- **Caderno:** o botão de baixo mostra a ferramenta em uso. O "›" fica apagado na última página; folha nova é só no "+". "Apagar a página toda" agora é **Limpar a folha**.
+- **Caderno:** o botão de baixo mostra a ferramenta em uso; folha nova, só no "+"; "Apagar a página toda" agora é **Limpar a folha**.
 - **Bateria:** **Testar configuração** mostra quanto o relógio de mesa gasta fora da tomada.
 - **Certificado HTTPS:** se o de um servidor já conferiu neste Kindle e deixa de conferir, o Repouso para antes de mandar a senha. Certificado próprio e data errada no Kindle não bloqueiam nada.
 

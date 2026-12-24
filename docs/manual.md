@@ -13,7 +13,7 @@
 9. [Notícias](#9-notícias)
 10. [Livros e leitura](#10-livros-e-leitura)
 11. [Bookshelf, SimpleUI e gestos](#11-bookshelf-simpleui-e-gestos)
-12. [Extras](#12-extras)
+12. [Relógio de mesa](#12-relógio-de-mesa)
 13. [Bateria e rede](#13-bateria-e-rede)
 14. [Problemas](#14-problemas)
 15. [Para desenvolver](#15-para-desenvolver)
@@ -22,19 +22,17 @@ O menu fica em **Ferramentas › Repouso (dashboard)**. Neste manual, os caminho
 
 ## 1. Começar
 
-**Instalar**
+**Instalar:** veja o [README](../README.md#instalação). Depois, em **Configuração guiada…**, faça só os passos que usa.
 
-1. Copie a pasta `repouso.koplugin` para `koreader/plugins/` e reinicie o KOReader.
-2. Abra **Configuração guiada…** e faça só os passos que usa: cidade do clima, calendário, tarefas do Mindwtr e fonte do clima.
-
-**Atualizar:** **Atualização e ajuda › Procurar atualização**. Também há um aviso por dia, se o Wi-Fi já estiver ligado. **Voltar à versão anterior** desfaz a troca, sem internet. Configurações, calendários e notas ficam fora da pasta do plugin e não são tocados.
+**Atualizar:** **Atualização e ajuda › Procurar atualização**. Também há um aviso por dia, se o Wi-Fi já estiver ligado. **Voltar à versão anterior** desfaz a troca, sem internet. Configurações, calendários e notas não são tocados.
 
 **O menu**
 
 | Item | O que tem |
 |---|---|
+| Abrir o painel · Configuração guiada… | abrir e configurar |
 | Modelo do painel · Modelo da tela de descanso | o que aparece em cada tela |
-| Ver agora | agenda, tarefas, clima, notícias, bateria e leitura |
+| Ver agora | agenda, tarefas, clima, notícias, bateria, nota do livro, leitura da semana e dados dos seus plugins |
 | Notas à mão · Relógio de mesa | escrever e deixar a hora na tela |
 | Atualizar tudo agora | calendários, tarefas, clima, notícias e cofre, de uma vez |
 | Usar como tela de descanso · Economia de bateria · Painel aberto · Modo viagem · Tema | o essencial |
@@ -42,8 +40,6 @@ O menu fica em **Ferramentas › Repouso (dashboard)**. Neste manual, os caminho
 | Atualização e ajuda | atualizar, testar, diagnóstico e cópia das configurações |
 
 Uma linha com um valor (`Meta diária: 30 min`) abre a janela do número ou troca de valor a cada toque. O toque longo explica a opção.
-
-**Kindle com propaganda:** o sistema mostra o anúncio no lugar da tela de descanso. O painel funciona.
 
 **Quem vem do antigo `dashboard.koplugin`:** apague a pasta antiga, instale esta e copie `calendarios.txt` e os `.ics` de `koreader/dashboard/` para `koreader/repouso/`.
 
@@ -70,15 +66,22 @@ Cada tela tem o seu modelo.
 
 Com um modelo Dia, a última linha do menu escolhe as partes dele: **Seções do Dia com capas** ou **Faixas do Dia em faixas**. O que não cabe vira "+3".
 
-![Dia com capas](descanso-completa.png) ![Dia em faixas](descanso-faixas.png) ![Livro](descanso-leitura.png)
-
-![Só a capa](descanso-capa.png) ![Grifo](descanso-grifo.png) ![Compromisso](descanso-compromisso.png)
-
-![Calendário do mês](descanso-mes.png)
+<p>
+<img src="descanso-completa.png" width="32%" alt="Dia com capas">
+<img src="descanso-faixas.png" width="32%" alt="Dia em faixas">
+<img src="descanso-leitura.png" width="32%" alt="Livro">
+<img src="descanso-capa.png" width="32%" alt="Só a capa">
+<img src="descanso-grifo.png" width="32%" alt="Grifo">
+<img src="descanso-compromisso.png" width="32%" alt="Compromisso">
+<img src="descanso-mes.png" width="32%" alt="Calendário do mês">
+</p>
 
 ### Usar o painel
 
-![Painel claro](preview-kindle.png) ![Painel escuro](preview-kindle-escuro.png)
+<p>
+<img src="preview-kindle.png" width="32%" alt="Painel claro">
+<img src="preview-kindle-escuro.png" width="32%" alt="Painel escuro">
+</p>
 
 - **Abas:** Hoje, Semana, Tarefas, Notas, Notícias, **Mais** e **Fechar**. Toque ou deslize para os lados.
 - **Mais:** atualizar, nota à mão, relógio de mesa, o modelo da página Hoje e os ajustes da página aberta.
@@ -87,7 +90,10 @@ Com um modelo Dia, a última linha do menu escolhe as partes dele: **Seções do
 - **Atualizar:** toque em "atualizado 21:10", no alto, em **Mais › Atualizar agora** ou em **Atualizar tudo agora**, no menu. "Atualizado há 7 h" quer dizer que faltou Wi-Fi.
 - **Voltar:** o botão com ‹ leva à lista de onde você veio; × ou um toque fora da janela volta ao painel.
 
-![Janela Mais](popup-mais.png) ![Ajustes da página Hoje](popup-ajustes.png)
+<p>
+<img src="popup-mais.png" width="32%" alt="Janela Mais">
+<img src="popup-ajustes.png" width="32%" alt="Ajustes da página Hoje">
+</p>
 
 **Painel aberto** decide se o Kindle bloqueia com o painel na frente. O padrão é não bloquear na tomada.
 
@@ -100,24 +106,26 @@ Com um modelo Dia, a última linha do menu escolhe as partes dele: **Seções do
 ## 3. Aparência
 
 - **Tema:** claro, escuro, o modo noturno do KOReader, o pôr do sol ou um horário fixo.
-
 - **Relógio do painel** (**Avançado › Tela e letra** ou nos ajustes da página Hoje): clássico, placas ou módulos, tamanho e negrito.
 - **Letra** (**Tela e letra**): com serifa ou a do KOReader, em três tamanhos.
 - **Contagem regressiva** (**Tela e letra**): até 8 datas. `30/12/2026 Viagem` vale uma vez; `25/12 Natal`, todo ano.
-- **Calendário do mês** (**Tela e letra**): semana no domingo ou na segunda e os números das semanas.
+- **Semana começa** e **Números das semanas** (**Tela e letra**): no calendário do mês.
 - **Grifo do dia** (**Avançado › Livros e leitura**): de quais livros vem, o tamanho e se troca a cada bloqueio.
 - **Resumo da manhã** e **Refresh completo**: em **Avançado › Painel e toques**.
 - **Idioma** (**Avançado**): português, inglês ou espanhol.
 
 ## 4. Agenda
 
-![Aba Semana](painel-semana.png) ![Janela da agenda](popup-agenda.png)
+<p>
+<img src="painel-semana.png" width="32%" alt="Aba Semana">
+<img src="popup-agenda.png" width="32%" alt="Janela da agenda">
+</p>
 
 ### Adicionar calendários
 
 | Fonte | Como |
 |---|---|
-| Arquivo | copie os `.ics` para `koreader/repouso/` |
+| Arquivo | copie os `.ics` para `koreader/repouso/` ([exemplo](../exemplo/exemplo.ics)) |
 | Endereço | **Avançado › Calendário › Calendários por URL › Adicionar URL…** |
 | Vários endereços | `koreader/repouso/calendarios.txt`, um por linha ([exemplo](../exemplo/calendarios.txt)) |
 | CalDAV com senha | cadastre o servidor em **Armazenamento em nuvem** do KOReader (WebDAV) e adicione `caldav https://…` |
@@ -140,7 +148,9 @@ Repetições, fusos horários e eventos alterados do `.ics` são entendidos. Rep
 
 ## 5. Clima
 
-![Janela do clima](popup-clima.png)
+<p>
+<img src="popup-clima.png" width="32%" alt="Janela do clima">
+</p>
 
 - **Cidade:** em **Avançado › Clima › Cidade**.
 - **Fonte:** [Open-Meteo](https://open-meteo.com), sem chave, ou [Pirate Weather](https://pirateweather.net), com chave gratuita em **Chave do Pirate Weather…**. Se o Pirate Weather falhar, vale o Open-Meteo.
@@ -149,9 +159,13 @@ Repetições, fusos horários e eventos alterados do `.ics` são entendidos. Rep
 
 ## 6. Tarefas
 
-![Aba Tarefas](painel-tarefas.png) ![Uma tarefa](popup-tarefa-detalhes.png) ![Projetos](popup-projetos.png)
+<p>
+<img src="painel-tarefas.png" width="32%" alt="Aba Tarefas">
+<img src="popup-tarefa-detalhes.png" width="32%" alt="Uma tarefa">
+<img src="popup-projetos.png" width="32%" alt="Projetos">
+</p>
 
-A aba usa o **Mindwtr** ou o **TaskNotes**. Escolha nos **Ajustes** da aba.
+A aba usa o **Mindwtr** ou o **TaskNotes**. Escolha em **Mais › Ajustes do painel**, com a aba aberta.
 
 ### Mindwtr
 
@@ -172,7 +186,11 @@ Lê as tarefas da cópia do cofre no Kindle ([Notas](#7-notas)), com a pasta, os
 
 A aba tem duas seções: **Locais**, só no Kindle e sem configurar nada, e **Obsidian**, a cópia do seu cofre.
 
-![Aba Notas](painel-notas.png) ![Cofre](cofre.png) ![Uma nota aberta](cofre-nota.png)
+<p>
+<img src="painel-notas.png" width="32%" alt="Aba Notas">
+<img src="cofre.png" width="32%" alt="Cofre">
+<img src="cofre-nota.png" width="32%" alt="Uma nota aberta">
+</p>
 
 ### Ligar o cofre do Obsidian
 
@@ -203,7 +221,11 @@ Sem servidor, escolha apenas a **Pasta no Kindle** e copie o cofre por cabo ou S
 
 Um caderno para escrever com o dedo. Abra em **Notas à mão › Abrir o caderno**, em **Mais**, no botão **À mão** da aba Notas ou no menu do relógio de mesa.
 
-![Caderno](caderno.png) ![Caneta](caderno-caneta.png) ![Zoom](caderno-zoom.png)
+<p>
+<img src="caderno.png" width="32%" alt="Caderno">
+<img src="caderno-caneta.png" width="32%" alt="Caneta">
+<img src="caderno-zoom.png" width="32%" alt="Zoom">
+</p>
 
 - **Barra:** toque numa ferramenta para usar e de novo para os ajustes dela.
 - **Caneta:** cinco tipos e seis tamanhos. O **estabilizador** alisa a linha tremida. **Segurar para endireitar** deixa reta uma linha comprida quando você para o dedo no fim.
@@ -229,19 +251,23 @@ Para usar sempre o caderno do Repouso, desligue **Usar o Ink Away, se instalado*
 
 ## 9. Notícias
 
-![Aba Notícias](painel-noticias.png)
+<p>
+<img src="painel-noticias.png" width="32%" alt="Aba Notícias">
+</p>
 
 As manchetes vêm da lista do plugin **RSS Reader** ou, sem ele, de `koreader/repouso/feeds.txt` ([exemplo](../exemplo/feeds.txt)). Escolha os feeds no botão **Grupos**: só os marcados são baixados.
 
 - **Ler:** o toque abre o texto completo, que fica guardado para ler sem internet. **Mais… › Ver as figuras** baixa as imagens uma a uma.
 - **Selecionar texto:** toque longo e arraste, como no KOReader. O menu ao lado do trecho copia, traduz ou consulta o dicionário.
 - **Jornal do dia:** junta as notícias num arquivo e abre no leitor. Não entra no histórico nem nas estatísticas.
-- **Salvar:** grava a notícia como nota em Markdown, na pasta escolhida em **Avançado › Notícias** ou em `Para ler depois`, no cofre.
-- **Limpeza automática:** 20 notícias por feed e 14 dias, ajustável nos **Ajustes** da aba. As salvas ficam.
+- **Salvar:** grava a notícia em Markdown, em `Para ler depois`, no cofre sincronizado; sem ele, em `koreader/repouso/salvas`. Outra pasta: **Avançado › Notícias**.
+- **Limpeza automática:** 20 notícias por feed e 14 dias, ajustável em **Mais › Ajustes do painel**, com a aba aberta. As salvas ficam.
 
 ## 10. Livros e leitura
 
-![Leitura da semana](popup-leitura.png)
+<p>
+<img src="popup-leitura.png" width="32%" alt="Leitura da semana">
+</p>
 
 - **Lendo agora:** capa, progresso e tempo para terminar. O toque longo abre os detalhes, com **Hoje não** e **Nunca** para as sugestões.
 - **Próximas leituras:** a lista "Quero ler" do SimpleUI ou uma coleção do KOReader e, depois, sugestões: a próxima da série, o mesmo autor, os livros novos. Ajuste em **Avançado › Livros e leitura**.
@@ -276,13 +302,15 @@ O Repouso convive com os dois e não altera os arquivos nem as telas deles.
 - **SimpleUI › Ações rápidas:** Repouso, Agenda, Clima, Notícias, Tarefas, Nova tarefa, Leitura e Livro atual.
 - **Gestos do KOReader:** as ações começam por "Repouso:". São elas: painel, agenda, previsão, notícias, tarefas, nova tarefa, leitura da semana, livro em leitura, nota à mão, relógio de mesa e atualizar.
 
-## 12. Extras
+## 12. Relógio de mesa
 
-**Relógio de mesa** (**Mais › Relógio de mesa**): a hora na tela toda. O Kindle fica acordado, então prefira a tomada. Abaixo de 15% de bateria, ele volta a bloquear. Tocar numa tarefa ou num compromisso abre o item; na data, o calendário; no clima, a previsão. Em paisagem, tudo abre em duas colunas e volta à hora sozinho depois de 5 minutos sem toque. Para editar uma tarefa, use o relógio em pé.
+<p>
+<img src="relogio-mesa.png" width="100%" alt="Relógio de mesa, Pomodoro, uma tarefa e o clima em paisagem">
+</p>
 
-**Bateria:** com o relógio aberto fora da tomada por meia hora ou mais, **Testar configuração** mostra quanto ele gasta por hora.
+Fica em **Mais › Relógio de mesa**. O Kindle não dorme com ele aberto: prefira a tomada. Abaixo de 15% de bateria, volta a bloquear. Depois de meia hora fora da tomada, **Testar configuração** mostra o gasto por hora.
 
-![Relógio de mesa](relogio-mesa.png)
+Toque na data, no clima, numa tarefa ou num compromisso para abrir. Em paisagem, a hora volta depois de 5 minutos sem toque. Para editar uma tarefa, use o relógio em pé.
 
 O botão ≡, no canto de cima, abre o menu:
 
@@ -295,11 +323,9 @@ O botão ≡, no canto de cima, abre o menu:
 | Pomodoro | 25 minutos de foco, 5 de pausa e, depois de quatro focos, 15 |
 | Nota à mão | uma folha para escrever, com a hora em cima |
 
-**Pomodoro:** mostra em número grande os minutos que faltam e, embaixo, a primeira tarefa em foco de hoje (ou, sem foco, a primeira do dia). O Kindle não tem som, então o fim de cada etapa faz a tela piscar (numa nota à mão, só a faixa da hora). A pausa começa sozinha; o foco seguinte espera um toque em **Começar**, no relógio. **Parar o Pomodoro**, no menu, pergunta antes; sair do relógio encerra a contagem.
-
-**Nota à mão:** abre a página de hoje do caderno, ou uma nova se ela não couber inteira na posição do relógio. As ferramentas são as da [seção 8](#8-notas-à-mão): o botão de baixo, com o ícone da ferramenta em uso, mostra a barra. A hora muda na faixa de cima sem mexer na folha; com o Pomodoro ligado, aparecem ali os minutos que faltam. **Fechar** grava e volta ao relógio.
-
-Com **Noite ligada**, o relógio apaga a luz de dia e a acende à noite no nível escolhido. Se você mudar a luz à mão, ela fica assim até a troca seguinte. Ao sair do relógio, ela volta ao que era.
+- **Noite:** a luz fica apagada de dia e acende à noite no nível escolhido. Se você mudar a luz à mão, ela fica assim até a troca seguinte. Ao sair do relógio, volta ao que era.
+- **Pomodoro:** mostra os minutos que faltam e a primeira tarefa em foco de hoje. O fim de cada etapa pisca a tela. A pausa começa sozinha; o foco seguinte espera **Começar**. Sair do relógio encerra a contagem.
+- **Nota à mão:** abre a página de hoje do caderno. O botão de baixo mostra as [ferramentas](#8-notas-à-mão). **Fechar** grava e volta.
 
 ## 13. Bateria e rede
 
@@ -328,7 +354,7 @@ Com **Noite ligada**, o relógio apaga a luz de dia e a acende à noite no níve
 | Personagens não aparecem | analise o livro antes, no X-Ray |
 | O KOReader não abre depois de atualizar | pelo cabo, apague `koreader/plugins/repouso.koplugin` e copie a pasta da versão nova |
 
-**Certificados HTTPS:** **Testar configuração** também diz se o certificado do GitHub e dos seus servidores WebDAV confere. Um servidor que já conferiu e deixa de conferir é parado antes de receber a sua senha; **Testar configuração** explica e pergunta se você quer usá-lo assim mesmo. Um certificado que nunca conferiu (feito por você, por exemplo) só gera o aviso. Se aparecer "vencido" ou "ainda não vale", confira a data do Kindle: isso não bloqueia nada.
+**Certificados HTTPS:** se o certificado de um servidor já conferiu e deixa de conferir, o Repouso para antes de mandar a senha; **Testar configuração** explica e pergunta se você quer usá-lo mesmo assim. Um que nunca conferiu só gera aviso. "Vencido" ou "ainda não vale": confira a data do Kindle.
 
 **Pedir ajuda:** **Testes e diagnóstico › Salvar relatório para enviar** grava `koreader/repouso/repouso-relatorio.txt`, sem senhas nem endereços secretos.
 
@@ -341,22 +367,6 @@ Com **Noite ligada**, o relógio apaga a luz de dia e a acende à noite no níve
 ### Arquivos
 
 As configurações ficam em `koreader/settings/repouso.lua`; calendários, notas locais e caches, em `koreader/repouso/`.
-
-| Parte | Arquivos |
-|---|---|
-| Início e menu | `main.lua`, `repouso_menu*.lua`, `repouso_defaults.lua`, `repouso_settings.lua` |
-| Tela de descanso | `repouso_lock.lua`, `repouso_context.lua`, `repouso_modes.lua` |
-| Painel e desenho | `repouso_screen.lua`, `repouso_view*.lua`, `repouso_popup.lua`, `repouso_panels*.lua` |
-| Agenda e clima | `repouso_icsparser.lua`, `repouso_calendarstore.lua`, `repouso_caldav.lua`, `repouso_holidays.lua`, `repouso_weather.lua` |
-| Tarefas | `repouso_mindwtr*.lua`, `repouso_mwqueue.lua`, `repouso_tasknotes.lua` |
-| Notas | `repouso_vault*.lua`, `repouso_notedraft.lua`, `repouso_markdown.lua` |
-| Notas à mão | `repouso_handnote*.lua` |
-| Relógio de mesa | `repouso_stand*.lua` |
-| Notícias | `repouso_rss.lua`, `repouso_digest.lua`, `repouso_saved.lua` |
-| Livros | `repouso_bookadvisor.lua`, `repouso_tbr.lua`, `repouso_xray.lua`, `repouso_notes.lua` |
-| Bookshelf e SimpleUI | `repouso_cards*.lua`, `repouso_bookshelf.lua`, `repouso_shelffill.lua`, `bookshelf_modules/`, `repouso_simpleui.lua` |
-| Rede e segurança | `repouso_http.lua`, `repouso_sync.lua`, `repouso_bg.lua`, `repouso_updater.lua`, `repouso_safe.lua` |
-| Textos | `repouso_i18n*.lua` |
 
 ### Testes
 

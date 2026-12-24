@@ -6,7 +6,7 @@ O principal de cada série. As versões recentes estão em [Novidades](../NOVIDA
 |---|---|
 | 7.17 | toque em tarefas e compromissos no relógio de mesa, luz por horário, Mais com seis botões |
 | 7.16 | menus com menos da metade dos itens, modo noite do relógio; saíram os jogos, o relógio mundial e o modo foco |
-| 7.15 | nota fixada e largura toda no Bookshelf, seleção de texto como no KOReader |
+| 7.14 e 7.15 | nota fixada e largura toda no Bookshelf, seleção de texto como no KOReader |
 | 7.12 e 7.13 | sete cartões no Bookshelf, notas à mão nos dois sentidos com o Ink Away |
 | 7.10 e 7.11 | relógio de mesa, zoom e camadas no caderno |
 | 7.9 | canetas, formas e borracha por área; edição de tarefas do Mindwtr |
