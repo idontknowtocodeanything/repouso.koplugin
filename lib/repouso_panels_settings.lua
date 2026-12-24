@@ -190,18 +190,20 @@ function Panels.panelSettingsRows(plugin, page)
                 "toque para trocar: 10, 20 ou 40 (as mais novas ficam)",
                 prune
             )
-            cycle(
-                "news_clean",
-                "news_max_age",
-                14,
-                { 7, 14, 30, 0 },
-                function(v)
-                    return v == 0 and T("Notícias antigas: guardar")
-                        or string.format(T("Apagar notícias com mais de %d dias"), v)
-                end,
-                "toque para trocar: 7, 14, 30 dias ou nunca; as 3 mais novas de cada feed sempre ficam",
-                prune
-            )
+            -- 7.25: um prazo só (o "Guardar notícias por" do menu entrou aqui)
+            local keep, age = plugin:newsAge()
+            local nxt = keep > 0 and 0 or 3
+            for _, v in ipairs({ 30, 14, 7, 3 }) do if keep > 0 and v > keep then nxt = v end end
+            rows[#rows + 1] = { group = "news_clean", enabled = true, cycle = true,
+                label = keep == 0 and T("Notícias antigas: guardar") or keep == 1 and T("Apagar notícias com mais de 1 dia")
+                    or string.format(T("Apagar notícias com mais de %d dias"), keep),
+                desc = age > keep and T("toque para trocar; as que ainda estão no feed ficam até 14 dias, e as 3 mais novas sempre")
+                    or T("toque para trocar: 3, 7, 14, 30 dias ou nunca; as 3 mais novas de cada feed ficam"),
+                toggle = function()
+                    plugin:setSetting("news_max_age", nxt ~= 3 and nxt or nil)
+                    plugin:setSetting("news_keep_days", nil)
+                    prune()
+                end }
         end
     end
     return rows
@@ -230,7 +232,8 @@ function Panels.panelSettingsItems(w, c, rows, on_tap)
     local last
     for i, r in ipairs(rows) do
         local head
-        if r.group ~= last then
+        if r.group == "mode" then last = "mode" -- 7.25: "Modelo do painel" já é o título da janela
+        elseif r.group ~= last then
             -- o título vai junto com a primeira linha (nunca sozinho no fim da página)
             if last then items[#items + 1] = VerticalSpan:new{ width = Size.span.vertical_large } end
             head = VerticalGroup:new{ align = "left", sectionLabel(T(GROUP_TITLES[r.group] or "PAINEL"), w, c) }

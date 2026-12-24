@@ -112,7 +112,7 @@ Com um modelo Dia, a última linha do menu escolhe as partes dele: **Seções do
 - **Contagem regressiva** (**Avançado › Calendário**): até 8 datas. `30/12/2026 Viagem` vale uma vez; `25/12 Natal`, todo ano.
 - **Semana começa** e **Números das semanas** (**Tela e letra**): no calendário do mês.
 - **Grifo do dia** (**Avançado › Livros e leitura**): de quais livros vem, o tamanho e se troca a cada bloqueio.
-- **Resumo da manhã**: em **Mais › Ajustes do painel**, na página Hoje. **Hora do painel** e **Limpar a tela**: em **Economia de bateria**.
+- **Resumo da manhã**: desligado de início; ligue em **Mais › Ajustes do painel**, na página Hoje. Aparece uma vez por dia, na primeira vez que você abre o painel, entre 5 h e 11 h. **Hora do painel** e **Limpar a tela**: em **Economia de bateria**.
 - Sem as **páginas no painel**, os ajustes delas ficam em **Avançado › Tela e letra** e **Avançado › Calendário**.
 - **Idioma** (**Avançado**): português, inglês ou espanhol.
 
@@ -206,7 +206,7 @@ Sem servidor, escolha apenas a **Pasta no Kindle** e copie o cofre por cabo ou S
 
 ### Como sincroniza
 
-- Vale nos dois sentidos, em segundo plano e só com o Wi-Fi ligado. **Sincronizar** faz na hora. Com o [Storefront](https://github.com/ultimatejimmy/storefront.koplugin) instalado, o Repouso baixa em segundo plano um de cada vez com os outros plugins; com pouca memória, o que é automático fica para a próxima atualização, e o que você pede começa em até 20 segundos.
+- Vale nos dois sentidos, em segundo plano e só com o Wi-Fi ligado. **Sincronizar ›**, na aba Notas, faz na hora. Com o [Storefront](https://github.com/ultimatejimmy/storefront.koplugin) instalado, o Repouso baixa em segundo plano um de cada vez com os outros plugins; com pouca memória, o que é automático fica para a próxima atualização, e o que você pede começa em até 20 segundos.
 - Se a nota mudou nos dois lados, ficam as duas: a do Kindle vira `nota (Kindle).md`.
 - Uma nota vazia no Kindle não sobe: a do servidor volta. Para tirar a nota dos dois lados, use **Excluir**.
 - Entram as notas `.md` até 2 MB e os arquivos `.base`. Imagens e pastas ocultas ficam de fora; dos desenhos do caderno, só o envio.
@@ -270,7 +270,7 @@ As manchetes vêm da lista do plugin **RSS Reader** ou, sem ele, de `koreader/re
 - **Selecionar texto:** toque longo e arraste, como no KOReader. O menu ao lado do trecho copia, traduz ou consulta o dicionário.
 - **Jornal do dia:** junta as notícias num arquivo e abre no leitor. Não entra no histórico nem nas estatísticas.
 - **Salvar:** grava a notícia em Markdown, em `Para ler depois`, no cofre sincronizado; sem ele, em `koreader/repouso/salvas`. Outra pasta: **Avançado › Notícias**.
-- **Limpeza automática:** 20 notícias por feed e 14 dias, ajustável em **Mais › Ajustes do painel**, com a aba aberta. As salvas ficam.
+- **Limpeza automática:** em **Mais › Ajustes do painel**, com a aba aberta: quantas por feed (20) e o prazo para apagar, de 3 a 30 dias ou nunca. De início, as que saíram do feed ficam 3 dias, e as que ainda estão nele, até 14. As 3 mais novas de cada feed e as salvas ficam sempre.
 
 ## 10. Livros e leitura
 
@@ -301,7 +301,7 @@ O Repouso convive com os dois e não altera os arquivos nem as telas deles.
 | Atalhos | painel, nota, tarefa nova, relógio de mesa e outros |
 
 - **Pôr:** na lista de módulos do Bookshelf, grupo Repouso, ou em **Avançado › Cartões do Repouso no Bookshelf**.
-- **Ajustar:** no Bookshelf, toque e segure o cartão **› Ajustes do módulo**. Em Tarefas, **Ao tocar** pode ser **marcar como feita**.
+- **Ajustar:** no Bookshelf, toque e segure o cartão **› Ajustes do módulo**. Em Tarefas, **Ao tocar** pode ser **marcar como feita**. Na Agenda, **Detalhes** mostra a hora em que acaba, o lugar e o calendário; em Notícias, de onde vem e há quanto tempo.
 - **Tamanho:** o cartão ocupa a célula inteira, em qualquer zoom.
 - **Espaço vazio ou páginas a mais ao mudar o zoom:** ligue **Preencher a largura no Bookshelf**, na mesma lista de cartões. Os cartões do painel de cima, também os que não são do Repouso, ocupam a largura toda na mesma proporção, e mudar o zoom não cria páginas enquanto eles cabem. As páginas que você cria no editor do Bookshelf continuam separadas. A arrumação guardada só muda se você mudar algo no editor do Bookshelf.
 - No modo lista do Bookshelf, os cartões aparecem só no painel de cima.

@@ -8,6 +8,7 @@ local Cards = P.Cards
 local T = P.T
 local cached = P.cached
 local onOff = P.onOff
+local PANEL = P.PANEL
 local panel = P.panel
 local panels = P.panels
 local tapField = P.tapField
@@ -58,7 +59,7 @@ D.note = {
     category = "fun",
     fields = {
         onOff("caption", "A data", true),
-        tapField { { "open", "esta nota" }, { "new", "o caderno, numa página nova" }, { "panel", "o painel" } },
+        tapField { { "open", "esta nota" }, { "new", "o caderno, numa página nova" }, PANEL },
     },
     newest = function(plugin, now)
         return cached(plugin, "note", now, function()
@@ -213,7 +214,7 @@ D.pin = {
     fields = { COUNT,
         { key = "what", label = "Mostrar", default = "all", values = {
             { "all", "a nota toda" }, { "open", "só o que falta fazer" } } },
-        tapField{ { "open", "esta nota" }, { "notes", "as Notas no painel" }, { "panel", "o painel" } } },
+        tapField{ { "open", "esta nota" }, { "notes", "as Notas no painel" }, PANEL } },
     signature = function(plugin) local n = pinned(plugin, os.time()); return n and n.sig or "" end,
     model = function(plugin, ctx, _, now)
         return pinModel(pinned(plugin, now), { what = Cards.opt(ctx, "what", "all") })

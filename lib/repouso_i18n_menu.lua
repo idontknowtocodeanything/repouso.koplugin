@@ -14,7 +14,6 @@ add({
 { "Calendário de cada evento", "Calendar of each event", "Calendario de cada evento" },
 { "Economia de bateria", "Battery saver", "Ahorro de batería" },
 { "Grifo do dia vem de", "Highlight of the day comes from", "El subrayado del día viene de" },
-{ "Guardar notícias por", "Keep news for", "Guardar noticias durante" },
 { "Lembrete antes do evento", "Reminder before the event", "Recordatorio antes del evento" },
 
 { "Meta diária de leitura", "Daily reading goal", "Meta diaria de lectura" },
@@ -190,7 +189,6 @@ add({
 { "instalada: ", "installed: ", "instalada: " },
 { "Sem estatísticas: ative o plugin Estatísticas do KOReader e leia um pouco.", "No statistics: turn on KOReader's Statistics plugin and read a little.", "Sin estadísticas: activa el plugin Estadísticas de KOReader y lee un poco." },
 { "• dias com evento (de hoje em diante) · toque num dia para ver", "• days with events (from today on) · tap a day to see it", "• días con eventos (de hoy en adelante) · toca un día para verlo" },
-{ "Sem descrição nem lista.", "No description or list.", "Sin descripción ni lista." },
 { "Nenhum projeto ativo. Os projetos aparecem depois de atualizar as tarefas com Wi-Fi.", "No active projects. Projects appear after refreshing tasks with Wi-Fi.", "Ningún proyecto activo. Los proyectos aparecen después de actualizar las tareas con Wi-Fi." },
 { "1 ativo", "1 active", "1 activo" },
 { "%d ativos", "%d active", "%d activos" },
@@ -563,7 +561,6 @@ add({
 { "Configuração guiada", "Guided setup", "Configuración guiada" },
 { "Toque num passo para configurar. Dá para pular qualquer um.", "Tap a step to set it up. You can skip any of them.", "Toca un paso para configurarlo. Puedes saltarte cualquiera." },
 { "1. Cidade do clima", "1. Weather city", "1. Ciudad del clima" },
-{ "2. Calendários", "2. Calendars", "2. Calendarios" },
 { "2. Calendário do Google (URL)", "2. Google calendar (URL)", "2. Calendario de Google (URL)" },
 { "3. Tarefas do Mindwtr", "3. Mindwtr tasks", "3. Tareas de Mindwtr" },
 { "configuração manual", "manual setup", "configuración manual" },
@@ -572,5 +569,10 @@ add({
 { "chave gratuita de pirateweather.net", "free key from pirateweather.net", "clave gratuita de pirateweather.net" },
 { "Chave inválida: use só letras, números, - e _.", "Invalid key: use only letters, numbers, - and _.", "Clave no válida: usa solo letras, números, - y _." },
 { "Detalhes em Repouso › Atualização e ajuda › Testes e diagnóstico › Registro do Repouso.", "Details in Repouso › Updates and help › Tests and diagnostics › Repouso log.", "Detalles en Repouso › Actualización y ayuda › Pruebas y diagnóstico › Registro de Repouso." },
+-- 7.25
+{ "Apagar notícias com mais de 1 dia", "Delete stories older than 1 day", "Borrar noticias de más de 1 día" },
+{ "toque para trocar: 3, 7, 14, 30 dias ou nunca; as 3 mais novas de cada feed ficam", "tap to change: 3, 7, 14, 30 days or never; the 3 newest of each feed stay", "toca para cambiar: 3, 7, 14, 30 días o nunca; las 3 más nuevas de cada feed quedan" },
+{ "toque para trocar; as que ainda estão no feed ficam até 14 dias, e as 3 mais novas sempre", "tap to change; stories still in the feed stay up to 14 days, and the 3 newest always", "toca para cambiar; las que siguen en el feed quedan hasta 14 días, y las 3 más nuevas siempre" },
+{ "Texto completo, espaço da leitura e pasta das salvas. O tamanho da letra muda na janela da notícia (A− e A+); o prazo para apagar, em Mais › Ajustes do painel, na página Notícias.", "Full text, reading spacing and the folder for saved stories. Change the text size in the story window (A− and A+), and when to delete, in More › Panel settings, on the News page.", "Texto completo, espacio de lectura y carpeta de las guardadas. El tamaño de letra cambia en la ventana de la noticia (A− y A+); el plazo para borrar, en Más › Ajustes del panel, en la página Noticias." },
 })
 end

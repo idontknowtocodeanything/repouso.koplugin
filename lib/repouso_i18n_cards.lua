@@ -18,7 +18,7 @@ return function(add) add({
 -- cartões: ajustes
 { "Itens", "Items", "Elementos" }, { "o que couber", "as many as fit", "los que quepan" }, { "Dias", "Days", "Días" },
 { "só hoje", "today only", "solo hoy" }, { "hoje e amanhã", "today and tomorrow", "hoy y mañana" }, { "3 dias", "3 days", "3 días" }, { "7 dias", "7 days", "7 días" },
-{ "A que horas acaba", "End time", "A qué hora termina" }, { "O lugar", "Place", "El lugar" }, { "O nome do calendário", "Calendar name", "El nombre del calendario" },
+{ "Detalhes", "Details", "Detalles" }, { "alguns", "some", "algunos" },
 { "Ao tocar", "On tap", "Al tocar" }, { "sim", "yes", "sí" },
 { "o painel", "the panel", "el panel" }, { "a Semana no painel", "Week in the panel", "la Semana en el panel" }, { "a janela da agenda", "the agenda window", "la ventana de la agenda" },
 { "as Tarefas no painel", "Tasks in the panel", "las Tareas en el panel" }, { "a janela das tarefas", "the tasks window", "la ventana de las tareas" }, { "uma tarefa nova", "a new task", "una tarea nueva" },
@@ -27,7 +27,7 @@ return function(add) add({
 { "O prazo", "Due date", "El plazo" }, { "O projeto", "Project", "El proyecto" },
 { "Mostrar", "Show", "Mostrar" }, { "agora e os próximos dias", "now and the next days", "ahora y los próximos días" }, { "só agora", "now only", "solo ahora" }, { "só os dias", "days only", "solo los días" },
 { "A chance de chuva", "Chance of rain", "La probabilidad de lluvia" },
-{ "Só as não lidas", "Unread only", "Solo las no leídas" }, { "De onde vem", "Source", "De dónde viene" }, { "Há quanto tempo", "How long ago", "Hace cuánto" },
+{ "Só as não lidas", "Unread only", "Solo las no leídas" },
 { "A data", "Date", "La fecha" }, { "esta nota", "this note", "esta nota" }, { "o caderno, numa página nova", "the notebook, on a new page", "el cuaderno, en una página nueva" },
 { "Os nomes", "Names", "Los nombres" }, { "O clima", "Weather", "El clima" }, { "A agenda", "Agenda", "La agenda" }, { "As tarefas", "Tasks", "Las tareas" },
 { "Primeiro", "First", "Primero" }, { "a agenda", "agenda", "la agenda" }, { "as tarefas", "tasks", "las tareas" },

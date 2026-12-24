@@ -1,5 +1,16 @@
 # Novidades do Repouso
 
+## 7.25
+- **Linhas mais fáceis de tocar:** em **Semana** e **Tarefas**, cada linha tem pelo menos 40 pixels de altura. O que não couber fica em **mais N**, que abre a lista inteira. Em **Hoje**, com a tela em pé, as linhas crescem só quando sobra espaço.
+- **Nota nova mais limpa:** as notas locais começam só com o título, sem as linhas técnicas. No cofre do Obsidian nada muda, e as notas antigas ficam como estão.
+- **Notas:** a linha do servidor agora é o botão **Sincronizar ›**, com a hora da última vez. O convite para usar o Obsidian só aparece enquanto não há notas; depois, a pasta se escolhe nos ajustes da página ou no menu.
+- **Menos repetição:** **Todas as notícias**, aberta pela aba, não repete os botões que já estão nela; **Usar o TaskNotes** só aparece com um cofre escolhido; e a configuração guiada mostra o estado de cada passo no próprio botão.
+- **Menos opções no menu:** **Quais oferecer no Bookshelf**, **Tempo do bloqueio no canto** e, em seis cartões, **Ao tocar: o painel** só aparecem para quem já os tinha mudado.
+- **Notícias com um prazo só:** em **Mais › Ajustes do painel**, na página Notícias, escolha apagar com mais de 3, 7, 14 ou 30 dias, ou guardar. Antes, as que saíam do feed sumiam em 3 dias mesmo com um prazo maior. Quem não mexer fica como estava.
+- **Cartões Agenda e Notícias:** um ajuste só, **Detalhes**, no lugar de vários. O que você já tinha escolhido vale até o primeiro toque nele.
+- **Resumo da manhã** começa desligado em instalações novas. Quem já usava continua com ele.
+- **Exportar configurações** inclui os cartões escondidos do Bookshelf e o prazo das notícias.
+
 ## 7.24
 - **Renomear notas:** na janela da nota, **Mais… › Renomear**. As páginas à mão, o alfinete e as ligações acompanham. A nota do dia não muda de nome.
 - **Notas:** **Todas ›** ganhou **Buscar**, **+ Nota** e a ordem da lista. Se uma nota mudou no servidor enquanto você escrevia, as duas versões ficam.

@@ -391,9 +391,9 @@ function Panels.eventDetailItems(w, c, e)
         }
     )
     local meta = {}
-    if e.location and e.location ~= "" then meta[#meta + 1] = "Local: " .. e.location end
-    if e.is_holiday then meta[#meta + 1] = "Feriado nacional"
-    elseif e.calendar and e.calendar ~= "" then meta[#meta + 1] = "Calendário: " .. e.calendar end
+    if e.location and e.location ~= "" then meta[#meta + 1] = string.format(T("Local: %s"), e.location) end
+    if e.is_holiday then meta[#meta + 1] = T("Feriado nacional")
+    elseif e.calendar and e.calendar ~= "" then meta[#meta + 1] = T("Calendário") .. ": " .. e.calendar end
     for _, m in ipairs(meta) do
         table.insert(
             items,
@@ -435,7 +435,6 @@ function Panels.showEvent(plugin, e, back)
     local w = Popup.contentWidth()
     local popup = Popup:new{
         title = T(e.is_holiday and "Feriado" or "Evento"),
-        subtitle = e.is_holiday and nil or e.calendar,
         colors = c,
         fixed = true,
         pages = Popup.paginate(Panels.eventDetailItems(w, c, e), Popup.fixedBodyHeight(), w, true),

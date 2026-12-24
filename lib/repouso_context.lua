@@ -725,6 +725,7 @@ function Dashboard:pageData(ctx, page, now)
         -- escolhido nos Ajustes da página; sem escolha, o Mindwtr se estiver
         -- configurado, senão o TaskNotes
         local sel, src = self:taskSel(now, true)
+        ctx.has_vault = (self:getSetting("obsidian_vault") or "") ~= "" or nil
         if src == "tasknotes" then
             ctx.task_list = sel
             ctx.task_source = "tasknotes"
@@ -799,7 +800,9 @@ function Dashboard:pageData(ctx, page, now)
             local bits = { unread == 0 and T("todas lidas") or unread == 1 and T("1 nova")
                 or string.format(T("%d novas"), unread) }
             local upd = require("repouso_popup").updatedText(data.fetched_at, now)
-            if upd then bits[#bits + 1] = upd end
+            -- 7.25: a mesma hora já está no alto da tela
+            local on_top = upd == ctx.fresh_text and not (ctx.stale_text or ctx.update_text or ctx.lock_text)
+            if upd and not on_top then bits[#bits + 1] = upd end
             ctx.news_status = table.concat(bits, " · ")
         end
         if #list == 0 then

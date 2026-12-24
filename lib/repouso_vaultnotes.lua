@@ -109,6 +109,7 @@ function VaultNotes.localDir(plugin)
         if lfs.attributes(dir, "mode") ~= "directory" then lfs.mkdir(base); lfs.mkdir(dir) end
         VaultNotes._local_made = lfs.attributes(dir, "mode") == "directory"
     end
+    VaultNotes._local_dir = dir
     return dir
 end
 
@@ -298,15 +299,19 @@ function VaultNotes.append(dir, rel, text, now)
     end
     local cur = readAll(path)
     if not cur and a then return nil, "não deu para ler" end -- a nota existe: não a troca por uma vazia
-    if not cur then cur = VaultNotes.template(VaultNotes.title(rel), now) end
+    if not cur then cur = VaultNotes.template(VaultNotes.title(rel), now, dir) end
     return VaultNotes.writeFile(path, cur .. VaultNotes.addition(cur, entry))
 end
 
 --- 6.6.2: o começo de uma nota nova (propriedades que o Obsidian mostra
 --- e o título). A data, só nas propriedades (e em dd/mm/aaaa).
-function VaultNotes.template(name, now)
-    return "---\ncriada: " .. os.date("%d/%m/%Y", now or os.time()) .. "\norigem: Kindle\ntags:\n  - kindle\n---\n\n# "
-        .. VaultNotes.shown(name) .. "\n"
+--- 7.25: nas notas locais (`dir` é a pasta delas), só o título: quem lê as
+--- propriedades é o Obsidian, e elas não vão para lá.
+function VaultNotes.template(name, now, dir)
+    local head = "# " .. VaultNotes.shown(name) .. "\n"
+    if dir and dir == VaultNotes._local_dir then return head end
+    return "---\ncriada: " .. os.date("%d/%m/%Y", now or os.time()) .. "\norigem: Kindle\ntags:\n  - kindle\n---\n\n"
+        .. head
 end
 
 --- Nome de arquivo seguro para o cartão do Kindle (FAT32) e para o Obsidian.
@@ -336,7 +341,7 @@ function VaultNotes.create(dir, title, now, sub)
         rel = string.format("%s%s %d.md", pre, name, i)
         i = i + 1
     end
-    local ok, err = VaultNotes.writeFile(dir .. "/" .. rel, VaultNotes.template(name, now))
+    local ok, err = VaultNotes.writeFile(dir .. "/" .. rel, VaultNotes.template(name, now, dir))
     if not ok then return nil, err end
     return rel
 end

@@ -34,7 +34,7 @@ end
 o arquivo já foi convertido; cada passo roda uma só vez por instalação e
 instalações novas começam na versão atual. Antes, as conversões rodavam a
 cada abertura do KOReader. ]]
-Dashboard.SETTINGS_VERSION = 18
+Dashboard.SETTINGS_VERSION = 19
 Dashboard._store = function() return loadSettings() end -- (para os testes)
 
 --- Converte o arquivo de configurações até a versão atual. Devolve a
@@ -46,6 +46,13 @@ function Dashboard.migrateSettings()
         local ok, bad = pcall(Dashboard.lockNoteMismatch, st)
         if ok and bad then pcall(Dashboard.hideLockNote, st); pcall(st.flush, st) end
         return nil
+    end
+    -- 7.25: o resumo da manhã começa desligado; quem já usava continua com ele
+    -- (visto antes dos outros passos, que também gravam)
+    if st:readSetting("morning_summary") == nil then
+        local used = from > 0
+        for k in pairs(st.data or {}) do used = used or k ~= "safe_checked_version" end
+        if used then st:saveSetting("morning_summary", true) end
     end
     if from < 6 then
         -- quem já usava (configurações guardadas, sem idioma escolhido, de

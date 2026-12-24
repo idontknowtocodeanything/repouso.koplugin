@@ -111,13 +111,13 @@ return {
     news_font = 3,              -- letra da leitura das notícias (índice em Panels.NEWS_FONTS)
     news_justify = false,       -- leitura das notícias: texto justificado
     news_save_comment = true,   -- 5.3: Salvar pede um comentário opcional
-    news_keep_days = 3,         -- manchetes que saíram do feed: por quantos dias ficam
+    news_keep_days = 3,         -- 7.25: só lida; o prazo é um só, em `news_max_age` (Dashboard:newsAge)
     news_prefetch = true,       -- baixa aos poucos o texto completo das manchetes novas (Wi-Fi já ligado)
     news_prefetch_max = 8,      -- ... até tantas por vez
     news_spacing = "normal",    -- leitura das notícias: "compact" | "normal" | "wide"
     mindwtr_last = 0,           -- último download bem-sucedido
     -- 3.5
-    morning_summary = true,     -- resumo do dia na primeira tela da manhã
+    morning_summary = false,    -- resumo do dia na primeira tela da manhã (7.25: desligado de início)
     show_week_goal = true,      -- tela de descanso: leitura da semana contra a meta
     travel_mode = false,        -- sem clima e sem downloads automáticos
     show_lock_time = false,     -- tempo do último bloqueio no canto do painel

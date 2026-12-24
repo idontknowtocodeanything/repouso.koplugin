@@ -95,7 +95,8 @@ local clean = {}
 for _, r in ipairs(rows) do if r.group == "news_clean" then clean[#clean + 1] = r end end
 T.eq(#clean, 2, "Ajustes: limite por feed e idade")
 T.ok(clean[1].label:find("20", 1, true) ~= nil, "padrão: 20 por feed")
-T.ok(clean[2].label:find("14", 1, true) ~= nil, "padrão: 14 dias")
+T.ok(clean[2].label:find("mais de 3 dias", 1, true) ~= nil and clean[2].desc:find("14", 1, true) ~= nil,
+    "padrão: 3 dias, e 14 no feed (7.25: a linha diz os dois)")
 clean[1].toggle()
 T.eq(plug:getSetting("news_per_feed"), 40, "um toque troca o valor")
 plug:setSetting("news_per_feed", nil)

@@ -103,7 +103,7 @@ local SETTING_TYPES = {
     battery_log = "table", battery_panel = "table", calendar_rules = "table", known_calendars = "table",
     mindwtr_queue = "table", never_suggest = "table", news_groups = "table", news_read = "table",
     news_saved = "table", quote_skip = "table", hide_on_panel = "table", hide_on_lock = "table",
-    mindwtr_cloud = "table", focus_today = "table", games_last = "table", obsidian_cloud = "table", cache_trim_at = "number", last_update_check = "number",
+    mindwtr_cloud = "table", focus_today = "table", games_last = "table", bookshelf_cards_off = "table", obsidian_cloud = "table", cache_trim_at = "number", last_update_check = "number",
     last_update_try = "number", news_last = "number", news_per_feed = "number", news_max_age = "number",
     panel_clock_step = "number", year_goal = "number", weather_lat = "number", settings_version = "number",
     weather_lon = "number",

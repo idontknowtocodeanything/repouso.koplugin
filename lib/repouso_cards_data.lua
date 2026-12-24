@@ -59,8 +59,18 @@ local COUNT = {
     default = 0,
     values = { { 0, "o que couber" }, { 1, "1" }, { 2, "2" }, { 3, "3" }, { 5, "5" }, { 8, "8" } },
 }
+-- 7.25: "o painel" saiu dos toques (Repouso e Contagem já o abrem): só para o
+-- cartão que o tinha escolhido
+local PANEL = { "panel", "o painel", retired = true }
 local function onOff(key, label, default)
     return { key = key, label = label, default = default, values = { { true, "sim" }, { false, "não" } } }
+end
+
+--- 7.25: "Detalhes" no lugar de vários liga e desliga (`old`, as chaves de antes).
+local function details(old, default)
+    local f = onOff("details", "Detalhes", default)
+    f.old = old
+    return f
 end
 
 -- ---------------------------------------------------------------- dados
@@ -170,12 +180,12 @@ local function agendaModel(evs, E, now, opts)
     end
     return m
 end
+-- 7.25: a hora em que acaba, o lugar e o calendário num ajuste só
+local AGENDA_MORE = details({ "finish", "place", "calendar" }, false)
 local function agendaOpts(ctx)
-    return {
-        finish = Cards.opt(ctx, "finish", false),
-        place = Cards.opt(ctx, "place", false),
-        calendar = Cards.opt(ctx, "calendar", false),
-    }
+    local o = {}
+    for _, k in ipairs(AGENDA_MORE.old) do o[k] = Cards.part(ctx, AGENDA_MORE, k) end
+    return o
 end
 D.agenda = {
     title = "Agenda",
@@ -189,10 +199,8 @@ D.agenda = {
             default = 3,
             values = { { 1, "só hoje" }, { 2, "hoje e amanhã" }, { 3, "3 dias" }, { 7, "7 dias" } },
         },
-        onOff("finish", "A que horas acaba", false),
-        onOff("place", "O lugar", false),
-        onOff("calendar", "O nome do calendário", false),
-        tapField { { "week", "a Semana no painel" }, { "agenda", "a janela da agenda" }, { "panel", "o painel" } },
+        AGENDA_MORE,
+        tapField { { "week", "a Semana no painel" }, { "agenda", "a janela da agenda" }, PANEL },
     },
     model = function(plugin, ctx, E, now)
         return agendaModel(events(plugin, now, tonumber(Cards.opt(ctx, "days", 3)) or 3), E, now, agendaOpts(ctx))
@@ -251,7 +259,7 @@ D.tasks = {
             { "window", "a janela das tarefas" },
             { "done", "marcar como feita" },
             { "new", "uma tarefa nova" },
-            { "panel", "o painel" },
+            PANEL,
         },
     },
     model = function(plugin, ctx, E, now)
@@ -414,7 +422,7 @@ D.weather = {
         },
         { key = "days", label = "Dias", default = 5, values = { { 3, "3" }, { 5, "5" }, { 7, "7" } } },
         onOff("rain", "A chance de chuva", true),
-        tapField{ { "window", "a janela do clima" }, { "panel", "o painel" } } },
+        tapField{ { "window", "a janela do clima" }, PANEL } },
     model = function(plugin, ctx, E, now)
         local data = weather(plugin)
         local We = require("repouso_weather")
@@ -506,6 +514,7 @@ local function newsModel(list, total, E, opts, now, off)
     m.more = total - #m.line
     return m
 end
+local NEWS_MORE = details({ "feed", "age" }, true) -- 7.25: de onde vem e há quanto tempo
 D.news = {
     title = "Notícias",
     summary = "As manchetes que o Repouso já baixou dos seus feeds. Funciona sem rede.",
@@ -513,9 +522,8 @@ D.news = {
     fields = {
         COUNT,
         onOff("unread", "Só as não lidas", true),
-        onOff("feed", "De onde vem", true),
-        onOff("age", "Há quanto tempo", true),
-        tapField { { "window", "as notícias" }, { "panel", "o painel" } },
+        NEWS_MORE,
+        tapField { { "window", "as notícias" }, PANEL },
     },
     model = function(plugin, ctx, E, now)
         local unread = Cards.opt(ctx, "unread", true)
@@ -539,7 +547,7 @@ D.news = {
             r.list,
             r.total,
             E,
-            { feed = Cards.opt(ctx, "feed", true), age = Cards.opt(ctx, "age", true) },
+            { feed = Cards.part(ctx, NEWS_MORE, "feed"), age = Cards.part(ctx, NEWS_MORE, "age") },
             now,
             plugin.newsConfigured and not plugin:newsConfigured()
         )
@@ -619,7 +627,7 @@ D.dates = {
 -- Nota à mão, Nota fixada e Atalhos: repouso_cards_notes.lua
 require("repouso_cards_notes")(D, {
     COUNT = COUNT, Cards = Cards, T = T, cached = cached, onOff = onOff, panel = panel, panels = panels,
-    tapField = tapField,
+    tapField = tapField, PANEL = PANEL,
 })
 
 -- ============================================================== Repouso

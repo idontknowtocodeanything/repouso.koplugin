@@ -433,7 +433,7 @@ function Nav.daily(dir, now)
         if t then body = Nav.fillTemplate(t, Nav.title(rel), now) end
     end
     local VN = require("repouso_vaultnotes")
-    body = body or VN.template(Nav.title(rel), now)
+    body = body or VN.template(Nav.title(rel), now, dir)
     local ok, err = VN.writeFile(dir .. "/" .. rel, body)
     if not ok then return nil, err end
     Nav.invalidate()

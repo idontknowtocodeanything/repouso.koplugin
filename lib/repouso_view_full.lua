@@ -185,7 +185,7 @@ function DashboardView._buildFull(ctx)
                 local oka, res = pcall(buildAgenda, nctx, width, agenda_h)
                 if oka and res and res:getSize().h <= agenda_h then
                     pcall(agenda.free, agenda)
-                    agenda = hitbox(res, agenda_action)
+                    agenda, actx = hitbox(res, agenda_action), nctx
                     spare = spare + agenda_h - res:getSize().h
                 end
             end
@@ -239,6 +239,19 @@ function DashboardView._buildFull(ctx)
             spare = spare - (nb:getSize().h - books_h)
             books = nb
         end
+    end
+
+    -- 7.25: em pé, o que ainda sobrar aumenta as linhas de compromisso e de tarefa (o dedo)
+    if ctx.mode == "standby" and height > width and spare > Size.span.vertical_large and not ctx._shrink then
+        local fb = { w = focus_tasks or {}, key = "task", build = function(h, row_h)
+            return (DashboardView.buildTaskFocus(ctx, width, h, row_h))
+        end }
+        local ab = { w = agenda_builder == buildAgenda and agenda or {}, key = "event", build = function(h, row_h)
+            return hitbox((buildAgenda(actx, width, h, row_h)), agenda_action)
+        end }
+        spare = DashboardView.growRows({ fb, ab }, spare - Size.span.vertical_large) + Size.span.vertical_large
+        focus_tasks = focus_tasks and fb.w
+        if agenda_builder == buildAgenda then agenda = agenda and ab.w end
     end
 
     local content = VerticalGroup:new{

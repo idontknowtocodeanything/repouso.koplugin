@@ -24,16 +24,16 @@ end
 -- Cada passo abre o diálogo de sempre; ao terminar, a janela volta.
 ---------------------------------------------------------------------------
 
-function Dashboard:wizardText()
+--- 7.25: os três passos com o estado ("✓ 1. Cidade do clima: Vila"), escritos
+--- nos próprios botões (antes, uma lista em cima repetia os botões de baixo).
+function Dashboard:wizardSteps()
     local mark = function(ok) return ok and "✓" or "○" end
     local city = self:getSetting("weather_city")
     local n_cal = #self:calendarUrls()
     local ref = self:mindwtrCloudRef()
-    local lines = {
-        T("Toque num passo para configurar. Dá para pular qualquer um."),
-        "",
+    return {
         string.format("%s %s: %s", mark(city), T("1. Cidade do clima"), city or T("não definida")),
-        string.format("%s %s: %s", mark(n_cal > 0), T("2. Calendários"), n_cal > 0 and n_cal or T("nenhum")),
+        string.format("%s %s: %s", mark(n_cal > 0), T("2. Calendário do Google (URL)"), n_cal > 0 and n_cal or T("nenhum")),
         string.format(
             "%s %s: %s",
             mark(self:mindwtrConfigured()),
@@ -42,7 +42,6 @@ function Dashboard:wizardText()
                 or T(self:mindwtrConfigured() and "configuração manual" or "não configuradas")
         ),
     }
-    return table.concat(lines, "\n")
 end
 
 -- A janela só volta depois de um passo começado nela (e por até 10 min):
@@ -61,16 +60,17 @@ function Dashboard:startWizard()
             Safe.call("configuração guiada", fn)
         end
     end
+    local steps = self:wizardSteps()
     dialog = ButtonDialog:new{
-        title = T("Configuração guiada") .. "\n\n" .. self:wizardText(),
+        title = T("Configuração guiada") .. "\n\n" .. T("Toque num passo para configurar. Dá para pular qualquer um."),
         title_align = "left",
         info_face = require("ui/font"):getFace((require("repouso_view").resolveFonts()), require("repouso_style").fsize(0.030)),
         -- tocar fora ou voltar: encerra
         tap_close_callback = function() self._wizard_active = false; self._wizard_step_at = nil end,
         buttons = require("repouso_popup").tall(Safe.buttons({
-            { { text = T("1. Cidade do clima"), callback = step(function() self:cityDialog() end) } },
-            { { text = T("2. Calendário do Google (URL)"), callback = step(function() self:addUrlDialog() end) } },
-            { { text = T("3. Tarefas do Mindwtr"), callback = step(function() self:chooseMindwtrServer() end) } },
+            { { text = steps[1], align = "left", callback = step(function() self:cityDialog() end) } },
+            { { text = steps[2], align = "left", callback = step(function() self:addUrlDialog() end) } },
+            { { text = steps[3], align = "left", callback = step(function() self:chooseMindwtrServer() end) } },
             { { text = T("Pronto"), callback = function()
                 self._wizard_active, self._wizard_step_at = false, nil
                 self:setSetting("wizard_done", true)

@@ -205,10 +205,10 @@ if fn then
 end
 
 T.suite("configuração guiada")
-local wt = plug:wizardText()
+local wt = table.concat(plug:wizardSteps(), "\n")
 T.ok(wt:find("1. Cidade do clima: não definida", 1, true) and wt:find("3. Tarefas do Mindwtr", 1, true) and not wt:find("4.", 1, true), "mostra os passos e o estado")
 plug:setSetting("weather_city", "Vila")
-T.ok(plug:wizardText():find("✓ 1. Cidade do clima: Vila", 1, true), "passo feito marcado")
+T.eq(plug:wizardSteps()[1], "✓ 1. Cidade do clima: Vila", "passo feito marcado")
 plug:setSetting("weather_city", nil)
 T.ok(pcall(plug.startWizard, plug), "abre sem erro")
 T.ok(plug._wizard_active, "fica ativa até \"Pronto\"")

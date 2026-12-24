@@ -27,6 +27,8 @@ local shown
 local orig_show = P.showMorning
 P.showMorning = function(_, data) shown = data end
 plug:setSetting("morning_shown_day", nil)
+T.ok(not plug:maybeMorning(loc(2026, 12, 11, 7)) and shown == nil, "7.25: desligado de início")
+plug:setSetting("morning_summary", true)
 T.ok(not plug:maybeMorning(loc(2026, 12, 12, 4)), "de madrugada: não")
 T.ok(plug:maybeMorning(loc(2026, 12, 12, 7)), "de manhã: sim")
 T.ok(shown and shown.events and shown.tasks, "com eventos e tarefas")

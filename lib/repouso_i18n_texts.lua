@@ -682,7 +682,6 @@ add({
 { "Para ler depois: %d salvas", "Read later: %d saved", "Para leer después: %d guardadas" },
 { "+ Anotar", "+ Note", "+ Anotar" },
 { "+ Nova nota", "+ New note", "+ Nueva nota" },
-{ "Sincronizar", "Sync", "Sincronizar" },
 { "só no Kindle (sem servidor)", "only on the Kindle (no server)", "solo en el Kindle (sin servidor)" },
 { "A nota ainda não está no Kindle: toque em Sincronizar, ou em Anotar para começar.", "The note is not on the Kindle yet: tap Sync, or Note to start.", "La nota todavía no está en el Kindle: toca Sincronizar, o Anotar para empezar." },
 { "A nota está vazia: toque em Abrir.", "The note is empty: tap Open.", "La nota está vacía: toca Abrir." },
@@ -778,7 +777,6 @@ add({
 { "Apagar notícias com mais de %d dias", "Delete stories older than %d days", "Borrar noticias de más de %d días" },
 { "Notícias antigas: guardar", "Old stories: keep", "Noticias antiguas: guardar" },
 { "toque para trocar: 10, 20 ou 40 (as mais novas ficam)", "tap to change: 10, 20 or 40 (newest stay)", "toca para cambiar: 10, 20 o 40 (quedan las más nuevas)" },
-{ "toque para trocar: 7, 14, 30 dias ou nunca; as 3 mais novas de cada feed sempre ficam", "tap to change: 7, 14, 30 days or never; the 3 newest of each feed always stay", "toca para cambiar: 7, 14, 30 días o nunca; las 3 más nuevas de cada feed siempre quedan" },
 { "Relógio do painel: a cada minuto", "Panel clock: every minute", "Reloj del panel: cada minuto" },
 { "Relógio do painel: a cada %d min", "Panel clock: every %d min", "Reloj del panel: cada %d min" },
 { "toque para trocar: 1, 5 ou 15 min", "tap to change: 1, 5 or 15 min", "toca para cambiar: 1, 5 o 15 min" },
@@ -888,5 +886,9 @@ add({
 { "Escolha os grupos de feeds para ver as manchetes aqui.", "Choose the feed groups to see headlines here.", "Elige los grupos de feeds para ver los titulares aquí." },
 { "1 feita", "1 done", "1 hecha" },
 { "%d feitas", "%d done", "%d hechas" },
+-- 7.25
+{ "Sincronizar ›", "Sync ›", "Sincronizar ›" },
+{ "Local: %s", "Place: %s", "Lugar: %s" },
+{ "Feriado nacional", "National holiday", "Festivo nacional" },
 })
 end

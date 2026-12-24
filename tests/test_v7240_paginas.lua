@@ -134,8 +134,10 @@ T.ok(least >= 48, "com espaço, a linha chega ao alvo de toque (" .. least .. ")
 T.ok(wt:find("Prazo", 1, true), "a tarefa sem hora diz Prazo")
 local many = {}
 for i = 1, 14 do many[i] = event("Encontro " .. i, 8 + i % 12) end
-local n_many, low = week(many)
-T.ok(n_many == 14 and low < 48, "sem espaço: linhas menores antes de cortar alguma")
+local n_many, low, mt = week(many)
+-- 7.25: a linha não desce de 40 px; o que não coube fica em "mais N compromissos ›"
+T.ok(low == 40 and n_many < 14 and mt:find("mais " .. (14 - n_many) .. " compromisso", 1, true),
+    "sem espaço: linhas de 40 px e o resto em mais N (" .. n_many .. ", " .. low .. ")")
 
 T.suite("7.24: os toques de Hoje levam às abas")
 local Scr = require("repouso_screen")

@@ -233,10 +233,15 @@ local K = package.loaded["lib/bookshelf_module_kit"]
 K.onHomeShelf = function(key) return on[key] == true end
 K.setOnHomeShelf = function(key, v) on[key] = v; return true end
 local item = plug:bookshelfCardItem()
-T.eq(#item.sub_item_table, #D.ORDER + 2, "todos os cartões, preencher a largura e a lista do seletor")
+T.eq(#item.sub_item_table, #D.ORDER + 1, "todos os cartões e preencher a largura")
 item.sub_item_table[3].callback()
 T.ok(on.repouso_tasks and item.sub_item_table[3].checked_func(), "marca: vai para a prateleira")
+-- 7.25: a lista do seletor só para quem já tinha escondido algum
+plug:setSetting("bookshelf_cards_off", { note = true })
+item = plug:bookshelfCardItem()
+T.eq(#item.sub_item_table, #D.ORDER + 2, "com um escondido: também a lista do seletor")
 local off = item.sub_item_table[#item.sub_item_table].sub_item_table
+plug:setSetting("bookshelf_cards_off", nil)
 off[5].callback(); T.ok(not off[5].checked_func() and not SPEC.news.available(), "desmarca: sai do seletor")
 off[5].callback(); T.ok(SPEC.news.available() and plug:getSetting("bookshelf_cards_off") == nil, "marca de novo: volta")
 package.loaded["lib/bookshelf_module_kit"] = nil

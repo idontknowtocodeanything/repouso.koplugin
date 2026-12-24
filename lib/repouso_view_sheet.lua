@@ -163,7 +163,7 @@ end
 -- agenda: o dia em negrito; "09:00  Reunião" (7.18: a hora em negrito, como nas
 -- outras telas; o "+N" fica na linha do rótulo, como nas tarefas)
 -- (devolve também quantos couberam e quantos há)
-local function agenda(ctx, width, max_h)
+local function agenda(ctx, width, max_h, min_row)
     local events = ctx.events or {}
     local g = VerticalGroup:new{ align = "left", label("AGENDA", width) }
     local df = face(C.FACE_BOLD, ts("body"))
@@ -175,7 +175,7 @@ local function agenda(ctx, width, max_h)
         m:free()
     end
     local gap = Size.span.horizontal_default * 2
-    local row_h = math.floor(ef.size * 1.6)
+    local row_h = min_row or math.floor(ef.size * 1.6)
     local used, last_day, shown, left = DashboardView.heightOf(g), nil, 0, 0
     local now = ctx.now
     local pending = {}
@@ -232,7 +232,7 @@ end
 -- tarefas numeradas: "1.  Devolver os livros". 7.10: a altura toda para elas:
 -- o "+N" fica na linha de TAREFAS, e o grupo (Próximas ações, Caixa de
 -- entrada), em cinza, à direita da primeira tarefa dele
-local function tasks(ctx, width, max_h)
+local function tasks(ctx, width, max_h, min_row)
     local list = ctx.sheet_tasks
     if type(list) ~= "table" or #list == 0 then return nil end
     local nf, tf = face(C.FACE_BOLD, ts("body")), face(C.FACE_REGULAR, ts("body"))
@@ -242,7 +242,7 @@ local function tasks(ctx, width, max_h)
     local caps = label("TAREFAS", width)
     local title = line(T(last), nf, C.TEXT, width)
     local caps_h = caps:getSize().h
-    local h = math.floor(tf.size * 1.6)
+    local h = min_row or math.floor(tf.size * 1.6)
     local total = tonumber(list.total) or #list
     local shown = math.min(#list, math.floor((max_h - caps_h - title:getSize().h) / h))
     if shown < 1 then caps:free(); title:free(); return nil end
@@ -467,7 +467,8 @@ function DashboardView._buildSheetTemplate(ctx, width, height)
             end
         end
     end
-    if tw then add(tw) end
+    local tasks_at
+    if tw then add(tw); tasks_at = #g end
     for _, w in ipairs({ alw or false, bkw or false }) do
         if w then if fits(w) then add(w) else w:free() end end
     end
@@ -484,6 +485,16 @@ function DashboardView._buildSheetTemplate(ctx, width, height)
     if ctx.handnote and DashboardView.handnoteBand then
         local okh, hw = pcall(DashboardView.handnoteBand, ctx, width, height - used - sep)
         if okh and hw then add(hw) end
+    end
+    -- 7.25: em pé, o que ainda sobrar aumenta as linhas (o dedo)
+    if ctx.mode == "standby" and height > width and height > used then
+        local ab = { w = agenda_at and g[agenda_at] or {}, key = "event",
+            build = function(h, row_h) return (agenda(actx(shown), width, h, row_h)) end }
+        local tb = { w = tasks_at and g[tasks_at] or {}, key = "task",
+            build = function(h, row_h) return (tasks(ctx, width, h, row_h)) end }
+        DashboardView.growRows({ ab, tb }, height - used)
+        if agenda_at then g[agenda_at] = ab.w end
+        if tasks_at then g[tasks_at] = tb.w end
     end
     return LeftContainer:new{
         dimen = Geom:new{ w = width, h = height },

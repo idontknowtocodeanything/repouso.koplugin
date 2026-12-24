@@ -54,6 +54,22 @@ function Cards.opt(ctx, key, default)
     return default
 end
 
+--- 7.25: um ajuste que juntou outros (`f.old`, as chaves de antes): vale o novo;
+--- sem ele, os de antes, até o primeiro toque. "some" = só uma parte ligada.
+function Cards.value(ctx, f)
+    if not f.old then return Cards.opt(ctx, f.key, f.default) end
+    local v, on = Cards.opt(ctx, f.key), 0
+    if v ~= nil then return v end
+    for _, k in ipairs(f.old) do if Cards.opt(ctx, k, f.default) then on = on + 1 end end
+    return on == #f.old or (on > 0 and "some")
+end
+--- Uma das partes de um ajuste desses.
+function Cards.part(ctx, f, old)
+    local v = Cards.opt(ctx, f.key)
+    if v == nil then v = Cards.opt(ctx, old, f.default) end
+    return v
+end
+
 -- ---------------------------------------------------------------- medidas
 --- As ferramentas de um desenho: letras, medidas e as cores do cartão.
 function Cards.env(ctx)
@@ -620,6 +636,8 @@ end
 -- ---------------------------------------------------------------- ajustes
 --- "Ajustes do módulo" (toque longo no cartão): cada linha passa ao próximo
 --- valor. `fields`: { { key, label, values = { { valor, nome } }, default } }.
+--- 7.25: um valor com `retired` só aparece enquanto é o deste cartão, e um
+--- ajuste com um valor só não aparece.
 function Cards.settings(ctx, title, fields)
     if not (ctx and ctx.config) then return end
     local UIManager = require("ui/uimanager")
@@ -627,23 +645,28 @@ function Cards.settings(ctx, title, fields)
     local function open()
         local buttons = {}
         for _, f in ipairs(fields) do
-            local cur, at = Cards.opt(ctx, f.key, f.default), 1
-            for i, v in ipairs(f.values) do
-                if v[1] == cur then at = i end
+            local cur, at, values = Cards.value(ctx, f), 1, {}
+            for _, v in ipairs(f.values) do
+                if not v.retired or v[1] == cur then values[#values + 1] = v end
+                if v[1] == cur then at = #values end
             end
-            buttons[#buttons + 1] = {
+            local some = cur == "some" and f.old
+            buttons[#buttons + 1] = #values > 1 and {
                 {
-                    text = T(f.label) .. ":  " .. T(f.values[at][2]),
+                    text = T(f.label) .. ":  " .. T(some and "alguns" or values[at][2]),
                     align = "left",
                     callback = function()
                         UIManager:close(dlg)
-                        local nxt = f.values[at % #f.values + 1][1]
-                if nxt == f.default then ctx.config:delete(f.key) else ctx.config:set(f.key, nxt) end
+                        local nxt = values[some and 1 or at % #values + 1][1]
+                        if nxt == f.default then ctx.config:delete(f.key) else ctx.config:set(f.key, nxt) end
+                        for _, k in ipairs(f.old or {}) do
+                            if Cards.opt(ctx, k) ~= nil then ctx.config:delete(k) end
+                        end
                         -- (ao gravar, o próprio Bookshelf redesenha o cartão)
                         open()
                     end,
                 },
-            }
+            } or nil
         end
         buttons[#buttons + 1] = { { text = T("Fechar"), callback = function() UIManager:close(dlg) end } }
         dlg = require("ui/widget/buttondialog"):new{ title = T(title), title_align = "center", info_face = require("repouso_popup").titleFace(),

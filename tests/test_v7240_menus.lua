@@ -226,7 +226,7 @@ for _, lang in ipairs({ "en", "es" }) do
         end
     end)
     T.eq(table.concat(left, "|"), "", lang)
-    local wt = plug:wizardText()
+    local wt = table.concat(plug:wizardSteps(), "\n")
     T.ok(not wt:find("Cidade", 1, true) and not wt:find("nenhum", 1, true), lang .. ": a configuração guiada")
     -- o submenu remontado por um toque também sai traduzido
     local b = row(m.repouso.sub_item_table, lang == "en" and "Battery saver" or "Ahorro de batería")

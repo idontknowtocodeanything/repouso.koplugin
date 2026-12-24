@@ -147,7 +147,7 @@ local from_agenda = { text = "‹ Agenda", callback = function() back_n = back_n
 local p1 = Panels.showEvent(plug, de[1], from_agenda)
 T.ok(p1 and p1.title == "Tarefa" and p1.buttons[1].text == "‹ Agenda", "tarefa: detalhes da tarefa, voltando para a agenda")
 local p2 = Panels.showEvent(plug, events[1], from_agenda)
-T.ok(p2 and p2.title == "Evento" and p2.subtitle == "Trabalho", "evento: janela do evento")
+T.ok(p2 and p2.title == "Evento" and not p2.subtitle, "evento: janela do evento")
 local p3 = Panels.showEvent(plug, events[2])
 T.ok(p3 and p3.title == "Feriado", "feriado: janela do feriado")
 local ok_ag = pcall(Panels.showAgenda, plug, 3)

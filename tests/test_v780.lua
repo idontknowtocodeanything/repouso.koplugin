@@ -91,7 +91,7 @@ Dashboard.migrateLater(st2, 14)
 T.eq(table.concat(st2.data.day_lock, ","), "weather,agenda,tasks", "Folha sem o grifo continua sem ele")
 T.eq(st2.data.mode_lock, "sheet", "Folha continua")
 Dashboard._pending_mode = nil
-T.eq(Dashboard.SETTINGS_VERSION, 18, "versão das configurações")
+T.eq(Dashboard.SETTINGS_VERSION, 19, "versão das configurações")
 T.ok(plug:applyMode("keep"), "keep só regrava")
 
 T.suite("7.8: o Dia em faixas")

@@ -156,6 +156,13 @@ function Panels.newsNoFeeds()
     )
 end
 
+--- 7.25: aberta por cima da aba Notícias (com as abas ligadas), a janela não
+--- repete Jornal do dia e Atualizar, que estão no alto da aba.
+function Panels.overNewsTab(plugin)
+    local scr = plugin and plugin.standby_screen
+    return scr ~= nil and scr.page == "news" and scr.pagesOn ~= nil and scr:pagesOn() and true or false
+end
+
 function Panels.showNews(plugin)
     local RSS = require("repouso_rss")
     local c = colors(plugin)
@@ -186,6 +193,48 @@ function Panels.showNews(plugin)
     end
     local upd = shown and Popup.updatedText(shown.fetched_at)
     if upd then sub = sub .. " · " .. upd end
+    local groups_b = {
+        text = T("Grupos"),
+        close = true,
+        enabled = #groups > 0,
+        callback = function() Panels.showNewsGroups(plugin) end,
+    }
+    local saved_b = { text = T("Salvas"), close = true, callback = function() Panels.showSaved(plugin) end }
+    -- 6.4: todas lidas de uma vez (as próximas novas ficam fáceis de ver)
+    local read_b = { text = T("Lidas ✓"), close = true, enabled = unread > 0, callback = function()
+        local n = Panels.markAllNewsRead(plugin, shown and shown.items)
+        Panels.showNews(plugin)
+        if (n or 0) > 0 then
+            Popup.brief(n == 1 and T("1 marcada como lida") or string.format(T("%d marcadas como lidas"), n))
+        end
+    end }
+    local buttons = { groups_b, saved_b, read_b }
+    if not Panels.overNewsTab(plugin) or not (shown and #shown.items > 0) then
+        buttons = {
+            {
+                groups_b,
+                {
+                    text = T("Atualizar"),
+                    close = true,
+                    enabled = plugin:newsConfigured(),
+                    callback = function()
+                        plugin:refreshNewsInteractive(function() Panels.showNews(plugin) end)
+                    end,
+                },
+                saved_b,
+            },
+            {
+                -- 7.1: todas as notícias num arquivo, no leitor do KOReader
+                {
+                    text = T("Jornal do dia"),
+                    close = true,
+                    enabled = shown ~= nil and #shown.items > 0,
+                    callback = function() Panels.openDigest(plugin, shown) end,
+                },
+                read_b,
+            },
+        }
+    end
     local popup
     popup = Popup:new{
         title = T("Notícias"),
@@ -197,46 +246,7 @@ function Panels.showNews(plugin)
             UIManager:close(popup)
             Panels.showNewsItem(plugin, it)
         end), Popup.fixedBodyHeight(0, true), w, true),
-        buttons = {
-            {
-                {
-                    text = T("Grupos"),
-                    close = true,
-                    enabled = #groups > 0,
-                    callback = function() Panels.showNewsGroups(plugin) end,
-                },
-                {
-                    text = T("Atualizar"),
-                    close = true,
-                    enabled = plugin:newsConfigured(),
-                    callback = function()
-                        plugin:refreshNewsInteractive(function() Panels.showNews(plugin) end)
-                    end,
-                },
-                { text = T("Salvas"), close = true, callback = function() Panels.showSaved(plugin) end },
-            },
-            {
-                -- 7.1: todas as notícias num arquivo, no leitor do KOReader
-                {
-                    text = T("Jornal do dia"),
-                    close = true,
-                    enabled = shown ~= nil and #shown.items > 0,
-                    callback = function() Panels.openDigest(plugin, shown) end,
-                },
-                -- 6.4: todas lidas de uma vez (as próximas novas ficam fáceis de ver)
-                { text = T("Lidas ✓"), close = true, enabled = unread > 0, callback = function()
-                    local n = Panels.markAllNewsRead(plugin, shown and shown.items)
-                    Panels.showNews(plugin)
-                    if (n or 0) > 0 then
-                        Popup.brief(
-                            n == 1 and T("1 marcada como lida")
-                                or string.format(T("%d marcadas como lidas"), n)
-                        )
-                    end
-                end,
-            },
-            },
-        },
+        buttons = buttons,
     }
     UIManager:show(popup)
     return popup

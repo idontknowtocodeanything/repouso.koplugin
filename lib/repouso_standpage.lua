@@ -189,7 +189,7 @@ local function item(scr, p, w, h)
     local title, sub, buttons = T("Tarefa"), "Mindwtr", {}
     local items
     if e then
-        title, sub = T(e.is_holiday and "Feriado" or "Evento"), not e.is_holiday and e.calendar or ""
+        title, sub = T(e.is_holiday and "Feriado" or "Evento"), ""
         items = Panels.eventDetailItems(w, p.c, e)
     elseif it.tasknote then
         local t = it.tasknote

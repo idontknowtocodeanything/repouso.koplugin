@@ -877,7 +877,8 @@ local function ctx5(extra)
     for k, v in pairs(extra) do c5[k] = v end
     return c5
 end
-local tk = V.build(ctx5({ mode = "standby", page = "tasks" }))
+T.eq(setupHits(V.build(ctx5({ mode = "standby", page = "tasks" }))).tasknotes, nil, "7.25: sem cofre, sem o TaskNotes")
+local tk = V.build(ctx5({ mode = "standby", page = "tasks", has_vault = true }))
 local th = setupHits(tk)
 T.ok(th.mindwtr and th.tasknotes, "Tarefas sem fonte: Conectar o Mindwtr e Usar o TaskNotes")
 T.ok(allTexts(tk):find("Suas tarefas aparecem aqui.", 1, true) ~= nil, "com o texto curto")

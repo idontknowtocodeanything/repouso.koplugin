@@ -334,19 +334,9 @@ end
 function Dashboard:_menuNews()
     return {
         text = "Notícias",
-        help_text = "Por quanto tempo guardar, texto completo, espaço da leitura e pasta das salvas. O tamanho da "
-            .. "letra muda na janela da notícia (A− e A+).",
+        help_text = "Texto completo, espaço da leitura e pasta das salvas. O tamanho da letra muda na janela da "
+            .. "notícia (A− e A+); o prazo para apagar, em Mais › Ajustes do painel, na página Notícias.",
         sub_item_table = {
-            self:spinRow(
-                "news_keep_days",
-                "Guardar notícias por: %d dia(s)",
-                "Guardar notícias por (dias)",
-                1,
-                30,
-                1,
-                "As manchetes que saíram do feed, e os textos já baixados, continuam na lista por esse tempo, "
-                    .. "contado da data da notícia."
-            ),
             withText(self:toggle("news_prefetch"), "Baixar o texto completo aos poucos", {
                 help_text = "Com o Wi-Fi já ligado, baixa também o texto completo das notícias mais novas (até 8 por "
                     .. "vez), para ler sem internet. Para se o Kindle bloquear, um livro abrir ou a economia de "

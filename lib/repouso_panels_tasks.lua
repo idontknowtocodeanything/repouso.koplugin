@@ -193,10 +193,6 @@ function Panels.taskDetailItems(w, c, it, d, now, on_check, wrap)
             table.insert(items, md)
         end
     end
-    if not d.checklist and not d.description then
-        table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
-        table.insert(items, text(T("Sem descrição nem lista."), meta_face, c.muted, w))
-    end
     return items
 end
 

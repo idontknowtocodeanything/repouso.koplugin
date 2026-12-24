@@ -67,7 +67,7 @@ function Dashboard:_menuHelp()
                 text = "Testes e diagnóstico",
                 help_text = "Para quando a tela de descanso demora ou não aparece: diagnóstico, medições, registro e "
                     .. "modo seguro.",
-                sub_item_table = {
+                sub_item_table = Dashboard.rows(
                 {
                     text = "Registro do Repouso",
                     keep_menu_open = true,
@@ -130,11 +130,13 @@ function Dashboard:_menuHelp()
                         )
                     end,
                 },
-                    withText(self:toggle("show_lock_time"), "Tempo do bloqueio no canto", {
+                    -- 7.25: só para quem o tinha ligado (acima de 2 segundos, aparece sozinho)
+                    self:getSetting("show_lock_time") and withText(self:toggle("show_lock_time"),
+                        "Tempo do bloqueio no canto", {
                         help_text = "Mostra no canto de cima quanto o último bloqueio levou. Acima de 2 segundos, "
                             .. "aparece mesmo desligado.",
-                    }),
-                },
+                    })
+                ),
             },
             -- 7.24: por último, e só com uma versão guardada
             okb and before and {

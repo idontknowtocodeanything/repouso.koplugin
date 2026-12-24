@@ -281,21 +281,24 @@ function Dashboard:bookshelfCardItem()
             end,
         }
     end
+    local function cardsOff()
+        local t = self:getSetting("bookshelf_cards_off")
+        return type(t) == "table" and t or {}
+    end
     local function offer(key)
-        local function off() local t = self:getSetting("bookshelf_cards_off"); return type(t) == "table" and t or {} end
         return {
             text = Data[key].title, keep_menu_open = true,
-            checked_func = function() return not off()[key] end,
+            checked_func = function() return not cardsOff()[key] end,
             callback = function()
                 local t = {}
-                for k, v in pairs(off()) do t[k] = v end
+                for k, v in pairs(cardsOff()) do t[k] = v end
                 t[key] = not t[key] and true or nil
                 self:setSetting("bookshelf_cards_off", next(t) and t or nil)
             end,
         }
     end
-    local items, offers = {}, {}
-    for i, key in ipairs(Data.ORDER) do items[i], offers[i] = shelf(key), offer(key) end
+    local items = {}
+    for i, key in ipairs(Data.ORDER) do items[i] = shelf(key) end
     items[#items].separator = true
     items[#items + 1] = { text = "Preencher a largura no Bookshelf", keep_menu_open = true,
         help_text = "Ao mudar o zoom da estante, os cartões do painel de cima do Bookshelf (também os que não são do "
@@ -317,12 +320,15 @@ function Dashboard:bookshelfCardItem()
             if tm and tm.updateItems then tm:updateItems() end
         end,
     }
-    items[#items + 1] = {
+    -- 7.25: só para quem escondeu algum da lista
+    local offers = {}
+    if next(cardsOff()) then for i, key in ipairs(Data.ORDER) do offers[i] = offer(key) end end
+    items[#items + 1] = offers[1] and {
         text = "Quais oferecer no Bookshelf",
         sub_item_table = offers,
         help_text = "Os cartões marcados aparecem na lista de módulos do Bookshelf. Desmarcar não tira os que você "
             .. "já pôs.",
-    }
+    } or nil
     return {
         text = "Cartões do Repouso no Bookshelf",
         help_text = "Marque os que devem ficar na primeira prateleira do Bookshelf. Todos também estão na lista de "

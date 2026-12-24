@@ -235,11 +235,15 @@ local function buildWeekPage(ctx, width, max_h)
     for _, list in pairs(by_day) do total = total + #list end
     local label_h = sectionLabel("X", width):getSize().h
     local free_h = math.floor(ff.size * 1.8)
+    -- 7.25: a linha tem no mínimo 40 px, para o dedo; o que não couber fica em "mais N compromissos ›"
+    local base_h = math.floor(rf.size * 1.55)
+    local min_h = math.max(base_h, require("repouso_style").px(40))
     -- os 7 dias sempre aparecem (os livres numa linha discreta); com espaço
     -- sobrando, seguem os dias com eventos da semana seguinte
     -- 7.3: devolve também quantos compromissos couberam
     local function fill(limit, air, row_h)
         air = air or 0 -- 7.18: a sobra vira respiro entre os dias
+        row_h = row_h or min_h
         local g = VerticalGroup:new{ align = "left" }
         local used, shown, days = 0, 0, 0
         if strip then
@@ -261,7 +265,9 @@ local function buildWeekPage(ctx, width, max_h)
                 used = used + label_h + Size.span.vertical_large
             end
             if list then
-                if used + label_h * 2 > limit then break end
+                if used + label_h + math.max(label_h, row_h) + (any_day and Size.span.vertical_default + air or 0) > limit then
+                    break
+                end
                 -- 7.0.2: um respiro entre os dias
                 if any_day then
                     table.insert(g, VerticalSpan:new{ width = Size.span.vertical_default + air })
@@ -301,8 +307,7 @@ local function buildWeekPage(ctx, width, max_h)
         -- 7.24: cabe tudo: a linha cresce até o alvo de toque, como nas Tarefas
         local rh
         if shown == total and shown > 0 then
-            local base = math.floor(rf.size * 1.55)
-            rh = math.min(require("repouso_style").touchMin(), base + math.floor(spare / shown))
+            rh = math.min(math.max(min_h, require("repouso_style").touchMin()), min_h + math.floor(spare / shown))
             local g1, shown1, _, spare1 = fill(limit, 0, rh)
             if shown1 == shown then g, spare = g1, spare1 else rh = nil end
         end
@@ -316,6 +321,10 @@ local function buildWeekPage(ctx, width, max_h)
     if shown < total then
         -- 7.3: a lista cortou: monta de novo com lugar para "mais N compromissos ›"
         g, shown = airy(max_h - moreHeight())
+        if shown == 0 and min_h > base_h then -- tela baixa: a linha encolhe antes de não mostrar nenhum
+            min_h = base_h
+            g, shown = airy(max_h - moreHeight())
+        end
         table.insert(g, (moreRow(total - shown, "mais 1 compromisso", "mais %d compromissos", width, { week = true })))
     end
     table.insert(group, g)
@@ -347,7 +356,8 @@ local function taskRows(group, sel, width, max_h, parts, tap, k, row_h)
     for _, part in ipairs(parts) do
         local list = sel[part[1]] or {}
         total = total + #list
-        if #list > 0 and used + label_h * 2 <= max_h then
+        local h = row_h or math.floor(rf.size * 1.7)
+        if #list > 0 and used + label_h + math.max(label_h, h) + (any and Size.span.vertical_default or 0) <= max_h then
             -- 7.0.2: um respiro entre os grupos
             if any then
                 table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
@@ -366,7 +376,6 @@ local function taskRows(group, sel, width, max_h, parts, tap, k, row_h)
             )
             used = used + label_h
             for _, it in ipairs(list) do
-                local h = row_h or math.floor(rf.size * 1.7)
                 if used + h > max_h then break end
                 local due = it.due_text
                 local due_w = 0
@@ -415,14 +424,19 @@ local function buildTasksPage(ctx, width, max_h, titled)
     if not sel then
         -- 7.3 (Q5): estado vazio com os botões que resolvem (sem caminho de menu)
         table.insert(group, DashboardView.emptyState(ctx, T("Suas tarefas aparecem aqui."),
-            { { T("Conectar o Mindwtr ›"), "mindwtr" }, { T("Usar o TaskNotes ›"), "tasknotes" } }, width, rf))
+            -- 7.25: o TaskNotes mora no cofre: sem cofre, o botão não teria o que mostrar
+            { { T("Conectar o Mindwtr ›"), "mindwtr" }, ctx.has_vault and { T("Usar o TaskNotes ›"), "tasknotes" } or nil },
+            width, rf))
         return group
     end
     local add_h = 0
     if not titled then group[1], add_h = newTaskRow(width) end
     -- 7.3: se a lista corta, monta de novo com lugar para "mais N tarefas ›"
+    -- 7.25: a linha tem no mínimo 40 px, para o dedo
+    local base_h = math.floor(rf.size * 1.7)
+    local min_h = math.max(base_h, require("repouso_style").px(40))
     local rows_g = VerticalGroup:new{ align = "left" }
-    local used, any, shown, n_tasks = taskRows(rows_g, sel, width, max_h - add_h, TASK_PARTS, true)
+    local used, any, shown, n_tasks = taskRows(rows_g, sel, width, max_h - add_h, TASK_PARTS, true, nil, min_h)
     local more_h = 0
     if shown == n_tasks and n_tasks > 0 then -- 7.9.2: com espaço, a linha cresce até o alvo de toque
         local spare = max_h
@@ -430,15 +444,19 @@ local function buildTasksPage(ctx, width, max_h, titled)
             - used
             - ((ctx.tasks_page_projects ~= false and #(sel.projects or {}) > 0) and rf.size * 6 or 0)
         local rh = math.min(
-            require("repouso_style").touchMin(),
-            math.floor(rf.size * 1.7 + math.max(0, spare) / n_tasks)
+            math.max(min_h, require("repouso_style").touchMin()),
+            math.floor(min_h + math.max(0, spare) / n_tasks)
         )
         rows_g = VerticalGroup:new{ align = "left" }
         used, any, shown, n_tasks = taskRows(rows_g, sel, width, max_h - add_h, TASK_PARTS, true, nil, rh)
     elseif shown < n_tasks then
         more_h = moreHeight()
         rows_g = VerticalGroup:new{ align = "left" }
-        used, any, shown, n_tasks = taskRows(rows_g, sel, width, max_h - add_h - more_h, TASK_PARTS, true)
+        used, any, shown, n_tasks = taskRows(rows_g, sel, width, max_h - add_h - more_h, TASK_PARTS, true, nil, min_h)
+        if shown == 0 and min_h > base_h then -- tela baixa: a linha encolhe antes de não mostrar nenhuma
+            rows_g = VerticalGroup:new{ align = "left" }
+            used, any, shown, n_tasks = taskRows(rows_g, sel, width, max_h - add_h - more_h, TASK_PARTS, true, nil, base_h)
+        end
     end
     table.insert(group, rows_g)
     if shown < n_tasks then
@@ -714,11 +732,11 @@ local FOCUS_PARTS = {
     { "focus", "FOCO" }, { "today", "PARA HOJE" }, { "inbox", "CAIXA DE ENTRADA" }, { "next", "PRÓXIMAS AÇÕES" },
     { "later", "PRÓXIMOS PRAZOS" },
 }
-function DashboardView.buildTaskFocus(ctx, width, max_h)
+function DashboardView.buildTaskFocus(ctx, width, max_h, min_row)
     local sel = ctx.task_focus
     if type(sel) ~= "table" then return nil end
     local group = VerticalGroup:new{ align = "left" }
-    local used, any, _, _, listed = taskRows(group, sel, width, max_h, FOCUS_PARTS, true, 1.12)
+    local used, any, _, _, listed = taskRows(group, sel, width, max_h, FOCUS_PARTS, true, 1.12, min_row)
     if any then
         -- 6.0.2: + Nova tarefa no fim, se couber
         local add, add_h = newTaskRow(width, 1.12)

@@ -26,7 +26,7 @@ local sectionLabel = P.sectionLabel
 local function shownName(name) return require("repouso_vaultnotes").shown(name) end
 
 --[[ 6.6.1: Notas. Em cima, as ações ("+ Anotar" numa nota só, ou "+ Nova" e
-     "Hoje" numa pasta; "Cofre ›" e "Sincronizar"); depois a nota (as
+     "Hoje" numa pasta; "Cofre ›") e a linha do servidor ("Sincronizar ›"); depois a nota (as
      anotações mais recentes, que ficam no fim dela) ou as notas da pasta,
      as fixadas primeiro. 7.2: sem a seção dos outros plugins (a área de
      leitura ganhou o espaço). Cada toque abre a nota ou a janela. ]]
@@ -109,14 +109,14 @@ local function buildNotesPage(ctx, width, max_h)
     acts[#acts + 1] = { T("À mão"), { handnote = true } } -- 7.7: o caderno de notas à mão
     if d.space ~= "local" then
         acts[#acts + 1] = { T("Cofre ›"), { vault_browse = true } }
-        if d.cloud then acts[#acts + 1] = { T("Sincronizar"), { vault_sync = true } } end
     elseif d.mode == "folder" and (d.total or 0) > 3 then
         acts[#acts + 1] = { T("Todas ›"), { vault_browse = "local" } } -- 7.23: as que não cabem na lista
     end
     add(DashboardView.actionRow(acts, width))
     add(VerticalSpan:new{ width = Size.span.vertical_default }, Size.span.vertical_default)
-    -- onde estão e quando sincronizou (7.5.1: Obsidian desligado, nada: as notas locais ocupam a página)
-    if d.obsidian_off then
+    -- onde estão e quando sincronizou (7.5.1: Obsidian desligado, nada: as notas locais ocupam a página;
+    -- 7.25: com notas, nem o convite: a pasta do cofre se escolhe em Mais › Ajustes e no menu)
+    if d.obsidian_off or (d.space == "local" and not d.has_vault and (d.total or 0) > 0) then
         add(VerticalSpan:new{ width = math.floor(gap / 2) }, math.floor(gap / 2))
     elseif d.space == "local" and not d.has_vault then
         -- sem cofre: as notas locais funcionam; o Obsidian é um toque adiante
@@ -135,9 +135,19 @@ local function buildNotesPage(ctx, width, max_h)
             ),
             math.floor(sf.size * 1.8)
         )
+    elseif d.space ~= "local" and d.cloud then
+        -- 7.25: a linha do servidor é o botão: de onde vem, quando sincronizou e "Sincronizar ›"
+        local lh = require("repouso_style").touchMin()
+        local go = TextWidget:new{ text = T("Sincronizar ›"), face = af, fgcolor = C.TEXT, max_width = math.floor(width / 2) }
+        local gw = go:getSize().w + Size.span.horizontal_default * 2
+        local where = tostring(d.cloud) .. " · " .. tostring(d.where or "/") .. (d.status and (" · " .. d.status) or "")
+        add(hitbox(HorizontalGroup:new{ align = "center",
+            LeftContainer:new{ dimen = Geom:new{ w = width - gw, h = lh },
+                TextWidget:new{ text = where, face = sf, fgcolor = C.SUBTLE, max_width = width - gw } },
+            P.RightContainer:new{ dimen = Geom:new{ w = gw, h = lh }, go } }, { vault_sync = true }), lh)
+        gap = 0
     else
-        local where = d.space == "local" and T("só no Kindle, não sincroniza")
-            or d.cloud and (tostring(d.cloud) .. " · " .. tostring(d.where or "/")) or T("só no Kindle (sem servidor)")
+        local where = d.space == "local" and T("só no Kindle, não sincroniza") or T("só no Kindle (sem servidor)")
         if d.space ~= "local" and d.status then where = where .. " · " .. d.status end
         add(TextWidget:new{ text = where, face = sf, fgcolor = C.SUBTLE, max_width = width }, math.floor(sf.size * 1.8))
     end

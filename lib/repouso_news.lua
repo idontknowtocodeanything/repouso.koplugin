@@ -25,13 +25,23 @@ function Dashboard:showNews()
 end
 
 --- Notícias: feeds dos grupos escolhidos (lista vazia = desligado).
---- Prazo de guarda das notícias (menu), aplicado antes de cada download.
+--- 7.25: um prazo só, em dias (0 = nunca apagar): o das manchetes que já
+--- saíram do feed e o das que ainda estão nele. Sem escolha, 3 e 14, como
+--- antes; o "Guardar notícias por" antigo (`news_keep_days`) vale até a troca.
+function Dashboard:newsAge()
+    local n = tonumber(self:getSetting("news_max_age"))
+    if n and n >= 0 then return n, n end
+    local keep = math.max(1, tonumber(self:getSetting("news_keep_days")) or 3)
+    return keep, math.max(keep, 14)
+end
+
+--- O prazo, aplicado antes de cada download e de cada limpeza.
 function Dashboard:applyNewsKeep()
-    local d = tonumber(self:getSetting("news_keep_days"))
-    RSS.keep_days = d or 3
+    local keep, age = self:newsAge()
+    RSS.keep_days = keep > 0 and keep or math.huge -- 0 = nunca apagar
     -- 7.1: limpeza automática (por feed e por idade)
     RSS.per_feed_max = tonumber(self:getSetting("news_per_feed")) or 20
-    RSS.max_age_days = tonumber(self:getSetting("news_max_age")) or 14
+    RSS.max_age_days = age
 end
 
 --- 7.1: tarefas de depois de acordar (com o Kindle acordado e parado):

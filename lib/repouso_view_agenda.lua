@@ -191,7 +191,51 @@ function DashboardView.weekPageStrip(ctx, width, count)
     return row, row:getSize().h
 end
 
-local function buildAgenda(ctx, width, max_height)
+--- 7.25: as linhas de compromisso ou de tarefa (`key`) num bloco: quantas e a altura.
+local function rowsOf(w, key, depth)
+    local n, h = 0, 0
+    for _, x in ipairs(type(w) == "table" and w or {}) do
+        if type(x) == "table" and type(x.action) == "table" and x.action[key] then
+            n, h = n + 1, x:getSize().h
+        elseif type(x) == "table" and (depth or 0) < 1 then
+            local n2, h2 = rowsOf(x, key, (depth or 0) + 1)
+            if n2 > 0 then n, h = n + n2, h2 end
+        end
+    end
+    return n, h
+end
+DashboardView.rowsOf = rowsOf
+
+--- 7.25: Hoje: a sobra da tela aumenta as linhas até 40 px, mais fáceis de
+--- acertar com o dedo. `blocks` = { { w, key, build(altura, linha) }, ... }: o `w`
+--- é trocado se couberem as mesmas linhas. Devolve a sobra que restou.
+function DashboardView.growRows(blocks, spare)
+    local target, n = require("repouso_style").px(40), 0
+    for _, b in ipairs(blocks) do
+        b.n, b.h = rowsOf(b.w, b.key)
+        n = n + b.n
+    end
+    local each = n > 0 and math.floor(spare / n) or 0
+    for _, b in ipairs(blocks) do
+        local d = math.min(target - b.h, each)
+        if b.n > 0 and d > 1 then
+            local old = DashboardView.heightOf(b.w)
+            local ok, new = pcall(b.build, old + d * b.n, b.h + d)
+            if ok and new then
+                local grown = DashboardView.heightOf(new)
+                if rowsOf(new, b.key) == b.n and grown <= old + d * b.n then
+                    if b.w.free then pcall(b.w.free, b.w) end
+                    b.w, spare = new, spare - (grown - old)
+                elseif new.free then
+                    pcall(new.free, new)
+                end
+            end
+        end
+    end
+    return spare
+end
+
+local function buildAgenda(ctx, width, max_height, min_row)
     local group = VerticalGroup:new{ align = "left" }
     local label = sectionLabel(T("AGENDA"), width)
     table.insert(group, label)
@@ -227,7 +271,7 @@ local function buildAgenda(ctx, width, max_height)
     local label_text = T("AGENDA")
     do
         local day = DashboardView.dayLabel(math.max(events[1].start, startOfDay(ctx.now)), ctx.now)
-        local probe, row_h = eventRow(events[1], ctx, width, row_face, time_width)
+        local probe, row_h = eventRow(events[1], ctx, width, row_face, time_width, min_row)
         if probe.free then pcall(probe.free, probe) end
         if used + math.floor(day_face.size * 1.6) + row_h > max_height and used + row_h <= max_height then
             last_day = day
@@ -248,7 +292,7 @@ local function buildAgenda(ctx, width, max_height)
             }
             header_h = header:getSize().h
         end
-        local row, row_h = eventRow(ev, ctx, width, row_face, time_width)
+        local row, row_h = eventRow(ev, ctx, width, row_face, time_width, min_row)
         local needed = row_h + (header_h or 0)
         if used + needed > max_height then
             break
