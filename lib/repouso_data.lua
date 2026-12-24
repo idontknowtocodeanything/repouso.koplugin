@@ -360,7 +360,7 @@ function Dashboard:_warmReading()
     end
     pcall(self.prepareLockCover, self)
     -- 5.6: personagens do capítulo (X-Ray), prontos antes do bloqueio
-    if self:shows("screensaver", "xray") then pcall(self.prepareXrayPeople, self) end
+    if self:lockMayShow("xray") then pcall(self.prepareXrayPeople, self) end
     -- 6.6.6: capítulo e último grifo, para quando o livro estiver fechado
     pcall(self.rememberReading, self)
 end
@@ -379,7 +379,7 @@ function Dashboard:prepareLockSnapshot()
     if not reading and self:usesReadingTemplate() then pcall(self.prepareBookHighlight, self) end
     local saved = Dashboard.lock_light
     Dashboard.lock_light = reading or nil -- como o bloqueio vai estar
-    local ok, ctx = pcall(self.buildContext, self, "screensaver")
+    local ok, ctx = pcall(self.lockSnapshotContext, self)
     Dashboard.lock_light = saved
     if not ok then
         logger.warn("Repouso: retrato do bloqueio:", ctx)

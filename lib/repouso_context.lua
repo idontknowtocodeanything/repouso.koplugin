@@ -88,7 +88,9 @@ end
 
 function Dashboard:hiddenIn(mode, key, now)
     local h
-    h = loadSettings():readSetting(hiddenKey(mode))
+    -- (7.26: na Automática, as partes do modelo da vez)
+    h = mode == "screensaver" and self._lock_over and self._lock_over.hide_on_lock
+        or loadSettings():readSetting(hiddenKey(mode))
     local v
     if type(h) == "table" then v = h[key] end
     if v == true or v == false then return v end
@@ -206,10 +208,10 @@ function Dashboard:buildContext(mode)
         return task_sel_cache
     end
     -- agenda: resumo de hoje, lembrete e "só hoje" na tela de descanso
-    local today_line, tasks_line, tasks_late, checklist_line, checklist_task, checklist_short, reminder, agenda_scale
-    local side_tasks
+    local today_line, today_event, tasks_line, tasks_late, reminder, agenda_scale
+    local checklist_line, checklist_task, checklist_short, checklist_step, side_tasks
     if show_agenda and #events > 0 then
-        if self:getSetting("show_today_line") then today_line = Extras.Agenda.todayLine(events, now) end
+        if self:getSetting("show_today_line") then today_line, today_event = Extras.Agenda.todayLine(events, now) end
         if mode == "standby" then
             reminder = Extras.Agenda.reminder(events, now, self:getSetting("reminder_min"))
         end
@@ -271,8 +273,8 @@ function Dashboard:buildContext(mode)
             if #side_tasks == 0 then side_tasks = nil end
         end
         if tasks_line and src == "mindwtr" and self:getSetting("mindwtr_checklist_line") then
-            local okc, line, item, short = pcall(Mindwtr.checklistLine, dir, sel, fetched)
-            if okc then checklist_line, checklist_task, checklist_short = line, item, short end
+            local okc, line, item, short, step = pcall(Mindwtr.checklistLine, dir, sel, fetched)
+            if okc then checklist_line, checklist_task, checklist_short, checklist_step = line, item, short, step end
         end
         -- tarefas em destaque: a lista já está no meio do painel
         if task_focus then tasks_line, tasks_late = nil, nil end
@@ -502,6 +504,7 @@ function Dashboard:buildContext(mode)
         show_battery = self:getSetting("show_battery"),
         show_icons = self:getSetting("show_icons"),
         today_line = today_line,
+        today_event = today_event,
         tasks_line = tasks_line,
         -- 6.5: "Dos seus plugins" (só no painel; nunca lê nada no bloqueio)
         plugins_line = (mode == "standby" and self:shows(mode, "plugins", now)) and (function()
@@ -531,6 +534,7 @@ function Dashboard:buildContext(mode)
         checklist_line = checklist_line,
         checklist_task = checklist_task,
         checklist_short = checklist_short,
+        checklist_step = checklist_step,
         tasks_late = tasks_late,
         stale_text = (function() local ok, t = pcall(self.staleText, self, now); return ok and t or nil end)(),
         update_text = (mode == "standby" and self:getSetting("update_check")) and (function()

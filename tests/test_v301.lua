@@ -47,7 +47,7 @@ local long = { { title = "Uma tarefa com um título bem comprido demais para cab
     project = "", focused = true, details = { checklist = cl("-x") } },
     { title = "Outra", status = "next", due = "", start = "", project = "", focused = true, details = { checklist = cl("-y") } } }
 local l = line(long, 6)
-T.ok(l:find("…", 1, true) and l:find("(+1 lista)", 1, true), "título longo encurtado")
+T.ok(l:find("demais para caber 0/1 (+1 lista)", 1, true), "7.26: o nome inteiro (quem desenha escolhe a forma que cabe)")
 
 local Main = require("main")
 local plug = Main:new{ ui = { menu = { registerToMainMenu = function() end } } }

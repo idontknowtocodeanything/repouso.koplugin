@@ -163,10 +163,11 @@ end)()) do
     for line in src:gmatch("[^\n]+") do
         n = n + 1
         if line:find("io%.popen%s*%(") and not line:find("^%s*%-%-") then popen[#popen + 1] = file .. ":" .. n end
-        if line:find("os%.execute") and not line:find("^%s*%-%-") and not line:find("kafProbeCommand", 1, true) then
+        if line:find("os%.execute") and not line:find("^%s*%-%-") and not line:find("kafProbeCommand", 1, true)
+            and not line:find("end -- firewall", 1, true) then -- 7.26: iptables, só ao abrir e fechar o "Receber do celular"
             sync_exec[#sync_exec + 1] = file .. ":" .. n
         end
     end
 end
 T.eq(table.concat(popen, ", "), "", "nenhum io.popen (ler a saída de um comando faz o KOReader esperar)")
-T.eq(table.concat(sync_exec, ", "), "", "os.execute só para o lipc-probe, em segundo plano")
+T.eq(table.concat(sync_exec, ", "), "", "os.execute só para o lipc-probe, em segundo plano, e para o firewall")

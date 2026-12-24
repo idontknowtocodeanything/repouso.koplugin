@@ -148,7 +148,7 @@ local rows = Panels.panelSettingsRows(plug, "tasks")
 local radios, nova = 0, false
 for _, row in ipairs(rows) do
     if row.radio then radios = radios + 1 end
-    if row.label:find("Nova tarefa", 1, true) and row.group == "tasks_page_tn" then nova = true end
+    if row.label:find("Nova tarefa", 1, true) then nova = true end
 end
 T.eq(radios, 2, "Mindwtr ou TaskNotes")
 T.ok(not nova, "7.18: nova tarefa só na aba, sem repetir nos ajustes")

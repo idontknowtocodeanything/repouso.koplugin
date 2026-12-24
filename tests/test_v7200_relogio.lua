@@ -196,7 +196,7 @@ end
 for _, o in ipairs({ {}, { style = "flip", layout = "stack", day = true }, { angle = 90, night = true } }) do
     open(o); tomate()
     T.ok(not st.menu and Focus.running(st) and has("25") and has("Foco 1 de 4") and has("até 14:55"), "começa com 25")
-    T.ok(st._btn and #st._hits == 0 and not has("Dentista") and not has("Nublado"), "só o número, a barra e o botão")
+    T.ok(st._btn and #st._hits == 1 and has("Parar o tempo") and not has("Dentista") and not has("Nublado"), "só o número, a barra e os botões")
     step(1); T.ok(has("Foco 1 de 4") and Focus.left(st) == 24, "um minuto depois, 24")
     step(23); T.eq(Focus.left(st), 1, "o último minuto")
     local dark = st:isDark(); step(1)
@@ -221,12 +221,12 @@ for _, o in ipairs({ {}, { style = "flip", layout = "stack", day = true }, { ang
     clock = clock + 3600
     st:onResume()
     T.ok(st.focus.step == "wait" and st.focus.round == 1, "acordou muito depois: a pausa já acabou")
-    choose("Parar")
-    T.ok(st.focus == nil and not st.menu, "Parar")
+    choose("Encerrar")
+    T.ok(st.focus == nil and not st.menu, "Encerrar")
     tomate()
-    tomate(); T.ok(st.focus and cell("Parar o Pomodoro?"), "7.20.1: pergunta antes")
+    tomate(); T.ok(st.focus and cell("Encerrar o Pomodoro?"), "7.20.1: pergunta antes")
     choose("Cancelar"); T.ok(st.focus and not st.menu, "Cancelar: a contagem segue")
-    tomate(); choose("Parar")
+    tomate(); choose("Encerrar")
     T.ok(st.focus == nil, "e pelo botão")
     st.menu = nil
     Focus.start(st)

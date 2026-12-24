@@ -19,6 +19,7 @@ Tela de descanso e painel do dia para o [KOReader](https://github.com/koreader/k
 - **Notas:** no Kindle ou no cofre do Obsidian por WebDAV, com texto e desenho na mesma nota, e um caderno para escrever com o dedo ou a caneta, que sincroniza com o Ink Away.
 - **Notícias:** os feeds do RSS Reader, para ler sem internet.
 - **Livros:** leitura atual, sugestões, metas e grifos.
+- **Receitas:** enviadas do celular pelo Wi-Fi, com um código na tela, e um modo para cozinhar passo a passo.
 - **Relógio de mesa:** a hora na tela toda, com Pomodoro e nota à mão.
 - **Jogos:** Sudoku, Tabela de Schulte e um catálogo de jogos de outros repositórios.
 - **Bookshelf:** nove cartões para a estante.
@@ -49,5 +50,6 @@ O Repouso usa ideias destes projetos e conversa com alguns deles, sem copiar có
 
 - **Base e desenho:** [KOReader](https://github.com/koreader/koreader), [LuaSec](https://github.com/lunarmodules/luasec) e [LuaSocket](https://github.com/lunarmodules/luasocket), [EinkDashboard](https://einkdashboard.com), [SimpleUI](https://github.com/doctorhetfield-cmd/simpleui.koplugin), [Solar Icons](https://icon-sets.iconify.design/solar/) (480 Design, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 - **Integrações:** [Bookshelf](https://github.com/AndyHazz/bookshelf.koplugin) (AndyHazz), [Ink Away](https://github.com/EmirErtorer/ink-away.koplugin) (Emir Devlet Ertörer, MIT), [RSS Reader](https://github.com/omer-faruq/rssreader.koplugin), [Obsidian](https://obsidian.md), [TaskNotes](https://github.com/callumalpass/tasknotes), [Mindwtr](https://github.com/dongdongbh/Mindwtr), [Storefront](https://github.com/ultimatejimmy/storefront.koplugin) (o catálogo de plugins, para reconhecer os jogos).
+- **Receitas:** [schema.org/Recipe](https://schema.org/Recipe) (como os sites descrevem a receita), [recipe-scrapers](https://github.com/hhursev/recipe-scrapers), [HTTP Shortcuts](https://github.com/Waboodoo/HTTP-Shortcuts) e [Koofr](https://app.koofr.net/help/webdav) (envio de fora de casa). A ideia de receber pelo Wi-Fi com um código na tela vem do Ink Away.
 - **Jogos do catálogo:** baixados de cada repositório, com o autor e a licença, em [docs/creditos.md](docs/creditos.md#jogos-do-catálogo).
 - **Clima:** [Open-Meteo](https://open-meteo.com), [Pirate Weather](https://pirateweather.net).

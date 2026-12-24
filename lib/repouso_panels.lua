@@ -301,7 +301,9 @@ function Panels.agendaItems(plugin, w, c, events, now, on_tap, opts)
             },
             right,
         }
-        table.insert(items, Popup.row(row, c.bg, on_tap and function() on_tap(e) end))
+        local line = Popup.row(row, c.bg, on_tap and function() on_tap(e) end)
+        line.entry = e
+        table.insert(items, line)
     end
     freeDays(free_until + 1)
     return items
@@ -447,6 +449,7 @@ function Panels.showEvent(plugin, e, back)
     return popup
 end
 
+--- `opts.first` (7.26): abre na página deste compromisso.
 function Panels.showAgenda(plugin, page, opts)
     opts = opts or {}
     local days = opts.days or 14
@@ -484,6 +487,7 @@ function Panels.showAgenda(plugin, page, opts)
         end)(),
     }
     UIManager:show(popup)
+    page = page or Popup.pageOf(popup.pages, opts.first)
     if page and page > 1 and popup.goPage then pcall(popup.goPage, popup, math.min(page, #popup.pages)) end
     return popup
 end
@@ -548,7 +552,7 @@ function Panels.showDay(plugin, day, back)
         table.insert(items, { widget = sectionLabel(T("TAREFAS"), w, c), keep_with_next = true })
         for i, it in ipairs(tasks) do
             local at = dated[i] and not dated[i].all_day and os.date("%H:%M", dated[i].start) .. "  " or ""
-            local tb = TextBoxWidget:new{ bgcolor = c.bg, text = "›  " .. at .. tostring(it.title or ""),
+            local tb = TextBoxWidget:new{ bgcolor = c.bg, text = "□  " .. at .. tostring(it.title or ""),
                 face = regular(0.028), width = w, fgcolor = c.text }
             table.insert(items, Popup.row(tb, c.bg, function()
                 UIManager:close(popup)

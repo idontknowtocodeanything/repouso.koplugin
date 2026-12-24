@@ -22,7 +22,9 @@ local EXPORT_EXTRA = { "ics_dir", "books_dir", "tbr_collection", "weather_city",
     "pirate_key", "mindwtr_cloud", "mindwtr_folder", "mindwtr_url", "mindwtr_user",
     "obsidian_vault", "obsidian_cloud", "obsidian_remote", "obsidian_note",
     "holiday_state", "never_suggest", "calendar_rules", "hide_words", "hide_on_panel", "hide_on_lock",
-    "bookshelf_cards_off", "news_max_age" }
+    "bookshelf_cards_off", "news_max_age", "page_order",
+    -- 7.26: o modelo de cada tela e as partes do Dia
+    "mode_lock", "mode_panel", "auto_day", "custom_lock", "custom_panel", "day_lock", "day_panel" }
 local EXPORT_SKIP = { last_fetch = true, mindwtr_last = true, mindwtr_pass = true, battery_log = true,
     vault_last = true, vault_text = true }
 
@@ -84,10 +86,10 @@ Dashboard.ZIP_MAX = 64 * 1024 * 1024 -- bytes, somando os arquivos
 Dashboard.ZIP_KEEP = 2               -- quantos zips nossos ficam
 
 --- Os arquivos da cópia, em ordem: { {name = "notas/x.md", path, size, mtime} },
---- os bytes, quantas notas e quantas páginas à mão.
+--- os bytes, quantas notas, quantas páginas à mão e quantas receitas.
 function Dashboard:notesFiles()
     local lfs = require("libs/libkoreader-lfs")
-    local base, out, bytes, notes, inks = self:icsDir(), {}, 0, 0, 0
+    local base, out, bytes, notes, inks, recipes = self:icsDir(), {}, 0, 0, 0, 0
     local function walk(rel, want, depth)
         local ok, iter, st = pcall(lfs.dir, base .. "/" .. rel)
         if not ok then return end
@@ -99,14 +101,16 @@ function Dashboard:notesFiles()
             elseif a and a.mode == "file" and not f:match("tmp$") and want(f) then
                 out[#out + 1] = { name = name, path = base .. "/" .. name, size = a.size or 0, mtime = a.modification }
                 bytes = bytes + (a.size or 0)
-                if f:lower():match("%.md$") then notes = notes + 1 elseif f:match("%.tinta$") then inks = inks + 1 end
+                if rel == "receitas" then recipes = recipes + 1
+                elseif f:lower():match("%.md$") then notes = notes + 1 elseif f:match("%.tinta$") then inks = inks + 1 end
             end
         end
     end
     walk("notas", function() return true end, 1)
     walk("maos", function(f) return f:match("%.tinta$") or f:match("%.png$") end, 8)
+    walk("receitas", function(f) return f:match("%.md$") end, 8) -- 7.26
     table.sort(out, function(a, b) return a.name < b.name end)
-    return out, bytes, notes, inks
+    return out, bytes, notes, inks, recipes
 end
 
 -- Confere o zip fechado (o disco cheio no fim não dá erro ao gravar) e marca
@@ -145,13 +149,13 @@ local function sealZip(path, n)
 end
 
 --- Grava repouso-notas-AAAA-MM-DD.zip ao lado do arquivo das configurações.
---- Devolve { name, notes, inks }; nil sem nada a guardar; ou nil e o erro.
+--- Devolve { name, notes, inks, recipes }; nil sem nada a guardar; ou nil e o erro.
 --- Um erro não deixa nada pela metade, nem mexe nos zips de antes.
 function Dashboard:exportNotes(now)
-    local files, bytes, notes, inks = self:notesFiles()
+    local files, bytes, notes, inks, recipes = self:notesFiles()
     if #files == 0 then return nil end
     if bytes > Dashboard.ZIP_MAX then
-        return nil, string.format("são %d MB, e o limite é %d MB. Copie pelo USB as pastas notas e maos",
+        return nil, string.format("são %d MB, e o limite é %d MB. Copie pelo USB as pastas notas, maos e receitas",
             math.ceil(bytes / 1048576), math.floor(Dashboard.ZIP_MAX / 1048576))
     end
     local dir = self:icsDir()
@@ -184,7 +188,7 @@ function Dashboard:exportNotes(now)
         table.sort(old, function(a, b) return a > b end)
         for i = Dashboard.ZIP_KEEP, #old do os.remove(dir .. "/" .. old[i]) end
     end)
-    return { name = name, notes = notes, inks = inks }
+    return { name = name, notes = notes, inks = inks, recipes = recipes }
 end
 
 --- 7.24: o texto é só uma tabela de valores? Sem função, laço, chamada nem conta,
@@ -256,7 +260,7 @@ function Dashboard:importSettings(text)
         Dashboard.dropOptions716(Dashboard._store())
         local m = Dashboard._pending_mode
         Dashboard._pending_mode = nil
-        if m then self:applyMode(m) end
+        if m or data.mode_lock or data.mode_panel then self:applyMode(m or "keep") end
     end)
     Dashboard.invalidateCaches()
     return n
@@ -267,6 +271,9 @@ local function zipCount(zip)
     if zip.notes > 0 then bits[1] = zip.notes == 1 and T("1 nota") or string.format(T("%d notas"), zip.notes) end
     if zip.inks > 0 then
         bits[#bits + 1] = zip.inks == 1 and T("1 página à mão") or string.format(T("%d páginas à mão"), zip.inks)
+    end
+    if (zip.recipes or 0) > 0 then
+        bits[#bits + 1] = zip.recipes == 1 and T("1 receita") or string.format(T("%d receitas"), zip.recipes)
     end
     return #bits > 0 and table.concat(bits, ", ") or T("os arquivos da pasta notas")
 end
@@ -286,7 +293,8 @@ function Dashboard:exportInteractive()
     if not okz then zip, zerr = nil, tostring(zip) end
     UIManager:close(wait)
     if zip then
-        Log.info(string.format("notas exportadas (%d notas, %d páginas à mão)", zip.notes, zip.inks))
+        Log.info(string.format("notas exportadas (%d notas, %d páginas à mão, %d receitas)", zip.notes, zip.inks,
+            zip.recipes or 0))
         UIManager:show(InfoMessage:new{ text = string.format(
             T("Salvos em %s: repouso-config.lua (%d configurações) e %s (%s).\n\nPara ter as notas de volta, copie as pastas "
                 .. "do zip para essa mesma pasta.\n\nNão compartilhe: há endereços de calendário e a chave do clima."),

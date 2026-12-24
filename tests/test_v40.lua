@@ -258,7 +258,7 @@ for _, it in ipairs(mi.repouso.sub_item_table) do if type(it.text) == "string" t
 T.ok(table.concat(top, "|"):find("Advanced", 1, true), "menu em inglês: " .. table.concat(top, "|"))
 local adv_names = {}
 for _, it in ipairs(mi.repouso.sub_item_table) do
-    if it.text == "Advanced" then for _, x in ipairs(it.sub_item_table) do adv_names[#adv_names + 1] = tostring(x.text) end end
+    if it.text == "Advanced" then for _, x in ipairs(it.sub_item_table_func()) do adv_names[#adv_names + 1] = tostring(x.text) end end
 end
 T.ok(table.concat(adv_names, "|"):find("Screen and font", 1, true), "Avançado em inglês: " .. table.concat(adv_names, "|"))
 I18n.setLanguage("pt")

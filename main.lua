@@ -103,7 +103,7 @@ local SETTING_TYPES = {
     battery_log = "table", battery_panel = "table", calendar_rules = "table", known_calendars = "table",
     mindwtr_queue = "table", never_suggest = "table", news_groups = "table", news_read = "table",
     news_saved = "table", quote_skip = "table", hide_on_panel = "table", hide_on_lock = "table",
-    mindwtr_cloud = "table", focus_today = "table", games_last = "table", bookshelf_cards_off = "table", obsidian_cloud = "table", cache_trim_at = "number", last_update_check = "number",
+    mindwtr_cloud = "table", focus_today = "table", games_last = "table", games_view = "table", page_order = "table", recipes_sort = "string", recipe_angle = "number", bookshelf_cards_off = "table", obsidian_cloud = "table", cache_trim_at = "number", last_update_check = "number",
     last_update_try = "number", news_last = "number", news_per_feed = "number", news_max_age = "number",
     panel_clock_step = "number", year_goal = "number", weather_lat = "number", settings_version = "number",
     weather_lon = "number",
@@ -187,6 +187,7 @@ function Dashboard:init()
     pcall(function() require("repouso_tls").file = self:icsDir() .. "/certificados.txt" end) -- 7.21
     if not Log.dir then
         Log.setDir(self:icsDir())
+        pcall(function() require("repouso_recipe_server").sweep() end) -- 7.26: a regra do firewall que uma queda deixou
         pcall(function()
             local model = Device.model or (Device.getDeviceModel and Device:getDeviceModel()) or "?"
             local avail = Dashboard.memAvailableKB and Dashboard.memAvailableKB()
@@ -346,6 +347,10 @@ function Dashboard:onDispatcherRegisterActions()
         "repouso_games",
         { category = "none", event = "RepousoGames", title = "Repouso: jogos", general = true }
     ) -- 7.24
+    Dispatcher:registerAction(
+        "repouso_recipes",
+        { category = "none", event = "RepousoRecipes", title = "Repouso: receitas", general = true }
+    ) -- 7.26
     Dispatcher:registerAction("repouso_notes", {
         category = "none", event = "ShowRepousoNotes", title = "Repouso: notas", general = true,
     }) -- 7.24
@@ -395,6 +400,7 @@ function Dashboard:onShowRepousoBook() self:showCurrentBook(); return true end
 function Dashboard:onRepousoHandnote() self:openHandnote(); return true end
 function Dashboard:onRepousoStand() self:openStand(); return true end
 function Dashboard:onRepousoGames() self:openGames(); return true end
+function Dashboard:onRepousoRecipes() self:openRecipes(); return true end
 
 function Dashboard:onRefreshRepouso()
     self:refreshAll(false)
@@ -587,7 +593,7 @@ function Dashboard:buildView(mode, opts)
     local ctx = self:buildContext(mode)
     ctx.section_cache = opts and opts.section_cache or nil
     if mode == "standby" and self:getSetting("panel_pages") ~= false then
-        ctx.pages = DashboardView.PAGES
+        ctx.pages = DashboardView.pagesIn(self:getSetting("page_order"))
         local page = opts and opts.page or "today"
         if page ~= "today" then
             ctx.page = page
@@ -667,6 +673,7 @@ do
         mixin(name, parts)
     end
 end
+mixin("repouso_autolock", {}) -- 7.26: a tela de descanso Automática (depois de context e modes)
 
 -- tela de descanso: repouso_lock.lua. Se não carregar, o Kindle bloqueia com a
 -- imagem do KOReader e o resto do plugin continua funcionando.
@@ -752,7 +759,7 @@ end
 for _, name in ipairs({
     "onShowRepouso", "onShowRepousoAgenda", "onShowRepousoWeather", "onShowRepousoTasks", "onRepousoNewTask",
     "onShowRepousoNews", "onRefreshRepouso", "onShowRepousoReading", "onShowRepousoBook", "onShowRepousoNotes",
-    "onRepousoHandnote", "onRepousoStand", "onRepousoGames",
+    "onRepousoHandnote", "onRepousoStand", "onRepousoGames", "onRepousoRecipes",
 }) do
     Dashboard[name] = Safe.wrap("ação " .. name, Dashboard[name])
 end

@@ -678,8 +678,8 @@ function Dashboard:chooseMindwtrServer(touchmenu)
     if #servers == 0 and not ref then
         UIManager:show(InfoMessage:new{
             text = "Nenhum servidor WebDAV no Armazenamento em nuvem do KOReader.\n\n"
-                .. "Cadastre em Ferramentas › Armazenamento em nuvem › + › WebDAV, "
-                .. "ou preencha a pasta, o usuário e a senha em " .. Dashboard.menuPath("mindwtr", true) .. ".",
+                .. "Cadastre em Ferramentas › Armazenamento em nuvem › + › WebDAV. "
+                .. "Depois, escolha-o em " .. Dashboard.menuPath("mindwtr", true) .. ".",
             dismiss_callback = function() self:wizardNext() end,
         })
         return
@@ -699,7 +699,7 @@ function Dashboard:chooseMindwtrServer(touchmenu)
         end }})
     end
     if ref then
-        table.insert(buttons, {{ text = "Não usar servidor do KOReader (configurar à mão)", callback = function()
+        table.insert(buttons, {{ text = "Parar de usar este servidor", callback = function()
             UIManager:close(chooser)
             self:setSetting("mindwtr_cloud", nil)
             self:setSetting("mindwtr_folder", nil)
@@ -905,87 +905,15 @@ function Dashboard:setObsidianEnabled(on)
     pcall(function() require("repouso_vaultnotes").view = {} end)
 end
 
---- 7.24: desligada a integração, só a linha dela; sem servidor, nada dele.
-function Dashboard:vaultItems(live)
-    live = live or function(tm) return tm end
-    local function on() return not self:getSetting("obsidian_off") end
-    local cloud = on() and self:vaultCloudRef() ~= nil
-    return Dashboard.rows(
-        {
-            text = "Integração com o Obsidian",
-            help_text = "Desligada, a página Notas mostra só as notas locais, sem cofre, sincronização nem "
-                .. "TaskNotes. A pasta e o servidor ficam guardados para quando ligar de novo.",
-            checked_func = on,
-            keep_menu_open = true,
-            callback = function(tm)
-                self:setObsidianEnabled(not on())
-                tm = live(tm)
-                if tm then tm:updateItems() end
-            end,
-        },
-        on() and {
-            text_func = function()
-                local d = self:getSetting("obsidian_vault")
-                return "Pasta no Kindle: " .. (type(d) == "string" and (d:match("([^/]+)$") or d) or "nenhuma")
-            end,
-            help_text = "A cópia do cofre no Kindle. Sem servidor, ela pode vir por Syncthing ou cabo USB. O Repouso "
-                .. "lê a nota de hoje (a pasta e o nome vêm das Notas diárias do Obsidian). Toque longo: nenhuma "
-                .. "pasta.",
-            keep_menu_open = true,
-            callback = function(tm) self:chooseVaultDir(tm) end,
-            hold_callback = self:confirmHold(
-                "A cópia do cofre no Kindle. Sem servidor, ela pode vir por Syncthing ou cabo USB. O Repouso lê a "
-                    .. "nota de hoje (a pasta e o nome vêm das Notas diárias do Obsidian). Toque longo: nenhuma "
-                    .. "pasta.",
-                "Esquecer a pasta", function(tm)
-                self:setSetting("obsidian_vault", nil)
-                require("repouso_plugins").invalidate()
-                if tm then tm:updateItems() end
-            end),
-        },
-        on() and {
-            text_func = function()
-                local ref = self:vaultCloudRef()
-                if not ref then return "Sincronizar com WebDAV: não" end
-                return "Sincronizar com WebDAV: " .. tostring(ref.name or ref.address)
-                    .. " · " .. self:vaultRemoteText()
-            end,
-            help_text = "A pasta do cofre no servidor WebDAV (Koofr, Nextcloud…): inteira, uma subpasta ou uma nota "
-                .. "só. A cópia no Kindle fica igual nos dois sentidos; se mudou dos dois lados, ficam as duas "
-                .. "versões. Só notas .md. Excluir uma nota pelo Repouso também a exclui no servidor na próxima "
-                .. "sincronização. O servidor é o do Armazenamento em nuvem do KOReader (a senha fica lá). Roda com "
-                .. "as atualizações (no automático, 1x por hora) e depois de cada anotação, com o Wi-Fi ligado.",
-            keep_menu_open = true,
-            callback = function(tm) self:chooseVaultServer(live(tm)) end,
-            hold_callback = self:confirmHold(
-                "Para de sincronizar o cofre com o servidor. As notas no Kindle continuam.",
-                "Parar de sincronizar",
-                function(tm) self:stopVaultSync(live(tm)) end
-            ),
-        },
-        cloud and {
-            text_func = function()
-                local st = self:vaultStatus()
-                return "Sincronizar agora" .. (st and (" (" .. st .. ")") or "")
-            end,
-            help_text = "Sincroniza o cofre já, com o Wi-Fi. Entre parênteses: a última vez e o resultado.",
-            keep_menu_open = true,
-            callback = function(tm)
-                local run = Safe.wrap("cofre do Obsidian", function()
-                    self:download(false, "vault", false, function() if tm then tm:updateItems() end end)
-                end)
-                local ok, NetworkMgr = pcall(require, "ui/network/manager")
-                if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(run) else run() end
-            end,
-        },
-        cloud and {
-            text = "Cofre no servidor (Wi-Fi)",
-            help_text = "As notas no servidor WebDAV (Koofr…), pasta por pasta. Toque numa nota para ler; Excluir "
-                .. "tira a nota do servidor na hora. Precisa do Wi-Fi. A cópia no Kindle abre pela página Notas "
-                .. "(Cofre ›).",
-            callback = function() require("repouso_panels").showVault(self) end,
-        }
-    )
+--- 7.26: Ajustes · Notas › Esquecer a pasta (era o toque longo do submenu do cofre).
+function Dashboard:forgetVaultDir(touchmenu)
+    self:confirmHold("O Repouso deixa de ler esta cópia do cofre. As notas continuam na pasta.", "Esquecer a pasta",
+        function(tm)
+            self:setSetting("obsidian_vault", nil)
+            require("repouso_plugins").invalidate()
+            pcall(self.refreshPanel, self)
+            if tm then tm:updateItems() end
+        end)(touchmenu)
 end
 
 end

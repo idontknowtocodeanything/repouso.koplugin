@@ -145,7 +145,7 @@ T.eq(mindwtr_reads, 0, "nada do Mindwtr foi lido")
 src = "mindwtr"
 T.eq(all(), "showTasks newTask showTasks newTask showTasks newTask", "Mindwtr: as janelas dele")
 src = nil
-T.ok(all() == "" and #shown == 6 and shown[1].text:find("Mindwtr ou TaskNotes", 1, true) and #shown[1].text < 110, "nenhuma: um aviso curto")
+T.eq(all(), "showTasks showTasks showTasks showTasks showTasks showTasks", "7.26: nenhuma: a janela com os botões que ligam uma")
 mindwtr_reads = 0; T.ok(not draw("today", 540, 170):find("Devolver", 1, true) and mindwtr_reads == 0, "nenhuma: o cartão não lê o Mindwtr")
 src = "mindwtr"
 for k, fn in pairs(pn) do Panels[k] = fn end
@@ -165,7 +165,7 @@ for k, a in pairs(actions()) do
     T.ok(a.title:find("^Repouso: %S") and not seen[a.title] and type(plug["on" .. a.event]) == "function", k .. ": nome próprio e quem atende")
     seen[a.title] = true
 end
-T.eq(n, 13, "treze ações")
+T.eq(n, 14, "catorze ações")
 T.ok(seen["Repouso: tarefas"] and seen["Repouso: nova tarefa"] and seen["Repouso: atualizar tudo"] and seen["Repouso: notas"], "sem a fonte no nome")
 for _, l in ipairs({ "en", "es" }) do
     I18n.setLanguage(l); local a = actions()

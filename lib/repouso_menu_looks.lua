@@ -123,7 +123,8 @@ function Dashboard:_menuBooks()
                 { { "recent", "livros recentes" }, { "current", "livro atual" } },
                 "Livros recentes: os grifos dos últimos livros abertos. Livro atual: só os do último livro aberto "
                     .. "(sem grifos nele, usa os recentes)."),
-            self:spinRow("quote_lines", "Tamanho do trecho: até %d linhas", "Tamanho do trecho (linhas)", 2, 4, 1,
+            -- 7.26: só o Dia com capas o usa, quando sobra espaço: só para quem mudou
+            self:getSetting("quote_lines") ~= 4 and self:spinRow("quote_lines", "Tamanho do trecho: até %d linhas", "Tamanho do trecho (linhas)", 2, 4, 1,
                 "Quantas linhas o trecho do dia ocupa no máximo. Um trecho mais longo termina com \"…\". (No modelo "
                     .. "Grifo, o trecho ocupa a tela.)"),
             withText(self:toggle("quote_rotate"), "Trocar o grifo a cada bloqueio", {
@@ -193,7 +194,7 @@ function Dashboard:_menuLooks()
             self:themeRow(),
             alone and {
                 text = "Relógio do painel",
-                help_text = "Estilo (clássico, placas ou módulos), tamanho, negrito e tema.",
+                help_text = "Estilo (clássico, placas ou módulos), tamanho e negrito.",
                 keep_menu_open = true,
                 callback = function() self:showClockPicker() end,
             },
@@ -227,7 +228,8 @@ function Dashboard:_menuLooks()
             self:spinRow("footer_lift", "Altura do rodapé: %d", "Altura do rodapé", 0, 5, 1,
                 "Suba o rodapé (abas e \"Bloqueado\") se ele ficar perto demais da borda. 0 = na margem.",
                 { separator = true }),
-            self:liveToggle(live, "tap_actions", "Toques na tela", {
+            -- 7.26: as duas chaves abaixo só aparecem para quem as desligou
+            not self:getSetting("tap_actions") and self:liveToggle(live, "tap_actions", "Toques na tela", {
                 help_text = "No painel e na tela de descanso, tocar num livro abre o livro; na agenda ou no clima, "
                     .. "abre a janela.",
             }),
@@ -246,7 +248,7 @@ function Dashboard:_menuLooks()
                     .. "clima para abrir; em outro lugar, volta ao que estava aberto. 0 = fecha na hora, como o "
                     .. "KOReader."
             ),
-            self:liveToggle(live, "panel_pages", "Páginas no painel (abas embaixo)", {
+            alone and self:liveToggle(live, "panel_pages", "Páginas no painel (abas embaixo)", {
                 help_text = "Deslize para os lados ou toque nos nomes embaixo para trocar de página. Desligado, o "
                     .. "painel tem só a página Hoje, um toque fora das áreas o fecha e os ajustes das páginas ficam "
                     .. "neste menu.",

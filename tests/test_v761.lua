@@ -60,19 +60,25 @@ local d = BS.summary(fake_plugin, now)
 T.ok(type(d.date) == "string" and d.date ~= "", "data do dia")
 T.eq(#d.events + #d.tasks, 0, "nada guardado: listas vazias")
 T.ok(BS.summary(fake_plugin, now) == d, "o resumo fica na memória no mesmo minuto")
+-- o relógio fica no mesmo dia do teste: num feriado, o cartão mostra o feriado
+local real_time, real_date = os.time, os.date
+os.time = function(x) if x then return real_time(x) end return now end
+os.date = function(f, x) return real_date(f, x or now) end
+BS._reset()
 ok, g = pcall(spec.render, { width = 300, scale = 100 })
+os.time, os.date = real_time, real_date
 local all = ok and table.concat(texts(g), "|") or ""
 T.ok(all:find("Nada pendente", 1, true) ~= nil, "cartão vazio diz que não há nada")
 
 local real_sum = BS.summary
 BS.summary = function() return { date = "terça-feira, 22 de dezembro", temp = "12°", desc = "Nublado",
-    events = { { time = "09:00", title = "Reunião de equipe", day = "" }, { time = "", title = "Feriado", day = "Amanhã" } },
+    events = { { time = "09:00", title = "Reunião de equipe" }, { time = "", title = "Feriado", all_day = true } },
     tasks = { "Devolver os livros", "Regar a planta" } } end
 ok, g = pcall(spec.render, { width = 300, scale = 100 })
 all = ok and table.concat(texts(g), "|") or ""
 BS.summary = real_sum
 T.ok(all:find("12°", 1, true) and all:find("Reunião de equipe", 1, true) and all:find("Regar a planta", 1, true)
-    and all:find("Amanhã", 1, true) and all:find("2.  ", 1, true), "cartão com clima, agenda e tarefas numeradas")
+    and all:find("Dia todo", 1, true) and all:find("2.  ", 1, true), "cartão com clima, agenda e tarefas numeradas")
 -- toque abre o painel (no próximo ciclo)
 local UIManager = require("ui/uimanager")
 local queued = {}

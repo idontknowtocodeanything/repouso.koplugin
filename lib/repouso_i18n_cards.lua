@@ -1,11 +1,11 @@
 --[[--
-7.12: textos dos cartões do Bookshelf e das notas enviadas ao Ink Away:
+7.12: textos dos cartões do Bookshelf, das notas enviadas ao Ink Away e do receber do celular:
 { português, inglês, espanhol }.
 ]]
 return function(add) add({
 -- cartões: nomes e descrições
 { "Datas", "Dates", "Fechas" }, { "datas", "dates", "fechas" },
-{ "Os próximos compromissos dos calendários do Repouso. Funciona sem rede.", "Upcoming events from Repouso's calendars. Works offline.", "Los próximos compromisos de los calendarios de Repouso. Funciona sin red." },
+{ "Os próximos compromissos, os feriados e as tarefas com prazo. Funciona sem rede.", "Upcoming events, holidays and tasks with a due date. Works offline.", "Los próximos compromisos, los feriados y las tareas con plazo. Funciona sin red." },
 { "As tarefas em foco, para hoje e as próximas, do Mindwtr ou do TaskNotes. Funciona sem rede.", "Focused, today's and next tasks, from Mindwtr or TaskNotes. Works offline.", "Las tareas en foco, para hoy y las próximas, de Mindwtr o TaskNotes. Funciona sin red." },
 { "Clima do Repouso", "Repouso weather", "Clima de Repouso" },
 { "O tempo agora e os próximos dias, da previsão que o Repouso já baixou. Funciona sem rede.", "The weather now and the next days, from the forecast Repouso already downloaded. Works offline.", "El tiempo ahora y los próximos días, del pronóstico que Repouso ya descargó. Funciona sin red." },
@@ -37,7 +37,7 @@ return function(add) add({
 { "Nenhuma tarefa pendente", "No pending tasks", "Ninguna tarea pendiente" }, { "Configure as tarefas no painel do Repouso", "Set up tasks in Repouso's panel", "Configura las tareas en el panel de Repouso" },
 { "Sem previsão guardada", "No saved forecast", "Sin pronóstico guardado" }, { "Nenhuma notícia nova", "No new headlines", "Ninguna noticia nueva" },
 { "Escolha os grupos de notícias no Repouso", "Choose the news groups in Repouso", "Elige los grupos de noticias en Repouso" },
-{ "Nenhuma data cadastrada no Repouso", "No dates saved in Repouso", "Ninguna fecha guardada en Repouso" }, { "DEPOIS", "LATER", "DESPUÉS" },
+{ "DEPOIS", "LATER", "DESPUÉS" },
 { "há %d min", "%d min ago", "hace %d min" }, { "há %d h", "%d h ago", "hace %d h" }, { "ontem", "yesterday", "ayer" },
 { "Toque para escrever", "Tap to write", "Toca para escribir" }, { "O Repouso está desligado", "Repouso is turned off", "Repouso está apagado" }, { "Não deu para ler os dados", "Could not read the data", "No se pudieron leer los datos" },
 -- cartões: exemplos do seletor
@@ -93,8 +93,35 @@ return function(add) add({
 { "Repouso: notícias", "Repouso: news", "Repouso: noticias" }, { "Repouso: tarefas", "Repouso: tasks", "Repouso: tareas" },
 { "Repouso: nova tarefa", "Repouso: new task", "Repouso: nueva tarea" }, { "Repouso: leitura da semana", "Repouso: week's reading", "Repouso: lectura de la semana" },
 { "Repouso: livro em leitura", "Repouso: current book", "Repouso: libro en lectura" }, { "Repouso: atualizar tudo", "Repouso: refresh everything", "Repouso: actualizar todo" },
-{ "Escolha primeiro de onde vêm as tarefas, Mindwtr ou TaskNotes, na aba Tarefas do painel.", "First choose where tasks come from, Mindwtr or TaskNotes, in the panel's Tasks tab.", "Elige primero de dónde vienen las tareas, Mindwtr o TaskNotes, en la pestaña Tareas del panel." },
-{ "Nenhuma data. Cadastre em Contagem regressiva, no menu do Repouso", "No dates. Add them in Countdown, in Repouso's menu", "Ninguna fecha. Añádelas en Cuenta regresiva, en el menú de Repouso" },
+{ "Nenhuma data. Cadastre em Contagem regressiva (%s)", "No dates. Add them in Countdown (%s)", "Ninguna fecha. Añádelas en Cuenta regresiva (%s)" },
 { "chuva", "rain", "lluvia" },
 { "Tarefas do dia", "Today's tasks", "Tareas del día" }, { "Próximas datas", "Upcoming dates", "Próximas fechas" },
+-- 7.26: a janela de uma tarefa do Mindwtr
+{ "Em foco hoje", "In focus today", "En foco hoy" }, { "Situação", "Status", "Estado" }, { "Contextos", "Contexts", "Contextos" },
+{ "Local", "Place", "Lugar" }, { "Energia", "Energy", "Energía" }, { "Tempo estimado", "Estimated time", "Tiempo estimado" },
+{ "Responsável", "Assigned to", "Responsable" }, { "Repete", "Repeats", "Se repite" }, { "LISTA %d/%d", "LIST %d/%d", "LISTA %d/%d" },
+{ "Próxima ação", "Next action", "Próxima acción" }, { "Aguardando", "Waiting", "En espera" }, { "Algum dia", "Someday", "Algún día" },
+{ "baixa", "low", "baja" }, { "alta", "high", "alta" }, { "urgente", "urgent", "urgente" }, { "pouca", "low", "poca" }, { "muita", "high", "mucha" },
+{ "todo dia", "every day", "todos los días" }, { "toda semana", "every week", "todas las semanas" },
+{ "todo mês", "every month", "todos los meses" }, { "todo ano", "every year", "todos los años" },
+-- 7.26: Receitas › Receber do celular
+{ "Receber do celular", "Receive from phone", "Recibir del móvil" },
+{ "Aponte a câmera do celular. Os dois precisam estar no mesmo Wi-Fi.", "Point your phone camera here. Both must be on the same Wi-Fi.", "Apunta la cámara del móvil. Los dos deben estar en la misma red Wi-Fi." },
+{ "Recebida:", "Received:", "Recibida:" }, { "O Wi-Fi caiu.", "Wi-Fi dropped.", "Se cortó el Wi-Fi." },
+{ "Algo deu errado. Abra de novo.", "Something went wrong. Open it again.", "Algo salió mal. Ábrelo de nuevo." },
+{ "Não deu para abrir. Veja se o Kindle está ligado ao Wi-Fi de casa.", "Could not open it. Check that the Kindle is on your home Wi-Fi.", "No se pudo abrir. Mira si el Kindle está en el Wi-Fi de casa." },
+{ "Receita para o Kindle", "Recipe for the Kindle", "Receta para el Kindle" }, { "Receita do celular", "Recipe from the phone", "Receta del móvil" },
+{ "Cole o link ou o texto da receita", "Paste the recipe's link or text", "Pega el enlace o el texto de la receta" },
+{ "Enviar", "Send", "Enviar" }, { "Enviando…", "Sending…", "Enviando…" }, { "Baixando do site…", "Downloading from the site…", "Descargando del sitio…" },
+{ "Recebida. Pode enviar outra.", "Received. You can send another.", "Recibida. Puedes enviar otra." },
+{ "Ainda está baixando. O link ficou na lista do Kindle.", "Still downloading. The link is in the Kindle's list.", "Sigue descargando. El enlace quedó en la lista del Kindle." },
+{ "O Kindle não respondeu. Veja se a janela do código continua aberta nele.", "The Kindle did not answer. Check that the code window is still open on it.", "El Kindle no respondió. Mira si la ventana del código sigue abierta en él." },
+{ "Não achei um link nem uma receita neste texto.", "No link or recipe found in this text.", "No encontré un enlace ni una receta en este texto." },
+{ "Copie o texto da receita no site e cole aqui. (O link ficou na lista.)", "Copy the recipe's text on the site and paste it here. (The link stays in the list.)", "Copia el texto de la receta en el sitio y pégalo aquí. (El enlace quedó en la lista.)" },
+{ "O site não deixou baixar.", "The site did not allow the download.", "El sitio no dejó descargar." },
+{ "O site não respondeu.", "The site did not answer.", "El sitio no respondió." },
+{ "A página é grande demais para o Kindle.", "The page is too big for the Kindle.", "La página es demasiado grande para el Kindle." },
+{ "O download parou no meio.", "The download stopped halfway.", "La descarga se detuvo a medias." },
+{ "O Kindle está sem internet.", "The Kindle has no internet.", "El Kindle no tiene internet." },
+{ "Há links demais à espera. Exclua alguns na lista.", "Too many links waiting. Delete some from the list.", "Hay demasiados enlaces en espera. Elimina algunos de la lista." },
 }) end

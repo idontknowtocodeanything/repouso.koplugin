@@ -169,7 +169,7 @@ local function agenda(ctx, width, max_h, min_row)
     local df = face(C.FACE_BOLD, ts("body"))
     local tf, ef = df, face(C.FACE_REGULAR, ts("body"))
     local tw = 0
-    for _, s0 in ipairs({ "00:00", T("dia todo"), T("prazo") }) do
+    for _, s0 in ipairs({ "00:00", T("Dia todo"), T("Prazo") }) do
         local m = TextWidget:new{ text = s0, face = tf }
         tw = math.max(tw, m:getSize().w)
         m:free()
@@ -183,12 +183,10 @@ local function agenda(ctx, width, max_h, min_row)
         local fin = e.finish or e.start
         if e.start and (fin or 0) >= now - 60 then pending[#pending + 1] = e end
     end
-    -- 7.24: o dia e um compromisso não cabem: o dia vai para o rótulo ("AGENDA · HOJE")
+    -- 7.26: o primeiro dia vai sempre no rótulo ("AGENDA · HOJE"), como nos outros modelos
     if pending[1] then
-        local day = startOfDay(math.max(pending[1].start, startOfDay(now)))
-        if used + math.floor(df.size * 1.3) + row_h > max_h and used + row_h <= max_h then
-            g[1], last_day = label(T("AGENDA") .. " · " .. DashboardView.upper(DashboardView.dayLabel(day, now)), width), day
-        end
+        last_day = startOfDay(math.max(pending[1].start, startOfDay(now)))
+        g[1] = label(T("AGENDA") .. " · " .. DashboardView.upper(DashboardView.dayLabel(last_day, now)), width)
     end
     for k, e in ipairs(pending) do
         local day = startOfDay(math.max(e.start, startOfDay(now)))
@@ -196,7 +194,7 @@ local function agenda(ctx, width, max_h, min_row)
         if day ~= last_day then rows[#rows + 1] = line(DashboardView.dayLabel(day, now), df, C.TEXT, width) end
         local row = HorizontalGroup:new{ align = "center",
             LeftContainer:new{ dimen = Geom:new{ w = tw, h = row_h },
-                line(e.all_day and (e.is_task and T("prazo") or T("dia todo")) or os.date("%H:%M", e.start),
+                line(e.all_day and (e.is_task and T("Prazo") or T("Dia todo")) or os.date("%H:%M", e.start),
                     tf, C.TEXT, tw) },
             HorizontalSpan:new{ width = gap },
             line(e.summary or "", ef, C.TEXT, width - tw - gap) }

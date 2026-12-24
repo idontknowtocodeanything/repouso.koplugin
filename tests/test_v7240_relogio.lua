@@ -170,7 +170,9 @@ for _, angle in ipairs({ 0, 90 }) do
         T.ok(z.w <= st.view_w and z.h <= st.view_h, what .. ", posição " .. angle)
     end
     check("nome comprido")
-    for _, h in ipairs(st._hits) do if h.item.fn then h.item.fn() end end
+    local feita
+    for _, h in ipairs(st._hits) do if h.item.fn then feita = h.item.fn end end -- o último botão
+    feita()
     st:changed(); T.ok(has("focos hoje · Ler e fichar") or has("foco hoje · Ler e fichar"), "com o nome"); check("feita")
     st:onCloseWidget()
 end
@@ -270,7 +272,7 @@ local function more()
     return dlg.buttons, dlg
 end
 local r = more()
-T.ok(#r == 4 and #r[3] == 1 and r[3][1].text:find("^Jogos"), "nenhum aberto ainda: Jogos sozinho")
+T.ok(#r == 4 and r[3][1].text == "Receitas ›" and r[3][2].text:find("^Jogos"), "nenhum aberto ainda: Receitas ao lado de Jogos")
 T.eq(Games.last(plug), nil, "e nada a abrir")
 Games.show(plug)
 T.eq(texts(), "Sudoku|Tabela de Schulte|Hex|Paciência|Puzzle 1|Puzzle 2|Puzzle 3|Quebra-cabeça de deslizar", "a ordem de sempre")
@@ -305,7 +307,7 @@ item("Sudoku").open(); T.eq(writes, 0, "o mesmo jogo de novo: nada a gravar"); s
 plug:setSetting("games_last", { name = "hex", text = "Hex" }); T.eq((Games.last(plug)), "Hex", "ligado: aparece")
 plug:setSetting("games_picked", { hex = false }); T.eq(Games.last(plug), nil, "tirado da lista: some")
 plug:setSetting("games_picked", nil); local hex = set.hex; set.hex = nil
-T.eq(Games.last(plug), nil, "apagado ou desligado: some"); T.eq(#more()[3], 1, "sem botão morto")
+T.eq(Games.last(plug), nil, "apagado ou desligado: some"); T.eq(more()[3][1].text, "Receitas ›", "sem botão morto")
 set.hex = hex
 -- montar Mais não pede o menu de nenhum jogo
 local asked, keep_add = 0, {}

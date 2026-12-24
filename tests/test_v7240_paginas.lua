@@ -207,7 +207,7 @@ T.eq(shown and shown.subtitle, "1 evento · 3 tarefas", "as tarefas não contam 
 local dt = {}
 for _, p in ipairs(shown.pages) do dt[#dt + 1] = texts(p) end
 dt = table.concat(dt, "|")
-T.ok(dt:find("18:00  Pagar", 1, true) and dt:find("›  Regar", 1, true) and dt:find("›  Ler", 1, true), "todas embaixo de TAREFAS")
+T.ok(dt:find("18:00  Pagar", 1, true) and dt:find("□  Regar", 1, true) and dt:find("□  Ler", 1, true), "todas embaixo de TAREFAS")
 
 T.suite("7.24: Notícias sem grupos")
 local real_set = plug:getSetting("news_groups")

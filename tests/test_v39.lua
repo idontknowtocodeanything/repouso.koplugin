@@ -50,7 +50,7 @@ local count = 0
 local function walk(list)
     for _, it in ipairs(list or {}) do
         if it.text == "Usar como tela de descanso" then count = count + 1 end
-        if type(it.sub_item_table) == "table" then walk(it.sub_item_table) end
+        walk(it.sub_item_table or it.sub_item_table_func and it.sub_item_table_func())
     end
 end
 walk(items.repouso.sub_item_table)

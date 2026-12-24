@@ -281,7 +281,7 @@ local function buildCompactBooks(ctx, width, max_height)
         cells[#cells + 1] = hitbox(cell, { open = book.file, current = book.is_current or nil })
         if i < #list then cells[#cells + 1] = HorizontalSpan:new{ width = gap } end
     end
-    cells.align = "top"
+    cells.align, cells.covers = "top", true
     return HorizontalGroup:new(cells)
 end
 DashboardView.buildCompactBooks = buildCompactBooks

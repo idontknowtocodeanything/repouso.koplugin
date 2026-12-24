@@ -308,8 +308,8 @@ T.ok(app and get(dir .. "/" .. app.rel):find(emb(typed), 1, true), "a nota nova 
 T.ok(closed[#closed] == scr and VN.view.rel == app.rel, "o caderno fechou e a aba Notas mostra a nota")
 T.ok(not (loose() .. ","):find(typed .. ",", 1, true), "a folha sai das soltas")
 app.back(); T.ok(top().title:find("Anotação", 1, true) and #pics(top()) == 1, "depois do teclado, a nota com o desenho")
-VN.append(dir, app.rel, "texto digitado"); T.ok(get(dir .. "/" .. app.rel):find("%]%]\n\ntexto digitado\n$"), "o texto entra embaixo")
-scr = UI.open(plug, { note = note }); T.ok(not scr:state().can_type, "numa folha de nota, não"); scr:onClose(); run()
+VN.append(dir, app.rel, "texto digitado"); T.ok(get(dir .. "/" .. app.rel):find("\n\ntexto digitado\n\n!%[%[[^\n]+%]%]\n$"), "o texto entra acima da folha (7.26)")
+scr = UI.open(plug, { note = note }); T.ok(scr:state().can_type, "numa folha de nota, o texto dela (7.26)"); scr:onClose(); run()
 local cr0 = VN.create
 VN.create = function() return nil, "cheio" end
 scr = UI.open(plug); app = nil; local nclosed = #closed

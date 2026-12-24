@@ -154,6 +154,14 @@ Dashboard.MODES = {
 local BY_KEY = {}
 for _, m in ipairs(Dashboard.MODES) do BY_KEY[m.key] = m end
 Dashboard.MODE_BY_KEY = BY_KEY
+-- 7.26: "Automática" (só na tela de descanso; repouso_autolock.lua). Fora de
+-- MODES: não é um desenho, escolhe entre os outros. Sem relação com o "auto"
+-- antigo, que mudava com a hora: esse nome continua valendo o Dia com capas.
+BY_KEY.smart = {
+    key = "smart",
+    name = "Automática",
+    lock_text = "a cada bloqueio, o mais útil: o compromisso até 3 h antes, o livro aberto ou o dia (à noite, amanhã)",
+}
 --- 7.8: os modos que viraram o Dia (os nomes antigos continuam valendo)
 -- (7.10.2: a Vida saiu; 7.16: "auto", o que mudava com a hora, também)
 Dashboard.MODE_ALIAS = { almanac = "sheet", custom = "full", life = "month", auto = "full" }
@@ -163,7 +171,7 @@ local function norm(k) return ALIAS[k] or k end
 Dashboard.MODE_FAMILIES = {
     { key = "day", name = "Dia", modes = { "sheet", "full" } },
     { key = "book", name = "Livro", modes = { "reading", "cover" } },
-    { key = "focus", name = "Destaque", modes = { "calm", "agenda", "handnote" } },
+    { key = "focus", modes = { "calm", "agenda", "handnote" } }, -- (7.26: cada um com o seu nome só)
     { key = "calendar", name = "Calendário", modes = { "month" } },
 }
 local FAMILY_NAME = {}
@@ -177,6 +185,21 @@ function Dashboard.modeFullName(m, T)
     -- 7.24: a família de um modelo só leva o nome dela ("Calendário")
     if not fam or fam == m.name or m.family == "calendar" then return T(fam or m.name) end
     return T(fam) .. " · " .. T(m.name)
+end
+--- 7.26: modelos que outra parte já cobre, por tela: só aparecem na lista de quem
+--- os usa (e continuam funcionando). Compromisso: a Automática o mostra na hora
+--- certa. No painel, os de uma coisa só: a aba Notas, o livro e o grifo do Dia.
+Dashboard.MODE_COVERED = { lock = { agenda = true }, panel = { cover = true, calm = true, handnote = true } }
+--- Os modelos a oferecer numa tela, na ordem do menu.
+function Dashboard:modeList(screen)
+    local cur, covered = self:currentMode(screen), Dashboard.MODE_COVERED[screen] or {}
+    local out = { screen == "lock" and BY_KEY.smart or nil }
+    for _, fam in ipairs(Dashboard.MODE_FAMILIES) do
+        for _, k in ipairs(fam.modes) do
+            if k == cur or not covered[k] then out[#out + 1] = BY_KEY[k] end
+        end
+    end
+    return out
 end
 -- 7.8: as faixas do Dia e o que o painel sempre tem nas outras páginas
 Dashboard.DAY_BANDS = { "weather", "agenda", "tasks", "almanac", "books", "quote", "handnote" }
@@ -234,10 +257,7 @@ end
 
 -- as duas telas e o ajuste do modo de cada uma
 local SCREENS = { "lock", "panel" }
-Dashboard.MODE_SCREENS = SCREENS
 local MODE_SETTING = { lock = "mode_lock", panel = "mode_panel" }
-local SCREEN_NAME = { lock = "Tela de descanso", panel = "Painel" }
-Dashboard.MODE_SCREEN_NAME = SCREEN_NAME
 local function screensOf(screen)
     if screen == nil or screen == "both" then return SCREENS end
     return { screen }
@@ -328,7 +348,25 @@ end
 --- O modo em uso numa tela (`screen`: "lock" ou "panel"; nil = painel).
 function Dashboard:currentMode(screen)
     local k = norm(self:getSetting(MODE_SETTING[screen or "panel"] or "mode_panel"))
+    if k == "smart" and screen ~= "lock" then return nil end
     return BY_KEY[k] and k or nil
+end
+
+--- 7.26: o modelo cujos ajustes estão gravados na tela de descanso. Na
+--- Automática, o Dia que se usou por último (de início, o do painel).
+local function dayKey(k) return (k == "sheet" or k == "full") and k or nil end
+function Dashboard:lockBaseMode()
+    local k = self:currentMode("lock")
+    if k ~= "smart" then return k or "full" end
+    return dayKey(self:getSetting("auto_day")) or dayKey(self:currentMode("panel")) or "full"
+end
+
+--- 7.26: só os ajustes da tela de descanso de um modelo (nada é gravado).
+function Dashboard.lockSettings(key)
+    local out = Dashboard.modeSettings(BY_KEY[key])
+    local lock = { hide_on_lock = out.hide_on_lock }
+    for k in pairs(LOCK_KEYS) do if out[k] ~= Dashboard.NIL then lock[k] = out[k] end end
+    return lock
 end
 
 -- liga a opção geral das seções da lista (ligada só se alguma tela mostra)
@@ -374,12 +412,12 @@ end
 --- Grava os ajustes dos modos das duas telas.
 function Dashboard:applyModes()
     Dashboard.loadCustom(function(k) return self:getSetting(k) end)
-    self:setSettings(
-        Dashboard.modeSettings(
-            BY_KEY[self:currentMode("lock") or "full"],
-            BY_KEY[self:currentMode("panel") or "full"]
-        )
-    )
+    local t = Dashboard.modeSettings(BY_KEY[self:lockBaseMode()], BY_KEY[self:currentMode("panel") or "full"])
+    if self:currentMode("lock") == "smart" then
+        -- o que os outros modelos da vez usam também fica ligado no geral
+        for _, k in ipairs({ "agenda", "reading" }) do addMasters(t, set(BY_KEY[k].lock)) end
+    end
+    self:setSettings(t)
     pcall(function() BookAdvisor.invalidate() end)
     Dashboard._year_cache = nil
 end
@@ -391,8 +429,10 @@ function Dashboard:applyMode(key, _, screen)
     if key == "keep" then self:applyModes(); return true end
     local asked = key
     key = norm(key)
-    if not BY_KEY[key] then return false end
+    if not BY_KEY[key] or key == "smart" and screen ~= "lock" then return false end
     local t = {}
+    -- 7.26: o Dia de agora, para quando a Automática mostrar o dia
+    if screen ~= "panel" then t.auto_day = dayKey(self:currentMode("lock")) end
     -- 7.8: pedir o Almanaque (gesto, configuração antiga) liga a faixa do sol e da lua no Dia
     if asked == "almanac" then
         for _, scr in ipairs(screensOf(screen)) do
@@ -457,8 +497,8 @@ end
 
 --- Submenu do modo de uma tela. 7.16: uma lista só (um modelo por linha) e,
 --- no fim, as seções do modelo em uso (só os do Dia têm o que escolher).
-function Dashboard:modeMenu(screen)
-    screen = screen or "panel"
+--- 7.26: montado ao abrir (os modelos da lista dependem do que está em uso).
+function Dashboard:modeItems(screen)
     local T = require("repouso_i18n").T
     local items = {}
     -- 7.24: a chave da tela de descanso fica na primeira linha dela
@@ -468,17 +508,15 @@ function Dashboard:modeMenu(screen)
         items[1].help_text = "Ao bloquear, mostra a tela de descanso do Repouso no lugar da imagem do KOReader."
         items[1].separator = true
     end
-    for _, fam in ipairs(Dashboard.MODE_FAMILIES) do
-        for _, k in ipairs(fam.modes) do
-            local m = BY_KEY[k]
-            items[#items + 1] = { text = Dashboard.modeFullName(m, T), radio = true,
-                help_text = Dashboard.modeText(m, screen),
-                checked_func = function() return self:currentMode(screen) == m.key end,
-                callback = function() self:applyMode(m.key, nil, screen); self:refreshOpenPanel() end }
-        end
+    for _, m in ipairs(self:modeList(screen)) do
+        items[#items + 1] = { radio = true,
+            text = Dashboard.modeFullName(m, T) .. (m.key == "smart" and " · " .. T("o mais útil na hora") or ""),
+            help_text = Dashboard.modeText(m, screen),
+            checked_func = function() return self:currentMode(screen) == m.key end,
+            callback = function() self:applyMode(m.key, nil, screen); self:refreshOpenPanel() end }
     end
     items[#items].separator = true
-    local function day() local k = self:currentMode(screen); return (k == "sheet" or k == "full") and k or nil end
+    local function day() return dayKey(screen == "lock" and self:lockBaseMode() or self:currentMode(screen)) end
     items[#items + 1] = {
         text_func = function()
             local k = day()
@@ -491,6 +529,13 @@ function Dashboard:modeMenu(screen)
         enabled_func = function() return day() ~= nil end,
         sub_item_table_func = function() return self:customMenu(screen, day() or "full").sub_item_table end,
     }
+    if #items > 10 then items.max_per_page = #items end -- 7.26: numa página só, se couber (o KOReader para em 10)
+    return items
+end
+
+function Dashboard:modeMenu(screen)
+    screen = screen or "panel"
+    local T = require("repouso_i18n").T
     return {
         text_func = function()
             if screen == "lock" and not self:getSetting("screensaver_enabled") then
@@ -500,7 +545,7 @@ function Dashboard:modeMenu(screen)
         end,
         help_text = screen == "lock" and "O que aparece na tela de descanso, quando o Kindle bloqueia."
             or "O que aparece no painel, quando você o abre.",
-        sub_item_table = items,
+        sub_item_table_func = function() return self:modeItems(screen) end,
     }
 end
 

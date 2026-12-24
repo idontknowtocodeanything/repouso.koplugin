@@ -106,7 +106,10 @@ local function buildNotesPage(ctx, width, max_h)
         acts[#acts + 1] = { T("+ Nota"), { note_new = true } }
         acts[#acts + 1] = { T("Nota do dia"), { note_daily = true } }
     end
-    acts[#acts + 1] = { T("À mão"), { handnote = true } } -- 7.7: o caderno de notas à mão
+    -- 7.7: o caderno; 7.26: com uma nota na área de leitura, a folha dela
+    local own = d.note and not d.note.hand and tostring(d.note.rel) or ""
+    own = own:lower():match("%.md$") and own -- num .base (tabela do Obsidian), a linha da folha estragaria o arquivo
+    acts[#acts + 1] = { T("À mão"), own and { note_hand = own } or { handnote = true } }
     if d.space ~= "local" then
         acts[#acts + 1] = { T("Cofre ›"), { vault_browse = true } }
     elseif d.mode == "folder" and (d.total or 0) > 3 then

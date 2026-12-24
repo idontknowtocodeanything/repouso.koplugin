@@ -273,7 +273,6 @@ local function rmTree(lfs, path)
     end
     pcall(lfs.rmdir, path)
 end
-Updater._rmTree = rmTree
 
 --- Apaga a pasta temporária: a marca e o main.lua primeiro. Interrompida com
 --- o main.lua lá e o _meta.lua já fora, pareceria uma troca começada

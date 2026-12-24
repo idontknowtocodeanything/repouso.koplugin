@@ -64,6 +64,24 @@ function DashboardView.withoutListed(ctx, listed)
     return setmetatable({ events = out, calendar_empty_hint = #out > 0 and ctx.calendar_empty_hint }, { __index = ctx })
 end
 
+--- 7.26: a agenda sem as tarefas de hoje cuja hora já passou, quando há um compromisso
+--- (ou uma tarefa com hora) por vir: numa agenda de uma linha, elas o escondiam. Elas
+--- continuam na linha das tarefas, em Semana e em Tarefas. Sem nada por vir, ficam.
+function DashboardView.withoutPast(ctx)
+    local events = ctx.events or {}
+    local limit = (ctx.now or os.time()) - 60
+    local out, coming = {}, false
+    for _, e in ipairs(events) do
+        local timed_task = e.is_task and not e.all_day
+        if not (timed_task and (e.finish or e.start) < limit) then
+            out[#out + 1] = e
+            coming = coming or timed_task or not (e.is_task or e.is_holiday)
+        end
+    end
+    if not coming or #out == #events then return ctx end
+    return setmetatable({ events = out }, { __index = ctx })
+end
+
 local function eventRow(ev, ctx, width, row_face, time_w, row_h)
     local now = ctx.now
     local time_text
@@ -236,6 +254,7 @@ function DashboardView.growRows(blocks, spare)
 end
 
 local function buildAgenda(ctx, width, max_height, min_row)
+    ctx = DashboardView.withoutPast(ctx)
     local group = VerticalGroup:new{ align = "left" }
     local label = sectionLabel(T("AGENDA"), width)
     table.insert(group, label)
@@ -265,20 +284,13 @@ local function buildAgenda(ctx, width, max_height, min_row)
     local time_width = time_w:getSize().w
     time_w:free()
 
-    local shown, last_day = 0, nil
-    -- 7.13.2: o primeiro dia e um compromisso não cabem: o dia vai para o
-    -- rótulo ("AGENDA · HOJE") e a linha dele fica para o compromisso
-    local label_text = T("AGENDA")
-    do
-        local day = DashboardView.dayLabel(math.max(events[1].start, startOfDay(ctx.now)), ctx.now)
-        local probe, row_h = eventRow(events[1], ctx, width, row_face, time_width, min_row)
-        if probe.free then pcall(probe.free, probe) end
-        if used + math.floor(day_face.size * 1.6) + row_h > max_height and used + row_h <= max_height then
-            last_day = day
-            label_text = label_text .. " · " .. DashboardView.upper(day)
-            group[1] = sectionLabel(label_text, width)
-        end
-    end
+    -- 7.26: o primeiro dia vai sempre no rótulo ("AGENDA · HOJE"): a linha dele fica
+    -- para mais um compromisso
+    local shown = 0
+    group.names = {} -- os compromissos que couberam (a página Hoje não os repete sob a data)
+    local last_day = DashboardView.dayLabel(math.max(events[1].start, startOfDay(ctx.now)), ctx.now)
+    local label_text = T("AGENDA") .. " · " .. DashboardView.upper(last_day)
+    group[1] = sectionLabel(label_text, width)
     local max_events = ctx.max_events or 8
     for _, ev in ipairs(events) do
         if shown >= max_events then break end
@@ -305,6 +317,7 @@ local function buildAgenda(ctx, width, max_height, min_row)
         table.insert(group, hitbox(row, { event = ev }))
         used = used + needed
         shown = shown + 1
+        group.names[ev] = true
     end
     -- 7.24: só feriados e nenhum calendário ligado: o botão continua, se couber
     if ctx.calendar_empty_hint and ctx.mode ~= "screensaver" and shown == #events then

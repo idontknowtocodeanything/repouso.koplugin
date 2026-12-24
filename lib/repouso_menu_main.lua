@@ -18,9 +18,10 @@ function Dashboard:_menuSeeNow()
     end
     return self:liveMenu({
         text = "Ver agora",
-        help_text = "A tela de descanso, a agenda, as tarefas, a previsão do tempo, as notícias, a leitura da semana "
-            .. "e a bateria, cada uma na sua janela.",
+        help_text = "A tela de descanso, a agenda, a previsão do tempo, a leitura da semana e a bateria, cada uma na "
+            .. "sua janela. As tarefas e as notícias estão nas abas do painel.",
     }, function()
+        local alone = self:getSetting("panel_pages") == false -- 7.26: com as abas, elas já mostram as duas
         return Dashboard.rows(
             {
                 -- 6.0: uma só prévia, montada como no bloqueio de verdade
@@ -37,7 +38,7 @@ function Dashboard:_menuSeeNow()
                     self:showAgendaPopup()
                 end,
             },
-            self:mindwtrConfigured() and {
+            alone and self:mindwtrConfigured() and {
                 text = "Tarefas",
                 help_text = "Toque numa tarefa para ver a descrição, a lista de itens, contextos, etiquetas e "
                     .. "prioridade.",
@@ -53,7 +54,7 @@ function Dashboard:_menuSeeNow()
                     self:showWeatherPopup()
                 end,
             },
-            {
+            alone and {
                 text = "Notícias",
                 help_text = "Manchetes dos grupos escolhidos (botão Grupos na janela). Os feeds vêm do plugin RSS "
                     .. "Reader (os locais dele) ou de repouso/feeds.txt. Baixa com o Wi-Fi já ligado, no máximo a "
@@ -139,7 +140,8 @@ function Dashboard:_menuCalendar()
                     })
                 end,
             },
-            {
+            -- (sem nenhum visto ainda, não há o que escolher)
+            (next(self:getSetting("known_calendars") or {}) or next(self:getSetting("calendar_rules") or {})) and {
                 text = "Calendários na tela",
                 help_text = "Para cada calendário: sempre, só em dias úteis ou nunca, no painel e na tela de "
                     .. "descanso. A janela \"Ver agora › Agenda\" continua mostrando tudo.",
@@ -213,10 +215,36 @@ function Dashboard:_menuCalendar()
     end)
 end
 
-function Dashboard:_menuTasks()
+--- A pasta, o usuário ou a senha do WebDAV preenchidos à mão, sem um servidor do KOReader?
+function Dashboard:mindwtrByHand()
+    if self:mindwtrCloudRef() then return false end
+    for _, k in ipairs({ "mindwtr_url", "mindwtr_user", "mindwtr_pass" }) do
+        local v = self:getSetting(k)
+        if type(v) == "string" and v ~= "" then return true end
+    end
+    return false
+end
+
+--- 7.26: um toque escolhe o servidor. O submenu, com a pasta, o usuário e a senha,
+--- fica para quem os preencheu à mão (ou sem as páginas do painel, pela agenda).
+--- `live_up`: o de Avançado, para a linha virar submenu na hora.
+function Dashboard:_menuTasks(live_up)
+    if not self:mindwtrByHand() and self:getSetting("panel_pages") ~= false then
+        return {
+            text_func = function()
+                local ref = self:mindwtrCloudRef()
+                return "Tarefas (Mindwtr): " .. (ref and (tostring(ref.name or ref.address) .. " · "
+                    .. tostring(self:getSetting("mindwtr_folder") or "/")) or "nenhum servidor")
+            end,
+            keep_menu_open = true,
+            help_text = "Escolhe um servidor WebDAV de Ferramentas › Armazenamento em nuvem e, nele, a pasta do "
+                .. "Mindwtr. Usuário e senha continuam só no Armazenamento em nuvem.",
+            callback = function(tm) self:chooseMindwtrServer(live_up and live_up(tm) or tm) end,
+        }
+    end
     return self:liveMenu({ text = "Tarefas (Mindwtr)" }, function(live)
         -- 7.24: com um servidor escolhido, a configuração à mão não vale e não aparece
-        local manual = not self:mindwtrCloudRef()
+        local manual = self:mindwtrByHand()
         return Dashboard.rows(
             {
                 text_func = function()
@@ -316,10 +344,12 @@ function Dashboard:_menuWeather()
                 help_text = "Chave gratuita em pirateweather.net. Também pode ficar na primeira linha de "
                     .. "repouso/pirateweather.txt. Se o Pirate Weather falhar, o clima vem do Open-Meteo.",
                 keep_menu_open = true,
+                separator = true,
                 callback = function(tm) self:pirateKeyDialog(live(tm)) end,
             },
-            self:spinRow("forecast_days", "Dias de previsão: %d", "Dias de previsão (além de hoje)", 0, 4, 1,
-                "Colunas que não couberem na tela são omitidas.", { separator = true }),
+            -- 7.26: as próximas 12 h ocupam o lugar destas colunas: só para quem mudou
+            self:getSetting("forecast_days") ~= 3 and self:spinRow("forecast_days", "Dias de previsão: %d", "Dias de previsão (além de hoje)", 0, 4, 1,
+                "Colunas que não couberem na tela são omitidas. Em 3, o de sempre, esta linha sai do menu."),
             self:liveToggle(live, "weather_alerts", "Aviso de calor e frio", {
                 help_text = "Quando a previsão passa dos limites, um aviso em negrito entra no lugar de \"sensação · "
                     .. "umidade\" no painel (\"Calor forte hoje: até 36°\"). Sem aviso de temperatura, mostra UV "
@@ -392,8 +422,9 @@ function Dashboard:_menuNews()
     }
 end
 
+--- 7.26: um toque abre a janela de Ajustes · Notas (era um submenu com as mesmas linhas).
 function Dashboard:_menuVault()
-    return self:liveMenu({
+    return {
         text_func = function()
             if self:getSetting("obsidian_off") then return "Cofre do Obsidian: desligado" end
             local d = self:getSetting("obsidian_vault")
@@ -401,8 +432,11 @@ function Dashboard:_menuVault()
                 .. (self:vaultCloudRef() and " ⇅" or "")
         end,
         help_text = "A cópia do cofre do Obsidian no Kindle. O Repouso lê a nota de hoje (tarefas \"- [ ]\" abertas) "
-            .. "e, com um servidor WebDAV (Koofr, por exemplo), mantém as duas cópias iguais.",
-    }, function(live) return self:vaultItems(live) end)
+            .. "e, com um servidor WebDAV (Koofr, por exemplo), mantém as duas cópias iguais: se uma nota mudou dos "
+            .. "dois lados, ficam as duas versões.",
+        keep_menu_open = true,
+        callback = function(tm) require("repouso_panels").showVaultSettings(self, tm) end,
+    }
 end
 
 end

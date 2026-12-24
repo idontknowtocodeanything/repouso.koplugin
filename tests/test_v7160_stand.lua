@@ -140,8 +140,8 @@ for _, a in ipairs({ 0, 90, 270 }) do
     for _, layout in ipairs({ "line", "stack" }) do
         local tag = a .. " " .. layout
         use{ day = true, angle = a, layout = layout }; clock = base; open()
-        T.ok(has((a == 0 and "agora · " or "") .. "até 15:00|Reunião de planejamento") and has("17:30|Dentista"), tag .. ": o que está acontecendo e o que vem")
-        T.ok(layout == "stack" and a == 0 or has("amanhã|09:00|Café com a Ana"), tag .. ": o de amanhã")
+        T.ok(has((a == 0 and "Agora · " or "") .. "até 15:00|Reunião de planejamento") and has("17:30|Dentista"), tag .. ": o que está acontecendo e o que vem")
+        T.ok(layout == "stack" and a == 0 or has("Amanhã|09:00|Café com a Ana"), tag .. ": o de amanhã")
         T.ok(has("AGENDA") and has("TAREFAS") and has("Devolver os livros"), tag .. ": as tarefas")
         T.ok(not has("Já acabou") and not has("Depois de amanhã"), tag .. ": nada além")
         local s, c = st._areas.strip, st._areas.clock
@@ -155,12 +155,12 @@ use{ day = true }; clock = base; open()
 local reads = 0
 plug.standEvents = function() reads = reads + 1; return evs end
 for _ = 1, 29 do clock = clock + 60; st:onTick() end
-T.ok(reads == 0 and has("agora"), "meia hora sem ler o disco")
+T.ok(reads == 0 and has("Agora"), "meia hora sem ler o disco")
 dirty = {}; clock = clock + 60; st:onTick()
 T.ok(reads == 1 and not has("Reunião") and #dirty > 0, "às 15:00 a reunião sai")
 evs = { { start = h(0), finish = h(24), all_day = true, summary = "Feriado" }, { start = h(23), summary = "Trem", is_task = true } }
 todo = { { title = "Trem" }, { title = "Regar as plantas" } }; fresh()
-T.ok(has("dia todo|Feriado") and not has("Trem|Regar"), "dia todo; tarefa com hora não repete")
+T.ok(has("Dia todo|Feriado") and not has("Trem|Regar"), "dia todo; tarefa com hora não repete")
 evs, todo = {}, {}; fresh(); T.ok(has("Nada marcado para hoje") and not has("AGENDA"), "dia vazio: um texto calmo")
 todo = { { title = "Regar as plantas" } }; fresh(); T.ok(has("TAREFAS") and not has("AGENDA"), "só tarefas")
 local enabled = plug.sectionEnabled

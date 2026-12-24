@@ -214,6 +214,7 @@ end
 function NoteScreen:relayout()
     self:savePage(true)
     self:layout()
+    self:placeText()
     self:setGestures()
     if self.frame then self.frame:free(); self.frame = nil end
     self.page = HN.refit(self.page, self.canvas.w, self.canvas.h)
@@ -263,7 +264,7 @@ function NoteScreen:state()
         index = self.index,
         pages_top = self.pages_top,
         clock = self.stand ~= nil,
-        can_type = not (self.stand or self.note) and self.plugin ~= nil and not HN.empty(self.page),
+        can_type = self:canType(),
         has_inkaway = p and p.inkAway and p:inkAway() and true or false,
     }
 end
@@ -279,21 +280,24 @@ end
 
 require("repouso_handnote_paint")(NoteScreen, T)
 require("repouso_handnote_view")(NoteScreen)
+require("repouso_handnote_text")(NoteScreen)
 
 -- ---------------------------------------------------------------- páginas
 --- Abre a página `i` da lista (nil: uma página nova, ainda sem arquivo).
 function NoteScreen:openPage(i)
     if i and self.ids[i] then
         self.index, self.id = i, self.ids[i]
-        self.page = HN.load(self.dir, self.id, self.canvas.w, self.canvas.h)
+        self.page = HN.load(self.dir, self.id, self.L.canvas.w, self.L.canvas.h)
         self.unread = not self.page or nil -- não deu para ler: o arquivo fica
         self.page = self.page or HN.new(self.canvas.w, self.canvas.h)
     else
         self.unread = nil
         self.id = HN.newId(os.time(), self:taken())
         self.index = nil
-        self.page = HN.new(self.canvas.w, self.canvas.h)
+        self.page = HN.new(self.L.canvas.w, self.L.canvas.h)
     end
+    if self:placeText() then self:setGestures() end
+    self.page = HN.refit(self.page, self.canvas.w, self.canvas.h)
     self.dirty = false
     self:resetView()
     self:rebuild()
@@ -620,11 +624,12 @@ function NoteScreen:duplicatePage()
 end
 
 --- 7.23: "Escrever com o teclado": a folha solta vira uma nota (ou entra na
---- nota única que sincroniza) e o teclado abre embaixo dela.
+--- nota única que sincroniza) e o teclado abre. 7.26: a da nota: edita o texto dela.
 function NoteScreen:typeNote()
     self:savePage()
     if self.dirty then return self:afterFail() end
-    if not self.index or self.note then self:rebuild(); return self:refresh("ui") end
+    if self.note then return self:typeHere() end
+    if not self.index then self:rebuild(); return self:refresh("ui") end
     local VN, Panels = require("repouso_vaultnotes"), require("repouso_panels")
     local plugin, sc = self.plugin, VN.scope(self.plugin)
     local rel, err = sc and sc.note, nil
@@ -700,6 +705,7 @@ function NoteScreen:onCloseWidget()
     pcall(self.exportPending, self)
     self:panDone()
     self:dropStrip()
+    self:dropText()
     if self.frame then self.frame:free(); self.frame = nil end
     -- 7.9: a página aparece na área de leitura da página Notas, logo ao voltar
     if self.saved_any then

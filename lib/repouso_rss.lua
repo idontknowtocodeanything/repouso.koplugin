@@ -174,7 +174,11 @@ local ENT = { amp = "&", lt = "<", gt = ">", quot = '"', apos = "'", nbsp = " ",
     mdash = "—", ndash = "–", lsquo = "‘", rsquo = "’", ldquo = "“", rdquo = "”", laquo = "«", raquo = "»",
     aacute = "á", eacute = "é", iacute = "í", oacute = "ó", uacute = "ú", atilde = "ã", otilde = "õ",
     acirc = "â", ecirc = "ê", ocirc = "ô", agrave = "à", ccedil = "ç", Aacute = "Á", Eacute = "É",
-    Iacute = "Í", Oacute = "Ó", Uacute = "Ú", Atilde = "Ã", Otilde = "Õ", Ccedil = "Ç", uuml = "ü" }
+    Iacute = "Í", Oacute = "Ó", Uacute = "Ú", Atilde = "Ã", Otilde = "Õ", Ccedil = "Ç", uuml = "ü",
+    -- 7.26: o que aparece nas receitas
+    deg = "°", ordm = "º", ordf = "ª", frac12 = "½", frac14 = "¼", frac34 = "¾", times = "×", middot = "·",
+    bull = "•", ntilde = "ñ", Ntilde = "Ñ", Acirc = "Â", Ecirc = "Ê", Ocirc = "Ô", Agrave = "À", iexcl = "¡",
+    iquest = "¿" }
 
 local function utf8char(n)
     n = tonumber(n)
@@ -191,9 +195,10 @@ end
 local function decode(s)
     s = s:gsub("&#[xX](%x+);", function(h) return utf8char(tonumber(h, 16)) end)
     s = s:gsub("&#(%d+);", utf8char)
-    s = s:gsub("&(%a+);", function(n) return ENT[n] or ("&" .. n .. ";") end)
+    s = s:gsub("&(%a%w*);", function(n) return ENT[n] or ("&" .. n .. ";") end)
     return s
 end
+RSS.decode = decode
 
 --- Troca cada trecho de `open` (padrão) até `close` (texto) por `with`
 --- (texto, ou função do trecho inteiro e do miolo). Sem fechamento, para: um
@@ -896,9 +901,10 @@ function RSS.ago(t, now)
     now = now or os.time()
     local d = now - t
     if d < 0 then d = 0 end
-    if d < 3600 then return string.format("há %d min", math.max(1, math.floor(d / 60))) end
-    if d < 86400 then return string.format("há %d h", math.floor(d / 3600)) end
-    if d < 2 * 86400 then return "ontem" end
+    local T = require("repouso_i18n").T -- 7.26: também no idioma escolhido
+    if d < 3600 then return string.format(T("há %d min"), math.max(1, math.floor(d / 60))) end
+    if d < 86400 then return string.format(T("há %d h"), math.floor(d / 3600)) end
+    if d < 2 * 86400 then return T("ontem") end
     return os.date("%d/%m", t)
 end
 

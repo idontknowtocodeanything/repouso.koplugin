@@ -40,6 +40,7 @@ function NoteScreen:rebuild()
     local bb, c, m = self.frame, self.c, self.m
     bb:paintRect(0, 0, W, H, c.bg)
     self:paintCanvas()
+    self:paintText()
     self:dropStrip()
     if not self.panel then self:paintStrip() end
     local bw, r, rule = Size.border.button or 2, Size.radius.window, Style.px(Style.RULE)

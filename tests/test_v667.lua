@@ -59,17 +59,17 @@ T.ok(S.shown[#S.shown] == pop0, "aberta por cima do painel")
 local pop = Panels.showModePicker(plug, fake_screen, "panel") or S.shown[#S.shown]
 T.ok(pop ~= pop0 and tostring(pop.title):find("Modelo do painel", 1, true) ~= nil, "a escolha do modo do painel")
 local taps = findTaps(pop.pages)
-T.ok(#taps >= #plug.MODES, "linhas tocáveis")
+T.ok(#taps >= #plug:modeList("panel"), "linhas tocáveis")
 local target
 for _, t in ipairs(taps) do
     local txt = textsOf(t)
-    if txt:find("○  Destaque · Grifo", 1, true) or txt:find("●  Destaque · Grifo", 1, true) then target = t end -- 7.3: era Calmo
+    if txt:find("○  Compromisso", 1, true) then target = t end
 end
-T.ok(target ~= nil, "toque no modo Calmo")
+T.ok(target ~= nil, "toque no modelo Compromisso")
 target.tap_callback()
-T.eq(plug:currentMode("panel"), "calm", "o modo do painel mudou")
+T.eq(plug:currentMode("panel"), "agenda", "o modo do painel mudou")
 T.eq(plug:currentMode("lock"), "full", "o da tela de descanso não")
-T.ok(not plug:shows("standby", "stats") and not plug:shows("standby", "tasks"), "sem números nem tarefas no painel")
+T.ok(not plug:shows("standby", "stats"), "sem números no painel")
 T.eq(rendered, 1, "o painel é redesenhado")
 T.ok(dirty >= 1, "e atualizado na tela")
 local again -- 7.3: o último aviso (toast) pode vir depois da janela
@@ -96,7 +96,7 @@ local full = 0
 local real_full = plug.showFullSettings
 plug.showFullSettings = function() full = full + 1 end
 local p2 = plug:showPanelSettings(fake_screen)
-p2.buttons[1].callback()
+p2.buttons[#p2.buttons].callback() -- 7.26: depois de Ordem das abas
 T.eq(full, 1, "\"Todos os ajustes…\" abre o menu completo")
 -- 7.3: sem "Fechar": fechar pelo × (ou tocando fora) redesenha o painel
 local p2b = plug:showPanelSettings(fake_screen)
@@ -104,7 +104,7 @@ rendered = 0
 p2b._close_how = "×"
 p2b:onCloseWidget()
 T.eq(rendered, 1, "fechar pelo × redesenha o painel")
-T.eq(#Popup.flatButtons(p2b.buttons), 1, "sem o botão Fechar")
+T.eq(#Popup.flatButtons(p2b.buttons), 2, "Ordem das abas e Todos os ajustes…, sem o botão Fechar")
 plug.showFullSettings = real_full
 plug.standby_screen = nil
 rendered = 0

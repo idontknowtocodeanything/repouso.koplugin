@@ -213,7 +213,8 @@ local function games(repos)
 end
 
 --- Os jogos do catálogo, do mais ao menos estrelado, sem os de `skip`
---- (repo em minúsculas → true). nil: não há catálogo que se leia.
+--- (repo em minúsculas → true), e as datas destes: repo → "2026-03-09".
+--- nil: não há catálogo que se leia.
 function Store.list(mod, skip, data_dir)
     data_dir = data_dir or require("datastorage"):getDataDir()
     local path, id = data_dir .. "/cache/repouso-jogos.txt", key(mod, data_dir)
@@ -225,8 +226,44 @@ function Store.list(mod, skip, data_dir)
         list = games(repos)
         if list[1] then pcall(save, path, id, list) end
     end
-    local out = {}
-    for _, g in ipairs(list) do if not (skip and skip[g.repo:lower()]) then out[#out + 1] = g end end
+    local out, dates = {}, {}
+    for _, g in ipairs(list) do
+        local repo = g.repo:lower()
+        if skip and skip[repo] then dates[repo] = g.pushed else out[#out + 1] = g end
+    end
+    return out, dates
+end
+
+-- ------------------------------------------------------------ ordem e busca
+Store.ORDERS = { "stars", "date", "name" } -- a ordem na tela (o catálogo não diz quando um jogo entrou nele)
+
+-- comparável: minúsculas e sem acento (noutro alfabeto, como está)
+local function plain(s)
+    local n = require("repouso_mindwtr").normTitle(s)
+    return n ~= "" and n or s:lower()
+end
+
+--- Os jogos de `all` na ordem pedida, só os do tipo `kind` e os que têm `query`
+--- no nome ou na descrição. "stars" é a ordem em que `all` já está.
+--- `name(e)`, `desc(e)`, `date(e)`: como a tela os mostra.
+function Store.view(all, v, name, desc, date)
+    local out, keys, query = {}, {}, v.query and plain(v.query) or ""
+    for _, e in ipairs(all) do
+        local n = plain(name(e))
+        if (not v.kind or Store.kind(e) == v.kind) and (query == "" or n:find(query, 1, true)
+            or e.folder:lower():find(query, 1, true) or plain(desc(e)):find(query, 1, true)) then
+            out[#out + 1] = e
+            keys[e] = { n = n, d = date(e) or "", i = #out }
+        end
+    end
+    if v.order == "date" or v.order == "name" then
+        table.sort(out, function(a, b)
+            local x, y = keys[a], keys[b]
+            if v.order == "date" and x.d ~= y.d then return x.d > y.d end
+            if x.n ~= y.n then return x.n < y.n end
+            return x.i < y.i
+        end)
+    end
     return out
 end
 

@@ -409,9 +409,6 @@ function Dashboard:diagnosticText()
             )
         end
     end
-    if Dashboard.paused_session then
-        table.insert(lines, "Tela do Repouso PAUSADA até reiniciar o KOReader (Testes e diagnóstico)")
-    end
     if Dashboard._missing_parts then
         table.insert(lines, "Partes que não carregaram (reinstale o plugin): " .. Dashboard._missing_parts)
     end
@@ -550,7 +547,8 @@ function Dashboard:diagnosticText()
     end
     if d.closed_during then
         table.insert(lines, string.format("Fechamento: o KOReader fechou às %s enquanto o Repouso fazia \"%s\"."
-            .. " Se repetir, use Pausar a tela do Repouso para conferir se a causa é ele.",
+            .. " Se repetir, desligue Usar como tela de descanso, em Modelo da tela de descanso, para conferir se a "
+            .. "causa é ele.",
             os.date("%d-%m %H:%M", d.closed_during.at or 0), tostring(d.closed_during.name)))
     end
     if Dashboard.quiet_session then

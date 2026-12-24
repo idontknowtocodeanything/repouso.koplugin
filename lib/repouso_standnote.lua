@@ -134,6 +134,7 @@ function Note:paintHead()
     local small = V.formatLongDate(os.time())
     if Focus.running(self.stand) then
         small = string.format("%s · %d min", focus.step == "focus" and T("Foco") or T("Pausa"), Focus.left(self.stand))
+        if Focus.held(self.stand) then small = small .. " · " .. T("tempo parado") end
     elseif focus then small = T("A pausa terminou") end
     put(small, self.reg, math.floor(h * 0.24), c.text, at, h / 2, b.x - at - m)
     bb:paintBorder(b.x, b.y, b.w, b.h, Size.border.button or 2, c.text, Size.radius.window)

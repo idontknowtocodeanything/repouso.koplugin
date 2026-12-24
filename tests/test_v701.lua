@@ -43,7 +43,7 @@ T.suite("7.0.1: cada página com os seus ajustes")
 local Panels = require("repouso_panels")
 local g = groups(Panels.panelSettingsRows(plug, "today"))
 T.eq(g.mode, 1, "Hoje: o modelo da tela de descanso (7.24: o do painel está em Mais)")
-T.ok(g.panel == 3 and g.agenda == nil, "Hoje: o painel (relógio, toque e resumo), sem a agenda")
+T.ok(g.panel == 2 and g.agenda == nil, "Hoje: o painel (relógio e resumo), sem a agenda")
 plug:applyMode("full")
 g = groups(Panels.panelSettingsRows(plug, "week"))
 T.ok(g.agenda and g.agenda >= 4 and g.mode == nil, "Semana: a agenda, sem os modos")
@@ -70,10 +70,9 @@ local real_groups = RSS.groups
 RSS.groups = function() return { { title = "Mundo", feeds = {} }, { title = "Ciência", feeds = {} } }, "rssreader" end
 plug:setSetting("news_groups", { "Mundo" })
 local news = Panels.panelSettingsRows(plug, "news")
-T.ok(news[1].label == "Mundo" and news[1].on and not news[2].on, "Notícias: os grupos, com o escolhido marcado")
-news[2].toggle()
-local ng = plug:getSetting("news_groups")
-T.ok(type(ng) == "table" and #ng == 2, "tocar num grupo liga")
+T.eq(#news, 2, "Notícias: só a limpeza (7.26: os grupos ficam em Todas as notícias › Grupos)")
+for _, r in ipairs(news) do T.eq(r.group, "news_clean", r.label) end
+T.eq(table.concat(plug:getSetting("news_groups"), ","), "Mundo", "os escolhidos continuam")
 RSS.groups = real_groups
 plug:setSetting("news_groups", nil)
 
@@ -97,7 +96,7 @@ pop = plug:showPanelSettings(fake_screen)
 T.ok(tapText(pop, "Modelo da tela de descanso"), "toque no modelo da tela de descanso")
 local mp = S.shown[#S.shown]
 T.ok(tostring(mp.title):find("Modelo da tela de descanso", 1, true) ~= nil, "a escolha do modelo")
-T.ok(tapText(mp, "○  Destaque · Grifo"), "escolhe o Grifo (7.3: era Calmo)")
+T.ok(tapText(mp, "○  Grifo"), "escolhe o Grifo (7.3: era Calmo)")
 T.eq(plug:currentMode("lock"), "calm", "vale na tela de descanso")
 T.eq(plug:currentMode("panel"), "full", "e o painel continua o mesmo")
 -- sem página (painel sem abas): Hoje

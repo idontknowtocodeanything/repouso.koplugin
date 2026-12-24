@@ -104,11 +104,11 @@ local function dayList(scr, p, w, h, d0, events)
     local function text(t, name, color, max_w)
         return TextWidget:new{ text = t, face = Font:getFace(name, size), fgcolor = color, max_width = max_w }
     end
-    local g = VerticalGroup:new{ align = "left", text(V.formatLongDate(d0 + 43200), p.bold, p.c.text, w),
+    local g = VerticalGroup:new{ align = "left", text(V.fitLongDate(d0 + 43200, Font:getFace(p.bold, size), w), p.bold, p.c.text, w),
         VerticalSpan:new{ width = math.floor(p.short * 0.02) } }
     local rows = {}
     for _, e in ipairs(events) do
-        local lead = (e.all_day or e.start < d0) and T("dia todo") or os.date("%H:%M", e.start)
+        local lead = (e.all_day or e.start < d0) and T("Dia todo") or os.date("%H:%M", e.start)
         rows[#rows + 1] = { lead, e.summary, { event = e } }
     end
     local ok, tasks = pcall(Panels.dayTasks, scr.plugin, d0, events)

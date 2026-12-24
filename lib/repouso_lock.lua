@@ -235,8 +235,12 @@ function Dashboard:_showAsScreensaver(ss)
     end
     Dashboard.diag.minimal = nil
     self:markStep("montando")
-    local view, painted
-    if unfinished then
+    -- 7.26: a receita aberta (quem a abriu já leu este módulo do disco)
+    local RecipeLock, view, painted = package.loaded["repouso_recipe_lock"], nil, nil
+    if RecipeLock then view, painted = RecipeLock.build(self, bg, unfinished) end
+    if painted then
+        lap("receita")
+    elseif unfinished then
         view, painted = simpleOrMinimal()
         lap("montagem e desenho")
     else
@@ -479,7 +483,6 @@ function Dashboard.takesOver(plugin, event)
     if event then return false, "desligando/reiniciando: proteção padrão" end
     if not plugin then return false, "plugin não encontrado: proteção padrão" end
     if not plugin:getSetting("screensaver_enabled") then return false, "desligada no menu: proteção padrão" end
-    if Dashboard.paused_session then return false, "pausada até reiniciar o KOReader: proteção padrão" end
     local delay = G_reader_settings and G_reader_settings:readSetting("screensaver_delay")
     if delay == "gesture" then return false, "modo \"desbloquear com gesto\": proteção padrão" end
     return true

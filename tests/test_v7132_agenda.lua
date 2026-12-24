@@ -44,7 +44,7 @@ for h = 20, 320 do
     prev = shown
     last = shown
 end
-T.ok(first ~= nil, "um compromisso aparece antes de caber o nome do dia")
+T.ok(first ~= nil, "um compromisso aparece em pouca altura")
 T.ok(ok_h, "nunca passa da altura dada")
 T.ok(ok_mono, "mais altura nunca mostra menos compromissos")
 T.eq(last, 5, "com altura de sobra, todos")
@@ -52,7 +52,7 @@ local tight = texts((V._buildAgenda(ctx(), 528, first)))
 T.ok(tight:gsub("|", ""):find("HOJE", 1, true), "apertada: o dia no rótulo")
 T.ok(tight:find("+ 4 eventos", 1, true), "e quantos faltam")
 local wide = texts((V._buildAgenda(ctx(), 528, 320)))
-T.ok(wide:find("Hoje", 1, true), "com espaço: o dia na linha dele")
+T.ok(wide:gsub("|", ""):find("HOJE", 1, true) and not wide:find("Hoje", 1, true), "7.26: com espaço também")
 
 T.suite("livros encolhem")
 local bk = { show_covers = true, compact_covers = true,

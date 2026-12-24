@@ -75,7 +75,7 @@ local function header(ctx, width)
     local rw = right and right:getSize().w + Size.span.horizontal_default * 2 or 0
     local g = OverlapGroup:new{ dimen = Geom:new{ w = width, h = h },
         LeftContainer:new{ dimen = Geom:new{ w = width, h = h },
-            text(DashboardView.formatLongDate(ctx.now), df, C.TEXT, math.max(20, width - rw)) } }
+            text(DashboardView.fitLongDate(ctx.now, df, width - rw), df, C.TEXT, math.max(20, width - rw)) } }
     if right then table.insert(g, RightContainer:new{ dimen = Geom:new{ w = width, h = h }, right }) end
     return hitbox(g, { month = true })
 end

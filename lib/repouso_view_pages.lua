@@ -37,6 +37,20 @@ local startOfDay = P.startOfDay
 -- 6.6.1: Notas (as anotações do Obsidian e os outros plugins)
 DashboardView.PAGES = { "today", "week", "tasks", "notes", "news" }
 
+--- 7.26: as páginas na ordem escolhida (`order`: ajuste page_order; nil, a de
+--- sempre). Nome desconhecido ou repetido sai; página que falta vai para o fim.
+function DashboardView.pagesIn(order)
+    if type(order) ~= "table" then return DashboardView.PAGES end
+    local known, out = {}, {}
+    for _, p in ipairs(DashboardView.PAGES) do known[p] = true end
+    for _, list in ipairs({ order, DashboardView.PAGES }) do
+        for _, p in ipairs(list) do
+            if known[p] then known[p] = nil; out[#out + 1] = p end
+        end
+    end
+    return out
+end
+
 DashboardView.PAGE_TITLES = { today = "Hoje", week = "Semana", tasks = "Tarefas", notes = "Notas", news = "Notícias" }
 
 -- Barra de abas embaixo, como a barra de navegação do SimpleUI: ícone (Solar)
@@ -233,6 +247,14 @@ local function buildWeekPage(ctx, width, max_h)
     end
     local total = 0
     for _, list in pairs(by_day) do total = total + #list end
+    -- 7.26: o compromisso número `n`, na ordem da página: a janela abre nele
+    local function nextEvent(n)
+        for i = 0, 13 do
+            local list = by_day[startOfDay(today + i * 86400 + 12 * 3600)] or {}
+            if n <= #list then return list[n] end
+            n = n - #list
+        end
+    end
     local label_h = sectionLabel("X", width):getSize().h
     local free_h = math.floor(ff.size * 1.8)
     -- 7.25: a linha tem no mínimo 40 px, para o dedo; o que não couber fica em "mais N compromissos ›"
@@ -325,7 +347,8 @@ local function buildWeekPage(ctx, width, max_h)
             min_h = base_h
             g, shown = airy(max_h - moreHeight())
         end
-        table.insert(g, (moreRow(total - shown, "mais 1 compromisso", "mais %d compromissos", width, { week = true })))
+        table.insert(g, (moreRow(total - shown, "mais 1 compromisso", "mais %d compromissos", width,
+            { week = true, first = nextEvent(shown + 1) })))
     end
     table.insert(group, g)
     return group
@@ -378,6 +401,8 @@ local function taskRows(group, sel, width, max_h, parts, tap, k, row_h)
             for _, it in ipairs(list) do
                 if used + h > max_h then break end
                 local due = it.due_text
+                -- 7.26: em "Para hoje", só a hora ou o atraso (o "hoje" o título já diz)
+                if part[1] == "today" and (due == "hoje" or due == T("hoje")) then due = nil end
                 local due_w = 0
                 local due_widget
                 if due then
@@ -460,7 +485,14 @@ local function buildTasksPage(ctx, width, max_h, titled)
     end
     table.insert(group, rows_g)
     if shown < n_tasks then
-        table.insert(group, (moreRow(n_tasks - shown, "mais 1 tarefa", "mais %d tarefas", width, { tasks = true })))
+        local n, first = shown + 1, nil -- 7.26: a primeira que ficou de fora: a janela abre nela
+        for _, part in ipairs(TASK_PARTS) do
+            local list = sel[part[1]] or {}
+            if n >= 1 and n <= #list then first = list[n] end
+            n = n - #list
+        end
+        table.insert(group, (moreRow(n_tasks - shown, "mais 1 tarefa", "mais %d tarefas", width,
+            { tasks = true, first = first })))
         used = used + more_h
         -- o que sobrar fica vazio: os projetos não entram depois do "mais"
         max_h = used + add_h

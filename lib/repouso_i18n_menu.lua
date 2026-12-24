@@ -16,7 +16,6 @@ add({
 { "Grifo do dia vem de", "Highlight of the day comes from", "El subrayado del día viene de" },
 { "Lembrete antes do evento", "Reminder before the event", "Recordatorio antes del evento" },
 
-{ "Meta diária de leitura", "Daily reading goal", "Meta diaria de lectura" },
 { "Meta do ano", "Yearly goal", "Meta del año" },
 
 { "Dias à frente", "Days ahead", "Días por delante" },
@@ -42,18 +41,15 @@ add({
 { "Noite (%d às %d h)", "Evening (%d to %d h)", "Noche (%d a %d h)" },
 -- valores
 { "a de cima", "same as above", "la de arriba" },
-{ "A de cima", "Same as above", "La de arriba" },
 
 { "acima", "higher", "más arriba" },
 
 { "máxima", "highest", "máxima" },
-{ "médio (padrão)", "medium (default)", "mediano (predeterminado)" },
 { "normal", "normal", "normal" },
 { "pequena", "small", "pequeña" },
 { "%d h", "%d h", "%d h" },
 { "%d livros", "%d books", "%d libros" },
 
-{ "%d dia(s)", "%d day(s)", "%d día(s)" },
 { "%d%", "%d%", "%d%" },
 { "automática (até %d%)", "automatic (below %d%)", "automático (por debajo de %d%)" },
 { "nome", "name", "nombre" },
@@ -70,13 +66,10 @@ add({
 { "agenda em cima", "agenda on top", "agenda arriba" },
 { "livros em cima", "books on top", "libros arriba" },
 { "seguir o modo noturno", "follow night mode", "seguir el modo nocturno" },
-{ "sempre claro", "always light", "siempre claro" },
-{ "sempre escuro", "always dark", "siempre oscuro" },
 { "claro", "light", "claro" },
 { "escuro", "dark", "oscuro" },
 { "pôr do sol", "sunset", "puesta de sol" },
 { "horário fixo", "fixed hours", "horario fijo" },
-{ "escuro do pôr ao nascer do sol", "dark from sunset to sunrise", "oscuro del atardecer al amanecer" },
 { "escuro em horário fixo", "dark at fixed hours", "oscuro en horario fijo" },
 { "não definida", "not set", "no definida" },
 { "nenhum", "none", "ninguno" },
@@ -90,9 +83,6 @@ add({
 
 { "Calor a partir de %d°", "Heat from %d°", "Calor desde %d°" },
 { "Frio a partir de %d°", "Cold from %d°", "Frío desde %d°" },
-{ "Começa às %d h", "Starts at %d h", "Empieza a las %d h" },
-{ "Termina às %d h", "Ends at %d h", "Termina a las %d h" },
-{ "Termina à %d h", "Ends at %d h", "Termina a la %d h" },
 
 { "%d min", "%d min", "%d min" },
 { "%d dia", "%d day", "%d día" },
@@ -102,7 +92,6 @@ add({
 { "Modo seguro da tela de descanso (parou em: ", "Sleep screen safe mode (stopped at: ", "Modo seguro del salvapantallas (se detuvo en: " },
 -- itens inteiros
 
-{ "Automática (Pirate Weather se houver chave)", "Automatic (Pirate Weather if there is a key)", "Automático (Pirate Weather si hay clave)" },
 
 { "Avisar quando houver nova versão", "Tell me when there is a new version", "Avisar cuando haya una nueva versión" },
 { "Aviso de calor e frio", "Heat and cold warning", "Aviso de calor y frío" },
@@ -110,7 +99,6 @@ add({
 
 { "Bem pequena", "Very small", "Muy pequeña" },
 { "Chave do Pirate Weather…", "Pirate Weather key…", "Clave de Pirate Weather…" },
-{ "Configurar à mão", "Set up by hand", "Configurar a mano" },
 
 { "Desligada", "Off", "Desactivada" },
 { "Desligado", "Off", "Desactivado" },
@@ -137,15 +125,11 @@ add({
 { "Livros recentes", "Recent books", "Libros recientes" },
 { "Meta da semana", "Weekly goal", "Meta de la semana" },
 { "Meta do ano (livros)", "Yearly goal (books)", "Meta del año (libros)" },
-{ "Modelo por horário", "Template by time of day", "Plantilla por horario" },
 { "Modo seguro da tela de descanso", "Sleep screen safe mode", "Modo seguro del salvapantallas" },
 
-{ "Mostrar feriados na agenda", "Show holidays in the agenda", "Mostrar festivos en la agenda" },
 
-{ "Mostrar local do evento", "Show event location", "Mostrar lugar del evento" },
 { "Nenhum (só nacionais)", "None (national only)", "Ninguno (solo nacionales)" },
 { "Nenhum calendário visto ainda (atualize com Wi-Fi)", "No calendar seen yet (refresh with Wi-Fi)", "Aún no se vio ningún calendario (actualiza con Wi-Fi)" },
-{ "Nenhum livro marcado \"Nunca\"", "No book marked \"Never\"", "Ningún libro marcado \"Nunca\"" },
 { "Nenhuma URL cadastrada", "No URL added", "Ninguna URL añadida" },
 
 { "O do KOReader / KOReader's", "KOReader's", "El de KOReader" },
@@ -154,10 +138,8 @@ add({
 { "Open-Meteo (sem chave)", "Open-Meteo (no key)", "Open-Meteo (sin clave)" },
 { "Pasta WebDAV…", "WebDAV folder…", "Carpeta WebDAV…" },
 { "Pasta de arquivos .ics", ".ics files folder", "Carpeta de archivos .ics" },
-{ "Pausar a tela do Repouso até reiniciar o KOReader", "Pause the Repouso screen until KOReader restarts", "Pausar Repouso hasta reiniciar KOReader" },
 { "Pedir um comentário ao salvar", "Ask for a comment when saving", "Pedir un comentario al guardar" },
 
-{ "Rodapé (abas e \"Bloqueado\")", "Footer (tabs and \"Locked\")", "Pie (pestañas y \"Bloqueado\")" },
 { "Senha…", "Password…", "Contraseña…" },
 { "Usuário…", "User…", "Usuario…" },
 { "Servidor do KOReader…", "KOReader server…", "Servidor de KOReader…" },
@@ -167,7 +149,6 @@ add({
 { "Faixa da semana no alto", "Week strip at the top", "Franja de la semana arriba" },
 { "Projetos nesta página", "Projects on this page", "Proyectos en esta página" },
 { "Tarefas do dia (Mindwtr)", "Today's tasks (Mindwtr)", "Tareas del día (Mindwtr)" },
-{ "Tela de descanso: só a agenda de hoje", "Sleep screen: today's agenda only", "Salvapantallas: solo la agenda de hoy" },
 { "Tempo do bloqueio no canto", "Lock time in the corner", "Tiempo de bloqueo en la esquina" },
 { "Texto justificado", "Justified text", "Texto justificado" },
 { "Usar a pasta inicial do KOReader", "Use KOReader's home folder", "Usar la carpeta de inicio de KOReader" },
@@ -197,12 +178,10 @@ add({
 { "Contextos: ", "Contexts: ", "Contextos: " },
 { "Adicionar URL…", "Add URL…", "Añadir URL…" },
 -- 5.5
-{ "Ver a tela de descanso agora", "Show the sleep screen now", "Ver la pantalla de reposo ahora" },
 { "Tamanho do trecho: até %d linhas", "Excerpt size: up to %d lines", "Tamaño del fragmento: hasta %d líneas" },
 { "%d linhas", "%d lines", "%d líneas" },
 
 { "Erro ao montar a tela de descanso:", "Error building the sleep screen:", "Error al montar la pantalla de reposo:" },
-{ "Painel com as tarefas em destaque", "Panel with tasks first", "Panel con las tareas destacadas" },
 
 { "Ao acordar", "On wake", "Al despertar" },
 { "fechar na hora", "close right away", "cerrar enseguida" },
@@ -211,10 +190,7 @@ add({
 { "Painel aberto: nunca bloqueia", "Open panel: never locks", "Panel abierto: nunca se bloquea" },
 { "Painel aberto: bloqueia como o KOReader", "Open panel: locks like KOReader", "Panel abierto: se bloquea como KOReader" },
 { "Painel aberto: não bloqueia na tomada", "Open panel: doesn't lock while charging", "Panel abierto: no se bloquea mientras carga" },
-{ "Agenda em destaque (Mínima e Almanaque)", "Agenda highlight (Minimal and Almanac)", "Agenda destacada (Mínima y Almanaque)" },
 { "Almanaque: nascer e pôr do sol", "Almanac: sunrise and sunset", "Almanaque: amanecer y atardecer" },
-{ "Almanaque: estação do ano", "Almanac: season", "Almanaque: estación del año" },
-{ "Almanaque: próximo feriado", "Almanac: next holiday", "Almanaque: próximo festivo" },
 { "Cartões de leitura", "Reading cards", "Tarjetas de lectura" },
 { "Personagens do capítulo (X-Ray)", "Chapter characters (X-Ray)", "Personajes del capítulo (X-Ray)" },
 { "Trocar o grifo a cada bloqueio", "Change the highlight on every lock", "Cambiar el subrayado en cada bloqueo" },
@@ -222,27 +198,20 @@ add({
   "Each lock shows another excerpt from your highlights, instead of one per day.",
   "Cada bloqueo muestra otro fragmento de tus subrayados, en vez de uno por día." },
 { "Nascer e pôr do sol", "Sunrise and sunset", "Amanecer y atardecer" },
-{ "Fase da lua", "Moon phase", "Fase de la luna" },
 { "Próximo feriado", "Next holiday", "Próximo festivo" },
 { "almanaque", "almanac", "almanaque" },
 { "folha", "sheet", "hoja" },
 { "Cofre do Obsidian", "Obsidian vault", "Bóveda de Obsidian" },
-{ "Sincronizar com WebDAV", "Sync with WebDAV", "Sincronizar con WebDAV" },
 { "Integração com o Obsidian", "Obsidian integration", "Integración con Obsidian" },
 { "desligado", "off", "desactivado" },
-{ "Desligada, a página Notas mostra só as notas locais, sem cofre, sincronização nem TaskNotes. A pasta e o servidor ficam guardados para quando ligar de novo.",
-  "When off, the Notes page shows only local notes, with no vault, sync or TaskNotes. The folder and server are kept for when you turn it back on.",
-  "Desactivada, la página Notas muestra solo las notas locales, sin bóveda, sincronización ni TaskNotes. La carpeta y el servidor se guardan para cuando la actives de nuevo." },
 { "Sincronizar agora", "Sync now", "Sincronizar ahora" },
-{ "Navegar no cofre", "Browse the vault", "Explorar la bóveda" },
+{ "O Repouso deixa de ler esta cópia do cofre. As notas continuam na pasta.",
+  "Repouso stops reading this copy of the vault. The notes stay in the folder.",
+  "Repouso deja de leer esta copia de la bóveda. Las notas siguen en la carpeta." },
+{ "nenhum servidor", "no server", "ningún servidor" },
 { "Cofre no servidor (Wi-Fi)", "Vault on the server (Wi-Fi)", "Bóveda en el servidor (Wi-Fi)" },
-{ "As notas no servidor WebDAV (Koofr…), pasta por pasta. Toque numa nota para ler; Excluir tira a nota do servidor na hora. Precisa do Wi-Fi. A cópia no Kindle abre pela página Notas (Cofre ›).",
-  "Notes on the WebDAV server (Koofr…), folder by folder. Tap a note to read it; Delete removes it from the server right away. Needs Wi-Fi. The copy on the Kindle opens from the Notes page (Vault ›).",
-  "Las notas en el servidor WebDAV (Koofr…), carpeta por carpeta. Toque una nota para leerla; Eliminar la quita del servidor en el acto. Necesita Wi-Fi. La copia en el Kindle se abre desde la página Notas (Bóveda ›)." },
 { "TaskNotes (Obsidian)", "TaskNotes (Obsidian)", "TaskNotes (Obsidian)" },
-{ "Sincronizar o cofre agora", "Sync the vault now", "Sincronizar la bóveda ahora" },
 { "TAREFAS DE ONDE", "TASKS FROM", "TAREAS DE" },
-{ "TAREFAS (TASKNOTES)", "TASKS (TASKNOTES)", "TAREAS (TASKNOTES)" },
 
 { "não", "no", "no" },
 { "nenhuma", "none", "ninguna" },
@@ -253,7 +222,7 @@ add({
 -- 7.0.1: modo de cada horário e ajustes de cada página
 { "tela de descanso", "sleep screen", "salvapantallas" },
 { "painel", "panel", "panel" },
-{ "‹ Mais", "‹ More", "‹ Más" }, { "estilo, tamanho, negrito e tema", "style, size, bold and theme", "estilo, tamaño, negrita y tema" }, { "Modelo", "Layout", "Modelo" },
+{ "‹ Mais", "‹ More", "‹ Más" }, { "estilo, tamanho e negrito", "style, size and bold", "estilo, tamaño y negrita" }, { "Modelo", "Template", "Plantilla" },
 -- 7.23: os jogos do Repouso
 { "FÁCIL", "EASY", "FÁCIL" },
 { "MÉDIO", "MEDIUM", "MEDIO" },
@@ -282,9 +251,16 @@ add({
 { "Resolvido em %d min.", "Solved in %d min.", "Resuelto en %d min." },
 { "Seu melhor tempo neste nível.", "Your best time at this level.", "Tu mejor tiempo en este nivel." },
 -- 7.24: os jogos do catálogo do Storefront
-{ "último", "last", "último" }, { "Tipo: %s", "Type: %s", "Tipo: %s" }, { "Tipo de jogo", "Type of game", "Tipo de juego" }, { "Todos", "All", "Todos" },
+{ "último", "last", "último" }, { "Tipo", "Type", "Tipo" }, { "Ordem e tipo", "Order and type", "Orden y tipo" }, { "Todos", "All", "Todos" },
 { "Tabuleiro", "Board", "Tablero" }, { "Números", "Numbers", "Números" }, { "Palavras", "Words", "Palabras" },
 { "Cartas", "Cards", "Cartas" }, { "Outros", "Others", "Otros" },
+-- 7.26: a ordem e a busca do catálogo
+{ "Mais estrelas", "Most stars", "Más estrellas" }, { "Atualizados há pouco", "Recently updated", "Actualizados hace poco" },
+{ "Nome, de A a Z", "Name, A to Z", "Nombre, de la A a la Z" }, { "Estrelas", "Stars", "Estrellas" }, { "Recentes", "Recent", "Recientes" },
+{ "sem data", "no date", "sin fecha" }, { "Mostrar todos", "Show all", "Mostrar todos" },
+{ "Nenhum jogo com “%s”.", "No game with “%s”.", "Ningún juego con “%s”." },
+{ "Nenhum jogo deste tipo agora.", "No games of this type right now.", "Ningún juego de este tipo ahora." },
+{ "Buscar um jogo", "Search for a game", "Buscar un juego" }, { "Nome ou descrição", "Name or description", "Nombre o descripción" },
 { "testado", "tested", "probado" }, { "Testado com o Repouso.", "Tested with Repouso.", "Probado con Repouso." },
 { "O Repouso não testou este jogo.", "Repouso has not tested this game.", "Repouso no ha probado este juego." },
 { "Instalar pelo Storefront", "Install with Storefront", "Instalar con Storefront" },
@@ -317,7 +293,7 @@ add({
 { "Este jogo já está instalado.", "This game is already installed.", "Este juego ya está instalado." },
 { "Outras tarefas ›", "Other tasks ›", "Otras tareas ›" }, { "Só o tempo", "Timer only", "Solo el tiempo" },
 { "Trocar a tarefa ›", "Change the task ›", "Cambiar la tarea ›" }, { "Escolher uma tarefa ›", "Choose a task ›", "Elegir una tarea ›" },
-{ "Pomodoro", "Pomodoro", "Pomodoro" }, { "Parar o Pomodoro", "Stop Pomodoro", "Parar el Pomodoro" },
+{ "Pomodoro", "Pomodoro", "Pomodoro" }, { "Encerrar o Pomodoro", "End Pomodoro", "Terminar el Pomodoro" },
 { "1 foco hoje", "1 focus today", "1 enfoque hoy" }, { "%d focos hoje", "%d focuses today", "%d enfoques hoy" },
 { "%d nesta tarefa", "%d on this task", "%d en esta tarea" },
 { "Foco %d de %d", "Focus %d of %d", "Enfoque %d de %d" }, { "Pausa", "Break", "Pausa" },
@@ -325,7 +301,8 @@ add({
 { "baixo", "low", "bajo" }, { "moderado", "moderate", "moderado" }, { "alto", "high", "alto" },
 { "muito alto", "very high", "muy alto" }, { "extremo", "extreme", "extremo" },
 { "UV %s hoje (%d)", "UV %s today (%d)", "UV %s hoy (%d)" },
-{ "Começar", "Start", "Empezar" }, { "Parar", "Stop", "Parar" },
+{ "Começar", "Start", "Empezar" }, { "Encerrar", "End", "Terminar" },
+{ "Parar o tempo", "Stop the timer", "Parar el tiempo" }, { "tempo parado", "timer stopped", "tiempo parado" }, -- 7.26
 { "‹ Voltar", "‹ Back", "‹ Volver" },
 { "Madrugada (0 às 5 h)", "Late night (0 to 5 h)", "Madrugada (0 a 5 h)" },
 { "Manhã (5 às 12 h)", "Morning (5 to 12 h)", "Mañana (5 a 12 h)" },
@@ -344,7 +321,6 @@ add({
 { "só no Kindle", "only on the Kindle", "solo en el Kindle" },
 { "Nenhum grupo de feeds: instale o plugin RSS Reader e crie um grupo nele.", "No feed groups: install the RSS Reader plugin and create a group in it.", "Ningún grupo de feeds: instale el plugin RSS Reader y cree un grupo en él." },
 
-{ "desta página", "for this page", "de esta página" },
 { "‹ Ajustes", "‹ Settings", "‹ Ajustes" },
 
 { "Completo", "Full", "Completo" },
@@ -359,12 +335,10 @@ add({
 
 { "Toques", "Taps", "Toques" },
 { "Páginas no painel (abas embaixo)", "Panel pages (tabs at the bottom)", "Páginas en el panel (pestañas abajo)" },
-{ "Fechar o painel com um toque fora das áreas", "Close the panel with a tap outside the areas", "Cerrar el panel con un toque fuera de las áreas" },
 
 { "pequeno", "small", "pequeño" },
 
 { "grande", "large", "grande" },
-{ "Mostrar o calendário de cada evento", "Show the calendar of each event", "Mostrar el calendario de cada evento" },
 { "MODELO", "TEMPLATE", "PLANTILLA" },
 { "o livro aberto no descanso; livros e sua leitura no painel", "the open book when locked; books and your reading on the panel", "el libro abierto en reposo; libros y tu lectura en el panel" },
 { "compromissos em destaque; tarefas e agenda no painel", "appointments up front; tasks and agenda on the panel", "citas destacadas; tareas y agenda en el panel" },
@@ -382,7 +356,6 @@ add({
 { "Modelo da tela de descanso", "Sleep screen template", "Plantilla del salvapantallas" },
 
 { "clima, agenda e semana, tarefas, livros, sua leitura e grifo do dia", "weather, agenda and week, tasks, books, your reading and highlight of the day", "tiempo, agenda y semana, tareas, libros, tu lectura y subrayado del día" },
-{ "cada tela com o seu modelo", "each screen with its own template", "cada pantalla con su plantilla" },
 { "Todos os ajustes…", "All settings…", "Todos los ajustes…" },
 { "GRIFO DO DIA", "HIGHLIGHT OF THE DAY", "SUBRAYADO DEL DÍA" },
 { "+ Nota", "+ Note", "+ Nota" },
@@ -394,8 +367,6 @@ add({
 { "Defina a cidade em %s.", "Set the city in %s.", "Define la ciudad en %s." },
 { "Nada por aqui ainda. Com o X-Ray ou o Page Scrubber instalados, ou com o cofre do Obsidian escolhido em %s, esta janela mostra o que eles têm para você.", "Nothing here yet. With X-Ray or Page Scrubber installed, or with an Obsidian vault chosen in %s, this window shows what they have for you.", "Nada por aquí todavía. Con X-Ray o Page Scrubber instalados, o con la bóveda de Obsidian elegida en %s, esta ventana muestra lo que tienen para ti." },
 { "Configure o Mindwtr em %s, ou use o TaskNotes no cofre do Obsidian.", "Set up Mindwtr in %s, or use TaskNotes in your Obsidian vault.", "Configure Mindwtr en %s, o use TaskNotes en la bóveda de Obsidian." },
-{ "Escolha o servidor do Mindwtr em %s para adicionar tarefas.", "Choose the Mindwtr server in %s to add tasks.", "Elige el servidor de Mindwtr en %s para añadir tareas." },
-{ "Escolha o servidor do Mindwtr em %s.", "Choose the Mindwtr server in %s.", "Elige el servidor de Mindwtr en %s." },
 { "Tema escuro (o automático volta em %s).", "Dark theme (automatic comes back in %s).", "Tema oscuro (el automático vuelve en %s)." },
 { "Tema claro (o automático volta em %s).", "Light theme (automatic comes back in %s).", "Tema claro (el automático vuelve en %s)." },
 -- 7.3 (P0): "Mais…" nas janelas de nota, cofre e notícia
@@ -480,7 +451,6 @@ add({
 { "a página mais nova das notas à mão, grande, na página Hoje; tocar abre o caderno", "the newest handwritten page, large, on the Today page; tap to open the notebook", "la página más nueva de las notas a mano, grande, en la página Hoy; tocar abre el cuaderno" },
 
 { "Dia", "Day", "Día" },
-{ "Destaque", "Spotlight", "Destacado" },
 { "Sol, lua, estação e feriado", "Sun, moon, season and holiday", "Sol, luna, estación y feriado" },
 { "O livro que você está lendo", "The book you are reading", "El libro que estás leyendo" },
 { "Sol, lua, estação e feriado (no Dia)", "Sun, moon, season and holiday (in Day)", "Sol, luna, estación y feriado (en el Día)" },
@@ -504,7 +474,7 @@ add({
 { "Calendários por URL", "Calendars by URL", "Calendarios por URL" }, { "Feriados estaduais", "State holidays (Brazil)", "Festivos estatales (Brasil)" },
 { "Onde o Repouso procura livros para sugerir.", "Where Repouso looks for books to suggest.", "Dónde busca Repouso los libros que sugiere." },
 { "lista e sugestões", "list and suggestions", "lista y sugerencias" }, { "só a lista", "list only", "solo la lista" }, { "só sugestões", "suggestions only", "solo sugerencias" },
-{ "Tela e letra", "Screen and font", "Pantalla y letra" }, { "Painel e toques", "Panel and taps", "Panel y toques" }, { "Letra", "Font", "Letra" },
+{ "Tela e letra", "Screen and font", "Pantalla y letra" }, { "Letra", "Font", "Letra" },
 { "com serifa (Noto Serif)", "serif (Noto Serif)", "con serifa (Noto Serif)" }, { "a do KOReader", "KOReader's", "la de KOReader" },
 { "Semana começa", "Week starts", "La semana empieza" }, { "no domingo", "on Sunday", "en domingo" }, { "na segunda", "on Monday", "en lunes" },
 { "Altura do rodapé", "Footer height", "Altura del pie" }, { "Economia automática a partir de", "Automatic saver from", "Ahorro automático desde" },
@@ -574,5 +544,8 @@ add({
 { "toque para trocar: 3, 7, 14, 30 dias ou nunca; as 3 mais novas de cada feed ficam", "tap to change: 3, 7, 14, 30 days or never; the 3 newest of each feed stay", "toca para cambiar: 3, 7, 14, 30 días o nunca; las 3 más nuevas de cada feed quedan" },
 { "toque para trocar; as que ainda estão no feed ficam até 14 dias, e as 3 mais novas sempre", "tap to change; stories still in the feed stay up to 14 days, and the 3 newest always", "toca para cambiar; las que siguen en el feed quedan hasta 14 días, y las 3 más nuevas siempre" },
 { "Texto completo, espaço da leitura e pasta das salvas. O tamanho da letra muda na janela da notícia (A− e A+); o prazo para apagar, em Mais › Ajustes do painel, na página Notícias.", "Full text, reading spacing and the folder for saved stories. Change the text size in the story window (A− and A+), and when to delete, in More › Panel settings, on the News page.", "Texto completo, espacio de lectura y carpeta de las guardadas. El tamaño de letra cambia en la ventana de la noticia (A− y A+); el plazo para borrar, en Más › Ajustes del panel, en la página Noticias." },
+-- 7.26: tela de descanso Automática
+{ "Automática", "Automatic", "Automática" }, { "o mais útil na hora", "whatever helps most", "lo más útil del momento" },
+{ "a cada bloqueio, o mais útil: o compromisso até 3 h antes, o livro aberto ou o dia (à noite, amanhã)", "at each lock, whatever helps most: an event up to 3 h ahead, the open book, or the day (in the evening, tomorrow)", "en cada bloqueo, lo más útil: el evento hasta 3 h antes, el libro abierto o el día (por la noche, mañana)" },
 })
 end

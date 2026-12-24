@@ -29,7 +29,7 @@ T.eq(V.weekStripText(ws), "sáb*. dom seg. ter. qua qui sex", "texto da faixa")
 local v = V.build({ mode = "standby", now = now, events = evs, books = {}, week_strip = ws })
 T.ok(v.repouso_marks.week, "faixa marcada (atualiza sozinha à meia-noite)")
 local week_hit
-for _, h in ipairs(v.repouso_hits) do if h.action.week and h[1] and h[1].align == "top" then week_hit = true end end
+for _, h in ipairs(v.repouso_hits) do if h.action.week and h[1] and h[1][1] and h[1][1].align == "top" then week_hit = true end end
 T.ok(week_hit, "toque abre a agenda")
 T.ok(plug:buildContext("standby").week_strip ~= nil, "no painel")
 T.eq(plug:buildContext("screensaver").week_strip, nil, "de início, não na tela de descanso")

@@ -23,6 +23,7 @@ Enquanto está aberto, o Kindle não bloqueia sozinho; com menos de 15% de
 bateria e fora da tomada, volta a bloquear. Deitado, a imagem é girada aqui
 mesmo: a rotação do KOReader não muda.
 ]]
+local Awake = require("repouso_awake")
 local Blitbuffer = require("ffi/blitbuffer")
 local CenterContainer = require("ui/widget/container/centercontainer")
 local Device = require("device")
@@ -52,17 +53,10 @@ local Screen = Device.screen
 -- FLASH_EVERY: de tantos em tantos minutos, só a área da hora pisca (tira a
 -- sombra do e-ink); FULL_EVERY: a tela toda; NIGHT_EVERY: o passo da hora à noite;
 -- IDLE: segundos sem toque que o aviso de cada passo da noite cobre com folga
-local Stand = { LOW = 15, NIGHT_EVERY = 5, IDLE = 360, FLASH_EVERY = 15, FULL_EVERY = 60, WEATHER_EVERY = 30,
+local Stand = { LOW = Awake.LOW, NIGHT_EVERY = 5, IDLE = 360, FLASH_EVERY = 15, FULL_EVERY = 60, WEATHER_EVERY = 30,
     ICONS = { note = "hn_caneta", focus = "tomate" } }
 
-local function battery()
-    local ok, cap, charging = pcall(function()
-        local p = Device:getPowerDevice()
-        return tonumber(p:getCapacity()), p:isCharging()
-    end)
-    if not ok then return nil, false end
-    return cap, charging and true or false
-end
+local battery = Awake.battery
 
 local StandScreen = InputContainer:extend{
     name = "repouso_stand",
@@ -90,6 +84,7 @@ function StandScreen:init()
         self:keepAwake()
         UIManager:scheduleIn(60, self._beat)
     end
+    Focus.back(self) -- 7.26: o Pomodoro que ficou com o tempo parado
     self:render()
 end
 
@@ -480,6 +475,7 @@ function StandScreen:render()
             w = cs.w,
             h = cs.h,
             sig = os.date("%H:%M"),
+            held = Focus.held(self) and Focus.left(self) or nil,
         },
         top = {
             x = m,
@@ -588,9 +584,10 @@ end
 function StandScreen:getSize() return self.dimen end
 
 --- 7.24: à noite, só com a hora na tela, o relógio anda de 5 em 5 minutos.
---- Pomodoro, menu, página, caderno e a faixa Desfazer pedem cada minuto.
+--- Pomodoro, menu, página, caderno e a faixa Desfazer pedem cada minuto; o
+--- Pomodoro com o tempo parado, não.
 function StandScreen:isSlow()
-    return Day.isNight(self) and not (Focus.running(self) or self.menu or self.page or self.over or self.notice)
+    return Day.isNight(self) and not (Focus.running(self) and not Focus.held(self) or self.menu or self.page or self.over or self.notice)
 end
 
 -- a suspensão automática ou o AutoDim do KOReader esperam menos que um passo da
@@ -637,19 +634,15 @@ function StandScreen:passed(n) return math.floor(self.minutes / n) > math.floor(
 
 --- Segura o Kindle acordado (o mesmo aviso de toque que o painel usa).
 function StandScreen:keepAwake()
-    local cap, charging = battery()
-    local want = not (cap and cap < Stand.LOW and not charging)
+    local want, cap, charging = Awake.hold()
     self.awake = want
     Power.read(self, cap, charging) -- 7.21
-    require("pluginshare").pause_auto_suspend = want
-    if want then pcall(function() UIManager.event_hook:execute("InputEvent") end) end
 end
 
 -- ao sair, a escolha do painel (Tela e bloqueio) volta a valer
 function StandScreen:releaseAwake()
-    local ok, D = pcall(require, "repouso_screen")
-    local panel = ok and type(D) == "table" and D.active
-    require("pluginshare").pause_auto_suspend = panel and panel._paused_autosuspend or false
+    self.awake = nil
+    Awake.release()
 end
 
 function StandScreen:onShow()
@@ -712,6 +705,7 @@ function StandScreen:refreshChanged(old)
     for _, k in ipairs({ "top", "foot", "strip" }) do
         if old[k].sig ~= new[k].sig and new[k].h > 0 then UIManager:setDirty(self, "ui", self:toScreen(new[k])) end
     end
+    if nc.held and nc.held == oc.held then return end -- 7.26: os minutos estão parados
     local x = math.min(oc.x, nc.x)
     local area = { x = x, y = nc.y, w = math.max(oc.x + oc.w, nc.x + nc.w) - x, h = nc.h }
     UIManager:setDirty(self, self:passed(Stand.FLASH_EVERY) and "flashui" or "ui", self:toScreen(area))
@@ -890,7 +884,7 @@ function StandScreen:onTapStand(_, ges)
         if not item then return end
         if item.fn then
             item.fn(dx)
-            return self:changed(not self.page and "full" or "ui")
+            return self:changed(item.mode or not self.page and "full" or "ui")
         end
         if self:angle() == 0 then return Day.open(self, item) end
         Page.open(self, item) -- deitado, as janelas do KOReader sairiam em pé
@@ -941,7 +935,7 @@ function StandScreen:onCloseWidget()
     if self.plugin.stand_screen == self then self.plugin.stand_screen = nil end
     UIManager:unschedule(self._tick)
     UIManager:unschedule(self._beat)
-    Focus.stop(self)
+    Focus.leave(self)
     self._events, self._tasks = nil, nil
     Day.restoreLight(self)
     pcall(Power.finish, self)

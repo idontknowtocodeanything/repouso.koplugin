@@ -618,13 +618,10 @@ function BookAdvisor._compute(opts)
             end
         end
         table.sort(arrived, function(a, b) return a.mtime > b.mtime end)
-        BookAdvisor._calibre_new = #arrived
         if arrived[1] then
             pick(arrived[1], #arrived >= 2 and string.format("Chegaram %d do Calibre", #arrived)
                 or "Chegou do Calibre")
         end
-    else
-        BookAdvisor._calibre_new = 0
     end
 
     -- 2. mesmo autor (prioriza autores lidos mais recentemente)

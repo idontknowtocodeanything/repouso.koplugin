@@ -21,6 +21,7 @@ end
 --- Uma resposta sem fim encheria a memória: passou do limite, o download para.
 HttpClient.MAX_BODY = 24 * 1024 * 1024
 local TOO_BIG = "resposta grande demais"
+HttpClient.TOO_BIG, HttpClient.REFUSED = TOO_BIG, "endereço recusado"
 local function limited(sink, max)
     local size = 0
     return function(chunk, err)
@@ -28,6 +29,26 @@ local function limited(sink, max)
         if size > max then return nil, TOO_BIG end
         return sink(chunk, err)
     end
+end
+
+--- 7.26: `fn(...)` protegido, conferindo o número a que cada conexão chegou antes
+--- de mandar o pedido: o nome pode responder um na conferência e outro aqui.
+local function withPeer(peer, fn, ...)
+    local s = require("socket").tcp()
+    local class = s and (getmetatable(s) or {}).__index
+    if s then s:close() end
+    local real = type(class) == "table" and class.getpeername and class.connect
+    if not real or require("socket.http").PROXY then return pcall(fn, ...) end
+    class.connect = function(c, ...)
+        local ok, err = real(c, ...)
+        if not ok then return ok, err end
+        local ip = c:getpeername()
+        if ip and peer(ip) then return ok end
+        c:close()
+        return nil, HttpClient.REFUSED
+    end
+    local function done(...) class.connect = real; return ... end
+    return done(pcall(fn, ...))
 end
 
 -- 7.24: o último nome do caminho ("/dav/Minha%20nota.md?x" → "Minha nota.md")
@@ -54,7 +75,9 @@ end
 
 --- Pedido HTTP. opts: method ("GET"), accept, headers (ex.: Authorization do
 --- WebDAV), body (texto), ok_codes (outros códigos aceitos, ex.: 201 e 204
---- num PUT). Aceita 200 e 207 (PROPFIND). Devolve corpo, nil, código, cabeçalhos. Num redirecionamento
+--- num PUT), max_body (limite da resposta), follow (função: segue este
+--- redirecionamento?), peer (função: aceita este número de IP?).
+--- Aceita 200 e 207 (PROPFIND). Devolve corpo, nil, código, cabeçalhos. Num redirecionamento
 --- para OUTRO servidor os cabeçalhos extras são descartados (não vaza a senha).
 ---------------------------------------------------------------------------
 -- 5.3.1: rede fraca. Uma falha de REDE (sem resposta do servidor: tempo
@@ -185,7 +208,8 @@ function HttpClient.request(url, opts, redirects)
         end)
     end
     if okg and create then requester = require("socket.http") else create = nil end
-    local ok_req, res_or_err, code, headers = pcall(requester.request, {
+    local call = opts.peer and function(...) return withPeer(opts.peer, ...) end or pcall
+    local ok_req, res_or_err, code, headers = call(requester.request, {
         create = create,
         url = url,
         method = opts.method or "GET",
@@ -200,7 +224,8 @@ function HttpClient.request(url, opts, redirects)
         return nil, "o certificado do servidor não confere mais (" .. cert.refused .. "): veja em Testar configuração"
     end
     if not ok_req then HttpClient.markDown(res_or_err); return nil, tostring(res_or_err) end
-    if res_or_err == nil and code == TOO_BIG then return nil, TOO_BIG end -- a rede está boa
+    -- a rede está boa
+    if res_or_err == nil and (code == TOO_BIG or code == HttpClient.REFUSED) then return nil, code end
     if res_or_err == nil then
         -- ex.: "timeout", "host not found", "sink timeout": sem resposta
         HttpClient.markDown(code)
@@ -214,6 +239,8 @@ function HttpClient.request(url, opts, redirects)
         -- 7.3: e sem cair de https para http (a senha iria às claras)
         local downgrade = tostring(url):lower():match("^https:") and tostring(location):lower():match("^http:")
         local same = hostOf(location) == hostOf(url) and not downgrade
+        -- 7.26: quem pediu confere cada endereço novo (receitas: só sites públicos)
+        if opts.follow and not opts.follow(location) then return nil, HttpClient.REFUSED end
         if mayFollow(opts, code, url, location, same) then
             local next_opts = {}
             for k, v in pairs(opts) do next_opts[k] = v end

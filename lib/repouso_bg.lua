@@ -206,6 +206,8 @@ function Bg._start(fu, buf, h, task, on_done, timeout, raw)
     local UIManager = require("ui/uimanager")
     local name = h.name
     local okf, pid, fd = pcall(fu.runInSubProcess, function(_, wfd)
+        local srv = package.loaded["repouso_recipe_server"] -- 7.26: as conexões do celular são do KOReader
+        if srv then pcall(srv.inChild) end
         local okt, res = pcall(task)
         local out = { ok = okt, res = Bg.plain(res) }
         if not okt then out.res = tostring(res) end

@@ -308,6 +308,18 @@ function DashboardView.formatLongDate(t)
     return string.format("%s, %d de %s", WEEKDAYS[d.wday], d.day, MONTHS[d.month])
 end
 
+--- 7.26: a data numa linha de `width` px, nunca cortada: por extenso; se não couber,
+--- "qui, 24 de dezembro".
+function DashboardView.fitLongDate(t, f, width)
+    local long = DashboardView.formatLongDate(t)
+    local probe = TextWidget:new{ text = long, face = f }
+    local over = probe:getSize().w > width
+    probe:free()
+    if not over then return long end
+    local short = I18n and I18n.lang ~= "pt" and I18n.names("WEEKDAYS_SHORT") or WEEKDAYS_SHORT
+    return short[os.date("*t", t).wday] .. long:sub((long:find(",", 1, true)))
+end
+
 --- 7.0.6: "quinta-feira" (no idioma das telas).
 function DashboardView.weekdayName(t)
     local wday = os.date("*t", t).wday

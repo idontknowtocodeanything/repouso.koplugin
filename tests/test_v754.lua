@@ -72,6 +72,7 @@ do
         for _, ch in ipairs(w) do texts(ch, acc, seen2) end
         return table.concat(acc, "\n")
     end
+    plug.mindwtrConfigured, plug.tasksSource = function() return true end, function() return "mindwtr" end
     local tp = Panels.showTasks(plug)
     local all = texts(tp.pages)
     T.ok(all:find("POR VIR · PRÓXIMOS 7 DIAS (", 1, true), "título com a contagem")

@@ -28,20 +28,28 @@ end
 --- A folha desta linha (`![[id.png]]`, também com a pasta ou o tamanho que o
 --- Obsidian põe), ou nil. Outra imagem, ou uma linha com mais texto: nil.
 function HT.lineId(line)
-    local inner = tostring(line or ""):match("^%s*!%[%[([^%[%]]+)%]%]%s*$")
+    return HT.nameId(tostring(line or ""):match("^%s*!%[%[([^%[%]]+)%]%]%s*$"))
+end
+
+--- A folha de um `![[inner]]`, ou nil.
+function HT.nameId(inner)
     local name = inner and inner:gsub("|.*$", ""):match("([^/]+)%.png%s*$")
     if not name then return nil end
     local tail = name:match("^%d%d%d%d%-%d%d%-%d%d%-%d%d%d%d%d%d(.*)$")
     if tail and (tail == "" or tail:match("^%-%d+$")) then return name end
 end
 
---- As folhas do texto, na ordem, sem repetir.
+-- 7.26: `![[id.png]]` com texto na mesma linha (escrito ao lado dela no Obsidian, "- ![[…]]")
+local EMBED = "!%[%[([^%[%]]+)%]%]"
+
+--- As folhas do texto, na ordem, sem repetir (também as com texto ao lado:
+--- senão "À mão" não acharia a tinta e começaria outra folha).
 function HT.ids(text)
     local out, seen = {}, {}
     text = tostring(text or "")
     if not text:find("![[", 1, true) then return out end
-    for line in (text .. "\n"):gmatch("([^\n]*)\n") do
-        local id = HT.lineId(line)
+    for inner in text:gmatch(EMBED) do
+        local id = HT.nameId(inner)
         if id and not seen[id] then seen[id] = true; out[#out + 1] = id end
     end
     return out
@@ -61,12 +69,61 @@ function HT.without(text, drop)
                 lines.gap = nil -- uma só das duas em branco
             else
                 lines.gap = nil
+                if line:find("![[", 1, true) then
+                    line = line:gsub(EMBED, function(inner)
+                        if drop[HT.nameId(inner) or ""] then n = n + 1; return "" end
+                    end)
+                end
                 lines[#lines + 1] = line .. nl
             end
         end
     end
     if lines.gap then lines[#lines] = nil end -- era a última: a linha em branco de antes dela também sai
     return table.concat(lines), n
+end
+
+--- 7.26: o texto e as folhas do fim dele (com as linhas em branco entre elas).
+--- O que se escreve com o teclado entra entre os dois: a tinta fica sempre
+--- logo abaixo do texto. Os dois juntos são o texto de antes, byte por byte.
+function HT.split(text)
+    text = tostring(text or "")
+    if not text:find("![[", 1, true) then return text, "" end
+    local cut
+    local at = 1
+    for line, nl in text:gmatch("([^\n]*)(\n?)") do
+        if HT.lineId(line) then cut = cut or at
+        elseif line:match("%S") then cut = nil end
+        at = at + #line + #nl
+    end
+    if not cut then return text, "" end
+    return text:sub(1, cut - 1), text:sub(cut)
+end
+
+--- O texto `head` com as folhas `tail` de novo embaixo (as que ele já tem não se repetem).
+function HT.join(head, tail)
+    local have = {}
+    for _, id in ipairs(HT.ids(head)) do have[id] = true end
+    if next(have) then tail = HT.without(tail, have) end
+    if not tail:match("%S") then return head end
+    if not head:match("%S") then return tail end
+    return head:gsub("%s+$", "") .. "\n\n" .. tail
+end
+
+--- O texto logo acima e logo abaixo da folha `id`, até a folha vizinha.
+--- Uma folha que ainda não está na nota vai para o fim: só o de cima.
+function HT.around(text, id)
+    local above, below, found = {}, {}, false
+    for line in (tostring(text or "") .. "\n"):gmatch("([^\n]*)\n") do
+        local other = HT.lineId(line)
+        if other and found then break end
+        if other then
+            if other == id then found = true else above = {} end
+        else
+            local to = found and below or above
+            to[#to + 1] = HT.without(line, { [id] = true }) -- a folha com texto ao lado: só o texto
+        end
+    end
+    return table.concat(above, "\n"), table.concat(below, "\n")
 end
 
 -- ---------------------------------------------------------------- de quem é

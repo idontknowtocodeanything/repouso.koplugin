@@ -381,6 +381,16 @@ end
 --- anotações mais recentes ficam no fim). 7.3: Anotar, Editar e Mais… (o
 --- resto); o toque numa caixa "○" marca a tarefa. 7.23: À mão (as folhas da
 --- nota); com "‹ Voltar", Editar vai para Mais….
+--- 7.23: o título já está no alto da janela: a 1ª linha "# título" igual a ele não se repete
+--- (fica uma linha vazia, para as caixas ○ continuarem na linha certa).
+function Panels.untitled(md, rel)
+    local VN = require("repouso_vaultnotes")
+    local function flat(s) return (VN.shown(s):gsub("[%s_]+", " "):gsub(" $", "")) end
+    return (md:gsub("^(%s*)#%s+([^\n]*)", function(gap, t)
+        return flat(t) == flat(VN.title(rel)) and gap or nil
+    end, 1))
+end
+
 function Panels.showNote(plugin, rel, opts)
     opts = type(opts) == "table" and opts or {}
     local VN = require("repouso_vaultnotes")
@@ -427,12 +437,7 @@ function Panels.showNote(plugin, rel, opts)
         end)
         if okE and t2 then shown, line_map = t2, m2 end
     end
-    -- 7.23: o título já está no alto da janela: a 1ª linha "# título" igual a ele não se repete
-    -- (fica uma linha vazia, para as caixas ○ continuarem na linha certa)
-    local function flat(s) return (VN.shown(s):gsub("[%s_]+", " "):gsub(" $", "")) end
-    shown = shown:gsub("^(%s*)#%s+([^\n]*)", function(gap, t)
-        return flat(t) == flat(VN.title(rel)) and gap or nil
-    end, 1)
+    shown = Panels.untitled(shown, rel)
     -- 7.5: o toque num trecho com [[ligação]] abre a nota (‹ Voltar volta aqui)
     local function onLink(target)
         local files = Nav.index(sc.dir)
@@ -656,7 +661,7 @@ function Panels.noteAppend(plugin, rel, back)
     -- 7.24: poucas linhas do fim: com o teclado aberto, sobra lugar para escrever (deitado, menos ainda)
     local screen = require("device").screen
     local wide = screen:getWidth() > screen:getHeight()
-    local context = Panels.noteContext(VN, VN.read(sc.dir, rel), wide and 1 or 3)
+    local context = Panels.noteContext(VN, require("repouso_handtext").split(VN.readEnd(sc.dir, rel)), wide and 1 or 3)
     if draft then context = Panels.draftNotice(at) .. (wide and "" or "\n\n" .. context) end
     local edited, watch = Draft.watch(function() return dialog end, key, "", function() return plugin._suspended end)
     local function save(again)
@@ -864,7 +869,11 @@ function Panels.noteEdit(plugin, rel, back)
         if back then back() end
         return
     end
-    local current = VN.read(sc.dir, rel) or ""
+    -- 7.26: as folhas à mão do fim ficam fora da caixa: não se apagam por engano, e o texto cresce acima delas
+    local HT = require("repouso_handtext")
+    local raw = VN.read(sc.dir, rel) or ""
+    local current, sheets = HT.split(raw)
+    if sheets ~= "" then current = current:gsub("%s+$", "") .. (current:match("%S") and "\n" or "") end
     local lfs = require("libs/libkoreader-lfs")
     local InputDialog = require("ui/widget/inputdialog")
     local Draft = require("repouso_notedraft")
@@ -872,12 +881,12 @@ function Panels.noteEdit(plugin, rel, back)
     -- 7.1: rascunho automático (volta se a janela fechou sem salvar)
     local key = Draft.key("edit", rel)
     local draft, at, mark = Draft.load(key)
-    if draft == current then
+    if draft == current or draft == raw then
         Draft.clear(key)
         draft = nil
     end
     -- 7.24: a marca do texto de que a edição partiu (num rascunho de antes, sem ela: pela hora)
-    local base = Draft.mark(current)
+    local base = Draft.mark(raw)
     if draft and not mark and (lfs.attributes(sc.dir .. "/" .. rel, "modification") or 0) > at then mark = "0" end
     mark = draft and mark or base
     local edited, watch = Draft.watch(
@@ -919,18 +928,19 @@ function Panels.noteEdit(plugin, rel, back)
     row[#row + 1] = { text = T("Salvar"), callback = function()
         local v = dialog:getInputText() or ""
         -- 7.24: a nota mudou desde então (a sincronização, por exemplo)? As duas ficam
-        local now, to = VN.read(sc.dir, rel), rel
-        if v == current or v == now then watch.stop(); Draft.clear(key); closeDialog(dialog, back); return end
+        local now, to, full = VN.read(sc.dir, rel), rel, HT.join(v, sheets)
+        if full == now then v = current end
+        if v == current then watch.stop(); Draft.clear(key); closeDialog(dialog, back); return end
         if now and Draft.mark(now) ~= mark then
             to = require("repouso_vault").conflictName(rel, function(n)
                 return lfs.attributes(sc.dir .. "/" .. n, "mode")
             end)
         end
-        local ok, err = VN.save(sc.dir, to, v)
+        local ok, err = VN.save(sc.dir, to, full)
         if not ok then failed(T("Não deu para gravar a nota: ") .. tostring(err)); return end
         watch.stop()
         Draft.clear(key)
-        pcall(require("repouso_handtext").learn, plugin, sc, to)
+        pcall(HT.learn, plugin, sc, to)
         current = nil
         closeDialog(dialog, back)
         if to == rel then toast(T("Nota salva")) else

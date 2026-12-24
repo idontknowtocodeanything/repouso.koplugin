@@ -1,5 +1,21 @@
 # Novidades do Repouso
 
+## 7.26
+- **Receitas do celular:** em **Mais › Receitas**, **Receber ›** mostra um código. Aponte a câmera, cole o link ou o texto da receita na página que abre e envie, sem instalar nada. O Kindle separa ingredientes e preparo e guarda até 30 receitas, para usar sem internet.
+- **Cozinhar:** um passo por vez, com letra grande e ingredientes para marcar. Se o passo diz um tempo, **Contar 30 min** mostra quanto falta e pisca a tela no fim, sem som. Se o Kindle bloquear no meio, a receita fica na tela de descanso, mas o aviso do tempo só aparece quando você o acordar.
+- **Uma nota, uma página:** **À mão** abre a página da nota com o texto digitado em cima e o espaço da caneta logo abaixo, e a nota mostra os dois. Um toque no texto abre o teclado. O desenho desce quando o texto cresce, sem mudar. Uma segunda página, só pelo **+**.
+- **Tela de descanso Automática:** a cada bloqueio, mostra o mais útil: a receita aberta, o compromisso em andamento ou das próximas 3 horas, o livro ou o dia. Escolha em **Modelo da tela de descanso**. Quem já usa outro modelo continua com ele.
+- **Pomodoro: parar o tempo.** Um botão ao lado da hora segura o foco ou a pausa, e **Continuar** segue de onde estava, mesmo depois de bloquear ou sair do relógio. Depois de 3 horas parado, ele acaba sozinho.
+- **Ordem das abas:** em **Mais › Ajustes do painel**, escolha com ▲ e ▼ a ordem de Hoje, Semana, Tarefas, Notas e Notícias. O painel continua abrindo em Hoje.
+- **Catálogo de jogos:** o botão do alto escolhe a ordem (mais estrelas, atualizados há pouco ou nome) e o tipo, e a escolha fica guardada. **Buscar ›** procura pelo nome ou pela descrição.
+- **Hoje mais limpo:** o próximo compromisso não se repete quando já está na agenda, as linhas ficaram mais altas para o dedo, cabe mais um compromisso, e a data nunca aparece cortada.
+- **Menos toques:** **mais N ›** abre a lista no primeiro item que não coube, **Mais** fecha com um toque fora, as janelas cobrem o painel com o Kindle deitado, e Clima e Tarefas sem configuração já trazem o botão que resolve.
+- **Menus mais curtos:** cada ajuste fica num lugar só. **Cofre do Obsidian** abre uma janela única, **Tarefas (Mindwtr)** escolhe o servidor com um toque, e as opções que quase ninguém muda só aparecem para quem já as mudou.
+- **Menos modelos na lista:** saem **Compromisso** da tela de descanso (a **Automática** já o mostra na hora certa) e **Só a capa**, **Grifo** e **Nota à mão** do painel. Quem usa um deles continua com ele.
+- **Bookshelf:** o cartão Agenda mostra também feriados e tarefas com prazo; Tarefas mostra a hora, e marcar como feita vale também para o TaskNotes, com **Desfazer**; Jogos pode entrar nos Atalhos; e a Nota fixada não repete o título.
+- **Menos rede e menos piscadas:** o painel aberto se redesenha uma vez só por atualização, e as tarefas do Mindwtr só são baixadas de novo quando mudam, se o servidor souber dizer.
+- **Exportar configurações** leva também as receitas, a ordem das abas, o modelo de cada tela e as partes do Dia.
+
 ## 7.25
 - **Linhas mais fáceis de tocar:** em **Semana** e **Tarefas**, cada linha tem pelo menos 40 pixels de altura. O que não couber fica em **mais N**, que abre a lista inteira. Em **Hoje**, com a tela em pé, as linhas crescem só quando sobra espaço.
 - **Nota nova mais limpa:** as notas locais começam só com o título, sem as linhas técnicas. No cofre do Obsidian nada muda, e as notas antigas ficam como estão.

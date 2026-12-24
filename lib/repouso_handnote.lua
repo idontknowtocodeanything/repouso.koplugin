@@ -433,10 +433,8 @@ function HN.deserialize(text, w, h)
     return p
 end
 
---- 7.9.2: a folha mudou de tamanho: a página continua a mesma (sem esticar, com
---- o desfazer) quando a tinta cabe; senão, devolve uma cópia reduzida por igual.
---- 7.20: `scale`, `full_w`, `full_h`: o quanto foi reduzida e o tamanho dela (HN.unfit).
-function HN.refit(p, w, h)
+--- Até onde vai a tinta da página, também a do desfazer: x, y.
+function HN.extent(p)
     local mx, my = 0, 0
     local function see(s)
         for k = 1, #s - 1, 2 do
@@ -452,6 +450,14 @@ function HN.refit(p, w, h)
             for _, s in ipairs(op.state and op.state.strokes or {}) do see(s) end
         end
     end
+    return mx, my
+end
+
+--- 7.9.2: a folha mudou de tamanho: a página continua a mesma (sem esticar, com
+--- o desfazer) quando a tinta cabe; senão, devolve uma cópia reduzida por igual.
+--- 7.20: `scale`, `full_w`, `full_h`: o quanto foi reduzida e o tamanho dela (HN.unfit).
+function HN.refit(p, w, h)
+    local mx, my = HN.extent(p)
     if mx < w and my < h then
         if p.scale then p.full_w, p.full_h = p.full_w or p.w, p.full_h or p.h end
         p.w, p.h = math.floor(w), math.floor(h)

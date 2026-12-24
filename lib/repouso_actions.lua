@@ -34,9 +34,10 @@ end
 -- Popups
 function Dashboard:showWeatherPopup() return require("repouso_panels").showWeather(self) end
 
-function Dashboard:showAgendaPopup() return require("repouso_panels").showAgenda(self) end
-
-Dashboard.showWeek = Dashboard.showAgendaPopup
+--- 7.26: `first`: a janela abre na página dele ("mais N ›" do painel).
+function Dashboard:showAgendaPopup(first)
+    return require("repouso_panels").showAgenda(self, nil, first and { first = first })
+end
 
 --- 6.6.1: redesenha o painel aberto (ex.: depois de anotar).
 function Dashboard:refreshPanel()
@@ -64,9 +65,11 @@ function Dashboard:openPage(page, origin)
 end
 
 --- 7.24: as tarefas, da fonte escolhida: a janela do Mindwtr ou a página do TaskNotes.
-function Dashboard:openTasks()
+--- 7.26: `first`: a janela abre na página dela.
+function Dashboard:openTasks(first)
     local src = self:tasksSource()
-    if src == "mindwtr" then return require("repouso_panels").showTasks(self) end
+    if src == "mindwtr" then return require("repouso_panels").showTasks(self, nil, first) end
+    if src and first then return require("repouso_panels").showTaskNotes(self, nil, first) end
     if src then return self:openPage("tasks") end
     return self:noTasksSource()
 end
@@ -79,10 +82,8 @@ function Dashboard:newTask()
     return self:noTasksSource()
 end
 
-function Dashboard:noTasksSource()
-    UIManager:show(InfoMessage:new{ timeout = 10,
-        text = T("Escolha primeiro de onde vêm as tarefas, Mindwtr ou TaskNotes, na aba Tarefas do painel.") })
-end
+--- 7.26: nenhuma fonte ainda: a janela com os botões que ligam uma.
+function Dashboard:noTasksSource() return require("repouso_panels").showTasks(self) end
 
 --- 7.0.3: de onde vêm as tarefas: "mindwtr", "tasknotes" ou nil (nenhum).
 --- 7.24: a ÚNICA resposta, para todas as telas (página Tarefas, Hoje, agenda,
@@ -223,7 +224,7 @@ function Dashboard:runAction(action)
     if type(action) ~= "table" then return end
     local ok, err = pcall(function()
         if action.open then self:openBook(action.open)
-        elseif action.tasks then self:openTasks()
+        elseif action.tasks then self:openTasks(action.first)
         elseif action.new_task then self:newTask()
         elseif action.projects then require("repouso_panels").showProjects(self)
         elseif action.plugins then require("repouso_panels").showPlugins(self)
@@ -282,6 +283,7 @@ function Dashboard:runAction(action)
             end
         elseif action.note_add then require("repouso_panels").noteAppend(self, action.note_add)
         elseif action.note_new then require("repouso_panels").noteNew(self)
+        elseif action.note_hand then require("repouso_panels").noteHand(self, action.note_hand) -- 7.26
         elseif action.handnote then self:openHandnote() -- 7.7
         -- 7.2: a nota do dia (a do cofre ou a local), criada se faltar
         elseif action.note_daily then require("repouso_panels").openDaily(self)
@@ -331,7 +333,7 @@ function Dashboard:runAction(action)
                 })
             end)
         elseif action.diagnostic then UIManager:show(InfoMessage:new{ text = self:diagnosticText() })
-        elseif action.event then require("repouso_panels").showEvent(self, action.event)
+        elseif action.event then require("repouso_panels").showEvent(self, action.event.whole or action.event)
         elseif action.task and action.task.tasknote then
             require("repouso_panels").showTaskNote(self, action.task.tasknote, false)
         elseif action.task and action.task.pending then
@@ -350,7 +352,7 @@ function Dashboard:runAction(action)
             if self:newsConfigured() then self:refreshNewsInteractive(function() pcall(self.refreshPanel, self) end)
             else require("repouso_panels").showNews(self) end
         elseif action.battery then require("repouso_panels").showBattery(self)
-        elseif action.week then self:showAgendaPopup()
+        elseif action.week then self:showAgendaPopup(action.first)
         elseif action.weather then self:showWeatherPopup()
         elseif action.setup then self:runSetup(action.setup)
         elseif action.week_day then require("repouso_panels").showDay(self, action.week_day)

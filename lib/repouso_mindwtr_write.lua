@@ -7,6 +7,67 @@ return function(Mindwtr, P)
 local HttpClient = P.HttpClient
 
 ---------------------------------------------------------------------------
+-- 7.26: baixar "só se mudou". O arquivo .cache/mindwtr-visto.txt guarda o que
+-- o servidor disse do último data.json (ETag, Last-Modified), de quem ele é e
+-- a soma da cópia feita dele. Qualquer dúvida: baixa inteiro, como antes.
+-- Quem grava (writeBack) nunca passa por aqui: lê sempre o arquivo do servidor.
+---------------------------------------------------------------------------
+Mindwtr.SEEN_MAX = 86400 -- uma vez por dia, inteiro de qualquer jeito
+
+function Mindwtr.seenPath(dir) return dir .. "/.cache/mindwtr-visto.txt" end
+
+-- a soma dos três arquivos guardados, ou nil se falta algum ou não são do mesmo download
+local function copySum(dir)
+    local all = {}
+    for i, path in ipairs({ Mindwtr.cachePath(dir), Mindwtr.detailsPath(dir), Mindwtr.projectsPath(dir) }) do
+        local f = io.open(path, "rb")
+        if not f then return nil end
+        all[i] = f:read("*a") or ""
+        f:close()
+    end
+    local stamp = all[1]:match("^[^\t\n]*\t(%d+)\n")
+    if not stamp or stamp ~= all[2]:match("^[^\t\n]*\t(%d+)\n") then return nil end
+    return require("repouso_rss").key(table.concat(all, "\0"))
+end
+
+function Mindwtr.saveSeen(dir, who, headers)
+    local v, sum = HttpClient.validatorsOf(headers), copySum(dir)
+    if not (v and sum) then return end
+    require("repouso_safe").writeFile(Mindwtr.seenPath(dir), table.concat({ os.time(),
+        require("repouso_rss").key(who), sum, v.etag or "", v.lm or "" }, "\t") .. "\n")
+end
+
+--- { etag, lm } para pedir "só se mudou", e o nº de tarefas da cópia; ou nil.
+local function lastSeen(dir, who)
+    local f = io.open(Mindwtr.seenPath(dir), "rb")
+    if not f then return nil end
+    local line = f:read("*l") or ""
+    f:close()
+    local at, id, sum, etag, lm = line:match("^(%d+)\t(%x+)\t(%x+)\t([^\t]*)\t([^\t]*)$")
+    local age = at and os.time() - tonumber(at)
+    if not age or age < 0 or age >= Mindwtr.SEEN_MAX or etag .. lm == "" then return nil end
+    if id ~= require("repouso_rss").key(who) or sum ~= copySum(dir) then return nil end
+    local tasks = Mindwtr.load(dir)
+    if not tasks then return nil end
+    return { etag = etag, lm = lm }, #tasks
+end
+
+--- O pedido "só se mudou". Devolve o nº de tarefas (nada mudou), ou nil e o
+--- data.json novo com os cabeçalhos dele. nil, nil: baixar inteiro. O 4º valor
+--- é o erro de uma rede que nem respondeu (não vale tentar de novo já).
+function Mindwtr.fetchChanged(dir, who, url, headers, http)
+    local v, n = lastSeen(dir, who)
+    if not v then return nil end
+    local text, err, code, resp =
+        http.get(url, "application/json", 0, HttpClient.conditionalHeaders(v, headers), Mindwtr.GET_TIMEOUT)
+    if code == 304 then return n end
+    if not text then return nil, nil, nil, not code and tostring(err) or nil end
+    local data = HttpClient.decodeJSON(text)
+    if type(data) ~= "table" or type(data.tasks) ~= "table" then return nil end
+    return nil, data, resp
+end
+
+---------------------------------------------------------------------------
 -- Marcar como feita. O Mindwtr resolve conflitos de sincronização pela
 -- revisão (rev) de cada tarefa: a maior vence. Fazemos o que o app faz ao
 -- concluir: status "done", completedAt, sai do foco, updatedAt e rev + 1.

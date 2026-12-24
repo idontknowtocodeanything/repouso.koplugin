@@ -29,8 +29,8 @@ end
 
 T.suite("7.8: quatro famílias")
 local fams = {}
-for _, f in ipairs(Dashboard.MODE_FAMILIES) do fams[#fams + 1] = f.name .. "(" .. #f.modes .. ")" end
-T.eq(table.concat(fams, " "), "Dia(2) Livro(2) Destaque(3) Calendário(1)", "Dia, Livro, Destaque e Calendário")
+for _, f in ipairs(Dashboard.MODE_FAMILIES) do fams[#fams + 1] = (f.name or f.key) .. "(" .. #f.modes .. ")" end
+T.eq(table.concat(fams, " "), "Dia(2) Livro(2) focus(3) Calendário(1)", "Dia, Livro, Calendário e os três sem nome de família (7.26)")
 local n = 0
 for _, m in ipairs(Dashboard.MODES) do
     if not m.auto then
@@ -44,10 +44,10 @@ T.eq(n, 8, "oito variantes (eram doze modos)")
 T.ok(Dashboard.MODE_BY_KEY.almanac == nil and Dashboard.MODE_BY_KEY.custom == nil, "Almanaque e Personalizado não são mais modos")
 T.eq(Dashboard.modeFullName(Dashboard.MODE_BY_KEY.cover), "Livro · Só a capa", "nome com a família")
 T.eq(Dashboard.modeFullName(Dashboard.MODE_BY_KEY.reading), "Livro", "família de nome igual: uma vez só")
-local menu = plug:modeMenu("lock")
+local menu = plug:modeMenu("lock").sub_item_table_func()
 local top = {}
-for _, it in ipairs(menu.sub_item_table) do top[#top + 1] = it.text or (it.text_func and it.text_func()) end
-T.ok(#menu.sub_item_table <= 10, "menu curto (" .. #menu.sub_item_table .. " linhas)")
+for _, it in ipairs(menu) do top[#top + 1] = it.text or (it.text_func and it.text_func()) end
+T.ok(#menu <= 11, "menu curto (" .. #menu .. " linhas)")
 T.ok(table.concat(top, "|"):find("Seções do Dia com capas", 1, true) and not table.concat(top, "|"):find("Faixas do Dia em faixas", 1, true),
     "7.16: só as seções do modelo em uso")
 
@@ -107,7 +107,7 @@ local function ctx(extra)
 end
 local ok, g = pcall(V._buildSheetTemplate, ctx(), 560, 740)
 local all = ok and table.concat(texts(g), "|") or ""
-T.ok(ok and all:find("dia todo", 1, true) ~= nil and not all:find("|•|", 1, true), "compromisso de dia inteiro: \"dia todo\"")
+T.ok(ok and all:find("Dia todo", 1, true) ~= nil and not all:find("|•|", 1, true), "compromisso de dia inteiro: \"Dia todo\"")
 T.ok(all:find("+2", 1, true) ~= nil, "tarefas que não vieram: +2")
 ok, g = pcall(V._buildSheetTemplate, ctx({ almanac = { moon = true }, sheet_book = { title = "Um livro de exemplo", percent = 0.42 } }), 560, 740)
 all = ok and table.concat(texts(g), "|") or ""
@@ -170,7 +170,7 @@ package.loaded["lib/bookshelf_module_kit"] = {
 }
 local okc, card = pcall(spec.render, { width = 300, scale = 100, height = 150, card = { ink = "INK", muted = "MUTED" } })
 local txt = okc and table.concat(texts(card), "|") or ""
-T.ok(okc and txt:find("dia todo", 1, true) ~= nil, "dia todo no lugar do ponto")
+T.ok(okc and txt:find("Dia todo", 1, true) ~= nil, "\"Dia todo\" no lugar do ponto")
 T.ok(txt:match("|%+%d") ~= nil, "o que não cabe: +N")
 T.ok(not has(card, "rule"), "sem traços dentro do cartão")
 local okw, wcard = pcall(spec.render, { width = 600, scale = 100, height = 160, shape = "wide", card = {} })

@@ -215,7 +215,7 @@ T.ok(not agenda({ events = { hol }, calendar_empty_hint = "x", mode = "standby" 
 
 T.suite("7.24: os modelos na mesma ordem e com o mesmo nome")
 local menu = {}
-for _, it in ipairs(plug:modeMenu("panel").sub_item_table or plug:modeMenu("panel").sub_item_table_func()) do
+for _, it in ipairs(plug:modeItems("panel")) do
     if it.radio then menu[#menu + 1] = it.text end
 end
 local rows
@@ -226,7 +226,7 @@ Panels.showSettingsRows = show
 local list = {}
 for _, r in ipairs(rows) do list[#list + 1] = r.label end
 T.eq(table.concat(list, "|"), table.concat(menu, "|"), "a janela e o menu")
-T.eq(#list, #Dashboard.MODES, "todos os modelos")
+T.eq(#list, #plug:modeList("panel"), "todos os modelos a oferecer")
 T.eq(list[#list], "Calendário", "um modelo só: o nome da família")
 
 Http.request, Popup.brief, package.loaded["ui/network/manager"] = real.request, real.toast, real.nm

@@ -72,6 +72,12 @@ function DashboardView._buildFull(ctx)
         show_agenda, agenda_builder, agenda_action = true, DashboardView._buildTasksFill, { tasks = true }
     end
 
+    -- 7.26: no painel, o compromisso que a agenda desta página mostra não se repete sob a data
+    -- (se no fim ela não o mostrou, a página é remontada com a linha)
+    local hide_today = ctx.mode == "standby" and show_agenda and agenda_builder == buildAgenda
+        and (ctx.today_line or "") ~= "" and not ctx._today_line
+    if hide_today then ctx = setmetatable({ today_hidden = true }, { __index = ctx }) end
+
     local sep_h = Size.span.vertical_large * 2
     local top = buildTopBar(ctx, width)
     -- com clima: relógio à esquerda e clima à direita; sem clima: relógio centralizado
@@ -144,11 +150,13 @@ function DashboardView._buildFull(ctx)
         local room = avail - quote_reserve - (ctx._shrink or 0)
         local ok, res, shown = pcall(agenda_builder, actx, width, room - books_h)
         -- 7.13.2: nenhum compromisso coube ("+ 9 eventos" e mais nada): os
-        -- livros encolhem antes de a agenda ficar vazia
-        if ok and shown == 0 and books and bctx.compact_covers and #(actx.events or {}) > 0 then
+        -- livros encolhem antes de a agenda ficar vazia. 7.26: e ficam com a capa pequena, em
+        -- vez de virar uma lista sem capas, se ainda couber um compromisso
+        local listed = books and bctx.compact_covers and bctx.show_covers and not books.covers
+        if ok and (shown == 0 or listed and shown) and books and bctx.compact_covers and #(actx.events or {}) > 0 then
             local tctx = setmetatable({ tight_books = true }, { __index = bctx })
             local okb, nb = pcall(cachedBooks, tctx, width, 0)
-            if okb and nb and nb:getSize().h < books_h then
+            if okb and nb and (nb:getSize().h < books_h or listed and nb.covers) then
                 local ok2, res2, shown2 = pcall(agenda_builder, actx, width, room - nb:getSize().h)
                 if ok2 and (shown2 or 0) > 0 then
                     if res.free then pcall(res.free, res) end
@@ -338,6 +346,12 @@ function DashboardView._buildFull(ctx)
         return DashboardView._buildFull(setmetatable({
             _shrink = (ctx._shrink or 0) + over + Size.span.vertical_large,
             _shrink_pass = (ctx._shrink_pass or 0) + 1 }, { __index = ctx }))
+    end
+    local names = agenda and (agenda.names or agenda[1] and agenda[1].names)
+    if hide_today and not (names and (ctx.today_event and names[ctx.today_event] or not ctx.today_event and next(names))) then
+        if dots and dots.free then pcall(dots.free, dots) end
+        pcall(content.free, content)
+        return DashboardView._buildFull(setmetatable({ _today_line = true, today_hidden = false }, { __index = ctx }))
     end
     if dots then
         add(VerticalSpan:new{ width = dots_gap })

@@ -421,7 +421,7 @@ function Mindwtr.checklistLine(dir, sel, fetched)
     end
     if #orders == 0 then return nil end
     local key = tostring(fetched) .. ":" .. tostring(dir) .. ":" .. table.concat(orders, ",")
-    if list_memo.key == key then return list_memo.line, list_memo.item, list_memo.short end
+    if list_memo.key == key then return list_memo.line, list_memo.item, list_memo.short, list_memo.step end
     require("repouso_safe").lockMiss("lista do Mindwtr")
     local f = io.open(Mindwtr.detailsPath(dir), "rb")
     local text = f and f:read("*a")
@@ -453,16 +453,17 @@ function Mindwtr.checklistLine(dir, sel, fetched)
     end
     local list = candidates(sel.focus)
     if #list == 0 then list = candidates(sel.today) end
-    local line, short
+    local line, short, step
     local top = list[1]
     if top then
         local items = table.concat(top.pending, " · ")
         local title = tostring(top.it.title or "")
-        if #title > 28 then title = title:sub(1, 26):gsub("[\128-\191]*$", ""):gsub("[\192-\255]$", "") .. "…" end
         -- 7.24: sempre com o nome da tarefa ("Lista 1 de 3" não dizia de quê)
         line = string.format("%s %d/%d: %s", title, top.done, top.total, items)
         -- 5.4.3: a forma curta, para colunas estreitas, é sem o "+N"
         short = line
+        -- 7.26: a mais curta: o nome inteiro e só o próximo passo
+        step = string.format("%s %d/%d: %s", title, top.done, top.total, top.pending[1])
         if #list > 1 then
             -- o "+N" vem antes dos itens: uma linha longa é cortada no fim
             line = string.format("%s %d/%d (+%d %s): %s", title, top.done, top.total,
@@ -470,7 +471,8 @@ function Mindwtr.checklistLine(dir, sel, fetched)
         end
     end
     list_memo.key, list_memo.line, list_memo.item, list_memo.short = key, line, top and top.it or nil, short
-    return line, list_memo.item, short
+    list_memo.step = step
+    return line, list_memo.item, short, step
 end
 
 local memo = { path = nil, mtime = nil, tasks = nil, fetched = nil }
@@ -525,14 +527,19 @@ function Mindwtr.load(dir)
     return markGone(tasks), fetched
 end
 
---- Baixa o data.json do WebDAV e grava a lista reduzida. true ou nil, erro.
-function Mindwtr.fetch(dir, raw_url, user, pass, http)
+--- Baixa o data.json do WebDAV e grava a lista reduzida. true, nº ou nil, erro.
+--- 7.26: `cheap`: pede só se mudou; sem mudança, true, nº, true e nada gravado.
+function Mindwtr.fetch(dir, raw_url, user, pass, http, cheap)
     http = http or HttpClient
     local url = Mindwtr.dataUrl(raw_url)
     if not url then return nil, "endereço WebDAV não definido" end
     local headers = (user and user ~= "") and HttpClient.basicAuth(user, pass) or nil
-    local text, err, code = http.get(url, "application/json", 0, headers, Mindwtr.GET_TIMEOUT)
-    if not text then
+    local who = url .. "\n" .. (user or "")
+    local n, text, err, code, data, resp
+    if cheap and Mindwtr.fetchChanged then n, data, resp, err = Mindwtr.fetchChanged(dir, who, url, headers, http) end
+    if n or err then return n and true, n or err, n and true end
+    if not data then text, err, code, resp = http.get(url, "application/json", 0, headers, Mindwtr.GET_TIMEOUT) end
+    if not (text or data) then
         if code == 401 or code == 403 then return nil, "usuário ou senha do WebDAV recusados (HTTP " .. code .. ")" end
         if code == 404 then
             local enc = http.get(Mindwtr.encryptedUrl(url), "*/*", 0, headers)
@@ -545,11 +552,13 @@ function Mindwtr.fetch(dir, raw_url, user, pass, http)
         end
         return nil, tostring(err)
     end
-    local data = HttpClient.decodeJSON(text)
+    data = data or HttpClient.decodeJSON(text)
     if type(data) ~= "table" then return nil, "resposta não é JSON (o endereço é a pasta do Mindwtr?)" end
     local tasks, rerr = Mindwtr.reduce(data)
     if not tasks then return nil, rerr end
-    return Mindwtr.store(dir, data, tasks)
+    local ok, count = Mindwtr.store(dir, data, tasks)
+    if ok then pcall(Mindwtr.saveSeen, dir, who, resp) end
+    return ok, count
 end
 
 --- Grava os caches a partir do AppData já decodificado. true, nº ou nil, erro.
@@ -566,6 +575,7 @@ function Mindwtr.store(dir, data, tasks)
         if not okl then okl, lfs = pcall(require, "lfs") end
         if okl and lfs.attributes(cache_dir, "mode") ~= "directory" then lfs.mkdir(cache_dir) end
     end)
+    os.remove(dir .. "/.cache/mindwtr-visto.txt") -- a lista muda: o "só se mudou" recomeça no próximo download
     local stamp = os.time()
     -- detalhes primeiro: a lista só muda depois que os detalhes do mesmo download estão gravados
     Safe.writeFile(Mindwtr.detailsPath(dir), Mindwtr.serializeDetails(tasks, stamp))
@@ -983,7 +993,6 @@ do
     local ok, err = pcall(function() require("repouso_mindwtr_write")(Mindwtr, { HttpClient = HttpClient }) end)
     if not ok then
         require("logger").warn("Repouso: repouso_mindwtr_write não carregou:", err)
-        Mindwtr.write_error = tostring(err)
     end
 end
 

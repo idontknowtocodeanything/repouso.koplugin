@@ -258,11 +258,15 @@ plug:applyMode("full")
 T.eq(almanacRows(), 0, "7.24: sem a faixa na tela, as linhas dela não aparecem")
 plug:applyMode("sheet")
 plug:setSetting("day_panel", { "weather", "almanac" }); plug:applyModes()
+T.eq(almanacRows(), 0, "7.26: com tudo ligado, também não")
+local FLAGS = { "almanac_sun", "almanac_moon", "almanac_season", "almanac_holiday" }
+for _, k in ipairs(FLAGS) do plug:setSetting(k, false) end
 local rows = Panels.panelSettingsRows(plug, "today")
+for _, k in ipairs(FLAGS) do plug:setSetting(k, nil) end
 plug:setSetting("mode_panel", old.mode); plug:setSetting("day_panel", old.day); plug:applyModes()
 local found = {}
 for _, r in ipairs(rows) do if r.group == "almanac" then found[#found + 1] = r.label end end
-T.ok(#found >= 4, "Sol, Lua, Estação e Feriado nos ajustes: " .. table.concat(found, ", "))
+T.eq(#found, 4, "quem desligou Sol, Lua, Estação e Feriado os tem nos ajustes: " .. table.concat(found, ", "))
 plug:setSetting("almanac_moon", false)
 local opts = plug:almanacOptions(at(15, 22), {}, true, "screensaver")
 T.eq(opts.moon, false, "lua desligada")

@@ -3,8 +3,6 @@
 ]]
 local ClockStyles = {}
 
-ClockStyles.STYLES = { "classic", "flip", "module" }
-
 --- Relógio em placas (flip) ou módulos. `W` = widgets do KOReader e cores:
 --- { C, FrameContainer, HorizontalGroup, HorizontalSpan, OverlapGroup,
 ---   LineWidget, CenterContainer, TextWidget, Geom, Size, face }.

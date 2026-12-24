@@ -70,10 +70,11 @@ function Dashboard.offline()
 end
 
 --- Atualização silenciosa: só se o Wi-Fi já estiver conectado.
+--- `done_cb(novo)`: false se não veio nada novo.
 function Dashboard:autoRefresh(done_cb)
     -- modo viagem: nada de downloads automáticos (o toque longo ainda atualiza)
     if self:getSetting("travel_mode") then
-        if done_cb then done_cb() end
+        if done_cb then done_cb(false) end
         return
     end
     -- lendo: nada de rede em segundo plano (logo depois de acordar o Wi-Fi
@@ -81,7 +82,7 @@ function Dashboard:autoRefresh(done_cb)
     -- Atualiza ao fechar o livro ou ao abrir o painel (refreshOnOpen).
     if self:isReading() then
         Dashboard.diag.refresh_skipped = os.time()
-        if done_cb then done_cb() end
+        if done_cb then done_cb(false) end
         return
     end
     -- 5.3.1: a rede falhou há pouco (conexão fraca): espera uns minutos em
@@ -90,7 +91,7 @@ function Dashboard:autoRefresh(done_cb)
     -- vez mais (15 min, 30 min, 1 h, até 2 h) antes de tentar de novo
     if require("repouso_http").isDown() or require("repouso_http").backoff() then
         Dashboard.diag.refresh_skipped = os.time()
-        if done_cb then done_cb() end
+        if done_cb then done_cb(false) end
         return
     end
     -- 7.24: acordar, o Wi-Fi conectar e fechar o livro chamam isto quase juntos:
@@ -106,7 +107,7 @@ function Dashboard:autoRefresh(done_cb)
     if (cal or wea or news) and isConnected() then
         self:download(true, cal, wea, done_cb, news)
     elseif done_cb then
-        done_cb()
+        done_cb(false)
     end
 end
 
@@ -310,9 +311,11 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
     if #urls > 0 then
         for i, url in ipairs(urls) do
             add(#urls > 1 and string.format("calendário %d de %d", i, #urls) or "calendário", function(ctx)
+                -- 7.26: `files` só com arquivo novo: sem ele a memória continua valendo
+                local same = CalendarStore.unchanged or 0
                 local okc, errors = CalendarStore.downloadAll(self:icsDir(), { url }, self._cal_labels)
                 ctx.cal_ok = okc
-                ctx.files = true
+                ctx.files = okc > (CalendarStore.unchanged or 0) - same
                 for _, e in ipairs(errors) do
                     table.insert(ctx.lines, Dashboard.explainError(e, "calendar"))
                     ctx.has_error = true
@@ -339,8 +342,9 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             local src_url, src_user, src_pass = self:mindwtrSource()
             if src_url then
                 -- 5.2: manda antes o que ficou na fila, para baixar já com as mudanças
-                local okf, sent = pcall(self.flushMindwtrQueue, self)
                 local Queue = require("repouso_mwqueue")
+                local had = #Queue.list(self) > 0 -- o envio também grava a lista
+                local okf, sent = pcall(self.flushMindwtrQueue, self)
                 if okf and (sent or 0) > 0 then ctx.queue_sent = sent end
                 if okf and (sent or 0) > 0 and #Queue.list(self) == 0 then
                     -- 5.3.1: o envio já gravou a lista nova: não baixa tudo de novo
@@ -348,8 +352,10 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                     okm, n = true, tasks and #tasks or 0
                     ctx.files = true
                 else
-                    okm, n = Mindwtr.fetch(self:icsDir(), src_url, src_user, src_pass)
-                    ctx.files = true
+                    -- 7.26: a automática pede só se mudou; a sua, ou com algo na fila, baixa inteiro
+                    local same
+                    okm, n, same = Mindwtr.fetch(self:icsDir(), src_url, src_user, src_pass, nil, silent and not had)
+                    ctx.files = had or okm and not same
                 end
                 -- o data.json decodificado pode ser grande: devolve a memória já
                 collectgarbage("collect")
@@ -379,7 +385,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             CalendarStore.ensureDir(self:icsDir())
             local ok, err = Weather.fetch(self:icsDir(), self:getSetting("weather_lat"), self:getSetting("weather_lon"),
                 { key = self:pirateKey() })
-            ctx.files = true
+            ctx.files = ok
             if ok then
                 table.insert(
                     ctx.lines,
@@ -522,7 +528,16 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             end
         end, 300)
     end
+    -- 7.26: os links de receitas, por último e só se já usadas; no automático, nunca fora do processo separado
+    local Inbox = self:getSetting("recipes_inbox") and require("repouso_recipe_inbox")
+    if Inbox and (do_cal == true or do_weather or do_news) and Inbox.due(silent) then
+        add("receitas", function(ctx)
+            if silent and not Dashboard._child then return end
+            Inbox.job(ctx, silent)
+        end, true, function(r) Inbox.finished(r) end, Inbox.BUDGET + 60)
+    end
     local function markVault(job, on)
+        if job and job.label == "receitas" then Inbox.mark(on) end
         if job and job.label == "cofre do Obsidian" then
             Dashboard._vault_running = on and os.time() or nil
             if not on and Dashboard._vault_again then
@@ -543,7 +558,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         end
     end
     local full = do_cal == true or do_weather or do_news -- (só a fila ou só o cofre não conta)
-    local ended = false
+    local ended, fresh = false, false -- fresh: alguma etapa trouxe dados novos
     local function report(stopped)
         closeMsg()
         HttpClient.background, HttpClient.default_timeout = nil, nil
@@ -582,8 +597,8 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             mine.n = mine.n - 1
             if mine.n > 0 then mine = nil else Dashboard._full_download = nil end
         end
-        if done_cb then done_cb() end
-        for _, fn in ipairs(mine and mine.waiting or {}) do Safe.call("depois de atualizar", fn) end
+        if done_cb then done_cb(fresh) end
+        for _, fn in ipairs(mine and mine.waiting or {}) do Safe.call("depois de atualizar", fn, fresh) end
     end
     -- 5.3.1: no Atualizar do usuário a mensagem mostra a etapa e um toque nela
     -- cancela o resto (5.9: inclusive a que está baixando agora); na 1ª falha
@@ -613,6 +628,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         markVault(job, false)
         if type(r) == "table" then
             cal_ok = cal_ok + (tonumber(r.cal_ok) or 0)
+            fresh = fresh or r.files and true or false
             local ok, bad = pcall(self.applyJobResult, self, r, lines)
             if not ok then lines[#lines + 1] = tostring(bad) end
             if bad then has_error = true end
@@ -713,7 +729,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         local ok, err = pcall(job.run, ctx)
         HttpClient.background, HttpClient.default_timeout = nil, nil
         if not ok then table.insert(ctx.lines, tostring(err)); ctx.has_error = true end
-        ctx.files = nil -- aqui mesmo: a memória já está em dia
+        fresh, ctx.files = fresh or ctx.files and true or false, nil -- aqui mesmo: a memória já está em dia
         afterJob(job, ctx)
     end
     step = function()

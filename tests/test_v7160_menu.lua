@@ -78,13 +78,13 @@ T.suite("7.16: só as seções do modelo em uso")
 for mode, want in pairs({ sheet = "Faixas do Dia em faixas", full = "Seções do Dia com capas" }) do
     plug:applyMode(mode)
     for _, scr in ipairs({ "panel", "lock" }) do
-        local items = plug:modeMenu(scr).sub_item_table
+        local items = plug:modeItems(scr)
         T.eq(label(items[#items]), want, scr .. ", " .. mode)
         T.ok(#subOf(items[#items]) > 3, "com as opções dentro")
     end
 end
 plug:applyMode("cover")
-local cm = plug:modeMenu("lock").sub_item_table
+local cm = plug:modeItems("lock")
 T.ok(cm[#cm].enabled_func and not cm[#cm].enabled_func(), "sem seções na Capa: a linha fica apagada")
 plug:applyMode("full")
 

@@ -473,19 +473,41 @@ local function headOf(E, m, w, more)
     return g
 end
 
---- O destaque numa coluna só dele: com a maior letra que couber, no meio.
+--- A altura do destaque num tamanho de letra.
+local function headH(E, m, s)
+    return (m.kicker and E.lineH(13, true, s) or 0)
+        + (m.value and E.lineH(26, true, s) + (m.sub and m.sub ~= "" and E.lineH(13, false, s) or 0) or 0)
+end
+
+--- 7.26: o maior tamanho (até o dobro) em que o destaque cabe na altura e, com `w`,
+--- o valor cabe na largura.
+local function headScale(E, m, h, w)
+    local best = E.s
+    for k = 1, 14 do
+        local s = math.floor(E.s * 1.05 ^ k + 0.5)
+        local vw = w and E.measure(m.value, 26, true, s) + (m.icon and E.lineH(26, true, s) + E.sc(8) or 0) or 0
+        if headH(E, m, s) > h or vw > (w or 0) then break end
+        best = s
+    end
+    return best
+end
+
+--- O destaque numa coluna só dele: com a maior letra que couber, do alto, como a
+--- lista ao lado (no meio, ao lado de um desenho que ocupa a altura toda).
 local function headColumn(E, m, w, h)
     local s0, cuts0 = E.s, E.cuts
-    local best, cuts = headOf(E, m, w), E.cuts
-    for _ = 1, 7 do
-        E.s, E.cuts = math.ceil(E.s * 1.1), cuts0
+    local best = headOf(E, m, w)
+    local cuts, s = E.cuts, headScale(E, m, h, w)
+    while s > s0 do
+        E.s, E.cuts = s, cuts0
         local g = headOf(E, m, w)
         local sz = g:getSize()
-        if sz.h > h or sz.w > w or E.cuts > cuts then g:free(); break end
-        best:free(); best = g
+        if sz.h <= h and sz.w <= w and E.cuts <= cuts then best:free(); best = g; break end
+        g:free()
+        s = math.min(s - 1, math.floor(s / 1.05 + 0.5))
     end
     E.s, E.cuts = s0, cuts
-    return E.W.Left:new{ dimen = E.W.Geom:new{ w = w, h = E.spread and h or best:getSize().h }, best }
+    return E.W.Left:new{ dimen = E.W.Geom:new{ w = w, h = m.extra and E.spread and h or best:getSize().h }, best }
 end
 
 --- O destaque numa linha: o título à esquerda, o valor à direita.
@@ -569,7 +591,24 @@ function Cards.build(E, m)
         end
         -- senão, o destaque à esquerda e a lista ao lado
         local hw = math.floor(E.w * 0.36)
-        local body = lists(E.w - hw - E.sc(16), E.h)
+        local cuts0 = E.cuts
+        local body, shown = lists(E.w - hw - E.sc(16), E.h)
+        -- 7.26: um valor comprido ("Amanhã") ganha mais largura, se a lista não perder nada
+        local want = body and not m.icon and not m.extra
+            and math.min(math.floor(E.w * 0.5), E.measure(m.value, 26, true, headScale(E, m, E.h)) + 2) or 0
+        local extra, cuts = want - hw, E.cuts
+        for k = extra > 0 and 3 or 0, 1, -1 do
+            local wide = hw + math.floor(extra * k / 3)
+            E.cuts = cuts0
+            local body2, shown2 = lists(E.w - wide - E.sc(16), E.h)
+            if body2 and E.cuts <= cuts and (shown2 or 0) >= (shown or 0) and body2:getSize().h <= E.h then
+                body:free()
+                body, hw = body2, wide
+                break
+            end
+            if body2 then body2:free() end
+            E.cuts = cuts
+        end
         if body then
             return Cards.done(
                 E,
@@ -577,11 +616,7 @@ function Cards.build(E, m)
             )
         end
     end
-    local function headH(s)
-        return (m.kicker and E.lineH(13, true, s) or 0)
-            + (m.value and E.lineH(26, true, s) + (m.sub and m.sub ~= "" and E.lineH(13, false, s) or 0) or 0)
-    end
-    local function roomAt(s) local hh = headH(s); return E.h and E.h - hh - (hh > 0 and E.gap(6, s) or 0) or nil end
+    local function roomAt(s) local hh = headH(E, m, s); return E.h and E.h - hh - (hh > 0 and E.gap(6, s) or 0) or nil end
     -- pouca altura: o destaque sai, fica o título
     if E.h and m.value and roomAt(E.ref) < rowH(E, E.ref) and #secs > 0 then
         m.value = nil

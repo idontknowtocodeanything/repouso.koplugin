@@ -246,7 +246,7 @@ end
 --- próxima virada de página.
 function Dashboard:checkXrayChapter(pageno)
     if self._xray_chap_fn or Dashboard.quiet_session then return end
-    if not self:shows("screensaver", "xray") then return end
+    if not self:lockMayShow("xray") then return end
     local key = self:xrayChapterKey(pageno)
     if not key or key == Dashboard._xray_chap_key then return end
     self._xray_chap_fn = function()

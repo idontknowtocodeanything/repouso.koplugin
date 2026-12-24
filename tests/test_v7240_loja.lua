@@ -176,21 +176,21 @@ T.ok(b[2].off and not b[4].off and not b[3].action, "na primeira, a ‹ fica cin
 s:onTapCat(nil, { pos = { x = b[3].x + 3, y = b[3].y + 3 } }); T.eq(s.page, 1, "tocar no número não faz nada")
 press(s, "next"); press(s, "kinds")
 local seen, sum = {}, 0
-for i, r in ipairs(s.rows) do seen[i] = r.kinds.text; if i > 1 then sum = sum + r.kinds.n end end
-T.eq(table.concat(seen, " "), "Todos Tabuleiro Números Palavras Cartas Outros", "os tipos")
-T.ok(sum == #s.all and s.rows[1].kinds.n == sum, "com quantos há em cada um")
-s:onTapCat(nil, { pos = { x = 200, y = s.rows[3].y + 9 } })
+for i, r in ipairs(s.rows) do seen[i] = r.pick.text; if i > 4 then sum = sum + r.pick.n end end
+T.eq(table.concat(seen, " ", 4), "Todos Tabuleiro Números Palavras Cartas Outros", "os tipos")
+T.ok(sum == #s.all and s.rows[4].pick.n == sum, "com quantos há em cada um")
+s:onTapCat(nil, { pos = { x = 200, y = s.rows[6].y + 9 } })
 local only = true
 for _, g in ipairs(s.list) do only = only and Store.kind(g) == "number" end
 T.ok(only and s.page == 1 and #s.list == 4 and s.kind == "number", "só os de números, da primeira página")
-T.eq(s.buttons[#s.buttons].label, "Tipo: números ›", "o botão diz qual")
+T.eq(s.buttons[#s.buttons].label, "Estrelas · números ›", "o botão diz qual")
 s.game = s.list[1]; s:onBack(); T.eq(s.kind, "number", "Voltar do jogo: ainda neste tipo")
-s:onBack(); T.ok(not s.kind and #s.list == #s.all and not s.closed, "Voltar: a todos")
-s.counts.card = nil; press(s, "kinds"); T.eq(#s.rows, 5, "um tipo vazio não aparece"); s:onBack()
+s.counts.card = nil; press(s, "kinds"); T.eq(#s.rows, 8, "um tipo vazio não aparece")
+s:onTapCat(nil, { pos = { x = 200, y = s.rows[4].y + 9 } }); T.ok(not s.kind and #s.list == #s.all, "Todos: todos")
 s:onCloseWidget(); s = UI.open(plug); T.ok(not s.kind, "abrir de novo: todos")
 local function pick(r) for _, e in ipairs(s.list) do if e.repo == r then s.game = e; s:layout(); return e end end end
 local e = pick("ana/lightsout.koplugin")
-T.eq(UI.about(e), "ana · 2 estrelas · mudou em 03/2026", "autor, estrelas e data")
+T.eq(UI.about(e), "ana · 2 estrelas · mudou em 09/03/2026", "autor, estrelas e data")
 T.ok(not press(s, "install") and press(s, "store"), "só pelo Storefront")
 T.ok(asked[1].owner == "ana" and asked[1].name == "lightsout.koplugin" and asked[1].full_name == e.repo and asked[1].default_branch == "main" and asked[3] == true,
     "o pedido, com o que ele precisa")
@@ -230,7 +230,7 @@ T.ok(#s.list == #Cat.LIST and s.note == "Não deu para ler o catálogo do Storef
 T.ok(pcall(s.paintTo, s, bb, 0, 0) and press(s, "open") and asked == "aberta", "e o caminho para o Storefront")
 Store.find = function() error("x") end
 T.eq(#UI.open(plug).list, #Cat.LIST, "um Storefront com defeito não derruba a tela")
-I18n.setLanguage("en"); T.eq(UI.about(e), "ana · 1 star · updated 03/2026", "em inglês"); I18n.setLanguage("pt")
+I18n.setLanguage("en"); T.eq(UI.about(e), "ana · 1 star · updated 09/03/2026", "em inglês"); I18n.setLanguage("pt")
 
 Cat.fresh.lightsout = nil
 Cat.installed, Store.find, Store.list, package.loaded.storefront_installs = installed0, find0, list0, loaded0

@@ -66,6 +66,13 @@ local function onOff(key, label, default)
     return { key = key, label = label, default = default, values = { { true, "sim" }, { false, "não" } } }
 end
 
+--- 7.26: um liga e desliga que só aparece no cartão que o tem desligado.
+local function onlyOff(key, label)
+    local f = onOff(key, label, true)
+    f.values[2].retired = true
+    return f
+end
+
 --- 7.25: "Detalhes" no lugar de vários liga e desliga (`old`, as chaves de antes).
 local function details(old, default)
     local f = onOff("details", "Detalhes", default)
@@ -74,18 +81,43 @@ local function details(old, default)
 end
 
 -- ---------------------------------------------------------------- dados
-local function events(plugin, now, days)
-    return cached(plugin, "events" .. days, now, function()
+--- 7.26: um compromisso com hora que já começou ("Agora", como no painel).
+local function going(e, now) return not e.all_day and e.start <= now and (e.finish or e.start) > now end
+--- 7.26: em cada dia, os com hora primeiro, depois os de dia todo e os prazos.
+local function byDay(list, now)
+    local day, kind, at = {}, {}, {}
+    for i, e in ipairs(list) do
+        at[e], day[e] = i, math.max(0, daysTo(e.start, now))
+        kind[e] = not e.all_day and 1 or e.is_task and 3 or 2
+    end
+    table.sort(list, function(a, b)
+        if day[a] ~= day[b] then return day[a] < day[b] end
+        if kind[a] ~= kind[b] then return kind[a] < kind[b] end
+        if kind[a] == 1 and a.start ~= b.start then return a.start < b.start end
+        return at[a] < at[b]
+    end)
+    return list
+end
+--- 7.26: os mesmos da página Semana: calendários, feriados e, com `due`, as
+--- tarefas com data (o cartão Repouso já as lista em TAREFAS).
+local function events(plugin, now, days, due)
+    return cached(plugin, "events" .. days .. (due and "+" or ""), now, function()
         local urls, labels = plugin:calendarUrls()
         local evs = require("repouso_calendarstore").upcoming(plugin:icsDir(), urls, days, now, labels) or {}
         evs = plugin:filterCalendars(plugin:dropSyncedEvents(evs), now)
+        local d = os.date("*t", now)
+        local to = os.time{ year = d.year, month = d.month, day = d.day + days, hour = 0 } - 1
+        evs = plugin:withHolidays(evs, now, to)
+        if due then evs = plugin:withTaskEvents(evs, now, to, now) end
         local out = {}
         for _, e in ipairs(evs) do
             if e.start and (e.finish or e.start) >= now and daysTo(e.start, now) < days then out[#out + 1] = e end
         end
-        return out
+        return byDay(out, now)
     end) or {}
 end
+--- 7.26: os de hoje, para o cartão Repouso (repouso_bookshelf.lua).
+function D.todayEvents(plugin, now) return events(plugin, now, 1) end
 
 local function tasks(plugin, now)
     return cached(plugin, "tasks", now, function()
@@ -103,9 +135,10 @@ local function deg(v) return v and string.format("%d°", math.floor(v + 0.5)) or
 
 -- ------------------------------------------------------------- linhas
 local function eventRow(e, now, with_day, opts)
-    local lead = e.all_day and T("dia todo") or os.date("%H:%M", math.max(e.start, 0))
+    local lead = e.all_day and T(e.is_task and "Prazo" or "Dia todo") or going(e, now) and T("Agora")
+        or os.date("%H:%M", math.max(e.start, 0))
     if with_day and daysTo(e.start, now) > 0 then
-        lead = dayName(e.start, now) .. (e.all_day and "" or " " .. lead)
+        lead = dayName(e.start, now) .. (e.all_day and not e.is_task and "" or " " .. lead)
     end
     local note = {}
     if opts.finish and e.finish and not e.all_day and e.finish > e.start then
@@ -114,7 +147,9 @@ local function eventRow(e, now, with_day, opts)
     if opts.place and type(e.location) == "string" and e.location:match("%S") then
         note[#note + 1] = (e.location:gsub("%s+", " "))
     end
-    if opts.calendar and type(e.calendar) == "string" and e.calendar ~= "" then note[#note + 1] = e.calendar end
+    if opts.calendar and type(e.calendar) == "string" and e.calendar ~= "" then
+        note[#note + 1] = (e.is_task or e.is_holiday) and T(e.calendar) or e.calendar
+    end
     return {
         lead = lead,
         text = (e.summary or ""):gsub("%s+", " "),
@@ -125,8 +160,9 @@ end
 local function taskRow(k, it, opts)
     local note = {}
     if opts.due then
-        local due = it.due_text or (it.due and (daysTo(it.due, os.time()) == 0 and "hoje" or os.date("%d/%m", it.due)))
-        if due then note[1] = (it.overdue and T("atrasada") .. " · " or "") .. T(due) end
+        -- 7.26: o prazo como na página Tarefas ("hoje 14:00", "atrasada · 20/12")
+        if it.due then note[1] = require("repouso_mindwtr").dueLabel(it)
+        elseif it.due_text then note[1] = (it.overdue and T("atrasada · ") or "") .. T(it.due_text) end
     end
     if opts.project and type(it.project) == "string" and it.project ~= "" then note[#note + 1] = it.project end
     return {
@@ -147,8 +183,12 @@ local function pickTasks(sel, scope)
 end
 --- 7.16: as tarefas de hoje (foco e para hoje), também para o relógio de mesa.
 function D.todayTasks(plugin, now) return pickTasks(tasks(plugin, now), "today") end
---- 7.24: todas as do cartão, da mesma fonte da página Tarefas.
-function D.allTasks(plugin, now) return pickTasks(tasks(plugin, now), "all") end
+--- 7.24: todas as do cartão, da mesma fonte da página Tarefas; 7.26: sem os grupos
+--- escondidos em "Tarefas na página Hoje".
+function D.allTasks(plugin, now)
+    local sel = tasks(plugin, now)
+    return pickTasks(plugin.panelTaskGroups and plugin:panelTaskGroups(sel) or sel, "all")
+end
 
 -- ================================================================ Agenda
 local function agendaModel(evs, E, now, opts)
@@ -169,7 +209,8 @@ local function agendaModel(evs, E, now, opts)
     if first then
         local r = eventRow(first, now, true, {})
         local n = daysTo(first.start, now)
-        m.big = first.all_day and dayName(first.start, now) or os.date("%H:%M", first.start)
+        m.big = first.all_day and dayName(first.start, now) or going(first, now) and T("Agora")
+            or os.date("%H:%M", first.start)
         m.word, m.alt = n <= 0 and r.text or dayName(first.start, now), T("Hoje")
         m.line = {}
         for i = 1, math.min(3, #evs) do
@@ -189,7 +230,7 @@ local function agendaOpts(ctx)
 end
 D.agenda = {
     title = "Agenda",
-    summary = "Os próximos compromissos dos calendários do Repouso. Funciona sem rede.",
+    summary = "Os próximos compromissos, os feriados e as tarefas com prazo. Funciona sem rede.",
     category = "time",
     fields = {
         COUNT,
@@ -203,7 +244,7 @@ D.agenda = {
         tapField { { "week", "a Semana no painel" }, { "agenda", "a janela da agenda" }, PANEL },
     },
     model = function(plugin, ctx, E, now)
-        return agendaModel(events(plugin, now, tonumber(Cards.opt(ctx, "days", 3)) or 3), E, now, agendaOpts(ctx))
+        return agendaModel(events(plugin, now, tonumber(Cards.opt(ctx, "days", 3)) or 3, true), E, now, agendaOpts(ctx))
     end,
     sample = function(E)
         local n = noon(os.time())
@@ -281,9 +322,7 @@ D.tasks = {
             local list = pickTasks(tasks(plugin, os.time()), Cards.opt(ctx, "scope", "all"))
             if #list > 0 then return D.tasks.choose(plugin, list) end
         end
-        if t == "window" and (not plugin.tasksSource or plugin:tasksSource() == "mindwtr") then
-            return panels().showTasks(plugin)
-        end
+        if t == "window" then return plugin:openTasks() end
         return panel(plugin, t ~= "panel" and "tasks" or nil)
     end,
 }
@@ -294,11 +333,11 @@ function D.tasks.choose(plugin, list)
     local UIManager = require("ui/uimanager")
     local dlg
     local function mark(it)
+        -- 7.26: o mesmo "Feita ✓" do painel, com Desfazer, também no TaskNotes; a que
+        -- não pode ser concluída daqui abre a janela dela
+        local done = panels().doneAction(plugin, it)
+        if done then return done() end
         if it.tasknote then return panels().showTaskNote(plugin, it.tasknote, false) end
-        local d = it.order and require("repouso_mindwtr").loadDetails(plugin:icsDir(), it.order)
-        if d and d.id and not require("repouso_mwqueue").pending(plugin, d.id) then
-            return panels().taskDone(plugin, it, d.id)
-        end
         return panels().showTaskDetails(plugin, it)
     end
     local buttons = {}
@@ -496,7 +535,7 @@ local function newsModel(list, total, E, opts, now, off)
     for i, it in ipairs(list) do
         local note = {}
         if opts.feed and it.feed and it.feed ~= "" then note[1] = it.feed end
-        if opts.age and it.time then note[#note + 1] = require("repouso_i18n").dynamic(RSS.ago(it.time, now)) end
+        if opts.age and it.time then note[#note + 1] = RSS.ago(it.time, now) end
         rows[i] = { text = it.title:gsub("%s+", " "), note = #note > 0 and table.concat(note, " · ") or nil }
     end
     local m = {
@@ -565,11 +604,15 @@ D.news = {
 }
 
 -- ================================================================= Datas
-local function datesModel(list, E, now)
+--- 7.26: "Hoje", "Amanhã" ou "8 dias", como no painel.
+local function inDays(n)
+    return n == 0 and T("Hoje") or n == 1 and T("Amanhã") or string.format(T("%d dias"), n)
+end
+local function datesModel(list, E, now, empty)
     local rows = {}
     for i, it in ipairs(list) do
         rows[i] = {
-            lead = it.days == 0 and T("Hoje") or string.format(T(it.days == 1 and "%d dia" or "%d dias"), it.days),
+            lead = inDays(it.days),
             strong = true,
             text = it.title,
             note = it.days > 0 and os.date("%d/%m", noon(now) + it.days * DAY) or nil,
@@ -577,7 +620,7 @@ local function datesModel(list, E, now)
     end
     local m = {
         kicker = T("Contagem regressiva"),
-        empty = T("Nenhuma data. Cadastre em Contagem regressiva, no menu do Repouso"),
+        empty = empty,
         big = "–",
         word = T("datas"),
         line = {},
@@ -589,7 +632,7 @@ local function datesModel(list, E, now)
     m.word = a.days == 0 and a.title or T(a.days == 1 and "dia" or "dias")
     -- a mais próxima em destaque; as outras embaixo, ou ao lado
     m.kicker = a.title
-    m.value = a.days == 0 and T("Hoje") or string.format(T(a.days == 1 and "%d dia" or "%d dias"), a.days)
+    m.value = inDays(a.days)
     m.sub = a.days > 0 and os.date("%d/%m", noon(now) + a.days * DAY) or nil
     -- 7.24: os dias antes do nome: num lugar estreito, é o nome que fica cortado
     m.line[1] = m.value .. " · " .. a.title
@@ -610,7 +653,8 @@ D.dates = {
         return datesModel(
             require("repouso_countdown").upcoming(plugin:getSetting("countdown_list"), now, 20, T),
             E,
-            now
+            now,
+            string.format(T("Nenhuma data. Cadastre em Contagem regressiva (%s)"), plugin.menuPath("calendar"))
         )
     end,
     sample = function(E)
@@ -637,9 +681,10 @@ D.today = {
     category = "time",
     fields = {
         COUNT,
-        onOff("weather", "O clima", true),
-        onOff("agenda", "A agenda", true),
-        onOff("tasks", "As tarefas", true),
+        -- 7.26: uma coisa só já tem o seu cartão (Clima, Agenda, Tarefas)
+        onlyOff("weather", "O clima"),
+        onlyOff("agenda", "A agenda"),
+        onlyOff("tasks", "As tarefas"),
         {
             key = "order",
             label = "Primeiro",
@@ -655,9 +700,7 @@ D.today = {
             { label = T("TAREFAS"), rows = {}, total = d.tasks.total }
         if Cards.opt(ctx, "agenda", true) then
             for i, e in ipairs(d.events) do
-                local when = e.time ~= "" and e.time or T("dia todo")
-                if e.day ~= "" and e.day then when = T(e.day) .. (e.time ~= "" and (" " .. e.time) or "") end
-                evs.rows[i] = { lead = when, text = e.title or "" }
+                evs.rows[i] = { lead = e.time ~= "" and T(e.time) or T("Dia todo"), text = e.title or "" }
             end
         end
         if Cards.opt(ctx, "tasks", true) then
@@ -691,7 +734,7 @@ D.today = {
             elseif #evs.rows > 0 and not on_t then
                 local e = d.events[1]
                 m.big, m.word, m.icon =
-                    e.time ~= "" and e.time or tostring(d.events.total or #evs.rows),
+                    e.time ~= "" and T(e.time) or tostring(d.events.total or #evs.rows),
                     e.time ~= "" and e.title or T("na agenda"),
                     nil
             end
@@ -741,19 +784,20 @@ function D.signature(plugin, key)
     if key == "today" then
         local d = require("repouso_bookshelf").summary(plugin, now)
         local out = { d.date or "", d.temp or "", tostring(d.events.total), tostring(d.tasks.total) }
-        for _, e in ipairs(d.events) do out[#out + 1] = e.day .. e.time .. e.title end
+        for _, e in ipairs(d.events) do out[#out + 1] = e.time .. e.title end
         for _, t in ipairs(d.tasks) do out[#out + 1] = t end
         return table.concat(out, "|")
     elseif key == "agenda" then
         local out = { os.date("%d", now) }
-        for _, e in ipairs(events(plugin, now, 7)) do
+        for _, e in ipairs(events(plugin, now, 7, true)) do
             out[#out + 1] = table.concat({ e.start, e.finish or "", e.summary or "", tostring(e.location or ""),
-                tostring(e.calendar or "") }, " ")
+                tostring(e.calendar or ""), going(e, now) and "!" or "" }, " ")
         end
         return table.concat(out, "|")
     elseif key == "tasks" then
-        local out = {}
-        for _, t in ipairs(D.allTasks(plugin, now)) do
+        -- 7.26: todas, também as dos grupos escondidos em Hoje (o cartão as mostra); o dia: "hoje", "atrasada"
+        local out = { os.date("%d", now) }
+        for _, t in ipairs(pickTasks(tasks(plugin, now), "all")) do
             out[#out + 1] = table.concat({ t.title or "", tostring(t.due_text or t.due or ""), t.overdue and "!" or "",
                 tostring(t.project or "") }, " ")
         end
@@ -762,13 +806,14 @@ function D.signature(plugin, key)
         local w = weather(plugin)
         return tostring(w and w.fetched_at)
             .. os.date("%d", now)
-            .. (w and w.current and tostring(w.current.temp) or "")
+            .. (w and w.current and tostring(w.current.temp) .. " " .. tostring(w.current.code) or "")
     elseif key == "news" then
         local s = require("repouso_rss").load(plugin:icsDir())
         -- (a lista das lidas tem limite: cheia, só a última muda)
         local read, groups = plugin:getSetting("news_read"), plugin:getSetting("news_groups")
         read = type(read) == "table" and read or {}
-        return table.concat({ tostring(s and s.fetched_at), #read, tostring(read[1] or ""), tostring(read[#read] or ""),
+        -- 7.26: e quantas há: o prazo ou o limite por feed mudou no painel
+        return table.concat({ tostring(s and s.fetched_at), s and s.items and #s.items or 0, #read, tostring(read[1] or ""), tostring(read[#read] or ""),
             type(groups) == "table" and table.concat(groups, ",") or "" }, "|")
     elseif key == "dates" then
         local out = { os.date("%d", now) }

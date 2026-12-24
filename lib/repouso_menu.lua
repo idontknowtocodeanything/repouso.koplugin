@@ -86,21 +86,24 @@ function Dashboard:menuItems()
     local ok, bat = pcall(self._menuBattery, self)
     add(ok and bat)
     out[#out].separator = true
-    add({
+    -- 7.26: montado ao abrir (Tarefas é uma linha ou um submenu, conforme o que vale)
+    add(self:liveMenu({
         text = "Avançado",
-        help_text = "Calendário, tarefas, clima, livros, notícias, cofre do Obsidian, tema, letra, toques e idioma.",
-        sub_item_table = {
+        help_text = "Calendário, tarefas, clima, livros, notícias, cofre do Obsidian, tema, letra e idioma.",
+    }, function(live)
+        return {
             self:_menuCalendar(),
-            self:_menuTasks(),
+            self:_menuTasks(live),
             self:_menuWeather(),
             self:_menuBooks(),
             self:_menuNews(),
             self:_menuVault(),
             self:_menuLooks(),
             self:_menuLanguage(),
-        -- 7.6.1: só com o Bookshelf instalado (último da lista: nil não abre buraco)
-        require("repouso_bookshelf").present() and self:bookshelfCardItem() or nil,
-    } })
+            -- 7.6.1: só com o Bookshelf instalado (último da lista: nil não abre buraco)
+            require("repouso_bookshelf").present() and self:bookshelfCardItem() or nil,
+        }
+    end))
     add(self:_menuHelp())
     return out
 end
@@ -415,7 +418,7 @@ function Dashboard:openHandnote(library)
 end
 
 --[[ 7.6.4: a aba "Mais" da barra de baixo do painel: o modelo da
-página Hoje (Dia, Livro, Destaque, Calendário) e os ajustes. A barra fica com as
+página Hoje e os ajustes. A barra fica com as
 mesmas 7 casas; o que é novo entra aqui, sem apertar as abas. ]]
 function Dashboard:showPanelMore(screen)
     local ButtonDialog = require("ui/widget/buttondialog")
@@ -431,6 +434,9 @@ function Dashboard:showPanelMore(screen)
     if ok and last and play then
         table.insert(games, 1, { text = last, callback = run(function() Safe.call("jogo", play) end) })
     end
+    -- 7.26: as receitas, ao lado de Jogos ou, com um jogo ali, na última linha
+    local recipes = { text = T("Receitas") .. " ›", callback = run(function() self:openRecipes() end) }
+    if #games == 1 then table.insert(games, 1, recipes) end
     local buttons = {
         {
             -- 7.24: nada para baixar ainda: o mesmo lugar abre a configuração guiada
@@ -451,12 +457,13 @@ function Dashboard:showPanelMore(screen)
             },
         },
         games,
-        {
-            { text = T("Ajustes do painel"), callback = run(function() self:showPanelSettings(screen) end) },
-            { text = T("Fechar"), callback = function() UIManager:close(dlg) end },
-        },
+        -- 7.26: sem "Fechar" (o das abas fecha o painel): toque fora ou Voltar
+        { { text = T("Ajustes do painel"), callback = run(function() self:showPanelSettings(screen) end) } },
     }
+    if games[1] ~= recipes then table.insert(buttons[#buttons], 1, recipes) end
     dlg = ButtonDialog:new{
+        -- 7.26: o toque repetido de quem fechou por fora não aciona o que está embaixo
+        tap_close_callback = function() require("repouso_popup").markClosed("Mais") end,
         title = T("Mais"),
         title_align = "center", info_face = require("repouso_popup").titleFace(),
         buttons = require("repouso_popup").tall(buttons),
@@ -470,12 +477,17 @@ function Dashboard:openGames()
     return Safe.call("jogos", function() return require("repouso_games").show(self) end)
 end
 
+--- 7.26: as receitas enviadas pelo celular (repouso_recipe_ui.lua).
+function Dashboard:openRecipes()
+    return Safe.call("receitas", function() return require("repouso_recipe_ui").open(self) end)
+end
+
 --- 7.10: o relógio de mesa (repouso_stand.lua), com proteção.
 function Dashboard:openStand()
     return Safe.call("relógio de mesa", function() return require("repouso_stand").open(self) end)
 end
 
---[[ 7.10: Ajustes de Hoje › Relógio do painel: estilo, tamanho, negrito e tema (os do
+--[[ 7.10: Ajustes de Hoje › Relógio do painel: estilo, tamanho e negrito (os do
 relógio de mesa ficam nele, em repouso_stand.lua). Cada toque já vale, e o
 relógio muda atrás da janela. ]]
 function Dashboard:showClockPicker(screen)
@@ -502,8 +514,6 @@ function Dashboard:showClockPicker(screen)
         end
         return row
     end
-    local night = G_reader_settings and G_reader_settings:isTrue("night_mode") or false
-    local dark = self:isDarkRender() ~= night
     local bold = self:getSetting("clock_bold") ~= false
     dlg = ButtonDialog:new{
         title = T("Relógio do painel"),
@@ -519,14 +529,11 @@ function Dashboard:showClockPicker(screen)
                 "medium",
                 { { "small", "Pequeno" }, { "medium", "Médio" }, { "large", "Grande" } }
             ),
+            -- 7.26: sem o tema: o toque longo no relógio já o troca, e diz como voltar
             {
                 {
                     text = (bold and "☑  " or "☐  ") .. T("Negrito"),
                     callback = apply(function() self:setSetting("clock_bold", not bold) end),
-                },
-                {
-                    text = T(dark and "Usar o tema claro" or "Usar o tema escuro"),
-                    callback = apply(function() self:toggleTheme() end),
                 },
             },
         { { text = T("Fechar"), callback = function() UIManager:close(dlg) end } },

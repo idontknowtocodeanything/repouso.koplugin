@@ -97,23 +97,16 @@ function Bookshelf.summary(plugin, now)
             out.icon = Weather.icon(cur.code, Weather.isNight(w, now))
         end
     end)
-    -- compromissos de hoje e amanhã ainda por vir
+    -- os compromissos de hoje ainda por vir, na ordem do cartão Agenda (7.26: os com
+    -- hora primeiro; um de vários dias que já começou saía como "Amanhã")
     pcall(function()
-        local urls, labels = plugin:calendarUrls()
-        local evs = require("repouso_calendarstore").upcoming(dir, urls, 1, now, labels) or {}
-        evs = plugin:filterCalendars(plugin:dropSyncedEvents(evs), now)
-        local total = 0
-        for _, e in ipairs(evs) do
-            if e.start and (e.finish or e.start) >= now then total = total + 1 end
-        end
-        out.events.total = total -- 7.8: para o "+N"
-        for _, e in ipairs(evs) do
-            if #out.events >= Bookshelf.MAX then break end
-            if e.start and (e.finish or e.start) >= now then
-                local day = os.date("%Y%m%d", e.start) == os.date("%Y%m%d", now) and "" or "Amanhã"
-                out.events[#out.events + 1] = { time = e.all_day and "" or os.date("%H:%M", e.start),
-                    title = e.summary or "", day = day, all_day = e.all_day or nil }
-            end
+        local evs = require("repouso_cards_data").todayEvents(plugin, now)
+        out.events.total = #evs -- 7.8: para o "+N"
+        for i = 1, math.min(#evs, Bookshelf.MAX) do
+            local e = evs[i]
+            out.events[i] = { title = e.summary or "", all_day = e.all_day or nil,
+                time = e.all_day and "" or e.start <= now and (e.finish or e.start) > now and "Agora"
+                    or os.date("%H:%M", e.start) }
         end
     end)
     -- tarefas: foco, para hoje e próximas, da fonte da página Tarefas (7.24: Mindwtr ou TaskNotes)

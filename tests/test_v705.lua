@@ -92,12 +92,16 @@ T.eq(plug:buildContext("screensaver").news_headlines, nil, "sem grupos de notíc
 -- os Ajustes
 plug:setSetting("news_groups", { "Cidade" })
 local Panels = require("repouso_panels")
-local found = false
-for _, r in ipairs(Panels.panelSettingsRows(plug, "today")) do
-    if r.group == "almanac" and r.label:find("Manchetes", 1, true) then found = true; r.toggle() end
+local function headlines()
+    for _, r in ipairs(Panels.panelSettingsRows(plug, "today")) do
+        if r.group == "almanac" and r.label:find("Manchetes", 1, true) then return r end
+    end
 end
-T.ok(found, "opção nos Ajustes da página Hoje")
-T.eq(plug:getSetting("almanac_news"), false, "o toque desliga")
+T.eq(headlines(), nil, "7.26: ligada, como de início: sem a linha")
+plug:setSetting("almanac_news", false)
+T.ok(headlines() ~= nil, "desligada: opção nos Ajustes da página Hoje")
+headlines().toggle()
+T.eq(plug:getSetting("almanac_news"), true, "o toque liga")
 plug:setSetting("news_groups", nil)
 plug:setSetting("almanac_news", nil)
 plug:setSetting("ics_dir", real_dir)

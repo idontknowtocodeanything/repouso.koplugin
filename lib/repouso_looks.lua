@@ -44,11 +44,9 @@ function Dashboard:lockTemplate()
 end
 
 --- 5.7: o modelo Leitura está em uso?
-function Dashboard:usesReadingTemplate() return self:usesLockTemplate("reading") end
-
---- Nome do modelo (menu e avisos).
-Dashboard.LOCK_TEMPLATE_NAMES = { full = "completa", cover = "capa", minimal = "mínima",
-    quote = "grifo do dia", reading = "leitura", almanac = "almanaque", sheet = "folha", month = "mês" }
+function Dashboard:usesReadingTemplate()
+    return self:usesLockTemplate("reading") or self:currentMode("lock") == "smart"
+end
 
 --- 5.3: grifo do dia com a origem escolhida e os "outro grifo" de hoje.
 function Dashboard:quoteOptions(now)

@@ -25,20 +25,14 @@ for _, f in ipairs({ "lib/repouso_sync.lua", "lib/repouso_diag.lua", "lib/repous
     if h then h:close() end
 end
 
-T.suite("4.8.8: pausar a tela do Repouso até reiniciar")
+T.suite("7.26: a tela de descanso tem uma chave só (saiu a pausa até reiniciar)")
 plug:setSetting("screensaver_enabled", true)
 T.ok(Main.takesOver(plug, nil), "normalmente o Repouso assume")
-Main.paused_session = true
+plug:setSetting("screensaver_enabled", false)
 local takes, why = Main.takesOver(plug, nil)
-T.ok(not takes and tostring(why):find("pausada", 1, true), "pausada: proteção padrão do KOReader")
-T.ok(plug:diagnosticText():find("PAUSADA", 1, true), "o diagnóstico avisa")
-Main.paused_session = nil
-local src = ""
-for _, f in ipairs({ "lib/repouso_menu.lua", "lib/repouso_menu_main.lua", "lib/repouso_menu_looks.lua", "lib/repouso_menu_help.lua" }) do
-    local h = io.open(f); if h then src = src .. h:read("*a"); h:close() end
-end
-T.ok(src:find("Pausar a tela do Repouso até reiniciar o KOReader", 1, true), "item no menu")
-T.ok(plug:getSetting("paused_session") == nil, "nada gravado")
+T.ok(not takes and tostring(why):find("desligada", 1, true), "desligada: proteção padrão do KOReader")
+T.ok(plug:diagnosticText():find("Tela de descanso no menu: desligada", 1, true), "o diagnóstico avisa")
+plug:setSetting("screensaver_enabled", true)
 
 T.suite("4.8.8: relógio avisado na economia de bateria")
 local V = require("repouso_view")

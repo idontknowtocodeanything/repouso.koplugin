@@ -171,7 +171,7 @@ function DashboardScreen:onShow()
     if self.mode == "standby" and self.plugin and self.plugin.refreshOnOpen then
         self._net_fn = function()
             self._net_fn = nil
-            self.plugin.whenIdle(function() self.plugin:refreshOnOpen(function() self:onNewData() end) end)
+            self.plugin.whenIdle(function() self.plugin:refreshOnOpen(function(fresh) self:onNewData(fresh) end) end)
         end
         UIManager:scheduleIn(4, self._net_fn)
     end
@@ -237,12 +237,13 @@ function DashboardScreen:onTick()
     -- (com a economia ligada, não: a rede fica para o toque longo ou o bloqueio)
     if crossed(prev, self.minutes, 30) and not saver then
         self:count("net")
-        self.plugin.whenIdle(function() self.plugin:autoRefresh(function() self:onNewData() end) end)
+        self.plugin.whenIdle(function() self.plugin:autoRefresh(function(fresh) self:onNewData(fresh) end) end)
     end
 end
 
---- Chegaram dados novos em segundo plano.
-function DashboardScreen:onNewData()
+--- A atualização em segundo plano acabou. Sem nada novo, a tela fica como está.
+function DashboardScreen:onNewData(fresh)
+    if fresh == false then return end
     if self.plugin.standby_screen ~= self then return end -- já fechada
     -- 7.7.1: coberta (o caderno aberto, por exemplo): redesenha ao voltar
     if self:isCovered() then self._render_stale = true return end
@@ -285,7 +286,7 @@ end
 
 --- Vai para outra página ("week", "tasks"...) ou anda +1/-1.
 function DashboardScreen:goPage(target)
-    local pages = require("repouso_view").PAGES
+    local pages = require("repouso_view").pagesIn(self.plugin:getSetting("page_order"))
     local idx = 1
     for i, p in ipairs(pages) do if p == self.page then idx = i end end
     if type(target) == "number" then

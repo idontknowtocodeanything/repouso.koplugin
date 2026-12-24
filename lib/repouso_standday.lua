@@ -271,16 +271,16 @@ function Day.model(scr, now, every)
             local x = { i = i, start = start, text = clean(e.summary), event = e }
             local next_day = start >= tomorrow
             if e.all_day then
-                x.lead = next_day and T("amanhã") or T("dia todo")
+                x.lead = next_day and T("Amanhã") or T("Dia todo")
                 x.order = next_day and 4 or 2
             elseif going then
                 x.now, x.order = true, 0
                 local till = finish <= tomorrow and string.format(T("até %s"), os.date("%H:%M", finish)) or nil
-                x.lead = T("agora") .. (till and " · " .. till or "")
-                x.short = till or T("agora")
+                x.lead = T("Agora") .. (till and " · " .. till or "")
+                x.short = till or T("Agora")
             else
-                x.lead = (next_day and T("amanhã") .. " " or "") .. os.date("%H:%M", start)
-                x.day, x.hour = next_day and T("amanhã") or nil, os.date("%H:%M", start)
+                x.lead = (next_day and T("Amanhã") .. " " or "") .. os.date("%H:%M", start)
+                x.day, x.hour = next_day and T("Amanhã") or nil, os.date("%H:%M", start)
                 x.order = next_day and 3 or 1
             end
             if x.text ~= "" then list[#list + 1] = x end

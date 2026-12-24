@@ -27,20 +27,24 @@ function Panels.taskItems(w, c, sel, now, hint, on_tap)
     local Mindwtr = require("repouso_mindwtr")
     now = now or os.time()
     local items = {}
-    local title_face, meta_face, mark_face = regular(0.029), regular(0.024), bold(0.028)
-    local mark_w = text("★", mark_face, c.text):getSize().w + Size.span.horizontal_default * 2
+    local title_face, meta_face = regular(0.029), regular(0.024)
+    local mark_w = text("□  ", title_face, c.text):getSize().w -- 7.26: o mesmo sinal da página
     local title_w = w - mark_w
     if not sel then
         table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = regular(0.028), width = w, fgcolor = c.muted,
             text = hint or T("Ainda não há tarefas. Conecte o Wi-Fi e toque em Atualizar.") })
         return items
     end
-    local function row(mark, it)
+    local function row(it, group)
         local meta = {}
         -- 7.5.5: por vir, como no cartão do Mindwtr: projeto · @contexto ·
         -- prazo · lista 0/6 e, abaixo, "→ Início: Amanhã · 14:00"
         local due = it.start_ts and it.due and Panels.whenLabel(it.due, it.due_has_time, now)
             or Mindwtr.dueLabel(it, now)
+        if it.tasknote and it.due_text then -- 7.26: o TaskNotes já traz a data escrita
+            due = (it.overdue and T("atrasada · ") or "") .. T(it.due_text)
+        end
+        if group == "today" and due == T("hoje") then due = nil end -- 7.26: o título do grupo já diz
         if it.start_ts then
             if it.project and it.project ~= "" then table.insert(meta, it.project) end
             if it.contexts then table.insert(meta, it.contexts) end
@@ -52,7 +56,7 @@ function Panels.taskItems(w, c, sel, now, hint, on_tap)
             if due then table.insert(meta, due) end
             if it.project and it.project ~= "" then table.insert(meta, it.project) end
         end
-        if it.status == "waiting" then table.insert(meta, "aguardando") end
+        if it.status == "waiting" and group ~= "waiting" then table.insert(meta, T("aguardando")) end
         if it.pending then table.insert(meta, T("esperando o Wi-Fi")) end
         local right = VerticalGroup:new{ align = "left",
             TextBoxWidget:new{ bgcolor = c.bg, text = it.title, face = title_face, width = title_w, fgcolor = c.text } }
@@ -75,30 +79,33 @@ function Panels.taskItems(w, c, sel, now, hint, on_tap)
             align = "top",
             LeftContainer:new{
                 dimen = Geom:new{ w = mark_w, h = math.floor(title_face.size * 1.35) },
-                text(mark, mark_face, c.text),
+                text("□", title_face, c.text),
             },
             right,
         }
-        table.insert(items, Popup.row(line, c.bg, on_tap and function() on_tap(it) end))
+        local r = Popup.row(line, c.bg, on_tap and function() on_tap(it) end)
+        r.entry = it
+        table.insert(items, r)
     end
-    local function section(label, list, mark)
+    local labels = sel.labels or {} -- o TaskNotes dá outros nomes aos grupos
+    local function section(label, list, group)
         if #list == 0 then return end
         if #items > 0 then table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large }) end
         table.insert(items, { widget = sectionLabel(label, w, c), keep_with_next = true })
-        for _, it in ipairs(list) do row(mark, it) end
+        for _, it in ipairs(list) do row(it, group) end
     end
-    section(T("FOCO"), sel.focus or {}, "★")
-    section(T("PARA HOJE"), sel.today or {}, "•")
+    section(T("FOCO"), sel.focus or {})
+    section(T("PARA HOJE"), sel.today or {}, "today")
     -- 6.0.2: todas as listas do Mindwtr, não só foco e próximas ações
-    section(T("CAIXA DE ENTRADA"), sel.inbox or {}, "+")
-    section(T("PRÓXIMAS AÇÕES"), sel.next or {}, "›")
+    section(T("CAIXA DE ENTRADA"), sel.inbox or {})
+    section(T("PRÓXIMAS AÇÕES"), sel.next or {})
     if sel.upcoming and #sel.upcoming > 0 then
-        section(T("POR VIR · PRÓXIMOS 7 DIAS") .. " (" .. #sel.upcoming .. ")", sel.upcoming, "›")
+        section(T("POR VIR · PRÓXIMOS 7 DIAS") .. " (" .. #sel.upcoming .. ")", sel.upcoming)
     end
-    section(T("PRÓXIMOS PRAZOS"), sel.later or {}, "›")
-    section(T("AGUARDANDO"), sel.waiting or {}, "›")
-    section(T("ALGUM DIA"), sel.someday or {}, "›")
-    if sel.list then section(sel.list_label or "TAREFAS", sel.list, "›") end
+    section(T(labels.later or "PRÓXIMOS PRAZOS"), sel.later or {})
+    section(T(labels.waiting or "AGUARDANDO"), sel.waiting or {}, "waiting")
+    section(T("ALGUM DIA"), sel.someday or {})
+    if sel.list then section(sel.list_label or "TAREFAS", sel.list) end
     if #items == 0 then
         table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = regular(0.028), width = w, fgcolor = c.muted,
             text = T("Nenhuma tarefa ativa no Mindwtr.") })
@@ -137,12 +144,12 @@ function Panels.taskDetailItems(w, c, it, d, now, on_check, wrap)
     )
     table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default })
     local meta = {}
-    local function add(label, value) if value and value ~= "" then table.insert(meta, label .. ": " .. value) end end
-    if it.focused then table.insert(meta, "★ Em foco hoje") end
-    add("Situação", STATUS_PT[it.status] or it.status)
+    local function add(label, value) if value and value ~= "" then table.insert(meta, T(label) .. ": " .. value) end end
+    if it.focused then table.insert(meta, "★ " .. T("Em foco hoje")) end
+    add("Situação", STATUS_PT[it.status] and T(STATUS_PT[it.status]) or it.status)
     if it.due then
         local due = os.date(it.due_has_time and "%d/%m/%Y %H:%M" or "%d/%m/%Y", it.due)
-        add("Prazo", due .. (it.overdue and " (atrasada)" or ""))
+        add("Prazo", due .. (it.overdue and " (" .. T("atrasada") .. ")" or ""))
     end
     local start, start_time = Mindwtr.parseDate(it.start)
     if start then add("Início", os.date(start_time and "%d/%m/%Y %H:%M" or "%d/%m/%Y", start)) end
@@ -150,11 +157,11 @@ function Panels.taskDetailItems(w, c, it, d, now, on_check, wrap)
     add("Contextos", d.contexts)
     add("Etiquetas", d.tags)
     add("Local", d.location)
-    add("Prioridade", d.priority and (PRIORITY_PT[d.priority] or d.priority))
-    add("Energia", d.energy and (ENERGY_PT[d.energy] or d.energy))
+    add("Prioridade", d.priority and (PRIORITY_PT[d.priority] and T(PRIORITY_PT[d.priority]) or d.priority))
+    add("Energia", d.energy and (ENERGY_PT[d.energy] and T(ENERGY_PT[d.energy]) or d.energy))
     add("Tempo estimado", estimatePt(d.estimate))
     add("Responsável", d.assigned)
-    add("Repete", d.recurrence and (RECURRENCE_PT[d.recurrence] or d.recurrence))
+    add("Repete", d.recurrence and (RECURRENCE_PT[d.recurrence] and T(RECURRENCE_PT[d.recurrence]) or d.recurrence))
     for _, m in ipairs(meta) do
         table.insert(
             items,
@@ -168,7 +175,7 @@ function Panels.taskDetailItems(w, c, it, d, now, on_check, wrap)
             if ch.done then done = done + 1 end
         end
         table.insert(items, {
-            widget = sectionLabel(string.format("LISTA %d/%d", done, #d.checklist), w, c),
+            widget = sectionLabel(string.format(T("LISTA %d/%d"), done, #d.checklist), w, c),
             keep_with_next = true,
         })
         for i, ch in ipairs(d.checklist) do
@@ -584,12 +591,8 @@ end
 --- 6.0.2: atalho de um toque (gesto, ação rápida do SimpleUI, painel):
 --- abre direto o teclado da nova tarefa.
 function Panels.newTask(plugin)
-    if not (plugin.mindwtrConfigured and plugin:mindwtrConfigured()) then
-        UIManager:show(require("ui/widget/infomessage"):new{ timeout = 5,
-            text = string.format(T("Escolha o servidor do Mindwtr em %s para adicionar tarefas."),
-                plugin.menuPath and plugin.menuPath("mindwtr") or "Repouso") }) -- 7.3: tabela de caminhos
-        return
-    end
+    -- 7.26: nada ligado ainda: a janela com o botão que conecta
+    if not (plugin.mindwtrConfigured and plugin:mindwtrConfigured()) then return Panels.showTasks(plugin) end
     return Panels.newTaskDialog(plugin)
 end
 
@@ -648,12 +651,16 @@ function Panels.decorateUpcoming(plugin, list, fetched)
     end
 end
 
-function Panels.showTasks(plugin, page)
+--- `first` (7.26): abre na página desta tarefa.
+function Panels.showTasks(plugin, page, first)
     local Mindwtr = require("repouso_mindwtr")
     local c = colors(plugin)
     local w = Popup.contentWidth()
     local now = os.time()
-    local tasks, fetched = Mindwtr.load(plugin:icsDir())
+    -- 7.26: sem nenhuma fonte, a frase e os botões da página vazia
+    local unset = not plugin:mindwtrConfigured() or (plugin.tasksSource and not plugin:tasksSource())
+    local tasks, fetched
+    if not unset then tasks, fetched = Mindwtr.load(plugin:icsDir()) end
     local sel = tasks and Mindwtr.select(tasks, now) or nil
     if sel then pcall(Mindwtr.selectMore, tasks, sel, now); Panels.decorateUpcoming(plugin, sel.upcoming, fetched) end
     -- 6.0.2: tarefas novas ainda na fila (sem Wi-Fi) já aparecem na Caixa de entrada
@@ -664,18 +671,25 @@ function Panels.showTasks(plugin, page)
         for i = #queued, 1, -1 do table.insert(sel.inbox, 1, queued[i]) end
     end
     local hint
-    if not plugin:mindwtrConfigured() then
-        hint = string.format(
-            T("Escolha o servidor do Mindwtr em %s."),
-            plugin.menuPath and plugin.menuPath("mindwtr") or "Repouso"
-        )
+    if unset then
+        hint = T("Suas tarefas aparecem aqui.")
     elseif plugin.diag and plugin.diag.mindwtr_error then
         hint = T("Erro na última atualização: ")
             .. require("repouso_neterror").text(plugin.diag.mindwtr_error, { own = true })
     end
     local sub = "Mindwtr"
-    local popup
-    local upd = Popup.updatedText(fetched)
+    local popup, buttons
+    if unset then
+        buttons = { { text = T("Conectar o Mindwtr ›"), close = true, callback = function() plugin:runSetup("mindwtr") end } }
+        if (plugin:getSetting("obsidian_vault") or "") ~= "" then
+            buttons[2] = { text = T("Usar o TaskNotes ›"), close = true, callback = function()
+                plugin:runSetup("tasknotes")
+                plugin:openTasks()
+            end }
+        end
+    end
+    -- 7.26: a lista que não mudou não é gravada de novo: vale a hora da última conferida
+    local upd = Popup.updatedText(fetched and math.max(fetched, tonumber(plugin:getSetting("mindwtr_last")) or 0))
     if upd then sub = sub .. " · " .. upd end
     local waiting = #require("repouso_mwqueue").ready(plugin)
     -- 5.4: fila com erro ao enviar (não é falta de Wi-Fi): diz isso, discreto
@@ -697,7 +711,7 @@ function Panels.showTasks(plugin, page)
     end
     popup = Popup:new{
         title = T("Tarefas"),
-        subtitle = sub,
+        subtitle = not unset and sub or nil,
         colors = c,
         fixed = true,
         pages = Popup.paginate(Panels.taskItems(w, c, sel, now, hint, function(it)
@@ -719,8 +733,8 @@ function Panels.showTasks(plugin, page)
         w,
         true
     ),
-        buttons = {
-            { text = T("+ Tarefa"), close = true, enabled = plugin:mindwtrConfigured() and true or false,
+        buttons = buttons or {
+            { text = T("+ Tarefa"), close = true,
                 callback = function() Panels.newTaskDialog(plugin, function() Panels.showTasks(plugin) end) end },
             { text = T("Projetos"), close = true, callback = function() Panels.showProjects(plugin) end },
             { text = T("Agenda"), close = true, callback = function() Panels.showAgenda(plugin) end },
@@ -730,6 +744,30 @@ function Panels.showTasks(plugin, page)
         },
     }
     UIManager:show(popup)
+    page = page or Popup.pageOf(popup.pages, first)
+    if page and page > 1 then popup:goPage(math.min(page, #popup.pages)) end
+    return popup
+end
+
+--- 7.26: a lista inteira do TaskNotes ("mais N tarefas ›" da página), aberta na
+--- página da tarefa `first`. Criar e atualizar ficam na página, logo atrás.
+function Panels.showTaskNotes(plugin, page, first)
+    local c = colors(plugin)
+    local w = Popup.contentWidth()
+    local popup
+    popup = Popup:new{
+        title = T("Tarefas"),
+        subtitle = "TaskNotes",
+        colors = c,
+        fixed = true,
+        pages = Popup.paginate(Panels.taskItems(w, c, plugin:taskSel(os.time(), true), nil, nil, function(it)
+            local at = popup.page
+            UIManager:close(popup)
+            Panels.showTaskNote(plugin, it.tasknote, function() return Panels.showTaskNotes(plugin, at) end)
+        end), Popup.fixedBodyHeight(), w, true),
+    }
+    UIManager:show(popup)
+    page = page or Popup.pageOf(popup.pages, first)
     if page and page > 1 then popup:goPage(math.min(page, #popup.pages)) end
     return popup
 end

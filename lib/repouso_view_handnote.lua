@@ -48,7 +48,6 @@ local function picture(hn, w, h)
     if not ok then return nil end
     return img, iw, ih
 end
-DashboardView.handnotePicture = picture
 
 local function title(hn)
     local t = T("NOTA À MÃO")

@@ -77,18 +77,22 @@ local UIManager = require("ui/uimanager")
 local show = UIManager.show
 UIManager.show = function(_, w) dlg = w end
 local M = require("repouso_mindwtr")
-M.loadDetails = function(_, order) return order == 1 and { id = "t1" } or nil end
+M.load = function() return { { title = "Livros" }, { title = "Sem ficha" } } end
+P.taskDetails = function(_, it) if it.order == 1 then return { id = "t1" }, true end end
 local confirmed, details, tasknote
 P.taskDone = function(_, it, id) confirmed = id .. it.title end
 P.showTaskDetails = function(_, it) details = it.title end
-P.showTaskNote = function(_, t) tasknote = t.title end
-sel = { focus = { { title = "Livros", order = 1 } }, today = { { title = "Sem ficha", order = 2 } }, next = { { title = "Nota", tasknote = { title = "Nota" } } } }
+P.showTaskNote = function(_, t) tasknote = (tasknote or "") .. t.title end
+P.taskNoteDone = function(_, _, t) tasknote = (tasknote or "") .. "feita " .. t.title .. "," end
+sel = { focus = { { title = "Livros", order = 1 } }, today = { { title = "Sem ficha", order = 2 } }, next = { { title = "Nota", tasknote = { title = "Nota" } },
+    { title = "Toda semana", tasknote = { title = "Toda semana", recurring = true } } } }
 D.reset()
 local ctx = { config = { get = function(_, k, d) if k == "tap" then return "done" end return d end } }
 D.tasks.tap(plug, ctx)
-T.eq(#dlg.buttons, 4, "uma linha para cada tarefa, e Fechar")
-dlg.buttons[1][1].callback(); dlg.buttons[2][1].callback(); dlg.buttons[3][1].callback()
-T.eq(tostring(confirmed) .. "/" .. tostring(details) .. "/" .. tostring(tasknote), "t1Livros/Sem ficha/Nota", "confirma a tarefa certa; sem ficha ou do TaskNotes, abre a tarefa")
+T.eq(#dlg.buttons, 5, "uma linha para cada tarefa, e Fechar")
+dlg.buttons[1][1].callback(); dlg.buttons[2][1].callback(); dlg.buttons[3][1].callback(); dlg.buttons[4][1].callback()
+T.eq(tostring(confirmed) .. "/" .. tostring(details) .. "/" .. tostring(tasknote), "t1Livros/Sem ficha/feita Nota,Toda semana",
+    "marca a tarefa certa, também no TaskNotes (7.26); sem ficha ou recorrente, abre a tarefa")
 UIManager.show = show
 
 T.suite("o cartão se atualiza ao fechar a janela")

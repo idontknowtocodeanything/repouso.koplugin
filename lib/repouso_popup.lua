@@ -61,7 +61,8 @@ local function short() return math.min(Screen:getWidth(), Screen:getHeight()) en
 
 function Popup.outerWidth(full)
     if full then return Screen:getWidth() end
-    return math.floor(Screen:getWidth() * 0.9)
+    -- 7.26: a margem é a do lado menor: deitado, a janela também cobre o painel
+    return Screen:getWidth() - (short() - math.floor(short() * 0.9))
 end
 
 function Popup.padding()
@@ -286,6 +287,7 @@ function Popup:build()
         end
     else
         for _, p in ipairs(self.pages) do body_h = math.max(body_h, p:getSize().h) end
+        if self._more then body_h = math.max(body_h, page:getSize().h) end -- a lista do Mais… inteira
     end
     local page_h = page:getSize().h
     local body = FrameContainer:new{
@@ -476,7 +478,6 @@ function Popup.moreButton(entries, title)
                 end) } }
         end
         dialog = ButtonDialog:new{ title = title, info_face = Popup.titleFace(), buttons = Popup.tall(rows), modal = true }
-        Popup.more_dialog = dialog
         UIManager:show(dialog)
     end }
 end
@@ -832,6 +833,21 @@ function Popup.paginate(items, max_h, width, paging_reserved)
         return Popup.paginate(items, max_h - Popup.footerHeight(2) + Popup.footerHeight(1), width, true)
     end
     return pages
+end
+
+--- 7.26: a página onde está a linha de `entry` (o "mais N ›" do painel abre a
+--- janela no primeiro item que ele não mostrou). As linhas levam `entry`.
+function Popup.pageOf(pages, entry)
+    if type(entry) ~= "table" then return nil end
+    for n, page in ipairs(pages) do
+        for _, row in ipairs(page) do
+            local e = row.entry
+            if e and (e == entry or (e.order == entry.order and e.start == entry.start
+                    and e.title == entry.title and e.summary == entry.summary)) then
+                return n
+            end
+        end
+    end
 end
 
 Safe.methods(

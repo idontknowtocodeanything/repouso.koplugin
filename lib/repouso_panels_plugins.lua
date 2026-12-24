@@ -88,7 +88,7 @@ function Panels.pluginItems(w, c, data, vault_set, on_task, vault_path, on_daily
         if dn and #dn.open > 0 then
             for i, t in ipairs(dn.open) do
                 if i > require("repouso_plugins").TASKS_MAX then break end
-                local box = cappedBox("○  " .. t, tf, w, c.text, c.bg, 2)
+                local box = cappedBox("□  " .. t, tf, w, c.text, c.bg, 2)
                 items[#items + 1] = on_daily and Popup.row(box, c.bg, on_daily) or box
             end
             local done = dn.done or 0
@@ -122,7 +122,7 @@ function Panels.pluginItems(w, c, data, vault_set, on_task, vault_path, on_daily
             if t.projects[1] then meta[#meta + 1] = t.projects[1] end
             local box = FrameContainer:new{ bordersize = 0, margin = 0, padding = 0, background = c.bg,
                 P.VerticalGroup:new{ align = "left",
-                    cappedBox("○  " .. t.title, tf, w, c.text, c.bg, 2),
+                    cappedBox("□  " .. t.title, tf, w, c.text, c.bg, 2),
                     #meta > 0 and text(table.concat(meta, " · "), mf, c.muted, w) or VerticalSpan:new{ width = 0 },
                     VerticalSpan:new{ width = Size.span.vertical_default } } }
             if on_task then box.tap_callback = function() on_task(t) end end

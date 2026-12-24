@@ -439,6 +439,7 @@ function NoteScreen:onTapNote(_, ges)
         for _, b in ipairs(self.buttons) do
             if inside(b, p) then return self:press(b.action) end
         end
+        if self:textHit(p) then return self:press({ type_note = true }) end
         local cell = self:stripHit(p)
         if cell then self.closing_touch, self.touch_at = nil, nil; return self:press(cell.action) end
         if inside(self.canvas, p) then

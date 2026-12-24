@@ -203,7 +203,7 @@ T.suite("6.0.2: + Nova com um toque")
 plug.mindwtrConfigured = function() return false end
 S.shown = {}
 Panels.newTask(plug)
-T.ok(S.shown[1] and tostring(S.shown[1].text):find("Mindwtr", 1, true), "sem Mindwtr: diz onde configurar")
+T.ok(S.shown[1] and S.shown[1].buttons and S.shown[1].buttons[1].text == "Conectar o Mindwtr ›", "7.26: sem Mindwtr: a janela com o botão que conecta")
 plug.mindwtrConfigured = function() return true end
 plug.mindwtrSource = function() return "https://dav.exemplo/mw/", "u", "p" end
 plug:setSetting("mindwtr_queue", nil)
@@ -258,6 +258,10 @@ T.ok(cut == nil or not cut:find("[\128-\191]$") or cut:find("Ó$"), "não deixa 
 local dang = fit("Mora perto do porto e da praça central da cidade velha", ff, 160)
 T.ok(dang and not (dang:match(" do$") or dang:match(" e$") or dang:match(" da$")), "não termina em palavra solta (do, e, da)")
 T.eq(fit("", ff, 100), nil, "vazio: nada")
+for w = 60, 500, 20 do -- 7.26: a linha do clima ao lado da capa terminava em "26° ·"
+    local rain = fit("24° → 26° · chuva às 19h (70%)", ff, w)
+    T.ok(rain == nil or not rain:find("·$"), "sem o ponto do meio solto no fim (" .. w .. ")")
+end
 
 T.suite("6.0.2: página de referência (número lógico)")
 local BA = require("repouso_bookadvisor")

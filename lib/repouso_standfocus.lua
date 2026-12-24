@@ -5,8 +5,11 @@ faltam em número grande e uma barra. Sem som no Kindle, o fim de cada etapa
 pisca a tela. A pausa começa sozinha; o foco seguinte espera um toque.
 Anda no mesmo minuto do relógio e vive só na memória: sair do relógio encerra.
 7.24: só a conta dos focos de hoje, no todo e por tarefa, fica guardada.
+7.26: "Parar o tempo" e "Continuar" (repouso_steptimer.lua). Parado, sair do
+relógio não encerra: na volta, ele está como ficou, por até HOLD_MAX segundos.
 ]]
 local CenterContainer = require("ui/widget/container/centercontainer")
+local Timer = require("repouso_steptimer")
 local Font = require("ui/font")
 local FrameContainer = require("ui/widget/container/framecontainer")
 local Geom = require("ui/geometry")
@@ -24,16 +27,15 @@ local VerticalSpan = require("ui/widget/verticalspan")
 -- 7.23: você escolhe a tarefa, ou só o tempo, antes de começar (como no
 -- Mindwtr: docs.mindwtr.app/use/pomodoro-focus; só a ideia). Ela continua nos
 -- focos seguintes até ficar pronta ou você trocar
-local Focus = { FOCUS = 25, PAUSE = 5, LONG = 15, ROUNDS = 4, BLINKS = 4, BLINK_SECS = 0.8, PICK = 5, READ = 30 }
+local Focus = { FOCUS = 25, PAUSE = 5, LONG = 15, ROUNDS = 4, BLINKS = 4, BLINK_SECS = 0.8, PICK = 5, READ = 30,
+    HOLD_MAX = 3 * 3600 }
 
 local function T(s) return require("repouso_i18n").T(s) end
 
--- etapa: "focus", "pause", "long" ou "wait" (o próximo foco espera um toque).
--- O fim cai num minuto cheio, para andar junto com o relógio
+-- etapa: "focus", "pause", "long" ou "wait" (o próximo foco espera um toque)
 local function begin(scr, step, minutes, from)
-    local f = scr.focus
-    f.step, f.minutes = step, minutes
-    f.stop = math.floor((from + minutes * 60 + 30) / 60) * 60
+    scr.focus.step = step
+    Timer.start(scr.focus, minutes, from)
 end
 
 -- ------------------------------------------------------- os focos de hoje
@@ -100,7 +102,7 @@ local function chosen(scr)
     return found
 end
 
---- O toque no tomate: escolher a tarefa e começar; correndo, a pergunta de parar.
+--- O toque no tomate: escolher a tarefa e começar; correndo, a pergunta de encerrar.
 function Focus.tap(scr)
     local f = scr.focus
     if f then
@@ -127,19 +129,46 @@ function Focus.stop(scr)
     Focus.unblink(scr)
 end
 
---- Uma etapa está correndo?
+--- Uma etapa está na tela, correndo ou parada?
 function Focus.running(scr) return scr.focus ~= nil and scr.focus.step ~= "wait" end
 
---- Minutos que faltam, de 1 ao total da etapa.
-function Focus.left(scr)
-    local f = scr.focus
-    return math.max(1, math.min(f.minutes, math.ceil((f.stop - os.time()) / 60)))
+--- 7.26: o tempo dela está parado?
+function Focus.held(scr) return Focus.running(scr) and scr.focus.held ~= nil end
+
+--- Para o tempo ou, parado, continua.
+function Focus.toggle(scr)
+    if not Focus.running(scr) then return end
+    if scr.focus.held then Timer.resume(scr.focus, os.time()) else Timer.hold(scr.focus, os.time()) end
 end
+
+--- O relógio fechou: correndo, o Pomodoro acaba; parado, espera a volta.
+function Focus.leave(scr)
+    -- (a tela do KOReader de onde ele saiu não fica presa na memória)
+    Focus.kept = Focus.held(scr) and { focus = scr.focus, from = setmetatable({ plugin = scr.plugin }, { __mode = "v" }) } or nil
+    Focus.stop(scr)
+end
+
+--- O relógio abriu: o que ficou parado volta, se ainda vale.
+function Focus.back(scr)
+    local k = Focus.kept
+    Focus.kept = nil
+    if not k then return end
+    scr.focus = k.focus
+    if k.from.plugin ~= scr.plugin then scr.focus.last = nil end -- "Feita ✓" era da outra tela do KOReader
+    Focus.advance(scr)
+end
+
+--- Minutos que faltam, de 1 ao total da etapa.
+function Focus.left(scr) return Timer.left(scr.focus, os.time()) end
 
 --- Passa de etapa se a hora chegou (também depois de o Kindle dormir). true:
 --- mudou.
 function Focus.advance(scr)
     local changed, now, f0 = false, os.time(), scr.focus
+    if Focus.held(scr) then -- esquecido parado: acaba sem piscar, e a hora volta
+        if Timer.heldFor(f0, now) >= Focus.HOLD_MAX then Focus.stop(scr) end
+        return false
+    end
     -- o relógio do Kindle foi atrasado: a etapa recomeça, em vez de durar horas
     if Focus.running(scr) and f0.stop - now > f0.minutes * 60 + 60 then begin(scr, f0.step, f0.minutes, now) end
     while Focus.running(scr) and now >= scr.focus.stop do
@@ -230,8 +259,8 @@ end
 --- O cartão do fim da pausa.
 function Focus.cardRows(scr)
     if scr.menu.focus == "stop" then -- 7.20.1: a pergunta, para um toque errado não perder a contagem
-        return { { { text = T("Parar o Pomodoro") .. "?", label = true } }, {
-            { text = T("Parar"), close = true, fn = function() Focus.stop(scr) end },
+        return { { { text = T("Encerrar o Pomodoro") .. "?", label = true } }, {
+            { text = T("Encerrar"), close = true, fn = function() Focus.stop(scr) end },
             { text = T("Cancelar"), close = true },
         } }
     end
@@ -239,7 +268,7 @@ function Focus.cardRows(scr)
     local f = scr.focus or { round = 1 }
     local rows = { { { text = T("A pausa terminou"), label = true } }, { { text = roundText(f), label = true } }, {
         { text = T("Começar"), close = true, fn = function() Focus.start(scr) end },
-        { text = T("Parar"), close = true, fn = function() Focus.stop(scr) end },
+        { text = T("Encerrar"), close = true, fn = function() Focus.stop(scr) end },
     } }
     local l = last(scr)
     if #(todayList(scr) or {}) > 0 then
@@ -262,9 +291,24 @@ function Focus.strip(scr, p, w)
         return TextWidget:new{ text = t, face = Font:getFace(name, math.floor(p.short * k)), fgcolor = color,
             max_width = w }
     end
+    -- um botão de 54 pontos ou mais; o toque não pisca a tela
+    local function button(t, fn)
+        local bh, b = math.max(54, math.floor(p.short * 0.09)), Size.border.button or 2
+        local tw = text(T(t), 0.036, p.bold, p.c.text)
+        local bw = tw:getSize().w + 2 * gap
+        return require("repouso_standday").tappable(p, { fn = fn, mode = "ui" }, bw, FrameContainer:new{
+            bordersize = b, margin = 0, padding = 0, color = p.c.text, background = p.c.bg,
+            radius = Size.radius.window,
+            CenterContainer:new{ dimen = Geom:new{ w = bw - 2 * b, h = bh - 2 * b }, tw } }), bw, bh
+    end
     local head = text(title(f), 0.06, p.bold, p.c.text)
-    local now, till = os.date("%H:%M"), os.date("%H:%M", f.stop)
-    local foot = text(now .. " · " .. string.format(T("até %s"), till), 0.045, p.reg, p.c.text)
+    local now, held = os.date("%H:%M"), f.held ~= nil
+    -- 7.26: a hora, até quando vai e, ao lado, o botão que para o tempo e continua
+    local hold, _, foot_h = button(held and "Continuar" or "Parar o tempo", function() Focus.toggle(scr) end)
+    local foot = HorizontalGroup:new{ align = "center",
+        text(now .. " · " .. (held and T("tempo parado") or string.format(T("até %s"), os.date("%H:%M", f.stop))), 0.045,
+            held and p.bold or p.reg, p.c.text),
+        HorizontalSpan:new{ width = gap }, hold }
     local bar_w, bar_h = math.floor(w * 0.8), math.max(6, math.floor(p.short * 0.014))
     local done = math.floor(bar_w * (f.minutes - left) / f.minutes)
     local bar = HorizontalGroup:new{ align = "center" }
@@ -272,23 +316,18 @@ function Focus.strip(scr, p, w)
         bar[1] = LineWidget:new{ dimen = Geom:new{ w = done, h = bar_h }, background = p.c.text }
     end
     bar[#bar + 1] = LineWidget:new{ dimen = Geom:new{ w = bar_w - done, h = bar_h }, background = p.c.line }
-    local h = head:getSize().h + bar_h + foot:getSize().h + 2 * gap
+    local h = head:getSize().h + bar_h + foot_h + 2 * gap
     local g = VerticalGroup:new{ align = "center", head, VerticalSpan:new{ width = gap }, bar,
         VerticalSpan:new{ width = gap }, foot }
     local l = f.step ~= "focus" and last(scr)
     if f.step == "focus" then f.shown = task end
     if l then
-        local bh, b, pad = 54, Size.border.thin, math.floor(p.short * 0.03)
-        local tw = text(T("Feita ✓"), 0.036, p.reg, p.c.text)
-        local bw = tw:getSize().w + 2 * pad
+        local ready, bw, bh = button("Feita ✓", function() finishLast(scr, l) end)
         local name = TextWidget:new{ text = l.title, face = Font:getFace(p.bold, math.floor(p.short * 0.045)),
-            fgcolor = p.c.text, max_width = w - bw - pad }
+            fgcolor = p.c.text, max_width = w - bw - gap }
         g[#g + 1] = VerticalSpan:new{ width = gap }
-        g[#g + 1] = HorizontalGroup:new{ align = "center", name, HorizontalSpan:new{ width = pad },
-            require("repouso_standday").tappable(p, { fn = function() finishLast(scr, l) end }, bw, FrameContainer:new{
-                bordersize = b, margin = 0, padding = 0, color = p.c.text, background = p.c.bg,
-                radius = Size.radius.window,
-                CenterContainer:new{ dimen = Geom:new{ w = bw - 2 * b, h = bh - 2 * b }, tw } }) }
+        g[#g + 1] = HorizontalGroup:new{ align = "center", name, HorizontalSpan:new{ width = gap },
+            ready }
         h, task = h + gap + bh, { title = l.title .. "?" }
     elseif task then
         local name = text(task.title, 0.045, p.bold, p.c.text)
@@ -305,7 +344,7 @@ function Focus.strip(scr, p, w)
         g[#g + 1] = line
         h = h + gap + line:getSize().h
     end
-    return g, h, table.concat({ f.step, f.round, left, now, task and task.title or "", n or "" }, "|")
+    return g, h, table.concat({ f.step, f.round, left, tostring(held), now, task and task.title or "", n or "" }, "|")
 end
 
 return Focus

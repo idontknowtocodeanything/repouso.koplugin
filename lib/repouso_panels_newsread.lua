@@ -19,8 +19,6 @@ local text = P.text
 --- Tamanhos da letra na leitura das notícias (fração do lado menor da tela).
 Panels.NEWS_FONTS = { 0.022, 0.024, 0.026, 0.029, 0.032, 0.036 }
 
-Panels.NEWS_FONT_NAMES = { "Bem pequena", "Pequena", "Média", "Grande", "Maior", "Enorme" }
-
 Panels.NEWS_FONT_DEFAULT = 3
 
 function Panels.newsFontIndex(plugin)
@@ -555,5 +553,4 @@ function Panels.showNewsText(plugin, it, body, full, saved_entry)
 end
 
 Panels._breakBefore = breakBefore
-Panels._paragraphBoxes = paragraphBoxes
 end

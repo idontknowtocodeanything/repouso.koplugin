@@ -71,7 +71,7 @@ for _, mode in ipairs({ "full", "sheet", "cover" }) do
     local long = {}
     walk(plug:menuItems(), function(it, p)
         local s = subOf(it)
-        if s and #s > 10 and not p:find("› Seções ", 1, true) then long[#long + 1] = p .. " " .. #s end
+        if s and #s > (s.max_per_page or 10) and not p:find("› Seções ", 1, true) then long[#long + 1] = p .. " " .. #s end
     end)
     T.eq(table.concat(long, "|"), "", mode)
 end
@@ -157,11 +157,12 @@ plug:setSetting("pirate_key", nil); plug:setSetting("weather_provider", "pirate"
 T.ok(row(sub("Avançado", "Clima"), "Fonte") ~= nil, "fonte já escolhida à mão: continua à vista")
 plug:setSetting("weather_alerts", false)
 T.eq(row(sub("Avançado", "Clima"), "Calor"), nil, "sem o aviso, sem os limites")
-T.ok(row(sub("Avançado", "Tarefas"), "Senha") ~= nil, "sem servidor: a pasta, o usuário e a senha")
+plug:setSetting("mindwtr_url", "https://dav.exemplo/m")
+T.ok(row(sub("Avançado", "Tarefas"), "Senha") ~= nil, "preenchido à mão: a pasta, o usuário e a senha")
 plug:setSetting("mindwtr_cloud", { name = "K", address = "https://k" })
-T.eq(#sub("Avançado", "Tarefas"), 1, "com servidor: só ele")
+T.eq(sub("Avançado", "Tarefas"), nil, "com servidor: um toque o escolhe")
 plug:setSetting("obsidian_off", true)
-T.eq(#sub("Avançado", "Cofre"), 1, "cofre desligado: só a chave")
+T.eq(#Panels.panelSettingsRows(plug, "notes"), 1, "cofre desligado: só a chave")
 plug:setSetting("obsidian_off", nil)
 plug:setSetting("show_holidays", false)
 T.eq(row(sub("Avançado", "Calendário"), "Feriados estaduais"), nil, "sem feriados: sem os do estado")
@@ -180,7 +181,10 @@ T.ok(not today:find("a cada", 1, true), "a hora do painel, em Economia de bateri
 T.ok(not today:find("Lua", 1, true), "sem a faixa do sol e da lua, nada dela")
 plug:applyMode("sheet", nil, "panel")
 plug:setSetting("day_panel", { "weather", "almanac" }); plug:applyModes()
-T.ok(labels("today"):find("|Lua|", 1, true) ~= nil, "com a faixa, as linhas dela")
+T.eq(labels("today"):find("|Lua|", 1, true), nil, "7.26: com a faixa, só as linhas que você desligou")
+plug:setSetting("almanac_moon", false)
+T.ok(labels("today"):find("|Lua|", 1, true) and not labels("today"):find("|Sol|", 1, true), "com a faixa, as linhas dela")
+plug:setSetting("almanac_moon", nil)
 plug:setSetting("day_panel", nil); plug:applyMode("full")
 local week = labels("week")
 T.ok(week:find("|Local do evento|", 1, true) and not week:find("recusados", 1, true), "Semana: o local; os recusados em Calendário")
@@ -192,10 +196,9 @@ local ROWS = { -- o que só a janela de ajustes das páginas teria
     { "Tarefas com prazo na agenda", "Tarefas" },
 }
 for _, r in ipairs(ROWS) do T.eq(row(sub("Avançado", r[2]), r[1]), nil, "com as páginas, só nelas: " .. r[1]) end
-local items = sub("Avançado", "Tela e letra")
-local tmenu = { item_table = items, updateItems = function() end }
-row(items, "Páginas no painel").callback(tmenu)
-T.eq(plug:getSetting("panel_pages"), false, "desliga as páginas")
+T.eq(row(sub("Avançado", "Tela e letra"), "Páginas no painel"), nil, "7.26: ligadas, sem a chave")
+plug:setSetting("panel_pages", false)
+local tmenu = { item_table = sub("Avançado", "Tela e letra"), updateItems = function() end }
 T.ok(row(tmenu.item_table, "Resumo da manhã") ~= nil, "e as linhas aparecem na mesma lista")
 for _, r in ipairs(ROWS) do
     local it = row(sub("Avançado", r[2]), r[1])

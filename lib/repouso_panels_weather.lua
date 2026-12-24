@@ -41,7 +41,7 @@ function Panels.weatherContent(plugin, w, c, data, now)
         table.insert(g, TextBoxWidget:new{ bgcolor = c.bg,
             text = plugin:getSetting("weather_lat")
                 and T("Ainda não há previsão. Conecte o Wi-Fi e toque em Atualizar.")
-                or string.format(T("Defina a cidade em %s."), plugin.menuPath and plugin.menuPath("city") or "Repouso"),
+                or T("Escolha a cidade para ver o clima aqui."),
             face = regular(0.028), width = w, fgcolor = c.muted })
         return g
     end
@@ -267,9 +267,12 @@ function Panels.showWeather(plugin)
         fixed = true,
         pages = Popup.paginate(content, Popup.fixedBodyHeight(), w, true),
         buttons = {
-            { text = T("Atualizar"), enabled = plugin:weatherConfigured(), close = true, callback = function()
-                plugin:downloadInteractive(false, true, function() Panels.showWeather(plugin) end)
-            end },
+            -- 7.26: sem cidade, o botão da página, que já abre a busca
+            plugin:getSetting("weather_lat")
+                and { text = T("Atualizar"), enabled = plugin:weatherConfigured(), close = true, callback = function()
+                    plugin:downloadInteractive(false, true, function() Panels.showWeather(plugin) end)
+                end }
+                or { text = T("Escolher ›"), close = true, callback = function() plugin:runSetup("city") end },
         },
     }
     UIManager:show(popup)

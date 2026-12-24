@@ -221,20 +221,16 @@ T.eq(Dashboard.menuPath("city", true), "Repouso › Avançado › Clima › Cida
 I18n.setLanguage("pt")
 -- dicas que citam um ajuste usam a tabela
 local hint_ok = pcall(Panels.newTask, plug)
-T.ok(hint_ok, "tarefa nova sem Mindwtr: avisa")
-local info = S.infos and S.infos[#S.infos]
-local itext = type(info) == "table" and (info.text or "") or tostring(info or "")
-T.ok(itext:find(Dashboard.menuPath("mindwtr"), 1, true) ~= nil, "o aviso cita o caminho da tabela")
+T.ok(hint_ok, "tarefa nova sem Mindwtr: a janela com o botão que conecta (test_v7260_melhorias)")
 T.ok(Dashboard.explainError("cidade não definida", "weather"):find(Dashboard.menuPath("city", true), 1, true) ~= nil, "o erro explicado também")
 
 -- todo texto novo tem inglês e espanhol
 local NEW = { "Grifo", "Modelo do painel", "Modelo da tela de descanso",
-    "cada tela com o seu modelo", "Todos os ajustes…", "GRIFO DO DIA",
+    "Todos os ajustes…", "GRIFO DO DIA",
     "+ Nota", "+ Tarefa", "‹ Pasta acima", "Nota do dia", "Anotar", "Completo", "Agenda",
     "Nenhuma nota ainda. Toque em + Nota ou em Sincronizar.", "Pasta vazia. Toque em + Nota ou sincronize o cofre.",
     "O painel está gastando bastante: ligue a economia de bateria (%s).", "Defina a cidade em %s.",
     "Configure o Mindwtr em %s, ou use o TaskNotes no cofre do Obsidian.",
-    "Escolha o servidor do Mindwtr em %s para adicionar tarefas.", "Escolha o servidor do Mindwtr em %s.",
     "Tema escuro (o automático volta em %s).", "Tema claro (o automático volta em %s)." }
 local missing_tr = {}
 for _, s in ipairs(NEW) do

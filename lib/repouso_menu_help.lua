@@ -5,7 +5,6 @@ Carregado por repouso_menu.lua: require("repouso_menu_help")(Dashboard, P).
 return function(Dashboard, P)
 local InfoMessage = P.InfoMessage
 local T = require("repouso_i18n").T
-local Log = P.Log
 local UIManager = P.UIManager
 local withText = P.withText
 
@@ -99,22 +98,12 @@ function Dashboard:_menuHelp()
                         .. "repete 10 vezes: a média, o melhor e o pior caso e a memória livre. Leva alguns segundos.",
                     callback = function() self:lockBenchmarkInteractive() end,
                 },
-                {
-                    text = "Pausar a tela do Repouso até reiniciar o KOReader",
-                    checked_func = function() return Dashboard.paused_session and true or false end,
-                    help_text = "Para saber se um fechamento do KOReader vem do Repouso: enquanto pausada, o Kindle "
-                        .. "bloqueia com a tela do próprio KOReader (ou de outro plugin). Volta sozinha ao reiniciar "
-                        .. "o KOReader. Se ele continuar fechando, a causa é outra (outro plugin ou o livro aberto).",
-                    callback = function()
-                        Dashboard.paused_session = not Dashboard.paused_session or nil
-                        Log.add("info", Dashboard.paused_session and "tela do Repouso pausada até reiniciar o KOReader"
-                            or "tela do Repouso de volta")
-                    end,
-                },
+                -- 7.26: "Pausar a tela até reiniciar" saiu: desligar "Usar como tela de
+                -- descanso" faz o mesmo. O modo seguro só aparece ligado, para desligar
                 -- 6.6: saíram do menu "Pausar os preparos" (liga sozinho depois de
                 -- uma queda), "Pausar sozinho" e "Baixar em um processo separado"
                 -- (os padrões continuam valendo; o Diagnóstico mostra o estado)
-                {
+                self:getSetting("safe_screensaver") and {
                     text_func = function()
                         local s = self:getSetting("safe_screensaver")
                         return s and (T("Modo seguro da tela de descanso (parou em: ") .. tostring(s) .. ")")

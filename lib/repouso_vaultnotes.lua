@@ -263,6 +263,18 @@ function VaultNotes.read(dir, rel)
     return readAll(dir .. "/" .. rel, VaultNotes.MAX_READ)
 end
 
+--- 7.26: o mesmo, mas da nota enorme, o fim (onde se anota e onde está a folha à mão).
+function VaultNotes.readEnd(dir, rel)
+    local path = dir .. "/" .. rel
+    if (lfs.attributes(path, "size") or 0) <= VaultNotes.MAX_READ then return VaultNotes.read(dir, rel) end
+    local f = io.open(path, "rb")
+    if not f then return nil end
+    f:seek("end", -4 * VaultNotes.TAIL_BYTES)
+    local s = f:read("*a")
+    f:close()
+    return s and s:gsub("^[^\n]*\n", "", 1) or nil
+end
+
 --- 7.23: o que "Anotar" acrescenta: só o texto, sem data nem hora.
 function VaultNotes.entry(text)
     local t = tostring(text or ""):gsub("\r\n", "\n"):gsub("^%s+", ""):gsub("%s+$", "")
@@ -282,7 +294,7 @@ function VaultNotes.addition(cur, entry)
     return pre .. entry
 end
 
---- Acrescenta uma anotação no fim da nota (cria a nota se não existir). Devolve true ou nil, erro.
+--- Acrescenta uma anotação no fim do texto da nota (cria a nota se não existir). Devolve true ou nil, erro.
 function VaultNotes.append(dir, rel, text, now)
     local entry = VaultNotes.entry(text)
     if not entry then return nil, "anotação vazia" end
@@ -300,7 +312,11 @@ function VaultNotes.append(dir, rel, text, now)
     local cur = readAll(path)
     if not cur and a then return nil, "não deu para ler" end -- a nota existe: não a troca por uma vazia
     if not cur then cur = VaultNotes.template(VaultNotes.title(rel), now, dir) end
-    return VaultNotes.writeFile(path, cur .. VaultNotes.addition(cur, entry))
+    -- 7.26: o texto entra acima das folhas à mão do fim: a tinta continua logo abaixo dele
+    local HT = require("repouso_handtext")
+    local head, sheets = cur, ""
+    if not HT.lineId((entry:gsub("%s+$", ""))) then head, sheets = HT.split(cur) end
+    return VaultNotes.writeFile(path, head .. VaultNotes.addition(head, entry) .. (sheets ~= "" and "\n" .. sheets or ""))
 end
 
 --- 6.6.2: o começo de uma nota nova (propriedades que o Obsidian mostra

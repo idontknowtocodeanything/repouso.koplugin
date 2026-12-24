@@ -4,7 +4,8 @@ desenho da tela dos jogos. A lista, um jogo com o desenho grande e, se o
 repositório tem uma, a imagem do jogo. Uma peça só, pintada direto na tela; a
 rede só entra com um toque em Instalar ou em Ver a tela do jogo.
 7.24: depois dos nossos, testados, vêm os jogos do catálogo do Storefront
-(repouso_gamestore.lua), que é quem os instala.
+(repouso_gamestore.lua), que é quem os instala. 7.26: ordem, tipo e busca, num
+botão só.
 ]]
 local Cat = require("repouso_gamecat")
 local Device = require("device")
@@ -25,6 +26,7 @@ local Screen = Device.screen
 local CatUI = {}
 
 local ROW, BTN, GAP = 64, 54, 8
+CatUI.SEARCH_MIN = 60 -- com menos jogos que isto (umas seis páginas), sem busca
 
 local CatScreen = InputContainer:extend{
     name = "repouso_gamecat",
@@ -36,8 +38,10 @@ local CatScreen = InputContainer:extend{
     shot = nil, -- a imagem do jogo na tela (caminho)
     list = nil, -- os nossos e os do Storefront; só enquanto a tela está aberta
     store = nil, -- o Storefront ligado
-    kind = nil, -- só os jogos deste tipo (Store.KINDS); nil: todos. Não fica guardado
-    choosing = nil, -- a lista de tipos está na tela
+    order = "stars", -- um de Store.ORDERS. A ordem e o tipo ficam guardados (games_view)
+    kind = nil, -- só os jogos deste tipo (Store.KINDS); nil: todos
+    query = nil, -- só os que têm isto no nome ou na descrição; não fica guardado
+    choosing = nil, -- a página de ordem e tipo está na tela
 }
 CatUI.CatScreen = CatScreen
 
@@ -69,7 +73,7 @@ function CatScreen:load()
     for i, e in ipairs(Cat.LIST) do list[i] = e; ours[e.repo:lower()] = true end
     local ok, mod = pcall(Store.find, self.plugin)
     self.store = ok and mod or nil
-    local okl, more = pcall(Store.list, self.store or {}, ours)
+    local okl, more, dates = pcall(Store.list, self.store or {}, ours)
     if not (self.store and okl) then more = nil end
     for _, e in ipairs(more or {}) do list[#list + 1] = e end
     self.all, self.counts = list, {}
@@ -85,6 +89,13 @@ function CatScreen:load()
         local k = e.folder:lower()
         self.first[k] = self.first[k] or e
     end
+    self.dates = okl and dates or {} -- as dos nossos
+    if not next(self.counts) then return end
+    local v = self.plugin and self.plugin.getSetting and self.plugin:getSetting("games_view")
+    v = type(v) == "table" and v or {}
+    for _, o in ipairs(Store.ORDERS) do if v.order == o then self.order = o end end
+    for _, k in ipairs(Store.KINDS) do if v.kind == k then self.kind = k end end
+    self:filter()
 end
 
 --- "in": instalado; "other": a pasta dele é de outro jogo; nil: não instalado.
@@ -109,18 +120,45 @@ function CatScreen:keep(e)
 end
 
 local KIND = { board = "Tabuleiro", number = "Números", word = "Palavras", card = "Cartas", other = "Outros" }
+local ORDER = { stars = "Mais estrelas", date = "Atualizados há pouco", name = "Nome, de A a Z" }
+local SHORT = { stars = "Estrelas", date = "Recentes", name = "A–Z" } -- no botão
 
---- Mostra só um tipo (nil: todos), da primeira página.
-function CatScreen:show(kind)
-    self.kind, self.choosing, self.page, self.list = kind, nil, 1, self.all
-    if kind then
-        self.list = {}
-        for _, e in ipairs(self.all) do if Store.kind(e) == kind then self.list[#self.list + 1] = e end end
+local function name(e) return e.store and e.name or T(e.name) end
+local function describe(e) return e.store and e.desc or T(e.desc) end
+
+--- Quando o repositório do jogo mudou ("2026-03-09"), ou nil.
+function CatScreen:date(e)
+    if e.store then return e.pushed end
+    return self.dates[e.repo:lower()]
+end
+
+function CatScreen:filter()
+    self.list = Store.view(self.all, self, name, describe, function(e) return self:date(e) end)
+end
+
+--- Muda a ordem, o tipo ou a busca e mostra a lista, da primeira página.
+function CatScreen:show(order, kind, query)
+    self.order, self.kind, self.query = order, kind, query
+    self.choosing, self.page = nil, 1
+    self:filter()
+    local v = self.plugin:getSetting("games_view")
+    v = type(v) == "table" and v or {}
+    if (v.order or "stars") ~= order or v.kind ~= kind then
+        self.plugin:setSetting("games_view", (order ~= "stars" or kind) and { order = order, kind = kind } or nil)
     end
     self:refresh()
 end
 
-local function name(e) return e.store and e.name or T(e.name) end
+local function dmy(d) return d:sub(9, 10) .. "/" .. d:sub(6, 7) .. "/" .. d:sub(1, 4) end
+
+-- a segunda linha de um jogo na lista; na ordem das datas, começa pela data
+function CatScreen:under(e)
+    local out, d = {}, self:date(e)
+    if self.order == "date" then out[1] = d and string.format(T("mudou em %s"), dmy(d)) or T("sem data") end
+    if e.store then out[#out + 1] = e.author end
+    if e.desc ~= "" then out[#out + 1] = describe(e) end
+    return table.concat(out, " · ")
+end
 
 -- ---------------------------------------------------------------- medidas
 local function height(face) -- de uma linha nesta letra
@@ -168,12 +206,14 @@ function CatScreen:layout()
     local list, close = self.list, { T("‹ Voltar"), "back" } -- 7.24: à lista Mais › Jogos
     if self.choosing then return self:layoutKinds(close) end
     local function buttons(row)
-        self:setButtons(self.lost and { { { T("Abrir o Storefront"), "open" } }, row } or { row })
+        self:setButtons(self.lost and { { { T("Abrir o Storefront"), "open" } }, row }
+            or not list[1] and { { { T("Mostrar todos"), "all" } }, row } or { row })
         self.note_y = self.bottom
         if self.note then self.note_y = self.bottom - height(self.f_desc); self.bottom = self.note_y end
         if not next(self.counts) then return end
         -- no alto, à direita do título: não tira linha dos jogos
-        local label = string.format(T("Tipo: %s"), T(self.kind and KIND[self.kind] or "Todos"):lower()) .. " ›"
+        local label = T(SHORT[self.order]) .. " · " .. (self.query and "“" .. Store.clean(self.query, 12) .. "”"
+            or T(self.kind and KIND[self.kind] or "Todos"):lower()) .. " ›"
         local tw = TextWidget:new{ text = label, face = self.f_btn }
         local w = math.min(tw:getSize().w + 4 * self.gap, math.floor(self.dimen.w / 2))
         tw:free()
@@ -185,28 +225,45 @@ function CatScreen:layout()
     local y0 = self.top + Style.px(6)
     local min_h = math.max(Style.px(ROW), height(self.f_name) + height(self.f_desc) + Style.px(8))
     local per = math.max(1, math.floor((self.bottom - y0) / min_h))
-    self.pages = math.ceil(#list / per)
+    self.pages = math.max(1, math.ceil(#list / per))
     self.page = math.max(1, math.min(self.page, self.pages))
     if self.pages > 1 then -- como nas janelas: o número da página entre as setas
         buttons({ close, { "‹", "prev", self.page > 1 }, { self.page .. " / " .. self.pages }, { "›", "next", self.page < self.pages } })
     end
-    local h = math.min(math.floor((self.bottom - y0) / math.min(per, #list)), Style.px(84))
+    local h = math.min(math.floor((self.bottom - y0) / math.max(1, math.min(per, #list))), Style.px(84))
     for i = 1, math.min(per, #list - (self.page - 1) * per) do
         self.rows[i] = { x = 0, y = y0 + (i - 1) * h, w = self.dimen.w, h = h, game = list[(self.page - 1) * per + i] }
     end
 end
 
---- A lista de tipos, com quantos jogos há em cada um; os vazios não aparecem.
+--- A página do botão do alto: a ordem e os tipos, com quantos jogos há em cada um
+--- (os vazios não aparecem). Deitado, lado a lado.
 function CatScreen:layoutKinds(close)
-    self:setButtons({ { close } })
+    self:setButtons({ #self.all >= CatUI.SEARCH_MIN and { close, { T("Buscar") .. " ›", "search" } } or { close } })
     self.pages = 1
-    local kinds = { { n = #self.all, text = "Todos", draw = "outros" } }
+    local orders, kinds = { head = "Ordem" }, { head = "Tipo", { n = #self.all, text = "Todos", draw = "outros", on = not (self.kind or self.query) } }
+    for i, o in ipairs(Store.ORDERS) do orders[i] = { order = o, text = ORDER[o], on = o == self.order } end
     for _, k in ipairs(Store.KINDS) do
-        if self.counts[k] then kinds[#kinds + 1] = { kind = k, n = self.counts[k], text = KIND[k], draw = Store.KIND_DRAW[k] } end
+        if self.counts[k] then
+            kinds[#kinds + 1] = { kind = k, n = self.counts[k], text = KIND[k], draw = Store.KIND_DRAW[k], on = k == self.kind and not self.query }
+        end
     end
-    local y0 = self.top + Style.px(6)
-    local h = math.min(math.floor((self.bottom - y0) / #kinds), Style.px(84))
-    for i, k in ipairs(kinds) do self.rows[i] = { x = 0, y = y0 + (i - 1) * h, w = self.dimen.w, h = h, kinds = k } end
+    local wide, W = self.dimen.w > self.dimen.h, self.dimen.w
+    local head, y0 = height(self.f_label) + Style.px(8), self.top + Style.px(6)
+    local free = self.bottom - y0
+    local h = math.min(Style.px(84), wide and math.floor((free - head) / math.max(#orders, #kinds))
+        or math.floor((free - 2 * head) / (#orders + #kinds)))
+    self.heads = {}
+    local x, y, w = 0, y0, wide and math.floor(W / 2) or W
+    for _, group in ipairs({ orders, kinds }) do
+        self.heads[#self.heads + 1] = { x = x + self.m, y = y + Style.px(4), text = group.head }
+        y = y + head
+        for i, k in ipairs(group) do
+            self.rows[#self.rows + 1] = { x = x, y = y, w = w, h = h, pick = k, last = i == #group }
+            y = y + h
+        end
+        if wide then x, y = w, y0 end
+    end
 end
 
 -- ---------------------------------------------------------------- pintura
@@ -250,7 +307,7 @@ function CatScreen:paintTo(bb, x, y)
         lab:paintTo(bb, x + m, y + m)
         lab:free()
         local ty = y + m + height(self.f_label)
-        put(bb, e and name(e) or T(self.choosing and "Tipo de jogo" or "Escolher os jogos"), self.f_title, c.text, x + m, ty,
+        put(bb, e and name(e) or T(self.choosing and "Ordem e tipo" or "Escolher os jogos"), self.f_title, c.text, x + m, ty,
             kinds and kinds.x - m - self.gap or w)
         bb:paintRect(x + m, y + self.top, w, Size.line.medium, c.text)
         if e then self:paintGame(bb, x, y, e)
@@ -269,15 +326,22 @@ end
 
 function CatScreen:paintKinds(bb, x, y)
     local c, m = self.c, self.m
-    for i, r in ipairs(self.rows) do
-        local k, ry = r.kinds, y + r.y
-        local side = r.h - Style.px(10)
-        drawing(bb, k, x + m, ry + Style.px(5), side)
-        local tx = m + side + Style.px(14)
+    for _, t in ipairs(self.heads) do
+        local lab = View.trackedText(T(t.text), self.f_label, c.secondary, self.dimen.w)
+        lab:paintTo(bb, x + t.x, y + t.y)
+        lab:free()
+    end
+    for _, r in ipairs(self.rows) do
+        local k, rx, ry, tx = r.pick, x + r.x, y + r.y, m
+        if k.draw then
+            local side = math.min(r.h, Style.px(64)) - Style.px(10)
+            drawing(bb, k, rx + m, ry + math.floor((r.h - side) / 2), side)
+            tx = m + side + Style.px(14)
+        end
         local w, ty = r.w - tx - m, ry + math.floor((r.h - height(self.f_name)) / 2)
-        put(bb, T(k.text), self.f_name, c.text, x + tx, ty, w)
-        put(bb, tostring(k.n), self.f_name, c.secondary, x + tx, ty, w, "right")
-        if i < #self.rows then bb:paintRect(x + tx, ry + r.h - 1, w, 1, c.line) end
+        local used = k.n and put(bb, tostring(k.n), self.f_name, c.secondary, rx + tx, ty, w, "right").w + self.gap or 0
+        put(bb, (k.on and "● " or "") .. T(k.text), self.f_name, c.text, rx + tx, ty, w - used)
+        if not r.last then bb:paintRect(rx + tx, ry + r.h - 1, w, 1, c.line) end
     end
 end
 
@@ -297,9 +361,12 @@ function CatScreen:paintList(bb, x, y)
         end
         local ty = ry + math.floor((r.h - hn - hd) / 2)
         put(bb, name(e), self.f_name, c.text, x + tx, ty, w - used)
-        local desc = e.store and e.author .. (e.desc ~= "" and " · " .. e.desc or "") or T(e.desc)
-        put(bb, desc, self.f_desc, c.muted, x + tx, ty + hn, w)
+        put(bb, self:under(e), self.f_desc, c.muted, x + tx, ty + hn, w)
         if i < #self.rows then bb:paintRect(x + tx, ry + r.h - 1, w, 1, c.line) end
+    end
+    if not self.list[1] then
+        local text = self.query and string.format(T("Nenhum jogo com “%s”."), Store.clean(self.query, 30)) or T("Nenhum jogo deste tipo agora.")
+        put(bb, text, self.f_text, c.text, x + m, y + math.floor((self.top + self.bottom) / 2) - height(self.f_text), self.dimen.w - 2 * m, "center")
     end
     if self.note then put(bb, self.note, self.f_desc, c.secondary, x + m, y + self.note_y, self.dimen.w - 2 * m, "center") end
 end
@@ -309,7 +376,7 @@ function CatUI.about(e)
     if e.store then
         local out = { e.author }
         if e.stars > 0 then out[2] = e.stars == 1 and T("1 estrela") or string.format(T("%d estrelas"), e.stars) end
-        if e.pushed then out[#out + 1] = string.format(T("mudou em %s"), e.pushed:sub(6, 7) .. "/" .. e.pushed:sub(1, 4)) end
+        if e.pushed then out[#out + 1] = string.format(T("mudou em %s"), dmy(e.pushed)) end
         return table.concat(out, " · ")
     end
     local size = e.kb < 1000 and e.kb .. " KB" or math.floor(e.kb / 1024 + 0.5) .. " MB"
@@ -384,7 +451,10 @@ function CatScreen:onTapCat(_, ges)
     end
     for _, r in ipairs(self.rows) do
         if Style.inside(r, p) then
-            if r.kinds then self:show(r.kinds.kind) else self.game = r.game; self:refresh() end
+            local k = r.pick
+            if not k then self.game = r.game; self:refresh()
+            elseif k.order then self:show(k.order, self.kind, self.query)
+            else self:show(self.order, k.kind) end -- um tipo desfaz a busca
             return true
         end
     end
@@ -413,17 +483,42 @@ function CatScreen:press(action)
     elseif action == "kinds" then
         self.choosing = true
         self:refresh()
+    elseif action == "all" then
+        self:show(self.order)
+    elseif action == "search" then
+        self:search()
     elseif action == "open" then
         self:openStore()
     end
 end
 
---- Voltar: da imagem para o jogo, do jogo para o catálogo, de um tipo para todos, e daí para Mais › Jogos.
+--- Busca no nome e na descrição, em todos os tipos.
+function CatScreen:search()
+    local dialog
+    local function go()
+        local s = Store.clean(dialog:getInputText() or "", 40)
+        UIManager:close(dialog)
+        if not self.closed and s ~= "" then self:show(self.order, nil, s) end
+    end
+    dialog = require("ui/widget/inputdialog"):new{
+        title = T("Buscar um jogo"),
+        input = self.query or "",
+        input_hint = T("Nome ou descrição"),
+        buttons = require("repouso_popup").tall(Safe.buttons({ {
+            { text = T("Cancelar"), id = "close", callback = function() UIManager:close(dialog) end },
+            { text = T("Buscar"), is_enter_default = true, callback = go },
+        } }, "Buscar um jogo")),
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard()
+end
+
+--- Voltar: da imagem para o jogo, do jogo para o catálogo, de uma busca para todos, e daí para Mais › Jogos.
 function CatScreen:onBack()
     if self.shot then self:freeShot(); self:refresh("full"); return true end
     if self.game then self.game = nil; self:refresh(); return true end
     if self.choosing then self.choosing = nil; self:refresh(); return true end
-    if self.kind then self:show(nil); return true end
+    if self.query then self:show(self.order, self.kind); return true end
     self:onClose()
     if self.plugin.openGames then self.plugin:openGames() end
     return true
@@ -436,7 +531,7 @@ function CatScreen:onClose()
 end
 
 function CatScreen:onCloseWidget()
-    self.closed, self.list, self.all, self.first = true, {}, {}, {}
+    self.closed, self.list, self.all, self.first, self.dates = true, {}, {}, {}, {}
     self:freeShot()
 end
 

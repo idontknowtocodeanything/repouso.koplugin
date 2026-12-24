@@ -182,11 +182,16 @@ local function pinModel(n, opts)
             empty = T("Fixe uma nota na aba Notas do Repouso, com o botão Fixar"),
         }
     end
+    -- 7.26: o nome como nas outras telas (as datas com "/"), também para achar o
+    -- título repetido no alto da nota
+    local VN = require("repouso_vaultnotes")
+    local name = VN.shown(n.name)
+    local function flat(s) return (VN.shown(s):gsub("[%s_]+", " "):gsub("^ ", ""):gsub(" $", "")) end
     local rows, open = {}, 0
     for i, b in ipairs(n.blocks) do
         if b.task == "open" then open = open + 1 end
         -- o título repetido no alto da nota não ocupa lugar
-        local skip = (i == 1 and b.heading and b.text == n.name)
+        local skip = (i == 1 and b.heading and flat(b.text) == flat(name))
             or (opts.what == "open" and b.task ~= "open")
             or #rows >= 40
         if not skip then
@@ -196,13 +201,13 @@ local function pinModel(n, opts)
         end
     end
     local m = {
-        kicker = require("repouso_vaultnotes").shown(n.name),
+        kicker = name,
         big = open > 0 and tostring(open) or T("Nota"),
-        word = open > 0 and T("a fazer") or n.name,
+        word = open > 0 and T("a fazer") or name,
         uncounted = true,
         empty = opts.what == "open" and T("Nada a fazer nesta nota") or T("A nota está vazia."),
         sections = { { rows = rows, wrap = true } },
-        line = { n.name },
+        line = { name },
     }
     if rows[1] then m.line[2] = rows[1].text end
     return m
@@ -243,6 +248,7 @@ local SHORTCUTS = {
     { "agenda", "Agenda", "qa_agenda", function(p) return p:showAgendaPopup() end },
     { "news", "Notícias", "qa_noticias", function(p) return panels().showNews(p) end },
     { "weather", "Clima", "qa_clima", function(p) return p:showWeatherPopup() end },
+    { "games", "Jogos", "jogo_outros", function(p) return p:openGames() end }, -- 7.26
 }
 local SHORT_DEFAULT = { panel = true, note = true, task = true, stand = true }
 D.shortcuts = {

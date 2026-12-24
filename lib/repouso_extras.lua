@@ -626,7 +626,7 @@ function Agenda.today(events, now)
     return out
 end
 
---- "3 eventos hoje · próximo 14:00 Reunião" (nil sem eventos hoje).
+--- "3 eventos hoje · próximo 14:00 Reunião" (nil sem eventos hoje) e o compromisso de que ela fala.
 function Agenda.todayLine(events, now)
     now = now or os.time()
     local list = Agenda.today(events, now)
@@ -646,12 +646,12 @@ function Agenda.todayLine(events, now)
                 elseif left > 3600 then
                     ends = T(" (até ") .. os.date("%H:%M", e.finish) .. ")"
                 end
-                return string.format(T("%s · agora: %s%s"), count, e.summary or "", ends)
+                return string.format(T("%s · agora: %s%s"), count, e.summary or "", ends), e
             end
         end
-        return count .. T(" (dia todo)")
+        return count .. T(" (dia todo)"), list[1]
     end
-    return string.format(T("%s · próximo %s %s"), count, os.date("%H:%M", nxt.start), nxt.summary or "")
+    return string.format(T("%s · próximo %s %s"), count, os.date("%H:%M", nxt.start), nxt.summary or ""), nxt
 end
 
 --- Lembrete de um evento com hora que começa em até `minutes` minutos.

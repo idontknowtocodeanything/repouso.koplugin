@@ -142,12 +142,12 @@ function DashboardView.fitPhrase(t, f, max_w, prefix)
     end
     if fits(t) then return t end
     local function clean(str)
-        -- pontuação do fim; os travessões (– —) são vários bytes: fora da
+        -- pontuação do fim; os travessões (– —) e o "·" são vários bytes: fora da
         -- classe de caracteres, para não comer o fim de um "Ó" ou "À"
         local prev
         repeat
             prev = str
-            str = str:gsub("[%s%.;,:%-%(]+$", ""):gsub("\226\128[\147\148]$", "")
+            str = str:gsub("[%s%.;,:%-%(]+$", ""):gsub("\226\128[\147\148]$", ""):gsub("\194\183$", "")
         until str == prev
         local words = {}
         for w in str:gmatch("%S+") do words[#words + 1] = w end
@@ -160,7 +160,7 @@ function DashboardView.fitPhrase(t, f, max_w, prefix)
         local cand = clean(t:sub(1, pos - 1))
         if cand:find(" ", 1, true) and fits(cand) then best = cand end
     end
-    for _, sep in ipairs({ " — ", " – ", " - " }) do
+    for _, sep in ipairs({ " — ", " – ", " - ", " · " }) do
         local i = t:find(sep, 1, true)
         if i then
             local cand = clean(t:sub(1, i - 1))

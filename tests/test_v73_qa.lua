@@ -463,18 +463,17 @@ end
 Http.request = real_request
 package.loaded["ui/network/manager"] = real_nm
 
--- 7.3: toque longo num item do menu pergunta antes de zerar (o KOReader
--- dá o toque longo ao hold_callback antes da ajuda)
+-- 7.3: esquecer a pasta do cofre pergunta antes (7.26: em Ajustes · Notas; era o toque longo no menu)
 do
     plug:setSetting("obsidian_vault", "/tmp/cofre-teste")
     local item
-    for _, it in ipairs(plug:vaultItems()) do
-        if it.text_func and tostring(it.text_func()):find("Pasta no Kindle", 1, true) then item = it end
+    for _, r in ipairs(require("repouso_panels").panelSettingsRows(plug, "notes")) do
+        if r.label:find("Esquecer a pasta", 1, true) then item = r end
     end
-    T.ok(item and item.hold_callback, "item da pasta tem toque longo")
+    T.ok(item and item.action, "a linha existe com uma pasta escolhida")
     S.shown = {}
-    item.hold_callback(nil)
-    T.eq(plug:getSetting("obsidian_vault"), "/tmp/cofre-teste", "toque longo não zera sem confirmar")
+    item.action()
+    T.eq(plug:getSetting("obsidian_vault"), "/tmp/cofre-teste", "não zera sem confirmar")
     local hbox = S.shown[#S.shown]
     T.ok(hbox and hbox.ok_callback and tostring(hbox.text):find("Esquecer a pasta", 1, true), "mostra a ajuda e pergunta")
     hbox.ok_callback()

@@ -93,9 +93,8 @@ T.ok(not pt:find("Obsidian", 1, true) and not pt:find("Escolher a pasta do cofre
 rows[1].toggle()
 T.eq(plug:getSetting("obsidian_vault"), vdir, "ligada de novo: a pasta escolhida voltou")
 T.ok(plug:vaultCloudRef() ~= nil, "e o servidor também")
-local items = plug:vaultItems()
-T.eq(items[1].text, "Integração com o Obsidian", "no menu do cofre, o interruptor primeiro")
-T.ok(items[1].checked_func() == true, "marcado quando ligada")
+local again = Panels.panelSettingsRows(plug, "notes")
+T.ok(again[#again].label == "Integração com o Obsidian" and again[#again].on, "marcado quando ligada")
 plug:setSetting("obsidian_cloud", nil)
 
 T.suite("7.5.1: ligações e grafo nas notas locais")

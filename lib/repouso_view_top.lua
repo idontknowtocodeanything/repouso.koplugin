@@ -30,7 +30,7 @@ local mark = P.mark
 -- Barra superior (estilo da top bar do SimpleUI)
 ---------------------------------------------------------------------------
 --[==[ 7.3 (Q5): estado vazio com botão: o texto diz o que falta e o botão
-     (alvo de 52 px, borda fina) abre o diálogo certo ({ setup = "calendar" |
+     (alvo de 52 px, a borda dos outros botões soltos) abre o diálogo certo ({ setup = "calendar" |
      "city" | "mindwtr" | "tasknotes" | "vault" }, repouso_actions.lua). Na tela
      de descanso o toque desbloqueia: só o texto. ]==]
 function DashboardView.emptyState(ctx, txt, buttons, width, f)
@@ -42,19 +42,20 @@ function DashboardView.emptyState(ctx, txt, buttons, width, f)
     local bf = face(C.FACE_BOLD, fsize(0.026, 9))
     local h = require("repouso_style").touchMin()
     local pad = math.floor(bf.size * 1.2)
+    local bb, gap = 2, require("repouso_style").px(12) -- 7.26
     for _, b in ipairs(buttons or {}) do
-        g[#g + 1] = VerticalSpan:new{ width = Size.span.vertical_default }
-        local tw = TextWidget:new{ text = b[1], face = bf, fgcolor = C.TEXT, max_width = width - 2 * pad - 2 }
+        g[#g + 1] = VerticalSpan:new{ width = gap }
+        local tw = TextWidget:new{ text = b[1], face = bf, fgcolor = C.TEXT, max_width = width - 2 * pad - 2 * bb }
         g[#g + 1] = hitbox(
             FrameContainer:new{
-                bordersize = 1,
+                bordersize = bb,
                 radius = Size.radius.window,
                 color = C.TEXT,
                 background = C.BG,
                 padding = 0,
                 margin = 0,
                 CenterContainer:new{
-                    dimen = Geom:new{ w = math.min(width - 2, tw:getSize().w + 2 * pad), h = h - 2 },
+                    dimen = Geom:new{ w = math.min(width - 2 * bb, tw:getSize().w + 2 * pad), h = h - 2 * bb },
                     tw,
                 },
             },
@@ -352,6 +353,21 @@ end
 ---------------------------------------------------------------------------
 -- Relógio 24h + data
 ---------------------------------------------------------------------------
+--- 7.26: `extra` px repartidos entre as linhas de tocar, das mais baixas para as mais
+--- altas, até o alvo de toque. Cada linha: { altura, caixa, caixa }.
+local function growTapRows(rows, extra)
+    local h = require("repouso_style").touchMin()
+    while h > 0 do
+        local need = 0
+        for _, r in ipairs(rows) do need = need + math.max(0, h - r[1]) end
+        if need <= extra then break end
+        h = h - 1
+    end
+    for _, r in ipairs(rows) do
+        for i = 2, #r do r[i].dimen.h = math.max(r[1], h) end
+    end
+end
+
 local function buildClock(ctx, width, scales, align, date_ratio)
     local now = ctx.now
     scales = scales or { small = 0.15, medium = 0.19, large = 0.23 }
@@ -428,7 +444,7 @@ local function buildClock(ctx, width, scales, align, date_ratio)
             )
         )
         local dface = face(C.FACE_REGULAR, fsize(date_ratio or 0.036, 10))
-        local dtext = DashboardView.formatLongDate(now)
+        local dtext = DashboardView.fitLongDate(now, dface, width)
         local approx_line
         -- 7.4: clima numa linha junto da data (modelos sem o bloco do clima)
         if ctx.weather_inline and not ctx.show_weather then
@@ -464,6 +480,14 @@ local function buildClock(ctx, width, scales, align, date_ratio)
             )
         end
     end
+    local tap_rows, freed = {}, nil
+    local function tapRow(w, cell_w, h, action, id, sig)
+        local cell = Container:new{ dimen = Geom:new{ w = math.min(width, cell_w), h = h }, w }
+        local hit = hitbox(cell, action)
+        local box = Container:new{ dimen = Geom:new{ w = width, h = h }, id and mark(id, hit, sig) or hit }
+        table.insert(group, box)
+        tap_rows[#tap_rows + 1] = { h, cell, box }
+    end
     -- a semana: sete dias com um ponto onde há evento (toque abre a agenda)
     if ctx.week_strip and #ctx.week_strip == 7 then
         local lf = face(C.FACE_REGULAR, fsize(0.020, 8))
@@ -480,8 +504,8 @@ local function buildClock(ctx, width, scales, align, date_ratio)
             })
         end
         table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
-        table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = row:getSize().h },
-            mark("week", hitbox(row, { week = true }), DashboardView.weekStripText(ctx.week_strip)) })
+        local rs = row:getSize()
+        tapRow(row, rs.w, rs.h, { week = true }, "week", DashboardView.weekStripText(ctx.week_strip))
     end
     -- à noite, na tela de descanso: "Amanhã: 08:00 Reunião"
     if ctx.tomorrow_text and ctx.tomorrow_text ~= "" then
@@ -493,7 +517,10 @@ local function buildClock(ctx, width, scales, align, date_ratio)
     end
     local has_tasks = ctx.tasks_line and ctx.tasks_line ~= ""
     -- "Hoje em uma linha": quantos eventos e qual o próximo (toque abre a agenda)
-    if ctx.today_line and ctx.today_line ~= "" then
+    if ctx.today_line and ctx.today_line ~= "" and ctx.today_hidden then
+        -- 7.26: o compromisso já está na agenda da página: a altura da linha vai para as outras
+        freed = Size.span.vertical_default + math.floor(1.3 * face(C.FACE_REGULAR, fsize(0.026, 9)).size + 0.5)
+    elseif ctx.today_line and ctx.today_line ~= "" then
         local tf = face(C.FACE_REGULAR, fsize(0.026, 9))
         -- numa linha só, "próximo" sai antes de cortar o nome do evento
         local today_text = ctx.today_line
@@ -522,34 +549,26 @@ local function buildClock(ctx, width, scales, align, date_ratio)
             late and C.FACE_BOLD or C.FACE_REGULAR, 0.028, 9
         )
         -- área de toque um pouco mais alta que o texto
-        local h = label:getSize().h + 2 * Size.padding.small
-        table.insert(
-            group,
-            Container:new{
-                dimen = Geom:new{ w = width, h = h },
-                hitbox(
-                    Container:new{
-                        dimen = Geom:new{ w = math.min(width, label:getSize().w + Size.padding.default), h = h },
-                        label,
-                    },
-                    { tasks = true }
-                ),
-            }
-        )
+        local ls = label:getSize()
+        tapRow(label, ls.w + Size.padding.default, ls.h + 2 * Size.padding.small, { tasks = true })
         -- lista (checklist) da tarefa em foco: só os itens pendentes, numa linha
         if ctx.checklist_line and ctx.checklist_line ~= "" then
             local lf = face(C.FACE_REGULAR, fsize(0.022, 8))
-            -- 5.4.3: a linha inteira não cabe: a forma curta ("Lista 2/5: itens")
-            local text = ctx.checklist_line
-            if ctx.checklist_short and ctx.checklist_short ~= text then
-                local probe = TextWidget:new{ text = text, face = lf }
-                if probe:getSize().w > width then text = ctx.checklist_short end
-                probe:free()
+            -- a primeira forma que cabe: a linha inteira, a curta (5.4.3), o nome e o próximo
+            -- passo; 7.26: se nem esses dois cabem, só o nome da tarefa, na largura toda
+            local text
+            local name = ctx.checklist_task and ctx.checklist_task.title
+            for _, x in ipairs({ ctx.checklist_line, ctx.checklist_short or false, ctx.checklist_step or false }) do
+                local probe = x and TextWidget:new{ text = x, face = lf }
+                if probe and probe:getSize().w <= width then text = x end
+                if probe then probe:free() end
+                if text then break end
             end
+            text = text or name or ctx.checklist_short or ctx.checklist_line
             local list = TextWidget:new{ text = text, face = lf, fgcolor = C.MUTED, max_width = width }
             -- o toque abre a própria tarefa da lista (todos os itens); sem ela, as tarefas
-            table.insert(group, Container:new{ dimen = Geom:new{ w = width, h = list:getSize().h },
-                hitbox(list, ctx.checklist_task and { task = ctx.checklist_task } or { tasks = true }) })
+            local ls2 = list:getSize()
+            tapRow(list, ls2.w, ls2.h, ctx.checklist_task and { task = ctx.checklist_task } or { tasks = true })
         end
     end
     -- 6.5: "Dos seus plugins": discreta, numa linha; o toque abre a janela
@@ -560,25 +579,11 @@ local function buildClock(ctx, width, scales, align, date_ratio)
         if probe:getSize().w > width and ctx.plugins_short then ptext = ctx.plugins_short .. " ›" end
         probe:free()
         local pl = TextWidget:new{ text = ptext, face = pf, fgcolor = C.MUTED, max_width = width }
-        local h = pl:getSize().h + 2 * Size.padding.small
-        table.insert(
-            group,
-            Container:new{
-                dimen = Geom:new{ w = width, h = h },
-                mark(
-                    "plugins",
-                    hitbox(
-                        Container:new{
-                            dimen = Geom:new{ w = math.min(width, pl:getSize().w + Size.padding.default), h = h },
-                            pl,
-                        },
-                        ctx.plugins_action or { plugins = true }
-                    ),
-                    ctx.plugins_line
-                ),
-            }
-        )
+        local ps = pl:getSize()
+        tapRow(pl, ps.w + Size.padding.default, ps.h + 2 * Size.padding.small, ctx.plugins_action or { plugins = true },
+            "plugins", ctx.plugins_line)
     end
+    if freed then growTapRows(tap_rows, freed) end
     -- leitura da semana contra a meta (tela de descanso)
     if ctx.week_goal then
         local wg = ctx.week_goal
