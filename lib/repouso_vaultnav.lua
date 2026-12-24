@@ -58,6 +58,14 @@ function Nav.index(dir, now)
     return files
 end
 
+--- 7.24: minúsculas também nas letras com acento (À–Þ), para as ligações:
+--- [[água]] leva a "Água.md". O tamanho em bytes não muda.
+function Nav.low(s)
+    s = tostring(s or ""):lower()
+    if not s:find("\195", 1, true) then return s end
+    return (s:gsub("\195([\128-\150\152-\158])", function(c) return "\195" .. string.char(c:byte() + 32) end))
+end
+
 local function trimDir(rel)
     return (tostring(rel or ""):gsub("^/+", ""):gsub("/+$", ""))
 end
@@ -217,7 +225,7 @@ function Nav.links(text)
         elseif not in_code then
             for bang, inner in line:gmatch("(!?)%[%[(.-)%]%]") do
                 local target, alias = inner:match("^(.-)|(.*)$")
-                target = target or inner
+                target = (target or inner):gsub("\\$", "") -- 7.24: "[[nota\|apelido]]" numa tabela
                 local name, heading = target:match("^(.-)#(.*)$")
                 name = (name or target):gsub("^%s+", ""):gsub("%s+$", "")
                 -- 7.3: ![[Nota]] (nota incorporada) também é ligação; só
@@ -242,24 +250,24 @@ end
 --- Para qual nota da cópia aponta [[target]] (escrita na nota `from_rel`)?
 --- Devolve o rel ou nil. Maiúsculas não contam.
 function Nav.resolve(files, target, from_rel)
-    local t = tostring(target or ""):gsub("^/+", ""):gsub("%.[mM][dD]$", ""):lower()
+    local t = Nav.low((tostring(target or ""):gsub("^/+", ""):gsub("%.[mM][dD]$", "")))
     if t == "" then return nil end
     local want = t .. ".md"
     -- 1. caminho exato a partir da raiz
     for rel in pairs(files or {}) do
-        if rel:lower() == want then return rel end
+        if Nav.low(rel) == want then return rel end
     end
     -- só o nome (ou o fim do caminho) bate
     local cands = {}
     for rel in pairs(files or {}) do
-        local l = rel:lower()
+        local l = Nav.low(rel)
         if l == want or l:sub(-(#want + 1)) == "/" .. want then cands[#cands + 1] = rel end
     end
     if #cands == 0 then return nil end
     -- 2. na mesma pasta da nota que aponta
-    local here = Nav.parent(from_rel or ""):lower()
+    local here = Nav.low(Nav.parent(from_rel or ""))
     for _, rel in ipairs(cands) do
-        if Nav.parent(rel):lower() == here then return rel end
+        if Nav.low(Nav.parent(rel)) == here then return rel end
     end
     -- 3. o caminho mais curto
     table.sort(cands, function(a, b)
@@ -286,8 +294,8 @@ function Nav.backlinks(dir, files, rel)
         end)
         return out, false
     end
-    local title = Nav.title(rel):lower()
-    local path_no_ext = rel:gsub("%.[mM][dD]$", ""):lower()
+    local title = Nav.low(Nav.title(rel))
+    local path_no_ext = Nav.low((rel:gsub("%.[mM][dD]$", "")))
     local all = {}
     for r, e in pairs(files or {}) do
         if r ~= rel then all[#all + 1] = { rel = r, name = Nav.title(r), mtime = e.mtime or 0 } end
@@ -301,9 +309,9 @@ function Nav.backlinks(dir, files, rel)
         if i > Nav.SCAN_FILES or clock() - t0 > Nav.SCAN_SECS then return out, true end
         local text = readHead(dir .. "/" .. it.rel)
         -- atalho barato: o nome tem de aparecer no texto
-        if text and text:lower():find(title, 1, true) then
+        if text and Nav.low(text):find(title, 1, true) then
             for _, l in ipairs(Nav.links(text)) do
-                local lt = l.target:lower():gsub("%.md$", "")
+                local lt = Nav.low(l.target):gsub("%.md$", "")
                 if (lt == title or lt == path_no_ext or lt:sub(-(#title + 1)) == "/" .. title)
                     and Nav.resolve(files, l.target, it.rel) == rel then
                     out[#out + 1] = it

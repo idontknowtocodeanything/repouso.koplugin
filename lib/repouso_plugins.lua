@@ -236,7 +236,7 @@ end
 function Plugins.openXray(plugin, file)
     return Plugins.inReader(plugin, file, function(r)
         local x = plugin and plugin.xrayModule and plugin.xrayModule(r)
-        if x and type(x.onShowXRayCharacters) == "function" then
+        if x and require("repouso_safe").callable(x.onShowXRayCharacters) then
             x:onShowXRayCharacters()
         else
             r:handleEvent(require("ui/event"):new("ShowXRayCharacters"))
@@ -391,6 +391,21 @@ function Plugins.xrayInfo(plugin, book, settings)
         return { state = st.key, file = file }
     end
     return { state = "open_book", file = file }
+end
+
+--- 7.24: o caminho da nota do dia dentro das notas que o painel abre agora (o cofre ou
+--- as locais), ou nil: o toque abre a nota que existe, nunca cria outra.
+function Plugins.dailyRel(plugin, dn)
+    local sc = dn and dn.path and require("repouso_vaultnotes").scope(plugin)
+    if sc and dn.path:sub(1, #sc.dir + 1) == sc.dir .. "/" then return dn.path:sub(#sc.dir + 2) end
+end
+
+--- Para onde a linha do painel leva: só com a nota do dia, a própria nota.
+function Plugins.lineAction(plugin, data)
+    local d = type(data) == "table" and data or {}
+    local other = d.study or d.saved or d.xray and d.xray.state == "people" or d.tasknotes and #d.tasknotes.today > 0
+    local rel = not other and d.daily and #d.daily.open > 0 and Plugins.dailyRel(plugin, d.daily)
+    return rel and { note = rel } or { plugins = true }
 end
 
 --- Junta as fontes. `book`: o livro em leitura ({ file, title }).

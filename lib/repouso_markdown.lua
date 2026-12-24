@@ -92,18 +92,23 @@ end
 ---   { kind = "rule" }
 ---   { kind = "row", cells = {...}, header = bool }
 ---   { kind = "hand", id = "2026-12-22-213005" } (7.23: a folha à mão desta nota)
---- 7.5.1: sublinhado com U+0332 depois de cada letra (os espaços ficam
---- sem, para a linha poder quebrar ali). Markdown.plainText tira de volta.
-function Markdown.underline(s)
-    return (tostring(s or ""):gsub("([%z\1-\127\194-\244][\128-\191]*)", function(ch)
-        if ch:match("^%s$") then return ch end
-        return ch .. "\204\178"
-    end))
-end
-function Markdown.plainText(s) return (tostring(s or ""):gsub("\204\178", "")) end
 
 local blocksOf
---- `opts.underline`: a ligação que o toque abre (b.link) vem sublinhada.
+-- o texto sem as marcas e onde estava cada uma: { {primeira, última letra} }
+local function marked(t)
+    local out, ranges, n, from = {}, {}, 0, nil
+    for ch in t:gmatch("[%z\1-\127\192-\255][\128-\191]*") do
+        if ch == "\1" then from = n + 1
+        elseif ch == "\2" then
+            if from and n >= from then ranges[#ranges + 1] = { from, n } end
+            from = nil
+        else n = n + 1; out[n] = ch end
+    end
+    return table.concat(out), #ranges > 0 and ranges or nil
+end
+
+--- `opts.underline`: a ligação que o toque abre (b.link) vem sublinhada: as
+--- letras dela em b.under (7.24: quem desenha faz o traço).
 function Markdown.blocks(text, opts)
     if not (opts and opts.underline) then return blocksOf(text) end
     Markdown.mark_links = true
@@ -111,13 +116,11 @@ function Markdown.blocks(text, opts)
     Markdown.mark_links = nil
     if not ok then error(out, 0) end
     local function strip(t) return t and (t:gsub("\1(.-)\2", "%1")) end
-    local function under(t) return t and (t:gsub("\1(.-)\2", Markdown.underline)) end
     for _, b in ipairs(out) do
-        local fix = b.link and under or strip
-        b.text, b.title = fix(b.text), strip(b.title)
-        if b.cells then
-            for k, v in ipairs(b.cells) do b.cells[k] = (k == 1 and fix or strip)(v) end
-        end
+        local src = b.link and (b.cells and b.cells[1] or b.text)
+        if src then src, b.under = marked(src) end
+        b.text, b.title = not b.cells and src or strip(b.text), strip(b.title)
+        for k, v in ipairs(b.cells or {}) do b.cells[k] = k == 1 and src or strip(v) end
     end
     return out
 end

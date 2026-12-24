@@ -58,7 +58,7 @@ function DashboardView.emptyState(ctx, txt, buttons, width, f)
                     tw,
                 },
             },
-            { setup = b[2] }
+            type(b[2]) == "table" and b[2] or { setup = b[2] }
         )
     end
     return g
@@ -517,14 +517,10 @@ local function buildClock(ctx, width, scales, align, date_ratio)
     if has_tasks then
         -- com tarefa atrasada, em negrito (o resto do tempo, texto normal)
         local late = (tonumber(ctx.tasks_late) or 0) > 0
-        local bf = face(late and C.FACE_BOLD or C.FACE_REGULAR, fsize(0.028, 9))
-        local label = TextWidget:new{
-            text = ctx.tasks_line .. "  ›",
-            face = bf,
-            fgcolor = C.TEXT,
-            max_width = width,
-            bold = late or nil,
-        }
+        local label = P.fitLine(
+            { text = ctx.tasks_line .. " ›", fgcolor = C.TEXT, max_width = width, bold = late or nil },
+            late and C.FACE_BOLD or C.FACE_REGULAR, 0.028, 9
+        )
         -- área de toque um pouco mais alta que o texto
         local h = label:getSize().h + 2 * Size.padding.small
         table.insert(
@@ -559,9 +555,9 @@ local function buildClock(ctx, width, scales, align, date_ratio)
     -- 6.5: "Dos seus plugins": discreta, numa linha; o toque abre a janela
     if ctx.plugins_line and ctx.plugins_line ~= "" then
         local pf = face(C.FACE_REGULAR, fsize(0.024, 8))
-        local ptext = ctx.plugins_line .. "  ›"
+        local ptext = ctx.plugins_line .. " ›"
         local probe = TextWidget:new{ text = ptext, face = pf }
-        if probe:getSize().w > width and ctx.plugins_short then ptext = ctx.plugins_short .. "  ›" end
+        if probe:getSize().w > width and ctx.plugins_short then ptext = ctx.plugins_short .. " ›" end
         probe:free()
         local pl = TextWidget:new{ text = ptext, face = pf, fgcolor = C.MUTED, max_width = width }
         local h = pl:getSize().h + 2 * Size.padding.small
@@ -576,7 +572,7 @@ local function buildClock(ctx, width, scales, align, date_ratio)
                             dimen = Geom:new{ w = math.min(width, pl:getSize().w + Size.padding.default), h = h },
                             pl,
                         },
-                        { plugins = true }
+                        ctx.plugins_action or { plugins = true }
                     ),
                     ctx.plugins_line
                 ),
@@ -646,19 +642,10 @@ end
 P.buildTopBar = buildTopBar
 
 --[[ 6.4: as mesmas informações, do mesmo jeito, em todos os modelos da
-     tela de descanso. A barra de cima é igual em todos: a bateria à
-     esquerda e, à direita, o nome do modelo em letra discreta. As
+     tela de descanso. A barra de cima é igual em todos, sem o nome do
+     modelo (7.24), com a bateria à esquerda. As
      estatísticas ficam só na Completa (os outros modelos têm as suas, ou
      não mostram números). ]]
--- 7.3: os nomes do glossário (Completo, Agenda, Grifo)
-DashboardView.TEMPLATE_LABELS = { full = "Dia", reading = "Livro", cover = "Livro", minimal = "Compromisso",
-    quote = "Grifo", almanac = "Dia", handnote = "Nota à mão", sheet = "Dia", month = "Calendário" }
-
---- Nome do modelo da tela de descanso, para a barra de cima.
-function DashboardView.templateLabel(ctx)
-    return T(DashboardView.TEMPLATE_LABELS[ctx.template or "full"] or "Em repouso")
-end
-
 --- A barra de cima da tela de descanso nos modelos que não são a Completa.
 function DashboardView.lockBar(ctx, width, template)
     local view = { stats = false }

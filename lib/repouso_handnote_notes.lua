@@ -250,6 +250,10 @@ function HNotes.release()
     cache.key, cache.bb = nil, nil
 end
 
+--- 7.24: só larga a imagem (a tela que a mostra continua com ela; o coletor
+--- de lixo a libera depois).
+function HNotes.forget() cache.key, cache.bb = nil, nil end
+
 --- A imagem de um item ("hand:" ou "ink:") para a área de leitura: bb, rótulo.
 --- A imagem é desta função (não libere); fica até a próxima.
 function HNotes.preview(plugin, rel, maxw, maxh)
@@ -311,7 +315,7 @@ function HNotes.open(plugin, rel)
                 text = T(
                     "O Ink Away não está ligado. Ligue-o nos plugins do KOReader para abrir este caderno."
                 ),
-                timeout = 5,
+                timeout = 9,
             })
         end
     )

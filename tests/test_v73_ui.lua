@@ -59,7 +59,9 @@ plug:setSetting("font_size", "large")
 Style.setScale(nil)
 T.eq(Style.scale(), 1.12, "sem painel aberto: a escala vem do ajuste")
 local n0 = #S.shown
-plug:onShowRepousoTasks()
+local source0 = rawget(plug, "tasksSource")
+plug.tasksSource = function() return "mindwtr" end -- 7.24: sem fonte escolhida, só um aviso
+plug:onShowRepousoTasks(); plug.tasksSource = source0
 local pop = lastShown()
 T.ok(#S.shown > n0 and pop and pop.title, "tarefas abertas por gesto")
 local function faceSizes(w, acc, seen)
@@ -154,11 +156,8 @@ for _, m in ipairs(Dashboard.MODES) do
             local sum = 0
             for _, ch in ipairs(inner or {}) do sum = sum + ch:getSize().h end
             local tabs = v.repouso_marks and v.repouso_marks.pages
-            if not (inner and sum <= 725 and tabs and tabs:getSize().h >= 64) then
-                T.ok(false, m.name .. " (" .. fs .. "): página Hoje com abas de 64 px cabe (" .. sum .. ")")
-            else
-                T.ok(true, m.name .. " (" .. fs .. "): cabe")
-            end
+            T.ok(inner and sum <= 725 and tabs and tabs:getSize().h >= 64,
+                m.name .. " (" .. fs .. "): página Hoje com abas de 64 px cabe (" .. sum .. ")")
         end
     end
 end
@@ -214,7 +213,7 @@ for key, parts in pairs(Dashboard.MENU_PATH) do
     local ok, missing = findPath(tree, parts)
     T.ok(ok, "o caminho " .. key .. " existe no menu" .. (ok and "" or (" (falta " .. tostring(missing) .. ")")))
 end
-T.eq(n_paths, 6, "seis caminhos na tabela")
+T.eq(n_paths, 7, "sete caminhos na tabela")
 T.eq(Dashboard.menuPath("city"), "Repouso › Avançado › Clima › Cidade", "caminho montado")
 I18n.setLanguage("en")
 T.eq(Dashboard.menuPath("city"), "Repouso › Advanced › Weather › City", "em inglês")
@@ -235,7 +234,6 @@ local NEW = { "Grifo", "Modelo do painel", "Modelo da tela de descanso",
     "Nenhuma nota ainda. Toque em + Nota ou em Sincronizar.", "Pasta vazia. Toque em + Nota ou sincronize o cofre.",
     "O painel está gastando bastante: ligue a economia de bateria (%s).", "Defina a cidade em %s.",
     "Configure o Mindwtr em %s, ou use o TaskNotes no cofre do Obsidian.",
-    "Configure o Mindwtr em %s, ou use o TaskNotes no cofre do Obsidian, para ver suas tarefas aqui.",
     "Escolha o servidor do Mindwtr em %s para adicionar tarefas.", "Escolha o servidor do Mindwtr em %s.",
     "Tema escuro (o automático volta em %s).", "Tema claro (o automático volta em %s)." }
 local missing_tr = {}
@@ -529,7 +527,7 @@ for _, tpl in ipairs(TPLS) do
     T.eq(countOf(t, "loqueado às"), 1, tpl .. ": a hora do bloqueio aparece uma vez")
     T.ok(t:find("21:47", 1, true) ~= nil, tpl .. ": com a hora")
     local bar = allTexts(V.lockBar(lockCtx({ template = tpl }), 528))
-    for _, tlabel in pairs(V.TEMPLATE_LABELS or {}) do
+    for _, tlabel in ipairs({ "Dia", "Livro", "Compromisso", "Grifo", "Nota à mão", "Calendário" }) do
         T.ok(not bar:find(tlabel, 1, true), tpl .. ": sem nome de modelo na barra (" .. tlabel .. ")")
     end
 end
@@ -659,6 +657,9 @@ UIM.setDirty = function(_, w, how)
     if how == "full" then fulls = fulls + 1 end
     if w == qp and how == "ui" then ui_pop = ui_pop + 1 end
 end
+-- 7.24: as linhas do Almanaque aparecem com a faixa dele numa das telas
+plug:applyMode("sheet", nil, "panel")
+plug:setSetting("day_panel", { "weather", "almanac" }); plug:applyModes()
 plug:setSetting("almanac_moon", false)
 qp = plug:showPanelSettings(fscreen, nil, "today")
 closes, fulls, ui_pop, renders, shows = 0, 0, 0, 0, 0
@@ -681,29 +682,31 @@ T.eq(closes + shows, 0, "ainda na mesma janela")
 qp._close_how = "botão Todos os ajustes…"
 qp:onCloseWidget()
 T.eq(renders, 1, "ao fechar, o painel é redesenhado uma vez")
--- ciclo (Relógio do painel) também troca no lugar
-qp = plug:showPanelSettings(fscreen, nil, "today")
-closes, shows, ui_pop = 0, 0, 0
-local cyc
-for _, t in ipairs(tapsOf(qp.pages)) do
-    local tx = table.concat(textsOf(t), "\n")
-    if tx:find("min", 1, true) and tx:find("Relógio", 1, true) then cyc = t end
-end
-if cyc then
-    local before_step = plug:getSetting("panel_clock_step")
-    cyc.tap_callback()
-    T.ok(plug:getSetting("panel_clock_step") ~= before_step, "o ciclo troca o valor")
-    T.eq(closes + shows, 0, "o ciclo troca no lugar")
-    T.eq(ui_pop, 1, "e atualiza a janela uma vez")
-    plug:setSetting("panel_clock_step", nil)
-else
-    T.ok(true, "sem linha de ciclo nesta página")
+-- ciclo (Relógio do painel; 7.24: em Economia de bateria) também troca no lugar
+plug:setSetting("day_panel", nil)
+do -- a página Notícias, com um grupo de feeds
+    local RSS = require("repouso_rss")
+    local groups0 = RSS.groups
+    RSS.groups = function() return { { title = "Jornais", feeds = {} } } end
+    fscreen.page = "news"
+    qp = plug:showPanelSettings(fscreen, nil, "news")
+    closes, shows, ui_pop = 0, 0, 0
+    local cyc = tapByText(qp, "Até 20 notícias por feed")
+    T.ok(cyc, "a linha que troca de valor")
+    if cyc then
+        cyc.tap_callback()
+        T.eq(plug:getSetting("news_per_feed"), 40, "o toque troca o valor (20 → 40)")
+        T.eq(closes + shows, 0, "o ciclo troca no lugar")
+        T.eq(ui_pop, 1, "e atualiza a janela uma vez")
+    end
+    plug:setSetting("news_per_feed", nil)
+    RSS.groups = groups0; fscreen.page = "today"
 end
 
 T.suite("7.3 (Q2): o modelo se escolhe numa lista e volta sozinho")
 plug:applyMode("full", nil, "panel")
 qp = plug:showPanelSettings(fscreen, nil, "today")
-tapByText(qp, "Modelo do painel").tap_callback()
+require("repouso_panels").showModePicker(plug, fscreen, "panel") -- 7.24: por Mais
 local picker = S.shown[#S.shown]
 T.ok(tostring(picker.title):find("Modelo do painel", 1, true) ~= nil, "a linha do modelo abre a lista")
 local leitura = tapByText(picker, "○  Livro")
@@ -718,8 +721,8 @@ T.ok(tostring(back_pop.title):find("Ajustes", 1, true) ~= nil, "e volta sozinha 
 T.ok(closes >= 1, "a lista fecha")
 local said = table.concat(S.infos, "\n", toasts0 + 1)
 T.ok(said:find("Modelo do painel: Livro", 1, true) ~= nil, "com o aviso \"Modelo do painel: Livro\"")
-T.ok(tapByText(back_pop, "Modelo do painel: Livro") ~= nil, "a linha mostra o valor novo")
-tapByText(back_pop, "Modelo do painel").tap_callback()
+T.ok(tapByText(back_pop, "Modelo da tela de descanso") ~= nil, "7.24: ali, só o da tela de descanso")
+require("repouso_panels").showModePicker(plug, fscreen, "panel")
 picker = S.shown[#S.shown]
 T.ok(tapByText(picker, "Muda com a hora") == nil, "7.16: sem Muda com a hora")
 T.ok(I18n.DICT.en["Modelo do painel: %s"] and I18n.DICT.es["Modelo da tela de descanso: %s"], "avisos traduzidos")

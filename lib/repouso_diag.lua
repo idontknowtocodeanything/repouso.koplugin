@@ -25,8 +25,7 @@ local REPORT_KEYS = { "screensaver_enabled", "theme", "night_from", "night_to", 
 
 --- Tira de um texto o que não deve sair do Kindle: endereços viram só o servidor.
 function Dashboard.redact(text)
-    text = tostring(text or "")
-    text = text:gsub("(%a+://)[^%s/]*@", "%1") -- usuário:senha@ em URLs
+    text = Log.clean(text) -- usuário:senha@
     text = text:gsub("(%a+://[^%s/?#]+)[^%s]*", "%1/…")
     return text
 end
@@ -465,6 +464,7 @@ function Dashboard:diagnosticText()
             )
     )
     end
+    table.insert(lines, require("repouso_memory").text(Dashboard.memAvailableKB()))
     if Dashboard.noFramework() then
         local st = Dashboard.kaf_state or {}
         table.insert(lines, "KOReader: sem framework · serviço do bloqueio: " .. tostring(st.last or "não conferido")
@@ -616,7 +616,7 @@ function Dashboard:diagnosticText()
             )
         )
     end
-    table.insert(lines, "Registro: Repouso › Atualização e ajuda › Registro do Repouso")
+    table.insert(lines, "Registro: Repouso › Atualização e ajuda › Testes e diagnóstico › Registro do Repouso")
     return table.concat(lines, "\n")
 end
 

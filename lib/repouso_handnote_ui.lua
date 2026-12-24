@@ -204,7 +204,7 @@ function NoteScreen:layout()
     end
     local size = math.max(
         8,
-        math.min(Style.fsize(0.021, 12), math.floor((tw - 4) / math.max(1, longest * 0.58) / Screen:scaleBySize(1)))
+        math.min(Style.fsize(0.021, 12), math.floor((tw - 4) * 100 / math.max(1, longest * 0.58) / Screen:scaleBySize(100)))
     )
     self.f_tool, self.f_tool_on = Font:getFace(self.reg, size), Font:getFace(self.bold, size)
 end

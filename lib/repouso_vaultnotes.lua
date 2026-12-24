@@ -46,13 +46,27 @@ local function mkdirs(path)
 end
 
 --- Grava inteiro ou nada. Devolve true ou nil, erro.
-function VaultNotes.writeFile(path, data)
+--- 7.24: `from`: um arquivo que vem antes de `data` (copiado aos pedaços).
+function VaultNotes.writeFile(path, data, from)
     local dir = path:match("^(.*)/[^/]*$")
     if dir then mkdirs(dir) end
     local tmp = path .. ".repouso-tmp"
     local f, err = io.open(tmp, "wb")
     if not f then return nil, tostring(err) end
-    local ok, werr = f:write(data)
+    local ok, werr = true, nil
+    if from then
+        local src = io.open(from, "rb")
+        local left = src and src:seek("end")
+        ok = left and src:seek("set") and true
+        while ok and left > 0 do
+            local part = src:read(math.min(left, 65536))
+            if not part then ok = false; break end
+            left = left - #part
+            ok, werr = f:write(part)
+        end
+        if src then src:close() end
+    end
+    if ok then ok, werr = f:write(data) end
     local Safe = require("repouso_safe")
     if ok and Safe.syncFile then ok = Safe.syncFile(f) end -- 7.19: uma queda de energia não corta a nota
     local okc = f:close()
@@ -60,6 +74,13 @@ function VaultNotes.writeFile(path, data)
     -- a troca de nome substitui a nota antiga de uma vez (sem um instante
     -- em que ela não existe); só se o sistema recusar, apaga antes
     local okr, rerr = os.rename(tmp, path)
+    if not okr and from then -- sem a troca de nome: só acrescenta, sem apagar nada
+        os.remove(tmp)
+        f = io.open(path, "ab")
+        okr = f and f:write(data)
+        okr = f and f:close() and okr
+        if not okr then return nil, tostring(rerr) end
+    end
     if not okr then
         os.remove(path)
         okr, rerr = os.rename(tmp, path)
@@ -267,19 +288,13 @@ function VaultNotes.append(dir, rel, text, now)
     local path = dir .. "/" .. rel
     local a = lfs.attributes(path)
     if a and (a.size or 0) > VaultNotes.MAX_READ then
-        -- nota enorme: lê só o fim e acrescenta sem reescrever o arquivo
+        -- nota enorme: lê só o fim e copia o resto aos pedaços (7.24: uma falha no meio não a estraga)
         local f, err = io.open(path, "rb")
         if not f then return nil, tostring(err) end
         f:seek("end", -VaultNotes.TAIL_BYTES)
         local tail = f:read("*a") or ""
         f:close()
-        f, err = io.open(path, "ab")
-        if not f then return nil, tostring(err) end
-        local ok, werr = f:write(VaultNotes.addition(tail, entry))
-        local okc = f:close()
-        if not ok or not okc then return nil, tostring(werr or "falha ao gravar") end
-        pcall(function() require("repouso_vaultnav").invalidate() end)
-        return true
+        return VaultNotes.writeFile(path, VaultNotes.addition(tail, entry), path)
     end
     local cur = readAll(path)
     if not cur and a then return nil, "não deu para ler" end -- a nota existe: não a troca por uma vazia
@@ -295,11 +310,14 @@ function VaultNotes.template(name, now)
 end
 
 --- Nome de arquivo seguro para o cartão do Kindle (FAT32) e para o Obsidian.
-function VaultNotes.safeName(title)
+--- `max`: até quantos bytes (80; no Renomear, mais: nada do nome antigo se perde).
+function VaultNotes.safeName(title, max)
+    max = max or 80
     local t = tostring(title or ""):gsub("[%c]", " "):gsub('[\\/:%*%?"<>|#%^%[%]]', " ")
     t = t:gsub("%s+", " "):gsub("^[%s%.]+", ""):gsub("[%s%.]+$", "")
-    if #t > 80 then
-        t = t:sub(1, 80):gsub("[\192-\255][\128-\191]*$", ""):gsub("%s+$", "")
+    if #t > max then
+        while max > 0 and (t:byte(max + 1) or 0) >= 0x80 and t:byte(max + 1) < 0xC0 do max = max - 1 end -- letra inteira
+        t = t:sub(1, max):gsub("[%s%.]+$", "")
     end
     return t
 end
@@ -332,15 +350,23 @@ end
 
 --- 7.0.4: exclui a nota do Kindle; com servidor, ela entra na lista do que
 --- sai de lá na próxima sincronização (`deletes`: o arquivo da lista).
---- Devolve true ou nil, erro.
-function VaultNotes.remove(dir, rel, deletes)
+--- 7.24: `renames`: se ela mudou de nome e o servidor ainda tem a de antes, é
+--- essa que sai de lá. Devolve true ou nil, erro.
+function VaultNotes.remove(dir, rel, deletes, renames)
     if type(rel) ~= "string" or rel == "" or rel:find("..", 1, true) then return nil, "nota inválida" end
     local path = dir .. "/" .. rel
     if lfs.attributes(path, "mode") == "file" then
         local ok, err = os.remove(path)
         if not ok then return nil, tostring(err) end
     end
-    if deletes then require("repouso_vault").queueDelete(deletes, rel) end
+    if deletes then
+        local Vault, done = require("repouso_vault"), {}
+        Vault.queueDelete(deletes, rel)
+        for _, e in ipairs(renames and Vault.loadRenames(renames) or {}) do
+            if e.to == rel then Vault.queueDelete(deletes, e.from); done[e.from] = rel end
+        end
+        if renames then Vault.dropRenames(renames, done) end
+    end
     if VaultNotes.view.rel == rel then VaultNotes.view = {} end
     return true
 end
@@ -405,6 +431,8 @@ function VaultNotes.pageData(plugin, now)
             data.note = VaultNotes.viewData(sc.dir, sc.note, true)
         else
             data.mode = "folder"
+            -- 7.24: uma nota com folhas mudou de nome fora daqui (pelo USB)? As folhas vão com ela
+            if plugin.icsDir then pcall(function() require("repouso_handtext").adopt(plugin) end) end
             -- 7.3.3: a ordem da lista (recentes ou nome), a mesma do navegador do cofre
             local by_name = plugin.getSetting and plugin:getSetting("notes_sort") == "name"
             data.sort = by_name and "name" or "recent"
@@ -440,7 +468,6 @@ function VaultNotes.pageData(plugin, now)
             local hand = okh and plugin.icsDir and select(2, pcall(HNotes.items, plugin, now))
             if type(hand) == "table" and #hand > 0 then
                 list = HNotes.merge(list, hand, by_name, VaultNotes.MAX_LIST + #hand)
-                total = (total or 0) + #hand
             end
             data.list, data.total = list, total
             -- 7.0: a nota escolhida (a primeira, se nenhuma) na área de leitura.

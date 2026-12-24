@@ -27,7 +27,7 @@ local cal = { { summary = "Café", start = loc(2026, 12, 12, 8), finish = loc(20
 local merged = Mindwtr.mergeEvents(cal, evs)
 local names = {}
 for _, e in ipairs(merged) do names[#names + 1] = e.summary end
-T.eq(table.concat(names, "|"), "Pagar luz|Café|Feriado|Reunião", "em ordem, dia todo primeiro")
+T.eq(table.concat(names, "|"), "Café|Pagar luz|Feriado|Reunião", "em ordem; no mesmo dia, a tarefa sem hora por último")
 T.ok(merged[1]._order == nil, "sem campos auxiliares sobrando")
 T.eq(Mindwtr.mergeEvents(cal, {}), cal, "sem tarefas: mesma lista")
 

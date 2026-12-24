@@ -41,18 +41,41 @@ function DashboardView.titleWithLocation(summary, location, fits)
     return summary
 end
 
-local function eventRow(ev, ctx, width, row_face, time_w)
+--- O que vai no lugar da hora: "Prazo" (tarefa sem hora), "Dia todo", ou nil.
+function DashboardView.dayWord(ev)
+    return ev.all_day and (ev.is_task and T("Prazo") or T("Dia todo")) or nil
+end
+
+--- 7.24: a agenda sem as tarefas sem hora de hoje que a mesma página já lista pelo
+--- nome (`listed`: as que aparecem de fato); as outras continuam na agenda.
+--- Devolve o contexto para montar a agenda (o mesmo, se nada sai).
+function DashboardView.withoutListed(ctx, listed)
+    local events, now = ctx.events, ctx.now
+    local seen, out = {}, {}
+    for _, it in ipairs(listed or {}) do if it.order then seen[it.order] = true end end
+    if next(seen) == nil or not events then return ctx end
+    local today = startOfDay(now)
+    for _, e in ipairs(events) do
+        local order = e.is_task and e.all_day and type(e.task) == "table" and e.task.order
+        if not (order and seen[order] and startOfDay(e.start) == today) then out[#out + 1] = e end
+    end
+    if #out == #events then return ctx end
+    -- só havia tarefas: "Nenhum evento", sem o convite para ligar um calendário
+    return setmetatable({ events = out, calendar_empty_hint = #out > 0 and ctx.calendar_empty_hint }, { __index = ctx })
+end
+
+local function eventRow(ev, ctx, width, row_face, time_w, row_h)
     local now = ctx.now
     local time_text
     if ev.all_day then
-        time_text = T("Dia todo")
+        time_text = DashboardView.dayWord(ev)
     elseif ev.start <= now and (ev.finish or ev.start) > now then
         time_text = T("Agora")
     else
         time_text = os.date("%H:%M", ev.start)
     end
     local title = ev.summary or ""
-    local h = math.floor(row_face.size * 1.55)
+    local h = row_h or math.floor(row_face.size * 1.55)
     -- etiqueta do calendário (só quando há mais de um)
     local tag, tag_w = nil, 0
     if ctx.calendar_tags and ev.calendar and ev.calendar ~= "" then
@@ -238,6 +261,18 @@ local function buildAgenda(ctx, width, max_height)
         table.insert(group, hitbox(row, { event = ev }))
         used = used + needed
         shown = shown + 1
+    end
+    -- 7.24: só feriados e nenhum calendário ligado: o botão continua, se couber
+    if ctx.calendar_empty_hint and ctx.mode ~= "screensaver" and shown == #events then
+        local only = true
+        for _, ev in ipairs(events) do only = only and ev.is_holiday == true end
+        local gap = P.Size.span.vertical_large
+        local more = only and DashboardView.emptyState(ctx, T("Ligue um calendário para ver seus compromissos aqui."),
+            { { T("Adicionar calendário ›"), "calendar" } }, width, msg_face)
+        if more and used + gap + more:getSize().h <= max_height then
+            table.insert(group, P.VerticalSpan:new{ width = gap })
+            table.insert(group, more)
+        elseif more and more.free then more:free() end
     end
     -- 7.9.2: o que não coube, no rótulo (não ocupa linha: aparece sempre)
     if shown < #events then

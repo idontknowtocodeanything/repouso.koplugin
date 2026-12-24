@@ -34,7 +34,7 @@ end
 o arquivo já foi convertido; cada passo roda uma só vez por instalação e
 instalações novas começam na versão atual. Antes, as conversões rodavam a
 cada abertura do KOReader. ]]
-Dashboard.SETTINGS_VERSION = 17
+Dashboard.SETTINGS_VERSION = 18
 Dashboard._store = function() return loadSettings() end -- (para os testes)
 
 --- Converte o arquivo de configurações até a versão atual. Devolve a
@@ -42,7 +42,11 @@ Dashboard._store = function() return loadSettings() end -- (para os testes)
 function Dashboard.migrateSettings()
     local st = loadSettings()
     local from = tonumber(st:readSetting("settings_version")) or 0
-    if from >= Dashboard.SETTINGS_VERSION then return nil end
+    if from >= Dashboard.SETTINGS_VERSION then
+        local ok, bad = pcall(Dashboard.lockNoteMismatch, st)
+        if ok and bad then pcall(Dashboard.hideLockNote, st); pcall(st.flush, st) end
+        return nil
+    end
     if from < 6 then
         -- quem já usava (configurações guardadas, sem idioma escolhido, de
         -- antes da 4.0) continua em português; instalação nova segue o KOReader
@@ -74,7 +78,12 @@ function Dashboard.migrateSettings()
     -- 7.0.2: um modo para cada tela (o de antes vale nas duas)
     if from < 12 then pcall(Dashboard.migrateModes, st) end
     if from >= 11 and from < 16 then pcall(Dashboard.migrateLater, st, from) end
-    pcall(Dashboard.dropOptions716, st) -- 7.16: as opções que saíram
+    -- 7.24: o Ink Away volta a ser encontrado; quem já usava o Repouso continua
+    -- no caderno que via (troca em Notas à mão, Usar o Ink Away)
+    if from >= 6 and from < 18 and st:readSetting("handnote_app") == nil then
+        st:saveSetting("handnote_app", "repouso")
+    end
+    pcall(Dashboard.dropOptions716, st) -- 7.16: as opções que saíram; 7.24: a chave da nota à mão
     st:saveSetting("settings_version", Dashboard.SETTINGS_VERSION)
     pcall(st.flush, st)
     pcall(function()

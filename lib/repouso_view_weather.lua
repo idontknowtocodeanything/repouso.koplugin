@@ -112,7 +112,7 @@ local function buildWeatherPanel(ctx, width)
         -- 7.3 (Q5): sem cidade, no painel: o botão que escolhe
         if ctx.weather_hint and ctx.mode ~= "screensaver" then
             table.insert(group, DashboardView.emptyState(ctx, T("Escolha a cidade para ver o clima aqui."),
-                { { T("Escolher a cidade ›"), "city" } }, width, face(C.FACE_REGULAR, fsize(0.024, 8))))
+                { { T("Escolher ›"), "city" } }, width, face(C.FACE_REGULAR, fsize(0.024, 8))))
             return group
         end
         table.insert(group, TextBoxWidget:new{
@@ -136,8 +136,16 @@ local function buildWeatherPanel(ctx, width)
     end
 
     -- 1ª linha: ícone + temperatura atual à esquerda; máxima e mínima de hoje à direita
-    local temp = TextWidget:new{ text = deg(cur.temp), face = face(C.FACE_BOLD, fsize(0.08, 20)), fgcolor = C.TEXT }
     local gap = Size.span.horizontal_default * 2
+    local size, temp = 0.08
+    while true do
+        temp = TextWidget:new{ text = not cur.temp and cur.range or deg(cur.temp),
+            face = face(C.FACE_BOLD, fsize(size, 12)), fgcolor = C.TEXT }
+        -- 7.24: a máxima e a mínima no lugar da de agora: na letra que cabe ao lado do ícone
+        if cur.temp or size <= 0.03 or temp:getSize().w + gap + temp:getSize().h * 0.72 <= width then break end
+        temp:free()
+        size = size - 0.005
+    end
     local icon_size = math.floor(temp:getSize().h * 0.72)
     local icon = DashboardView.icon(Weather.icon(cur.code, Weather.isNight(ctx.weather, ctx.now)), icon_size)
     local left = HorizontalGroup:new{ align = "center" }
@@ -149,7 +157,7 @@ local function buildWeatherPanel(ctx, width)
     local minmax_inline = false
     local row_h = left:getSize().h
     local top_row = left
-    if today_fc and today_fc.tmax then
+    if today_fc and today_fc.tmax and not cur.range then
         local mm_face = face(C.FACE_REGULAR, fsize(0.023, 8))
         local mm_bold = face(C.FACE_BOLD, fsize(0.023, 8))
         local function mmLine(lbl, v)
@@ -185,7 +193,7 @@ local function buildWeatherPanel(ctx, width)
 
     -- detalhes em linhas curtas: chuva e umidade; sensação e vento
     local lines = {}
-    if not minmax_inline and today_fc and today_fc.tmax then
+    if not minmax_inline and not cur.range and today_fc and today_fc.tmax then
         table.insert(lines, { deg(today_fc.tmax) .. " / " .. deg(today_fc.tmin) })
     end
     -- 1ª linha: a chuva (hora prevista nas próximas 12 h, ou chance e volume do dia)
@@ -210,9 +218,8 @@ local function buildWeatherPanel(ctx, width)
     table.insert(lines, l2)
     for _, l in ipairs(lines) do
         if #l > 0 then
-            table.insert(group, TextWidget:new{
-                text = table.concat(l, " · "), face = small, fgcolor = C.MUTED, max_width = width,
-            })
+            table.insert(group, P.fitLine({ text = table.concat(l, " · "), fgcolor = C.MUTED, max_width = width },
+                C.FACE_REGULAR, 0.022, 8))
         end
     end
     if alert then

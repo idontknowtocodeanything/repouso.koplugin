@@ -90,6 +90,7 @@ D.note = {
                 kicker = title,
                 big = "+",
                 word = title,
+                alt = T("Nota"),
                 line = { title, T("Toque para escrever") },
                 empty = T("Toque para escrever"),
             })
@@ -188,7 +189,7 @@ local function pinModel(n, opts)
             or (opts.what == "open" and b.task ~= "open")
             or #rows >= 40
         if not skip then
-            local t = b.text:gsub("\204\178", "")
+            local t = b.text
             if #t > 400 then t = t:sub(1, 400):gsub("[\192-\255][\128-\191]*$", "") .. "…" end
             rows[#rows + 1] = { text = t }
         end

@@ -32,7 +32,7 @@ end
 
 local DataStorage = require("datastorage")
 local Device = require("device")
-local Dispatcher = require("dispatcher")
+local KODispatcher = require("dispatcher")
 local InfoMessage = require("ui/widget/infomessage")
 local LuaSettings = require("luasettings")
 local UIManager = require("ui/uimanager")
@@ -103,7 +103,7 @@ local SETTING_TYPES = {
     battery_log = "table", battery_panel = "table", calendar_rules = "table", known_calendars = "table",
     mindwtr_queue = "table", never_suggest = "table", news_groups = "table", news_read = "table",
     news_saved = "table", quote_skip = "table", hide_on_panel = "table", hide_on_lock = "table",
-    mindwtr_cloud = "table", obsidian_cloud = "table", cache_trim_at = "number", last_update_check = "number",
+    mindwtr_cloud = "table", focus_today = "table", games_last = "table", obsidian_cloud = "table", cache_trim_at = "number", last_update_check = "number",
     last_update_try = "number", news_last = "number", news_per_feed = "number", news_max_age = "number",
     panel_clock_step = "number", year_goal = "number", weather_lat = "number", settings_version = "number",
     weather_lon = "number",
@@ -232,6 +232,7 @@ function Dashboard:init()
     -- depois que todos os plugins terminaram de carregar
     UIManager:nextTick(function()
         pcall(Dashboard.patchScreensaver)
+        pcall(function() require("repouso_memory").conductor() end)
         -- ações rápidas do SimpleUI (Repouso, Agenda, Clima)
         local SUI = require("repouso_simpleui")
         local function reg() return SUI.register(function() return Dashboard.findInstance() end) end
@@ -298,6 +299,8 @@ function Dashboard:onFlushSettings() Dashboard.patchScreensaver() end
 -- (o processo separado não fica sozinho gravando arquivos)
 function Dashboard:onPowerOff() require("repouso_bg").cancelAll("desligando"); pcall(Dashboard.flushSoft, true) end
 Dashboard.onReboot = Dashboard.onPowerOff
+-- 7.24: outro plugin pede memória ("soft" ou "critical"; ex.: o Memory Conductor do Storefront)
+function Dashboard:onMemoryReclaim(level) require("repouso_memory").reclaim(level) end
 function Dashboard:onSuspend()
     Dashboard._suspended = true -- downloads automáticos em andamento param na próxima etapa
     Log.asleep = true -- 7.1: o registro espera acordar para ir ao disco
@@ -320,6 +323,12 @@ function Dashboard.findInstance()
     return cur
 end
 
+--- 7.24: os nomes das ações, no idioma escolhido.
+local Dispatcher = { registerAction = function(_, id, def)
+    def.title = T(def.title)
+    return KODispatcher:registerAction(id, def)
+end }
+
 function Dashboard:onDispatcherRegisterActions()
     Dispatcher:registerAction(
         "repouso_show",
@@ -333,20 +342,27 @@ function Dashboard:onDispatcherRegisterActions()
         "repouso_stand",
         { category = "none", event = "RepousoStand", title = "Repouso: relógio de mesa", general = true }
     ) -- 7.10
+    Dispatcher:registerAction(
+        "repouso_games",
+        { category = "none", event = "RepousoGames", title = "Repouso: jogos", general = true }
+    ) -- 7.24
+    Dispatcher:registerAction("repouso_notes", {
+        category = "none", event = "ShowRepousoNotes", title = "Repouso: notas", general = true,
+    }) -- 7.24
     Dispatcher:registerAction("repouso_agenda", {
-        category = "none", event = "ShowRepousoAgenda", title = "Repouso: agenda (14 dias)", general = true,
+        category = "none", event = "ShowRepousoAgenda", title = "Repouso: agenda", general = true,
     })
     Dispatcher:registerAction("repouso_weather", {
-        category = "none", event = "ShowRepousoWeather", title = "Repouso: previsão do tempo", general = true,
+        category = "none", event = "ShowRepousoWeather", title = "Repouso: clima", general = true,
     })
     Dispatcher:registerAction("repouso_news", {
-        category = "none", event = "ShowRepousoNews", title = "Repouso: notícias (RSS)", general = true,
+        category = "none", event = "ShowRepousoNews", title = "Repouso: notícias", general = true,
     })
     Dispatcher:registerAction("repouso_tasks", {
-        category = "none", event = "ShowRepousoTasks", title = "Repouso: tarefas do Mindwtr", general = true,
+        category = "none", event = "ShowRepousoTasks", title = "Repouso: tarefas", general = true,
     })
     Dispatcher:registerAction("repouso_new_task", {
-        category = "none", event = "RepousoNewTask", title = "Repouso: nova tarefa no Mindwtr", general = true,
+        category = "none", event = "RepousoNewTask", title = "Repouso: nova tarefa", general = true,
     })
     -- 6.1: leitura da semana e o livro em leitura
     Dispatcher:registerAction("repouso_reading", {
@@ -358,7 +374,7 @@ function Dashboard:onDispatcherRegisterActions()
     Dispatcher:registerAction("repouso_refresh", {
         category = "none",
         event = "RefreshRepouso",
-        title = "Repouso: atualizar calendários e clima",
+        title = "Repouso: atualizar tudo",
         general = true,
     })
 end
@@ -371,12 +387,14 @@ end
 function Dashboard:onShowRepousoAgenda() self:showAgendaPopup(); return true end
 function Dashboard:onShowRepousoWeather() self:showWeatherPopup(); return true end
 function Dashboard:onShowRepousoNews() require("repouso_panels").showNews(self); return true end
-function Dashboard:onShowRepousoTasks() require("repouso_panels").showTasks(self); return true end
-function Dashboard:onRepousoNewTask() require("repouso_panels").newTask(self); return true end
+function Dashboard:onShowRepousoTasks() self:openTasks(); return true end
+function Dashboard:onRepousoNewTask() self:newTask(); return true end
+function Dashboard:onShowRepousoNotes() self:openPage("notes"); return true end
 function Dashboard:onShowRepousoReading() require("repouso_panels").showReadingWeek(self); return true end
 function Dashboard:onShowRepousoBook() self:showCurrentBook(); return true end
 function Dashboard:onRepousoHandnote() self:openHandnote(); return true end
 function Dashboard:onRepousoStand() self:openStand(); return true end
+function Dashboard:onRepousoGames() self:openGames(); return true end
 
 function Dashboard:onRefreshRepouso()
     self:refreshAll(false)
@@ -659,11 +677,6 @@ do
         Dashboard.diag = Dashboard.diag or {}
         Dashboard.diag.last_error = "repouso_lock.lua: " .. tostring(err)
         Dashboard.patchScreensaver = function() end
-        Dashboard.lockTestInteractive = function()
-            UIManager:show(
-                InfoMessage:new{ text = "A tela de descanso não carregou: reinstale o plugin.\n\n" .. tostring(err) }
-            )
-        end
         Dashboard._lock_error = tostring(err)
     end
 end
@@ -724,6 +737,7 @@ end
 for _, name in ipairs({
     "onReaderReady", "onFlushSettings", "onSuspend", "onCloseDocument", "onEndOfBook", "onPageUpdate",
     "onResume", "onNetworkConnected", "onCloseWidget", "onDispatcherRegisterActions", "onPowerOff", "onReboot",
+    "onMemoryReclaim",
 }) do
     local fn = Dashboard[name]
     if type(fn) == "function" then
@@ -737,7 +751,8 @@ for _, name in ipairs({
 end
 for _, name in ipairs({
     "onShowRepouso", "onShowRepousoAgenda", "onShowRepousoWeather", "onShowRepousoTasks", "onRepousoNewTask",
-    "onShowRepousoNews", "onRefreshRepouso",
+    "onShowRepousoNews", "onRefreshRepouso", "onShowRepousoReading", "onShowRepousoBook", "onShowRepousoNotes",
+    "onRepousoHandnote", "onRepousoStand", "onRepousoGames",
 }) do
     Dashboard[name] = Safe.wrap("ação " .. name, Dashboard[name])
 end

@@ -204,6 +204,19 @@ local Style = require("repouso_style")
 local function fsize(ratio, min)
     return Style.fsize(ratio, min, DashboardView.font_scale)
 end
+--- 7.24: um TextWidget de uma linha; se passa de `o.max_width`, a letra
+--- diminui até caber (no mínimo 12), antes de cortar o fim.
+local function fitLine(o, name, ratio, min)
+    local size = fsize(ratio, min)
+    while true do
+        o.face = face(name, size)
+        local probe = TextWidget:new{ text = o.text, face = o.face, bold = o.bold }
+        local over = probe:getSize().w > o.max_width
+        probe:free()
+        if not over or size <= 12 then return TextWidget:new(o) end
+        size = size - 1
+    end
+end
 --- 7.8: os cinco tamanhos do desenho (rótulo, corpo, título, número, relógio)
 function DashboardView.tsize(kind)
     local t = Style.TYPE[kind] or Style.TYPE.body
@@ -676,7 +689,7 @@ do
         LeftContainer = LeftContainer, LineWidget = LineWidget, OverlapGroup = OverlapGroup,
         RightContainer = RightContainer, Screen = Screen, Size = Size, T = T, TextBoxWidget = TextBoxWidget,
         TextWidget = TextWidget, VerticalGroup = VerticalGroup, VerticalSpan = VerticalSpan, Widget = Widget,
-        applyPalette = applyPalette, face = face, fsize = fsize, hitbox = hitbox, logger = logger, mark = mark,
+        applyPalette = applyPalette, face = face, fsize = fsize, fitLine = fitLine, hitbox = hitbox, logger = logger, mark = mark,
         sectionLabel = sectionLabel, startOfDay = startOfDay, cachedSection = cachedSection,
     }
     -- 6.1: as partes novas primeiro (elas põem em P o que as outras usam)

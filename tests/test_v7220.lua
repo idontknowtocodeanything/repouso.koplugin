@@ -191,7 +191,7 @@ for _, a in ipairs({ 0, 90, 270 }) do
     tap(h.x + 10, h.y + 20)
     T.ok(not st.notice and has("Pagar a luz") and #Queue.list(plug) == 0, a .. ": Desfazer traz a tarefa de volta")
     Panels.taskDone(plug, luz, "a"); pass(9); T.ok(not st.notice, a .. ": some sozinha")
-    Popup.toast("Não deu para marcar", 4)
+    Popup.brief("Não deu para marcar", 4)
     T.eq(st.notice ~= nil, a ~= 0, a .. ": em paisagem, o aviso sai na posição do relógio")
     st:onClose(); T.eq(Stand.active, nil, "fechado: os avisos voltam ao normal")
     for f in pairs(due) do due[f] = nil end

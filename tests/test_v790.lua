@@ -201,16 +201,18 @@ package.loaded["lib/bookshelf_module_kit"] = nil
 BS.summary = real_sum
 
 T.suite("7.9: aba Mais em grupos")
+plug.hasSources = function() return true end -- 7.24: sem nada configurado, é a configuração guiada
 local okm, more = pcall(plug.showPanelMore, plug, nil)
+plug.hasSources = nil
 T.ok(okm and more, "abre")
 local rows = more and more.buttons or {}
 T.eq(more and more.title, "Mais", "título curto")
 T.eq(rows[1] and rows[1][1].text, "Atualizar agora", "7.10: atualizar primeiro")
 T.eq(rows[1] and rows[1][2].text, "Nota à mão", "e escrever ao lado")
-T.eq(#rows, 4, "7.22.1: quatro linhas, com Jogos ao lado do relógio")
-T.ok(rows[2] and rows[2][2].text:find("^Jogos") ~= nil, "Jogos ao lado do relógio de mesa")
+T.eq(#rows, 4, "7.22.1: quatro linhas")
+T.ok(rows[3] and #rows[3] == 1 and rows[3][1].text:find("^Jogos") ~= nil, "7.24: Jogos na linha dele, que recebe o último jogo")
 T.ok(rows[#rows] and rows[#rows][2].text == "Fechar" and not rows[#rows - 1][1].text:find("Sudoku", 1, true), "embaixo, ajustes e fechar")
-T.ok(rows[3][1].text:find("^Modelo: .+›$") ~= nil, "7.17: o modelo em uso, no botão")
+T.ok(rows[2][2].text:find("^Modelo: .+›$") ~= nil, "7.17: o modelo em uso, no botão")
 do -- 7.17: a lista de modelos aberta por Mais volta para Mais e mostra a página Hoje
     local UIManager = require("ui/uimanager")
     local shown, o_show = nil, UIManager.show

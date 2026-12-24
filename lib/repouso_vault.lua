@@ -24,6 +24,7 @@ atualização, nunca no bloqueio.
 ]]
 local lfs = require("libs/libkoreader-lfs")
 local Safe = require("repouso_safe")
+local T = require("repouso_i18n").T
 
 local Vault = {
     MAX_FILES = 3000,          -- arquivos no cofre (acima disso para e avisa)
@@ -479,7 +480,8 @@ function Vault.saveManifest(path, m)
             tonumber(e.lmtime) or 0, tonumber(e.lsize) or 0)
     end
     table.sort(rows)
-    local ok = writeFile(path, "return {key=" .. string.format("%q", tostring(m.key or "")) .. ",files={\n"
+    local gone = tonumber(m.gone) and string.format(",gone=%d", m.gone) or "" -- 7.24: sumiram do servidor
+    local ok = writeFile(path, "return {key=" .. string.format("%q", tostring(m.key or "")) .. gone .. ",files={\n"
         .. table.concat(rows, "\n") .. "\n}}\n")
     pcall(Safe.syncDirs, { [dirOf(path)] = true })
     return ok
@@ -506,38 +508,9 @@ function Vault.conflictName(rel, exists)
     return name
 end
 
---- 7.0.4: as notas excluídas no Kindle que ainda faltam sair do servidor
---- (um arquivo com a lista: o Kindle grava, a sincronização tira).
-function Vault.loadDeletes(path)
-    local ok, t = pcall(dofile, path)
-    local out = {}
-    if ok and type(t) == "table" then
-        for _, rel in ipairs(t) do if type(rel) == "string" and rel ~= "" then out[#out + 1] = rel end end
-    end
-    return out
-end
-
-local function saveDeletes(path, list)
-    if #list == 0 then os.remove(path); return true end
-    local rows = {}
-    for _, rel in ipairs(list) do rows[#rows + 1] = string.format("%q,", rel) end
-    return writeFile(path, "return {\n" .. table.concat(rows, "\n") .. "\n}\n")
-end
-
---- Põe uma nota na lista (sem repetir).
-function Vault.queueDelete(path, rel)
-    local list = Vault.loadDeletes(path)
-    for _, r in ipairs(list) do if r == rel then return true end end
-    list[#list + 1] = rel
-    return saveDeletes(path, list)
-end
-
---- Tira da lista as já resolvidas (relê: o Kindle pode ter posto outra).
-function Vault.dropDeletes(path, done)
-    local keep = {}
-    for _, rel in ipairs(Vault.loadDeletes(path)) do if not done[rel] then keep[#keep + 1] = rel end end
-    return saveDeletes(path, keep)
-end
+-- as listas do Kindle para o servidor (excluídas, renomeadas) e as imagens das folhas à mão
+require("repouso_vaultqueue")(Vault, { writeFile = writeFile, readAll = readAll, trim = trim, httpError = httpError,
+    authHeaders = authHeaders })
 
 --- 7.0.4: a raiz do cofre no servidor: a pasta com ".obsidian", a escolhida
 --- ou uma acima dela (até 6 níveis). Devolve a raiz ("/Obsidian/Cofre") e o
@@ -592,7 +565,7 @@ function Vault.adoptRoot(c, checked, http)
 end
 
 --[[ Sincroniza. c = { address, user, pass, folder, dir (a cópia no Kindle),
-     manifest (arquivo do guardado) }. Devolve { down, up, removed,
+     manifest (arquivo do guardado), deletes, renames (as listas do Kindle) }. Devolve { down, up, removed,
      conflicts, errors = { … } } ou nil, erro. ]]
 function Vault.sync(c, http)
     http = http or require("repouso_http")
@@ -613,6 +586,8 @@ function Vault.sync(c, http)
     if man.key ~= key then man = { key = key, files = {} } end
     local known = man.files
     local res = { down = 0, up = 0, removed = 0, conflicts = 0, deleted = 0, errors = {} }
+    local held = Vault.heldBack(man, remote, c, only)
+    res.held = held
     -- 7.0.4: notas excluídas no Kindle saem do servidor (só se lá continuam
     -- como na última sincronização; mudou lá: a versão de lá volta)
     local pend = c.deletes and Vault.loadDeletes(c.deletes) or {}
@@ -625,6 +600,8 @@ function Vault.sync(c, http)
                 waiting[rel] = true -- 7.3: sem tempo: fica para a próxima
             elseif lfs.attributes(c.dir .. "/" .. rel, "mode") then
                 done[rel] = true -- voltou a existir no Kindle: fica
+            elseif not r and held then
+                waiting[rel] = true
             elseif not r then
                 known[rel] = nil; done[rel] = true
             elseif m and not r.skip and r.sig == m.sig then
@@ -668,6 +645,36 @@ function Vault.sync(c, http)
             if not loc[rel] then waiting[rel] = true end
         end
     end
+    -- 7.24: notas renomeadas no Kindle: o nome antigo não volta ao Kindle e só
+    -- sai do servidor no fim, com a nota nova lá. Mudou lá: ficam as duas
+    -- (lido depois da cópia: a troca feita agora já está anotada)
+    local moved, moved_done = {}, {}
+    for _, e in ipairs(c.renames and Vault.loadRenames(c.renames) or {}) do
+        local r, m = remote[e.from], known[e.from]
+        if loc[e.from] then
+            -- o nome antigo existe (outra nota, ou a troca não chegou a acontecer)
+            if os.time() - e.at > 300 or e.at > os.time() then moved_done[e.from] = e.to end
+        elseif not r then
+            if not held then known[e.from] = nil; moved_done[e.from] = e.to end
+        elseif not loc[e.to] and not lfs.attributes(c.dir .. "/" .. e.to, "mode") then
+            moved_done[e.from] = e.to -- a nova sumiu do Kindle: a do servidor volta
+        else
+            local same = m and not r.skip and r.sig == m.sig
+            if not same and not r.skip then
+                local there = Vault.getRetry(c, e.from, http)
+                if not there then waiting[e.from] = true -- sem resposta: fica para a próxima
+                elseif there == readAll(c.dir .. "/" .. e.to) then same = true
+                else moved_done[e.from] = e.to end
+            end
+            if r.skip and not same then moved_done[e.from] = e.to end
+            if same then
+                waiting[e.from] = true
+                moved[#moved + 1] = { from = e.from, to = e.to, sig = r.sig }
+                -- ainda não está lá: vai (de novo); nunca conta como apagada no servidor
+                if not remote[e.to] then known[e.to] = nil end
+            end
+        end
+    end
     local function abs(rel) return c.dir .. "/" .. rel end
     local function note(rel, e) res.errors[#res.errors + 1] = rel .. ": " .. tostring(e) end
     local function record(rel, sig, a)
@@ -696,6 +703,8 @@ function Vault.sync(c, http)
         dirty[dirOf(abs(rel))] = true
         record(rel, sig)
         res.down = res.down + 1
+        -- 7.24: a que chegou com uma folha à mão no texto (o Kindle aprende de quem ela é)
+        if body:find("![[", 1, true) then res.hand = res.hand or {}; table.insert(res.hand, rel) end
         return true
     end
     local dirs_made = {}
@@ -721,19 +730,30 @@ function Vault.sync(c, http)
             body = PROPFIND_BODY, timeout = Vault.TIMEOUT })
         local name = rel:match("[^/]+$")
         for _, e in ipairs(t and Vault.parsePropfind(t) or {}) do
-            if not e.dir and e.path:match("[^/]+$") == name then return Vault.sig(e) end
+            if not e.dir and e.path:match("[^/]+$") == name then return Vault.sig(e), e.etag end
         end
         return nil
     end
-    local function upload(rel, to_rel)
+    -- `want`: 7.24: a ETag da versão que se quer trocar; o servidor recusa (412) se já é outra
+    local function upload(rel, to_rel, want)
         to_rel = to_rel or rel
+        if want and not want:match('^"[^"]*"$') then want = nil end -- fraca (W/) ou sem aspas: não serve para isso
         local a = lfs.attributes(abs(rel)) -- antes de ler: o que for gravado durante o envio sobe na próxima
         local data = readAll(abs(rel))
         if not data then note(rel, "não deu para ler no Kindle"); return false end
         ensureRemoteDirs(to_rel)
-        local body, e, code, headers = http.request(Vault.url(c.address, c.folder, to_rel), { method = "PUT",
-            headers = authHeaders(c.user, c.pass, { ["Content-Type"] = "text/markdown; charset=utf-8" }),
-            body = data, ok_codes = { 201, 204 }, timeout = Vault.TIMEOUT })
+        local function put(match)
+            return http.request(Vault.url(c.address, c.folder, to_rel), { method = "PUT",
+                headers = authHeaders(c.user, c.pass, { ["Content-Type"] = "text/markdown; charset=utf-8",
+                    ["If-Match"] = match }),
+                body = data, ok_codes = { 201, 204 }, timeout = Vault.TIMEOUT })
+        end
+        local body, e, code, headers = put(want)
+        if code == 412 and want then
+            local _, now = remoteSig(to_rel)
+            if now ~= want then note(to_rel, "mudou no servidor agora; fica para a próxima"); return false end
+            body, e, code, headers = put() -- a versão é a mesma: é o servidor que não sabe comparar
+        end
         if not body then note(to_rel, httpError("enviar", e, code)); return false end
         local etag = headers and (headers.etag or headers.ETag)
         local sig = etag and Vault.sig({ etag = etag }) or nil
@@ -795,7 +815,7 @@ function Vault.sync(c, http)
             elseif l and not r then
                 if m and not l_changed then
                     -- apagado no servidor e intocado aqui: sai daqui também
-                    if touched(rel) then return end
+                    if held or touched(rel) then return end
                     if os.remove(abs(rel)) then res.removed = res.removed + 1 end
                     dirty[dirOf(abs(rel))] = true
                     known[rel] = nil
@@ -814,9 +834,9 @@ function Vault.sync(c, http)
                 elseif l_changed then
                     -- a lista pode ter minutos: mudou lá nesse meio-tempo, a próxima
                     -- rodada guarda as duas versões (enviar agora apagaria a de lá)
-                    local now_sig = remoteSig(rel)
+                    local now_sig, etag = remoteSig(rel)
                     if now_sig and now_sig ~= r.sig then note(rel, "mudou no servidor agora; fica para a próxima")
-                    else upload(rel) end
+                    else upload(rel, nil, etag) end
                 end
             elseif m then
                 known[rel] = nil -- sumiu dos dois lados
@@ -829,6 +849,34 @@ function Vault.sync(c, http)
             commit()
         end
     end
+    -- 7.24: o nome antigo das renomeadas sai do servidor, com a nova já lá
+    local function settle(e)
+        local m, a = known[e.to], lfs.attributes(abs(e.to))
+        if not (m and m.sig and a and a.modification == m.lmtime and a.size == m.lsize) then return end
+        -- mudou lá enquanto isto rodava, ou sem resposta: decide na próxima
+        local now_sig = remoteSig(e.from)
+        if not now_sig or not remoteSig(e.to) then return end
+        if now_sig ~= e.sig and Vault.getRetry(c, e.from, http) ~= readAll(abs(e.to)) then return end
+        -- uma queda daqui até o fim: a nova conta como não enviada, e vai de novo
+        known[e.to] = nil
+        commit()
+        local body, err2, code = http.request(Vault.url(c.address, c.folder, e.from), { method = "DELETE",
+            headers = authHeaders(c.user, c.pass), ok_codes = { 200, 202, 204, 404 }, timeout = Vault.TIMEOUT })
+        if not body and code ~= 404 then
+            known[e.to] = m
+            note(e.from, httpError("excluir", err2, code))
+            return
+        end
+        known[e.from] = nil
+        moved_done[e.from] = e.to
+        -- um servidor que não separa maiúsculas tirou as duas: a nova sobe de novo
+        if remoteSig(e.to) then known[e.to] = m else upload(e.to) end
+    end
+    for _, e in ipairs(moved) do
+        if res.partial or (c.deadline and os.time() > c.deadline) then res.partial = true; break end
+        local ok, e2 = pcall(settle, e)
+        if not ok then note(e.from, e2) end
+    end
     -- arquivos novos guardados sem versão do servidor (conflitos): a próxima conta como igual
     for rel, e in pairs(known) do
         if e.sig == nil and remote[rel] == nil then
@@ -837,55 +885,7 @@ function Vault.sync(c, http)
         end
     end
     commit()
-    return res
-end
-
---[[ 7.23: depois da sincronização: as folhas à mão das notas (`c.images`:
-     { id, path, sig }) vão para "Repouso/<id>.png" no cofre, só daqui para lá.
-     `c.images_record`: o que já foi e com que hora e tamanho; só sobe de novo
-     a que mudou. Nada é apagado no servidor. ]]
-Vault.IMAGES_DIR = "Repouso"
-Vault.IMAGES_BUDGET = 60 -- segundos por vez
-function Vault.sendImages(c, res, http)
-    http = http or require("repouso_http")
-    local list = c.images or {}
-    if #list == 0 or res.partial then return res end
-    local key = tostring(c.address) .. "|" .. trim(c.folder)
-    local ok, rec = pcall(dofile, c.images_record)
-    if not ok or type(rec) ~= "table" or rec.key ~= key or type(rec.sent) ~= "table" then rec = { sent = {} } end
-    local stop, made = os.time() + Vault.IMAGES_BUDGET, false
-    if c.deadline then stop = math.min(stop, c.deadline) end
-    local function save()
-        local rows = {}
-        for id, sig in pairs(rec.sent) do rows[#rows + 1] = string.format("[%q]=%q,", id, tostring(sig)) end
-        table.sort(rows)
-        writeFile(c.images_record, string.format("return {key=%q,sent={\n%s\n}}\n", key, table.concat(rows, "\n")))
-    end
-    for _, it in ipairs(list) do
-        if rec.sent[it.id] ~= it.sig then
-            if os.time() > stop then res.partial = true; break end
-            local rel = Vault.IMAGES_DIR .. "/" .. it.id .. ".png"
-            local data = readAll(it.path)
-            if data and data ~= "" then
-                if not made then
-                    http.request(Vault.url(c.address, c.folder, Vault.IMAGES_DIR, true), { method = "MKCOL",
-                        headers = authHeaders(c.user, c.pass), ok_codes = { 201, 301, 405 }, timeout = Vault.TIMEOUT })
-                    made = true
-                end
-                local body, e, code = http.request(Vault.url(c.address, c.folder, rel), { method = "PUT",
-                    headers = authHeaders(c.user, c.pass, { ["Content-Type"] = "image/png" }),
-                    body = data, ok_codes = { 201, 204 }, timeout = Vault.TIMEOUT })
-                if body then
-                    rec.sent[it.id] = it.sig
-                    res.up = res.up + 1
-                    save()
-                else
-                    res.errors[#res.errors + 1] = rel .. ": " .. httpError("enviar", e, code)
-                    if not code or code == 401 or code == 403 then break end -- sem rede ou sem acesso: as outras também não iriam
-                end
-            end
-        end
-    end
+    if c.renames then Vault.dropRenames(c.renames, moved_done) end
     return res
 end
 
@@ -904,6 +904,10 @@ function Vault.summary(res)
             or (res.conflicts .. " com as duas versões (Kindle)")
     end
     if #res.errors > 0 then bits[#bits + 1] = #res.errors == 1 and "1 erro" or (#res.errors .. " erros") end
+    if res.held then
+        bits[#bits + 1] = string.format(T("notas que sumiram do servidor (%d) ficaram no Kindle: se continuar assim, "
+            .. "saem numa sincronização daqui a uma hora"), res.held)
+    end
     if res.partial then bits[#bits + 1] = "continua na próxima" end
     return #bits > 0 and table.concat(bits, ", ") or "em dia"
 end

@@ -22,7 +22,7 @@ O menu fica em **Ferramentas › Repouso (dashboard)**. Neste manual, os caminho
 
 ## 1. Começar
 
-**Instalar:** veja o [README](../README.md#instalação). Depois, em **Configuração guiada…**, faça só os passos que usa.
+**Instalar:** veja o [README](../README.md#instalação). Depois, em **Configuração guiada…**, faça só os passos que usa. Com algo já configurado, ela passa para **Atualização e ajuda**.
 
 **Atualizar:** **Atualização e ajuda › Procurar atualização**. Também há um aviso por dia, se o Wi-Fi já estiver ligado. **Voltar à versão anterior** desfaz a troca, sem internet. Configurações, calendários e notas não são tocados.
 
@@ -30,14 +30,14 @@ O menu fica em **Ferramentas › Repouso (dashboard)**. Neste manual, os caminho
 
 | Item | O que tem |
 |---|---|
-| Abrir o painel · Configuração guiada… | abrir e configurar |
-| Modelo do painel · Modelo da tela de descanso | o que aparece em cada tela |
-| Ver agora | agenda, tarefas, clima, notícias, bateria, nota do livro, leitura da semana e dados dos seus plugins |
-| Notas à mão · Relógio de mesa | escrever e deixar a hora na tela |
-| Atualizar tudo agora | calendários, tarefas, clima, notícias e cofre, de uma vez |
-| Usar como tela de descanso · Economia de bateria · Painel aberto · Modo viagem · Tema | o essencial |
-| Avançado | Calendário, Tarefas, Clima, Livros e leitura, Notícias, Cofre do Obsidian, Tela e letra, Painel e toques, Idioma e, com o Bookshelf, os cartões |
-| Atualização e ajuda | atualizar, testar, diagnóstico e cópia das configurações |
+| Abrir o painel | o painel |
+| Modelo do painel · Modelo da tela de descanso | o que aparece em cada tela; a primeira linha do segundo é **Usar como tela de descanso** |
+| Relógio de mesa · Notas à mão | deixar a hora na tela e escrever com o dedo |
+| Ver agora | tela de descanso, agenda, tarefas, clima, notícias, leitura da semana, bateria, dados dos seus plugins e nota do livro |
+| Atualizar tudo agora | calendários, tarefas, clima, notícias e cofre, de uma vez. Sem nada configurado, o lugar é da **Configuração guiada…** |
+| Economia de bateria | economia, modo viagem, painel aberto, de quanto em quanto tempo a hora muda e a limpeza da tela |
+| Avançado | Calendário, Tarefas, Clima, Livros e leitura, Notícias, Cofre do Obsidian, Tela e letra (com o tema e os toques), Idioma e, com o Bookshelf, os cartões |
+| Atualização e ajuda | atualizar, configuração guiada, testar, cópia das configurações e diagnóstico |
 
 Uma linha com um valor (`Meta diária: 30 min`) abre a janela do número ou troca de valor a cada toque. O toque longo explica a opção.
 
@@ -85,9 +85,9 @@ Com um modelo Dia, a última linha do menu escolhe as partes dele: **Seções do
 
 - **Abas:** Hoje, Semana, Tarefas, Notas, Notícias, **Mais** e **Fechar**. Toque ou deslize para os lados.
 - **Mais:** atualizar, nota à mão, relógio de mesa, jogos, o modelo da página Hoje e os ajustes da página aberta.
-- **Toque:** agenda, clima, tarefa ou livro abrem os detalhes; o relógio e a data abrem o mês; um dia da faixa da semana ou do mês abre os eventos e as tarefas dele.
+- **Toque:** um compromisso, o clima, uma tarefa ou um livro abrem os detalhes; em Hoje, o resto da agenda e a linha das tarefas levam às abas Semana e Tarefas; o relógio e a data abrem o mês; um dia da faixa da semana ou do mês abre os eventos e as tarefas dele.
 - **Toque longo:** num livro, os detalhes; no relógio, claro ou escuro; no resto, atualiza tudo.
-- **Jogos:** em **Mais**, o Sudoku, a Tabela de Schulte e os jogos instalados como plugins do KOReader. **Escolher os jogos** mostra um catálogo de jogos de outros repositórios: toque em um para ver o desenho, a licença e a tela dele, e em **Instalar** para baixá-lo. Depois, reinicie o KOReader. **Mostrar na lista** marca quais dos instalados aparecem.
+- **Jogos:** em **Mais**, o Sudoku, a Tabela de Schulte e os jogos instalados como plugins do KOReader, cada um com seu desenho. Um toque abre o jogo; ao fechá-lo, você volta à lista. O último jogo que você abriu vem primeiro na lista e ganha um botão ao lado de **Jogos ›**, em **Mais**. O Sudoku é guardado enquanto você joga. **Escolher os jogos** mostra um catálogo de jogos de outros repositórios. Primeiro vêm os nove testados com o Repouso: toque em um para ver o desenho, a licença e a tela dele, e em **Instalar** para baixá-lo. Com o plugin [Storefront](https://github.com/ultimatejimmy/storefront.koplugin) instalado, vêm depois todos os jogos do catálogo dele, dos mais aos menos estrelados; **Tipo: todos ›**, no alto, mostra só os de tabuleiro, números, palavras ou cartas. O Repouso não testou esses: **Instalar pelo Storefront** passa o pedido ao Storefront, que baixa o jogo e avisa das atualizações. No fim, **Reiniciar agora** já deixa o jogo na lista. **Mostrar na lista** marca quais dos instalados aparecem.
 - **Atualizar:** toque em "atualizado 21:10", no alto, em **Mais › Atualizar agora** ou em **Atualizar tudo agora**, no menu. "Atualizado há 7 h" quer dizer que faltou Wi-Fi.
 - **Voltar:** o botão com ‹ leva à lista de onde você veio; × ou um toque fora da janela volta ao painel.
 
@@ -100,19 +100,20 @@ Com um modelo Dia, a última linha do menu escolhe as partes dele: **Seções do
 
 ### Opções da tela de descanso
 
-- **Ao acordar** (**Avançado › Painel e toques**): deixa a tela alguns segundos depois de acordar, para tocar num item.
+- **Ao acordar** (**Avançado › Tela e letra**): deixa a tela alguns segundos depois de acordar, para tocar num item.
 - **Altura do rodapé** (**Avançado › Tela e letra**): sobe o rodapé se ele ficar perto da borda.
 - **Ver a tela de descanso agora** (**Atualização e ajuda**): mostra a tela sem bloquear.
 
 ## 3. Aparência
 
-- **Tema:** claro, escuro, o modo noturno do KOReader, o pôr do sol ou um horário fixo.
-- **Relógio do painel** (**Avançado › Tela e letra** ou nos ajustes da página Hoje): clássico, placas ou módulos, tamanho e negrito.
+- **Tema** (**Avançado › Tela e letra**): claro, escuro, o modo noturno do KOReader, o pôr do sol ou um horário fixo.
+- **Relógio do painel** (**Mais › Ajustes do painel**, na página Hoje): clássico, placas ou módulos, tamanho e negrito.
 - **Letra** (**Tela e letra**): com serifa ou a do KOReader, em três tamanhos.
-- **Contagem regressiva** (**Tela e letra**): até 8 datas. `30/12/2026 Viagem` vale uma vez; `25/12 Natal`, todo ano.
+- **Contagem regressiva** (**Avançado › Calendário**): até 8 datas. `30/12/2026 Viagem` vale uma vez; `25/12 Natal`, todo ano.
 - **Semana começa** e **Números das semanas** (**Tela e letra**): no calendário do mês.
 - **Grifo do dia** (**Avançado › Livros e leitura**): de quais livros vem, o tamanho e se troca a cada bloqueio.
-- **Resumo da manhã** e **Refresh completo**: em **Avançado › Painel e toques**.
+- **Resumo da manhã**: em **Mais › Ajustes do painel**, na página Hoje. **Hora do painel** e **Limpar a tela**: em **Economia de bateria**.
+- Sem as **páginas no painel**, os ajustes delas ficam em **Avançado › Tela e letra** e **Avançado › Calendário**.
 - **Idioma** (**Avançado**): português, inglês ou espanhol.
 
 ## 4. Agenda
@@ -139,11 +140,12 @@ Para dar nome a um calendário, escreva `Trabalho | https://…`.
 
 Em **Avançado › Calendário**:
 
-- **Dias à frente**, **local do evento**, **lembrete** e **atualização automática**.
-- **Mostrar o calendário de cada evento:** o nome dele, quando há mais de um.
+- **Dias à frente**, **lembrete** e **atualização automática**.
 - **Calendários na tela:** sempre, nunca ou só nos dias de semana.
 - **Esconder eventos por palavra** e **Esconder convites recusados**.
-- **Feriados:** nacionais e do seu estado. Os da sua cidade vão em `koreader/repouso/feriados.txt` ([exemplo](../exemplo/feriados.txt)).
+- **Feriados estaduais:** os do seu estado. Os da sua cidade vão em `koreader/repouso/feriados.txt` ([exemplo](../exemplo/feriados.txt)).
+
+Em **Mais › Ajustes do painel**, na página Semana: **feriados nacionais**, **calendário de cada evento** (o nome dele, quando há mais de um), **local do evento** e **tarefas com prazo**.
 
 Repetições, fusos horários e eventos alterados do `.ics` são entendidos. Repetições por hora ou por número da semana (`BYHOUR`, `BYWEEKNO`) mostram só a primeira data.
 
@@ -183,6 +185,8 @@ Dá para criar uma tarefa, marcar **Feita ✓**, adiar para **Amanhã**, marcar 
 
 Lê as tarefas da cópia do cofre no Kindle ([Notas](#7-notas)), com a pasta, os campos e os status da configuração do próprio TaskNotes. Dá para criar, marcar como feita e desfazer. As recorrentes são marcadas no Obsidian.
 
+A fonte escolhida vale em todo o Repouso: página Hoje, agenda, resumo da manhã, tela de descanso, relógio de mesa e cartões.
+
 ## 7. Notas
 
 A aba tem duas seções: **Locais**, só no Kindle e sem configurar nada, e **Obsidian**, a cópia do seu cofre.
@@ -202,17 +206,17 @@ Sem servidor, escolha apenas a **Pasta no Kindle** e copie o cofre por cabo ou S
 
 ### Como sincroniza
 
-- Vale nos dois sentidos, em segundo plano e só com o Wi-Fi ligado. **Sincronizar** faz na hora.
+- Vale nos dois sentidos, em segundo plano e só com o Wi-Fi ligado. **Sincronizar** faz na hora. Com o [Storefront](https://github.com/ultimatejimmy/storefront.koplugin) instalado, o Repouso baixa em segundo plano um de cada vez com os outros plugins; com pouca memória, o que é automático fica para a próxima atualização, e o que você pede começa em até 20 segundos.
 - Se a nota mudou nos dois lados, ficam as duas: a do Kindle vira `nota (Kindle).md`.
 - Uma nota vazia no Kindle não sobe: a do servidor volta. Para tirar a nota dos dois lados, use **Excluir**.
 - Entram as notas `.md` até 2 MB e os arquivos `.base`. Imagens e pastas ocultas ficam de fora; dos desenhos do caderno, só o envio.
 
 ### Ler e escrever
 
-- **Todas ›**, em **Locais**, lista todas as notas quando elas não cabem na aba.
+- **Todas ›**, em **Locais**, lista todas as notas quando elas não cabem na aba, com busca por nome ou texto e a ordem.
 - **Área de leitura:** o toque vira a página; o toque longo edita. Tocar numa caixa ○ marca a tarefa. O botão do alfinete, **Fixar**, põe a nota no alto da lista; **Desafixar** tira.
-- **+ Nota**, **Anotar** (acrescenta o texto no fim da nota, sem data nem hora), **Editar** e **Excluir**. A data de cada nota fica na lista, em dd/mm/aaaa. O rascunho é guardado enquanto você digita.
-- **Escrever e desenhar na mesma nota:** **À mão**, na janela da nota, abre uma folha do [caderno](#8-notas-à-mão); ao fechar, o desenho aparece no texto. Tocar nele abre a folha de novo. No caderno, **Arquivo › Escrever com o teclado** transforma uma folha solta numa nota com texto. As folhas de uma nota saem da lista; se você excluir a nota, elas voltam como "À mão". Com o servidor do Obsidian, a imagem sobe para a pasta `Repouso` do cofre, só do Kindle para lá.
+- **+ Nota**, **Anotar** (acrescenta o texto no fim da nota, sem data nem hora), **Editar** e **Excluir**. **Mais… › Renomear** muda o nome da nota: as páginas à mão, o alfinete e as ligações [[ ]] das outras notas vão junto, e no servidor a nota nova sobe antes de a antiga sair (se a antiga mudou no Obsidian, ficam as duas). A nota do dia e a nota única da sincronização não mudam de nome. A data de cada nota fica na lista, em dd/mm/aaaa. O rascunho é guardado enquanto você digita.
+- **Escrever e desenhar na mesma nota:** **À mão**, na janela da nota, abre uma página do [caderno](#8-notas-à-mão); ao fechar, o desenho aparece no texto. Tocar nele abre a página de novo. No caderno, **Arquivo › Escrever com o teclado** transforma uma página solta numa nota com texto. As páginas de uma nota saem da lista e a acompanham se ela mudar de nome, também no Obsidian; se você excluir a nota, elas voltam como "À mão". Com o servidor do Obsidian, a imagem sobe para a pasta `Repouso` do cofre, só do Kindle para lá.
 - **Nota do dia:** a nota de hoje, criada se faltar. No Obsidian, com a pasta, o nome e o modelo das Notas diárias. Em **Locais** ou sem o Obsidian, fica só no Kindle.
 - **Cofre ›:** pastas, busca por nome ou texto, etiquetas, fixadas e as abertas há pouco.
 - **Numa nota:** títulos e ligações. O toque longo seleciona texto.
@@ -224,7 +228,7 @@ Sem servidor, escolha apenas a **Pasta no Kindle** e copie o cofre por cabo ou S
 
 ## 8. Notas à mão
 
-Um caderno para escrever com o dedo. Abra em **Notas à mão › Abrir o caderno**, em **Mais**, no botão **À mão** da aba Notas ou na caneta do relógio de mesa.
+Um caderno para escrever com o dedo. Abra em **Notas à mão**, em **Mais**, no botão **À mão** da aba Notas ou na caneta do relógio de mesa.
 
 <p>
 <img src="caderno.png" width="32%" alt="Caderno">
@@ -234,10 +238,10 @@ Um caderno para escrever com o dedo. Abra em **Notas à mão › Abrir o caderno
 
 - **Barra:** toque numa ferramenta para usar e de novo para os ajustes dela.
 - **Caneta:** cinco tipos e seis tamanhos. O **estabilizador** alisa a linha tremida. **Segurar para endireitar** deixa reta uma linha comprida quando você para o dedo no fim.
-- **Borracha:** o traço inteiro ou só a área. **Limpar a folha** apaga tudo e pode ser desfeito; **Arquivo › Apagar esta página** é definitivo.
+- **Borracha:** o traço inteiro ou só a área. **Limpar a página** apaga tudo e pode ser desfeito; **Arquivo › Apagar esta página** é definitivo.
 - **Páginas:** ‹ e › viram a página; **+** cria uma nova.
 - **Desfazer:** pelo botão ou com um toque de dois dedos.
-- **Zoom:** pela lupa ou abrindo dois dedos, até 400%. A mãozinha move a folha.
+- **Zoom:** pela lupa ou abrindo dois dedos, até 400%. A mãozinha move a página.
 - **Camadas:** até cinco, em **Arquivo › Camadas**.
 - **Mão apoiada:** a palma parada é ignorada.
 
@@ -291,7 +295,7 @@ O Repouso convive com os dois e não altera os arquivos nem as telas deles.
 |---|---|
 | Repouso | o dia, o clima, a agenda e as tarefas |
 | Agenda · Tarefas · Clima · Notícias | cada assunto sozinho |
-| Datas | a contagem regressiva |
+| Contagem regressiva | quantos dias faltam para as datas cadastradas |
 | Nota à mão | a página mais nova |
 | Nota fixada | o texto da nota fixada na aba Notas (botão do alfinete), inteira ou só o que falta fazer |
 | Atalhos | painel, nota, tarefa nova, relógio de mesa e outros |
@@ -305,7 +309,7 @@ O Repouso convive com os dois e não altera os arquivos nem as telas deles.
 ### SimpleUI e gestos
 
 - **SimpleUI › Ações rápidas:** Repouso, Agenda, Clima, Notícias, Tarefas, Nova tarefa, Leitura e Livro atual.
-- **Gestos do KOReader:** as ações começam por "Repouso:". São elas: painel, agenda, previsão, notícias, tarefas, nova tarefa, leitura da semana, livro em leitura, nota à mão, relógio de mesa e atualizar.
+- **Gestos do KOReader:** as ações começam por "Repouso:". São elas: painel, agenda, clima, notícias, tarefas, nova tarefa, leitura da semana, livro em leitura, notas, nota à mão, relógio de mesa, jogos e atualizar tudo.
 
 ## 12. Relógio de mesa
 
@@ -326,10 +330,10 @@ O botão ≡, no canto de cima, abre o menu:
 | O que aparece | Só a hora, o próximo Compromisso ou a faixa do Dia |
 | Tema | Claro, Escuro ou **Noite ›**, com o horário e o nível da luz |
 
-Ao lado dele, dois botões só com o ícone: a **caneta** abre a Nota à mão, uma folha para escrever, com a hora em cima; o **tomate** abre o Pomodoro. Em pé, a bateria fica embaixo, junto da cidade.
+Ao lado dele, dois botões só com o ícone: a **caneta** abre a Nota à mão, uma página para escrever, com a hora em cima; o **tomate** abre o Pomodoro. Em pé, a bateria fica embaixo, junto da cidade.
 
-- **Noite:** a luz fica apagada de dia e acende à noite no nível escolhido. Se você mudar a luz à mão, ela fica assim até a troca seguinte. Ao sair do relógio, volta ao que era.
-- **Pomodoro:** 25 minutos de foco, 5 de pausa e, depois de quatro focos, 15. Toque no tomate e escolha uma tarefa de hoje, com as que estão em foco (★) primeiro, ou **Só o tempo**: a contagem já começa. A tarefa continua nos focos seguintes até ficar pronta ou você trocar. O fim de cada etapa pisca a tela. A pausa começa sozinha e mostra a tarefa, com **Feita ✓**; o foco seguinte espera **Começar**. Para parar, toque no tomate de novo. Sair do relógio encerra a contagem.
+- **Noite:** a luz fica apagada de dia e acende à noite no nível escolhido. Se você mudar a luz à mão, ela fica assim até a troca seguinte. Ao sair do relógio, volta ao que era. Nesse horário a hora anda de 5 em 5 minutos; um toque na tela mostra a hora certa. Com o Pomodoro ou um menu aberto, ela anda a cada minuto.
+- **Pomodoro:** 25 minutos de foco, 5 de pausa e, depois de quatro focos, 15. Toque no tomate e escolha uma tarefa de hoje, com as que estão em foco (★) primeiro, ou **Só o tempo**: a contagem já começa. A tarefa continua nos focos seguintes até ficar pronta ou você trocar. O fim de cada etapa pisca a tela. A pausa começa sozinha e mostra a tarefa, com **Feita ✓**; o foco seguinte espera **Começar**. Na pausa aparece quantos focos você completou hoje, no total e naquela tarefa; a conta recomeça à meia-noite, e um foco interrompido não entra. Para parar, toque no tomate de novo. Sair do relógio encerra a contagem.
 - **Nota à mão:** abre a página de hoje do caderno. O botão de baixo mostra as [ferramentas](#8-notas-à-mão). **Fechar** grava e volta.
 
 ## 13. Bateria e rede
@@ -364,7 +368,7 @@ Ao lado dele, dois botões só com o ícone: a **caneta** abre a Nota à mão, u
 
 **Pedir ajuda:** **Testes e diagnóstico › Salvar relatório para enviar** grava `koreader/repouso/repouso-relatorio.txt`, sem senhas nem endereços secretos.
 
-**Trocar de Kindle:** **Exportar configurações** e **Importar configurações** usam `repouso-config.lua`. Não compartilhe esse arquivo, que pode ter os endereços dos calendários e a chave do clima. As senhas não vão nele.
+**Trocar de Kindle:** **Exportar configurações e notas** e **Importar configurações** usam `repouso-config.lua`. Não compartilhe esse arquivo, que pode ter os endereços dos calendários e a chave do clima. Exportar também guarda as notas locais e as páginas à mão em `repouso-notas-AAAA-MM-DD.zip`, na mesma pasta (ficam os dois mais novos; as notas do cofre não entram). Para tê-las de volta, copie as pastas `notas` e `maos` do zip para `koreader/repouso`.
 
 **Limites:** o CalDAV foi testado só com respostas simuladas. O tempo para terminar um livro é uma estimativa.
 

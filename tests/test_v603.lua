@@ -78,11 +78,16 @@ T.suite("6.0.3: ajuste no menu principal")
 local items = {}
 plug:addToMainMenu(items)
 local found
+-- 7.24: em Economia de bateria
+local bat = {}
 for _, mi in ipairs(items.repouso and items.repouso.sub_item_table or {}) do
+    if mi.text_func and mi.text_func():find("^Economia de bateria") then bat = mi.sub_item_table_func() end
+end
+for _, mi in ipairs(bat) do
     local t = type(mi.text_func) == "function" and mi.text_func() or mi.text
     if tostring(t):find("^Painel aberto") then found = t end
 end
-T.eq(found, "Painel aberto: não bloqueia na tomada", "na frente do menu, com o valor de início")
+T.eq(found, "Painel aberto: não bloqueia na tomada", "em Economia de bateria, com o valor de início")
 
 T.suite("6.0.3: bloco do clima mais legível")
 V.palette(false)

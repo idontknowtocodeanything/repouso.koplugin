@@ -125,7 +125,7 @@ local function buildNotesPage(ctx, width, max_h)
                 LeftContainer:new{
                     dimen = Geom:new{ w = width, h = math.floor(sf.size * 1.8) },
                     TextWidget:new{
-                        text = T("Só no Kindle · Escolher a pasta do cofre ›"),
+                        text = T("Só no Kindle · Usar o Obsidian ›"),
                         face = sf,
                         fgcolor = C.SUBTLE,
                         max_width = width,
@@ -147,7 +147,9 @@ local function buildNotesPage(ctx, width, max_h)
         -- 7.0: os títulos (o escolhido com ▸, as fixadas com o alfinete); o toque
         -- escolhe a nota e o texto dela aparece na área de leitura logo abaixo
         local list = d.list or {}
-        local right = (d.total or 0) > #list and string.format(T("%d no total"), d.total) or nil
+        local files = 0 -- 7.24: as folhas à mão estão em À mão, não no total das notas
+        for _, it in ipairs(list) do if not it.hand then files = files + 1 end end
+        local right = (d.total or 0) > files and string.format(T("%d no total"), d.total) or nil
         -- 7.3.3: tocar no título da lista troca a ordem (recentes ↔ nome)
         local order = d.sort == "name" and T("por nome ⇅") or T("recentes ⇅")
         right = right and (right .. " · " .. order) or order
@@ -247,15 +249,18 @@ local pages_cache = { key = nil, pages = nil }
 --- página por vez, com "▲", "2 / 5", "▼" e "Abrir ›" embaixo (7.3: setas sem texto).
 --- Tocar no texto também abre a nota. Devolve o widget e a altura (ou nil,
 --- sem espaço).
+local function flatName(s)
+    return (require("repouso_vaultnotes").shown(s):gsub("[%s_]+", " "):gsub("^ ", ""):gsub(" $", ""))
+end
 function DashboardView.noteViewport(nt, width, room_h, f, from_start)
     if nt.hand then return DashboardView.handnoteViewport(nt, width, room_h, f) end -- 7.9 (repouso_view_handnote)
     local flat = DashboardView.bands ~= false and DashboardView.einkNotes ~= false -- 7.6.6: sem caixa, como na Folha
     local border = flat and 0 or math.max(1, Size.border.thin or 1)
     local pad = flat and 0 or math.floor(f.rf.size * 0.6)
     local nav_h = math.floor(f.af.size * 2.5)
-    -- 7.23: Fixar e Abrir com a altura de um botão, se a área de leitura não ficar pequena
+    -- 7.23: Fixar e Abrir com a altura de um botão (7.24: também deitado, se ainda couber o texto)
     local touch = require("repouso_style").touchMin()
-    if room_h - touch > f.rf.size * 8 then nav_h = math.max(nav_h, touch) end
+    if room_h - touch - 2 * (border + pad) >= f.rf.size * 3 then nav_h = math.max(nav_h, touch) end
     local inner_w = width - 2 * (border + pad)
     local inner_h = room_h - nav_h - 2 * (border + pad)
     if inner_h < f.rf.size * 3 or inner_w < 40 then return nil end
@@ -269,6 +274,11 @@ function DashboardView.noteViewport(nt, width, room_h, f, from_start)
         return img or DashboardView.noteRow(b, f, inner_w, h, col_w)
     end
     local blocks = nt.blocks or {}
+    -- 7.24: o nome já está na lista de cima: a 1ª linha "# título" igual a ele não se repete
+    if #blocks > 1 and blocks[1].heading and not nt.cut_before
+        and flatName(blocks[1].text) == flatName(nt.name) then
+        blocks = { unpack(blocks, 2) }
+    end
     local stamps = {}
     for _, b in ipairs(blocks) do stamps[#stamps + 1] = b.stamp end
     local content = VerticalGroup:new{ align = "left" }

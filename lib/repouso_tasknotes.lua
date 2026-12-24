@@ -318,6 +318,23 @@ local cache = { files = {} }
 
 function TaskNotes.invalidate() cache = { files = {} }; cfg_cache = {} end
 
+--- 7.24: fn(...) olhando a pasta das tarefas uma vez só (uma tela pergunta por
+--- elas várias vezes: resumo, agenda, lista).
+function TaskNotes.once(fn, ...)
+    if cache.once then return fn(...) end
+    cache.once = true
+    local res = { pcall(fn, ...) }
+    cache.once = nil
+    if not res[1] then error(res[2], 0) end
+    return unpack(res, 2, table.maxn(res))
+end
+
+--- A nota mudou por aqui: relida na próxima vez, e certa já na memória.
+local function noteChanged(rel, done)
+    cache.files[rel] = nil
+    for _, t in ipairs(cache.list or {}) do if t.rel == rel then t.done = done end end
+end
+
 local function scan(base, rel_dir, out, budget)
     local dir = rel_dir == "" and base or (base .. "/" .. rel_dir)
     local ok, iter, state = pcall(lfs.dir, dir)
@@ -344,10 +361,20 @@ end
 --- Todas as tarefas da pasta do TaskNotes (abertas e feitas), ou nil se a
 --- pasta não existe no Kindle.
 function TaskNotes.tasks(vault, cfg)
+    -- 7.24: no bloqueio, só a última lista lida, sem olhar a pasta
+    local Safe = require("repouso_safe")
+    if Safe.locking then
+        if cache.list and cache.vault == vault then return cache.list, cache.cfg end
+        Safe.lockMiss("tarefas do TaskNotes")
+        return nil
+    end
+    if cache.once and cache.once ~= true and cache.once == cache.list and cache.vault == vault then
+        return cache.list, cache.cfg
+    end
     cfg = cfg or TaskNotes.config(vault)
     local root = cfg.tasksFolder ~= "" and (vault .. "/" .. cfg.tasksFolder) or vault
-    if lfs.attributes(root, "mode") ~= "directory" then return nil, cfg end
-    if cache.vault ~= vault then cache = { files = {}, vault = vault } end
+    if lfs.attributes(root, "mode") ~= "directory" then cache.list = nil; return nil, cfg end
+    if cache.vault ~= vault then cache = { files = {}, vault = vault, once = cache.once } end
     local files = {}
     scan(vault, cfg.tasksFolder, files, { dirs = 0 })
     local list, seen = {}, {}
@@ -362,6 +389,8 @@ function TaskNotes.tasks(vault, cfg)
         if c.fm and TaskNotes.isTask(c.fm, cfg) then list[#list + 1] = TaskNotes.task(c.fm, f.rel, cfg) end
     end
     for rel in pairs(cache.files) do if not seen[rel] then cache.files[rel] = nil end end
+    cache.list, cache.cfg = list, cfg
+    if cache.once then cache.once = list end
     return list, cfg
 end
 
@@ -370,7 +399,8 @@ local PRIO = { highest = 0, high = 1, medium = 2, normal = 2, low = 3, lowest = 
 --- O resumo de hoje: { today = { tarefas para hoje ou atrasadas }, overdue,
 --- open (abertas, no total), undated, cfg } (ou nil sem a pasta).
 function TaskNotes.summary(vault, now)
-    if type(vault) ~= "string" or vault == "" or lfs.attributes(vault, "mode") ~= "directory" then return nil end
+    if type(vault) ~= "string" or vault == "" then return nil end
+    if not require("repouso_safe").locking and lfs.attributes(vault, "mode") ~= "directory" then return nil end
     local list, cfg = TaskNotes.tasks(vault)
     if not list then return nil end
     local today = os.date("%Y-%m-%d", now or os.time())
@@ -420,22 +450,33 @@ function TaskNotes.summary(vault, now)
     return out
 end
 
+--- A tarefa como as telas a mostram. `order`: a nota (para não repetir a mesma).
+local function item(t, now)
+    local due_text
+    if t.when then
+        local y, m, d = t.when:match("^(%d+)%-(%d+)%-(%d+)$")
+        due_text = t.late and string.format("%s/%s", d, m)
+            or (t.when == os.date("%Y-%m-%d", now or os.time()) and "hoje" or string.format("%s/%s", d, m))
+        if y == nil then due_text = nil end
+    end
+    return { title = t.title, due_text = due_text, overdue = t.late or nil, tasknote = t, order = t.rel }
+end
+
+--- 7.24: as abertas com data: { { title, due = "AAAA-MM-DD", item } }.
+function TaskNotes.dated(vault, now)
+    local sum, out = TaskNotes.summary(vault, now), {}
+    for _, list in ipairs(sum and { sum.today, sum.later } or {}) do
+        for _, t in ipairs(list) do out[#out + 1] = { title = t.title, due = t.when, item = item(t, now) } end
+    end
+    return out
+end
+
 --- 7.0.3: a página Tarefas pelo TaskNotes: os grupos que ela já desenha
 --- (Para hoje, Próximas datas e, por último, Sem data), cada item com a
 --- tarefa (`tasknote`) para o toque. nil sem a pasta das tarefas.
 function TaskNotes.pageSel(vault, now)
     -- 7.0.4: sem a pasta das tarefas no Kindle: a página vazia, com o aviso
     local sum = TaskNotes.summary(vault, now) or { today = {}, later = {}, undated_list = {}, missing = true }
-    local function item(t)
-        local due_text
-        if t.when then
-            local y, m, d = t.when:match("^(%d+)%-(%d+)%-(%d+)$")
-            due_text = t.late and string.format("%s/%s", d, m)
-                or (t.when == os.date("%Y-%m-%d", now or os.time()) and "hoje" or string.format("%s/%s", d, m))
-            if y == nil then due_text = nil end
-        end
-        return { title = t.title, due_text = due_text, overdue = t.late or nil, tasknote = t }
-    end
     local sel = {
         focus = {},
         today = {},
@@ -447,15 +488,16 @@ function TaskNotes.pageSel(vault, now)
         source = "tasknotes",
         labels = { today = "PARA HOJE", later = "PRÓXIMAS DATAS", waiting = "SEM DATA" },
         missing = sum.missing,
+        count_today = #sum.today,
     }
     for _, t in ipairs(sum.today) do
-        sel.today[#sel.today + 1] = item(t)
+        sel.today[#sel.today + 1] = item(t, now)
     end
     for i, t in ipairs(sum.later) do
-        if i <= TaskNotes.LIST_MAX then sel.later[#sel.later + 1] = item(t) end
+        if i <= TaskNotes.LIST_MAX then sel.later[#sel.later + 1] = item(t, now) end
     end
     for i, t in ipairs(sum.undated_list) do
-        if i <= TaskNotes.LIST_MAX then sel.waiting[#sel.waiting + 1] = item(t) end
+        if i <= TaskNotes.LIST_MAX then sel.waiting[#sel.waiting + 1] = item(t, now) end
     end
     return sel
 end
@@ -569,11 +611,11 @@ function TaskNotes.complete(vault, rel, now)
     if new == text then return true end
     local ok, err = require("repouso_vaultnotes").save(vault, rel, new)
     if not ok then return nil, err end
-    cache.files[rel] = nil
+    noteChanged(rel, true)
     return true, function()
         if readHead(path) ~= new then return nil, "a nota mudou depois" end
         local oku, eu = require("repouso_vaultnotes").save(vault, rel, text)
-        cache.files[rel] = nil
+        noteChanged(rel, not oku)
         return oku, eu
     end
 end

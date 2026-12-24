@@ -3,7 +3,10 @@
 rótulo espaçado em cinza, linha de situação em negrito, traço e o tabuleiro.
 Tudo é desenhado direto na tela, numa peça só, e cada toque redesenha sem
 piscar (refresh "ui"); o refresh completo fica para quando a tela fecha.
-Sem rede e sem disco durante o jogo: o Sudoku é guardado ao sair.
+Sem rede. O Sudoku é guardado nos ajustes ao sair e antes de dormir.
+7.24: e, durante o jogo, a cada SAVE_EVERY mudanças num arquivo pequeno só dele
+(uns 500 bytes, o mesmo jeito seguro dos rascunhos das notas), para uma queda do
+KOReader não perder o jogo. Gravar os ajustes reescreveria o arquivo inteiro.
 7.23: de volta (tinham saído na 7.16), em Mais › Jogos.
 ]]
 local Device = require("device")
@@ -18,7 +21,7 @@ local Style = require("repouso_style")
 local View = require("repouso_view")
 local Screen = Device.screen
 
-local Games = {}
+local Games = { SAVE_EVERY = 5, SAVE_WAIT = 0.5, RUN = "sudoku" }
 
 local function T(s)
     local ok, I18n = pcall(require, "repouso_i18n")
@@ -63,10 +66,75 @@ end
 function GameScreen:get(k) return self.plugin and self.plugin.getSetting and self.plugin:getSetting(k) end
 function GameScreen:set(k, v) if self.plugin and self.plugin.setSetting then self.plugin:setSetting(k, v) end end
 
+-- 7.24: o jogo em curso, no arquivo dele: uma linha para cada campo
+function Games.readRun()
+    local ok, txt = pcall(function() return (require("repouso_notedraft").load(Games.RUN)) end)
+    if not ok or type(txt) ~= "string" then return nil end
+    local l = {}
+    for x in (txt .. "\n"):gmatch("(.-)\n") do l[#l + 1] = x end
+    if l[1] ~= "1" or #l < 8 then return nil end
+    local t = { v = 1, level = l[2], puzzle = l[3], solution = l[4], values = l[5], notes = {},
+        elapsed = tonumber(l[7]) or 0, checks = tonumber(l[8]) or 0 }
+    for n in l[6]:gmatch("%d+") do t.notes[#t.notes + 1] = tonumber(n) end
+    return require("repouso_sudoku").deserialize(t) and t or nil
+end
+
+--- `saved`: o dos ajustes; `run`: o do arquivo, que só existe depois de uma
+--- queda. Vale o mais novo. Outro jogo nos ajustes: veio depois, da 7.23 (aqui,
+--- Novo apaga o de lá antes).
+function Games.newer(saved, run)
+    if type(saved) ~= "table" or not run then return run or saved end
+    if saved.puzzle ~= run.puzzle or (tonumber(saved.elapsed) or 0) > run.elapsed then return saved end
+    return run
+end
+
+--- Soma ao jogo o tempo desde a última vez.
+function GameScreen:countTime()
+    local g, t = self.game, now()
+    g.elapsed = (g.elapsed or 0) + math.max(0, t - (self.opened_at or t))
+    self.opened_at = t
+end
+
+--- O jogo mudou: depois de algumas mudanças (ou `at_once`), guarda no arquivo,
+--- com a tela já desenhada.
+function GameScreen:changedGame(at_once)
+    self.moves = self.moves + 1
+    if not at_once and self.moves < Games.SAVE_EVERY then return end
+    UIManager:unschedule(self._keep)
+    UIManager:scheduleIn(Games.SAVE_WAIT, self._keep)
+end
+
+function GameScreen:keepRun()
+    UIManager:unschedule(self._keep)
+    if self.finished then return end
+    self:countTime()
+    local ok, done = pcall(function()
+        local t = self.S.serialize(self.game)
+        return require("repouso_notedraft").save(Games.RUN, table.concat({ "1", t.level, t.puzzle, t.solution, t.values,
+            table.concat(t.notes, ","), t.elapsed, t.checks }, "\n"))
+    end)
+    if ok and done then self.moves = 0 end
+end
+
+function GameScreen:dropRun()
+    UIManager:unschedule(self._keep)
+    self.moves = 0
+    pcall(function() require("repouso_notedraft").clear(Games.RUN) end)
+end
+
+--- Ao sair e antes de dormir: nos ajustes, e o arquivo sai.
+function GameScreen:store()
+    if self.kind ~= "sudoku" or self.finished or not self.game then return end
+    self:countTime()
+    if pcall(function() self:set("sudoku_save", self.S.serialize(self.game)) end) then self:dropRun() end
+end
+
 function GameScreen:initSudoku()
     local S = require("repouso_sudoku")
     self.S = S
-    self.game = S.deserialize(self:get("sudoku_save"))
+    self.moves = 0 -- mudanças ainda não guardadas
+    self._keep = function() self:keepRun() end
+    self.game = S.deserialize(Games.newer(self:get("sudoku_save"), Games.readRun()))
     if not self.game then self.game = S.newGame(self:get("sudoku_level") or "easy") end
     self.sel = nil
     self.notes_mode = false
@@ -237,14 +305,14 @@ function GameScreen:paintTo(bb, x, y)
     lab:free()
     local status = self:statusText()
     text(bb, status, fit(self.bold, self.title_size, { status }, w), c.text, x + m, y + m + height(self.f_label), w)
-    bb:paintRect(x + m, y + self.top, w, math.max(1, Screen:scaleBySize(2)), c.text)
+    bb:paintRect(x + m, y + self.top, w, Size.line.medium, c.text)
     if self.kind == "sudoku" then self:paintSudoku(bb, x, y) else self:paintSchulte(bb, x, y) end
     for _, b in ipairs(self.buttons) do
         -- cheio: o modo Notas ligado e o botão que começa a tabela
         local on = b.action.notes and self.notes_mode or b.action.toggle and self.game.state ~= "running"
         local r = Size.radius.window
         bb:paintRoundedRect(x + b.x, y + b.y, b.w, b.h, on and c.text or c.bg, r)
-        bb:paintBorder(x + b.x, y + b.y, b.w, b.h, Size.border.thin, c.text, r)
+        bb:paintBorder(x + b.x, y + b.y, b.w, b.h, Size.border.button, c.text, r)
         centered(bb, self:buttonLabel(b), b.face or self.f_btn, on and c.bg or c.text, x + b.x, y + b.y, b.w, b.h)
     end
 end
@@ -313,9 +381,9 @@ function GameScreen:paintSchulte(bb, x, y)
     if g.state == "running" or g.state == "done" then
         for i = 1, n * n do
             local cx, cy = bx + (i - 1) % n * cell, by + math.floor((i - 1) / n) * cell
-            local found = S.found(g, i) -- os achados ficam apagados, mas ainda se leem
+            local found = S.found(g, i) -- os achados ficam em cinza, com o número legível
             if found then bb:paintRect(cx, cy, cell, cell, c.placeholder) end
-            centered(bb, tostring(g.cells[i]), face, found and c.secondary or c.text, cx, cy, cell, cell)
+            centered(bb, tostring(g.cells[i]), face, c.text, cx, cy, cell, cell)
         end
     end
     if self.miss and g.state == "running" then -- o último toque foi errado: moldura grossa e um traço na casa
@@ -410,7 +478,7 @@ function GameScreen:pressSudoku(a)
         self.notes_mode = not self.notes_mode
     elseif a.undo then
         local i = S.undo(g)
-        if i then self.sel, self.wrong = i, {} end
+        if i then self.sel, self.wrong = i, {}; self:changedGame() end
     elseif a.check then
         self.wrong = S.wrong(g)
         g.checks = (g.checks or 0) + 1
@@ -427,7 +495,7 @@ function GameScreen:pressSudoku(a)
             changed = self.notes_mode and S.toggleNote(g, self.sel, a.digit) or (not self.notes_mode and S.place(g, self.sel, a.digit))
         end
         if changed then self.wrong = {} end
-        if S.solved(g) then self:won() end
+        if S.solved(g) then self:won() elseif changed then self:changedGame() end
     end
     self:refresh()
 end
@@ -435,6 +503,7 @@ end
 function GameScreen:chooseLevel()
     local ButtonDialog = require("ui/widget/buttondialog")
     local dlg
+    if self.moves > 0 then self:changedGame(true) end
     local function pick(level)
         UIManager:close(dlg)
         self:set("sudoku_level", level)
@@ -443,25 +512,26 @@ function GameScreen:chooseLevel()
         self.sel, self.wrong, self.notes_mode, self.check_msg = nil, {}, false, nil
         self.opened_at = now()
         self:set("sudoku_save", nil)
+        self:changedGame(true)
         UIManager:setDirty(self, "full")
     end
-    local h = Style.touchMin()
+    local Popup = require("repouso_popup")
     dlg = ButtonDialog:new{
         title = T("Novo Sudoku: quantos números dados?"),
-        buttons = {
-            { { text = T("Fácil · 42"), height = h, callback = function() pick("easy") end } },
-            { { text = T("Médio · 35"), height = h, callback = function() pick("medium") end } },
-            { { text = T("Difícil · 29"), height = h, callback = function() pick("hard") end } },
-            { { text = T("Cancelar"), height = h, callback = function() UIManager:close(dlg) end } },
-        },
+        info_face = Popup.titleFace(),
+        buttons = Popup.tall({
+            { { text = T("Fácil · 42"), callback = function() pick("easy") end } },
+            { { text = T("Médio · 35"), callback = function() pick("medium") end } },
+            { { text = T("Difícil · 29"), callback = function() pick("hard") end } },
+            { { text = T("Cancelar"), callback = function() UIManager:close(dlg) end } },
+        }),
     }
     UIManager:show(dlg)
 end
 
 function GameScreen:won()
     local g = self.game
-    g.elapsed = (g.elapsed or 0) + math.max(0, now() - self.opened_at)
-    self.opened_at = now()
+    self:countTime()
     local mins = math.max(1, math.floor(g.elapsed / 60 + 0.5))
     local key = "sudoku_best_" .. g.level
     local best = tonumber(self:get(key))
@@ -469,36 +539,31 @@ function GameScreen:won()
     if rec then self:set(key, math.floor(g.elapsed)) end
     self:set("sudoku_save", nil)
     self.finished = true
+    self:dropRun()
     UIManager:show(require("ui/widget/infomessage"):new{ timeout = 4,
         text = string.format(T("Resolvido em %d min."), mins) .. (rec and (" " .. T("Seu melhor tempo neste nível.")) or "") })
 end
 
 --- Guarda o Sudoku (se não terminou) e fecha, com um refresh completo.
 function GameScreen:onClose()
-    if self.kind == "sudoku" and not self.finished and self.game then
-        local g = self.game
-        g.elapsed = (g.elapsed or 0) + math.max(0, now() - (self.opened_at or now()))
-        self.opened_at = now()
-        pcall(function() self:set("sudoku_save", self.S.serialize(g)) end)
-    end
+    self:store()
+    self.closed = true
     UIManager:close(self)
     UIManager:setDirty(nil, "full")
     return true
 end
 
--- antes de dormir, o Sudoku fica guardado
-function GameScreen:onSuspend()
-    if self.kind == "sudoku" and not self.finished and self.game then
-        pcall(function()
-            local g = self.game
-            g.elapsed = (g.elapsed or 0) + math.max(0, now() - (self.opened_at or now()))
-            self.opened_at = now()
-            self:set("sudoku_save", self.S.serialize(g))
-        end)
-    elseif self.kind == "schulte" and self.game then
-        pcall(self.S.pause, self.game, now())
-    end
+-- fechada por fora (o KOReader saindo): o que faltava guardar
+function GameScreen:onCloseWidget()
+    if self.kind == "sudoku" and not self.closed then self:store() end
 end
+
+-- antes de dormir, o Sudoku fica guardado; o tempo dormindo não conta
+function GameScreen:onSuspend()
+    if self.kind == "sudoku" then self:store()
+    elseif self.game then pcall(self.S.pause, self.game, now()) end
+end
+function GameScreen:onResume() self.opened_at = now() end
 
 --- Abre um jogo. `kind`: "sudoku" ou "schulte".
 function Games.open(plugin, kind)

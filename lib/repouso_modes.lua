@@ -174,7 +174,8 @@ function Dashboard.modeFullName(m, T)
     T = T or function(x) return x end
     local fam = m and m.family and FAMILY_NAME[m.family]
     if not m then return "" end
-    if not fam or fam == m.name then return T(m.name) end
+    -- 7.24: a família de um modelo só leva o nome dela ("Calendário")
+    if not fam or fam == m.name or m.family == "calendar" then return T(fam or m.name) end
     return T(fam) .. " · " .. T(m.name)
 end
 -- 7.8: as faixas do Dia e o que o painel sempre tem nas outras páginas
@@ -460,10 +461,17 @@ function Dashboard:modeMenu(screen)
     screen = screen or "panel"
     local T = require("repouso_i18n").T
     local items = {}
+    -- 7.24: a chave da tela de descanso fica na primeira linha dela
+    if screen == "lock" then
+        items[1] = self:toggle("screensaver_enabled")
+        items[1].text = "Usar como tela de descanso"
+        items[1].help_text = "Ao bloquear, mostra a tela de descanso do Repouso no lugar da imagem do KOReader."
+        items[1].separator = true
+    end
     for _, fam in ipairs(Dashboard.MODE_FAMILIES) do
         for _, k in ipairs(fam.modes) do
             local m = BY_KEY[k]
-            items[#items + 1] = { text = #fam.modes == 1 and T(fam.name) or Dashboard.modeFullName(m, T), radio = true,
+            items[#items + 1] = { text = Dashboard.modeFullName(m, T), radio = true,
                 help_text = Dashboard.modeText(m, screen),
                 checked_func = function() return self:currentMode(screen) == m.key end,
                 callback = function() self:applyMode(m.key, nil, screen); self:refreshOpenPanel() end }
@@ -484,7 +492,12 @@ function Dashboard:modeMenu(screen)
         sub_item_table_func = function() return self:customMenu(screen, day() or "full").sub_item_table end,
     }
     return {
-        text_func = function() return self:modeLabel(screen) end,
+        text_func = function()
+            if screen == "lock" and not self:getSetting("screensaver_enabled") then
+                return T("Modelo da tela de descanso") .. ": " .. T("desligada")
+            end
+            return self:modeLabel(screen)
+        end,
         help_text = screen == "lock" and "O que aparece na tela de descanso, quando o Kindle bloqueia."
             or "O que aparece no painel, quando você o abre.",
         sub_item_table = items,
@@ -532,6 +545,7 @@ function Dashboard:customMenu(screen, which)
                 end
                 self:setSettings({ [sk] = clean })
                 self:applyModes()
+                if key == "handnote" then pcall(self.prepareLockHandnote, self, true) end
                 self:refreshOpenPanel()
             end,
         }
@@ -561,7 +575,8 @@ function Dashboard:fullSectionsMenu(screen)
         if s.key ~= "almanac" and not (screen == "lock" and s.panel_only or screen == "panel" and s.lock_only) then
             local key = s.key
             items[#items + 1] = {
-                text = s.text,
+                -- 7.24: sem o nome do Mindwtr quando as tarefas são do TaskNotes
+                text = key == "tasks" and self:tasksSource() == "tasknotes" and "Tarefas do dia" or s.text,
                 checked_func = function() return has(key) end,
                 callback = function()
                     local out, found = {}, false
@@ -570,6 +585,7 @@ function Dashboard:fullSectionsMenu(screen)
                     end
                     if not found then out[#out + 1] = key end
                     changed({ [sk] = out })
+                    if key == "handnote" then pcall(self.prepareLockHandnote, self, true) end
                 end,
             }
         end
@@ -607,6 +623,62 @@ function Dashboard.migrateLater(st, from)
     if from < 16 then Dashboard.dropLife(st) end
 end
 
+local function hasNote(list)
+    for _, k in ipairs(list or {}) do if k == "handnote" then return true end end
+    return false
+end
+-- as seções do modelo em uso numa tela mostram a nota? (o painel do modelo Nota
+-- à mão a desenha pelo próprio modelo, sem a seção)
+local function noteInUse(st, scr)
+    Dashboard.loadCustom(function(k) return st:readSetting(k) end)
+    local m = BY_KEY[norm(st:readSetting(MODE_SETTING[scr])) or "full"] or BY_KEY.full
+    return hasNote(m[scr]), m.key
+end
+
+--[[ 7.24: a chave geral da nota à mão (`lock_handnote`, "Na tela de descanso")
+     saiu do menu; quem manda são as seções de cada tela. Com a chave desligada,
+     a nota sai das seções que ela escondia, para nunca voltar sozinha: as da
+     tela de descanso (dos dois modelos Dia: não dá para saber em qual ela foi
+     escondida) e as do modelo em uso no painel. O modelo Nota à mão é uma
+     escolha à parte, que já valia com a chave desligada: fica como está.
+     Rodar de novo dá no mesmo. Devolve true se havia o que acertar. ]]
+function Dashboard.hideLockNote(st)
+    if st:readSetting("lock_handnote") ~= false then return false end
+    local function strip(key, default)
+        local list = st:readSetting(key)
+        if type(list) ~= "table" then list = default end
+        if not hasNote(list) then return end
+        local out = {}
+        for _, k in ipairs(list) do if k ~= "handnote" then out[#out + 1] = k end end
+        st:saveSetting(key, out)
+    end
+    strip("custom_lock", FULL_LOCK0)
+    strip("day_lock", DAY_LOCK0)
+    local shown, mode = noteInUse(st, "panel")
+    if shown then strip(mode == "sheet" and "day_panel" or "custom_panel") end
+    local function hide(key)
+        local hidden = st:readSetting(key)
+        hidden = type(hidden) == "table" and hidden or {}
+        hidden.handnote = true
+        st:saveSetting(key, hidden)
+    end
+    hide("hide_on_panel")
+    if norm(st:readSetting("mode_lock")) == "handnote" then
+        st:saveSetting("lock_handnote", true) -- o que o modelo pede
+    else
+        hide("hide_on_lock")
+    end
+    noteInUse(st, "lock") -- (relê as listas)
+    return true
+end
+
+--- A chave desligada e a nota nas seções em uso: só acontece com quem voltou
+--- à 7.23, a desligou lá e atualizou de novo.
+function Dashboard.lockNoteMismatch(st)
+    if st:readSetting("lock_handnote") ~= false then return false end
+    return noteInUse(st, "lock") or noteInUse(st, "panel")
+end
+
 --- 7.16: as opções que saíram. Quem usava "Muda com a hora" passa para o Dia
 --- com capas (o padrão); o símbolo do calendário volta ao nome; o resto só é
 --- esquecido. Notas, tarefas, calendários e datas não são tocados.
@@ -636,6 +708,7 @@ function Dashboard.dropOptions716(st)
     end
     if used and Dashboard._pending_mode == nil then Dashboard._pending_mode = "keep" end
     for _, k in ipairs(Dashboard.REMOVED_716) do st:delSetting(k) end
+    pcall(Dashboard.hideLockNote, st) -- 7.24 (na atualização e ao importar um arquivo)
 end
 
 --- 7.10.2: o calendário da vida saiu: quem usava a Vida passa para o Mês, e

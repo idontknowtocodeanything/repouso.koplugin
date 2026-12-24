@@ -73,7 +73,8 @@ function Holidays.parseCustom(text)
                 if not y then name = rest:gsub("^%s+", "") end
                 name = (name or ""):gsub("^[-–:]%s*", "")
                 if name == "" then name = "Feriado" end
-                out[#out + 1] = { m, d, name:sub(1, 60), tonumber(y) }
+                if #name > 60 then name = name:sub(1, 60):gsub("[\192-\255][\128-\191]*$", "") end -- letra inteira
+                out[#out + 1] = { m, d, name, tonumber(y) }
             end
         end
         if #out >= 200 then break end

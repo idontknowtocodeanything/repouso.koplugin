@@ -15,7 +15,8 @@ finos; Clássico em letra fina, Placas claras. A hora continua grande, para ler 
 hora".
 
 7.16: opções: a hora empilhada (em cima dos minutos), a Faixa do dia e o Modo
-noite (os dois em repouso_standday.lua); menu em quatro linhas. Saíram a escolha
+noite (os dois em repouso_standday.lua; 7.24: à noite, a hora anda de 5 em 5
+minutos); menu em quatro linhas. Saíram a escolha
 do negrito (cada estilo tem o seu peso) e as placas que viravam.
 
 Enquanto está aberto, o Kindle não bloqueia sozinho; com menos de 15% de
@@ -49,8 +50,9 @@ local Undo = require("repouso_undo")
 local Screen = Device.screen
 
 -- FLASH_EVERY: de tantos em tantos minutos, só a área da hora pisca (tira a
--- sombra do e-ink); FULL_EVERY: a tela toda
-local Stand = { LOW = 15, FLASH_EVERY = 15, FULL_EVERY = 60, WEATHER_EVERY = 30,
+-- sombra do e-ink); FULL_EVERY: a tela toda; NIGHT_EVERY: o passo da hora à noite;
+-- IDLE: segundos sem toque que o aviso de cada passo da noite cobre com folga
+local Stand = { LOW = 15, NIGHT_EVERY = 5, IDLE = 360, FLASH_EVERY = 15, FULL_EVERY = 60, WEATHER_EVERY = 30,
     ICONS = { note = "hn_caneta", focus = "tomate" } }
 
 local function battery()
@@ -75,13 +77,18 @@ function StandScreen:init()
         self.ges_events = { TapStand = { GestureRange:new{ ges = "tap", range = self.dimen } } }
     end
     if Device:hasKeys() then self.key_events = { Close = { { Device.input.group.Back } } } end
-    self.minutes = 0
+    self.minutes, self._was = 0, 0
     self._tick = function()
         local ok, err = pcall(self.onTick, self)
         if not ok then
             require("logger").warn("Repouso: relógio de mesa:", err)
             self:scheduleTick() -- o relógio continua
         end
+    end
+    self._beat = function()
+        if self.closed then return end
+        self:keepAwake()
+        UIManager:scheduleIn(60, self._beat)
     end
     self:render()
 end
@@ -364,7 +371,7 @@ function StandScreen:render()
     elseif (wt or cap and W < H) and not only and not side then
         -- 7.23: em pé, a bateria fica aqui: em cima, os três botões precisam do lugar
         local place = wt and city or ""
-        local bat = cap and W < H and string.format("%d%%", cap) or nil
+        local bat = cap and W < H and string.format(T("Bateria %d%%"), cap) or nil
         local left = place .. (place ~= "" and bat and " · " or "") .. (bat or "")
         for _, k in ipairs({ 0.04, 0.037, 0.034 }) do -- encolhe um pouco antes de cortar a cidade
             local r = wt and text(wt .. Day.MORE, k, bold, c.text, math.floor(width * (left ~= "" and 0.7 or 1)))
@@ -580,11 +587,53 @@ end
 
 function StandScreen:getSize() return self.dimen end
 
+--- 7.24: à noite, só com a hora na tela, o relógio anda de 5 em 5 minutos.
+--- Pomodoro, menu, página, caderno e a faixa Desfazer pedem cada minuto.
+function StandScreen:isSlow()
+    return Day.isNight(self) and not (Focus.running(self) or self.menu or self.page or self.over or self.notice)
+end
+
+-- a suspensão automática ou o AutoDim do KOReader esperam menos que um passo da
+-- noite? Aí o aviso de keepAwake continua a cada minuto, sem desenhar nada
+local function shortIdle()
+    local function secs(key, unit)
+        local ok, v = pcall(function() return G_reader_settings:readSetting(key) end)
+        v = (ok and tonumber(v) or 0) * unit
+        return v > 0 and v < Stand.IDLE
+    end
+    return secs("auto_suspend_timeout_seconds", 1) or secs("autodim_starttime_minutes", 60)
+end
+
+--- Marca a próxima virada: a do minuto ou, à noite, a do múltiplo de 5 (as
+--- horas em que a noite começa e acaba também são). `_step`: os minutos que ela
+--- conta desde a última, mesmo que um toque a remarque no meio.
 function StandScreen:scheduleTick()
     UIManager:unschedule(self._tick)
+    UIManager:unschedule(self._beat)
     if self.closed then return end
-    UIManager:scheduleIn(60 - tonumber(os.date("%S")) % 60 + 0.2, self._tick)
+    local min, sec = tonumber(os.date("%M")), tonumber(os.date("%S")) % 60
+    local every, now = self:isSlow() and Stand.NIGHT_EVERY or 1, math.floor(os.time() / 60)
+    local wait = every - min % every
+    self._from = self._from or now
+    self._step = math.max(1, math.min(Stand.NIGHT_EVERY, now + wait - self._from))
+    UIManager:scheduleIn(60 * wait - sec + 0.2, self._tick)
+    if wait > 1 and shortIdle() then UIManager:scheduleIn(60, self._beat) end
 end
+
+--- Depois de um toque: a hora certa na tela e a próxima virada no passo certo.
+function StandScreen:afterTap()
+    if self.closed then return end
+    local old = self._areas
+    if old and not self.page and not self.over and old.clock.sig ~= os.date("%H:%M") then
+        self._was = self.minutes
+        self:render()
+        self:refreshChanged(old)
+    end
+    self:scheduleTick()
+end
+
+--- Nesta virada passou um múltiplo de `n` minutos?
+function StandScreen:passed(n) return math.floor(self.minutes / n) > math.floor(self._was / n) end
 
 --- Segura o Kindle acordado (o mesmo aviso de toque que o painel usa).
 function StandScreen:keepAwake()
@@ -613,7 +662,8 @@ end
 
 function StandScreen:onTick()
     if self.closed then return end
-    self.minutes = self.minutes + 1
+    self._was, self.minutes = self.minutes, self.minutes + (self._step or 1)
+    self._from, self._step = nil, nil
     Day.checkLight(self) -- 7.16
     if self._reread then -- 7.17: uma janela aberta daqui pode ter mudado algo
         self._events_at, self._tasks_at = nil, nil
@@ -651,7 +701,7 @@ ou a de baixo, se a data, a bateria, o clima ou o compromisso mudou). A cada 15
 minutos essa área pisca para tirar a sombra; a tela toda, só de hora em hora. ]]
 function StandScreen:refreshChanged(old)
     local new = self._areas
-    if self.minutes % Stand.FULL_EVERY == 0 or self._look_new then
+    if self:passed(Stand.FULL_EVERY) or self._look_new then
         return UIManager:setDirty(self, "full")
     end
     local oc, nc = old and old.clock, new.clock
@@ -664,7 +714,7 @@ function StandScreen:refreshChanged(old)
     end
     local x = math.min(oc.x, nc.x)
     local area = { x = x, y = nc.y, w = math.max(oc.x + oc.w, nc.x + nc.w) - x, h = nc.h }
-    UIManager:setDirty(self, self.minutes % Stand.FLASH_EVERY == 0 and "flashui" or "ui", self:toScreen(area))
+    UIManager:setDirty(self, self:passed(Stand.FLASH_EVERY) and "flashui" or "ui", self:toScreen(area))
 end
 
 --[[ 7.10.2: os ajustes do relógio de mesa, desenhados aqui mesmo para girar
@@ -805,7 +855,7 @@ function StandScreen:tapMenu(pos)
     local box, cells = self:menuLayout()
     if px < box.x or py < box.y or px >= box.x + box.w or py >= box.y + box.h then
         self.menu = nil
-        return self:changed()
+        return self:changed("ui") -- 7.24: fechar ou folhear o menu não pisca a tela
     end
     for _, cell in ipairs(cells) do
         if px >= cell.x and py >= cell.y and px < cell.x + cell.w and py < cell.y + cell.h then
@@ -816,7 +866,7 @@ function StandScreen:tapMenu(pos)
                 if cell.fn then cell.fn() end
             elseif cell.page or cell.back then self.menu = cell.page or true
             else cell.fn() end
-            return self:changed(cell.mode)
+            return self:changed(cell.mode or (cell.page or cell.back or cell.close and not cell.fn) and "ui" or nil)
         end
     end
 end
@@ -850,12 +900,15 @@ function StandScreen:onTapStand(_, ges)
         self.menu, self.page = nil, nil
         require("logger").warn("Repouso: relógio de mesa:", err)
     end
+    require("repouso_safe").background("relógio de mesa", self.afterTap, self)
     return true
 end
 
 function StandScreen:onSuspend()
     Power.finish(self)
     UIManager:unschedule(self._tick)
+    UIManager:unschedule(self._beat)
+    self._from = nil
     Undo.leaveClock(self)
     Focus.unblink(self)
 end
@@ -873,6 +926,7 @@ function StandScreen:onClose()
     if self.menu or self.page then -- a tecla Voltar fecha o menu ou a página primeiro
         if self.menu then self.menu = nil else self.page = nil end
         self:changed()
+        self:scheduleTick()
         return true
     end
     UIManager:close(self)
@@ -886,6 +940,7 @@ function StandScreen:onCloseWidget()
     Undo.leaveClock(self)
     if self.plugin.stand_screen == self then self.plugin.stand_screen = nil end
     UIManager:unschedule(self._tick)
+    UIManager:unschedule(self._beat)
     Focus.stop(self)
     self._events, self._tasks = nil, nil
     Day.restoreLight(self)

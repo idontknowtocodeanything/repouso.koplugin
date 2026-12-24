@@ -76,7 +76,7 @@ end
 --- 7.3: tamanho de letra proporcional ao lado menor da tela, na escala
 --- escolhida. `scale` força outra escala (só quem já tem a sua).
 function Style.fsize(ratio, min, scale)
-    local base = shortSide() / Screen:scaleBySize(1)
+    local base = shortSide() * 100 / Screen:scaleBySize(100) -- 7.24: por 100: scaleBySize arredonda para cima
     local s = tonumber(scale) or Style.scale()
     return math.max(min or 8, math.floor(base * ratio * s + 0.5))
 end

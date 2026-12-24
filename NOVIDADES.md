@@ -1,5 +1,25 @@
 # Novidades do Repouso
 
+## 7.24
+- **Renomear notas:** na janela da nota, **Mais… › Renomear**. As páginas à mão, o alfinete e as ligações acompanham. A nota do dia não muda de nome.
+- **Notas:** **Todas ›** ganhou **Buscar**, **+ Nota** e a ordem da lista. Se uma nota mudou no servidor enquanto você escrevia, as duas versões ficam.
+- **Nada se perde ao escrever:** **Excluir** seguido de **Cancelar** volta ao texto, **Descartar** pergunta antes e, se **Salvar** falhar, o rascunho continua. **+ Tarefa** guarda a tarefa no Kindle se o servidor não responder e a envia na próxima atualização, sem repetir.
+- **Jogos com menos toques:** o último jogo tem um botão em **Mais**, e **Jogos** é uma tela do Repouso, com o desenho de cada um. O Sudoku se salva enquanto você joga.
+- **Escolher os jogos** usa o catálogo do Storefront, quando ele está instalado, com um filtro por tipo. Os nove testados continuam primeiro.
+- **Menu mais curto:** cabe em uma tela, cada ajuste fica em um só lugar e **Tema** se escolhe em uma janela. A configuração guiada também está em inglês e espanhol.
+- **Painel:** **Hoje** mostra primeiro o compromisso com hora, sem repetir itens, e cabe deitado. **Semana** tem linhas mais altas, e **Clima** começa pelos próximos dias.
+- **Fonte das tarefas:** a escolhida, Mindwtr ou TaskNotes, vale em todas as telas, inclusive na de descanso.
+- **Relógio de mesa:** à noite atualiza a cada 5 minutos, e um toque mostra a hora exata. O Pomodoro conta os focos do dia e os da tarefa.
+- **Bookshelf:** os cartões pequenos mostram o conteúdo, e o da nota à mão se atualiza.
+- **Tudo com a mesma cara:** a letra das janelas é igual em todas, **‹ Voltar** vem primeiro, e **Desfazer** não cobre mais as abas.
+- **Mais fácil de ler e tocar:** botões mais altos ao digitar, avisos que ficam o tempo de ler e **Sequência** com ponto grande só nos dias de leitura. **Anotar** não esconde mais os botões atrás do teclado, e o menu do relógio pisca menos.
+- **Janelas no lugar certo:** o toque numa janela não chega mais ao painel atrás dela, e avisos, **Desfazer** e o menu do texto selecionado aparecem por cima.
+- **Mais segurança para as notas e senhas:** se as notas sumirem de repente do servidor, o Kindle guarda as suas e avisa. As senhas não aparecem no registro nem no relatório.
+- **Exportar configurações** leva também as notas locais e as páginas à mão. O arquivo pode conter os endereços dos seus calendários: guarde só para você.
+- **Rede e bateria:** abrir o painel com um livro aberto atualiza clima e agenda, se o Wi-Fi já estiver ligado. Procurar versão nova não para mais a tela, e os erros de rede dizem o que fazer.
+- **Com o Storefront instalado,** o Repouso baixa um de cada vez com os outros plugins e devolve memória quando falta.
+- **Outros plugins:** o botão **Resumo (IA)** volta a aparecer com o AI Assistant, e os feeds do RSS Reader fora de grupos entram na lista. O Ink Away volta a ser encontrado: para abrir as notas à mão nele, ligue **Usar o Ink Away, se instalado**.
+
 ## 7.23
 - **Texto e desenho na mesma nota:** o botão **À mão**, na janela da nota, abre uma folha do caderno, e o desenho aparece no texto. Tocar nele abre a folha de novo. No caderno, **Arquivo › Escrever com o teclado** transforma uma folha solta em nota. Com o Obsidian no servidor, a imagem sobe para a pasta `Repouso` do cofre.
 - **Relógio de mesa:** dois botões só com o ícone ao lado do ≡: a caneta abre a nota à mão e o tomate, o Pomodoro. Os dois saíram do menu.

@@ -30,10 +30,10 @@ SimpleUI.ACTIONS = {
     { id = "repouso_news", label = "Notícias", icon = "qa_noticias", glyph = "F428",
       run = function(p) require("repouso_panels").showNews(p) end },
     { id = "repouso_tasks", label = "Tarefas", icon = "qa_tarefas", glyph = "EE54",
-      run = function(p) require("repouso_panels").showTasks(p) end },
+      run = function(p) p:openTasks() end },
     -- 6.0.2: um toque e o teclado já abre (vai para a Caixa de entrada)
     { id = "repouso_new_task", label = "Nova tarefa", icon = "qa_nova_tarefa", glyph = "EE02",
-      run = function(p) require("repouso_panels").newTask(p) end },
+      run = function(p) p:newTask() end },
     -- 6.1: a leitura da semana e o livro em leitura (detalhes, personagens, resumo)
     { id = "repouso_reading", label = "Leitura", icon = "qa_leitura", glyph = "F080",
       run = function(p) require("repouso_panels").showReadingWeek(p) end },

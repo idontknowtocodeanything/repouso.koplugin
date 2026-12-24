@@ -75,18 +75,6 @@ function DashboardView.seasonText(now, south)
     return T(s.name) .. " · " .. string.format(T("%s em %d dias"), nxt, s.next_days)
 end
 
---- "nasce 5:12 · se põe 19:45 · 14 h 33 min de sol" (da previsão em cache).
-function DashboardView.sunText(weather, now)
-    if type(weather) ~= "table" then return nil end
-    local okw, Weather = pcall(require, "repouso_weather")
-    if not okw then return nil end
-    local ok, rise, set = pcall(Weather.sunTimes, weather, now)
-    if not (ok and rise and set and set > rise) then return nil end
-    local mins = math.floor((set - rise) / 60)
-    return string.format(T("nasce %s · se põe %s · %d h %02d min de sol"),
-        os.date("%H:%M", rise), os.date("%H:%M", set), math.floor(mins / 60), mins % 60)
-end
-
 ---------------------------------------------------------------------------
 -- 7.0.6: a ficha muda com a hora. O sol diz o que vem a seguir (nascer,
 -- pôr, ou o de amanhã); a lua volta à noite e nas luas cheia e nova; o
@@ -219,17 +207,18 @@ end
 --- Partes do clima de agora: { temp = "24°", desc, minmax = "27° / 19°", code, night }.
 function DashboardView.weatherParts(ctx, long)
     local w = ctx.weather
-    if type(w) ~= "table" or type(w.current) ~= "table" or not tonumber(w.current.temp) then return nil end
+    if type(w) ~= "table" or type(w.current) ~= "table" then return nil end
+    if not (tonumber(w.current.temp) or w.current.range) then return nil end
     local okw, Weather = pcall(require, "repouso_weather")
     if not okw then return nil end
     local cur = w.current
-    local parts = { temp = deg(cur.temp), code = cur.code }
+    local parts = { temp = cur.range or deg(cur.temp), code = cur.code }
     local okd, desc = pcall(Weather.describe, cur.code, not long)
     if okd and desc and desc ~= "" and desc ~= "—" then parts.desc = desc end
     local okn, night = pcall(Weather.isNight, w, ctx.now)
     parts.night = okn and night or false
     local today = startOfDay(ctx.now)
-    for _, d in ipairs(w.daily or {}) do
+    for _, d in ipairs(not cur.range and w.daily or {}) do
         if d.date and startOfDay(d.date) == today and tonumber(d.tmax) and tonumber(d.tmin) then
             parts.minmax = deg(d.tmax) .. " / " .. deg(d.tmin)
             break
@@ -336,7 +325,7 @@ function DashboardView.agendaFocus(ctx, width, big, center, max_h)
         or DashboardView.trackedText(label, lf, C.SUBTLE, width))
     space(Size.span.vertical_default)
     for i, ev in ipairs(list) do
-        local when = ev.all_day and T("Dia todo") or os.date("%H:%M", ev.start)
+        local when = DashboardView.dayWord(ev) or os.date("%H:%M", ev.start)
         local summary = ev.summary or ""
         local w
         if big then

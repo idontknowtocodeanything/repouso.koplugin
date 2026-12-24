@@ -5,16 +5,31 @@ Carregado por repouso_menu.lua: require("repouso_menu_main")(Dashboard, MP).
 ]]
 return function(Dashboard, MP)
 local InfoMessage = MP.InfoMessage
+local T = require("repouso_i18n").T
 local UIManager = MP.UIManager
 local Weather = MP.Weather
 local withText = MP.withText
 
 function Dashboard:_menuSeeNow()
-    return {
+    -- 7.24: só o que dá para ver (sem o Mindwtr ou sem a nota do livro, a linha não aparece)
+    local function hasBookNotes()
+        local ok, d = pcall(function() return require("repouso_notes").dir() end)
+        return ok and d ~= nil
+    end
+    return self:liveMenu({
         text = "Ver agora",
-        help_text = "Agenda, tarefas, previsão do tempo, notícias, leitura da semana e nota do livro, cada uma na "
-            .. "sua janela.",
-        sub_item_table = {
+        help_text = "A tela de descanso, a agenda, as tarefas, a previsão do tempo, as notícias, a leitura da semana "
+            .. "e a bateria, cada uma na sua janela.",
+    }, function()
+        return Dashboard.rows(
+            {
+                -- 6.0: uma só prévia, montada como no bloqueio de verdade
+                text = "Tela de descanso",
+                keep_menu_open = true,
+                help_text = "Mostra a tela de descanso como ela sairia ao bloquear agora, sem bloquear o Kindle. "
+                    .. "Toque para fechar.",
+                callback = function() self:previewLock() end,
+            },
             {
                 text = "Agenda",
                 callback = function(tm)
@@ -22,9 +37,8 @@ function Dashboard:_menuSeeNow()
                     self:showAgendaPopup()
                 end,
             },
-            {
+            self:mindwtrConfigured() and {
                 text = "Tarefas",
-                enabled_func = function() return self:mindwtrConfigured() end,
                 help_text = "Toque numa tarefa para ver a descrição, a lista de itens, contextos, etiquetas e "
                     .. "prioridade.",
                 callback = function(tm)
@@ -50,39 +64,21 @@ function Dashboard:_menuSeeNow()
                 end,
             },
             {
-                text = "Bateria",
-                help_text = "Quanto a bateria ainda dura, o ritmo desde a última recarga, quanto o painel gastou e o "
-                    .. "nível de cada dia.",
-                callback = function(tm)
-                    if tm then tm:closeMenu() end
-                    require("repouso_panels").showBattery(self)
-                end,
-            },
-            {
-                text = "Nota do livro atual",
-                help_text = "Grifos e anotações do livro em leitura, da nota que o plugin Tomedown gravou (só "
-                    .. "leitura, sem internet). Também abre por Nota, ao tocar e segurar num livro do painel.",
-                enabled_func = function()
-                    local ok, d = pcall(function() return require("repouso_notes").dir() end)
-                    return ok and d ~= nil
-                end,
-                callback = function(tm)
-                    if tm then tm:closeMenu() end
-                    local okc, cur = pcall(require("repouso_bookadvisor").current, self.ui)
-                    if okc and cur and cur.file then
-                        require("repouso_panels").showBookNote(self, cur.file)
-                    else
-                        UIManager:show(InfoMessage:new{ text = "Nenhum livro em leitura." })
-                    end
-                end,
-            },
-            {
                 text = "Leitura da semana",
                 help_text = "Minutos lidos em cada um dos últimos 7 dias, total e média (plugin Estatísticas do "
                     .. "KOReader).",
                 callback = function(tm)
                     if tm then tm:closeMenu() end
                     require("repouso_panels").showReadingWeek(self)
+                end,
+            },
+            {
+                text = "Bateria",
+                help_text = "Quanto a bateria ainda dura, o ritmo desde a última recarga, quanto o painel gastou e o "
+                    .. "nível de cada dia.",
+                callback = function(tm)
+                    if tm then tm:closeMenu() end
+                    require("repouso_panels").showBattery(self)
                 end,
             },
             {
@@ -94,15 +90,33 @@ function Dashboard:_menuSeeNow()
                     require("repouso_panels").showPlugins(self)
                 end,
             },
-        },
-    }
+            hasBookNotes() and {
+                text = "Nota do livro atual",
+                help_text = "Grifos e anotações do livro em leitura, da nota que o plugin Tomedown gravou (só "
+                    .. "leitura, sem internet). Também abre por Nota, ao tocar e segurar num livro do painel.",
+                callback = function(tm)
+                    if tm then tm:closeMenu() end
+                    local okc, cur = pcall(require("repouso_bookadvisor").current, self.ui)
+                    if okc and cur and cur.file then
+                        require("repouso_panels").showBookNote(self, cur.file)
+                    else
+                        UIManager:show(InfoMessage:new{ text = T("Nenhum livro em leitura.") })
+                    end
+                end,
+            }
+        )
+    end)
 end
 
 function Dashboard:_menuCalendar()
-    return {
+    return self:liveMenu({
         text = "Calendário",
-        help_text = "De onde vêm os eventos, o que aparece e os lembretes.",
-        sub_item_table = {
+        help_text = "De onde vêm os eventos, os lembretes e as suas datas. O que a agenda mostra está em Mais › "
+            .. "Ajustes do painel, na página Semana.",
+    }, function(live)
+        -- 7.24: sem as páginas do painel não há a página Semana: as linhas dela ficam aqui
+        local alone = self:getSetting("panel_pages") == false
+        return Dashboard.rows(
             {
                 text_func = function() return string.format("Calendários por URL: %d", #self:calendarUrls()) end,
                 help_text = "Adicione o endereço de um calendário (.ics ou CalDAV) ou toque num para tirar.",
@@ -159,21 +173,20 @@ function Dashboard:_menuCalendar()
                     .. "desligado.",
                 { separator = true }
             ),
-            withText(self:toggle("show_location"), "Mostrar local do evento"),
-            withText(self:toggle("show_calendar_tags"), "Mostrar o calendário de cada evento", {
+            alone and withText(self:toggle("show_location"), "Local do evento"),
+            alone and withText(self:toggle("show_calendar_tags"), "Calendário de cada evento", {
                 help_text = "Com mais de um calendário, mostra de qual veio cada evento. O nome vem do comentário "
                     .. "acima da URL no calendarios.txt (ex.: # Trabalho) ou do próprio calendário.",
             }),
-            withText(self:toggle("show_holidays"), "Mostrar feriados na agenda", {
+            alone and self:liveToggle(live, "show_holidays", "Feriados nacionais", {
                 help_text = "Feriados do Brasil, calculados no próprio Kindle (com Carnaval, Sexta-feira Santa e "
                     .. "Corpus Christi). Para os da sua cidade, crie koreader/repouso/feriados.txt, com uma data por "
                     .. "linha: 23/03 Aniversário da cidade (todo ano) ou 15/08/2027 Ponte (só naquele ano).",
             }),
-            {
+            self:getSetting("show_holidays") and {
                 text_func = function()
                     return "Feriados estaduais: " .. (self:getSetting("holiday_state") or "nenhum")
                 end,
-                enabled_func = function() return self:getSetting("show_holidays") and true or false end,
                 help_text = "Acrescenta os feriados estaduais de data fixa. A lista pode ter falhas: confira com o "
                     .. "calendário oficial do seu estado.",
                 keep_menu_open = true,
@@ -195,14 +208,16 @@ function Dashboard:_menuCalendar()
                     .. "esta opção, eles somem. A sua resposta é reconhecida pelo nome do calendário principal (o "
                     .. "seu e-mail); nada é enviado.",
             }),
-        },
-    }
+            self:countdownMenu() -- 7.6.5; 7.24: vinha em Tela e letra
+        )
+    end)
 end
 
 function Dashboard:_menuTasks()
-    return {
-        text = "Tarefas (Mindwtr)",
-        sub_item_table = {
+    return self:liveMenu({ text = "Tarefas (Mindwtr)" }, function(live)
+        -- 7.24: com um servidor escolhido, a configuração à mão não vale e não aparece
+        local manual = not self:mindwtrCloudRef()
+        return Dashboard.rows(
             {
                 text_func = function()
                     local ref = self:mindwtrCloudRef()
@@ -217,75 +232,71 @@ function Dashboard:_menuTasks()
                 keep_menu_open = true,
                 help_text = "Escolhe um servidor WebDAV de Ferramentas › Armazenamento em nuvem e, nele, a pasta do "
                     .. "Mindwtr. Usuário e senha continuam só no Armazenamento em nuvem.",
-                callback = function(tm) self:chooseMindwtrServer(tm) end,
+                callback = function(tm) self:chooseMindwtrServer(live(tm)) end,
             },
-            {
-                text = "Configurar à mão",
-                enabled_func = function() return not self:mindwtrCloudRef() end,
-                help_text = "Sem o Armazenamento em nuvem: digite a pasta WebDAV, o usuário e a senha. Ignorado "
-                    .. "quando há um servidor do KOReader escolhido.",
-                separator = true,
-                sub_item_table = {
-                    {
-                        text_func = function()
-                            local u = self:getSetting("mindwtr_url")
-                            return (type(u) == "string" and u ~= "") and ("Pasta WebDAV: " .. u) or "Pasta WebDAV…"
-                        end,
-                        keep_menu_open = true,
-                        help_text = "A mesma pasta WebDAV da sincronização do Mindwtr. O Repouso lê e grava "
-                            .. "<pasta>/data.json: marcar como feita, adiar e criar tarefas.",
-                        callback = function(tm)
-                            self:textSettingDialog(
-                                "mindwtr_url",
-                                "Pasta WebDAV do Mindwtr",
-                                "https://servidor/remote.php/dav/files/voce/mindwtr",
-                                false,
-                                tm
-                            )
-                        end,
-                    },
-                    {
-                        text_func = function()
-                            local u = self:getSetting("mindwtr_user")
-                            return (type(u) == "string" and u ~= "") and ("Usuário: " .. u) or "Usuário…"
-                        end,
-                        keep_menu_open = true,
-                        callback = function(tm)
-                            self:textSettingDialog("mindwtr_user", "Usuário do WebDAV", "", false, tm)
-                        end,
-                    },
-                    {
-                        text_func = function()
-                            local p = self:getSetting("mindwtr_pass")
-                            return (type(p) == "string" and p ~= "") and "Senha: ••••••" or "Senha…"
-                        end,
-                        keep_menu_open = true,
-                        help_text = "Use uma senha de aplicativo do seu servidor WebDAV, se ele oferecer. Ela fica "
-                            .. "gravada no Kindle, em koreader/settings/repouso.lua.",
-                        callback = function(tm)
-                            self:textSettingDialog("mindwtr_pass", "Senha do WebDAV", "", true, tm)
-                        end,
-                    },
-                },
+            manual and {
+                text_func = function()
+                    local u = self:getSetting("mindwtr_url")
+                    return (type(u) == "string" and u ~= "") and ("Pasta WebDAV: " .. u) or "Pasta WebDAV…"
+                end,
+                keep_menu_open = true,
+                help_text = "Sem o Armazenamento em nuvem: a mesma pasta WebDAV da sincronização do Mindwtr. O "
+                    .. "Repouso lê e grava <pasta>/data.json: marcar como feita, adiar e criar tarefas.",
+                callback = function(tm)
+                    self:textSettingDialog(
+                        "mindwtr_url",
+                        "Pasta WebDAV do Mindwtr",
+                        "https://servidor/remote.php/dav/files/voce/mindwtr",
+                        false,
+                        tm
+                    )
+                end,
             },
-            withText(self:toggle("mindwtr_in_agenda"), "Tarefas com prazo na agenda", {
+            manual and {
+                text_func = function()
+                    local u = self:getSetting("mindwtr_user")
+                    return (type(u) == "string" and u ~= "") and ("Usuário: " .. u) or "Usuário…"
+                end,
+                keep_menu_open = true,
+                callback = function(tm)
+                    self:textSettingDialog("mindwtr_user", "Usuário do WebDAV", "", false, tm)
+                end,
+            },
+            manual and {
+                text_func = function()
+                    local p = self:getSetting("mindwtr_pass")
+                    return (type(p) == "string" and p ~= "") and "Senha: ••••••" or "Senha…"
+                end,
+                keep_menu_open = true,
+                help_text = "Use uma senha de aplicativo do seu servidor WebDAV, se ele oferecer. Ela fica "
+                    .. "gravada no Kindle, em koreader/settings/repouso.lua.",
+                callback = function(tm)
+                    self:textSettingDialog("mindwtr_pass", "Senha do WebDAV", "", true, tm)
+                end,
+            },
+            self:getSetting("panel_pages") == false and withText(self:toggle("mindwtr_in_agenda"),
+                "Tarefas com prazo na agenda", {
                 help_text = "As tarefas com prazo hoje ou nos próximos dias aparecem na agenda, com a etiqueta "
                     .. "\"Tarefa\". As atrasadas ficam só na janela de tarefas.",
-            }),
-        },
-    }
+            })
+        )
+    end)
 end
 
 function Dashboard:_menuWeather()
-    return {
-        text = "Clima",
-        sub_item_table = {
+    return self:liveMenu({ text = "Clima" }, function(live)
+        local okf, file_key = pcall(Weather.keyFromFile, self:icsDir())
+        -- 7.24: sem chave só há uma fonte (Open-Meteo): não há o que escolher
+        local pick = self:getSetting("pirate_key") or okf and file_key
+            or (self:getSetting("weather_provider") or "auto") ~= "auto"
+        local alerts = self:getSetting("weather_alerts")
+        return Dashboard.rows(
             {
                 text_func = function() return "Cidade: " .. (self:getSetting("weather_city") or "não definida") end,
                 keep_menu_open = true,
                 callback = function(tm) self:cityDialog(tm) end,
             },
-            {
+            pick and {
                 text_func = function() return "Fonte: " .. self:weatherSourceText() end,
                 help_text = "Automática: Pirate Weather se houver chave; senão, Open-Meteo (sem chave). Se o Pirate "
                     .. "Weather falhar, o clima vem do Open-Meteo.",
@@ -305,21 +316,19 @@ function Dashboard:_menuWeather()
                 help_text = "Chave gratuita em pirateweather.net. Também pode ficar na primeira linha de "
                     .. "repouso/pirateweather.txt. Se o Pirate Weather falhar, o clima vem do Open-Meteo.",
                 keep_menu_open = true,
-                callback = function(tm) self:pirateKeyDialog(tm) end,
+                callback = function(tm) self:pirateKeyDialog(live(tm)) end,
             },
             self:spinRow("forecast_days", "Dias de previsão: %d", "Dias de previsão (além de hoje)", 0, 4, 1,
                 "Colunas que não couberem na tela são omitidas.", { separator = true }),
-            withText(self:toggle("weather_alerts"), "Aviso de calor e frio", {
+            self:liveToggle(live, "weather_alerts", "Aviso de calor e frio", {
                 help_text = "Quando a previsão passa dos limites, um aviso em negrito entra no lugar de \"sensação · "
                     .. "umidade\" no painel (\"Calor forte hoje: até 36°\"). Sem aviso de temperatura, mostra UV "
                     .. "muito alto (8 ou mais).",
             }),
-            self:spinRow("alert_hot", "Calor a partir de %d°", "Calor a partir de (°C)", 25, 45, 1, nil,
-                { enabled_func = function() return self:getSetting("weather_alerts") and true or false end }),
-            self:spinRow("alert_cold", "Frio a partir de %d°", "Frio a partir de (°C)", -10, 20, 1, nil,
-                { enabled_func = function() return self:getSetting("weather_alerts") and true or false end }),
-        },
-    }
+            alerts and self:spinRow("alert_hot", "Calor a partir de %d°", "Calor a partir de (°C)", 25, 45, 1),
+            alerts and self:spinRow("alert_cold", "Frio a partir de %d°", "Frio a partir de (°C)", -10, 20, 1)
+        )
+    end)
 end
 
 function Dashboard:_menuNews()
@@ -394,7 +403,7 @@ function Dashboard:_menuNews()
 end
 
 function Dashboard:_menuVault()
-    return {
+    return self:liveMenu({
         text_func = function()
             if self:getSetting("obsidian_off") then return "Cofre do Obsidian: desligado" end
             local d = self:getSetting("obsidian_vault")
@@ -403,8 +412,7 @@ function Dashboard:_menuVault()
         end,
         help_text = "A cópia do cofre do Obsidian no Kindle. O Repouso lê a nota de hoje (tarefas \"- [ ]\" abertas) "
             .. "e, com um servidor WebDAV (Koofr, por exemplo), mantém as duas cópias iguais.",
-        sub_item_table_func = function() return self:vaultItems() end,
-    }
+    }, function(live) return self:vaultItems(live) end)
 end
 
 end

@@ -10,6 +10,7 @@ local InfoMessage = shared.InfoMessage
 local Log = shared.Log
 local Mindwtr = shared.Mindwtr
 local Safe = shared.Safe
+local T = require("repouso_i18n").T
 local UIManager = shared.UIManager
 local Weather = shared.Weather
 
@@ -74,10 +75,46 @@ function Dashboard:cycleRow(key, label, values, help, after, extra)
     return item
 end
 
+--- 7.24: as linhas de um submenu, sem as que não valem agora (false ou nil).
+function Dashboard.rows(...)
+    local out = {}
+    for i = 1, select("#", ...) do
+        local it = select(i, ...)
+        if it then out[#out + 1] = it end
+    end
+    return out
+end
+
+--- 7.24: um submenu cujas linhas dependem dos ajustes. `build(live)` monta as
+--- linhas; `live(tm)` é o menu `tm` que, ao atualizar, as monta de novo: a que
+--- passou a valer aparece na hora, sem sair e voltar.
+function Dashboard:liveMenu(item, build)
+    local function live(tm)
+        if type(tm) ~= "table" or type(tm.item_table) ~= "table" then return tm end
+        local at = tm.item_table
+        return setmetatable({ updateItems = function()
+            -- (se você já saiu desta lista, só redesenha)
+            if tm.item_table == at then at = item.sub_item_table_func(); tm.item_table = at end
+            return tm:updateItems()
+        end }, { __index = tm })
+    end
+    item.sub_item_table_func = function() return Safe.menu(build(live), "Menu " .. tostring(item.text or "Repouso")) end
+    return item
+end
+
+--- Um liga e desliga que muda as linhas do submenu dele.
+function Dashboard:liveToggle(live, key, text, extra)
+    local item = self:toggle(key)
+    local flip = item.callback
+    item.text = text
+    for k, v in pairs(extra or {}) do item[k] = v end
+    item.callback = function(tm) flip(); tm = live(tm); if tm and tm.updateItems then tm:updateItems() end end
+    return item
+end
+
 --- Uma janela com as opções de um ajuste (`cols` por linha; `wide`: sozinha).
 function Dashboard:choose(touchmenu, key, title, options, cols, after)
     local ButtonDialog = require("ui/widget/buttondialog")
-    local T = require("repouso_i18n").T
     local cur, dlg, rows, row = self:getSetting(key), nil, {}, {}
     local function close() UIManager:close(dlg) end
     for _, o in ipairs(options) do
@@ -92,24 +129,10 @@ function Dashboard:choose(touchmenu, key, title, options, cols, after)
     end
     if #row > 0 then rows[#rows + 1] = row end
     rows[#rows + 1] = { { text = T("Cancelar"), callback = close } }
-    dlg = ButtonDialog:new{ title = T(title), title_align = "center", buttons = rows }
+    dlg = ButtonDialog:new{ title = T(title), title_align = "center", info_face = require("repouso_popup").titleFace(),
+        buttons = require("repouso_popup").tall(rows) }
     UIManager:show(dlg)
     return dlg
-end
-
---- 6.3: o que a seção precisa além dela mesma (outra opção, a meta)?
-function Dashboard:sectionReady(key)
-    for _, s in ipairs(Dashboard.SECTIONS) do
-        if s.key == key then
-            for _, k in ipairs(s.needs or {}) do
-                if not self:getSetting(k) then return false end
-            end
-            if s.goal and (tonumber(self:getSetting("daily_goal_min")) or 0) <= 0 then return false end
-            if s.yearly and not self:effectiveYearGoal() then return false end
-            return true
-        end
-    end
-    return false
 end
 
 --- 6.3: liga ou desliga a seção numa tela. A opção geral segue as duas
@@ -161,8 +184,11 @@ function Dashboard:addUrlDialog(touchmenu)
         description = "Google Agenda: Configurações › Agenda › Endereço secreto no formato iCal.\nCalDAV (Nextcloud, "
             .. "Fastmail…): escreva \"caldav \" antes do endereço do calendário; usuário e senha vêm do servidor de "
             .. "mesmo endereço no Armazenamento em nuvem.",
-        buttons = Safe.buttons({{
-            { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
+        buttons = require("repouso_popup").tall(Safe.buttons({{
+            { text = "Cancelar", id = "close", callback = function()
+                UIManager:close(dialog)
+                self:wizardNext()
+            end },
             { text = "Adicionar", is_enter_default = true, callback = function()
                 local url = (dialog:getInputText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
                 UIManager:close(dialog)
@@ -187,7 +213,7 @@ function Dashboard:addUrlDialog(touchmenu)
                 self:refreshAll(false)
                 self:wizardNext()
             end },
-        }}, "Janela ".."URL do calendário (.ics)"),
+        }}, "Janela ".."URL do calendário (.ics)")),
     }
     UIManager:show(dialog)
     dialog:onShowKeyboard()
@@ -327,7 +353,7 @@ function Dashboard:countdownMenu()
             title = "Data e nome (25/12/2026 Viagem, ou 25/12 Natal para todo ano)",
             input = cur and Countdown.entryText(cur) or "",
             input_type = "string",
-            buttons = {
+            buttons = require("repouso_popup").tall{
                 {
                     {
                         text = cur and "Apagar" or "Cancelar",
@@ -344,7 +370,7 @@ function Dashboard:countdownMenu()
                             if not item then
                                 UIManager:show(require("ui/widget/infomessage"):new{
                                     text = "Use a data e depois o nome: 25/12/2026 Viagem (ou 25/12 Natal).",
-                                    timeout = 4,
+                                    timeout = 8,
                                 })
                                 return
                             end
@@ -411,24 +437,28 @@ end
 function Dashboard:cityDialog(touchmenu)
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
+    -- 7.24: cancelar ou não achar também volta à configuração guiada
+    local function next_step() self:wizardNext() end
     dialog = InputDialog:new{
         title = "Cidade para o clima",
         input = self:getSetting("weather_city") or "",
         input_hint = "São Paulo",
-        buttons = Safe.buttons({{
-            { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
+        buttons = require("repouso_popup").tall(Safe.buttons({{
+            { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog); next_step() end },
             { text = "Buscar", is_enter_default = true, callback = function()
                 local name = (dialog:getInputText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
                 UIManager:close(dialog)
-                if name == "" then return end
+                if name == "" then return next_step() end
                 local function search()
                     local results, err = Weather.geocode(name)
                     if not results then
-                        UIManager:show(InfoMessage:new{ text = "Erro na busca: " .. tostring(err) })
+                        UIManager:show(InfoMessage:new{ text = T("A busca não deu certo.") .. " "
+                            .. require("repouso_neterror").text(err), dismiss_callback = next_step })
                         return
                     end
                     if #results == 0 then
-                        UIManager:show(InfoMessage:new{ text = "Nenhuma cidade encontrada para \"" .. name .. "\"." })
+                        UIManager:show(InfoMessage:new{ text = "Nenhuma cidade encontrada para \"" .. name .. "\".",
+                            dismiss_callback = next_step })
                         return
                     end
                     local ButtonDialog = require("ui/widget/buttondialog")
@@ -440,8 +470,12 @@ function Dashboard:cityDialog(touchmenu)
                             self:setCity(r, touchmenu)
                         end }})
                     end
-                    table.insert(buttons, {{ text = "Cancelar", callback = function() UIManager:close(chooser) end }})
-                    chooser = ButtonDialog:new{ title = "Escolha a cidade", buttons = buttons }
+                    table.insert(buttons, {{ text = "Cancelar", callback = function()
+                        UIManager:close(chooser)
+                        next_step()
+                    end }})
+                    chooser = ButtonDialog:new{ title = T("Escolha a cidade"), info_face = require("repouso_popup").titleFace(),
+                        buttons = require("repouso_popup").tall(buttons) }
                     UIManager:show(chooser)
                 end
                 local ok, NetworkMgr = pcall(require, "ui/network/manager")
@@ -451,7 +485,7 @@ function Dashboard:cityDialog(touchmenu)
                     search()
                 end
             end },
-        }}, "Janela ".."Cidade para o clima"),
+        }}, "Janela ".."Cidade para o clima")),
     }
     UIManager:show(dialog)
     dialog:onShowKeyboard()
@@ -467,7 +501,7 @@ function Dashboard:textSettingDialog(key, title, hint, is_password, touchmenu)
         input = (not is_password and type(current) == "string") and current or "",
         input_hint = hint,
         text_type = is_password and "password" or nil,
-        buttons = Safe.buttons({{
+        buttons = require("repouso_popup").tall(Safe.buttons({{
             { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
             { text = "Apagar", callback = function()
                 UIManager:close(dialog)
@@ -486,7 +520,7 @@ function Dashboard:textSettingDialog(key, title, hint, is_password, touchmenu)
                 self:setSetting("mindwtr_last", 0) -- baixa de novo na próxima atualização
                 if touchmenu then touchmenu:updateItems() end
             end },
-        }}, "Janela " .. title),
+        }}, "Janela " .. title)),
     }
     UIManager:show(dialog)
     dialog:onShowKeyboard()
@@ -505,7 +539,7 @@ function Dashboard:useMindwtrCloud(srv, folder, touchmenu)
     UIManager:show(InfoMessage:new{
         text = "Tarefas ligadas a " .. srv.name .. " · " .. Mindwtr.normFolder(folder)
             .. ".\n\nToque em \"Atualizar tudo agora\" para baixar.",
-        timeout = 4,
+        timeout = 10,
     })
 end
 
@@ -518,7 +552,7 @@ function Dashboard:mindwtrFolderDialog(srv, folder, touchmenu, note, use)
         description = note,
         input = Mindwtr.normFolder(folder),
         input_hint = use and "/Obsidian ou /Obsidian/Kindle.md" or "/mindwtr",
-        buttons = Safe.buttons({{
+        buttons = require("repouso_popup").tall(Safe.buttons({{
             { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
             { text = "Usar", is_enter_default = true, callback = function()
                 local v = dialog:getInputText() or ""
@@ -529,7 +563,7 @@ function Dashboard:mindwtrFolderDialog(srv, folder, touchmenu, note, use)
                 elseif use then use(v)
                 else self:useMindwtrCloud(srv, v, touchmenu) end
             end },
-        }}, "Janela pasta do Mindwtr"),
+        }}, "Janela pasta do Mindwtr")),
     }
     UIManager:show(dialog)
     dialog:onShowKeyboard()
@@ -623,9 +657,10 @@ function Dashboard:browseMindwtrFolder(srv, folder, touchmenu, page, use)
         or (has_enc and "aqui há data.enc.json: desligue a criptografia da sincronização no Mindwtr")
         or "sem data.json nesta pasta"
     chooser = ButtonDialog:new{
+        info_face = require("repouso_popup").titleFace(),
         title = srv.name .. " · " .. folder
             .. (pages > 1 and string.format(" (%d/%d)", page, pages) or "") .. "\n" .. status,
-        buttons = Safe.buttons(buttons, "Pastas do WebDAV"),
+        buttons = require("repouso_popup").tall(Safe.buttons(buttons, "Pastas do WebDAV")),
     }
     UIManager:show(chooser)
 end
@@ -638,7 +673,8 @@ function Dashboard:chooseMindwtrServer(touchmenu)
         UIManager:show(InfoMessage:new{
             text = "Nenhum servidor WebDAV no Armazenamento em nuvem do KOReader.\n\n"
                 .. "Cadastre em Ferramentas › Armazenamento em nuvem › + › WebDAV, "
-                .. "ou use \"Configurar à mão\".",
+                .. "ou preencha a pasta, o usuário e a senha em " .. Dashboard.menuPath("mindwtr", true) .. ".",
+            dismiss_callback = function() self:wizardNext() end,
         })
         return
     end
@@ -666,10 +702,14 @@ function Dashboard:chooseMindwtrServer(touchmenu)
             if touchmenu then touchmenu:updateItems() end
         end }})
     end
-    table.insert(buttons, {{ text = "Cancelar", callback = function() UIManager:close(chooser) end }})
+    table.insert(buttons, {{ text = "Cancelar", callback = function()
+        UIManager:close(chooser)
+        self:wizardNext()
+    end }})
     chooser = ButtonDialog:new{
+        info_face = require("repouso_popup").titleFace(),
         title = "Servidor WebDAV do Mindwtr\n(Armazenamento em nuvem do KOReader)",
-        buttons = Safe.buttons(buttons, "Servidores WebDAV"),
+        buttons = require("repouso_popup").tall(Safe.buttons(buttons, "Servidores WebDAV")),
     }
     UIManager:show(chooser)
 end
@@ -682,7 +722,7 @@ function Dashboard:editHideWords(touchmenu)
         description = "Separe com vírgulas. Maiúsculas e acentos não importam.",
         input = self:getSetting("hide_words") or "",
         input_hint = "aniversário, folga",
-        buttons = Safe.buttons({{
+        buttons = require("repouso_popup").tall(Safe.buttons({{
             { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
             { text = "Salvar", is_enter_default = true, callback = function()
                 local txt = (dialog:getInputText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
@@ -690,7 +730,7 @@ function Dashboard:editHideWords(touchmenu)
                 self:setSetting("hide_words", txt ~= "" and txt:sub(1, 1000) or nil)
                 if touchmenu then touchmenu:updateItems() end
             end },
-        }}, "Janela esconder eventos"),
+        }}, "Janela esconder eventos")),
     }
     UIManager:show(dialog)
     dialog:onShowKeyboard()
@@ -753,7 +793,7 @@ function Dashboard:useVaultCloud(srv, folder, touchmenu, note)
         text = "Cofre ligado a " .. srv.name .. " · " .. self:vaultRemoteText()
             .. ".\nCópia no Kindle: " .. dir
             .. "\n\nAs notas aparecem na página Notas do painel. Toque em \"Sincronizar agora\" para a primeira cópia.",
-        timeout = 6,
+        timeout = 18,
     })
 end
 
@@ -805,8 +845,9 @@ function Dashboard:chooseVaultServer(touchmenu)
     end
     table.insert(buttons, {{ text = "Cancelar", callback = function() UIManager:close(chooser) end }})
     chooser = ButtonDialog:new{
+        info_face = require("repouso_popup").titleFace(),
         title = "Servidor do cofre do Obsidian\n(Armazenamento em nuvem do KOReader)",
-        buttons = Safe.buttons(buttons, "Servidores do cofre"),
+        buttons = require("repouso_popup").tall(Safe.buttons(buttons, "Servidores do cofre")),
     }
     UIManager:show(chooser)
 end
@@ -817,7 +858,6 @@ end
 function Dashboard:confirmHold(help, label, fn)
     return function(tm)
         local ConfirmBox = require("ui/widget/confirmbox")
-        local T = require("repouso_i18n").T
         UIManager:show(ConfirmBox:new{
             text = T(help) .. "\n\n" .. T(label) .. "?",
             ok_text = T(label),
@@ -859,11 +899,25 @@ function Dashboard:setObsidianEnabled(on)
     pcall(function() require("repouso_vaultnotes").view = {} end)
 end
 
-function Dashboard:vaultItems()
+--- 7.24: desligada a integração, só a linha dela; sem servidor, nada dele.
+function Dashboard:vaultItems(live)
+    live = live or function(tm) return tm end
     local function on() return not self:getSetting("obsidian_off") end
-    return {
+    local cloud = on() and self:vaultCloudRef() ~= nil
+    return Dashboard.rows(
         {
-            enabled_func = on,
+            text = "Integração com o Obsidian",
+            help_text = "Desligada, a página Notas mostra só as notas locais, sem cofre, sincronização nem "
+                .. "TaskNotes. A pasta e o servidor ficam guardados para quando ligar de novo.",
+            checked_func = on,
+            keep_menu_open = true,
+            callback = function(tm)
+                self:setObsidianEnabled(not on())
+                tm = live(tm)
+                if tm then tm:updateItems() end
+            end,
+        },
+        on() and {
             text_func = function()
                 local d = self:getSetting("obsidian_vault")
                 return "Pasta no Kindle: " .. (type(d) == "string" and (d:match("([^/]+)$") or d) or "nenhuma")
@@ -883,34 +937,32 @@ function Dashboard:vaultItems()
                 if tm then tm:updateItems() end
             end),
         },
-        {
+        on() and {
             text_func = function()
                 local ref = self:vaultCloudRef()
                 if not ref then return "Sincronizar com WebDAV: não" end
                 return "Sincronizar com WebDAV: " .. tostring(ref.name or ref.address)
                     .. " · " .. self:vaultRemoteText()
             end,
-            enabled_func = on,
             help_text = "A pasta do cofre no servidor WebDAV (Koofr, Nextcloud…): inteira, uma subpasta ou uma nota "
                 .. "só. A cópia no Kindle fica igual nos dois sentidos; se mudou dos dois lados, ficam as duas "
                 .. "versões. Só notas .md. Excluir uma nota pelo Repouso também a exclui no servidor na próxima "
                 .. "sincronização. O servidor é o do Armazenamento em nuvem do KOReader (a senha fica lá). Roda com "
                 .. "as atualizações (no automático, 1x por hora) e depois de cada anotação, com o Wi-Fi ligado.",
             keep_menu_open = true,
-            callback = function(tm) self:chooseVaultServer(tm) end,
+            callback = function(tm) self:chooseVaultServer(live(tm)) end,
             hold_callback = self:confirmHold(
                 "Para de sincronizar o cofre com o servidor. As notas no Kindle continuam.",
                 "Parar de sincronizar",
-                function(tm) self:stopVaultSync(tm) end
+                function(tm) self:stopVaultSync(live(tm)) end
             ),
         },
-        {
+        cloud and {
             text_func = function()
                 local st = self:vaultStatus()
                 return "Sincronizar agora" .. (st and (" (" .. st .. ")") or "")
             end,
             help_text = "Sincroniza o cofre já, com o Wi-Fi. Entre parênteses: a última vez e o resultado.",
-            enabled_func = function() return self:vaultCloudRef() ~= nil end,
             keep_menu_open = true,
             callback = function(tm)
                 local run = Safe.wrap("cofre do Obsidian", function()
@@ -920,26 +972,14 @@ function Dashboard:vaultItems()
                 if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(run) else run() end
             end,
         },
-        {
+        cloud and {
             text = "Cofre no servidor (Wi-Fi)",
             help_text = "As notas no servidor WebDAV (Koofr…), pasta por pasta. Toque numa nota para ler; Excluir "
                 .. "tira a nota do servidor na hora. Precisa do Wi-Fi. A cópia no Kindle abre pela página Notas "
                 .. "(Cofre ›).",
-            enabled_func = function() return self:vaultCloudRef() ~= nil end,
             callback = function() require("repouso_panels").showVault(self) end,
-        },
-        {
-            text = "Integração com o Obsidian",
-            help_text = "Desligada, a página Notas mostra só as notas locais, sem cofre, sincronização nem "
-                .. "TaskNotes. A pasta e o servidor ficam guardados para quando ligar de novo.",
-            checked_func = on,
-            keep_menu_open = true,
-            callback = function(tm)
-                self:setObsidianEnabled(not on())
-                if tm then tm:updateItems() end
-            end,
-        },
-    }
+        }
+    )
 end
 
 end

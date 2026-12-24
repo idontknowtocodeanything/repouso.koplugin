@@ -49,6 +49,7 @@ Cat.ERR = {
     net = "Não deu para baixar. Confira o Wi-Fi e tente de novo.",
     file = "O jogo baixado não é o esperado, e nada foi instalado.",
     disk = "Não deu para gravar no aparelho, e nada foi instalado. Veja se há espaço livre.",
+    cert = require("repouso_tls").GITHUB_TEXT,
     have = "Este jogo já está instalado.",
 }
 
@@ -56,6 +57,7 @@ Cat.fresh = {} -- instalados desde que o KOReader abriu: falta reiniciar
 
 local PLUGIN_DIR = (debug.getinfo(1, "S").source:match("^@(.*)/lib/[^/]*$")) or "."
 
+local function netWhy(err) return err == Cat.ERR.cert and "cert" or "net" end
 local function getLfs(d) return d and d.lfs or require("libs/libkoreader-lfs") end
 local function dataDir() return require("datastorage"):getDataDir() end
 
@@ -211,7 +213,7 @@ function Cat.install(entry, deps)
     local body, err = (deps.http or require("repouso_http")).request(
         "https://codeload.github.com/" .. entry.repo .. "/zip/" .. entry.sha,
         { max_body = Cat.MAX_ZIP, timeout = { 15, 90 } })
-    if type(body) ~= "string" or body == "" then return nil, "net", tostring(err) end
+    if type(body) ~= "string" or body == "" then return nil, netWhy(err), tostring(err) end
     local zip = cache .. "/repouso-jogo.zip"
     if not (mkdirs(lfs, cache) and put(zip, body)) then os.remove(zip); return nil, "disk", zip end
     body = nil -- luacheck: ignore
@@ -245,7 +247,7 @@ function Cat.fetchShot(entry, cache, deps)
     local body, err = (deps.http or require("repouso_http")).request(
         "https://raw.githubusercontent.com/" .. entry.repo .. "/" .. entry.sha .. "/" .. entry.shot,
         { max_body = Cat.MAX_SHOT, timeout = { 10, 40 } })
-    if type(body) ~= "string" or body == "" then return nil, "net", tostring(err) end
+    if type(body) ~= "string" or body == "" then return nil, netWhy(err), tostring(err) end
     if not mkdirs(lfs, cache) then return nil, "net", cache end
     local keep = {}
     for _, e in ipairs(Cat.LIST) do if e.shot then keep[Cat.shotPath(e, cache):match("[^/]+$")] = true end end

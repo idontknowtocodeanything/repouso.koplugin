@@ -396,7 +396,25 @@ function Dashboard:prepareLockSnapshot()
         if ctx.current_book and ctx.current_book.file then pcall(getCover, ctx.current_book.file) end
     end
     Dashboard._snapshot_at = os.time()
+    local keep = {} -- 7.24: as capas que Dashboard.dropSpareCovers não solta
+    for _, b in ipairs(ctx.books or {}) do if b.file then keep[b.file] = true end end
+    if ctx.current_book and ctx.current_book.file then keep[ctx.current_book.file] = true end
+    Dashboard._lock_files = keep
     return ctx
+end
+
+--- 7.24: pediram memória: solta as capas que o próximo bloqueio não usa (só a
+--- referência, como em pruneCovers). Sem retrato ainda, não solta nenhuma.
+function Dashboard.dropSpareCovers()
+    local keep, ui = Dashboard._lock_files, Dashboard.current and Dashboard.current.ui
+    if not keep then return end
+    local open_file = ui and ui.document and ui.document.file
+    for file in pairs(cover_cache) do
+        if not keep[file] and file ~= open_file then cover_cache[file] = nil end
+    end
+    for key in pairs(scaled_cache) do
+        if cover_cache[key:match("^(.*)|[^|]*$")] == nil then scaled_cache[key] = nil end
+    end
 end
 
 -- usados pela montagem dos dados (repouso_context.lua)

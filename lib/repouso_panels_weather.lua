@@ -56,7 +56,7 @@ function Panels.weatherContent(plugin, w, c, data, now)
     local gap = Size.span.horizontal_default * 2
     local icon = DashboardView.icon(Weather.icon(cur.code, Weather.isNight(data, now)), big)
     local right_w = w - (icon and (big + gap * 2) or 0)
-    local temp = text(deg(cur.temp), bold(0.075), c.text)
+    local temp = text(not cur.temp and cur.range or deg(cur.temp), bold(cur.range and 0.055 or 0.075), c.text)
     local desc = text(Weather.describe(cur.code), bold(0.03), c.text)
     local col = VerticalGroup:new{ align = "left" }
     if desc:getSize().w <= right_w - temp:getSize().w - gap then
@@ -67,8 +67,10 @@ function Panels.weatherContent(plugin, w, c, data, now)
     end
     local l1, l2 = {}, {}
     if today then
-        table.insert(l1, T("mín ") .. deg(today.tmin))
-        table.insert(l1, T("máx ") .. deg(today.tmax))
+        if not cur.range then -- (senão, já está no destaque)
+            table.insert(l1, T("mín ") .. deg(today.tmin))
+            table.insert(l1, T("máx ") .. deg(today.tmax))
+        end
         if today.pop then table.insert(l1, string.format(T("chuva %d%%"), today.pop)) end
         if today.rain_mm and today.rain_mm >= 1 then
             table.insert(l1, string.format("%d mm", math.floor(today.rain_mm + 0.5)))
@@ -116,7 +118,6 @@ function Panels.weatherContent(plugin, w, c, data, now)
     -- próximas horas: de 2 em 2 horas, uma coluna por hora (só com a previsão nova)
     local hours = Weather.nextHours(data, now, 6, 2)
     if #hours >= 3 then
-        table.insert(g, sectionLabel(T("PRÓXIMAS HORAS"), w, c))
         local col_w = math.floor(w / #hours)
         local hf, tf = regular(0.024), bold(0.026)
         local isz = math.floor(hf.size * 1.8)
@@ -130,7 +131,8 @@ function Panels.weatherContent(plugin, w, c, data, now)
             table.insert(hcol, text(h.pop and string.format("%d%%", h.pop) or "–", hf, c.muted, col_w))
             table.insert(cols, CenterContainer:new{ dimen = Geom:new{ w = col_w, h = hcol:getSize().h }, hcol })
         end
-        table.insert(g, cols)
+        -- o título na mesma peça: nunca sozinho no fim da página
+        table.insert(g, VerticalGroup:new{ align = "left", sectionLabel(T("PRÓXIMAS HORAS"), w, c), cols })
         table.insert(g, VerticalSpan:new{ width = Size.span.vertical_default })
         table.insert(g, hline(w, c))
     end
@@ -251,6 +253,12 @@ function Panels.showWeather(plugin)
     if upd then table.insert(sub, upd) end
     if data and data.source == "pirate" then table.insert(sub, "Pirate Weather") end
     local content = Panels.weatherContent(plugin, w, c, data)
+    if content.graph_at then -- 7.24: os dias antes do gráfico (que traz o traço e o espaço dele)
+        local at = content.graph_at
+        local graph, space, rule = content[at], content[at + 1], content[at + 2]
+        for _ = 1, 3 do table.remove(content, at) end
+        for _, x in ipairs({ space, rule, graph }) do content[#content + 1] = x end
+    end
     local popup
     popup = Popup:new{
         title = T("Clima"),

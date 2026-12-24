@@ -42,7 +42,7 @@ function Panels.panelSettingsRows(plugin, page)
     end
     local function action(group, label, fn, desc)
         rows[#rows + 1] =
-            { group = group, label = T(label) .. "  ›", desc = desc and T(desc), enabled = true, action = fn }
+            { group = group, label = T(label) .. " ›", desc = desc and T(desc), enabled = true, action = fn }
     end
     --- 7.1: uma linha que troca de valor a cada toque (`after`: depois de trocar)
     local function cycle(group, key, def, values, fmt, desc, after)
@@ -57,12 +57,10 @@ function Panels.panelSettingsRows(plugin, page)
     end
     local mindwtr = plugin:mindwtrConfigured()
     if page == "today" then
-        -- 7.0.2: o modo do painel e o da tela de descanso, cada um na sua janela
-        for _, scr in ipairs({ "panel", "lock" }) do
-            -- 7.18: só o nome; a descrição de cada modelo está na janela que abre
-            rows[#rows + 1] = { group = "mode", label = plugin:modeLabel(scr) .. "  ›", enabled = true,
-                action = function(screen) Panels.showModePicker(plugin, screen, scr) end }
-        end
+        -- 7.0.2: o modelo da tela de descanso. 7.18: só o nome; a descrição está
+        -- na janela que abre. 7.24: o do painel se escolhe em Mais, ao lado
+        rows[#rows + 1] = { group = "mode", label = plugin:modeLabel("lock") .. " ›", enabled = true,
+            action = function(screen) Panels.showModePicker(plugin, screen, "lock") end }
         action(
             "panel",
             "Relógio do painel",
@@ -71,20 +69,8 @@ function Panels.panelSettingsRows(plugin, page)
         ) -- 7.17: vinha em Mais
         flag("panel", "panel_tap_close", "Fechar com um toque fora das áreas")
         flag("panel", "morning_summary", "Resumo da manhã")
-        -- 7.1: menos redesenhos com o painel aberto muito tempo
-        cycle(
-            "panel",
-            "panel_clock_step",
-            1,
-            { 1, 5, 15 },
-            function(v)
-                return v == 1 and T("Relógio do painel: a cada minuto")
-                    or string.format(T("Relógio do painel: a cada %d min"), v)
-            end,
-            "toque para trocar: 1, 5 ou 15 min"
-        )
         -- quais grupos de tarefas aparecem na página Hoje (6.6.8)
-        if mindwtr and plugin.TASK_GROUPS and plugin:shows("standby", "tasks") then
+        if plugin:tasksSource() == "mindwtr" and plugin.TASK_GROUPS and plugin:shows("standby", "tasks") then
             for _, g in ipairs(plugin.TASK_GROUPS) do
                 local key = g.key
                 rows[#rows + 1] = {
@@ -98,20 +84,25 @@ function Panels.panelSettingsRows(plugin, page)
         end
         -- 7.0.6: o que entra no Almanaque (tela de descanso e painel); a
         -- ficha muda com a hora e põe primeiro o que está perto
-        flag("almanac", "almanac_sun", "Sol", "o próximo nascer ou pôr do sol")
-        flag("almanac", "almanac_moon", "Lua", "à noite e nas luas cheia e nova")
-        flag("almanac", "almanac_season", "Estação do ano")
-        flag("almanac", "almanac_holiday", "Próximo feriado", "nos próximos 60 dias")
+        -- 7.24: só com a faixa "Sol, lua, estação e feriado" ligada numa das telas
+        local band = plugin:currentMode("panel") == "sheet" and plugin:shows("standby", "almanac")
+            or plugin:currentMode("lock") == "sheet" and plugin:shows("screensaver", "almanac")
+        if band then
+            flag("almanac", "almanac_sun", "Sol", "o próximo nascer ou pôr do sol")
+            flag("almanac", "almanac_moon", "Lua", "à noite e nas luas cheia e nova")
+            flag("almanac", "almanac_season", "Estação do ano")
+            flag("almanac", "almanac_holiday", "Próximo feriado", "nos próximos 60 dias")
+        end
         -- 7.0.5: as manchetes no Almanaque
-        if plugin.newsConfigured and plugin:newsConfigured() then
+        if band and plugin.newsConfigured and plugin:newsConfigured() then
             flag("almanac", "almanac_news", "Manchetes das notícias", "das notícias RSS, as mais novas")
         end
     elseif page == "week" then
         flag("agenda", "week_page_strip", "Faixa da semana no alto")
         flag("agenda", "show_holidays", "Feriados nacionais")
         flag("agenda", "show_calendar_tags", "Calendário de cada evento")
-        flag("agenda", "hide_declined", "Esconder convites recusados")
-        if mindwtr then flag("agenda", "mindwtr_in_agenda", "Tarefas com prazo na agenda") end
+        flag("agenda", "show_location", "Local do evento")
+        if plugin:tasksSource() then flag("agenda", "mindwtr_in_agenda", "Tarefas com prazo na agenda") end
     elseif page == "tasks" then
         -- 7.0.3: de onde vêm as tarefas (Mindwtr ou TaskNotes do Obsidian)
         local src = plugin:tasksSource()
@@ -379,7 +370,12 @@ function Panels.showModePicker(plugin, screen, scr, page, more)
     local function build()
         local rows = {}
         local cur = plugin:currentMode(scr)
-        for _, m in ipairs(plugin.MODES or {}) do
+        -- 7.24: na ordem do menu
+        local modes = {}
+        for _, f in ipairs(plugin.MODE_FAMILIES or {}) do
+            for _, k in ipairs(f.modes) do modes[#modes + 1] = plugin.MODE_BY_KEY[k] end
+        end
+        for _, m in ipairs(modes) do
             local key = m.key
             rows[#rows + 1] = {
                 group = "mode",
@@ -411,7 +407,7 @@ function Panels.showModePicker(plugin, screen, scr, page, more)
                     pcall(screen.render, screen)
                     UIManager:setDirty(screen, "full")
                 end
-                Popup.toast(
+                Popup.brief(
                     string.format(
                         T(scr == "lock" and "Modelo da tela de descanso: %s" or "Modelo do painel: %s"),
                         plugin.modeFullName(m, T)

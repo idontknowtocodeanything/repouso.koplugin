@@ -46,17 +46,55 @@ function Dashboard:refreshPanel()
     if scr and scr.render then
         pcall(scr.render, scr)
         UIManager:setDirty(scr, "ui")
+        return -- ao fechar, o painel avisa os cartões
+    end
+    -- 7.24: sem o painel (o caderno aberto por um cartão do Bookshelf): os cartões
+    local Cards = package.loaded["repouso_cards"]
+    if type(Cards) == "table" and Cards.settle then
+        Cards.touched = self
+        UIManager:nextTick(function() pcall(Cards.settle) end)
     end
 end
 
---- 6.6.1: uma nota do cofre mudou no Kindle: o painel mostra já e, com o
---- Wi-Fi ligado, ela sobe para o servidor em segundo plano (sem Wi-Fi, sobe
---- na próxima sincronização).
---- 7.0.3: de onde vêm as tarefas da página Tarefas: "mindwtr", "tasknotes"
---- ou nil (nenhum). Sem escolha nos Ajustes: o Mindwtr, se configurado;
---- senão o TaskNotes, se a pasta dele está no cofre do Kindle.
+--- 7.24: uma página do painel: abre o painel nela ou, com ele aberto, vai até ela.
+function Dashboard:openPage(page, origin)
+    local scr = self.standby_screen
+    if scr and scr.goPage then return scr:goPage(page) end
+    return self:showStandby(origin or "gesto", page)
+end
+
+--- 7.24: as tarefas, da fonte escolhida: a janela do Mindwtr ou a página do TaskNotes.
+function Dashboard:openTasks()
+    local src = self:tasksSource()
+    if src == "mindwtr" then return require("repouso_panels").showTasks(self) end
+    if src then return self:openPage("tasks") end
+    return self:noTasksSource()
+end
+
+--- 7.24: uma tarefa nova, na mesma fonte.
+function Dashboard:newTask()
+    local src = self:tasksSource()
+    if src == "mindwtr" then return require("repouso_panels").newTask(self) end
+    if src then return require("repouso_panels").newTaskNote(self) end
+    return self:noTasksSource()
+end
+
+function Dashboard:noTasksSource()
+    UIManager:show(InfoMessage:new{ timeout = 10,
+        text = T("Escolha primeiro de onde vêm as tarefas, Mindwtr ou TaskNotes, na aba Tarefas do painel.") })
+end
+
+--- 7.0.3: de onde vêm as tarefas: "mindwtr", "tasknotes" ou nil (nenhum).
+--- 7.24: a ÚNICA resposta, para todas as telas (página Tarefas, Hoje, agenda,
+--- resumo da manhã, bloqueio, relógio de mesa e cartões): quem mostra tarefas
+--- usa taskSel ou datedTasks, logo abaixo, e nunca lê uma das fontes direto.
 function Dashboard:tasksSource()
     local want = self:getSetting("tasks_source")
+    local key = table.concat({ tostring(want), tostring(self:getSetting("obsidian_vault")),
+        tostring(self:mindwtrConfigured()) }, "|")
+    local memo = Dashboard._tasks_source
+    -- no bloqueio, a última resposta, sem olhar o cofre
+    if Safe.locking and memo and memo.key == key then return memo.src end
     local function tasknotes()
         local vault = self:getSetting("obsidian_vault")
         if type(vault) ~= "string" or vault == "" then return false end
@@ -72,11 +110,65 @@ function Dashboard:tasksSource()
     local vault = self:getSetting("obsidian_vault")
     if want == "tasknotes" then return (type(vault) == "string" and vault ~= "") and "tasknotes" or nil end
     if want == "mindwtr" then return self:mindwtrConfigured() and "mindwtr" or nil end
-    if tasknotes() then return "tasknotes" end
-    return self:mindwtrConfigured() and "mindwtr" or nil
+    if type(vault) == "string" and vault ~= "" then Safe.lockMiss("origem das tarefas") end
+    local src = tasknotes() and "tasknotes" or self:mindwtrConfigured() and "mindwtr" or nil
+    Dashboard._tasks_source = { key = key, src = src }
+    return src
 end
 
+--- 7.24: as tarefas em grupos (focus, today, next, inbox; `more`: também
+--- later, waiting, upcoming), da fonte escolhida e do que já está guardado.
+--- Devolve sel (ou nil: sem dados), a fonte e quando foram baixadas.
+function Dashboard:taskSel(now, more)
+    local src = self:tasksSource()
+    if src == "tasknotes" then
+        local ok, sel = pcall(require("repouso_tasknotes").pageSel, self:getSetting("obsidian_vault"), now)
+        if not ok then logger.warn("Repouso: tarefas do TaskNotes:", sel) end
+        return ok and sel or nil, src
+    elseif src == "mindwtr" then
+        local ok, tasks, fetched = pcall(Mindwtr.load, self:icsDir())
+        if not (ok and tasks) then return nil, src end
+        local oks, sel = pcall(Mindwtr.select, tasks, now)
+        if not oks then logger.warn("Repouso: tarefas:", sel); return nil, src end
+        if more then pcall(Mindwtr.selectMore, tasks, sel, now) end
+        return sel, src, fetched
+    end
+end
+
+--- 7.24: os grupos de uma lista curta, na ordem: em foco, para hoje, as
+--- próximas (no TaskNotes, as com data depois de hoje) e a caixa de entrada.
+function Dashboard.taskGroups(sel)
+    return { sel.focus or {}, sel.today or {}, (sel.source == "tasknotes" and sel.later or sel.next) or {},
+        sel.inbox or {} }
+end
+
+--- 7.24: as tarefas com data: `tasks` ({ title, due }) para achar as repetidas
+--- na agenda, e `between(from, to, now)`, elas como eventos.
+function Dashboard:datedTasks(now)
+    local src = self:tasksSource()
+    if src == "tasknotes" then
+        local list = require("repouso_tasknotes").dated(self:getSetting("obsidian_vault"), now)
+        return list, function(from, to)
+            local evs = Mindwtr.dueEvents(list, from, to, now)
+            for _, e in ipairs(evs) do e.task = list[e.task.order].item end
+            return evs
+        end
+    elseif src == "mindwtr" then
+        local list = Mindwtr.load(self:icsDir())
+        return list, list and function(from, to) return Mindwtr.dueEvents(list, from, to, now) end
+    end
+end
+
+--- 7.24: com as tarefas no cofre, a lista que o bloqueio usa também em dia.
+local function vaultTasks(self)
+    if self:tasksSource() == "tasknotes" then pcall(self.taskSel, self, os.time()) end
+end
+
+--- 6.6.1: uma nota do cofre mudou no Kindle: o painel mostra já e, com o
+--- Wi-Fi ligado, ela sobe para o servidor em segundo plano (sem Wi-Fi, sobe
+--- na próxima sincronização).
 function Dashboard:vaultChanged()
+    vaultTasks(self)
     self:refreshPanel()
     if not self:vaultCloudRef() or not isConnected() then return end
     if Dashboard.vaultBusy() then Dashboard._vault_again = true; return end
@@ -85,6 +177,7 @@ function Dashboard:vaultChanged()
     UIManager:nextTick(function()
         Safe.background("cofre do Obsidian", self.download, self, true, "vault", false, function()
             pcall(function() require("repouso_vaultnav").invalidate() end)
+            vaultTasks(self)
             self:refreshPanel()
         end)
     end)
@@ -98,6 +191,7 @@ function Dashboard:syncVaultNow()
         self:download(false, "vault", false, function()
             self:saverWifiOff(was_on)
             pcall(function() require("repouso_vaultnav").invalidate() end) -- 7.2: o navegador relê a cópia
+            vaultTasks(self)
             self:refreshPanel()
         end)
     end
@@ -117,6 +211,7 @@ function Dashboard:runSetup(what)
     elseif what == "city" then self:cityDialog()
     elseif what == "mindwtr" then self:chooseMindwtrServer()
     elseif what == "vault" then self:chooseVaultDir()
+    elseif what == "news_groups" then require("repouso_panels").showNewsGroups(self)
     elseif what == "tasknotes" then
         self:setSetting("tasks_source", "tasknotes")
         local vault = self:getSetting("obsidian_vault")
@@ -128,11 +223,8 @@ function Dashboard:runAction(action)
     if type(action) ~= "table" then return end
     local ok, err = pcall(function()
         if action.open then self:openBook(action.open)
-        elseif action.tasks then require("repouso_panels").showTasks(self)
-        elseif action.new_task then
-            -- 7.0.3: com a página Tarefas no TaskNotes, a tarefa nova vira uma nota dele
-            if self:tasksSource() == "tasknotes" then require("repouso_panels").newTaskNote(self)
-            else require("repouso_panels").newTask(self) end
+        elseif action.tasks then self:openTasks()
+        elseif action.new_task then self:newTask()
         elseif action.projects then require("repouso_panels").showProjects(self)
         elseif action.plugins then require("repouso_panels").showPlugins(self)
         -- 6.6.1: página Notas (anotações do Obsidian)
@@ -157,7 +249,7 @@ function Dashboard:runAction(action)
             if VN.view.rel ~= rel then VN.setView(rel) end
             self:refreshPanel()
             pcall(
-                require("repouso_popup").toast,
+                require("repouso_popup").brief,
                 on and T("Fixada no alto da página Notas") or T("Não está mais fixada")
             )
         elseif action.note_page then
@@ -181,11 +273,11 @@ function Dashboard:runAction(action)
             if sc then okt, done = VN.toggleTask(sc.dir, t.rel, t.line) end
             local Popup = require("repouso_popup")
             if okt then
-                pcall(Popup.toast, done and T("Tarefa feita ✓") or T("Tarefa reaberta"))
+                pcall(Popup.brief, done and T("Tarefa feita ✓") or T("Tarefa reaberta"))
                 pcall(function() require("repouso_vaultnav").invalidate() end)
                 if self.vaultChanged then self:vaultChanged() else self:refreshPanel() end
             else
-                pcall(Popup.toast, T("Não deu para marcar: a nota mudou. Abra de novo."))
+                pcall(Popup.brief, T("Não deu para marcar: a nota mudou. Abra de novo."))
                 self:refreshPanel()
             end
         elseif action.note_add then require("repouso_panels").noteAppend(self, action.note_add)
@@ -243,7 +335,7 @@ function Dashboard:runAction(action)
         elseif action.task and action.task.tasknote then
             require("repouso_panels").showTaskNote(self, action.task.tasknote, false)
         elseif action.task and action.task.pending then
-            UIManager:show(InfoMessage:new{ timeout = 3,
+            UIManager:show(InfoMessage:new{ timeout = 8,
                 text = T("Guardada: vai para a Caixa de entrada do Mindwtr quando o Wi-Fi conectar.") })
         elseif action.task then
             local _, fetched = Mindwtr.load(self:icsDir())
@@ -279,7 +371,7 @@ function Dashboard:runAction(action)
         logger.warn("Repouso: erro no toque", err)
         pcall(function() require("repouso_log").add("erro", "toque: " .. tostring(err)) end)
         UIManager:show(InfoMessage:new{ text = T("Repouso: algo deu errado, mas nada foi perdido.") .. "\n\n"
-            .. T("Detalhes em Repouso › Atualização e ajuda › Registro do Repouso."), timeout = 6 })
+            .. T("Detalhes em Repouso › Atualização e ajuda › Testes e diagnóstico › Registro do Repouso."), timeout = 14 })
     end
 end
 
@@ -321,14 +413,9 @@ function Dashboard:morningData(now)
             data.events = Extras.Agenda.today(evs, now)
         end
     end
-    if self:mindwtrConfigured() then
-        local okt, tasks = pcall(Mindwtr.load, self:icsDir())
-        local sel = okt and tasks and Mindwtr.select(tasks, now) or nil
-        if sel then
-            for _, group in ipairs({ sel.focus, sel.today }) do
-                for _, it in ipairs(group or {}) do data.tasks[#data.tasks + 1] = it end
-            end
-        end
+    local sel = self:taskSel(now)
+    for _, group in ipairs(sel and { sel.focus or {}, sel.today or {} } or {}) do
+        for _, it in ipairs(group) do data.tasks[#data.tasks + 1] = it end
     end
     if self:shows("standby", "weather") and not self:getSetting("travel_mode") then
         local okw, w = pcall(Weather.load, self:icsDir())
@@ -355,6 +442,12 @@ function Dashboard:maybeMorning(now)
     local ok, err = pcall(require("repouso_panels").showMorning, self, self:morningData(now))
     if not ok then logger.warn("Repouso: resumo da manhã:", err) end
     return ok
+end
+
+-- 7.24: cada tela olha a pasta das tarefas (TaskNotes) uma vez só
+for _, name in ipairs({ "buildContext", "pageData", "standEvents", "eventsBetween", "morningData" }) do
+    local fn = Dashboard[name]
+    if fn then Dashboard[name] = function(...) return require("repouso_tasknotes").once(fn, ...) end end
 end
 
 end

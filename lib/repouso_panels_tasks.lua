@@ -227,7 +227,7 @@ function Panels.toggleCheck(plugin, it, d, nths, i)
     local ok, err = require("repouso_mwqueue").pushCheck(plugin, d.id, it.title, ch.title, nths[i], ch.done)
     if not ok then
         ch.done = not ch.done
-        Popup.toast(T("Não deu para marcar: ") .. tostring(err), 4)
+        Popup.brief(T("Não deu para marcar: ") .. tostring(err), 4)
         return false
     end
     Panels.sendSoon(plugin)
@@ -237,6 +237,8 @@ end
 --- `back`: { text, callback } da lista de onde a tarefa foi aberta. 7.18: sem
 --- `back` (painel, relógio, cartão), concluir ou editar volta para onde você estava.
 function Panels.showTaskDetails(plugin, it, fetched, back)
+    -- 7.24: a do TaskNotes abre a nota dela (e é nela que "Feita" grava)
+    if it.tasknote then return Panels.showTaskNote(plugin, it.tasknote, back and back.callback or false) end
     local c = colors(plugin)
     local w = Popup.contentWidth()
     local now = os.time()
@@ -341,7 +343,7 @@ function Panels.sendQueue(plugin, http)
         for _, q in ipairs(list) do check = check or q.op == "check" end
         if check and not Panels._check_offline_told then
             Panels._check_offline_told = true
-            Popup.toast(T("Marcado. Vai para o Mindwtr quando o Wi-Fi conectar."), 3)
+            Popup.brief(T("Marcado. Vai para o Mindwtr quando o Wi-Fi conectar."), 3)
         end
         return
     end
@@ -360,14 +362,14 @@ function Panels.sendQueue(plugin, http)
             or string.format("%d enviada(s), %d descartada(s)", res.sent or 0, res.dropped or 0)))
         Queue.drop(plugin, Queue.pick(list, res.gone))
         pcall(function() plugin.invalidateCaches() end)
-        if res.err then Popup.toast(T("Não foi para o Mindwtr agora; vai na próxima atualização."), 4) end
+        if res.err then Popup.brief(T("Não foi para o Mindwtr agora; vai na próxima atualização."), 4) end
         local moved -- uma tarefa concluída ou adiada: as telas mostram a lista nova
         for _, q in ipairs(list) do moved = moved or q.op ~= "check" end
         if moved and not res.err then Panels.tasksChanged(plugin) end
     end
     Panels._sending = os.time()
     local h = plugin:getSetting("bg_downloads") ~= false and require("repouso_bg").run("Mindwtr: fila", write,
-        function(okb, res) done(okb and res or tostring(res)) end, 180)
+        function(okb, res) done(okb and res or tostring(res)) end, 180, { asked = true })
     if h then return end
     local okc, res = pcall(write)
     done(okc and res or tostring(res))
@@ -409,6 +411,7 @@ end
 function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued, after)
     local InfoMessage = require("ui/widget/infomessage")
     local from = plugin.standby_screen
+    local netText = require("repouso_neterror").text
     -- 5.2: sem Wi-Fi, dá para deixar na fila e enviar quando conectar
     local okw, NM = pcall(require, "ui/network/manager")
     local online = okw and NM.isConnected and NM:isConnected()
@@ -420,13 +423,17 @@ function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued, a
             "Mindwtr: " .. label .. ": " .. (ok and "na fila" or tostring(err))
         )
         UIManager:show(InfoMessage:new{
-            timeout = ok and 3 or 6,
+            timeout = 8,
             text = ok and T("Guardada: vai para a Caixa de entrada do Mindwtr quando o Wi-Fi conectar.")
                 or (fail_text .. tostring(err)),
         })
+        if not ok and queued.again then return queued.again() end
         wentBack(plugin, after, from)
         return
     end
+    -- 7.24: a tarefa nova entra na fila antes do envio e só sai quando ele dá
+    -- certo: o que foi digitado não se perde (o id é o mesmo: não duplica)
+    local kept = queued and queued.op == "add" and queued.id and Panels.queuePush(plugin, queued)
     if queued and not online and not queued.now then
         local ConfirmBox = require("ui/widget/confirmbox")
         UIManager:show(ConfirmBox:new{
@@ -440,7 +447,7 @@ function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued, a
                     "Mindwtr: " .. label .. ": " .. (ok and "na fila" or tostring(err))
                 )
                 UIManager:show(InfoMessage:new{
-                    timeout = ok and 4 or 6,
+                    timeout = 7,
                     text = ok and T("Guardado: vai para o Mindwtr quando o Wi-Fi conectar.")
                         or (fail_text .. tostring(err)),
                 })
@@ -463,12 +470,23 @@ function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued, a
             elseif not Queue.isFinal(err) and Panels.queuePush(plugin, queued) then
                 -- 7.9.2: não gravou agora (rede, servidor): o que foi digitado fica na fila
                 fail_text = T("Não deu para gravar agora; a edição ficou guardada e vai quando o Wi-Fi conectar. ")
+                queued.kept = true
+            end
+        elseif kept then
+            local Queue = require("repouso_mwqueue")
+            if not ok and Queue.isFinal(err) then ok = true end -- outro envio já levou esta tarefa
+            if ok then Queue.dropEdit(plugin, queued.id, "add")
+            else
+                fail_text = T("Guardada no Kindle: vai para o Mindwtr na próxima atualização.") .. "\n\n"
+                queued.kept = true
             end
         end
         if ok then
-            Popup.toast(ok_text, 3)
+            Popup.brief(ok_text, 3)
         else
-            UIManager:show(InfoMessage:new{ text = fail_text .. tostring(err), timeout = 6 })
+            local why = netText(err, { own = true, queued = queued and queued.kept })
+            UIManager:show(InfoMessage:new{ text = fail_text .. why, timeout = 6 })
+            if queued and queued.again and not queued.kept then return queued.again() end
         end
         wentBack(plugin, after, from)
     end
@@ -490,7 +508,7 @@ function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued, a
                 -- o processo separado gravou arquivos: as cópias na memória ficam velhas
                 pcall(function() plugin.invalidateCaches() end)
                 finish(msg, res.ok, res.err)
-            end, 180)
+            end, 180, { asked = true })
         if h then return end
         local okc, ok, err = pcall(write, dir, url, user, pass)
         if not okc then ok, err = nil, tostring(ok) end
@@ -517,7 +535,7 @@ local function change(plugin, op, it, id, after, undone)
     local Queue = require("repouso_mwqueue")
     local ok, q = Queue.push(plugin, op, id, it.title, nil, { order = it.order, undo = true })
     if not ok then
-        Popup.toast(T("Não deu para marcar: ") .. tostring(q), 4)
+        Popup.brief(T("Não deu para marcar: ") .. tostring(q), 4)
         return false
     end
     local function redraw() pcall(function() plugin.invalidateCaches() end) end
@@ -526,7 +544,7 @@ local function change(plugin, op, it, id, after, undone)
     local name = T(op == "complete" and "Feita" or "Adiada para amanhã") .. ": " .. tostring(it.title or "")
     if not Panels.isOnline() then name = name .. "\n" .. T("Vai quando o Wi-Fi conectar.") end
     require("repouso_undo").show(plugin, name, function()
-        if not Queue.cancel(plugin, q) then return Popup.toast(T("Já foi para o Mindwtr."), 3) end
+        if not Queue.cancel(plugin, q) then return Popup.brief(T("Já foi para o Mindwtr."), 3) end
         if undone then undone() end
         redraw()
         if type(list) == "table" then UIManager:close(list) end
@@ -581,16 +599,17 @@ end
 
 --- Nova tarefa na Caixa de entrada do Mindwtr, pelo teclado. `after`: a lista
 --- de onde veio (7.18: reabre também ao cancelar); sem ela, fica onde você estava.
-function Panels.newTaskDialog(plugin, after)
+--- `typed`: o que já tinha sido digitado (7.24: a fila estava cheia e o envio falhou).
+function Panels.newTaskDialog(plugin, after, typed)
     local InputDialog = require("ui/widget/inputdialog")
     local Safe = require("repouso_safe")
     local dialog
     dialog = InputDialog:new{
         title = T("Nova tarefa"),
-        input = "",
+        input = typed or "",
         input_hint = T("O que precisa ser feito?"),
         description = T("Vai para a Caixa de entrada do Mindwtr."),
-        buttons = Safe.buttons({{
+        buttons = Popup.tall(Safe.buttons({{
             { text = T("Cancelar"), id = "close", callback = function()
                 UIManager:close(dialog)
                 pcall(Popup.markClosed, "caixa de texto") -- 6.6.1: o toque repetido não fecha o painel
@@ -601,12 +620,14 @@ function Panels.newTaskDialog(plugin, after)
                 UIManager:close(dialog)
                 pcall(Popup.markClosed, "caixa de texto")
                 if title == "" then return after and after() end
+                local id = require("repouso_mindwtr").newId() -- 7.24: o mesmo no envio e na fila
                 Panels.mindwtrWrite(plugin, "nova tarefa", function(dir, url, user, pass)
-                    return require("repouso_mindwtr").add(dir, url, user, pass, title)
+                    return require("repouso_mindwtr").add(dir, url, user, pass, title, nil, nil, id)
                 end, T("Tarefa adicionada à Caixa de entrada."), T("Não deu para adicionar: "),
-                    { op = "add", title = title, auto = true }, after)
+                    { op = "add", id = id, title = title, auto = true,
+                        again = function() Panels.newTaskDialog(plugin, after, title) end }, after)
             end },
-        }}, "Janela nova tarefa"),
+        }}, "Janela nova tarefa")),
     }
     UIManager:show(dialog)
     dialog:onShowKeyboard()
@@ -653,7 +674,8 @@ function Panels.showTasks(plugin, page)
             plugin.menuPath and plugin.menuPath("mindwtr") or "Repouso"
         )
     elseif plugin.diag and plugin.diag.mindwtr_error then
-        hint = T("Erro na última atualização: ") .. plugin.diag.mindwtr_error
+        hint = T("Erro na última atualização: ")
+            .. require("repouso_neterror").text(plugin.diag.mindwtr_error, { own = true })
     end
     local sub = "Mindwtr"
     local popup
@@ -668,7 +690,7 @@ function Panels.showTasks(plugin, page)
             or (
                 T(
                     "Não consegui enviar ao Mindwtr o que ficou na fila; tento de novo na próxima conexão. Erro: "
-                ) .. qerr
+                ) .. require("repouso_neterror").text(qerr, { own = true, queued = true })
             )
     elseif waiting > 0 then
         sub = sub .. " · " .. string.format(T("%d esperando o Wi-Fi"), waiting)
@@ -684,7 +706,7 @@ function Panels.showTasks(plugin, page)
         fixed = true,
         pages = Popup.paginate(Panels.taskItems(w, c, sel, now, hint, function(it)
             if it.pending then
-                UIManager:show(require("ui/widget/infomessage"):new{ timeout = 3,
+                UIManager:show(require("ui/widget/infomessage"):new{ timeout = 7,
                     text = T("Guardado: vai para o Mindwtr quando o Wi-Fi conectar.") })
                 return
             end

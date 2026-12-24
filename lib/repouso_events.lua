@@ -67,7 +67,7 @@ function Dashboard:freshText(now)
         if not oldest or t < oldest then oldest = t end
     end
     if #self:calendarUrls() > 0 then consider(self:getSetting("last_fetch")) end
-    if self:mindwtrConfigured() then consider(self:getSetting("mindwtr_last")) end
+    if self:tasksSource() == "mindwtr" then consider(self:getSetting("mindwtr_last")) end
     if self:weatherConfigured() and not self:getSetting("travel_mode") then
         local age = Weather.age(self:icsDir())
         consider(age == math.huge and 0 or (now - age))
@@ -80,6 +80,16 @@ function Dashboard:freshText(now)
     return T("atualizado ") .. os.date("%d/%m", oldest)
 end
 
+--- Quantos segundos até os dados contarem como velhos (também o tempo "de agora").
+function Dashboard:staleLimit()
+    local hours = tonumber(self:getSetting("auto_refresh_hours")) or 0
+    return math.max(6 * 3600, 2 * hours * 3600)
+end
+function Weather.staleAfter()
+    local p = Dashboard.current
+    return p and p.staleLimit and p:staleLimit() or 6 * 3600
+end
+
 function Dashboard:staleText(now)
     now = now or os.time()
     if self:getSetting("travel_mode") then return nil end
@@ -89,16 +99,14 @@ function Dashboard:staleText(now)
         if not oldest or t < oldest then oldest = t end
     end
     if #self:calendarUrls() > 0 then consider(self:getSetting("last_fetch")) end
-    if self:mindwtrConfigured() then consider(self:getSetting("mindwtr_last")) end
+    if self:tasksSource() == "mindwtr" then consider(self:getSetting("mindwtr_last")) end
     if self:weatherConfigured() then
         local age = Weather.age(self:icsDir())
         consider(age == math.huge and 0 or (now - age))
     end
     if not oldest then return nil end
-    local hours = tonumber(self:getSetting("auto_refresh_hours")) or 0
-    local limit = math.max(6 * 3600, 2 * hours * 3600)
     local age = now - oldest
-    if age < limit then return nil end
+    if age < self:staleLimit() then return nil end
     if oldest <= 0 then return "não atualizado" end
     local h = math.floor(age / 3600)
     if h < 48 then return string.format("atualizado há %d h", h) end
@@ -112,7 +120,7 @@ function Dashboard:staleParts()
         and os.time() - (self:getSetting("last_fetch") or 0) >= hours * 3600 then
         cal = true
     end
-    if self:mindwtrConfigured() and hours > 0
+    if self:tasksSource() == "mindwtr" and hours > 0
         and os.time() - (self:getSetting("mindwtr_last") or 0) >= hours * 3600 then
         cal = true
     end
@@ -263,7 +271,7 @@ function Dashboard:calendarRulesMenu()
             self:setSetting("known_calendars", nil)
             UIManager:show(InfoMessage:new{
                 text = "Lista limpa. Ela se refaz na próxima vez que a tela for montada.",
-                timeout = 3,
+                timeout = 8,
             })
         end,
     }
@@ -300,14 +308,14 @@ function Dashboard:withHolidays(events, from, to)
     return merged
 end
 
---- Tira os eventos do calendário que são tarefas do Mindwtr sincronizadas
---- com o Google Agenda: a tarefa (do Mindwtr) é a que aparece.
+--- Tira os eventos do calendário que são tarefas sincronizadas com o Google
+--- Agenda: a tarefa (da fonte escolhida) é a que aparece.
 function Dashboard:dropSyncedEvents(events)
-    if not (events and #events > 0 and self:getSetting("mindwtr_in_agenda") and self:mindwtrConfigured()) then
+    if not (events and #events > 0 and self:getSetting("mindwtr_in_agenda") and self:tasksSource()) then
         return events
     end
     local ok, res = pcall(function()
-        local tasks = Mindwtr.load(self:icsDir())
+        local tasks = self:datedTasks(os.time())
         return tasks and Mindwtr.dropSynced(events, tasks) or events
     end)
     if not ok then
@@ -317,13 +325,13 @@ function Dashboard:dropSyncedEvents(events)
     return res
 end
 
---- Acrescenta as tarefas do Mindwtr com prazo no período (só lê o cache).
+--- Acrescenta as tarefas com prazo no período (só lê o que está guardado).
 function Dashboard:withTaskEvents(events, from, to, now)
-    if not (self:getSetting("mindwtr_in_agenda") and self:mindwtrConfigured()) then return events end
+    if not (self:getSetting("mindwtr_in_agenda") and self:tasksSource()) then return events end
     local ok, merged = pcall(function()
-        local tasks = Mindwtr.load(self:icsDir())
+        local tasks, between = self:datedTasks(now or os.time())
         if not tasks then return events end
-        return Mindwtr.mergeEvents(events, Mindwtr.dueEvents(tasks, from, to, now or os.time()))
+        return Mindwtr.mergeEvents(events, between(from, to))
     end)
     if not ok then
         logger.warn("Repouso: tarefas na agenda:", merged)

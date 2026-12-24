@@ -1,6 +1,6 @@
 --[[--
-Atualização do plugin e downloads (calendários, clima, tarefas, notícias),
-com as mensagens de erro explicadas.
+Downloads (calendários, clima, tarefas, notícias, cofre), com as mensagens de
+erro explicadas. A atualização do plugin: repouso_versions.lua.
 Carregado por main.lua: require("repouso_sync")(Dashboard, shared).
 ]]
 return function(Dashboard, shared)
@@ -43,309 +43,23 @@ local Log = shared.Log
 local Mindwtr = shared.Mindwtr
 local Safe = shared.Safe
 local UIManager = shared.UIManager
-local Updater = shared.Updater
 local Weather = shared.Weather
 local isConnected = shared.isConnected
 local logger = shared.logger
 
----------------------------------------------------------------------------
--- Atualização do plugin
----------------------------------------------------------------------------
-function Dashboard:installedVersion()
-    return Updater.installed() or "?"
-end
-
---- Versão nova já encontrada (e ainda não instalada), ou nil.
-function Dashboard:pendingUpdate()
-    local v = self:getSetting("update_available")
-    if v and Updater.compare(v, self:installedVersion()) > 0 then return v end
-    return nil
-end
-
---- Procura nova versão. interactive = mensagem com o resultado.
---- opts.notify: mostra o aviso mesmo que esta versão já tenha sido avisada
---- (ao abrir o plugin), mas só uma vez por sessão do KOReader.
-function Dashboard:checkUpdate(interactive, done_cb, opts)
-    opts = opts or {}
-    local function run()
-        local msg
-        if interactive then
-            msg = InfoMessage:new{ text = "Procurando atualização…" }
-            UIManager:show(msg)
-            UIManager:forceRePaint()
-        end
-        local ok, remote, err, sha, pre_notes
-        if opts.result then
-            -- 7.3: já veio do processo separado
-            ok, remote, err, sha, pre_notes =
-                true, opts.result.remote, opts.result.err, opts.result.sha, opts.result.notes
-        else
-            ok, remote, err, sha = pcall(Updater.check)
-        end
-        if msg then UIManager:close(msg) end
-        if not ok then remote, err = nil, remote end
-        -- só conta como verificado se deu certo; se falhou, tenta de novo em 2 h
-        self:setSoft("last_update_try", os.time())
-        if remote then self:setSoft("last_update_check", os.time()) end
-        local installed = self:installedVersion()
-        if remote then
-            self:setSetting("update_available", remote)
-        end
-        if remote and Updater.compare(remote, installed) > 0 then
-            local again = opts.notify and Dashboard._update_shown ~= remote
-            if interactive or again or self:getSetting("update_notified") ~= remote then
-                self:setSetting("update_notified", remote)
-                Dashboard._update_shown = remote
-                local okc, notes = true, pre_notes
-                if not notes then okc, notes = pcall(Updater.changes, installed, nil, sha) end
-                self:offerUpdate(remote, installed, okc and notes or nil)
-            end
-        elseif interactive then
-            UIManager:show(InfoMessage:new{ text = remote
-                and string.format("O Repouso está atualizado (versão %s).", installed)
-                or ("Não foi possível verificar:\n" .. tostring(err)) })
-        end
-        if done_cb then done_cb(remote) end
-    end
-    if interactive then
-        local okn, NetworkMgr = pcall(require, "ui/network/manager")
-        if okn and NetworkMgr.runWhenOnline then
-            NetworkMgr:runWhenOnline(Safe.wrap("com Wi-Fi", run))
-        else
-            Safe.call("sem Wi-Fi", run)
-        end
-    else
-        run()
-    end
-end
-
---- Alerta de nova versão, com botão para atualizar agora.
-function Dashboard:offerUpdate(remote, installed, notes)
-    local ok, err = pcall(
-        require("repouso_panels").showUpdate,
-        self,
-        remote,
-        installed or self:installedVersion(),
-        notes,
-        function() self:installUpdate() end
-    )
-    if not ok then
-        -- reserva: o aviso simples de antes, sem a lista de novidades
-        logger.warn("Repouso: janela de atualização:", err)
-        local ConfirmBox = require("ui/widget/confirmbox")
-        UIManager:show(ConfirmBox:new{
-            text = string.format(
-                "Nova versão do Repouso disponível: %s\n(instalada: %s)\n\nAtualizar agora? Calendários e "
-                    .. "configurações são mantidos.",
-                remote,
-                installed or self:installedVersion()
-            ),
-            ok_text = "Atualizar",
-            cancel_text = "Depois",
-            ok_callback = Safe.later("atualizar", function() self:installUpdate() end),
-        })
-    end
-end
-
-function Dashboard:installUpdate()
-    local function run()
-        local msg = InfoMessage:new{ text = "Baixando a nova versão do Repouso…" }
-        UIManager:show(msg)
-        UIManager:forceRePaint()
-        -- 6.6.6: a tela fica parada durante o download; os toques feitos nela
-        -- esperavam na fila e, no fim, caíam na tela de baixo (o botão de
-        -- configurações do SimpleUI abria por cima do aviso). Ignorados até
-        -- 1 s depois do fim (e destravados de qualquer jeito em 5 s).
-        local function touch(on) pcall(UIManager.setIgnoreTouchInput, UIManager, not on) end
-        touch(false)
-        local ok, version, count = pcall(Updater.install)
-        UIManager:close(msg)
-        UIManager:scheduleIn(1, function() touch(true) end)
-        UIManager:scheduleIn(5, function() touch(true) end)
-        if not ok or not version then
-            local err = ok and count or version
-            Dashboard.diag.last_error = "atualização: " .. tostring(err)
-            UIManager:show(InfoMessage:new{ text = "A atualização falhou e nada foi alterado.\n\n" .. tostring(err) })
-            return
-        end
-        self:setSetting("update_available", version)
-        local text = string.format(
-            "Repouso atualizado para a versão %s (%d arquivos).\nReinicie o KOReader para usar a nova versão.",
-            version,
-            count
-        )
-        -- 7.5: nunca reinicia sozinho (na 7.4 o reinício automático em 60 s
-        -- parecia o Kindle reiniciando); a pessoa toca quando quiser
-        if self.standby_screen and UIManager.restartKOReader then
-            self:offerRestart(text)
-        elseif UIManager.askForRestart then
-            UIManager:askForRestart(text)
-        else
-            UIManager:show(InfoMessage:new{ text = text })
-        end
-    end
-    local okn, NetworkMgr = pcall(require, "ui/network/manager")
-    if okn and NetworkMgr.runWhenOnline then
-        NetworkMgr:runWhenOnline(Safe.wrap("com Wi-Fi", run))
-    else
-        Safe.call("sem Wi-Fi", run)
-    end
-end
-
---- 5.2: volta à versão guardada antes da última atualização (sem internet).
-function Dashboard:restorePrevious()
-    local prev = Updater.backupVersion()
-    if not prev then
-        UIManager:show(InfoMessage:new{
-            text = "Não há versão anterior guardada. Ela é guardada a cada atualização a partir da 5.2.",
-        })
-        return
-    end
-    local ConfirmBox = require("ui/widget/confirmbox")
-    UIManager:show(ConfirmBox:new{
-        text = string.format(
-            "Voltar do Repouso %s para o %s?\n\nSuas configurações, calendários e notícias salvas não mudam. Depois "
-                .. "dá para voltar ao %s pelo mesmo item.",
-            self:installedVersion(),
-            prev,
-            self:installedVersion()
-        ),
-        ok_text = "Voltar",
-        cancel_text = "Cancelar",
-        ok_callback = Safe.later("voltar versão", function()
-            local msg = InfoMessage:new{ text = "Voltando à versão anterior…" }
-            UIManager:show(msg)
-            UIManager:forceRePaint()
-            local ok, version, count = pcall(Updater.restore)
-            UIManager:close(msg)
-            if not ok or not version then
-                local err = ok and count or version
-                Dashboard.diag.last_error = "voltar versão: " .. tostring(err)
-                UIManager:show(
-                    InfoMessage:new{ text = "Não deu para voltar e nada foi alterado.\n\n" .. tostring(err) }
-                )
-                return
-            end
-            Log.add("info", "voltou para a versão " .. tostring(version))
-            local text = string.format(
-                "Repouso voltou para a versão %s (%d arquivos).\nReinicie o KOReader para usá-la.",
-                version,
-                count
-            )
-            if UIManager.askForRestart then
-                UIManager:askForRestart(text)
-            else
-                UIManager:show(InfoMessage:new{ text = text })
-            end
-        end),
-    })
-end
-
---- No painel: pergunta se reinicia agora. 7.5: sem contagem; só reinicia
---- com o toque em "Reiniciar agora" (Depois, ou tocar fora, só fecha).
-function Dashboard:offerRestart(text)
-    local ConfirmBox = require("ui/widget/confirmbox")
-    local box = ConfirmBox:new{
-        text = text .. "\n\nReinicie quando quiser; nada muda até lá.",
-        ok_text = "Reiniciar agora",
-        cancel_text = "Depois",
-        ok_callback = function()
-            Log.info("atualização: reiniciando (pedido no aviso)")
-            UIManager:restartKOReader()
-        end,
-    }
-    UIManager:show(box)
-    return box
-end
-
---[[ Ao abrir o plugin (painel, início do KOReader) com internet:
-     avisa da versão nova, uma vez por sessão. Já sabendo de uma versão nova,
-     mostra o aviso (com as novidades); senão, verifica se faz mais de 1 hora. ]]
 --- Há um livro aberto na tela (e não a tela do Repouso por cima)?
 function Dashboard:isReading()
     if self.standby_screen then return false end
+    return Dashboard.bookOpen()
+end
+
+--- Há um livro aberto, mesmo com o painel por cima?
+function Dashboard.bookOpen()
     local ok, ReaderUI = pcall(require, "apps/reader/readerui")
     local inst = ok and type(ReaderUI) == "table" and ReaderUI.instance
     return inst and inst.document ~= nil or false
 end
 
-function Dashboard:notifyUpdateOnOpen()
-    if not self:getSetting("update_check") or not isConnected() then return false end
-    if self:getSetting("travel_mode") then return false end
-    -- lendo: não interrompe; avisa quando o livro for fechado
-    if self:isReading() then
-        Dashboard._update_deferred = true
-        return false
-    end
-    Dashboard._update_deferred = nil
-    local pending = self:pendingUpdate()
-    if pending then
-        if Dashboard._update_shown == pending then return false end
-    elseif os.time() - (self:getSetting("last_update_try") or 0) < 3600 then
-        return false
-    end
-    self:checkUpdate(false, nil, { notify = true })
-    return true
-end
-
---- Há uma janela do usuário aberta (resumo da manhã, clima, menu…)?
-function Dashboard:popupOpen()
-    local ok, top = pcall(function() return UIManager:getTopmostVisibleWidget() end)
-    if not ok or not top then return false end
-    return top ~= self.standby_screen and top.name ~= "repouso_screen" and top.covers_fullscreen ~= true
-end
-
-function Dashboard:scheduleUpdateNotice(delay, tries)
-    tries = tries or 0
-    UIManager:scheduleIn(delay or 3, function()
-        Dashboard.whenIdle(function()
-            if self._closed then return end
-            -- não abre por cima de outra janela: espera ela fechar (até ~10 min)
-            if tries < 20 and self:popupOpen() then
-                self:scheduleUpdateNotice(30, tries + 1)
-                return
-            end
-            Safe.background("aviso de atualização", self.notifyUpdateOnOpen, self)
-        end)
-    end)
-end
-
---- Verificação automática: 1x por dia, só com Wi-Fi já conectado.
-function Dashboard:maybeCheckUpdate()
-    if not self:getSetting("update_check") or not isConnected() then return end
-    if self:getSetting("travel_mode") then return end
-    -- 5.4: economia de bateria ligada: procura só na tomada
-    if not self:canDoExtraNetwork() then return end
-    local now = os.time()
-    if now - (self:getSetting("last_update_check") or 0) < 20 * 3600 then return end
-    if now - (self:getSetting("last_update_try") or 0) < 2 * 3600 then return end
-    -- 7.3: os pedidos ao GitHub vão no processo separado (antes a tela
-    -- podia ficar parada até 30 s logo depois de acordar)
-    local installed = self:installedVersion()
-    local h = self:getSetting("bg_downloads") ~= false and require("repouso_bg").run("verificar atualização", function()
-        local HttpClient = require("repouso_http")
-        HttpClient.background, HttpClient.default_timeout = true, Dashboard.AUTO_TIMEOUT
-        local ok, remote, err, sha = pcall(Updater.check)
-        if not ok then return { err = tostring(remote) } end
-        local notes
-        if remote and Updater.compare(remote, installed) > 0 then
-            local okc, n = pcall(Updater.changes, installed, nil, sha)
-            notes = okc and n or nil
-        end
-        return { remote = remote, err = err, sha = sha, notes = notes }
-    end, function(okb, res)
-        if self._closed then return end
-        if not okb or type(res) ~= "table" then
-            self:setSoft("last_update_try", os.time())
-            return
-        end
-        Safe.call("verificar atualização", self.checkUpdate, self, false, nil, { result = res })
-    end, 60)
-    if h then return end
-    Dashboard.whenIdle(function()
-        pcall(require("repouso_http").inBackground, Dashboard.AUTO_TIMEOUT, self.checkUpdate, self, false)
-    end)
-end
 
 --- 7.0.7: o KOReader diz que o Wi-Fi está desconectado (sem a resposta dele: não).
 function Dashboard.offline()
@@ -364,7 +78,7 @@ function Dashboard:autoRefresh(done_cb)
     end
     -- lendo: nada de rede em segundo plano (logo depois de acordar o Wi-Fi
     -- diz "conectado" antes de funcionar, e cada pedido prendia a tela).
-    -- Atualiza ao fechar o livro ou ao abrir o painel.
+    -- Atualiza ao fechar o livro ou ao abrir o painel (refreshOnOpen).
     if self:isReading() then
         Dashboard.diag.refresh_skipped = os.time()
         if done_cb then done_cb() end
@@ -379,6 +93,13 @@ function Dashboard:autoRefresh(done_cb)
         if done_cb then done_cb() end
         return
     end
+    -- 7.24: acordar, o Wi-Fi conectar e fechar o livro chamam isto quase juntos:
+    -- uma atualização por vez; quem chegou depois é avisado no fim dela
+    local full = Dashboard._full_download
+    if full and os.time() - full.at < 1800 then
+        full.waiting[#full.waiting + 1] = done_cb
+        return
+    end
     UIManager:scheduleIn(5, function() Safe.background("verificar atualização", self.maybeCheckUpdate, self) end)
     local cal, wea = self:staleParts()
     local news = self:newsConfigured() and self:newsStale()
@@ -389,10 +110,24 @@ function Dashboard:autoRefresh(done_cb)
     end
 end
 
+--- 7.24: o painel aberto por cima de um livro: quem sempre bloqueia lendo não
+--- tinha outro momento de atualizar. Só com dados velhos, o Wi-Fi já ligado e o
+--- processo separado; fechado o painel, a próxima etapa não começa.
+--- Devolve true se vai atualizar.
+function Dashboard:refreshOnOpen(done_cb)
+    if not self.standby_screen or not Dashboard.bookOpen() or not isConnected() then return false end
+    if self:getSetting("bg_downloads") == false or not require("repouso_bg").available() then return false end
+    if self:getSetting("travel_mode") or not self:canDoExtraNetwork() then return false end
+    local cal, wea = self:staleParts()
+    if not (cal or wea or (self:newsConfigured() and self:newsStale())) then return false end
+    self:autoRefresh(done_cb)
+    return true
+end
+
 -- O que fazer para cada tipo de erro (o mais específico primeiro)
 local FIXES = {
-    { "chave do Pirate Weather recusada", "confira a chave em Clima › Fonte" },
-    { "limite de consultas", "aumente o intervalo em Clima › Atualização automática" },
+    { "chave do Pirate Weather recusada", "confira a chave em Repouso › Avançado › Clima › Chave do Pirate Weather" },
+    { "limite de consultas", "aumente o intervalo em Repouso › Avançado › Calendário › Atualização automática" },
     { "usuário ou senha", "confira o usuário e a senha em Armazenamento em nuvem" },
     -- 7.3: os caminhos vêm da tabela de caminhos (repouso_menu.lua)
     { "cidade não definida", function() return "escolha a cidade em " .. Dashboard.menuPath("city", true) end },
@@ -419,6 +154,10 @@ local FIXES = {
     { "[Tt]imeout", "conexão lenta: chegue mais perto do roteador e tente de novo" },
     { "[Cc]ertificate", "confira a data e a hora do Kindle (o certificado depende delas)" },
     { "[Hh]andshake", "confira a data e a hora do Kindle (o certificado depende delas)" },
+    -- 7.24: os textos do LuaSocket (o "FIX_ONLY" abaixo tira o técnico da frase)
+    { "host or service not provided", "sem internet: confira o Wi-Fi" },
+    { "[Tt]emporary failure", "sem internet: confira o Wi-Fi" },
+    { "[Nn]o route", "sem internet: confira o Wi-Fi" },
     { "host not found", "sem internet: confira o Wi-Fi" },
     { "[Nn]ame or service not known", "sem internet: confira o Wi-Fi" },
     { "[Nn]etwork is unreachable", "sem internet: confira o Wi-Fi" },
@@ -426,6 +165,11 @@ local FIXES = {
     { "falha de rede", "sem internet: confira o Wi-Fi" },
     { "não foi possível gravar", "o Kindle pode estar sem espaço: apague arquivos que não usa" },
 }
+
+-- 7.24: em inglês, da biblioteca de rede: fica só a solução (o texto, no registro)
+local FIX_ONLY = { ["[Tt]imeout"] = true, ["[Cc]ertificate"] = true, ["[Hh]andshake"] = true, ["host not found"] = true,
+    ["[Nn]ame or service not known"] = true, ["[Nn]etwork is unreachable"] = true, ["[Cc]onnection refused"] = true,
+    ["host or service not provided"] = true, ["[Tt]emporary failure"] = true, ["[Nn]o route"] = true }
 
 --- Acrescenta ao erro o que o usuário pode fazer ("… → confira o Wi-Fi").
 --- `kind`: "calendar" | "mindwtr" | "weather".
@@ -436,6 +180,11 @@ function Dashboard.explainError(err, kind)
             local fix = f[2]
             if type(fix) == "table" then fix = fix[kind] or fix.default end
             if type(fix) == "function" then local okf, v = pcall(fix); fix = okf and v or nil end
+            if fix and FIX_ONLY[f[1]] then
+                Log.info("rede: " .. err)
+                local label = err:sub(1, err:find(f[1]) - 1):match("^[^:]+: ") or ""
+                return (label:find("error", 1, true) and "" or label) .. fix
+            end
             if fix and not err:find(fix, 1, true) then return err .. " → " .. fix end
             return err
         end
@@ -487,10 +236,13 @@ function Dashboard:applyJobResult(r, lines)
         for _, it in ipairs(require("repouso_mwqueue").list(self)) do
             if not done[key(it)] then out[#out + 1] = it end
         end
-        self:setSetting("mindwtr_queue", #out > 0 and out or nil)
+        settings_in.mindwtr_queue = #out > 0 and out or Dashboard.BG_NIL
     end
-    for k, v in pairs(settings_in) do
-        if v == Dashboard.BG_NIL then self:setSetting(k, nil) else self:setSetting(k, v) end
+    -- 7.24: uma gravação só do arquivo de ajustes, com tudo
+    if next(settings_in) ~= nil then
+        local t = {}
+        for k, v in pairs(settings_in) do t[k] = v == Dashboard.BG_NIL and Dashboard.NIL or v end
+        self:setSettings(t)
     end
     for k, v in pairs(r.diag or {}) do
         if v == Dashboard.BG_NIL then Dashboard.diag[k] = nil else Dashboard.diag[k] = v end
@@ -722,6 +474,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                                 for _, k in ipairs({ "down", "up", "removed", "conflicts", "deleted" }) do
                                     if type(res2[k]) == "number" then res[k] = (tonumber(res[k]) or 0) + res2[k] end
                                 end
+                                res.hand2 = res2.hand
                                 for _, e in ipairs(res2.errors or {}) do res.errors[#res.errors + 1] = e end
                             end
                         end
@@ -732,7 +485,9 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                 local oki, e = pcall(function()
                     -- a etapa inteira tem 300 s: cortada no meio, o resultado das notas se perderia
                     src.deadline = src.deadline or t0 + 240
-                    src.images = require("repouso_handtext").images(self, src.only)
+                    local HT = require("repouso_handtext")
+                    ctx.hand = HT.scan(src.dir, res.hand, res.hand2)
+                    src.images = HT.images(self, src.only, ctx.hand)
                     src.images_record = self:icsDir() .. "/obsidian-imagens.lua"
                     Vault.sendImages(src, res)
                 end)
@@ -744,11 +499,9 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                 ctx.settings.vault_last = os.time()
                 ctx.settings.vault_text = text
                 table.insert(ctx.lines, "Cofre do Obsidian: " .. text .. ".")
-                if #res.errors > 0 then
-                    Log.add(
-                        "aviso",
-                        "cofre do Obsidian: " .. table.concat(res.errors, "; ", 1, math.min(3, #res.errors))
-                    )
+                if #res.errors > 0 or res.held then
+                    local why = table.concat(res.errors, "; ", 1, math.min(3, #res.errors))
+                    Log.add("aviso", "cofre do Obsidian: " .. (why ~= "" and why or text))
                     ctx.has_error = true
                 end
             else
@@ -761,6 +514,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             pcall(function() require("repouso_plugins").invalidate() end)
             -- 7.3: o índice das ligações relê o que mudou (aos poucos, depois)
             if type(r) == "table" then
+                pcall(function() require("repouso_handtext").arrived(self, r.hand) end) -- 7.24: as folhas seguem a nota
                 pcall(function()
                     require("repouso_vaultnav").invalidate()
                     require("repouso_panels").vaultIndexRefresh(self)
@@ -788,7 +542,9 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             msg = nil
         end
     end
-    local function finish(stopped)
+    local full = do_cal == true or do_weather or do_news -- (só a fila ou só o cofre não conta)
+    local ended = false
+    local function report(stopped)
         closeMsg()
         HttpClient.background, HttpClient.default_timeout = nil, nil
         if stopped then
@@ -813,8 +569,21 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         -- 6.0: dados novos: o retrato do bloqueio é refeito com o aparelho parado
         -- (7.3: não depois de só sincronizar o cofre: nada do bloqueio mudou)
         if #jobs > 0 and not self._closed and do_cal ~= "vault" then pcall(self.scheduleWarm, self, 5) end
+    end
+    local function finish(stopped)
+        if ended then return end
+        ended = true
+        -- antes de tudo: um erro no aviso não deixa a conta presa
         Dashboard._downloads = math.max(0, (Dashboard._downloads or 1) - 1)
+        local ok, err = pcall(report, stopped)
+        if not ok then Log.warn("atualização: " .. tostring(err)) end
+        local mine = full and Dashboard._full_download
+        if mine then
+            mine.n = mine.n - 1
+            if mine.n > 0 then mine = nil else Dashboard._full_download = nil end
+        end
         if done_cb then done_cb() end
+        for _, fn in ipairs(mine and mine.waiting or {}) do Safe.call("depois de atualizar", fn) end
     end
     -- 5.3.1: no Atualizar do usuário a mensagem mostra a etapa e um toque nela
     -- cancela o resto (5.9: inclusive a que está baixando agora); na 1ª falha
@@ -844,7 +613,9 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         markVault(job, false)
         if type(r) == "table" then
             cal_ok = cal_ok + (tonumber(r.cal_ok) or 0)
-            if self:applyJobResult(r, lines) then has_error = true end
+            local ok, bad = pcall(self.applyJobResult, self, r, lines)
+            if not ok then lines[#lines + 1] = tostring(bad) end
+            if bad then has_error = true end
         end
         if job.after then
             local ok, err = pcall(job.after, r)
@@ -857,7 +628,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             UIManager:scheduleIn(0.2, step)
         end
     end
-    step = function()
+    local function nextStep()
         i = i + 1
         if i > #jobs then return finish() end
         if cancelled then return finish("cancelada") end
@@ -892,10 +663,15 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                 end
                 ctx.http = HttpClient.state()
                 return ctx
-            end, function(ok, r)
+            end, function(ok, r, later)
                 running = nil
                 if job.label == "tarefas do Mindwtr" then Dashboard._mw_flushing = nil end
                 if job.label == "notícias" then Dashboard._news_running = nil end
+                if later then -- 7.24: sem lugar agora: esta etapa e as outras vão na próxima atualização
+                    markVault(job, false)
+                    if job.label == "cofre do Obsidian" then Dashboard._vault_force = vault_force end
+                    return finish(string.format("%s; %d etapa(s) para depois", tostring(r), #jobs - i + 1))
+                end
                 if not ok then
                     local why = tostring(r or "falhou")
                     r = newCtx()
@@ -907,7 +683,13 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                     end
                 end
                 afterJob(job, r)
-            end, job.timeout or ((timeouts[2] or 20) * 2 + 10))
+            end, job.timeout or ((timeouts[2] or 20) * 2 + 10), { asked = not silent, still = function()
+                if Dashboard._suspended then return false, "Kindle bloqueado" end
+                if silent and self:isReading() then return false, "livro aberto" end
+                if Dashboard.offline() then return false, "sem Wi-Fi" end
+                markVault(job, true) -- a espera pela vez não conta no tempo do cofre (vaultBusy)
+                return true
+            end })
             if running then
                 -- enquanto o processo separado envia a fila ou baixa as
                 -- notícias, o KOReader não começa o mesmo envio por outro caminho
@@ -934,7 +716,19 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         ctx.files = nil -- aqui mesmo: a memória já está em dia
         afterJob(job, ctx)
     end
+    step = function()
+        local ok, err = pcall(nextStep)
+        if not ok then
+            lines[#lines + 1] = tostring(err)
+            finish("erro")
+        end
+    end
     Dashboard._downloads = (Dashboard._downloads or 0) + 1 -- (o saverWifiOff espera todos)
+    if full then
+        local f = Dashboard._full_download or { n = 0, waiting = {} }
+        f.n, f.at = f.n + 1, os.time()
+        Dashboard._full_download = f
+    end
     if #jobs == 0 then return finish() end
     step()
 end
@@ -993,4 +787,7 @@ function Dashboard:refreshAll(silent, done_cb)
     end
 end
 
+-- a procura e a troca de versão: repouso_versions.lua (pedido daqui para valer
+-- também com o main.lua da versão anterior)
+require("repouso_versions")(Dashboard, shared)
 end

@@ -6,6 +6,7 @@ return function(Dashboard, shared)
 local InfoMessage = shared.InfoMessage
 local Log = shared.Log
 local Safe = shared.Safe
+local T = require("repouso_i18n").T
 local UIManager = shared.UIManager
 local Weather = shared.Weather
 
@@ -19,7 +20,7 @@ function Dashboard:pirateKey()
 end
 
 ---------------------------------------------------------------------------
--- Configuração guiada: uma janela com os 4 passos e o estado de cada um.
+-- Configuração guiada: uma janela com os 3 passos e o estado de cada um.
 -- Cada passo abre o diálogo de sempre; ao terminar, a janela volta.
 ---------------------------------------------------------------------------
 
@@ -29,21 +30,17 @@ function Dashboard:wizardText()
     local n_cal = #self:calendarUrls()
     local ref = self:mindwtrCloudRef()
     local lines = {
-        "Toque num passo para configurar. Dá para pular qualquer um.",
+        T("Toque num passo para configurar. Dá para pular qualquer um."),
         "",
-        string.format("%s 1. Cidade do clima: %s", mark(city), city or "não definida"),
+        string.format("%s %s: %s", mark(city), T("1. Cidade do clima"), city or T("não definida")),
+        string.format("%s %s: %s", mark(n_cal > 0), T("2. Calendários"), n_cal > 0 and n_cal or T("nenhum")),
         string.format(
-            "%s 2. Calendários: %s",
-            mark(n_cal > 0),
-            n_cal > 0 and (n_cal == 1 and "1 calendário" or (n_cal .. " calendários")) or "nenhum"
-        ),
-        string.format(
-            "%s 3. Tarefas do Mindwtr: %s",
+            "%s %s: %s",
             mark(self:mindwtrConfigured()),
+            T("3. Tarefas do Mindwtr"),
             ref and tostring(ref.name or ref.address)
-                or (self:mindwtrConfigured() and "configuração manual" or "não configuradas")
+                or T(self:mindwtrConfigured() and "configuração manual" or "não configuradas")
         ),
-        string.format("%s 4. Fonte do clima: %s", mark(true), self:weatherSourceText()),
     }
     return table.concat(lines, "\n")
 end
@@ -65,16 +62,16 @@ function Dashboard:startWizard()
         end
     end
     dialog = ButtonDialog:new{
-        title = "Configuração guiada\n\n" .. self:wizardText(),
+        title = T("Configuração guiada") .. "\n\n" .. self:wizardText(),
         title_align = "left",
+        info_face = require("ui/font"):getFace((require("repouso_view").resolveFonts()), require("repouso_style").fsize(0.030)),
         -- tocar fora ou voltar: encerra
         tap_close_callback = function() self._wizard_active = false; self._wizard_step_at = nil end,
         buttons = require("repouso_popup").tall(Safe.buttons({
-            { { text = "1. Cidade do clima", callback = step(function() self:cityDialog() end) } },
-            { { text = "2. Calendário do Google (URL)", callback = step(function() self:addUrlDialog() end) } },
-            { { text = "3. Tarefas do Mindwtr", callback = step(function() self:chooseMindwtrServer() end) } },
-            { { text = "4. Fonte do clima", callback = step(function() self:wizardWeatherSource() end) } },
-            { { text = "Pronto", callback = function()
+            { { text = T("1. Cidade do clima"), callback = step(function() self:cityDialog() end) } },
+            { { text = T("2. Calendário do Google (URL)"), callback = step(function() self:addUrlDialog() end) } },
+            { { text = T("3. Tarefas do Mindwtr"), callback = step(function() self:chooseMindwtrServer() end) } },
+            { { text = T("Pronto"), callback = function()
                 self._wizard_active, self._wizard_step_at = false, nil
                 self:setSetting("wizard_done", true)
                 UIManager:close(dialog)
@@ -99,60 +96,28 @@ function Dashboard:wizardNext()
     end)
 end
 
-function Dashboard:wizardWeatherSource()
-    local ButtonDialog = require("ui/widget/buttondialog")
-    local dialog
-    local function pick(value)
-        return function()
-            UIManager:close(dialog)
-            self:setSetting("weather_provider", value)
-            self:wizardNext()
-        end
-    end
-    dialog = ButtonDialog:new{
-        title = "Fonte do clima\n\nOpen-Meteo funciona sem chave. Pirate Weather precisa de uma chave gratuita "
-            .. "(pirateweather.net); se ele falhar, o clima vem do Open-Meteo.",
-        title_align = "left",
-        tap_close_callback = function() self._wizard_active = false; self._wizard_step_at = nil end,
-        buttons = require("repouso_popup").tall(Safe.buttons({
-            { { text = "Automática (Pirate Weather se houver chave)", callback = pick("auto") } },
-            { { text = "Open-Meteo", callback = pick("openmeteo") } },
-            { { text = "Pirate Weather", callback = pick("pirate") } },
-            { { text = "Digitar chave do Pirate Weather…", callback = function()
-                UIManager:close(dialog)
-                self:pirateKeyDialog()
-            end } },
-            { { text = "‹ Voltar", callback = function()
-                UIManager:close(dialog)
-                self:wizardNext()
-            end } },
-        }, "Fonte do clima")),
-    }
-    UIManager:show(dialog)
-end
-
 --- Diálogo da chave do Pirate Weather (nunca mostra a chave salva).
 function Dashboard:pirateKeyDialog(touchmenu)
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
     dialog = InputDialog:new{
-        title = "Chave do Pirate Weather",
+        title = T("Chave do Pirate Weather"),
         input = "",
-        input_hint = self:getSetting("pirate_key") and "chave salva (digite para trocar)"
-            or "chave gratuita de pirateweather.net",
+        input_hint = self:getSetting("pirate_key") and T("chave salva (digite para trocar)")
+            or T("chave gratuita de pirateweather.net"),
         text_type = "password",
-        buttons = Safe.buttons({{
-            { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
-            { text = "Apagar", callback = function()
+        buttons = require("repouso_popup").tall(Safe.buttons({{
+            { text = T("Cancelar"), id = "close", callback = function() UIManager:close(dialog) end },
+            { text = T("Apagar"), callback = function()
                 UIManager:close(dialog)
                 self:setSetting("pirate_key", nil)
                 if touchmenu then touchmenu:updateItems() end
             end },
-            { text = "Salvar", is_enter_default = true, callback = function()
+            { text = T("Salvar"), is_enter_default = true, callback = function()
                 local k = Weather.cleanKey(dialog:getInputText())
                 UIManager:close(dialog)
                 if not k then
-                    UIManager:show(InfoMessage:new{ text = "Chave inválida: use só letras, números, - e _." })
+                    UIManager:show(InfoMessage:new{ text = T("Chave inválida: use só letras, números, - e _.") })
                     return
                 end
                 self:setSetting("pirate_key", k)
@@ -160,7 +125,7 @@ function Dashboard:pirateKeyDialog(touchmenu)
                 if touchmenu then touchmenu:updateItems() end
                 self:wizardNext()
             end },
-        }}, "Janela chave do Pirate Weather"),
+        }}, "Janela chave do Pirate Weather")),
     }
     UIManager:show(dialog)
     dialog:onShowKeyboard()

@@ -13,6 +13,8 @@ return function(Panels, P)
 local FrameContainer = P.FrameContainer
 local Geom = P.Geom
 local HorizontalGroup = P.HorizontalGroup
+local CenterContainer = P.CenterContainer
+local HorizontalSpan = P.HorizontalSpan
 local LeftContainer = P.LeftContainer
 local Popup = P.Popup
 local Size = P.Size
@@ -27,7 +29,7 @@ local regular = P.regular
 local sectionLabel = P.sectionLabel
 local text = P.text
 
-local function toast(msg) pcall(Popup.toast, msg) end
+local function toast(msg) pcall(Popup.brief, msg) end
 local function failed(msg)
     local ok, InfoMessage = pcall(require, "ui/widget/infomessage")
     if ok then UIManager:show(InfoMessage:new{ text = msg, timeout = 6 }) end
@@ -60,10 +62,26 @@ end
 
 --- 7.2: uma linha tocável das listas do cofre: a marca (▸ pasta, · nota,
 --- "pin" fixada, com o alfinete), o nome e, embaixo, um detalhe em letra menor.
-function Panels.vaultRow(w, c, mark, name, meta, cb, muted)
+--- 7.24: `side` (a data, a conta) fica à direita do nome, na mesma linha; se o
+--- nome é comprido, desce para o detalhe (ou não aparece, com `meta` cheio).
+function Panels.vaultRow(w, c, mark, name, meta, cb, muted, side)
     local name_face, meta_face, mark_face = regular(0.029), regular(0.022), bold(0.028)
     local mark_w = text("▸", mark_face, c.text):getSize().w + Size.span.horizontal_default * 2
     local name_w = w - mark_w
+    local date, gap = side and side ~= "" and text(side, meta_face, c.muted) or nil, Size.span.horizontal_default * 2
+    if date then
+        local full = text(require("repouso_vaultnotes").shown(name), name_face, c.text)
+        local dw = date:getSize().w
+        local fits = full:getSize().w + gap + dw + 2 <= name_w
+        full:free()
+        if fits then
+            name_w = name_w - gap - dw
+        else
+            date:free()
+            date = nil
+            meta = (meta and meta ~= "") and meta or side
+        end
+    end
     local right = VerticalGroup:new{
         align = "left",
         TextBoxWidget:new{
@@ -87,6 +105,8 @@ function Panels.vaultRow(w, c, mark, name, meta, cb, muted)
                 or text("·", mark_face, c.text)) or text(mark, mark_face, c.text),
         },
         right,
+        date and HorizontalSpan:new{ width = gap },
+        date and CenterContainer:new{ dimen = Geom:new{ w = date:getSize().w, h = math.floor(name_face.size * 1.35) }, date },
     }
     local box = FrameContainer:new{ bordersize = 0, margin = 0, padding = 0, background = c.bg,
         VerticalGroup:new{ align = "left", VerticalSpan:new{ width = above }, line, VerticalSpan:new{ width = pad - above } } }
@@ -94,15 +114,23 @@ function Panels.vaultRow(w, c, mark, name, meta, cb, muted)
     return box
 end
 
-local function noteMeta(n, _, folder)
-    local bits = {}
-    if folder then
-        local p = require("repouso_vaultnav").parent(n.rel)
-        if p ~= "" then bits[#bits + 1] = p end
-    end
+--- "1 pasta, 21 notas"
+function Panels.folderCount(dirs, notes)
+    return (dirs == 1 and T("1 pasta") or string.format(T("%d pastas"), dirs)) .. ", "
+        .. (notes == 1 and T("1 nota") or string.format(T("%d notas"), notes))
+end
+
+-- a pasta (nas listas de várias) e a data de uma nota
+local function noteMeta(n, folder)
+    local p = folder and require("repouso_vaultnav").parent(n.rel) or ""
     local wt = when(n.mtime)
-    if wt and wt ~= require("repouso_vaultnotes").shown(n.name) then bits[#bits + 1] = wt end
-    return table.concat(bits, " · ")
+    return p ~= "" and p or nil, wt ~= require("repouso_vaultnotes").shown(n.name) and wt or nil
+end
+
+--- A linha de uma nota nas listas: a pasta embaixo (se houver), a data à direita.
+local function noteRow(w, c, mark, n, cb, folder, snippet)
+    local meta, date = noteMeta(n, folder)
+    return Panels.vaultRow(w, c, mark, n.name, snippet or meta, cb, nil, date)
 end
 
 --- Uma pasta da cópia do cofre no Kindle ("" = a raiz). `page`: a página
@@ -138,7 +166,7 @@ function Panels.showVaultLocal(plugin, rel_dir, page)
         if #pins > 0 then
             section(T("FIXADAS"))
             for _, n in ipairs(pins) do
-                items[#items + 1] = Panels.vaultRow(w, c, "pin", n.name, noteMeta(n, now, true), openNote(n.rel))
+                items[#items + 1] = noteRow(w, c, "pin", n, openNote(n.rel), true)
             end
         end
         local recent = Nav.existing(files, plugin:getSetting("notes_recent"))
@@ -146,19 +174,19 @@ function Panels.showVaultLocal(plugin, rel_dir, page)
             section(T("ABERTAS HÁ POUCO"))
             for i = 1, math.min(5, #recent) do
                 local n = recent[i]
-                items[#items + 1] = Panels.vaultRow(w, c, "·", n.name, noteMeta(n, now, true), openNote(n.rel))
+                items[#items + 1] = noteRow(w, c, "·", n, openNote(n.rel), true)
             end
         end
         if #items > 0 and (#list.dirs + #list.notes) > 0 then section(T("TODAS")) end
     end
     for _, d in ipairs(list.dirs) do
         local sub = rel_dir == "" and d.name or (rel_dir .. "/" .. d.name)
-        items[#items + 1] = Panels.vaultRow(w, c, "▸", d.name .. "/",
-            d.count == 1 and T("1 nota") or string.format(T("%d notas"), d.count),
-            leave(function() Panels.showVaultLocal(plugin, sub, positions[sub]) end))
+        items[#items + 1] = Panels.vaultRow(w, c, "▸", d.name .. "/", nil,
+            leave(function() Panels.showVaultLocal(plugin, sub, positions[sub]) end), nil,
+            d.count == 1 and T("1 nota") or string.format(T("%d notas"), d.count))
     end
     for _, n in ipairs(list.notes) do
-        items[#items + 1] = Panels.vaultRow(w, c, "·", n.name, noteMeta(n, now), openNote(n.rel))
+        items[#items + 1] = noteRow(w, c, "·", n, openNote(n.rel))
     end
     if #list.dirs + #list.notes == 0 then
         items[#items + 1] = text(T("Pasta vazia. Toque em + Nota ou sincronize o cofre."), regular(0.024), c.muted, w)
@@ -175,7 +203,7 @@ function Panels.showVaultLocal(plugin, rel_dir, page)
     row1[#row1 + 1] =
         { text = T("+ Nota"), close = true, callback = function() Panels.noteNew(plugin, rel_dir, here()) end }
     row1[#row1 + 1] = {
-        text = sort == "name" and T("Ordem: nome") or T("Ordem: recentes"),
+        text = sort == "name" and T("por nome ⇅") or T("recentes ⇅"),
         close = true,
         callback = function()
             plugin:setSetting("notes_sort", sort == "name" and "recent" or "name")
@@ -198,7 +226,7 @@ function Panels.showVaultLocal(plugin, rel_dir, page)
     popup = Popup:new{
         title = rel_dir == "" and T("Cofre") or Nav.title(rel_dir),
         subtitle = (rel_dir == "" and T("no Kindle") or Nav.crumbs(rel_dir, T("Cofre"))) .. " · "
-            .. string.format(T("%d pastas, %d notas"), #list.dirs, #list.notes),
+            .. Panels.folderCount(#list.dirs, #list.notes),
         colors = c,
         fixed = true,
         pages = pages,
@@ -211,10 +239,10 @@ function Panels.showVaultLocal(plugin, rel_dir, page)
     return popup
 end
 
---- 7.2: busca no cofre (cópia no Kindle). "Nome" é na hora; "Nome e texto"
+--- 7.2: busca no cofre (cópia no Kindle) ou, 7.24, nas notas locais. "Nome" é na hora; "Nome e texto"
 --- lê as notas (até alguns segundos num cofre grande).
 function Panels.vaultSearch(plugin, back, query)
-    local sc = scope(plugin)
+    local sc = noteScope(plugin)
     if not sc then return end
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
@@ -226,10 +254,10 @@ function Panels.vaultSearch(plugin, back, query)
         Panels.vaultResults(plugin, q, content, back)
     end
     dialog = InputDialog:new{
-        title = T("Buscar no cofre"),
+        title = sc.is_local and T("Buscar nas notas") or T("Buscar no cofre"),
         input = query or "",
         input_hint = T("parte do nome ou do texto"),
-        buttons = {{
+        buttons = Popup.tall{{
             { text = T("Cancelar"), id = "close", callback = function()
                 UIManager:close(dialog)
                 pcall(Popup.markClosed, "caixa de texto")
@@ -246,7 +274,7 @@ end
 
 --- Os resultados da busca (o toque abre a nota; "‹ Voltar" na nota volta aqui).
 function Panels.vaultResults(plugin, q, content, back, page)
-    local sc = scope(plugin)
+    local sc = noteScope(plugin)
     if not sc then return nil end
     local Nav = require("repouso_vaultnav")
     local now = os.time()
@@ -257,11 +285,10 @@ function Panels.vaultResults(plugin, q, content, back, page)
     local function again() Panels.vaultResults(plugin, q, content, back, popup and popup.page) end
     local items = {}
     for _, h in ipairs(hits) do
-        local meta = h.snippet or noteMeta(h, now, true)
-        items[#items + 1] = Panels.vaultRow(w, c, "·", h.name, meta, function()
+        items[#items + 1] = noteRow(w, c, "·", h, function()
             UIManager:close(popup)
             Panels.showNote(plugin, h.rel, { back = again })
-        end)
+        end, true, h.snippet)
     end
     if #hits == 0 then
         items[1] = text(content and T("Nada encontrado no nome nem no texto.")
@@ -369,19 +396,34 @@ end
 function Panels.showLocalNotes(plugin, page)
     local sc = require("repouso_vaultnotes").scope(plugin)
     if not (sc and sc.is_local) then return nil end
-    local c, w, popup, items = colors(plugin), Popup.contentWidth(), nil, {}
-    local all = allNotes(require("repouso_vaultnav").index(sc.dir, os.time()), nil, plugin:getSetting("notes_sort") == "name")
+    local c, w, popup, items, pins = colors(plugin), Popup.contentWidth(), nil, {}, {}
+    local by_name = plugin:getSetting("notes_sort") == "name"
+    local all = allNotes(require("repouso_vaultnav").index(sc.dir, os.time()), nil, by_name)
+    for _, r in ipairs(plugin:getSetting("notes_pinned") or {}) do pins[r] = true end
+    local function here()
+        local at = popup and popup.page
+        return function() Panels.showLocalNotes(plugin, at) end
+    end
     for i, n in ipairs(all) do
-        items[i] = Panels.vaultRow(w, c, "·", n.name, noteMeta(n, nil, true), function()
-            local at = popup.page
+        items[i] = noteRow(w, c, pins[n.rel] and "pin" or "·", n, function()
+            local back = here()
             UIManager:close(popup)
-            Panels.showNote(plugin, n.rel, { back = function() Panels.showLocalNotes(plugin, at) end })
-        end)
+            Panels.showNote(plugin, n.rel, { back = back })
+        end, true)
     end
     if #items == 0 then items[1] = text(T("Nenhuma nota ainda. Toque em + Nota."), regular(0.024), c.muted, w) end
     local pages = Popup.paginate(items, Popup.fixedBodyHeight(), w, true)
     popup = Popup:new{ title = T("Notas"), subtitle = #all == 1 and T("1 nota") or string.format(T("%d notas"), #all),
-        colors = c, fixed = true, pages = pages, page = math.max(1, math.min(#pages, tonumber(page) or 1)) }
+        colors = c, fixed = true, pages = pages, page = math.max(1, math.min(#pages, tonumber(page) or 1)),
+        -- 7.24: os mesmos botões do Cofre
+        buttons = {
+            { text = T("Buscar"), close = true, callback = function() Panels.vaultSearch(plugin, here()) end },
+            { text = T("+ Nota"), close = true, callback = function() Panels.noteNew(plugin, nil, here()) end },
+            { text = by_name and T("por nome ⇅") or T("recentes ⇅"), close = true, callback = function()
+                plugin:setSetting("notes_sort", by_name and "recent" or "name")
+                Panels.showLocalNotes(plugin)
+            end },
+        } }
     UIManager:show(popup)
     return popup
 end
@@ -402,7 +444,7 @@ function Panels.noteLinkPick(plugin, rel, back)
     local items = {}
     for i = 1, math.min(#all, Panels.LINK_PICK) do
         local n = all[i]
-        items[i] = Panels.vaultRow(w, c, "+", n.name, noteMeta(n, nil, true), function()
+        items[i] = noteRow(w, c, "+", n, function()
             UIManager:close(popup)
             -- o nome basta, se leva a esta nota; senão, com a pasta
             local target = Nav.title(n.rel)
@@ -480,7 +522,7 @@ function Panels.noteLinks(plugin, rel, reopen, backs)
     items[#items + 1] = { widget = sectionLabel(T("LEVAM A ESTA NOTA"), w, c), keep_with_next = true }
     if backs then
         for _, b in ipairs(backs.list) do
-            items[#items + 1] = Panels.vaultRow(w, c, "‹", b.name, noteMeta(b, now, true), open(b.rel))
+            items[#items + 1] = noteRow(w, c, "‹", b, open(b.rel), true)
         end
         if #backs.list == 0 then
             items[#items + 1] = text(T("Nenhuma nota ainda."), regular(0.024), c.muted, w)
@@ -496,12 +538,13 @@ function Panels.noteLinks(plugin, rel, reopen, backs)
                 Panels.noteLinks(plugin, rel, reopen, { list = list, cut = cut })
             end)
     end
-    local buttons = {
+    local buttons = { -- 7.24: "‹ Voltar" é sempre o primeiro à esquerda
+        { text = T("‹ Voltar"), close = true, callback = function() reopen() end },
         { text = T("+ Ligação"), close = true, callback = function() Panels.noteLinkPick(plugin, rel, again) end },
     }
     -- 7.23: a última ligação criada ainda dá para desfazer
     if Panels.linkUndo(sc, rel) then
-        buttons[2] = { text = T("Desfazer"), close = true, callback = function()
+        buttons[3] = { text = T("Desfazer"), close = true, callback = function()
             Panels.linkUndo(sc, rel, true)
             if plugin.vaultChanged then pcall(plugin.vaultChanged, plugin) end
             Panels.noteLinks(plugin, rel, reopen)
@@ -509,9 +552,8 @@ function Panels.noteLinks(plugin, rel, reopen, backs)
     -- 7.3: o grafo da nota. 7.23: só no cofre do Obsidian e com o que desenhar;
     -- nas poucas notas locais, esta lista mostra mais do que o desenho
     elseif not sc.is_local and (#links > 0 or backs and #backs.list > 0) then
-        buttons[2] = { text = T("Grafo"), close = true, callback = function() Panels.noteGraph(plugin, rel, again) end }
+        buttons[3] = { text = T("Grafo"), close = true, callback = function() Panels.noteGraph(plugin, rel, again) end }
     end
-    buttons[#buttons + 1] = { text = T("‹ Voltar"), close = true, callback = function() reopen() end }
     popup = Popup:new{
         title = T("Ligações"),
         subtitle = VN.shown(Nav.title(rel)),
@@ -659,7 +701,7 @@ function Panels.noteGraph(plugin, rel, back, depth, trail)
             Panels.noteGraph(plugin, nil, back, 1, t2)
         end }
     end
-    local row2 = {}
+    local row2 = { { text = T("‹ Voltar"), close = true, callback = function() if back then back() end end } }
     if #trail > 0 then
         row2[#row2 + 1] = { text = T("‹ Anterior"), close = true, callback = function()
             local t2 = {}
@@ -675,7 +717,6 @@ function Panels.noteGraph(plugin, rel, back, depth, trail)
             callback = function() Panels.graphList(plugin, rel, back, depth) end,
         }
     end
-    row2[#row2 + 1] = { text = T("‹ Voltar"), close = true, callback = function() if back then back() end end }
     popup = Popup:new{
         title = global and T("Grafo do cofre") or require("repouso_vaultnotes").shown(Nav.title(rel)),
         subtitle = sub,
@@ -741,16 +782,16 @@ function Panels.graphList(plugin, rel, back, depth)
         pages = Popup.paginate(items, Popup.fixedBodyHeight(), w, true),
         buttons = {
             {
-                text = T("Ver o grafo"),
-                close = true,
-                callback = function() Panels.noteGraph(plugin, rel, back, depth) end,
-            },
-            {
                 text = T("‹ Voltar"),
                 close = true,
                 callback = function()
                     if back then back() end
                 end,
+            },
+            {
+                text = T("Ver o grafo"),
+                close = true,
+                callback = function() Panels.noteGraph(plugin, rel, back, depth) end,
             },
         },
     }
@@ -806,7 +847,6 @@ function Panels.vaultTagNotes(plugin, tag, back, page)
     if not sc then return nil end
     local Index, files = indexReady(plugin, sc)
     local Nav = require("repouso_vaultnav")
-    local now = os.time()
     local rels = Index.notesWithTag(tag)
     local c = colors(plugin)
     local w = Popup.contentWidth()
@@ -816,7 +856,7 @@ function Panels.vaultTagNotes(plugin, tag, back, page)
     for _, r in ipairs(rels) do
         local e = files[r] or {}
         local n = { rel = r, name = Nav.title(r), mtime = e.mtime or 0 }
-        items[#items + 1] = Panels.vaultRow(w, c, "·", n.name, noteMeta(n, now, true), function()
+        items[#items + 1] = noteRow(w, c, "·", n, function()
             UIManager:close(popup)
             Panels.showNote(plugin, r, { back = again })
         end)

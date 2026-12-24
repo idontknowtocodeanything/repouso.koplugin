@@ -1,0 +1,339 @@
+--[[--
+Atualização do próprio plugin: procurar, avisar, instalar e voltar à versão
+anterior. (Baixar e trocar os arquivos: repouso_updater.lua.)
+Carregado por repouso_sync.lua: require("repouso_versions")(Dashboard, shared).
+]]
+return function(Dashboard, shared)
+local InfoMessage = shared.InfoMessage
+local Log = shared.Log
+local Safe = shared.Safe
+local UIManager = shared.UIManager
+local Updater = shared.Updater
+local isConnected = shared.isConnected
+local logger = shared.logger
+
+function Dashboard:installedVersion()
+    return Updater.installed() or "?"
+end
+
+--- Versão nova já encontrada (e ainda não instalada), ou nil.
+function Dashboard:pendingUpdate()
+    local v = self:getSetting("update_available")
+    if v and Updater.compare(v, self:installedVersion()) > 0 then return v end
+    return nil
+end
+
+--- Procura nova versão. interactive = mensagem com o resultado.
+--- opts.notify: mostra o aviso mesmo que esta versão já tenha sido avisada
+--- (ao abrir o plugin), mas só uma vez por sessão do KOReader.
+function Dashboard:checkUpdate(interactive, done_cb, opts)
+    opts = opts or {}
+    local function run()
+        local msg
+        if interactive then
+            msg = InfoMessage:new{ text = "Procurando atualização…" }
+            UIManager:show(msg)
+            UIManager:forceRePaint()
+        end
+        local ok, remote, err, sha, pre_notes
+        if opts.result then
+            -- 7.3: já veio do processo separado
+            ok, remote, err, sha, pre_notes =
+                true, opts.result.remote, opts.result.err, opts.result.sha, opts.result.notes
+        else
+            ok, remote, err, sha = pcall(Updater.check)
+        end
+        if msg then UIManager:close(msg) end
+        if not ok then remote, err = nil, remote end
+        -- só conta como verificado se deu certo; se falhou, tenta de novo em 2 h
+        self:setSoft("last_update_try", os.time())
+        if remote then self:setSoft("last_update_check", os.time()) end
+        local installed = self:installedVersion()
+        if remote then
+            self:setSetting("update_available", remote)
+        end
+        if remote and Updater.compare(remote, installed) > 0 then
+            local again = opts.notify and Dashboard._update_shown ~= remote
+            if interactive or again or self:getSetting("update_notified") ~= remote then
+                self:setSetting("update_notified", remote)
+                Dashboard._update_shown = remote
+                local okc, notes = true, pre_notes
+                if not notes then okc, notes = pcall(Updater.changes, installed, nil, sha) end
+                self:offerUpdate(remote, installed, okc and notes or nil)
+            end
+        elseif interactive then
+            UIManager:show(InfoMessage:new{ text = remote
+                and string.format("O Repouso está atualizado (versão %s).", installed)
+                or ("Não foi possível verificar:\n" .. tostring(err)) })
+        end
+        if done_cb then done_cb(remote) end
+    end
+    if interactive then
+        local okn, NetworkMgr = pcall(require, "ui/network/manager")
+        if okn and NetworkMgr.runWhenOnline then
+            NetworkMgr:runWhenOnline(Safe.wrap("com Wi-Fi", run))
+        else
+            Safe.call("sem Wi-Fi", run)
+        end
+    else
+        run()
+    end
+end
+
+--- Alerta de nova versão, com botão para atualizar agora.
+function Dashboard:offerUpdate(remote, installed, notes)
+    local ok, err = pcall(
+        require("repouso_panels").showUpdate,
+        self,
+        remote,
+        installed or self:installedVersion(),
+        notes,
+        function() self:installUpdate() end
+    )
+    if not ok then
+        -- reserva: o aviso simples de antes, sem a lista de novidades
+        logger.warn("Repouso: janela de atualização:", err)
+        local ConfirmBox = require("ui/widget/confirmbox")
+        UIManager:show(ConfirmBox:new{
+            text = string.format(
+                "Nova versão do Repouso disponível: %s\n(instalada: %s)\n\nAtualizar agora? Calendários e "
+                    .. "configurações são mantidos.",
+                remote,
+                installed or self:installedVersion()
+            ),
+            ok_text = "Atualizar",
+            cancel_text = "Depois",
+            ok_callback = Safe.later("atualizar", function() self:installUpdate() end),
+        })
+    end
+end
+
+function Dashboard:installUpdate()
+    local function run()
+        local msg = InfoMessage:new{ text = "Baixando a nova versão do Repouso…" }
+        UIManager:show(msg)
+        UIManager:forceRePaint()
+        -- 6.6.6: a tela fica parada durante o download; os toques feitos nela
+        -- esperavam na fila e, no fim, caíam na tela de baixo (o botão de
+        -- configurações do SimpleUI abria por cima do aviso). Ignorados até
+        -- 1 s depois do fim (e destravados de qualquer jeito em 5 s).
+        local function touch(on) pcall(UIManager.setIgnoreTouchInput, UIManager, not on) end
+        touch(false)
+        local ok, version, count = pcall(Updater.install)
+        UIManager:close(msg)
+        UIManager:scheduleIn(1, function() touch(true) end)
+        UIManager:scheduleIn(5, function() touch(true) end)
+        if not ok or not version then
+            local err = ok and count or version
+            Dashboard.diag.last_error = "atualização: " .. tostring(err)
+            UIManager:show(InfoMessage:new{ text = "A atualização falhou e nada foi alterado.\n\n" .. tostring(err) })
+            return
+        end
+        self:setSetting("update_available", version)
+        local text = string.format(
+            "Repouso atualizado para a versão %s (%d arquivos).\nReinicie o KOReader para usar a nova versão.",
+            version,
+            count
+        )
+        -- 7.5: nunca reinicia sozinho (na 7.4 o reinício automático em 60 s
+        -- parecia o Kindle reiniciando); a pessoa toca quando quiser
+        if self.standby_screen and UIManager.restartKOReader then
+            self:offerRestart(text)
+        elseif UIManager.askForRestart then
+            UIManager:askForRestart(text)
+        else
+            UIManager:show(InfoMessage:new{ text = text })
+        end
+    end
+    local okn, NetworkMgr = pcall(require, "ui/network/manager")
+    if okn and NetworkMgr.runWhenOnline then
+        NetworkMgr:runWhenOnline(Safe.wrap("com Wi-Fi", run))
+    else
+        Safe.call("sem Wi-Fi", run)
+    end
+end
+
+--- 5.2: volta à versão guardada antes da última atualização (sem internet).
+function Dashboard:restorePrevious()
+    local prev = Updater.backupVersion()
+    if not prev then
+        UIManager:show(InfoMessage:new{
+            text = "Não há versão anterior guardada. Ela é guardada a cada atualização a partir da 5.2.",
+        })
+        return
+    end
+    local ConfirmBox = require("ui/widget/confirmbox")
+    UIManager:show(ConfirmBox:new{
+        text = string.format(
+            "Voltar do Repouso %s para o %s?\n\nSuas configurações, calendários e notícias salvas não mudam. Depois "
+                .. "dá para voltar ao %s pelo mesmo item.",
+            self:installedVersion(),
+            prev,
+            self:installedVersion()
+        ),
+        ok_text = "Voltar",
+        cancel_text = "Cancelar",
+        ok_callback = Safe.later("voltar versão", function()
+            local msg = InfoMessage:new{ text = "Voltando à versão anterior…" }
+            UIManager:show(msg)
+            UIManager:forceRePaint()
+            local ok, version, count = pcall(Updater.restore)
+            UIManager:close(msg)
+            if not ok or not version then
+                local err = ok and count or version
+                Dashboard.diag.last_error = "voltar versão: " .. tostring(err)
+                UIManager:show(
+                    InfoMessage:new{ text = "Não deu para voltar e nada foi alterado.\n\n" .. tostring(err) }
+                )
+                return
+            end
+            Log.add("info", "voltou para a versão " .. tostring(version))
+            local text = string.format(
+                "Repouso voltou para a versão %s (%d arquivos).\nReinicie o KOReader para usá-la.",
+                version,
+                count
+            )
+            if UIManager.askForRestart then
+                UIManager:askForRestart(text)
+            else
+                UIManager:show(InfoMessage:new{ text = text })
+            end
+        end),
+    })
+end
+
+--- No painel: pergunta se reinicia agora. 7.5: sem contagem; só reinicia
+--- com o toque em "Reiniciar agora" (Depois, ou tocar fora, só fecha).
+function Dashboard:offerRestart(text)
+    local ConfirmBox = require("ui/widget/confirmbox")
+    local box = ConfirmBox:new{
+        text = text .. "\n\nReinicie quando quiser; nada muda até lá.",
+        ok_text = "Reiniciar agora",
+        cancel_text = "Depois",
+        ok_callback = function()
+            Log.info("atualização: reiniciando (pedido no aviso)")
+            UIManager:restartKOReader()
+        end,
+    }
+    UIManager:show(box)
+    return box
+end
+
+--[[ Ao abrir o plugin (painel, início do KOReader) com internet:
+     avisa da versão nova, uma vez por sessão. Já sabendo de uma versão nova,
+     mostra o aviso (com as novidades); senão, verifica se faz mais de 1 hora. ]]
+function Dashboard:notifyUpdateOnOpen()
+    if not self:getSetting("update_check") or not isConnected() then return false end
+    if self:getSetting("travel_mode") then return false end
+    -- lendo: não interrompe; avisa quando o livro for fechado
+    if self:isReading() then
+        Dashboard._update_deferred = true
+        return false
+    end
+    Dashboard._update_deferred = nil
+    local pending = self:pendingUpdate()
+    if pending then
+        if Dashboard._update_shown == pending then return false end
+    elseif os.time() - (self:getSetting("last_update_try") or 0) < 3600 then
+        return false
+    end
+    -- 7.24: economia de bateria: procura só na tomada, como a de cada dia
+    if not self:canDoExtraNetwork() then return false end
+    self:checkQuietly(true)
+    return true
+end
+
+--- Há uma janela do usuário aberta (resumo da manhã, clima, menu…)?
+function Dashboard:popupOpen()
+    local ok, top = pcall(function() return UIManager:getTopmostVisibleWidget() end)
+    if not ok or not top then return false end
+    return top ~= self.standby_screen and top.name ~= "repouso_screen" and top.covers_fullscreen ~= true
+end
+
+function Dashboard:scheduleUpdateNotice(delay, tries)
+    tries = tries or 0
+    UIManager:scheduleIn(delay or 3, function()
+        Dashboard.whenIdle(function()
+            if self._closed then return end
+            -- não abre por cima de outra janela: espera ela fechar (até ~10 min)
+            if tries < 20 and self:popupOpen() then
+                self:scheduleUpdateNotice(30, tries + 1)
+                return
+            end
+            Safe.background("aviso de atualização", self.notifyUpdateOnOpen, self)
+        end)
+    end)
+end
+
+--- 7.3 / 7.24: os pedidos ao GitHub vão no processo separado (antes a tela podia
+--- ficar parada até 30 s). `notify`: mostra o aviso mesmo que a versão já tenha
+--- sido avisada. Uma procura por vez.
+function Dashboard:checkQuietly(notify)
+    local now, busy = os.time(), Dashboard._checking_update
+    if busy and now - busy.at < 120 then
+        busy.notify = busy.notify or notify
+        return
+    end
+    local mark = { at = now, notify = notify }
+    local installed = self:installedVersion()
+    Dashboard._checking_update = mark
+    local h = self:getSetting("bg_downloads") ~= false and require("repouso_bg").run("verificar atualização", function()
+        local HttpClient = require("repouso_http")
+        HttpClient.background, HttpClient.default_timeout = true, Dashboard.AUTO_TIMEOUT
+        local ok, remote, err, sha = pcall(Updater.check)
+        if not ok then return { err = tostring(remote) } end
+        local notes
+        if remote and Updater.compare(remote, installed) > 0 then
+            local okc, n = pcall(Updater.changes, installed, nil, sha)
+            notes = okc and n or nil
+        end
+        return { remote = remote, err = err, sha = sha, notes = notes }
+    end, function(okb, res, later)
+        Dashboard._checking_update = nil
+        if self._closed or later then return end
+        if not okb or type(res) ~= "table" then
+            self:setSoft("last_update_try", os.time())
+            return
+        end
+        self:showChecked(res, mark.notify)
+    end, 60)
+    if h then return end
+    Dashboard._checking_update = nil
+    -- sem outro processo: aqui mesmo, com o tempo curto
+    local function here()
+        pcall(require("repouso_http").inBackground, Dashboard.AUTO_TIMEOUT, self.checkUpdate, self, false, nil,
+            { notify = notify })
+    end
+    if notify then here() else Dashboard.whenIdle(here) end
+end
+
+--- A resposta chegou segundos depois: não abre por cima de uma janela (espera
+--- até ~10 min), nem do livro ou da tela de descanso (avisa ao fechar o livro).
+function Dashboard:showChecked(res, notify, tries)
+    if self._closed then return end
+    tries = tries or 0
+    local new = res.remote and Updater.compare(res.remote, self:installedVersion()) > 0
+    if new and (Dashboard._suspended or self:isReading()) then
+        self:setSettings({ update_available = res.remote, last_update_try = os.time(), last_update_check = os.time() })
+        Dashboard._update_deferred = true
+        return
+    end
+    if new and tries < 20 and self:popupOpen() then
+        UIManager:scheduleIn(30, function() self:showChecked(res, notify, tries + 1) end)
+        return
+    end
+    Safe.call("verificar atualização", self.checkUpdate, self, false, nil, { result = res, notify = notify })
+end
+
+--- Verificação automática: 1x por dia, só com Wi-Fi já conectado.
+function Dashboard:maybeCheckUpdate()
+    if not self:getSetting("update_check") or not isConnected() then return end
+    if self:getSetting("travel_mode") then return end
+    -- 5.4: economia de bateria ligada: procura só na tomada
+    if not self:canDoExtraNetwork() then return end
+    local now = os.time()
+    if now - (self:getSetting("last_update_check") or 0) < 20 * 3600 then return end
+    if now - (self:getSetting("last_update_try") or 0) < 2 * 3600 then return end
+    self:checkQuietly(false)
+end
+end

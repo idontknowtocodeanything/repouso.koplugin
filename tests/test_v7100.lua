@@ -416,7 +416,9 @@ T.ok(scheduled == nil and not PS.pause_auto_suspend, "fechou: nada marcado, e o 
 tick()
 T.ok(scheduled == nil, "nem depois")
 UIManager.scheduleIn, UIManager.unschedule = o_in, o_un
+plug.hasSources = function() return true end -- 7.24: sem nada configurado, é a configuração guiada
 local more = plug:showPanelMore()
+plug.hasSources = nil
 local found
 for _, r in ipairs(more.buttons) do for _, b in ipairs(r) do if b.text == "Relógio de mesa" then found = true end end end
 T.ok(found, "o botão está em Mais")
@@ -545,7 +547,7 @@ do
     Device.screen_saver_mode = true
     stack(panel, lock, pop); pop:onShow()
     T.eq(names(), "painel janela descanso", "a que abre depois do bloqueio fica por baixo")
-    T.eq(Popup.toast("Salvo."), "bloqueado", "aviso com a tela bloqueada: só no registro")
+    T.eq(Popup.brief("Salvo."), "bloqueado", "aviso com a tela bloqueada: só no registro")
     Device.screen_saver_mode = nil
     stack(panel, pop); T.eq(Popup.belowLock(), 0, "sem bloqueio, nada muda")
     UI._window_stack, Device.screen_saver_mode = old, oldmode

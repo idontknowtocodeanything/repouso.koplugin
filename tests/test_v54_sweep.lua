@@ -399,6 +399,10 @@ do
     local seen = {}
     local found = {}
     local DATA = { "Reunião", "livro" } -- dados de exemplo do teste, não textos do plugin
+    -- os feriados são do Brasil e aparecem com o nome daqui, no dia em que caem
+    for y = 0, 1 do
+        for _, h in ipairs(require("repouso_holidays").year(os.date("*t").year + y)) do DATA[#DATA + 1] = h.name end
+    end
     for _, o in ipairs(opens) do
         local pop
         pcall(function() pop = o[2]() end)

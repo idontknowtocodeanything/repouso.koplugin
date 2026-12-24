@@ -108,8 +108,8 @@ T.eq(closed_reason, "toque fora das áreas", "sem páginas: o toque fora fecha")
 plug:setSetting("panel_pages", nil)
 Screen.onCloseWidget = real_close
 -- o menu tem a opção
-local src = readAll("lib/repouso_menu_looks.lua") or ""
-T.ok(src:find('toggle("panel_tap_close")', 1, true) ~= nil, "opção no menu")
+local src = readAll("lib/repouso_panels_settings.lua") or "" -- 7.24: em Ajustes · Hoje
+T.ok(src:find('"panel_tap_close"', 1, true) ~= nil, "opção nos ajustes da página")
 
 ---------------------------------------------------------------------------
 local VN = require("repouso_vaultnotes")

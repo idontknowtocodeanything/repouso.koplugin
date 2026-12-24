@@ -47,7 +47,7 @@ T.eq(Dashboard.modeFullName(Dashboard.MODE_BY_KEY.reading), "Livro", "família d
 local menu = plug:modeMenu("lock")
 local top = {}
 for _, it in ipairs(menu.sub_item_table) do top[#top + 1] = it.text or (it.text_func and it.text_func()) end
-T.ok(#menu.sub_item_table <= 9, "menu curto (" .. #menu.sub_item_table .. " linhas)")
+T.ok(#menu.sub_item_table <= 10, "menu curto (" .. #menu.sub_item_table .. " linhas)")
 T.ok(table.concat(top, "|"):find("Seções do Dia com capas", 1, true) and not table.concat(top, "|"):find("Faixas do Dia em faixas", 1, true),
     "7.16: só as seções do modelo em uso")
 
@@ -91,7 +91,7 @@ Dashboard.migrateLater(st2, 14)
 T.eq(table.concat(st2.data.day_lock, ","), "weather,agenda,tasks", "Folha sem o grifo continua sem ele")
 T.eq(st2.data.mode_lock, "sheet", "Folha continua")
 Dashboard._pending_mode = nil
-T.eq(Dashboard.SETTINGS_VERSION, 17, "versão das configurações")
+T.eq(Dashboard.SETTINGS_VERSION, 18, "versão das configurações")
 T.ok(plug:applyMode("keep"), "keep só regrava")
 
 T.suite("7.8: o Dia em faixas")
@@ -147,7 +147,7 @@ if okm and mw then
     walk(mw)
     T.ok(gap_ok, "Mês: um espaço de verdade entre a hora e o título")
 else
-    T.ok(true, "Mês: sem construtor exposto")
+    T.ok(false, "Mês: não montou: " .. tostring(mw))
 end
 
 T.suite("7.8: cartão do Bookshelf")

@@ -316,6 +316,7 @@ function buildBooks(ctx, width, max_height)
                     or nil,
             }, width)
             table.insert(group, hitbox(row, { open = current.file, current = true }))
+            if ctx.short_books then return group end -- 7.24: deitado, só o livro aberto
         end
         table.insert(group, sectionLabel(T("PRÓXIMAS LEITURAS"), width))
         if #books == 0 then table.insert(group, emptyBooksText(width)) end
@@ -447,6 +448,7 @@ function DashboardView.booksKey(ctx, width, max_height)
         tostring(ctx.show_covers),
         tostring(ctx.compact_covers),
         tostring(ctx.tight_books),
+        tostring(ctx.short_books),
         tostring(ctx.dark),
         tostring(ctx.show_icons),
         tostring(ctx.continue_reading),

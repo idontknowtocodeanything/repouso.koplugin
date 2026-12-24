@@ -411,7 +411,7 @@ local PRIORITY_RANK = { urgent = 4, high = 3, medium = 2, low = 1 }
 --- Lista (checklist) para a tela. Entre as tarefas em foco (ou, sem lista
 --- nelas, as para hoje), só as com itens pendentes; vale o prazo mais
 --- próximo, depois a prioridade do Mindwtr, depois a ordem do Mindwtr.
---- Uma lista: "Lista 2 de 5: Leite · Pão"; mais de uma:
+--- Uma lista: "Mercado 2/5: Leite · Pão"; mais de uma:
 --- "Mercado 2/5 (+1 lista): Leite · Pão". Ou nil.
 function Mindwtr.checklistLine(dir, sel, fetched)
     if not sel then return nil end
@@ -457,14 +457,13 @@ function Mindwtr.checklistLine(dir, sel, fetched)
     local top = list[1]
     if top then
         local items = table.concat(top.pending, " · ")
-        -- 5.4.3: forma curta para colunas estreitas (sem o título e o "+N"):
-        -- na tela de descanso a linha longa virava "Título… 2/5 (+1 lista):…"
-        short = string.format(T("Lista %d/%d: %s"), top.done, top.total, items)
-        if #list == 1 then
-            line = string.format(T("Lista %d de %d: %s"), top.done, top.total, items)
-        else
-            local title = tostring(top.it.title or "")
-            if #title > 28 then title = title:sub(1, 26):gsub("[\128-\191]*$", ""):gsub("[\192-\255]$", "") .. "…" end
+        local title = tostring(top.it.title or "")
+        if #title > 28 then title = title:sub(1, 26):gsub("[\128-\191]*$", ""):gsub("[\192-\255]$", "") .. "…" end
+        -- 7.24: sempre com o nome da tarefa ("Lista 1 de 3" não dizia de quê)
+        line = string.format("%s %d/%d: %s", title, top.done, top.total, items)
+        -- 5.4.3: a forma curta, para colunas estreitas, é sem o "+N"
+        short = line
+        if #list > 1 then
             -- o "+N" vem antes dos itens: uma linha longa é cortada no fim
             line = string.format("%s %d/%d (+%d %s): %s", title, top.done, top.total,
                 #list - 1, #list == 2 and T("lista") or T("listas"), items)
@@ -791,7 +790,8 @@ function Mindwtr.dropSynced(events, tasks)
     return out
 end
 
---- Junta eventos e tarefas em ordem (no mesmo dia, "dia todo" primeiro).
+--- Junta eventos e tarefas em ordem. No mesmo dia: os de dia todo, os com hora e,
+--- por último, as tarefas sem hora (7.24: elas escondiam a reunião das 14:00).
 function Mindwtr.mergeEvents(events, extra)
     if not extra or #extra == 0 then return events end
     local all = {}
@@ -800,7 +800,7 @@ function Mindwtr.mergeEvents(events, extra)
     -- a chave de cada um uma vez só: calculada na comparação, gerava 1,2 MB de lixo
     local key, order = {}, {}
     for i, e in ipairs(all) do
-        key[e] = e.all_day and startOfDay(e.start) or e.start
+        key[e] = not e.all_day and e.start or startOfDay(e.start) + (e.is_task and 86399 or 0)
         order[e] = i
     end
     table.sort(all, function(a, b)

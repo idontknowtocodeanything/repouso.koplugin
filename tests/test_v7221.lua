@@ -109,13 +109,10 @@ T.ok(list[1].text_func and list[2].text == "Sudoku" and list[2].separator == nil
 list[2].callback()
 T.eq(played, 1, "o toque abre o jogo")
 local over
-plug.menuOverPanel = function(_, items, name) over = { items, name }; return over end
-Games.show(plug, loaded)
-T.ok(over and #over[1] == 6 and over[1][5].callback and over[1][6].sub_item_table and over[1].icon and over[2] == "jogos", "a lista abre por cima do painel")
-over = nil
-Games.show(plug, {})
-T.ok(over and #over[1] == 3, "sem jogos instalados: os dois do Repouso e o catálogo (7.23)")
-plug.menuOverPanel = nil
+over = Games.show(plug, loaded)
+T.ok(#over.items == 4 and #over.buttons == 3 and over.covers_fullscreen and over.name == "repouso_gamelist", "a lista abre por cima do painel")
+over = Games.show(plug, {})
+T.ok(#over.items == 2 and #over.buttons == 2, "sem jogos instalados: os dois do Repouso e o catálogo (7.23)")
 local dlg, has = plug:showPanelMore(nil), false
 for _, r in ipairs(dlg.buttons) do for _, b in ipairs(r) do if (b.text or ""):find("Jogos", 1, true) then has = true end end end
 T.ok(has, "o botão fica em Mais")

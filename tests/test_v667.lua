@@ -39,9 +39,8 @@ local Panels = require("repouso_panels")
 local rows = Panels.panelSettingsRows(plug)
 local nmodes = 0
 for _, r in ipairs(rows) do if r.group == "mode" then nmodes = nmodes + 1 end end
-T.eq(nmodes, 2, "7.0.2: uma linha para o modo do painel e outra para o da tela de descanso")
-T.ok(rows[1].label:find("Modelo do painel: Dia · Com capas", 1, true) ~= nil, "o modo do painel em uso")
-T.ok(rows[2].label:find("Modelo da tela de descanso: Dia · Com capas", 1, true) ~= nil, "e o da tela de descanso")
+T.eq(nmodes, 1, "7.24: só o modelo da tela de descanso (o do painel está em Mais)")
+T.ok(rows[1].label:find("Modelo da tela de descanso: Dia · Com capas", 1, true) ~= nil, "e o da tela de descanso")
 
 ---------------------------------------------------------------------------
 T.suite("6.6.7: tocar troca o modo, e o painel muda")
@@ -56,9 +55,8 @@ S.shown = {}
 local pop0 = plug:showPanelSettings(fake_screen)
 T.ok(pop0 and pop0.title and pop0.pages and #pop0.pages >= 1, "janela flutuante com páginas")
 T.ok(S.shown[#S.shown] == pop0, "aberta por cima do painel")
--- 7.0.2: a linha do modo do painel abre a escolha dele
-findTaps(pop0.pages)[1].tap_callback()
-local pop = S.shown[#S.shown]
+-- 7.0.2: a escolha do modo do painel (7.24: por Mais)
+local pop = Panels.showModePicker(plug, fake_screen, "panel") or S.shown[#S.shown]
 T.ok(pop ~= pop0 and tostring(pop.title):find("Modelo do painel", 1, true) ~= nil, "a escolha do modo do painel")
 local taps = findTaps(pop.pages)
 T.ok(#taps >= #plug.MODES, "linhas tocáveis")

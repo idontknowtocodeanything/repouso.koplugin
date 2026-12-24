@@ -255,7 +255,7 @@ T.ok(pt:find("FIXADAS", 1, true) and pt:find("ABERTAS HÁ POUCO", 1, true), "fix
 T.ok(pt:find("Projetos/", 1, true) and pt:find("2 notas", 1, true), "pastas com a contagem")
 T.ok(pt:find(".obsidian", 1, true) == nil, "sem as pastas ocultas")
 T.ok(tostring(pop.subtitle):find("no Kindle", 1, true) and tostring(pop.subtitle):find("3 pastas", 1, true), "onde e a contagem")
-T.ok(button(pop, "Buscar") and button(pop, "+ Nota") and button(pop, "Hoje") and button(pop, "Ordem: recentes"), "os botões")
+T.ok(button(pop, "Buscar") and button(pop, "+ Nota") and button(pop, "Hoje") and button(pop, "recentes ⇅"), "os botões")
 T.eq(button(pop, "‹ Pasta acima"), nil, "na raiz não sobe")
 T.eq(button(pop, "No servidor"), nil, "sem servidor, sem o botão")
 T.ok(tapText(pop, "Projetos/"), "toca na pasta")
@@ -275,10 +275,10 @@ button(pop, "‹ Pasta acima").callback()
 pop = lastShown()
 T.eq(pop.title, "Cofre", "e para a raiz")
 -- a ordem pelo nome fica guardada
-button(pop, "Ordem: recentes").callback()
+button(pop, "recentes ⇅").callback()
 T.eq(plug:getSetting("notes_sort"), "name", "ordem pelo nome")
 pop = lastShown()
-T.ok(button(pop, "Ordem: nome") ~= nil, "o botão mostra a ordem")
+T.ok(button(pop, "por nome ⇅") ~= nil, "o botão mostra a ordem")
 plug:setSetting("notes_sort", nil)
 -- nova nota na pasta aberta
 S.shown = {}

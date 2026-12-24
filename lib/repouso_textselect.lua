@@ -178,14 +178,15 @@ function Select.menu(popup, actions)
         end) })
     end
     dialog = ButtonDialog:new{
-        buttons = rows,
+        buttons = require("repouso_popup").tall(rows),
         modal = true, -- a leitura também é: sem isso o menu abriria atrás dela
         anchor = function()
             if not y0 then return end
             local pad = math.floor(Screen:getHeight() * 0.008)
             local h = dialog:getContentSize().h + 2 * pad
-            if y1 + h <= Screen:getHeight() then return { y = y1 + pad }, true end
-            if h <= y0 then return { y = y0 - pad } end
+            local x = math.floor((Screen:getWidth() - dialog:getContentSize().w) / 2)
+            if y1 + h <= Screen:getHeight() then return { x = x, y = y1 + pad, w = 0, h = 0 }, true end
+            if h <= y0 then return { x = x, y = y0 - pad, w = 0, h = 0 } end
         end,
         tap_close_callback = function() Select.clear(popup) end,
     }

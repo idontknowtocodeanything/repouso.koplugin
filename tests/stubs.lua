@@ -220,7 +220,14 @@ P["ui/widget/infomessage"] = class{ init = function(s) table.insert(S.infos, s.t
 P["ui/screensaver"] = { show = function() end }
 P["pluginshare"] = {}
 P["dispatcher"] = { registerAction = function() end }
-local scheduled = {}
+local scheduled, running = {}, nil
+-- 7.24: como no KOReader, tira da fila todos os pedidos desta função (também os
+-- que rodariam nesta mesma vez)
+local function unschedule(_, f)
+    for _, list in ipairs({ scheduled, running }) do
+        for i = #list, 1, -1 do if list[i] == f then table.remove(list, i) end end
+    end
+end
 S.shown = {}
 P["ui/uimanager"] = {
     show = function(_, w) table.insert(S.shown, w); if w.onShow then w:onShow() end end,
@@ -228,13 +235,24 @@ P["ui/uimanager"] = {
     setDirty = function() end, forceRePaint = function() end,
     scheduleIn = function(_, _, f) table.insert(scheduled, f) end,
     nextTick = function(_, f) table.insert(scheduled, f) end,
-    unschedule = function() end,
+    unschedule = unschedule,
 }
 function S.runScheduled()
     local list = {}
     for i, f in ipairs(scheduled) do list[i] = f end
     for i = #scheduled, 1, -1 do scheduled[i] = nil end
-    for _, f in ipairs(list) do f() end
+    running = list
+    while list[1] do table.remove(list, 1)() end
+    running = nil
+end
+--- O que ainda vai rodar: "arquivo.lua:linha" de cada função.
+function S.pending()
+    local out = {}
+    for i, f in ipairs(scheduled) do
+        local d = debug.getinfo(f, "S")
+        out[i] = d.short_src:match("[^/]+$") .. ":" .. d.linedefined
+    end
+    return out
 end
 P["datastorage"] = { getDataDir = function() return TESTDIR end, getSettingsDir = function() return TESTDIR .. "/settings" end }
 

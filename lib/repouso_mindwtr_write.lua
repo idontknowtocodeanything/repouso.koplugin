@@ -362,7 +362,9 @@ function Mindwtr.writeBack(dir, raw_url, user, pass, edit, check, http)
         end
         local new, why = edit(text)
         if not new then
-            if why == "já feita" or why == "não encontrada" or why == "apagada no Mindwtr" then
+            -- 7.24: também a nova que já estava lá (a resposta do outro envio se perdeu)
+            if why == "já feita" or why == "não encontrada" or why == "apagada no Mindwtr" or why == "já adicionada"
+                or why == "nada a enviar" then
                 -- o cache estava velho: atualiza com o que veio
                 local data = HttpClient.decodeJSON(text)
                 if type(data) == "table" then pcall(Mindwtr.store, dir, data) end

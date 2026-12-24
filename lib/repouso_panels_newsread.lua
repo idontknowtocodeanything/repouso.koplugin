@@ -131,7 +131,7 @@ function Panels.newsItemContent(w, c, it, now, body, full, font_i, page_h, style
                 items,
                 text(
                     T(
-                        "Só o resumo: o texto completo não pôde ser carregado (sem Wi-Fi ou a página não deixou)."
+                        "Só o resumo: sem Wi-Fi ou a página não deixou."
                     ),
                     regular(0.022),
                     c.muted,
@@ -400,7 +400,7 @@ function Panels.showNewsText(plugin, it, body, full, saved_entry)
         UIManager:setDirty("all", "ui")
     end
     local function loadFigures(urls)
-        if not newsOnline() then Popup.toast(T("Ligue o Wi-Fi para ver as figuras."), 3); return end
+        if not newsOnline() then Popup.brief(T("Ligue o Wi-Fi para ver as figuras."), 3); return end
         for _, url in ipairs(urls) do
             if figures[url] == nil then
                 local bb, ferr = Panels.fetchFigure(url, w, page_h)
@@ -486,7 +486,7 @@ function Panels.showNewsText(plugin, it, body, full, saved_entry)
                 save.text, save.enabled = T("Salva ✓"), false
                 if popup then popup:build(); UIManager:setDirty("all", "ui") end
                 local dir = Saved.dir(plugin)
-                Popup.toast(T("Salva em ") .. (dir:match("([^/]+)$") or dir), 3)
+                Popup.brief(T("Salva em ") .. (dir:match("([^/]+)$") or dir), 3)
             else
                 UIManager:show(InfoMessage:new{ text = T("Não deu para salvar: ") .. tostring(err) })
             end
@@ -509,7 +509,7 @@ function Panels.showNewsText(plugin, it, body, full, saved_entry)
     if #fig_urls > 0 then
         -- 7.5: galeria (uma figura por página), não mais todas no meio do texto
         tools[#tools + 1] = { text = string.format(T("Ver as figuras (%d)"), #fig_urls), callback = function()
-            if not newsOnline() then Popup.toast(T("Ligue o Wi-Fi para ver as figuras."), 3) end
+            if not newsOnline() then Popup.brief(T("Ligue o Wi-Fi para ver as figuras."), 3) end
             Panels.figureGallery(plugin, fig_list, figures, 1)
         end }
     end

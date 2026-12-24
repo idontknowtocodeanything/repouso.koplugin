@@ -252,7 +252,7 @@ function Tools.panelItems(kind, st, T)
             es[#es + 1] = { label = T(nm), action = { set_eraser = i }, on = st.eraser == i }
         end
         cells("Tamanho", es)
-        items[#items + 1] = { label = T("Limpar a folha"), action = { clear = true } }
+        items[#items + 1] = { label = T("Limpar a página"), action = { clear = true } }
     elseif kind == "shapes" then
         local sh = {}
         for _, k in ipairs(Tools.SHAPES) do
@@ -262,7 +262,7 @@ function Tools.panelItems(kind, st, T)
                 on = st.tool == "shapes" and st.shape == k,
             }
         end
-        cells("Forma · arraste na folha", sh)
+        cells("Forma · arraste na página", sh)
     elseif kind == "settings" then
         local sd = {}
         for _, k in ipairs(Tools.SIDES) do
@@ -274,7 +274,7 @@ function Tools.panelItems(kind, st, T)
         for _, k in ipairs(HN.PAPERS) do
             pp[#pp + 1] = { label = T(Tools.PAPER_NAMES[k]), action = { set_paper = k }, on = st.paper == k }
         end
-        cells("Folha", pp)
+        cells("Página", pp)
         local gp = {}
         for i, nm in ipairs(Tools.GAP_NAMES) do
             gp[#gp + 1] = { label = T(nm), action = { set_gap = i }, on = st.gap == i }
@@ -309,11 +309,11 @@ function Tools.panelItems(kind, st, T)
         items[#items + 1] = { label = T("Duplicar esta página"), action = { duplicate = true } }
         items[#items + 1] = { label = T("Camadas"), action = { layers = true } }
         items[#items + 1] = { label = T("Guardar como imagem (PNG)"), action = { export = true } }
-        items[#items + 1] = { label = T("Apagar esta página"), action = { delete = true } }
         if st.has_inkaway then
             items[#items + 1] = { label = T("Sincronizar com o Ink Away"), action = { send = true } }
             items[#items + 1] = { label = T("Biblioteca do Ink Away"), action = { inkaway = true } }
         end
+        items[#items + 1] = { label = T("Apagar esta página"), action = { delete = true } } -- 7.24: por último
     elseif kind == "layers" then -- 7.10: de cima para baixo, como estão na folha
         local ls = st.layers or { { id = 1 } }
         local at = 1

@@ -84,7 +84,15 @@ function RSS.groupsFromReader(t)
     table.sort(names)
     for _, name in ipairs(names) do
         local acc = t.accounts[name]
+        local all = {}
         for _, g in ipairs(type(acc) == "table" and type(acc.groups) == "table" and acc.groups or {}) do
+            all[#all + 1] = g
+        end
+        -- 7.24: os feeds fora dos grupos, num grupo com o nome da conta
+        if type(acc) == "table" and type(acc.feeds) == "table" then
+            all[#all + 1] = { title = name, feeds = acc.feeds }
+        end
+        for _, g in ipairs(all) do
             if type(g) == "table" then
                 local grp = { title = tostring(g.title or "Feeds"), feeds = {} }
                 for _, fd in ipairs(type(g.feeds) == "table" and g.feeds or {}) do

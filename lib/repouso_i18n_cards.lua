@@ -4,7 +4,7 @@
 ]]
 return function(add) add({
 -- cartões: nomes e descrições
-{ "Agenda", "Agenda", "Agenda" }, { "Datas", "Dates", "Fechas" }, { "datas", "dates", "fechas" },
+{ "Datas", "Dates", "Fechas" }, { "datas", "dates", "fechas" },
 { "Os próximos compromissos dos calendários do Repouso. Funciona sem rede.", "Upcoming events from Repouso's calendars. Works offline.", "Los próximos compromisos de los calendarios de Repouso. Funciona sin red." },
 { "As tarefas em foco, para hoje e as próximas, do Mindwtr ou do TaskNotes. Funciona sem rede.", "Focused, today's and next tasks, from Mindwtr or TaskNotes. Works offline.", "Las tareas en foco, para hoy y las próximas, de Mindwtr o TaskNotes. Funciona sin red." },
 { "Clima do Repouso", "Repouso weather", "Clima de Repouso" },
@@ -19,7 +19,7 @@ return function(add) add({
 { "Itens", "Items", "Elementos" }, { "o que couber", "as many as fit", "los que quepan" }, { "Dias", "Days", "Días" },
 { "só hoje", "today only", "solo hoy" }, { "hoje e amanhã", "today and tomorrow", "hoy y mañana" }, { "3 dias", "3 days", "3 días" }, { "7 dias", "7 days", "7 días" },
 { "A que horas acaba", "End time", "A qué hora termina" }, { "O lugar", "Place", "El lugar" }, { "O nome do calendário", "Calendar name", "El nombre del calendario" },
-{ "Ao tocar", "On tap", "Al tocar" }, { "sim", "yes", "sí" }, { "não", "no", "no" },
+{ "Ao tocar", "On tap", "Al tocar" }, { "sim", "yes", "sí" },
 { "o painel", "the panel", "el panel" }, { "a Semana no painel", "Week in the panel", "la Semana en el panel" }, { "a janela da agenda", "the agenda window", "la ventana de la agenda" },
 { "as Tarefas no painel", "Tasks in the panel", "las Tareas en el panel" }, { "a janela das tarefas", "the tasks window", "la ventana de las tareas" }, { "uma tarefa nova", "a new task", "una tarea nueva" },
 { "a janela do clima", "the weather window", "la ventana del clima" }, { "as notícias", "the news", "las noticias" },
@@ -38,7 +38,6 @@ return function(add) add({
 { "Sem previsão guardada", "No saved forecast", "Sin pronóstico guardado" }, { "Nenhuma notícia nova", "No new headlines", "Ninguna noticia nueva" },
 { "Escolha os grupos de notícias no Repouso", "Choose the news groups in Repouso", "Elige los grupos de noticias en Repouso" },
 { "Nenhuma data cadastrada no Repouso", "No dates saved in Repouso", "Ninguna fecha guardada en Repouso" }, { "DEPOIS", "LATER", "DESPUÉS" },
-{ "%d dia", "%d day", "%d día" }, { "%d dias", "%d days", "%d días" },
 { "há %d min", "%d min ago", "hace %d min" }, { "há %d h", "%d h ago", "hace %d h" }, { "ontem", "yesterday", "ayer" },
 { "Toque para escrever", "Tap to write", "Toca para escribir" }, { "O Repouso está desligado", "Repouso is turned off", "Repouso está apagado" }, { "Não deu para ler os dados", "Could not read the data", "No se pudieron leer los datos" },
 -- cartões: exemplos do seletor
@@ -86,4 +85,16 @@ return function(add) add({
 { "Para enviar traços que dá para editar, ligue o Ink Away nos plugins do KOReader.", "To send editable strokes, turn on Ink Away in KOReader's plugins.", "Para enviar trazos editables, activa Ink Away en los plugins de KOReader." },
 { "As imagens enviadas antes (%d) continuam na mesma pasta. Apagar essas cópias? As páginas do Repouso não são tocadas.", "The images sent before (%d) are still in the same folder. Delete those copies? Repouso's pages are not touched.", "Las imágenes enviadas antes (%d) siguen en la misma carpeta. ¿Borrar esas copias? Las páginas de Repouso no se tocan." },
 { "Deixar", "Keep", "Dejar" },
+}) add({
+-- 7.24: módulos e ações
+{ "Repouso: painel", "Repouso: dashboard", "Repouso: panel" }, { "Repouso: nota à mão", "Repouso: handwritten note", "Repouso: nota a mano" },
+{ "Repouso: jogos", "Repouso: games", "Repouso: juegos" }, { "Repouso: notas", "Repouso: notes", "Repouso: notas" },
+{ "Repouso: agenda", "Repouso: agenda", "Repouso: agenda" }, { "Repouso: clima", "Repouso: weather", "Repouso: clima" },
+{ "Repouso: notícias", "Repouso: news", "Repouso: noticias" }, { "Repouso: tarefas", "Repouso: tasks", "Repouso: tareas" },
+{ "Repouso: nova tarefa", "Repouso: new task", "Repouso: nueva tarea" }, { "Repouso: leitura da semana", "Repouso: week's reading", "Repouso: lectura de la semana" },
+{ "Repouso: livro em leitura", "Repouso: current book", "Repouso: libro en lectura" }, { "Repouso: atualizar tudo", "Repouso: refresh everything", "Repouso: actualizar todo" },
+{ "Escolha primeiro de onde vêm as tarefas, Mindwtr ou TaskNotes, na aba Tarefas do painel.", "First choose where tasks come from, Mindwtr or TaskNotes, in the panel's Tasks tab.", "Elige primero de dónde vienen las tareas, Mindwtr o TaskNotes, en la pestaña Tareas del panel." },
+{ "Nenhuma data. Cadastre em Contagem regressiva, no menu do Repouso", "No dates. Add them in Countdown, in Repouso's menu", "Ninguna fecha. Añádelas en Cuenta regresiva, en el menú de Repouso" },
+{ "chuva", "rain", "lluvia" },
+{ "Tarefas do dia", "Today's tasks", "Tareas del día" }, { "Próximas datas", "Upcoming dates", "Próximas fechas" },
 }) end

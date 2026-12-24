@@ -79,14 +79,8 @@ end
 
 local function tasks(plugin, now)
     return cached(plugin, "tasks", now, function()
-        local src = plugin.tasksSource and plugin:tasksSource() or "mindwtr"
-        if src == "tasknotes" then
-            return require("repouso_tasknotes").pageSel(plugin:getSetting("obsidian_vault"), now)
-        end
-        if not plugin:mindwtrConfigured() then return { off = true } end
-        local M = require("repouso_mindwtr")
-        local list = M.load(plugin:icsDir())
-        return list and M.select(list, now) or {}
+        local sel, src = plugin:taskSel(now)
+        return src and (sel or {}) or { off = true }
     end) or {}
 end
 
@@ -134,14 +128,17 @@ local function taskRow(k, it, opts)
 end
 
 local function pickTasks(sel, scope)
+    -- (no TaskNotes, as próximas são as com data depois de hoje)
     local groups = scope == "focus" and { sel.focus } or scope == "today" and { sel.focus, sel.today }
-        or { sel.focus, sel.today, sel.next }
+        or { sel.focus, sel.today, sel.source == "tasknotes" and sel.later or sel.next }
     local out = {}
     for i = 1, 3 do for _, it in ipairs(groups[i] or {}) do out[#out + 1] = it end end
     return out
 end
 --- 7.16: as tarefas de hoje (foco e para hoje), também para o relógio de mesa.
 function D.todayTasks(plugin, now) return pickTasks(tasks(plugin, now), "today") end
+--- 7.24: todas as do cartão, da mesma fonte da página Tarefas.
+function D.allTasks(plugin, now) return pickTasks(tasks(plugin, now), "all") end
 
 -- ================================================================ Agenda
 local function agendaModel(evs, E, now, opts)
@@ -158,12 +155,12 @@ local function agendaModel(evs, E, now, opts)
         cur.rows[#cur.rows + 1] = eventRow(e, now, not by_day, opts)
     end
     local m = { kicker = T("Agenda"), sections = sections, empty = T("Nada na agenda"),
-        big = "0", word = T("na agenda"), line = { T("Nada na agenda") } }
+        big = "0", word = T("na agenda"), alt = T("Agenda"), line = { T("Nada na agenda") } }
     if first then
         local r = eventRow(first, now, true, {})
         local n = daysTo(first.start, now)
         m.big = first.all_day and dayName(first.start, now) or os.date("%H:%M", first.start)
-        m.word = n <= 0 and r.text or dayName(first.start, now)
+        m.word, m.alt = n <= 0 and r.text or dayName(first.start, now), T("Hoje")
         m.line = {}
         for i = 1, math.min(3, #evs) do
             local x = eventRow(evs[i], now, true, {})
@@ -276,7 +273,7 @@ D.tasks = {
             local list = pickTasks(tasks(plugin, os.time()), Cards.opt(ctx, "scope", "all"))
             if #list > 0 then return D.tasks.choose(plugin, list) end
         end
-        if t == "window" and (not plugin.tasksSource or plugin:tasksSource() ~= "tasknotes") then
+        if t == "window" and (not plugin.tasksSource or plugin:tasksSource() == "mindwtr") then
             return panels().showTasks(plugin)
         end
         return panel(plugin, t ~= "panel" and "tasks" or nil)
@@ -314,8 +311,8 @@ function D.tasks.choose(plugin, list)
     buttons[#buttons + 1] = { { text = T("Fechar"), callback = function() UIManager:close(dlg) end } }
     dlg = require("ui/widget/buttondialog"):new{
         title = T("Marcar como feita"),
-        title_align = "center",
-        buttons = buttons,
+        title_align = "center", info_face = require("repouso_popup").titleFace(),
+        buttons = require("repouso_popup").tall(buttons),
     }
     UIManager:show(dlg)
     return dlg
@@ -365,9 +362,11 @@ end
 local function weatherModel(cur, days, E, opts)
     local m = { kicker = opts.place, empty = T("Sem previsão guardada"), big = "–", word = T("clima"), line = {} }
     if not cur and #days == 0 then m.kicker = T("Clima"); m.line = { m.empty }; return m end
+    if not cur then opts.what = "days" end
     local today = days[1] or {}
     local temp = cur and cur.temp or today.max
     m.big, m.word, m.icon = temp or "–", cur and cur.short or today.day or "", cur and cur.icon or today.icon
+    m.alt = T("clima")
     m.line[1] = (temp or "") .. (cur and cur.desc and cur.desc ~= "" and " " .. cur.desc or "")
     if today.max and today.min then m.line[2] = today.max .. " / " .. today.min end
     if cur and cur.rain then m.line[3] = cur.rain end
@@ -386,7 +385,7 @@ local function weatherModel(cur, days, E, opts)
             rows[i] = {
                 lead = d.day,
                 text = (d.max or "–") .. " / " .. (d.min or "–"),
-                note = opts.rain and d.rain or nil,
+                note = opts.rain and d.rain and T("chuva") .. " " .. d.rain or nil,
             }
         end
         m.sections, m.uncounted = { { rows = rows } }, true
@@ -422,7 +421,7 @@ D.weather = {
         local cur, days = nil, {}
         local max = tonumber(Cards.opt(ctx, "days", 5)) or 5
         if data then
-            local c = data.current
+            local c = data.current -- (velho: Weather.load já o trocou pela previsão desta hora, ou tirou)
             if c and c.temp then
                 local okr, rain = pcall(We.rainText, data, now)
                 cur = {
@@ -440,7 +439,8 @@ D.weather = {
                         icon = We.icon(d.code),
                         max = deg(d.tmax),
                         min = deg(d.tmin),
-                        rain = d.pop and string.format("%d%%", math.floor(d.pop + 0.5)) or nil,
+                        -- 7.24: pouca chance não aparece: "0%" sozinho não dizia do que era
+                        rain = d.pop and d.pop >= 10 and string.format("%d%%", math.floor(d.pop + 0.5)) or nil,
                     }
                 end
             end
@@ -466,7 +466,7 @@ D.weather = {
                 icon = d[1],
                 max = d[2] .. "°",
                 min = d[3] .. "°",
-                rain = d[4] .. "%",
+                rain = d[4] >= 10 and d[4] .. "%" or nil,
             }
         end
         return weatherModel(
@@ -495,6 +495,7 @@ local function newsModel(list, total, E, opts, now, off)
         kicker = T("Notícias"),
         big = tostring(total),
         word = T(total == 1 and "notícia" or "notícias"),
+        alt = T("Notícias"),
         empty = off and T("Escolha os grupos de notícias no Repouso") or T("Nenhuma notícia nova"),
         sections = { { rows = rows, total = total, wrap = true } },
         line = {},
@@ -567,8 +568,8 @@ local function datesModel(list, E, now)
         }
     end
     local m = {
-        kicker = T("Datas"),
-        empty = T("Nenhuma data cadastrada no Repouso"),
+        kicker = T("Contagem regressiva"),
+        empty = T("Nenhuma data. Cadastre em Contagem regressiva, no menu do Repouso"),
         big = "–",
         word = T("datas"),
         line = {},
@@ -578,13 +579,15 @@ local function datesModel(list, E, now)
     if not a then m.line = { m.empty }; return m end
     m.big = a.days == 0 and T("Hoje") or tostring(a.days)
     m.word = a.days == 0 and a.title or T(a.days == 1 and "dia" or "dias")
-    m.line[1] = a.text
-    if list[2] then m.line[2] = list[2].text end
-    m.more = #list - #m.line
     -- a mais próxima em destaque; as outras embaixo, ou ao lado
     m.kicker = a.title
     m.value = a.days == 0 and T("Hoje") or string.format(T(a.days == 1 and "%d dia" or "%d dias"), a.days)
     m.sub = a.days > 0 and os.date("%d/%m", noon(now) + a.days * DAY) or nil
+    -- 7.24: os dias antes do nome: num lugar estreito, é o nome que fica cortado
+    m.line[1] = m.value .. " · " .. a.title
+    if list[2] then m.line[2] = rows[2].lead .. " · " .. list[2].title end
+    m.more = #list - #m.line
+    m.low = { m.line[1] }
     table.remove(rows, 1)
     if #rows > 0 then m.sections = { { label = T("DEPOIS"), rows = rows } } end
     m.empty = nil
@@ -661,11 +664,15 @@ D.today = {
             sub_short = d.short,
             icon = show_w and d.icon or nil,
             big = tostring(os.date("*t", now).day),
-            word = show_w and d.temp or weekday(now),
+            word = weekday(now) .. (show_w and d.temp and " " .. d.temp or ""),
             empty = T("Nada pendente para hoje"),
             sections = Cards.opt(ctx, "order", "agenda") == "tasks" and { tks, evs } or { evs, tks },
         }
         m.kickers = { date, date:match(",%s*(.+)$") or date, os.date("%d/%m", now) }
+        if m.value then -- 7.24: numa célula baixa, a temperatura vai no título
+            m.low = {}
+            for i, t in ipairs(m.kickers) do m.low[i] = t .. " · " .. m.value end
+        end
         -- 7.12.1: na célula mínima só cabe uma coisa: a que vem primeiro
         local first = m.sections[1].rows[1] and m.sections[1] or nil
         if E.level == "min" then
@@ -731,11 +738,17 @@ function D.signature(plugin, key)
         return table.concat(out, "|")
     elseif key == "agenda" then
         local out = { os.date("%d", now) }
-        for _, e in ipairs(events(plugin, now, 7)) do out[#out + 1] = e.start .. (e.summary or "") end
+        for _, e in ipairs(events(plugin, now, 7)) do
+            out[#out + 1] = table.concat({ e.start, e.finish or "", e.summary or "", tostring(e.location or ""),
+                tostring(e.calendar or "") }, " ")
+        end
         return table.concat(out, "|")
     elseif key == "tasks" then
         local out = {}
-        for _, t in ipairs(pickTasks(tasks(plugin, now), "all")) do out[#out + 1] = t.title or "" end
+        for _, t in ipairs(D.allTasks(plugin, now)) do
+            out[#out + 1] = table.concat({ t.title or "", tostring(t.due_text or t.due or ""), t.overdue and "!" or "",
+                tostring(t.project or "") }, " ")
+        end
         return table.concat(out, "|")
     elseif key == "weather" then
         local w = weather(plugin)
@@ -744,7 +757,16 @@ function D.signature(plugin, key)
             .. (w and w.current and tostring(w.current.temp) or "")
     elseif key == "news" then
         local s = require("repouso_rss").load(plugin:icsDir())
-        return tostring(s and s.fetched_at) .. #(plugin:getSetting("news_read") or {})
+        -- (a lista das lidas tem limite: cheia, só a última muda)
+        local read, groups = plugin:getSetting("news_read"), plugin:getSetting("news_groups")
+        read = type(read) == "table" and read or {}
+        return table.concat({ tostring(s and s.fetched_at), #read, tostring(read[1] or ""), tostring(read[#read] or ""),
+            type(groups) == "table" and table.concat(groups, ",") or "" }, "|")
+    elseif key == "dates" then
+        local out = { os.date("%d", now) }
+        local list = require("repouso_countdown").upcoming(plugin:getSetting("countdown_list"), now, 20, T)
+        for _, it in ipairs(list) do out[#out + 1] = it.days .. " " .. it.title end
+        return table.concat(out, "|")
     end
     return os.date("%d", now)
 end

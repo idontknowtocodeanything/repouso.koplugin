@@ -229,7 +229,7 @@ T.suite("7.23: nota: excluir")
 local cb
 Panels.noteDelete(plug, "Horta.md")
 cb = top()
-T.ok(cb.text:find("As folhas à mão dela continuam", 1, true), "avisa que as folhas ficam")
+T.ok(cb.text:find("As páginas à mão dela continuam", 1, true), "avisa que as folhas ficam")
 Panels.noteDelete(plug, "Anexo.md")
 T.ok(not top().text:find("folhas à mão", 1, true), "sem folhas, sem o aviso")
 cb.ok_callback(); S.runScheduled(); run()

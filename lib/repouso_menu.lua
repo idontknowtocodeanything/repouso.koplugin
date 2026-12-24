@@ -26,8 +26,9 @@ Dashboard.MENU_PATH = {
     calendar = { "Avançado", "Calendário" },
     city = { "Avançado", "Clima", "Cidade" },
     vault = { "Avançado", "Cofre do Obsidian" },
-    theme = { "Tema" },
+    theme = { "Avançado", "Tela e letra", "Tema" },
     battery = { "Economia de bateria" },
+    log = { "Atualização e ajuda", "Testes e diagnóstico", "Registro do Repouso" },
 }
 
 --- 7.3: "Repouso › Avançado › Clima › Cidade", no idioma escolhido.
@@ -42,9 +43,10 @@ function Dashboard.menuPath(key, plain)
     return table.concat(out, " › ")
 end
 
---- 7.16: o menu inteiro, na ordem: abrir e escolher o modelo, ver e escrever,
---- atualizar, os essenciais e, em Avançado, os ajustes de cada assunto (nada
---- fica a mais de dois toques de lá).
+--- 7.24: o menu inteiro, numa tela só (10 linhas): abrir, os modelos, escrever
+--- e ver, atualizar, a bateria e, em Avançado, os ajustes de cada assunto.
+--- Cada ajuste tem um lugar só: o que muda uma página do painel está em Mais ›
+--- Ajustes do painel, na página; sem as páginas (`panel_pages`), aqui.
 function Dashboard:menuItems()
     local out = {}
     local function add(it) if it then out[#out + 1] = it end end
@@ -61,35 +63,32 @@ function Dashboard:menuItems()
         local ok, it = pcall(self.modeMenu, self, scr)
         add(ok and it)
     end
-    add(self:_menuSeeNow())
-    add(self:_menuHandnote())
     add({
         text = "Relógio de mesa", -- 7.10
         help_text = "A hora na tela toda, com a data e o clima. O Kindle não bloqueia enquanto ele está aberto (com "
             .. "menos de 15% de bateria, volta a bloquear). Toque na tela para mudar o estilo ou sair.",
         callback = function(tm) if tm then tm:closeMenu() end; self:openStand() end,
     })
+    add(self:_menuHandnote())
+    add(self:_menuSeeNow())
+    -- 7.24: enquanto não há o que baixar, o mesmo lugar abre a configuração guiada
     add({
-        text = "Atualizar tudo agora",
-        help_text = "Baixa tudo de uma vez, com o Wi-Fi: calendários, tarefas, clima, notícias e cofre do Obsidian.",
+        text_func = function() return self:hasSources() and "Atualizar tudo agora" or "Configuração guiada…" end,
+        help_text = "Baixa tudo de uma vez, com o Wi-Fi: calendários, tarefas, clima, notícias e cofre do Obsidian. "
+            .. "Sem nada configurado ainda, abre a configuração guiada.",
         keep_menu_open = true,
-        callback = function() self:refreshEverything() end,
-        separator = true,
-    })
-    local ok, ess = pcall(self._menuEssentials, self)
-    for _, it in ipairs(ok and ess or {}) do add(it) end
-    out[#out].separator = true
-    add({
-        text = "Configuração guiada…",
-        help_text = "Cidade, calendários, tarefas do Mindwtr e fonte do clima, um passo de cada vez.",
         callback = function(tm)
-            if tm then tm:closeMenu() end
+            if self:hasSources() then self:refreshEverything(); return end
+            if tm and tm.closeMenu then tm:closeMenu() end
             self:startWizard()
         end,
     })
+    local ok, bat = pcall(self._menuBattery, self)
+    add(ok and bat)
+    out[#out].separator = true
     add({
         text = "Avançado",
-        help_text = "Calendário, tarefas, clima, livros, notícias, cofre do Obsidian, letra, toques e idioma.",
+        help_text = "Calendário, tarefas, clima, livros, notícias, cofre do Obsidian, tema, letra, toques e idioma.",
         sub_item_table = {
             self:_menuCalendar(),
             self:_menuTasks(),
@@ -98,7 +97,6 @@ function Dashboard:menuItems()
             self:_menuNews(),
             self:_menuVault(),
             self:_menuLooks(),
-            self:_menuPanel(),
             self:_menuLanguage(),
         -- 7.6.1: só com o Bookshelf instalado (último da lista: nil não abre buraco)
         require("repouso_bookshelf").present() and self:bookshelfCardItem() or nil,
@@ -120,12 +118,23 @@ function Dashboard:setInkAway(on)
     pcall(self.prepareLockHandnote, self, true)
 end
 
+--- 7.24: "Na tela de descanso" saiu daqui: a nota à mão se liga nas seções do
+--- modelo Dia, como as outras (eram duas chaves para a mesma coisa). Sem o Ink
+--- Away, um toque já abre o caderno.
 function Dashboard:_menuHandnote()
     local function on() return self:getSetting("handnote_app") ~= "repouso" end
+    local help = "Um caderno para escrever e desenhar com o dedo. Cada página fica no Kindle (pasta "
+        .. "repouso/maos), com uma imagem PNG ao lado. Papel e caneta se escolhem na própria nota."
+    local okl, lib = pcall(function() return Dashboard.HandnoteLock.inkAwayLibrary() end)
+    if not (self:inkAway() or okl and lib) then
+        return { text = "Notas à mão", help_text = help, callback = function(tm)
+            if tm then tm:closeMenu() end
+            self:openHandnote()
+        end }
+    end
     return {
         text = "Notas à mão",
-        help_text = "Um caderno para escrever e desenhar com o dedo. Cada página fica no Kindle (pasta "
-            .. "repouso/maos), com uma imagem PNG ao lado. Papel e caneta se escolhem na própria nota.",
+        help_text = help,
         sub_item_table = {
             {
                 text = "Abrir o caderno",
@@ -134,15 +143,6 @@ function Dashboard:_menuHandnote()
                     self:openHandnote()
                 end,
             },
-            {
-                text = "Na tela de descanso",
-              help_text = "A página mais nova aparece na tela de descanso: grande no modelo Nota à mão; numa faixa "
-                  .. "do Dia, quando sobra lugar.",
-              checked_func = function() return self:getSetting("lock_handnote") ~= false end,
-              callback = function()
-                  self:setSetting("lock_handnote", self:getSetting("lock_handnote") == false)
-                  pcall(self.prepareLockHandnote, self, true)
-              end },
             { text = "Usar o Ink Away, se instalado",
               help_text = "Com o Ink Away instalado, Abrir o caderno abre nele o caderno \"Notas do Repouso\". As "
                   .. "notas são as mesmas nos dois: o que muda num passa para o outro ao fechar. Apagar num lado não "
@@ -161,7 +161,7 @@ end
 
 -- 5.4: as seções grandes do menu ficam em repouso_menu_main (Ver agora,
 -- Calendário, Tarefas, Clima, Notícias, Cofre), repouso_menu_looks (Livros,
--- Tela e letra, Painel e toques) e repouso_menu_help (Atualização e ajuda). Se uma faltar, a seção vira
+-- Tela e letra, Economia de bateria) e repouso_menu_help (Atualização e ajuda). Se uma faltar, a seção vira
 -- um aviso e o resto do menu continua.
 do
     local P = { BookAdvisor = BookAdvisor, InfoMessage = InfoMessage, Log = Log, Safe = Safe, TbrList = TbrList,
@@ -171,7 +171,7 @@ do
             "repouso_menu_main",
             { "_menuSeeNow", "_menuCalendar", "_menuTasks", "_menuWeather", "_menuNews", "_menuVault" },
         },
-        { "repouso_menu_looks", { "_menuBooks", "_menuLooks", "_menuPanel", "_menuLanguage" } },
+        { "repouso_menu_looks", { "_menuBooks", "_menuLooks", "_menuBattery", "_menuLanguage" } },
         { "repouso_menu_help", { "_menuHelp" } },
     }) do
         local ok, err = pcall(function() require(part[1])(Dashboard, P) end)
@@ -203,8 +203,8 @@ function Dashboard:showPanelSettings(screen)
 end
 
 --- 7.6.9: o Ink Away (ink-away.koplugin), se estiver instalado e ligado: o
---- módulo dele nesta tela do KOReader (ele se chama "inkaway"; a pasta pode
---- ter outro nome, então ele é achado pelo nome e pelas ações públicas).
+--- módulo dele nesta tela do KOReader. A pasta pode ter outro nome e o KOReader
+--- muda o `name` ("filemanagerinkaway"): é achado pelas ações públicas (7.24).
 function Dashboard:inkAway()
     local ui = self.ui
     if type(ui) ~= "table" then return nil end
@@ -212,9 +212,8 @@ function Dashboard:inkAway()
         if type(v) == "table" and v ~= self then
             local ok, hit = pcall(
                 function()
-                    return v.name == "inkaway"
-                        and type(v.onInkAwayOpen) == "function"
-                        and type(v.onInkAwayLibrary) == "function"
+                    local callable = Safe.callable
+                    return callable(v.onInkAwayOpen) and callable(v.onInkAwayLibrary)
                 end
             )
             if ok and hit then return v end
@@ -389,9 +388,15 @@ function Dashboard:openHandnote(library)
     local ia = self:getSetting("handnote_app") ~= "repouso" and self:inkAway() or nil
     if ia then
         -- se o Ink Away falhar, fica anotado e abre o caderno do Repouso
+        -- 7.24: pela função da tela dele: nas ações (on…) o KOReader esconde o
+        -- erro, e nada abria
+        local direct = type(ia.openCanvas) == "function"
         local ok, err = pcall(function()
-            if library then ia:onInkAwayLibrary()
-            elseif not self:openInkAwayNotebook(ia) then ia:onInkAwayOpen() end
+            if library then
+                if direct then ia:openCanvas(true) else ia:onInkAwayLibrary() end
+            elseif not self:openInkAwayNotebook(ia) then
+                if direct then ia:openCanvas() else ia:onInkAwayOpen() end
+            end
         end)
         if ok then
             -- 7.9: de volta ao painel, a página Notas mostra este caderno
@@ -420,25 +425,32 @@ function Dashboard:showPanelMore(screen)
     -- 7.17: poucos botões; o modelo se escolhe na lista e o relógio do painel
     -- fica nos Ajustes de Hoje
     local mode = Dashboard.MODE_BY_KEY[self:currentMode("panel") or ""]
+    -- 7.24: o último jogo aberto, a um toque
+    local ok, last, play = pcall(function() return require("repouso_games").last(self) end)
+    local games = { { text = T("Jogos") .. " ›", callback = run(function() self:openGames() end) } } -- 7.22.1
+    if ok and last and play then
+        table.insert(games, 1, { text = last, callback = run(function() Safe.call("jogo", play) end) })
+    end
     local buttons = {
         {
-            { text = T("Atualizar agora"), callback = run(function() self:runAction({ refresh = true }) end) },
+            -- 7.24: nada para baixar ainda: o mesmo lugar abre a configuração guiada
+            self:hasSources()
+                and { text = T("Atualizar agora"), callback = run(function() self:runAction({ refresh = true }) end) }
+                or { text = T("Configuração guiada…"), callback = run(function() self:startWizard() end) },
             { text = T("Nota à mão"), callback = run(function() self:openHandnote() end) },
         },
         {
             { text = T("Relógio de mesa"), callback = run(function() self:openStand() end) },
-            { text = T("Jogos") .. "  ›", callback = run(function() self:openGames() end) }, -- 7.22.1
-        },
-        {
             {
                 text = T("Modelo")
                     .. (mode and ": " .. T(Dashboard.FAMILY_NAME[mode.family] or mode.name) or "")
-                    .. "  ›",
+                    .. " ›",
                 callback = run(
                     function() require("repouso_panels").showModePicker(self, screen, "panel", nil, true) end
                 ),
             },
         },
+        games,
         {
             { text = T("Ajustes do painel"), callback = run(function() self:showPanelSettings(screen) end) },
             { text = T("Fechar"), callback = function() UIManager:close(dlg) end },
@@ -446,7 +458,7 @@ function Dashboard:showPanelMore(screen)
     }
     dlg = ButtonDialog:new{
         title = T("Mais"),
-        title_align = "center",
+        title_align = "center", info_face = require("repouso_popup").titleFace(),
         buttons = require("repouso_popup").tall(buttons),
     }
     UIManager:show(dlg)
@@ -495,7 +507,7 @@ function Dashboard:showClockPicker(screen)
     local bold = self:getSetting("clock_bold") ~= false
     dlg = ButtonDialog:new{
         title = T("Relógio do painel"),
-        title_align = "center",
+        title_align = "center", info_face = require("repouso_popup").titleFace(),
         buttons = require("repouso_popup").tall({
             choice(
                 "clock_style",
@@ -542,6 +554,7 @@ function Dashboard:showFullSettings(screen)
 end
 
 --- Um menu do KOReader com `items` por cima do painel. `after`: ao fechar.
+--- `items.row_h`: a altura mínima de cada linha (sem ela, a do KOReader).
 function Dashboard:menuOverPanel(items, name, after)
     local Screen = require("device").screen
     local CenterContainer = require("ui/widget/container/centercontainer")
@@ -554,6 +567,7 @@ function Dashboard:menuOverPanel(items, name, after)
         width = Screen:getWidth(),
         tab_item_table = { items },
         show_parent = container,
+        item_height = math.max(items.row_h or 0, TouchMenu.item_height or 0),
         close_callback = function()
             UIManager:close(container)
             pcall(function() require("repouso_popup").markClosed(name) end)

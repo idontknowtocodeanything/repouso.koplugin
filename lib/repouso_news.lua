@@ -222,7 +222,10 @@ function Dashboard:prefetchNews()
             i = #list + 1
             pcall(function() Dashboard.invalidateCaches() end)
             stop(not okb and tostring(res) or nil)
-        end, #list * 20 + 15)
+        end, #list * 20 + 15, { still = function()
+            if self:isReading() then return false, "livro aberto" end
+            return isConnected(), "sem Wi-Fi"
+        end })
         if h then return #list end
     end
     step()

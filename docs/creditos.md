@@ -21,7 +21,7 @@ O Repouso usa ideias destes projetos e conversa com alguns deles. **Nenhum códi
 | [Obsidian](https://obsidian.md) | notas diárias, modelos e [Bases](https://help.obsidian.md/bases/syntax) |
 | [TaskNotes](https://github.com/callumalpass/tasknotes) | o formato das tarefas e a configuração |
 | [Dataview](https://github.com/blacksmithgu/obsidian-dataview) | a linguagem das consultas |
-| [Storefront](https://github.com/ultimatejimmy/storefront.koplugin) | o catálogo de plugins, para reconhecer os jogos em Mais › Jogos |
+| [Storefront](https://github.com/ultimatejimmy/storefront.koplugin) | o catálogo de plugins, para mostrar os jogos em Escolher os jogos e reconhecer os instalados; é ele que instala os que o Repouso não testou; e a fila do Memory Conductor, para baixar um de cada vez e devolver memória |
 | [RSS Reader](https://github.com/omer-faruq/rssreader.koplugin) | a lista de feeds |
 | [Tomedown](https://github.com/imanubdesigner/tomedown.koplugin) | a nota do livro |
 | [Page Scrubber](https://github.com/lautaroelkin/page_scrubber.koplugin) | os grifos para revisar |

@@ -248,7 +248,18 @@ T.eq(labels(V.almanacFacts({ now = at(15, 12), weather = w }, { moon = false, su
 T.eq(V.holidayText({ name = "Natal", start = at(25, 0), days = 3 }), "Natal · sexta-feira, em 3 dias", "feriado na semana: o dia")
 
 T.suite("7.0.6: cada linha do Almanaque é opcional")
+local old = { mode = plug:getSetting("mode_panel"), day = plug:getSetting("day_panel") }
+local function almanacRows()
+    local n = 0
+    for _, r in ipairs(Panels.panelSettingsRows(plug, "today")) do if r.group == "almanac" then n = n + 1 end end
+    return n
+end
+plug:applyMode("full")
+T.eq(almanacRows(), 0, "7.24: sem a faixa na tela, as linhas dela não aparecem")
+plug:applyMode("sheet")
+plug:setSetting("day_panel", { "weather", "almanac" }); plug:applyModes()
 local rows = Panels.panelSettingsRows(plug, "today")
+plug:setSetting("mode_panel", old.mode); plug:setSetting("day_panel", old.day); plug:applyModes()
 local found = {}
 for _, r in ipairs(rows) do if r.group == "almanac" then found[#found + 1] = r.label end end
 T.ok(#found >= 4, "Sol, Lua, Estação e Feriado nos ajustes: " .. table.concat(found, ", "))

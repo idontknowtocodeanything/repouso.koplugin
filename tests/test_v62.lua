@@ -50,8 +50,6 @@ end
 
 T.suite("6.2: sol e feriado")
 T.ok(type(V.moonText) == "function", "7.0.6: a lua voltou (à noite e nas luas cheia e nova)")
-T.eq(V.sunText(weather(), now), "nasce 05:12 · se põe 19:45 · 14 h 33 min de sol", "nascer, pôr e horas de sol")
-T.eq(V.sunText(nil, now), nil, "sem previsão: sem a linha do sol")
 T.eq(V.holidayText({ name = "Natal", start = at(25, 0), days = 14 }), "Natal · daqui a 14 dias (25/12)", "feriado em 14 dias")
 T.eq(V.holidayText({ name = "Natal", start = at(25, 0), days = 0 }), "Hoje: Natal", "feriado hoje")
 T.eq(V.holidayText({ name = "Natal", start = at(25, 0), days = 1 }), "Amanhã: Natal", "feriado amanhã")

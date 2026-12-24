@@ -590,7 +590,7 @@ function Highlight.latest(annotations, legacy)
             end end
         end
     end
-    if best and #best.text > 1200 then best.text = best.text:sub(1, 1200) end
+    if best and #best.text > 1200 then best.text = best.text:sub(1, 1200):gsub("[\192-\255][\128-\191]*$", "") end
     return best
 end
 

@@ -282,7 +282,7 @@ for _, a in ipairs({ 0, 90, 270 }) do
     for _ = 1, 5 do press("light-") end
     T.eq(plug:getSetting("stand_night_light"), 1, "a luz não chega a apagar")
     plug:setSetting("stand_night_from", 9); press("from-"); T.eq(plug:getSetting("stand_night_from"), 7, "início e fim nunca iguais")
-    T.ok(cellOf("Começa às 7:00") ~= nil, "e diz a hora")
+    T.ok(cellOf("Começa às 07:00") ~= nil, "e diz a hora")
     press("‹ Voltar"); T.ok(st.menu == true and cellOf("Noite ›").on, "volta à primeira página")
     press("Noite ›"); press("Fechar"); T.ok(not st.menu, "Fechar")
     st:onCloseWidget()

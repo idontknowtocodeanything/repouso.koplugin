@@ -83,11 +83,22 @@ function Popup.row(w, bg, on_tap)
     box.tap_callback = on_tap
     return box
 end
+local function fontNames()
+    local ok, V = pcall(require, "repouso_view")
+    if ok and V and V.resolveFonts then
+        local ok2, r, b = pcall(V.resolveFonts)
+        if ok2 and r and b then return r, b end
+    end
+    return "NotoSans-Regular.ttf", "NotoSans-Bold.ttf"
+end
 --- Linhas de um ButtonTable ou ButtonDialog nessa altura (a do KOReader, com a
 --- letra dos botões, dá uns 36 px tocáveis num Kindle de 600 px). Devolve `rows`.
 function Popup.tall(rows)
     local h = math.max(1, Popup.touchRow() - 2 * (Size.padding.buttontable or 0))
-    for _, r in ipairs(rows) do for _, b in ipairs(r) do b.height = b.height or h end end
+    local face = fontNames() -- 7.24: a letra das janelas em todos os quadros
+    for _, r in ipairs(rows) do
+        for _, b in ipairs(r) do b.height, b.font_face = b.height or h, b.font_face or face end
+    end
     return rows
 end
 
@@ -141,20 +152,13 @@ function Popup.contentHeight(full, rows)
     return sh - (Screen:getWidth() - Popup.outerWidth()) - chrome - footer_h - 2 * border(full)
 end
 
-local function fontNames()
-    local ok, V = pcall(require, "repouso_view")
-    if ok and V and V.resolveFonts then
-        local ok2, r, b = pcall(V.resolveFonts)
-        if ok2 and r and b then return r, b end
-    end
-    return "NotoSans-Regular.ttf", "NotoSans-Bold.ttf"
-end
 --- 6.5: aviso curto que some sozinho e não pede toque (a Notification do
 --- KOReader, no alto da tela, como os avisos do próprio KOReader e do
 --- SimpleUI). Texto longo, que não caberia numa linha, ou erro: a janela de
 --- aviso de sempre, com o tempo dado.
 Popup.TOAST_MAX = 44 -- caracteres
-function Popup.toast(text, timeout)
+-- Não se chama "toast": o KOReader lê widget.toast e trataria toda janela como aviso passageiro.
+function Popup.brief(text, timeout)
     text = tostring(text or "")
     if Device.screen_saver_mode and Popup.lockAt() then -- 7.10.2: bloqueado: só no registro
         pcall(function() require("repouso_log").info("aviso com a tela bloqueada: " .. text) end)
@@ -169,16 +173,17 @@ function Popup.toast(text, timeout)
     end
     local len = 0
     for _ in text:gmatch("[^\128-\191]") do len = len + 1 end
+    timeout = math.max(timeout or 3, math.ceil(2 + len / 12)) -- 7.24: tempo de ler
     if len <= Popup.TOAST_MAX and not text:find("\n", 1, true) then
         local ok = pcall(function()
             local Notification = require("ui/widget/notification")
-            if not Notification.notify then error("sem notify") end
-            Notification:notify(text, Notification.SOURCE_ALWAYS_SHOW)
+            -- modal: sem isso o KOReader o põe atrás de uma janela aberta
+            UIManager:show(Notification:new{ text = text, modal = true, timeout = timeout })
         end)
         if ok then return "toast" end
     end
     local InfoMessage = require("ui/widget/infomessage")
-    UIManager:show(InfoMessage:new{ text = text, timeout = timeout or 3 })
+    UIManager:show(InfoMessage:new{ text = text, timeout = timeout })
     return "info"
 end
 
@@ -313,7 +318,7 @@ function Popup:build()
     elseif #self.pages > 1 then
         table.insert(rows, {
             { text = "‹", enabled = self.page > 1, callback = function() self:goPage(self.page - 1) end },
-            { text = string.format("%d / %d", self.page, #self.pages), enabled = false, callback = function() end },
+            { text = string.format("%d / %d", self.page, #self.pages), id = "page_count", enabled = false, callback = function() end },
             { text = "›", enabled = self.page < #self.pages, callback = function() self:goPage(self.page + 1) end },
         })
     end
@@ -340,11 +345,6 @@ function Popup:build()
                 footer,
                 LineWidget:new{ dimen = Geom:new{ w = inner_w, h = Size.line.thin }, background = c.bg }
             )
-            -- 7.23: a letra dos botões é a da janela (o negrito vem do Button)
-            local face = require("repouso_view").resolveFonts()
-            for _, r in ipairs(rows) do
-                for _, b in ipairs(r) do b.font_face = b.font_face or face end
-            end
             if c.dark then
                 -- o Button do KOReader tem fundo branco e texto preto fixos:
                 -- no tema escuro, fundo do tema (via `background`) e texto claro
@@ -359,6 +359,8 @@ function Popup:build()
                 show_parent = self,
             }
             if c.dark then Popup.darkenButtons(bt, c) end
+            local count = bt.getButtonById and bt:getButtonById("page_count")
+            if count and count.label_widget then count.label_widget.fgcolor = c.text end -- 7.24: informação, não botão apagado
             Popup.hideRules(bt, c)
             table.insert(footer, bt)
         end
@@ -473,7 +475,7 @@ function Popup.moreButton(entries, title)
                     e.callback(parent)
                 end) } }
         end
-        dialog = ButtonDialog:new{ title = title, buttons = rows, modal = true }
+        dialog = ButtonDialog:new{ title = title, info_face = Popup.titleFace(), buttons = Popup.tall(rows), modal = true }
         Popup.more_dialog = dialog
         UIManager:show(dialog)
     end }
@@ -498,7 +500,7 @@ function Popup:moreList(cw)
     local c = self.colors
     local rows = {}
     for _, e in ipairs(self._more or {}) do
-        rows[#rows + 1] = { { text = e.text, enabled = e.enabled ~= false,
+        rows[#rows + 1] = { { text = e.text, enabled = e.enabled ~= false, align = "left",
             callback = Safe.wrap("Mais… › " .. tostring(e.text), function()
                 self._more = nil
                 if e.keep then
@@ -516,7 +518,7 @@ function Popup:moreList(cw)
     if c.dark then Popup.darkenButtons(bt, c) end
     self.more_table = bt
     -- o nome da lista (ou o trecho selecionado) em cima, discreto
-    if type(self._more_title) == "string" and self._more_title ~= "" then
+    if type(self._more_title) == "string" and self._more_title ~= "" and self._more_title ~= self.title then
         local okT, TB = pcall(require, "ui/widget/textboxwidget")
         if okT then
             return VerticalGroup:new{
@@ -708,14 +710,14 @@ end
 --- O que fazer com o texto selecionado, num menu perto dele.
 function Popup:onTextSelected(text)
     if type(text) ~= "string" or not text:match("%S") then return end
-    text = text:gsub("\204\178", ""):gsub("^%s+", ""):gsub("%s+$", "") -- 7.5.1: sem o sublinhado das ligações
+    text = text:gsub("^%s+", ""):gsub("%s+$", "")
     local okI, I18n = pcall(require, "repouso_i18n")
     local T = okI and type(I18n) == "table" and I18n.T or function(x) return x end
     local list = { { text = T("Copiar"), callback = function()
         local okD, Device2 = pcall(require, "device")
         if okD and Device2.input and Device2.input.setClipboardText then pcall(Device2.input.setClipboardText, text) end
         Popup.clipboard = text
-        Popup.toast(T("Copiado."), 2)
+        Popup.brief(T("Copiado."), 2)
     end } }
     -- 7.5: como no KOReader: Dicionário e Traduzir. A janela deixa de ser
     -- "modal" por um instante, para a resposta aparecer por cima dela.

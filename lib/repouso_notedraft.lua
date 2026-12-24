@@ -40,6 +40,10 @@ end
 
 function Draft.path(key) return Draft.dir() .. "/" .. key .. ".md" end
 
+--- 7.24: a marca de um texto: diz se a nota ainda é a de quando a edição começou.
+function Draft.mark(text) return hash(text) .. "-" .. #text end
+local MARK = "^%[repouso:([%w%-]+)%]\n" -- a 1ª linha do arquivo do rascunho
+
 --- Nada de disco com o Kindle bloqueando ou dormindo (`asleep`: o plugin diz).
 local function quiet(asleep)
     local okS, Safe = pcall(require, "repouso_safe")
@@ -47,13 +51,14 @@ local function quiet(asleep)
     return asleep and asleep() and true or false
 end
 
-function Draft.save(key, text)
+--- `mark`: a marca do texto da nota de que ele partiu (só no Editar).
+function Draft.save(key, text, mark)
     if type(text) ~= "string" or #text > Draft.MAX then return false end
     lfs.mkdir(Draft.dir())
     local p = Draft.path(key)
     local f = io.open(p .. ".tmp", "wb")
     if not f then return false end
-    local ok = f:write(text)
+    local ok = f:write(mark and "[repouso:" .. mark .. "]\n" or "", text)
     local Safe = require("repouso_safe")
     if ok and Safe.syncFile then ok = Safe.syncFile(f) end
     if not f:close() or not ok then os.remove(p .. ".tmp"); return false end
@@ -62,7 +67,7 @@ function Draft.save(key, text)
     return true
 end
 
---- O rascunho guardado: texto e hora em que foi gravado (ou nil).
+--- O rascunho guardado: texto, hora em que foi gravado e a marca (ou nil).
 --- (A validade de 30 dias fica só na limpeza diária: um relógio que pula
 --- para a frente não apaga um rascunho na hora de abrir a nota.)
 function Draft.load(key)
@@ -73,8 +78,18 @@ function Draft.load(key)
     if not f then return nil end
     local s = f:read("*a")
     f:close()
+    local mark = s and s:match(MARK)
+    if mark then s = s:gsub(MARK, "", 1) end
     if not s or s == "" then return nil end
-    return s, mtime
+    return s, mtime, mark
+end
+
+--- O Kindle mexeu na nota de `old` para `new` (`fn`: um nome trocado): o
+--- rascunho que partiu de `old` recebe a mesma troca e continua valendo.
+function Draft.follow(key, old, new, fn)
+    local s, at, mark = Draft.load(key)
+    if not mark or mark ~= Draft.mark(old) then return end
+    if Draft.save(key, fn(s), Draft.mark(new)) then lfs.touch(Draft.path(key), at) end
 end
 
 function Draft.clear(key) os.remove(Draft.path(key)) end
@@ -84,7 +99,8 @@ function Draft.clear(key) os.remove(Draft.path(key)) end
 --- agora, se mudou) e `stop()` (esquece o que estava agendado).
 --- `base`: o texto inicial (o rascunho só é gravado se for diferente).
 --- `asleep`: função que diz se o Kindle está dormindo (aí espera acordar).
-function Draft.watch(get_dialog, key, base, asleep)
+--- `mark`: a marca que vai com o rascunho (Draft.save).
+function Draft.watch(get_dialog, key, base, asleep, mark)
     local UIManager = require("ui/uimanager")
     local w = { last = base or "", gen = 0, stopped = false, writes = 0 }
     function w.flush()
@@ -95,7 +111,7 @@ function Draft.watch(get_dialog, key, base, asleep)
         if not ok or type(text) ~= "string" or text == w.last then return false end
         if text == (base or "") then
             Draft.clear(key)
-        elseif not Draft.save(key, text) then
+        elseif not Draft.save(key, text, mark) then
             return false
         end
         w.last = text

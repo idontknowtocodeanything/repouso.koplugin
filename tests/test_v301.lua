@@ -36,13 +36,13 @@ T.eq(line(tasks, 2), "Mercado 1/3 (+1 lista): Leite · Pão", "sem prazo: vale a
 tasks[3].details.priority = "urgent"
 T.eq(line(tasks, 3), "Viagem 0/2 (+1 lista): Passagem · Hotel", "sem prazo: prioridade maior primeiro")
 tasks[2].details.checklist = cl("+Arroz", "+Leite", "+Pão")
-T.eq(line(tasks, 4), "Lista 0 de 2: Passagem · Hotel", "uma lista só: formato curto")
+T.eq(line(tasks, 4), "Viagem 0/2: Passagem · Hotel", "uma lista só: formato curto")
 local today_only = {
     { title = "Foco sem lista", status = "next", due = "", start = "", project = "", focused = true },
     { title = "Pagar contas", status = "next", due = "2026-12-12", start = "", project = "", focused = false,
       details = { checklist = cl("-Luz", "-Água") } },
 }
-T.eq(line(today_only, 5), "Lista 0 de 2: Luz · Água", "foco sem lista: vale a lista de uma tarefa para hoje")
+T.eq(line(today_only, 5), "Pagar contas 0/2: Luz · Água", "foco sem lista: vale a lista de uma tarefa para hoje")
 local long = { { title = "Uma tarefa com um título bem comprido demais para caber", status = "next", due = "", start = "",
     project = "", focused = true, details = { checklist = cl("-x") } },
     { title = "Outra", status = "next", due = "", start = "", project = "", focused = true, details = { checklist = cl("-y") } } }

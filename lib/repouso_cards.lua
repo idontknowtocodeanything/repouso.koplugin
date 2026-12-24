@@ -203,7 +203,10 @@ local function minimum(E, m)
     g[#g + 1] = E.text(big, size, E.ink, true)
     if room and word ~= "" then
         local spare = E.h and math.floor((E.h - E.lineH(size, true, E.ref)) / word_h) or 1
-        for _, l in ipairs(E.wrap(word, 12, E.muted, false, E.w, math.max(1, math.min(2, spare)))) do g[#g + 1] = l end
+        local most = math.max(1, math.min(2, spare))
+        -- 7.24: a palavra cortada logo na primeira linha ("Orie…") dá lugar a uma inteira
+        if m.alt and E.measure(E.split(word, 12, false, E.w, most)[1], 12) > E.w then word = m.alt end
+        for _, l in ipairs(E.wrap(word, 12, E.muted, false, E.w, most)) do g[#g + 1] = l end
     end
     return g
 end
@@ -270,6 +273,8 @@ local function plan(E, secs, h, h_ref, cap, width)
         if #sec.rows > 0 then
             -- nem um item inteiro: sem o detalhe
             if sec.below and left < headH(i, ref) + base(i, sec.rows[1], ref) then sec.below = false end
+            -- 7.24: célula baixa: sem o rótulo, só na primeira (as de baixo ficariam sob o rótulo de outra)
+            if #open == 0 and left < headH(i, ref) + base(i, sec.rows[1], ref) then sec.label = nil end
             if left >= headH(i, ref) + base(i, sec.rows[1], ref) then
                 left = left - headH(i, ref) - math.min(cost(i, 1), left - headH(i, ref))
                 out.n[i] = 1
@@ -486,7 +491,7 @@ local function headLine(E, m)
 end
 
 --- O cartão de um modelo: { kicker, value, sub, icon (o destaque), big, word (o
---- mínimo), line, more (a linha), sections = { { label, rows =
+--- mínimo; `alt`: a palavra curta, se ela não couber), line, more (a linha), sections = { { label, rows =
 --- { { lead, text, note } }, total, wrap (textos longos) } }, empty, cap
 --- (itens no máximo), extra (E, w, h) → outro desenho no lugar das listas }.
 function Cards.build(E, m)
@@ -641,7 +646,8 @@ function Cards.settings(ctx, title, fields)
             }
         end
         buttons[#buttons + 1] = { { text = T("Fechar"), callback = function() UIManager:close(dlg) end } }
-        dlg = require("ui/widget/buttondialog"):new{ title = T(title), title_align = "center", buttons = buttons }
+        dlg = require("ui/widget/buttondialog"):new{ title = T(title), title_align = "center", info_face = require("repouso_popup").titleFace(),
+            buttons = require("repouso_popup").tall(buttons) }
         UIManager:show(dlg)
     end
     open()

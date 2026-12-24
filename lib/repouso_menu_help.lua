@@ -10,9 +10,9 @@ local UIManager = P.UIManager
 local withText = P.withText
 
 function Dashboard:_menuHelp()
-    return {
-        text = "Atualização e ajuda",
-        sub_item_table = {
+    return self:liveMenu({ text = "Atualização e ajuda" }, function()
+        local okb, before = pcall(require("repouso_updater").backupVersion)
+        return Dashboard.rows(
             {
                 text_func = function()
                     local v = self:pendingUpdate()
@@ -22,23 +22,6 @@ function Dashboard:_menuHelp()
                 callback = function(tm)
                     if tm then tm:closeMenu() end
                     if self:pendingUpdate() then self:installUpdate() else self:checkUpdate(true) end
-                end,
-            },
-            {
-                text_func = function()
-                    local ok, v = pcall(require("repouso_updater").backupVersion)
-                    return (ok and v) and string.format("Voltar à versão anterior (%s)", v)
-                        or "Voltar à versão anterior"
-                end,
-                help_text = "A cada atualização, o Repouso guarda a versão anterior. Se a nova der problema, volte a "
-                    .. "ela aqui, sem internet. Configurações, calendários e notícias salvas não mudam.",
-                enabled_func = function()
-                    local ok, v = pcall(require("repouso_updater").backupVersion)
-                    return ok and v ~= nil
-                end,
-                callback = function(tm)
-                    if tm then tm:closeMenu() end
-                    self:restorePrevious()
                 end,
             },
             withText(self:toggle("update_check"), "Avisar quando houver nova versão", {
@@ -51,13 +34,13 @@ function Dashboard:_menuHelp()
                 callback = function() self:showNews() end,
                 separator = true,
             },
-            {
-                -- 6.0: uma só prévia, montada como no bloqueio de verdade
-                text = "Ver a tela de descanso agora",
-                keep_menu_open = true,
-                help_text = "Mostra a tela de descanso como ela sairia ao bloquear agora, sem bloquear o Kindle. "
-                    .. "Toque para fechar.",
-                callback = function() self:previewLock() end,
+            self:hasSources() and { -- (sem nada configurado, ela está no menu principal)
+                text = "Configuração guiada…",
+                help_text = "Cidade, calendários e tarefas do Mindwtr, um passo de cada vez.",
+                callback = function(tm)
+                    if tm then tm:closeMenu() end
+                    self:startWizard()
+                end,
             },
             {
                 text = "Testar configuração",
@@ -67,10 +50,10 @@ function Dashboard:_menuHelp()
                 callback = function() self:testSetupInteractive() end,
             },
             {
-                text = "Exportar configurações",
+                text = "Exportar configurações e notas",
                 keep_menu_open = true,
                 help_text = "Salva as configurações em repouso/repouso-config.lua, para reinstalar ou trocar de "
-                    .. "Kindle. Senhas não vão para o arquivo.",
+                    .. "Kindle, e as notas locais e as páginas à mão num zip ao lado. Senhas não vão.",
                 callback = function() self:exportInteractive() end,
             },
             {
@@ -153,8 +136,18 @@ function Dashboard:_menuHelp()
                     }),
                 },
             },
-        },
-    }
+            -- 7.24: por último, e só com uma versão guardada
+            okb and before and {
+                text_func = function() return string.format("Voltar à versão anterior (%s)", before) end,
+                help_text = "A cada atualização, o Repouso guarda a versão anterior. Se a nova der problema, volte a "
+                    .. "ela aqui, sem internet. Configurações, calendários e notícias salvas não mudam.",
+                callback = function(tm)
+                    if tm then tm:closeMenu() end
+                    self:restorePrevious()
+                end,
+            }
+        )
+    end)
 end
 
 end

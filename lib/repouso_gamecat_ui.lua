@@ -3,6 +3,8 @@
 desenho da tela dos jogos. A lista, um jogo com o desenho grande e, se o
 repositório tem uma, a imagem do jogo. Uma peça só, pintada direto na tela; a
 rede só entra com um toque em Instalar ou em Ver a tela do jogo.
+7.24: depois dos nossos, testados, vêm os jogos do catálogo do Storefront
+(repouso_gamestore.lua), que é quem os instala.
 ]]
 local Cat = require("repouso_gamecat")
 local Device = require("device")
@@ -12,6 +14,7 @@ local GestureRange = require("ui/gesturerange")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local Safe = require("repouso_safe")
 local Size = require("ui/size")
+local Store = require("repouso_gamestore")
 local Style = require("repouso_style")
 local TextWidget = require("ui/widget/textwidget")
 local UIManager = require("ui/uimanager")
@@ -31,6 +34,10 @@ local CatScreen = InputContainer:extend{
     page = 1,
     game = nil, -- o jogo aberto; nil: a lista
     shot = nil, -- a imagem do jogo na tela (caminho)
+    list = nil, -- os nossos e os do Storefront; só enquanto a tela está aberta
+    store = nil, -- o Storefront ligado
+    kind = nil, -- só os jogos deste tipo (Store.KINDS); nil: todos. Não fica guardado
+    choosing = nil, -- a lista de tipos está na tela
 }
 CatUI.CatScreen = CatScreen
 
@@ -52,8 +59,68 @@ function CatScreen:init()
     self.f_desc = Font:getFace(reg, Style.fsize(0.026, 9))
     self.f_text = Font:getFace(reg, Style.fsize(0.032, 10))
     self.f_btn = Font:getFace(bold, Style.fsize(0.031, 10))
+    self:load()
     self:layout()
 end
+
+--- Os nossos jogos e, com o Storefront ligado, os do catálogo dele.
+function CatScreen:load()
+    local list, ours = {}, {}
+    for i, e in ipairs(Cat.LIST) do list[i] = e; ours[e.repo:lower()] = true end
+    local ok, mod = pcall(Store.find, self.plugin)
+    self.store = ok and mod or nil
+    local okl, more = pcall(Store.list, self.store or {}, ours)
+    if not (self.store and okl) then more = nil end
+    for _, e in ipairs(more or {}) do list[#list + 1] = e end
+    self.all, self.counts = list, {}
+    for _, e in ipairs(more and more[1] and list or {}) do -- só os nossos: uma página, sem tipos
+        local k = Store.kind(e)
+        self.counts[k] = (self.counts[k] or 0) + 1
+    end
+    self.list, self.lost = list, self.store and not (more and more[1]) or false
+    self.note = not self.store and T("Com o plugin Storefront instalado, aparecem mais jogos aqui.")
+        or self.lost and T("Não deu para ler o catálogo do Storefront.") or nil
+    self.first = {} -- pasta → o primeiro da lista que a usa
+    for _, e in ipairs(list) do
+        local k = e.folder:lower()
+        self.first[k] = self.first[k] or e
+    end
+end
+
+--- "in": instalado; "other": a pasta dele é de outro jogo; nil: não instalado.
+--- Sem anotação do Storefront, a pasta é do primeiro da lista com esse nome.
+function CatScreen:state(e)
+    local dirs, repos = self.dirs or {}, self.repos or {}
+    local repo, folder = e.repo:lower(), e.folder:lower()
+    if repos[repo] and Cat.installed(repos[repo]) then return "in" end
+    if not Cat.installed(e.folder) then return nil end
+    if dirs[folder] then return dirs[folder] == repo and "in" or "other" end
+    return self.first[folder] == e and "in" or "other"
+end
+
+--- O jogo que acabou de entrar aparece em Mais › Jogos mesmo que o nome dele
+--- não diga que é um jogo; a escolha já feita em "Mostrar na lista" fica.
+function CatScreen:keep(e)
+    local folder = self.repos[e.repo:lower()] or e.folder
+    if require("repouso_games").isGame(folder) then return end
+    local p = self.plugin:getSetting("games_picked")
+    p = type(p) == "table" and p or {}
+    if p[folder] == nil then p[folder] = true; self.plugin:setSetting("games_picked", p) end
+end
+
+local KIND = { board = "Tabuleiro", number = "Números", word = "Palavras", card = "Cartas", other = "Outros" }
+
+--- Mostra só um tipo (nil: todos), da primeira página.
+function CatScreen:show(kind)
+    self.kind, self.choosing, self.page, self.list = kind, nil, 1, self.all
+    if kind then
+        self.list = {}
+        for _, e in ipairs(self.all) do if Store.kind(e) == kind then self.list[#self.list + 1] = e end end
+    end
+    self:refresh()
+end
+
+local function name(e) return e.store and e.name or T(e.name) end
 
 -- ---------------------------------------------------------------- medidas
 local function height(face) -- de uma linha nesta letra
@@ -63,7 +130,7 @@ local function height(face) -- de uma linha nesta letra
     return h
 end
 
---- Os botões de baixo: `rows` = { { { texto, ação }, … }, … }. Um sem ação só diz algo.
+--- Os botões de baixo: `rows` = { { { texto, ação, ligado }, … }, … }. Um sem ação só diz algo.
 function CatScreen:setButtons(rows)
     self.buttons = {}
     local W, m, gap, h = self.dimen.w, self.m, self.gap, self.btn_h
@@ -74,7 +141,7 @@ function CatScreen:setButtons(rows)
         for i, b in ipairs(row) do
             local left = math.floor((i - 1) * step + 0.5) -- o último chega à margem
             self.buttons[#self.buttons + 1] = { x = m + left, y = y, w = math.floor(i * step + 0.5) - gap - left, h = h,
-                label = b[1], action = b[2] }
+                label = b[1], action = b[2], off = b[3] == false }
         end
         y = y + h + gap
     end
@@ -83,30 +150,63 @@ end
 function CatScreen:layout()
     self.top = self.m + height(self.f_label) + height(self.f_title) + Style.px(8) -- a régua
     self.rows = {}
-    if self.shot then return self:setButtons({ { { T("Voltar"), "back" } } }) end
+    self.dirs, self.repos = Store.records()
+    self.now = self.game and self:state(self.game)
+    if self.shot then return self:setButtons({ { { T("‹ Voltar"), "back" } } }) end
     local e = self.game
     if e then
-        local rows = { { { T("Voltar"), "back" } } }
-        if not Cat.installed(e.folder) then
-            rows[1][2] = { T("Instalar"), "install" }
-        elseif Cat.fresh[e.folder] then
+        local rows = { { { T("‹ Voltar"), "back" } } }
+        if not self.now then
+            if e.store then table.insert(rows, 1, { { T("Instalar pelo Storefront"), "store" } })
+            else rows[1][2] = { T("Instalar"), "install" } end
+        elseif self.now == "in" and Cat.fresh[e.folder] then
             rows[1][2] = { T("Reiniciar agora"), "restart" }
         end
         if e.shot then table.insert(rows, 1, { { T("Ver a tela do jogo"), "shot" } }) end
         return self:setButtons(rows)
     end
-    local list, close = Cat.LIST, { T("Fechar"), "close" }
-    self:setButtons({ { close } })
+    local list, close = self.list, { T("‹ Voltar"), "back" } -- 7.24: à lista Mais › Jogos
+    if self.choosing then return self:layoutKinds(close) end
+    local function buttons(row)
+        self:setButtons(self.lost and { { { T("Abrir o Storefront"), "open" } }, row } or { row })
+        self.note_y = self.bottom
+        if self.note then self.note_y = self.bottom - height(self.f_desc); self.bottom = self.note_y end
+        if not next(self.counts) then return end
+        -- no alto, à direita do título: não tira linha dos jogos
+        local label = string.format(T("Tipo: %s"), T(self.kind and KIND[self.kind] or "Todos"):lower()) .. " ›"
+        local tw = TextWidget:new{ text = label, face = self.f_btn }
+        local w = math.min(tw:getSize().w + 4 * self.gap, math.floor(self.dimen.w / 2))
+        tw:free()
+        self.top = math.max(self.top, self.btn_h + 2 * self.gap)
+        self.buttons[#self.buttons + 1] = { x = self.dimen.w - self.m - w, y = self.top - self.btn_h - self.gap, w = w, h = self.btn_h,
+            label = label, action = "kinds" }
+    end
+    buttons({ close })
     local y0 = self.top + Style.px(6)
     local min_h = math.max(Style.px(ROW), height(self.f_name) + height(self.f_desc) + Style.px(8))
     local per = math.max(1, math.floor((self.bottom - y0) / min_h))
     self.pages = math.ceil(#list / per)
     self.page = math.max(1, math.min(self.page, self.pages))
-    if self.pages > 1 then self:setButtons({ { { T("Anterior"), "prev" }, { T("Próxima"), "next" }, close } }) end
+    if self.pages > 1 then -- como nas janelas: o número da página entre as setas
+        buttons({ close, { "‹", "prev", self.page > 1 }, { self.page .. " / " .. self.pages }, { "›", "next", self.page < self.pages } })
+    end
     local h = math.min(math.floor((self.bottom - y0) / math.min(per, #list)), Style.px(84))
     for i = 1, math.min(per, #list - (self.page - 1) * per) do
         self.rows[i] = { x = 0, y = y0 + (i - 1) * h, w = self.dimen.w, h = h, game = list[(self.page - 1) * per + i] }
     end
+end
+
+--- A lista de tipos, com quantos jogos há em cada um; os vazios não aparecem.
+function CatScreen:layoutKinds(close)
+    self:setButtons({ { close } })
+    self.pages = 1
+    local kinds = { { n = #self.all, text = "Todos", draw = "outros" } }
+    for _, k in ipairs(Store.KINDS) do
+        if self.counts[k] then kinds[#kinds + 1] = { kind = k, n = self.counts[k], text = KIND[k], draw = Store.KIND_DRAW[k] } end
+    end
+    local y0 = self.top + Style.px(6)
+    local h = math.min(math.floor((self.bottom - y0) / #kinds), Style.px(84))
+    for i, k in ipairs(kinds) do self.rows[i] = { x = 0, y = y0 + (i - 1) * h, w = self.dimen.w, h = h, kinds = k } end
 end
 
 -- ---------------------------------------------------------------- pintura
@@ -122,7 +222,7 @@ end
 local function drawing(bb, e, x, y, size)
     local on = View.icons_enabled -- o desenho aparece mesmo com os ícones do painel desligados
     View.icons_enabled = true
-    local ic = View.icon("jogo_" .. e.folder, size)
+    local ic = View.icon("jogo_" .. (e.draw or e.folder), size)
     View.icons_enabled = on
     if ic then ic:paintTo(bb, x, y); ic:free() end
 end
@@ -131,29 +231,53 @@ function CatScreen:getSize() return self.dimen end
 
 function CatScreen:paintTo(bb, x, y)
     local c, m, W = self.c, self.m, self.dimen.w
+    if self.game and not self.now then -- o Storefront acabou de instalar este?
+        self.dirs, self.repos = Store.records()
+        if self:state(self.game) == "in" then
+            Cat.fresh[self.game.folder] = true
+            self:keep(self.game)
+            self:layout()
+            UIManager:nextTick(function() if not self.closed then self:refresh() end end)
+        end
+    end
     bb:paintRect(x, y, W, self.dimen.h, c.bg)
     local e, w = self.game, W - 2 * m
     if self.shot then
         self:paintShot(bb, x, y)
     else
+        local kinds = self.buttons[#self.buttons].action == "kinds" and self.buttons[#self.buttons]
         local lab = View.trackedText(T("JOGOS"), self.f_label, c.secondary, w)
         lab:paintTo(bb, x + m, y + m)
         lab:free()
         local ty = y + m + height(self.f_label)
-        if not e and self.pages > 1 then
-            put(bb, self.page .. "/" .. self.pages, self.f_label, c.secondary, x + m, y + m, w, "right")
-        end
-        put(bb, T(e and e.name or "Escolher os jogos"), self.f_title, c.text, x + m, ty, w)
-        bb:paintRect(x + m, y + self.top, w, math.max(1, Screen:scaleBySize(2)), c.text)
-        if e then self:paintGame(bb, x, y, e) else self:paintList(bb, x, y) end
+        put(bb, e and name(e) or T(self.choosing and "Tipo de jogo" or "Escolher os jogos"), self.f_title, c.text, x + m, ty,
+            kinds and kinds.x - m - self.gap or w)
+        bb:paintRect(x + m, y + self.top, w, Size.line.medium, c.text)
+        if e then self:paintGame(bb, x, y, e)
+        elseif self.choosing then self:paintKinds(bb, x, y)
+        else self:paintList(bb, x, y) end
     end
     for _, b in ipairs(self.buttons) do
         local r = Size.radius.window
-        local on = b.action == "install" or b.action == "restart"
-        bb:paintRoundedRect(x + b.x, y + b.y, b.w, b.h, on and c.text or c.bg, r)
-        bb:paintBorder(x + b.x, y + b.y, b.w, b.h, Size.border.thin, c.text, r)
-        put(bb, b.label, self.f_btn, on and c.bg or c.text, x + b.x + self.gap,
+        local on = b.action == "install" or b.action == "store" or b.action == "restart"
+        if on then bb:paintRoundedRect(x + b.x, y + b.y, b.w, b.h, c.text, r) end
+        if b.action then bb:paintBorder(x + b.x, y + b.y, b.w, b.h, Size.border.button, b.off and c.line or c.text, r) end
+        put(bb, b.label, self.f_btn, on and c.bg or b.off and c.line or c.text, x + b.x + self.gap,
             y + b.y + math.floor((b.h - height(self.f_btn)) / 2), b.w - 2 * self.gap, "center")
+    end
+end
+
+function CatScreen:paintKinds(bb, x, y)
+    local c, m = self.c, self.m
+    for i, r in ipairs(self.rows) do
+        local k, ry = r.kinds, y + r.y
+        local side = r.h - Style.px(10)
+        drawing(bb, k, x + m, ry + Style.px(5), side)
+        local tx = m + side + Style.px(14)
+        local w, ty = r.w - tx - m, ry + math.floor((r.h - height(self.f_name)) / 2)
+        put(bb, T(k.text), self.f_name, c.text, x + tx, ty, w)
+        put(bb, tostring(k.n), self.f_name, c.secondary, x + tx, ty, w, "right")
+        if i < #self.rows then bb:paintRect(x + tx, ry + r.h - 1, w, 1, c.line) end
     end
 end
 
@@ -166,28 +290,40 @@ function CatScreen:paintList(bb, x, y)
         drawing(bb, e, x + m, ry + Style.px(5), side)
         local tx = m + side + Style.px(14)
         local w, used = r.w - tx - m, 0
-        if Cat.installed(e.folder) then
-            used = put(bb, T("instalado"), self.f_label, c.secondary, x + tx,
+        local mark = self:state(e) == "in" and T("instalado") or not e.store and T("testado")
+        if mark then
+            used = put(bb, mark, self.f_label, c.secondary, x + tx,
                 ry + math.floor((r.h - hn - hd) / 2 + (hn - height(self.f_label)) * 0.8), w, "right").w + self.gap
         end
         local ty = ry + math.floor((r.h - hn - hd) / 2)
-        put(bb, T(e.name), self.f_name, c.text, x + tx, ty, w - used)
-        put(bb, T(e.desc), self.f_desc, c.muted, x + tx, ty + hn, w)
+        put(bb, name(e), self.f_name, c.text, x + tx, ty, w - used)
+        local desc = e.store and e.author .. (e.desc ~= "" and " · " .. e.desc or "") or T(e.desc)
+        put(bb, desc, self.f_desc, c.muted, x + tx, ty + hn, w)
         if i < #self.rows then bb:paintRect(x + tx, ry + r.h - 1, w, 1, c.line) end
     end
+    if self.note then put(bb, self.note, self.f_desc, c.secondary, x + m, y + self.note_y, self.dimen.w - 2 * m, "center") end
 end
 
---- Autor · licença · tamanho.
+--- Autor · licença · tamanho; dos do Storefront, autor · estrelas · mudança.
 function CatUI.about(e)
+    if e.store then
+        local out = { e.author }
+        if e.stars > 0 then out[2] = e.stars == 1 and T("1 estrela") or string.format(T("%d estrelas"), e.stars) end
+        if e.pushed then out[#out + 1] = string.format(T("mudou em %s"), e.pushed:sub(6, 7) .. "/" .. e.pushed:sub(1, 4)) end
+        return table.concat(out, " · ")
+    end
     local size = e.kb < 1000 and e.kb .. " KB" or math.floor(e.kb / 1024 + 0.5) .. " MB"
     return e.author .. " · " .. e.licence .. " · " .. size
 end
 
 function CatScreen:paintGame(bb, x, y, e)
     local c, m, W = self.c, self.m, self.dimen.w
-    local lines = { { T(e.desc), self.f_text, c.text }, { CatUI.about(e), self.f_desc, c.secondary },
-        { "github.com/" .. e.repo, self.f_desc, c.secondary } }
-    if Cat.installed(e.folder) then
+    local lines = { { CatUI.about(e), self.f_desc, c.secondary }, { "github.com/" .. e.repo, self.f_desc, c.secondary },
+        { e.store and T("O Repouso não testou este jogo.") or T("Testado com o Repouso."), self.f_desc, e.store and c.text or c.secondary } }
+    if e.desc ~= "" then table.insert(lines, 1, { e.store and e.desc or T(e.desc), self.f_text, c.text }) end
+    if self.now == "other" then
+        lines[#lines + 1] = { string.format(T("Já há outro jogo na pasta %s: para instalar este, apague o outro antes."), e.folder), self.f_desc, c.text }
+    elseif self.now then
         local fresh = Cat.fresh[e.folder]
         lines[#lines + 1] = { fresh and T("Instalado: reinicie o KOReader") or T("Instalado"), self.f_name, c.text }
         if not fresh then lines[#lines + 1] = { T("Abra em Mais › Jogos. Para ligar ou desligar: Gerenciamento de plugin, no KOReader."), self.f_desc, c.muted } end
@@ -203,7 +339,7 @@ function CatScreen:paintGame(bb, x, y, e)
             alignment = wide and "left" or "center" }
         th = th + boxes[i]:getSize().h + self.gap
     end
-    local side = math.min(w, wide and free or free - th - m, Style.px(340))
+    local side = math.min(w, wide and free or free - th - m, Style.px(200))
     local tx, ty = m, y0 + side + m
     if wide then
         drawing(bb, e, x + m + math.floor((w - side) / 2), y + y0, side)
@@ -247,7 +383,10 @@ function CatScreen:onTapCat(_, ges)
         if Style.inside(b, p) then Safe.call("catálogo de jogos", self.press, self, b.action); return true end
     end
     for _, r in ipairs(self.rows) do
-        if Style.inside(r, p) then self.game = r.game; self:refresh(); return true end
+        if Style.inside(r, p) then
+            if r.kinds then self:show(r.kinds.kind) else self.game = r.game; self:refresh() end
+            return true
+        end
     end
     return true
 end
@@ -259,7 +398,6 @@ function CatScreen:onSwipeCat(_, ges)
 end
 
 function CatScreen:press(action)
-    if action == "close" then return self:onClose() end
     if action == "back" then return self:onBack() end
     if action == "prev" or action == "next" then
         local page = self.page + (action == "next" and 1 or -1)
@@ -270,14 +408,25 @@ function CatScreen:press(action)
         self:install(self.game)
     elseif action == "shot" then
         self:openShot(self.game)
+    elseif action == "store" then
+        if not Store.install(self.store, self.game) then self:openStore(name(self.game)) end
+    elseif action == "kinds" then
+        self.choosing = true
+        self:refresh()
+    elseif action == "open" then
+        self:openStore()
     end
 end
 
---- Voltar: da imagem para o jogo, do jogo para a lista, e fecha.
+--- Voltar: da imagem para o jogo, do jogo para o catálogo, de um tipo para todos, e daí para Mais › Jogos.
 function CatScreen:onBack()
     if self.shot then self:freeShot(); self:refresh("full"); return true end
     if self.game then self.game = nil; self:refresh(); return true end
-    return self:onClose()
+    if self.choosing then self.choosing = nil; self:refresh(); return true end
+    if self.kind then self:show(nil); return true end
+    self:onClose()
+    if self.plugin.openGames then self.plugin:openGames() end
+    return true
 end
 
 function CatScreen:onClose()
@@ -287,7 +436,7 @@ function CatScreen:onClose()
 end
 
 function CatScreen:onCloseWidget()
-    self.closed = true
+    self.closed, self.list, self.all, self.first = true, {}, {}, {}
     self:freeShot()
 end
 
@@ -328,6 +477,13 @@ function CatScreen:install(e)
             ok_callback = CatUI.restart,
         })
     end)
+end
+
+--- Abre o Storefront por cima daqui; `what`: o jogo a procurar nele.
+function CatScreen:openStore(what)
+    local text = not Store.open(self.store) and T("Não deu para abrir o Storefront.")
+        or what and string.format(T("Este Storefront não instala por aqui. Procure %s nele."), what)
+    if text then UIManager:show(require("ui/widget/infomessage"):new{ text = text }) end
 end
 
 function CatScreen:shotDir()

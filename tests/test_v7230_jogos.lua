@@ -165,24 +165,23 @@ for _, kind in ipairs({ "sudoku", "schulte" }) do
 end
 T.suite("7.23: Mais › Jogos")
 local shown
-plug.menuOverPanel = function(_, items) shown = items; return items end
-local opened = 0
 local function mod(id, text) return { path = "plugins/" .. id .. ".koplugin", addToMainMenu = function(_, m)
-    m[id] = { text = text, callback = function() opened = opened + 1 end } end } end
+    m[id] = { text = text, callback = function() end } end } end
 local L = require("repouso_games")
-L.show(plug, {})
-T.ok(#shown == 3 and shown[1].text == "Sudoku" and shown[2].text == "Tabela de Schulte" and shown[3].text == "Escolher os jogos",
+shown = L.show(plug, {}).items
+T.ok(#shown == 2 and shown[1].text == "Sudoku" and shown[2].text == "Tabela de Schulte",
     "sem nenhum plugin, os dois do Repouso e o catálogo")
-L.show(plug, { hex = mod("hex", "Hex"), storefront = mod("storefront", "Loja") })
+local scr2 = L.show(plug, { hex = mod("hex", "Hex"), storefront = mod("storefront", "Loja") })
+shown = scr2.items
 T.eq(shown[3].text, "Hex", "depois, os instalados")
-T.eq(shown[#shown].text, "Baixar outros jogos (Storefront)", "e o Storefront, se estiver ligado")
-for _, r in ipairs(shown[#shown - 1].sub_item_table) do T.ok(r.text ~= "Loja", "o Storefront não é um jogo") end
-shown[#shown].callback(); T.eq(opened, 1, "abre o Storefront")
-L.show(plug, { solitaire = mod("solitaire", "Solitaire"), hex = mod("hex", "Hex") })
+-- 7.24: os jogos do Storefront estão no catálogo; a lista não repete o caminho
+T.eq(#shown, 3, "o Storefront fica dentro do catálogo")
+for _, r in ipairs(scr2.rest) do T.ok(r.text ~= "Loja", "o Storefront não é um jogo") end
+shown = L.show(plug, { solitaire = mod("solitaire", "Solitaire"), hex = mod("hex", "Hex") }).items
 T.ok(shown[3].text == "Hex" and shown[4].text == "Paciência", "o jogo do catálogo aparece com o nome do catálogo")
 local UIManager = require("ui/uimanager")
 local show0, top = UIManager.show, nil
 UIManager.show = function(_, w) top = w end
-shown[2].callback({ closeMenu = function() end })
+shown[2].open()
 UIManager.show = show0
 T.ok(top and top.kind == "schulte", "a Tabela de Schulte abre do menu")

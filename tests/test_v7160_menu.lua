@@ -43,7 +43,11 @@ for _, it in ipairs(m.top) do local l = label(it); if seen[l] then dup[#dup + 1]
 T.eq(table.concat(dup, "|"), "", "nada repetido no principal")
 local all = table.concat(m.texts, "\n")
 local _, upd = all:gsub("Atualizar [^\n]*agora", "")
-T.eq(upd, 1, "um só Atualizar … agora")
+T.eq(upd, 0, "sem nada a baixar, a configuração guiada no lugar")
+plug:setSetting("ics_urls", { "https://cal.exemplo/a.ics" })
+local _, upd2 = table.concat(survey().texts, "\n"):gsub("Atualizar [^\n]*agora", "")
+T.eq(upd2, 1, "um só Atualizar … agora")
+plug:setSetting("ics_urls", nil)
 
 T.suite("7.16: nada do que saiu continua no menu nem nas ajudas")
 local helps = table.concat(m.helps, "\n")
@@ -99,7 +103,7 @@ plug:setSetting("battery_saver", nil)
 local spun
 local real_spin = plug.spin
 plug.spin = function(_, _, key, _, min, max) spun = { key, min, max } end
-local g = row(plug:_menuBooks().sub_item_table, "Meta diária")
+local g = row(subOf(plug:_menuBooks()), "Meta diária")
 plug:setSetting("daily_goal_min", 47)
 T.eq(g.text_func(), "Meta diária: 47 min", "um valor já gravado continua")
 g.callback(tm)
@@ -108,9 +112,13 @@ plug.spin = real_spin
 plug:setSetting("daily_goal_min", nil)
 
 T.suite("7.16: uma opção só para o Ink Away")
+T.eq(subOf(plug:_menuHandnote()), nil, "7.24: sem o Ink Away, um toque abre o caderno")
+local real_lib = Dashboard.HandnoteLock.inkAwayLibrary
+Dashboard.HandnoteLock.inkAwayLibrary = function() return "/tmp/ink" end
 local hn = plug:_menuHandnote().sub_item_table
-T.eq(#hn, 4, "quatro linhas")
-local ink = hn[3]
+Dashboard.HandnoteLock.inkAwayLibrary = real_lib
+T.eq(#hn, 3, "três linhas")
+local ink = hn[2]
 local before = {}
 for i, k in ipairs(Dashboard.INK_KEYS) do before[i] = plug:getSetting(k) end
 T.ok(ink.checked_func(), "ligada de início")

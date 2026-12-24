@@ -276,6 +276,7 @@ function Dashboard:onPageUpdate(pageno)
         self._warm_reading_fn = nil
         Dashboard.whenIdle(function() self:warmReading() end)
     end
+    Dashboard._prep_until = math.max(Dashboard._prep_until or 0, os.time() + 45) -- 7.24 (repouso_warm.lua)
     UIManager:scheduleIn(15, self._warm_reading_fn)
 end
 

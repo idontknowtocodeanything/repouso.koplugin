@@ -146,7 +146,7 @@ local function base(extra)
     return ctx
 end
 local pw = texts(V.build(base({ plugins_line = "Revisar 4 grifos · 2 salvas para ler" })))
-T.ok(pw:find("Revisar 4 grifos · 2 salvas para ler  ›", 1, true), "a linha discreta no painel")
+T.ok(pw:find("Revisar 4 grifos · 2 salvas para ler ›", 1, true), "a linha discreta no painel")
 Plugins.invalidate()
 local okc, sctx = pcall(plug.buildContext, plug, "screensaver")
 T.ok(okc and sctx.plugins_line == nil, "o bloqueio não lê nada dos plugins")
@@ -203,19 +203,38 @@ T.eq(back, body, "ao reler no Kindle, o texto volta igual")
 T.suite("6.5: avisos curtos")
 local Popup = require("repouso_popup")
 local shown = {}
-package.loaded["ui/widget/notification"] = { SOURCE_ALWAYS_SHOW = 0x8000,
-    notify = function(_, t, src) shown[#shown + 1] = { t, src } end }
-T.eq(Popup.toast("Salva em salvas"), "toast", "curto: aviso que some sozinho")
-T.ok(shown[1] and shown[1][1] == "Salva em salvas" and shown[1][2] == 0x8000, "sempre visível (não depende das preferências)")
-T.eq(Popup.toast(string.rep("á", 45)), "info", "longo: a janela de sempre")
-T.eq(Popup.toast("duas\nlinhas"), "info", "com quebra de linha: a janela de sempre")
+local UIM = require("ui/uimanager")
+local show0 = UIM.show
+UIM.show = function(_, w) shown[#shown + 1] = w end
+package.loaded["ui/widget/notification"] = { new = function(_, o) o.toast = true; return o end }
+T.eq(Popup.brief("Salva em salvas"), "toast", "curto: aviso que some sozinho")
+T.ok(shown[1] and shown[1].text == "Salva em salvas" and shown[1].toast, "sempre visível (não depende das preferências)")
+T.ok(shown[1].modal, "7.24: por cima da janela aberta")
+T.ok(shown[1].timeout >= 3, "7.24: com tempo de ler")
+T.eq(Popup.brief(string.rep("á", 45)), "info", "longo: a janela de sempre")
+T.eq(Popup.brief("duas\nlinhas"), "info", "com quebra de linha: a janela de sempre")
 package.loaded["ui/widget/notification"] = { }
-T.eq(Popup.toast("curto"), "info", "KOReader sem Notification: a janela de sempre")
+T.eq(Popup.brief("curto"), "info", "KOReader sem Notification: a janela de sempre")
 package.loaded["ui/widget/notification"] = nil
+
+T.suite("7.24: o que abre sobre uma janela fica por cima dela")
+-- o KOReader lê estes campos em toda janela: um nome igual no plugin muda o comportamento dela
+for _, name in ipairs({ "toast", "invisible", "dithered", "stop_events_propagation", "disable_double_tap",
+    "tap_interval_override", "is_always_active", "active_widgets", "honor_silent_mode" }) do
+    T.eq(rawget(Popup, name), nil, "a janela não tem o campo " .. name)
+end
+shown = {}
+require("repouso_undo").show(setmetatable({ isDarkRender = function() return false end }, { __index = {} }), "Feita: Ler", function() end)
+T.ok(shown[1] and shown[1].name == "repouso_undo" and shown[1].modal, "a faixa Desfazer")
+shown[1]:finish()
+shown = {}
+pcall(require("repouso_panels").saveCommentDialog, function() end)
+T.ok(shown[1] and shown[1].modal, "a caixa de comentário da notícia")
+UIM.show = show0
 
 T.suite("6.5: forma curta da linha")
 T.eq(Plugins.line({ study = { due = 4 }, daily = { open = { "a", "b", "c" } }, saved = 3 }, true), "4 grifos · 3 tarefas · 3 salvas", "curta")
 T.eq(Plugins.line({}, true), nil, "nada: sem linha")
 local narrow = texts(V.build(base({ plugins_line = string.rep("Revisar 4 grifos · Nota do dia: 3 tarefas · ", 6),
     plugins_short = "4 grifos · 3 tarefas · 3 salvas" })))
-T.ok(narrow:find("4 grifos · 3 tarefas · 3 salvas  ›", 1, true), "não cabe: a forma curta inteira")
+T.ok(narrow:find("4 grifos · 3 tarefas · 3 salvas ›", 1, true), "não cabe: a forma curta inteira")

@@ -182,7 +182,7 @@ end
 function Note:onCloseWidget()
     NoteScreen.onCloseWidget(self)
     self.stand.over = nil
-    if not self.stand.closed then self.stand:changed() end
+    if not self.stand.closed then self.stand:changed(); self.stand:scheduleTick() end
 end
 
 -- ------------------------------------------------------------ apagar a página

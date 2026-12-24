@@ -52,15 +52,15 @@ local tasks = {
 local dir = tmp
 require("repouso_safe").writeFile(Mindwtr.detailsPath(dir), Mindwtr.serializeDetails(tasks, 100))
 local sel = Mindwtr.select(tasks, now)
-T.eq(Mindwtr.checklistLine(dir, sel, 100), "Lista 1 de 3: Leite · Pão", "só os pendentes, com a contagem")
-T.eq(Mindwtr.checklistLine(dir, sel, 100), "Lista 1 de 3: Leite · Pão", "segunda vez: da memória")
-T.eq(select(3, Mindwtr.checklistLine(dir, sel, 100)), "Lista 1/3: Leite · Pão", "5.4.3: forma curta para colunas estreitas")
+T.eq(Mindwtr.checklistLine(dir, sel, 100), "Mercado 1/3: Leite · Pão", "só os pendentes, com a contagem")
+T.eq(Mindwtr.checklistLine(dir, sel, 100), "Mercado 1/3: Leite · Pão", "segunda vez: da memória")
+T.eq(select(3, Mindwtr.checklistLine(dir, sel, 100)), "Mercado 1/3: Leite · Pão", "5.4.3: forma curta para colunas estreitas")
 tasks[1].details.checklist[2].done = true; tasks[1].details.checklist[3].done = true
 require("repouso_safe").writeFile(Mindwtr.detailsPath(dir), Mindwtr.serializeDetails(tasks, 101))
 T.ok(Mindwtr.checklistLine(dir, sel, 101) == nil, "lista completa: some")
 T.ok(Mindwtr.checklistLine(dir, nil, 101) == nil and Mindwtr.checklistLine(dir, { focus = {}, today = {} }, 101) == nil, "sem tarefa: nada")
 local vctx = { mode = "standby", now = now, events = {}, books = {}, tasks_line = "1 tarefa para hoje",
-    checklist_line = "Lista 1 de 3: Leite · Pão" }
+    checklist_line = "Mercado 1/3: Leite · Pão" }
 local found_list, list_tap = false, false
 local okl, lview = pcall(V.build, vctx)
 T.ok(okl, "tela com a lista monta")
@@ -206,7 +206,7 @@ end
 
 T.suite("configuração guiada")
 local wt = plug:wizardText()
-T.ok(wt:find("1. Cidade do clima: não definida", 1, true) and wt:find("4. Fonte do clima", 1, true), "mostra os passos e o estado")
+T.ok(wt:find("1. Cidade do clima: não definida", 1, true) and wt:find("3. Tarefas do Mindwtr", 1, true) and not wt:find("4.", 1, true), "mostra os passos e o estado")
 plug:setSetting("weather_city", "Vila")
 T.ok(plug:wizardText():find("✓ 1. Cidade do clima: Vila", 1, true), "passo feito marcado")
 plug:setSetting("weather_city", nil)

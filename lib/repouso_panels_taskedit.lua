@@ -73,7 +73,7 @@ function Panels.editTask(plugin, it, d, back, after)
             title = title,
             input = cur[key] or "",
             allow_newline = multi or nil,
-            buttons = Safe.buttons({{
+            buttons = require("repouso_popup").tall(Safe.buttons({{
                 { text = T("Cancelar"), id = "close", callback = function() UIManager:close(input); show() end },
                 { text = T("Pronto"), is_enter_default = not multi or nil, callback = function()
                     local v = (input:getInputText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
@@ -88,7 +88,7 @@ function Panels.editTask(plugin, it, d, back, after)
                     end
                     show()
                 end },
-            }}, "Janela editar tarefa"),
+            }}, "Janela editar tarefa")),
         }
         UIManager:show(input)
         pcall(input.onShowKeyboard, input)
@@ -115,10 +115,11 @@ function Panels.editTask(plugin, it, d, back, after)
                     cancel_callback = function() show() end,
                 })
             end } },
-            { { text = T("Sem data"), callback = function() set("") end },
-              { text = T("Voltar"), callback = function() UIManager:close(choose); show() end } },
+            { { text = T("‹ Voltar"), callback = function() UIManager:close(choose); show() end },
+              { text = T("Sem data"), callback = function() set("") end } },
         }
-        choose = ButtonDialog:new{ title = title, title_align = "center", buttons = require("repouso_popup").tall(rows),
+        choose = ButtonDialog:new{ title = title, title_align = "center", info_face = require("repouso_popup").titleFace(),
+            buttons = require("repouso_popup").tall(rows),
             tap_close_callback = function() show() end } -- tocar fora = Voltar
         UIManager:show(choose)
     end
@@ -137,7 +138,7 @@ function Panels.editTask(plugin, it, d, back, after)
         Panels.mindwtrWrite(plugin, "editar tarefa", function(dir, url, user, pass)
             return require("repouso_mindwtr").edit(dir, url, user, pass, id, fields)
         end, T("Tarefa alterada. O Mindwtr recebe na próxima sincronização."), T("Não deu para alterar: "),
-            { op = "edit", id = id, title = cur.title, fields = fields }, after)
+            { op = "edit", id = id, title = cur.title, fields = fields, again = show }, after)
     end
 
     show = function()
@@ -164,7 +165,7 @@ function Panels.editTask(plugin, it, d, back, after)
         }
         dlg = ButtonDialog:new{
             title = T("Editar tarefa"),
-            title_align = "center",
+            title_align = "center", info_face = require("repouso_popup").titleFace(),
             buttons = require("repouso_popup").tall(rows),
             dismissable = not changed,
             tap_close_callback = back,

@@ -46,7 +46,7 @@ function Dashboard:saverWifiOff(was_on)
         if Dashboard._suspended or not wifiOn() then return end
         -- 7.18: conectar o Wi-Fi começa a atualização automática: espera ela acabar (até 6 min)
         if Dashboard._news_running or Dashboard._prefetching or (Dashboard._downloads or 0) > 0
-            or next(require("repouso_bg").running) then
+            or require("repouso_bg").busy() then
             tries = tries + 1
             if tries <= 72 then UIManager:scheduleIn(5, off) end
             return

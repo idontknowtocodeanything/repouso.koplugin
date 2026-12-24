@@ -374,19 +374,6 @@ function Dashboard:lockTest()
     return Dashboard.timingText(timing, nowMs() - t0)
 end
 
-function Dashboard:lockTestInteractive()
-    local ok, res = pcall(self.lockTest, self)
-    local text
-    if ok then
-        text = "Tela de descanso montada em " .. res
-            .. ".\n\nAo bloquear de verdade soma-se a atualização da tela (cerca de meio segundo no e-ink)."
-        Log.info("teste do bloqueio: " .. res)
-    else
-        text = "Erro ao montar a tela de descanso:\n" .. tostring(res)
-    end
-    UIManager:show(InfoMessage:new{ text = text })
-end
-
 --- Monta a tela de descanso `n` vezes com os dados reais: média, melhor e
 --- pior caso, e quanto de memória sobrou. Nada aparece na tela.
 function Dashboard:lockBenchmark(n)

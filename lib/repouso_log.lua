@@ -49,13 +49,18 @@ function Log.flushPending()
     return true
 end
 
+--- 7.24: sem o usuário e a senha de um endereço, com ou sem o "https://".
+function Log.clean(text)
+    return (tostring(text or ""):gsub("(%a+://)[^%s/]*@", "%1"):gsub("[^%s/(]+:[^%s/]*@", ""))
+end
+
 --- Acrescenta uma linha: "12-12-2026 14:03:05 [erro] texto".
 function Log.add(level, ...)
     local n, args = select("#", ...), { ... }
     pcall(function()
         local parts = {}
         for i = 1, n do parts[#parts + 1] = tostring(args[i]) end
-        local msg = table.concat(parts, " "):gsub("[\r\n]+", " | ")
+        local msg = Log.clean(table.concat(parts, " ")):gsub("[\r\n]+", " | ")
         if #msg > 400 then msg = msg:sub(1, 400) .. "…" end
         append(string.format("%s [%s] %s", os.date("%d-%m-%Y %H:%M:%S"), level or "info", msg))
     end)

@@ -148,6 +148,14 @@ function Panels.newsUnread(shown)
     return n
 end
 
+--- Sem nenhum feed: onde pôr as listas (na janela e na aba).
+function Panels.newsNoFeeds()
+    return T(
+        "Nenhum feed encontrado. As notícias usam a lista do plugin RSS Reader (os feeds locais dele) ou o "
+            .. "arquivo repouso/feeds.txt, com uma URL por linha."
+    )
+end
+
 function Panels.showNews(plugin)
     local RSS = require("repouso_rss")
     local c = colors(plugin)
@@ -158,10 +166,7 @@ function Panels.showNews(plugin)
     local shown = Panels.newsShown(plugin)
     local hint
     if #groups == 0 then
-        hint = T(
-            "Nenhum feed encontrado. As notícias usam a lista do plugin RSS Reader (os feeds locais dele) ou o "
-                .. "arquivo repouso/feeds.txt, com uma URL por linha."
-        )
+        hint = Panels.newsNoFeeds()
     elseif not plugin:newsConfigured() then
         hint = T("Escolha em Grupos quais grupos de feeds aparecem aqui.")
     elseif plugin.diag and plugin.diag.news_error and not (shown and #shown.items > 0) then
@@ -223,7 +228,7 @@ function Panels.showNews(plugin)
                     local n = Panels.markAllNewsRead(plugin, shown and shown.items)
                     Panels.showNews(plugin)
                     if (n or 0) > 0 then
-                        Popup.toast(
+                        Popup.brief(
                             n == 1 and T("1 marcada como lida")
                                 or string.format(T("%d marcadas como lidas"), n)
                         )
@@ -375,7 +380,7 @@ function Panels.openDigest(plugin, shown, open)
     local dir = plugin:icsDir()
     local now = os.time()
     local path, n = Digest.write(dir, shown and shown.items or {}, function(it) return RSS.loadBody(dir, it) end, now)
-    if not path then Popup.toast(T("Não deu para montar o jornal: ") .. tostring(n)); return nil end
+    if not path then Popup.brief(T("Não deu para montar o jornal: ") .. tostring(n)); return nil end
     -- o livro de antes volta a ser o "último livro" quando o jornal fechar
     local last = G_reader_settings and G_reader_settings:readSetting("lastfile")
     if not Digest.isJornal(last) then plugin.setJornalPrev(last) end
@@ -391,11 +396,12 @@ function Panels.saveCommentDialog(done)
     local dialog
     dialog = InputDialog:new{
         title = T("Salvar notícia"),
+        modal = true, -- a notícia continua aberta embaixo
         input = "",
         input_hint = T("Comentário (opcional)"),
         description = T("Vai no topo da nota, como um destaque do Obsidian."),
         allow_newline = true,
-        buttons = Safe.buttons({{
+        buttons = Popup.tall(Safe.buttons({{
             { text = T("Cancelar"), id = "close", callback = function() UIManager:close(dialog) end },
             { text = T("Sem comentário"), callback = function() UIManager:close(dialog); done(nil) end },
             { text = T("Salvar"), is_enter_default = true, callback = function()
@@ -403,7 +409,7 @@ function Panels.saveCommentDialog(done)
                 UIManager:close(dialog)
                 done(c)
             end },
-        }}, "Janela comentário da notícia"),
+        }}, "Janela comentário da notícia")),
     }
     UIManager:show(dialog)
     dialog:onShowKeyboard()
@@ -454,7 +460,7 @@ function Panels.showSaved(plugin)
     local popup
     popup = Popup:new{
         title = T("Notícias salvas"),
-        subtitle = string.format(T("%d nota(s)"), #list),
+        subtitle = #list == 1 and T("1 nota") or string.format(T("%d notas"), #list),
         colors = c,
         fixed = true,
         pages = Popup.paginate(Panels.savedItems(w, c, list, function(e)
@@ -516,7 +522,7 @@ function Panels.newsGroupItems(w, c, groups, chosen, on_toggle)
     )
     table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
     for _, g in ipairs(groups) do
-        local mark = on[g.title] and "✓" or "○"
+        local mark = on[g.title] and "☑" or "☐"
         local names = {}
         for i, fd in ipairs(g.feeds) do if i <= 4 then table.insert(names, fd.title) end end
         if #g.feeds > 4 then table.insert(names, string.format("+%d", #g.feeds - 4)) end
@@ -546,6 +552,8 @@ function Panels.showNewsGroups(plugin, page)
         end
         if not found then table.insert(list, title) end
         plugin:setSetting("news_groups", #list > 0 and list or nil)
+        -- 7.24: aberta pela aba Notícias: ela se refaz quando a janela sair da frente
+        if plugin.standby_screen then plugin.standby_screen._render_stale = true end
         local p = popup and popup.page
         UIManager:close(popup)
         Panels.showNewsGroups(plugin, p)

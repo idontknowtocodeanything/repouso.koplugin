@@ -238,7 +238,7 @@ local function buildWeekPage(ctx, width, max_h)
     -- os 7 dias sempre aparecem (os livres numa linha discreta); com espaço
     -- sobrando, seguem os dias com eventos da semana seguinte
     -- 7.3: devolve também quantos compromissos couberam
-    local function fill(limit, air)
+    local function fill(limit, air, row_h)
         air = air or 0 -- 7.18: a sobra vira respiro entre os dias
         local g = VerticalGroup:new{ align = "left" }
         local used, shown, days = 0, 0, 0
@@ -271,7 +271,7 @@ local function buildWeekPage(ctx, width, max_h)
                 table.insert(g, sectionLabel(name, width, nil, true))
                 used = used + label_h
                 for _, ev in ipairs(list) do
-                    local row, h = eventRow(ev, ctx, width, rf, time_w)
+                    local row, h = eventRow(ev, ctx, width, rf, time_w, row_h)
                     if used + h > limit then break end
                     table.insert(g, hitbox(row, { event = ev }))
                     used = used + h
@@ -298,9 +298,17 @@ local function buildWeekPage(ctx, width, max_h)
     end
     local function airy(limit)
         local g, shown, days, spare = fill(limit)
+        -- 7.24: cabe tudo: a linha cresce até o alvo de toque, como nas Tarefas
+        local rh
+        if shown == total and shown > 0 then
+            local base = math.floor(rf.size * 1.55)
+            rh = math.min(require("repouso_style").touchMin(), base + math.floor(spare / shown))
+            local g1, shown1, _, spare1 = fill(limit, 0, rh)
+            if shown1 == shown then g, spare = g1, spare1 else rh = nil end
+        end
         local air = days > 1 and math.min(Size.span.vertical_large, math.floor(spare / days)) or 0
         if air < 2 then return g, shown end
-        local g2, shown2 = fill(limit, air)
+        local g2, shown2 = fill(limit, air, rh)
         if shown2 < shown then return g, shown end
         return g2, shown2
     end
@@ -334,6 +342,7 @@ local function taskRows(group, sel, width, max_h, parts, tap, k, row_h)
     local sf = face(C.FACE_REGULAR, fsize(0.022 * k, 8))
     local used, any = 0, false
     local shown, total = 0, 0 -- 7.3: quantas couberam e quantas há
+    local listed = {}
     local label_h = sectionLabel("X", width):getSize().h
     for _, part in ipairs(parts) do
         local list = sel[part[1]] or {}
@@ -390,10 +399,11 @@ local function taskRows(group, sel, width, max_h, parts, tap, k, row_h)
                 table.insert(group, tap and hitbox(row, { task = it }) or row)
                 used = used + h
                 shown = shown + 1
+                listed[shown] = it
             end
         end
     end
-    return used, any, shown, total
+    return used, any, shown, total, listed
 end
 
 
@@ -544,21 +554,9 @@ local function buildNewsPage(ctx, width, max_h, titled)
     local mf = face(C.FACE_REGULAR, fsize(0.020, 7))
     local items = ctx.news_items or {}
     if #items == 0 then
-        table.insert(group, TextBoxWidget:new{ text = ctx.news_hint or T("Nenhuma notícia guardada ainda."),
-            face = tf, width = width, fgcolor = C.SUBTLE })
-        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_large })
-        table.insert(
-            group,
-            hitbox(
-                TextWidget:new{
-                    text = T("Abrir Notícias ›"),
-                    face = face(C.FACE_BOLD, fsize(0.026, 9)),
-                    fgcolor = C.TEXT,
-                    max_width = width,
-                },
-                { news = true }
-            )
-        )
+        -- 7.24: o botão do que falta (os grupos ou baixar); sem feeds, só o texto
+        table.insert(group, DashboardView.emptyState(ctx, ctx.news_hint or T("Nenhuma notícia guardada ainda."),
+            ctx.news_action and { ctx.news_action }, width, tf))
         return group
     end
     local gap = Size.span.vertical_large
@@ -720,12 +718,12 @@ function DashboardView.buildTaskFocus(ctx, width, max_h)
     local sel = ctx.task_focus
     if type(sel) ~= "table" then return nil end
     local group = VerticalGroup:new{ align = "left" }
-    local used, any = taskRows(group, sel, width, max_h, FOCUS_PARTS, true, 1.12)
+    local used, any, _, _, listed = taskRows(group, sel, width, max_h, FOCUS_PARTS, true, 1.12)
     if any then
         -- 6.0.2: + Nova tarefa no fim, se couber
         local add, add_h = newTaskRow(width, 1.12)
         if used + add_h <= max_h then table.insert(group, add) else add:free() end
-        return group
+        return group, listed
     end
     group:free()
     -- 6.6.8: grupos escondidos nos Ajustes: sem "Nada pendente" (pode haver tarefas neles)

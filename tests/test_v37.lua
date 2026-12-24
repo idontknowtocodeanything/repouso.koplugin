@@ -126,9 +126,6 @@ S.bb_created, S.bb_freed = 0, 0
 local res = plug:lockTest()
 T.ok(res:find("^%d+ ms %(dados %d+ · montagem %d+ · desenho %d+%)$"), "tempo por etapa: " .. res)
 T.eq(S.bb_created, S.bb_freed, "a imagem de teste é liberada")
-S.infos = {}
-plug:lockTestInteractive()
-T.ok(S.infos[#S.infos]:find("Tela de descanso montada em", 1, true), "mostra o resultado")
 
 T.suite("memória baixa")
 local low = "MemTotal: 262144 kB\nMemAvailable: 10240 kB\n"

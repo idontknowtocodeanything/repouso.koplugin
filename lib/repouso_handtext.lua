@@ -8,6 +8,8 @@ Quem é de quem fica no ajuste `handnote_notes`:
 O arquivo da nota é que vale: se ele mudou, as folhas são lidas de novo; se
 a nota sumiu ou a linha saiu, a folha volta à lista como "À mão". A tinta
 nunca é apagada daqui. Nada disto roda no bloqueio.
+7.24: a nota que mudou de nome (no Kindle, no Obsidian ou pelo USB) continua
+com as folhas: `rename`, `arrived` (depois da sincronização) e `adopt`.
 ]==]
 local HN = require("repouso_handnote")
 
@@ -182,10 +184,120 @@ function HT.write(plugin, sc, rel, add, had)
     return true
 end
 
+-- ---------------------------------------------------------------- a nota mudou de nome
+HT.ADOPT_SECS = 0.4 -- lendo notas por vez; o que faltar, na próxima
+local read_sig = {} -- caminho → hora:tamanho das notas já lidas à toa (só na memória)
+
+--- No processo da sincronização: { [rel] = { sig, ids } } das notas `rels`
+--- (e `more`, da 2ª rodada) que chegaram, para o KOReader anotar.
+function HT.scan(dir, rels, more)
+    local out, all = nil, {}
+    for _, list in ipairs({ rels or {}, more or {} }) do for _, rel in ipairs(list) do all[#all + 1] = rel end end
+    for _, rel in ipairs(all) do
+        local sig = rel:lower():match("%.md$") and sigOf(dir .. "/" .. rel)
+        local ids = sig and HT.ids(readAll(dir .. "/" .. rel)) or {}
+        if #ids > 0 then out = out or {}; out[rel] = { sig = sig, ids = ids } end
+    end
+    return out
+end
+
+--- Depois da sincronização do cofre: anota as folhas das notas que chegaram
+--- (`found`, de HT.scan) e procura as das notas que sumiram.
+function HT.arrived(plugin, found)
+    local ids = {}
+    if type(found) == "table" and next(found) then
+        local m = map(plugin)
+        for rel, e in pairs(found) do
+            m["vault:" .. rel] = { sig = e.sig, ids = e.ids }
+            for _, id in ipairs(e.ids) do ids[id] = true end
+        end
+        keep(plugin, m)
+    end
+    HT.adopt(plugin, ids)
+end
+
+--- As folhas de uma nota que sumiu: procura a nota que ficou com elas (mudou
+--- de nome) e anota. Só faz algo se falta uma nota: lê primeiro a de mesma
+--- hora e tamanho, depois as mais novas, até achar, e por pouco tempo. Se
+--- ninguém ficou com elas, a nota sai do ajuste (as folhas ficam soltas).
+--- `known`: folhas já achadas ({ [id] = true }). Devolve quantas notas leu.
+function HT.adopt(plugin, known)
+    if require("repouso_safe").locking or (plugin and plugin._suspended) then return 0 end
+    local m, lost = map(plugin), {}
+    for key, e in pairs(m) do
+        local note = HT.noteOf(plugin, key)
+        if note and type(e) == "table" and type(e.ids) == "table" and not sigOf(note.sc.dir .. "/" .. note.rel)
+            and attrs(note.sc.dir) then
+            local l = lost[note.sc.dir] or { sc = note.sc, keys = {}, sigs = {}, want = {} }
+            lost[note.sc.dir] = l
+            l.keys[#l.keys + 1] = key
+            l.sigs[tostring(e.sig)] = true
+            for _, id in ipairs(e.ids) do
+                -- sem tinta aqui, não há o que seguir
+                if not (known and known[id]) and attrs(HN.path(HT.maos(plugin), id)) then l.want[id] = true end
+            end
+        end
+    end
+    local n = 0
+    for dir, l in pairs(lost) do
+        local Nav = require("repouso_vaultnav")
+        Nav.invalidate()
+        local list, cut = {}, false
+        for rel, f in pairs(Nav.index(dir)) do
+            local sig = string.format("%d:%d", f.mtime or 0, f.size or 0)
+            local mine = m[HT.key(l.sc, rel)]
+            if mine then -- já anotada (aberta depois da troca)
+                if l.sigs[sig] then for _, id in ipairs(mine.ids or {}) do l.want[id] = nil end end
+            elseif rel:lower():match("%.md$") and read_sig[dir .. "/" .. rel] ~= sig then
+                list[#list + 1] = { rel = rel, sig = sig, first = l.sigs[sig] or false, mtime = f.mtime or 0 }
+            end
+        end
+        table.sort(list, function(a, b)
+            if a.first ~= b.first then return a.first end
+            if a.mtime ~= b.mtime then return a.mtime > b.mtime end
+            return a.rel < b.rel
+        end)
+        local okc, socket = pcall(require, "socket")
+        local clock = okc and socket.gettime or os.clock
+        local t0 = clock()
+        for _, it in ipairs(list) do
+            if next(l.want) == nil then break end
+            if clock() - t0 > HT.ADOPT_SECS then cut = true; break end
+            local text = readAll(dir .. "/" .. it.rel)
+            n = n + 1
+            local ids = HT.ids(text)
+            if #ids > 0 then
+                HT.learn(plugin, l.sc, it.rel, text)
+                for _, id in ipairs(ids) do l.want[id] = nil end
+            else
+                read_sig[dir .. "/" .. it.rel] = it.sig
+            end
+        end
+        if not cut then
+            m = map(plugin)
+            for _, key in ipairs(l.keys) do m[key] = nil end
+            keep(plugin, m)
+        end
+    end
+    return n
+end
+
+--- A nota mudou de nome no Kindle: as folhas vão com ela.
+function HT.rename(plugin, sc, rel, to)
+    local m = map(plugin)
+    local e = m[HT.key(sc, rel)]
+    if e then
+        m[HT.key(sc, rel)], m[HT.key(sc, to)] = nil, e
+        keep(plugin, m)
+    end
+    HT.learn(plugin, sc, to)
+end
+
 --- A folha vai ser apagada: a linha dela sai de todas as notas (antes da
 --- tinta: uma queda no meio deixa a folha solta, não uma linha vazia).
 function HT.drop(plugin, id)
     local VN = require("repouso_vaultnotes")
+    pcall(HT.adopt, plugin) -- 7.24: também da que mudou de nome
     for key in pairs(map(plugin)) do
         local note = HT.noteOf(plugin, key)
         local path = note and note.sc.dir .. "/" .. note.rel
@@ -275,10 +387,13 @@ end
 --- As imagens das folhas das notas do cofre, para o envio: { id, path, sig }.
 --- `only`: a nota única que sincroniza. A imagem que falta (ou mais velha que
 --- a tinta) é feita aqui. Só lê o ajuste: roda também no processo separado.
-function HT.images(plugin, only)
-    local out, seen = {}, {}
+--- `found`: as que chegaram agora (HT.scan), ainda fora do ajuste.
+function HT.images(plugin, only, found)
+    local out, seen, keys = {}, {}, {}
     local dir = HT.maos(plugin)
-    for key in pairs(map(plugin)) do
+    for key in pairs(map(plugin)) do keys[key] = true end
+    for rel in pairs(found or {}) do keys["vault:" .. rel] = true end
+    for key in pairs(keys) do
         local note = key:sub(1, 6) == "vault:" and (not only or key == "vault:" .. only) and HT.noteOf(plugin, key)
         local file = note and note.sc.dir .. "/" .. note.rel
         for _, id in ipairs(file and sigOf(file) and HT.ids(readAll(file)) or {}) do

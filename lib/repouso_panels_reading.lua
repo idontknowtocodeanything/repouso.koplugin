@@ -296,7 +296,9 @@ function Panels.streakItems(w, c, info, now)
                     any_frozen = true
                     inner = DashboardView.ring(dot, c.text, c.bg)
                 else
-                    inner = DashboardView.pill(dot, dot, read and c.text or c.line)
+                    -- 7.24: sem leitura, um ponto pequeno (antes, só um cinza mais claro)
+                    local d1 = read and dot or math.max(3, math.floor(dot * 0.3))
+                    inner = CenterContainer:new{ dimen = Geom:new{ w = dot, h = dot }, DashboardView.pill(d1, d1, c.text) }
                 end
                 if is_today then
                     inner = FrameContainer:new{ bordersize = math.max(1, Size.border.thin), color = c.text, padding = 2,
@@ -308,7 +310,7 @@ function Panels.streakItems(w, c, info, now)
         table.insert(items, HorizontalGroup:new(cells))
     end
     table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default })
-    table.insert(items, text(T("ponto cheio = dia com leitura · contorno = hoje"), regular(0.020), c.muted, w))
+    table.insert(items, text(T("ponto grande = dia com leitura · contorno = hoje"), regular(0.020), c.muted, w))
     if any_frozen then
         table.insert(
             items,

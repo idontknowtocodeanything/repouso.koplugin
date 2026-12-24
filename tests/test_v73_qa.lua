@@ -221,8 +221,8 @@ do
     T.eq(Draft.load(Draft.key("append", "a.md")), nil, "rascunho de anotar apagado")
     T.eq(Draft.load(Draft.key("edit", "a.md")), nil, "rascunho de editar apagado")
     T.eq(Draft.load(Draft.key("edit", "b.md")), "outro", "rascunho de outra nota fica")
-    Panels.forgetNote(plug, nil) -- não quebra
-    T.ok(true, "forgetNote(nil) não quebra")
+    T.ok(pcall(Panels.forgetNote, plug, nil), "forgetNote(nil) não quebra")
+    T.eq(#(plug:getSetting("notes_pinned") or {}), 1, "e não mexe nas fixadas")
     Draft.clear(Draft.key("edit", "b.md"))
 end
 
@@ -868,7 +868,13 @@ do
         T.ok(r and next(r) == nil, "pasta vazia válida (" .. (px == "" and "sem prefixo" or px) .. "): " .. tostring(e))
     end
     local empty = { request = function() return '<d:multistatus xmlns:d="DAV:">' .. propResp("/dav/V/", true) .. "</d:multistatus>", nil, 207, {} end }
+    -- (7.24: tudo sumiu de uma vez: só quando uma sincronização de mais tarde vê o mesmo)
     res = Vault.sync(cfg, empty)
+    T.ok(res and res.removed == 0 and res.held == 3 and exists(d .. "/n1.md"), "sumiram todas: ficam, com aviso")
+    local wait = Vault.GONE_WAIT
+    Vault.GONE_WAIT = 0
+    res = Vault.sync(cfg, empty)
+    Vault.GONE_WAIT = wait
     T.eq(res and res.removed, 3, "apagadas no servidor de verdade: saem daqui")
 end
 

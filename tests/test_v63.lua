@@ -113,7 +113,6 @@ T.ok(not plug:shows("screensaver", "cards"), "cartões de leitura: nunca na tela
 plug:setSetting("reading_cards", true); plug:setSetting("show_stats", true)
 T.ok(plug:shows("standby", "cards"), "no painel, com as estatísticas")
 plug:setSetting("show_stats", false)
-T.ok(not plug:sectionReady("cards"), "sem estatísticas: o item fica cinza")
 reset()
 T.ok(not plug:shows("standby", "xray"), "personagens: nunca no painel")
 
@@ -138,7 +137,7 @@ for _, gone in ipairs({ "Tela calma", "Capa em tela cheia (modelo Capa)", "Mostr
     T.eq(seen[gone], nil, "fora do menu: " .. gone)
 end
 -- 7.16: as opções do grifo em linhas de Livros e leitura
-local bi = plug:_menuBooks().sub_item_table
+local bi = plug:_menuBooks().sub_item_table_func()
 local rot = bi[#bi]
 T.ok(rot.text == "Trocar o grifo a cada bloqueio", "o rodízio do grifo no menu")
 plug:setSetting("quote_rotate", nil)

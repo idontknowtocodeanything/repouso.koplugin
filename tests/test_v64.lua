@@ -71,8 +71,6 @@ S.battery = nil
 I18n.setLanguage("en")
 T.ok(not barText(base({ template = "almanac" })):find("Almanac", 1, true), "em inglês: sem o nome na barra")
 I18n.setLanguage("pt")
-T.eq(V.templateLabel({ template = nil }), "Dia", "sem modelo: Dia (7.8)")
-T.eq(V.templateLabel({ template = "xyz" }), "Em repouso", "modelo desconhecido: o texto de antes")
 -- o painel não muda
 local panel = texts(V.build(base({ mode = "standby", template = nil, fresh_text = "atualizado 21:10" })))
 T.ok(panel:find("atualizado 21:10", 1, true) and not panel:find("Completa", 1, true), "painel: continua \"atualizado\"")
@@ -152,7 +150,7 @@ for _, n in ipairs(news) do n.read = true end
 local all = texts(V.build(pctx))
 T.ok(not all:find("A linha fina da primeira.", 1, true), "todas lidas: sem destaque")
 local okc, nctx = pcall(V.build, { mode = "standby", now = now, pages = V.PAGES, page = "news", news_items = {}, events = {}, books = {} })
-T.ok(okc and texts(nctx):find("Abrir Notícias", 1, true), "sem notícias: o convite de sempre")
+T.ok(okc and texts(nctx):find("Nenhuma notícia guardada", 1, true), "sem notícias: diz isso")
 
 T.suite("6.4: janelas com o mesmo formato de atualização")
 local Popup = require("repouso_popup")

@@ -4,6 +4,7 @@ de pausa e, depois de quatro focos, uma pausa de 15. Mostra os minutos que
 faltam em número grande e uma barra. Sem som no Kindle, o fim de cada etapa
 pisca a tela. A pausa começa sozinha; o foco seguinte espera um toque.
 Anda no mesmo minuto do relógio e vive só na memória: sair do relógio encerra.
+7.24: só a conta dos focos de hoje, no todo e por tarefa, fica guardada.
 ]]
 local CenterContainer = require("ui/widget/container/centercontainer")
 local Font = require("ui/font")
@@ -33,6 +34,49 @@ local function begin(scr, step, minutes, from)
     local f = scr.focus
     f.step, f.minutes = step, minutes
     f.stop = math.floor((from + minutes * 60 + 30) / 60) * 60
+end
+
+-- ------------------------------------------------------- os focos de hoje
+-- { day, total, by = { [tarefa] = n } }; de outro dia: some
+local KEY = "focus_today"
+local function dayOf(t) return os.date("%Y-%m-%d", t) end
+local function keyOf(x)
+    local id = type(x.task) == "table" and x.task.id
+    return id and "id:" .. tostring(id) or "t:" .. tostring(x.title)
+end
+local function soft(scr, v)
+    local plugin = scr.plugin
+    if plugin.setSoft then plugin:setSoft(KEY, v) else plugin:setSetting(KEY, v) end
+end
+
+local function today(scr)
+    local d = scr.plugin:getSetting(KEY)
+    if type(d) ~= "table" then return nil end
+    if d.day == dayOf(os.time()) and type(d.by) == "table" and tonumber(d.total) then return d end
+    soft(scr, nil)
+end
+
+--- Um foco inteiro acabou em `at`, nesta tarefa ou só no tempo (nil).
+local function count(scr, x, at)
+    if dayOf(at) ~= dayOf(os.time()) then return end -- acabou ontem, com o Kindle dormindo
+    local d = today(scr) or { day = dayOf(at), total = 0, by = {} }
+    d.total = d.total + 1
+    if x then d.by[keyOf(x)] = (tonumber(d.by[keyOf(x)]) or 0) + 1 end
+    soft(scr, d)
+end
+
+local function focuses(n) return n == 1 and T("1 foco hoje") or string.format(T("%d focos hoje"), n) end
+
+--- "3 focos hoje", "5 focos hoje · 2 nesta tarefa" ou, com `named` (o nome não
+--- está na tela), "2 focos hoje · Revisar o capítulo". nil: nenhum.
+local function countText(scr, x, named)
+    local d = today(scr)
+    if not d or d.total < 1 then return nil end
+    local n = x and tonumber(d.by[keyOf(x)])
+    if not n then return focuses(d.total) end
+    if named then return focuses(n) .. " · " .. x.title end
+    if n == d.total then return focuses(n) end
+    return focuses(d.total) .. " · " .. string.format(T("%d nesta tarefa"), n)
 end
 
 --- As tarefas de hoje, para escolher; nil: não deu para ler.
@@ -74,6 +118,7 @@ function Focus.start(scr, task)
     scr.focus = scr.focus or { round = 1 }
     if task ~= nil then scr.focus.task = task or nil end
     scr.focus.shown, scr.focus.last = nil, nil
+    scr.focus.on = scr.focus.task -- a conta é dela, mesmo se ficar pronta no meio
     begin(scr, "focus", Focus.FOCUS, os.time())
 end
 
@@ -104,6 +149,8 @@ function Focus.advance(scr)
             local ok, fn = pcall(function()
                 return f.shown and require("repouso_panels").doneAction(scr.plugin, f.shown.task)
             end)
+            local okc, err = pcall(count, scr, f.on, f.stop)
+            if not okc then require("logger").warn("Repouso: relógio de mesa, focos:", err) end
             f.last = ok and fn and { title = f.shown.title, fn = fn } or nil
             local long = f.round >= Focus.ROUNDS
             begin(scr, long and "long" or "pause", long and Focus.LONG or Focus.PAUSE, f.stop)
@@ -162,7 +209,8 @@ end
 --- Escolher a tarefa: um toque nela já começa. `from`: a primeira que aparece.
 local function pickRows(scr)
     local list, from = todayList(scr) or {}, scr.menu.from or 1
-    local rows = { { { text = T("Pomodoro") .. " · " .. Focus.FOCUS .. " min", label = true } } }
+    local n = countText(scr)
+    local rows = { { { text = T("Pomodoro") .. " · " .. Focus.FOCUS .. " min" .. (n and " · " .. n or ""), label = true } } }
     for i = from, math.min(#list, from + Focus.PICK - 1) do
         local x = list[i]
         rows[#rows + 1] = { { text = x.title, close = true,
@@ -249,7 +297,15 @@ function Focus.strip(scr, p, w)
             math.floor(gap / 2))
         h = h + gap + name:getSize().h
     end
-    return g, h, table.concat({ f.step, f.round, left, now, task and task.title or "" }, "|")
+    -- 7.24: na pausa, os focos de hoje
+    local n = f.step ~= "focus" and countText(scr, f.on, not (l or task))
+    if n then
+        local line = text(n, 0.04, p.reg, p.c.text)
+        g[#g + 1] = VerticalSpan:new{ width = gap }
+        g[#g + 1] = line
+        h = h + gap + line:getSize().h
+    end
+    return g, h, table.concat({ f.step, f.round, left, now, task and task.title or "", n or "" }, "|")
 end
 
 return Focus

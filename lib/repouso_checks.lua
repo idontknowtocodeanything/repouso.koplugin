@@ -32,7 +32,7 @@ function Dashboard:testSetup(http)
             break
         end
         local name = (labels and labels[u])
-            or ("Calendário " .. i .. " (" .. ((u:match("^%a+://([^/?#]+)")) or "?") .. ")")
+            or ("Calendário " .. i .. " (" .. (u:match("^%a+://([^/?#]+)") or "?"):gsub("^.*@", "") .. ")")
         local ok, text, err = pcall(http.get, u, "text/calendar")
         if not ok then text, err = nil, text end
         if text and text:find("BEGIN:VCALENDAR", 1, true) then

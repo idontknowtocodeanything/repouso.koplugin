@@ -123,7 +123,7 @@ local function sectionLabel(t, w, c)
         return DashboardView.bandWrap(
             LeftContainer:new{
                 dimen = Geom:new{ w = w, h = h },
-                DashboardView.trackedText(t, f, c.muted or c.text, w),
+                DashboardView.trackedText(t, regular(0.024), c.secondary or c.muted, w),
             },
             w,
             c.text
@@ -273,7 +273,7 @@ function Panels.agendaItems(plugin, w, c, events, now, on_tap, opts)
             end
         end
         local tt
-        if e.all_day then tt = T("Dia todo")
+        if e.all_day then tt = DashboardView.dayWord(e)
         elseif e.start <= clock and (e.finish or e.start) > clock then tt = T("Agora")
         else tt = os.date("%H:%M", e.start) end
         local meta = {}
@@ -423,11 +423,12 @@ function Panels.eventDetailItems(w, c, e)
     return items
 end
 
---- Abre um item da agenda: tarefa do Mindwtr → detalhes da tarefa; evento → janela do evento.
+--- Abre um item da agenda: tarefa → detalhes da tarefa; evento → janela do evento.
 --- `back`: { text, callback } da lista de onde veio (7.18: sem ela, "Agenda" abre a lista).
 function Panels.showEvent(plugin, e, back)
     if e.is_task and e.task then
-        local _, fetched = require("repouso_mindwtr").load(plugin:icsDir())
+        local fetched
+        if not e.task.tasknote then fetched = select(2, require("repouso_mindwtr").load(plugin:icsDir())) end
         return Panels.showTaskDetails(plugin, e.task, fetched, back)
     end
     local c = colors(plugin)
@@ -471,10 +472,10 @@ function Panels.showAgenda(plugin, page, opts)
             local b = {}
             if opts.back then
                 table.insert(b, { text = opts.back.text, close = true, callback = opts.back.callback })
-            elseif plugin.mindwtrConfigured and plugin:mindwtrConfigured() then
+            elseif plugin.tasksSource and plugin:tasksSource() then
                 table.insert(
                     b,
-                    { text = T("Tarefas"), close = true, callback = function() Panels.showTasks(plugin) end }
+                    { text = T("Tarefas"), close = true, callback = function() plugin:openTasks() end }
                 )
             end
             table.insert(b, { text = T("Atualizar"), close = true, callback = function()
@@ -490,23 +491,28 @@ end
 
 --- As tarefas com prazo no dia que ainda não estão em `events` (e quando foram baixadas).
 function Panels.dayTasks(plugin, day, events)
-    if not (plugin.tasksSource and plugin:tasksSource() == "mindwtr") then return nil end
+    local src = plugin.tasksSource and plugin:tasksSource()
+    if not src then return nil end
     local Mindwtr = require("repouso_mindwtr")
-    local all, fetched = Mindwtr.load(plugin:icsDir())
+    local all, fetched
+    if src == "mindwtr" then all, fetched = Mindwtr.load(plugin:icsDir()) end
     local key, out = os.date("%Y-%m-%d", day + 43200), {}
     local seen = {} -- os que já vêm na agenda (Tarefas com prazo na agenda)
     for _, e in ipairs(events) do if e.task and e.task.order then seen[e.task.order] = true end end
     for i, t in ipairs(all or {}) do
         if not seen[i] and type(t.due) == "string" and t.due:sub(1, 10) == key
-            and t.status ~= "done" and t.status ~= "archived" then
+            and t.status ~= "done" and t.status ~= "archived" and not t.gone then
             out[#out + 1] = Mindwtr.item(t, i, os.time())
         end
+    end
+    for _, t in ipairs(src == "tasknotes" and plugin:datedTasks(os.time()) or {}) do
+        if t.due == key and not seen[t.item.order] then out[#out + 1] = t.item end
     end
     return out, fetched
 end
 
 --- 7.4: um dia da faixa da semana: os eventos dele (toque abre o evento) e
---- as tarefas com prazo nele, se o Mindwtr estiver ligado.
+--- as tarefas com prazo nele, da fonte escolhida.
 --- 7.18: `back`: { text, callback } de onde veio (o mês).
 function Panels.showDay(plugin, day, back)
     local c = colors(plugin)
@@ -517,6 +523,11 @@ function Panels.showDay(plugin, day, back)
         day,
         os.time { year = d.year, month = d.month, day = d.day + 1, hour = 0 } - 1
     ) or {}
+    -- 7.24: as tarefas ficam todas em TAREFAS (e não contam como eventos)
+    local dated = {}
+    for i = #events, 1, -1 do
+        if events[i].is_task and events[i].task then table.insert(dated, 1, table.remove(events, i)) end
+    end
     local items = {}
     local popup
     local again = {
@@ -529,12 +540,16 @@ function Panels.showDay(plugin, day, back)
             Panels.showEvent(plugin, e, again)
         end, { single_day = true })
     end
-    local ok_t, tasks, fetched = pcall(Panels.dayTasks, plugin, day, events)
-    if ok_t and type(tasks) == "table" and #tasks > 0 then
-        table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
+    local ok_t, more, fetched = pcall(Panels.dayTasks, plugin, day, dated)
+    local tasks = {}
+    for _, e in ipairs(dated) do tasks[#tasks + 1] = e.task end
+    for _, it in ipairs(ok_t and type(more) == "table" and more or {}) do tasks[#tasks + 1] = it end
+    if #tasks > 0 then
+        if #items > 0 then table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large }) end
         table.insert(items, { widget = sectionLabel(T("TAREFAS"), w, c), keep_with_next = true })
-        for _, it in ipairs(tasks) do
-            local tb = TextBoxWidget:new{ bgcolor = c.bg, text = "›  " .. tostring(it.title or ""),
+        for i, it in ipairs(tasks) do
+            local at = dated[i] and not dated[i].all_day and os.date("%H:%M", dated[i].start) .. "  " or ""
+            local tb = TextBoxWidget:new{ bgcolor = c.bg, text = "›  " .. at .. tostring(it.title or ""),
                 face = regular(0.028), width = w, fgcolor = c.text }
             table.insert(items, Popup.row(tb, c.bg, function()
                 UIManager:close(popup)
@@ -554,7 +569,8 @@ function Panels.showDay(plugin, day, back)
     local wd = WEEKDAYS[tonumber(os.date("%w", day + 43200)) + 1]
     popup = Popup:new{
         title = (wd and (T(wd) .. ", ") or "") .. os.date("%d/%m", day + 43200),
-        subtitle = #events == 1 and T("1 evento") or string.format(T("%d eventos"), #events),
+        subtitle = (#events == 1 and T("1 evento") or string.format(T("%d eventos"), #events)) .. (#tasks > 0
+            and " · " .. (#tasks == 1 and T("1 tarefa") or string.format(T("%d tarefas"), #tasks)) or ""),
         colors = c,
         fixed = true,
         pages = Popup.paginate(items, Popup.fixedBodyHeight(), w, true),
@@ -598,7 +614,7 @@ function Panels.morningItems(w, c, data)
     end
     for i, e in ipairs(data.events or {}) do
         if i > 8 then para(string.format("… e mais %d", #data.events - 8), mid, c.muted) break end
-        local when = e.all_day and "Dia todo" or os.date("%H:%M", e.start)
+        local when = DashboardView.dayWord(e) or os.date("%H:%M", e.start)
         para(when .. "  " .. (e.summary or ""), mid)
     end
     if #(data.tasks or {}) > 0 then
@@ -756,7 +772,7 @@ end
 function Panels.assistantFor(plugin, file)
     local ui = plugin and plugin.ui
     local a = ui and ui.assistant
-    if type(a) ~= "table" or type(a.onAskAIRecap) ~= "function" then return nil end
+    if type(a) ~= "table" or not require("repouso_safe").callable(a.onAskAIRecap) then return nil end
     local doc = ui.document
     if not (doc and doc.file and doc.file == file) then return nil end
     return a
@@ -767,7 +783,8 @@ function Panels.askAssistantRecap(plugin, file)
     if not a then return false end
     local ok, err = pcall(function()
         local Event = require("ui/event")
-        return a:handleEvent(Event:new("AskAIRecap"))
+        -- 7.24: false: a ação deu erro e o KOReader o guardou no crash.log
+        if a:handleEvent(Event:new("AskAIRecap")) == false then error(T("O erro ficou no crash.log do KOReader."), 0) end
     end)
     if not ok then
         logger.warn("Repouso: AI Assistant (resumo):", err)
@@ -925,7 +942,7 @@ function Panels.showBookNote(plugin, file)
     if not note then
         local ok, InfoMessage = pcall(require, "ui/widget/infomessage")
         if ok then
-            UIManager:show(InfoMessage:new{ timeout = 4, text = Notes.dir()
+            UIManager:show(InfoMessage:new{ timeout = 11, text = Notes.dir()
                 and T("Ainda não há nota do Tomedown para este livro. Exporte os grifos no Tomedown e tente de novo.")
                 or T("Pasta do Tomedown não encontrada. Instale o plugin Tomedown e exporte os grifos de um livro.") })
         end

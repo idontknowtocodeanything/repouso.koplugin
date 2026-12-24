@@ -26,18 +26,18 @@ local set = { boggle = mod("b", "Boggle"), relogio = mod("r", "Relógio"), calib
 local list, rest = Games.items(plug, set)
 T.eq(names(list), "Boggle", "o reconhecido entra")
 T.eq(names(rest), "Boggle,Relógio", "os outros podem ser escolhidos; os do KOReader, não")
-local over
-plug.menuOverPanel = function(_, items) over = items; return items end
-Games.show(plug, set)
-local pick = over[#over]
-T.eq(over[#over - 1].text .. "," .. pick.text, "Escolher os jogos,Mostrar na lista", "as últimas linhas")
-T.ok(over[#over - 2].separator and pick.sub_item_table[1].checked_func() and not pick.sub_item_table[2].checked_func(), "marcados os da lista")
-pick.sub_item_table[1].callback(); pick.sub_item_table[2].callback()
+local over = Games.show(plug, set)
+T.eq(over.buttons[2].label .. "," .. over.buttons[3].label, "Escolher os jogos ›,Mostrar na lista ›", "os botões")
+over:press("pick")
+T.ok(over.rest[1].on and not over.rest[2].on, "marcados os da lista")
+for i = 1, 2 do over:onTapCat(nil, { pos = { x = 60, y = over.rows[i].y + 9 } }) end
+T.ok(not over.rest[1].on and over.rest[2].on, "o toque marca e desmarca")
+over:onBack()
+T.ok(not over.picking and #over.items == 3 and over.items[3].text == "Relógio", "Voltar: à lista, já com a escolha")
 T.eq(names((Games.items(plug, set))), "Relógio", "a sua escolha vale mais que o palpite")
 plug:setSetting("games_picked", nil)
-Games.show(plug, { relogio = set.relogio })
-T.ok(#over == 4 and over[4].sub_item_table, "nenhum reconhecido: dá para escolher")
-plug.menuOverPanel = nil
+over = Games.show(plug, { relogio = set.relogio })
+T.ok(#over.items == 2 and over.buttons[3].action == "pick", "nenhum reconhecido: dá para escolher")
 -- o KOReader esvaziou a lista dele: os registrados no menu e na tela completam
 local Loader = package.loaded["pluginloader"]
 package.loaded["pluginloader"] = { loaded_plugins = {} }

@@ -75,7 +75,8 @@ function Queue.cancel(plugin, item)
 end
 
 --- Põe na fila. `op`: "complete" | "postpone" | "add". Devolve true e a
---- mudança, ou nil e o motivo (fila cheia, repetido). `opts`: { order = nº da
+--- mudança, ou nil e o motivo (fila cheia, repetido). Em "add", `id` é o da
+--- tarefa nova (o mesmo do envio direto), ou nil. `opts`: { order = nº da
 --- tarefa na lista guardada, undo = true (espera Queue.HOLD segundos) }.
 function Queue.push(plugin, op, id, title, now, opts)
     local list = Queue.list(plugin)
@@ -87,7 +88,7 @@ function Queue.push(plugin, op, id, title, now, opts)
         end
     end
     local item = { op = op, id = id, title = title, at = now or os.time() }
-    if op == "add" then item.id = Mindwtr.newId() end
+    if op == "add" then item.id = id or Mindwtr.newId() end
     if opts then item.order, item.hold = opts.order, opts.undo and os.time() + Queue.HOLD or nil end
     local out = {}
     for i, it in ipairs(list) do out[i] = it end
@@ -164,10 +165,11 @@ function Queue.edits(plugin, id)
 end
 
 --- 7.9.2: a edição da tarefa `id` já foi gravada (com os campos da fila): sai.
-function Queue.dropEdit(plugin, id)
+--- 7.24: a tarefa nova também (`op` = "add").
+function Queue.dropEdit(plugin, id, op)
     local rest = {}
     for _, it in ipairs(Queue.list(plugin)) do
-        if not (it.op == "edit" and it.id == id) then rest[#rest + 1] = it end
+        if not (it.op == (op or "edit") and it.id == id) then rest[#rest + 1] = it end
     end
     save(plugin, rest)
 end
@@ -229,7 +231,8 @@ function Queue.send(plugin, list, http)
     local gone = {} -- posições na lista que saem
     for _, d in ipairs(result.dropped or {}) do
         gone[idx[d[1]]] = true
-        dropped = dropped + 1
+        -- 7.24: a nova que já tinha chegado (a resposta é que se perdeu) não é um erro
+        if list[idx[d[1]]].op ~= "add" then dropped = dropped + 1 end
         log.warn("Mindwtr (fila): " .. tostring(list[idx[d[1]]].title or list[idx[d[1]]].id) .. ": " .. tostring(d[2]))
     end
     local sent = 0

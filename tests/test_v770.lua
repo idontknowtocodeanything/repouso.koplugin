@@ -229,7 +229,7 @@ T.eq(table.concat(calls, ","), "canvas Caderno.inkaway", "depois: reabre o mesmo
 plug:setSetting("handnote_inkaway_notebook", false)
 calls = {}
 plug:openHandnote()
-T.eq(table.concat(calls, ","), "open", "opção desligada: o Ink Away onde parou")
+T.eq(table.concat(calls, ","), "canvas nil", "opção desligada: o Ink Away onde parou")
 plug:setSetting("handnote_inkaway_notebook", nil)
 IA.openCanvas = nil
 calls = {}

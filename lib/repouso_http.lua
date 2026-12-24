@@ -30,6 +30,28 @@ local function limited(sink, max)
     end
 end
 
+-- 7.24: o último nome do caminho ("/dav/Minha%20nota.md?x" → "Minha nota.md")
+local function lastName(u)
+    local path = tostring(u):match("^%a+://[^/?#]*([^?#]*)") or ""
+    return (path:gsub("/+$", ""):match("[^/]*$"):gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end))
+end
+
+local READS = { GET = true, HEAD = true, OPTIONS = true, PROPFIND = true, REPORT = true }
+
+--- 7.24: este pedido pode ir para o endereço novo? O que leva conteúdo não sai
+--- do servidor nem vai às claras. Uma gravação segue só para o mesmo nome (a
+--- pasta mudou de lugar, a barra no fim): para outro nome é a página de entrada.
+local function mayFollow(opts, code, from, to, same)
+    if READS[opts.method or "GET"] then return same or not opts.body end
+    return same and code ~= 303 and lastName(from) == lastName(to)
+end
+
+--- 7.24: a resposta de uma gravação é uma página (a de entrada do servidor)?
+local function isPage(text)
+    local head = text:sub(1, 1024):lower()
+    return head:find("<!doctype html", 1, true) ~= nil or head:find("<html", 1, true) ~= nil
+end
+
 --- Pedido HTTP. opts: method ("GET"), accept, headers (ex.: Authorization do
 --- WebDAV), body (texto), ok_codes (outros códigos aceitos, ex.: 201 e 204
 --- num PUT). Aceita 200 e 207 (PROPFIND). Devolve corpo, nil, código, cabeçalhos. Num redirecionamento
@@ -174,6 +196,7 @@ function HttpClient.request(url, opts, redirects)
     })
     if ok_su then socketutil:reset_timeout() end
     if create and cert.refused then -- a rede está boa
+        if cert.github then return nil, require("repouso_tls").GITHUB_TEXT end
         return nil, "o certificado do servidor não confere mais (" .. cert.refused .. "): veja em Testar configuração"
     end
     if not ok_req then HttpClient.markDown(res_or_err); return nil, tostring(res_or_err) end
@@ -185,21 +208,30 @@ function HttpClient.request(url, opts, redirects)
     end
     code = tonumber(code)
     if code then HttpClient.markUp(); HttpClient.bad_streak, HttpClient.bad_at = nil, nil end
-    local location = headers and (headers.location or headers.Location)
+    local location, moved = headers and (headers.location or headers.Location), false
     if code and code >= 300 and code < 400 and location and redirects < 5 then
         location = absolute(url, location)
         -- 7.3: e sem cair de https para http (a senha iria às claras)
         local downgrade = tostring(url):lower():match("^https:") and tostring(location):lower():match("^http:")
         local same = hostOf(location) == hostOf(url) and not downgrade
-        local next_opts = {}
-        for k, v in pairs(opts) do next_opts[k] = v end
-        if not same then next_opts.headers = nil end
-        return HttpClient.request(location, next_opts, redirects + 1)
+        if mayFollow(opts, code, url, location, same) then
+            local next_opts = {}
+            for k, v in pairs(opts) do next_opts[k] = v end
+            if not same then next_opts.headers = nil end
+            return HttpClient.request(location, next_opts, redirects + 1)
+        end
+        moved = true
+    end
+    if code == 200 and not READS[opts.method or "GET"] and isPage(table.concat(sink)) then
+        return nil, "o servidor respondeu com uma página, e nada foi gravado", code, headers
     end
     local accepted = code == 200 or code == 207
     -- 7.1: pedido condicional: 304 = "não mudou" (o chamador usa o que já tem)
     if code == 304 and (h["If-None-Match"] or h["If-Modified-Since"]) then accepted = true end
     for _, c in ipairs(opts.ok_codes or {}) do if code == c then accepted = true end end
+    if not accepted and moved then
+        return nil, "o servidor mandou para outro endereço (HTTP " .. code .. "): confira o endereço", code, headers
+    end
     if not accepted then
         return nil, "HTTP " .. tostring(code), code, headers
     end

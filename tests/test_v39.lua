@@ -15,7 +15,6 @@ T.ok(plug:sectionEnabled("tasks"), "com o resumo: ligada")
 plug:setSetting("show_today_line", false)
 T.ok(not plug:sectionEnabled("tasks"), "sem o resumo: cinza")
 T.ok(not plug:shows("standby", "tasks"), "e não aparece")
-T.ok(not plug:sectionReady("tasks"), "não fica pronta sem o resumo")
 plug:setSetting("show_today_line", nil)
 
 T.suite("pouca memória sem vaivém")

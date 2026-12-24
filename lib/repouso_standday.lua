@@ -188,24 +188,26 @@ function Day.menuRows(scr)
         if n == other then n = (n + by) % 24 end -- de uma hora a ela mesma não há noite
         return set(key, n)
     end
+    local out = { { text = T("‹ Voltar"), back = true }, { text = T("Fechar"), close = true } }
     local rows = {
         {
             { text = T("Noite desligada"), on = not on, fn = set("stand_night", false) },
             { text = T("Noite ligada"), on = on, fn = set("stand_night", true) },
         },
-        stepper(
-            "from",
-            string.format(T("Começa às %d:00"), from),
-            hour("stand_night_from", from, to, -1),
-            hour("stand_night_from", from, to, 1)
-        ),
-        stepper(
-            "to",
-            string.format(T("Termina às %d:00"), to),
-            hour("stand_night_to", to, from, -1),
-            hour("stand_night_to", to, from, 1)
-        ),
     }
+    if not on then rows[2] = out; return rows end -- 7.24: o resto só vale com a noite ligada
+    rows[2] = stepper(
+        "from",
+        string.format(T("Começa às %02d:00"), from),
+        hour("stand_night_from", from, to, -1),
+        hour("stand_night_from", from, to, 1)
+    )
+    rows[3] = stepper(
+        "to",
+        string.format(T("Termina às %02d:00"), to),
+        hour("stand_night_to", to, from, -1),
+        hour("stand_night_to", to, from, 1)
+    )
     local ok, p = pcall(powerd)
     if ok and p then
         local v = target(scr, p)
@@ -217,7 +219,8 @@ function Day.menuRows(scr)
         )
         rows[#rows + 1] = { { id = "day", text = T("De dia, a luz fica apagada"), label = true } }
     end
-    rows[#rows + 1] = { { text = T("‹ Voltar"), back = true }, { text = T("Fechar"), close = true } }
+    rows[#rows + 1] = { { id = "step", text = T("À noite, a hora anda de 5 em 5 minutos"), label = true } } -- 7.24
+    rows[#rows + 1] = out
     return rows
 end
 

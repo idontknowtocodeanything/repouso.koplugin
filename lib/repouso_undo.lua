@@ -61,13 +61,13 @@ end
 local function inside(r, x, y) return r and x >= r.x and y >= r.y and x < r.x + r.w and y < r.y + r.h end
 
 -- ------------------------------------------------------- fora do relógio
-local Bar = InputContainer:extend{ name = "repouso_undo" }
+local Bar = InputContainer:extend{ name = "repouso_undo", modal = true } -- modal: por cima da janela aberta
 
 function Bar:init()
     local Screen = Device.screen
     local W, H = Screen:getWidth(), Screen:getHeight()
     -- acima das abas do painel
-    self[1], self.dimen, self.hit = build(W, H, self.colors, self.text, self.button, math.floor(H * 0.1))
+    self[1], self.dimen, self.hit = build(W, H, self.colors, self.text, self.button, require("repouso_style").px(114))
     if Device:hasKeys() then self.key_events = { Close = { { Device.input.group.Back } } } end
     self._end = function() self:finish() end
 end

@@ -19,12 +19,60 @@ local bold = P.bold
 local text = P.text
 
 local function toast(msg)
-    pcall(function() Popup.toast(msg) end)
+    pcall(function() Popup.brief(msg) end)
 end
 
 local function failed(msg)
     local ok, InfoMessage = pcall(require, "ui/widget/infomessage")
     if ok then UIManager:show(InfoMessage:new{ text = msg, timeout = 6 }) end
+end
+
+--- 7.24: onde passa o sublinhado de uma TextBoxWidget: { {x, y, w} }, um traço
+--- por linha do texto. `ranges`: { {primeira, última letra} }.
+function Panels.underlineSpans(tb, ranges)
+    local out = {}
+    local lines, lh = tb.vertical_string_list, tb.line_height_px
+    local gap = math.max(2, math.floor(tb.face.size * 0.12 + 0.5))
+    for ln = 1, math.min(#lines, tb.lines_per_page or #lines) do
+        local line = lines[ln]
+        local last = line.end_offset or (lines[ln + 1] and lines[ln + 1].offset - 1) or #tb.charlist
+        for _, r in ipairs(ranges) do
+            local a, b = math.max(r[1], line.offset), math.min(r[2], last)
+            local x0, x1
+            if tb.use_xtext then
+                if a <= b then tb:_shapeLine(line) end
+                for _, g in ipairs(a <= b and line.xglyphs or {}) do
+                    if g.is_cluster_start and g.text_index >= a and g.text_index <= b then
+                        x0, x1 = math.min(x0 or g.x0, g.x0), math.max(x1 or g.x1, g.x1)
+                    end
+                end
+            elseif a <= b then
+                x0 = tb:_getXYForCharPos(a)
+                x1 = tb:_getXYForCharPos(b) + (tb.char_width[tb.charlist[b]] or 0)
+            end
+            if x0 and x1 > x0 then
+                out[#out + 1] = { x = x0, y = (ln - 1) * lh + tb:getBaseline() + gap, w = math.min(x1, tb.width) - x0 }
+            end
+        end
+    end
+    return out
+end
+
+--- Sublinha as ligações com uma linha só, contínua. (Antes, U+0332 depois de
+--- cada letra: a fonte emendava traços de larguras diferentes, uns por cima
+--- dos outros, e a linha saía falhada e dobrada.)
+function Panels.underline(tb, ranges, color)
+    if not (ranges and tb.paintTo) then return tb end
+    local paint, spans = tb.paintTo, nil
+    tb.paintTo = function(self, bb, x, y)
+        paint(self, bb, x, y)
+        if not spans then
+            local ok, r = pcall(Panels.underlineSpans, self, ranges)
+            spans = ok and r or {}
+        end
+        for _, l in ipairs(spans) do bb:paintRect(x + l.x, y + l.y, l.w, math.max(1, Size.line.thin or 1), color) end
+    end
+    return tb
 end
 
 --- 7.0.6: Markdown desenhado (repouso_markdown.lua): títulos maiores, listas
@@ -93,7 +141,7 @@ function Panels.markdownItems(w, c, md, opts)
             t = t:sub(cut + 1)
         end
     end
-    local function listRow(marker, t, indent, color, done)
+    local function listRow(marker, t, indent, color, done, under)
         local left = indent * unit
         local mw = unit + math.floor(unit / 2)
         local body = cappedBox(
@@ -104,6 +152,7 @@ function Panels.markdownItems(w, c, md, opts)
             c.bg,
             max_lines
         )
+        Panels.underline(body, under, done and c.muted or color or c.text)
         local row = HorizontalGroup:new{ align = "top" }
         if left > 0 then row[#row + 1] = HorizontalSpan:new{ width = left } end
         row[#row + 1] = cappedBox(marker, tf, mw, done and c.muted or c.text, c.bg, 1)
@@ -153,15 +202,19 @@ function Panels.markdownItems(w, c, md, opts)
             if b.text:match("%S") then
                 local face = b.strong and bold(base) or tf
                 for _, part in ipairs(chunks(b.text)) do fitText(part, face) end
-                if b.link and opts.on_link then items[#items] = linked(items[#items], b) end
+                if b.link and opts.on_link then
+                    Panels.underline(items[#items], b.under, c.text)
+                    items[#items] = linked(items[#items], b)
+                end
             end
         elseif k == "li" then
             items[#items + 1] = linked(
-                listRow((b.link and opts.on_link and b.bullet == "•") and "›" or b.bullet, b.text, b.indent),
+                listRow((b.link and opts.on_link and b.bullet == "•") and "›" or b.bullet, b.text, b.indent, nil, nil,
+                    b.under),
                 b
             )
         elseif k == "task" then
-            local row = listRow(b.done and "✓" or "○", b.text, b.indent, nil, b.done)
+            local row = listRow(b.done and "✓" or "○", b.text, b.indent, nil, b.done, b.under)
             -- 7.2: o toque na caixa marca ou desmarca (grava na nota)
             if opts.on_task and b.line then
                 -- 7.6.9: a altura de um alvo de toque, com o texto no meio
@@ -199,35 +252,13 @@ function Panels.markdownItems(w, c, md, opts)
         elseif k == "rule" then
             items[#items + 1] = LineWidget:new{ dimen = Geom:new{ w = w, h = Size.line.thin }, background = c.line }
         elseif k == "row" then
-            items[#items + 1] = linked(
-                cappedBox(
-                    table.concat(b.cells, "  ·  "),
-                    b.header and bold(base * 0.92) or sf,
-                    w,
-                    c.text,
-                    c.bg,
-                    6
-                ),
-                b
-            )
+            local cells = cappedBox(table.concat(b.cells, "  ·  "), b.header and bold(base * 0.92) or sf, w, c.text, c.bg, 6)
+            Panels.underline(cells, b.under, c.text)
+            items[#items + 1] = linked(cells, b)
         end
     end
     if #items == 0 and opts.empty ~= false then
         items[1] = text(opts.empty or T("A nota está vazia."), regular(0.024), c.muted, w)
-    end
-    return items
-end
-
---- Itens da janela da nota (os blocos do texto, títulos em negrito).
-function Panels.noteItems(w, c, blocks)
-    local items = {}
-    local tf, hf = regular(0.027), bold(0.027)
-    for i, b in ipairs(blocks or {}) do
-        if b.heading and i > 1 then items[#items + 1] = VerticalSpan:new{ width = Size.span.vertical_large } end
-        items[#items + 1] = cappedBox(b.text, b.heading and hf or tf, w, c.text, c.bg, 30)
-    end
-    if #items == 0 then
-        items[1] = text(T("A nota está vazia."), regular(0.024), c.muted, w)
     end
     return items
 end
@@ -442,7 +473,7 @@ function Panels.showNote(plugin, rel, opts)
         end)
     end
     local function onHand(id)
-        if HT.stamp(plugin, id) == 0 then toast(T("Esta folha não está neste Kindle")); return end
+        if HT.stamp(plugin, id) == 0 then toast(T("Esta página não está neste Kindle")); return end
         if popup then UIManager:close(popup) end
         openHand(id)
     end
@@ -490,6 +521,13 @@ function Panels.showNote(plugin, rel, opts)
     if body and VN.editable(sc.dir, rel) then
         local edit = { text = T("Editar"), close = true, callback = function() Panels.noteEdit(plugin, rel, back) end }
         if opts.back then more[1] = edit else row[#row + 1] = edit end
+    end
+    if body and require("repouso_noterename").allowed(sc, rel) then
+        more[#more + 1] = { text = T("Renomear"), callback = function()
+            Panels.noteRename(plugin, rel, back, function(to)
+                Panels.showNote(plugin, to, { back = opts.back, after_delete = opts.after_delete, page = popup.page })
+            end)
+        end }
     end
     more[#more + 1] = { text = T("Títulos"), callback = function()
         Panels.noteOutline(plugin, rel, Panels.headPages(heads, pages), reopen)
@@ -615,16 +653,20 @@ function Panels.noteAppend(plugin, rel, back)
     -- 7.1: o que você digitou volta, se a janela fechou sem salvar
     local key = Draft.key("append", rel)
     local draft, at = Draft.load(key)
-    local context = Panels.noteContext(VN, VN.read(sc.dir, rel))
-    if draft then context = Panels.draftNotice(at) .. "\n\n" .. context end
+    -- 7.24: poucas linhas do fim: com o teclado aberto, sobra lugar para escrever (deitado, menos ainda)
+    local screen = require("device").screen
+    local wide = screen:getWidth() > screen:getHeight()
+    local context = Panels.noteContext(VN, VN.read(sc.dir, rel), wide and 1 or 3)
+    if draft then context = Panels.draftNotice(at) .. (wide and "" or "\n\n" .. context) end
     local edited, watch = Draft.watch(function() return dialog end, key, "", function() return plugin._suspended end)
     local function save(again)
-        watch.stop()
         local v = dialog:getInputText() or ""
         local ok, err = true, nil
         if v:match("%S") then ok, err = VN.append(sc.dir, rel, v) end
         if ok then pcall(require("repouso_handtext").learn, plugin, sc, rel) end
+        -- 7.24: não gravou: a caixa fica aberta, com o rascunho automático ainda ligado
         if not ok then failed(T("Não deu para gravar a anotação: ") .. tostring(err)); return end
+        watch.stop()
         Draft.clear(key)
         closeDialog(dialog, not again and back or nil)
         if v:match("%S") then
@@ -645,12 +687,11 @@ function Panels.noteAppend(plugin, rel, back)
         condensed = true,
         add_scroll_buttons = true,
         edited_callback = edited,
-        buttons = {
+        buttons = Popup.tall{
             Draft.toolbarRow(function() return dialog end),
             {
                 { text = T("Fechar"), id = "close", callback = function()
-                    Panels.draftClose(dialog, watch, key, "")
-                    closeDialog(dialog, back)
+                    Panels.draftClose(dialog, watch, key, "", function() closeDialog(dialog, back) end)
                 end },
                 { text = T("Salvar e nova"), callback = function() save(true) end },
                 { text = T("Salvar"), is_enter_default = true, callback = function() save(false) end },
@@ -668,17 +709,27 @@ function Panels.draftNotice(at)
 end
 
 --- 7.1: ao fechar sem salvar: o texto fica como rascunho (ou o rascunho sai,
---- se você voltou ao texto de antes).
-function Panels.draftClose(dialog, watch, key, base)
+--- se você voltou ao texto de antes). `close` fecha a caixa; se o rascunho
+--- não pôde ser gravado (cartão cheio), pergunta antes (7.24).
+function Panels.draftClose(dialog, watch, key, base, close)
     local Draft = require("repouso_notedraft")
     pcall(watch.flush)
-    watch.stop()
     local ok, v = pcall(dialog.getInputText, dialog)
     if ok and type(v) == "string" and v ~= base and v:match("%S") then
+        if Draft.load(key) ~= v then
+            return UIManager:show(require("ui/widget/confirmbox"):new{
+                text = T("Não deu para guardar o rascunho. Descartar o que você digitou?"),
+                ok_text = T("Descartar"),
+                cancel_text = T("Cancelar"),
+                ok_callback = Safe.later("fechar sem rascunho", function() watch.stop(); close() end),
+            })
+        end
         toast(T("Rascunho guardado: volta quando abrir de novo"))
     else
         Draft.clear(key)
     end
+    watch.stop()
+    close()
 end
 
 --- "+ Nova nota": pede o título, cria a nota na pasta e abre já em edição.
@@ -694,7 +745,7 @@ function Panels.noteNew(plugin, sub, back)
         title = (type(sub) == "string" and sub ~= "") and string.format(T("Nova nota em %s"), sub) or T("Nova nota"),
         input = "",
         input_hint = T("título da nota"),
-        buttons = {{
+        buttons = Popup.tall{{
             { text = T("Cancelar"), id = "close", callback = function() closeDialog(dialog, back) end },
             { text = T("Criar"), is_enter_default = true, callback = function()
                 local v = dialog:getInputText() or ""
@@ -709,6 +760,52 @@ function Panels.noteNew(plugin, sub, back)
     }
     UIManager:show(dialog)
     pcall(dialog.onShowKeyboard, dialog)
+end
+
+--- 7.24: "Renomear": o título numa caixa de texto. `back`: a nota de novo, se
+--- nada mudou; `done(to)`: a nota com o nome novo.
+function Panels.noteRename(plugin, rel, back, done)
+    local VN = require("repouso_vaultnotes")
+    local sc = VN.scope(plugin)
+    if not sc then return end
+    local dialog
+    dialog = require("ui/widget/inputdialog"):new{
+        title = T("Renomear a nota"),
+        input = VN.title(rel),
+        input_hint = T("título da nota"),
+        buttons = Popup.tall{{
+            { text = T("Cancelar"), id = "close", callback = function() closeDialog(dialog, back) end },
+            { text = T("Renomear"), is_enter_default = true, callback = function()
+                local Rename, wait = require("repouso_noterename"), nil
+                if Rename.slow(plugin, sc) and Rename.target(sc.dir, rel, dialog:getInputText()) then
+                    wait = require("ui/widget/infomessage"):new{ text = T("Atualizando as ligações…") }
+                    UIManager:show(wait)
+                    UIManager:forceRePaint()
+                end
+                local ok, to, n, left = pcall(Rename.run, plugin, sc, rel, dialog:getInputText())
+                if wait then UIManager:close(wait) end
+                if ok and not to and (n == "same" or n == "empty") then closeDialog(dialog, back); return end
+                if not ok or not to then
+                    failed(ok and n == "taken" and T("Já existe uma nota com esse nome.")
+                        or T("Não deu para renomear a nota."))
+                    return -- a caixa fica aberta: o que foi digitado não se perde
+                end
+                closeDialog(dialog)
+                local msg = T("Nota renomeada")
+                if n > 0 then
+                    msg = msg .. " · " .. (n == 1 and T("ligação trocada em 1 nota")
+                        or string.format(T("ligações trocadas em %d notas"), n))
+                end
+                if left > 0 then failed(msg .. ".\n" .. T("Pode ter ficado ligação com o nome antigo.")) else toast(msg) end
+                changed(plugin)
+                pcall(Panels.vaultIndexRefresh, plugin, sc)
+                done(to)
+            end },
+        }},
+    }
+    UIManager:show(dialog)
+    pcall(dialog.onShowKeyboard, dialog)
+    return dialog
 end
 
 --- 7.0.4: "Excluir": pergunta antes; a nota sai do Kindle e, com servidor,
@@ -730,7 +827,7 @@ function Panels.noteDelete(plugin, rel, back, after)
     end
     local okh, sheets = pcall(require("repouso_handtext").sheets, plugin, sc, rel)
     if okh and #sheets > 0 then
-        msg = msg .. "\n" .. T("As folhas à mão dela continuam na lista, como \"À mão\".")
+        msg = msg .. "\n" .. T("As páginas à mão dela continuam na lista, como \"À mão\".")
     end
     local ConfirmBox = require("ui/widget/confirmbox")
     UIManager:show(ConfirmBox:new{
@@ -741,7 +838,8 @@ function Panels.noteDelete(plugin, rel, back, after)
         -- ok_callback com a caixa ainda na tela)
         ok_callback = Safe.later("excluir nota", function()
             pcall(Popup.markClosed, "confirmação")
-            local ok, err = VN.remove(sc.dir, rel, remote and plugin:vaultDeletesPath() or nil)
+            local ok, err = VN.remove(sc.dir, rel, remote and plugin:vaultDeletesPath() or nil,
+                remote and plugin.vaultRenamesPath and plugin:vaultRenamesPath() or nil)
             if not ok then failed(T("Não deu para excluir a nota: ") .. tostring(err)); return end
             Panels.forgetNote(plugin, rel)
             toast(T("Nota excluída"))
@@ -767,66 +865,91 @@ function Panels.noteEdit(plugin, rel, back)
         return
     end
     local current = VN.read(sc.dir, rel) or ""
+    local lfs = require("libs/libkoreader-lfs")
     local InputDialog = require("ui/widget/inputdialog")
     local Draft = require("repouso_notedraft")
     local dialog
     -- 7.1: rascunho automático (volta se a janela fechou sem salvar)
     local key = Draft.key("edit", rel)
-    local draft, at = Draft.load(key)
+    local draft, at, mark = Draft.load(key)
     if draft == current then
         Draft.clear(key)
         draft = nil
     end
+    -- 7.24: a marca do texto de que a edição partiu (num rascunho de antes, sem ela: pela hora)
+    local base = Draft.mark(current)
+    if draft and not mark and (lfs.attributes(sc.dir .. "/" .. rel, "modification") or 0) > at then mark = "0" end
+    mark = draft and mark or base
     local edited, watch = Draft.watch(
         function() return dialog end,
         key,
         current,
-        function() return plugin._suspended end
+        function() return plugin._suspended end,
+        mark
     )
     local row = {
         { text = T("Fechar"), id = "close", callback = function()
-            Panels.draftClose(dialog, watch, key, current)
-            closeDialog(dialog, back)
+            Panels.draftClose(dialog, watch, key, current, function() closeDialog(dialog, back) end)
         end },
         -- 7.0.4: excluir a nota daqui também (7.3: o toque longo no texto abre esta tela)
+        -- 7.24: a caixa só fecha quando a nota sai: Cancelar volta ao que estava escrito
         { text = T("Excluir"), callback = function()
-            watch.stop()
-            Draft.clear(key)
-            closeDialog(dialog)
-            Panels.noteDelete(plugin, rel, back)
+            Panels.noteDelete(plugin, rel, nil, function()
+                watch.stop()
+                Draft.clear(key)
+                closeDialog(dialog)
+            end)
         end },
     }
     if draft then
         row[#row + 1] = { text = T("Descartar"), callback = function()
-            watch.stop()
-            Draft.clear(key)
-            closeDialog(dialog)
-            Panels.noteEdit(plugin, rel, back)
+            UIManager:show(require("ui/widget/confirmbox"):new{
+                text = T("Descartar o rascunho e voltar ao texto salvo?"),
+                ok_text = T("Descartar"),
+                cancel_text = T("Cancelar"),
+                ok_callback = Safe.later("descartar rascunho", function()
+                    watch.stop()
+                    Draft.clear(key)
+                    closeDialog(dialog)
+                    Panels.noteEdit(plugin, rel, back)
+                end),
+            })
         end }
     end
     row[#row + 1] = { text = T("Salvar"), callback = function()
-        watch.stop()
         local v = dialog:getInputText() or ""
-        if v == current then Draft.clear(key); closeDialog(dialog, back); return end
-        local ok, err = VN.save(sc.dir, rel, v)
+        -- 7.24: a nota mudou desde então (a sincronização, por exemplo)? As duas ficam
+        local now, to = VN.read(sc.dir, rel), rel
+        if v == current or v == now then watch.stop(); Draft.clear(key); closeDialog(dialog, back); return end
+        if now and Draft.mark(now) ~= mark then
+            to = require("repouso_vault").conflictName(rel, function(n)
+                return lfs.attributes(sc.dir .. "/" .. n, "mode")
+            end)
+        end
+        local ok, err = VN.save(sc.dir, to, v)
         if not ok then failed(T("Não deu para gravar a nota: ") .. tostring(err)); return end
+        watch.stop()
         Draft.clear(key)
-        pcall(require("repouso_handtext").learn, plugin, sc, rel)
+        pcall(require("repouso_handtext").learn, plugin, sc, to)
         current = nil
         closeDialog(dialog, back)
-        toast(T("Nota salva"))
+        if to == rel then toast(T("Nota salva")) else
+            failed(string.format(
+                T("A nota mudou enquanto você escrevia. As duas ficaram: a sua é \"%s\"."), VN.title(to)))
+        end
         changed(plugin)
     end }
     dialog = InputDialog:new{
         title = VN.shown(VN.title(rel)),
-        description = draft and (Panels.draftNotice(at) .. " " .. T("Descartar volta ao texto salvo.")) or nil,
+        description = draft and (Panels.draftNotice(at) .. " " .. T("Descartar volta ao texto salvo.")
+            .. (mark ~= base and " " .. T("A nota mudou depois dele: Salvar guarda as duas.") or "")) or nil,
         input = draft or current,
         allow_newline = true,
         fullscreen = true,
         condensed = true,
         add_scroll_buttons = true,
         edited_callback = edited,
-        buttons = { Draft.toolbarRow(function() return dialog end), row },
+        buttons = Popup.tall{ Draft.toolbarRow(function() return dialog end), row },
     }
     UIManager:show(dialog)
     pcall(dialog.onShowKeyboard, dialog)

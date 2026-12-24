@@ -166,6 +166,15 @@ function DashboardScreen:onShow()
     if self.mode == "standby" and self.plugin and self.plugin.panelBattery then
         pcall(self.plugin.panelBattery, self.plugin, "open")
     end
+    -- 7.24: aberto por cima de um livro, com dados velhos: atualiza em silêncio,
+    -- com a tela já desenhada
+    if self.mode == "standby" and self.plugin and self.plugin.refreshOnOpen then
+        self._net_fn = function()
+            self._net_fn = nil
+            self.plugin.whenIdle(function() self.plugin:refreshOnOpen(function() self:onNewData() end) end)
+        end
+        UIManager:scheduleIn(4, self._net_fn)
+    end
     UIManager:setDirty(self, "full")
     return true
 end
@@ -228,14 +237,17 @@ function DashboardScreen:onTick()
     -- (com a economia ligada, não: a rede fica para o toque longo ou o bloqueio)
     if crossed(prev, self.minutes, 30) and not saver then
         self:count("net")
-        self.plugin.whenIdle(function() self.plugin:autoRefresh(function()
-            if self.plugin.standby_screen ~= self then return end -- já fechada
-            -- 7.7.1: coberta (o caderno aberto, por exemplo): redesenha ao voltar
-            if self:isCovered() then self._render_stale = true return end
-            self:render()
-            UIManager:setDirty(self, "ui")
-        end) end)
+        self.plugin.whenIdle(function() self.plugin:autoRefresh(function() self:onNewData() end) end)
     end
+end
+
+--- Chegaram dados novos em segundo plano.
+function DashboardScreen:onNewData()
+    if self.plugin.standby_screen ~= self then return end -- já fechada
+    -- 7.7.1: coberta (o caderno aberto, por exemplo): redesenha ao voltar
+    if self:isCovered() then self._render_stale = true return end
+    self:render()
+    UIManager:setDirty(self, "ui")
 end
 
 --- Faixa a atualizar quando só o relógio (e talvez o lembrete ou o resumo
@@ -398,6 +410,11 @@ function DashboardScreen:onTapClose(_, ges)
         self:goPage(action.page)
         return true
     end
+    -- 7.24: em Hoje, a agenda e a linha das tarefas vão para a aba delas (sem abas, a janela)
+    if action and self.page == "today" and self:pagesOn() and (action.week or action.tasks) then
+        self:goPage(action.week and "week" or "tasks")
+        return true
+    end
     -- 6.6.6: os ajustes do Repouso por cima do painel (sem ir ao menu)
     if action and action.panel_settings then
         self.plugin:showPanelSettings(self)
@@ -472,9 +489,9 @@ function DashboardScreen:onHoldRefresh(_, ges)
             -- 7.3: o caminho vem da tabela de caminhos (repouso_menu.lua)
             text = string.format(
                 dark and T("Tema escuro (o automático volta em %s).") or T("Tema claro (o automático volta em %s)."),
-                self.plugin and self.plugin.menuPath and self.plugin.menuPath("theme") or "Repouso › Tema"
+                self.plugin and self.plugin.menuPath and self.plugin.menuPath("theme") or "Repouso › Avançado › Tela e letra › Tema"
             ),
-            timeout = 3,
+            timeout = 9,
         })
         return true
     end
@@ -526,6 +543,7 @@ end
 
 function DashboardScreen:onCloseWidget()
     UIManager:unschedule(self._tick)
+    if self._net_fn then UIManager:unschedule(self._net_fn); self._net_fn = nil end
     if DashboardScreen.active == self then DashboardScreen.active = nil end
     -- 6.6: por que o painel fechou (Diagnóstico › registro), para achar quem o tirou da frente
     pcall(

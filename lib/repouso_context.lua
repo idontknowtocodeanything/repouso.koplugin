@@ -54,7 +54,7 @@ Dashboard.SECTIONS = {
     {
         key = "plugins",
         master = "show_plugins_line",
-        text = "Dos seus plugins (X-Ray, Page Scrubber, Obsidian, salvas)",
+        text = "Dos seus plugins",
         panel_only = true,
     },
 }
@@ -128,7 +128,8 @@ function Dashboard:setPanelTaskGroupShown(key, on)
 end
 --- Cópia da seleção sem os grupos escondidos no painel (a original fica intacta).
 function Dashboard:panelTaskGroups(sel)
-    if type(sel) ~= "table" then return sel end
+    -- (os grupos dos Ajustes são os do Mindwtr)
+    if type(sel) ~= "table" or sel.source == "tasknotes" then return sel end
     local h = self:getSetting("panel_task_groups_hidden")
     if type(h) ~= "table" or next(h) == nil then return sel end
     local out = {}
@@ -167,20 +168,18 @@ function Dashboard:buildContext(mode)
         end
     end
 
-    -- 5.7: painel com as tarefas em destaque (só com o Mindwtr configurado)
+    -- 5.7: painel com as tarefas em destaque (só com uma fonte de tarefas)
     local task_focus = mode == "standby" and self:getSetting("panel_focus") == "tasks"
-        and self:shows(mode, "tasks", now) and self:mindwtrConfigured()
+        and self:shows(mode, "tasks", now) and self:tasksSource() ~= nil
     local task_sel_cache
     local function taskSelection()
         if task_sel_cache ~= nil then return task_sel_cache or nil end
         task_sel_cache = false
-        if not self:mindwtrConfigured() then return nil end
-        local okt, tasks = pcall(Mindwtr.load, dir)
-        if not (okt and tasks) then return nil end
+        local sl, src = self:taskSel(now, true)
+        if not sl or sl.missing then return nil end
+        if src == "tasknotes" then task_sel_cache = sl; return sl end -- já vem com as datas
         -- protegido: um arquivo de tarefas estranho não derruba o painel
         local oks, sel = pcall(function()
-            local sl = Mindwtr.select(tasks, now)
-            pcall(Mindwtr.selectMore, tasks, sl, now)
             for _, group in ipairs({
                 sl.focus or {},
                 sl.today or {},
@@ -244,14 +243,9 @@ function Dashboard:buildContext(mode)
             agenda_scale = 1.2
         end
     end
-    -- tarefas do Mindwtr no resumo de hoje (só lê o cache; nada de rede aqui)
-    if self:getSetting("show_today_line") and self:shows(mode, "tasks", now) and self:mindwtrConfigured() then
-        local okt, tasks, fetched = pcall(Mindwtr.load, dir)
-        local sel
-        if okt and tasks then
-            local oks, sl = pcall(Mindwtr.select, tasks, now)
-            if oks then sel = sl else logger.warn("Repouso: tarefas de hoje:", sl) end
-        end
+    -- tarefas no resumo de hoje (só lê o cache; nada de rede aqui)
+    if self:getSetting("show_today_line") and self:shows(mode, "tasks", now) and self:tasksSource() then
+        local sel, src, fetched = self:taskSel(now)
         -- linha própria, em forma de botão: o toque abre a janela de tarefas
         local okl, tline, late = pcall(Mindwtr.todayText, sel)
         if okl then tasks_line, tasks_late = tline, late end
@@ -265,7 +259,7 @@ function Dashboard:buildContext(mode)
             if mode == "standby" then sel = self:panelTaskGroups(sel) end
             side_tasks = {}
             local seen = {}
-            for _, grp in ipairs({ sel.focus or {}, sel.today or {}, sel.next or {}, sel.inbox or {} }) do
+            for _, grp in ipairs(Dashboard.taskGroups(sel)) do
                 for _, it in ipairs(grp) do
                     if #side_tasks >= 6 then break end
                     if not seen[it.order or it] then
@@ -276,7 +270,7 @@ function Dashboard:buildContext(mode)
             end
             if #side_tasks == 0 then side_tasks = nil end
         end
-        if tasks_line and self:getSetting("mindwtr_checklist_line") then
+        if tasks_line and src == "mindwtr" and self:getSetting("mindwtr_checklist_line") then
             local okc, line, item, short = pcall(Mindwtr.checklistLine, dir, sel, fetched)
             if okc then checklist_line, checklist_task, checklist_short = line, item, short end
         end
@@ -292,7 +286,7 @@ function Dashboard:buildContext(mode)
     local reading_tpl = lock_tpl == "reading"
     local current, exclude = self:currentAndExclude()
     local plugins_book = current
-    local plugins_short
+    local plugins_short, plugins_action
     local books = {}
     local show_books = self:shows(mode, "books")
     if show_books then
@@ -448,7 +442,7 @@ function Dashboard:buildContext(mode)
             and self:shows(mode, "tasks", now) and taskSelection() or nil,
         task_focus = task_focus and taskSelection() or nil,
         task_groups_filtered = (
-            mode == "standby" and next(self:getSetting("panel_task_groups_hidden") or {}) ~= nil
+            mode == "standby" and self:tasksSource() ~= "tasknotes" and next(self:getSetting("panel_task_groups_hidden") or {}) ~= nil
         ) or nil,
         show_books = show_books,
         section_order = (mode == "screensaver" and self:getSetting("lock_section_order") ~= "same")
@@ -514,6 +508,12 @@ function Dashboard:buildContext(mode)
             local ok, line, short = pcall(function()
                 local Plugins = require("repouso_plugins")
                 local data = Plugins.summary(self, plugins_book, now)
+                -- 7.24: as do TaskNotes já estão na linha (ou na lista) de tarefas
+                if (tasks_line or task_focus) and self:tasksSource() == "tasknotes" then
+                    data = setmetatable({ tasknotes = false }, { __index = data })
+                end
+                local oka, act = pcall(Plugins.lineAction, self, data)
+                plugins_action = oka and act or nil
                 return Plugins.line(data), Plugins.line(data, true)
             end)
             if not ok then logger.warn("Repouso: dos seus plugins:", line) end
@@ -552,22 +552,19 @@ function Dashboard:buildContext(mode)
         -- 7.6.0: Folha: as tarefas numeradas (do cache do Mindwtr, como o resumo de hoje)
         sheet_tasks = lock_tpl == "sheet"
                 and self:shows(mode, "tasks", now)
-                and self:mindwtrConfigured()
                 and (function()
-                    local okt, tl = pcall(Mindwtr.load, dir)
-                    if not (okt and tl) then return nil end
-                    local oks, sl = pcall(Mindwtr.select, tl, now)
-                    if not oks then return nil end
+                    local sl, src = self:taskSel(now)
+                    if not sl then return nil end
                     local out, total = {}, 0
                     -- 7.10: até 12, e cada grupo com o seu nome (nem tudo é "Para hoje")
-                    for k, grp in ipairs({ sl.focus or {}, sl.today or {}, sl.next or {}, sl.inbox or {} }) do
+                    for k, grp in ipairs(Dashboard.taskGroups(sl)) do
                         for _, it in ipairs(grp) do
                             total = total + 1
                             if #out < 12 then
                                 out[#out + 1] = it
                                 out.group = out.group or {}
                                 out.group[#out] = k > 3 and "Caixa de entrada"
-                                    or k > 2 and "Próximas ações"
+                                    or k > 2 and (src == "tasknotes" and "Próximas datas" or "Próximas ações")
                                     or "Para hoje"
                             end
                         end
@@ -632,6 +629,7 @@ month = {
         end)() or nil,
     }
     ctx.plugins_short = plugins_short -- 6.5: calculada junto com plugins_line
+    ctx.plugins_action = plugins_action
     return ctx
 end
 
@@ -726,18 +724,12 @@ function Dashboard:pageData(ctx, page, now)
         -- 7.0.3: as tarefas vêm do Mindwtr ou do TaskNotes (Obsidian): o
         -- escolhido nos Ajustes da página; sem escolha, o Mindwtr se estiver
         -- configurado, senão o TaskNotes
-        local src = self:tasksSource()
+        local sel, src = self:taskSel(now, true)
         if src == "tasknotes" then
-            local okn, sel = pcall(function()
-                return require("repouso_tasknotes").pageSel(self:getSetting("obsidian_vault"), now)
-            end)
-            ctx.task_list = okn and sel or nil
+            ctx.task_list = sel
             ctx.task_source = "tasknotes"
         elseif src == "mindwtr" then
-            local okt, tasks = pcall(Mindwtr.load, self:icsDir())
-            local sel = okt and tasks and Mindwtr.select(tasks, now)
-                or { focus = {}, today = {}, next = {}, inbox = {} }
-            if okt and tasks then pcall(Mindwtr.selectMore, tasks, sel, now) end
+            sel = sel or { focus = {}, today = {}, next = {}, inbox = {} }
             for _, group in ipairs({
                 sel.focus,
                 sel.today,
@@ -811,9 +803,16 @@ function Dashboard:pageData(ctx, page, now)
             ctx.news_status = table.concat(bits, " · ")
         end
         if #list == 0 then
-            ctx.news_hint = not self:newsConfigured()
-                and T("Escolha os grupos de feeds em Notícias › Grupos para ver as manchetes aqui.")
-                or T("Nenhuma notícia guardada ainda. Conecte o Wi-Fi e toque em Atualizar.")
+            local okg, groups = pcall(require("repouso_rss").groups, self:icsDir())
+            if okg and #(groups or {}) == 0 then
+                ctx.news_hint = require("repouso_panels").newsNoFeeds()
+            elseif not self:newsConfigured() then
+                ctx.news_hint = T("Escolha os grupos de feeds para ver as manchetes aqui.")
+                ctx.news_action = { T("Escolher os grupos ›"), "news_groups" }
+            else
+                ctx.news_hint = T("Nenhuma notícia guardada ainda. Conecte o Wi-Fi e toque em Atualizar.")
+                ctx.news_action = { T("Atualizar"), { news_refresh = true } }
+            end
         end
     end
 end

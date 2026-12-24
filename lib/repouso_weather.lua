@@ -420,12 +420,44 @@ function Weather.tonightText(data, now, hours)
 end
 
 --- Lê a previsão em cache (relê só se o arquivo mudou).
+--- 7.24: a partir de quantos segundos o tempo "de agora" está velho: a mesma
+--- regra do aviso "atualizado há N h" (repouso_events.lua), no máximo um dia.
+function Weather.staleAfter() return 6 * 3600 end
+
+--- 7.24: os dados com um "agora" que ainda vale, para todas as telas. Velho, ele
+--- vira a previsão desta hora (vêm 24 h ou mais); sem ela, some, e ficam a
+--- máxima e a mínima de hoje (`range`); sem o dia de hoje, não há previsão.
+local fresh = {}
+function Weather.fresh(data, now)
+    if type(data) ~= "table" then return nil end
+    now = now or os.time()
+    if now - (tonumber(data.fetched_at) or now) < math.min(Weather.staleAfter(), 86400) then return data end
+    local hour = math.floor(now / 3600)
+    if fresh.of == data and fresh.hour == hour then return fresh.out end
+    local cur
+    for _, h in ipairs(data.hourly or {}) do
+        if h.time <= now and now < h.time + 3600 and h.temp then cur = { temp = h.temp, code = h.code } end
+    end
+    local key, today = os.date("%Y%m%d", now), nil
+    for _, d in ipairs(data.daily or {}) do if d.date and os.date("%Y%m%d", d.date) == key then today = d end end
+    if not cur and today then
+        cur = { code = today.code }
+        if today.tmax and today.tmin then
+            cur.range = string.format("%d° / %d°", math.floor(today.tmax + 0.5), math.floor(today.tmin + 0.5))
+        end
+    end
+    local out
+    if cur then out = setmetatable({ current = cur }, { __index = data }) end
+    fresh = { of = data, hour = hour, out = out }
+    return out
+end
+
 function Weather.load(dir)
     local path = Weather.cachePath(dir)
     -- 6.0: no bloqueio, a última leitura (também "não há arquivo")
     local Safe = require("repouso_safe")
     if Safe.locking and Weather._sig and Weather._path == path and Safe.unchanged(path, Weather._gen) then
-        return Weather._data
+        return Weather.fresh(Weather._data)
     end
     Safe.lockMiss("clima")
     local attr = lfs.attributes(path)
@@ -443,7 +475,7 @@ function Weather.load(dir)
         Weather._sig = sig
     end
     Weather._mtime = attr.modification
-    return Weather._data
+    return Weather.fresh(Weather._data)
 end
 
 function Weather.age(dir)

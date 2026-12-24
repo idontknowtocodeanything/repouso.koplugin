@@ -116,22 +116,13 @@ function Bookshelf.summary(plugin, now)
             end
         end
     end)
-    -- tarefas: foco, para hoje e próximas ações (do cache do Mindwtr)
+    -- tarefas: foco, para hoje e próximas, da fonte da página Tarefas (7.24: Mindwtr ou TaskNotes)
     pcall(function()
-        if not plugin:mindwtrConfigured() then return end
-        local Mindwtr = require("repouso_mindwtr")
-        local tasks = Mindwtr.load(dir)
-        if not tasks then return end
-        local sel = Mindwtr.select(tasks, now)
-        out.task_count = sel.count_today or 0
-        local total = 0
-        for _, grp in ipairs({ sel.focus or {}, sel.today or {}, sel.next or {} }) do
-            for _, it in ipairs(grp) do
-                total = total + 1
-                if #out.tasks < Bookshelf.MAX then out.tasks[#out.tasks + 1] = it.title end
-            end
-        end
-        out.tasks.total = total
+        local D = require("repouso_cards_data")
+        out.task_count = #D.todayTasks(plugin, now)
+        local all = D.allTasks(plugin, now)
+        for i = 1, math.min(#all, Bookshelf.MAX) do out.tasks[i] = all[i].title end
+        out.tasks.total = #all
     end)
     memo.key, memo.data = key, out
     return out

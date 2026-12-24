@@ -41,9 +41,18 @@ end
 local function title(rel) return ((tostring(rel or ""):match("([^/]+)$") or ""):gsub("%.[mM][dD]$", "")) end
 local function parent(rel) return tostring(rel or ""):match("^(.*)/[^/]+$") or "" end
 
+local function low(s) return require("repouso_vaultnav").low(s) end -- 7.24: também "Á" → "á"
+
 --- Esquece o índice da memória (os testes usam; o arquivo fica).
 function Index.reset()
     st = { path = nil, dir = nil, notes = {}, unsaved = false, derived = nil }
+end
+
+--- 7.24: solta o índice se nada se perde com isso (o próximo uso lê o arquivo).
+function Index.release()
+    if not st.path or st.unsaved or Index.busy() then return false end
+    Index.reset()
+    return true
 end
 
 --- Lê o índice guardado em `path` (uma vez; `force` lê de novo).
@@ -70,7 +79,8 @@ function Index.load(path, force)
     end
     -- as ligações já vieram resolvidas: só os mapas são refeitos
     st.derived = nil
-    st.resolved = true
+    -- (7.24: um índice de antes tem as ligações com "Á" por resolver: de novo, sem reler as notas)
+    st.resolved = t.fold == 1
     return true
 end
 
@@ -179,7 +189,7 @@ local function derive()
     for rel in pairs(st.notes) do rels[#rels + 1] = rel end
     table.sort(rels)
     for _, rel in ipairs(rels) do
-        local l = rel:lower()
+        local l = low(rel)
         d.lower[l] = rel
         local b = l:match("([^/]+)$")
         d.base[b] = d.base[b] or {}
@@ -187,7 +197,7 @@ local function derive()
     end
     for _, rel in ipairs(rels) do
         for _, a in ipairs(st.notes[rel].aliases or {}) do
-            local k = a:lower()
+            local k = low(a)
             if d.alias[k] == nil then d.alias[k] = rel end
         end
     end
@@ -312,7 +322,7 @@ function Index.save()
             ser(e.tags or {}), ser(e.aliases or {}))
     end
     table.sort(rows)
-    local data = "return {version=" .. Index.VERSION .. ",dir=" .. string.format("%q", tostring(st.dir or ""))
+    local data = "return {version=" .. Index.VERSION .. ",fold=1,dir=" .. string.format("%q", tostring(st.dir or ""))
         .. ",notes={\n" .. table.concat(rows, "\n") .. "\n}}\n"
     local d = st.path:match("^(.*)/[^/]*$")
     if d and lfs.attributes(d, "mode") ~= "directory" then
@@ -342,19 +352,19 @@ end
 --- curto), pelo mapa de nomes; por último, um apelido (aliases:).
 function Index.resolve(target, from_rel)
     local d = derive()
-    local t = tostring(target or ""):gsub("^/+", ""):gsub("%.[mM][dD]$", ""):lower()
+    local t = low((tostring(target or ""):gsub("^/+", ""):gsub("%.[mM][dD]$", "")))
     if t == "" then return nil end
     local want = t .. ".md"
     if d.lower[want] then return d.lower[want] end
     local cands = {}
     for _, rel in ipairs(d.base[want:match("([^/]+)$")] or {}) do
-        local l = rel:lower()
+        local l = low(rel)
         if l == want or l:sub(-(#want + 1)) == "/" .. want then cands[#cands + 1] = rel end
     end
     if #cands == 0 then return d.alias[t] end
-    local here = parent(from_rel or ""):lower()
+    local here = low(parent(from_rel or ""))
     for _, rel in ipairs(cands) do
-        if parent(rel):lower() == here then return rel end
+        if low(parent(rel)) == here then return rel end
     end
     table.sort(cands, function(a, b)
         if #a ~= #b then return #a < #b end

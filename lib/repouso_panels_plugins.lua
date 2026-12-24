@@ -33,7 +33,7 @@ Panels.XRAY_HINTS = {
 
 --- Itens da janela (widgets), a partir do resumo de repouso_plugins.
 --- 7.3: `vault_path`: o caminho do ajuste do cofre (tabela de caminhos)
-function Panels.pluginItems(w, c, data, vault_set, on_task, vault_path)
+function Panels.pluginItems(w, c, data, vault_set, on_task, vault_path, on_daily)
     local items = {}
     local tf, mf = regular(0.026), regular(0.022)
     local function gap() items[#items + 1] = VerticalSpan:new{ width = Size.span.vertical_large } end
@@ -83,16 +83,20 @@ function Panels.pluginItems(w, c, data, vault_set, on_task, vault_path)
     if (vault_set and not data.tasknotes) or data.daily then
         local dn = data.daily
         section(dn and dn.is_local and "NOTA DO DIA" or "NOTA DO DIA · OBSIDIAN")
+        -- 7.24: a data como se lê, e o toque abre a nota
+        local name = dn and require("repouso_vaultnotes").shown(dn.name) or ""
         if dn and #dn.open > 0 then
             for i, t in ipairs(dn.open) do
                 if i > require("repouso_plugins").TASKS_MAX then break end
-                items[#items + 1] = cappedBox("○  " .. t, tf, w, c.text, c.bg, 2)
+                local box = cappedBox("○  " .. t, tf, w, c.text, c.bg, 2)
+                items[#items + 1] = on_daily and Popup.row(box, c.bg, on_daily) or box
             end
-            items[#items + 1] =
-                text(string.format(T("%s · %d feita(s)"), tostring(dn.name or ""), dn.done or 0), mf, c.muted, w)
+            local done = dn.done or 0
+            items[#items + 1] = text(name .. (done > 0 and " · " .. (done == 1 and T("1 feita")
+                or string.format(T("%d feitas"), done)) or ""), mf, c.muted, w)
         elseif dn then
-            items[#items + 1] =
-                text(string.format(T("Nenhuma tarefa aberta em %s."), tostring(dn.name or "")), mf, c.muted, w)
+            local t = text(string.format(T("Nenhuma tarefa aberta em %s."), name), mf, c.muted, w)
+            items[#items + 1] = on_daily and Popup.row(t, c.bg, on_daily) or t
         else
             hint("Ainda não há nota de hoje no cofre.")
         end
@@ -199,7 +203,7 @@ end
 function Panels.taskNoteDone(plugin, vault, t, undone)
     local ok, undo = require("repouso_tasknotes").complete(vault, t.rel)
     if not ok then
-        Popup.toast(T("Não deu para marcar: ") .. tostring(undo), 6)
+        Popup.brief(T("Não deu para marcar: ") .. tostring(undo), 6)
         return false
     end
     local function changed()
@@ -208,11 +212,11 @@ function Panels.taskNoteDone(plugin, vault, t, undone)
         Panels.tasksChanged(plugin)
     end
     changed()
-    if not undo then Popup.toast(T("Feita"))
+    if not undo then Popup.brief(T("Feita"))
     else
         require("repouso_undo").show(plugin, T("Feita") .. ": " .. tostring(t.title or ""), function()
             local oku, eu = undo()
-            if not oku then return Popup.toast(T("Não deu para desfazer: ") .. tostring(eu), 6) end
+            if not oku then return Popup.brief(T("Não deu para desfazer: ") .. tostring(eu), 6) end
             if undone then undone() end
             changed()
         end)
@@ -263,14 +267,13 @@ function Panels.newTaskNote(plugin)
     dialog = InputDialog:new{
         title = T("Nova tarefa (TaskNotes)"),
         input = "",
-        buttons = {{
+        buttons = Popup.tall{{
             { text = T("Cancelar"), id = "close", callback = close },
             { text = T("Criar"), is_enter_default = true, callback = function()
                 local title = dialog:getInputText() or ""
                 if not title:match("%S") then close(); return end
                 local rel, err = require("repouso_tasknotes").create(vault, title)
-                close()
-                if not rel then
+                if not rel then -- 7.24: a caixa fica aberta: o que foi digitado não se perde
                     local okm, InfoMessage = pcall(require, "ui/widget/infomessage")
                     if okm then
                         UIManager:show(InfoMessage:new{
@@ -280,7 +283,8 @@ function Panels.newTaskNote(plugin)
                     end
                     return
                 end
-                pcall(function() Popup.toast(T("Tarefa criada")) end)
+                close()
+                pcall(function() Popup.brief(T("Tarefa criada")) end)
                 require("repouso_plugins").invalidate()
                 if plugin.vaultChanged then pcall(plugin.vaultChanged, plugin) end
                 pcall(plugin.refreshPanel, plugin)
@@ -307,6 +311,11 @@ function Panels.showPlugins(plugin)
     local xfile = data.xray and (data.xray.file or (book and book.file))
     local sfile = data.study_info and data.study_info.file
     local popup
+    local rel = Plugins.dailyRel(plugin, data.daily)
+    local on_daily = rel and function()
+        UIManager:close(popup)
+        Panels.showNote(plugin, rel, { back = function() Panels.showPlugins(plugin) end })
+    end or nil
     popup = Popup:new{
         title = T("Dos seus plugins"),
         colors = c,
@@ -314,7 +323,7 @@ function Panels.showPlugins(plugin)
         pages = Popup.paginate(Panels.pluginItems(w, c, data, plugin:getSetting("obsidian_vault") ~= nil, function(t)
             UIManager:close(popup)
             Panels.showTaskNote(plugin, t)
-        end, plugin.menuPath and plugin.menuPath("vault")), Popup.fixedBodyHeight(), w, true),
+        end, plugin.menuPath and plugin.menuPath("vault"), on_daily), Popup.fixedBodyHeight(), w, true),
         buttons = {
             {
                 text = T("X-Ray"),

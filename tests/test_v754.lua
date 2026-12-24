@@ -7,7 +7,7 @@ local Panels = require("repouso_panels")
 local Dashboard = require("main")
 
 T.suite("7.5.5: por vir (regra do Mindwtr)")
-local now = os.time{ year = 2026, month = 12, day = 18, hour = 10 }
+local now = os.date("*t"); now = os.time{ year = now.year, month = now.month, day = now.day, hour = 10 } -- a janela usa a data de hoje
 local function d(n, h) return os.date("%Y-%m-%d", now + n * 86400) .. (h and ("T" .. h) or "") end
 local tasks = {
     { title = "Beta começa amanhã", start = d(1, "14:00"), due = d(1, "16:00"), status = "next", project = "Projeto X" },

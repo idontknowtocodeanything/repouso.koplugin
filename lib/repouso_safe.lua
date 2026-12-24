@@ -54,7 +54,7 @@ local function report(where, err)
         -- 7.3: frase simples; o erro inteiro fica só no registro
         local T = require("repouso_i18n").T
         UIManager:show(InfoMessage:new{ text = T("Repouso: algo deu errado, mas nada foi perdido.") .. "\n\n"
-            .. T("Detalhes em Repouso › Atualização e ajuda › Registro do Repouso."), timeout = 6 })
+            .. T("Detalhes em Repouso › Atualização e ajuda › Testes e diagnóstico › Registro do Repouso."), timeout = 14 })
     end)
 end
 
@@ -196,6 +196,14 @@ function Safe.methods(class, names, prefix)
         end
     end
     return class
+end
+
+--- 7.24: dá para chamar? O KOReader embrulha as ações (on…) de cada plugin numa
+--- tabela que se chama como função: `type(x) == "function"` diz não para elas.
+function Safe.callable(x)
+    if type(x) == "function" then return true end
+    local mt = type(x) == "table" and getmetatable(x)
+    return type(mt) == "table" and type(mt.__call) == "function"
 end
 
 return Safe

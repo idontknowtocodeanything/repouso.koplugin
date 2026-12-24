@@ -155,7 +155,7 @@ function Panels._showVaultList(plugin, c_srv, rel_dir, page, list)
         popup = Popup:new{
             title = rel_dir == "" and T("Cofre no servidor") or (rel_dir:match("([^/]+)$")),
             subtitle = c_srv.name .. " · " .. where .. " · "
-                .. string.format(T("%d pastas, %d notas"), #list.dirs, #list.notes),
+                .. Panels.folderCount(#list.dirs, #list.notes),
             colors = c,
             fixed = true,
             pages = pages,
@@ -204,7 +204,7 @@ function Panels.vaultDelete(plugin, rel, done, cancel)
                 end
                 pcall(function() require("repouso_plugins").invalidate() end)
                 pcall(Panels.forgetNote, plugin, rel)
-                Popup.toast(T("Nota excluída"))
+                Popup.brief(T("Nota excluída"))
                 pcall(plugin.refreshPanel, plugin)
                 if done then done() end
             end)

@@ -152,8 +152,8 @@ end
 T.ok(n_dig == 1 and n_ref == 1, "7.5: Jornal do dia e Atualizar com um toque")
 T.ok(n_items >= 3 and n_items < 25, "manchetes tocáveis, só as que cabem (" .. n_items .. ")")
 T.eq(n_all, 1, "'Todas as notícias' abre a janela")
-ctxn.news_items, ctxn.news_hint = {}, "Escolha os grupos"
+ctxn.news_items, ctxn.news_hint, ctxn.news_action = {}, "Escolha os grupos", { "Escolher os grupos ›", "news_groups" }
 local ve = Vn.build(ctxn)
 local any_open = false
-for _, h in ipairs(ve.repouso_hits or {}) do if h.action and h.action.news then any_open = true end end
-T.ok(any_open, "vazio: explica e oferece abrir as notícias")
+for _, h in ipairs(ve.repouso_hits or {}) do if h.action and h.action.setup == "news_groups" then any_open = true end end
+T.ok(any_open, "vazio: explica e oferece escolher os grupos (7.24)")

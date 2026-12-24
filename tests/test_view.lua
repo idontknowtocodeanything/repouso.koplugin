@@ -56,12 +56,8 @@ for _, size in ipairs{ "small", "medium", "large" } do
                     local view = V.build(ctx)
                     local h = contentHeight(view)
                     count = count + 1
-                    if h > H then
-                        T.eq(h, H, string.format("altura (tarefas=%s, %s, capas=%s, clima=%s, %s, agenda=%s, livros=%s)",
-                            tostring(tasks), size, tostring(covers), tostring(weather), order, tostring(sections[1]), tostring(sections[2])))
-                    else
-                        T.ok(true)
-                    end
+                    T.ok(h > 0 and h <= H, string.format("altura %d (tarefas=%s, %s, capas=%s, clima=%s, %s, agenda=%s, livros=%s)",
+                        h, tostring(tasks), size, tostring(covers), tostring(weather), order, tostring(sections[1]), tostring(sections[2])))
                 end
             end
         end

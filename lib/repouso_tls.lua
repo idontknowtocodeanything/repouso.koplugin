@@ -4,13 +4,17 @@ atualização, o WebDAV do cofre e o do Mindwtr). Em Testar configuração, abre
 conexão segura, lê o certificado e fecha, sem mandar pedido, usuário ou senha.
 7.21: também antes de cada pedido a eles (Tls.guard). Um certificado que não
 confere só para a conexão se o desse servidor já conferiu uma vez neste Kindle:
-quem usa um certificado próprio continua como estava. Data vencida (ou o
+quem usa um certificado próprio continua como estava. 7.24: o do GitHub para
+sempre, porque de lá vem código. Data vencida (ou o
 relógio do Kindle errado) nunca para. O KOReader posterior ao v2026.07.2 confere
 sozinho; nele, Tls.guard não faz nada.
 ]]
 local Tls = {
     file = nil, -- a lista dos já conferidos, "servidor:porta" por linha (posta pelo plugin)
     TIMEOUT = 5, -- segundos para conectar e outro tanto para a conexão segura
+    -- 7.24: o que a pessoa lê quando a atualização ou um jogo para por isso
+    GITHUB_TEXT = "O certificado do GitHub não confere, e nada foi baixado. Tente em outra rede. Se continuar, "
+        .. "atualize o KOReader.",
     GITHUB = { "raw.githubusercontent.com", "api.github.com" },
     -- listas de certificados: a do KOReader (caminho relativo à pasta dele) e
     -- as do sistema
@@ -109,6 +113,8 @@ function Tls.context(ssl, lfs)
     return nil
 end
 
+local ISSUER = "o emissor não está na lista deste aparelho"
+
 --- O motivo, a partir das mensagens do OpenSSL: "future", "expired" ou
 --- "bad" com o texto curto. Outro problema pesa mais que a data.
 function Tls.reason(errors)
@@ -118,9 +124,9 @@ function Tls.reason(errors)
     end
     local text = table.concat(all, "; "):gsub("self%-signed", "self signed")
     local function has(s) return text:find(s, 1, true) ~= nil end
-    if has("self signed certificate in") then return "bad", "o emissor não está na lista deste aparelho" end
+    if has("self signed certificate in") then return "bad", ISSUER end
     if has("self signed") then return "bad", "certificado feito pelo próprio servidor" end
-    if has("issuer") or has("unable to verify") then return "bad", "o emissor não está na lista deste aparelho" end
+    if has("issuer") or has("unable to verify") then return "bad", ISSUER end
     if has("not yet valid") then return "future" end
     if has("expired") then return "expired" end
     return "bad", all[1] and all[1]:sub(1, 60) or "motivo desconhecido"
@@ -194,6 +200,18 @@ function Tls.forget(host, port)
     if f then f:write(table.concat(keep)); f:close() end
 end
 
+local function isGithub(host)
+    host = "." .. host
+    return host:find("%.github%.com$") ~= nil or host:find("%.githubusercontent%.com$") ~= nil
+end
+
+--- 7.24: do GitHub vem código que roda no Kindle: um certificado que não confere
+--- para sempre, mesmo na primeira vez. Só um emissor desconhecido por uma lista
+--- que não é a do KOReader não prova nada (a do sistema do Kindle é antiga).
+local function strict(host, why, list)
+    return isGithub(host) and (why ~= ISSUER or tostring(list):find("^data/") ~= nil)
+end
+
 -- a lista de certificados é cara de abrir: vale para os pedidos seguintes,
 -- até a limpeza da memória
 local cache = setmetatable({}, { __mode = "v" })
@@ -206,14 +224,15 @@ function Tls.guard(url, auth, block, total, deps)
     deps = deps or {}
     local host, port, https = Tls.hostOf(url)
     if not (host and https and Tls.file) then return nil end
-    local ours = auth or url:match("^%a+://[^/?#]*@") or host:match("%.githubusercontent%.com$") or host:match("%.github%.com$")
+    local ours = auth or url:match("^%a+://[^/?#]*@") or isGithub(host)
     if not ours and not Tls.known(host, port) then return nil end
     local ssl, socket = deps.ssl or require("ssl"), deps.socket or require("socket")
     if ssl.checkhostname or not (ssl.newcontext and ssl.wrap) then return nil end -- o KOReader novo já confere
     if (deps.http or require("socket.http")).PROXY then return nil end
-    local ctx = cache.ctx or Tls.context(ssl, deps.lfs or require("libs/libkoreader-lfs"))
+    local ctx, list = cache.ctx, cache.list
+    if not ctx then ctx, list = Tls.context(ssl, deps.lfs or require("libs/libkoreader-lfs")) end
     if not ctx then return nil end
-    cache.ctx = ctx
+    cache.ctx, cache.list = ctx, list
     local state = {}
     return function()
         local conn = { sock = socket.tcp() }
@@ -233,8 +252,9 @@ function Tls.guard(url, auth, block, total, deps)
             local okh, code, why, up = pcall(handshake, tls, host, block, total)
             if not okh then return nil, "a conexão segura falhou" end
             if code == "ok" then Tls.remember(host, port); return 1 end
-            if code == "bad" and up and Tls.known(host, port) then
-                state.refused = why
+            local github = code == "bad" and up and strict(host, why, list)
+            if github or code == "bad" and up and Tls.known(host, port) then
+                state.refused, state.github = why, github
                 return nil, "certificado recusado"
             end
             if not up then return nil, code == "net" and "timeout" or why end
@@ -271,7 +291,7 @@ function Tls.run(plugin, deps)
     local ctx, list
     if usable then ctx, list = Tls.context(ssl, deps.lfs or require("libs/libkoreader-lfs")) end
     local screen, anon, brief, refused = {}, {}, {}, {}
-    local wrong = false
+    local wrong, stopped = false, false
     for _, t in ipairs(Tls.targets(plugin)) do
         local code, why, up
         if not t.https then code = "http"
@@ -283,7 +303,11 @@ function Tls.run(plugin, deps)
         wrong = wrong or bad
         local mark = code == "ok" and "✓ " or bad and "✗ " or "· "
         local phrase = Tls.phrase(code, why, now)
-        if code == "bad" and up and Tls.known(t.host, t.port) then
+        if code == "bad" and up and strict(t.host, why, list) then
+            stopped = true
+            phrase = phrase .. ". Por isso a atualização e os jogos não são baixados: tente em outra rede"
+        elseif code == "bad" and up and Tls.known(t.host, t.port) then
+            stopped = true
             refused[#refused + 1] = t
             phrase = phrase .. ". Antes conferia: o Repouso parou de usar este servidor"
         end
@@ -291,7 +315,7 @@ function Tls.run(plugin, deps)
         anon[#anon + 1] = mark .. "Certificado de " .. t.who .. ": " .. phrase
         brief[#brief + 1] = t.who .. ": " .. phrase
     end
-    if wrong and #refused == 0 then
+    if wrong and not stopped then
         local l = "· Certificados: é só um aviso, nada foi bloqueado"
         screen[#screen + 1], anon[#anon + 1] = l, l
     end

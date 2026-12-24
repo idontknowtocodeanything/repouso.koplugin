@@ -78,7 +78,7 @@ function Dashboard:_warmCaches()
     Dashboard._tbr_memo = nil
     pcall(Dashboard.relieveMemory)
     local ok, err = pcall(function()
-        if self:mindwtrConfigured() then pcall(Mindwtr.load, self:icsDir()) end
+        pcall(self.taskSel, self, os.time()) -- 7.24: da fonte escolhida
         -- calendários: expande as repetições do dia agora, não na hora de bloquear
         if self:getSetting("show_agenda") then
             local urls, labels = self:calendarUrls()
@@ -101,6 +101,7 @@ function Dashboard:_warmCaches()
     -- 5.4.2: lendo: estatísticas do livro e capa atual prontos para o bloqueio
     pcall(self.warmReading, self)
     if not ok then logger.warn("Repouso: pré-cálculo:", err) end
+    pcall(require, "repouso_popup") -- 7.24: o bloqueio pergunta por janelas abertas: já lido do disco
     -- 6.0: e o retrato do bloqueio (tudo o que a tela de descanso vai ler)
     pcall(self.prepareLockSnapshot, self)
 end
@@ -112,7 +113,14 @@ end
      o KOReader. O primeiro bloqueio volta a montar a tela na hora; o
      pré-cálculo acima (sugestões, agenda, trecho) continua. ]]
 
+--- 7.24: um preparo do bloqueio está marcado: o Memory Conductor não o segura
+--- (repouso_memory.lua).
+local function expected(secs)
+    Dashboard._prep_until = math.max(Dashboard._prep_until or 0, os.time() + secs + 30)
+end
+
 function Dashboard:scheduleWarm(secs)
+    expected(secs or 5)
     if self._warm_fn then UIManager:unschedule(self._warm_fn) end
     self._warm_fn = function() self._warm_fn = nil; Dashboard.whenIdle(function()
         -- fechou ou bloqueou enquanto esperava: o próximo agendamento refaz
@@ -124,6 +132,7 @@ end
 
 -- Ao fechar o livro a instância do leitor some: usa a que estiver viva depois.
 function Dashboard.scheduleWarmAny(secs)
+    expected(secs or 3)
     UIManager:scheduleIn(secs or 3, function()
         Dashboard.whenIdle(function()
             local p = Dashboard.findInstance()

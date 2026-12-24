@@ -246,7 +246,8 @@ T.eq(e2b.input, "# Diário\n\nmudado", "editor: o rascunho volta")
 local labels = {}
 for _, b in ipairs(e2b.buttons[2]) do labels[#labels + 1] = b.text end
 T.eq(table.concat(labels, ","), "Fechar,Excluir,Descartar,Salvar", "com Descartar")
-e2b.buttons[2][3].callback() -- Descartar
+e2b.buttons[2][3].callback() -- Descartar (7.24: pergunta antes)
+S.shown[#S.shown].ok_callback(); S.runScheduled()
 local e3 = S.shown[#S.shown]
 T.ok(e3.input:find("mudado", 1, true) == nil, "descartar volta ao texto salvo")
 T.eq(Draft.load(Draft.key("edit", "Diário.md")), nil, "e apaga o rascunho")
