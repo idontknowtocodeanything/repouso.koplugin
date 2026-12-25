@@ -154,6 +154,31 @@ function RSS.groups(dir)
     return {}, nil
 end
 
+--- 7.30: põe um endereço no fim de feeds.txt, sem tocar no que há lá. Devolve o
+--- grupo em que ele ficou, ou nil e "url" | "arquivo".
+function RSS.addFeed(dir, url)
+    url = tostring(url or ""):gsub("^%s+", ""):gsub("%s+$", ""):gsub("^%a+://", string.lower)
+    if not url:match("^https?://%w[^%s/]*%S*$") then return nil, "url" end
+    local function groupOf(text)
+        for _, g in ipairs(RSS.groupsFromText(text)) do
+            for _, fd in ipairs(g.feeds) do if fd.url == url then return g.title end end
+        end
+    end
+    local path, old = dir .. "/feeds.txt", ""
+    if lfs.attributes(path, "mode") then
+        local f = io.open(path, "rb")
+        old = f and f:read("*a")
+        if f then f:close() end
+        if not old then return nil, "arquivo" end -- não deu para ler: não grava por cima
+    end
+    local had = groupOf(old)
+    if had then return had end
+    local new = old .. ((old == "" or old:sub(-1) == "\n") and "" or "\n")
+        .. (#RSS.groupsFromText(old) == 0 and "# Feeds\n" or "") .. url .. "\n"
+    if not Safe.writeFile(path, new) then return nil, "arquivo" end
+    return groupOf(new)
+end
+
 --- Feeds dos grupos escolhidos (lista de títulos).
 function RSS.selectedFeeds(groups, chosen)
     local want = {}

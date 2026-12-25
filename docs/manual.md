@@ -115,11 +115,11 @@ O que não cabe no Dia vira "+3".
 
 - **Tema** (**Avançado › Tela e letra**): claro, escuro, o modo noturno do KOReader, o pôr do sol ou um horário fixo.
 - **Relógio do painel** (**Mais › Ajustes do painel**, na página Hoje): clássico, placas ou módulos, tamanho e negrito.
-- **Tela de descanso:** **Ver agora › Tela de descanso** mostra a tela sem bloquear. Em **Avançado › Tela e letra**, **Ao acordar** a deixa alguns segundos, para tocar num item, e **Altura do rodapé** sobe o rodapé se ele ficar perto da borda.
+- **Tela de descanso:** **Ver agora › Tela de descanso** mostra a tela sem bloquear. Em **Avançado › Tela e letra**, **Ao acordar** a deixa alguns segundos, para tocar num item.
 - **Letra** (**Tela e letra**): com serifa ou a do KOReader, em três tamanhos.
 - **Contagem regressiva** (**Avançado › Calendário**): até 8 datas. `30/12/2026 Viagem` vale uma vez; `25/12 Natal`, todo ano.
-- **Semana começa** e **Números das semanas** (**Tela e letra**): no calendário do mês.
-- **Grifo do dia** (**Avançado › Livros e leitura**): de quais livros vem e se troca a cada bloqueio.
+- **Semana começa** (**Tela e letra**): no calendário do mês.
+- **Grifo do dia** (**Avançado › Livros e leitura**): de quais livros vem.
 - **Resumo da manhã**: desligado de início; ligue em **Mais › Ajustes do painel**, na página Hoje. Aparece uma vez por dia, na primeira vez que você abre o painel, entre 5 h e 11 h.
 - **Idioma** (**Avançado**): português, inglês ou espanhol.
 
@@ -149,7 +149,7 @@ Em **Avançado › Calendário**:
 
 - **Dias à frente**, **lembrete** e **atualização automática**.
 - **Calendários na tela**, depois de baixar algum: sempre, nunca ou só nos dias de semana.
-- **Esconder eventos por palavra** e **Esconder convites recusados**.
+- **Esconder eventos por palavra**. Os convites que você recusou no Google já não aparecem.
 - **Feriados estaduais:** os do seu estado. Os da sua cidade vão em `koreader/repouso/feriados.txt` ([exemplo](../exemplo/feriados.txt)).
 
 Em **Mais › Ajustes do painel**, na página Semana: **feriados nacionais**, **calendário de cada evento** (o nome dele, quando há mais de um), **local do evento** e **tarefas com prazo**.
@@ -272,7 +272,7 @@ Para usar sempre o caderno do Repouso, desligue **Usar o Ink Away, se instalado*
 <img src="painel-noticias.png" width="32%" alt="Aba Notícias">
 </p>
 
-As manchetes vêm da lista do plugin **RSS Reader** ou, sem ele, de `koreader/repouso/feeds.txt` ([exemplo](../exemplo/feeds.txt)). Escolha os feeds no botão **Grupos**: só os marcados são baixados.
+As manchetes vêm da lista do plugin **RSS Reader** ou, sem ele, de `koreader/repouso/feeds.txt` ([exemplo](../exemplo/feeds.txt)). Sem nenhum feed, **Adicionar endereço ›** põe um em `feeds.txt`; para mais, use o mesmo botão em **Grupos**. É em **Grupos** que você escolhe os feeds: só os marcados são baixados.
 
 - **Ler:** o toque abre o texto completo, que fica guardado para ler sem internet. **Mais… › Ver as figuras** baixa as imagens uma a uma.
 - **Selecionar texto:** toque longo e arraste, como no KOReader. O menu ao lado do trecho copia, traduz ou consulta o dicionário.
@@ -394,7 +394,6 @@ Para mandar receitas sem o Kindle por perto, use uma pasta do Koofr.
 | **Economia de bateria** | relógio a cada 5 minutos e nada baixado sozinho; liga sozinha abaixo de 20% |
 | **Modo viagem** | sem clima e sem downloads automáticos |
 | **Painel aberto** | se o Kindle bloqueia com o painel na frente; de início, só não bloqueia na tomada |
-| **Hora do painel** | de quanto em quanto tempo a hora muda |
 | Limpar a tela | segue a taxa de atualização em **Tela de tinta**, no KOReader: trocar de aba, um passo da receita ou 15 minutos de painel parado contam como uma página |
 | **Ver agora › Bateria** | quantos dias ela ainda dura e quanto o painel gastou |
 

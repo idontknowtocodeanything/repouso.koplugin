@@ -889,5 +889,10 @@ add({
 { "mudou no Mindwtr antes do envio", "changed in Mindwtr before it was sent", "cambió en Mindwtr antes del envío" },
 { "concluída ou apagada no Mindwtr antes do envio", "completed or deleted in Mindwtr before it was sent", "completada o borrada en Mindwtr antes del envío" },
 { "A tarefa mudou no Mindwtr. O que você escreveu está na nota local \"%s\".", "The task changed in Mindwtr. What you wrote is in the local note \"%s\".", "La tarea cambió en Mindwtr. Lo que escribiste está en la nota local \"%s\"." },
+-- 7.30: a atualização espera e continua
+{ "O espaço acabou no meio da troca. Libere espaço no Kindle e reinicie o KOReader: a atualização termina sozinha.", "The space ran out halfway through. Free some space on the Kindle and restart KOReader: the update finishes by itself.", "Se acabó el espacio a mitad del cambio. Libera espacio en el Kindle y reinicia KOReader: la actualización termina sola." },
+{ "GitHub ocupado, tentando de novo…", "GitHub is busy, trying again…", "GitHub está ocupado, intentando de nuevo…" },
+{ "A conexão falhou, tentando de novo…", "The connection failed, trying again…", "La conexión falló, intentando de nuevo…" },
+{ "O que já foi baixado está guardado: tentando de novo, continua de onde parou.", "What was already downloaded is kept: if you try again, it continues where it stopped.", "Lo que ya se descargó está guardado: si lo intentas de nuevo, continúa donde se detuvo." },
 })
 end

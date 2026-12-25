@@ -84,6 +84,8 @@ T.eq(table.concat(gone, "|"), "", "nenhuma linha apagada: a que não vale não a
 
 T.suite("7.24: Economia de bateria")
 reset()
+-- 7.30: o nível e a hora do painel só aparecem para quem os mudou
+plug:setSetting("battery_saver_below", 40); plug:setSetting("panel_clock_step", 5)
 local bat = sub("Economia de bateria")
 T.eq(label(bat[1]), "Economia: automática", "a primeira linha é a chave dela")
 T.ok(row(bat, "Economia automática a partir de") ~= nil, "automática: o nível")
@@ -110,7 +112,7 @@ T.ok(tm.item_table == elsewhere, "quem já saiu da lista não é puxado de volta
 T.eq(label(row(plug:menuItems(), "Economia de bateria")), "Economia de bateria: automática", "o estado no menu principal")
 plug:setSetting("panel_clock_step", 15)
 T.eq(label(row(bat, "Hora do painel")), "Hora do painel: a cada 15 min", "um valor já gravado continua")
-plug:setSetting("panel_clock_step", nil)
+plug:setSetting("panel_clock_step", nil); plug:setSetting("battery_saver_below", nil)
 for _, r in ipairs({ "Modo viagem", "Painel aberto" }) do T.ok(row(bat, r) ~= nil, r) end
 
 T.suite("7.24: a chave da tela de descanso")

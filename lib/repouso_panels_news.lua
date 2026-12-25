@@ -110,7 +110,10 @@ function Panels.markNewsRead(plugin, it)
     end
     list[#list + 1] = key
     while #list > Panels.NEWS_READ_MAX do table.remove(list, 1) end
-    plugin:setSetting("news_read", list)
+    -- 7.30: gravada junto com as próximas, minutos depois (ou ao sair do KOReader)
+    if plugin.setSoft then plugin:setSoft("news_read", list) else plugin:setSetting("news_read", list) end
+    local D = package.loaded["repouso_main"]
+    if type(D) == "table" then D.settings_rev = (D.settings_rev or 0) + 1 end
     it.read = true
     return true
 end
@@ -146,6 +149,43 @@ function Panels.newsUnread(shown)
         if not it.read then n = n + 1 end
     end
     return n
+end
+
+--- 7.30: digitar o endereço de um feed. Ele vai para feeds.txt, o grupo dele
+--- fica escolhido e as notícias são baixadas; `done`: depois disso.
+function Panels.addFeedDialog(plugin, done)
+    local InputDialog = require("ui/widget/inputdialog")
+    local Safe = require("repouso_safe")
+    local dialog
+    dialog = InputDialog:new{
+        title = T("Endereço das notícias (RSS)"),
+        input = "",
+        input_hint = "https://…/rss",
+        description = T("Fica em koreader/repouso/feeds.txt. Muitos endereços? No computador, cole lá, um por linha."),
+        buttons = Popup.tall(Safe.buttons({{
+            { text = T("Cancelar"), id = "close", callback = function() UIManager:close(dialog) end },
+            { text = T("Adicionar"), is_enter_default = true, callback = function()
+                local group, why = require("repouso_rss").addFeed(plugin:icsDir(), dialog:getInputText())
+                if not group then -- a janela fica, com o que foi digitado
+                    Popup.brief(T(why == "url" and "O endereço deve começar com https://."
+                        or "Não deu para gravar em feeds.txt."), 4)
+                    return
+                end
+                UIManager:close(dialog)
+                local list = {}
+                for _, t in ipairs(plugin:getSetting("news_groups") or {}) do
+                    if t ~= group then list[#list + 1] = t end
+                end
+                list[#list + 1] = group
+                plugin:setSetting("news_groups", list)
+                plugin:refreshPanel()
+                plugin:refreshNewsInteractive(done)
+            end },
+        }}, "Janela endereço das notícias")),
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard()
+    return dialog
 end
 
 --- Sem nenhum feed: onde pôr as listas (na janela e na aba).
@@ -233,6 +273,12 @@ function Panels.showNews(plugin)
                 read_b,
             },
         }
+    end
+    -- 7.30: sem feeds nem notícias, só o que dá para fazer
+    if #groups == 0 and not (shown and #shown.items > 0) then
+        buttons = { { text = T("Adicionar endereço ›"), close = true, callback = function()
+            Panels.addFeedDialog(plugin, function() Panels.showNews(plugin) end)
+        end }, saved_b }
     end
     local popup
     popup = Popup:new{
@@ -577,6 +623,10 @@ function Panels.showNewsGroups(plugin, page)
         pages = pages,
         buttons = {
             { text = T("‹ Notícias"), close = true, callback = function() Panels.showNews(plugin) end },
+            -- 7.30: mais um endereço (com o RSS Reader, a lista é a dele)
+            source ~= "rssreader" and { text = T("Adicionar endereço ›"), close = true, callback = function()
+                Panels.addFeedDialog(plugin, function() Panels.showNews(plugin) end)
+            end } or nil,
         },
     }
     UIManager:show(popup)

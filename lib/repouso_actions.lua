@@ -218,6 +218,7 @@ function Dashboard:runSetup(what)
     elseif what == "mindwtr" then self:chooseMindwtrServer()
     elseif what == "vault" then self:chooseVaultDir()
     elseif what == "news_groups" then require("repouso_panels").showNewsGroups(self)
+    elseif what == "news_feed" then require("repouso_panels").addFeedDialog(self)
     elseif what == "tasknotes" then
         self:setSetting("tasks_source", "tasknotes")
         local vault = self:getSetting("obsidian_vault")

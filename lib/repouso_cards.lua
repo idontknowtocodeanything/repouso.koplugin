@@ -203,28 +203,71 @@ function Cards.done(E, widget)
 end
 
 -- ---------------------------------------------------------------- níveis
---- mínimo: um valor grande e uma palavra embaixo, no meio.
+--- mínimo: um valor grande e uma palavra embaixo, no meio. 7.30: o cartão sempre
+--- diz de que é: o número diminui para a palavra caber; se nenhuma cabe inteira,
+--- vai o ícone do cartão (E.sym). Sem dado, o ícone no lugar do número.
+--- O que cabe se decide no tamanho E.ref: aumentar a letra não troca nada.
 local function minimum(E, m)
-    local big, word = tostring(m.big or m.count or ""), m.word or m.kicker or ""
+    local big, h = tostring(m.big or m.count or ""), E.h or math.huge
+    local none = big == "" or big == "–" or big == "0"
     local g = E.W.VG:new{ align = "center" }
-    local size = 30
-    while size > 14 and E.measure(big, size, true) > E.w do size = size - 4 end
-    local word_h = E.lineH(12)
-    local room = not E.h or E.h >= E.lineH(size, true, E.ref) + word_h
-    if not room then while size > 14 and E.h < E.lineH(size, true, E.ref) do size = size - 4 end end
-    -- baixo e estreito: só o ícone, se houver lugar para ele e não para o texto
-    if m.icon and room and E.h and E.h >= E.lineH(size, true, E.ref) + word_h + E.w * 0.5 then
-        g[#g + 1] = E.icon(m.icon, math.floor(E.w * 0.45))
+    local line = E.lineH(12, false, E.ref)
+    -- a primeira palavra que cabe inteira em até `room` de altura, e em quantas linhas
+    local function pick(words, room)
+        for i = 1, 2 do
+            local t = words[i]
+            if t and t ~= "" then
+                for n = 1, math.min(2, math.floor(room / line)) do
+                    local whole = true
+                    for _, l in ipairs(E.split(t, 12, false, E.w, n, E.ref)) do
+                        whole = whole and E.measure(l, 12, false, E.ref) <= E.w
+                    end
+                    if whole then return t, n end
+                end
+            end
+        end
     end
-    g[#g + 1] = E.text(big, size, E.ink, true)
-    if room and word ~= "" then
-        local spare = E.h and math.floor((E.h - E.lineH(size, true, E.ref)) / word_h) or 1
-        local most = math.max(1, math.min(2, spare))
-        -- 7.24: a palavra cortada logo na primeira linha ("Orie…") dá lugar a uma inteira
-        if m.alt and E.measure(E.split(word, 12, false, E.w, most)[1], 12) > E.w then word = m.alt end
-        for _, l in ipairs(E.wrap(word, 12, E.muted, false, E.w, most)) do g[#g + 1] = l end
+    local function put(t, n) for _, l in ipairs(E.wrap(t, 12, E.muted, false, E.w, n)) do g[#g + 1] = l end end
+    if none then
+        local function cap(t) return t and (t:gsub("^%l", string.upper)) end -- sozinha, é o nome do cartão
+        local side = math.floor(math.min(E.w, h) * 0.8)
+        local word, n = pick({ cap(m.alt or m.word or m.kicker), cap(m.word) }, h - math.min(side, E.w * 0.5))
+        if word then side = math.floor(math.min(E.w * 0.6, h - n * line)) end
+        local icon = E.sym and E.icon(E.sym, side)
+        if icon then g[1] = icon end
+        if word then put(word, n) elseif not icon then g[1] = E.text(m.alt or m.word or big, 12, E.ink) end
+        return g
     end
-    return g
+    local size, least = 30, 14
+    local function high() return E.lineH(size, true, E.ref) end
+    while size > least and E.measure(big, size, true, E.ref) > E.w do size = size - 2 end
+    local words, top = { m.word or m.kicker, m.alt }, size
+    while size > least and high() + line > h do size = size - 2 end
+    local word, n = pick(words, h - high())
+    if word then
+        -- baixo e estreito: só o ícone, se houver lugar para ele e não para o texto
+        if m.icon and h >= high() + 2 * line + E.w * 0.5 then g[1] = E.icon(m.icon, math.floor(E.w * 0.45)) end
+        g[#g + 1] = E.text(big, size, E.ink, true)
+        put(word, n)
+        return g
+    end
+    -- sem lugar para a palavra: o ícone em cima do número, ao lado dele ou sozinho
+    size = top
+    local small = E.lineH(12, true, E.ref)
+    while size > least and high() + small > h do size = size - 2 end
+    if E.sym and high() + small <= h then
+        g[1] = E.icon(E.sym, math.floor(math.min(E.w * 0.45, h - high())))
+        g[#g + 1] = E.text(big, size, E.ink, true)
+        return g
+    end
+    size = top
+    local function side() return math.floor(high() * 0.8) end
+    while size > least and (high() > h or E.measure(big, size, true, E.ref) + side() + 4 > E.w) do size = size - 2 end
+    local fits = E.measure(big, size, true, E.ref) + side() + 4 <= E.w
+    local icon = E.sym and E.icon(E.sym, fits and side() or math.floor(math.min(E.w, h) * 0.8))
+    if not icon then return E.text(big, size, E.ink, true) end
+    if not fits then return icon end
+    return E.W.HG:new{ align = "center", icon, E.W.HS:new{ width = 4 }, E.text(big, size, E.ink, true) }
 end
 
 --- linha: as partes, da mais importante à menos, com um ponto entre elas.
@@ -780,6 +823,10 @@ function Cards.settle()
     Cards.poke(plugin)
 end
 
+--- 7.30: o ícone de cada cartão, para a célula mínima.
+Cards.ICONS = { today = "nav_hoje", agenda = "qa_agenda", tasks = "qa_tarefas", weather = "qa_clima", news = "qa_noticias",
+    dates = "nav_semana", note = "hn_caneta", pin = "pin" }
+
 --- A descrição de um cartão para o Bookshelf. `d` (repouso_cards_data):
 --- { title, summary, category, fields, model(plugin, ctx, E, now), sample(E),
 --- render (no lugar do modelo), tap(plugin, ctx) }.
@@ -798,6 +845,7 @@ function Cards.spec(key, dir)
             local plugin = not ctx.preview and Cards.plugin(dir) or nil
             if plugin then Cards.remember(ctx, key, plugin) end
             return Cards.fill(ctx, function(E, c)
+                E.sym = Cards.ICONS[key]
                 local now = os.time()
                 if not ctx.preview and not plugin then
                     return Cards.build(E, {

@@ -88,17 +88,33 @@ end
 --- 7.24: um submenu cujas linhas dependem dos ajustes. `build(live)` monta as
 --- linhas; `live(tm)` é o menu `tm` que, ao atualizar, as monta de novo: a que
 --- passou a valer aparece na hora, sem sair e voltar.
+--- 7.30: `rare(key, def)`: vale mostrar esta linha, que quase ninguém muda? Só
+--- com o ajuste fora do padrão; de volta a ele, ela some na próxima abertura.
 function Dashboard:liveMenu(item, build)
+    local kept, again = {}, false
+    local function rare(key, def)
+        local v = self:getSetting(key)
+        if v ~= nil and v ~= def then kept[key] = true end
+        return kept[key]
+    end
     local function live(tm)
         if type(tm) ~= "table" or type(tm.item_table) ~= "table" then return tm end
         local at = tm.item_table
         return setmetatable({ updateItems = function()
             -- (se você já saiu desta lista, só redesenha)
-            if tm.item_table == at then at = item.sub_item_table_func(); tm.item_table = at end
+            if tm.item_table == at then
+                again = true
+                at = item.sub_item_table_func()
+                tm.item_table = at
+            end
             return tm:updateItems()
         end }, { __index = tm })
     end
-    item.sub_item_table_func = function() return Safe.menu(build(live), "Menu " .. tostring(item.text or "Repouso")) end
+    item.sub_item_table_func = function()
+        if not again then kept = {} end
+        again = false
+        return Safe.menu(build(live, rare), "Menu " .. tostring(item.text or "Repouso"))
+    end
     return item
 end
 

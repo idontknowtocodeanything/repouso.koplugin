@@ -13,7 +13,7 @@ function Dashboard:_menuBooks()
     return self:liveMenu({
         text = "Livros e leitura",
         help_text = "Próximas leituras, metas e o grifo do dia.",
-    }, function(live)
+    }, function(live, rare)
         return Dashboard.rows(
             {
                 text_func = function()
@@ -127,7 +127,8 @@ function Dashboard:_menuBooks()
             self:getSetting("quote_lines") ~= 4 and self:spinRow("quote_lines", "Tamanho do trecho: até %d linhas", "Tamanho do trecho (linhas)", 2, 4, 1,
                 "Quantas linhas o trecho do dia ocupa no máximo. Um trecho mais longo termina com \"…\". (No modelo "
                     .. "Grifo, o trecho ocupa a tela.)"),
-            withText(self:toggle("quote_rotate"), "Trocar o grifo a cada bloqueio", {
+            -- 7.30: só para quem o ligou
+            rare("quote_rotate", false) and withText(self:toggle("quote_rotate"), "Trocar o grifo a cada bloqueio", {
                 help_text = "Cada bloqueio mostra outro trecho dos seus grifos, em vez de um por dia.",
                 callback = function()
                     self:setSetting("quote_rotate", not self:getSetting("quote_rotate"))
@@ -186,9 +187,9 @@ end
 function Dashboard:_menuLooks()
     return self:liveMenu({
         text = "Tela e letra",
-        help_text = "Tema, letra, datas, rodapé, toques e páginas. O que aparece em cada tela se escolhe em Modelo do "
+        help_text = "Tema, letra, datas, bateria e toques. O que aparece em cada tela se escolhe em Modelo do "
             .. "painel e Modelo da tela de descanso; o relógio do painel, em Mais › Ajustes do painel.",
-    }, function(live)
+    }, function(live, rare)
         local alone = self:getSetting("panel_pages") == false
         return Dashboard.rows(
             self:themeRow(),
@@ -223,9 +224,11 @@ function Dashboard:_menuLooks()
                 { { "sun", "no domingo" }, { "mon", "na segunda" } },
                 "No calendário do mês."
             ),
-            withText(self:toggle("month_week_numbers"), "Números das semanas", { help_text = "No calendário do mês." }),
-            withText(self:toggle("show_battery"), "Mostrar bateria"),
-            self:spinRow("footer_lift", "Altura do rodapé: %d", "Altura do rodapé", 0, 5, 1,
+            -- 7.30: os números das semanas e a altura do rodapé: só para quem mudou
+            rare("month_week_numbers", false) and withText(self:toggle("month_week_numbers"), "Números das semanas",
+                { help_text = "No calendário do mês." }),
+            withText(self:toggle("show_battery"), "Mostrar bateria", { separator = not rare("footer_lift", 0) or nil }),
+            rare("footer_lift", 0) and self:spinRow("footer_lift", "Altura do rodapé: %d", "Altura do rodapé", 0, 5, 1,
                 "Suba o rodapé (abas e \"Bloqueado\") se ele ficar perto demais da borda. 0 = na margem.",
                 { separator = true }),
             -- 7.26: as duas chaves abaixo só aparecem para quem as desligou
@@ -297,13 +300,14 @@ function Dashboard:_menuBattery()
     return self:liveMenu({
         text_func = self:cycleRow("battery_saver", "Economia de bateria", SAVER).text_func,
         help_text = help,
-    }, function(live)
+    }, function(live, rare)
         local saver = self:cycleRow("battery_saver", "Economia", SAVER, help)
         local cycle = saver.callback
         saver.callback = function(tm) cycle(live(tm)) end
         return Dashboard.rows(
             saver,
-            self:getSetting("battery_saver") == "auto" and self:spinRow(
+            -- 7.30: o nível (20%) e a hora do painel: só para quem mudou
+            self:getSetting("battery_saver") == "auto" and rare("battery_saver_below", 20) and self:spinRow(
                 "battery_saver_below",
                 "Economia automática a partir de: %d%%",
                 "Economia automática (%)",
@@ -323,7 +327,7 @@ function Dashboard:_menuBattery()
                 "Se o KOReader pode bloquear o Kindle com o painel aberto e parado. \"Nunca bloqueia\" gasta bateria: "
                     .. "com a economia de bateria ligada, ele só vale na tomada."),
             -- 7.1; 7.24: vinha em Ajustes · Hoje, com o nome da linha do estilo do relógio
-            self:cycleRow("panel_clock_step", "Hora do painel",
+            rare("panel_clock_step", 1) and self:cycleRow("panel_clock_step", "Hora do painel",
                 { { 1, "a cada minuto" }, { 5, "a cada 5 min" }, { 15, "a cada 15 min" } },
                 "De quanto em quanto tempo o relógio do painel muda. Menos vezes gasta menos bateria.")
         )

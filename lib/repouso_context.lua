@@ -815,6 +815,7 @@ function Dashboard:pageData(ctx, page, now)
             local okg, groups = pcall(require("repouso_rss").groups, self:icsDir())
             if okg and #(groups or {}) == 0 then
                 ctx.news_hint = require("repouso_panels").newsNoFeeds()
+                ctx.news_action = { T("Adicionar endereço ›"), "news_feed" }
             elseif not self:newsConfigured() then
                 ctx.news_hint = T("Escolha os grupos de feeds para ver as manchetes aqui.")
                 ctx.news_action = { T("Escolher os grupos ›"), "news_groups" }

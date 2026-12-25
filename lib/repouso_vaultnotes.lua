@@ -369,14 +369,23 @@ function VaultNotes.createFrom(dir, text, now, sub)
     text = tostring(text or ""):gsub("\r\n?", "\n"):gsub("^%s*\n", ""):gsub("%s+$", "")
     local first, rest = text:match("^([^\n]*)\n?(.*)$")
     local plain = first:gsub("^%s*#+%s+", "")
-    local line = plain:gsub("^%s*[-*+]%s+", ""):gsub("^%[.%]%s+", "")
+    local line = plain:gsub("^%s*[-*+]%s+", "")
+    -- 7.30: "1. arroz" só é item se adiante há o 2 (ou outro 1): "2026. Um ano" é um título
+    local num, dot = first:match("^%s*(%d+)([.)])%s+%S")
+    for n, d in ("\n" .. rest):gmatch("\n%s*(%d+)([.)])%s") do
+        if num and d == dot and (tonumber(n) == tonumber(num) or tonumber(n) == num + 1) then
+            line = plain:gsub("^%s*%d+[.)]%s+", "")
+            break
+        end
+    end
+    line = line:gsub("^%[.%]%s+", "")
     local whole, name = VaultNotes.safeName(line, 1000), VaultNotes.safeName(line)
     if not name:match("[%w\128-\255]") then name = "" end -- só sinais: a data dá o nome
     local keep = line ~= plain or name ~= whole
     if name ~= whole and #name > 0 then name = name:match("^(.*%S)%s+%S*$") or name end -- sem palavra partida
     return VaultNotes.create(dir, name, now, sub, function(final, ...)
         local head = VaultNotes.template(final, ...)
-        if not keep then
+        if not keep and plain:find("[^#%s]") then -- 7.30: só "#": a data fica como título
             local own = "# " .. VaultNotes.shown(final) .. "\n"
             head = head:sub(1, -#own - 1) .. "# " .. plain:match("^%s*(.-)%s*$") .. "\n"
         end

@@ -549,6 +549,17 @@ local function sentHere(fields, k, cur)
     return false
 end
 
+--- 7.30: a descrição do servidor sem o começo que este Kindle mandou e o envio juntou com a de lá.
+local JOIN = "\n\n---\n\n"
+local function withoutOurs(fields, there)
+    local ours, cut = fields.ours_description, 0
+    for _, v in ipairs(type(ours) == "table" and ours or {}) do
+        local mine = cleanText(v) .. JOIN
+        if #mine > #JOIN and #mine > cut and there:sub(1, #mine) == mine then cut = #mine end
+    end
+    return cut > 0 and cleanText(there:sub(cut + 1)) or there
+end
+
 --- 7.28: `fields.base_title` (_due, _start, _description): o que havia quando a
 --- edição começou. Mudou no servidor desde então: fica o de lá, e o daqui vai
 --- para `lost`. `orig`: o texto como veio do servidor (antes das outras da fila).
@@ -609,9 +620,10 @@ function Mindwtr.editInText(text, id, fields, now, out, orig, lost)
             -- ficam as duas (a de lá embaixo), nada se perde
             local now_there = raw("description") and HttpClient.decodeJSON("[" .. raw("description") .. "]")
             now_there = cleanText(type(now_there) == "table" and type(now_there[1]) == "string" and now_there[1] or "")
+            now_there = withoutOurs(fields, now_there)
             if type(fields.base_description) == "string" and now_there ~= "" and now_there ~= f.description
                     and now_there ~= cleanText(fields.base_description) and not sentHere(fields, "description", now_there) then
-                f.description = f.description .. "\n\n---\n\n" .. now_there
+                f.description = f.description .. JOIN .. now_there
             end
             set.description = jsonStr(f.description); out.description = f.description
         end

@@ -136,12 +136,16 @@ end
 function Dashboard.saveStore(st) return require("repouso_store").save(Dashboard, st) end
 
 function Dashboard:setSetting(key, value)
+    local st = loadSettings()
+    -- 7.30: o mesmo valor não vai ao cartão de novo. Uma tabela sempre vai (pode
+    -- ter mudado por dentro), e o que ficou pendente ou não gravou também
+    local same = type(value) ~= "table" and st:readSetting(key) == value and not Dashboard._soft_dirty
     if value == nil then
-        loadSettings():delSetting(key)
+        st:delSetting(key)
     else
-        loadSettings():saveSetting(key, value)
+        st:saveSetting(key, value)
     end
-    Dashboard.saveStore(settings) -- 7.1: o que estava pendente vai junto
+    if not same then Dashboard.saveStore(st) end -- 7.1: o que estava pendente vai junto
     -- 6.6.7: qualquer ajuste muda a assinatura do painel (a tela toda é
     -- atualizada, não só a faixa do relógio)
     Dashboard.settings_rev = (Dashboard.settings_rev or 0) + 1

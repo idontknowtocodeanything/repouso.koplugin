@@ -136,7 +136,7 @@ function Dashboard:_menuCalendar()
         text = "Calendário",
         help_text = "De onde vêm os eventos, os lembretes e as suas datas. O que a agenda mostra está em Mais › "
             .. "Ajustes do painel, na página Semana.",
-    }, function(live)
+    }, function(live, rare)
         -- 7.24: sem as páginas do painel não há a página Semana: as linhas dela ficam aqui
         local alone = self:getSetting("panel_pages") == false
         return Dashboard.rows(
@@ -227,7 +227,8 @@ function Dashboard:_menuCalendar()
                     .. "aniversário, folga). A janela \"Ver agora › Agenda\" continua mostrando tudo.",
                 callback = function(tm) self:editHideWords(tm) end,
             },
-            withText(self:toggle("hide_declined"), "Esconder convites recusados", {
+            -- 7.30: já vem ligado: só para quem o desligou
+            rare("hide_declined", true) and withText(self:toggle("hide_declined"), "Esconder convites recusados", {
                 help_text = "Google Agenda: o endereço iCal secreto traz também os convites que você recusou; com "
                     .. "esta opção, eles somem. A sua resposta é reconhecida pelo nome do calendário principal (o "
                     .. "seu e-mail); nada é enviado.",

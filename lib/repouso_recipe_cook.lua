@@ -305,7 +305,8 @@ function Sheet:refresh(r, mode)
     if not r then self.turns = self.turns + 1 end
     -- 7.29: trocar de tela conta como uma página para o KOReader (a taxa de "Tela de tinta")
     mode = mode or r and "ui" or self.turns == 0 and "full" or "partial"
-    UIManager:setDirty(self, function() return mode, r and self:toScreen(r) or self.dimen end)
+    -- 7.30: a tela toda vai sem área: com área, "evitar piscar" do KOReader não a deixa limpar
+    UIManager:setDirty(self, function() return mode, r and self:toScreen(r) or nil end)
 end
 
 function Sheet:onTapRecipe(_, ges)

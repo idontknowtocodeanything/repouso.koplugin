@@ -137,6 +137,7 @@ for _, gone in ipairs({ "Tela calma", "Capa em tela cheia (modelo Capa)", "Mostr
     T.eq(seen[gone], nil, "fora do menu: " .. gone)
 end
 -- 7.16: as opções do grifo em linhas de Livros e leitura
+plug:setSetting("quote_rotate", true) -- 7.30: só aparece para quem o ligou
 local bi = plug:_menuBooks().sub_item_table_func()
 local rot = bi[#bi]
 T.ok(rot.text == "Trocar o grifo a cada bloqueio", "o rodízio do grifo no menu")

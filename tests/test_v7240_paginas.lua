@@ -217,7 +217,7 @@ local function newsCtx()
     plug:pageData(c, "news", now)
     return c
 end
-T.ok((newsCtx().news_hint or ""):find("feeds.txt", 1, true) and not newsCtx().news_action, "sem feeds: diz onde pôr, sem botão")
+T.ok((newsCtx().news_hint or ""):find("feeds.txt", 1, true) and newsCtx().news_action[2] == "news_feed", "sem feeds: diz onde pôr, com o botão (7.30)")
 local ff = assert(io.open(root .. "/feeds.txt", "w"))
 ff:write("# Cidade\nJornal | https://exemplo.invalid/a.xml\n"); ff:close()
 local nc = newsCtx()

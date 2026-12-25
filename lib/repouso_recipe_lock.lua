@@ -40,6 +40,7 @@ local function columns(blocks, n, max, gap)
     end
     for _, b in ipairs(blocks) do
         if not c or #c > 0 and c.h + (b.label and gap or 0) + b.h > max then
+            if c and #c == 1 and c[1].b.label then return nil end
             local alone = c and #c > 1 and c[#c].b.label and table.remove(c)
             if alone then c.h = c[#c].y + c[#c].b.h end
             c = { h = 0 }

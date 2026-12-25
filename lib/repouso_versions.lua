@@ -22,7 +22,7 @@ local function reason(where, err)
         return T("Não deu para gravar no Kindle. Veja se há espaço livre.")
     end
     if err:find("cópia guardada", 1, true) then return T("A versão guardada está incompleta.") end
-    if err:find("HTTP %d") then return T("O GitHub não respondeu direito. Tente de novo mais tarde.") end
+    if err:find("HTTP %d") or err:find("conteúdo diferente", 1, true) then return T("O GitHub não respondeu direito. Tente de novo mais tarde.") end
     return require("repouso_neterror").text(err)
 end
 
@@ -122,24 +122,42 @@ function Dashboard:offerUpdate(remote, installed, notes)
 end
 
 function Dashboard:installUpdate()
+    local function locked() return Dashboard._suspended or Safe.locking or false end
     local function run()
-        local msg = InfoMessage:new{ text = T("Baixando a nova versão do Repouso…") }
-        UIManager:show(msg)
-        UIManager:forceRePaint()
+        if locked() then return end -- o Wi-Fi ligou com o Kindle já bloqueado
+        local msg
+        local function say(text)
+            if msg then UIManager:close(msg) end
+            msg = InfoMessage:new{ text = text }
+            UIManager:show(msg)
+            UIManager:forceRePaint()
+        end
+        local function waiting(on, busy)
+            say(not on and T("Baixando a nova versão do Repouso…")
+                or busy and T("GitHub ocupado, tentando de novo…") or T("A conexão falhou, tentando de novo…"))
+        end
+        waiting(false)
         -- 6.6.6: a tela fica parada durante o download; os toques feitos nela
         -- esperavam na fila e, no fim, caíam na tela de baixo (o botão de
         -- configurações do SimpleUI abria por cima do aviso). Ignorados até
         -- 1 s depois do fim (e destravados de qualquer jeito em 5 s).
         local function touch(on) pcall(UIManager.setIgnoreTouchInput, UIManager, not on) end
         touch(false)
-        local ok, version, count = pcall(Updater.install)
+        local ok, version, count, kept = pcall(Updater.install, nil, nil, nil, { stop = locked, waiting = waiting })
         UIManager:close(msg)
         UIManager:scheduleIn(1, function() touch(true) end)
         UIManager:scheduleIn(5, function() touch(true) end)
         if not ok or not version then
             local err = ok and count or version
             Dashboard.diag.last_error = "atualização: " .. tostring(err)
-            UIManager:show(InfoMessage:new{ text = T("A atualização falhou e nada mudou.") .. "\n\n" .. reason("atualização", err) })
+            -- 7.30: parou no meio da troca (a marca ficou): não é "nada mudou"
+            local half = Updater.halfway()
+            local text = half and T("O espaço acabou no meio da troca. Libere espaço no Kindle e reinicie o KOReader: a atualização termina sozinha.")
+                or T("A atualização falhou e nada mudou.") .. "\n\n" .. reason("atualização", err)
+            if ok and (kept or 0) > 0 then
+                text = text .. "\n\n" .. T("O que já foi baixado está guardado: tentando de novo, continua de onde parou.")
+            end
+            UIManager:show(InfoMessage:new{ text = text })
             return
         end
         self:setSetting("update_available", version)

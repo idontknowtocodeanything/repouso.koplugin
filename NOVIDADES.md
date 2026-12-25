@@ -1,5 +1,15 @@
 # Novidades do Repouso
 
+## 7.30
+- **Atualização mais leve:** a partir da próxima versão, o Repouso baixa só o que mudou. Se o GitHub estiver ocupado, ele espera e tenta de novo; se ainda assim falhar, a próxima tentativa continua de onde parou.
+- **Menos gravações no cartão:** abrir notícias ou repetir um ajuste não grava mais a cada toque.
+- **Notícias:** sem nenhum feed, **Adicionar endereço ›** põe o primeiro ali mesmo. Para mais, use **Grupos**.
+- **Semana:** sem calendário ligado, aparece o botão para adicionar um, no lugar de dias "livres".
+- **Bookshelf:** o cartão pequeno sempre diz do que é, com uma palavra ou um ícone.
+- **Menus mais curtos:** seis ajustes que quase ninguém muda só aparecem para quem já os mudou, e continuam valendo.
+- **Receitas:** ao cozinhar, a limpeza da tela segue sempre a taxa do KOReader. O nome de um grupo de ingredientes fica sempre junto deles.
+- **Notas e tarefas:** uma nota que começa com lista numerada guarda também o primeiro item. Editar de novo a descrição de uma tarefa com Wi-Fi fraco não repete o texto antigo.
+
 ## 7.29
 - **Trocar de aba pisca menos:** quem decide quando limpar a tela é a taxa de atualização do KOReader, em **Tela de tinta**. O ajuste **Limpar a tela** do Repouso saiu do menu.
 - **Notas:** **+ Nota** abre direto a tela de escrever, e a primeira linha é o título. Um só botão **Buscar** procura no nome e, se não achar, no texto.

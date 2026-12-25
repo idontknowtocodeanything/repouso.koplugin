@@ -260,6 +260,11 @@ local function buildWeekPage(ctx, width, max_h)
     -- 7.25: a linha tem no mínimo 40 px, para o dedo; o que não couber fica em "mais N compromissos ›"
     local base_h = math.floor(rf.size * 1.55)
     local min_h = math.max(base_h, require("repouso_style").px(40))
+    -- 7.30: sem calendário, o botão que liga um no lugar dos dias livres (os feriados ficam)
+    local connect = ctx.calendar_empty_hint and ctx.mode ~= "screensaver" and DashboardView.emptyState(ctx,
+        T("Ligue um calendário para ver seus compromissos aqui."),
+        { { T("Adicionar calendário ›"), "calendar" } }, width, rf) or nil
+    if connect then max_h = max_h - connect:getSize().h - Size.span.vertical_large end
     -- os 7 dias sempre aparecem (os livres numa linha discreta); com espaço
     -- sobrando, seguem os dias com eventos da semana seguinte
     -- 7.3: devolve também quantos compromissos couberam
@@ -305,7 +310,7 @@ local function buildWeekPage(ctx, width, max_h)
                     used = used + h
                     shown = shown + 1
                 end
-            elseif i < 7 then
+            elseif i < 7 and not connect then
                 if used + free_h > limit then break end
                 table.insert(
                     g,
@@ -351,6 +356,10 @@ local function buildWeekPage(ctx, width, max_h)
             { week = true, first = nextEvent(shown + 1) })))
     end
     table.insert(group, g)
+    if connect then
+        table.insert(group, VerticalSpan:new{ width = Size.span.vertical_large })
+        table.insert(group, connect)
+    end
     return group
 end
 
