@@ -1,6 +1,12 @@
 # What is new
 
-This version only. Earlier ones are in [Releases](https://github.com/idontknowtocodeanything/repouso.koplugin/releases).
+This version and the one it fixes. Earlier ones are in [Releases](https://github.com/idontknowtocodeanything/repouso.koplugin/releases).
+
+## 7.31.1
+
+- **State holidays:** SC (Brazil) is now on the list, in Advanced › Calendar › State holidays: August 11, or the following Sunday when it falls on another day.
+- **In English:** these notes and the code comments. The screens stay in the language you chose.
+- **Larger download, just this once:** almost every file changed. The next updates go back to fetching only what is new.
 
 ## 7.31
 
