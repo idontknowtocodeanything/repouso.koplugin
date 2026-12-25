@@ -195,10 +195,11 @@ local function keys(scr)
     return table.concat(out, " ")
 end
 plug:applyMode("full")
-local LOCK, PANEL = "smart sheet full reading cover calm handnote month", "sheet full reading agenda month"
+local LOCK, PANEL = "smart sheet full reading cover calm handnote month", "sheet full reading"
 T.eq(keys("lock"), LOCK, "descanso: a Automática primeiro, sem o Compromisso")
 T.eq(keys("panel"), PANEL, "painel: sem Só a capa, Grifo e Nota à mão")
-for _, c in ipairs({ { "lock", "agenda" }, { "panel", "cover" }, { "panel", "calm" }, { "panel", "handnote" } }) do
+for _, c in ipairs({ { "lock", "agenda" }, { "panel", "cover" }, { "panel", "calm" }, { "panel", "handnote" },
+    { "panel", "agenda" }, { "panel", "month" } }) do
     local scr, key = c[1], c[2]
     local name = scr .. " " .. key
     -- como chega a quem já o usa: gravado, ou num arquivo de configurações
@@ -206,7 +207,9 @@ for _, c in ipairs({ { "lock", "agenda" }, { "panel", "cover" }, { "panel", "cal
     T.eq(plug:currentMode(scr), key, name .. ": continua em uso")
     T.ok((" " .. keys(scr) .. " "):find(" " .. key .. " ", 1, true) ~= nil, name .. ": e na lista")
     local on, off
-    for _, it in ipairs(plug:modeItems(scr)) do
+    local its = plug:modeItems(scr)
+    if scr == "lock" then its = subOf(its[#its]) end -- 7.27: em "Sempre o mesmo"
+    for _, it in ipairs(its) do
         if it.radio and it.checked_func() then on = it elseif it.text == "Livro" then off = it end
     end
     T.eq(on and on.text, Dashboard.modeFullName(Dashboard.MODE_BY_KEY[key]), name .. ": marcado")

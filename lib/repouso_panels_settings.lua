@@ -434,13 +434,37 @@ end
 
 --- 7.0.2: escolher o modelo de uma tela ("panel" ou "lock"). Volta aos Ajustes de Hoje
 --- (7.17: `more`: aberta em Mais, mostra a página Hoje com o modelo escolhido).
-function Panels.showModePicker(plugin, screen, scr, page, more)
+--- 7.27: na tela de descanso, a Automática e os ajustes dela; `fixed`: a lista de Sempre o mesmo.
+function Panels.showModePicker(plugin, screen, scr, page, more, fixed)
+    local function auto()
+        local l = plugin:autoLines()
+        local smart = plugin:currentMode("lock") == "smart"
+        local function after(list, cur)
+            for i, o in ipairs(list) do if o[1] == cur then return list[i % #list + 1][1] end end
+            return list[1][1]
+        end
+        local out = {
+            { group = "mode", label = T("Automática"), radio = true, enabled = true, on = smart, mode_key = "smart",
+                desc = plugin.modeText(plugin.MODE_BY_KEY.smart, "lock", T),
+                toggle = function() plugin:applyMode("smart", nil, "lock") end },
+            smart and { group = "mode", label = l[1][1] .. ": " .. l[1][2], cycle = true, enabled = true,
+                toggle = function() plugin:setAutoBook(after(plugin.AUTO_BOOK, plugin:autoBookKey())) end },
+            plugin:lockDayKey() and { group = "mode", label = l[2][1] .. ": " .. l[2][2], cycle = true, enabled = true,
+                toggle = function() plugin:setLockDay(after(plugin.AUTO_DAY, plugin:lockDayKey())) end },
+            { group = "mode", label = l[3][1] .. ": " .. l[3][2] .. " ›", enabled = true,
+                action = function() Panels.showModePicker(plugin, screen, "lock", nil, more, true) end },
+        }
+        local rows = {}
+        for n = 1, 4 do if out[n] then rows[#rows + 1] = out[n] end end
+        return rows
+    end
     local function build()
+        if scr == "lock" and not fixed then return auto() end
         local rows = {}
         local cur = plugin:currentMode(scr)
         for _, m in ipairs(plugin:modeList(scr)) do -- 7.24: na ordem do menu
             local key = m.key
-            rows[#rows + 1] = {
+            if key ~= "smart" then rows[#rows + 1] = {
                 group = "mode",
                 label = plugin.modeFullName(m, T),
                 radio = true,
@@ -449,14 +473,15 @@ function Panels.showModePicker(plugin, screen, scr, page, more)
                 desc = plugin.modeText(m, scr, T),
                 mode_key = key,
                 toggle = function() plugin:applyMode(key, nil, scr) end,
-            }
+            } end
         end
         return rows
     end
-    local back = more and function() plugin:showPanelMore(screen) end
+    local back = fixed and function() Panels.showModePicker(plugin, screen, "lock", nil, more) end
+        or more and function() plugin:showPanelMore(screen) end
         or function() Panels.showPanelSettings(plugin, screen, nil, "today") end
     return Panels.showSettingsRows(plugin, screen, build(), {
-        title = T(scr == "lock" and "Modelo da tela de descanso" or "Modelo do painel"),
+        title = T(fixed and "Sempre o mesmo" or scr == "lock" and "Modelo da tela de descanso" or "Modelo do painel"),
         page = page,
         rows_fn = build,
         -- 7.3: escolheu um modelo: volta sozinha para Ajustes e avisa qual
@@ -478,7 +503,7 @@ function Panels.showModePicker(plugin, screen, scr, page, more)
                 )
             end
         end,
-        back = { text = T(more and "‹ Mais" or "‹ Ajustes"), close = true, callback = back },
+        back = { text = T(fixed and "‹ Voltar" or more and "‹ Mais" or "‹ Ajustes"), close = true, callback = back },
     })
 end
 end

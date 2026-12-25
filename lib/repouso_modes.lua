@@ -188,8 +188,10 @@ function Dashboard.modeFullName(m, T)
 end
 --- 7.26: modelos que outra parte já cobre, por tela: só aparecem na lista de quem
 --- os usa (e continuam funcionando). Compromisso: a Automática o mostra na hora
---- certa. No painel, os de uma coisa só: a aba Notas, o livro e o grifo do Dia.
-Dashboard.MODE_COVERED = { lock = { agenda = true }, panel = { cover = true, calm = true, handnote = true } }
+--- certa. No painel, os de uma coisa só: a aba Notas, o livro e o grifo do Dia (7.27: e a
+--- agenda e o mês, que estão no Dia e na aba Semana).
+Dashboard.MODE_COVERED = { lock = { agenda = true }, panel = { cover = true, calm = true, handnote = true,
+    agenda = true, month = true } }
 --- Os modelos a oferecer numa tela, na ordem do menu.
 function Dashboard:modeList(screen)
     local cur, covered = self:currentMode(screen), Dashboard.MODE_COVERED[screen] or {}
@@ -415,7 +417,7 @@ function Dashboard:applyModes()
     local t = Dashboard.modeSettings(BY_KEY[self:lockBaseMode()], BY_KEY[self:currentMode("panel") or "full"])
     if self:currentMode("lock") == "smart" then
         -- o que os outros modelos da vez usam também fica ligado no geral
-        for _, k in ipairs({ "agenda", "reading" }) do addMasters(t, set(BY_KEY[k].lock)) end
+        for _, k in ipairs({ "agenda", self:autoBook() }) do addMasters(t, set(BY_KEY[k].lock)) end
     end
     self:setSettings(t)
     pcall(function() BookAdvisor.invalidate() end)
@@ -432,7 +434,13 @@ function Dashboard:applyMode(key, _, screen)
     if not BY_KEY[key] or key == "smart" and screen ~= "lock" then return false end
     local t = {}
     -- 7.26: o Dia de agora, para quando a Automática mostrar o dia
-    if screen ~= "panel" then t.auto_day = dayKey(self:currentMode("lock")) end
+    if screen ~= "panel" then
+        local was = self:currentMode("lock")
+        t.auto_day = dayKey(was)
+        -- 7.27: quem deixa Só a capa pela Automática continua com ela no livro aberto
+        -- (e quem deixa o Livro, com os detalhes)
+        if key == "smart" and (was == "cover" or was == "reading") then t.auto_book = was end
+    end
     -- 7.8: pedir o Almanaque (gesto, configuração antiga) liga a faixa do sol e da lua no Dia
     if asked == "almanac" then
         for _, scr in ipairs(screensOf(screen)) do
@@ -501,23 +509,23 @@ end
 function Dashboard:modeItems(screen)
     local T = require("repouso_i18n").T
     local items = {}
-    -- 7.24: a chave da tela de descanso fica na primeira linha dela
-    if screen == "lock" then
-        items[1] = self:toggle("screensaver_enabled")
-        items[1].text = "Usar como tela de descanso"
-        items[1].help_text = "Ao bloquear, mostra a tela de descanso do Repouso no lugar da imagem do KOReader."
-        items[1].separator = true
-    end
+    if screen == "lock" then return self:lockModeItems() end -- 7.27 (repouso_autolock.lua)
     for _, m in ipairs(self:modeList(screen)) do
         items[#items + 1] = { radio = true,
-            text = Dashboard.modeFullName(m, T) .. (m.key == "smart" and " · " .. T("o mais útil na hora") or ""),
+            text = Dashboard.modeFullName(m, T),
             help_text = Dashboard.modeText(m, screen),
             checked_func = function() return self:currentMode(screen) == m.key end,
             callback = function() self:applyMode(m.key, nil, screen); self:refreshOpenPanel() end }
     end
     items[#items].separator = true
+    items[#items + 1] = self:dayPartsItem(screen)
+    return items
+end
+
+--- A linha que abre as partes do Dia de uma tela.
+function Dashboard:dayPartsItem(screen)
     local function day() return dayKey(screen == "lock" and self:lockBaseMode() or self:currentMode(screen)) end
-    items[#items + 1] = {
+    return {
         text_func = function()
             local k = day()
             return k == "sheet" and "Faixas do Dia em faixas"
@@ -529,8 +537,6 @@ function Dashboard:modeItems(screen)
         enabled_func = function() return day() ~= nil end,
         sub_item_table_func = function() return self:customMenu(screen, day() or "full").sub_item_table end,
     }
-    if #items > 10 then items.max_per_page = #items end -- 7.26: numa página só, se couber (o KOReader para em 10)
-    return items
 end
 
 function Dashboard:modeMenu(screen)

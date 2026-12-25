@@ -24,7 +24,7 @@ local EXPORT_EXTRA = { "ics_dir", "books_dir", "tbr_collection", "weather_city",
     "holiday_state", "never_suggest", "calendar_rules", "hide_words", "hide_on_panel", "hide_on_lock",
     "bookshelf_cards_off", "news_max_age", "page_order",
     -- 7.26: o modelo de cada tela e as partes do Dia
-    "mode_lock", "mode_panel", "auto_day", "custom_lock", "custom_panel", "day_lock", "day_panel" }
+    "mode_lock", "mode_panel", "auto_day", "auto_book", "custom_lock", "custom_panel", "day_lock", "day_panel" }
 local EXPORT_SKIP = { last_fetch = true, mindwtr_last = true, mindwtr_pass = true, battery_log = true,
     vault_last = true, vault_text = true }
 
@@ -261,6 +261,10 @@ function Dashboard:importSettings(text)
         local m = Dashboard._pending_mode
         Dashboard._pending_mode = nil
         if m or data.mode_lock or data.mode_panel then self:applyMode(m or "keep") end
+        -- 7.27: um arquivo antigo, só com o desenho da tela: o modelo mais parecido, não a Automática daqui
+        if data.mode_lock == nil and data.lock_template ~= nil and self:currentMode("lock") == "smart" then
+            self:applyMode(Dashboard.guessMode(function(k) return data[k] end), nil, "lock")
+        end
     end)
     Dashboard.invalidateCaches()
     return n

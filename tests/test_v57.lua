@@ -175,6 +175,7 @@ T.ok(ok and not has(view, "bloqueado às"), "sem a hora")
 ---------------------------------------------------------------------------
 T.suite("5.7: o plugin escolhe e prepara o modelo Leitura")
 T.ok(Main.LOCK_TEMPLATES.reading, "Leitura é um modelo válido")
+plug:applyMode("full", nil, "lock") -- 7.27: instalação nova: Automática
 plug:setSetting("lock_template", "reading")
 T.eq(plug:lockTemplate(now), "reading", "escolhido no menu")
 T.ok(plug:usesReadingTemplate(), "em uso")

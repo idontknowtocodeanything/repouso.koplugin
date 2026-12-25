@@ -1,5 +1,14 @@
 # Novidades do Repouso
 
+## 7.27
+- **Tela de descanso mais simples:** o menu passa de 10 linhas para 5. A **Automática** escolhe a tela a cada bloqueio, e só há três ajustes: **Livro aberto** (com detalhes, só a capa ou o Dia), **Dia** (em faixas ou com capas) e **Sempre o mesmo**, para um modelo fixo. Quem já usa um modelo continua com ele.
+- **Painel:** a lista de modelos fica com **Dia** e **Livro**. Compromisso e Calendário saem, porque o Dia e a aba Semana já mostram a agenda e o mês. Quem usa um deles continua com ele.
+- **Perto da meia-noite:** a Automática também avisa de um compromisso da madrugada.
+- **Capa do livro:** agora fica pronta mesmo em 3 segundos depois de abrir o livro. Na 7.26.1, ao abrir, ainda levava uns 8.
+- **Caneta do caderno:** de 15 opções para 8: Caneta, Lápis e Marcador, três tamanhos, alisar a linha e endireitar. Quem usa uma opção que saiu continua com ela, e os desenhos antigos não mudam.
+- **Letra pequena:** nenhuma letra das telas fica menor que 12 pixels.
+- **Diagnóstico:** diz qual tela a Automática escolheu por último e por quê.
+
 ## 7.26.1
 - **Capa do livro na tela de descanso:** ela fica pronta 3 segundos depois de abrir o livro ou de acordar, e uma falha é tentada de novo. Antes, bloquear logo em seguida mostrava o livro sem capa.
 - **Automática com o painel aberto:** se há um livro embaixo do painel, a tela de descanso mostra o livro. Antes, mostrava o Dia. Ela também deixou de refazer as capas a cada preparo e, se um modelo falhar, mostra o Dia.

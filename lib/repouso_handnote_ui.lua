@@ -211,7 +211,7 @@ function NoteScreen:layout()
         longest = math.max(longest, #T(t.label))
     end
     local size = math.max(
-        8,
+        Style.minFont(),
         math.min(Style.fsize(0.021, 12), math.floor((tw - 4) * 100 / math.max(1, longest * 0.58) / Screen:scaleBySize(100)))
     )
     self.f_tool, self.f_tool_on = Font:getFace(self.reg, size), Font:getFace(self.bold, size)
@@ -247,6 +247,7 @@ function NoteScreen:buttonLabel(b)
         local n = #self.ids + (self.index and 0 or 1)
         return string.format(T("Página %d de %d"), self.index or n, n)
     end
+    if b.tool == "pages" and self:isLoose() then return T("Desenhos") end -- 7.27: são outras notas, não páginas desta
     return T(b.label)
 end
 
@@ -285,7 +286,7 @@ function NoteScreen:togglePanel(kind)
     if self.panel and self.panel.kind == kind then self.panel = nil; return end
     local items = Tools.panelItems(kind, self:state(), T)
     if #items == 0 then self.panel = nil; return end
-    self.panel = Tools.panelBox(self.L, kind, items, self.dimen.w, self.dimen.h, self.m, self.touch)
+    self.panel = Tools.panelBox(self.L, kind, items, self.dimen.w, self.dimen.h, self.m, Style.px(54))
 end
 
 require("repouso_handnote_paint")(NoteScreen, T)

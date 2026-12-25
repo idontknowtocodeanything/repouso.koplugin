@@ -58,26 +58,28 @@ O relógio da tela de descanso não anda porque o Kindle está dormindo, e é is
 
 Cada tela tem o seu modelo.
 
-| Modelo | Variantes |
+**No painel:** **Dia** (em faixas ou com capas) ou **Livro**. Escolha em **Mais › Modelo**.
+
+**Na tela de descanso**, em **Modelo da tela de descanso**:
+
+| Linha | O que faz |
 |---|---|
-| **Dia** | **Com capas:** clima, agenda, tarefas, livros e grifo. **Em faixas:** relógio grande e faixas separadas por traços |
-| **Livro** | o livro aberto com os detalhes. Na tela de descanso, também **Só a capa** |
-| **Grifo** e **Nota à mão** (só na tela de descanso) | um trecho grifado, ou a página à mão mais nova |
-| **Compromisso** (só no painel) | o próximo compromisso, em letra grande |
-| **Calendário** | o mês na grade e os próximos compromissos |
-| **Automática** (só na tela de descanso) | escolhe um dos outros a cada bloqueio |
+| **Automática** | escolhe a tela mais útil a cada bloqueio. Já vem ligada numa instalação nova |
+| **Livro aberto** | o que ela mostra com um livro aberto: com detalhes, só a capa ou o Dia |
+| **Dia** | em faixas ou com capas, e as partes que aparecem |
+| **Sempre o mesmo** | um modelo só, a qualquer hora: Dia, Livro, Só a capa, Grifo, Nota à mão ou Calendário |
 
 A **Automática** mostra o primeiro que servir:
 
 1. um compromisso com hora em andamento, ou que começa em até 3 horas: **Compromisso**, com o que vem depois;
-2. um livro aberto: **Livro**;
-3. senão, o **Dia**, com capas ou em faixas (o último que você usou). Das 20 h em diante, os itens de dia todo de hoje saem e, sem mais nada hoje, **Amanhã** vem primeiro.
+2. um livro aberto: o que você escolheu em **Livro aberto**;
+3. senão, o **Dia**. Das 20 h em diante, os itens de dia todo de hoje saem e, sem mais nada hoje, **Amanhã** vem primeiro.
 
-Ela decide na hora do bloqueio. Com o Kindle bloqueado, a tela não muda sozinha: a próxima escolha é no próximo bloqueio.
+Ela decide na hora do bloqueio. Com o Kindle bloqueado, a tela não muda sozinha: a próxima escolha é no próximo bloqueio. O **Diagnóstico da tela de descanso** diz qual foi a última escolha e por quê.
 
-Quem já usava um modelo que saiu da lista (**Compromisso** na tela de descanso; **Só a capa**, **Grifo** ou **Nota à mão** no painel) continua com ele, até escolher outro.
+Quem já usava um modelo que saiu da lista (**Compromisso** na tela de descanso; **Compromisso**, **Calendário**, **Só a capa**, **Grifo** ou **Nota à mão** no painel) continua com ele, até escolher outro.
 
-Com um modelo Dia, a última linha do menu escolhe as partes dele: **Seções do Dia com capas** ou **Faixas do Dia em faixas**. O que não cabe vira "+3".
+O que não cabe no Dia vira "+3".
 
 <p>
 <img src="descanso-completa.png" width="32%" alt="Dia com capas">
@@ -233,7 +235,7 @@ Sem servidor, escolha apenas a **Pasta no Kindle** e copie o cofre por cabo ou S
 
 ## 8. Notas à mão
 
-Um caderno para escrever com o dedo. Abra em **À mão**, na aba Notas, ou na caneta do relógio de mesa. Cada desenho é uma nota: **À mão** começa um novo, e os outros estão na lista da aba e em **Páginas**, no caderno. Com o Ink Away ligado, também: **À mão** abre o caderno do Repouso. Com uma nota só para tudo (sincronização numa nota), **À mão** abre a página dela.
+Um caderno para escrever com o dedo. Abra em **À mão**, na aba Notas, ou na caneta do relógio de mesa. Cada desenho é uma nota: **À mão** começa um novo, e os outros estão na lista da aba e em **Desenhos**, no caderno. Com o Ink Away ligado, também: **À mão** abre o caderno do Repouso. Com uma nota só para tudo (sincronização numa nota), **À mão** abre a página dela.
 
 <p>
 <img src="caderno.png" width="32%" alt="Caderno">
@@ -242,9 +244,9 @@ Um caderno para escrever com o dedo. Abra em **À mão**, na aba Notas, ou na ca
 </p>
 
 - **Barra:** toque numa ferramenta para usar e de novo para os ajustes dela.
-- **Caneta:** cinco tipos e seis tamanhos. O **estabilizador** alisa a linha tremida. **Segurar para endireitar** deixa reta uma linha comprida quando você para o dedo no fim.
+- **Caneta:** caneta, lápis ou marcador, em três tamanhos. **Alisar a linha tremida** firma o traço. **Segurar para endireitar** deixa reta uma linha comprida quando você para o dedo no fim.
 - **Borracha:** o traço inteiro ou só a área. **Limpar a página** apaga tudo e pode ser desfeito; **Arquivo › Apagar esta página** é definitivo.
-- **Páginas:** ‹ e › viram a página; **+** cria uma nova.
+- **Páginas:** nas de uma nota, ‹ e › viram a página; **+** cria uma nova. Num desenho solto, o botão é **Desenhos** e abre os outros.
 - **Desfazer:** pelo botão ou com um toque de dois dedos.
 - **Zoom:** pela lupa ou abrindo dois dedos, até 400%. A mãozinha move a página.
 - **Camadas:** até cinco, em **Arquivo › Camadas**.

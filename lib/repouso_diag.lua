@@ -441,6 +441,8 @@ function Dashboard:diagnosticText()
                 or "tudo da memória")) or "")
             .. (d.snapshot_error and (" · erro: " .. tostring(d.snapshot_error)) or ""))
     end
+    local auto = self:autoLockText() -- 7.27
+    if auto then table.insert(lines, "Tela de descanso automática: " .. auto) end
     table.insert(lines, "Capa do livro aberto no bloqueio: " .. self:lockCoverText()) -- 7.26.1
     do -- 5.9: downloads num processo separado
         local okb, Bg = pcall(require, "repouso_bg")

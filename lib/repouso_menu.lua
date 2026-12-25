@@ -584,13 +584,9 @@ function Dashboard:menuOverPanel(items, name, after)
     return container
 end
 
-function Dashboard:addToMainMenu(menu_items)
-    menu_items.repouso = {
-        text = "Repouso (dashboard)",
-        sorting_hint = "tools",
-        sub_item_table = self:menuItems(),
-    }
-    -- inglês/espanhol: traduz os itens que estão no dicionário (o resto fica em português)
+--- 7.27: uma lista do menu pronta para a tela: traduzida (o que não está no dicionário
+--- fica em português) e com os toques protegidos. Vale também para a lista que troca na hora.
+function Dashboard.dressMenu(list)
     pcall(function()
         local I18n = require("repouso_i18n")
         if I18n.lang == "pt" then return end
@@ -614,9 +610,17 @@ function Dashboard:addToMainMenu(menu_items)
                 end
             end
         end
-        tr(menu_items.repouso.sub_item_table, 0)
+        tr(list, 0)
     end)
-    Safe.menu(menu_items.repouso.sub_item_table, "Menu Repouso")
+    return Safe.menu(list, "Menu Repouso")
+end
+
+function Dashboard:addToMainMenu(menu_items)
+    menu_items.repouso = {
+        text = "Repouso (dashboard)",
+        sorting_hint = "tools",
+        sub_item_table = Dashboard.dressMenu(self:menuItems()),
+    }
 end
 
 end

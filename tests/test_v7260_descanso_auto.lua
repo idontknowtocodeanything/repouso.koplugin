@@ -37,8 +37,11 @@ T.eq(pick({ day("Congresso", 21, 3), ev("Dentista", at(22, 12)) }, n10, false, "
 T.eq(pick({}, n10, true, "full"), "reading", "sem agenda, lendo")
 T.eq(pick(nil, n10, false, "full"), "full", "sem nada")
 T.eq(pick({ ev("Voo", at(23, 0, 30)) }, at(22, 23), true, "sheet"), "agenda", "logo depois da meia-noite")
-T.eq(pick({ day("Feriado", 22), ev("Voo", at(23, 0, 30)) }, at(22, 23), false, "sheet"), "sheet",
-    "o que o Compromisso não mostraria não o chama (o Dia mostra Amanhã)")
+T.eq(pick({ day("Feriado", 22), ev("Voo", at(23, 0, 30)) }, at(22, 23), false, "sheet"), "agenda",
+    "7.27: também com um item de dia todo hoje")
+T.eq(View.focusEvents({ day("Feriado", 22), ev("Voo", at(23, 0, 30)) }, at(22, 23), 2)[1].summary, "Voo", "e é ele que a tela mostra")
+T.eq(View.focusEvents({ day("Feriado", 22), ev("Aula", at(23, 9)) }, at(22, 23), 2)[1].summary, "Feriado", "o da manhã, não")
+T.eq(View.focusEvents({ ev("Jantar", at(22, 23, 30)), ev("Voo", at(23, 0, 30)) }, at(22, 23), 2)[1].summary, "Jantar", "o de hoje vem antes")
 T.eq(View.focusEvents({ ev("Reunião", at(22, 9), at(22, 11)), ev("Dentista", at(22, 15)) }, n10, 2)[2].summary, "Dentista",
     "com o que vem depois")
 
@@ -167,13 +170,18 @@ local items = plug:modeItems("lock")
 T.eq(items[2].text, "Automática · o mais útil na hora", "logo abaixo da chave")
 T.ok(items[2].checked_func() and items[2].help_text:find("até 3 h antes", 1, true), "marcada e explicada")
 T.ok(not (plug:modeItems("panel")[1].text or ""):find("Automática", 1, true), "não aparece no painel")
-T.eq(items[#items].text_func(), "Faixas do Dia em faixas", "as partes do Dia continuam a escolher")
+local function text(it) return it.text or it.text_func() end
+T.eq(#items, 5, "7.27: cinco linhas")
+T.eq(text(items[3]) .. "|" .. text(items[4]) .. "|" .. text(items[5]),
+    "Livro aberto: Com detalhes|Dia: Em faixas|Sempre o mesmo: não", "os dois ajustes e o modelo fixo")
+local ds = items[4].sub_item_table_func()
+T.eq(ds[#ds].text_func(), "Faixas do Dia em faixas", "as partes do Dia continuam a escolher")
 local rows
 local show = Panels.showSettingsRows
 Panels.showSettingsRows = function(_, _, r) rows = r end
 Panels.showModePicker(plug, {}, "lock")
-T.ok(rows[1].label == "Automática" and rows[1].on and rows[1].desc:find("livro aberto", 1, true) and #rows == 8, "a janela: o nome e a linha")
-Panels.showModePicker(plug, {}, "panel"); T.eq(#rows, 5, "a do painel: sem ela")
+T.ok(rows[1].label == "Automática" and rows[1].on and rows[1].desc:find("livro aberto", 1, true) and #rows == 4, "a janela: o nome e a linha")
+Panels.showModePicker(plug, {}, "panel"); T.eq(#rows, 3, "a do painel: sem ela")
 Panels.showSettingsRows = show
 for _, l in ipairs({ "en", "es" }) do
     I18n.setLanguage(l)

@@ -48,8 +48,7 @@ local menu = plug:modeMenu("lock").sub_item_table_func()
 local top = {}
 for _, it in ipairs(menu) do top[#top + 1] = it.text or (it.text_func and it.text_func()) end
 T.ok(#menu <= 11, "menu curto (" .. #menu .. " linhas)")
-T.ok(table.concat(top, "|"):find("Seções do Dia com capas", 1, true) and not table.concat(top, "|"):find("Faixas do Dia em faixas", 1, true),
-    "7.16: só as seções do modelo em uso")
+T.ok(table.concat(top, "|"):find("Dia: Com capas", 1, true) ~= nil, "7.27: as seções, dentro de Dia")
 
 T.suite("7.8: nomes antigos continuam valendo")
 plug:setSetting("mode_lock", "almanac")

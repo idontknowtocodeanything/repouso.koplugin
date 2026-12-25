@@ -96,6 +96,8 @@ pop = plug:showPanelSettings(fake_screen)
 T.ok(tapText(pop, "Modelo da tela de descanso"), "toque no modelo da tela de descanso")
 local mp = S.shown[#S.shown]
 T.ok(tostring(mp.title):find("Modelo da tela de descanso", 1, true) ~= nil, "a escolha do modelo")
+T.ok(tapText(mp, "Sempre o mesmo"), "7.27: um modelo fixo")
+mp = S.shown[#S.shown]
 T.ok(tapText(mp, "○  Grifo"), "escolhe o Grifo (7.3: era Calmo)")
 T.eq(plug:currentMode("lock"), "calm", "vale na tela de descanso")
 T.eq(plug:currentMode("panel"), "full", "e o painel continua o mesmo")

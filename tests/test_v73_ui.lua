@@ -31,14 +31,14 @@ T.eq(Style.TAB_H, 64, "barra de abas")
 T.eq(Style.RULE, 3, "régua")
 T.eq(Style.SIZES.title, 22, "título")
 T.eq(Style.px(52), 52, "600×800: px iguais")
--- com a letra média, a conta é exatamente a da 7.2 (painel, janelas e tela)
+-- com a letra média, a conta é a da 7.2 (painel, janelas e tela); 7.27: nunca menos de 12
 Style.setScale("medium")
 local base = 600
 local same = true
 for i = 10, 90 do
     local r = i / 1000
     for _, min in ipairs({ 7, 8, 10, 14, 20 }) do
-        if Style.fsize(r, min) ~= math.max(min, math.floor(base * r + 0.5)) then same = false end
+        if Style.fsize(r, min) ~= math.max(12, min, math.floor(base * r + 0.5)) then same = false end
     end
 end
 T.ok(same, "letra média: mesmos tamanhos da 7.2")

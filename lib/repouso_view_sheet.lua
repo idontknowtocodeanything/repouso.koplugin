@@ -91,7 +91,7 @@ local function header(ctx, width)
         g[#g + 1] = mark(
             "clock",
             CenterContainer:new{
-                dimen = Geom:new{ w = width, h = clock:getSize().h + (style and 2 * fsize(0.010, 4) or 0) },
+                dimen = Geom:new{ w = width, h = clock:getSize().h + (style and 2 * require("repouso_style").gap(0.010, 4, DashboardView.font_scale) or 0) },
                 hitbox(clock, { month = true }),
             },
             txt,

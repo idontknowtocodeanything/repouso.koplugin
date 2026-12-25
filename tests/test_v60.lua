@@ -13,6 +13,7 @@ local RUI = {}
 package.loaded["apps/reader/readerui"] = RUI
 pcall(function() plug:init() end)
 S.runScheduled()
+plug:applyMode("full", nil, "lock") -- 7.27: instalação nova: Automática
 
 local now = os.time()
 local dir = plug:icsDir()

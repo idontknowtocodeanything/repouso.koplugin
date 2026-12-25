@@ -97,7 +97,9 @@ end
 --- imagem só, e com ela pronta não faz nada. Bloqueou antes: onResume marca de novo.
 Dashboard.LOCK_COVER_SECS, Dashboard.LOCK_COVER_AGAIN, Dashboard.LOCK_COVER_TRIES = 3, 30, 3
 function Dashboard:scheduleLockCover(secs, n)
-    if self._closed or self._lock_cover_fn or not self:hasBook() then return end
+    -- 7.27: só o documento: no fim de abrir o livro, o KOReader ainda não registrou o
+    -- leitor, e hasBook diria que não há livro (a capa saía só aos 8 s); quem prepara confere
+    if self._closed or self._lock_cover_fn or not (self.ui and self.ui.document) then return end
     if self:getSetting("show_covers") == false or self:getSetting("show_current") == false then return end
     local lc = Dashboard._lock_cover
     if lc and lc.file == self.ui.document.file and (lc.bb or (lc.tries or 0) >= Dashboard.LOCK_COVER_TRIES) then return end

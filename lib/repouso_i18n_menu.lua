@@ -546,6 +546,12 @@ add({
 { "Texto completo, espaço da leitura e pasta das salvas. O tamanho da letra muda na janela da notícia (A− e A+); o prazo para apagar, em Mais › Ajustes do painel, na página Notícias.", "Full text, reading spacing and the folder for saved stories. Change the text size in the story window (A− and A+), and when to delete, in More › Panel settings, on the News page.", "Texto completo, espacio de lectura y carpeta de las guardadas. El tamaño de letra cambia en la ventana de la noticia (A− y A+); el plazo para borrar, en Más › Ajustes del panel, en la página Noticias." },
 -- 7.26: tela de descanso Automática
 { "Automática", "Automatic", "Automática" }, { "o mais útil na hora", "whatever helps most", "lo más útil del momento" },
+-- 7.27: os ajustes da Automática
+{ "Livro aberto", "Open book", "Libro abierto" }, { "Com detalhes", "With details", "Con detalles" },
+{ "O Dia", "The Day", "El Día" }, { "Sempre o mesmo", "Always the same", "Siempre el mismo" },
+{ "O que a Automática mostra quando você bloqueia com um livro aberto.", "What Automatic shows when you lock with a book open.", "Lo que muestra Automática al bloquear con un libro abierto." },
+{ "O desenho do Dia e o que aparece nele.", "The layout of Day and what it shows.", "El diseño del Día y lo que aparece en él." },
+{ "Um modelo só, a qualquer hora. Para voltar atrás, escolha Automática.", "One layout, at any time. To go back, choose Automatic.", "Un solo modelo, a cualquier hora. Para volver, elige Automática." },
 { "a cada bloqueio, o mais útil: o compromisso até 3 h antes, o livro aberto ou o dia (à noite, amanhã)", "at each lock, whatever helps most: an event up to 3 h ahead, the open book, or the day (in the evening, tomorrow)", "en cada bloqueo, lo más útil: el evento hasta 3 h antes, el libro abierto o el día (por la noche, mañana)" },
 })
 end

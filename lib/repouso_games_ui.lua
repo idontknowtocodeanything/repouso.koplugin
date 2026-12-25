@@ -155,7 +155,7 @@ local function height(face) -- de uma linha nesta letra
 end
 
 -- letra com `px` de altura na tela (o Font:getFace já multiplica pela escala do aparelho)
-local function pxface(name, px) return Font:getFace(name, math.max(6, math.floor(px * 100 / Screen:scaleBySize(100)))) end
+local function pxface(name, px) return Font:getFace(name, math.max(Style.minFont(), math.floor(px * 100 / Screen:scaleBySize(100)))) end
 
 --- A maior letra, até `size`, em que todos os textos cabem em `w`.
 local function fit(name, size, texts, w)
@@ -166,7 +166,7 @@ local function fit(name, size, texts, w)
             widest = math.max(widest, tw:getSize().w)
             tw:free()
         end
-        if widest <= w or size <= 10 then return face end
+        if widest <= w or size <= Style.minFont() then return face end
         size = size - 1
     end
 end

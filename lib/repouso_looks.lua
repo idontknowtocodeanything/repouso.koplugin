@@ -45,7 +45,7 @@ end
 
 --- 5.7: o modelo Leitura está em uso?
 function Dashboard:usesReadingTemplate()
-    return self:usesLockTemplate("reading") or self:currentMode("lock") == "smart"
+    return self:usesLockTemplate("reading") or self:currentMode("lock") == "smart" and self:autoBook() == "reading"
 end
 
 --- 5.3: grifo do dia com a origem escolhida e os "outro grifo" de hoje.

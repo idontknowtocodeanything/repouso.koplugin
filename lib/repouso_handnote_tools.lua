@@ -26,8 +26,7 @@ Tools.SHAPES = { "line", "arrow", "rect", "ellipse" }
 Tools.SHAPE_NAMES = { line = "Linha", arrow = "Seta", rect = "Retângulo", ellipse = "Elipse" }
 Tools.ERASERS = { 12, 24, 44 }
 Tools.ERASER_NAMES = { "Pequena", "Média", "Grande" }
-Tools.STAB = { 1, 0.55, 0.32 } -- 7.9: o estabilizador (média móvel), como o do Ink Away
-Tools.STAB_NAMES = { "Desligado", "Leve", "Forte" }
+Tools.STAB = { 1, 0.55, 0.32 } -- 7.9: o estabilizador (média móvel): desligado, leve, forte
 Tools.GAPS = { 0.8, 1, 1.35 }
 Tools.GAP_NAMES = { "Estreito", "Médio", "Largo" }
 Tools.PAPER_NAMES = { lines = "Pautada", grid = "Quadriculada", dots = "Pontilhada", blank = "Lisa" }
@@ -215,28 +214,34 @@ function Tools.panelItems(kind, st, T)
     local items = {}
     local function cells(head, list) items[#items + 1] = { head = head and T(head) or nil, cells = list } end
     if kind == "pen" then
+        -- 7.27: só o essencial; o que saiu aparece para quem o usa, até escolher outro
         for _, t in ipairs(HN.PEN_TYPES) do
-            local w, g = HN.penStyle(t.key, st.size)
-            items[#items + 1] = {
-                label = T(t.name),
-                action = { set_pen = t.key },
-                radio = true,
-                on = st.pen_kind == t.key,
-                sample = w,
-                gray = g,
-            }
+            if not t.old or st.pen_kind == t.key then
+                local w, g = HN.penStyle(t.key, st.size)
+                items[#items + 1] = {
+                    label = T(t.name),
+                    action = { set_pen = t.key },
+                    radio = true,
+                    on = st.pen_kind == t.key,
+                    sample = w,
+                    gray = g,
+                }
+            end
         end
         local sz = {}
         for i in ipairs(HN.SIZES) do
-            local w = HN.penStyle(st.pen_kind, i)
-            sz[#sz + 1] = { action = { set_size = i }, on = st.size == i, dot = w }
+            if HN.MAIN_SIZES[i] or st.size == i then
+                local w = HN.penStyle(st.pen_kind, i)
+                sz[#sz + 1] = { action = { set_size = i }, on = st.size == i, dot = w }
+            end
         end
         cells("Tamanho", sz)
-        local sb = {}
-        for i, nm in ipairs(Tools.STAB_NAMES) do
-            sb[#sb + 1] = { label = T(nm), action = { set_stab = i }, on = st.stab == i }
-        end
-        cells("Estabilizador", sb)
+        items[#items + 1] = {
+            label = T("Alisar a linha tremida") .. (st.stab == 3 and " · " .. T("forte") or ""),
+            action = { set_stab = st.stab > 1 and 1 or 2 },
+            check = true,
+            on = st.stab > 1,
+        }
         items[#items + 1] = {
             label = T("Segurar para endireitar"),
             action = { toggle_straight = true },

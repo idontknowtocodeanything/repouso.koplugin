@@ -16,6 +16,7 @@ local Screen = Device.screen
 local Style = {
     TOUCH_MIN = 52,   -- 7.3: alvo de toque mínimo (área tocável)
     TAB_H = 64,       -- 7.3: altura da barra de abas
+    MIN_FONT = 12,    -- 7.27: a menor letra (px de 600×800), também na letra pequena
     RULE = 3,         -- 7.3: marcador da aba atual e régua dos avisos
     DIVIDER = 1,      -- 7.3: divisória
     GRAY_LINE = 0x88, -- 7.3: cinza das linhas (grade de 16 tons)
@@ -73,12 +74,24 @@ function Style.px(n)
     return math.floor(n * shortSide() / 600 + 0.5)
 end
 
+local function scaled(ratio, scale)
+    local base = shortSide() * 100 / Screen:scaleBySize(100) -- 7.24: por 100: scaleBySize arredonda para cima
+    return math.floor(base * ratio * (tonumber(scale) or Style.scale()) + 0.5)
+end
+
+--- 7.27: MIN_FONT nesta tela, em pt do KOReader.
+function Style.minFont() return scaled(Style.MIN_FONT / 600, 1) end
+
 --- 7.3: tamanho de letra proporcional ao lado menor da tela, na escala
 --- escolhida. `scale` força outra escala (só quem já tem a sua).
+--- 7.27: nunca menos que minFont(), mesmo com um `min` menor.
 function Style.fsize(ratio, min, scale)
-    local base = shortSide() * 100 / Screen:scaleBySize(100) -- 7.24: por 100: scaleBySize arredonda para cima
-    local s = tonumber(scale) or Style.scale()
-    return math.max(min or 8, math.floor(base * ratio * s + 0.5))
+    return math.max(Style.minFont(), min or 8, scaled(ratio, scale))
+end
+
+--- 7.27: um espaço que acompanha a letra (não é letra: sem o mínimo dela).
+function Style.gap(ratio, min, scale)
+    return math.max(min or 1, scaled(ratio, scale))
 end
 
 --- 7.3: área tocável de pelo menos TOUCH_MIN (px da tela).

@@ -79,13 +79,14 @@ for mode, want in pairs({ sheet = "Faixas do Dia em faixas", full = "Seções do
     plug:applyMode(mode)
     for _, scr in ipairs({ "panel", "lock" }) do
         local items = plug:modeItems(scr)
+        if scr == "lock" then items = subOf(items[3]) end -- 7.27: em "Dia"
         T.eq(label(items[#items]), want, scr .. ", " .. mode)
         T.ok(#subOf(items[#items]) > 3, "com as opções dentro")
     end
 end
 plug:applyMode("cover")
 local cm = plug:modeItems("lock")
-T.ok(cm[#cm].enabled_func and not cm[#cm].enabled_func(), "sem seções na Capa: a linha fica apagada")
+T.eq(#cm, 3, "sem seções na Capa: a linha do Dia não aparece")
 plug:applyMode("full")
 
 T.suite("7.16: uma linha por ajuste")

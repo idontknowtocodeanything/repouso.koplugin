@@ -40,7 +40,7 @@ local rows = Panels.panelSettingsRows(plug)
 local nmodes = 0
 for _, r in ipairs(rows) do if r.group == "mode" then nmodes = nmodes + 1 end end
 T.eq(nmodes, 1, "7.24: só o modelo da tela de descanso (o do painel está em Mais)")
-T.ok(rows[1].label:find("Modelo da tela de descanso: Dia · Com capas", 1, true) ~= nil, "e o da tela de descanso")
+T.ok(rows[1].label:find("Modelo da tela de descanso: Automática", 1, true) ~= nil, "e o da tela de descanso (7.27: instalação nova)")
 
 ---------------------------------------------------------------------------
 T.suite("6.6.7: tocar troca o modo, e o painel muda")
@@ -63,13 +63,13 @@ T.ok(#taps >= #plug:modeList("panel"), "linhas tocáveis")
 local target
 for _, t in ipairs(taps) do
     local txt = textsOf(t)
-    if txt:find("○  Compromisso", 1, true) then target = t end
+    if txt:find("○  Livro", 1, true) then target = t end
 end
-T.ok(target ~= nil, "toque no modelo Compromisso")
+T.ok(target ~= nil, "toque no modelo Livro")
 target.tap_callback()
-T.eq(plug:currentMode("panel"), "agenda", "o modo do painel mudou")
-T.eq(plug:currentMode("lock"), "full", "o da tela de descanso não")
-T.ok(not plug:shows("standby", "stats"), "sem números no painel")
+T.eq(plug:currentMode("panel"), "reading", "o modo do painel mudou")
+T.eq(plug:currentMode("lock"), "smart", "o da tela de descanso não")
+T.ok(not plug:shows("standby", "tasks"), "sem tarefas no painel")
 T.eq(rendered, 1, "o painel é redesenhado")
 T.ok(dirty >= 1, "e atualizado na tela")
 local again -- 7.3: o último aviso (toast) pode vir depois da janela

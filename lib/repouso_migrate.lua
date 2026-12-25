@@ -53,6 +53,8 @@ function Dashboard.migrateSettings()
         local used = from > 0
         for k in pairs(st.data or {}) do used = used or k ~= "safe_checked_version" end
         if used then st:saveSetting("morning_summary", true) end
+        -- 7.27: só uma instalação nova começa na Automática
+        Dashboard._pending_smart = not used or nil
     end
     if from < 6 then
         -- quem já usava (configurações guardadas, sem idioma escolhido, de

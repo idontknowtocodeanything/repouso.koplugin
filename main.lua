@@ -181,6 +181,10 @@ function Dashboard:init()
         Dashboard._pending_mode = nil
         pcall(self.applyMode, self, m)
     end
+    if Dashboard._pending_smart then -- 7.27: instalação nova
+        Dashboard._pending_smart = nil
+        pcall(self.applyMode, self, "smart", nil, "lock")
+    end
     pcall(Dashboard.resetSafeModeOnUpdate)
     pcall(Dashboard.applyLanguage)
     pcall(CalendarStore.ensureDir, self:icsDir())

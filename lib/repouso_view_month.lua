@@ -24,6 +24,7 @@ local VerticalSpan = P.VerticalSpan
 local Widget = P.Widget
 local face = P.face
 local fsize = P.fsize
+local Style = require("repouso_style")
 local hitbox = P.hitbox
 local startOfDay = P.startOfDay
 
@@ -250,8 +251,8 @@ function DashboardView._buildMonthTemplate(ctx, width, height)
         weeks = weeks, heads = heads, monday = monday, cell_w = cell_w, row_h = rh, head_h = head_h, week_w = week_w,
         today = dayKey(t.year, t.month, t.day), busy = busyDays(ctx.events),
         head_face = face(C.FACE_REGULAR, fsize(0.022, 8)), week_face = face(C.FACE_REGULAR, fsize(0.020, 8)),
-        day_face = face(C.FACE_REGULAR, math.max(9, math.floor(rh * 0.38))),
-        day_bold = face(C.FACE_BOLD, math.max(9, math.floor(rh * 0.38))) }
+        day_face = face(C.FACE_REGULAR, math.max(Style.minFont(), math.floor(rh * 0.38))),
+        day_bold = face(C.FACE_BOLD, math.max(Style.minFont(), math.floor(rh * 0.38))) }
     g[#g + 1] = hitbox(CenterContainer:new{ dimen = Geom:new{ w = width, h = grid.dimen.h }, grid }, { month = true })
     -- embaixo: contagem e próximos, cada um entre traços, o que couber
     local function add(w)

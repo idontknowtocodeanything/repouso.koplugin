@@ -181,6 +181,8 @@ function Dashboard:_showAsScreensaver(ss)
     local function simpleView()
         -- 7.26.1: na Automática, a segunda tentativa é o Dia, não o modelo que falhou
         self._auto_key = self:lockBaseMode()
+        Dashboard.diag.auto_lock, Dashboard.diag.auto_why = self._auto_key, "versão simples: a tela escolhida falhou ou modo seguro"
+        Dashboard.diag.auto_at = os.time()
         local okc, ctx = pcall(self.buildContext, self, "screensaver")
         self._auto_key = nil
         if not okc then error(ctx, 0) end

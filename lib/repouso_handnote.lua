@@ -26,16 +26,19 @@ HN.PAPERS = { "lines", "grid", "dots", "blank" }
 
 -- 7.9: as canetas, como as do Ink Away (nome, cinza e ponta); o tamanho é
 -- um dos HN.SIZES. O marcador fica embaixo da tinta (desenhado antes).
+-- 7.27: `old`: quase igual à Caneta na tela de 16 cinzas; saiu da folha dela,
+-- menos para quem ainda a usa (os traços guardam a própria espessura e cinza).
 HN.PEN_TYPES = {
-    { key = "fine", name = "Caneta fina", g = 0 },
-    { key = "gel", name = "Gel", g = 0, extra = 1 },
-    { key = "ballpoint", name = "Esferográfica", g = 0x33 },
+    { key = "fine", name = "Caneta", g = 0 },
+    { key = "gel", name = "Gel", g = 0, extra = 1, old = true },
+    { key = "ballpoint", name = "Esferográfica", g = 0x33, old = true },
     { key = "pencil", name = "Lápis", g = 0x77, tip = "s" },
     { key = "marker", name = "Marcador", g = 0xB8, tip = "s", scale = 3, under = true },
 }
 HN.PEN_BY_KEY = {}
 for _, t in ipairs(HN.PEN_TYPES) do HN.PEN_BY_KEY[t.key] = t end
 HN.SIZES = { 1, 2, 4, 7, 10, 14 } -- 7.9: 2, 4 e 7 são as três canetas de antes
+HN.MAIN_SIZES = { [2] = true, [3] = true, [4] = true } -- 7.27: as que a folha oferece
 
 --- A espessura e o cinza da caneta `kind` (chave) no tamanho `size` (índice).
 function HN.penStyle(kind, size)

@@ -227,7 +227,7 @@ local list = {}
 for _, r in ipairs(rows) do list[#list + 1] = r.label end
 T.eq(table.concat(list, "|"), table.concat(menu, "|"), "a janela e o menu")
 T.eq(#list, #plug:modeList("panel"), "todos os modelos a oferecer")
-T.eq(list[#list], "Calendário", "um modelo só: o nome da família")
+T.eq(list[#list], "Livro", "um modelo só: o nome da família")
 
 Http.request, Popup.brief, package.loaded["ui/network/manager"] = real.request, real.toast, real.nm
 plug:setSetting("bg_downloads", real.bg)

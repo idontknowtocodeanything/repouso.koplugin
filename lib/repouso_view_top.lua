@@ -436,7 +436,7 @@ local function buildClock(ctx, width, scales, align, date_ratio)
             mark(
                 "clock",
                 Container:new{
-                    dimen = Geom:new{ w = width, h = clock:getSize().h + (style and 2 * fsize(0.010, 4) or 0) },
+                    dimen = Geom:new{ w = width, h = clock:getSize().h + (style and 2 * require("repouso_style").gap(0.010, 4, DashboardView.font_scale) or 0) },
                     hitbox(clock, { month = true }),
                 },
                 clock.text,
