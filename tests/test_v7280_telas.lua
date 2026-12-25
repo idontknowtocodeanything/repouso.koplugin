@@ -9,7 +9,7 @@ local HN, UI = require("repouso_handnote"), require("repouso_handnote_ui")
 local Panels, UIManager = require("repouso_panels"), require("ui/uimanager")
 local Style, View, I18n = require("repouso_style"), require("repouso_view"), require("repouso_i18n")
 local KEYS = { "ics_dir", "notes_space", "handnote_bar", "handnote_gap", "handnote_raw", "handnote_fold", 
-    "handnote_layers", "handnote_paper", "panel_pages", "tap_actions", "show_battery", "weather_city", "mode_panel", "mode_lock",
+    "handnote_paper", "tap_actions", "show_battery", "weather_city", "mode_panel", "mode_lock",
     "obsidian_vault", "notes_sort", "hide_on_panel", "custom_panel" }
 local old = {}
 for _, k in ipairs(KEYS) do old[k] = plug:getSetting(k); plug:setSetting(k, nil) end
@@ -61,8 +61,6 @@ scr.raw_supported = true
 local a = actions(scr, "settings")
 T.ok(a.set_paper == 4 and a.fold == 1, "os quatro papéis e Recolher")
 T.ok(not (a.set_side or a.set_gap or a.toggle_raw), "e nada mais")
-T.eq(actions(scr, "file").layers, nil, "sem Camadas para quem nunca usou")
-T.eq(plug:getSetting("handnote_layers"), false, "a procura fica guardada")
 scr:onCloseWidget()
 plug:setSetting("handnote_bar", "left"); plug:setSetting("handnote_gap", 3); plug:setSetting("handnote_raw", false)
 scr = open(); scr.raw_supported = true
@@ -74,25 +72,14 @@ scr.raw_supported = true -- (o KOReader de mentira não tem o toque direto)
 a = actions(scr, "settings")
 T.ok(a.set_side and a.set_gap and a.toggle_raw, "voltar ao valor de antes não some com a opção")
 scr:onCloseWidget()
-for _, k in ipairs({ "handnote_bar", "handnote_gap", "handnote_raw", "handnote_layers" }) do plug:setSetting(k, nil) end
+for _, k in ipairs({ "handnote_bar", "handnote_gap", "handnote_raw" }) do plug:setSetting(k, nil) end
 
-T.suite("7.28: Camadas para quem as usa")
-local function save(id, layers)
+local function save(id)
     local pg = HN.new(500, 600)
     HN.begin(pg, 10, 10, 3); HN.extend(pg, 90, 90); HN.finish(pg)
-    if layers then HN.Layers.add(pg) end
     assert(HN.save(root .. "/maos", id, pg))
 end
-save("2026-03-01-080000", true)
-scr = open() -- um desenho novo; o outro tem camadas
-T.eq(#scr.page.strokes, 0, "folha nova")
-T.eq(actions(scr, "file").layers, 1, "achadas noutro desenho: a opção aparece")
-scr:onCloseWidget()
-plug:setSetting("handnote_layers", false)
-scr = UI.NoteScreen:new{ plugin = plug, start_id = "2026-03-01-080000" }
-T.eq(actions(scr, "file").layers, 1, "um desenho com camadas sempre as mostra")
-T.eq(plug:getSetting("handnote_layers"), true, "e isso fica guardado")
-scr:onCloseWidget()
+save("2026-03-01-080000")
 
 T.suite("7.28: os outros desenhos estão em Notas")
 for i = 2, 8 do save(string.format("2026-03-%02d-080000", i)) end
@@ -105,12 +92,6 @@ scr:onCloseWidget()
 scr = open({ sc = { dir = root }, rel = "Lista de compras.md" })
 T.ok(has(scr, "pages") ~= nil, "numa nota: Páginas")
 scr:onCloseWidget()
-plug:setSetting("panel_pages", false)
-scr = open()
-T.ok(has(scr, "pages") and scr:buttonLabel(has(scr, "pages")) == "Desenhos", "sem as abas: Desenhos continua")
-T.eq(actions(scr, "pages").open_page, 5, "com a lista deles")
-scr:onCloseWidget()
-plug:setSetting("panel_pages", nil)
 local VN = require("repouso_vaultnotes")
 local real_scope = VN.scope
 VN.scope = function() return { dir = root, note = "Tudo.md" } end
@@ -136,7 +117,7 @@ os.execute("mkdir -p '" .. root .. "/cofre/Receitas'")
 plug:setSetting("obsidian_vault", root .. "/cofre"); plug:setSetting("notes_space", "vault")
 listed = {}; Panels.showVaultLocal(plug)
 local hands = 0
-for _, l in ipairs(listed) do if l[1]:find("^À mão") then hands = hands + 1 end end
+for _, l in ipairs(listed) do if l[1]:find("^Nota à mão") then hands = hands + 1 end end
 T.eq(hands, 8, "e no fim do Cofre")
 listed = {}; Panels.showVaultLocal(plug, "Receitas")
 T.eq(#listed, 0, "não numa pasta dele")
@@ -193,8 +174,6 @@ plug:setSetting("show_battery", true)
 plug:setSetting("weather_city", nil); T.ok(see().Clima, "sem cidade, continua aqui")
 plug:applyMode("cover", nil, "panel"); s = see()
 T.ok(s.Clima and s["Leitura da semana"], "um modelo sem clima nem leitura: as duas")
-plug:setSetting("panel_pages", false); s = see()
-T.ok(s.Agenda and s.Clima and s["Leitura da semana"] and s.Bateria and s["Notícias"], "sem as abas: como antes")
 
 I18n.lang = lang
 for _, k in ipairs(KEYS) do plug:setSetting(k, old[k]) end

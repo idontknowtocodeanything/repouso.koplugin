@@ -103,12 +103,19 @@ local SETTING_TYPES = {
     battery_log = "table", battery_panel = "table", calendar_rules = "table", known_calendars = "table",
     mindwtr_queue = "table", never_suggest = "table", news_groups = "table", news_read = "table",
     news_saved = "table", quote_skip = "table", hide_on_panel = "table", hide_on_lock = "table",
-    mindwtr_cloud = "table", focus_today = "table", games_last = "table", games_view = "table", page_order = "table", recipes_sort = "string", recipe_angle = "number", bookshelf_cards_off = "table", obsidian_cloud = "table", cache_trim_at = "number", last_update_check = "number",
+    mindwtr_cloud = "table", focus_today = "table", games_last = "table", page_order = "table", recipes_sort = "string", recipe_angle = "number", bookshelf_cards_off = "table", obsidian_cloud = "table", cache_trim_at = "number", last_update_check = "number",
     last_update_try = "number", news_last = "number", news_per_feed = "number", news_max_age = "number",
     panel_clock_step = "number", year_goal = "number", weather_lat = "number", settings_version = "number",
     weather_lon = "number",
     hide_words = "string", news_save_dir = "string", pirate_key = "string", ics_dir = "string",
     books_dir = "string", tbr_collection = "string", weather_city = "string",
+    -- 7.31: um arquivo importado ou editado à mão deixava o painel sem abrir
+    panel_task_groups_hidden = "table", countdown_list = "table", skip_today = "table", stand_power = "table",
+    notes_pinned = "table", notes_recent = "table", games_picked = "table", recipes_inbox = "table",
+    recipe_progress = "table", holiday_state = "string", update_available = "string", vault_text = "string",
+    tls_text = "string", obsidian_vault = "string", obsidian_remote = "string", obsidian_note = "string",
+    mindwtr_url = "string", mindwtr_folder = "string", mindwtr_user = "string", mindwtr_pass = "string",
+    handnote_inkaway_path = "string", vault_last = "number", handnote_gap = "number",
 }
 Dashboard.SETTING_TYPES = SETTING_TYPES
 
@@ -434,12 +441,14 @@ function Dashboard:onEndOfBook() BookAdvisor.invalidate(); self:scheduleWarm(3) 
 --[[ Trabalho em segundo plano (download, sugestões) trava a tela por alguns
      segundos num Kindle. Enquanto o usuário interage (acabou de acordar,
      está abrindo um livro), esse trabalho espera. ]]
-Dashboard.busy_until = 0
+Dashboard.busy_until, Dashboard.BUSY_MAX = 0, 60
 function Dashboard.markBusy(secs)
     Dashboard.busy_until = math.max(Dashboard.busy_until, os.time() + (secs or 15))
 end
 function Dashboard.whenIdle(fn)
     local wait = Dashboard.busy_until - os.time()
+    -- 7.31: mais que isso é a hora do Kindle que voltou (a espera durava até ela alcançar)
+    if wait > Dashboard.BUSY_MAX then Dashboard.busy_until, wait = 0, 0 end
     if wait > 0 then
         UIManager:scheduleIn(wait + 1, function() Dashboard.whenIdle(fn) end)
     else
@@ -618,7 +627,7 @@ end
 function Dashboard:buildView(mode, opts)
     local ctx = self:buildContext(mode)
     ctx.section_cache = opts and opts.section_cache or nil
-    if mode == "standby" and self:getSetting("panel_pages") ~= false then
+    if mode == "standby" then
         ctx.pages = DashboardView.pagesIn(self:getSetting("page_order"))
         local page = opts and opts.page or "today"
         if page ~= "today" then

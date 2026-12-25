@@ -1,10 +1,13 @@
 --[[--
-7.26: Receitas › Receber do celular ›: sem instalar nada e sem o Koofr.
+7.26: Receber do celular ›: sem instalar nada e sem o Koofr.
 
 A janela mostra um código QR. O celular, no mesmo Wi-Fi, abre a página que o
 próprio Kindle serve (repouso_recipe_server.lua): uma caixa para colar o link ou o
 texto da receita. O texto é guardado na hora; o link é baixado no processo
 separado, e a página conta se deu certo. Tudo fecha com a janela.
+
+7.31: também o endereço do calendário. O que muda de um para o outro (a página, o
+que fazer com o texto, a janela) está em Receive.recipes e Receive.calendar.
 ]]
 local Parse = require("repouso_recipe_parse")
 local Popup = require("repouso_popup")
@@ -42,13 +45,14 @@ local PAGE = [[<!DOCTYPE html>
 :root{color-scheme:light dark}*{box-sizing:border-box}
 body{margin:0 auto;padding:24px 20px;max-width:560px;font:18px/1.45 system-ui,sans-serif;background:#fff;color:#111}
 h1{font-size:26px;line-height:1.2;margin:0 0 20px}label{display:block;margin:0 0 10px}
-textarea{display:block;resize:none;width:100%;height:36vh;min-height:150px;padding:14px;font:inherit;color:inherit;background:transparent;border:2px solid #767676;border-radius:12px}
+p{margin:0 0 16px}textarea,input{display:block;width:100%;padding:14px;font:inherit;color:inherit;background:transparent;border:2px solid #767676;border-radius:12px}
+textarea{resize:none;height:36vh;min-height:150px}
 button{display:block;width:100%;min-height:60px;margin:16px 0 0;font:600 20px system-ui,sans-serif;border:0;border-radius:12px;background:#111;color:#fff}
 button:disabled{opacity:.5}
 #r{margin:20px 0 0;min-height:3em}#r b{display:block;overflow-wrap:anywhere}#r.no{border-left:5px solid currentColor;padding-left:14px}
 @media(prefers-color-scheme:dark){body{background:#121212;color:#eee}button{background:#eee;color:#111}}
-</style></head><body><h1>$title</h1>
-<label for="t">$label</label><textarea id="t" autocapitalize="off" spellcheck="false"></textarea>
+</style></head><body><h1>$title</h1>$help
+<label for="t">$label</label>$field
 <button id="b" type="button">$send</button><div id="r" role="status" aria-live="polite"></div>
 <script nonce="$nonce">
 (function(){
@@ -72,19 +76,65 @@ if(!j)return say("no",code===413?M.big:M.gone);show(j,0,Date.now())})};
 ]]
 -- luacheck: pop
 
-function Receive.page(nonce)
+function Receive.page(nonce, kind)
+    kind = kind or Receive.recipes
+    local p = kind.page()
     local v = { lang = require("repouso_i18n").lang == "pt" and "pt-BR" or require("repouso_i18n").lang, nonce = nonce,
-        title = html(T("Receita para o Kindle")), label = html(T("Cole o link ou o texto da receita")),
+        title = html(p.title), label = html(p.label), field = p.field, help = p.help and "<p>" .. html(p.help) .. "</p>" or "",
         send = html(T("Enviar")), max = tostring(require("repouso_recipe_server").MAX_BODY),
-        words = json({ sending = T("Enviando…"), big = inbox().reason("grande"),
-            slow = T("Ainda está baixando. O link ficou na lista do Kindle."),
+        words = json({ sending = T("Enviando…"), big = p.big, slow = p.slow or "",
             gone = T("O Kindle não respondeu. Veja se a janela do código continua aberta nele.") }) }
     return (PAGE:gsub("%$(%l+)", v))
 end
 
+Receive.recipes = {
+    page = function()
+        return { title = T("Receita para o Kindle"), label = T("Cole o link ou o texto da receita"),
+            field = '<textarea id="t" autocapitalize="off" spellcheck="false"></textarea>',
+            big = inbox().reason("grande"), slow = T("Ainda está baixando. O link ficou na lista do Kindle.") }
+    end,
+    hint = "Aponte a câmera do celular. Os dois precisam estar no mesmo Wi-Fi.",
+    got = "Recebida:", button = "Abrir a receita",
+}
+
+-- 7.31: um calendário por endereço. Ele não é mostrado nem escrito em lugar nenhum além dos ajustes
+Receive.calendar = {
+    MAX = 2000,
+    page = function()
+        return { title = T("Calendário para o Kindle"),
+            help = T("No computador, abra o Google Agenda: Configurações, a sua agenda, Endereço secreto no formato iCal."),
+            label = T("Cole o endereço"), big = T("Este endereço é longo demais."),
+            field = '<input id="t" type="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" '
+                .. 'placeholder="https://…/basic.ics">' }
+    end,
+    hint = "Aponte a câmera do celular. O envio não é cifrado: use um Wi-Fi de confiança.",
+    got = "Endereço recebido:", button = "Adicionar",
+}
+
 ---------------------------------------------------------------------------
 -- O que chega
 ---------------------------------------------------------------------------
+--- O endereço de um calendário e o servidor dele, ou nil e o motivo para a página.
+function Receive.calendar.read(text)
+    local url = tostring(text):gsub("^%s+", ""):gsub("%s+$", "")
+    if #url > Receive.calendar.MAX then return nil, T("Este endereço é longo demais.") end
+    local CalDav = require("repouso_caldav")
+    url = CalDav.normalize(url) or url:gsub("^%a+://", string.lower)
+    local host = not url:find("[%s%c]") and (url:match("^https?://([^/?#]+)") or url:match("^webcal://([^/?#]+)")
+        or CalDav.isCalDav(url) and CalDav.realUrl(url):match("^%a+://([^/?#]+)"))
+    host = host and host:gsub("^.*@", ""):gsub(":%d*$", "")
+    if not host or not host:find("^[%w%.%-]+$") then return nil, T("O endereço deve começar com https://.") end
+    return url, host
+end
+
+--- Nada é gravado antes de a pessoa confirmar no Kindle.
+function Receive.calendar.take(session, job, text)
+    local url, host = Receive.calendar.read(text)
+    if not url then job.s, job.m = "no", host; return end
+    job.s, job.m, job.text = "ok", T("Chegou. Agora toque em Adicionar no Kindle."), nil
+    session.popup:received(host, function() session.accepted = url end)
+end
+
 -- o que a página diz quando não deu certo; o link continua na lista
 local PASTE = { recusou = "O site não deixou baixar.", sem_receita = "Não achei uma receita nesta página.",
     fora_do_ar = "O site não respondeu.", nao_existe = "A página não existe mais.",
@@ -98,10 +148,11 @@ function Session:finish(job, title, id)
     job.s, job.m, job.t = "ok", T("Recebida. Pode enviar outra."), title
     self.changed = true
     if self.closed then return self:tell() end
-    self.popup:received(title, id)
+    self.popup:received(title, function() self.open_id = id end) -- 7.29: abre a última que chegou
 end
 
 function Session:tell()
+    if self.kind == Receive.calendar then return Safe.call("receber do celular", self.on_change, self.accepted) end
     if not self.changed then return end
     self.changed = false
     local id = self.open_id -- 7.29: "Abrir a receita"
@@ -116,8 +167,13 @@ function Session:post(text, n)
     local job = { n = #self.jobs + 1, text = text }
     self.jobs[job.n], self.last = job, job
     pcall(function() UIManager.event_hook:execute("InputEvent") end) -- conta como uso: o Kindle não dorme no meio
+    if self.kind.take then self.kind.take(self, job, text) else self:recipe(job, text, n and self.jobs[n]) end
+    return job.n
+end
+
+--- Uma receita: o texto entra agora; o link é baixado depois. `before`: o envio que não deu certo.
+function Session:recipe(job, text, before)
     local Inbox = inbox()
-    local before = n and self.jobs[n]
     local ok, got, why = pcall(Inbox.take, text, before and before.s == "no" and before.entry or nil)
     if not ok then
         Safe.background("receber do celular", error, got, 0)
@@ -125,12 +181,9 @@ function Session:post(text, n)
     end
     if not got then
         job.s, job.m = "no", why == "vazio" and T("Não achei um link nem uma receita neste texto.") or Inbox.reason(why)
-        return job.n
+        return
     end
-    if got.id then
-        self:finish(job, got.title, got.id)
-        return job.n
-    end
+    if got.id then return self:finish(job, got.title, got.id) end
     job.s, job.m, job.t, job.entry = "wait", T("Baixando do site…"), got.title, got.wait
     self.changed = true -- o link já está na lista
     -- depois de responder à página: abrir o outro processo leva um instante
@@ -138,7 +191,6 @@ function Session:post(text, n)
         Safe.background("receber do celular", Inbox.fetch, got.wait, function(res) self:downloaded(job, res) end,
             self.plugin, true)
     end)
-    return job.n
 end
 
 function Session:downloaded(job, res)
@@ -212,7 +264,7 @@ local function window(session, url)
         return TextBoxWidget:new{ text = t, face = Font:getFace(font or regular, Style.fsize(k, 9)), width = w,
             alignment = "center", fgcolor = c.text, bgcolor = c.bg, line_height = 0.3 }
     end
-    local hint = text(T("Aponte a câmera do celular. Os dois precisam estar no mesmo Wi-Fi."), 0.034)
+    local hint = text(T(session.kind.hint), 0.034)
     local address = text((url:gsub("^http://", "")), 0.032, bold)
     local gap = Style.px(12)
     local room = Popup.contentHeight(false, 1) - hint:getSize().h - address:getSize().h - 3 * gap
@@ -226,13 +278,13 @@ local function window(session, url)
     popup = Popup:new{ title = T("Receber do celular"), colors = c, content = content,
         buttons = { { text = T("Cancelar"), callback = function() session:close("botão") end } },
         on_close = function() popup.gone = true; session:close("janela") end }
-    function popup:received(title, id)
-        local t = text(T("Recebida:") .. " " .. Parse.cut(title, 60), 0.034)
+    function popup:received(title, accept)
+        local t = text(T(session.kind.got) .. " " .. Parse.cut(title, 60), 0.034)
         content[5], content[6] = t, VerticalSpan:new{ width = math.max(0, low - t:getSize().h) }
         if content.resetLayout then content:resetLayout() end
-        -- 7.29: a última que chegou; o × e o toque fora só fecham
-        self.buttons[1] = { text = T("Abrir a receita"), callback = function()
-            session.open_id = id
+        -- o × e o toque fora só fecham
+        self.buttons[1] = { text = T(session.kind.button), callback = function()
+            accept()
             session:close("botão")
         end }
         self:build()
@@ -253,16 +305,18 @@ end
 
 --- Abre a janela; pede o Wi-Fi, se estiver desligado (recusou: nada acontece).
 --- `on_change(id)`: a lista mudou; `id`: a receita a abrir (ao fechar a janela, ou quando um download acaba depois).
-function Receive.open(plugin, on_change)
+--- `kind` (7.31): Receive.calendar: on_change(endereço), ou sem ele, se nada foi aceito. Sem `kind`, receitas.
+function Receive.open(plugin, on_change, kind)
     if Receive.active then return end
     local Recipes, D = require("repouso_recipes"), main()
-    if #Recipes.files() >= Recipes.MAX then return Popup.brief(inbox().reason("cheio")) end
+    kind = kind or Receive.recipes
+    if kind == Receive.recipes and #Recipes.files() >= Recipes.MAX then return Popup.brief(inbox().reason("cheio")) end
     local was_on = D.wifiOn and D.wifiOn()
     local function go()
         if Receive.active or D._suspended then return end -- (o Wi-Fi demorou, e o Kindle já foi bloqueado)
-        local s = setmetatable({ plugin = plugin, on_change = on_change, jobs = {}, was_on = was_on }, Session)
+        local s = setmetatable({ plugin = plugin, on_change = on_change, kind = kind, jobs = {}, was_on = was_on }, Session)
         local ok, srv = pcall(require("repouso_recipe_server").start, {
-            page = Receive.page, post = function(text, n) return s:post(text, n) end,
+            page = function(nonce) return Receive.page(nonce, kind) end, post = function(text, n) return s:post(text, n) end,
             status = function(n) return s:status(n) end,
             -- fora da vez do servidor: fechar uma janela ali mexeria na lista que o KOReader está percorrendo
             on_stop = function(why) UIManager:nextTick(function() s:close(why) end) end,
@@ -270,6 +324,7 @@ function Receive.open(plugin, on_change)
         if not ok or not srv then
             if not ok then Safe.background("receber do celular", error, srv, 0) end
             if D.saverWifiOff then pcall(D.saverWifiOff, D, was_on) end
+            if kind == Receive.calendar then Safe.call("receber do celular", on_change) end
             return Popup.brief(T("Não deu para abrir. Veja se o Kindle está ligado ao Wi-Fi de casa."))
         end
         s.server, Receive.active = srv, s

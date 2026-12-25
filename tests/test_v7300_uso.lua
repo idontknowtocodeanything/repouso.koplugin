@@ -175,7 +175,7 @@ for _, r in ipairs(rows) do
     T.eq(row(item.sub_item_table_func(), name), nil, name .. ": na abertura seguinte, some")
     plug:setSetting(key, nil)
 end
-local manual = S.read("docs/manual.md")
+local manual = S.read("docs/manual.pt.md")
 for _, n in ipairs({ "Altura do rodapé", "Números das semanas", "Esconder convites recusados", "Hora do painel" }) do
     T.ok(not manual:find(n, 1, true), "o manual não manda para " .. n)
 end

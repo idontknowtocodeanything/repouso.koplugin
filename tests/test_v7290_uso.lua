@@ -12,7 +12,7 @@ local ui = { menu = { registerToMainMenu = function() end },
 local plug = Dashboard:new{ ui = ui }
 local Panels, Popup, UIManager = require("repouso_panels"), require("repouso_popup"), require("ui/uimanager")
 local VN, Draft, Plugins = require("repouso_vaultnotes"), require("repouso_notedraft"), require("repouso_plugins")
-local KEYS = { "ics_dir", "notes_space", "obsidian_vault", "panel_pages", "news_save_comment", "mindwtr_url", "mindwtr_user" }
+local KEYS = { "ics_dir", "notes_space", "obsidian_vault", "news_save_comment", "mindwtr_url", "mindwtr_user" }
 local old = {}
 for _, k in ipairs(KEYS) do old[k] = plug:getSetting(k); plug:setSetting(k, nil) end
 local root = TESTDIR .. "/v7290uso"
@@ -170,9 +170,6 @@ plug.mindwtrConfigured = function() return true end
 plug.tasksSource = function() return "mindwtr" end
 M.load = function() return {}, os.time() end
 T.eq(names(Panels.showTasks(plug)), "+ Tarefa|Projetos", "com as abas")
-plug:setSetting("panel_pages", false)
-T.eq(names(Panels.showTasks(plug)), "+ Tarefa|Projetos|Agenda|Atualizar", "sem elas, como antes")
-plug:setSetting("panel_pages", nil)
 plug.mindwtrConfigured, plug.tasksSource, M.load = real_conf, real_src, real_load
 
 T.suite("7.29: Anotações do Ink Away e Calendário")

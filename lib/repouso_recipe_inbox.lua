@@ -40,6 +40,7 @@ local REASONS = {
     senha = "O Koofr recusou o usuário ou a senha.",
     servidor = "O Koofr não respondeu direito. Tente mais tarde.",
     sem_rede = "Sem internet agora. Tente mais tarde.",
+    certificado = "O certificado do servidor não confere. Veja em Testar configuração.",
     recusou = "O site não deixou baixar. Copie o texto da receita e envie por Receber do celular.",
     nao_existe = "A página não existe mais.",
     fora_do_ar = "O site não respondeu. Tente mais tarde.",
@@ -110,7 +111,8 @@ local function call(src, name, o)
     return http().request(Vault.url(src.address, Inbox.FOLDER, name, name == ""), o)
 end
 
-local function serverReason(code)
+local function serverReason(code, err)
+    if tostring(err):find("certificado do servidor", 1, true) then return "certificado" end -- 7.31
     if code == 401 or code == 403 then return "senha" end
     return code and "servidor" or "sem_rede"
 end
@@ -121,16 +123,16 @@ local PROPFIND = '<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV
 --- Os arquivos da caixa: { {name, sig, size}… }, ou nil e o motivo. `create`: se a pasta não existe, cria.
 local function listBox(src, create)
     local Vault = require("repouso_vault")
-    local body, _, code = call(src, "", { method = "PROPFIND", accept = "application/xml", max_body = 2 * 1024 * 1024,
+    local body, err, code = call(src, "", { method = "PROPFIND", accept = "application/xml", max_body = 2 * 1024 * 1024,
         headers = { Depth = "1", ["Content-Type"] = "application/xml; charset=utf-8" },
         body = PROPFIND })
     if code == 404 then
         if not create then return {} end
-        local made, _, code2 = call(src, "", { method = "MKCOL", ok_codes = { 201, 204, 405 } })
-        if not made then return nil, serverReason(code2) end
+        local made, err2, code2 = call(src, "", { method = "MKCOL", ok_codes = { 201, 204, 405 } })
+        if not made then return nil, serverReason(code2, err2) end
         return {}
     end
-    if not body then return nil, serverReason(code) end
+    if not body then return nil, serverReason(code, err) end
     if not body:find("multistatus", 1, true) then return nil, "servidor" end
     local out = {}
     for _, e in ipairs(Vault.parsePropfind(body)) do
@@ -168,27 +170,10 @@ end
 ---------------------------------------------------------------------------
 -- O site
 ---------------------------------------------------------------------------
-local function privateIp(ip)
-    local a, b, c = ip:match("^(%d+)%.(%d+)%.(%d+)%.%d+$")
-    if a then
-        a, b, c = tonumber(a), tonumber(b), tonumber(c)
-        return a == 0 or a == 10 or a == 127 or a >= 224 or (a == 169 and b == 254)
-            or (a == 100 and b >= 64 and b <= 127)
-            or (a == 172 and b >= 16 and b <= 31) or (a == 192 and (b == 168 or b == 0 and (c == 0 or c == 2)))
-            or (a == 198 and (b == 18 or b == 19 or b == 51 and c == 100)) or (a == 203 and b == 0 and c == 113)
-    end
-    ip = ip:lower() -- IPv6: só a faixa pública, sem os túneis que escondem um IPv4
-    return not ip:match("^[23]%x%x%x:") or ip:match("^2002:") ~= nil or ip:match("^2001:0*:") ~= nil
-        or ip:match("^2001:0?db8:") ~= nil
-end
+local function privateIp(ip) return http().privateIp(ip) end
 
 --- Os endereços de um nome (trocado nos testes).
-function Inbox.lookup(host)
-    local ok, list = pcall(function() return require("socket").dns.getaddrinfo(host) end)
-    local out = {}
-    for _, e in ipairs(ok and type(list) == "table" and list or {}) do out[#out + 1] = e.addr end
-    return out
-end
+function Inbox.lookup(host) return http().lookup(host) end
 
 --- Um site público? true; ou false e o motivo. `quick`: só pela escrita, sem perguntar à rede.
 function Inbox.allowed(url, quick)
@@ -344,7 +329,7 @@ function Inbox.run(o)
             if not text then
                 if err == http().TOO_BIG then return fail(f, e, "grande") end
                 if code == 404 then res.seen[f.name] = nil; return end
-                return serverReason(code)
+                return serverReason(code, err)
             end
             local r, url, label = Inbox.read(text)
             if r then -- a receita veio no próprio arquivo
@@ -440,7 +425,7 @@ end
 local busy, queue = nil, {}
 local start
 --- Uma passada por vez (a marca vence em 6 min: um processo morto não trava).
-function Inbox.busy() return busy ~= nil and os.time() - busy < 360 end
+function Inbox.busy() return busy ~= nil and require("repouso_safe").since(busy) < 360 end
 function Inbox.mark(on)
     busy = on and os.time() or nil
     if not on and #queue > 0 then start(table.remove(queue, 1)) end
@@ -500,12 +485,15 @@ start = function(q)
             D._downloads = math.max(0, (D._downloads or 1) - 1)
             r = ok and type(r) == "table" and r or { new = 0, failed = 0, err = "parou" }
             if ok then Safe.background("receitas", Inbox.apply, r) end
+            for k, t in pairs(r.cert or {}) do require("repouso_tls").waiting[k] = t end
             answer(r)
             if D.saverWifiOff then pcall(D.saverWifiOff, D, was_on) end
             Inbox.mark(false)
         end
         local function task(budget)
-            return Inbox.run({ src = src, asked = true, only = q.only, accepted = q.accepted, budget = budget })
+            local r = Inbox.run({ src = src, asked = true, only = q.only, accepted = q.accepted, budget = budget })
+            r.cert = r.err == "certificado" and require("repouso_tls").waiting or nil
+            return r
         end
         local h = Bg.run("receitas", function()
             D.childMode(false)

@@ -431,7 +431,7 @@ function BookAdvisor.suggest(opts)
         opts.source or "auto", table.concat(opts.tbr or {}, "\n") }, "|")
     local now = os.time()
     if BookAdvisor._cache and BookAdvisor._cache_key == key
-        and now - BookAdvisor._cache_time < CACHE_TTL then
+        and require("repouso_safe").since(BookAdvisor._cache_time, now) < CACHE_TTL then
         return BookAdvisor._filter(BookAdvisor._cache, opts.exclude, count)
     end
     -- na tela de descanso vale a última lista calculada, mesmo antiga:

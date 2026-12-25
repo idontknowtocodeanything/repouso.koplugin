@@ -32,7 +32,7 @@ end
 
 -- 1) todo require de módulo do KOReader aponta para um arquivo que existe
 -- json, lfs, ffi e LuaSocket vêm do koreader-base, não do frontend
-local OWN = { bit = true, json = true, lfs = true, ffi = true, ["ffi/util"] = true, ltn12 = true, socket = true, ["socket.http"] = true, ["socket.url"] = true, ssl = true, ["ssl.https"] = true }
+local OWN = { bit = true, json = true, lfs = true, ffi = true, ["ffi/util"] = true, ltn12 = true, socket = true, ["socket.http"] = true, ["socket.url"] = true, ssl = true, ["ssl.https"] = true, ["ssl.context"] = true }
 local missing, checked = {}, 0
 local function exists(mod)
     local path = mod:gsub("%.", "/")

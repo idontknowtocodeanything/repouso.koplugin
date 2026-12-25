@@ -111,7 +111,7 @@ end
 function Dashboard:openBook(file)
     Dashboard.diag.last_tap = "abrir " .. tostring(file and file:match("[^/]+$"))
     if not file or lfs.attributes(file, "mode") ~= "file" then
-        UIManager:show(InfoMessage:new{ text = "Livro não encontrado:\n" .. tostring(file) })
+        UIManager:show(InfoMessage:new{ text = require("repouso_i18n").T("Livro não encontrado:\n") .. tostring(file) })
         return
     end
     Dashboard.markBusy(20)
@@ -131,7 +131,7 @@ function Dashboard:openBook(file)
     if not ok then
         Dashboard.diag.last_error = "abrir livro: " .. tostring(err)
         logger.warn("Repouso: erro ao abrir livro", err)
-        UIManager:show(InfoMessage:new{ text = "Não foi possível abrir o livro:\n" .. tostring(err) })
+        UIManager:show(InfoMessage:new{ text = require("repouso_i18n").T("Não foi possível abrir o livro:\n") .. tostring(err) })
     end
 end
 

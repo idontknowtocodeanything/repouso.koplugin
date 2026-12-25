@@ -147,14 +147,12 @@ function NoteScreen:startStroke(pos)
     if self.tool == "eraser" then return self:eraseAt(pos) end
     local x, y = self:toPage(pos)
     if self.tool == "shapes" then return self:shapeStart(x, y) end
-    if HN.Layers.show(self.page) then self:repaintBox() end -- a camada de agora estava oculta
     local w, g, tip, under = HN.penStyle(self.pen_kind, self.size)
     local s = HN.begin(self.page, x, y, w, g, tip, under)
     if not s then return end
     self.dirty = true
     self.sx, self.sy = x, y
-    self.live = { w = w, color = (g > 0) and self.tone(g) or self.ink, sq = tip == "s",
-        under = under or HN.Layers.covered(self.page) }
+    self.live = { w = w, color = (g > 0) and self.tone(g) or self.ink, sq = tip == "s", under = under }
     self:drawPiece(s[1], s[2], s[1], s[2])
     self:armHold()
 end
@@ -223,7 +221,7 @@ function NoteScreen:endStroke()
         self.since_save = (self.since_save or 0) + 1
         if self.since_save >= 20 then self.since_save = 0; self:savePage(true) end
         local b = under and self.stroke_box
-        if b then -- o marcador vai para baixo da tinta, e o traço para baixo das camadas de cima
+        if b then -- o marcador vai para baixo da tinta
             self:paintCanvas(b[1] - self.canvas.x, b[2] - self.canvas.y, b[3] - b[1], b[4] - b[2])
             self:paintStrip()
         end

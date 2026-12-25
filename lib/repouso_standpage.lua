@@ -108,7 +108,7 @@ local function dayList(scr, p, w, h, d0, events)
         VerticalSpan:new{ width = math.floor(p.short * 0.02) } }
     local rows = {}
     for _, e in ipairs(events) do
-        local lead = (e.all_day or e.start < d0) and T("Dia todo") or os.date("%H:%M", e.start)
+        local lead = (e.all_day or e.start < d0) and T(e.is_task and "Prazo" or "Dia todo") or os.date("%H:%M", e.start)
         rows[#rows + 1] = { lead, e.summary, { event = e } }
     end
     local ok, tasks = pcall(Panels.dayTasks, scr.plugin, d0, events)

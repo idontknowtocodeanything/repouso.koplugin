@@ -313,6 +313,8 @@ function Dashboard:_showAsScreensaver(ss)
     -- podia dormir com a página do livro ainda na tela
     pcall(UIManager.waitForVSync, UIManager)
     lap("tela")
+    -- 7.31: a imagem pronta basta: os textos e ícones montados saem da memória já, não ao acordar
+    if view and view.free then pcall(view.free, view) end
     Dashboard.lock_light = nil
     self:markStep("ok")
     Dashboard.diag.timing_ms = nowMs() - t0
@@ -445,7 +447,7 @@ function Dashboard.benchmarkText(r)
 end
 
 function Dashboard:lockBenchmarkInteractive()
-    UIManager:show(InfoMessage:new{ text = "Medindo a tela de descanso (10 vezes)…", timeout = 1 })
+    UIManager:show(InfoMessage:new{ text = require("repouso_i18n").T("Medindo a tela de descanso (10 vezes)…"), timeout = 1 })
     UIManager:scheduleIn(1.2, function()
         -- uma montagem com o tempo de cada etapa, depois as 10
         local okt, steps = pcall(self.lockTest, self)

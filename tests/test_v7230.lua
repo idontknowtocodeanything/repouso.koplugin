@@ -27,17 +27,17 @@ local list, rest = Games.items(plug, set)
 T.eq(names(list), "Boggle", "o reconhecido entra")
 T.eq(names(rest), "Boggle,Relógio", "os outros podem ser escolhidos; os do KOReader, não")
 local over = Games.show(plug, set)
-T.eq(over.buttons[2].label .. "," .. over.buttons[3].label, "Escolher os jogos ›,Mostrar na lista ›", "os botões")
+T.eq(over.buttons[2].label, "Mostrar na lista ›", "o botão")
 over:press("pick")
 T.ok(over.rest[1].on and not over.rest[2].on, "marcados os da lista")
-for i = 1, 2 do over:onTapCat(nil, { pos = { x = 60, y = over.rows[i].y + 9 } }) end
+for i = 1, 2 do over:onTapGame(nil, { pos = { x = 60, y = over.rows[i].y + 9 } }) end
 T.ok(not over.rest[1].on and over.rest[2].on, "o toque marca e desmarca")
 over:onBack()
 T.ok(not over.picking and #over.items == 3 and over.items[3].text == "Relógio", "Voltar: à lista, já com a escolha")
 T.eq(names((Games.items(plug, set))), "Relógio", "a sua escolha vale mais que o palpite")
 plug:setSetting("games_picked", nil)
 over = Games.show(plug, { relogio = set.relogio })
-T.ok(#over.items == 2 and over.buttons[3].action == "pick", "nenhum reconhecido: dá para escolher")
+T.ok(#over.items == 2 and over.buttons[2].action == "pick", "nenhum reconhecido: dá para escolher")
 -- o KOReader esvaziou a lista dele: os registrados no menu e na tela completam
 local Loader = package.loaded["pluginloader"]
 package.loaded["pluginloader"] = { loaded_plugins = {} }
@@ -63,8 +63,8 @@ HN.list = function() return { "2026-12-21-080000", "2026-12-22-080000", "2026-12
 local hand = {}
 for _, it in ipairs(HNotes.items(plug, os.time())) do hand[it.id or ""] = it.name .. "|" .. it.when end
 HN.list = list0
-T.eq(hand["2026-12-21-080000"], "À mão|21/12/2026", "o nome sem repetir a data")
-T.eq(hand["2026-12-22-213005"], "À mão 2|22/12/2026", "a segunda do mesmo dia")
+T.eq(hand["2026-12-21-080000"], "Nota à mão|21/12/2026", "o nome sem repetir a data")
+T.eq(hand["2026-12-22-213005"], "Nota à mão 2|22/12/2026", "a segunda do mesmo dia")
 local dir = VN.localDir(plug)
 local function put(n, s) local f = assert(io.open(dir .. "/" .. n, "wb")); f:write(s); f:close() end
 local function get(n) local f = assert(io.open(dir .. "/" .. n, "rb")); local s = f:read("*a"); f:close(); return s end
@@ -108,13 +108,13 @@ T.eq(get("Lista.md"), "# Lista\n\n- [x] pão\n", "e a caixa marca a linha certa"
 os.remove(dir .. "/Lista.md"); Nav.invalidate()
 local backs = 0
 local lp = Panels.noteLinks(plug, "Ideia.md", function() backs = backs + 1 end)
-T.ok(button(lp, "+ Ligação") and #Popup.allActions(lp.buttons) == 2, "Ligar e Voltar, sem grafo")
+T.ok(button(lp, "+ Ligação") and #Popup.allActions(lp.buttons) == 2, "Ligar e Voltar")
 T.ok(not texts(lp):find("Procurar as notas", 1, true), "as que levam a esta já aparecem")
 button(lp, "+ Ligação").callback()
 T.ok(texts(top()):find("24/12/2026", 1, true) and not texts(top()):find("Ideia", 1, true), "as outras notas, com a data como se lê")
 T.ok(tapOn(top(), "Outra"), "um toque liga")
 T.eq(get("Ideia.md"), "# Ideia\n\num\n\n[[Outra]]\n", "a ligação vai para o fim")
-T.ok(texts(top()):find("Outra", 1, true) and not button(top(), "Grafo"), "a janela volta com ela; nas notas locais, sem Grafo")
+T.ok(texts(top()):find("Outra", 1, true), "a janela volta com ela")
 button(top(), "Desfazer").callback()
 T.eq(get("Ideia.md"), "# Ideia\n\num\n", "Desfazer: a nota volta a ser como era")
 T.ok(not button(top(), "Desfazer"), "e o botão sai")
@@ -127,22 +127,10 @@ T.ok(not texts(top()):find("Outra", 1, true), "a já ligada sai da lista")
 button(top(), "‹ Voltar").callback()
 Nav.invalidate()
 lp = Panels.noteLinks(plug, "Outra.md", function() end)
-T.ok(texts(lp):find("Ideia", 1, true) and not button(lp, "Grafo"), "do outro lado, a nota que leva a esta")
+T.ok(texts(lp):find("Ideia", 1, true), "do outro lado, a nota que leva a esta")
 local mais = {}
 for _, b in ipairs(Popup.allActions(Panels.showNote(plug, "Ideia.md").buttons)) do mais[b.text] = true end
-T.ok(mais["Ligações"] and not mais["Grafo"], "nem em Mais…")
-
-T.suite("7.23: grafo do cofre: os nomes")
-local Graph = require("repouso_graph")
-T.ok(Graph.crosses(0, 0, 100, 100, { x = 40, y = 40, w = 20, h = 20 }), "a linha passa pelo nome")
-T.ok(not Graph.crosses(0, 0, 100, 100, { x = 60, y = 0, w = 30, h = 20 }), "a linha passa ao lado")
-T.ok(not Graph.crosses(0, 0, 10, 10, { x = 40, y = 40, w = 20, h = 20 }), "a linha acaba antes")
-local lay = { w = 200, h = 200, cx = 100, cy = 100, nodes = {} }
-local n = { id = "a", x = 100, y = 100, r = 8, depth = 0 }
-lay.nodes.a, lay.nodes.b = n, { id = "b", x = 100, y = 190, r = 4, depth = 1 }
-local spot = Graph.labelSpot(lay, { { a = "a", b = "b" } }, n, { w = 60, h = 14 }, {}, {})
-T.ok(spot and spot.y + spot.h < 100, "o nome vai para o lado livre")
-T.eq(Graph.labelSpot(lay, {}, n, { w = 60, h = 14 }, { { x = 0, y = 0, w = 200, h = 200 } }, {}), nil, "sem lugar livre: sem nome")
+T.ok(mais["Ligações"], "Ligações em Mais…")
 
 T.suite("7.23: Pomodoro: uma tarefa ou nenhuma")
 local Focus, Day = require("repouso_standfocus"), require("repouso_standday")

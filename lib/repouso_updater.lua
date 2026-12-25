@@ -116,7 +116,7 @@ function Updater.wanted(path)
     -- 7.6.1: o cartão do Repouso para o Bookshelf
     if path:match("^bookshelf_modules/[%w_%-]+%.lua$") then return true end
     if path:match("^exemplo/[%w_%-%.]+$") then return true end
-    return path == "README.md" or path == "NOVIDADES.md"
+    return path == "README.md" or path == "NOVIDADES.md" or path == "LICENSE"
 end
 
 --- Novidades das versões depois de `installed`, a partir de um NOVIDADES.md
@@ -156,7 +156,7 @@ function Updater.changesSince(text, installed, max_items, max_len)
         end
     end
     if n == 0 then return nil end
-    if more > 0 then out[#out + 1] = string.format("… e mais %d", more) end
+    if more > 0 then out[#out + 1] = string.format(require("repouso_i18n").T("… e mais %d"), more) end
     return table.concat(out, "\n")
 end
 
@@ -658,6 +658,8 @@ end
 --- isto, o cartão da vida continuaria aparecendo no Bookshelf.
 Updater.RETIRED = { "repouso_lifecal.lua", "repouso_view_life.lua", "bookshelf_modules/repouso_life.lua",
     "repouso_games_ui.lua", "repouso_sudoku.lua", "repouso_schulte.lua", "repouso_ri.lua", -- 7.16 (os jogos voltaram na 7.23, em lib/)
+    "lib/repouso_gamecat.lua", "lib/repouso_gamecat_ui.lua", "lib/repouso_gamestore.lua", "lib/repouso_graph.lua",
+    "lib/repouso_query.lua", "lib/repouso_query_base.lua", "lib/repouso_handnote_layers.lua", -- 7.31
     "icons/hn_barra.svg" } -- 7.22: saiu na 7.21, ficou nos Kindles
 function Updater.removeRetired(dir)
     for _, f in ipairs(Updater.RETIRED) do os.remove((dir or PLUGIN_DIR) .. "/" .. f) end

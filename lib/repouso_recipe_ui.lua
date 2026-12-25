@@ -75,11 +75,15 @@ function UI.sync(plugin, accepted)
     local ready, err = Inbox.ready(plugin)
     if not ready then return tell(why(err)) end
     tell(T("Buscando receitas…"))
+    local Tls = require("repouso_tls")
+    Tls.waiting = {}
     Inbox.sync(Safe.wrap("receitas", function(res)
         res = type(res) == "table" and res or {}
         local new, failed = tonumber(res.new) or 0, tonumber(res.failed) or 0
         if (new > 0 or failed > 0) and UI.open_list then UI.list(plugin, UI.open_list.page) end
         if res.ask then return UI.ask(plugin, res.ask) end
+        if res.err == "certificado" and not Recipe.active and Tls.ask(plugin, { force = true, -- 7.31
+            again = function() UI.sync(plugin, accepted) end }) then return end
         if res.err then return tell(why(res.err)) end
         if new > 0 then return tell(plural(new, "1 receita nova", "%d receitas novas")) end
         tell(failed > 0 and T("Chegou um link, mas não deu para ler a receita.") or T("Nenhuma receita nova."))

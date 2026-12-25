@@ -115,7 +115,8 @@ function Dashboard:prepSign(now)
             local best = Extras.Highlight.latest(ann)
             add(type(best) == "table" and best.text or best)
         end
-        local people = self.ui.xray and self.ui.xray.characters
+        local x = Dashboard.xrayModule(self.ui) -- o original ou o offline
+        local people = x and x.characters
         add(type(people) == "table" and #people)
     else
         local memo = BookAdvisor._current_memo

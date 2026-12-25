@@ -216,7 +216,11 @@ end
 local function unquote(v)
     v = v:gsub("^%s+", ""):gsub("%s+$", "")
     local q = v:sub(1, 1)
-    if (q == '"' or q == "'") and v:sub(-1) == q and #v >= 2 then v = v:sub(2, -2) end
+    if (q == '"' or q == "'") and v:sub(-1) == q and #v >= 2 then
+        v = v:sub(2, -2)
+        -- as aspas de dentro, como o YAML as guarda: \" e ''
+        if q == '"' then v = v:gsub('\\(["\\/])', "%1") else v = v:gsub("''", "'") end
+    end
     return v
 end
 
@@ -539,7 +543,7 @@ function TaskNotes.create(vault, title, now)
     local lines = { "---" }
     -- o título só no cabeçalho se o nome do arquivo não o guarda inteiro
     if name ~= title or data.storeTitleInFilename == false then
-        lines[#lines + 1] = F.title .. ': "' .. title:gsub('"', '\\"') .. '"'
+        lines[#lines + 1] = F.title .. ': "' .. title:gsub('["\\]', "\\%0") .. '"'
     end
     lines[#lines + 1] = F.status .. ": " .. status
     lines[#lines + 1] = F.priority .. ": " .. priority

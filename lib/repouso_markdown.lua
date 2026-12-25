@@ -14,16 +14,36 @@ Markdown.MAX_BLOCKS = 400
 --- \1 e \2 (blocks() sublinha ou tira a marca).
 local function lbl(s) return Markdown.mark_links and ("\1" .. s .. "\2") or s end
 
+--- 7.31: um "[" sem o fecho por perto (nota estragada, milhares seguidos) fazia
+--- cada busca de ligação ir até o fim do texto. Os que estão a mais de FAR bytes
+--- do próximo `close` viram \3; Markdown.back os devolve.
+Markdown.FAR = 1000
+function Markdown.near(s, close)
+    if #s <= Markdown.FAR or not s:find("[", 1, true) then return s end
+    local out, pos = {}, 1
+    while pos <= #s do
+        local a, b = s:find(close or "]", pos, true)
+        local cut = a and a - Markdown.FAR or #s + 1
+        if cut > pos then out[#out + 1] = (s:sub(pos, cut - 1):gsub("%[", "\3")) else cut = pos end
+        out[#out + 1] = s:sub(cut, b or #s)
+        pos = (b or #s) + 1
+    end
+    return table.concat(out)
+end
+function Markdown.back(s) return (s:gsub("\3", "[")) end
+
 function Markdown.inline(s)
     s = tostring(s or "")
     s = s:gsub("%%%%.-%%%%", "")                                  -- %%comentário%%
     s = s:gsub("<[bB][rR]%s*/?>", "\n"):gsub("</?%a[^<>]*>", "")   -- HTML simples
+    s = Markdown.near(s)
     s = s:gsub("!%[%[([^%]|]-)|([^%]]-)%]%]", "%2")                 -- ![[anexo|x]]
     s = s:gsub("!%[%[([^%]]-)%]%]", "[%1]")                         -- ![[anexo]]
     s = s:gsub("!%[([^%]]*)%]%b()", "%1")                           -- ![alt](imagem)
     s = s:gsub("%[%[([^%]|]-)|([^%]]-)%]%]", function(_, a) return lbl(a) end) -- [[nota|apelido]]
     s = s:gsub("%[%[([^%]]-)%]%]", function(l) return lbl((l:gsub("#%^?", " › "))) end)
     s = s:gsub("%[([^%]]+)%]%b()", "%1")                            -- [texto](link)
+    s = Markdown.back(s)
     s = s:gsub("`([^`]+)`", "%1")
     s = s:gsub("%*%*%*(.-)%*%*%*", "%1"):gsub("%*%*(.-)%*%*", "%1"):gsub("__(.-)__", "%1")
     s = s:gsub("~~(.-)~~", "%1"):gsub("==(.-)==", "%1")
@@ -48,9 +68,9 @@ end
 --- 7.5: a ligação [[ ]] de um trecho, se houver uma só (o toque abre a nota).
 function Markdown.oneLink(raw)
     local found
-    for bang, inner in tostring(raw or ""):gmatch("(!?)%[%[(.-)%]%]") do
+    for bang, inner in Markdown.near(tostring(raw or ""), "]]"):gmatch("(!?)%[%[(.-)%]%]") do
         local ext = (inner:match("^([^|#]*)") or ""):lower():match("%.(%w+)$")
-        if bang == "" or not ext or ext == "md" or ext == "base" then
+        if bang == "" or not ext or ext == "md" then
             if found then return nil end
             found = (inner:match("^(.-)|") or inner):match("^(.-)#") or (inner:match("^(.-)|") or inner)
         end
@@ -94,6 +114,10 @@ end
 ---   { kind = "hand", id = "2026-12-22-213005" } (7.23: a folha à mão desta nota)
 
 local blocksOf
+-- 7.31: as consultas do Obsidian não rodam no Kindle: uma linha no lugar do código
+local QUERIES = { dataview = true, dataviewjs = true, base = true }
+local function queryFence(line) return QUERIES[(line:match("^%s*[`~][`~][`~]+%s*([%w_%-]+)") or ""):lower()] end
+function Markdown.queryText() return require("repouso_i18n").T("Consulta do Obsidian: abra no computador") end
 -- o texto sem as marcas e onde estava cada uma: { {primeira, última letra} }
 local function marked(t)
     local out, ranges, n, from = {}, {}, 0, nil
@@ -127,7 +151,7 @@ end
 
 blocksOf = function(text)
     local out = {}
-    local para, quote, code = nil, nil, nil
+    local para, quote, code, query = nil, nil, nil, nil
     local function push(b)
         if #out < Markdown.MAX_BLOCKS then out[#out + 1] = b end
     end
@@ -148,6 +172,10 @@ blocksOf = function(text)
             quote = nil
         end
     end
+    local function flushCode()
+        push(query and { kind = "quote", text = Markdown.queryText() } or { kind = "code", text = table.concat(code, "\n") })
+        code = nil
+    end
     local lines = {}
     for line in (tostring(text or ""):gsub("\r\n", "\n") .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = line end
     local i = 1
@@ -155,14 +183,13 @@ blocksOf = function(text)
         local line = lines[i]
         if code then
             if line:match("^%s*```") or line:match("^%s*~~~") then
-                push({ kind = "code", text = table.concat(code, "\n") })
-                code = nil
+                flushCode()
             else
                 code[#code + 1] = line
             end
         elseif line:match("^%s*```") or line:match("^%s*~~~") then
             flushPara(); flushQuote()
-            code = {}
+            code, query = {}, queryFence(line)
         elseif line:match("^%s*>") then
             flushPara()
             local body = line:gsub("^%s*>%s?", "")
@@ -173,9 +200,12 @@ blocksOf = function(text)
                     lines = {},
                     title = title ~= "" and Markdown.inline(title) or (kind:sub(1, 1):upper() .. kind:sub(2):lower()),
                 }
+            elseif quote and quote.query then
+                quote.query = not body:match("^%s*```") -- a consulta dentro de um aviso
             else
                 quote = quote or { lines = {} }
-                quote.lines[#quote.lines + 1] = body
+                quote.query = queryFence(body)
+                quote.lines[#quote.lines + 1] = quote.query and Markdown.queryText() or body
             end
         else
             flushQuote()
@@ -189,6 +219,9 @@ blocksOf = function(text)
             elseif hand then
                 flushPara()
                 push({ kind = "hand", id = hand })
+            elseif line:lower():match("^%s*!%[%[[^%]|#]-%.base[^%]]*%]%]%s*$") then
+                flushPara()
+                push({ kind = "quote", text = Markdown.queryText() })
             elseif hashes and #hashes <= 6 then
                 flushPara()
                 push({ kind = "h", level = #hashes, text = Markdown.inline(htext) })
@@ -242,7 +275,7 @@ blocksOf = function(text)
         end
         i = i + 1
     end
-    if code then push({ kind = "code", text = table.concat(code, "\n") }) end
+    if code then flushCode() end
     flushPara(); flushQuote()
     return out
 end

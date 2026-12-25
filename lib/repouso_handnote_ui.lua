@@ -152,10 +152,10 @@ function NoteScreen:isLoose()
     return self.plugin ~= nil and self.plugin.icsDir ~= nil and not self.note and not self.stand
 end
 
---- 7.28: os outros desenhos estão na aba Notas? (sem as abas, ou com uma nota só
---- para tudo, ela não os lista: o botão Desenhos continua)
+--- 7.28: os outros desenhos estão na aba Notas? (com uma nota só para tudo, ela
+--- não os lista: o botão Desenhos continua)
 function NoteScreen:inNotesList()
-    if not self:isLoose() or self:get("panel_pages") == false then return false end
+    if not self:isLoose() then return false end
     local ok, sc = pcall(function() return require("repouso_vaultnotes").scope(self.plugin) end)
     return ok and sc and not sc.note or false
 end
@@ -163,28 +163,7 @@ end
 --- 7.28: as opções que a pessoa já mudou, as únicas raras que a folha mostra.
 function NoteScreen:usedOptions()
     return { side = self:get("handnote_bar") ~= nil, gap = self:get("handnote_gap") ~= nil,
-        raw = self:get("handnote_raw") ~= nil, layers = self:usesLayers() }
-end
-
---- Há camadas nesta página ou em alguma outra? Procura uma vez só, no começo dos
---- arquivos, e guarda a resposta.
-function NoteScreen:usesLayers()
-    if self.page and self.page.layers then
-        if self:get("handnote_layers") ~= true then self:set("handnote_layers", true) end
-        return true
-    end
-    local seen = self:get("handnote_layers")
-    if seen == nil then
-        seen = false
-        for _, id in ipairs(HN.list(self.dir)) do
-            local f = io.open(HN.path(self.dir, id), "rb")
-            local head = f and f:read(200) or ""
-            if f then f:close() end
-            if head:find("\ncamada %d") then seen = true; break end
-        end
-        self:set("handnote_layers", seen)
-    end
-    return seen
+        raw = self:get("handnote_raw") ~= nil }
 end
 
 function NoteScreen:isDark() return self.plugin and self.plugin.isDarkRender and self.plugin:isDarkRender() or false end
@@ -279,11 +258,11 @@ end
 
 function NoteScreen:buttonLabel(b)
     if b.action.info then
-        if self:isLoose() then return self.index and T("À mão") or T("Desenho novo") end
+        if self:isLoose() then return self.index and T("Nota à mão") or T("Nota à mão nova") end
         local n = #self.ids + (self.index and 0 or 1)
         return string.format(T("Página %d de %d"), self.index or n, n)
     end
-    if b.tool == "pages" and self:isLoose() then return T("Desenhos") end -- 7.27: são outras notas, não páginas desta
+    if b.tool == "pages" and self:isLoose() then return T("Notas") end -- 7.27: são outras notas, não páginas desta
     return T(b.label)
 end
 
@@ -302,8 +281,6 @@ function NoteScreen:state()
         folded = self.folded,
         paper = self.paper,
         gap = self.gap,
-        layers = HN.Layers.list(self.page),
-        layer = HN.Layers.at(self.page),
         raw = self.raw_wanted,
         raw_ok = self.raw_supported,
         ids = self.ids,
@@ -479,13 +456,6 @@ local KEEP_OPEN = {
     toggle_straight = true,
     toggle_raw = true,
     pages_top = true,
-    set_layer = true,
-    toggle_layer = true,
-    add_layer = true,
-    layer_up = true,
-    layer_down = true,
-    layer_merge = true,
-    layer_remove = true,
 }
 
 --- Escolhe a ferramenta `tool`: se já era ela, abre (ou fecha) a folha dela.
@@ -497,8 +467,6 @@ end
 
 function NoteScreen:press(a, from_panel)
     if a.close then return self:onClose() end
-    -- 7.10: o nome da camada abre as camadas
-    if a.info and HN.Layers.count(self.page) > 1 then a = { layers = true } end
     if a.info or a.noop then return end
     local reopen = from_panel and self.panel and self.panel.kind
     if from_panel then
@@ -506,8 +474,7 @@ function NoteScreen:press(a, from_panel)
         -- 7.9.2: as escolhas que voltam antes do fim não deixam a folha pintada
         if a.new or a.duplicate or a.delete then self:rebuild(); self:refresh("ui") end
     end
-    if self:pressView(a) or self:pressLayer(a) then self.panel = nil -- 7.10: zoom, mover e camadas
-    elseif a.layers then self:togglePanel("layers")
+    if self:pressView(a) then self.panel = nil -- 7.10: zoom e mover
     elseif a.pen then self:pickTool("pen")
     elseif a.eraser then self:pickTool("eraser")
     elseif a.shapes then self:pickTool("shapes")
@@ -634,23 +601,6 @@ function NoteScreen:press(a, from_panel)
     self:refresh("ui")
 end
 
---- 7.10: as ações da folha Camadas. true se era uma delas.
-function NoteScreen:pressLayer(a)
-    local L, p = HN.Layers, self.page
-    local op
-    if a.set_layer then L.select(p, a.set_layer)
-    elseif a.toggle_layer then L.toggle(p, a.toggle_layer)
-    elseif a.add_layer then L.add(p); self:set("handnote_layers", true)
-    elseif a.layer_up then L.move(p, 1)
-    elseif a.layer_down then L.move(p, -1)
-    elseif a.layer_merge then op = L.mergeDown(p)
-    elseif a.layer_remove then op = L.remove(p)
-    else return false end
-    if op then HN.pushOp(p, op); p.redo = {} end
-    if not HN.empty(p) then self.dirty = true; self:saveLater() end
-    return true
-end
-
 function NoteScreen:afterFail() self:rebuild(); self:refresh("ui") end -- a página fica (a tinta não se perde)
 
 function NoteScreen:keepOpen(a)
@@ -733,7 +683,7 @@ function NoteScreen:onClose()
     self:noteSync() -- o que ficou por pôr na nota: mais uma vez
     if self.to_link then
         UIManager:show(require("ui/widget/infomessage"):new{
-            text = T("Não deu para gravar na nota. O desenho está na lista, como À mão."), timeout = 5 })
+            text = T("Não deu para gravar na nota. O que você escreveu está na lista, como Nota à mão."), timeout = 5 })
     end
     UIManager:close(self)
     UIManager:setDirty(nil, "full")

@@ -70,7 +70,7 @@ T.ok(all:find("✗ Certificado de api.github.com: ainda não vale em", 1, true) 
     true), "data do Kindle errada")
 T.ok(all:find("cofre.exemplo.org: não confere (certificado feito pelo próprio servidor)", 1, true), "autoassinado")
 T.ok(all:find("tarefas.exemplo.org: não confere (é de outro servidor)", 1, true), "nome errado")
-T.ok(all:find("nada foi bloqueado", 1, true), "diz que é só um aviso")
+T.ok(all:find("só usa este servidor se você confiar nele", 1, true), "7.31: diz que parou")
 T.ok(#log == 4 and log.closed == 4 and log.limit == Tls.TIMEOUT and log.sni == "tarefas.exemplo.org",
     "abre, confere e fecha, com tempo limite e SNI")
 T.ok(log.cfg.verify == "peer" and log.cfg.cafile == "/etc/ssl/cert.pem", "confere pela lista encontrada")

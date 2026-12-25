@@ -261,17 +261,18 @@ end
 --- Primeiro o que está acontecendo, depois o que vem, até o fim de amanhã.
 function Day.model(scr, now, every)
     local t = os.date("*t", now)
+    local today = os.time{ year = t.year, month = t.month, day = t.day, hour = 0 }
     local tomorrow = os.time{ year = t.year, month = t.month, day = t.day + 1, hour = 0 }
     local limit = os.time{ year = t.year, month = t.month, day = t.day + 2, hour = 0 }
     local list, timed = {}, {}
     for i, e in ipairs(scr:events(now) or {}) do
         local start, finish = e.start, tonumber(e.finish)
         local going = start <= now and finish and finish > now
-        if start < limit and (start > now or going or e.all_day and not finish and start >= tomorrow - 86400) then
+        if start < limit and (start > now or going or e.all_day and not finish and start >= today) then
             local x = { i = i, start = start, text = clean(e.summary), event = e }
             local next_day = start >= tomorrow
             if e.all_day then
-                x.lead = next_day and T("Amanhã") or T("Dia todo")
+                x.lead = next_day and T("Amanhã") or e.is_task and T("Prazo") or T("Dia todo") -- 7.31: como nas outras telas
                 x.order = next_day and 4 or 2
             elseif going then
                 x.now, x.order = true, 0

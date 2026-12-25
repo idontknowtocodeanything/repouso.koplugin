@@ -308,7 +308,7 @@ function Tools.panelItems(kind, st, T)
             items[#items + 1] = { label = T("Mais novas"), action = { pages_top = math.min(n, top + 5) } }
         end
         for i = top, math.max(1, top - 4), -1 do
-            items[#items + 1] = { label = string.format(st.loose and T("Desenho %d") or T("Página %d"), i) .. "  ·  " .. HN.idDate(ids[i]),
+            items[#items + 1] = { label = string.format(st.loose and T("Nota à mão %d") or T("Página %d"), i) .. "  ·  " .. HN.idDate(ids[i]),
                 action = { open_page = i }, pick = true, on = st.index == i }
         end
         if top > 5 then items[#items + 1] = { label = T("Mais antigas"), action = { pages_top = top - 5 } } end
@@ -317,40 +317,12 @@ function Tools.panelItems(kind, st, T)
         -- 7.23: a página nova é no "+"; aqui, a folha vira uma nota com texto
         if st.can_type then items[#items + 1] = { label = T("Escrever com o teclado"), action = { type_note = true } } end
         items[#items + 1] = { label = T("Duplicar esta página"), action = { duplicate = true } }
-        if (st.used or {}).layers then
-            items[#items + 1] = { label = T("Camadas"), action = { layers = true } }
-        end
         items[#items + 1] = { label = T("Guardar como imagem (PNG)"), action = { export = true } }
         if st.has_inkaway then
             items[#items + 1] = { label = T("Sincronizar com o Ink Away"), action = { send = true } }
             items[#items + 1] = { label = T("Biblioteca do Ink Away"), action = { inkaway = true } }
         end
         items[#items + 1] = { label = T("Apagar esta página"), action = { delete = true } } -- 7.24: por último
-    elseif kind == "layers" then -- 7.10: de cima para baixo, como estão na folha
-        local ls = st.layers or { { id = 1 } }
-        local at = 1
-        for i = #ls, 1, -1 do
-            local l = ls[i]
-            if l.id == st.layer then at = i end
-            cells(nil, {
-                { label = string.format(T("Camada %d"), i), action = { set_layer = l.id }, on = l.id == st.layer },
-                {
-                    label = l.hidden and T("Oculta · mostrar") or T("À vista · ocultar"),
-                    action = { toggle_layer = l.id },
-                },
-            })
-        end
-        if #ls < HN.Layers.MAX then
-            items[#items + 1] = { label = "+  " .. T("Nova camada"), action = { add_layer = true } }
-        end
-        if #ls > 1 then
-            cells(string.format(T("Camada %d"), at), {
-                { label = T("Subir"), action = { layer_up = true } },
-                { label = T("Descer"), action = { layer_down = true } },
-                { label = T("Juntar"), action = { layer_merge = true } },
-                { label = T("Apagar"), action = { layer_remove = true } },
-            })
-        end
     end
     return items
 end

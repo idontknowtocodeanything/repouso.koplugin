@@ -51,6 +51,39 @@ local function withPeer(peer, fn, ...)
     return done(pcall(fn, ...))
 end
 
+--- Este número de IP não é da internet pública? (a rede de casa, o próprio Kindle)
+function HttpClient.privateIp(ip)
+    local a, b, c = ip:match("^(%d+)%.(%d+)%.(%d+)%.%d+$")
+    if a then
+        a, b, c = tonumber(a), tonumber(b), tonumber(c)
+        return a == 0 or a == 10 or a == 127 or a >= 224 or (a == 169 and b == 254)
+            or (a == 100 and b >= 64 and b <= 127)
+            or (a == 172 and b >= 16 and b <= 31) or (a == 192 and (b == 168 or b == 0 and (c == 0 or c == 2)))
+            or (a == 198 and (b == 18 or b == 19 or b == 51 and c == 100)) or (a == 203 and b == 0 and c == 113)
+    end
+    ip = ip:lower() -- IPv6: só a faixa pública, sem os túneis que escondem um IPv4
+    return not ip:match("^[23]%x%x%x:") or ip:match("^2002:") ~= nil or ip:match("^2001:0*:") ~= nil
+        or ip:match("^2001:0?db8:") ~= nil
+end
+
+--- Os endereços de um nome.
+function HttpClient.lookup(host)
+    local ok, list = pcall(function() return require("socket").dns.getaddrinfo(host) end)
+    local out = {}
+    for _, e in ipairs(ok and type(list) == "table" and list or {}) do out[#out + 1] = e.addr end
+    return out
+end
+
+--- 7.31: o servidor deste endereço é da rede de casa?
+function HttpClient.isHome(url)
+    local host = hostOf(url):gsub("^.*@", "")
+    host = host:match("^%[(.-)%]") or host:gsub(":%d*$", "")
+    if host == "" then return false end
+    if host:find("^[%d%.]+$") or host:find(":", 1, true) then return HttpClient.privateIp(host) end
+    for _, ip in ipairs(HttpClient.lookup(host)) do if HttpClient.privateIp(ip) then return true end end
+    return false
+end
+
 -- 7.24: o último nome do caminho ("/dav/Minha%20nota.md?x" → "Minha nota.md")
 local function lastName(u)
     local path = tostring(u):match("^%a+://[^/?#]*([^?#]*)") or ""
@@ -91,7 +124,8 @@ HttpClient.DOWN_SECS = 300
 HttpClient.WEAK_TEXT = "conexão fraca ou sem internet"
 
 function HttpClient.isDown(now)
-    return HttpClient.down_until ~= nil and (now or os.time()) < HttpClient.down_until
+    local left = HttpClient.down_until and HttpClient.down_until - (now or os.time()) or 0
+    return left > 0 and left <= HttpClient.DOWN_SECS + 60 -- 7.31: mais que isso, a hora do Kindle voltou
 end
 
 --- Erro que indica rede ruim em geral (não só um servidor fora do ar).
@@ -126,7 +160,7 @@ function HttpClient.backoff(now)
     local n = HttpClient.bad_streak or 0
     if n < 2 or not HttpClient.bad_at then return false end
     local wait = math.min(HttpClient.BACKOFF_MAX, HttpClient.BACKOFF_BASE * 2 ^ (n - 2))
-    return (now or os.time()) < HttpClient.bad_at + wait
+    return require("repouso_safe").since(HttpClient.bad_at, now) < wait
 end
 
 function HttpClient.markUp()
@@ -142,11 +176,13 @@ function HttpClient.state()
     local s = {}
     for _, k in ipairs(STATE_KEYS) do s[k] = HttpClient[k] end
     s.up = HttpClient.down_until == nil or nil
+    s.cert = require("repouso_tls").waiting -- 7.31: quem parou por causa do certificado
     return s
 end
 function HttpClient.applyState(s)
     if type(s) ~= "table" then return end
     for _, k in ipairs(STATE_KEYS) do HttpClient[k] = s[k] end
+    for k, t in pairs(type(s.cert) == "table" and s.cert or {}) do require("repouso_tls").waiting[k] = t end
 end
 
 function HttpClient.mark() return HttpClient.down_count or 0 end
@@ -221,7 +257,7 @@ function HttpClient.request(url, opts, redirects)
     if ok_su then socketutil:reset_timeout() end
     if create and cert.refused then -- a rede está boa
         if cert.github then return nil, require("repouso_tls").GITHUB_TEXT end
-        return nil, "o certificado do servidor não confere mais (" .. cert.refused .. "): veja em Testar configuração"
+        return nil, "o certificado do servidor não confere (" .. cert.refused .. "): veja em Testar configuração"
     end
     if not ok_req then HttpClient.markDown(res_or_err); return nil, tostring(res_or_err) end
     -- a rede está boa
@@ -266,9 +302,9 @@ function HttpClient.request(url, opts, redirects)
     return table.concat(sink), nil, code, headers
 end
 
---- GET (atalho de request). timeout: { entre blocos, total } opcional.
-function HttpClient.get(url, accept, redirects, extra_headers, timeout)
-    return HttpClient.request(url, { accept = accept, headers = extra_headers, timeout = timeout }, redirects)
+--- GET (atalho de request). timeout: { entre blocos, total } opcional; peer: ver request.
+function HttpClient.get(url, accept, redirects, extra_headers, timeout, peer)
+    return HttpClient.request(url, { accept = accept, headers = extra_headers, timeout = timeout, peer = peer }, redirects)
 end
 
 --- 7.1: "não baixe de novo se não mudou". Os validadores da resposta
@@ -335,6 +371,21 @@ end
 --- Cabeçalho Authorization: Basic para usuário e senha.
 function HttpClient.basicAuth(user, pass)
     return { Authorization = "Basic " .. HttpClient.base64(tostring(user or "") .. ":" .. tostring(pass or "")) }
+end
+
+--- 7.31: cada trecho de `open` até `close` (padrões): inteiro e só o miolo. Sem
+--- fechamento, para: um "<abre>.-<fecha>" recomeçaria a cada abertura e travaria.
+function HttpClient.blocks(xml, open, close)
+    xml = tostring(xml or "")
+    local pos = 1
+    return function()
+        local a, b = xml:find(open, pos)
+        local c, d
+        if a then c, d = xml:find(close, b + 1) end
+        if not c then return nil end
+        pos = d + 1
+        return xml:sub(a, d), xml:sub(b + 1, c - 1)
+    end
 end
 
 --- Decodifica JSON com o módulo disponível no KOReader.

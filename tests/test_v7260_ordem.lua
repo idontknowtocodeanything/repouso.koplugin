@@ -7,7 +7,7 @@ local plug = Dashboard:new{ ui = { menu = { registerToMainMenu = function() end 
 local V, Screen, Panels = require("repouso_view"), require("repouso_screen"), require("repouso_panels")
 local I18n, Style = require("repouso_i18n"), require("repouso_style")
 I18n.setLanguage("pt")
-local KEYS = { "page_order", "panel_pages", "obsidian_vault" }
+local KEYS = { "page_order", "obsidian_vault" }
 local old = {}
 for _, k in ipairs(KEYS) do old[k] = plug:getSetting(k); plug:setSetting(k, nil) end
 local ORIG = "today,week,tasks,notes,news"
@@ -66,9 +66,6 @@ local function orderButton(page)
     return nil, w
 end
 for _, page in ipairs(V.PAGES) do T.ok(orderButton(page), "nos ajustes de qualquer página: " .. page) end
-plug:setSetting("panel_pages", false)
-T.ok(not orderButton("today"), "sem abas: não aparece")
-plug:setSetting("panel_pages", nil)
 local pop = Panels.showPageOrder(plug, nil, "tasks")
 -- os botões de cada linha: { nome, sobe, desce }
 local function lines()

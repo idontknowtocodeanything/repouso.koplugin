@@ -155,10 +155,17 @@ function Panels.weatherContent(plugin, w, c, data, now)
     local row_face, small = regular(0.028), regular(0.024)
     local icon_s = math.floor(row_face.size * 1.9)
     local row_h = icon_s + Size.span.vertical_default * 2
-    local day_w = math.floor(w * (w < 480 and 0.27 or 0.2))
-    local temp_w = math.floor(w * 0.23)
+    -- 7.31: as colunas do dia e da temperatura têm a largura do que levam: sobra para a condição
+    local function widest(t, f)
+        local x = text(t, f, c.text)
+        local z = x:getSize().w
+        x:free()
+        return z
+    end
+    local day_w = math.max(math.floor(w * (w < 480 and 0.2 or 0.17)), widest(T("Amanhã"), row_face) + gap, widest(T("Hoje"), bold(0.028)) + gap)
+    local temp_w = math.min(math.floor(w * 0.23), widest("-00° / -00°", bold(0.028)))
     local rain_w = math.floor(w * 0.17)
-    local desc_w = w - day_w - icon_s - gap * 2 - rain_w - temp_w
+    local desc_w = w - day_w - icon_s - gap - rain_w - temp_w
     local n = 0
     for _, d in ipairs(data.daily or {}) do
         local diff = dayDiff(d.date, now)
@@ -181,7 +188,7 @@ function Panels.weatherContent(plugin, w, c, data, now)
                 LeftContainer:new{ dimen = Geom:new{ w = day_w, h = row_h },
                     text(label, diff == 0 and bold(0.028) or row_face, c.text, day_w) },
                 CenterContainer:new{ dimen = Geom:new{ w = icon_s, h = row_h }, ic },
-                HorizontalSpan:new{ width = gap * 2 },
+                HorizontalSpan:new{ width = gap },
                 LeftContainer:new{ dimen = Geom:new{ w = desc_w, h = row_h },
                     desc_w >= 110 and text(Weather.describe(d.code, true), row_face, c.muted, desc_w)
                         or HorizontalSpan:new{ width = 1 } }, -- estreito demais: basta o ícone
@@ -333,7 +340,7 @@ function Panels.showBattery(plugin)
                 )
             end
         else
-            local f = i == 1 and bold(0.032) or regular(ln.muted and 0.023 or 0.027)
+            local f = i == 1 and bold(0.032) or regular(0.026)
             table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = f, width = w,
                 fgcolor = ln.muted and c.muted or c.text, text = ln.text })
         end

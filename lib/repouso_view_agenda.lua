@@ -160,7 +160,8 @@ function DashboardView.weekStrip(events, now)
         local guard = 0
         while t <= f and guard < 8 do
             has[os.date("%Y-%m-%d", t)] = true
-            t = t + 86400
+            local n = os.date("*t", t)
+            t = os.time{ year = n.year, month = n.month, day = n.day + 1, hour = 0 }
             guard = guard + 1
         end
         has[os.date("%Y-%m-%d", f)] = true
@@ -232,11 +233,11 @@ local function rowsOf(w, key, depth)
 end
 DashboardView.rowsOf = rowsOf
 
---- 7.25: Hoje: a sobra da tela aumenta as linhas até 40 px, mais fáceis de
---- acertar com o dedo. `blocks` = { { w, key, build(altura, linha) }, ... }: o `w`
+--- 7.25: Hoje: a sobra da tela aumenta as linhas até o alvo de toque (7.31: 54 px), mais
+--- fáceis de acertar com o dedo. `blocks` = { { w, key, build(altura, linha) }, ... }: o `w`
 --- é trocado se couberem as mesmas linhas. Devolve a sobra que restou.
 function DashboardView.growRows(blocks, spare)
-    local target, n = require("repouso_style").px(40), 0
+    local target, n = require("repouso_style").touchMin(), 0
     for _, b in ipairs(blocks) do
         b.n, b.h = rowsOf(b.w, b.key)
         n = n + b.n
@@ -261,12 +262,32 @@ function DashboardView.growRows(blocks, spare)
     return spare
 end
 
+--- 7.31: sem os "dia todo" que, antes do compromisso `ev`, não o deixam caber na altura.
+function DashboardView.pinned(events, ev, used, max_height, row_h)
+    local out, at = {}, nil
+    for i, e in ipairs(events) do
+        out[i] = e
+        if e == ev then at = i end
+    end
+    local fit = math.max(1, math.floor((max_height - used) / row_h))
+    for i = (at or 0) - 1, 1, -1 do
+        if at <= fit then break end
+        if out[i].all_day then table.remove(out, i); at = at - 1 end
+    end
+    return out
+end
+
+-- `min_row`: a altura da linha (7.31: na aba Hoje, a de tocar; o rótulo também)
 local function buildAgenda(ctx, width, max_height, min_row)
     ctx = DashboardView.withoutPast(ctx)
     local group = VerticalGroup:new{ align = "left" }
+    local function head(txt, right)
+        local w = sectionLabel(txt, width, right)
+        if not min_row or min_row < DashboardView.rowMin() then return w end
+        return DashboardView.tapLabel(w, P.Size.span.vertical_large * 2, { week = true })
+    end
     local label = sectionLabel(T("AGENDA"), width)
     table.insert(group, label)
-    local used = label:getSize().h
     local k = ctx.agenda_scale or 1 -- letras maiores na agenda só de hoje
     local row_face = face(C.FACE_REGULAR, fsize(0.03 * k, 10))
     local day_face = face(C.FACE_BOLD, fsize(0.028 * k, 9))
@@ -285,6 +306,8 @@ local function buildAgenda(ctx, width, max_height, min_row)
         table.insert(group, TextBoxWidget:new{
             text = text, face = msg_face, width = width, fgcolor = C.SUBTLE,
         })
+        local less = min_row and min_row - DashboardView.heightOf(group) or 0
+        if less > 0 then table.insert(group, P.VerticalSpan:new{ width = less }) end
         return group
     end
 
@@ -296,8 +319,11 @@ local function buildAgenda(ctx, width, max_height, min_row)
     group.names = {} -- os compromissos que couberam (a página Hoje não os repete sob a data)
     local last_day = DashboardView.dayLabel(math.max(events[1].start, startOfDay(ctx.now)), ctx.now)
     local label_text = T("AGENDA") .. " · " .. DashboardView.upper(last_day)
-    group[1] = sectionLabel(label_text, width)
+    group[1] = head(label_text)
+    local used = group[1]:getSize().h
     local max_events = ctx.max_events or 8
+    local total = #events
+    if ctx._pin then events = DashboardView.pinned(events, ctx._pin, used, max_height, min_row or math.floor(row_face.size * 1.6)) end
     for _, ev in ipairs(events) do
         if shown >= max_events then break end
         local day_text = DashboardView.dayLabel(math.max(ev.start, startOfDay(ctx.now)), ctx.now)
@@ -326,7 +352,7 @@ local function buildAgenda(ctx, width, max_height, min_row)
         group.names[ev] = true
     end
     -- 7.24: só feriados e nenhum calendário ligado: o botão continua, se couber
-    if ctx.calendar_empty_hint and ctx.mode ~= "screensaver" and shown == #events then
+    if ctx.calendar_empty_hint and ctx.mode ~= "screensaver" and shown == total then
         local only = true
         for _, ev in ipairs(events) do only = only and ev.is_holiday == true end
         local gap = P.Size.span.vertical_large
@@ -338,9 +364,9 @@ local function buildAgenda(ctx, width, max_height, min_row)
         elseif more and more.free then more:free() end
     end
     -- 7.9.2: o que não coube, no rótulo (não ocupa linha: aparece sempre)
-    if shown < #events then
-        local n = #events - shown
-        group[1] = sectionLabel(label_text, width, n > 1 and string.format(T("+ %d eventos"), n) or T("+ 1 evento"))
+    if shown < total then
+        local n = total - shown
+        group[1] = head(label_text, n > 1 and string.format(T("+ %d eventos"), n) or T("+ 1 evento"))
     end
     return group, shown
 end

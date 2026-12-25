@@ -110,7 +110,7 @@ local function buildNotesPage(ctx, width, max_h)
     -- ela). Na nota, por Abrir › À mão; com uma nota só para tudo, a folha dela
     local own = d.mode == "note" and d.note and not d.note.hand and tostring(d.note.rel) or ""
     own = own:lower():match("%.md$") and own -- num .base (tabela do Obsidian), a linha da folha estragaria o arquivo
-    acts[#acts + 1] = { T("À mão"), own and { note_hand = own } or { note_draw = true } }
+    acts[#acts + 1] = { T("Nota à mão"), own and { note_hand = own } or { note_draw = true } }
     if d.space ~= "local" then
         acts[#acts + 1] = { T("Cofre ›"), { vault_browse = true } }
     elseif d.mode == "folder" and math.max(d.total or 0, #(d.list or {})) > 3 then -- 7.28: conta os desenhos

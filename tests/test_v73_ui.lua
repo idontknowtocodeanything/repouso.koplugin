@@ -19,7 +19,7 @@ local function lastShown() return S.shown[#S.shown] end
 
 ---------------------------------------------------------------------------
 T.suite("7.3: medidas num lugar só (repouso_style)")
-T.eq(Style.TOUCH_MIN, 52, "alvo de toque mínimo")
+T.eq(Style.TOUCH_MIN, 54, "alvo de toque mínimo")
 do -- 7.18: botões e linhas das janelas com a altura de um dedo
     local Pop = require("repouso_popup")
     local rows = Pop.tall({ { { text = "a" }, { text = "b", height = 80 } } })
@@ -378,7 +378,7 @@ end
 local np = Panels.showNote(plug, "Pasta/Nota.md")
 checkRows(np, "nota")
 local na = actionsOf(np)
-for _, name in ipairs({ "Anotar", "Editar", "Ligações", "Títulos", "Fixar", "Mostrar na aba Notas", "Excluir…", "Grafo" }) do
+for _, name in ipairs({ "Anotar", "Editar", "Ligações", "Títulos", "Fixar", "Mostrar na aba Notas", "Excluir…" }) do
     T.ok(na[name] ~= nil, "nota: " .. name .. " alcançável")
 end
 local mb = moreOf(np)
@@ -386,7 +386,7 @@ T.ok(mb and mb.text == "Mais…", "nota: botão Mais…")
 T.eq(mb.more[#mb.more].text, "Excluir…", "Excluir… por último no Mais…")
 local row_names = {}
 for _, b in ipairs(Popup.flatButtons(np.buttons)) do row_names[#row_names + 1] = b.text end
-T.eq(table.concat(row_names, " · "), "Anotar · À mão · Editar · Mais…", "nota: a linha de botões")
+T.eq(table.concat(row_names, " · "), "Anotar · Nota à mão · Editar · Mais…", "nota: a linha de botões")
 -- 7.3.6: o Mais… abre a lista na própria janela (no lugar da página)
 local closed_np = false
 np.close = function() closed_np = true end
@@ -415,12 +415,8 @@ local nb2 = Panels.showNote(plug, "Pasta/Nota.md", { back = function() end })
 checkRows(nb2, "nota com Voltar")
 row_names = {}
 for _, b in ipairs(Popup.flatButtons(nb2.buttons)) do row_names[#row_names + 1] = b.text end
-T.eq(table.concat(row_names, " · "), "‹ Voltar · Anotar · À mão · Mais…", "nota com Voltar: a linha")
+T.eq(table.concat(row_names, " · "), "‹ Voltar · Anotar · Nota à mão · Mais…", "nota com Voltar: a linha")
 T.ok(actionsOf(nb2)["Ligações"] ~= nil, "Ligações no Mais…")
--- o Grafo abre o grafo da nota
-s0 = #S.shown
-actionsOf(nb2)["Grafo"].callback()
-T.ok(#S.shown > s0, "Grafo abre uma janela")
 
 -- notícia
 local body_n = string.rep("Um parágrafo de notícia com bastante texto para quebrar.\n\n", 30)

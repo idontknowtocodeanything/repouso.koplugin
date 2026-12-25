@@ -26,7 +26,7 @@ end
 T.suite("7.25: linhas que saíram do menu")
 T.eq(plug:getSetting("show_lock_time"), false, "de início, desligado")
 T.ok(find(plug:menuItems(), "Tempo do bloqueio no canto") == nil, "sem o ajuste: sem a linha")
-T.ok(find(plug:menuItems(), "Diagnóstico da tela de descanso") ~= nil, "as vizinhas continuam")
+T.ok(find(plug:menuItems(), "Ver diagnóstico") ~= nil, "as vizinhas continuam")
 plug:setSetting("show_lock_time", true)
 local lock = find(plug:menuItems(), "Tempo do bloqueio no canto")
 T.ok(lock and lock.checked_func(), "ligado antes: a linha aparece, marcada")

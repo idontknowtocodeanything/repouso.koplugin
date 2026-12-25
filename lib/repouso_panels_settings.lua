@@ -166,10 +166,6 @@ function Panels.panelSettingsRows(plugin, page, tm)
         if plugin:vaultCloudRef() then
             action("notes", "Sincronizar agora", function() plugin:syncVaultNow() end,
                 plugin.vaultStatus and plugin:vaultStatus(os.time()) or nil)
-            -- (com as abas, ele está em Notas › Cofre › No servidor)
-            if plugin:getSetting("panel_pages") == false then
-                action("notes", "Cofre no servidor (Wi-Fi)", function() Panels.showVault(plugin) end)
-            end
         end
         -- 7.26: era o toque longo do submenu do cofre
         if type(d) == "string" and d ~= "" then
@@ -180,7 +176,7 @@ function Panels.panelSettingsRows(plugin, page, tm)
         local okr, groups = pcall(function() return (require("repouso_rss").groups(plugin:icsDir())) end)
         -- 7.26: os grupos se escolhem só em Todas as notícias › Grupos (eram duas listas iguais)
         if not (okr and groups and #groups > 0) then
-            note("news", "Nenhum grupo de feeds: instale o plugin RSS Reader e crie um grupo nele.")
+            note("news", "Nenhum feed ainda: toque em Adicionar endereço, na página Notícias.")
         else
             -- 7.1: limpeza automática (um toque troca o valor; já limpa)
             local function prune() pcall(plugin.pruneNews, plugin, nil, true) end
@@ -219,9 +215,9 @@ local GROUP_TITLES = {
     agenda = "AGENDA",
     tasks_page = "TAREFAS (MINDWTR)",
     notes = "COFRE DO OBSIDIAN",
-    news = "GRUPOS DE NOTÍCIAS",
+    news = "NOTÍCIAS",
     news_clean = "LIMPEZA AUTOMÁTICA",
-    tasks_src = "TAREFAS DE ONDE",
+    tasks_src = "DE ONDE VÊM AS TAREFAS",
     almanac = "SOL, LUA E FERIADOS",
 }
 
@@ -392,8 +388,8 @@ function Panels.showPanelSettings(plugin, screen, page, panel_page)
         page = page,
         rows_fn = build,
         -- 7.26: vale para a barra toda: o mesmo botão nos ajustes de qualquer página
-        extra = plugin:getSetting("panel_pages") ~= false and { text = T("Ordem das abas"), close = true,
-            callback = function() Panels.showPageOrder(plugin, screen, panel_page) end } or nil,
+        extra = { text = T("Ordem das abas"), close = true,
+            callback = function() Panels.showPageOrder(plugin, screen, panel_page) end },
     })
 end
 

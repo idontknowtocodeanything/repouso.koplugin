@@ -185,7 +185,9 @@ city.buttons[1][2].callback()
 info = S.shown[#S.shown]
 T.eq(info.text, "A busca não deu certo. Sem internet. Confira o Wi-Fi.", "a busca da cidade sem internet")
 info.dismiss_callback()
-T.eq(steps, 3, "e volta")
+T.eq(S.shown[#S.shown].input, "Cidade", "7.31: a janela volta com o que foi digitado")
+S.shown[#S.shown].buttons[1][1].callback()
+T.eq(steps, 3, "e Cancelar volta")
 srv.mode, plug.wizardNext = nil, nextw
 
 T.suite("7.24: só feriados na agenda")

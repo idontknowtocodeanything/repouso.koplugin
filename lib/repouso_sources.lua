@@ -87,7 +87,7 @@ function Dashboard:calendarUrls()
     self._cal_labels = labels
     for _, list in ipairs{ self:getSetting("ics_urls"), from_file } do
         for _, u in ipairs(list) do
-            if not seen[u] then
+            if type(u) == "string" and not seen[u] then
                 seen[u] = true
                 table.insert(all, u)
             end

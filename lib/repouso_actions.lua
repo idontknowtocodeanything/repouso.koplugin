@@ -381,7 +381,7 @@ function Dashboard:runAction(action)
         logger.warn("Repouso: erro no toque", err)
         pcall(function() require("repouso_log").add("erro", "toque: " .. tostring(err)) end)
         UIManager:show(InfoMessage:new{ text = T("Repouso: algo deu errado, mas nada foi perdido.") .. "\n\n"
-            .. T("Detalhes em Repouso › Atualização e ajuda › Testes e diagnóstico › Registro do Repouso."), timeout = 14 })
+            .. T("Detalhes em Repouso › Atualização e ajuda › Testes e diagnóstico › Ver diagnóstico."), timeout = 14 })
     end
 end
 
@@ -419,7 +419,7 @@ function Dashboard:morningData(now)
             evs = self:filterCalendars(self:dropSyncedEvents(evs), now)
             local d = os.date("*t", now); d.hour, d.min, d.sec, d.isdst = 0, 0, 0, nil
             local sod = os.time(d)
-            evs = self:withHolidays(evs, sod, sod + 86400 - 1)
+            evs = self:withHolidays(evs, sod, os.time{ year = d.year, month = d.month, day = d.day + 1, hour = 0 } - 1)
             data.events = Extras.Agenda.today(evs, now)
         end
     end

@@ -33,7 +33,7 @@ function Dashboard:wizardSteps()
     local ref = self:mindwtrCloudRef()
     return {
         string.format("%s %s: %s", mark(city), T("1. Cidade do clima"), city or T("não definida")),
-        string.format("%s %s: %s", mark(n_cal > 0), T("2. Calendário do Google (URL)"), n_cal > 0 and n_cal or T("nenhum")),
+        string.format("%s %s: %s", mark(n_cal > 0), T("2. Calendário do Google"), n_cal > 0 and n_cal or T("nenhum")),
         string.format(
             "%s %s: %s",
             mark(self:mindwtrConfigured()),
@@ -45,7 +45,7 @@ function Dashboard:wizardSteps()
 end
 
 -- A janela só volta depois de um passo começado nela (e por até 10 min):
--- fechada sem "Pronto", ela não reaparece quando você mexe no menu.
+-- fechada por fora, ela não reaparece quando você mexe no menu.
 local WIZARD_RETURN_SECS = 600
 
 function Dashboard:startWizard()
@@ -71,10 +71,11 @@ function Dashboard:startWizard()
             { { text = steps[1], align = "left", callback = step(function() self:cityDialog() end) } },
             { { text = steps[2], align = "left", callback = step(function() self:addUrlDialog() end) } },
             { { text = steps[3], align = "left", callback = step(function() self:chooseMindwtrServer() end) } },
-            { { text = T("Pronto"), callback = function()
+            -- 7.31: fora do painel, o último botão leva a ele
+            { { text = self.standby_screen and T("Pronto") or T("Abrir o painel"), callback = function()
                 self._wizard_active, self._wizard_step_at = false, nil
-                self:setSetting("wizard_done", true)
                 UIManager:close(dialog)
+                if not self.standby_screen then self:showStandby() end
             end } },
         }, "Configuração guiada")),
     }

@@ -3,7 +3,6 @@ Janelas das tarefas do Mindwtr: lista, detalhes, Feita/Amanhã/+ Nova, projetos.
 Carregado por repouso_panels.lua: require("repouso_panels_tasks")(Panels, P).
 ]]
 return function(Panels, P)
-local FrameContainer = P.FrameContainer
 local Geom = P.Geom
 local HorizontalGroup = P.HorizontalGroup
 local HorizontalSpan = P.HorizontalSpan
@@ -695,13 +694,6 @@ function Panels.showTasks(plugin, page, first)
                 callback = function() Panels.newTaskDialog(plugin, function() Panels.showTasks(plugin) end) end },
             { text = T("Projetos"), close = true, callback = function() Panels.showProjects(plugin) end },
         }
-        -- 7.29: com as abas, a agenda é a Semana, e atualizar está em Mais
-        if plugin:getSetting("panel_pages") == false then
-            buttons[3] = { text = T("Agenda"), close = true, callback = function() Panels.showAgenda(plugin) end }
-            buttons[4] = { text = T("Atualizar"), close = true, callback = function()
-                plugin:downloadInteractive("mindwtr", false, function() Panels.showTasks(plugin) end)
-            end }
-        end
     end
     -- 7.26: a lista que não mudou não é gravada de novo: vale a hora da última conferida
     local upd = Popup.updatedText(fetched and math.max(fetched, tonumber(plugin:getSetting("mindwtr_last")) or 0))
@@ -827,13 +819,11 @@ function Panels.projectItems(w, c, list, on_tap)
         local dl, late = Mindwtr.deadlineText(e.due, os.time())
         if dl then
             table.insert(g, VerticalSpan:new{ width = Size.span.vertical_default })
-            table.insert(g, text("Prazo " .. os.date("%d/%m", Mindwtr.parseDate(e.due)) .. " · " .. dl,
+            table.insert(g, text(T("Prazo") .. " " .. os.date("%d/%m", Mindwtr.parseDate(e.due)) .. " · " .. dl,
                 late and bold(0.022) or regular(0.022), late and c.text or c.muted, w))
         end
         table.insert(g, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
-        local box = FrameContainer:new{ bordersize = 0, margin = 0, padding = 0, background = c.bg, g }
-        if on_tap then box.tap_callback = function() on_tap(e) end end
-        table.insert(items, box)
+        table.insert(items, Popup.row(g, c.bg, on_tap and function() on_tap(e) end)) -- 7.31: linha de 48 px
     end
     return items
 end

@@ -163,7 +163,7 @@ local v0 = hoje({ meet, dentist }, { today_event = false, show_agenda = false })
 T.ok(has(v0, LINE), "agenda escondida: a linha fica")
 local before, s0 = tapRows(v0)
 local after, s1 = tapRows((hoje({ meet, dentist })))
-T.ok(after > before and s1 > s0, "as linhas de tocar crescem (" .. before .. " para " .. after .. ")")
+T.ok(before >= require("repouso_style").px(48) and after >= before, "as linhas de tocar têm 48 px ou mais, 7.31 (" .. before .. ", " .. after .. ")")
 T.ok(has(hoje({ meet }, { events = {} }), "Reunião"), "agenda vazia: a linha fica")
 T.ok(has(hoje({ meet, dentist }, { max_events = 1, events = { all_day, meet, dentist } }), LINE),
     "a agenda só mostrou outro: a linha fica")

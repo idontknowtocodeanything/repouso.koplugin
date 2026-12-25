@@ -82,7 +82,7 @@ function Panels.vaultItems(w, c, list, on_dir, on_note)
         row("·", (n.name:gsub("%.[mM][dD]$", "")), meta, function() on_note(n) end)
     end
     if #items == 0 then
-        items[1] = text(T("Pasta vazia (sem notas nem pastas)."), regular(0.024), c.muted, w)
+        items[1] = text(T("Pasta vazia (sem notas nem pastas)."), regular(0.026), c.muted, w)
     end
     if (list.others or 0) > 0 then
         items[#items + 1] = VerticalSpan:new{ width = Size.span.vertical_large }
@@ -114,9 +114,11 @@ function Panels.showVault(plugin, rel_dir, page)
         return Panels._showVaultList(plugin, c_srv, rel_dir, page, hit.list)
     end
     online(function()
-        local Vault = require("repouso_vault")
+        local Vault, Tls = require("repouso_vault"), require("repouso_tls")
+        Tls.waiting = {}
         local ok, list, lerr = pcall(Vault.listDir, c_srv, rel_dir, require("repouso_http"))
         if not ok or not list then
+            if Tls.ask(plugin, { force = true, again = function() Panels.showVault(plugin, rel_dir, page) end }) then return end
             failed(T("Não deu para abrir o cofre: ") .. tostring(ok and lerr or list))
             return
         end

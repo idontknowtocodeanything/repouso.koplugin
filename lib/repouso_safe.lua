@@ -26,6 +26,13 @@ function Safe.unchanged(path, gen)
     return gen ~= nil and (Safe.written[path] or 0) <= gen
 end
 
+--- 7.31: segundos desde `at`. Uma marca no futuro (o relógio do Kindle voltou) conta como
+--- velhíssima: antes a atualização só voltava quando a hora alcançasse a marca.
+function Safe.since(at, now)
+    local age = (now or os.time()) - (tonumber(at) or 0)
+    return age >= -60 and age or math.huge
+end
+
 --- Anota que o bloqueio precisou ler `what` do disco.
 function Safe.lockMiss(what)
     if not Safe.locking then return end
@@ -54,7 +61,7 @@ local function report(where, err)
         -- 7.3: frase simples; o erro inteiro fica só no registro
         local T = require("repouso_i18n").T
         UIManager:show(InfoMessage:new{ text = T("Repouso: algo deu errado, mas nada foi perdido.") .. "\n\n"
-            .. T("Detalhes em Repouso › Atualização e ajuda › Testes e diagnóstico › Registro do Repouso."), timeout = 14 })
+            .. T("Detalhes em Repouso › Atualização e ajuda › Testes e diagnóstico › Ver diagnóstico."), timeout = 14 })
     end)
 end
 

@@ -24,6 +24,11 @@ local VerticalSpan = P.VerticalSpan
 local face = P.face
 local fsize = P.fsize
 local hitbox = P.hitbox
+local function tophit(widget, action)
+    local box = hitbox(widget, action)
+    if box ~= widget then box.to_top = true end
+    return box
+end
 local logger = P.logger
 local mark = P.mark
 ---------------------------------------------------------------------------
@@ -269,7 +274,7 @@ local function buildTopBar(ctx, width)
                 local color = battery_low and C.TEXT or C.MUTED
                 local function area(txt, max_w, action, b)
                     local tw = TextWidget:new{ text = txt, face = small, fgcolor = color, bold = b, max_width = max_w }
-                    return hitbox(CenterContainer:new{ dimen = Geom:new{ w = tw:getSize().w, h = h }, tw }, action)
+                    return tophit(CenterContainer:new{ dimen = Geom:new{ w = tw:getSize().w, h = h }, tw }, action)
                 end
                 -- 6.0.2: cada parte abre a sua janela: a bateria abre a janela
                 -- da bateria; as estatísticas, a leitura da semana
@@ -300,19 +305,19 @@ local function buildTopBar(ctx, width)
                     fgcolor = (ctx.stale_text or strong) and C.TEXT or C.MUTED,
                     bold = strong or nil, max_width = math.floor(width * 0.30) }
                 if right_update then
-                    return hitbox(
+                    return tophit(
                         CenterContainer:new{ dimen = Geom:new{ w = tw:getSize().w, h = h }, tw },
                         { update = true }
                     )
                 end
                 if right_lock then
-                    return hitbox(
+                    return tophit(
                         CenterContainer:new{ dimen = Geom:new{ w = tw:getSize().w, h = h }, tw },
                         { diagnostic = true }
                     )
                 end
                 if right_refresh then
-                    return hitbox(
+                    return tophit(
                         CenterContainer:new{ dimen = Geom:new{ w = tw:getSize().w, h = h }, tw },
                         { refresh = true }
                     )
@@ -353,21 +358,6 @@ end
 ---------------------------------------------------------------------------
 -- Relógio 24h + data
 ---------------------------------------------------------------------------
---- 7.26: `extra` px repartidos entre as linhas de tocar, das mais baixas para as mais
---- altas, até o alvo de toque. Cada linha: { altura, caixa, caixa }.
-local function growTapRows(rows, extra)
-    local h = require("repouso_style").touchMin()
-    while h > 0 do
-        local need = 0
-        for _, r in ipairs(rows) do need = need + math.max(0, h - r[1]) end
-        if need <= extra then break end
-        h = h - 1
-    end
-    for _, r in ipairs(rows) do
-        for i = 2, #r do r[i].dimen.h = math.max(r[1], h) end
-    end
-end
-
 local function buildClock(ctx, width, scales, align, date_ratio)
     local now = ctx.now
     scales = scales or { small = 0.15, medium = 0.19, large = 0.23 }
@@ -430,14 +420,19 @@ local function buildClock(ctx, width, scales, align, date_ratio)
             clock:free()
             size = math.min(size - 1, math.floor(size * max_w / cw))
         end
+        -- 7.31: na aba Hoje, sem parte da folga da letra em cima e embaixo dos números (o
+        -- espaço vai para as linhas que se tocam)
+        local cut = ctx.mode == "standby" and not style and math.floor(clock:getSize().h * 0.125) or 0
+        local chit = hitbox(clock, { month = true })
+        if cut > 0 and chit ~= clock then chit.up = -cut end
         -- toque no relógio: o mês num calendário pequeno
         table.insert(
             group,
             mark(
                 "clock",
                 Container:new{
-                    dimen = Geom:new{ w = width, h = clock:getSize().h + (style and 2 * require("repouso_style").gap(0.010, 4, DashboardView.font_scale) or 0) },
-                    hitbox(clock, { month = true }),
+                    dimen = Geom:new{ w = width, h = clock:getSize().h - 2 * cut + (style and 2 * require("repouso_style").gap(0.010, 4, DashboardView.font_scale) or 0) },
+                    chit,
                 },
                 clock.text,
                 size .. ":" .. clock_face .. ":" .. (style or "")
@@ -480,13 +475,12 @@ local function buildClock(ctx, width, scales, align, date_ratio)
             )
         end
     end
-    local tap_rows, freed = {}, nil
     local function tapRow(w, cell_w, h, action, id, sig)
+        if ctx.mode == "standby" and not ctx._low then h = math.max(h, DashboardView.rowMin()) end -- 7.31
         local cell = Container:new{ dimen = Geom:new{ w = math.min(width, cell_w), h = h }, w }
         local hit = hitbox(cell, action)
         local box = Container:new{ dimen = Geom:new{ w = width, h = h }, id and mark(id, hit, sig) or hit }
         table.insert(group, box)
-        tap_rows[#tap_rows + 1] = { h, cell, box }
     end
     -- a semana: sete dias com um ponto onde há evento (toque abre a agenda)
     if ctx.week_strip and #ctx.week_strip == 7 then
@@ -517,11 +511,8 @@ local function buildClock(ctx, width, scales, align, date_ratio)
     end
     local has_tasks = ctx.tasks_line and ctx.tasks_line ~= ""
     -- "Hoje em uma linha": quantos eventos e qual o próximo (toque abre a agenda)
-    if ctx.today_line and ctx.today_line ~= "" and ctx.today_hidden then
-        -- 7.26: o compromisso já está na agenda da página: a altura da linha vai para as outras
-        -- (no bloqueio nada se toca: ela fica para as tarefas de hoje)
-        freed = ctx.mode ~= "screensaver" and Size.span.vertical_default + math.floor(1.3 * face(C.FACE_REGULAR, fsize(0.026, 9)).size + 0.5)
-    elseif ctx.today_line and ctx.today_line ~= "" then
+    -- (7.26: `today_hidden`: o compromisso já está na agenda da página)
+    if ctx.today_line and ctx.today_line ~= "" and not ctx.today_hidden then
         local tf = face(C.FACE_REGULAR, fsize(0.026, 9))
         -- numa linha só, "próximo" sai antes de cortar o nome do evento
         local today_text = ctx.today_line
@@ -539,7 +530,9 @@ local function buildClock(ctx, width, scales, align, date_ratio)
             height_overflow_show_ellipsis = true,
         }
         table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
-        table.insert(group, mark("today", hitbox(line, { week = true }), ctx.today_line))
+        table.insert(group, mark("today", hitbox(ctx.mode == "standby" and not ctx._low
+            and Container:new{ dimen = Geom:new{ w = width, h = math.max(line:getSize().h, DashboardView.rowMin()) }, line }
+            or line, { week = true }), ctx.today_line))
     end
     -- tarefas do Mindwtr: texto do mesmo tamanho, sem negrito nem borda; o toque abre as tarefas
     if has_tasks then
@@ -592,7 +585,6 @@ local function buildClock(ctx, width, scales, align, date_ratio)
         tapRow(pl, ps.w + Size.padding.default, ps.h + 2 * Size.padding.small, ctx.plugins_action or { plugins = true },
             "plugins", ctx.plugins_line)
     end
-    if freed then growTapRows(tap_rows, freed) end
     -- leitura da semana contra a meta (tela de descanso)
     if ctx.week_goal then
         local wg = ctx.week_goal

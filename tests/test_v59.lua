@@ -101,7 +101,7 @@ Log.add = real_add
 T.eq(U.forks - forks0, 2, "duas etapas, dois processos")
 local summary = table.concat(logged, "\n")
 T.ok(summary:find("Calendários: 1 de 2 atualizado(s).", 1, true), "o resumo soma o que veio dos dois")
-T.ok(summary:find("o endereço não existe mais: confira a URL", 1, true), "o erro de um calendário aparece")
+T.ok(summary:find("a página não existe mais: confira o endereço", 1, true), "o erro de um calendário aparece")
 T.ok(plug:getSetting("last_fetch") ~= nil, "a hora da última atualização é anotada aqui")
 
 T.suite("5.9: o que continua no KOReader")

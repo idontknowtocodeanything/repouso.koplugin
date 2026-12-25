@@ -215,7 +215,7 @@ end
 --- formato no subtítulo de todas as janelas e na página de notícias.
 function Popup.updatedText(ts, now)
     ts = tonumber(ts)
-    if not ts or ts <= 0 then return nil end
+    if not ts or ts <= 0 or ts > 4e9 then return nil end -- (hora de um arquivo estragado)
     now = now or os.time()
     local ok, I18n = pcall(require, "repouso_i18n")
     local T = ok and type(I18n) == "table" and I18n.T or function(x) return x end
@@ -802,7 +802,7 @@ function Popup:onTapOutside(_, ges)
     end
     local hit = hitIn(page, 0) or near
     if hit then
-        -- 7.3: a posição do toque vai junto (o grafo acha a nota tocada)
+        -- 7.3: a posição do toque vai junto (quem desenha sabe onde foi)
         hit.tap_callback(pos)
         return true
     end

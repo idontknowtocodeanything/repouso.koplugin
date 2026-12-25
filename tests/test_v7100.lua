@@ -1,4 +1,4 @@
--- 7.10: a palma apoiada, zoom e mover, camadas, a nota à mão no painel e o
+-- 7.10: a palma apoiada, zoom e mover, a nota à mão no painel e o
 -- relógio de mesa.
 local T = require("testlib")
 require("stubs")
@@ -8,7 +8,6 @@ local root = TESTDIR .. "/v7100"
 os.execute("rm -rf '" .. root .. "'; mkdir -p '" .. root .. "/.cache'")
 plug:setSetting("ics_dir", root)
 local HN = require("repouso_handnote")
-local L = HN.Layers
 local UI = require("repouso_handnote_ui")
 local Raw = require("repouso_handnote_raw")
 
@@ -180,51 +179,6 @@ scr:paintCanvas(); scr:paintCanvas(-20, 30, 90, 5000); scr:paintCanvas(900, 900,
 scr:drawPiece(-50, -50, 900, 900)
 T.eq(out, 0, "com zoom, papel e traços param na borda da folha")
 scr.frame = real
-scr:onClose(); scr:onCloseWidget()
-
--- ---------------------------------------------------------------- camadas
-T.suite("7.10: camadas")
-local p = HN.new(500, 600)
-local function dot(x) HN.begin(p, x, 50, 4); HN.finish(p) end
-dot(10)
-T.ok(p.layers == nil and not HN.serialize(p):find("camada"), "sem camadas: o arquivo de sempre")
-T.ok(L.add(p), "uma camada nova")
-dot(200)
-T.eq(L.count(p) .. " " .. tostring(p.strokes[2].l), "2 2", "o traço vai para ela")
-HN.eraseAt(p, 10, 50, 15, {})
-T.eq(#p.strokes, 2, "a borracha não toca a de baixo")
-L.toggle(p, 2)
-T.eq(#L.visible(p), 1, "oculta: fica fora do desenho")
-local q = HN.deserialize(HN.serialize(p))
-T.eq(L.count(q) .. " " .. q.layer .. " " .. #L.visible(q), "2 2 1", "o arquivo guarda as camadas, a atual e a oculta")
-T.ok(L.show(p) and #L.visible(p) == 2, "escrever nela a mostra de novo")
-HN.pushOp(p, L.mergeDown(p))
-T.eq(L.count(p) .. " " .. tostring(p.strokes[2].l), "1 nil", "Juntar: tudo na de baixo")
-HN.undo(p)
-T.eq(L.count(p) .. " " .. p.strokes[2].l, "2 2", "e o desfazer separa")
-HN.redo(p); T.eq(L.count(p), 1, "refazer junta"); HN.undo(p)
-HN.pushOp(p, L.remove(p))
-T.eq(#p.strokes .. " " .. L.count(p), "1 1", "Apagar tira a camada e a tinta dela")
-HN.undo(p); T.eq(#p.strokes, 2, "e o desfazer traz de volta")
-L.select(p, 1); L.move(p, 1)
-T.eq(p.layers[2].id, 1, "Subir troca a ordem")
-T.ok(not L.covered(p), "a de cima não tem ninguém por cima")
-for _ = 1, 9 do L.add(p) end
-T.eq(L.count(p), 5, "no máximo cinco")
-q = HN.refit(p, 10, 10)
-T.eq(L.count(q), 5, "a folha menor mantém as camadas")
-scr = UI.NoteScreen:new{ plugin = plug }
-draw(scr, 50, 100)
-scr:press({ layers = true })
-T.eq(scr.panel and scr.panel.kind, "layers", "Arquivo › Camadas abre a folha")
-scr:press({ add_layer = true }, true)
-T.ok(scr.panel and scr.panel.kind == "layers", "que continua aberta")
-scr.panel = nil
-scr:press({ info = true })
-T.eq(scr.panel and scr.panel.kind, "layers", "com camadas, a data embaixo também abre")
-local pn = scr.panel
-T.ok(pn.y + pn.h <= scr.canvas.y + scr.canvas.h, "e cabe na folha")
-scr.panel = nil
 scr:onClose(); scr:onCloseWidget()
 
 -- ---------------------------------------------------------------- painel

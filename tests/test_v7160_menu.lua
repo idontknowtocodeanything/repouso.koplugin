@@ -135,7 +135,7 @@ local got
 local real_run, real_has = plug.runAction, plug.hasSources
 plug.runAction = function(_, a) got = a end
 plug.hasSources = function() return true end
-row(plug:menuItems(), "Atualizar tudo agora").callback()
+row(plug:menuItems(), "Atualizar agora").callback()
 T.ok(got and got.refresh, "usa a atualização geral")
 got = nil
 plug.hasSources = function() return false end

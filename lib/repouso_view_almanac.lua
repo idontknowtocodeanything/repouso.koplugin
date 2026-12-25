@@ -287,8 +287,9 @@ function DashboardView.focusEvents(events, now, n)
         for _, ev in ipairs(all_day) do if #out < n then out[#out + 1] = ev end end
         return out
     end
-    local today = pick(sod, sod + 86400, true)
-    local tomorrow = pick(sod + 86400, sod + 2 * 86400, false)
+    local next_day = startOfDay(sod + 36 * 3600) -- (o dia pode ter 23 ou 25 h)
+    local today = pick(sod, next_day, true)
+    local tomorrow = pick(next_day, startOfDay(next_day + 36 * 3600), false)
     -- 7.27: perto da meia-noite, o compromisso da madrugada vem antes do que só vale "hoje, o dia todo"
     local near = tomorrow[1]
     if #today > 0 and today[1].all_day and near and not near.all_day and near.start <= now + 3 * 3600 then

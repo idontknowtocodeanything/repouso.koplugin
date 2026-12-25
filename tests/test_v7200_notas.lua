@@ -104,7 +104,7 @@ for _, a in ipairs({ 0, 90, 270 }) do
     -- a barra, as folhas de ajustes e o apagar
     tapOn(button("unfold")); T.ok(not nt.folded and plug:getSetting("handnote_fold") == nil, "a barra abre")
     T.ok(button("pen") and button("file") and #nt.buttons == 14, "sem o Sair: quem sai é o Fechar")
-    for _, k in ipairs({ "pen", "eraser", "shapes", "settings", "pages", "file", "layers" }) do
+    for _, k in ipairs({ "pen", "eraser", "shapes", "settings", "pages", "file" }) do
         nt.panel = nil; nt:togglePanel(k)
         local pn, last = nt.panel, 0
         for _, it in ipairs(pn.items) do last = math.max(last, it.y + it.h, it.x + it.w - 10000) end

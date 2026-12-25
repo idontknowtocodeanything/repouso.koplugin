@@ -244,7 +244,8 @@ do
     Tls.file = root .. "/certificados.txt"
     local world, sent, waited = {}, nil, nil
     local function names(...) local l = { ... }
-        return { extensions = function() return { ["2.5.29.17"] = { dNSName = l } } end }
+        return { extensions = function() return { ["2.5.29.17"] = { dNSName = l } } end,
+            digest = function() return "AB12" .. (world.name and "FF" or "") end }
     end
     local list_ok = true
     local deps = { http = {}, lfs = { attributes = function(p) return list_ok and p == "/etc/ssl/cert.pem" and "file" end,
@@ -271,8 +272,8 @@ do
     T.eq(go("https://feeds.exemplo.org/x", false), "comum", "sem senha e sem histórico: como antes")
     T.eq(go("https://eu:senha@agenda.exemplo.org/x", false), "ok", "a senha no endereço também conta")
     world.err = "self-signed certificate"
-    T.eq(go(mine, true), "ok", "nunca conferiu: continua funcionando")
-    T.ok(not Tls.known("dav.exemplo.org", 443), "e não fica exigido")
+    T.eq(go(mine, true), "parado", "7.31: nunca conferiu: para e pergunta")
+    T.ok(not Tls.known("dav.exemplo.org", 443), "e não fica como conferido")
     world.err = nil; T.eq(go(mine, true), "ok", "conferiu")
     T.ok(Tls.known("dav.exemplo.org", 443) and waited == 8, "fica exigido, com tempo limite")
     go(mine, true)
@@ -298,13 +299,13 @@ do
     plug:setSetting("mindwtr_url", mine); plug:setSetting("obsidian_cloud", nil)
     local d2 = { now = base, socket = deps.socket, ssl = deps.ssl, lfs = deps.lfs }
     local screen, anon, _, refused = Tls.run(plug, d2)
-    T.ok(table.concat(screen, "\n"):find("dav.exemplo.org: não confere (certificado feito pelo próprio servidor). Antes "
-        .. "conferia", 1, true), "explica")
+    T.ok(table.concat(screen, "\n"):find("dav.exemplo.org: não confere (certificado feito pelo próprio servidor). O "
+        .. "Repouso só usa este servidor se você confiar nele", 1, true), "explica")
     T.ok(not table.concat(anon, "\n"):find("exemplo", 1, true), "sem identificar no registro")
     local found
     for _, t in ipairs(refused) do found = found or t.host == "dav.exemplo.org" and t end
     T.ok(found, "e devolve o servidor parado")
-    Tls.forget(found.host, found.port); T.eq(go(mine, true), "ok", "Usar assim mesmo: volta")
+    Tls.trust(found.host, found.port, found.fp); T.eq(go(mine, true), "ok", "Confiar neste servidor: volta")
     T.ok(Tls.known("agenda.exemplo.org", 443), "os outros continuam exigidos")
     list_ok = false; collectgarbage(); collectgarbage()
     T.eq(go("https://agenda.exemplo.org/x", true), "comum", "sem lista de certificados: como antes")

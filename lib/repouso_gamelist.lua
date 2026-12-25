@@ -1,9 +1,13 @@
 --[[--
 7.24: Mais › Jogos, no desenho do Repouso: um jogo por linha, com o desenho, e
-um toque abre. A página de "Mostrar na lista" é a mesma, com ☑/☐. Usa as letras,
-os toques e os botões da tela do catálogo (repouso_gamecat_ui.lua); quem sabe
+um toque abre. A página de "Mostrar na lista" é a mesma, com ☑/☐. Quem sabe
 quais são os jogos é repouso_games.lua.
 ]]
+local Device = require("device")
+local Font = require("ui/font")
+local Geom = require("ui/geometry")
+local GestureRange = require("ui/gesturerange")
+local InputContainer = require("ui/widget/container/inputcontainer")
 local Safe = require("repouso_safe")
 local Size = require("ui/size")
 local Style = require("repouso_style")
@@ -11,18 +15,43 @@ local TextWidget = require("ui/widget/textwidget")
 local UIManager = require("ui/uimanager")
 local View = require("repouso_view")
 local T = require("repouso_i18n").T
+local Screen = Device.screen
 
-local ROW, MAX = 56, 84
+local ROW, MAX, BTN, GAP = 56, 84, 54, 8
 
-local CatScreen = require("repouso_gamecat_ui").CatScreen
-local List = CatScreen:extend{
+local List = InputContainer:extend{
     name = "repouso_gamelist",
+    covers_fullscreen = true,
+    modal = false,
+    plugin = nil,
+    page = 1,
     items = nil, -- { text, draw, item }, na ordem da tela
     rest = nil, -- os plugins de "Mostrar na lista": { text, on, toggle }
     last = nil, -- o primeiro é o último jogo aberto
     picking = nil, -- a página de "Mostrar na lista"
-    model = nil, -- de onde vêm os três primeiros
+    store = nil, -- abre o Storefront; nil sem ele
+    model = nil, -- de onde vêm os quatro
 }
+
+function List:init()
+    self.dimen = Geom:new{ x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() }
+    if Device:isTouchDevice() then
+        self.ges_events = {
+            TapGame = { GestureRange:new{ ges = "tap", range = self.dimen } },
+            SwipeGame = { GestureRange:new{ ges = "swipe", range = self.dimen } },
+        }
+    end
+    if Device:hasKeys() then self.key_events = { Back = { { Device.input.group.Back } } } end
+    self.c = View.palette(self.plugin and self.plugin.isDarkRender and self.plugin:isDarkRender() or false)
+    local reg, bold = View.resolveFonts()
+    self.m, self.gap, self.btn_h = Style.px(16), Style.px(GAP), Style.px(BTN)
+    self.f_title = Font:getFace(bold, Style.fsize(0.040, 13))
+    self.f_name = Font:getFace(bold, Style.fsize(0.031, 10))
+    self.f_desc = Font:getFace(reg, Style.fsize(0.026, 9))
+    self.f_btn = Font:getFace(bold, Style.fsize(0.031, 10))
+    self:load()
+    self:layout()
+end
 
 local function measure(s, face)
     local tw = TextWidget:new{ text = s, face = face }
@@ -39,7 +68,7 @@ local function put(bb, s, face, color, x, y, w, right)
     return used
 end
 
-function List:load() self.items, self.rest, self.last = self.model() end
+function List:load() self.items, self.rest, self.last, self.store = self.model() end
 
 -- os botões de uma linha, cada um na medida do seu texto
 function List:buttonRow(y, row)
@@ -59,11 +88,12 @@ function List:layout()
     self.top = self.m + measure("Ág", self.f_title).h + Style.px(8)
     local y, y0 = self.dimen.h - self.m - self.btn_h, self.top + Style.px(6)
     local row = { { T("‹ Voltar"), "back" } }
-    if not self.picking then
-        row[2] = { T("Escolher os jogos") .. " ›", "catalog" }
-        if self.rest[1] then row[3] = { T("Mostrar na lista") .. " ›", "pick" } end
-    end
+    if not self.picking and self.rest[1] then row[2] = { T("Mostrar na lista") .. " ›", "pick" } end
     self:buttonRow(y, row)
+    if not self.picking and self.store then
+        y = y - self.btn_h - self.gap
+        self:buttonRow(y, { { T("Mais jogos no Storefront") .. " ›", "store" } })
+    end
     self.bottom = y - Style.px(8)
     local min_h = math.max(Style.px(ROW), measure("Ág", self.f_name).h + Style.px(8))
     local function fits() return math.max(1, math.floor((self.bottom - y0) / min_h)) end
@@ -119,7 +149,20 @@ function List:paintTo(bb, x, y)
     end
 end
 
-function List:onTapCat(_, ges)
+function List:getSize() return self.dimen end
+
+function List:refresh()
+    self:layout()
+    UIManager:setDirty(self, function() return "ui", self.dimen end)
+end
+
+function List:onSwipeGame(_, ges)
+    local d = ges and ges.direction
+    if d == "west" or d == "east" then self:press(d == "west" and "next" or "prev") end
+    return true
+end
+
+function List:onTapGame(_, ges)
     local p = ges and ges.pos
     if not p then return true end
     for _, b in ipairs(self.buttons) do
@@ -149,14 +192,15 @@ function List:play(n)
 end
 
 function List:press(action)
-    if action == "catalog" then
-        self:onClose()
-        return require("repouso_gamecat_ui").open(self.plugin) -- o Voltar dele abre esta lista de novo
-    elseif action == "pick" then
+    if action == "back" then return self:onBack() end
+    if action == "store" then return self.store() end -- por cima daqui: ao fechar, a lista
+    if action == "pick" then
         self.picking, self.page = true, 1
-        return self:refresh()
+        self:refresh()
+    elseif action == "prev" or action == "next" then
+        local page = self.page + (action == "next" and 1 or -1)
+        if page >= 1 and page <= self.pages then self.page = page; self:refresh() end
     end
-    if action then return CatScreen.press(self, action) end
 end
 
 --- Voltar: de "Mostrar na lista" para os jogos, já com a escolha; daí, fecha.
@@ -168,9 +212,15 @@ function List:onBack()
     return true
 end
 
+function List:onClose()
+    UIManager:close(self)
+    UIManager:setDirty(nil, "full")
+    return true
+end
+
 function List:onCloseWidget() self.closed, self.items, self.rest = true, {}, {} end
 
---- `model()`: os jogos, os plugins a escolher e se o primeiro é o último aberto.
+--- `model()`: os jogos, os plugins a escolher, se o primeiro é o último aberto e o Storefront.
 function List.open(plugin, model)
     local scr = List:new{ plugin = plugin, model = model }
     UIManager:show(scr, "full")

@@ -618,6 +618,25 @@ function RSS.extractArticle(html)
     return out
 end
 
+--- 7.31: quem escreve um feed da internet não escolhe endereços da rede de casa
+--- para o Kindle abrir (o roteador). Um feed que já é de casa segue como antes.
+--- Devolve a conferência de cada conexão (`peer` do HttpClient) desta notícia.
+function RSS.peerFor(dir, it)
+    local home
+    return function(ip)
+        if not HttpClient.privateIp(ip) then return true end
+        if home == nil then
+            home = false
+            for _, g in ipairs(it and RSS.groups(dir) or {}) do
+                for _, fd in ipairs(g.title == it.group and g.feeds or {}) do
+                    if fd.title == it.feed then home = home or HttpClient.isHome(fd.url) end
+                end
+            end
+        end
+        return home
+    end
+end
+
 --- Texto completo de uma notícia, na hora em que ela é aberta: o guardado
 --- (do feed) se já for completo; senão baixa a página dessa notícia (só
 --- ela) e guarda o artigo. Devolve texto, completo? (false = só o resumo).
@@ -629,7 +648,8 @@ function RSS.fullText(dir, it, http, timeout)
         return body, body ~= nil and #body >= RSS.FULL_ENOUGH
     end
     http = http or HttpClient
-    local ok, html = pcall(http.get, it.link, "text/html,application/xhtml+xml", nil, nil, timeout or RSS.TIMEOUT)
+    local ok, html = pcall(http.get, it.link, "text/html,application/xhtml+xml", nil, nil, timeout or RSS.TIMEOUT,
+        RSS.peerFor(dir, it))
     it.tried = true
     if ok and html then
         local oke, t = pcall(RSS.extractArticle, html)
@@ -725,8 +745,13 @@ local function fetchOne(st, fd, http)
     local old_items = st.by_feed[(fd.group or "") .. "\0" .. (fd.title or "")]
     -- 7.1: só pergunta "mudou?" se as manchetes da vez anterior estão guardadas
     local hdr = old_items and #old_items > 0 and HttpClient.conditionalHeaders(st.validators[fd.url]) or nil
+    local home -- 7.31: o próprio feed também não é mandado da internet para a rede de casa
     local ok, text, err, code, headers = pcall(http.get, fd.url,
-        "application/rss+xml, application/atom+xml, application/xml, text/xml, */*", nil, hdr, RSS.TIMEOUT)
+        "application/rss+xml, application/atom+xml, application/xml, text/xml, */*", nil, hdr, RSS.TIMEOUT, function(ip)
+            local private = HttpClient.privateIp(ip)
+            if home == nil then home = private end
+            return home or not private
+        end)
     if ok and code == 304 and hdr then
         st.n_ok = st.n_ok + 1
         st.unchanged = st.unchanged + 1

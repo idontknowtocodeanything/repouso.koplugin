@@ -223,7 +223,7 @@ function Nav.links(text)
         if line:match("^%s*```") or line:match("^%s*~~~") then
             in_code = not in_code
         elseif not in_code then
-            for bang, inner in line:gmatch("(!?)%[%[(.-)%]%]") do
+            for bang, inner in require("repouso_markdown").near(line, "]]"):gmatch("(!?)%[%[(.-)%]%]") do
                 local target, alias = inner:match("^(.-)|(.*)$")
                 target = (target or inner):gsub("\\$", "") -- 7.24: "[[nota\|apelido]]" numa tabela
                 local name, heading = target:match("^(.-)#(.*)$")

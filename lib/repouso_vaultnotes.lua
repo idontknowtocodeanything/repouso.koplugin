@@ -168,7 +168,8 @@ function VaultNotes.plain(line)
     local s = tostring(line or "")
     s = s:gsub("^%s*[-*+]%s+%[[xX]%]%s*", "✓ "):gsub("^%s*[-*+]%s+%[ %]%s*", "○ ")
     s = s:gsub("^%s*[-*+]%s+", "• "):gsub("^#+%s*", "")
-    s = s:gsub("%[%[([^%]|]-)|([^%]]-)%]%]", "%2"):gsub("%[%[([^%]]-)%]%]", "%1")
+    local Md = require("repouso_markdown")
+    s = Md.back(Md.near(s):gsub("%[%[([^%]|]-)|([^%]]-)%]%]", "%2"):gsub("%[%[([^%]]-)%]%]", "%1"))
     s = s:gsub("%*%*(.-)%*%*", "%1"):gsub("==(.-)==", "%1")
     return s
 end

@@ -26,7 +26,7 @@ function Dashboard:testSetup(http)
     -- calendários
     local urls, labels = self:calendarUrls()
     if #urls == 0 then
-        lines[#lines + 1] = T("· Calendários: nenhuma URL (arquivos .ics locais não precisam de rede)")
+        lines[#lines + 1] = T("· Calendários: nenhum endereço (arquivos .ics locais não precisam de rede)")
     end
     for i, u in ipairs(urls) do
         if i > 10 then
@@ -34,8 +34,14 @@ function Dashboard:testSetup(http)
             break
         end
         local name = (labels and labels[u])
-            or (T("Calendário") .. " " .. i .. " (" .. (u:match("^%a+://([^/?#]+)") or "?"):gsub("^.*@", "") .. ")")
-        local ok, text, err = pcall(http.get, u, "text/calendar")
+            or (T("Calendário") .. " " .. i .. " (" .. (u:match("^[%a%+]+://([^/?#]+)") or "?"):gsub("^.*@", "") .. ")")
+        local ok, text, err = pcall(function() -- 7.31: como ao baixar (antes, webcal e CalDAV davam erro aqui)
+            local CalDav = require("repouso_caldav")
+            if not CalDav.isCalDav(u) then return http.get((u:gsub("^webcal://", "https://")), "text/calendar") end
+            local srv, now = CalDav.findServer(u, Mindwtr.cloudServers()), os.time()
+            if not srv then return nil, "cadastre este servidor no Armazenamento em nuvem do KOReader (usuário e senha)" end
+            return CalDav.fetch(u, srv, now - 14 * 86400, now + 400 * 86400, http)
+        end)
         if not ok then text, err = nil, text end
         if text and text:find("BEGIN:VCALENDAR", 1, true) then
             local n = 0
@@ -209,7 +215,8 @@ function Dashboard:testSetupInteractive()
         UIManager:close(msg)
         Log.add("info", "teste de configuração: " .. (text .. "\n" .. table.concat(anon, "\n")):gsub("\n", " | "))
         text = text .. "\n" .. table.concat(screen, "\n")
-        UIManager:show(require("ui/widget/textviewer"):new{ title = T("Testar configuração"), text = text })
+        local viewer = require("ui/widget/textviewer"):new{ title = T("Testar configuração"), text = text }
+        UIManager:show(viewer)
         if missing and #missing > 0 then
             local cards = 0
             for _, f in ipairs(missing) do if f:match("^bookshelf_modules/") then cards = cards + 1 end end
@@ -223,16 +230,11 @@ function Dashboard:testSetupInteractive()
                 ok_callback = Safe.later("reinstalar", function() self:installUpdate() end),
             })
         end
-        for _, t in ipairs(okt and refused or {}) do -- 7.21: a saída, para quem trocou o certificado
-            require("repouso_popup").confirm({
-                text = string.format(T("O certificado de %s já foi conferido neste Kindle e agora não confere mais. "
-                    .. "Pode ser um certificado trocado por você ou outra pessoa no meio da conexão.\n\n"
-                    .. "Por isso o Repouso parou de usar esse servidor. Usar assim mesmo?"), t.host),
-                ok_text = T("Usar assim mesmo"),
-                cancel_text = T("Manter parado"),
-                ok_callback = Safe.wrap("certificado", function() require("repouso_tls").forget(t.host, t.port) end),
-            })
-        end
+        -- 7.21/7.31: os que pararam por causa do certificado: confiou, testa de novo
+        require("repouso_tls").ask(self, { list = okt and refused or nil, force = true, again = function()
+            UIManager:close(viewer)
+            self:testSetupInteractive()
+        end })
     end
     local ok, NetworkMgr = pcall(require, "ui/network/manager")
     if ok and NetworkMgr.runWhenOnline then

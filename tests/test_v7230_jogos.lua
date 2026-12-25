@@ -170,15 +170,14 @@ local function mod(id, text) return { path = "plugins/" .. id .. ".koplugin", ad
 local L = require("repouso_games")
 shown = L.show(plug, {}).items
 T.ok(#shown == 2 and shown[1].text == "Sudoku" and shown[2].text == "Tabela de Schulte",
-    "sem nenhum plugin, os dois do Repouso e o catálogo")
+    "sem nenhum plugin, os dois do Repouso")
 local scr2 = L.show(plug, { hex = mod("hex", "Hex"), storefront = mod("storefront", "Loja") })
 shown = scr2.items
 T.eq(shown[3].text, "Hex", "depois, os instalados")
--- 7.24: os jogos do Storefront estão no catálogo; a lista não repete o caminho
-T.eq(#shown, 3, "o Storefront fica dentro do catálogo")
+T.eq(#shown, 3, "o Storefront não entra na lista")
 for _, r in ipairs(scr2.rest) do T.ok(r.text ~= "Loja", "o Storefront não é um jogo") end
 shown = L.show(plug, { solitaire = mod("solitaire", "Solitaire"), hex = mod("hex", "Hex") }).items
-T.ok(shown[3].text == "Hex" and shown[4].text == "Paciência", "o jogo do catálogo aparece com o nome do catálogo")
+T.ok(shown[3].text == "Hex" and shown[4].text == "Paciência", "um jogo conhecido aparece com o nome traduzido")
 local UIManager = require("ui/uimanager")
 local show0, top = UIManager.show, nil
 UIManager.show = function(_, w) top = w end

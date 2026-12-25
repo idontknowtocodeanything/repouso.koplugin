@@ -95,8 +95,6 @@ function NoteScreen:rebuild()
                     and (" · " .. T(self.tool == "eraser" and "Borracha" or "Formas"))
                 or ""
             centered(bb, self:buttonLabel(b), self.f_status, c.text, b.x, b.y, b.w, math.floor(b.h * 0.6))
-            local nl, _, at = HN.Layers.count(self.page), HN.Layers.at(self.page)
-            if nl > 1 then tool = " · " .. string.format(T("Camada %d"), at) end
             centered(
                 bb,
                 self:pageName() .. tool,
@@ -183,7 +181,7 @@ function NoteScreen:canvasTarget(x0, y0, x1, y1)
     return t
 end
 
---- A folha e os traços (sem mexer no resto). 7.10: com o zoom e as camadas;
+--- A folha e os traços (sem mexer no resto). 7.10: com o zoom;
 --- `x, y, w, h`: só aquele pedaço da folha à vista.
 function NoteScreen:paintCanvas(x, y, w, h)
     local cv, z = self.canvas, self.z

@@ -414,6 +414,7 @@ function Mindwtr.writeBack(dir, raw_url, user, pass, edit, check, http)
     local url = Mindwtr.dataUrl(raw_url)
     if not url then return nil, "endereço WebDAV não definido" end
     local auth = (user and user ~= "") and HttpClient.basicAuth(user, pass) or {}
+    local refused -- a versão (ETag) que o servidor não soube comparar
     for _ = 1, 2 do
         local text, err, code, headers =
             http.request(url, { accept = "application/json", headers = auth, timeout = Mindwtr.GET_TIMEOUT })
@@ -440,7 +441,8 @@ function Mindwtr.writeBack(dir, raw_url, user, pass, edit, check, http)
         local put_headers = { ["Content-Type"] = "application/json" }
         for k, v in pairs(auth) do put_headers[k] = v end
         local etag = headers and (headers.etag or headers.ETag or headers.Etag)
-        if etag then put_headers["If-Match"] = etag end
+        -- recusada, e a versão ainda é a mesma: o servidor não compara essa ETag (ex.: a fraca, W/)
+        if etag and etag ~= refused then put_headers["If-Match"] = etag end
         -- o arquivo inteiro sobe: no Wi-Fi do Kindle o envio leva mais que um download
         local okp, perr, pcode = http.request(url, { method = "PUT", body = new, headers = put_headers,
             ok_codes = { 201, 204 }, timeout = Mindwtr.PUT_TIMEOUT })
@@ -454,6 +456,7 @@ function Mindwtr.writeBack(dir, raw_url, user, pass, edit, check, http)
         end
         if pcode ~= 412 then return nil, "o servidor não aceitou a gravação: " .. tostring(perr) end
         -- 412: o arquivo mudou entre baixar e gravar; baixa de novo
+        refused = etag
     end
     return nil, "o arquivo mudou enquanto gravava; tente de novo"
 end

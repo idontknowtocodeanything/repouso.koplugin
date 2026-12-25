@@ -13,7 +13,7 @@ local OTHER = { "Não deu certo agora.", LATER }
 -- o mais específico primeiro (com as frases de Dashboard.explainError)
 local RULES = {
     { "usuário ou senha", { "Usuário ou senha recusados.", "Confira no Armazenamento em nuvem do KOReader." } },
-    { "certificado do servidor", { "O certificado do servidor não confere mais.", "Veja em Testar configuração." } },
+    { "certificado do servidor", { "O certificado do servidor não confere.", "Veja em Testar configuração." } },
     { "HTTP 40[13]", { "O servidor recusou o acesso.", "Confira o usuário e a senha." } },
     { "HTTP 404", { "O servidor não achou o arquivo.", "Confira a pasta escolhida." } },
     { "HTTP 429", { "Muitas consultas ao servidor.", LATER } },

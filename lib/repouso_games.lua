@@ -1,7 +1,7 @@
 --[[--
 7.22.1: Mais › Jogos: o Sudoku e a Tabela de Schulte do Repouso (7.23) e os
-jogos instalados como plugins do KOReader. "Escolher os jogos" abre o catálogo
-(repouso_gamecat_ui.lua); "Mostrar na lista" marca quais instalados aparecem.
+jogos instalados como plugins do KOReader. "Mostrar na lista" marca quais
+aparecem. 7.31: sem catálogo próprio: com o Storefront ligado, um botão o abre.
 
 Os plugins não são alterados: o Repouso lê os que estão ligados, pede a cada
 jogo o item de menu que ele mesmo registra e abre por ele. Nada roda fora do toque.
@@ -165,18 +165,18 @@ local function entries(name, mod, plugin)
     return out
 end
 
---- O nome do catálogo: quem instalou "Paciência" procura "Paciência", não
---- "Solitaire". Só quando o plugin tem um item só.
-local function catalogName(name, mine)
-    if #mine ~= 1 then return end
-    for _, e in ipairs(require("repouso_gamecat").LIST) do
-        if e.folder == name then
-            local text = require("repouso_i18n").T(e.name)
-            mine[1].text, mine[1].item.text, mine[1].item.text_func = text, text, nil
-            mine[1].last.text = text
-            mine[1].key = text:lower() .. "\0" .. name
-        end
-    end
+-- jogos conhecidos (até a 7.30, instalados daqui): pasta → nome no idioma da pessoa
+local KNOWN = { solitaire = "Paciência", boardgames = "Jogos de tabuleiro", game2048 = "2048", sokoban = "Sokoban",
+    checkers = "Damas", nonogram = "Nonograma", wordsearch = "Caça-palavras",
+    slidepuzzle = "Quebra-cabeça de deslizar", merchant = "Mercador" }
+
+--- "Paciência", e não "Solitaire". Só quando o plugin tem um item só.
+local function knownName(name, mine)
+    if #mine ~= 1 or not KNOWN[name] then return end
+    local text = require("repouso_i18n").T(KNOWN[name])
+    mine[1].text, mine[1].item.text, mine[1].item.text_func = text, text, nil
+    mine[1].last.text = text
+    mine[1].key = text:lower() .. "\0" .. name
 end
 
 local function byKey(a, b) return a.key < b.key end
@@ -201,7 +201,7 @@ function Games.items(plugin, loaded, last)
         local on = listed(plugin, name, mod)
         if on ~= nil then
             local mine = entries(name, mod, plugin)
-            pcall(catalogName, name, mine)
+            pcall(knownName, name, mine)
             for _, e in ipairs(on and mine or {}) do
                 if last and not front and last.name == name and last.text == e.text then front = e.item
                 else found[#found + 1] = e end
@@ -268,7 +268,7 @@ function Games.last(plugin, loaded)
     if not listed(plugin, d.name, mod) then return nil end
     return d.text, function()
         local mine = entries(d.name, mod)
-        pcall(catalogName, d.name, mine)
+        pcall(knownName, d.name, mine)
         table.sort(mine, byKey)
         local it = mine[1]
         for _, e in ipairs(mine) do if e.text == d.text then it = e end end
@@ -290,20 +290,56 @@ local function open(plugin, it)
     return plugin:menuOverPanel(sub, "jogos")
 end
 
--- o desenho de um jogo instalado: o do catálogo, se é um dos nove, ou o do tipo
-local function drawing(name, mod)
-    for _, e in ipairs(require("repouso_gamecat").LIST) do if e.folder == name then return name end end
-    return require("repouso_gamestore").drawing({ store = true, folder = name, desc = mod.description })
+-- o desenho pelo que o nome da pasta contém ("=nome": só o nome inteiro)…
+local DRAW = {
+    { "game2048", "2048" }, { "nonogram", "nonogram" }, { "sokoban", "sokoban" }, { "checkers", "checkers" },
+    { "slidepuzzle", "slide" },
+    { "boardgames", [[chess mahjong gomoku battleship navalduel backgammon othello reversi boardgames inkmate connect4
+        dotsandboxes =hex =ygame =go goreader havannah tsumego awale morris yahtzee farkle dice pickomino pegsolitaire]] },
+    { "wordsearch", "word boggle letter anagram spellingbee cryptogram hangman taboo categories vocabulo" },
+    { "solitaire", "solitaire poker cardstation fireworks =memory" },
+    { "numeros", [[doku kakuro hidato numbrix numberlink fillomino sumpuzzle rippleeffect minesweeper kenken
+        futoshiki suguru skyscraper mentalmath hitori binairo schulte shikaku signpost dominosa tatami]] },
+}
+-- … ou, sem isso, pelo que a descrição diz
+local SAYS = { { "chess", "boardgames" }, { "word game", "wordsearch" }, { "word guessing", "wordsearch" },
+    { "card game", "solitaire" }, { "card decision game", "solitaire" }, { "sudoku", "numeros" } }
+
+--- O desenho de um jogo instalado (icons/jogo_*.svg).
+function Games.drawing(name, description)
+    if KNOWN[name] then return name end
+    local folder, desc = lower(name), lower(description)
+    for _, d in ipairs(DRAW) do
+        for w in d[2]:gmatch("%S+") do
+            if w == "=" .. folder or folder:find(w, 1, true) then return d[1] end
+        end
+    end
+    for _, d in ipairs(SAYS) do if desc:find("%f[%w]" .. d[1]) then return d[2] end end
+    return "outros"
+end
+
+--- 7.31: abre o Storefront pelo item que ele põe no menu do KOReader; nil sem ele.
+function Games.store(plugin, loaded)
+    local mod = (loaded or Games.loaded(plugin)).storefront
+    if type(mod) ~= "table" or type(mod.addToMainMenu) ~= "function" then return nil end
+    return function()
+        local menu = {}
+        pcall(mod.addToMainMenu, mod, menu)
+        for _, it in pairs(menu) do
+            if type(it) == "table" and type(it.callback) == "function" and pcall(it.callback) then return true end
+        end
+        require("ui/uimanager"):show(require("ui/widget/infomessage"):new{ text = require("repouso_i18n").T("Não deu para abrir o Storefront.") })
+    end
 end
 
 --- O que a lista mostra: { text, draw, open } por jogo (o último aberto, os do
---- Repouso, os instalados), os plugins a escolher e se há um último.
+--- Repouso, os instalados), os plugins a escolher, se há um último e o Storefront.
 function Games.model(plugin, loaded)
     loaded = loaded or Games.loaded(plugin)
     local out, last = {}, lastOf(plugin)
     local found, rest, front = Games.items(plugin, loaded, last)
     local function row(it)
-        return { text = label(it), draw = drawing(it.folder, loaded[it.folder]), open = function() return open(plugin, it) end }
+        return { text = label(it), draw = Games.drawing(it.folder, loaded[it.folder].description), open = function() return open(plugin, it) end }
     end
     if front then out[1] = row(front) end
     for i, it in ipairs(Games.own(plugin)) do
@@ -312,7 +348,7 @@ function Games.model(plugin, loaded)
         table.insert(out, mine and 1 or #out + 1, { text = it.text, draw = "numeros", open = function() return it.callback(quiet()) end })
     end
     for _, it in ipairs(found) do out[#out + 1] = row(it) end
-    return out, choices(plugin, rest), front and true or false
+    return out, choices(plugin, rest), front and true or false, Games.store(plugin, loaded)
 end
 
 --- Abre a lista de jogos (repouso_gamelist.lua).

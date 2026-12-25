@@ -25,7 +25,7 @@ local function panelRow(page, start)
     for _, r in ipairs(Panels.panelSettingsRows(plug, page)) do if r.label:sub(1, #start) == start then return r end end
 end
 local KEYS = { "ics_urls", "mindwtr_url", "mindwtr_user", "mindwtr_pass", "mindwtr_cloud", "mindwtr_folder", "obsidian_vault",
-    "obsidian_cloud", "obsidian_off", "panel_pages", "tap_actions", "forecast_days", "quote_lines", "safe_screensaver",
+    "obsidian_cloud", "obsidian_off", "tap_actions", "forecast_days", "quote_lines", "safe_screensaver",
     "known_calendars", "calendar_rules", "panel_tap_close", "almanac_moon", "tasks_source", "news_groups", "theme" }
 local function reset() for _, k in ipairs(KEYS) do plug:setSetting(k, nil) end end
 reset()
@@ -36,7 +36,6 @@ for _, c in ipairs({
     { "forecast_days", 0, 3, "Dias de previsão", "Avançado", "Clima" },
     { "quote_lines", 2, 4, "Tamanho do trecho", "Avançado", "Livros e leitura" },
     { "tap_actions", false, true, "Toques na tela", "Avançado", "Tela e letra" },
-    { "panel_pages", false, true, "Páginas no painel", "Avançado", "Tela e letra" },
     { "safe_screensaver", "manual", nil, "Modo seguro", TESTS[1], TESTS[2] },
     { "known_calendars", { Casa = true }, nil, "Calendários na tela", "Avançado", "Calendário" },
     { "calendar_rules", { Casa = "hide" }, nil, "Calendários na tela", "Avançado", "Calendário" },
@@ -92,17 +91,9 @@ T.eq(panelRow("today", "Fechar com um toque"), nil, "na próxima vez, já saiu")
 
 T.suite("7.26: Ver agora não repete as abas")
 plug:setSetting("mindwtr_url", "https://dav.exemplo/m")
-for _, on in ipairs({ true, false }) do
-    plug:setSetting("panel_pages", on)
-    local see = sub("Ver agora")
-    T.eq(row(see, "Tarefas") == nil, on, "Tarefas " .. (on and "na aba" or "no menu"))
-    T.eq(row(see, "Notícias") == nil, on, "Notícias " .. (on and "na aba" or "no menu"))
-    for _, w in ipairs({ "Tela de descanso", "Dos seus plugins" }) do T.ok(row(see, w) ~= nil, w) end
-    -- 7.28: com as abas, um toque no painel já as abre (test_v7280_telas)
-    if not on then
-        for _, w in ipairs({ "Agenda", "Clima", "Leitura da semana", "Bateria" }) do T.ok(row(see, w) ~= nil, w) end
-    end
-end
+local see = sub("Ver agora")
+for _, w in ipairs({ "Tarefas", "Notícias" }) do T.eq(row(see, w), nil, w .. " na aba") end
+for _, w in ipairs({ "Tela de descanso", "Dos seus plugins" }) do T.ok(row(see, w) ~= nil, w) end
 reset()
 
 T.suite("7.26: Tarefas (Mindwtr) com um toque")
@@ -148,8 +139,6 @@ for _, l in ipairs({ "Pasta no Kindle", "Servidor WebDAV", "Sincronizar agora", 
     T.ok(panelRow("notes", l) ~= nil, l)
 end
 T.eq(panelRow("notes", "Cofre no servidor"), nil, "o cofre no servidor está em Notas › Cofre")
-plug:setSetting("panel_pages", false)
-T.ok(panelRow("notes", "Cofre no servidor") ~= nil, "sem as abas, aqui")
 S.shown = {}
 panelRow("notes", "Esquecer a pasta").action()
 local ask = S.shown[#S.shown]

@@ -304,7 +304,7 @@ end
 --- branco. Devolve o blitbuffer (seu) ou nil para uma página vazia.
 function HL.thumb(page, maxw, maxh)
     if not page then return nil end
-    local shown = HN.Layers.visible(page) -- 7.10: as camadas ocultas ficam de fora
+    local shown = page.strokes
     if #shown == 0 then return nil end
     local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
     for _, s in ipairs(shown) do

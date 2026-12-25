@@ -85,13 +85,6 @@ do
     T.ok(all:find("api.github.com: não confere (certificado feito pelo próprio servidor). Por isso a atualização", 1, true), "explica")
     T.ok(#refused == 0 and not all:find("nada foi bloqueado", 1, true), "sem botão que não adiantaria")
     Tls.file = file
-    local Cat = require("repouso_gamecat")
-    local e = {}
-    for k, v in pairs(Cat.LIST[1]) do e[k] = v end
-    e.folder = "teste-seg"
-    local http = { request = function() return nil, Tls.GITHUB_TEXT end }
-    local _, why = Cat.install(e, { http = http, dir = TESTDIR .. "/jogos", cache = TESTDIR .. "/c" })
-    T.eq(why, "cert", "jogos: o motivo certo, e não o Wi-Fi")
 end
 
 T.suite("7.24: gravação que o servidor manda para outro endereço")

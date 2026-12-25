@@ -29,7 +29,7 @@ local function buildPeople(...) return DashboardView._buildPeople(...) end
 -- 7.28: o que as remontagens decidiram, por painel aberto (a chave é o cache dele): o minuto
 -- seguinte já monta assim, uma vez só
 local plans = setmetatable({}, { __mode = "k" })
-local FLAGS = { "_lean", "_shrink", "_shrink_pass", "_today_line", "_no_graph" }
+local FLAGS = { "_lean", "_shrink", "_shrink_pass", "_today_line", "_no_graph", "_low", "_pin" }
 -- mudam a cada minuto sem mudar as linhas: conta só se existem
 local MOVING = { now = true, today_line = true, reminder = true }
 
@@ -77,6 +77,7 @@ function DashboardView._buildFull(ctx)
         if okd then
             dots = d
             dots_gap = DashboardView.tabGap(d, dots_gap) -- 7.3: a barra cresceu, o espaço encolhe
+            dots_gap = math.min(dots_gap, math.max(20, dots_gap - require("repouso_style").px(4))) -- 7.31
             height = height - d:getSize().h - dots_gap
         end
     elseif ctx.mode == "screensaver" and ctx.lock_hint then
@@ -129,7 +130,12 @@ function DashboardView._buildFull(ctx)
         actx = DashboardView.withoutListed(ctx, clock.listed)
         if #(actx.events or {}) == 0 then actx = ctx end
     end
-    local fixed_h = top:getSize().h + clock:getSize().h + Size.span.vertical_large * 2
+    -- 7.31: `_low`: nem com tudo o que podia sair já fora coube um compromisso (tela muito
+    -- baixa): a altura de antes. Senão, no painel, linhas de pelo menos 48 px, que já trazem
+    -- o respiro delas: os vãos em volta do relógio e antes dos livros não se somam
+    local min_row = ctx.mode == "standby" and not ctx._low and DashboardView.rowMin() or nil
+    local air = min_row and 0 or Size.span.vertical_large
+    local fixed_h = top:getSize().h + clock:getSize().h + air * 2
     -- cartões de leitura logo abaixo do relógio (só no painel)
     local cards
     if ctx.reading_cards and ctx.mode == "standby" then
@@ -141,6 +147,9 @@ function DashboardView._buildFull(ctx)
             okc, cw = pcall(DashboardView.readingCards, ctx, width)
         end
         if okc and cw then
+            if min_row and cw:getSize().h < min_row then
+                cw = DashboardView.tapLabel(cw, sep_h, { reading = true })
+            end
             cards = cw
             fixed_h = fixed_h + cw:getSize().h + sep_h
         elseif not okc then
@@ -154,7 +163,7 @@ function DashboardView._buildFull(ctx)
     local focus_tasks
     if task_focus then
         local okt, tw, listed = pcall(DashboardView.buildTaskFocus, ctx, width,
-            math.floor(avail * (show_agenda and 0.5 or 1)) - (ctx._shrink or 0))
+            math.floor(avail * (show_agenda and 0.5 or 1)) - (ctx._shrink or 0), min_row)
         if okt and tw then
             focus_tasks = tw
             -- 7.24: quem está nas tarefas acima não se repete na agenda
@@ -187,6 +196,10 @@ function DashboardView._buildFull(ctx)
         books = cachedBooks(bctx, width, math.floor(avail * share))
     end
     local books_h = books and books:getSize().h or 0
+    -- 7.31: a última linha da agenda já tem respiro até os livros
+    local joined = min_row and show_agenda and books and agenda_builder == buildAgenda
+        and ctx.section_order ~= "books" and #(DashboardView.withoutPast(actx).events or {}) > 0
+    if joined then avail = avail + sep_h end
 
     -- o trecho do dia nunca tira espaço da agenda: usa só a sobra
     local quote_reserve = 0
@@ -194,7 +207,7 @@ function DashboardView._buildFull(ctx)
     local no_row = false -- há compromisso, mas nenhum coube
     if show_agenda then
         local room = avail - quote_reserve - (ctx._shrink or 0)
-        local ok, res, shown = pcall(agenda_builder, actx, width, room - books_h)
+        local ok, res, shown = pcall(agenda_builder, actx, width, room - books_h, min_row)
         -- 7.13.2: nenhum compromisso coube ("+ 9 eventos" e mais nada): os
         -- livros encolhem antes de a agenda ficar vazia. 7.26: e ficam com a capa pequena, em
         -- vez de virar uma lista sem capas, se ainda couber um compromisso
@@ -203,7 +216,7 @@ function DashboardView._buildFull(ctx)
             local tctx = setmetatable({ tight_books = true }, { __index = bctx })
             local okb, nb = pcall(cachedBooks, tctx, width, 0)
             if okb and nb and (nb:getSize().h < books_h or listed and nb.covers) then
-                local ok2, res2, shown2 = pcall(agenda_builder, actx, width, room - nb:getSize().h)
+                local ok2, res2, shown2 = pcall(agenda_builder, actx, width, room - nb:getSize().h, min_row)
                 if ok2 and (shown2 or 0) > 0 then
                     if res.free then pcall(res.free, res) end
                     if books.free then pcall(books.free, books) end
@@ -228,7 +241,7 @@ function DashboardView._buildFull(ctx)
     -- 5.7: agenda curta: a sobra volta para as tarefas em destaque
     if focus_tasks and spare > Size.span.vertical_large * 4 and not ctx._shrink then
         local old_h = focus_tasks:getSize().h
-        local okt, tw, listed = pcall(DashboardView.buildTaskFocus, ctx, width, old_h + spare)
+        local okt, tw, listed = pcall(DashboardView.buildTaskFocus, ctx, width, old_h + spare, min_row)
         if okt and tw and tw:getSize().h > old_h and tw:getSize().h <= old_h + spare then
             pcall(focus_tasks.free, focus_tasks)
             spare = spare - (tw:getSize().h - old_h)
@@ -236,7 +249,7 @@ function DashboardView._buildFull(ctx)
             -- as que entraram agora também saem da agenda
             local nctx = DashboardView.withoutListed(ctx, listed)
             if agenda and agenda_builder == buildAgenda and #(nctx.events or {}) < #(actx.events or {}) then
-                local oka, res = pcall(buildAgenda, nctx, width, agenda_h)
+                local oka, res = pcall(buildAgenda, nctx, width, agenda_h, min_row)
                 if oka and res and res:getSize().h <= agenda_h then
                     pcall(agenda.free, agenda)
                     agenda, actx = hitbox(res, agenda_action), nctx
@@ -311,9 +324,9 @@ function DashboardView._buildFull(ctx)
     local content = VerticalGroup:new{
         align = "left",
         top,
-        VerticalSpan:new{ width = Size.span.vertical_large },
+        VerticalSpan:new{ width = air },
         clock,
-        VerticalSpan:new{ width = Size.span.vertical_large },
+        VerticalSpan:new{ width = air },
     }
     local function add(w) table.insert(content, w) end
     if cards then
@@ -343,7 +356,7 @@ function DashboardView._buildFull(ctx)
     -- barra de cima tem): a sobra fica entre a agenda e o filete dos livros
     local function bottomBooks()
         filler()
-        add(separator(width))
+        if not joined then add(separator(width)) end
         add(books)
     end
 
@@ -378,6 +391,7 @@ function DashboardView._buildFull(ctx)
     -- 7.28: o compromisso com hora de hoje, que ainda não passou, ficou de fora (um feriado antes
     -- dele, por exemplo): primeiro sai o gráfico da leitura, e a linha da meta fica
     local missing = no_row
+    local pin -- 7.31: esse compromisso, quando nem sem o gráfico ele cabe
     local crowd = false -- 7.29: há 2 ou mais por vir hoje e só 1 coube: o gráfico também dá o lugar
     if ctx.mode == "standby" and names and not missing then
         -- o próximo de hoje (ou, sem próximo, o que está acontecendo), dentro do limite de linhas
@@ -393,12 +407,14 @@ function DashboardView._buildFull(ctx)
         end
         local ev = coming or going
         missing = ev ~= nil and not names[ev]
+        pin = missing and next(names) and not ctx._pin and ev or nil
         crowd = later > 1 and fit < 2
     end
     local no_graph = (missing or crowd) and cards and height > width and not ctx._no_graph
     local leaner = (lean < 2 and (cards or books) or lean < 3 and (ctx.checklist_line or ctx.plugins_line))
         and (missing or over > 0 and (sw > sh or (ctx._shrink_pass or 0) >= 2))
-    if no_graph or leaner or over > 0 and (ctx._shrink_pass or 0) < 2 then
+    local low = missing and no_row and min_row and not no_graph and not leaner
+    if no_graph or leaner or low or pin or over > 0 and (ctx._shrink_pass or 0) < 2 then
         logger.dbg("Repouso: conteúdo passou", over, "px; remontando mais curto")
         -- solta já a tentativa descartada (capas incluídas): no bloqueio a
         -- memória é curta e duas montagens inteiras de uma vez podiam fazer
@@ -409,6 +425,14 @@ function DashboardView._buildFull(ctx)
         collectgarbage("collect")
         if no_graph then
             return DashboardView._buildFull(setmetatable({ _no_graph = true, _shrink = false, _shrink_pass = 0 },
+                { __index = ctx }))
+        end
+        if pin then -- um dia todo dá o lugar a ele (e conta no "+ N eventos")
+            return DashboardView._buildFull(setmetatable({ _pin = pin, _shrink = false, _shrink_pass = 0 },
+                { __index = ctx }))
+        end
+        if low then
+            return DashboardView._buildFull(setmetatable({ _low = true, _shrink = false, _shrink_pass = 0 },
                 { __index = ctx }))
         end
         if leaner then

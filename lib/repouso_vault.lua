@@ -76,11 +76,9 @@ end
 --- Entra na cópia? (.md fora de pastas ocultas, ou a configuração das notas diárias)
 function Vault.wanted(rel)
     if Vault.CONFIGS[rel] then return true end
-    -- 7.5: .base (Obsidian Bases) também vem, para abrir a tabela no Kindle
-    local low = rel:lower()
-    if not low:match("%.md$") and not low:match("%.base$") then return false end
+    if not rel:lower():match("%.md$") then return false end
     -- o cartão do Kindle (FAT32) não aceita estes caracteres no nome
-    if rel:find('[:%*%?"<>|\\]') then return false end
+    if rel:find('[%c:%*%?"<>|\\]') then return false end -- (7.31: um \0 cortaria a extensão)
     for part in rel:gmatch("[^/]+") do
         if part:sub(1, 1) == "." then return false end
     end
@@ -120,7 +118,7 @@ end
 --- pontas), dir, etag, mod, size }.
 function Vault.parsePropfind(xml)
     local out = {}
-    for item in tostring(xml or ""):gmatch("<[%w:]*response[%s>].-</[%w:]*response>") do
+    for item in require("repouso_http").blocks(xml, "<[%w:]*response[%s>]", "</[%w:]*response>") do
         local href = item:match("<[%w:]*href[^>]*>%s*(.-)%s*</[%w:]*href>")
         if href then
             href = urlDecode(xmlUnescape(href))
@@ -201,9 +199,7 @@ local function writeFile(path, data, loose)
     if ok and not loose and Safe.syncFile then ok = Safe.syncFile(f) end
     local okc = f:close() -- com o disco cheio, quem falha é o close
     if not ok or not okc then os.remove(tmp); return false end
-    -- a troca de nome substitui de uma vez; só se o sistema recusar, apaga antes
-    if os.rename(tmp, path) then return true end
-    os.remove(path)
+    -- a troca de nome substitui de uma vez. 7.31: recusada, o arquivo de antes fica
     if os.rename(tmp, path) then return true end
     os.remove(tmp)
     return false
@@ -469,8 +465,14 @@ end
 --- Guardado da última sincronização: { files = { [rel] = { sig, lmtime, lsize } } }.
 function Vault.loadManifest(path)
     local ok, t = pcall(dofile, path)
-    if ok and type(t) == "table" and type(t.files) == "table" then return t end
-    return { files = {} }
+    if not (ok and type(t) == "table" and type(t.files) == "table") then return { files = {} } end
+    local files = {} -- 7.31: a linha estragada conta como nota nova: compara, não apaga
+    for rel, e in pairs(t.files) do
+        if type(rel) == "string" and type(e) == "table" then
+            files[rel] = { sig = tostring(e.sig or ""), lmtime = tonumber(e.lmtime) or 0, lsize = tonumber(e.lsize) or 0 }
+        end
+    end
+    return { key = t.key, gone = tonumber(t.gone), files = files }
 end
 
 function Vault.saveManifest(path, m)
@@ -498,11 +500,12 @@ function Vault.isDamaged(text) return text == "" or text:find("\0\0\0\0", 1, tru
 
 --- "pasta/nota.md" → "pasta/nota (Kindle).md" (sem repetir um nome que já existe).
 function Vault.conflictName(rel, exists)
-    local stem = rel:gsub("%.md$", "")
-    local name = stem .. " (Kindle).md"
+    local stem, ext = rel:match("^(.*[^/])(%.[%w]+)$")
+    if not stem then stem, ext = rel, ".md" end
+    local name = stem .. " (Kindle)" .. ext
     local i = 2
     while exists and exists(name) do
-        name = string.format("%s (Kindle %d).md", stem, i)
+        name = string.format("%s (Kindle %d)%s", stem, i, ext)
         i = i + 1
     end
     return name
@@ -585,6 +588,9 @@ function Vault.sync(c, http)
     -- outro servidor ou outra pasta: começa do zero (nada é apagado)
     if man.key ~= key then man = { key = key, files = {} } end
     local known = man.files
+    -- 7.31: os .base (até a 7.30, também copiados) não são mais da sincronização:
+    -- sair do guardado não é exclusão, e nada muda aqui nem no servidor
+    for rel in pairs(known) do if not Vault.wanted(rel) then known[rel] = nil end end
     local res = { down = 0, up = 0, removed = 0, conflicts = 0, deleted = 0, errors = {} }
     local held = Vault.heldBack(man, remote, c, only)
     res.held = held

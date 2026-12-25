@@ -172,7 +172,7 @@ function Dashboard:prepareBookHighlight()
     local file = okc and type(cur) == "table" and cur.file or nil
     if not file then return end
     local h = Dashboard._hl_memo
-    if h and h.file == file and os.time() - (h.at or 0) < 3600 then return end
+    if h and h.file == file and require("repouso_safe").since(h.at) < 3600 then return end
     local best = require("repouso_extras").Highlight.latestOfFile(file)
     Dashboard._hl_memo = { file = file, best = best, at = os.time() }
 end
@@ -271,7 +271,7 @@ function Dashboard:onPageUpdate(pageno)
     -- 5.7.1: capítulo novo: os personagens do X-Ray acompanham
     pcall(self.checkXrayChapter, self, pageno)
     if self._warm_reading_fn then return end
-    if os.time() - (Dashboard._warm_reading_at or 0) < 600 then return end
+    if require("repouso_safe").since(Dashboard._warm_reading_at) < 600 then return end
     self._warm_reading_fn = function()
         self._warm_reading_fn = nil
         Dashboard.whenIdle(function() self:warmReading() end)

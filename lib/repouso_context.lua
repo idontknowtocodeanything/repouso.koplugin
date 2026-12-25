@@ -162,11 +162,7 @@ function Dashboard:buildContext(mode)
         events = self:filterCalendars(events, now)
         if #events == 0 and not CalendarStore.hasSources(dir, urls) then
             -- 7.3: o caminho vem da tabela de caminhos (repouso_menu.lua)
-            hint = "Coloque arquivos .ics em "
-                .. dir
-                .. " ou adicione uma URL em "
-                .. Dashboard.menuPath("calendar", true)
-                .. " (ou use a Configuração guiada)."
+            hint = string.format(T("Nenhum calendário ainda. Ligue um em %s."), Dashboard.menuPath("calendar"))
         end
     end
 

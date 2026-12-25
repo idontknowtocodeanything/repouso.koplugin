@@ -64,7 +64,7 @@ local function draw(s, y)
     s:startStroke({ x = cv.x + 30, y = cv.y + 30 }); s:moveTo({ x = cv.x + 160, y = cv.y + (y or 90) }); s:endStroke()
 end
 local function count(rel, d) return #HT.ids(get((d or dir) .. "/" .. rel)) end
-local function hand(rel) Panels.showNote(plug, rel); button(note(), "À mão").callback(); return top() end
+local function hand(rel) Panels.showNote(plug, rel); button(note(), "Nota à mão").callback(); return top() end
 os.execute("rm -f '" .. dir .. "'/*.md")
 put(dir .. "/Feira.md", "# Feira\n\n- [ ] pão\n- [ ] frutas\n")
 
@@ -174,7 +174,7 @@ local DV = require("repouso_view")
 local function action(d)
     local got
     local r0 = DV.actionRow
-    DV.actionRow = function(a, w) for _, x in ipairs(a) do if x[1] == "À mão" then got = x[2] end end return r0(a, w) end
+    DV.actionRow = function(a, w) for _, x in ipairs(a) do if x[1] == "Nota à mão" then got = x[2] end end return r0(a, w) end
     DV._buildNotesPage({ notes = d, mode = "standby", now = os.time() }, 560, 700)
     DV.actionRow = r0
     return got

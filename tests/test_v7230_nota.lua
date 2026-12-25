@@ -155,7 +155,7 @@ local lost = scr.id
 T.ok(has(HN.path(maos, lost)) and loose():find(lost, 1, true), "a linha não entrou: a folha está na lista das soltas")
 local before = #shown
 scr:onClose(); run()
-T.ok(#shown == before + 1 and top().text:find("À mão", 1, true), "com um aviso ao sair")
+T.ok(#shown == before + 1 and top().text:find("Nota à mão", 1, true), "com um aviso ao sair")
 HT.write = wr
 scr = UI.open(plug, { note = note }); scr:press({ new = true }); draw(scr)
 HT.write = function() return nil, "cheio" end
@@ -180,10 +180,10 @@ local function pics(p)
     return o
 end
 local np = Panels.showNote(plug, "Horta.md")
-T.eq(acts(np), "Anotar · À mão · Editar · Mais…", "sem Voltar")
+T.eq(acts(np), "Anotar · Nota à mão · Editar · Mais…", "sem Voltar")
 T.ok(button(np, "Ligações") and button(np, "Títulos") and button(np, "Excluir…"), "Ligações em Mais…")
 np = Panels.showNote(plug, "Horta.md", { back = function() end })
-T.eq(acts(np), "‹ Voltar · Anotar · À mão · Mais…", "com Voltar")
+T.eq(acts(np), "‹ Voltar · Anotar · Nota à mão · Mais…", "com Voltar")
 T.ok(button(np, "Editar") and button(np, "Ligações"), "Editar e Ligações em Mais…")
 local ps = pics(np)
 T.eq(#ps, 3, "os três desenhos")
@@ -196,7 +196,7 @@ ps[2].tap()
 T.ok(closed[#closed] == np and top().note and top().id == ids[2], "o toque abre essa folha")
 draw(top(), 60); top():onClose(); run()
 T.ok(top().title == "Horta" and acts(top()):find("Voltar", 1, true), "ao fechar, a nota de novo, com o Voltar")
-button(top(), "À mão").callback()
+button(top(), "Nota à mão").callback()
 T.eq(top().id, ids[3], "o botão abre a última folha")
 top():press({ new = true }); draw(top()); top():onClose(); run()
 T.eq(#pics(top()), 4, "a folha nova já aparece")

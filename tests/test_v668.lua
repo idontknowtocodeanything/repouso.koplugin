@@ -36,7 +36,11 @@ plug:setSetting("panel_focus", "tasks")
 ---------------------------------------------------------------------------
 T.suite("6.6.8: grupos de tarefas no painel")
 local t0 = panelText()
-T.ok(t0:find("FOCO", 1, true) and t0:find("CAIXA DE ENTRADA", 1, true), "de início, Foco e Caixa de entrada")
+-- 7.31: linhas de 48 px: com a agenda, cabem dois grupos; escondido um, o seguinte entra
+T.ok(t0:find("FOCO", 1, true) and t0:find("PARA HOJE", 1, true), "de início, Foco e Para hoje")
+plug:setPanelTaskGroupShown("today", false)
+T.ok(panelText():find("CAIXA DE ENTRADA", 1, true), "sem o Para hoje, a Caixa de entrada")
+plug:setPanelTaskGroupShown("today", true)
 plug:setPanelTaskGroupShown("focus", false)
 plug:setPanelTaskGroupShown("inbox", false)
 local t1, c1 = panelText()

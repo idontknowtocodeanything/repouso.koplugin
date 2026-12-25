@@ -279,9 +279,9 @@ function DashboardScreen:hitAt(pos)
     return self.plugin.hitAt(view and view.repouso_hits, pos)
 end
 
---- Páginas do painel ligadas? (desligadas: só a página de hoje, como antes)
+--- O painel, com as abas? (a prévia e a tela de descanso não as têm)
 function DashboardScreen:pagesOn()
-    return not self.static and self.mode == "standby" and self.plugin:getSetting("panel_pages") ~= false
+    return not self.static and self.mode == "standby"
 end
 
 -- quanto da tela as capas, fotos e desenhos (não os ícones) ocupam, de 0 a 1
@@ -372,7 +372,7 @@ function DashboardScreen:paintError(bb, x, y, err)
         local TextBoxWidget = require("ui/widget/textboxwidget")
         local Font = require("ui/font")
         local tb = TextBoxWidget:new{
-            text = "Repouso: o painel não pôde ser desenhado. Toque para fechar.\n\n" .. tostring(err),
+            text = require("repouso_i18n").T("Repouso: o painel não pôde ser desenhado. Toque para fechar.") .. "\n\n" .. tostring(err),
             face = Font:getFace("cfont", 18), width = math.floor(self.dimen.w * 0.86), alignment = "center",
         }
         local sz = tb:getSize()

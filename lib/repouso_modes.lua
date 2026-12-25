@@ -145,7 +145,7 @@ Dashboard.MODES = {
         -- imagem exportada do Ink Away)
         key = "handnote", family = "focus", summary = "a nota à mão mais nova, grande", name = "Nota à mão",
         lock_text = "a página mais nova das notas à mão, grande, com a data, a hora e o clima",
-        panel_text = "a página mais nova das notas à mão, grande, na página Hoje; tocar abre o caderno",
+        panel_text = "a página mais nova das notas à mão, grande, na página Hoje; tocar abre a nota",
         lock = { "weather", "handnote" },
         panel = PANEL_FULL,
         set = { lock_template = "handnote", section_order = "agenda", panel_focus = "normal", side_tasks = true },

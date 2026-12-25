@@ -191,8 +191,8 @@ for _, m in ipairs({ { false, "tarefas em destaque" }, { "sheet", "em faixas" } 
     local _, e1 = rows(up, "event")
     local _, t1 = rows(up, "task")
     local _, e2 = rows(flat, "event")
-    T.ok(e1 == px(40) and t1 == px(40), m[2] .. ": em pé, com sobra, 40 px (" .. e1 .. ", " .. t1 .. ")")
-    T.ok(e2 < px(40), m[2] .. ": deitado, como era (" .. e2 .. ")")
+    T.ok(e1 == px(54) and t1 == px(54), m[2] .. ": em pé, com sobra, 54 px (7.31) (" .. e1 .. ", " .. t1 .. ")")
+    T.ok(e2 >= px(48), m[2] .. ": deitado, 48 px ou mais (7.31) (" .. e2 .. ")")
     local full_n = rows(today(tpl, { 600, 800 }, 20), "event")
     T.ok(full_n >= 1, m[2] .. ": cheia, os compromissos ficam")
 end

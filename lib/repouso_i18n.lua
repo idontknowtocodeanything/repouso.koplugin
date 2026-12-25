@@ -9,7 +9,7 @@ local I18n = { lang = "pt" }
 
 -- Textos por idioma, lidos no primeiro uso: em português nada disso ocupa
 -- memória; em inglês ou espanhol, só o idioma em uso.
-local FILES = { "repouso_i18n_texts", "repouso_i18n_cards", "repouso_i18n_menu", "repouso_i18n_recipes" }
+local FILES = { "repouso_i18n_texts", "repouso_i18n_cards", "repouso_i18n_menu", "repouso_i18n_recipes", "repouso_i18n_help" }
 local COLUMN = { en = 2, es = 3 }
 
 local function load(lang)

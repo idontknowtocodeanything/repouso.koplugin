@@ -170,8 +170,7 @@ function Panels.updateItems(w, c, notes)
                 face = rf,
                 width = w,
                 fgcolor = c.muted,
-                text = "Não foi possível baixar a lista de novidades. Elas ficam em Atualização e ajuda › Novidades "
-                    .. "desta versão depois de atualizar.",
+                text = T("Não foi possível baixar a lista de novidades. Elas ficam em Atualização e ajuda › Novidades desta versão depois de atualizar."),
             }
         )
     else
@@ -233,7 +232,7 @@ function Panels.agendaItems(plugin, w, c, events, now, on_tap, opts)
         return items
     end
     -- dias livres da próxima semana: uma linha discreta "sem eventos"
-    local free_until = startOfDay(now) + 6 * 86400
+    local free_until = startOfDay(now) + 6.5 * 86400
     local next_free = startOfDay(now)
     local function freeDays(before)
         if opts and opts.single_day then return end
@@ -375,7 +374,7 @@ function Panels.eventDetailItems(w, c, e)
         items,
         TextBoxWidget:new{
             bgcolor = c.bg,
-            text = e.summary or "(sem título)",
+            text = e.summary or T("(sem título)"),
             face = bold(0.032),
             width = w,
             fgcolor = c.text,
@@ -456,7 +455,7 @@ function Panels.showAgenda(plugin, page, opts)
     local c = colors(plugin)
     local w = Popup.contentWidth()
     local now = os.time()
-    local events = plugin:eventsBetween(now, startOfDay(now) + days * 86400)
+    local events = plugin:eventsBetween(now, startOfDay(startOfDay(now) + (days + 0.5) * 86400))
     local popup
     popup = Popup:new{
         title = opts.title or "Agenda",
@@ -613,10 +612,10 @@ function Panels.morningItems(w, c, data)
     end
     table.insert(items, sectionLabel(T("HOJE"), w, c))
     if #(data.events or {}) == 0 then
-        para("Dia livre: nenhum evento hoje.", mid, c.muted)
+        para(T("Dia livre: nenhum evento hoje."), mid, c.muted)
     end
     for i, e in ipairs(data.events or {}) do
-        if i > 8 then para(string.format("… e mais %d", #data.events - 8), mid, c.muted) break end
+        if i > 8 then para(string.format(T("… e mais %d"), #data.events - 8), mid, c.muted) break end
         local when = DashboardView.dayWord(e) or os.date("%H:%M", e.start)
         para(when .. "  " .. (e.summary or ""), mid)
     end
@@ -624,14 +623,14 @@ function Panels.morningItems(w, c, data)
         table.insert(items, hline(w, c))
         table.insert(items, sectionLabel(T("TAREFAS"), w, c))
         for i, it in ipairs(data.tasks) do
-            if i > 6 then para(string.format("… e mais %d", #data.tasks - 6), mid, c.muted) break end
+            if i > 6 then para(string.format(T("… e mais %d"), #data.tasks - 6), mid, c.muted) break end
             para((it.overdue and "! " or "• ") .. (it.title or ""), mid)
         end
     end
     local d = data.today
     if d or data.rain then
         table.insert(items, hline(w, c))
-        table.insert(items, sectionLabel(T("TEMPO"), w, c))
+        table.insert(items, sectionLabel(T("CLIMA"), w, c))
         if d then
             local parts = {}
             if d.tmax then parts[#parts + 1] = T("máx ") .. deg(d.tmax) end

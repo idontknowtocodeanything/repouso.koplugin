@@ -269,7 +269,8 @@ local function unescape(s)
 end
 
 local function oneLine(s)
-    return (s:gsub("%s*\n%s*", " "))
+    -- 7.31: "%s*\n%s*" recomeçava a cada espaço: 100 KB de espaços travavam o Kindle
+    return (s:gsub("%s+", function(w) return w:find("\n", 1, true) and " " or nil end))
 end
 
 local function parseDuration(v)

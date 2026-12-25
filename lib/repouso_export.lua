@@ -65,6 +65,11 @@ function Dashboard:exportSettings()
     for _, k in ipairs(Dashboard.exportKeys()) do
         local v = loadSettings():readSetting(k)
         if k == "mindwtr_url" then v = bare(v) end
+        if k == "ics_urls" and type(v) == "table" then -- 7.31
+            local urls = {}
+            for i, u in ipairs(v) do urls[i] = bare(u) end
+            v = urls
+        end
         if v ~= nil then data[k] = v end
     end
     CalendarStore.ensureDir(self:icsDir())
@@ -250,6 +255,11 @@ function Dashboard:importSettings(text)
         local tv = type(v)
         if allowed[k] and (tv == "string" or tv == "number" or tv == "boolean" or tv == "table")
             and (def == nil or type(def) == tv) then
+            if k == "ics_urls" then -- 7.31: idem, para os calendários
+                local mine = {}
+                for _, u in ipairs(self:getSetting(k) or {}) do mine[bare(u)] = u end
+                for i, u in ipairs(v) do v[i] = mine[u] or u end
+            end
             -- 7.24: o mesmo endereço, só sem a senha: fica o daqui, que funciona
             if not (k == "mindwtr_url" and v == bare(self:getSetting(k))) then self:setSetting(k, v) end
             n = n + 1
@@ -285,7 +295,7 @@ end
 function Dashboard:exportInteractive()
     local n, err = self:exportSettings()
     if not n then
-        UIManager:show(InfoMessage:new{ text = "Não foi possível exportar: " .. tostring(err) })
+        UIManager:show(InfoMessage:new{ text = T("Não foi possível exportar: ") .. tostring(err) })
         return
     end
     Log.info("configurações exportadas (" .. n .. " itens)")
@@ -307,8 +317,8 @@ function Dashboard:exportInteractive()
     end
     if zerr then Log.add("aviso", "notas não exportadas: " .. zerr) end
     UIManager:show(InfoMessage:new{ text = string.format(
-        "%d configurações salvas em\n%s\n\nGuarde o arquivo pelo USB. Ele pode ter endereços secretos de calendário "
-            .. "e a chave do clima: não compartilhe. Senhas não vão para o arquivo.",
+        T("%d configurações salvas em\n%s\n\nNão compartilhe o arquivo: há endereços de calendário e a chave do clima. "
+            .. "Senhas não vão nele."),
         n, self:exportPath()) .. (zerr and "\n\n" .. string.format(T("As notas não foram guardadas: %s."), zerr) or "") })
 end
 
@@ -317,7 +327,7 @@ function Dashboard:importInteractive()
     local f = io.open(path, "r")
     if not f then
         UIManager:show(InfoMessage:new{
-            text = "Coloque o arquivo repouso-config.lua em\n" .. self:icsDir() .. "\ne tente de novo.",
+            text = string.format(T("Coloque o arquivo repouso-config.lua em\n%s\ne tente de novo."), self:icsDir()),
         })
         return
     end
@@ -328,11 +338,11 @@ function Dashboard:importInteractive()
         ok_callback = function()
             local n, err = self:importSettings(text)
             if not n then
-                UIManager:show(InfoMessage:new{ text = "Não foi possível importar: " .. tostring(err) })
+                UIManager:show(InfoMessage:new{ text = T("Não foi possível importar: ") .. tostring(err) })
                 return
             end
             Log.info("configurações importadas (" .. n .. " itens)")
-            UIManager:show(InfoMessage:new{ text = string.format("%d configurações importadas.", n) })
+            UIManager:show(InfoMessage:new{ text = string.format(T("%d configurações importadas."), n) })
         end,
     })
 end

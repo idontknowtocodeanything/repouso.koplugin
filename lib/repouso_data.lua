@@ -305,7 +305,7 @@ function Dashboard:suggestions(allow_stale, exclude)
         local memo = Dashboard._tbr_memo
         -- no painel (a cada minuto) também: ler as configurações do
         -- SimpleUI e as coleções toda hora custa; 10 min de folga bastam
-        if memo and memo.coll == coll and os.time() - memo.at < (allow_stale and 1800 or 600) then
+        if memo and memo.coll == coll and Safe.since(memo.at) < (allow_stale and 1800 or 600) then
             tbr = memo.files
         elseif allow_stale then
             -- 5.3.1: no bloqueio não lê coleções nem as configurações do SimpleUI

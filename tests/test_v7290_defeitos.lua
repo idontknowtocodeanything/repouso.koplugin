@@ -111,7 +111,7 @@ T.eq(Panels.taskEditDiff({ title = "a" }, { title = "a", ours_title = { "b" } })
 T.suite("7.29: atualizado e ainda não reiniciado")
 local Popup = require("repouso_popup")
 local confirm0, hold0 = Popup.confirm, Q.HOLD
-for _, m in ipairs({ "repouso_handnote_ui", "repouso_recipe_ui", "repouso_gamecat_ui", "repouso_undo" }) do
+for _, m in ipairs({ "repouso_handnote_ui", "repouso_recipe_ui", "repouso_undo" }) do
     Popup.confirm, Q.HOLD = nil, 10
     package.loaded[m], package.loaded["repouso_compat"] = nil, nil
     local okm, mod = pcall(require, m)

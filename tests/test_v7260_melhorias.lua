@@ -100,7 +100,7 @@ M.select, M.selectMore = function() return sel() end, function() end
 Panels.pendingInbox = function() return {} end
 plug:runAction(tact)
 local tp = shown
-T.ok(tp.page > 1 and all(tp.pages[tp.page]):find("|" .. tact.first.title .. "|", 1, true), "a janela abre na página dela")
+T.ok(all(tp.pages[tp.page]):find("|" .. tact.first.title .. "|", 1, true), "a janela abre na página dela")
 plug:openTasks()
 T.eq(shown.page, 1, "por outro caminho, a primeira página")
 local tt = all(shown.pages[1])

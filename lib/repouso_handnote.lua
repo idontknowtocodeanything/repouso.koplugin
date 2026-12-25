@@ -8,13 +8,12 @@ Arquivo (texto, um traço por linha, coordenadas inteiras na página):
     repouso-tinta 1 <largura> <altura>
     <espessura> x,y x,y ...   ou   <espessura>:<cinza>:<ponta> x,y ...
 (7.9: o cinza, 0 preto a 255 branco, e a ponta "s" quadrada; sem eles, preto
-e redonda, como antes. 7.10: a camada do traço no fim, <espessura>:<cinza>:
-<ponta>:<camada>, e uma linha "camada <número> [oculta] [atual]" por camada, de
-baixo para cima; e quartos de pixel no que foi escrito com zoom.)
+e redonda, como antes. 7.10: quartos de pixel no que foi escrito com zoom.
+Da 7.10 à 7.30 havia camadas: a do traço no fim, <espessura>:<cinza>:<ponta>:
+<camada>, e uma linha "camada <número> [oculta] [atual]" por camada, de baixo
+para cima. 7.31: lidas numa folha só, veja `flatten`.)
 ]]
 local HN = {}
-local Layers = require("repouso_handnote_layers")
-HN.Layers = Layers
 
 HN.PENS = { 2, 4, 7 }     -- fina, média, grossa (px da página)
 HN.ERASER = 18            -- raio da borracha
@@ -80,7 +79,6 @@ function HN.begin(p, x, y, width, gray, tip, under)
     if gray and gray > 0 then s.g = math.floor(gray) end
     if tip == "s" then s.t = "s" end
     if under then s.u = true end
-    if p.layers and p.layer ~= 1 then s.l = p.layer end
     p.strokes[#p.strokes + 1] = s
     p.cur = s
     pushOp(p, { stroke = s })
@@ -128,9 +126,7 @@ local function indexOf(list, x) for i = #list, 1, -1 do if list[i] == x then ret
 function HN.undo(p)
     local op = p.ops and table.remove(p.ops)
     if not op then return false end
-    if op.state then -- 7.10: juntar ou apagar uma camada
-        op.state = Layers.swap(p, op.state)
-    elseif op.stroke then
+    if op.stroke then
         local i = indexOf(p.strokes, op.stroke)
         if i then table.remove(p.strokes, i) end
     else
@@ -160,9 +156,7 @@ end
 function HN.redo(p)
     local op = p.redo and table.remove(p.redo)
     if not op then return false end
-    if op.state then
-        op.state = Layers.swap(p, op.state)
-    elseif op.stroke then
+    if op.stroke then
         p.strokes[#p.strokes + 1] = op.stroke
     else
         for _, part in ipairs(op.parts or { op.removed }) do
@@ -200,8 +194,7 @@ function HN.eraseAt(p, x, y, r, group)
         local s = p.strokes[i]
         local lim = (r + (s.w or 1) / 2) ^ 2
         local hit = false
-        if not Layers.current(p, s) then -- luacheck: ignore 542 (só a camada de agora)
-        elseif #s == 2 then
+        if #s == 2 then
             hit = (s[1] - x) ^ 2 + (s[2] - y) ^ 2 <= lim
         else
             for k = 1, #s - 3, 2 do
@@ -256,9 +249,8 @@ function HN.eraseArea(p, x, y, r, group)
         -- 7.9.2: primeiro vê se a borracha pega o traço; só então o divide
         -- (dividir todos a cada quadro enchia a memória de cópias)
         local pieces, cur, hit = {}, nil, false
-        local mine = Layers.current(p, s)
-        local touched = mine and #s == 2 and (s[1] - x) ^ 2 + (s[2] - y) ^ 2 <= lim
-        for k = 1, mine and #s - 3 or 0, 2 do
+        local touched = #s == 2 and (s[1] - x) ^ 2 + (s[2] - y) ^ 2 <= lim
+        for k = 1, #s - 3, 2 do
             if dist2(x, y, s[k], s[k + 1], s[k + 2], s[k + 3]) <= lim then touched = true; break end
         end
         for k = 1, touched and #s - 1 or 0, 2 do
@@ -274,7 +266,7 @@ function HN.eraseArea(p, x, y, r, group)
                 if cut[1] and cur then cur[#cur + 1], cur[#cur + 2] = cut[1], cut[2] end
                 cur = nil
                 if cut[3] then
-                    cur = { w = s.w, g = s.g, t = s.t, u = s.u, l = s.l, cut[3], cut[4], px, py }
+                    cur = { w = s.w, g = s.g, t = s.t, u = s.u, cut[3], cut[4], px, py }
                     pieces[#pieces + 1] = cur
                 end
             elseif gone then
@@ -282,7 +274,7 @@ function HN.eraseArea(p, x, y, r, group)
                 cur = nil
             else
                 if not cur then
-                    cur = { w = s.w, g = s.g, t = s.t, u = s.u, l = s.l }
+                    cur = { w = s.w, g = s.g, t = s.t, u = s.u }
                     pieces[#pieces + 1] = cur
                 end
                 cur[#cur + 1], cur[#cur + 2] = px, py
@@ -342,7 +334,6 @@ function HN.addShape(p, pts, width, gray, tip, under)
     if gray and gray > 0 then s.g = gray end
     if tip == "s" then s.t = "s" end
     if under then s.u = true end
-    if p.layers and p.layer ~= 1 then s.l = p.layer end
     for k = 1, #pts - 1, 2 do
         s[#s + 1], s[#s + 2] = clamp(pts[k], 0, p.w - 1), clamp(pts[k + 1], 0, p.h - 1)
     end
@@ -386,16 +377,40 @@ function HN.empty(p) return not p or #p.strokes == 0 end
 --- Texto do arquivo.
 function HN.serialize(p)
     local out = { string.format("repouso-tinta 1 %d %d", p.w, p.h) }
-    for _, line in ipairs(Layers.lines(p)) do out[#out + 1] = line end
     for _, s in ipairs(p.strokes) do
         local pts = {}
         for k = 1, #s - 1, 2 do pts[#pts + 1] = s[k] .. "," .. s[k + 1] end
         local head = tostring(s.w or 1)
-        if s.g or s.t or s.u or s.l then head = head .. ":" .. (s.g or 0) .. ":" .. (s.u and "m" or (s.t or "r")) end
-        if s.l then head = head .. ":" .. s.l end
+        if s.g or s.t or s.u then head = head .. ":" .. (s.g or 0) .. ":" .. (s.u and "m" or (s.t or "r")) end
         if #pts > 0 then out[#out + 1] = head .. " " .. table.concat(pts, " ") end
     end
     return table.concat(out, "\n") .. "\n"
+end
+
+--- 7.31: as camadas saíram. Os traços de `p` (a camada de cada um em `of`) numa folha
+--- só, de baixo para cima, e o desenho fica igual: o marcador que cobria a tinta de uma
+--- camada de baixo continua por cima dela. O que estava oculto aparece no lugar dele (o
+--- marcador, embaixo da tinta) e fica também em `p.unsent`: o caderno do Ink Away nunca
+--- o recebeu. O arquivo só muda quando a página é gravada.
+local function flatten(p, layers, of)
+    local by, out, inked = {}, {}, false
+    for _, l in ipairs(layers) do by[l.id] = by[l.id] or { hidden = l.hidden } end
+    -- um traço de uma camada que não está na lista: na de baixo
+    for _, s in ipairs(p.strokes) do table.insert(by[of[s]] or by[layers[1].id], s) end
+    for _, l in ipairs(layers) do
+        local t, ink = by[l.id], {}
+        by[l.id] = {}
+        for _, s in ipairs(t) do
+            if s.u then
+                out[#out + 1] = s
+                if inked and not t.hidden then s.u = nil end
+            else ink[#ink + 1] = s end
+            if t.hidden then p.unsent = p.unsent or {}; table.insert(p.unsent, s) end
+        end
+        for _, s in ipairs(ink) do out[#out + 1] = s end
+        inked = inked or #ink > 0 and not t.hidden
+    end
+    p.strokes = out
 end
 
 --- A página de um texto do arquivo (nil se não for um). Uma página de outro
@@ -408,7 +423,7 @@ function HN.deserialize(text, w, h)
     w, h = w or pw, h or ph
     local sx, sy = w / pw, h / ph
     local p = HN.new(w, h)
-    local first = true
+    local first, layers, of = true, {}, {}
     for line in text:gmatch("[^\n]+") do
         if first then
             first = false
@@ -419,8 +434,7 @@ function HN.deserialize(text, w, h)
                 local g, tip, l = opt:match("^:(%d+):?(%a?):?(%d*)")
                 if g and tonumber(g) > 0 then s.g = tonumber(g) end
                 if tip == "s" then s.t = "s" elseif tip == "m" then s.t, s.u = "s", true end
-                l = tonumber(l)
-                if l and l > 1 then s.l = l end
+                of[s] = tonumber(l) or 1
                 for x, y in rest:gmatch("(%-?[%d%.]+),(%-?[%d%.]+)") do
                     if #s / 2 >= HN.MAX_POINTS or (p.total or 0) >= HN.MAX_TOTAL then break end
                     p.total = (p.total or 0) + 1
@@ -429,10 +443,13 @@ function HN.deserialize(text, w, h)
                     s[#s + 1] = clamp(sy == 1 and y or math.floor(y * sy + 0.5), 0, h - 1)
                 end
                 if #s >= 2 then p.strokes[#p.strokes + 1] = s end
-            else Layers.read(p, line) end
+            else
+                local id, how = line:match("^camada (%d+)(.*)$")
+                if id then layers[#layers + 1] = { id = tonumber(id), hidden = how:find("oculta", 1, true) ~= nil } end
+            end
         end
     end
-    Layers.check(p)
+    if #layers > 0 then flatten(p, layers, of) end
     return p
 end
 
@@ -450,7 +467,6 @@ function HN.extent(p)
         for _, op in ipairs(list) do
             if op.stroke or op.shape then see(op.stroke or op.shape) end
             for _, part in ipairs(op.parts or { op.removed }) do for _, it in ipairs(part) do see(it.s) end end
-            for _, s in ipairs(op.state and op.state.strokes or {}) do see(s) end
         end
     end
     return mx, my
@@ -468,9 +484,8 @@ function HN.refit(p, w, h)
     end
     local k = math.min(1, (w - 1) / math.max(1, mx), (h - 1) / math.max(1, my))
     local q = HN.new(w, h)
-    Layers.copy(p, q)
     for _, s in ipairs(p.strokes) do
-        local c = { w = s.w, g = s.g, t = s.t, u = s.u, l = s.l }
+        local c = { w = s.w, g = s.g, t = s.t, u = s.u }
         for i = 1, #s do c[i] = math.floor(s[i] * k * 4 + 0.5) / 4 end
         q.strokes[#q.strokes + 1] = c
         q.total = (q.total or 0) + #s / 2
@@ -485,9 +500,8 @@ function HN.unfit(p)
     local k = p.scale
     if not k or k >= 1 then return p end
     local q = HN.new(p.full_w, p.full_h)
-    Layers.copy(p, q)
     for _, s in ipairs(p.strokes) do
-        local c = { w = s.w, g = s.g, t = s.t, u = s.u, l = s.l }
+        local c = { w = s.w, g = s.g, t = s.t, u = s.u }
         for i = 1, #s, 2 do
             c[i], c[i + 1] = math.floor(s[i] / k + 0.5), math.floor(s[i + 1] / k + 0.5)
             q.w, q.h = math.max(q.w, c[i] + 1), math.max(q.h, c[i + 1] + 1)
@@ -596,9 +610,9 @@ function HN.drawAll(bb, ox, oy, strokes, color, scale, tone, clip)
     for _, s in ipairs(strokes) do if not s.u then HN.drawStroke(bb, ox, oy, s, color, scale, tone, clip) end end
 end
 
---- 7.10: a página como se vê: as camadas de baixo para cima, sem as ocultas.
+--- A página como se vê.
 function HN.drawPage(bb, ox, oy, p, color, scale, tone, clip)
-    for _, list in ipairs(Layers.stacks(p)) do HN.drawAll(bb, ox, oy, list, color, scale, tone, clip) end
+    HN.drawAll(bb, ox, oy, p.strokes, color, scale, tone, clip)
 end
 
 --- O papel: pautado, quadriculado, pontilhado ou liso. `gap`: o espaço.

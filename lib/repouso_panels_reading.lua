@@ -19,7 +19,6 @@ local TextBoxWidget = P.TextBoxWidget
 local UIManager = P.UIManager
 local VerticalGroup = P.VerticalGroup
 local VerticalSpan = P.VerticalSpan
-local WEEKDAYS = P.WEEKDAYS
 local bar = P.bar
 local bold = P.bold
 local colors = P.colors
@@ -68,7 +67,7 @@ function Panels.readingWeekItems(w, c, week, goal_min, finished)
         table.insert(
             items,
             text(
-                T("tracejado: a meta do dia · em destaque, os dias que a cumpriram"),
+                T("tracejado: a meta do dia"),
                 regular(0.022),
                 c.muted,
                 w
@@ -88,7 +87,7 @@ function Panels.readingWeekItems(w, c, week, goal_min, finished)
         )
         for i, title in ipairs(finished) do
             if i > 8 then
-                table.insert(items, text(string.format("e mais %d", #finished - 8), regular(0.024), c.muted, w))
+                table.insert(items, text(string.format(T("… e mais %d"), #finished - 8), regular(0.026), c.muted, w))
                 break
             end
             table.insert(items, text("· " .. title, regular(0.024), c.text, w))
@@ -186,7 +185,7 @@ function Panels.readingTodayItems(w, c, today, goal_min, streak)
         table.insert(items, text(T("Nenhum livro aberto hoje ainda."), regular(0.026), c.muted, w))
         return items
     end
-    table.insert(items, text(DashboardView.upper(T("Livros de hoje")), bold(0.022), c.muted, w))
+    table.insert(items, P.sectionLabel(DashboardView.upper(T("Livros de hoje")), w, c))
     table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default })
     local tf, mf = bold(0.026), regular(0.022)
     -- 6.0.1: cada livro com uma barra do tempo lido (a maior é a do livro
@@ -225,14 +224,7 @@ function Panels.showReadingToday(plugin)
     local okg, st = pcall(Stats.get, { cards = true })
     local popup = Popup:new{
         title = T("Leitura de hoje"),
-        subtitle = (function()
-            local t = os.date("*t")
-            local I18n = require("repouso_i18n")
-            local wd = I18n.names("WEEKDAYS")[t.wday] or WEEKDAYS[t.wday]
-            -- inglês: mês/dia; português e espanhol: dia/mês
-            if I18n.lang == "en" then return string.format("%s, %d/%02d", wd, t.month, t.day) end
-            return string.format("%s, %d/%02d", wd, t.day, t.month)
-        end)(),
+        subtitle = DashboardView.formatLongDate(os.time()),
         colors = c,
         fixed = true,
         pages = Popup.paginate(Panels.readingTodayItems(w, c, ok and today or nil,
@@ -263,7 +255,7 @@ function Panels.streakItems(w, c, info, now)
         { value = string.format("%d/30", info.last30 or 0), label = T("dias com leitura") },
     }))
     table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
-    table.insert(items, text(DashboardView.upper(T("Últimas 5 semanas")), bold(0.022), c.muted, w))
+    table.insert(items, P.sectionLabel(DashboardView.upper(T("Últimas 5 semanas")), w, c))
     table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default })
     -- grade de 7 colunas (dom a sáb), a última linha termina na semana de hoje
     local col = math.floor(w / 7)

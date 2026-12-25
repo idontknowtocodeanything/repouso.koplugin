@@ -97,7 +97,7 @@ local again = Panels.panelSettingsRows(plug, "notes")
 T.ok(again[#again].label == "Integração com o Obsidian" and again[#again].on, "marcado quando ligada")
 plug:setSetting("obsidian_cloud", nil)
 
-T.suite("7.5.1: ligações e grafo nas notas locais")
+T.suite("7.5.1: ligações nas notas locais")
 do
     plug:setObsidianEnabled(false)
     local ld = VN.localDir(plug)
@@ -112,7 +112,6 @@ do
     local names = {}
     for _, b in ipairs(Popup.allActions(pop.buttons)) do names[b.text] = true end
     T.ok(names["Ligações"], "com Ligações")
-    T.ok(not names["Grafo"], "7.23: o Grafo fica em Ligações")
     local Index = require("repouso_vaultindex")
     T.ok(Index.pathFor(plug, true) ~= Index.pathFor(plug), "índice próprio das notas locais")
     T.ok(tostring(Index.pathFor(plug, true)):find("local%-index%.lua$"), "local-index.lua")

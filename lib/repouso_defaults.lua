@@ -160,6 +160,5 @@ return {
     lock_open_book = true,      -- 7.9: o livro aberto numa linha nas telas sem capa
     lock_hint = true,           -- 4.8: tela de descanso com o rodapé "Bloqueado · como voltar"
     panel_tap_close = false,    -- 6.6.2: toque fora das áreas fecha o painel (desligado: só o Fechar das abas)
-    panel_pages = true,         -- painel com páginas: Hoje, Semana, Tarefas
     language = "auto",          -- "auto" (o do KOReader) | "pt" | "en" | "es"
 }

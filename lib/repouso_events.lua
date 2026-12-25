@@ -117,11 +117,11 @@ function Dashboard:staleParts()
     local cal, wea = false, false
     local hours = tonumber(self:getSetting("auto_refresh_hours")) or 0
     if #self:calendarUrls() > 0 and hours > 0
-        and os.time() - (self:getSetting("last_fetch") or 0) >= hours * 3600 then
+        and require("repouso_safe").since(self:getSetting("last_fetch")) >= hours * 3600 then
         cal = true
     end
     if self:tasksSource() == "mindwtr" and hours > 0
-        and os.time() - (self:getSetting("mindwtr_last") or 0) >= hours * 3600 then
+        and require("repouso_safe").since(self:getSetting("mindwtr_last")) >= hours * 3600 then
         cal = true
     end
     local whours = tonumber(self:getSetting("weather_refresh_hours")) or 0
@@ -219,7 +219,7 @@ end
 function Dashboard:calendarRulesMenu()
     local known = self:getSetting("known_calendars") or {}
     local names = {}
-    for name in pairs(known) do names[#names + 1] = name end
+    for name in pairs(known) do names[#names + 1] = tostring(name) end
     table.sort(names, function(a, b) return a:lower() < b:lower() end)
     if #names == 0 then
         return { { text = "Nenhum calendário visto ainda (atualize com Wi-Fi)", enabled = false } }
@@ -270,7 +270,7 @@ function Dashboard:calendarRulesMenu()
         callback = function()
             self:setSetting("known_calendars", nil)
             UIManager:show(InfoMessage:new{
-                text = "Lista limpa. Ela se refaz na próxima vez que a tela for montada.",
+                text = T("Lista limpa. Ela se refaz na próxima vez que a tela for montada."),
                 timeout = 8,
             })
         end,

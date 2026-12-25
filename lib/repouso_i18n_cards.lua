@@ -12,7 +12,7 @@ return function(add) add({
 { "As manchetes que o Repouso já baixou dos seus feeds. Funciona sem rede.", "Headlines Repouso already downloaded from your feeds. Works offline.", "Los titulares que Repouso ya descargó de tus feeds. Funciona sin red." },
 { "Contagem regressiva do Repouso", "Repouso countdown", "Cuenta atrás de Repouso" },
 { "Quantos dias faltam para as datas cadastradas no Repouso. Funciona sem rede.", "How many days are left until the dates saved in Repouso. Works offline.", "Cuántos días faltan para las fechas guardadas en Repouso. Funciona sin red." },
-{ "A página mais nova do caderno do Repouso ou do Ink Away. Funciona sem rede.", "The newest page of Repouso's or Ink Away's notebook. Works offline.", "La página más nueva del cuaderno de Repouso o de Ink Away. Funciona sin red." },
+{ "A nota à mão mais nova, do Repouso ou do Ink Away. Funciona sem rede.", "The newest handwritten note, from Repouso or Ink Away. Works offline.", "La nota a mano más nueva, de Repouso o de Ink Away. Funciona sin red." },
 { "Atalhos do Repouso", "Repouso shortcuts", "Atajos de Repouso" },
 { "Abrem o painel, a nota à mão, uma tarefa nova, o relógio de mesa e mais.", "Open the panel, a handwritten note, a new task, the desk clock and more.", "Abren el panel, la nota a mano, una tarea nueva, el reloj de mesa y más." },
 -- cartões: ajustes
@@ -28,7 +28,7 @@ return function(add) add({
 { "Mostrar", "Show", "Mostrar" }, { "agora e os próximos dias", "now and the next days", "ahora y los próximos días" }, { "só agora", "now only", "solo ahora" }, { "só os dias", "days only", "solo los días" },
 { "A chance de chuva", "Chance of rain", "La probabilidad de lluvia" },
 { "Só as não lidas", "Unread only", "Solo las no leídas" },
-{ "A data", "Date", "La fecha" }, { "esta nota", "this note", "esta nota" }, { "o caderno, numa página nova", "the notebook, on a new page", "el cuaderno, en una página nueva" },
+{ "A data", "Date", "La fecha" }, { "esta nota", "this note", "esta nota" }, { "uma nota à mão nova", "a new handwritten note", "una nota a mano nueva" },
 { "Os nomes", "Names", "Los nombres" }, { "O clima", "Weather", "El clima" }, { "A agenda", "Agenda", "La agenda" }, { "As tarefas", "Tasks", "Las tareas" },
 { "Primeiro", "First", "Primero" }, { "a agenda", "agenda", "la agenda" }, { "as tarefas", "tasks", "las tareas" },
 -- cartões: o que aparece
@@ -104,6 +104,12 @@ return function(add) add({
 { "baixa", "low", "baja" }, { "alta", "high", "alta" }, { "urgente", "urgent", "urgente" }, { "pouca", "low", "poca" }, { "muita", "high", "mucha" },
 { "todo dia", "every day", "todos los días" }, { "toda semana", "every week", "todas las semanas" },
 { "todo mês", "every month", "todos los meses" }, { "todo ano", "every year", "todos los años" },
+-- 7.31: o endereço do calendário pelo celular
+{ "Calendário para o Kindle", "Calendar for the Kindle", "Calendario para el Kindle" }, { "Cole o endereço", "Paste the address", "Pega la dirección" },
+{ "No computador, abra o Google Agenda: Configurações, a sua agenda, Endereço secreto no formato iCal.", "On a computer, open Google Calendar: Settings, your calendar, Secret address in iCal format.", "En un ordenador, abre Google Calendar: Configuración, tu calendario, Dirección secreta en formato iCal." },
+{ "Aponte a câmera do celular. O envio não é cifrado: use um Wi-Fi de confiança.", "Point your phone camera here. What you send is not encrypted: use a Wi-Fi you trust.", "Apunta la cámara del móvil. El envío no va cifrado: usa un Wi-Fi de confianza." },
+{ "Endereço recebido:", "Address received:", "Dirección recibida:" }, { "Este endereço é longo demais.", "This address is too long.", "Esta dirección es demasiado larga." },
+{ "Chegou. Agora toque em Adicionar no Kindle.", "It arrived. Now tap Add on the Kindle.", "Llegó. Ahora toca Añadir en el Kindle." },
 -- 7.26: Receitas › Receber do celular
 { "Receber do celular", "Receive from phone", "Recibir del móvil" },
 { "Aponte a câmera do celular. Os dois precisam estar no mesmo Wi-Fi.", "Point your phone camera here. Both must be on the same Wi-Fi.", "Apunta la cámara del móvil. Los dos deben estar en la misma red Wi-Fi." },

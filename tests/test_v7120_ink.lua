@@ -54,9 +54,7 @@ T.suite("7.12: o caderno editável")
 local A, B, C = "2026-01-02-101010", "2026-01-03-111111", "2026-01-04-121212"
 note(A, function(p) line(p, 10, 20, 100, 20); line(p, 10, 60, 200, 90, 21, 0xB8, "s", true) end)
 note(B, function(p)
-    line(p, 50, 50, 90, 90)
-    HN.Layers.add(p); line(p, 60, 60, 80, 200, 7)
-    HN.Layers.add(p); line(p, 5, 5, 6, 60, 2); HN.Layers.toggle(p, p.layer)
+    line(p, 50, 50, 90, 90); line(p, 60, 60, 80, 200, 7); line(p, 5, 5, 6, 60, 2)
 end)
 note(C, function(p) line(p, 1, 1, 9, 9); HN.clear(p) end)
 local before = read(HN.path(dir, A))
@@ -67,7 +65,7 @@ T.eq(#pg, 2, "duas páginas no caderno")
 T.ok(data.w == 600 and data.h == 800 and data.template.style == "lines" and data.template.size == 32, "do tamanho da tela, com a mesma pauta")
 T.eq(pg[1].title, "02/01 · 10:10", "o título é a data da nota")
 T.ok(pg[1].ops[1].kind == "ink" and pg[1].ops[1].width == 21 and pg[1].ops[1].color[1] == 0xB8, "o marcador por baixo, no cinza dele")
-T.eq(#pg[2].ops, 2, "as camadas juntas, sem a oculta")
+T.eq(#pg[2].ops, 3, "todos os traços")
 local q = pg[1].ops[2].pts
 T.ok(q[3] - q[1] == 90 and q[2] == q[4], "o traço no tamanho e no lugar, sem esticar")
 T.eq((q[2] - 20) % 32, 0, "e na mesma altura em relação à pauta")
@@ -110,19 +108,15 @@ r = Ink.sync(dir, O)
 T.ok(r.sent + r.updated + r.pulled + r.came == 0, "depois disso, nada a acertar")
 
 T.suite("7.13: ida e volta")
--- a ponta, a camada e a camada oculta da nota sobrevivem a uma mudança lá
 there(function(d)
     for _, p in ipairs(d.pages) do if p.title == HN.idLabel(B) then p.ops[#p.ops + 1] = { kind = "ink", width = 6, color = { 80, 80, 80 }, alpha = 255, pts = { 100, 300, 160, 300 }, pr = { 200, 90 }, style = "pencil" } end end
 end)
 local b0 = HN.load(dir, B)
 r = Ink.sync(dir, O)
 local b1 = HN.load(dir, B)
-T.ok(r.pulled == 1 and #b1.strokes == #b0.strokes + 1 and #b1.layers == 3, "o traço de lá entra na nota, com as camadas dela")
-local lay = {}
-for _, s in ipairs(b1.strokes) do lay[#lay + 1] = (s.l or 1) .. "/" .. #s end
-T.ok(table.concat(lay, " "):find("3/4", 1, true), "a camada oculta continua")
+T.ok(r.pulled == 1 and #b1.strokes == #b0.strokes + 1, "o traço de lá entra na nota")
 -- mudar aqui não estraga o traço de lá (pincel e pressão)
-HN.Layers.select(b1, 2); line(b1, 20, 400, 90, 400); HN.save(dir, B, b1); age(HN.path(dir, B))
+line(b1, 20, 400, 90, 400); HN.save(dir, B, b1); age(HN.path(dir, B))
 r = Ink.sync(dir, O)
 local mine
 for _, p in ipairs(pages()) do if p.title == HN.idLabel(B) then mine = p end end

@@ -101,7 +101,7 @@ function Dashboard:autoRefresh(done_cb)
     -- 7.24: acordar, o Wi-Fi conectar e fechar o livro chamam isto quase juntos:
     -- uma atualização por vez; quem chegou depois é avisado no fim dela
     local full = Dashboard._full_download
-    if full and os.time() - full.at < 1800 then
+    if full and Safe.since(full.at) < 1800 then
         full.waiting[#full.waiting + 1] = done_cb
         return
     end
@@ -147,7 +147,7 @@ local FIXES = {
     {
         "HTTP 40[13]",
         {
-            calendar = "a URL secreta pode ter mudado: copie de novo nas configurações do Google Agenda",
+            calendar = "o endereço secreto pode ter mudado: copie de novo nas configurações do Google Agenda",
             default = "acesso recusado pelo servidor",
         },
     },
@@ -155,7 +155,7 @@ local FIXES = {
         "HTTP 404",
         {
             mindwtr = "confira a pasta do Mindwtr (precisa ter o data.json)",
-            default = "o endereço não existe mais: confira a URL",
+            default = "a página não existe mais: confira o endereço",
         },
     },
     { "HTTP 429", "muitas consultas: tente mais tarde" },
@@ -183,12 +183,12 @@ local FIX_ONLY = { ["[Tt]imeout"] = true, ["[Cc]ertificate"] = true, ["[Hh]andsh
 -- 7.28: os motivos do próprio Repouso que valem na tela
 local OWN = {
     { "nenhuma notícia no feed", "nenhuma notícia no feed" },
-    { "certificado do servidor", "o certificado do servidor não confere mais: veja em Testar configuração" },
-    { "para outro endereço", "o servidor mandou para outro endereço: confira a URL" },
-    { "com uma página", "o endereço abre uma página, não um arquivo: confira a URL" },
-    { "não é um calendário", "não é um calendário: confira a URL" },
-    { "calendário não encontrado", "calendário não encontrado: confira a URL" },
-    { "como CalDAV", "o servidor não respondeu como CalDAV: confira a URL" },
+    { "certificado do servidor", "o certificado do servidor não confere: veja em Testar configuração" },
+    { "para outro endereço", "o servidor mandou para outro endereço: confira o endereço" },
+    { "com uma página", "abre uma página, não um arquivo: confira o endereço" },
+    { "não é um calendário", "não é um calendário: confira o endereço" },
+    { "calendário não encontrado", "calendário não encontrado: confira o endereço" },
+    { "como CalDAV", "o servidor não respondeu como CalDAV: confira o endereço" },
     { "como WebDAV", "o servidor não respondeu como WebDAV: confira o endereço" },
     { "data%.json", "confira a pasta do Mindwtr (precisa ter o data.json)" },
     { "não é JSON", "confira a pasta do Mindwtr (precisa ter o data.json)" },
@@ -325,7 +325,7 @@ end
 --- que morreu não trava o cofre por mais de 6 minutos)
 function Dashboard.vaultBusy()
     local t = Dashboard._vault_running
-    return t ~= nil and os.time() - t < 360
+    return t ~= nil and Safe.since(t) < 360
 end
 
 --- 5.9: dentro do processo separado. Os ajustes NÃO são gravados no arquivo
@@ -358,6 +358,8 @@ end
 function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
     local HttpClient = require("repouso_http")
     local Bg = require("repouso_bg")
+    local Tls = require("repouso_tls")
+    if not silent then Tls.waiting = {} end -- 7.31: só os servidores que pararem agora
     local urls = (do_cal == true or do_cal == "agenda") and self:calendarUrls() or {}
     local lines, has_error = {}, false
     local cal_ok = 0
@@ -490,7 +492,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
     local vault_force = Dashboard._vault_force
     Dashboard._vault_force = nil
     local want_vault = (do_cal == true or do_cal == "vault") and self:vaultCloudRef()
-        and (not silent or vault_force or os.time() - (tonumber(self:getSetting("vault_last")) or 0) >= 3600)
+        and (not silent or vault_force or Safe.since(self:getSetting("vault_last")) >= 3600)
     if want_vault and Dashboard.vaultBusy() then
         -- 6.6.1: uma sincronização do cofre por vez; esta fica para o fim da que está rodando
         Dashboard._vault_again = true
@@ -558,7 +560,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                     src.images_record = self:icsDir() .. "/obsidian-imagens.lua"
                     Vault.sendImages(src, res)
                 end)
-                if not oki then res.errors[#res.errors + 1] = "desenhos: " .. tostring(e) end
+                if not oki then res.errors[#res.errors + 1] = "notas à mão: " .. tostring(e) end
             end
             ctx.files = true
             if res then
@@ -640,7 +642,15 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                     T("Nada para atualizar: adicione um calendário, defina a cidade ou o WebDAV do Mindwtr.")
                 )
             end
-            UIManager:show(InfoMessage:new{ text = table.concat(lines, "\n"), timeout = (not has_error) and 3 or nil })
+            local function tell()
+                UIManager:show(InfoMessage:new{ text = table.concat(lines, "\n"), timeout = (not has_error) and 3 or nil })
+            end
+            -- 7.31: um certificado que não confere: a pergunta no lugar do erro; confiou, baixa de novo
+            local function again() self:download(false, do_cal, do_weather, done_cb, do_news) end
+            if not Tls.ask(self, { no = tell, again = function()
+                local okn, NM = pcall(require, "ui/network/manager")
+                if okn and NM.runWhenOnline then NM:runWhenOnline(Safe.wrap("download", again)) else again() end
+            end }) then tell() end
         end
         -- 6.0: dados novos: o retrato do bloqueio é refeito com o aparelho parado
         -- (7.3: não depois de só sincronizar o cofre: nada do bloqueio mudou)
@@ -824,7 +834,7 @@ function Dashboard:hasSources()
         or self:vaultCloudRef() ~= nil
 end
 
---- 7.16: "Atualizar tudo agora", do menu: uma vez só, para tudo.
+--- 7.16: "Atualizar agora", do menu: uma vez só, para tudo.
 function Dashboard:refreshEverything()
     if not self:hasSources() then
         Dashboard.invalidateCaches()

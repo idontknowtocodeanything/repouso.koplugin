@@ -366,6 +366,14 @@ function Panels.showPlugins(plugin)
         UIManager:close(popup)
         Panels.showNote(plugin, rel, { back = function() Panels.showPlugins(plugin) end })
     end or nil
+    -- 7.31: só os botões que têm o que abrir
+    local buttons = {}
+    local function add(on, label, fn)
+        if on then buttons[#buttons + 1] = { text = T(label), close = true, callback = fn } end
+    end
+    add(xfile, "X-Ray", function() Plugins.openXray(plugin, xfile) end)
+    add(sfile and data.study_info.state ~= "off", "Estudar", function() Plugins.openStudy(plugin, sfile) end)
+    add(data.saved, "Salvas", function() Panels.showSaved(plugin) end)
     popup = Popup:new{
         title = T("Dos seus plugins"),
         colors = c,
@@ -374,26 +382,7 @@ function Panels.showPlugins(plugin)
             UIManager:close(popup)
             Panels.showTaskNote(plugin, t)
         end, plugin.menuPath and plugin.menuPath("vault"), on_daily), Popup.fixedBodyHeight(), w, true),
-        buttons = {
-            {
-                text = T("X-Ray"),
-                close = true,
-                enabled = xfile ~= nil,
-                callback = function() Plugins.openXray(plugin, xfile) end,
-            },
-            {
-                text = T("Estudar"),
-                close = true,
-                enabled = sfile ~= nil and data.study_info.state ~= "off",
-                callback = function() Plugins.openStudy(plugin, sfile) end,
-            },
-            {
-                text = T("Salvas"),
-                close = true,
-                enabled = data.saved ~= nil,
-                callback = function() Panels.showSaved(plugin) end,
-            },
-        },
+        buttons = buttons,
     }
     UIManager:show(popup)
     return popup

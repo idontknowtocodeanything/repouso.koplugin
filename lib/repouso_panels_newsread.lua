@@ -181,10 +181,11 @@ end
 
 --- 7.4: baixa uma figura para a memória (nunca para o disco). Devolve o
 --- BlitBuffer já no tamanho da tela, ou nil, erro.
-function Panels.fetchFigure(url, w, h)
+function Panels.fetchFigure(url, w, h, peer)
     local Http = require("repouso_http")
     local RSS = require("repouso_rss")
-    local body, err = Http.request(url, { timeout = { 5, 20 }, accept = "image/*" })
+    local body, err = Http.request(url, { timeout = { 5, 20 }, accept = "image/*",
+        max_body = RSS.MAX_FIGURE_BYTES, peer = peer })
     if not body then return nil, err end
     if #body > RSS.MAX_FIGURE_BYTES then return nil, "figura grande demais" end
     local ok, RenderImage = pcall(require, "ui/renderimage")
@@ -272,7 +273,7 @@ end
 --- figura só é baixada quando a página dela abre (só na memória; sai junto
 --- com a notícia, em `figures`). `list` = { {url, cap} }.
 Panels.GALLERY_MAX = 12
-function Panels.figureGallery(plugin, list, figures, start)
+function Panels.figureGallery(plugin, list, figures, start, peer)
     local c = colors(plugin)
     local w = Popup.contentWidth(true)
     local page_h = Popup.fixedBodyHeight(0, true)
@@ -283,7 +284,7 @@ function Panels.figureGallery(plugin, list, figures, start)
         local f = list[i]
         if not f or figures[f.url] ~= nil then return end
         if not newsOnline() then return end
-        local bb, ferr = Panels.fetchFigure(f.url, w, img_h)
+        local bb, ferr = Panels.fetchFigure(f.url, w, img_h, peer)
         figures[f.url] = bb or false
         if not bb then pcall(function() require("repouso_log").add("aviso", "figura: " .. tostring(ferr)) end) end
     end
@@ -397,11 +398,12 @@ function Panels.showNewsText(plugin, it, body, full, saved_entry)
         for _, pg in ipairs(old) do if pg.free then pcall(pg.free, pg) end end
         UIManager:setDirty("all", "ui")
     end
+    local peer = require("repouso_rss").peerFor(plugin:icsDir(), it) -- 7.31
     local function loadFigures(urls)
         if not newsOnline() then Popup.brief(T("Ligue o Wi-Fi para ver as figuras."), 3); return end
         for _, url in ipairs(urls) do
             if figures[url] == nil then
-                local bb, ferr = Panels.fetchFigure(url, w, page_h)
+                local bb, ferr = Panels.fetchFigure(url, w, page_h, peer)
                 figures[url] = bb or false
                 if not bb then
                     pcall(function() require("repouso_log").add("aviso", "figura: " .. tostring(ferr)) end)
@@ -508,7 +510,7 @@ function Panels.showNewsText(plugin, it, body, full, saved_entry)
         -- 7.5: galeria (uma figura por página), não mais todas no meio do texto
         tools[#tools + 1] = { text = string.format(T("Ver as figuras (%d)"), #fig_urls), callback = function()
             if not newsOnline() then Popup.brief(T("Ligue o Wi-Fi para ver as figuras."), 3) end
-            Panels.figureGallery(plugin, fig_list, figures, 1)
+            Panels.figureGallery(plugin, fig_list, figures, 1, peer)
         end }
     end
     -- 7.3: Mais… antes de "Próxima ›" (a última fica à direita)

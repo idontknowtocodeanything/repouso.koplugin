@@ -100,12 +100,6 @@ closed_reason = nil
 fakeScreen(nil):onTapClose(nil, { pos = { x = 5, y = 300 } })
 T.eq(closed_reason, "toque fora das áreas", "ligado: o toque fora fecha")
 plug:setSetting("panel_tap_close", nil)
--- sem as páginas não há aba Fechar: o toque fora continua fechando
-plug:setSetting("panel_pages", false)
-closed_reason = nil
-fakeScreen(nil):onTapClose(nil, { pos = { x = 5, y = 300 } })
-T.eq(closed_reason, "toque fora das áreas", "sem páginas: o toque fora fecha")
-plug:setSetting("panel_pages", nil)
 Screen.onCloseWidget = real_close
 -- o menu tem a opção
 local src = readAll("lib/repouso_panels_settings.lua") or "" -- 7.24: em Ajustes · Hoje

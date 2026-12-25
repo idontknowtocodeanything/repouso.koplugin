@@ -61,11 +61,11 @@ local function onDisk(plugin, rel)
 end
 D.note = {
     title = "Nota à mão",
-    summary = "A página mais nova do caderno do Repouso ou do Ink Away. Funciona sem rede.",
+    summary = "A nota à mão mais nova, do Repouso ou do Ink Away. Funciona sem rede.",
     category = "fun",
     fields = {
         onOff("caption", "A data", true),
-        tapField { { "open", "esta nota" }, { "new", "o caderno, numa página nova" }, PANEL },
+        tapField { { "open", "esta nota" }, { "new", "uma nota à mão nova" }, PANEL },
     },
     newest = function(plugin, now)
         return cached(plugin, "note", now, function()

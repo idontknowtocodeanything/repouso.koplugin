@@ -148,7 +148,8 @@ function Weather.sunTimes(data, now)
 end
 
 local function dayOf(data, now, offset)
-    local want = os.date("%Y%m%d", (now or os.time()) + (offset or 0) * 86400)
+    local t = os.date("*t", now)
+    local want = os.date("%Y%m%d", os.time{ year = t.year, month = t.month, day = t.day + (offset or 0), hour = 12 })
     for _, d in ipairs(data and data.daily or {}) do
         if d.date and os.date("%Y%m%d", d.date) == want then return d end
     end
@@ -306,6 +307,9 @@ function Weather.parsePirate(raw, fetched_at)
     return data
 end
 
+-- 7.31: um cache estragado pode ter um número no lugar da lista
+local function at(t, i) if type(t) == "table" then return t[i] end end
+
 --- Converte a resposta do Open-Meteo (ou do Pirate Weather) numa tabela simples.
 function Weather.parse(text, fetched_at)
     local raw = HttpClient.decodeJSON(text)
@@ -333,14 +337,14 @@ function Weather.parse(text, fetched_at)
         if y then
             table.insert(data.daily, {
                 date = os.time{ year = tonumber(y), month = tonumber(m), day = tonumber(dd), hour = 12 },
-                code = num(d.weather_code and d.weather_code[i]),
-                tmax = num(d.temperature_2m_max and d.temperature_2m_max[i]),
-                tmin = num(d.temperature_2m_min and d.temperature_2m_min[i]),
-                pop = num(d.precipitation_probability_max and d.precipitation_probability_max[i]),
-                rain_mm = num(d.precipitation_sum and d.precipitation_sum[i]),
-                sunrise = Weather.parseLocalTime(d.sunrise and d.sunrise[i]),
-                sunset = Weather.parseLocalTime(d.sunset and d.sunset[i]),
-                uv = num(d.uv_index_max and d.uv_index_max[i]),
+                code = num(at(d.weather_code, i)),
+                tmax = num(at(d.temperature_2m_max, i)),
+                tmin = num(at(d.temperature_2m_min, i)),
+                pop = num(at(d.precipitation_probability_max, i)),
+                rain_mm = num(at(d.precipitation_sum, i)),
+                sunrise = Weather.parseLocalTime(at(d.sunrise, i)),
+                sunset = Weather.parseLocalTime(at(d.sunset, i)),
+                uv = num(at(d.uv_index_max, i)),
             })
         end
     end
@@ -354,10 +358,10 @@ function Weather.parse(text, fetched_at)
         if epoch then
             table.insert(data.hourly, {
                 time = epoch,
-                pop = num(h.precipitation_probability and h.precipitation_probability[i]),
-                mm = num(h.precipitation and h.precipitation[i]),
-                temp = num(h.temperature_2m and h.temperature_2m[i]),
-                code = num(h.weather_code and h.weather_code[i]),
+                pop = num(at(h.precipitation_probability, i)),
+                mm = num(at(h.precipitation, i)),
+                temp = num(at(h.temperature_2m, i)),
+                code = num(at(h.weather_code, i)),
             })
         end
     end
@@ -482,10 +486,10 @@ function Weather.age(dir)
     local path = Weather.cachePath(dir)
     local Safe = require("repouso_safe")
     if Safe.locking and Weather._sig and Weather._path == path and Safe.unchanged(path, Weather._gen) then
-        return Weather._mtime and (os.time() - Weather._mtime) or math.huge
+        return Weather._mtime and Safe.since(Weather._mtime) or math.huge
     end
     local m = lfs.attributes(path, "modification")
-    return m and (os.time() - m) or math.huge
+    return m and Safe.since(m) or math.huge
 end
 
 function Weather.pirateUrl(key, lat, lon)
@@ -571,8 +575,9 @@ end
 
 --- Busca cidades pelo nome. Retorna lista de { name, label, lat, lon }.
 function Weather.geocode(name)
-    local url = string.format("%s?name=%s&count=8&language=pt&format=json",
-        GEOCODE_URL, HttpClient.urlEncode(name))
+    name = name:match("^%s*([^,/%s][^,/]-)%s*[,/]") or name -- 7.31: "Vila, SC": a busca é só pelo nome da cidade
+    local url = string.format("%s?name=%s&count=8&language=%s&format=json",
+        GEOCODE_URL, HttpClient.urlEncode(name), require("repouso_i18n").lang)
     local text, err = HttpClient.get(url, "application/json")
     if not text then return nil, err end
     local raw = HttpClient.decodeJSON(text)

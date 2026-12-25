@@ -273,7 +273,7 @@ function Panels.markdownItems(w, c, md, opts)
         end
     end
     if #items == 0 and opts.empty ~= false then
-        items[1] = text(opts.empty or T("A nota está vazia."), regular(0.024), c.muted, w)
+        items[1] = text(opts.empty or T("A nota está vazia."), regular(0.026), c.muted, w)
     end
     return items
 end
@@ -291,103 +291,6 @@ function Panels.headPages(heads, pages)
         out[#out + 1] = { text = h.text, level = h.level, page = pg }
     end
     return out
-end
-
---- 7.5: um arquivo da cópia pelo nome ("Tarefas.base" ou "pasta/Tarefas.base").
-function Panels.findFile(files, target)
-    local t = tostring(target or ""):gsub("^/+", ""):lower()
-    if t == "" then return nil end
-    local best
-    for r in pairs(files or {}) do
-        local l = r:lower()
-        if l == t then return r end
-        if l:sub(-(#t + 1)) == "/" .. t and (not best or #r < #best) then best = r end
-    end
-    return best
-end
-
---- 7.5: um .base (Obsidian Bases) em tela cheia: a vista em linhas (tabela)
---- ou cartões; o toque abre a nota; "Vista" troca entre as do arquivo.
-function Panels.showBase(plugin, rel, opts)
-    opts = type(opts) == "table" and opts or {}
-    local VN = require("repouso_vaultnotes")
-    local Nav = require("repouso_vaultnav")
-    local Q = require("repouso_query")
-    local sc = VN.scope(plugin)
-    if not sc then return nil end
-    local src = VN.read(sc.dir, rel)
-    if not src then failed(T("Esse arquivo não está no Kindle.")); return nil end
-    local parsed = Q.parseBase(src)
-    local vi = math.max(1, math.min(#parsed.views, tonumber(opts.view) or 1))
-    local okR, res = pcall(Q.runBase, parsed, vi, sc.dir, Nav.index(sc.dir), nil)
-    if not okR then failed(T("Não deu para montar a vista: ") .. tostring(res)); return nil end
-    local c = colors(plugin)
-    local w = Popup.contentWidth(true)
-    local page_h = Popup.fixedBodyHeight(0, true)
-    local popup
-    local function again(page) Panels.showBase(plugin, rel, { back = opts.back, view = vi, page = page }) end
-    local function open(r) return function()
-        local page = popup and popup.page
-        if popup then UIManager:close(popup) end
-        Panels.showNote(plugin, r, { back = function() again(page) end })
-    end end
-    local items = {}
-    for _, r in ipairs(res.rows) do
-        local bits = {}
-        for i, v in ipairs(r.cells) do
-            if v ~= "" then bits[#bits + 1] = (res.cols[i] and (res.cols[i] .. ": ") or "") .. v end
-        end
-        local row = Panels.vaultRow(w - (res.kind == "cards" and Size.padding.default * 2 + 2 or 0), c, "›", r.name,
-            table.concat(bits, " · "), open(r.rel))
-        if res.kind == "cards" then
-            local card = P.FrameContainer:new{
-                bordersize = Size.border.thin,
-                color = c.line,
-                radius = Size.radius and Size.radius.window or 0,
-                padding = Size.padding.small,
-                margin = 0,
-                background = c.bg,
-                row,
-            }
-            card.tap_callback = row.tap_callback
-            items[#items + 1] = card
-            items[#items + 1] = VerticalSpan:new{ width = Size.span.vertical_default }
-        else
-            items[#items + 1] = row
-        end
-    end
-    if #res.rows == 0 then
-        items[#items + 1] =
-            cappedBox(T("Nenhuma nota passa nos filtros desta vista."), regular(0.024), w, c.muted, c.bg, 3)
-    end
-    for _, n in ipairs(res.notes) do
-        items[#items + 1] = cappedBox("· " .. n, regular(0.02), w, c.muted, c.bg, 3)
-    end
-    local pages = Popup.paginate(items, page_h, w, true)
-    local row = {}
-    if opts.back then row[#row + 1] = { text = T("‹ Voltar"), close = true, callback = function() opts.back() end } end
-    if #parsed.views > 1 then
-        local list = {}
-        for i, v in ipairs(parsed.views) do
-            list[#list + 1] = { text = (i == vi and "● " or "") .. v.name, callback = function()
-                if popup then UIManager:close(popup) end
-                Panels.showBase(plugin, rel, { back = opts.back, view = i })
-            end }
-        end
-        local vb = Popup.moreButton(list, T("Vistas"))
-        vb.text = T("Vista…")
-        row[#row + 1] = vb
-    end
-    local n = #res.rows
-    popup = Popup:new{
-        title = VN.title(rel):gsub("%.base$", ""),
-        subtitle = res.name .. " · " .. (n == 1 and T("1 nota") or string.format(T("%d notas"), n)),
-        colors = c, fixed = true, fullscreen = true, tap_pages = true,
-        pages = pages, page = math.max(1, math.min(#pages, tonumber(opts.page) or 1)),
-        buttons = row,
-    }
-    UIManager:show(popup)
-    return popup
 end
 
 --- Janela de uma nota. Devolve o popup (ou nil).
@@ -413,8 +316,6 @@ function Panels.showNote(plugin, rel, opts)
     local Nav = require("repouso_vaultnav")
     local sc = VN.scope(plugin)
     if not sc or type(rel) ~= "string" then return nil end
-    -- 7.5: um .base (Obsidian Bases) abre como tabela ou cartões
-    if rel:lower():match("%.base$") then return Panels.showBase(plugin, rel, opts) end
     local body = VN.read(sc.dir, rel)
     local c = colors(plugin)
     -- 7.4: leitura em tela cheia, como a das notícias (toque no texto vira a
@@ -442,22 +343,12 @@ function Panels.showNote(plugin, rel, opts)
         end
     end
     local heads = {}
-    -- 7.5: consultas (```dataview e ![[x.base]]) viram o resultado, só aqui
-    local shown, line_map = VN.body(body or ""), nil
-    if body then
-        local okE, t2, m2 = pcall(function()
-            return require("repouso_query").expand(shown, sc.dir, Nav.index(sc.dir), rel, function(target)
-                local to = Panels.findFile(Nav.index(sc.dir), target)
-                return to and VN.read(sc.dir, to), to
-            end)
-        end)
-        if okE and t2 then shown, line_map = t2, m2 end
-    end
-    shown = Panels.untitled(shown, rel)
+    local shown = Panels.untitled(VN.body(body or ""), rel)
     -- 7.5: o toque num trecho com [[ligação]] abre a nota (‹ Voltar volta aqui)
     local function onLink(target)
         local files = Nav.index(sc.dir)
-        local to = target:lower():match("%.base$") and Panels.findFile(files, target) or Nav.resolve(files, target, rel)
+        if target:lower():match("%.base$") then toast(require("repouso_markdown").queryText()); return end
+        local to = Nav.resolve(files, target, rel)
         if not to then
             toast(sc.is_local and T("Nota apagada ou com outro nome") or T("Essa nota não está no Kindle"))
             return
@@ -471,9 +362,7 @@ function Panels.showNote(plugin, rel, opts)
         local raw = VN.read(sc.dir, rel)
         if not raw then return end
         local norm = raw:gsub("\r\n", "\n")
-        local line = line_map and line_map[b.line] or (not line_map and b.line)
-        if not line then return end
-        local new, done = Nav.toggleTask(norm, Nav.frontLines(norm) + line)
+        local new, done = Nav.toggleTask(norm, Nav.frontLines(norm) + b.line)
         if not new then failed(T("Não deu para marcar: a nota mudou. Abra de novo.")); return end
         local okw, err = VN.writeFile(sc.dir .. "/" .. rel, new)
         if not okw then failed(T("Não deu para gravar a nota: ") .. tostring(err)); return end
@@ -530,14 +419,14 @@ function Panels.showNote(plugin, rel, opts)
     end
     --[==[ 7.3: uma linha só, com no máximo 4 ações. 7.23: Anotar · À mão ·
          Editar · Mais… ou ‹ Voltar · Anotar · À mão · Mais…. O resto fica em
-         Mais… (Editar, Títulos, Ligações, Grafo, Fixar, Mostrar na aba Notas
+         Mais… (Editar, Títulos, Ligações, Fixar, Mostrar na aba Notas
          e, por último, Excluir…, que pede confirmação). ]==]
     local row = {}
     if opts.back then
         row[#row + 1] = { text = T("‹ Voltar"), close = true, callback = function() opts.back() end }
     end
     row[#row + 1] = { text = T("Anotar"), close = true, callback = function() Panels.noteAppend(plugin, rel, back) end }
-    row[#row + 1] = { text = T("À mão"), close = true, callback = function() openHand() end }
+    row[#row + 1] = { text = T("Nota à mão"), close = true, callback = function() openHand() end }
     local more = {}
     if body and VN.editable(sc.dir, rel) then
         local edit = { text = T("Editar"), close = true, callback = function() Panels.noteEdit(plugin, rel, back) end }
@@ -553,12 +442,7 @@ function Panels.showNote(plugin, rel, opts)
     more[#more + 1] = { text = T("Títulos"), callback = function()
         Panels.noteOutline(plugin, rel, Panels.headPages(heads, pages), reopen)
     end }
-    -- 7.5.1: Ligações e Grafo também nas notas locais
     more[#more + 1] = { text = T("Ligações"), callback = function() Panels.noteLinks(plugin, rel, reopen) end }
-    -- 7.23: o Grafo é só do cofre do Obsidian
-    if Panels.noteGraph and not sc.is_local then
-        more[#more + 1] = { text = T("Grafo"), callback = function() Panels.noteGraph(plugin, rel, back) end }
-    end
     more[#more + 1] = { text = pinned and T("Desafixar") or T("Fixar"), callback = function()
         local list, on = Nav.togglePin(plugin:getSetting("notes_pinned"), rel)
         plugin:setSetting("notes_pinned", #list > 0 and list or nil)
@@ -818,7 +702,7 @@ function Panels.noteDelete(plugin, rel, back, after)
     end
     local okh, sheets = pcall(require("repouso_handtext").sheets, plugin, sc, rel)
     if okh and #sheets > 0 then
-        msg = msg .. "\n" .. T("As páginas à mão dela continuam na lista, como \"À mão\".")
+        msg = msg .. "\n" .. T("As páginas à mão dela continuam na lista, como \"Nota à mão\".")
     end
     Popup.confirm({
         text = msg,

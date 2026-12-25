@@ -95,7 +95,7 @@ end
 
 --- Primeiro evento ainda por vir (ou em andamento) hoje: "14:00 Reunião".
 function DashboardView.nextEventText(events, now)
-    local eod = startOfDay(now) + 86400
+    local eod = startOfDay(startOfDay(now) + 36 * 3600)
     for _, ev in ipairs(events or {}) do
         if not ev.all_day and (ev.finish or ev.start) > now and ev.start < eod then
             return os.date("%H:%M", ev.start) .. " " .. (ev.summary or "")

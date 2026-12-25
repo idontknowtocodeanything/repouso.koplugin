@@ -83,7 +83,7 @@ UIManager.show = function() end
 UIManager.close = function() end
 local s = UI.open(plug)
 T.ok(not s.index and HN.empty(s.page), "À mão: um desenho novo, não o último")
-T.eq(s:buttonLabel({ action = { info = true } }), "Desenho novo", "e a barra diz isso")
+T.eq(s:buttonLabel({ action = { info = true } }), "Nota à mão nova", "e a barra diz isso")
 s:onClose()
 T.eq(#HN.list(root .. "/maos"), 2, "em branco: nada é criado")
 local got, ink0 = nil, plug.inkAway
@@ -93,7 +93,7 @@ plug:runAction({ note_draw = true })
 T.ok(got and got.isLoose and got:isLoose() and not got.index, "com o Ink Away ligado, também: um desenho novo aqui")
 got:onClose(); plug.inkAway = ink0; UIManager.show = function() end
 s = UI.open(plug, { id = A })
-T.ok(s.id == A and s:buttonLabel({ action = { info = true } }) == "À mão", "o escolhido abre sozinho, sem Página 1 de 2")
+T.ok(s.id == A and s:buttonLabel({ action = { info = true } }) == "Nota à mão", "o escolhido abre sozinho, sem Página 1 de 2")
 T.ok(s:pageEnd({ next = true }) and not s:pageEnd({ new = true }) and not s:pageEnd({ zoom_bar = true }), "o + e a lupa continuam acesos")
 s:press({ next = true })
 T.eq(s.id, A, "sem passar para o desenho de outra nota")

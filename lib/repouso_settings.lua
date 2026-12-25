@@ -20,8 +20,8 @@ local Weather = shared.Weather
 function Dashboard:spin(touchmenu, key, title, min, max, step, info)
     local SpinWidget = require("ui/widget/spinwidget")
     UIManager:show(SpinWidget:new{
-        title_text = title,
-        info_text = info,
+        title_text = T(title),
+        info_text = info and T(info),
         value = self:getSetting(key),
         value_min = min,
         value_max = max,
@@ -190,59 +190,91 @@ function Dashboard:toggle(key)
 end
 
 
+--- Um calendário novo, digitado ou vindo do celular: guarda e já baixa.
+function Dashboard:addCalendarUrl(url, touchmenu)
+    local CalDav = require("repouso_caldav")
+    if CalDav.isCalDav(url) and not CalDav.findServer(url, Mindwtr.cloudServers()) then
+        UIManager:show(InfoMessage:new{
+            text = T("Adicionado. Falta cadastrar o servidor (endereço, usuário e senha) em Armazenamento "
+                .. "em nuvem do KOReader, como WebDAV, com o mesmo endereço do calendário."),
+        })
+    end
+    local urls, there = self:getSetting("ics_urls"), false
+    for _, u in ipairs(urls) do there = there or u == url end
+    if not there then
+        table.insert(urls, url)
+        self:setSetting("ics_urls", urls)
+    end
+    self:setSetting("last_fetch", 0)
+    if touchmenu then touchmenu:updateItems() end
+    self:refreshAll(false)
+    self:wizardNext()
+end
+
 function Dashboard:addUrlDialog(touchmenu)
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
+    -- 7.31: o endereço longo vem do celular, pela janela do código QR
+    local okr, Receive = pcall(require, "repouso_recipe_receive")
+    local phone = okr and Receive.available() and { text = T("Pelo celular ›"), callback = function()
+        UIManager:close(dialog)
+        Receive.open(self, function(url)
+            if url then return self:addCalendarUrl(url, touchmenu) end
+            if not Dashboard._suspended then self:wizardNext() end
+        end, Receive.calendar)
+    end } or nil
+    local row = {
+        { text = T("Cancelar"), id = "close", callback = function()
+            UIManager:close(dialog)
+            self:wizardNext()
+        end },
+        { text = T("Adicionar"), is_enter_default = true, callback = function()
+            local url = (dialog:getInputText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+            local CalDav = require("repouso_caldav")
+            url = CalDav.normalize(url) or url
+            if not url:match("^https?://") and not url:match("^webcal://") and not CalDav.isCalDav(url) then
+                -- 7.28: a janela fica, com o que foi digitado
+                UIManager:show(InfoMessage:new{ text = T("O endereço deve começar com https://.") })
+                return
+            end
+            UIManager:close(dialog)
+            self:addCalendarUrl(url, touchmenu)
+        end },
+    }
+    if phone then table.insert(row, 2, phone) end
     dialog = InputDialog:new{
-        title = T("URL do calendário (.ics)"),
+        title = T("Endereço do calendário (.ics)"),
         input = "",
         input_hint = "https://calendar.google.com/…/basic.ics",
-        description = T("Google Agenda: Configurações › a agenda › Endereço secreto no formato iCal.\nEndereço longo? No "
-            .. "computador, cole em koreader/repouso/calendarios.txt."),
-        buttons = require("repouso_popup").tall(Safe.buttons({{
-            { text = T("Cancelar"), id = "close", callback = function()
-                UIManager:close(dialog)
-                self:wizardNext()
-            end },
-            { text = T("Adicionar"), is_enter_default = true, callback = function()
-                local url = (dialog:getInputText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
-                local CalDav = require("repouso_caldav")
-                url = CalDav.normalize(url) or url
-                if not url:match("^https?://") and not url:match("^webcal://") and not CalDav.isCalDav(url) then
-                    -- 7.28: a janela fica, com o que foi digitado
-                    UIManager:show(InfoMessage:new{ text = T("O endereço deve começar com https://.") })
-                    return
-                end
-                UIManager:close(dialog)
-                if CalDav.isCalDav(url) and not CalDav.findServer(url, Mindwtr.cloudServers()) then
-                    UIManager:show(InfoMessage:new{
-                        text = T("Adicionado. Falta cadastrar o servidor (endereço, usuário e senha) em Armazenamento "
-                            .. "em nuvem do KOReader, como WebDAV, com o mesmo endereço do calendário."),
-                    })
-                end
-                local urls = self:getSetting("ics_urls")
-                table.insert(urls, url)
-                self:setSetting("ics_urls", urls)
-                self:setSetting("last_fetch", 0)
-                if touchmenu then touchmenu:updateItems() end
-                self:refreshAll(false)
-                self:wizardNext()
-            end },
-        }}, "Janela ".."URL do calendário (.ics)")),
+        description = T("Google Agenda: Configurações › a agenda › Endereço secreto no formato iCal."),
+        buttons = require("repouso_popup").tall(Safe.buttons({ row }, "Janela ".."Endereço do calendário (.ics)")),
     }
     UIManager:show(dialog)
     dialog:onShowKeyboard()
 end
 
+-- 7.31: o nome do calendário e o servidor; o endereço inteiro é uma senha e não aparece
+local function urlName(dir, url, labels)
+    url = tostring(url)
+    local name = labels and labels[url]
+    local f = not name and io.open(CalendarStore.cacheFileFor(dir, url), "rb")
+    if f then
+        name = ("\n" .. (f:read(4096) or "")):match("\nX%-WR%-CALNAME:([^\r\n]+)\r?\n")
+        f:close()
+    end
+    return (name and name .. " · " or "") .. CalendarStore.describeUrl(url)
+end
+
 function Dashboard:urlItems()
     local items = {}
+    local dir = self:icsDir()
     for i, url in ipairs(self:getSetting("ics_urls")) do
         table.insert(items, {
-            text = url,
+            text = urlName(dir, url),
             keep_menu_open = true,
             callback = function(touchmenu)
                 require("repouso_popup").confirm({
-                    text = T("Remover este calendário?") .. "\n\n" .. url,
+                    text = T("Remover este calendário?") .. "\n\n" .. urlName(dir, url),
                     ok_text = T("Remover"),
                     ok_callback = function()
                         local urls = self:getSetting("ics_urls")
@@ -260,15 +292,11 @@ function Dashboard:urlItems()
     for _, u in ipairs(self:getSetting("ics_urls")) do in_menu[u] = true end
     for _, url in ipairs(ok and file_urls or {}) do
         if not in_menu[url] then
-            local label = labels and labels[url]
-            table.insert(
-                items,
-                { text = "(calendarios.txt) " .. (label and (label .. " — ") or "") .. url, enabled = false }
-            )
+            table.insert(items, { text = "(calendarios.txt) " .. urlName(dir, url, labels), enabled = false })
         end
     end
     if #items == 0 then
-        table.insert(items, { text = "Nenhuma URL cadastrada", enabled = false })
+        table.insert(items, { text = "Nenhum endereço cadastrado", enabled = false })
     end
     return items
 end
@@ -315,9 +343,8 @@ function Dashboard:bookshelfCardItem()
     for i, key in ipairs(Data.ORDER) do items[i] = shelf(key) end
     items[#items].separator = true
     items[#items + 1] = { text = "Preencher a largura no Bookshelf", keep_menu_open = true,
-        help_text = "Ao mudar o zoom da estante, os cartões do painel de cima do Bookshelf (também os que não são do "
-            .. "Repouso) ocupam a largura toda e ficam numa página só quando cabem. A arrumação guardada no "
-            .. "Bookshelf só muda se você mudar algo no editor dele.",
+        help_text = "Os cartões do painel de cima do Bookshelf, também os de outros, ocupam a largura toda e "
+            .. "ficam numa página só quando cabem. A arrumação guardada só muda no editor dele.",
         checked_func = function() return self:getSetting("bookshelf_fill") == true end,
         callback = function(tm)
             local Fill = require("repouso_shelffill")
@@ -345,9 +372,8 @@ function Dashboard:bookshelfCardItem()
     } or nil
     return {
         text = "Cartões do Repouso no Bookshelf",
-        help_text = "Marque os que devem ficar na primeira prateleira do Bookshelf. Todos também estão na lista de "
-            .. "módulos dele, para usar em outros lugares. Para os ajustes de um cartão: no Bookshelf, toque e "
-            .. "segure o cartão › Ajustes do módulo.",
+        help_text = "Os que ficam na primeira prateleira. Todos também estão na lista de módulos do "
+            .. "Bookshelf. Para os ajustes de um, toque e segure o cartão › Ajustes do módulo.",
         sub_item_table = items,
     }
 end
@@ -356,7 +382,9 @@ end
 function Dashboard:countdownMenu()
     local Countdown = require("repouso_countdown")
     local function list()
-        return type(self:getSetting("countdown_list")) == "table" and self:getSetting("countdown_list") or {}
+        local l = {}
+        for _, it in ipairs(self:getSetting("countdown_list") or {}) do if type(it) == "table" then l[#l + 1] = it end end
+        return l
     end
     local function edit(idx, tm)
         local InputDialog = require("ui/widget/inputdialog")
@@ -454,14 +482,15 @@ function Dashboard:setCity(result, touchmenu)
     self:wizardNext()
 end
 
-function Dashboard:cityDialog(touchmenu)
+--- `typed`: o que foi digitado antes, se a busca não achou (a janela volta com ele).
+function Dashboard:cityDialog(touchmenu, typed)
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
     -- 7.24: cancelar ou não achar também volta à configuração guiada
     local function next_step() self:wizardNext() end
     dialog = InputDialog:new{
         title = T("Cidade para o clima"),
-        input = self:getSetting("weather_city") or "",
+        input = typed or self:getSetting("weather_city") or "",
         input_hint = "São Paulo",
         buttons = require("repouso_popup").tall(Safe.buttons({{
             { text = T("Cancelar"), id = "close", callback = function() UIManager:close(dialog); next_step() end },
@@ -469,16 +498,17 @@ function Dashboard:cityDialog(touchmenu)
                 local name = (dialog:getInputText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
                 UIManager:close(dialog)
                 if name == "" then return next_step() end
+                local function again() self:cityDialog(touchmenu, name) end
                 local function search()
                     local results, err = Weather.geocode(name)
                     if not results then
                         UIManager:show(InfoMessage:new{ text = T("A busca não deu certo.") .. " "
-                            .. require("repouso_neterror").text(err), dismiss_callback = next_step })
+                            .. require("repouso_neterror").text(err), dismiss_callback = again })
                         return
                     end
                     if #results == 0 then
                         UIManager:show(InfoMessage:new{ text = string.format(T("Nenhuma cidade encontrada para \"%s\"."), name),
-                            dismiss_callback = next_step })
+                            dismiss_callback = again })
                         return
                     end
                     local ButtonDialog = require("ui/widget/buttondialog")
@@ -555,12 +585,12 @@ function Dashboard:useMindwtrCloud(srv, folder, touchmenu)
     Mindwtr.invalidate()
     Log.info("Mindwtr: servidor do Armazenamento em nuvem escolhido")
     if touchmenu then touchmenu:updateItems() end
-    self:wizardNext()
     UIManager:show(InfoMessage:new{
-        text = string.format(T("Tarefas ligadas a %s.\n\nToque em \"Atualizar tudo agora\" para baixar."),
-            srv.name .. " · " .. Mindwtr.normFolder(folder)),
-        timeout = 10,
+        text = string.format(T("Tarefas ligadas a %s."), srv.name .. " · " .. Mindwtr.normFolder(folder)),
+        timeout = 4,
     })
+    self:refreshAll(false) -- 7.31: já baixa, como o calendário e a cidade
+    self:wizardNext()
 end
 
 --- Digitar o caminho da pasta (quando a listagem do servidor não funciona).
@@ -596,9 +626,13 @@ local FOLDERS_PER_PAGE = 8
 function Dashboard:browseMindwtrFolder(srv, folder, touchmenu, page, use)
     folder = Mindwtr.normFolder(folder)
     page = page or 1
+    local Tls = require("repouso_tls")
+    Tls.waiting = {}
     local folders, has_data, has_enc, notes = Mindwtr.listFolder(srv.address, srv.username, srv.password, folder)
     if not folders then
         Log.warn("WebDAV: listagem de pastas falhou: " .. tostring(has_data))
+        if Tls.ask(self, { force = true, no = function() self:wizardNext() end, -- 7.31
+            again = function() self:browseMindwtrFolder(srv, folder, touchmenu, page, use) end }) then return end
         local NetError = require("repouso_neterror")
         if NetError.notPath(has_data) then -- 7.28: senha ou conexão: outro caminho não resolve
             UIManager:show(InfoMessage:new{ text = NetError.text(has_data),
@@ -814,10 +848,13 @@ function Dashboard:useVaultCloud(srv, folder, touchmenu, note)
     require("repouso_plugins").invalidate()
     Log.info("cofre do Obsidian: servidor do Armazenamento em nuvem escolhido")
     if touchmenu then touchmenu:updateItems() end
-    UIManager:show(InfoMessage:new{
-        text = string.format(T("Cofre ligado a %s.\nCópia no Kindle: %s\n\nAs notas aparecem na página Notas do painel. "
-            .. "Toque em \"Sincronizar agora\" para a primeira cópia."), srv.name .. " · " .. self:vaultRemoteText(), dir),
-        timeout = 18,
+    -- 7.31: a primeira cópia, a um toque daqui
+    require("repouso_popup").confirm({
+        text = string.format(T("Cofre ligado a %s.\nCópia no Kindle: %s\n\nAs notas aparecem na página Notas do painel."),
+            srv.name .. " · " .. self:vaultRemoteText(), dir),
+        ok_text = T("Sincronizar agora"),
+        cancel_text = T("Depois"),
+        ok_callback = Safe.later("cofre", function() self:syncVaultNow() end),
     })
 end
 

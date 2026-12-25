@@ -261,7 +261,7 @@ function Dashboard:notifyUpdateOnOpen()
     local pending = self:pendingUpdate()
     if pending then
         if Dashboard._update_shown == pending then return false end
-    elseif os.time() - (self:getSetting("last_update_try") or 0) < 3600 then
+    elseif Safe.since(self:getSetting("last_update_try")) < 3600 then
         return false
     end
     -- 7.24: economia de bateria: procura só na tomada, como a de cada dia
@@ -297,7 +297,7 @@ end
 --- sido avisada. Uma procura por vez.
 function Dashboard:checkQuietly(notify)
     local now, busy = os.time(), Dashboard._checking_update
-    if busy and now - busy.at < 120 then
+    if busy and Safe.since(busy.at, now) < 120 then
         busy.notify = busy.notify or notify
         return
     end
@@ -360,8 +360,8 @@ function Dashboard:maybeCheckUpdate()
     -- 5.4: economia de bateria ligada: procura só na tomada
     if not self:canDoExtraNetwork() then return end
     local now = os.time()
-    if now - (self:getSetting("last_update_check") or 0) < 20 * 3600 then return end
-    if now - (self:getSetting("last_update_try") or 0) < 2 * 3600 then return end
+    if Safe.since(self:getSetting("last_update_check"), now) < 20 * 3600 then return end
+    if Safe.since(self:getSetting("last_update_try"), now) < 2 * 3600 then return end
     self:checkQuietly(false)
 end
 end

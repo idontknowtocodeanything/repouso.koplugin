@@ -3,9 +3,7 @@ Menu: Atualização e ajuda.
 Carregado por repouso_menu.lua: require("repouso_menu_help")(Dashboard, P).
 ]]
 return function(Dashboard, P)
-local InfoMessage = P.InfoMessage
 local T = require("repouso_i18n").T
-local UIManager = P.UIManager
 local withText = P.withText
 
 function Dashboard:_menuHelp()
@@ -64,39 +62,22 @@ function Dashboard:_menuHelp()
             },
             {
                 text = "Testes e diagnóstico",
-                help_text = "Para quando a tela de descanso demora ou não aparece: diagnóstico, medições, registro e "
-                    .. "modo seguro.",
+                help_text = "Para quando a tela de descanso demora ou não aparece: diagnóstico e relatório.",
                 sub_item_table = Dashboard.rows(
+                -- 7.31: eram quatro linhas; o registro e a medição são botões do diagnóstico
                 {
-                    text = "Registro do Repouso",
+                    text = "Ver diagnóstico",
                     keep_menu_open = true,
-                    help_text = "Os últimos eventos do plugin: início, bloqueios, atualizações e erros. Se algo der "
-                        .. "errado, mande o arquivo koreader/repouso/.cache/repouso.log junto com o crash.log.",
-                    callback = function() self:showLog() end,
+                    help_text = "O estado da tela de descanso e do plugin. Embaixo, o registro do que aconteceu e a "
+                        .. "medida da velocidade do bloqueio.",
+                    callback = function() self:showDiagnostic() end,
                 },
                 {
-                    text = "Salvar relatório para enviar",
+                    text = "Salvar relatório",
                     keep_menu_open = true,
-                    help_text = "Grava versão, aparelho, memória, configurações, diagnóstico e registro em "
-                        .. "koreader/repouso/repouso-relatorio.txt. Dos endereços de calendário e do WebDAV, só o "
-                        .. "nome do servidor; senhas e a cidade não entram.",
+                    help_text = "Grava versão, aparelho, configurações e registro em "
+                        .. "koreader/repouso/repouso-relatorio.txt, sem senhas, endereços secretos nem a cidade.",
                     callback = function() self:saveReport() end,
-                },
-                {
-                    text = "Diagnóstico da tela de descanso",
-                    keep_menu_open = true,
-                    callback = function()
-                        Dashboard.patchScreensaver()
-                        UIManager:show(InfoMessage:new{ text = self:diagnosticText() })
-                    end,
-                },
-                {
-                    -- 6.0: o teste de uma vez e a medição de 10 vezes juntos
-                    text = "Medir a velocidade do bloqueio",
-                    keep_menu_open = true,
-                    help_text = "Monta a tela de descanso fora da tela, como no bloqueio, e mede cada etapa. Depois "
-                        .. "repete 10 vezes: a média, o melhor e o pior caso e a memória livre. Leva alguns segundos.",
-                    callback = function() self:lockBenchmarkInteractive() end,
                 },
                 -- 7.26: "Pausar a tela até reiniciar" saiu: desligar "Usar como tela de
                 -- descanso" faz o mesmo. O modo seguro só aparece ligado, para desligar

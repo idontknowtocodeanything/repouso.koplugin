@@ -229,6 +229,8 @@ function HitBox:getSize() return self[1]:getSize() end
 function HitBox:_mark(x, y)
     local s = self[1]:getSize()
     self.hit = { x = x, y = y, w = s.w, h = s.h }
+    if self.up then self.hit.y, self.hit.h = y - self.up, s.h + self.up + (self.down or self.up) end
+    if self.to_top then self.hit.y, self.hit.h = 0, y + s.h end -- 7.31: a linha do alto: até a borda da tela
 end
 function HitBox:paintTo(bb, x, y)
     self:_mark(x, y)
@@ -295,6 +297,18 @@ local function hitbox(widget, action)
     return box
 end
 
+--- 7.31: a menor linha de tocar da aba Hoje.
+function DashboardView.rowMin() return Style.px(48) end
+--- 7.31: na aba Hoje, um rótulo que se toca ("AGENDA · HOJE   + 5 eventos"): com o vão de
+--- `above` px em cima dele, a área tem pelo menos rowMin(); o que faltar é respiro embaixo.
+function DashboardView.tapLabel(w, above, action)
+    local pad = DashboardView.rowMin() - above - w:getSize().h
+    if pad > 0 then w = VerticalGroup:new{ align = "left", w, VerticalSpan:new{ width = pad } } end
+    local box = hitbox(w, action)
+    if box ~= w then box.up, box.down = above, 0 end
+    return box
+end
+
 local function startOfDay(t)
     local d = os.date("*t", t)
     d.hour, d.min, d.sec = 0, 0, 0
@@ -358,7 +372,12 @@ function DashboardView.sentence(s)
     local first, rest = s:match("^([%z\1-\127\194-\244][\128-\191]*)(.*)$")
     if not first then return s end
     first = UPPER_ACC[first] or first:upper()
-    return first .. rest
+    s = first .. rest
+    if I18n and I18n.lang == "en" then -- 7.31: "Mon, Dec 14": em inglês, o dia e o mês têm maiúscula
+        for _, n in ipairs(I18n.names("MONTHS_SHORT")) do s = s:gsub("%f[%a]" .. n:lower() .. "( %d)", n .. "%1") end
+        for _, n in ipairs(I18n.names("WEEKDAYS_SHORT")) do s = s:gsub("%f[%a]" .. n:lower() .. ", ", n .. ", ") end
+    end
+    return s
 end
 
 --- Rótulo em maiúsculas espaçadas, como o estilo "caps" do SimpleUI

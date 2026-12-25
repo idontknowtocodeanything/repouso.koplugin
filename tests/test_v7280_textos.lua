@@ -93,7 +93,7 @@ T.eq(last().text, "Não deu para voltar e nada mudou.\n\nA versão guardada est�
 Updater.check, Updater.install, Updater.restore, Updater.backupVersion = real_check, real_install, real_restore, real_backup
 logged = {}
 local line = plug:newsSummary(1, { "Folha: HTTP 404", "Outro: x" }, 3)
-T.eq(line, "Notícias: 1 de 3 feed(s). Folha: o endereço não existe mais: confira a URL (+1)", "notícias: qual feed e o que fazer")
+T.eq(line, "Notícias: 1 de 3 feed(s). Folha: a página não existe mais: confira o endereço (+1)", "notícias: qual feed e o que fazer")
 T.ok(inLog("Folha: HTTP 404") and Main.diag.news_error:find("HTTP 404", 1, true), "o técnico fica no registro e no diagnóstico")
 for _, e in ipairs({ "Folha: connection reset by peer", "Folha: closed", "Folha: host not found", "lib/x.lua:3: y",
     "Folha: conexão lenta: chegue mais perto do roteador e tente de novo" }) do
@@ -112,7 +112,7 @@ local function fmt(s)
     return table.concat(out)
 end
 -- os itens do menu e as listas de escolha são traduzidos ao montar o menu
-local MENU = { ["Nenhuma URL cadastrada"] = true }
+local MENU = { ["Nenhum endereço cadastrado"] = true }
 for _, name in ipairs(FILES) do
     local src = io.open("lib/repouso_" .. name .. ".lua"):read("*a"):gsub('"%s*%.%.%s*"', "")
     for s in src:gmatch('[^%w_]T%(%s*"(.-[^\\])"%s*%)') do
@@ -138,11 +138,11 @@ end
 T.eq(table.concat(missing, " | "), "", "tudo o que passa por T() tem inglês e espanhol, com os mesmos números")
 T.eq(table.concat(raw, " | "), "", "nenhum texto cru nas janelas")
 I18n.lang = "en"
-plug:addUrlDialog(); T.ok(last().title == "Calendar URL (.ics)" and button(last(), "Add"), "calendário em inglês")
+plug:addUrlDialog(); T.ok(last().title == "Calendar address (.ics)" and button(last(), "Add"), "calendário em inglês")
 plug:cityDialog(); T.ok(last().title == "City for the weather" and button(last(), "Search"), "cidade em inglês")
-T.eq(I18n.list(plug.explainError("Work: HTTP 404", "calendar")), "Work: HTTP 404 → the address no longer exists: check the URL", "Testar configuração")
+T.eq(I18n.list(plug.explainError("Work: HTTP 404", "calendar")), "Work: HTTP 404 → the page no longer exists: check the address", "Testar configuração")
 T.eq(I18n.list("2 notas baixadas, 1 enviada"), "2 notes downloaded, 1 sent", "o resumo do cofre")
-T.eq(plug.explainError("Work: HTTP 404", "calendar", "show"), "Work: the address no longer exists: check the URL", "o erro na tela")
+T.eq(plug.explainError("Work: HTTP 404", "calendar", "show"), "Work: the page no longer exists: check the address", "o erro na tela")
 local all = table.concat(plug:testSetup({ get = function() return nil, "HTTP 404" end }), "\n")
     .. "\n" .. table.concat(plug:testLocal(), "\n")
 T.ok(not all:find("ã") and not all:find("ç"), "o teste inteiro em inglês: " .. all)

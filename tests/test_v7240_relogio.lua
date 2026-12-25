@@ -237,18 +237,7 @@ while clock < stop do clock = clock + math.floor(queue[st._tick] + 0.5); tick();
 T.eq(n, 108, "das 22:00 às 7:00: 108 viradas em vez de 540")
 st:onCloseWidget()
 
--- ----------------------------------------------------------- jogos e catálogo
-T.suite("7.24: Voltar do catálogo")
-local lists, menu0 = 0, plug.openGames
-plug.openGames = function() lists = lists + 1 end
-local cat = require("repouso_gamecat_ui").open(plug)
-T.ok(cat.buttons[#cat.buttons].action == "back", "o botão é Voltar")
-for _, x in ipairs(cat.buttons) do T.ok(x.action ~= "close", "sem Fechar") end
-cat.game = require("repouso_gamecat").LIST[1]; cat:onBack()
-T.ok(not cat.closed and lists == 0, "do jogo, volta ao catálogo")
-cat:onBack(); T.ok(cat.closed and lists == 1, "do catálogo (também com a tecla), à lista de jogos")
-plug.openGames = menu0
-
+-- ----------------------------------------------------------- jogos
 T.suite("7.24: o último jogo")
 local played = {}
 local function mod(id, item) return { path = "plugins/" .. id .. ".koplugin", name = id, addToMainMenu = function(_, mm) mm[id] = item end } end
@@ -344,7 +333,7 @@ for _, sz in ipairs({ { 600, 800 }, { 800, 600 }, { 1072, 1448 } }) do
             ok = ok and pcall(l.paintTo, l, bb, 0, 0)
             for _, r2 in ipairs(l.rows) do n = n + 1; ok = ok and r2.h >= 56 and r2.y + r2.h <= l.bottom end
             for i, b in ipairs(l.buttons) do ok = ok and b.h >= 54 and b.w >= 54 and b.x + b.w <= l.dimen.w and b.y >= l.bottom and (i == 1 or b.y ~= l.buttons[i - 1].y or b.x >= l.buttons[i - 1].x + l.buttons[i - 1].w) end
-            if page < l.pages then l:onSwipeCat(nil, { direction = "west" }) end
+            if page < l.pages then l:onSwipeGame(nil, { direction = "west" }) end
         end
         T.ok(ok and n == 16 and l.pages > 1, "dezesseis jogos em páginas, " .. sz[1] .. "x" .. sz[2] .. " " .. lang)
         l:press("pick"); T.ok(pcall(l.paintTo, l, bb, 0, 0) and l.page == 1, "a página de escolher")
@@ -354,21 +343,7 @@ end
 S.screen_w, S.screen_h = nil, nil
 require("repouso_i18n").setLanguage("pt")
 local l = Games.show(plug, { solitaire = set.solitaire, puzzle1 = set.puzzle1 })
-T.eq(l.items[3].draw .. " " .. l.items[4].draw, "solitaire outros", "o desenho do catálogo ou o do tipo")
-local cat2, open2 = nil, require("repouso_gamecat_ui").open
-require("repouso_gamecat_ui").open = function(p) cat2 = p end
-l:press("catalog"); T.eq(cat2, plug, "Escolher os jogos abre o catálogo"); require("repouso_gamecat_ui").open = open2
-
-T.suite("7.24: reiniciar depois de instalar")
-local Cat, CatUI = require("repouso_gamecat"), require("repouso_gamecat_ui")
-local inst, restart0, again = Cat.install, UIManager.restartKOReader, 0
-Cat.install = function() return true end
-UIManager.restartKOReader = function() again = again + 1 end
-cat = CatUI.open(plug); cat.online = function(_, work, done) return done(work()) end
-shown = {}; cat:install(Cat.LIST[1])
-T.ok(shown[1].ok_text == "Reiniciar agora" and shown[1].cancel_text == "Depois" and again == 0, "pergunta, sem reiniciar sozinho")
-shown[1].ok_callback(); T.eq(again, 1, "pelo caminho do KOReader, o mesmo da atualização")
-Cat.install, UIManager.restartKOReader = inst, restart0; cat:onCloseWidget()
+T.eq(l.items[3].draw .. " " .. l.items[4].draw, "solitaire outros", "o desenho do próprio jogo ou o do tipo")
 
 os.date, os.time = date, time -- luacheck: ignore
 UIManager.scheduleIn, UIManager.unschedule, UIManager.setDirty = keep.sched, keep.un, keep.dirty

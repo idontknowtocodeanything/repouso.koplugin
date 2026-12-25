@@ -596,6 +596,8 @@ local function startOfDay(now)
     if now then day_of, day_start = now, sod end
     return sod
 end
+-- a meia-noite seguinte a `sod` (na troca do horário de verão o dia tem 23 ou 25 h)
+local function nextDay(sod) return os.date("%H", sod + 86400) == "00" and sod + 86400 or startOfDay(sod + 36 * 3600) end
 
 --- Tarefa no formato das janelas (o mesmo de select): título, prazo, atraso...
 function Mindwtr.item(t, i, now)
@@ -610,7 +612,7 @@ end
 --- (6.0.2) as de Algum dia.
 function Mindwtr.selectMore(tasks, sel, now)
     now = now or os.time()
-    local eod = startOfDay(now) + 86400 - 1
+    local eod = nextDay(startOfDay(now)) - 1
     sel.later, sel.waiting, sel.someday = {}, {}, {}
     for i, t in ipairs(tasks or {}) do
         local start = Mindwtr.parseDate(t.start)
@@ -632,8 +634,8 @@ end
 --- Cada item ganha `start_ts` e `start_has_time`. Devolve a lista e o total.
 function Mindwtr.upcoming(tasks, now, days)
     now = now or os.time()
-    local eod = startOfDay(now) + 86400 - 1
-    local last = startOfDay(eod + 1 + (days or 7) * 86400 - 43200) + 86400 - 1
+    local eod = nextDay(startOfDay(now)) - 1
+    local last = nextDay(startOfDay(eod + 1 + (days or 7) * 86400 - 43200)) - 1
     local out = {}
     for i, t in ipairs(tasks or {}) do
         if t.status == "next" and not t.gone then
@@ -682,8 +684,7 @@ end
 --- Tarefas com início no futuro (depois de hoje) ficam de fora.
 function Mindwtr.select(tasks, now)
     now = now or os.time()
-    local sod = startOfDay(now)
-    local eod = sod + 86400 - 1
+    local eod = nextDay(startOfDay(now)) - 1
     local res = { focus = {}, today = {}, next = {}, inbox = {} }
     for i, t in ipairs(tasks or {}) do
         local start = Mindwtr.parseDate(t.start)
@@ -741,7 +742,7 @@ function Mindwtr.dueEvents(tasks, from, to, now)
                 ev.start, ev.finish, ev.all_day = due, due, false
             else
                 local d0 = startOfDay(due)
-                ev.start, ev.finish, ev.all_day = d0, d0 + 86400, true
+                ev.start, ev.finish, ev.all_day = d0, nextDay(d0), true
             end
             table.insert(out, ev)
         end
@@ -827,7 +828,7 @@ function Mindwtr.dueLabel(item, now)
     if not item.due then return nil end
     local sod = startOfDay(now or os.time())
     if item.due < sod then return T("atrasada · ") .. os.date("%d/%m", item.due) end
-    if item.due < sod + 86400 then
+    if item.due < nextDay(sod) then
         return item.due_has_time and (T("hoje ") .. os.date("%H:%M", item.due)) or T("hoje")
     end
     return os.date("%d/%m", item.due)
@@ -944,7 +945,7 @@ function Mindwtr.parsePropfind(xml, request_url)
     local req_path = trimSlashes(urlDecode(tostring(request_url or ""):match("^%a+://[^/]*(.*)$") or ""))
     local folders, has_data, has_enc, seen = {}, false, false, {}
     local files = {} -- 6.6.1: as notas (.md) da pasta, para o cofre do Obsidian
-    for item in tostring(xml or ""):gmatch("<[%w:]*response[%s>].-</[%w:]*response>") do
+    for item in HttpClient.blocks(xml, "<[%w:]*response[%s>]", "</[%w:]*response>") do
         local href = item:match("<[%w:]*href[^>]*>%s*(.-)%s*</[%w:]*href>")
         if href then
             href = urlDecode(xmlUnescape(href))

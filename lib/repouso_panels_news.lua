@@ -38,6 +38,8 @@ function Panels.newsItems(w, c, data, now, hint, on_tap)
         return items
     end
     local last_day
+    local n = os.date("*t", now)
+    local yesterday = os.date("%Y-%m-%d", os.time{ year = n.year, month = n.month, day = n.day - 1, hour = 12 })
     for _, it in ipairs(list) do
         local day = it.time and os.date("%Y-%m-%d", it.time) or "?"
         if day ~= last_day then
@@ -45,7 +47,7 @@ function Panels.newsItems(w, c, data, now, hint, on_tap)
             local label
             if not it.time then label = T("SEM DATA")
             elseif day == os.date("%Y-%m-%d", now) then label = T("HOJE")
-            elseif day == os.date("%Y-%m-%d", now - 86400) then label = T("ONTEM")
+            elseif day == yesterday then label = T("ONTEM")
             else label = os.date("%d/%m/%Y", it.time) end
             if #items > 0 then table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large }) end
             table.insert(items, { widget = sectionLabel(label, w, c), keep_with_next = true })
@@ -274,8 +276,10 @@ function Panels.showNews(plugin)
             },
         }
     end
-    -- 7.30: sem feeds nem notícias, só o que dá para fazer
-    if #groups == 0 and not (shown and #shown.items > 0) then
+    -- 7.30: sem feeds nem notícias, só o que dá para fazer (7.31: nem grupo escolhido)
+    if #groups > 0 and not plugin:newsConfigured() and not (shown and #shown.items > 0) then
+        buttons = { groups_b, saved_b }
+    elseif #groups == 0 and not (shown and #shown.items > 0) then
         buttons = { { text = T("Adicionar endereço ›"), close = true, callback = function()
             Panels.addFeedDialog(plugin, function() Panels.showNews(plugin) end)
         end }, saved_b }
@@ -480,7 +484,7 @@ function Panels.savedItems(w, c, list, on_tap)
             items,
             TextBoxWidget:new{
                 bgcolor = c.bg,
-                face = mf,
+                face = regular(0.026),
                 width = w,
                 fgcolor = c.muted,
                 text = T(

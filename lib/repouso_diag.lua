@@ -8,6 +8,7 @@ local Device = shared.Device
 local InfoMessage = shared.InfoMessage
 local Log = shared.Log
 local Safe = shared.Safe
+local T = require("repouso_i18n").T
 local UIManager = shared.UIManager
 local cover_cache = shared.cover_cache
 local scaled_cache = shared.scaled_cache
@@ -81,9 +82,25 @@ function Dashboard:saveReport()
     return ok, path
 end
 
+--- 7.31: o diagnóstico, com o registro e a velocidade do bloqueio em botões.
+function Dashboard:showDiagnostic()
+    Dashboard.patchScreensaver()
+    local text = self:diagnosticText()
+    local ok, TextViewer = pcall(require, "ui/widget/textviewer")
+    if not ok then UIManager:show(InfoMessage:new{ text = text }); return end
+    local viewer
+    viewer = TextViewer:new{ title = T("Ver diagnóstico"), text = text, justified = false,
+        buttons_table = require("repouso_popup").tall(Safe.buttons({{
+            { text = T("Registro"), callback = function() self:showLog() end },
+            { text = T("Medir velocidade"), callback = function() self:lockBenchmarkInteractive() end },
+            { text = T("Fechar"), callback = function() UIManager:close(viewer) end },
+        }}, "Diagnóstico")) }
+    UIManager:show(viewer)
+end
+
 function Dashboard:showLog()
     local lines = Log.tail(80)
-    local text = #lines > 0 and table.concat(lines, "\n") or "O registro está vazio."
+    local text = #lines > 0 and table.concat(lines, "\n") or T("O registro está vazio.")
     local ok, TextViewer = pcall(require, "ui/widget/textviewer")
     if not ok then
         UIManager:show(InfoMessage:new{ text = text })
@@ -91,21 +108,21 @@ function Dashboard:showLog()
     end
     local viewer
     viewer = TextViewer:new{
-        title = "Registro do Repouso",
+        title = T("Registro do Repouso"),
         text = text,
         justified = false,
-        buttons_table = Safe.buttons({{
-            { text = "Apagar registro", callback = function()
+        buttons_table = Safe.buttons(require("repouso_popup").tall({{
+            { text = T("Apagar registro"), callback = function()
                 UIManager:close(viewer)
                 Log.clear()
                 Log.info("registro apagado pelo usuário")
             end },
-            { text = "Salvar relatório", callback = function()
+            { text = T("Salvar relatório"), callback = function()
                 UIManager:close(viewer)
                 self:saveReport()
             end },
-            { text = "Fechar", callback = function() UIManager:close(viewer) end },
-        }}, "Registro"),
+            { text = T("Fechar"), callback = function() UIManager:close(viewer) end },
+        }}), "Registro"),
     }
     UIManager:show(viewer)
     -- mostra o fim (os eventos mais recentes)
@@ -617,7 +634,7 @@ function Dashboard:diagnosticText()
             )
         )
     end
-    table.insert(lines, "Registro: Repouso › Atualização e ajuda › Testes e diagnóstico › Registro do Repouso")
+    table.insert(lines, "Registro: Repouso › Atualização e ajuda › Testes e diagnóstico › Ver diagnóstico")
     return table.concat(lines, "\n")
 end
 

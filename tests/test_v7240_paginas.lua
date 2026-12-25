@@ -141,23 +141,20 @@ T.ok(low == 40 and n_many < 14 and mt:find("mais " .. (14 - n_many) .. " comprom
 
 T.suite("7.24: os toques de Hoje levam às abas")
 local Scr = require("repouso_screen")
-local function tap(action, page, pages_on)
+local function tap(action, page)
     local went, ran
-    local scr = setmetatable({ plugin = { diag = {}, getSetting = function(_, k)
-        if k == "panel_pages" then return pages_on end
-        return true
-    end, runAction = function(_, a) ran = a end }, mode = "standby", page = page }, { __index = Scr })
+    local scr = setmetatable({ plugin = { diag = {}, getSetting = function() return true end,
+        runAction = function(_, a) ran = a end }, mode = "standby", page = page }, { __index = Scr })
     scr.hitAt = function() return action end
     scr.sincePopup = function() return nil end
     scr.goPage = function(_, p) went = p end
     pcall(scr.onTapClose, scr, nil, { pos = { x = 5, y = 5 } })
     return went, ran
 end
-T.eq(tap({ week = true }, "today", true), "week", "a agenda leva à Semana")
-T.eq(tap({ tasks = true }, "today", true), "tasks", "a linha das tarefas, às Tarefas")
-T.eq(tap({ week = true }, "today", false), nil, "sem as abas: a janela de sempre")
-T.eq(tap({ week = true }, "week", true), nil, "na própria Semana: a janela com tudo")
-T.eq(tap({ event = {} }, "today", true), nil, "um compromisso abre os detalhes")
+T.eq(tap({ week = true }, "today"), "week", "a agenda leva à Semana")
+T.eq(tap({ tasks = true }, "today"), "tasks", "a linha das tarefas, às Tarefas")
+T.eq(tap({ week = true }, "week"), nil, "na própria Semana: a janela com tudo")
+T.eq(tap({ event = {} }, "today"), nil, "um compromisso abre os detalhes")
 
 T.suite("7.24: a nota não repete o título")
 local Font = require("ui/font")

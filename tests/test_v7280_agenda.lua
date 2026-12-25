@@ -93,7 +93,7 @@ w = V.build(hoje(with(allday("Feriado"), event("Oficina", 9.5))))
 T.ok(has(w, "|Oficina|"), "o que está acontecendo também")
 w = V.build(hoje({ meet }))
 T.ok(has(w, "|seg|"), "coube: o gráfico fica")
-T.eq(select(2, rows(w)), require("repouso_style").px(40), "com sobra, a linha tem 40 px")
+T.ok(select(2, rows(w)) >= require("repouso_style").px(48), "a linha tem 48 px ou mais (7.31)")
 w = V.build(hoje(with(allday("Feriado"), meet), { max_events = 1 }))
 T.ok(has(w, "|seg|") and has(w, "2 eventos hoje"), "o limite que você pôs vale: nada some à toa")
 

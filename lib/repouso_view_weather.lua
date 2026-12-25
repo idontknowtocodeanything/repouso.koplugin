@@ -100,10 +100,12 @@ local function buildWeatherPanel(ctx, width)
     )
     local hrow = HorizontalGroup:new{ align = "center", label }
     if #sub > 0 then
-        table.insert(hrow, TextWidget:new{
-            text = "  " .. table.concat(sub, " · "), face = small, fgcolor = C.SUBTLE,
-            max_width = math.max(10, width - label:getSize().w),
-        })
+        local room = math.max(10, width - label:getSize().w)
+        local function where(t, max) return TextWidget:new{ text = "  " .. t, face = small, fgcolor = C.SUBTLE, max_width = max } end
+        local x = where(table.concat(sub, " · "))
+        -- 7.31: não coube: sai a hora (o alto da tela já a mostra), não o fim do texto
+        if x:getSize().w > room then x:free(); x = where(sub[1], room) end
+        table.insert(hrow, x)
     end
     table.insert(group, hrow)
 
@@ -322,13 +324,16 @@ function DashboardView.miniHourGraph(ctx, width)
     local step = (col_w * 3 >= probe:getSize().w) and 3 or 4
     probe:free()
     local labels = HorizontalGroup:new{ align = "top" }
+    local air = require("repouso_style").px(4)
     local i = 1
     while i <= #pts do
         local span = math.min(step, #pts - i + 1)
         local lw = col_w * span
         table.insert(labels, LeftContainer:new{ dimen = Geom:new{ w = lw, h = line_h * 2 },
             VerticalGroup:new{ align = "left",
+                VerticalSpan:new{ width = air }, -- 7.31: longe das barras e perto da hora, na mesma altura
                 TextWidget:new{ text = deg(pts[i].temp), face = bold_s, fgcolor = C.TEXT, max_width = lw },
+                VerticalSpan:new{ width = -air },
                 TextWidget:new{
                     text = os.date("%H", pts[i].time) .. "h",
                     face = small,

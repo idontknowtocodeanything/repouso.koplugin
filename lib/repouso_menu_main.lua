@@ -15,7 +15,6 @@ local withText = MP.withText
 local WEATHER_IN = { full = true, sheet = true, agenda = true } -- modelos com o bloco do clima
 local READING_IN = { full = true, reading = true } -- ... e com os cartões da leitura
 function Dashboard:panelOpens()
-    if self:getSetting("panel_pages") == false then return {} end
     local mode = self:currentMode("panel") or "full"
     local function shows(k) return self:shows("standby", k) end
     local tap = self:getSetting("tap_actions") and true or false
@@ -42,7 +41,6 @@ function Dashboard:_menuSeeNow()
         help_text = "A tela de descanso, os dados dos seus plugins e a nota do livro. O resto se abre no painel: toque "
             .. "no clima, na leitura ou na bateria. O que estiver escondido lá aparece aqui.",
     }, function()
-        local alone = self:getSetting("panel_pages") == false -- 7.26: com as abas, elas já mostram as duas
         local open = self:panelOpens() -- 7.28: o que um toque no painel já abre não se repete aqui
         return Dashboard.rows(
             {
@@ -60,30 +58,11 @@ function Dashboard:_menuSeeNow()
                     self:showAgendaPopup()
                 end,
             },
-            alone and self:mindwtrConfigured() and {
-                text = "Tarefas",
-                help_text = "Toque numa tarefa para ver a descrição, a lista de itens, contextos, etiquetas e "
-                    .. "prioridade.",
-                callback = function(tm)
-                    if tm then tm:closeMenu() end
-                    require("repouso_panels").showTasks(self)
-                end,
-            },
             not open.weather and {
                 text = "Clima",
                 callback = function(tm)
                     if tm then tm:closeMenu() end
                     self:showWeatherPopup()
-                end,
-            },
-            alone and {
-                text = "Notícias",
-                help_text = "Manchetes dos grupos escolhidos (botão Grupos na janela). Os feeds vêm do plugin RSS "
-                    .. "Reader (os locais dele) ou de repouso/feeds.txt. Baixa com o Wi-Fi já ligado, no máximo a "
-                    .. "cada 3 horas; o que já foi baixado abre sem internet.",
-                callback = function(tm)
-                    if tm then tm:closeMenu() end
-                    require("repouso_panels").showNews(self)
                 end,
             },
             not open.reading and {
@@ -137,15 +116,13 @@ function Dashboard:_menuCalendar()
         help_text = "De onde vêm os eventos, os lembretes e as suas datas. O que a agenda mostra está em Mais › "
             .. "Ajustes do painel, na página Semana.",
     }, function(live, rare)
-        -- 7.24: sem as páginas do painel não há a página Semana: as linhas dela ficam aqui
-        local alone = self:getSetting("panel_pages") == false
         return Dashboard.rows(
             {
-                text_func = function() return string.format("Calendários por URL: %d", #self:calendarUrls()) end,
+                text_func = function() return string.format("Calendários por endereço: %d", #self:calendarUrls()) end,
                 help_text = "Adicione o endereço de um calendário (.ics ou CalDAV) ou toque num para tirar.",
                 sub_item_table_func = function()
                     local items = self:urlItems()
-                    table.insert(items, 1, { text = "Adicionar URL…", keep_menu_open = true, separator = true,
+                    table.insert(items, 1, { text = "Adicionar endereço…", keep_menu_open = true, separator = true,
                         callback = function(tm) self:addUrlDialog(tm) end })
                     return items
                 end,
@@ -155,10 +132,9 @@ function Dashboard:_menuCalendar()
                 keep_menu_open = true,
                 callback = function()
                     UIManager:show(InfoMessage:new{
-                        text = "Copie arquivos .ics para:\n\n" .. self:icsDir()
-                            .. "\n\nNo Kindle via USB: koreader/repouso/"
-                            .. "\n\nPara URLs (ex.: endereço secreto do Google Agenda), crie "
-                            .. "calendarios.txt nessa pasta com uma URL por linha.",
+                        text = string.format(T("Copie os arquivos .ics para:\n%s\n\nPelo cabo USB, é a pasta koreader/repouso. Para "
+                            .. "endereços longos, como o do Google Agenda, crie nela o arquivo calendarios.txt, com um "
+                            .. "por linha."), self:icsDir()),
                     })
                 end,
             },
@@ -166,7 +142,7 @@ function Dashboard:_menuCalendar()
             (next(self:getSetting("known_calendars") or {}) or next(self:getSetting("calendar_rules") or {})) and {
                 text = "Calendários na tela",
                 help_text = "Para cada calendário: sempre, só em dias úteis ou nunca, no painel e na tela de "
-                    .. "descanso. A janela \"Ver agora › Agenda\" continua mostrando tudo.",
+                    .. "descanso. Ao tocar num dia do mês, tudo aparece.",
                 sub_item_table_func = function() return self:calendarRulesMenu() end,
                 separator = true,
             },
@@ -197,16 +173,6 @@ function Dashboard:_menuCalendar()
                     .. "desligado.",
                 { separator = true }
             ),
-            alone and withText(self:toggle("show_location"), "Local do evento"),
-            alone and withText(self:toggle("show_calendar_tags"), "Calendário de cada evento", {
-                help_text = "Com mais de um calendário, mostra de qual veio cada evento. O nome vem do comentário "
-                    .. "acima da URL no calendarios.txt (ex.: # Trabalho) ou do próprio calendário.",
-            }),
-            alone and self:liveToggle(live, "show_holidays", "Feriados nacionais", {
-                help_text = "Feriados do Brasil, calculados no próprio Kindle (com Carnaval, Sexta-feira Santa e "
-                    .. "Corpus Christi). Para os da sua cidade, crie koreader/repouso/feriados.txt, com uma data por "
-                    .. "linha: 23/03 Aniversário da cidade (todo ano) ou 15/08/2027 Ponte (só naquele ano).",
-            }),
             self:getSetting("show_holidays") and {
                 text_func = function()
                     return "Feriados estaduais: " .. (self:getSetting("holiday_state") or "nenhum")
@@ -223,15 +189,14 @@ function Dashboard:_menuCalendar()
                         or "Esconder eventos por palavra"
                 end,
                 keep_menu_open = true,
-                help_text = "Eventos com uma destas palavras no título somem do painel e da tela de descanso (ex.: "
-                    .. "aniversário, folga). A janela \"Ver agora › Agenda\" continua mostrando tudo.",
+                help_text = "Eventos com uma destas palavras no título (ex.: aniversário, folga) somem do painel e "
+                    .. "da tela de descanso. Ao tocar num dia do mês, tudo aparece.",
                 callback = function(tm) self:editHideWords(tm) end,
             },
             -- 7.30: já vem ligado: só para quem o desligou
             rare("hide_declined", true) and withText(self:toggle("hide_declined"), "Esconder convites recusados", {
-                help_text = "Google Agenda: o endereço iCal secreto traz também os convites que você recusou; com "
-                    .. "esta opção, eles somem. A sua resposta é reconhecida pelo nome do calendário principal (o "
-                    .. "seu e-mail); nada é enviado.",
+                help_text = "O endereço secreto do Google traz também os convites que você recusou; com esta opção, "
+                    .. "eles somem.",
             }),
             self:countdownMenu() -- 7.6.5; 7.24: vinha em Tela e letra
         )
@@ -249,10 +214,10 @@ function Dashboard:mindwtrByHand()
 end
 
 --- 7.26: um toque escolhe o servidor. O submenu, com a pasta, o usuário e a senha,
---- fica para quem os preencheu à mão (ou sem as páginas do painel, pela agenda).
+--- fica para quem os preencheu à mão.
 --- `live_up`: o de Avançado, para a linha virar submenu na hora.
 function Dashboard:_menuTasks(live_up)
-    if not self:mindwtrByHand() and self:getSetting("panel_pages") ~= false then
+    if not self:mindwtrByHand() then
         return {
             text_func = function()
                 local ref = self:mindwtrCloudRef()
@@ -324,12 +289,7 @@ function Dashboard:_menuTasks(live_up)
                 callback = function(tm)
                     self:textSettingDialog("mindwtr_pass", "Senha do WebDAV", "", true, tm)
                 end,
-            },
-            self:getSetting("panel_pages") == false and withText(self:toggle("mindwtr_in_agenda"),
-                "Tarefas com prazo na agenda", {
-                help_text = "As tarefas com prazo hoje ou nos próximos dias aparecem na agenda, com a etiqueta "
-                    .. "\"Tarefa\". As atrasadas ficam só na janela de tarefas.",
-            })
+            }
         )
     end)
 end
@@ -374,9 +334,8 @@ function Dashboard:_menuWeather()
             self:getSetting("forecast_days") ~= 3 and self:spinRow("forecast_days", "Dias de previsão: %d", "Dias de previsão (além de hoje)", 0, 4, 1,
                 "Colunas que não couberem na tela são omitidas. Em 3, o de sempre, esta linha sai do menu."),
             self:liveToggle(live, "weather_alerts", "Aviso de calor e frio", {
-                help_text = "Quando a previsão passa dos limites, um aviso em negrito entra no lugar de \"sensação · "
-                    .. "umidade\" no painel (\"Calor forte hoje: até 36°\"). Sem aviso de temperatura, mostra UV "
-                    .. "muito alto (8 ou mais).",
+                help_text = "Quando a previsão passa dos limites, um aviso entra no lugar de \"sensação · umidade\" "
+                    .. "no painel. Sem ele, aparece o UV de 8 ou mais.",
             }),
             alerts and self:spinRow("alert_hot", "Calor a partir de %d°", "Calor a partir de (°C)", 25, 45, 1),
             alerts and self:spinRow("alert_cold", "Frio a partir de %d°", "Frio a partir de (°C)", -10, 20, 1)
@@ -387,13 +346,12 @@ end
 function Dashboard:_menuNews()
     local menu = {
         text = "Notícias",
-        help_text = "Texto completo, espaço da leitura e pasta das salvas. O tamanho da letra muda na janela da "
-            .. "notícia (A− e A+); o prazo para apagar, em Mais › Ajustes do painel, na página Notícias.",
+        help_text = "O tamanho da letra muda na própria notícia (A− e A+); o prazo para apagar, em Mais › "
+            .. "Ajustes do painel, na página Notícias.",
         sub_item_table = {
             withText(self:toggle("news_prefetch"), "Baixar o texto completo aos poucos", {
-                help_text = "Com o Wi-Fi já ligado, baixa também o texto completo das notícias mais novas (até 8 por "
-                    .. "vez), para ler sem internet. Para se o Kindle bloquear, um livro abrir ou a economia de "
-                    .. "bateria ligar.",
+                help_text = "Com o Wi-Fi já ligado, guarda o texto das notícias mais novas (até 8 por vez) para ler "
+                    .. "sem internet.",
             }),
             withText(self:toggle("news_justify"), "Texto justificado", {
                 help_text = "Na janela da notícia, as linhas ocupam a largura toda, como num livro.",
@@ -406,11 +364,11 @@ function Dashboard:_menuNews()
             {
                 text_func = function()
                     local d = require("repouso_saved").dir(self)
-                    return "Pasta das notícias salvas: " .. (d:match("([^/]+)$") or d)
+                    return "Pasta das notícias salvas: "
+                        .. (self:getSetting("news_save_dir") and (d:match("([^/]+)$") or d) or "padrão")
                 end,
-                help_text = "A pasta onde o botão Salvar grava cada notícia, em Markdown. Para vê-las no Obsidian, "
-                    .. "escolha uma pasta do cofre sincronizada com o Kindle. Padrão: koreader/repouso/salvas (toque "
-                    .. "longo volta a ele).",
+                help_text = "Onde o botão Salvar grava cada notícia. Para lê-las no Obsidian, escolha uma pasta do "
+                    .. "cofre. O toque longo volta à pasta padrão.",
                 keep_menu_open = true,
                 callback = function(tm)
                     local PathChooser = require("ui/widget/pathchooser")
@@ -458,9 +416,8 @@ function Dashboard:_menuVault()
             return "Cofre do Obsidian: " .. (type(d) == "string" and (d:match("([^/]+)$") or d) or "nenhum")
                 .. (self:vaultCloudRef() and " ⇅" or "")
         end,
-        help_text = "A cópia do cofre do Obsidian no Kindle. O Repouso lê a nota de hoje (tarefas \"- [ ]\" abertas) "
-            .. "e, com um servidor WebDAV (Koofr, por exemplo), mantém as duas cópias iguais: se uma nota mudou dos "
-            .. "dois lados, ficam as duas versões.",
+        help_text = "A cópia do cofre no Kindle e o servidor WebDAV (Koofr, por exemplo) que mantém as duas "
+            .. "iguais. Se uma nota mudou dos dois lados, ficam as duas versões.",
         keep_menu_open = true,
         callback = function(tm) require("repouso_panels").showVaultSettings(self, tm) end,
     }

@@ -60,14 +60,9 @@ function CalDav.reportBody(from, to)
         .. '</c:comp-filter></c:comp-filter></c:filter></c:calendar-query>'
 end
 
+-- (também "&#233;" → "é": antes, o acento sumia do título)
 local function xmlUnescape(s)
-    return (s:gsub("<!%[CDATA%[(.-)%]%]>", "%1"):gsub("&#(%d+);", function(n)
-        n = tonumber(n)
-        return n and n < 128 and string.char(n) or ""
-    end):gsub("&#x(%x+);", function(n)
-        n = tonumber(n, 16)
-        return n and n < 128 and string.char(n) or ""
-    end):gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("&quot;", '"'):gsub("&apos;", "'"):gsub("&amp;", "&"))
+    return (require("repouso_rss").decode((s:gsub("<!%[CDATA%[(.-)%]%]>", "%1"))))
 end
 
 --- Resposta do REPORT (multistatus) → um só VCALENDAR (ou nil se não houver eventos).
@@ -75,7 +70,7 @@ end
 function CalDav.mergeMultistatus(xml)
     local tz_seen, tzs, events, name = {}, {}, {}, nil
     local count = 0
-    for data in tostring(xml or ""):gmatch("<[%w%-]*:?calendar%-data[^>]*>(.-)</[%w%-]*:?calendar%-data>") do
+    for _, data in HttpClient.blocks(xml, "<[%w%-]*:?calendar%-data[^>]*>", "</[%w%-]*:?calendar%-data>") do
         count = count + 1
         local ics = xmlUnescape(data):gsub("\r\n", "\n")
         name = name or ics:match("\nX%-WR%-CALNAME:([^\n]*)")
@@ -99,6 +94,8 @@ end
 function CalDav.fetch(url, server, from, to, http)
     http = http or HttpClient
     local real = CalDav.realUrl(url)
+    -- 7.31: o servidor foi cadastrado com https: a senha não vai às claras
+    if server and tostring(server.address):match("^https:") then real = real:gsub("^http:", "https:") end
     local headers = { Depth = "1", ["Content-Type"] = "application/xml; charset=utf-8" }
     if server and server.username and server.username ~= "" then
         headers.Authorization = HttpClient.basicAuth(server.username, server.password).Authorization

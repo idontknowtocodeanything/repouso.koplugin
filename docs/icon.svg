@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512"><title>Repouso</title><!-- Repouso: original drawing. An e-reader at rest: a moon on the screen, a line of text below. -->
+<rect x="10" y="3" width="44" height="58" rx="8" fill="#fff" stroke="#000" stroke-width="4"/>
+<rect x="17" y="10" width="30" height="33" rx="2" fill="#000"/>
+<path d="M32.13 16.03A11 11 0 1 0 43.01 31.56A9.5 9.5 0 1 1 32.13 16.03Z" fill="#fff"/>
+<path d="M22 52H42" stroke="#000" stroke-width="4" stroke-linecap="round"/>
+</svg>

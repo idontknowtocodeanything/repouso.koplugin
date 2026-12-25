@@ -22,7 +22,7 @@ function Dashboard:showNews()
         return
     end
     local TextViewer = require("ui/widget/textviewer")
-    UIManager:show(TextViewer:new{ title = "Novidades do Repouso", text = text:gsub("\r", "") })
+    UIManager:show(TextViewer:new{ title = T("Novidades do Repouso"), text = text:gsub("\r", "") })
 end
 
 --- Notícias: feeds dos grupos escolhidos (lista vazia = desligado).
@@ -109,7 +109,7 @@ function Dashboard:newsConfigured()
 end
 
 function Dashboard:newsStale(now)
-    return os.difftime(now or os.time(), tonumber(self:getSetting("news_last")) or 0) >= RSS.STALE_SECS
+    return require("repouso_safe").since(self:getSetting("news_last"), now) >= RSS.STALE_SECS
 end
 
 function Dashboard:newsSummary(n, errors, total)

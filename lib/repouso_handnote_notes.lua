@@ -83,7 +83,7 @@ function HNotes.items(plugin, now)
             local m = l.attributes(HN.path(dir, id), "modification") or 0
             items[#items + 1] = {
                 rel = "hand:" .. id,
-                name = T("À mão") .. (of_day > 1 and " " .. of_day or ""), -- a data fica à direita
+                name = T("Nota à mão") .. (of_day > 1 and " " .. of_day or ""), -- a data fica à direita
                 mtime = m,
                 hand = "repouso",
                 id = id,

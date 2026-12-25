@@ -82,24 +82,26 @@ end
 T.ok(same, "espessura, cinza e ponta de cada um")
 
 T.suite("7.27: Desenhos ou Páginas")
-local old_pages = plug:getSetting("panel_pages")
-plug:setSetting("panel_pages", false) -- 7.28: com as abas, um desenho solto não tem esse botão
+-- 7.28: um desenho solto só tem esse botão com uma nota só para tudo
+local VN = require("repouso_vaultnotes")
+local real_scope = VN.scope
+VN.scope = function() return { dir = root, note = "Tudo.md" } end
 scr = open()
 local pages
 for _, b in ipairs(scr.buttons) do if b.tool == "pages" then pages = b end end
-T.eq(scr:buttonLabel(pages), "Desenhos", "desenho solto: o botão diz Desenhos")
+T.eq(scr:buttonLabel(pages), "Notas", "desenho solto: o botão diz Desenhos")
 scr.note = { sc = { dir = root }, rel = "Lista de compras.md" }
 T.eq(scr:buttonLabel(pages), "Páginas", "numa nota: Páginas")
 scr.note = nil
 local lang = I18n.lang
-for l, w in pairs({ en = { "Drawings", "Smooth shaky lines · strong" }, es = { "Dibujos", "Suavizar la línea temblorosa · fuerte" } }) do
+for l, w in pairs({ en = { "Notes", "Smooth shaky lines · strong" }, es = { "Notas", "Suavizar la línea temblorosa · fuerte" } }) do
     I18n.lang = l
     T.eq(scr:buttonLabel(pages), w[1], l .. ": o botão")
     T.eq(I18n.T("Alisar a linha tremida") .. " · " .. I18n.T("forte"), w[2], l .. ": alisar")
 end
 I18n.lang = lang
 scr:onCloseWidget()
-plug:setSetting("panel_pages", old_pages)
+VN.scope = real_scope
 
 T.suite("7.27: nenhuma letra menor que 12")
 local scale = Style.scale()

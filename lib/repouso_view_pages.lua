@@ -468,7 +468,7 @@ local function buildTasksPage(ctx, width, max_h, titled)
     -- 7.3: se a lista corta, monta de novo com lugar para "mais N tarefas ›"
     -- 7.25: a linha tem no mínimo 40 px, para o dedo
     local base_h = math.floor(rf.size * 1.7)
-    local min_h = math.max(base_h, require("repouso_style").px(40))
+    local min_h = math.max(base_h, require("repouso_style").px(48)) -- 7.31: para o dedo
     local rows_g = VerticalGroup:new{ align = "left" }
     local used, any, shown, n_tasks = taskRows(rows_g, sel, width, max_h - add_h, TASK_PARTS, true, nil, min_h)
     local more_h = 0
@@ -599,7 +599,7 @@ function DashboardView.newsDayLabel(t, now)
     local d = startOfDay(t)
     local today = startOfDay(now)
     if d >= today then return T("HOJE") end
-    if d >= today - 86400 and d < today then return T("ONTEM") end
+    if d >= startOfDay(today - 43200) then return T("ONTEM") end
     return os.date("%d/%m", t)
 end
 

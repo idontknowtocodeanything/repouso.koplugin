@@ -176,7 +176,7 @@ local ACTIONS = { -- os botões com palavras
     check = { "Conferir", { check = true } }, new = { "Novo", { new = true } }, close = { "Fechar", { close = true } },
 }
 
---- As medidas do catálogo de jogos: rótulo, situação, traço, e os botões no pé.
+--- As medidas da tela: rótulo, situação, traço, e os botões no pé.
 --- Deitado, o tabuleiro fica à esquerda e os botões à direita.
 function GameScreen:layout()
     local W, H = self.dimen.w, self.dimen.h

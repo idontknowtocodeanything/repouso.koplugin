@@ -136,18 +136,14 @@ local function pool(list, key)
 end
 local function take(by, k) return by[k] and table.remove(by[k], 1) end
 
---- Os traços de uma página do Repouso como os do Ink Away, no lugar `t`. As
---- camadas à vista vão juntas, na ordem (os cadernos do Ink Away não têm
---- camadas); as ocultas ficam de fora. `there`: o que está na página de lá: o
+--- Os traços de uma página do Repouso como os do Ink Away, no lugar `t`. `there`: o que está na página de lá: o
 --- que não mudou aqui continua o mesmo traço (cor, pincel, pressão, forma), e
 --- o que o Repouso não desenha fica embaixo.
 --- Devolve os traços e quantos pontos eles têm.
 function Ink.ops(page, t, there)
     local list, out, n = {}, {}, 0
-    for _, l in ipairs(HN.Layers.stacks(page)) do
-        for _, s in ipairs(l) do if s.u and #s >= 2 then list[#list + 1] = s end end -- o marcador embaixo da tinta
-        for _, s in ipairs(l) do if not s.u and #s >= 2 then list[#list + 1] = s end end
-    end
+    for _, s in ipairs(page.strokes) do if s.u and #s >= 2 then list[#list + 1] = s end end -- o marcador embaixo da tinta
+    for _, s in ipairs(page.strokes) do if not s.u and #s >= 2 then list[#list + 1] = s end end
     local same, gone = {}, {}
     if there then
         local by = pool(list, strokeKey)
@@ -174,11 +170,11 @@ function Ink.ops(page, t, there)
     return out, n
 end
 
---- As duas páginas têm os mesmos traços à vista?
+--- As duas páginas têm os mesmos traços?
 local function sameInk(a, b)
     local function keys(p)
         local out = {}
-        for _, l in ipairs(HN.Layers.stacks(p)) do for _, s in ipairs(l) do out[#out + 1] = strokeKey(s) end end
+        for _, s in ipairs(p.strokes) do out[#out + 1] = strokeKey(s) end
         table.sort(out)
         return table.concat(out, "|")
     end
@@ -202,15 +198,11 @@ local function rub(p, op, t)
 end
 
 --- A página do Ink Away (`ops`, numa folha `w`×`h`) como página do Repouso.
---- `old`: a nota de antes (o traço que não mudou lá continua na sua camada e
---- com a sua ponta) ou só o tamanho dela. Devolve a página, o lugar dela na
+--- `old`: a nota de antes (o traço que não mudou lá continua com a sua ponta) ou só o tamanho dela. Devolve a página, o lugar dela na
 --- folha e se ficou de fora algo que só o Ink Away mostra; nil: tinta demais.
 function Ink.page(ops, t, old, w, h)
     local p = { v = 1, w = old.w, h = old.h, strokes = {}, ops = {}, redo = {} }
     local by = pool(old.strokes or {}, function(s) return Ink.sum({ toOp(s, t) }) end)
-    local top, hidden = nil, {}
-    for _, l in ipairs(old.layers or {}) do if l.hidden then hidden[l.id] = true else top = l.id end end
-    if old.layer and not hidden[old.layer] then top = old.layer end
     local partial, total, from = false, 0, {}
     for _, op in ipairs(type(ops) == "table" and ops or {}) do
         if type(op) == "table" and op.kind == "erase" and type(op.pts) == "table" then rub(p, op, t); p.ops = {}
@@ -220,7 +212,6 @@ function Ink.page(ops, t, old, w, h)
             if not list then partial = true end
             for i, s in ipairs(list or {}) do
                 from[s] = { op, i }
-                if not was and top and top ~= 1 then s.l = top end
                 p.strokes[#p.strokes + 1] = s
                 total = total + #s / 2
             end
@@ -233,8 +224,8 @@ function Ink.page(ops, t, old, w, h)
             if s[i] < 0 or s[i + 1] < 0 or s[i] > p.w - 1 or s[i + 1] > p.h - 1 then out = true end
         end
     end
-    -- a oculta nem foi enviada: continua na nota
-    for _, s in ipairs(old.strokes or {}) do if hidden[s.l or 1] then p.strokes[#p.strokes + 1] = s end end
+    -- 7.31: o que estava numa camada oculta nunca foi enviado: continua na nota
+    for _, s in ipairs(old.unsent or {}) do p.strokes[#p.strokes + 1] = s end
     if out then
         -- escrito fora da área da nota: a folha inteira do caderno cabe nela
         -- (e o que passar da folha, numa página maior do Ink Away)
@@ -250,7 +241,7 @@ function Ink.page(ops, t, old, w, h)
         local n = { k = math.ceil(k * 1000) / 1000, ox = 0, oy = 0 }
         n.ox, n.oy = floor(x0 + (w - p.w * n.k) / 2), floor(y0 + (h - p.h * n.k) / 2)
         for i, s in ipairs(p.strokes) do
-            local c = { w = math.max(1, floor((s.w or 1) * t.k / n.k + 0.5)), g = s.g, t = s.t, u = s.u, l = s.l }
+            local c = { w = math.max(1, floor((s.w or 1) * t.k / n.k + 0.5)), g = s.g, t = s.t, u = s.u }
             -- direto do traço de lá, para reconhecê-lo depois; o que a
             -- borracha cortou, do pedaço
             local o = from[s] and toStrokes(from[s][1], n)[from[s][2]]
@@ -266,7 +257,6 @@ function Ink.page(ops, t, old, w, h)
         end
         t = n
     end
-    p.layers, p.layer = old.layers, old.layer
     return p, t, partial
 end
 
@@ -429,6 +419,8 @@ end
 --- same, failed, left, path, notes (as notas que mudaram aqui), copied (páginas
 --- do caderno antigo), old_big }, ou nil e o motivo: "off" (Ink Away desligado), "open", "big", "damaged" ou "write".
 function Ink.sync(dir, o)
+    -- entre atualizar para a 7.31 e reiniciar, o caderno antigo ainda separa as camadas: espera
+    if HN.Layers then return nil, "open" end
     local okp, Project = pcall(require, "ink/project")
     if
         not okp
@@ -577,6 +569,10 @@ function Ink.sync(dir, o)
         local ok, saved = pcall(HN.save, dir, id, page)
         if not ok or not saved then r.failed = r.failed + 1; return false end
         st.ids[id] = { mtime = mtime(HN.path(dir, id)) or os.time(), page = p.id, sum = sumOf(p), t = at }
+        if old.unsent then -- 7.31: os traços que estavam ocultos vão agora para o caderno
+            todo[#todo + 1] = { id = id, mtime = st.ids[id].mtime }
+            st.ids[id].mtime = 0
+        end
         mapped[p.id], taken[id] = id, true
         r.notes[#r.notes + 1] = id
         return true

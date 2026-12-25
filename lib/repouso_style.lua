@@ -7,14 +7,14 @@ aparelho. A letra segue o lado menor da tela e a escala escolhida no menu
 
     local Style = require("repouso_style")
     Style.fsize(0.026)          -- tamanho de letra (pt do KOReader)
-    Style.px(Style.TOUCH_MIN)   -- 52 px na tela do aparelho
+    Style.px(Style.TOUCH_MIN)   -- 54 px na tela do aparelho
 ]==]
 
 local Device = require("device")
 local Screen = Device.screen
 
 local Style = {
-    TOUCH_MIN = 52,   -- 7.3: alvo de toque mínimo (área tocável)
+    TOUCH_MIN = 54,   -- 7.3: alvo de toque mínimo (área tocável)
     TAB_H = 64,       -- 7.3: altura da barra de abas
     MIN_FONT = 12,    -- 7.27: a menor letra (px de 600×800), também na letra pequena
     RULE = 3,         -- 7.3: marcador da aba atual e régua dos avisos

@@ -30,7 +30,7 @@ local function walk(items, fn, path)
     end
 end
 local KEYS = { "ics_urls", "mindwtr_url", "mindwtr_user", "mindwtr_pass", "mindwtr_cloud", "obsidian_vault", "obsidian_cloud",
-    "obsidian_off", "panel_pages", "theme", "night_from", "night_to", "battery_saver", "panel_clock_step", "weather_alerts",
+    "obsidian_off", "theme", "night_from", "night_to", "battery_saver", "panel_clock_step", "weather_alerts",
     "screensaver_enabled", "pirate_key", "weather_provider", "show_holidays", "tap_actions", "never_suggest", "day_panel" }
 local function reset() for _, k in ipairs(KEYS) do plug:setSetting(k, nil) end end
 local function full()
@@ -51,14 +51,14 @@ for round = 1, 2 do
     local n = 0
     walk(top, function(_, p) if p:find("Configuração guiada", 1, true) then n = n + 1 end end)
     T.eq(n, 1, "a configuração guiada num lugar só")
-    if round == 1 then full(); want[7] = "Atualizar tudo agora" end
+    if round == 1 then full(); want[7] = "Atualizar agora" end
 end
 T.ok(row(sub("Atualização e ajuda"), "Configuração guiada…") ~= nil, "configurado: ela vai para a ajuda")
 local wizard, refreshed = 0, 0
 local real_w, real_r = plug.startWizard, plug.refreshEverything
 plug.startWizard = function() wizard = wizard + 1 end
 plug.refreshEverything = function() refreshed = refreshed + 1 end
-row(plug:menuItems(), "Atualizar tudo agora").callback({ closeMenu = function() end })
+row(plug:menuItems(), "Atualizar agora").callback({ closeMenu = function() end })
 reset()
 row(plug:menuItems(), "Configuração guiada…").callback({ closeMenu = function() end })
 T.eq(wizard .. "," .. refreshed, "1,1", "cada uma faz a sua parte")
@@ -191,30 +191,16 @@ plug:setSetting("day_panel", nil); plug:applyMode("full")
 local week = labels("week")
 T.ok(week:find("|Local do evento|", 1, true) and not week:find("recusados", 1, true), "Semana: o local; os recusados em Calendário")
 
-T.suite("7.24: sem as páginas do painel, tudo continua no menu")
+T.suite("7.24: o que é das páginas fica só nelas")
 local ROWS = { -- o que só a janela de ajustes das páginas teria
     { "Resumo da manhã", "Tela e letra" }, { "Relógio do painel", "Tela e letra" }, { "Local do evento", "Calendário" },
     { "Calendário de cada evento", "Calendário" }, { "Feriados nacionais", "Calendário" },
     { "Tarefas com prazo na agenda", "Tarefas" },
 }
 for _, r in ipairs(ROWS) do T.eq(row(sub("Avançado", r[2]), r[1]), nil, "com as páginas, só nelas: " .. r[1]) end
-T.eq(row(sub("Avançado", "Tela e letra"), "Páginas no painel"), nil, "7.26: ligadas, sem a chave")
-plug:setSetting("panel_pages", false)
-local tmenu = { item_table = sub("Avançado", "Tela e letra"), updateItems = function() end }
-T.ok(row(tmenu.item_table, "Resumo da manhã") ~= nil, "e as linhas aparecem na mesma lista")
-for _, r in ipairs(ROWS) do
-    local it = row(sub("Avançado", r[2]), r[1])
-    T.ok(it ~= nil, "sem as páginas: " .. r[1])
-    if it and it.checked_func then
-        local v = it.checked_func()
-        it.callback(); T.ok(it.checked_func() ~= v, "e funciona"); it.callback()
-    end
-end
 for _, r in ipairs({ "Modelo do painel", "Modelo da tela de descanso", "Economia de bateria" }) do
     T.ok(row(plug:menuItems(), r) ~= nil, "no menu principal: " .. r)
 end
-row(tmenu.item_table, "Páginas no painel").callback(tmenu)
-T.ok(plug:getSetting("panel_pages") ~= false, "religa")
 reset()
 
 T.suite("7.24: em inglês e espanhol, sem sobras")

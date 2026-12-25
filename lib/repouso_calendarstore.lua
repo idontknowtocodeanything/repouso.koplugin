@@ -70,6 +70,7 @@ function CalendarStore.trimCache(dir, urls, now)
                     and not keep[entry:gsub("%.meta$", "")]
                     and age > 7 * 86400
                 ) or (entry:match("%.tmp$") and age > 3600)
+                or entry:match("^jogo_%w+_%x+%.%w+$") -- 7.31: as imagens do catálogo de jogos, que saiu
             then
                 victims[#victims + 1] = { path = path, size = attr.size or 0 }
             end
@@ -291,9 +292,9 @@ function CalendarStore._occurrences(days_ahead, now)
     d.hour, d.min, d.sec = 0, 0, 0
     d.isdst = nil
     -- a partir de agora: eventos já terminados somem, os em andamento ficam
-    local to = os.time(d) + (days_ahead or 7) * 86400
     -- expande o dia inteiro uma vez e filtra o que já terminou a cada chamada
     local day_start = os.time(d)
+    local to = os.time{ year = d.year, month = d.month, day = d.day + (days_ahead or 7), hour = 0 }
     local all = memoized("upcoming:" .. day_start .. ":" .. to, function()
         return IcsParser.occurrences(CalendarStore._events, day_start, to)
     end)

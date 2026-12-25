@@ -174,9 +174,7 @@ local function writeFile(path, data)
     if ok and Safe.syncFile then ok = Safe.syncFile(f) end
     local okc, cerr = f:close() -- com o disco cheio, quem falha é o close
     if not ok or not okc then os.remove(tmp); return nil, werr or cerr end
-    -- a troca de nome substitui de uma vez; só se o sistema recusar, apaga antes
-    local okr, rerr = os.rename(tmp, path)
-    if not okr then os.remove(path); okr, rerr = os.rename(tmp, path) end
+    local okr, rerr = os.rename(tmp, path) -- substitui de uma vez; recusada, o de antes fica
     if not okr then os.remove(tmp); return nil, rerr end
     pcall(Safe.syncDirs, { [path:match("^(.*)/[^/]*$") or "."] = true })
     return true

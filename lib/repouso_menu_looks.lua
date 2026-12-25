@@ -153,8 +153,8 @@ function Dashboard:themeRow()
             end
             return "Tema: " .. (names[v] or names.auto)
         end,
-        help_text = "Claro, escuro ou automático (o modo noturno do KOReader, o pôr do sol ou um horário fixo). O pôr "
-            .. "do sol vem da previsão do tempo (precisa da cidade em Clima); sem ela, escurece das 18 h às 6 h.",
+        help_text = "O pôr do sol vem da previsão do tempo (precisa da cidade em Clima); sem ela, escurece "
+            .. "das 18 h às 6 h.",
         keep_menu_open = true,
         callback = function(tm)
             self:choose(tm, "theme", "Tema", {
@@ -183,22 +183,15 @@ end
 
 --- O que aparece em cada tela é do modelo; aqui, o tema, a letra, as datas, o
 --- rodapé e os toques. 7.24: o relógio do painel, o resumo da manhã e fechar com
---- um toque ficam só em Ajustes · Hoje (sem as páginas do painel, aqui).
+--- um toque ficam em Ajustes · Hoje.
 function Dashboard:_menuLooks()
     return self:liveMenu({
         text = "Tela e letra",
-        help_text = "Tema, letra, datas, bateria e toques. O que aparece em cada tela se escolhe em Modelo do "
-            .. "painel e Modelo da tela de descanso; o relógio do painel, em Mais › Ajustes do painel.",
+        help_text = "O que aparece em cada tela se escolhe em Modelo do painel e Modelo da tela de descanso; "
+            .. "o relógio do painel, em Mais › Ajustes do painel.",
     }, function(live, rare)
-        local alone = self:getSetting("panel_pages") == false
         return Dashboard.rows(
             self:themeRow(),
-            alone and {
-                text = "Relógio do painel",
-                help_text = "Estilo (clássico, placas ou módulos), tamanho e negrito.",
-                keep_menu_open = true,
-                callback = function() self:showClockPicker() end,
-            },
             -- 7.3: mudar a letra muda na hora também as janelas (repouso_style.lua)
             self:cycleRow(
                 "font_size",
@@ -247,19 +240,9 @@ function Dashboard:_menuLooks()
                 0,
                 30,
                 1,
-                "Por quantos segundos a tela do Repouso fica depois de acordar: toque num livro, na agenda ou no "
-                    .. "clima para abrir; em outro lugar, volta ao que estava aberto. 0 = fecha na hora, como o "
-                    .. "KOReader."
-            ),
-            alone and self:liveToggle(live, "panel_pages", "Páginas no painel (abas embaixo)", {
-                help_text = "Deslize para os lados ou toque nos nomes embaixo para trocar de página. Desligado, o "
-                    .. "painel tem só a página Hoje, um toque fora das áreas o fecha e os ajustes das páginas ficam "
-                    .. "neste menu.",
-            }),
-            alone and withText(self:toggle("morning_summary"), "Resumo da manhã", {
-                help_text = "Na primeira vez que o painel abre no dia, entre 5 h e 11 h, mostra os eventos, as "
-                    .. "tarefas e o tempo de hoje em letras grandes. Toque para fechar.",
-            })
+                "Por quantos segundos a tela de descanso fica depois de acordar, para tocar num livro, "
+                    .. "na agenda ou no clima. 0 = fecha na hora."
+            )
         )
     end)
 end
@@ -276,8 +259,7 @@ function Dashboard:_menuLanguage()
                     or "o do KOReader"
                 )
         end,
-        help_text = "As telas, as janelas e os principais itens do menu em português, inglês ou espanhol. As "
-            .. "explicações longas do menu continuam em português.",
+        help_text = "As telas, as janelas e o menu em português, inglês ou espanhol.",
         keep_menu_open = true,
         callback = function(tm)
             self:choose(tm, "language", "Idioma / Language", {
@@ -294,9 +276,8 @@ end
 --- principal e a primeira linha o troca.
 function Dashboard:_menuBattery()
     local SAVER = { { "auto", "automática" }, { "on", "ligada" }, { "off", "desligada" } }
-    local help = "Com o painel aberto: relógio de 5 em 5 minutos, refresh completo no máximo a cada hora, nada baixado "
-        .. "em segundo plano, e o Wi-Fi que o Repouso ligou é desligado depois. Automática: liga sozinha fora da "
-        .. "tomada com pouca bateria."
+    local help = "O relógio do painel muda de 5 em 5 minutos, nada é baixado sozinho e o Wi-Fi que o "
+        .. "Repouso ligou é desligado depois. Automática: liga com pouca bateria, fora da tomada."
     return self:liveMenu({
         text_func = self:cycleRow("battery_saver", "Economia de bateria", SAVER).text_func,
         help_text = help,
@@ -317,8 +298,8 @@ function Dashboard:_menuBattery()
                 "Fora da tomada, com a bateria nesse nível ou abaixo, a economia liga sozinha."
             ),
             withText(self:toggle("travel_mode"), "Modo viagem", {
-                help_text = "Sem clima e sem downloads automáticos: relógio, agenda e livros com o que já está "
-                    .. "guardado, e a bateria dura mais longe do Wi-Fi. Um toque longo no painel ainda atualiza tudo.",
+                help_text = "Sem clima e sem downloads automáticos, para a bateria durar mais. Um toque longo no "
+                    .. "painel ainda atualiza tudo.",
                 separator = true,
             }),
             self:cycleRow("keep_awake", "Painel aberto",

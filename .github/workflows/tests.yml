@@ -6,6 +6,9 @@ on:
   schedule:
     - cron: "17 6 * * 1" # toda segunda: pega versões novas do KOReader
 
+permissions:
+  contents: read # só lê o repositório
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -14,6 +17,8 @@ jobs:
         tz: ["America/Sao_Paulo", "Europe/Berlin", "UTC"]
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Instalar LuaJIT e luafilesystem
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list; (sudo apt-get update || true) && sudo apt-get install -y luajit lua-filesystem
       - name: Sintaxe
@@ -29,6 +34,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Instalar LuaJIT e luafilesystem
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list; (sudo apt-get update || true) && sudo apt-get install -y luajit lua-filesystem
       - name: Baixar o código do KOReader estável

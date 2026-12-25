@@ -352,7 +352,7 @@ T.ok(pop ~= nil, "abriu")
 T.ok(#pop.pages > 1 and pop.page == #pop.pages, "abre na última página (as anotações recentes)")
 local names = {}
 for _, b in ipairs(require("repouso_popup").flatButtons(pop.buttons)) do names[#names + 1] = b.text .. (b.close and "*" or "") end
-T.eq(table.concat(names, ","), "Anotar*,À mão*,Editar*,Mais…", "botões (fecham antes do teclado aparecer; 7.3: o resto no Mais…)")
+T.eq(table.concat(names, ","), "Anotar*,Nota à mão*,Editar*,Mais…", "botões (fecham antes do teclado aparecer; 7.3: o resto no Mais…)")
 -- Anotar: fecha a nota, pede o texto, grava, reabre a nota e sincroniza
 local changed = 0
 local real_changed = plug.vaultChanged

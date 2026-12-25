@@ -198,8 +198,7 @@ T.ok(textsOf(notasks):find("Conectar o Mindwtr", 1, true), "tarefas sem Mindwtr:
 -- a tela: deslizar troca de página
 local Screen = require("repouso_screen")
 local built = {}
-local fake = setmetatable({ getSetting = function(_, k) if k == "panel_pages" then return true end return plug:getSetting(k) end,
-    buildView = function(_, mode, opts) built[#built + 1] = opts.page; return V.build(ctx({ mode = mode, page = opts.page, pages = V.PAGES })) end,
+local fake = setmetatable({ buildView = function(_, mode, opts) built[#built + 1] = opts.page; return V.build(ctx({ mode = mode, page = opts.page, pages = V.PAGES })) end,
     diag = {} }, { __index = plug })
 local scr = Screen:new{ plugin = fake, mode = "standby" }
 scr:onSwipePage(nil, { direction = "west" })

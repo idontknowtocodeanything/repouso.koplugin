@@ -28,7 +28,7 @@ Dashboard.MENU_PATH = {
     vault = { "Avançado", "Cofre do Obsidian" },
     theme = { "Avançado", "Tela e letra", "Tema" },
     battery = { "Economia de bateria" },
-    log = { "Atualização e ajuda", "Testes e diagnóstico", "Registro do Repouso" },
+    log = { "Atualização e ajuda", "Testes e diagnóstico", "Ver diagnóstico" },
 }
 
 --- 7.3: "Repouso › Avançado › Clima › Cidade", no idioma escolhido.
@@ -46,7 +46,7 @@ end
 --- 7.24: o menu inteiro, numa tela só (10 linhas): abrir, os modelos, escrever
 --- e ver, atualizar, a bateria e, em Avançado, os ajustes de cada assunto.
 --- Cada ajuste tem um lugar só: o que muda uma página do painel está em Mais ›
---- Ajustes do painel, na página; sem as páginas (`panel_pages`), aqui.
+--- Ajustes do painel, na página.
 function Dashboard:menuItems()
     local out = {}
     local function add(it) if it then out[#out + 1] = it end end
@@ -65,15 +65,15 @@ function Dashboard:menuItems()
     end
     add({
         text = "Relógio de mesa", -- 7.10
-        help_text = "A hora na tela toda, com a data e o clima. O Kindle não bloqueia enquanto ele está aberto (com "
-            .. "menos de 15% de bateria, volta a bloquear). Toque na tela para mudar o estilo ou sair.",
+        help_text = "A hora na tela toda, com a data e o clima. O Kindle não bloqueia enquanto ele está "
+            .. "aberto. Toque na tela para mudar o estilo ou sair.",
         callback = function(tm) if tm then tm:closeMenu() end; self:openStand() end,
     })
     add(self:_menuHandnote())
     add(self:_menuSeeNow())
     -- 7.24: enquanto não há o que baixar, o mesmo lugar abre a configuração guiada
     add({
-        text_func = function() return self:hasSources() and "Atualizar tudo agora" or "Configuração guiada…" end,
+        text_func = function() return self:hasSources() and "Atualizar agora" or "Configuração guiada…" end,
         help_text = "Baixa tudo de uma vez, com o Wi-Fi: calendários, tarefas, clima, notícias e cofre do Obsidian. "
             .. "Sem nada configurado ainda, abre a configuração guiada.",
         keep_menu_open = true,
@@ -126,8 +126,8 @@ end
 --- Away, um toque já abre o caderno.
 function Dashboard:_menuHandnote()
     local function on() return self:getSetting("handnote_app") ~= "repouso" end
-    local help = "Um caderno para escrever e desenhar com o dedo. Cada página fica no Kindle (pasta "
-        .. "repouso/maos), com uma imagem PNG ao lado. Papel e caneta se escolhem na própria nota."
+    local help = "Para escrever e desenhar com o dedo ou a caneta. Cada página fica no Kindle (pasta "
+        .. "repouso/maos), com uma imagem PNG ao lado."
     local okl, lib = pcall(function() return Dashboard.HandnoteLock.inkAwayLibrary() end)
     if not (self:inkAway() or okl and lib) then
         return { text = "Notas à mão", help_text = help, callback = function(tm)
@@ -140,17 +140,15 @@ function Dashboard:_menuHandnote()
         help_text = help,
         sub_item_table = {
             {
-                text = "Abrir o caderno",
+                text = "Abrir a nota à mão",
                 callback = function(tm)
                     if tm then tm:closeMenu() end
                     self:openHandnote()
                 end,
             },
             { text = "Usar o Ink Away, se instalado",
-              help_text = "Com o Ink Away instalado, Abrir o caderno abre nele o caderno \"Notas do Repouso\". As "
-                  .. "notas são as mesmas nos dois: o que muda num passa para o outro ao fechar. Apagar num lado não "
-                  .. "apaga no outro. Uma página exportada lá como PNG também vale na tela de descanso. Desligado, "
-                  .. "ou sem o Ink Away, abre o caderno do Repouso e nada é copiado.",
+              help_text = "As notas à mão abrem no Ink Away, no caderno \"Notas do Repouso\", e são as mesmas nos "
+                  .. "dois; apagar num lado não apaga no outro. Desligado, abrem no Repouso e nada é copiado.",
               checked_func = on,
               callback = function() self:setInkAway(not on()) end },
             { text = "Sincronizar com o Ink Away agora", -- 7.11.1
@@ -332,7 +330,7 @@ function Dashboard:sendHandnotes()
     if r.why then
         text = T(WHY[r.why] or WHY.write)
     elseif r.sent + (r.updated or 0) + (r.pulled or 0) + (r.came or 0) + r.same + r.failed == 0 then
-        text = T("O caderno do Repouso não tem páginas escritas. O que você escreve no Ink Away já fica nele.")
+        text = T("Não há notas à mão escritas no Repouso. O que você escreve no Ink Away já fica nele.")
     elseif r.dir then
         text = string.format(T("Enviadas como imagem: %d. Já estavam lá: %d. Com erro: %d."), r.sent, r.same, r.failed)
             .. "\n\n" .. T("Para enviar traços que dá para editar, ligue o Ink Away nos plugins do KOReader.")
@@ -611,6 +609,7 @@ function Dashboard.dressMenu(list)
                         local f = item.text_func
                         item.text_func = function(...) return I18n.dynamic(f(...)) end
                     end
+                    if type(item.help_text) == "string" then item.help_text = I18n.T(item.help_text) end -- 7.31
                     if type(item.sub_item_table) == "table" then tr(item.sub_item_table, depth + 1) end
                     if type(item.sub_item_table_func) == "function" then
                         local g = item.sub_item_table_func
