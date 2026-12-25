@@ -2,6 +2,10 @@
 
 This version and the ones it fixes. Earlier ones are in [Releases](https://github.com/idontknowtocodeanything/repouso.koplugin/releases).
 
+## 7.31.3
+
+- **Updates:** they still work when GitHub limits the requests from your network, a quota shared with your other plugins. If GitHub refuses anyway, the message says so and when to try again.
+
 ## 7.31.2
 
 - **Games:** in More, the shortcut to the last game you opened no longer looks like a second Games button. A game plugin that calls itself only "Games" now shows its own name, there and in the list.

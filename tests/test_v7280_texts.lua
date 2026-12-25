@@ -73,7 +73,7 @@ T.suite("7.28: atualização e notícias sem erro técnico")
 local real_check, real_install, real_restore, real_backup = Updater.check, Updater.install, Updater.restore, Updater.backupVersion
 local function clean(s) return not (s:find("HTTP") or s:find("%.lua") or s:find("reset") or s:find("service")) end
 for err, want in pairs({ ["host or service not provided, or not known"] = "Sem internet. Confira o Wi-Fi.",
-    ["HTTP 403"] = "O GitHub não respondeu direito. Tente de novo mais tarde.",
+    ["HTTP 403"] = "O GitHub limitou os pedidos desta rede. Tente de novo daqui a uma hora.",
     ["connection reset by peer"] = "Não deu certo agora. Tente de novo mais tarde.",
     ["lib/repouso_updater.lua:9: x"] = "Não deu certo agora. Tente de novo mais tarde.",
     ["não consegui gravar na pasta do plugin"] = "Não deu para gravar no Kindle. Veja se há espaço livre." }) do

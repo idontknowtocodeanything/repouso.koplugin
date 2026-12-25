@@ -1,3 +1,4 @@
 # left out of the ZIP downloaded from GitHub: only for developers
 tests export-ignore
 .github export-ignore
+files.txt export-ignore

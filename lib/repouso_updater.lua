@@ -94,6 +94,9 @@ function Updater.rawUrl(path, ref)
     return string.format("https://raw.githubusercontent.com/%s/%s/%s", Updater.REPO, ref or Updater.BRANCH, path)
 end
 
+-- GitHub answered, but refused (403, 429…); a dropped connection is not this
+local function refused(err) return tostring(err):find("HTTP %d") ~= nil end
+
 --- Current commit of the main branch (40 hex characters) or (nil, error).
 --- The raw.githubusercontent.com cache takes up to 5 min to see a new
 --- version and ignores "?t=": downloading by commit ensures all files are the same version.
@@ -103,6 +106,13 @@ function Updater.headSha(http)
     local text, err = http.get(url, "application/vnd.github.sha")
     local sha = type(text) == "string" and text:match("^%s*(%x+)%s*$")
     if sha and #sha == 40 then return sha:lower() end
+    -- 7.31.3: the API takes 60 requests an hour from each network, shared with the other
+    -- plugins; the branch list that git itself reads has no such limit
+    if refused(err) then
+        text = http.get(string.format("https://github.com/%s.git/info/refs?service=git-upload-pack", Updater.REPO))
+        sha = type(text) == "string" and text:match("(%x+) refs/heads/" .. Updater.BRANCH .. "%f[^%w_/%-.]")
+        if sha and #sha >= 40 then return sha:sub(-40):lower() end -- before it, the line length
+    end
     return nil, err or "commit não encontrado"
 end
 
@@ -207,6 +217,25 @@ local function matches(lfs, path, blob)
     return data ~= nil and Updater.blobSha(data) == blob.sha
 end
 
+--- 7.31.3: files.txt, the same list kept in the repository ("sha size path" per
+--- line, written by tests/files_list.lua), for when the API refuses.
+local function plainList(http, ref)
+    local text = http.get(ref and Updater.rawUrl("files.txt", ref) or (Updater.rawUrl("files.txt") .. "?t=" .. os.time()))
+    if type(text) ~= "string" then return nil end
+    local files, blobs = {}, {}
+    for line in text:gmatch("[^\r\n]+") do
+        local sha, size, path = line:match("^(%x+) (%d+) (%S+)$")
+        if not (sha and #sha == 40) then return nil end -- cut short or not the list
+        if Updater.wanted(path) then
+            files[#files + 1] = path
+            blobs[path] = { sha = sha:lower(), size = tonumber(size) }
+        end
+    end
+    if not (blobs["_meta.lua"] and blobs["main.lua"]) then return nil end
+    table.sort(files)
+    return files, nil, blobs
+end
+
 --- List of plugin files on the main branch. 7.30: the 3rd value is the sha and
 --- size of each, or nil if the tree came truncated or without them.
 function Updater.fileList(http, ref)
@@ -214,7 +243,13 @@ function Updater.fileList(http, ref)
     local url =
         string.format("https://api.github.com/repos/%s/git/trees/%s?recursive=1", Updater.REPO, ref or Updater.BRANCH)
     local text, err = http.get(url, "application/vnd.github+json")
-    if not text then return nil, err end
+    if not text then
+        if refused(err) then
+            local files, _, blobs = plainList(http, ref)
+            if files then return files, nil, blobs end
+        end
+        return nil, err
+    end
     local data = http.decodeJSON(text)
     if type(data) ~= "table" or type(data.tree) ~= "table" then return nil, "resposta inválida do GitHub" end
     local files, blobs = {}, data.truncated ~= true and {} or nil

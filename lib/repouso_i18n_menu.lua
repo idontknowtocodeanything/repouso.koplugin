@@ -679,6 +679,7 @@ add({
 { "Reinicie quando quiser; nada muda até lá.", "Restart whenever you like; nothing changes until then.", "Reinicia cuando quieras; nada cambia hasta entonces." },
 { "Não deu para gravar no Kindle. Veja se há espaço livre.", "Could not save to the Kindle. Check for free space.", "No se pudo guardar en el Kindle. Mira si hay espacio libre." },
 { "A versão guardada está incompleta.", "The saved version is incomplete.", "La versión guardada está incompleta." },
+{ "O GitHub limitou os pedidos desta rede. Tente de novo daqui a uma hora.", "GitHub limited the requests from this network. Try again in an hour.", "GitHub limitó las solicitudes de esta red. Inténtalo de nuevo en una hora." },
 { "O GitHub não respondeu direito. Tente de novo mais tarde.", "GitHub did not reply properly. Try again later.", "GitHub no respondió bien. Inténtalo de nuevo más tarde." },
 { "Instalar versão %d.%d agora", "Install version %d.%d now", "Instalar la versión %d.%d ahora" },
 { "Instalar versão %d.%d.%d agora", "Install version %d.%d.%d now", "Instalar la versión %d.%d.%d ahora" },

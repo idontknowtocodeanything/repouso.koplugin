@@ -22,6 +22,9 @@ local function reason(where, err)
         return T("Não deu para gravar no Kindle. Veja se há espaço livre.")
     end
     if err:find("cópia guardada", 1, true) then return T("A versão guardada está incompleta.") end
+    if err:find("HTTP 403", 1, true) or err:find("HTTP 429", 1, true) then
+        return T("O GitHub limitou os pedidos desta rede. Tente de novo daqui a uma hora.")
+    end
     if err:find("HTTP %d") or err:find("conteúdo diferente", 1, true) then return T("O GitHub não respondeu direito. Tente de novo mais tarde.") end
     return require("repouso_neterror").text(err)
 end

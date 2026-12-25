@@ -53,10 +53,10 @@ local function server(hook, change)
     function sv.get(url)
         sv.urls[#sv.urls + 1] = url
         local path = url:match("raw%.githubusercontent%.com/[^/]+/[^/]+/" .. COMMIT .. "/(.+)$")
-            or url:match("/commits/main$") and "COMMIT" or url:match("/git/trees/" .. COMMIT) and "TREE"
+            or url:match("/commits/main$") and "COMMIT" or url:match("/git/trees/" .. COMMIT) and "TREE" or url:match("%.git/info/refs") and "REFS"
         if not path then return nil, "HTTP 404", 404 end
         sv.seen[path] = (sv.seen[path] or 0) + 1
-        if path ~= "COMMIT" and path ~= "TREE" then sv.files[#sv.files + 1] = path end
+        if path ~= "COMMIT" and path ~= "TREE" and path ~= "REFS" and path ~= "files.txt" then sv.files[#sv.files + 1] = path end
         if hook then
             local r = { hook(path, sv.seen[path]) }
             if r[1] ~= nil or r[2] then return r[1], r[2], r[3], r[4] end
@@ -307,3 +307,45 @@ Main._suspended = nil
 T.eq(writes(function() plug:onPowerOff() end), 1, "ao desligar, uma gravação")
 Panels.markNewsRead(plug, { link = "https://jornal.exemplo/11", title = "n11" })
 T.eq(writes(function() plug:onCloseWidget() end), 1, "ao fechar o KOReader também")
+
+T.suite("7.31.3: a API do GitHub recusou")
+do
+    local REFS = "001e# service=git-upload-pack\n0000015b" .. COMMIT .. " HEAD\0multi_ack\n003f" .. COMMIT:reverse()
+        .. " refs/heads/main-old\n003d" .. COMMIT .. " refs/heads/main\n003a" .. COMMIT:reverse() .. " refs/tags/v1\n0000"
+    local rows = { sha1("blob 1\0x") .. " 1 tests/x.lua" }
+    for f, d in pairs(NEW) do rows[#rows + 1] = sha1("blob " .. #d .. "\0" .. d) .. " " .. #d .. " " .. f end
+    local LISTED = table.concat(rows, "\n") .. "\n"
+    local function refusing(list, code)
+        return server(function(path)
+            if path == "COMMIT" or path == "TREE" then return nil, "HTTP " .. (code or 403), code or 403 end
+            if path == "REFS" then return REFS end
+            if path == "files.txt" then return list, not list and "HTTP 404" or nil, list and 200 or 404 end
+        end)
+    end
+    local d, s = plugin(), refusing(LISTED)
+    T.eq(Updater.headSha(s), COMMIT, "o commit pela lista de ramos do git, o ramo certo")
+    local ver, c = Updater.install(s, d, lfs, opts())
+    T.ok(ver == "7.30" and c == 4, "instala mesmo assim: " .. tostring(ver) .. " " .. tostring(c))
+    T.eq(sorted(s.files), CHANGED, "e baixa só o que mudou"); is(d, NEW, "tudo da versão nova"); T.eq(#slept, 0, "sem espera")
+    ver = Updater.install(refusing(LISTED, 429), plugin(), lfs, opts()); T.eq(ver, "7.30", "com 429 também")
+    for name, list in pairs({ ["cortada"] = LISTED:sub(1, -30) .. "\nab", ["outra coisa"] = "<html>", ["sem o plugin"] = rows[1] }) do
+        d = plugin(); local v2, e2 = Updater.install(refusing(list), d, lfs, opts())
+        T.ok(v2 == nil and tostring(e2):find("403", 1, true), "lista " .. name .. ": não instala"); is(d, OLD, "e nada mudou")
+    end
+    T.ok(not Updater.install(refusing(nil), plugin(), lfs, opts()), "sem a lista: o erro de antes")
+    local off = server(function() return nil, "network unreachable" end)
+    Updater.install(off, plugin(), lfs, opts()); T.ok(not off.seen.REFS and not off.seen["files.txt"], "sem rede: não insiste por outro caminho")
+end
+
+T.suite("7.31.3: files.txt está em dia")
+do
+    local List = require("files_list")
+    local text, names, inlist = S.read("files.txt"), {}, {}
+    for f in text:gmatch("%x+ %d+ (%S+)") do names[#names + 1] = f; inlist[f] = true end
+    T.ok(#names > 200, "a lista tem o plugin")
+    local missing = {}
+    for _, f in ipairs(Updater.localFiles(".", lfs)) do if not inlist[f] then missing[#missing + 1] = f end end
+    T.eq(table.concat(missing, " "), "", "nenhum arquivo fora dela")
+    local now = List.build(names)
+    if now then T.ok(now == text, "rode: luajit tests/files_list.lua") end -- nil: without git
+end
