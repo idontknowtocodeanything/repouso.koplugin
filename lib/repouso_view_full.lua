@@ -26,7 +26,46 @@ local function cachedBooks(...) return DashboardView._cachedBooks(...) end
 local function buildQuote(...) return DashboardView._buildQuote(...) end
 local function buildPeople(...) return DashboardView._buildPeople(...) end
 
+-- 7.28: o que as remontagens decidiram, por painel aberto (a chave é o cache dele): o minuto
+-- seguinte já monta assim, uma vez só
+local plans = setmetatable({}, { __mode = "k" })
+local FLAGS = { "_lean", "_shrink", "_shrink_pass", "_today_line", "_no_graph" }
+-- mudam a cada minuto sem mudar as linhas: conta só se existem
+local MOVING = { now = true, today_line = true, reminder = true }
+
+-- Tudo o que muda o que cabe: ajustes, agenda, livros, tamanho, modelo; e a hora cheia (o clima).
+local function planKey(ctx)
+    local parts = {}
+    for k, v in pairs(ctx) do
+        local t, s = type(v), nil
+        if t == "table" then
+            s = table.concat({ #v, tostring(v.title), tostring(v.text), tostring(v.total) }, ",")
+        elseif t ~= "function" then
+            s = MOVING[k] and tostring(v ~= "") or tostring(v)
+        end
+        if s then parts[#parts + 1] = tostring(k) .. "=" .. s end
+    end
+    table.sort(parts)
+    for _, e in ipairs(DashboardView.withoutPast(ctx).events or {}) do
+        parts[#parts + 1] = table.concat({ tostring(e.summary), tostring(e.start), tostring(e.finish),
+            tostring(e.all_day), tostring(e.location), tostring(e == ctx.today_event) }, "\2")
+    end
+    parts[#parts + 1] = DashboardView.booksKey(ctx, Screen:getWidth(), Screen:getHeight())
+    parts[#parts + 1] = os.date("%Y%m%d%H", ctx.now)
+    return table.concat(parts, "\1")
+end
+
 function DashboardView._buildFull(ctx)
+    if ctx.mode == "standby" and ctx.section_cache and not ctx._plan then
+        local key, plan = planKey(ctx), plans[ctx.section_cache]
+        if not plan or plan.key ~= key then
+            plan = { key = key }
+            plans[ctx.section_cache] = plan
+        end
+        local view = { _plan = plan }
+        for _, k in ipairs(FLAGS) do view[k] = plan[k] end
+        ctx = setmetatable(view, { __index = ctx })
+    end
     local sw, sh = Screen:getWidth(), Screen:getHeight()
     local margin, margin_b, dots_gap = DashboardView.footerMetrics(ctx)
     local width = sw - 2 * margin
@@ -56,7 +95,8 @@ function DashboardView._buildFull(ctx)
     local lean = ctx._lean or 0
     if lean > 0 then
         local one = ctx.current_book == nil and (ctx.books or {})[1] or nil
-        ctx = setmetatable({ reading_cards = false, show_covers = false, compact_covers = false, short_books = true,
+        -- (em pé, a linha da meta fica)
+        ctx = setmetatable({ reading_cards = ctx._no_graph and sh > sw and ctx.reading_cards or false, show_covers = false, compact_covers = false, short_books = true,
             books = { one }, show_books = lean < 2 and ctx.show_books ~= false and (one or ctx.current_book) ~= nil,
             checklist_line = lean < 3 and ctx.checklist_line, plugins_line = lean < 3 and ctx.plugins_line },
             { __index = ctx })
@@ -72,9 +112,9 @@ function DashboardView._buildFull(ctx)
         show_agenda, agenda_builder, agenda_action = true, DashboardView._buildTasksFill, { tasks = true }
     end
 
-    -- 7.26: no painel, o compromisso que a agenda desta página mostra não se repete sob a data
-    -- (se no fim ela não o mostrou, a página é remontada com a linha)
-    local hide_today = ctx.mode == "standby" and show_agenda and agenda_builder == buildAgenda
+    -- 7.26: o compromisso que a agenda desta página mostra não se repete sob a data (7.28: nem
+    -- na tela de descanso); se no fim ela não o mostrou, a página é remontada com a linha
+    local hide_today = show_agenda and agenda_builder == buildAgenda
         and (ctx.today_line or "") ~= "" and not ctx._today_line
     if hide_today then ctx = setmetatable({ today_hidden = true }, { __index = ctx }) end
 
@@ -82,13 +122,20 @@ function DashboardView._buildFull(ctx)
     local top = buildTopBar(ctx, width)
     -- com clima: relógio à esquerda e clima à direita; sem clima: relógio centralizado
     local clock = ctx.show_weather and buildHero(ctx, width) or buildClock(ctx, width)
+    -- o contexto da agenda; 7.28: no Dia com capas, a tarefa que "Tarefas de hoje" já mostra não se
+    -- repete nela (se só havia tarefas, elas ficam)
+    local actx = ctx
+    if ctx.mode == "screensaver" and clock.listed then
+        actx = DashboardView.withoutListed(ctx, clock.listed)
+        if #(actx.events or {}) == 0 then actx = ctx end
+    end
     local fixed_h = top:getSize().h + clock:getSize().h + Size.span.vertical_large * 2
     -- cartões de leitura logo abaixo do relógio (só no painel)
     local cards
     if ctx.reading_cards and ctx.mode == "standby" then
         -- 6.6.5: "Sua leitura" em barras, como no modelo Leitura (os cartões, se escolhidos)
         local okc, cw
-        if ctx.cards_style ~= "cards" and ctx.reading_week then
+        if ctx._no_graph or ctx.cards_style ~= "cards" and ctx.reading_week then
             okc, cw = pcall(DashboardView.readingStats, ctx, width, math.floor(height * 0.05), true)
         else
             okc, cw = pcall(DashboardView.readingCards, ctx, width)
@@ -105,7 +152,6 @@ function DashboardView._buildFull(ctx)
 
     -- 5.7: tarefas em destaque: até metade da altura; a agenda fica com o resto
     local focus_tasks
-    local actx = ctx -- o contexto da agenda
     if task_focus then
         local okt, tw, listed = pcall(DashboardView.buildTaskFocus, ctx, width,
             math.floor(avail * (show_agenda and 0.5 or 1)) - (ctx._shrink or 0))
@@ -234,6 +280,19 @@ function DashboardView._buildFull(ctx)
         end
     end
 
+    -- 7.25: em pé, a sobra aumenta as linhas de compromisso e de tarefa (o dedo); 7.28: antes das capas
+    if ctx.mode == "standby" and height > width and spare > 0 and not ctx._shrink then
+        local fb = { w = focus_tasks or {}, key = "task", build = function(h, row_h)
+            return (DashboardView.buildTaskFocus(ctx, width, h, row_h))
+        end }
+        local ab = { w = agenda_builder == buildAgenda and agenda or {}, key = "event", build = function(h, row_h)
+            return hitbox((buildAgenda(actx, width, h, row_h)), agenda_action)
+        end }
+        spare = DashboardView.growRows({ fb, ab }, spare)
+        focus_tasks = focus_tasks and fb.w
+        if agenda_builder == buildAgenda then agenda = agenda and ab.w end
+    end
+
     -- sobrou espaço (agenda curta): as capas crescem até a proporção do cartão
     if books and spare > Size.span.vertical_large and bctx.show_covers and not ctx._shrink then
         local okb, nb = pcall(cachedBooks, bctx, width, books_h + spare)
@@ -247,19 +306,6 @@ function DashboardView._buildFull(ctx)
             spare = spare - (nb:getSize().h - books_h)
             books = nb
         end
-    end
-
-    -- 7.25: em pé, o que ainda sobrar aumenta as linhas de compromisso e de tarefa (o dedo)
-    if ctx.mode == "standby" and height > width and spare > Size.span.vertical_large and not ctx._shrink then
-        local fb = { w = focus_tasks or {}, key = "task", build = function(h, row_h)
-            return (DashboardView.buildTaskFocus(ctx, width, h, row_h))
-        end }
-        local ab = { w = agenda_builder == buildAgenda and agenda or {}, key = "event", build = function(h, row_h)
-            return hitbox((buildAgenda(actx, width, h, row_h)), agenda_action)
-        end }
-        spare = DashboardView.growRows({ fb, ab }, spare - Size.span.vertical_large) + Size.span.vertical_large
-        focus_tasks = focus_tasks and fb.w
-        if agenda_builder == buildAgenda then agenda = agenda and ab.w end
     end
 
     local content = VerticalGroup:new{
@@ -328,9 +374,27 @@ function DashboardView._buildFull(ctx)
     local used = 0
     for _, w in ipairs(content) do used = used + w:getSize().h end
     local over = used - height
+    local names = agenda and (agenda.names or agenda[1] and agenda[1].names)
+    -- 7.28: o compromisso com hora de hoje, que ainda não passou, ficou de fora (um feriado antes
+    -- dele, por exemplo): primeiro sai o gráfico da leitura, e a linha da meta fica
+    local missing = no_row
+    if ctx.mode == "standby" and names and not missing then
+        -- o próximo de hoje (ou, sem próximo, o que está acontecendo), dentro do limite de linhas
+        local today, going, coming = os.date("%Y%m%d", ctx.now), nil, nil
+        for i, e in ipairs(DashboardView.withoutPast(actx).events or {}) do
+            if i > (ctx.max_events or 8) then break end
+            if not e.all_day and not e.is_task and os.date("%Y%m%d", e.start) == today then
+                if e.start >= ctx.now then coming = coming or e
+                elseif (e.finish or 0) > ctx.now then going = going or e end
+            end
+        end
+        local ev = coming or going
+        missing = ev ~= nil and not names[ev]
+    end
+    local no_graph = missing and cards and height > width and not ctx._no_graph
     local leaner = (lean < 2 and (cards or books) or lean < 3 and (ctx.checklist_line or ctx.plugins_line))
-        and (no_row or over > 0 and (sw > sh or (ctx._shrink_pass or 0) >= 2))
-    if leaner or over > 0 and (ctx._shrink_pass or 0) < 2 then
+        and (missing or over > 0 and (sw > sh or (ctx._shrink_pass or 0) >= 2))
+    if no_graph or leaner or over > 0 and (ctx._shrink_pass or 0) < 2 then
         logger.dbg("Repouso: conteúdo passou", over, "px; remontando mais curto")
         -- solta já a tentativa descartada (capas incluídas): no bloqueio a
         -- memória é curta e duas montagens inteiras de uma vez podiam fazer
@@ -339,6 +403,10 @@ function DashboardView._buildFull(ctx)
         if dots and dots.free then pcall(dots.free, dots) end
         pcall(content.free, content)
         collectgarbage("collect")
+        if no_graph then
+            return DashboardView._buildFull(setmetatable({ _no_graph = true, _shrink = false, _shrink_pass = 0 },
+                { __index = ctx }))
+        end
         if leaner then
             return DashboardView._buildFull(setmetatable({ _lean = lean + 1, _shrink = false, _shrink_pass = 0 },
                 { __index = ctx }))
@@ -347,12 +415,12 @@ function DashboardView._buildFull(ctx)
             _shrink = (ctx._shrink or 0) + over + Size.span.vertical_large,
             _shrink_pass = (ctx._shrink_pass or 0) + 1 }, { __index = ctx }))
     end
-    local names = agenda and (agenda.names or agenda[1] and agenda[1].names)
     if hide_today and not (names and (ctx.today_event and names[ctx.today_event] or not ctx.today_event and next(names))) then
         if dots and dots.free then pcall(dots.free, dots) end
         pcall(content.free, content)
         return DashboardView._buildFull(setmetatable({ _today_line = true, today_hidden = false }, { __index = ctx }))
     end
+    if ctx._plan then for _, k in ipairs(FLAGS) do ctx._plan[k] = ctx[k] end end
     if dots then
         add(VerticalSpan:new{ width = dots_gap })
         add(dots)

@@ -88,7 +88,7 @@ end
 --- A pasta do Koofr já tinha arquivos: a pergunta, uma vez, antes de tocar neles.
 function UI.ask(plugin, n)
     if Recipe.active or require("device").screen_saver_mode then return end -- fica para o próximo Sincronizar
-    UIManager:show(require("ui/widget/confirmbox"):new{ modal = true,
+    Popup.confirm({ modal = true,
         text = plural(n, "A pasta Receitas do Koofr já tem 1 arquivo.", "A pasta Receitas do Koofr já tem %d arquivos.") .. " "
             .. T("O Repouso guarda as receitas no Kindle e apaga os arquivos de lá. Continuar?"),
         ok_text = T("Continuar"), cancel_text = T("Cancelar"),

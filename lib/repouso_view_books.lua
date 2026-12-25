@@ -104,8 +104,8 @@ local function linesBox(text, f, width, lines, color, bold, alignment)
     }
 end
 
--- Barra de progresso fina (dois filetes) + porcentagem
-local function progressLine(percent, width)
+-- Barra de progresso fina (dois filetes) + porcentagem; `left`: junto do título (capa ao lado)
+local function progressLine(percent, width, left)
     local f = face(C.FACE_BOLD, fsize(0.022, 8))
     local label = TextWidget:new{ text = string.format(" %d%%", math.floor(percent * 100 + 0.5)),
                                   face = f, fgcolor = C.TEXT }
@@ -121,7 +121,7 @@ local function progressLine(percent, width)
     end
     local row = HorizontalGroup:new{ align = "center", bar, label }
     local lh = math.floor((1 + 0.3) * face(C.FACE_REGULAR, fsize(0.023, 8)).size + 0.5)
-    return CenterContainer:new{ dimen = Geom:new{ w = width, h = lh }, row }
+    return (left and LeftContainer or CenterContainer):new{ dimen = Geom:new{ w = width, h = lh }, row }
 end
 
 -- Quantas linhas o título ocupa (1 ou 2) na largura do cartão.
@@ -254,7 +254,7 @@ local function buildCompactBooks(ctx, width, max_height)
             end
             if book.percent then
                 table.insert(col, VerticalSpan:new{ width = Size.span.vertical_default })
-                table.insert(col, progressLine(book.percent, text_w))
+                table.insert(col, progressLine(book.percent, text_w, true))
             end
             -- com pouca altura, o "faltam ~2 h" só entra se couber ao lado da capa
             if
@@ -487,22 +487,34 @@ function DashboardView.sideTasks(ctx, width, room)
     local gap = Size.span.vertical_large
     local label = DashboardView.bands ~= false and DashboardView.capsLabel(T("TAREFAS DE HOJE"), width)
         or TextWidget:new{ text = T("TAREFAS DE HOJE"), face = lf, fgcolor = C.MUTED, max_width = width }
+    -- 7.28: sem a linha "4 tarefas para hoje · 1 atrasada", o atraso fica aqui
+    local late = ctx.tasks_in_side and tonumber(ctx.tasks_late) or 0
+    if late > 0 then
+        local txt = late == 1 and T(" · 1 atrasada") or string.format(T(" · %d atrasadas"), late)
+        label = HorizontalGroup:new{ align = "center", label, TextWidget:new{ text = txt, face = lf, fgcolor = C.TEXT,
+            max_width = math.max(10, width - label:getSize().w) } }
+    end
     local label_h = label:getSize().h + Size.span.vertical_default
     local n = math.floor((room - gap - label_h) / line_h)
     if n < 1 then label:free(); return nil end
-    n = math.min(n, #list)
+    -- 7.28: sem a linha da contagem, só as de hoje; o "+N" conta as que faltam
+    local listed, total = #list, #list
+    if ctx.tasks_in_side and (list.today or 0) > 0 then
+        listed, total = list.today, math.max(list.today, tonumber(list.count) or 0)
+    end
+    n = math.min(n, listed)
     local g = VerticalGroup:new{ align = "left",
         VerticalSpan:new{ width = gap },
         LeftContainer:new{ dimen = Geom:new{ w = width, h = label_h }, label } }
     for i = 1, n do
         local it = list[i]
-        local more = (i == n and #list > n) and string.format("  +%d", #list - n) or ""
+        local more = (i == n and total > n) and string.format("  +%d", total - n) or ""
         local tw = TextWidget:new{ text = "○ " .. tostring(it.title or "") .. more, face = f,
             fgcolor = C.TEXT, max_width = width }
         table.insert(g, hitbox(LeftContainer:new{ dimen = Geom:new{ w = width, h = line_h }, tw },
             it.order and { task = it } or { tasks = true }))
     end
-    return mark("side_tasks", g, tostring(n))
+    return mark("side_tasks", g, tostring(n)), { unpack(list, 1, n) }
 end
 
 P.coverWidget, P.linesBox, P.progressLine = coverWidget, linesBox, progressLine

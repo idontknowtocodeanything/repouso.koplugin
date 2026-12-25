@@ -314,10 +314,14 @@ function Dashboard:setSoft(key, value)
     local st = Dashboard._store()
     if value == nil then st:delSetting(key) else st:saveSetting(key, value) end
     Dashboard._soft_dirty = true
-    if not Dashboard._soft_fn then
-        Dashboard._soft_fn = function() Dashboard._soft_fn = nil; Dashboard.flushSoft() end
-        require("ui/uimanager"):scheduleIn(Dashboard.SOFT_DELAY, Dashboard._soft_fn)
-    end
+    Dashboard.softLater(Dashboard.SOFT_DELAY)
+end
+
+--- Agenda a gravação do que ficou pendente (uma por vez).
+function Dashboard.softLater(secs)
+    if Dashboard._soft_fn then return end
+    Dashboard._soft_fn = function() Dashboard._soft_fn = nil; Dashboard.flushSoft() end
+    require("ui/uimanager"):scheduleIn(secs, Dashboard._soft_fn)
 end
 
 --- Grava o que ficou pendente. Com o Kindle bloqueando, espera acordar
@@ -325,16 +329,10 @@ end
 function Dashboard.flushSoft(force)
     if not Dashboard._soft_dirty then return false end
     if not force and (Safe.locking or Dashboard._suspended) then
-        if not Dashboard._soft_fn then
-            Dashboard._soft_fn = function() Dashboard._soft_fn = nil; Dashboard.flushSoft() end
-            require("ui/uimanager"):scheduleIn(60, Dashboard._soft_fn)
-        end
+        Dashboard.softLater(60)
         return false
     end
-    Dashboard._soft_dirty = nil
-    local st = Dashboard._store()
-    pcall(st.flush, st)
-    return true
+    return Dashboard.saveStore(Dashboard._store())
 end
 
 function Dashboard:setSettings(t)
@@ -342,8 +340,7 @@ function Dashboard:setSettings(t)
     for k, v in pairs(t) do
         if v == Dashboard.NIL then st:delSetting(k) else st:saveSetting(k, v) end
     end
-    pcall(st.flush, st)
-    Dashboard._soft_dirty = nil -- o que estava pendente foi junto
+    Dashboard.saveStore(st) -- o que estava pendente vai junto
     Dashboard.settings_rev = (Dashboard.settings_rev or 0) + 1
 end
 
@@ -360,6 +357,10 @@ local function dayKey(k) return (k == "sheet" or k == "full") and k or nil end
 function Dashboard:lockBaseMode()
     local k = self:currentMode("lock")
     if k ~= "smart" then return k or "full" end
+    return self:lastLockDay()
+end
+--- O Dia que se usou por último na tela de descanso (de início, o do painel).
+function Dashboard:lastLockDay()
     return dayKey(self:getSetting("auto_day")) or dayKey(self:currentMode("panel")) or "full"
 end
 

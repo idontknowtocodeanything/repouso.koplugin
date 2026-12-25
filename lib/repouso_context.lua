@@ -261,7 +261,9 @@ function Dashboard:buildContext(mode)
             if mode == "standby" then sel = self:panelTaskGroups(sel) end
             side_tasks = {}
             local seen = {}
-            for _, grp in ipairs(Dashboard.taskGroups(sel)) do
+            for k, grp in ipairs(Dashboard.taskGroups(sel)) do
+                -- 7.28: quantas são de hoje (as primeiras) e o total delas, para a tela de descanso
+                if k == 3 then side_tasks.today, side_tasks.count = #side_tasks, sel.count_today end
                 for _, it in ipairs(grp) do
                     if #side_tasks >= 6 then break end
                     if not seen[it.order or it] then

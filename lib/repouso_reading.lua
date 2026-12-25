@@ -56,8 +56,13 @@ function Dashboard:weekGoal(now)
         return nil
     end
     if not locking and not (c and now - c.at < 600 and now >= c.at and c.goal == goal) then
-        local ok, wk = pcall(Extras.Stats.week, {})
-        c = { at = now, goal = goal, secs = ok and wk and tonumber(wk.total) or nil }
+        -- 7.28: a soma dos 7 dias já vem com as estatísticas: o banco não é aberto de novo
+        local total, at = Extras.Stats.weekTotal(now)
+        if not total then
+            local ok, wk = pcall(Extras.Stats.week, {})
+            total = ok and wk and tonumber(wk.total) or nil
+        end
+        c = { at = at or now, goal = goal, secs = total }
         Dashboard._week_cache = c
     end
     if not c.secs then return nil end

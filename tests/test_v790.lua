@@ -294,7 +294,10 @@ for _, kind in ipairs({ "settings", "file", "pen" }) do
     T.eq(lit(), kind, "folha " .. kind .. ": só o botão dela")
 end
 ns.panel = nil
+local old_gap = plug:getSetting("handnote_gap")
+plug:setSetting("handnote_gap", 2) -- 7.28: o espaço das linhas só aparece para quem já o mudou
 ns:togglePanel("settings")
+plug:setSetting("handnote_gap", old_gap)
 local TWm = require("ui/widget/textwidget")
 local o_new, o_size, faces = TWm.new, TWm.getSize, {}
 TWm.new = function(self, o) local w = o_new(self, o); if o.max_width then faces[o.text] = o.face end; return w end

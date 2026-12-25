@@ -66,7 +66,10 @@ end
 
 --- Amostras de bateria ao acordar (fora da tomada). Recarregou: recomeça.
 function Dashboard.addBatterySample(log, now, cap, charging)
-    log = type(log) == "table" and log or {}
+    -- (uma cópia: na própria lista, quem compara não via a amostra nova e não gravava)
+    local copy = {}
+    for i, smp in ipairs(type(log) == "table" and log or {}) do copy[i] = smp end
+    log = copy
     if charging then return {} end
     local last = log[#log]
     -- subiu mais que o ruído do sensor (±1–2%): recarregou, recomeça
@@ -97,11 +100,11 @@ function Dashboard:recordBattery(now)
     local charging = powerd.isCharging and powerd:isCharging() or false
     if type(cap) ~= "number" then return end
     -- recarregou: o consumo do painel também recomeça
-    if charging and self:getSetting("battery_panel") then self:setSetting("battery_panel", nil) end
+    if charging and self:getSetting("battery_panel") then self:setSoft("battery_panel", nil) end
     local before = self:getSetting("battery_log")
     local log = Dashboard.addBatterySample(before, now or os.time(), cap, charging)
     if #log ~= #(before or {}) or (log[#log] or {})[1] ~= ((before or {})[#(before or {})] or {})[1] then
-        self:setSetting("battery_log", #log > 0 and log or nil)
+        self:setSoft("battery_log", #log > 0 and log or nil)
     end
 end
 
@@ -127,14 +130,18 @@ function Dashboard:panelBattery(event, now)
     local function save()
         local acc = self:getSetting("battery_panel")
         acc = type(acc) == "table" and acc or {}
-        self:setSetting("battery_panel", {
+        self:setSoft("battery_panel", {
             secs = (tonumber(acc.secs) or 0) + secs,
             drop = (tonumber(acc.drop) or 0) + math.max(0, o.cap - cap),
             n = (tonumber(acc.n) or 0) + 1,
         })
     end
     -- 7.0.7: ao bloquear, nada de gravar no disco: grava ao acordar
-    if event == "suspend" then Dashboard._battery_save = save; return end
+    if event == "suspend" then
+        local before = Dashboard._battery_save -- de um bloqueio anterior, ainda não somada
+        Dashboard._battery_save = before and function() before(); save() end or save
+        return
+    end
     save()
 end
 

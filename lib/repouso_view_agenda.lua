@@ -82,6 +82,14 @@ function DashboardView.withoutPast(ctx)
     return setmetatable({ events = out }, { __index = ctx })
 end
 
+--- 7.28: a coluna da hora: "Dia todo" e 16 px até o título.
+function DashboardView.timeWidth(f)
+    local w = TextWidget:new{ text = T("Dia todo"), face = f, bold = true }
+    local n = w:getSize().w
+    w:free()
+    return n + require("repouso_style").px(16)
+end
+
 local function eventRow(ev, ctx, width, row_face, time_w, row_h)
     local now = ctx.now
     local time_text
@@ -280,9 +288,7 @@ local function buildAgenda(ctx, width, max_height, min_row)
         return group
     end
 
-    local time_w = TextWidget:new{ text = T("Dia todo") .. "  ", face = row_face, bold = true }
-    local time_width = time_w:getSize().w
-    time_w:free()
+    local time_width = DashboardView.timeWidth(row_face)
 
     -- 7.26: o primeiro dia vai sempre no rótulo ("AGENDA · HOJE"): a linha dele fica
     -- para mais um compromisso

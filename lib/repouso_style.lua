@@ -40,7 +40,7 @@ end
 --- 7.8: a escala de letras das telas (fração da largura, mínimo em px):
 --- ~14, 18, 24, 48 e 100 px num Kindle de 600 px.
 Style.TYPE = {
-    label = { 0.024, 9 }, body = { 0.030, 10 }, title = { 0.040, 13 },
+    label = { 0.024, 9 }, body = { 0.030, 10 }, body_lock = { 0.036, 12 }, title = { 0.040, 13 },
     big = { 0.080, 22 }, clock = { 0.17, 34 },
 }
 

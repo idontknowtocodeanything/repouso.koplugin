@@ -13,6 +13,7 @@ local OTHER = { "Não deu certo agora.", LATER }
 -- o mais específico primeiro (com as frases de Dashboard.explainError)
 local RULES = {
     { "usuário ou senha", { "Usuário ou senha recusados.", "Confira no Armazenamento em nuvem do KOReader." } },
+    { "certificado do servidor", { "O certificado do servidor não confere mais.", "Veja em Testar configuração." } },
     { "HTTP 40[13]", { "O servidor recusou o acesso.", "Confira o usuário e a senha." } },
     { "HTTP 404", { "O servidor não achou o arquivo.", "Confira a pasta escolhida." } },
     { "HTTP 429", { "Muitas consultas ao servidor.", LATER } },
@@ -56,6 +57,14 @@ function NetError.text(err, opts)
     end
     if opts.queued and hit[2] == LATER then return T(hit[1]) end
     return T(hit[1]) .. " " .. T(hit[2])
+end
+
+--- 7.28: o erro é da senha ou da conexão? Digitar outro caminho não resolveria.
+function NetError.notPath(err)
+    err = tostring(err or "")
+    if err:find("HTTP 404") or err:find("HTTP 5%d%d") then return false end
+    for _, r in ipairs(RULES) do if err:find(r[1]) then return true end end
+    return false
 end
 
 return NetError

@@ -11,6 +11,20 @@ local UIManager = shared.UIManager
 local Updater = shared.Updater
 local isConnected = shared.isConnected
 local logger = shared.logger
+local T = require("repouso_i18n").T
+
+--- 7.28: por que não deu, sem o texto técnico (que vai para o registro).
+local function reason(where, err)
+    err = tostring(err)
+    Log.add("aviso", where .. ": " .. err)
+    if err == require("repouso_tls").GITHUB_TEXT then return T(err) end
+    if err:find("gravar", 1, true) or err:find("guardar a versão", 1, true) or err:find("[Nn]o space") then
+        return T("Não deu para gravar no Kindle. Veja se há espaço livre.")
+    end
+    if err:find("cópia guardada", 1, true) then return T("A versão guardada está incompleta.") end
+    if err:find("HTTP %d") then return T("O GitHub não respondeu direito. Tente de novo mais tarde.") end
+    return require("repouso_neterror").text(err)
+end
 
 function Dashboard:installedVersion()
     return Updater.installed() or "?"
@@ -31,7 +45,7 @@ function Dashboard:checkUpdate(interactive, done_cb, opts)
     local function run()
         local msg
         if interactive then
-            msg = InfoMessage:new{ text = "Procurando atualização…" }
+            msg = InfoMessage:new{ text = T("Procurando atualização…") }
             UIManager:show(msg)
             UIManager:forceRePaint()
         end
@@ -63,8 +77,8 @@ function Dashboard:checkUpdate(interactive, done_cb, opts)
             end
         elseif interactive then
             UIManager:show(InfoMessage:new{ text = remote
-                and string.format("O Repouso está atualizado (versão %s).", installed)
-                or ("Não foi possível verificar:\n" .. tostring(err)) })
+                and string.format(T("O Repouso está atualizado (versão %s)."), installed)
+                or (T("Não deu para verificar.") .. " " .. reason("procurar atualização", err)) })
         end
         if done_cb then done_cb(remote) end
     end
@@ -93,16 +107,15 @@ function Dashboard:offerUpdate(remote, installed, notes)
     if not ok then
         -- reserva: o aviso simples de antes, sem a lista de novidades
         logger.warn("Repouso: janela de atualização:", err)
-        local ConfirmBox = require("ui/widget/confirmbox")
-        UIManager:show(ConfirmBox:new{
+        require("repouso_popup").confirm({
             text = string.format(
-                "Nova versão do Repouso disponível: %s\n(instalada: %s)\n\nAtualizar agora? Calendários e "
-                    .. "configurações são mantidos.",
+                T("Nova versão do Repouso disponível: %s\n(instalada: %s)\n\nAtualizar agora? Calendários e "
+                    .. "configurações são mantidos."),
                 remote,
                 installed or self:installedVersion()
             ),
-            ok_text = "Atualizar",
-            cancel_text = "Depois",
+            ok_text = T("Atualizar"),
+            cancel_text = T("Depois"),
             ok_callback = Safe.later("atualizar", function() self:installUpdate() end),
         })
     end
@@ -110,7 +123,7 @@ end
 
 function Dashboard:installUpdate()
     local function run()
-        local msg = InfoMessage:new{ text = "Baixando a nova versão do Repouso…" }
+        local msg = InfoMessage:new{ text = T("Baixando a nova versão do Repouso…") }
         UIManager:show(msg)
         UIManager:forceRePaint()
         -- 6.6.6: a tela fica parada durante o download; os toques feitos nela
@@ -126,12 +139,12 @@ function Dashboard:installUpdate()
         if not ok or not version then
             local err = ok and count or version
             Dashboard.diag.last_error = "atualização: " .. tostring(err)
-            UIManager:show(InfoMessage:new{ text = "A atualização falhou e nada foi alterado.\n\n" .. tostring(err) })
+            UIManager:show(InfoMessage:new{ text = T("A atualização falhou e nada mudou.") .. "\n\n" .. reason("atualização", err) })
             return
         end
         self:setSetting("update_available", version)
         local text = string.format(
-            "Repouso atualizado para a versão %s (%d arquivos).\nReinicie o KOReader para usar a nova versão.",
+            T("Repouso atualizado para a versão %s (%d arquivos).\nReinicie o KOReader para usar a nova versão."),
             version,
             count
         )
@@ -158,23 +171,22 @@ function Dashboard:restorePrevious()
     local prev = Updater.backupVersion()
     if not prev then
         UIManager:show(InfoMessage:new{
-            text = "Não há versão anterior guardada. Ela é guardada a cada atualização a partir da 5.2.",
+            text = T("Não há versão anterior guardada. Ela é guardada a cada atualização."),
         })
         return
     end
-    local ConfirmBox = require("ui/widget/confirmbox")
-    UIManager:show(ConfirmBox:new{
+    require("repouso_popup").confirm({
         text = string.format(
-            "Voltar do Repouso %s para o %s?\n\nSuas configurações, calendários e notícias salvas não mudam. Depois "
-                .. "dá para voltar ao %s pelo mesmo item.",
+            T("Voltar do Repouso %s para o %s?\n\nSuas configurações, calendários e notícias salvas não mudam. Depois "
+                .. "dá para voltar ao %s pelo mesmo item."),
             self:installedVersion(),
             prev,
             self:installedVersion()
         ),
-        ok_text = "Voltar",
-        cancel_text = "Cancelar",
+        ok_text = T("Voltar"),
+        cancel_text = T("Cancelar"),
         ok_callback = Safe.later("voltar versão", function()
-            local msg = InfoMessage:new{ text = "Voltando à versão anterior…" }
+            local msg = InfoMessage:new{ text = T("Voltando à versão anterior…") }
             UIManager:show(msg)
             UIManager:forceRePaint()
             local ok, version, count = pcall(Updater.restore)
@@ -183,13 +195,13 @@ function Dashboard:restorePrevious()
                 local err = ok and count or version
                 Dashboard.diag.last_error = "voltar versão: " .. tostring(err)
                 UIManager:show(
-                    InfoMessage:new{ text = "Não deu para voltar e nada foi alterado.\n\n" .. tostring(err) }
+                    InfoMessage:new{ text = T("Não deu para voltar e nada mudou.") .. "\n\n" .. reason("voltar versão", err) }
                 )
                 return
             end
             Log.add("info", "voltou para a versão " .. tostring(version))
             local text = string.format(
-                "Repouso voltou para a versão %s (%d arquivos).\nReinicie o KOReader para usá-la.",
+                T("Repouso voltou para a versão %s (%d arquivos).\nReinicie o KOReader para usá-la."),
                 version,
                 count
             )
@@ -205,18 +217,15 @@ end
 --- No painel: pergunta se reinicia agora. 7.5: sem contagem; só reinicia
 --- com o toque em "Reiniciar agora" (Depois, ou tocar fora, só fecha).
 function Dashboard:offerRestart(text)
-    local ConfirmBox = require("ui/widget/confirmbox")
-    local box = ConfirmBox:new{
-        text = text .. "\n\nReinicie quando quiser; nada muda até lá.",
-        ok_text = "Reiniciar agora",
-        cancel_text = "Depois",
+    return require("repouso_popup").confirm({
+        text = text .. "\n\n" .. T("Reinicie quando quiser; nada muda até lá."),
+        ok_text = T("Reiniciar agora"),
+        cancel_text = T("Depois"),
         ok_callback = function()
             Log.info("atualização: reiniciando (pedido no aviso)")
             UIManager:restartKOReader()
         end,
-    }
-    UIManager:show(box)
-    return box
+    })
 end
 
 --[[ Ao abrir o plugin (painel, início do KOReader) com internet:
@@ -327,6 +336,7 @@ end
 
 --- Verificação automática: 1x por dia, só com Wi-Fi já conectado.
 function Dashboard:maybeCheckUpdate()
+    if Dashboard._suspended then return end -- bloqueado, nada de rede: vai ao acordar
     if not self:getSetting("update_check") or not isConnected() then return end
     if self:getSetting("travel_mode") then return end
     -- 5.4: economia de bateria ligada: procura só na tomada

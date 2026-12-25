@@ -82,6 +82,8 @@ end
 T.ok(same, "espessura, cinza e ponta de cada um")
 
 T.suite("7.27: Desenhos ou Páginas")
+local old_pages = plug:getSetting("panel_pages")
+plug:setSetting("panel_pages", false) -- 7.28: com as abas, um desenho solto não tem esse botão
 scr = open()
 local pages
 for _, b in ipairs(scr.buttons) do if b.tool == "pages" then pages = b end end
@@ -97,6 +99,7 @@ for l, w in pairs({ en = { "Drawings", "Smooth shaky lines · strong" }, es = { 
 end
 I18n.lang = lang
 scr:onCloseWidget()
+plug:setSetting("panel_pages", old_pages)
 
 T.suite("7.27: nenhuma letra menor que 12")
 local scale = Style.scale()

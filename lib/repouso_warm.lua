@@ -20,6 +20,7 @@ local logger = P.logger
 --- importar configurações). O próximo uso relê dos arquivos; warmCaches
 --- prepara de novo fora do bloqueio.
 function Dashboard.invalidateCaches()
+    Dashboard._prep = nil
     BookAdvisor.invalidate()
     Dashboard._tbr_memo = nil
     CalendarStore.invalidate()
@@ -72,8 +73,84 @@ function Dashboard:warmCaches()
     return self:withActivity("preparo do bloqueio", self._warmCaches, self)
 end
 
+--[[ 7.28: acordar só para ver a hora não refaz o preparo. Ele vale por até 10 min, se
+     nada do que o bloqueio usa mudou. Na dúvida (nil), prepara. ]]
+Dashboard.PREP_SECS = 600
+
+--- O que o preparo leu, em um texto para comparar (umas poucas datas de arquivo).
+--- nil: há algo que não dá para conferir sem ler tudo.
+function Dashboard:prepSign(now)
+    local d = Dashboard.diag
+    if Dashboard.low_memory or Dashboard.quiet_session or self:getSetting("safe_screensaver") then return nil end
+    if d.minimal or d.last_error or d.snapshot_error or #(d.lock_misses or {}) > 0 then return nil end
+    if self:tasksSource() == "tasknotes" then return nil end -- as tarefas são notas do cofre
+    local lfs = require("libs/libkoreader-lfs")
+    local dir = self:icsDir()
+    local out = {}
+    local function add(v) out[#out + 1] = tostring(v) end
+    local function mtime(path) add(lfs.attributes(path, "modification")) end
+    -- a hora: o Dia muda às 20 h e à meia-noite
+    add(os.date("%Y-%m-%d %H", now))
+    add(Dashboard.settings_rev)
+    add(require("repouso_safe").gen)
+    -- a data da pasta muda com um arquivo novo ou trocado (também o do processo separado)
+    mtime(dir)
+    mtime(CalendarStore.cacheDir(dir))
+    for _, name in ipairs({ "calendarios.txt", "feriados.txt" }) do mtime(dir .. "/" .. name) end
+    if self:shows("screensaver", "handnote") or self:currentLockTemplate() == "handnote" then
+        local HL = Dashboard.HandnoteLock
+        if self:getSetting("handnote_lock_inkaway") ~= false and HL.inkAwayRoot() then return nil end
+        mtime(dir .. "/maos")
+        add(HL.rev)
+    end
+    if self:isReading(true) then
+        local doc = self.ui and self.ui.document
+        if not (doc and doc.file) then return nil end
+        add(doc.file)
+        local percent, page, pages = BookAdvisor.position(self.ui)
+        add(percent); add(page); add(pages)
+        local ann = self.ui.annotation and self.ui.annotation.annotations
+        if type(ann) == "table" then
+            add(#ann)
+            local best = Extras.Highlight.latest(ann)
+            add(type(best) == "table" and best.text or best)
+        end
+        local people = self.ui.xray and self.ui.xray.characters
+        add(type(people) == "table" and #people)
+    else
+        local memo = BookAdvisor._current_memo
+        local file = memo and memo.meta and memo.meta.file
+        if file then add(file); add(BookAdvisor.getStatus(file)) end
+        if self:getSetting("next_source") ~= "algo" then
+            add(table.concat((P.TbrList.get(self:getSetting("tbr_collection"))), "\n"))
+        end
+    end
+    return table.concat(out, "\31")
+end
+
+--- O último preparo ainda serve? No fim, monta os dados de cada modelo que pode sair
+--- como o bloqueio faria, só da memória: faltou algum, prepara.
+function Dashboard:prepStillGood(now)
+    now = now or os.time()
+    local p, Safe = Dashboard._prep, require("repouso_safe")
+    if not p or Safe.locking or now < p.at or now - p.at >= Dashboard.PREP_SECS then return false end
+    local ok, sign = pcall(self.prepSign, self, now)
+    if not ok or not sign or sign ~= p.sign then return false end
+    local light, misses = Dashboard.lock_light, Safe.lock_misses
+    Dashboard.lock_light = self:isReading(true) or nil
+    Safe.locking, Safe.lock_misses = true, nil
+    local okc, ctx = pcall(self.lockSnapshotContext, self)
+    local missed = Safe.lock_misses
+    Safe.locking, Safe.lock_misses, Dashboard.lock_light = false, misses, light
+    self._auto_key = nil
+    if not okc or missed then return false end
+    local okv, ready = pcall(self.lockCoversReady, self, ctx)
+    return okv and ready or false
+end
+
 function Dashboard:_warmCaches()
     if self._closed then return end
+    Dashboard._prep = nil
     -- relê a lista "para ler" aqui (fora do bloqueio): coleções podem ter mudado
     Dashboard._tbr_memo = nil
     pcall(Dashboard.relieveMemory)
@@ -96,14 +173,27 @@ function Dashboard:_warmCaches()
         end
         -- 5.3.1: estatísticas do dia (a 1ª consulta do dia varre 400 dias do
         -- banco de leitura): aqui, não no primeiro bloqueio do dia
-        if self:getSetting("show_stats") ~= false then pcall(Extras.Stats.get, {}) end
+        -- 7.28: uma consulta só: lendo, é a do livro (warmReading, abaixo); fora
+        -- do livro, já com o que a tela de descanso mostra
+        if self:getSetting("show_stats") ~= false and not self:isReading(true) then
+            local opts = {}
+            if self:shows("screensaver", "stats") then
+                opts = self:statsOpts("screensaver", (self:currentAndExclude()))
+            end
+            pcall(Extras.Stats.get, opts)
+        end
     end)
     -- 5.4.2: lendo: estatísticas do livro e capa atual prontos para o bloqueio
     pcall(self.warmReading, self)
     if not ok then logger.warn("Repouso: pré-cálculo:", err) end
     pcall(require, "repouso_popup") -- 7.24: o bloqueio pergunta por janelas abertas: já lido do disco
     -- 6.0: e o retrato do bloqueio (tudo o que a tela de descanso vai ler)
-    pcall(self.prepareLockSnapshot, self)
+    local oks, ctx = pcall(self.prepareLockSnapshot, self)
+    if ok and oks and ctx then
+        local at = os.time()
+        local okg, sign = pcall(self.prepSign, self, at)
+        Dashboard._prep = okg and sign and { at = at, sign = sign } or nil
+    end
 end
 
 
@@ -119,12 +209,16 @@ local function expected(secs)
     Dashboard._prep_until = math.max(Dashboard._prep_until or 0, os.time() + secs + 30)
 end
 
-function Dashboard:scheduleWarm(secs)
+--- `wake`: ao acordar; não refaz o que ainda serve. Os outros pedidos sempre preparam
+--- (e, se o Kindle for bloqueado antes, quem prepara é o próximo acordar).
+function Dashboard:scheduleWarm(secs, wake)
+    if not wake then Dashboard._prep = nil end
     expected(secs or 5)
     if self._warm_fn then UIManager:unschedule(self._warm_fn) end
     self._warm_fn = function() self._warm_fn = nil; Dashboard.whenIdle(function()
         -- fechou ou bloqueou enquanto esperava: o próximo agendamento refaz
         if self._closed or Dashboard._suspended then return end
+        if wake and self:prepStillGood() then return end
         self:warmCaches()
     end) end
     UIManager:scheduleIn(secs or 5, self._warm_fn)
@@ -132,11 +226,12 @@ end
 
 -- Ao fechar o livro a instância do leitor some: usa a que estiver viva depois.
 function Dashboard.scheduleWarmAny(secs)
+    Dashboard._prep = nil
     expected(secs or 3)
     UIManager:scheduleIn(secs or 3, function()
         Dashboard.whenIdle(function()
             local p = Dashboard.findInstance()
-            if p then p:warmCaches() end
+            if p and not Dashboard._suspended then p:warmCaches() end
         end)
     end)
 end

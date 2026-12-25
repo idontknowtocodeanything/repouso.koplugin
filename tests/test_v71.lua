@@ -191,7 +191,8 @@ Draft.save(key, "velho")
 local mt = lfs.attributes(Draft.path(key), "modification")
 T.eq(Draft.prune(mt + 29 * DAY), 0, "com menos de 30 dias, fica")
 T.eq(Draft.load(key), "velho", "e abre normalmente")
-T.eq(Draft.prune(mt + 31 * DAY), 1, "mais de 30 dias: a limpeza diária apaga")
+T.eq(Draft.prune(mt + 31 * DAY), 0, "mais de 30 dias: a limpeza diária só anota (7.28: pode ser o relógio)")
+T.eq(Draft.prune(mt + 62 * DAY), 1, "30 dias depois, apaga")
 T.eq(Draft.load(key), nil, "e some")
 
 -- barra de Markdown

@@ -103,6 +103,29 @@ function Popup.tall(rows)
     return rows
 end
 
+--- 7.28: a pergunta do KOReader (ConfirmBox) com os botões nessa altura. Os
+--- campos são os dela; ela monta os botões sozinha, então a tabela é ajustada
+--- só enquanto a caixa se monta.
+function Popup.confirm(o)
+    local ConfirmBox = require("ui/widget/confirmbox")
+    local ButtonTable = require("ui/widget/buttontable")
+    o.cancel_text = o.cancel_text or require("repouso_i18n").T("Cancelar")
+    o.init = function(box)
+        if not ConfirmBox.init then return end
+        local own, new = rawget(ButtonTable, "new"), ButtonTable.new
+        ButtonTable.new = function(class, t)
+            if t and t.buttons then Popup.tall(t.buttons) end
+            return new(class, t)
+        end
+        local ok, err = pcall(ConfirmBox.init, box)
+        ButtonTable.new = own -- (nil: volta a valer a herdada)
+        if not ok then error(err, 0) end
+    end
+    local box = ConfirmBox:new(o)
+    UIManager:show(box)
+    return box
+end
+
 local function border(full) return full and 0 or Size.border.window end
 
 function Popup.contentWidth(full)
@@ -165,16 +188,16 @@ function Popup.brief(text, timeout)
         pcall(function() require("repouso_log").info("aviso com a tela bloqueada: " .. text) end)
         return "bloqueado"
     end
+    local len = 0
+    for _ in text:gmatch("[^\128-\191]") do len = len + 1 end
+    timeout = math.max(timeout or 3, math.ceil(2 + len / 12)) -- 7.24: tempo de ler
     -- 7.22: sobre o relógio de mesa deitado, o aviso é desenhado por ele, na posição dele
     local stand = package.loaded["repouso_stand"]
     local scr = type(stand) == "table" and stand.active
     if scr and not scr.closed and not scr.over and scr:angle() ~= 0 and not Popup.anyOpen() then
-        require("repouso_undo").inClock(scr, text, timeout or 3)
+        require("repouso_undo").inClock(scr, text, timeout)
         return "relógio"
     end
-    local len = 0
-    for _ in text:gmatch("[^\128-\191]") do len = len + 1 end
-    timeout = math.max(timeout or 3, math.ceil(2 + len / 12)) -- 7.24: tempo de ler
     if len <= Popup.TOAST_MAX and not text:find("\n", 1, true) then
         local ok = pcall(function()
             local Notification = require("ui/widget/notification")

@@ -455,6 +455,20 @@ function Dashboard:prepareLockSnapshot()
     return ctx
 end
 
+--- 7.28: as capas que o próximo bloqueio usa estão na memória? (só confere)
+function Dashboard:lockCoversReady(ctx)
+    if self:getSetting("show_covers") == false then return true end
+    if self:isReading(true) then
+        return self:getSetting("show_current") == false
+            or Dashboard.lockCover(self.ui and self.ui.document and self.ui.document.file) ~= nil
+    end
+    if not ctx.show_covers then return true end
+    -- (false: já se viu que o livro não tem capa)
+    local function ready(b) return not b.file or cover_cache[b.file] ~= nil or Dashboard.lockCover(b.file) ~= nil end
+    for _, b in ipairs(ctx.books or {}) do if not ready(b) then return false end end
+    return ctx.current_book == nil or ready(ctx.current_book)
+end
+
 --- 7.24: pediram memória: solta as capas que o próximo bloqueio não usa (só a
 --- referência, como em pruneCovers). Sem retrato ainda, não solta nenhuma.
 function Dashboard.dropSpareCovers()

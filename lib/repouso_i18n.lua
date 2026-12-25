@@ -66,6 +66,19 @@ function I18n.dynamic(s)
     return tl .. ": " .. (withNumbers(value))
 end
 
+--- 7.28: frases curtas juntas ("2 notas baixadas, 1 enviada", "HTTP 404 → confira
+--- a URL"): cada uma no idioma; a que não está no dicionário fica como está.
+function I18n.list(s)
+    if type(s) ~= "string" or I18n.lang == "pt" then return s end
+    for _, sep in ipairs({ " → ", ": ", ", " }) do
+        local whole, found = withNumbers(s)
+        if found then return whole end
+        local a, b = s:find(sep, 1, true)
+        if a then return I18n.list(s:sub(1, a - 1)) .. sep .. I18n.list(s:sub(b + 1)) end
+    end
+    return (withNumbers(s))
+end
+
 --- "pt", "en" ou "es" a partir de um código do KOReader ("pt_BR", "en", "es_AR"...).
 --- Outros idiomas usam inglês.
 function I18n.fromCode(code)

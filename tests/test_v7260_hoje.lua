@@ -167,7 +167,7 @@ T.ok(after > before and s1 > s0, "as linhas de tocar crescem (" .. before .. " p
 T.ok(has(hoje({ meet }, { events = {} }), "Reunião"), "agenda vazia: a linha fica")
 T.ok(has(hoje({ meet, dentist }, { max_events = 1, events = { all_day, meet, dentist } }), LINE),
     "a agenda só mostrou outro: a linha fica")
-T.ok(has(hoje({ meet, dentist }, { mode = "screensaver" }), LINE), "na tela de descanso nada muda")
+T.ok(not has(hoje({ meet, dentist }, { mode = "screensaver" }), LINE), "7.28: na tela de descanso também, uma vez só")
 local none = hoje({ meet, dentist }, { tasks_line = false, checklist_line = false, plugins_line = false })
 T.ok(not has(none, LINE) and fits(none), "sem outras linhas também")
 -- mais linhas na agenda não trocam as capas pequenas por uma lista

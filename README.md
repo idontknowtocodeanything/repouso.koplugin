@@ -1,6 +1,6 @@
 # Repouso
 
-Tela de descanso e painel do dia para o [KOReader](https://github.com/koreader/koreader), feitos para e-ink. Em português, inglês e espanhol.
+Tela de descanso e painel do dia para o [KOReader](https://github.com/koreader/koreader), feitos para e-ink. Em português, inglês e espanhol (algumas explicações longas do menu ficam em português).
 
 - **Bloqueado**, o Kindle mostra a data, o clima, a agenda e o livro em leitura, numa tela parada que não gasta bateria.
 - **Quando você pede**, o painel abre com as abas Hoje, Semana, Tarefas, Notas e Notícias.

@@ -26,7 +26,7 @@ function Dashboard.resetSafeModeOnUpdate()
         st:delSetting("safe_screensaver")
         cleared = true
     end
-    pcall(st.flush, st)
+    Dashboard.saveStore(st)
     return cleared
 end
 
@@ -44,7 +44,7 @@ function Dashboard.migrateSettings()
     local from = tonumber(st:readSetting("settings_version")) or 0
     if from >= Dashboard.SETTINGS_VERSION then
         local ok, bad = pcall(Dashboard.lockNoteMismatch, st)
-        if ok and bad then pcall(Dashboard.hideLockNote, st); pcall(st.flush, st) end
+        if ok and bad then pcall(Dashboard.hideLockNote, st); Dashboard.saveStore(st) end
         return nil
     end
     -- 7.25: o resumo da manhã começa desligado; quem já usava continua com ele
@@ -94,7 +94,7 @@ function Dashboard.migrateSettings()
     end
     pcall(Dashboard.dropOptions716, st) -- 7.16: as opções que saíram; 7.24: a chave da nota à mão
     st:saveSetting("settings_version", Dashboard.SETTINGS_VERSION)
-    pcall(st.flush, st)
+    Dashboard.saveStore(st)
     pcall(function()
         Log.info(string.format("configurações convertidas da versão %d para a %d", from, Dashboard.SETTINGS_VERSION))
     end)

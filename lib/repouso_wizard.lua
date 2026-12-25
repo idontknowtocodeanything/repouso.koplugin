@@ -107,7 +107,7 @@ function Dashboard:pirateKeyDialog(touchmenu)
             or T("chave gratuita de pirateweather.net"),
         text_type = "password",
         buttons = require("repouso_popup").tall(Safe.buttons({{
-            { text = T("Cancelar"), id = "close", callback = function() UIManager:close(dialog) end },
+            { text = T("Cancelar"), id = "close", callback = function() UIManager:close(dialog); self:wizardNext() end },
             { text = T("Apagar"), callback = function()
                 UIManager:close(dialog)
                 self:setSetting("pirate_key", nil)
@@ -115,11 +115,11 @@ function Dashboard:pirateKeyDialog(touchmenu)
             end },
             { text = T("Salvar"), is_enter_default = true, callback = function()
                 local k = Weather.cleanKey(dialog:getInputText())
-                UIManager:close(dialog)
-                if not k then
+                if not k then -- 7.28: a janela fica, com o que foi digitado
                     UIManager:show(InfoMessage:new{ text = T("Chave inválida: use só letras, números, - e _.") })
                     return
                 end
+                UIManager:close(dialog)
                 self:setSetting("pirate_key", k)
                 Log.info("clima: chave do Pirate Weather salva")
                 if touchmenu then touchmenu:updateItems() end
@@ -135,7 +135,7 @@ function Dashboard:weatherSourceText()
     local p = self:getSetting("weather_provider")
     if p == "openmeteo" then return "Open-Meteo" end
     if self:pirateKey() then return "Pirate Weather" end
-    return p == "pirate" and "Pirate Weather (sem chave: Open-Meteo)" or "Open-Meteo"
+    return p == "pirate" and T("Pirate Weather (sem chave: Open-Meteo)") or "Open-Meteo"
 end
 
 function Dashboard:weatherConfigured()

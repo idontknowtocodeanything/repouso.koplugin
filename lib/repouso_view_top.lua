@@ -519,7 +519,8 @@ local function buildClock(ctx, width, scales, align, date_ratio)
     -- "Hoje em uma linha": quantos eventos e qual o próximo (toque abre a agenda)
     if ctx.today_line and ctx.today_line ~= "" and ctx.today_hidden then
         -- 7.26: o compromisso já está na agenda da página: a altura da linha vai para as outras
-        freed = Size.span.vertical_default + math.floor(1.3 * face(C.FACE_REGULAR, fsize(0.026, 9)).size + 0.5)
+        -- (no bloqueio nada se toca: ela fica para as tarefas de hoje)
+        freed = ctx.mode ~= "screensaver" and Size.span.vertical_default + math.floor(1.3 * face(C.FACE_REGULAR, fsize(0.026, 9)).size + 0.5)
     elseif ctx.today_line and ctx.today_line ~= "" then
         local tf = face(C.FACE_REGULAR, fsize(0.026, 9))
         -- numa linha só, "próximo" sai antes de cortar o nome do evento
@@ -544,13 +545,17 @@ local function buildClock(ctx, width, scales, align, date_ratio)
     if has_tasks then
         -- com tarefa atrasada, em negrito (o resto do tempo, texto normal)
         local late = (tonumber(ctx.tasks_late) or 0) > 0
-        local label = P.fitLine(
-            { text = ctx.tasks_line .. " ›", fgcolor = C.TEXT, max_width = width, bold = late or nil },
-            late and C.FACE_BOLD or C.FACE_REGULAR, 0.028, 9
-        )
-        -- área de toque um pouco mais alta que o texto
-        local ls = label:getSize()
-        tapRow(label, ls.w + Size.padding.default, ls.h + 2 * Size.padding.small, { tasks = true })
+        if not ctx.tasks_in_side then
+            -- 7.28: o "›" só onde se toca
+            local label = P.fitLine(
+                { text = ctx.tasks_line .. (ctx.mode == "screensaver" and "" or " ›"), fgcolor = C.TEXT,
+                    max_width = width, bold = late or nil },
+                late and C.FACE_BOLD or C.FACE_REGULAR, 0.028, 9
+            )
+            -- área de toque um pouco mais alta que o texto
+            local ls = label:getSize()
+            tapRow(label, ls.w + Size.padding.default, ls.h + 2 * Size.padding.small, { tasks = true })
+        end
         -- lista (checklist) da tarefa em foco: só os itens pendentes, numa linha
         if ctx.checklist_line and ctx.checklist_line ~= "" then
             local lf = face(C.FACE_REGULAR, fsize(0.022, 8))
@@ -564,11 +569,15 @@ local function buildClock(ctx, width, scales, align, date_ratio)
                 if probe then probe:free() end
                 if text then break end
             end
+            -- 7.28: só o nome, com ele já em "Tarefas de hoje": sem a linha
             text = text or name or ctx.checklist_short or ctx.checklist_line
-            local list = TextWidget:new{ text = text, face = lf, fgcolor = C.MUTED, max_width = width }
-            -- o toque abre a própria tarefa da lista (todos os itens); sem ela, as tarefas
-            local ls2 = list:getSize()
-            tapRow(list, ls2.w, ls2.h, ctx.checklist_task and { task = ctx.checklist_task } or { tasks = true })
+            if ctx.tasks_in_side and text == name then text = nil end
+            if text then
+                local list = TextWidget:new{ text = text, face = lf, fgcolor = C.MUTED, max_width = width }
+                -- o toque abre a própria tarefa da lista (todos os itens); sem ela, as tarefas
+                local ls2 = list:getSize()
+                tapRow(list, ls2.w, ls2.h, ctx.checklist_task and { task = ctx.checklist_task } or { tasks = true })
+            end
         end
     end
     -- 6.5: "Dos seus plugins": discreta, numa linha; o toque abre a janela
@@ -614,7 +623,10 @@ local function buildHero(ctx, width)
     local gap = Size.span.horizontal_default * 3
     local right_w = width - left_w - 2 * gap - Size.line.thin
     local scales = { small = 0.14, medium = 0.17, large = 0.20 }
-    local clock = buildClock(ctx, left_w, scales, "left", 0.031)
+    -- 7.28: na tela de descanso, "Tarefas de hoje" (embaixo) dispensa a linha "4 tarefas para hoje"
+    local cctx = ctx.mode == "screensaver" and (ctx.tasks_line or "") ~= "" and ctx.side_tasks
+        and setmetatable({ tasks_in_side = true }, { __index = ctx }) or ctx
+    local clock = buildClock(cctx, left_w, scales, "left", 0.031)
     local ok, panel = pcall(DashboardView._buildWeatherPanel, ctx, right_w)
     if not ok then
         logger.warn("Repouso: erro ao montar clima:", panel)
@@ -627,7 +639,11 @@ local function buildHero(ctx, width)
     panel = hitbox(panel, { weather = true })
     -- o clima costuma ser mais alto que o relógio: a sobra embaixo do
     -- relógio recebe as tarefas de hoje pelo nome (toque abre a tarefa)
-    local okside, side = pcall(DashboardView.sideTasks, ctx, left_w, panel:getSize().h - clock:getSize().h)
+    local okside, side, listed = pcall(DashboardView.sideTasks, cctx, left_w, panel:getSize().h - clock:getSize().h)
+    if cctx ~= ctx and not (okside and side) then -- a lista não coube: a linha volta
+        clock:free()
+        clock = buildClock(ctx, left_w, scales, "left", 0.031)
+    end
     if okside and side then
         clock = VerticalGroup:new{ align = "left", clock, side }
     elseif not okside then
@@ -636,6 +652,7 @@ local function buildHero(ctx, width)
     local h = math.max(clock:getSize().h, panel:getSize().h)
     return HorizontalGroup:new{
         align = "center",
+        listed = okside and side and listed or nil, -- 7.28: as tarefas que aparecem pelo nome
         LeftContainer:new{ dimen = Geom:new{ w = left_w, h = h }, clock },
         HorizontalSpan:new{ width = gap },
         LineWidget:new{ dimen = Geom:new{ w = Size.line.thin, h = math.floor(h * 0.85) }, background = C.BG },

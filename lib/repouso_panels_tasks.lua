@@ -355,8 +355,8 @@ function Panels.sendQueue(plugin, http)
     if since and since >= 0 and since < 240 then return Panels.sendSoon(plugin, 30) end
     if not plugin:mindwtrSource() then return end
     local function write()
-        local sent, dropped, err, gone = Queue.send(plugin, list, http)
-        return { sent = sent, dropped = dropped, err = err and tostring(err) or nil, gone = gone }
+        local sent, dropped, err, gone, note = Queue.send(plugin, list, http)
+        return { sent = sent, dropped = dropped, err = err and tostring(err) or nil, gone = gone, note = note }
     end
     local function done(res)
         Panels._sending = nil
@@ -366,6 +366,7 @@ function Panels.sendQueue(plugin, http)
         Queue.drop(plugin, Queue.pick(list, res.gone))
         pcall(function() plugin.invalidateCaches() end)
         if res.err then Popup.brief(T("Não foi para o Mindwtr agora; vai na próxima atualização."), 4) end
+        if res.note then Queue.notice(res.note) end
         local moved -- uma tarefa concluída ou adiada: as telas mostram a lista nova
         for _, q in ipairs(list) do moved = moved or q.op ~= "check" end
         if moved and not res.err then Panels.tasksChanged(plugin) end
@@ -409,7 +410,7 @@ local function wentBack(plugin, after, from)
 end
 
 --- Grava uma mudança no Mindwtr (liga o Wi-Fi se preciso): `write(dir,
---- url, user, pass)` devolve true ou nil, motivo. Mostra o resultado,
+--- url, user, pass)` devolve true ou nil, motivo (e a nota onde ficou o que não entrou). Mostra o resultado,
 --- redesenha o painel e chama `after` (a lista de onde veio, se houver).
 function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued, after)
     local InfoMessage = require("ui/widget/infomessage")
@@ -438,8 +439,7 @@ function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued, a
     -- certo: o que foi digitado não se perde (o id é o mesmo: não duplica)
     local kept = queued and queued.op == "add" and queued.id and Panels.queuePush(plugin, queued)
     if queued and not online and not queued.now then
-        local ConfirmBox = require("ui/widget/confirmbox")
-        UIManager:show(ConfirmBox:new{
+        Popup.confirm({
             text = T("Sem Wi-Fi agora. Enviar ao Mindwtr quando o Wi-Fi conectar, ou ligar o Wi-Fi já?"),
             ok_text = T("Enviar depois"),
             cancel_text = T("Ligar Wi-Fi"),
@@ -463,7 +463,7 @@ function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued, a
         })
         return
     end
-    local function finish(msg, ok, err)
+    local function finish(msg, ok, err, note)
         UIManager:close(msg)
         require("repouso_log")[ok and "info" or "warn"]("Mindwtr: " .. label .. ": " .. (ok and "ok" or tostring(err)))
         -- 6.5: o sucesso num aviso curto (some sozinho); o erro, na janela de sempre
@@ -484,7 +484,8 @@ function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued, a
                 queued.kept = true
             end
         end
-        if ok then
+        if ok and note then require("repouso_mwqueue").notice(note)
+        elseif ok then
             Popup.brief(ok_text, 3)
         else
             local why = netText(err, { own = true, queued = queued and queued.kept })
@@ -503,19 +504,19 @@ function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued, a
         -- tela ficava parada enquanto o servidor respondia, até minutos)
         local h = plugin:getSetting("bg_downloads") ~= false
             and require("repouso_bg").run("Mindwtr: " .. label, function()
-                local okc, ok, err = pcall(write, dir, url, user, pass)
+                local okc, ok, err, note = pcall(write, dir, url, user, pass)
                 if not okc then return { err = tostring(ok) } end
-                return { ok = ok and true or false, err = err and tostring(err) or nil }
+                return { ok = ok and true or false, err = err and tostring(err) or nil, note = note }
             end, function(okb, res)
                 if not okb or type(res) ~= "table" then return finish(msg, nil, res) end
                 -- o processo separado gravou arquivos: as cópias na memória ficam velhas
                 pcall(function() plugin.invalidateCaches() end)
-                finish(msg, res.ok, res.err)
+                finish(msg, res.ok, res.err, res.note)
             end, 180, { asked = true })
         if h then return end
-        local okc, ok, err = pcall(write, dir, url, user, pass)
+        local okc, ok, err, note = pcall(write, dir, url, user, pass)
         if not okc then ok, err = nil, tostring(ok) end
-        finish(msg, ok, err)
+        finish(msg, ok, err, note)
     end
     local okn, NetworkMgr = pcall(require, "ui/network/manager")
     local Safe = require("repouso_safe")
@@ -706,6 +707,8 @@ function Panels.showTasks(plugin, page, first)
         sub = sub .. " · " .. string.format(T("%d esperando o Wi-Fi"), waiting)
     end
     local dropped = plugin.diag and plugin.diag.mindwtr_queue_dropped
+    local note = plugin.diag and tostring(plugin.diag.mindwtr_queue_note or ""):match("\t(.+)$")
+    if note and not hint then hint = require("repouso_mwqueue").noticeText(note) end
     if dropped and not hint then
         hint = string.format(T("%d ação(ões) da fila descartada(s): a tarefa mudou ou sumiu no Mindwtr."), dropped)
     end

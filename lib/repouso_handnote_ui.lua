@@ -151,6 +151,41 @@ function NoteScreen:isLoose()
     return self.plugin ~= nil and self.plugin.icsDir ~= nil and not self.note and not self.stand
 end
 
+--- 7.28: os outros desenhos estão na aba Notas? (sem as abas, ou com uma nota só
+--- para tudo, ela não os lista: o botão Desenhos continua)
+function NoteScreen:inNotesList()
+    if not self:isLoose() or self:get("panel_pages") == false then return false end
+    local ok, sc = pcall(function() return require("repouso_vaultnotes").scope(self.plugin) end)
+    return ok and sc and not sc.note or false
+end
+
+--- 7.28: as opções que a pessoa já mudou, as únicas raras que a folha mostra.
+function NoteScreen:usedOptions()
+    return { side = self:get("handnote_bar") ~= nil, gap = self:get("handnote_gap") ~= nil,
+        raw = self:get("handnote_raw") ~= nil, layers = self:usesLayers() }
+end
+
+--- Há camadas nesta página ou em alguma outra? Procura uma vez só, no começo dos
+--- arquivos, e guarda a resposta.
+function NoteScreen:usesLayers()
+    if self.page and self.page.layers then
+        if self:get("handnote_layers") ~= true then self:set("handnote_layers", true) end
+        return true
+    end
+    local seen = self:get("handnote_layers")
+    if seen == nil then
+        seen = false
+        for _, id in ipairs(HN.list(self.dir)) do
+            local f = io.open(HN.path(self.dir, id), "rb")
+            local head = f and f:read(200) or ""
+            if f then f:close() end
+            if head:find("\ncamada %d") then seen = true; break end
+        end
+        self:set("handnote_layers", seen)
+    end
+    return seen
+end
+
 function NoteScreen:isDark() return self.plugin and self.plugin.isDarkRender and self.plugin:isDarkRender() or false end
 
 function NoteScreen:setGestures()
@@ -194,7 +229,7 @@ function NoteScreen:layout()
     self.f_btn = f(self.bold, 0.028, 10)
     self.f_item, self.f_item_on = f(self.reg, 0.027, 9), f(self.bold, 0.027, 9)
     local L = Tools.layout{ W = W, H = H, m = m, touch = touch, side = self.side, folded = self.folded,
-        head = self.head_h }
+        head = self.head_h, no_pages = self:inNotesList() }
     self.L, self.buttons, self.canvas = L, L.buttons, L.canvas
     if self.head_h then -- 7.20: no relógio de mesa, o botão de voltar à hora, na faixa
         local w = math.floor(touch * 1.8)
@@ -284,7 +319,9 @@ end
 --- Abre (ou fecha, se já aberta) a folha de ajustes de `kind`.
 function NoteScreen:togglePanel(kind)
     if self.panel and self.panel.kind == kind then self.panel = nil; return end
-    local items = Tools.panelItems(kind, self:state(), T)
+    local st = self:state()
+    if kind == "settings" or kind == "file" then st.used = self:usedOptions() end
+    local items = Tools.panelItems(kind, st, T)
     if #items == 0 then self.panel = nil; return end
     self.panel = Tools.panelBox(self.L, kind, items, self.dimen.w, self.dimen.h, self.m, Style.px(54))
 end
@@ -602,7 +639,7 @@ function NoteScreen:pressLayer(a)
     local op
     if a.set_layer then L.select(p, a.set_layer)
     elseif a.toggle_layer then L.toggle(p, a.toggle_layer)
-    elseif a.add_layer then L.add(p)
+    elseif a.add_layer then L.add(p); self:set("handnote_layers", true)
     elseif a.layer_up then L.move(p, 1)
     elseif a.layer_down then L.move(p, -1)
     elseif a.layer_merge then op = L.mergeDown(p)
@@ -663,10 +700,9 @@ function NoteScreen:typeNote()
 end
 
 function NoteScreen:confirmDelete()
-    local ConfirmBox = require("ui/widget/confirmbox")
     -- 7.26.1: um desenho novo, em branco: não há o que apagar
     if self:isLoose() and not self.index and HN.empty(self.page) then return end
-    UIManager:show(ConfirmBox:new{
+    require("repouso_popup").confirm({
         text = T("Apagar esta página?"),
         ok_text = T("Apagar"),
         ok_callback = function()
@@ -682,7 +718,7 @@ end
 function NoteScreen:onClose()
     self:endStroke()
     if not self:leavePage() and not self.leave_anyway then
-        UIManager:show(require("ui/widget/confirmbox"):new{
+        require("repouso_popup").confirm({
             text = T("Não deu para gravar a página (disco cheio?). Sair e perder o que mudou?"),
             ok_text = T("Sair"),
             ok_callback = function()

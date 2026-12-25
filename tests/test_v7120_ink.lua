@@ -248,7 +248,7 @@ local o_open = io.open
 io.open = function(p, m) -- luacheck: ignore
     if m == "wb" and p:find("inkaway.tmp", 1, true) then
         o_open(p, m):close()
-        return { write = function() return true end, close = function() return nil, "disco cheio" end }
+        return { write = function() return true end, flush = function() return true end, close = function() return nil, "disco cheio" end }
     end
     return o_open(p, m)
 end

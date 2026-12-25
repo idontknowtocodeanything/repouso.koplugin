@@ -10,6 +10,8 @@ local Safe = shared.Safe
 local UIManager = shared.UIManager
 local Updater = shared.Updater
 local Weather = shared.Weather
+local I18n = require("repouso_i18n")
+local T = I18n.T
 
 --- Baixa calendário e/ou clima ligando o Wi-Fi se preciso; depois chama done.
 --[[ Testar configuração: consulta cada fonte na rede e diz o que está certo,
@@ -19,26 +21,26 @@ function Dashboard:testSetup(http)
     http = http or require("repouso_http")
     local lines = {}
     local function line(ok, txt, kind, err)
-        lines[#lines + 1] = (ok and "✓ " or "✗ ") .. txt .. (err and (": " .. Dashboard.explainError(err, kind)) or "")
+        lines[#lines + 1] = (ok and "✓ " or "✗ ") .. txt .. (err and (": " .. I18n.list(Dashboard.explainError(err, kind))) or "")
     end
     -- calendários
     local urls, labels = self:calendarUrls()
     if #urls == 0 then
-        lines[#lines + 1] = "· Calendários: nenhuma URL (arquivos .ics locais não precisam de rede)"
+        lines[#lines + 1] = T("· Calendários: nenhuma URL (arquivos .ics locais não precisam de rede)")
     end
     for i, u in ipairs(urls) do
         if i > 10 then
-            lines[#lines + 1] = string.format("· e mais %d calendário(s) não testado(s)", #urls - 10)
+            lines[#lines + 1] = string.format(T("· e mais %d calendário(s) não testado(s)"), #urls - 10)
             break
         end
         local name = (labels and labels[u])
-            or ("Calendário " .. i .. " (" .. (u:match("^%a+://([^/?#]+)") or "?"):gsub("^.*@", "") .. ")")
+            or (T("Calendário") .. " " .. i .. " (" .. (u:match("^%a+://([^/?#]+)") or "?"):gsub("^.*@", "") .. ")")
         local ok, text, err = pcall(http.get, u, "text/calendar")
         if not ok then text, err = nil, text end
         if text and text:find("BEGIN:VCALENDAR", 1, true) then
             local n = 0
             for _ in text:gmatch("BEGIN:VEVENT") do n = n + 1 end
-            line(true, string.format("%s: %d evento(s) no arquivo", name, n))
+            line(true, string.format(T("%s: %d evento(s) no arquivo"), name, n))
         elseif text then
             line(
                 false,
@@ -72,7 +74,7 @@ function Dashboard:testSetup(http)
                 local data = http.decodeJSON(text)
                 text = nil -- luacheck: ignore
                 local n = type(data) == "table" and type(data.tasks) == "table" and #data.tasks
-                if n then line(true, string.format("Mindwtr: data.json lido (%d tarefa(s) no total)", n))
+                if n then line(true, string.format(T("Mindwtr: data.json lido (%d tarefa(s) no total)"), n))
                 else line(false, "Mindwtr", "mindwtr", "resposta não é o data.json do Mindwtr") end
                 data = nil -- luacheck: ignore
                 collectgarbage("collect")
@@ -88,19 +90,19 @@ function Dashboard:testSetup(http)
             end
         end
     else
-        lines[#lines + 1] = "· Mindwtr: não configurado"
+        lines[#lines + 1] = T("· Mindwtr: não configurado")
     end
     -- clima
     local lat, lon = self:getSetting("weather_lat"), self:getSetting("weather_lon")
     if not (self:getSetting("show_weather") and lat and lon) then
-        lines[#lines + 1] = "· Clima: cidade não definida ou clima desligado"
+        lines[#lines + 1] = T("· Clima: cidade não definida ou clima desligado")
     else
         local key = self:pirateKey()
         if key then
             local ok, text, err, code = pcall(http.get, Weather.pirateUrl(key, lat, lon), "application/json")
             if not ok then text, err = nil, text end
             if text and Weather.parse(text, os.time()) then
-                line(true, "Pirate Weather: chave aceita")
+                line(true, T("Pirate Weather: chave aceita"))
             elseif code == 401 or code == 403 then
                 line(false, "Pirate Weather", "weather", "chave do Pirate Weather recusada")
             elseif code == 429 then
@@ -113,7 +115,7 @@ function Dashboard:testSetup(http)
         local ok, text, err = pcall(http.get, Weather.forecastUrl(lat, lon), "application/json")
         if not ok then text, err = nil, text end
         if text and Weather.parse(text, os.time()) then
-            line(true, "Open-Meteo: previsão recebida" .. (key and " (reserva)" or ""))
+            line(true, key and T("Open-Meteo: previsão recebida (reserva)") or T("Open-Meteo: previsão recebida"))
         else
             line(false, "Open-Meteo", "weather", text and "resposta inválida" or err or "falha de rede")
         end
@@ -129,23 +131,23 @@ function Dashboard.mindwtrWriteCheck(http, url, auth, get_headers)
     local allow = h and (h.allow or h.Allow)
     if type(allow) == "string" and allow ~= "" then
         if allow:upper():find("PUT", 1, true) then
-            out[#out + 1] = "✓ Mindwtr: o servidor aceita gravação (Feita, Amanhã e + Nova)"
+            out[#out + 1] = T("✓ Mindwtr: o servidor aceita gravação (Feita, Amanhã e + Nova)")
         else
             out[#out + 1] =
-                "✗ Mindwtr: o servidor não aceita gravação nessa pasta (só leitura): Feita, Amanhã e + Nova não vão "
-                    .. "funcionar"
+                T("✗ Mindwtr: o servidor não aceita gravação nessa pasta (só leitura): Feita, Amanhã e + Nova não vão "
+                    .. "funcionar")
         end
     elseif code == 401 or code == 403 then
-        out[#out + 1] = "✗ Mindwtr: usuário sem permissão para gravar"
+        out[#out + 1] = T("✗ Mindwtr: usuário sem permissão para gravar")
     else
-        out[#out + 1] = "· Mindwtr: o servidor não diz se aceita gravação; Feita, Amanhã e + Nova avisam se não der"
+        out[#out + 1] = T("· Mindwtr: o servidor não diz se aceita gravação; Feita, Amanhã e + Nova avisam se não der")
     end
     local etag = get_headers and (get_headers.etag or get_headers.ETag or get_headers.Etag)
     if etag then
-        out[#out + 1] = "✓ Mindwtr: gravação protegida contra mudanças feitas ao mesmo tempo (ETag)"
+        out[#out + 1] = T("✓ Mindwtr: gravação protegida contra mudanças feitas ao mesmo tempo (ETag)")
     else
         out[#out + 1] =
-            "· Mindwtr: o servidor não manda ETag; evite marcar tarefas no Kindle enquanto o Mindwtr sincroniza"
+            T("· Mindwtr: o servidor não manda ETag; evite marcar tarefas no Kindle enquanto o Mindwtr sincroniza")
     end
     return out
 end
@@ -157,9 +159,9 @@ function Dashboard:testLocal()
     if okS then
         local ok, dir, err = pcall(Saved.writable, self)
         if ok and dir then
-            lines[#lines + 1] = "✓ Notícias salvas: a pasta aceita gravar (" .. (dir:match("([^/]+)$") or dir) .. ")"
+            lines[#lines + 1] = string.format(T("✓ Notícias salvas: a pasta aceita gravar (%s)"), dir:match("([^/]+)$") or dir)
         else
-            lines[#lines + 1] = "✗ Notícias salvas: " .. tostring(ok and err or dir)
+            lines[#lines + 1] = "✗ " .. T("Notícias salvas") .. ": " .. I18n.list(tostring(ok and err or dir))
         end
     end
     if self:usesLockTemplate("quote") or self:getSetting("show_quote") then
@@ -167,24 +169,24 @@ function Dashboard:testLocal()
         if okq and q and q.text then
             local snip = q.text
             if #snip > 60 then snip = snip:sub(1, 60):gsub("[\192-\255][\128-\191]*$", "") .. "…" end
-            lines[#lines + 1] = "✓ Grifo do dia: “" .. snip .. "”"
+            lines[#lines + 1] = "✓ " .. T("Grifo do dia") .. ": “" .. snip .. "”"
         else
             lines[#lines + 1] =
-                "· Grifo do dia: nenhum grifo nos livros recentes; a tela de descanso mostra o Compromisso"
+                T("· Grifo do dia: nenhum grifo nos livros recentes; a tela de descanso mostra o Compromisso")
         end
     end
     local okP, power = pcall(function() return require("repouso_standpower").line(self) end)
     if okP then lines[#lines + 1] = power end -- 7.21
     local okU, prev = pcall(Updater.backupVersion)
     prev = okU and prev or nil
-    lines[#lines + 1] = prev and ("✓ Versão anterior guardada: " .. prev .. " (dá para voltar sem internet)")
-        or "· Versão anterior: será guardada na próxima atualização"
+    lines[#lines + 1] = prev and string.format(T("✓ Versão anterior guardada: %s (dá para voltar sem internet)"), prev)
+        or T("· Versão anterior: será guardada na próxima atualização")
     return lines
 end
 
 function Dashboard:testSetupInteractive()
     local run = function()
-        local msg = InfoMessage:new{ text = "Testando calendários, tarefas, clima e pastas…" }
+        local msg = InfoMessage:new{ text = T("Testando calendários, tarefas, clima e pastas…") }
         UIManager:show(msg)
         UIManager:forceRePaint()
         local ok, lines = pcall(self.testSetup, self)
@@ -192,41 +194,42 @@ function Dashboard:testSetupInteractive()
             local okl, extra = pcall(self.testLocal, self)
             for _, l in ipairs(okl and extra or {}) do lines[#lines + 1] = l end
         end
-        local text = ok and table.concat(lines, "\n") or ("Erro no teste: " .. tostring(lines))
+        local text = ok and table.concat(lines, "\n") or (T("Erro no teste: ") .. tostring(lines))
         -- 7.19: certificados HTTPS. O registro vai no relatório: lá o servidor da pessoa não aparece
         local okt, screen, anon, summary, refused = pcall(function() return require("repouso_tls").run(self) end)
         if okt then self:setSetting("tls_text", summary)
-        else screen, anon = { "✗ Certificados: não deu para testar" }, { "✗ Certificados: " .. tostring(screen) } end
+        else screen, anon = { T("✗ Certificados: não deu para testar") }, { "✗ Certificados: " .. tostring(screen) } end
         -- 7.22: atualizado de uma versão antiga, podem faltar arquivos (os cartões do Bookshelf)
         local okm, missing = pcall(Updater.missing)
         missing = okm and missing or nil
         if missing then
-            text = text .. "\n" .. (#missing == 0 and "✓ Arquivos do Repouso: completos"
-                or string.format("✗ Arquivos do Repouso: faltam %d", #missing))
+            text = text .. "\n" .. (#missing == 0 and T("✓ Arquivos do Repouso: completos")
+                or string.format(T("✗ Arquivos do Repouso: faltam %d"), #missing))
         end
         UIManager:close(msg)
         Log.add("info", "teste de configuração: " .. (text .. "\n" .. table.concat(anon, "\n")):gsub("\n", " | "))
         text = text .. "\n" .. table.concat(screen, "\n")
-        UIManager:show(require("ui/widget/textviewer"):new{ title = "Testar configuração", text = text })
+        UIManager:show(require("ui/widget/textviewer"):new{ title = T("Testar configuração"), text = text })
         if missing and #missing > 0 then
             local cards = 0
             for _, f in ipairs(missing) do if f:match("^bookshelf_modules/") then cards = cards + 1 end end
-            UIManager:show(require("ui/widget/confirmbox"):new{
-                text = string.format("Faltam %d arquivos do Repouso neste Kindle%s. Baixar de novo a mesma versão?"
-                    .. " As configurações são mantidas.", #missing,
-                    cards > 0 and ", entre eles os cartões do Bookshelf" or ""),
-                ok_text = "Reinstalar",
-                cancel_text = "Agora não",
+            require("repouso_popup").confirm({
+                text = string.format(cards > 0 and T("Faltam %d arquivos do Repouso neste Kindle, entre eles os cartões do "
+                    .. "Bookshelf. Baixar de novo a mesma versão? As configurações são mantidas.")
+                    or T("Faltam %d arquivos do Repouso neste Kindle. Baixar de novo a mesma versão? As configurações "
+                    .. "são mantidas."), #missing),
+                ok_text = T("Reinstalar"),
+                cancel_text = T("Agora não"),
                 ok_callback = Safe.later("reinstalar", function() self:installUpdate() end),
             })
         end
         for _, t in ipairs(okt and refused or {}) do -- 7.21: a saída, para quem trocou o certificado
-            UIManager:show(require("ui/widget/confirmbox"):new{
-                text = "O certificado de " .. t.host .. " já foi conferido neste Kindle e agora não confere mais. "
+            require("repouso_popup").confirm({
+                text = string.format(T("O certificado de %s já foi conferido neste Kindle e agora não confere mais. "
                     .. "Pode ser um certificado trocado por você ou outra pessoa no meio da conexão.\n\n"
-                    .. "Por isso o Repouso parou de usar esse servidor. Usar assim mesmo?",
-                ok_text = "Usar assim mesmo",
-                cancel_text = "Manter parado",
+                    .. "Por isso o Repouso parou de usar esse servidor. Usar assim mesmo?"), t.host),
+                ok_text = T("Usar assim mesmo"),
+                cancel_text = T("Manter parado"),
                 ok_callback = Safe.wrap("certificado", function() require("repouso_tls").forget(t.host, t.port) end),
             })
         end

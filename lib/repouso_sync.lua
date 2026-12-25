@@ -46,6 +46,8 @@ local UIManager = shared.UIManager
 local Weather = shared.Weather
 local isConnected = shared.isConnected
 local logger = shared.logger
+local I18n = require("repouso_i18n")
+local T = I18n.T
 
 --- Há um livro aberto na tela (e não a tela do Repouso por cima)?
 --- 7.26.1: `lock`: para a tela de descanso, o painel aberto por cima não
@@ -129,9 +131,13 @@ end
 
 -- O que fazer para cada tipo de erro (o mais específico primeiro)
 local FIXES = {
-    { "chave do Pirate Weather recusada", "confira a chave em Repouso › Avançado › Clima › Chave do Pirate Weather" },
-    { "limite de consultas", "aumente o intervalo em Repouso › Avançado › Calendário › Atualização automática" },
-    { "usuário ou senha", "confira o usuário e a senha em Armazenamento em nuvem" },
+    -- (o terceiro texto, se há, é o da tela: diz também o que aconteceu)
+    { "chave do Pirate Weather recusada", "confira a chave em Repouso › Avançado › Clima › Chave do Pirate Weather",
+        "chave do Pirate Weather recusada: confira em Repouso › Avançado › Clima" },
+    { "limite de consultas", "aumente o intervalo em Repouso › Avançado › Calendário › Atualização automática",
+        "limite de consultas atingido: aumente o intervalo em Repouso › Avançado › Calendário" },
+    { "usuário ou senha", "confira o usuário e a senha em Armazenamento em nuvem",
+        "usuário ou senha recusados: confira no Armazenamento em nuvem" },
     -- 7.3: os caminhos vêm da tabela de caminhos (repouso_menu.lua)
     { "cidade não definida", function() return "escolha a cidade em " .. Dashboard.menuPath("city", true) end },
     {
@@ -174,10 +180,61 @@ local FIX_ONLY = { ["[Tt]imeout"] = true, ["[Cc]ertificate"] = true, ["[Hh]andsh
     ["[Nn]ame or service not known"] = true, ["[Nn]etwork is unreachable"] = true, ["[Cc]onnection refused"] = true,
     ["host or service not provided"] = true, ["[Tt]emporary failure"] = true, ["[Nn]o route"] = true }
 
+-- 7.28: os motivos do próprio Repouso que valem na tela
+local OWN = {
+    { "nenhuma notícia no feed", "nenhuma notícia no feed" },
+    { "certificado do servidor", "o certificado do servidor não confere mais: veja em Testar configuração" },
+    { "para outro endereço", "o servidor mandou para outro endereço: confira a URL" },
+    { "com uma página", "o endereço abre uma página, não um arquivo: confira a URL" },
+    { "não é um calendário", "não é um calendário: confira a URL" },
+    { "calendário não encontrado", "calendário não encontrado: confira a URL" },
+    { "como CalDAV", "o servidor não respondeu como CalDAV: confira a URL" },
+    { "como WebDAV", "o servidor não respondeu como WebDAV: confira o endereço" },
+    { "data%.json", "confira a pasta do Mindwtr (precisa ter o data.json)" },
+    { "não é JSON", "confira a pasta do Mindwtr (precisa ter o data.json)" },
+    { "ser do Mindwtr", "confira a pasta do Mindwtr (precisa ter o data.json)" },
+    { "não está mais no", "o servidor escolhido não está mais no Armazenamento em nuvem: escolha outro" },
+    { "não encontrado no servidor", "pasta não encontrada no servidor: confira a pasta escolhida" },
+    { "listar o cofre", "o cofre é grande: continua na próxima sincronização" },
+    { "confira a data e a hora", "confira a data e a hora do Kindle (o certificado depende delas)" },
+    { "recusou a conexão", "o servidor recusou a conexão: confira o endereço" },
+    { "sem internet", "sem internet: confira o Wi-Fi" },
+    { "conexão lenta", "conexão lenta: chegue mais perto do roteador e tente de novo" },
+    { "tempo esgotado", "conexão lenta: chegue mais perto do roteador e tente de novo" },
+    { "closed", "conexão lenta: chegue mais perto do roteador e tente de novo" },
+}
+
+--- 7.28: o erro como a tela mostra: de quem é ("Feed: ") e o que fazer, no
+--- idioma escolhido. O texto técnico vai só para o registro.
+local function shownError(err, kind, quiet)
+    if not quiet then Log.info("erro na atualização: " .. err) end
+    local at, fix
+    for _, f in ipairs(FIXES) do
+        at = err:find(f[1])
+        if at then
+            fix = f[3] or f[2]
+            if type(fix) == "table" then fix = fix[kind] or fix.default end
+            if type(fix) == "function" then local okf, v = pcall(fix); fix = okf and v or nil end
+            break
+        end
+    end
+    if not fix then
+        for _, o in ipairs(OWN) do
+            at = err:find(o[1])
+            if at then fix = o[2]; break end
+        end
+    end
+    local name = err:sub(1, at and at - 1 or -1):match("^([^:]+): ")
+    if name and name:find("error", 1, true) then name = nil end
+    return (name and T(name) .. ": " or "") .. T(fix or "não deu certo agora: tente mais tarde")
+end
+
 --- Acrescenta ao erro o que o usuário pode fazer ("… → confira o Wi-Fi").
---- `kind`: "calendar" | "mindwtr" | "weather".
-function Dashboard.explainError(err, kind)
+--- `kind`: "calendar" | "mindwtr" | "weather" | "news". `show` (7.28): o texto
+--- da tela, sem o técnico ("quiet": sem repetir no registro).
+function Dashboard.explainError(err, kind, show)
     err = tostring(err or "")
+    if show then return shownError(err, kind, show == "quiet") end
     for _, f in ipairs(FIXES) do
         if err:find(f[1]) then
             local fix = f[2]
@@ -250,6 +307,9 @@ function Dashboard:applyJobResult(r, lines)
     for k, v in pairs(r.diag or {}) do
         if v == Dashboard.BG_NIL then Dashboard.diag[k] = nil else Dashboard.diag[k] = v end
     end
+    -- 7.28: o que não entrou no Mindwtr ficou numa nota local: diz qual
+    local note = type((r.diag or {}).mindwtr_queue_note) == "string" and r.diag.mindwtr_queue_note:match("\t(.+)$")
+    if note then require("repouso_mwqueue").notice(note) end
     if type(r.http) == "table" then HttpClient.applyState(r.http) end
     -- o processo separado gravou arquivos novos: a memória relê
     if r.files then
@@ -319,14 +379,14 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                 ctx.cal_ok = okc
                 ctx.files = okc > (CalendarStore.unchanged or 0) - same
                 for _, e in ipairs(errors) do
-                    table.insert(ctx.lines, Dashboard.explainError(e, "calendar"))
+                    table.insert(ctx.lines, Dashboard.explainError(e, "calendar", "show"))
                     ctx.has_error = true
                 end
             end, true, i == #urls and function()
                 -- depois do último calendário, aqui no KOReader (rápido)
                 if cal_ok > 0 then self:setSoft("last_fetch", os.time()) end
                 self:trimCacheDaily(urls)
-                table.insert(lines, 1, string.format("Calendários: %d de %d atualizado(s).", cal_ok, #urls))
+                table.insert(lines, 1, string.format(T("Calendários: %d de %d atualizado(s)."), cal_ok, #urls))
             end or nil)
         end
     end
@@ -367,11 +427,10 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             if okm then
                 ctx.settings.mindwtr_last = os.time()
                 ctx.diag.mindwtr_error = Dashboard.BG_NIL
-                table.insert(ctx.lines, string.format("Tarefas do Mindwtr: %d ativa(s).", n or 0))
+                table.insert(ctx.lines, string.format(T("Tarefas do Mindwtr: %d ativa(s)."), n or 0))
             else
-                local e = Dashboard.explainError(n, "mindwtr")
-                ctx.diag.mindwtr_error = e
-                table.insert(ctx.lines, "Tarefas do Mindwtr: " .. e)
+                ctx.diag.mindwtr_error = Dashboard.explainError(n, "mindwtr")
+                table.insert(ctx.lines, T("Tarefas do Mindwtr") .. ": " .. Dashboard.explainError(n, "mindwtr", "show"))
                 ctx.has_error = true
             end
         end, true, function(r)
@@ -391,12 +450,12 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             if ok then
                 table.insert(
                     ctx.lines,
-                    err and ("Clima atualizado (" .. Dashboard.explainError(err, "weather") .. ").")
-                        or "Clima atualizado."
+                    err and string.format(T("Clima atualizado (%s)."), Dashboard.explainError(err, "weather", "show"))
+                        or T("Clima atualizado.")
                 )
                 if err then ctx.has_error = true end
             else
-                table.insert(ctx.lines, "Clima: " .. Dashboard.explainError(err, "weather"))
+                table.insert(ctx.lines, T("Clima") .. ": " .. Dashboard.explainError(err, "weather", "show"))
                 ctx.has_error = true
             end
         end, true)
@@ -436,7 +495,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         -- 6.6.1: uma sincronização do cofre por vez; esta fica para o fim da que está rodando
         Dashboard._vault_again = true
         want_vault = false
-        if not silent then table.insert(lines, "Cofre do Obsidian: sincronizando; depois vai de novo.") end
+        if not silent then table.insert(lines, T("Cofre do Obsidian: sincronizando; depois vai de novo.")) end
     end
     if want_vault then
         add("cofre do Obsidian", function(ctx)
@@ -506,7 +565,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                 local text = Vault.summary(res)
                 ctx.settings.vault_last = os.time()
                 ctx.settings.vault_text = text
-                table.insert(ctx.lines, "Cofre do Obsidian: " .. text .. ".")
+                table.insert(ctx.lines, T("Cofre do Obsidian") .. ": " .. I18n.list(text) .. ".")
                 if #res.errors > 0 or res.held then
                     local why = table.concat(res.errors, "; ", 1, math.min(3, #res.errors))
                     Log.add("aviso", "cofre do Obsidian: " .. (why ~= "" and why or text))
@@ -514,7 +573,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                 end
             else
                 ctx.settings.vault_text = "erro: " .. tostring(err)
-                table.insert(ctx.lines, "Cofre do Obsidian: " .. tostring(err))
+                table.insert(ctx.lines, T("Cofre do Obsidian") .. ": " .. Dashboard.explainError(err, "vault", "show"))
                 ctx.has_error = true
             end
         end, true, function(r)
@@ -565,7 +624,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         closeMsg()
         HttpClient.background, HttpClient.default_timeout = nil, nil
         if stopped then
-            table.insert(lines, "interrompida (" .. stopped .. ")")
+            table.insert(lines, string.format(T("interrompida (%s)"), T(stopped)))
             if stopped ~= "cancelada" then has_error = true end
         end
         if #lines > 0 then
@@ -578,7 +637,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             if #lines == 0 then
                 table.insert(
                     lines,
-                    "Nada para atualizar: adicione um calendário, defina a cidade ou o WebDAV do Mindwtr."
+                    T("Nada para atualizar: adicione um calendário, defina a cidade ou o WebDAV do Mindwtr.")
                 )
             end
             UIManager:show(InfoMessage:new{ text = table.concat(lines, "\n"), timeout = (not has_error) and 3 or nil })
@@ -608,9 +667,9 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
     local function progress(i)
         if silent then return end
         closeMsg()
-        local label = jobs[i] and jobs[i].label or ""
-        local text = #jobs > 1 and string.format("Atualizando %s… (%d de %d)\nToque para cancelar.", label, i, #jobs)
-            or string.format("Atualizando %s…\nToque para cancelar.", label)
+        local label = I18n.dynamic(jobs[i] and jobs[i].label or "")
+        local text = #jobs > 1 and string.format(T("Atualizando %s… (%d de %d)\nToque para cancelar."), label, i, #jobs)
+            or string.format(T("Atualizando %s…\nToque para cancelar."), label)
         msg = InfoMessage:new{ text = text, dismiss_callback = function()
             cancelled = true
             msg = nil
@@ -632,12 +691,12 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             cal_ok = cal_ok + (tonumber(r.cal_ok) or 0)
             fresh = fresh or r.files and true or false
             local ok, bad = pcall(self.applyJobResult, self, r, lines)
-            if not ok then lines[#lines + 1] = tostring(bad) end
+            if not ok then lines[#lines + 1] = Dashboard.explainError(bad, nil, "show") end
             if bad then has_error = true end
         end
         if job.after then
             local ok, err = pcall(job.after, r)
-            if not ok then table.insert(lines, tostring(err)); has_error = true end
+            if not ok then table.insert(lines, Dashboard.explainError(err, nil, "show")); has_error = true end
         end
         if silent then
             UIManager:scheduleIn(1, function() Dashboard.whenIdle(step) end)
@@ -656,7 +715,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         -- na atualização pedida por você, em vez de esperar cada tempo-limite)
         if Dashboard.offline() then return finish("sem Wi-Fi") end
         if HttpClient.failedSince(mark) or (silent and HttpClient.isDown()) then
-            return finish(string.format("%s; %d etapa(s) não tentada(s)", HttpClient.WEAK_TEXT, #jobs - i + 1))
+            return finish(string.format(T("%s; %d etapa(s) não tentada(s)"), T(HttpClient.WEAK_TEXT), #jobs - i + 1))
         end
         progress(i)
         local job = jobs[i]
@@ -688,13 +747,13 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                 if later then -- 7.24: sem lugar agora: esta etapa e as outras vão na próxima atualização
                     markVault(job, false)
                     if job.label == "cofre do Obsidian" then Dashboard._vault_force = vault_force end
-                    return finish(string.format("%s; %d etapa(s) para depois", tostring(r), #jobs - i + 1))
+                    return finish(string.format(T("%s; %d etapa(s) para depois"), T(tostring(r)), #jobs - i + 1))
                 end
                 if not ok then
                     local why = tostring(r or "falhou")
                     r = newCtx()
                     if not cancelled then
-                        r.lines[1] = job.label .. ": " .. why
+                        r.lines[1] = I18n.dynamic(job.label) .. ": " .. Dashboard.explainError(why, nil, "show")
                         r.has_error = true
                         -- passou do tempo: a rede está ruim (as próximas esperam)
                         if why == "tempo esgotado" then HttpClient.markDown("timeout") end
@@ -720,7 +779,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         -- anotar) sem o processo separado: fica para depois, para a tela
         -- não congelar. A que você pede em Sincronizar roda aqui, limitada.
         if job.bg and silent and job.label == "cofre do Obsidian" then
-            table.insert(lines, "cofre do Obsidian: adiada (sem processo separado)")
+            table.insert(lines, T("cofre do Obsidian: adiada (sem processo separado)"))
             Dashboard._vault_skipped = os.time()
             return afterJob(job, nil)
         end
@@ -730,14 +789,14 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         local ctx = newCtx()
         local ok, err = pcall(job.run, ctx)
         HttpClient.background, HttpClient.default_timeout = nil, nil
-        if not ok then table.insert(ctx.lines, tostring(err)); ctx.has_error = true end
+        if not ok then table.insert(ctx.lines, Dashboard.explainError(err, nil, "show")); ctx.has_error = true end
         fresh, ctx.files = fresh or ctx.files and true or false, nil -- aqui mesmo: a memória já está em dia
         afterJob(job, ctx)
     end
     step = function()
         local ok, err = pcall(nextStep)
         if not ok then
-            lines[#lines + 1] = tostring(err)
+            lines[#lines + 1] = Dashboard.explainError(err, nil, "show")
             finish("erro")
         end
     end

@@ -35,6 +35,12 @@ local touched = {}
 --- `toggle` muda na hora (7.3: a janela é refeita no lugar, sem fechar);
 --- `action` fecha a janela e faz.
 --- `tm` (7.26): o menu por trás da janela do cofre, redesenhado depois de uma escolha.
+--- A linha do modelo da tela de descanso (7.28: nos Ajustes de qualquer aba).
+function Panels.lockModeRow(plugin)
+    return { group = "mode", label = plugin:modeLabel("lock") .. " ›", enabled = true,
+        action = function(screen) Panels.showModePicker(plugin, screen, "lock") end }
+end
+
 function Panels.panelSettingsRows(plugin, page, tm)
     local rows = {}
     page = page or "today"
@@ -74,8 +80,7 @@ function Panels.panelSettingsRows(plugin, page, tm)
     if page == "today" then
         -- 7.0.2: o modelo da tela de descanso. 7.18: só o nome; a descrição está
         -- na janela que abre. 7.24: o do painel se escolhe em Mais, ao lado
-        rows[#rows + 1] = { group = "mode", label = plugin:modeLabel("lock") .. " ›", enabled = true,
-            action = function(screen) Panels.showModePicker(plugin, screen, "lock") end }
+        rows[#rows + 1] = Panels.lockModeRow(plugin)
         action(
             "panel",
             "Relógio do painel",
@@ -377,10 +382,15 @@ function Panels.showPanelSettings(plugin, screen, page, panel_page)
     panel_page = panel_page or (screen and screen.page) or "today"
     if not PAGE_NAMES[panel_page] then panel_page = "today" end
     touched = {}
-    return Panels.showSettingsRows(plugin, screen, Panels.panelSettingsRows(plugin, panel_page), {
+    local function build()
+        local rows = Panels.panelSettingsRows(plugin, panel_page)
+        if panel_page ~= "today" then table.insert(rows, 1, Panels.lockModeRow(plugin)) end -- (em Hoje, já vem)
+        return rows
+    end
+    return Panels.showSettingsRows(plugin, screen, build(), {
         title = T("Ajustes") .. " · " .. T(PAGE_NAMES[panel_page]),
         page = page,
-        rows_fn = function() return Panels.panelSettingsRows(plugin, panel_page) end,
+        rows_fn = build,
         -- 7.26: vale para a barra toda: o mesmo botão nos ajustes de qualquer página
         extra = plugin:getSetting("panel_pages") ~= false and { text = T("Ordem das abas"), close = true,
             callback = function() Panels.showPageOrder(plugin, screen, panel_page) end } or nil,
@@ -432,7 +442,7 @@ function Panels.showPageOrder(plugin, screen, from)
     })
 end
 
---- 7.0.2: escolher o modelo de uma tela ("panel" ou "lock"). Volta aos Ajustes de Hoje
+--- 7.0.2: escolher o modelo de uma tela ("panel" ou "lock"). Volta aos Ajustes da aba aberta
 --- (7.17: `more`: aberta em Mais, mostra a página Hoje com o modelo escolhido).
 --- 7.27: na tela de descanso, a Automática e os ajustes dela; `fixed`: a lista de Sempre o mesmo.
 function Panels.showModePicker(plugin, screen, scr, page, more, fixed)
@@ -461,10 +471,18 @@ function Panels.showModePicker(plugin, screen, scr, page, more, fixed)
     local function build()
         if scr == "lock" and not fixed then return auto() end
         local rows = {}
+        if fixed then
+            for _, f in ipairs(plugin:fixedList()) do
+                rows[#rows + 1] = { group = "mode", label = plugin.fixedName(f.model, T), radio = true, enabled = true,
+                    on = f.on, desc = plugin.modeText(f.model, "lock", T), mode_key = f.key,
+                    toggle = function() plugin:applyMode(f.key, nil, "lock") end }
+            end
+            return rows
+        end
         local cur = plugin:currentMode(scr)
         for _, m in ipairs(plugin:modeList(scr)) do -- 7.24: na ordem do menu
             local key = m.key
-            if key ~= "smart" then rows[#rows + 1] = {
+            rows[#rows + 1] = {
                 group = "mode",
                 label = plugin.modeFullName(m, T),
                 radio = true,
@@ -473,13 +491,13 @@ function Panels.showModePicker(plugin, screen, scr, page, more, fixed)
                 desc = plugin.modeText(m, scr, T),
                 mode_key = key,
                 toggle = function() plugin:applyMode(key, nil, scr) end,
-            } end
+            }
         end
         return rows
     end
     local back = fixed and function() Panels.showModePicker(plugin, screen, "lock", nil, more) end
         or more and function() plugin:showPanelMore(screen) end
-        or function() Panels.showPanelSettings(plugin, screen, nil, "today") end
+        or function() Panels.showPanelSettings(plugin, screen) end
     return Panels.showSettingsRows(plugin, screen, build(), {
         title = T(fixed and "Sempre o mesmo" or scr == "lock" and "Modelo da tela de descanso" or "Modelo do painel"),
         page = page,

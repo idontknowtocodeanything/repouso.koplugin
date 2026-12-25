@@ -137,20 +137,46 @@ function Draft.watch(get_dialog, key, base, asleep, mark)
     return edited, w
 end
 
---- Apaga os rascunhos esquecidos (mais de 30 dias). Devolve quantos.
+-- 7.28: os que já pareceram velhos: { [nome] = { hora do arquivo, quando foi visto } }
+local function seenPath() return Draft.dir() .. "/.velhos" end
+local function readSeen()
+    local out, f = {}, io.open(seenPath(), "rb")
+    if not f then return out end
+    for line in f:lines() do
+        local name, m, at = line:match("^(%S+) (%d+) (%d+)$")
+        if name then out[name] = { tonumber(m), tonumber(at) } end
+    end
+    f:close()
+    return out
+end
+
+--- Apaga os rascunhos esquecidos (mais de 30 dias). Devolve quantos. 7.28: na
+--- primeira vez que um parece velho, só anota: pode ser o relógio, que estava
+--- atrasado e se acertou. Sai 30 dias depois, se ninguém mexer nele.
 function Draft.prune(now)
     now = now or os.time()
     local n = 0
     local ok, iter, dobj = pcall(lfs.dir, Draft.dir())
     if not ok then return 0 end
+    local seen, keep, changed = readSeen(), {}, false
     for name in iter, dobj do
         if name:match("%.md$") or name:match("%.tmp$") then
             local p = Draft.dir() .. "/" .. name
             local m = lfs.attributes(p, "modification")
-            if m and (now - m > Draft.MAX_AGE or name:match("%.tmp$")) then
-                if os.remove(p) then n = n + 1 end
+            local gone = m and name:match("%.tmp$")
+            if m and not gone and now - m > Draft.MAX_AGE then
+                local was = seen[name]
+                if was and was[1] == m and was[2] <= now then gone = now - was[2] > Draft.MAX_AGE
+                else was, changed = { m, now }, true end
+                if not gone then keep[#keep + 1] = string.format("%s %d %d", name, was[1], was[2]) end
             end
+            if gone and os.remove(p) then n = n + 1 end
         end
+    end
+    if changed then
+        require("repouso_safe").writeFile(seenPath(), table.concat(keep, "\n") .. "\n")
+    elseif #keep == 0 and next(seen) then
+        os.remove(seenPath())
     end
     return n
 end

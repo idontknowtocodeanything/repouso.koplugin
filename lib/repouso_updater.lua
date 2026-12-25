@@ -80,8 +80,12 @@ local function writeFile(path, data, durable)
     return true
 end
 
+--- 7.28: a do plugin aberto fica na memória até a próxima troca de arquivos (applyStaged).
+local version_read
 function Updater.installed(dir)
-    return Updater.parseVersion(readFile((dir or PLUGIN_DIR) .. "/_meta.lua"))
+    if dir and dir ~= PLUGIN_DIR then return Updater.parseVersion(readFile(dir .. "/_meta.lua")) end
+    version_read = version_read or Updater.parseVersion(readFile(PLUGIN_DIR .. "/_meta.lua"))
+    return version_read
 end
 
 --- Endereço de um arquivo no GitHub. `ref`: o commit (padrão: o ramo principal).
@@ -449,6 +453,7 @@ end
 --- apaga a pasta temporária. `got`: lista dos arquivos a trocar.
 --- Devolve (true, nº de arquivos, nº que mudaram de fato).
 function Updater.applyStaged(dir, lfs, got)
+    version_read = nil
     local tmp = dir .. "/.update"
     table.sort(got, function(a, b)
         if a == "main.lua" then return false elseif b == "main.lua" then return true end

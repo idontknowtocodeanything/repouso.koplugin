@@ -14,7 +14,7 @@ local Mindwtr = require("repouso_mindwtr")
 
 local Queue = {}
 Queue.MAX = 50
-Queue.HOLD = 10 -- 7.22: segundos em que "Feita" e "Amanhã" ainda podem ser desfeitas
+Queue.HOLD = 22 -- 7.22: segundos em que "Feita" e "Amanhã" ainda podem ser desfeitas
 
 -- motivos que não melhoram tentando de novo: a mudança sai da fila
 local FINAL = {
@@ -143,9 +143,10 @@ function Queue.pushEdit(plugin, id, title, fields, now)
             for k, v in pairs(it.fields or {}) do merged[k] = v end
         else out[#out + 1] = it end
     end
-    local base = merged.base_description -- a descrição de antes da primeira edição
+    local base = {} -- os valores de antes da primeira edição (7.28: de cada campo)
+    for k, v in pairs(merged) do if k:match("^base_") then base[k] = v end end
     for k, v in pairs(fields or {}) do merged[k] = v end
-    merged.base_description = base or merged.base_description
+    for k, v in pairs(base) do merged[k] = v end
     if #out >= Queue.MAX then return nil, "fila cheia" end
     out[#out + 1] = { op = "edit", id = id, title = merged.title or title, fields = merged, at = now or os.time() }
     save(plugin, out)
@@ -177,6 +178,54 @@ end
 --- O motivo não melhora tentando de novo?
 function Queue.isFinal(err) return isFinal(err) end
 
+--- 7.28: o que você escreveu e não entrou no Mindwtr vai para uma nota local.
+--- Devolve o nome dela, ou nil se não deu para gravar.
+function Queue.keepText(plugin, title, fields, why)
+    local T = require("repouso_i18n").T
+    local VN = require("repouso_vaultnotes")
+    local name = T("Edições do Mindwtr")
+    local out = { "**" .. tostring(title or "") .. "** (" .. why .. ")" }
+    for _, k in ipairs({ { "title", "Nome" }, { "due", "Prazo" }, { "start", "Começa" }, { "description", "Descrição" } }) do
+        local v = fields[k[1]]
+        if type(v) == "string" then
+            if v == "" then v = T("vazio") elseif k[1] == "due" or k[1] == "start" then
+                v = v:gsub("^(%d+)%-(%d+)%-(%d+)$", "%3/%2/%1")
+            end
+            out[#out + 1] = T(k[2]) .. ": " .. v
+        end
+    end
+    local text = table.concat(out, "\n")
+    local ok, saved = pcall(function()
+        local dir, rel = VN.localDir(plugin), name .. ".md"
+        -- um envio repetido não a escreve de novo
+        if (VN.readEnd(dir, rel) or ""):find(text, 1, true) then return true end
+        return VN.append(dir, rel, text)
+    end)
+    return ok and saved and name or nil
+end
+
+--- O texto de uma edição que saiu da fila (só as datas: não precisa de nota).
+local function written(f)
+    f = type(f) == "table" and f or {}
+    local title = type(f.title) == "string" and f.title ~= f.base_title and f.title or nil
+    local desc = type(f.description) == "string" and f.description ~= "" and f.description or nil
+    return (title or desc) and { title = title, description = desc, due = f.due, start = f.start } or nil
+end
+
+function Queue.noticeText(name)
+    return string.format(require("repouso_i18n").T("A tarefa mudou no Mindwtr. O que você escreveu está na nota local \"%s\"."), name)
+end
+
+--- Avisa onde ficou o texto, e deixa anotado para a janela Tarefas. `note`: o
+--- nome (nil: nada a dizer). No processo separado, só anota (com a hora: a
+--- mesma nota outra vez também volta para o KOReader, que avisa).
+function Queue.notice(note)
+    local D = package.loaded["repouso_main"]
+    if type(D) ~= "table" or type(D.diag) ~= "table" then return end
+    D.diag.mindwtr_queue_note = note and os.time() .. "\t" .. note or nil
+    if note and not D._child then pcall(function() require("repouso_popup").brief(Queue.noticeText(note), 5) end) end
+end
+
 --- Par (edit, check) da mudança `it`, ou nil se o item for desconhecido.
 local function opFor(it)
     if it.op == "complete" and type(it.id) == "string" and it.id ~= "" then
@@ -203,7 +252,8 @@ end
 --- vários segundos com a tela parada). Uma mudança que não dá mais certo
 --- (tarefa apagada, já feita) sai da fila; num erro de rede ou do
 --- servidor a fila inteira fica para depois. Não mexe na fila: devolve
---- enviados, descartados, erro (ou nil) e as posições que saem dela.
+--- enviados, descartados, erro (ou nil), as posições que saem dela e (7.28) o
+--- nome da nota onde ficou o que você escreveu e não entrou no Mindwtr.
 function Queue.send(plugin, list, http)
     if #list == 0 then return 0, 0, nil, {} end
     local url, user, pass = plugin:mindwtrSource()
@@ -228,26 +278,44 @@ function Queue.send(plugin, list, http)
         okc, ok, err = pcall(Mindwtr.writeMany, plugin:icsDir(), url, user, pass, ops, isFinal, http, result)
         if not okc then ok, err = nil, tostring(ok) end
     end
-    local gone = {} -- posições na lista que saem
+    local gone, note, stuck = {}, nil, nil -- gone: posições na lista que saem
+    -- 7.28: sem conseguir guardar o texto, a edição continua na fila
+    local function keep(i, fields, why)
+        if not fields or next(fields) == nil then return true end
+        local it = list[idx[i]]
+        local name = Queue.keepText(plugin, it.fields.base_title or it.title, fields, why)
+        note, stuck = name or note, stuck or not name
+        return name ~= nil
+    end
+    local T = require("repouso_i18n").T
     for _, d in ipairs(result.dropped or {}) do
-        gone[idx[d[1]]] = true
-        -- 7.24: a nova que já tinha chegado (a resposta é que se perdeu) não é um erro
-        if list[idx[d[1]]].op ~= "add" then dropped = dropped + 1 end
-        log.warn("Mindwtr (fila): " .. tostring(list[idx[d[1]]].title or list[idx[d[1]]].id) .. ": " .. tostring(d[2]))
+        local it, lost = list[idx[d[1]]], ops[d[1]][3]
+        local changed = lost and next(lost) ~= nil
+        if it.op ~= "edit" or keep(d[1], changed and lost or written(it.fields),
+                changed and T("mudou no Mindwtr antes do envio") or T("concluída ou apagada no Mindwtr antes do envio")) then
+            gone[idx[d[1]]] = true
+            -- 7.24: a nova que já tinha chegado (a resposta é que se perdeu) não é um erro
+            if it.op ~= "add" then dropped = dropped + 1 end
+        end
+        log.warn("Mindwtr (fila): " .. tostring(it.title or it.id) .. ": " .. tostring(d[2]))
     end
     local sent = 0
     if ok then
-        for _, i in ipairs(result.applied or {}) do gone[idx[i]] = true; sent = sent + 1 end
+        for _, i in ipairs(result.applied or {}) do
+            if keep(i, ops[i][3], T("mudou no Mindwtr antes do envio")) then gone[idx[i]] = true end
+            sent = sent + 1
+        end
         err = nil
     elseif #ops > 0 and #(result.applied or {}) == 0 and (err == "nada a enviar" or isFinal(err)) then
         err = nil -- só havia mudanças que não valem mais
     end
+    if stuck then err = err or "não deu para guardar o texto numa nota local (cartão cheio?)" end
     for i, it in ipairs(list) do
         if not opFor(it) then gone[i] = true end
     end
     local out = {}
     for i = 1, #list do if gone[i] then out[#out + 1] = i end end
-    return sent, dropped, err, out
+    return sent, dropped, err, out, note
 end
 
 --- As mudanças nas posições `at` de `list`.
@@ -257,12 +325,12 @@ function Queue.pick(list, at)
     return out
 end
 
---- Envia o que já pode ir e tira da fila. Devolve enviados, descartados, erro (ou nil).
+--- Envia o que já pode ir e tira da fila. Devolve enviados, descartados, erro (ou nil) e a nota.
 function Queue.flush(plugin, http)
     local list = Queue.ready(plugin)
-    local sent, dropped, err, gone = Queue.send(plugin, list, http)
+    local sent, dropped, err, gone, note = Queue.send(plugin, list, http)
     Queue.drop(plugin, Queue.pick(list, gone))
-    return sent, dropped, err
+    return sent, dropped, err, note
 end
 
 return Queue

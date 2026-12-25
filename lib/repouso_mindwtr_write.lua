@@ -425,7 +425,7 @@ function Mindwtr.writeBack(dir, raw_url, user, pass, edit, check, http)
         if not new then
             -- 7.24: também a nova que já estava lá (a resposta do outro envio se perdeu)
             if why == "já feita" or why == "não encontrada" or why == "apagada no Mindwtr" or why == "já adicionada"
-                or why == "nada a enviar" then
+                or why == "nada a enviar" or why == "nada a mudar" then
                 -- o cache estava velho: atualiza com o que veio
                 local data = HttpClient.decodeJSON(text)
                 if type(data) == "table" then pcall(Mindwtr.store, dir, data) end
@@ -524,14 +524,57 @@ function Mindwtr.editFields(fields)
     if fields.description ~= nil then out.description = cleanText(fields.description) end
     return out
 end
-function Mindwtr.editInText(text, id, fields, now, out)
-    out = out or {}
+-- 7.28: o valor de um campo no servidor (`raw`: o texto dele), para comparar com o de partida
+local function squash(s) return (cleanTitle(s):gsub("%s+", " ")) end
+function Mindwtr.localDay(s)
+    local d = type(s) == "string" and s:match("^(%d%d%d%d%-%d%d%-%d%d)") or ""
+    local t = d ~= "" and Mindwtr.parseDate(s)
+    return t and os.date("%Y-%m-%d", t) or d
+end
+local function valueOf(k, raw)
+    local v = raw and raw ~= "null" and HttpClient.decodeJSON("[" .. raw .. "]")
+    if raw and raw ~= "null" and type(v) ~= "table" then return nil end
+    v = v and type(v[1]) == "string" and v[1] or ""
+    if k == "title" then return squash(v) elseif k == "description" then return cleanText(v) end
+    return Mindwtr.localDay(v)
+end
+
+--- 7.28: `fields.base_title` (_due, _start, _description): o que havia quando a
+--- edição começou. Mudou no servidor desde então: fica o de lá, e o daqui vai
+--- para `lost`. `orig`: o texto como veio do servidor (antes das outras da fila).
+function Mindwtr.editInText(text, id, fields, now, out, orig, lost)
+    out, lost = out or {}, lost or {}
     local f = Mindwtr.editFields(fields)
     if f.title == "" then return nil, "sem título" end
     if next(f) == nil then return nil, "nada a mudar" end
+    local there
+    if orig and orig ~= text then
+        editTask(orig, id, function(raw)
+            there = { revBy = raw("revBy") }
+            for _, key in pairs(Mindwtr.EDIT_FIELDS) do there[key] = raw(key) end
+            return nil, "nada a mudar"
+        end)
+    end
     return editTask(text, id, function(raw)
         local status = statusOf(raw)
         if status == "done" or status == "archived" then return nil, "já feita" end
+        local function server(key) if there then return there[key] end return raw(key) end
+        local ours = server("revBy") == jsonStr(Mindwtr.REV_BY)
+        for k, key in pairs(Mindwtr.EDIT_FIELDS) do
+            local base = fields["base_" .. k]
+            local isdate = k == "due" or k == "start"
+            -- a descrição escrita fica junto com a de lá (mais abaixo); a data que o próprio Kindle adiou não conta
+            if f[k] and type(base) == "string" and not (k == "description" and f[k] ~= "") and not (isdate and ours) then
+                local cur, was, want = valueOf(k, server(key)), base, f[k]
+                if k == "title" then was, want = squash(was), squash(want) end
+                if k == "description" then was = cleanText(was) end
+                if cur and cur ~= "" and cur ~= was and cur ~= want or cur == "" and isdate and was ~= "" and want ~= "" then
+                    if want ~= was then lost[k] = f[k] end
+                    f[k] = nil
+                end
+            end
+        end
+        if next(f) == nil then return nil, "nada a mudar" end
         local iso = jsonStr(Mindwtr.isoNow(now))
         local set, drop = { updatedAt = iso, rev = revNext(raw), revBy = jsonStr(Mindwtr.REV_BY) }, {}
         if f.title then set.title = jsonStr(f.title); out.title = f.title end
@@ -566,8 +609,11 @@ function Mindwtr.editInText(text, id, fields, now, out)
 end
 
 function Mindwtr.editOp(id, fields, now)
-    local out = {}
-    return function(text) return Mindwtr.editInText(text, id, fields, now, out) end,
+    local out, lost = {}, {}
+    return function(text, orig)
+            for _, t in ipairs({ out, lost }) do for k in pairs(t) do t[k] = nil end end -- (o envio pode se repetir)
+            return Mindwtr.editInText(text, id, fields, now, out, orig, lost)
+        end,
         function(data)
             local t = taskById(data, id)
             if not t then return false end
@@ -577,15 +623,18 @@ function Mindwtr.editOp(id, fields, now)
                 elseif t[k] ~= v then return false end
             end
             return true
-        end
+        end, lost
 end
 
 local function badId(id) return type(id) ~= "string" or id == "" end
 
 function Mindwtr.edit(dir, raw_url, user, pass, id, fields, http, now)
     if badId(id) then return nil, "atualize as tarefas e tente de novo" end
-    local edit, check = Mindwtr.editOp(id, fields, now)
-    return Mindwtr.writeBack(dir, raw_url, user, pass, edit, check, http)
+    local edit, check, lost = Mindwtr.editOp(id, fields, now)
+    local ok, err = Mindwtr.writeBack(dir, raw_url, user, pass, edit, check, http)
+    if next(lost) == nil then return ok, err end
+    if err == "nada a mudar" then ok, err = true, nil end -- tudo tinha mudado lá: fica o de lá
+    return ok, err, ok and lost or nil -- 7.28: o que não entrou
 end
 
 --- Marca como feita (baixa, muda, grava). true ou nil, motivo.
@@ -616,10 +665,10 @@ function Mindwtr.writeMany(dir, raw_url, user, pass, ops, isFinal, http, result)
     result = result or {}
     local edit = function(text)
         result.applied, result.dropped = {}, {}
-        local stop
+        local stop, orig = nil, text
         for i, op in ipairs(ops) do
             if stop then break end
-            local new, why = op[1](text)
+            local new, why = op[1](text, orig)
             if new then
                 text = new
                 result.applied[#result.applied + 1] = i

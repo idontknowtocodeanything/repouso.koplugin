@@ -296,13 +296,13 @@ function DashboardScreen:goPage(target)
     end
     if pages[idx] == self.page then return end
     self.page = pages[idx]
-    -- marcas no registro (arquivo, gravado na hora): se a página derrubar o
-    -- KOReader, o relatório mostra em que passo parou
+    -- marcas no registro: "montando" vai na hora (se a página derrubar o KOReader, o relatório
+    -- mostra qual); 7.28: "montada" e "pintada" esperam a próxima gravação
     local okl, Log = pcall(require, "repouso_log")
     Log = okl and Log or nil
     if Log then pcall(Log.info, "página " .. self.page .. ": montando") end
     self:render()
-    if Log then pcall(Log.info, "página " .. self.page .. ": montada") end
+    if Log then pcall(Log.later, "página " .. self.page .. ": montada") end
     self._paint_note = self.page
     UIManager:setDirty(self, "full")
 end
@@ -322,7 +322,7 @@ function DashboardScreen:paintTo(bb, x, y)
     if self._paint_note then
         local page = self._paint_note
         self._paint_note = nil
-        pcall(function() require("repouso_log").info("página " .. page .. ": pintada") end)
+        pcall(function() require("repouso_log").later("página " .. page .. ": pintada") end)
     end
 end
 

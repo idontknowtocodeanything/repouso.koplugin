@@ -93,7 +93,7 @@ pass(4); T.eq(#sent, 0, "o envio espera o prazo")
 plug:flushMindwtrQueue(); T.eq(#sent, 0, "a atualização automática também espera")
 pass(20); T.ok(#sent == 1 and #Queue.list(plug) == 0, "passou: vai, e sai da fila")
 sent = {}
-Panels.taskDone(plug, luz, "a"); pass(9); T.ok(not bar(), "a faixa some sozinha antes do envio")
+Panels.taskDone(plug, luz, "a"); pass(21); T.ok(not bar(), "a faixa some sozinha antes do envio")
 pass(9); T.eq(#sent, 1, "e a tarefa vai")
 sent = {}
 Panels.taskDone(plug, luz, "a")
@@ -190,7 +190,7 @@ for _, a in ipairs({ 0, 90, 270 }) do
     T.ok(b.x >= 0 and b.y >= 0 and b.x + b.w <= st.view_w and b.y + b.h <= st.view_h and h.h >= 54, a .. ": cabe na tela dele")
     tap(h.x + 10, h.y + 20)
     T.ok(not st.notice and has("Pagar a luz") and #Queue.list(plug) == 0, a .. ": Desfazer traz a tarefa de volta")
-    Panels.taskDone(plug, luz, "a"); pass(9); T.ok(not st.notice, a .. ": some sozinha")
+    Panels.taskDone(plug, luz, "a"); pass(21); T.ok(not st.notice, a .. ": some sozinha")
     Popup.brief("Não deu para marcar", 4)
     T.eq(st.notice ~= nil, a ~= 0, a .. ": em paisagem, o aviso sai na posição do relógio")
     st:onClose(); T.eq(Stand.active, nil, "fechado: os avisos voltam ao normal")

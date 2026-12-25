@@ -322,10 +322,9 @@ function Dashboard:importInteractive()
         return
     end
     local text = f:read("*a"); f:close()
-    local ConfirmBox = require("ui/widget/confirmbox")
-    UIManager:show(ConfirmBox:new{
-        text = "Trocar as configurações atuais pelas do arquivo repouso-config.lua?",
-        ok_text = "Importar",
+    require("repouso_popup").confirm({
+        text = T("Trocar as configurações atuais pelas do arquivo repouso-config.lua?"),
+        ok_text = T("Importar"),
         ok_callback = function()
             local n, err = self:importSettings(text)
             if not n then

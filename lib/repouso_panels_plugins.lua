@@ -16,6 +16,52 @@ local sectionLabel = P.sectionLabel
 local text = P.text
 local FrameContainer = P.FrameContainer
 
+--- 7.28: os botões cabem numa linha, com o nome inteiro na letra normal deles?
+local function fitsRow(list)
+    local TextWidget = require("ui/widget/textwidget")
+    local face = require("ui/font"):getFace((P.DashboardView.resolveFonts()), 20) -- a de Popup.tall
+    local room = math.floor(Popup.outerWidth() / #list) - 2 * (Size.padding.button or 0) - 2 * (Size.line.medium or 1)
+    for _, b in ipairs(list) do
+        local tw = TextWidget:new{ text = b.text, face = face, bold = true }
+        local need = tw:getSize().w
+        if tw.free then tw:free() end
+        if need > room then return false end
+    end
+    return true
+end
+
+--- 7.28: as páginas e os botões da janela do livro. No livro em leitura, também
+--- X-Ray e Estudar, dos plugins instalados: ao lado dos outros ou, sem lugar,
+--- numa segunda linha. O texto que não cabe com ela vai para outra página.
+function Panels.bookLayout(plugin, file, is_current, body, buttons, w)
+    local Plugins = require("repouso_plugins")
+    local extra = {}
+    if is_current and Plugins.xrayInstalled() then
+        extra[1] = { text = T("X-Ray"), close = true, callback = function() Plugins.openXray(plugin, file) end }
+    end
+    -- com o modo Estudo desligado para este livro, o Page Scrubber não abriria nada
+    if is_current and Plugins.installed("page_scrubber") and Plugins.studyActive(file) then
+        extra[#extra + 1] = { text = T("Estudar"), close = true,
+            callback = function() Plugins.openStudy(plugin, file) end }
+    end
+    local rows = 1
+    if #extra > 0 then
+        local all = {}
+        for _, l in ipairs({ buttons, extra }) do for _, b in ipairs(l) do all[#all + 1] = b end end
+        if fitsRow(all) then buttons = all else buttons, rows = { buttons, extra }, 2 end
+    end
+    local max_h = Popup.contentHeight(nil, rows)
+    if body:getSize().h <= max_h then return { body }, buttons end
+    local items = {}
+    for i, it in ipairs(body) do
+        local before = body[i - 1]
+        -- depois do respiro grande vem o título de uma parte: não fica sozinho no pé
+        local head = before and getmetatable(before) == VerticalSpan and before.width == Size.span.vertical_large * 2
+        items[i] = head and { widget = it, keep_with_next = true } or it
+    end
+    return Popup.paginate(items, max_h, w), buttons
+end
+
 --- 6.6: o que cada estado quer dizer, em uma frase.
 Panels.STUDY_HINTS = {
     off = "O modo Estudo está desligado. Ligue em Page Scrubber › Configurações › Estudo (em todos os livros ou numa "

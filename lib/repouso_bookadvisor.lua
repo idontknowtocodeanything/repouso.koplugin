@@ -339,6 +339,8 @@ local function uiPosition(ui)
     return percent, page, pages, label, last_label
 end
 
+BookAdvisor.position = uiPosition
+
 local function copyMeta(m)
     local c = {}
     for k, v in pairs(m) do c[k] = v end

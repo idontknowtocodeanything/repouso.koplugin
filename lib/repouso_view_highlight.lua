@@ -48,6 +48,16 @@ function DashboardView.highlightSource(q)
     return title, author
 end
 
+--- 7.28: na tela de descanso, o grifo do livro que a mesma tela já nomeia (`book`) vai sem o
+--- título e o autor embaixo. Devolve o contexto para montar o grifo.
+function DashboardView.quoteOnce(ctx, book)
+    local q = ctx.quote
+    if ctx.mode ~= "screensaver" or type(q) ~= "table" or type(book) ~= "table" then return ctx end
+    local same
+    if q.file and book.file then same = q.file == book.file else same = (q.title or "") ~= "" and q.title == book.title end
+    return same and setmetatable({ quote_show_book = false }, { __index = ctx }) or ctx
+end
+
 -- livro em negrito e autor em cinza numa linha só (para a faixa, que é curta)
 local function sourceLine(q, width, bf, rf)
     local title, author = DashboardView.highlightSource(q)

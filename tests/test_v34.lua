@@ -71,7 +71,7 @@ plug:suggestions(false)
 plug:suggestions(true)
 T.eq(reads, 1, "lida uma vez a cada 10 min, não a cada minuto")
 plug:warmCaches()
-T.eq(reads, 2, "o pré-cálculo relê (coleções podem ter mudado)")
+T.eq(reads, 3, "o pré-cálculo relê (coleções podem ter mudado) e anota a lista, para saber se mudou (7.28)")
 TbrList.get = orig_get
 
 T.suite("relógio com uma janela por cima")

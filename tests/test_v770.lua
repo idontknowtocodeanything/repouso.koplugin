@@ -149,7 +149,7 @@ local UI = require("repouso_handnote_ui")
 local scr = UI.NoteScreen:new{ plugin = plug }
 local tools = {}
 for _, b in ipairs(scr.buttons) do if b.tool then tools[#tools + 1] = b.tool end end
-T.eq(table.concat(tools, " "), "pen eraser shapes undo redo settings pages file close", "7.9: a barra do Ink Away")
+T.eq(table.concat(tools, " "), "pen eraser shapes undo redo settings file close", "7.9: a barra do Ink Away (7.28: sem Páginas num desenho solto)")
 local topb = scr.buttons[1]
 T.ok(topb.y + topb.h <= scr.canvas.y, "a barra fica em cima da folha")
 local navb

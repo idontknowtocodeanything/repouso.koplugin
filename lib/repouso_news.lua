@@ -12,12 +12,13 @@ local UIManager = shared.UIManager
 local Updater = shared.Updater
 local isConnected = shared.isConnected
 local wifiOn = shared.wifiOn
+local T = require("repouso_i18n").T
 
 --- Novidades da versão instalada (NOVIDADES.md).
 function Dashboard:showNews()
     local text = Updater.localChanges()
     if not text then
-        UIManager:show(InfoMessage:new{ text = "Arquivo de novidades não encontrado." })
+        UIManager:show(InfoMessage:new{ text = T("Arquivo de novidades não encontrado.") })
         return
     end
     local TextViewer = require("ui/widget/textviewer")
@@ -112,10 +113,10 @@ function Dashboard:newsStale(now)
 end
 
 function Dashboard:newsSummary(n, errors, total)
-    local line = string.format("Notícias: %d de %d feed(s).", n, total)
+    local line = string.format(T("Notícias: %d de %d feed(s)."), n, total)
     if #errors > 0 then
         Dashboard.diag.news_error = Dashboard.explainError(errors[1], "news")
-        line = line .. " " .. Dashboard.diag.news_error .. (#errors > 1 and string.format(" (+%d)", #errors - 1) or "")
+        line = line .. " " .. Dashboard.explainError(errors[1], "news", "show") .. (#errors > 1 and string.format(" (+%d)", #errors - 1) or "")
     else
         Dashboard.diag.news_error = nil
     end
@@ -129,7 +130,7 @@ function Dashboard:fetchNews()
     CalendarStore.ensureDir(self:icsDir())
     self:applyNewsKeep()
     local okf, n, errors = pcall(RSS.fetch, self:icsDir(), feeds)
-    if not okf then return "Notícias: " .. tostring(n), true end
+    if not okf then return T("Notícias") .. ": " .. Dashboard.explainError(n, "news", "show"), true end
     self:setSoft("news_last", os.time())
     return self:newsSummary(n, errors, #feeds)
 end
@@ -255,7 +256,7 @@ function Dashboard:refreshNewsInteractive(done)
             end, true)
             return
         end
-        local msg = InfoMessage:new{ text = "Baixando notícias…" }
+        local msg = InfoMessage:new{ text = T("Baixando notícias…") }
         UIManager:show(msg)
         UIManager:forceRePaint()
         local line, err = self:fetchNews()

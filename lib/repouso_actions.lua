@@ -93,6 +93,10 @@ function Dashboard:tasksSource()
     local want = self:getSetting("tasks_source")
     local key = table.concat({ tostring(want), tostring(self:getSetting("obsidian_vault")),
         tostring(self:mindwtrConfigured()) }, "|")
+    -- 7.28: uma resposta por montagem (ver TaskNotes.once, no fim deste arquivo)
+    local TN = package.loaded["repouso_tasknotes"]
+    local asked = type(TN) == "table" and TN.asked or nil
+    if asked and asked.key == key then return asked.src end
     local memo = Dashboard._tasks_source
     -- no bloqueio, a última resposta, sem olhar o cofre
     if Safe.locking and memo and memo.key == key then return memo.src end
@@ -114,6 +118,7 @@ function Dashboard:tasksSource()
     if type(vault) == "string" and vault ~= "" then Safe.lockMiss("origem das tarefas") end
     local src = tasknotes() and "tasknotes" or self:mindwtrConfigured() and "mindwtr" or nil
     Dashboard._tasks_source = { key = key, src = src }
+    if asked then asked.key, asked.src = key, src end
     return src
 end
 
@@ -449,7 +454,7 @@ function Dashboard:maybeMorning(now)
 end
 
 -- 7.24: cada tela olha a pasta das tarefas (TaskNotes) uma vez só
-for _, name in ipairs({ "buildContext", "pageData", "standEvents", "eventsBetween", "morningData" }) do
+for _, name in ipairs({ "buildView", "buildContext", "pageData", "standEvents", "eventsBetween", "morningData" }) do
     local fn = Dashboard[name]
     if fn then Dashboard[name] = function(...) return require("repouso_tasknotes").once(fn, ...) end end
 end

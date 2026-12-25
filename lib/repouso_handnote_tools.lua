@@ -146,7 +146,10 @@ function Tools.layout(o)
     local W, H, m, touch = o.W, o.H, o.m, o.touch
     local side = o.side or "top"
     local tools = {} -- 7.20: com a faixa da hora, quem sai é o Fechar dela
-    for _, t in ipairs(Tools.TOOLS) do if not (o.head and t.key == "close") then tools[#tools + 1] = t end end
+    for _, t in ipairs(Tools.TOOLS) do
+        -- 7.28: num desenho solto, sem Páginas (os outros desenhos estão em Notas)
+        if not (o.head and t.key == "close" or o.no_pages and t.key == "pages") then tools[#tools + 1] = t end
+    end
     local n = #tools
     local out = { buttons = {}, side = side, vertical = side == "left" or side == "right" }
     local nav_h = math.max(touch, math.floor(H * 0.066))
@@ -208,7 +211,7 @@ end
 -- ---------------------------------------------------------------- folhas
 --- Os ajustes de cada ferramenta. `st`: o estado da tela ({ pen_kind, size,
 --- stab, eraser_mode, eraser, shape, straighten, side, folded, paper, gap,
---- raw, raw_ok, ids, index, can_type, has_inkaway }). Cada item: { label, action, on }
+--- raw, raw_ok, ids, index, can_type, has_inkaway, used }). Cada item: { label, action, on }
 --- ou { head, cells = { {label, action, on, sample} } }.
 function Tools.panelItems(kind, st, T)
     local items = {}
@@ -269,11 +272,13 @@ function Tools.panelItems(kind, st, T)
         end
         cells("Forma · arraste na página", sh)
     elseif kind == "settings" then
+        -- 7.28: o papel e recolher; o resto, só para quem já o mudou (`used`)
+        local used = st.used or {}
         local sd = {}
         for _, k in ipairs(Tools.SIDES) do
             sd[#sd + 1] = { label = T(Tools.SIDE_NAMES[k]), action = { set_side = k }, on = st.side == k }
         end
-        if not st.clock then cells("Barra", sd) end -- 7.20: no relógio de mesa, sempre em cima
+        if used.side and not st.clock then cells("Barra", sd) end -- 7.20: no relógio de mesa, sempre em cima
         items[#items + 1] = { label = T("Recolher a barra"), action = { fold = true } }
         local pp = {}
         for _, k in ipairs(HN.PAPERS) do
@@ -284,8 +289,8 @@ function Tools.panelItems(kind, st, T)
         for i, nm in ipairs(Tools.GAP_NAMES) do
             gp[#gp + 1] = { label = T(nm), action = { set_gap = i }, on = st.gap == i }
         end
-        cells("Espaço das linhas", gp)
-        if st.raw_ok then
+        if used.gap then cells("Espaço das linhas", gp) end
+        if used.raw and st.raw_ok then
             items[#items + 1] = {
                 label = T("Traço fluido (toque direto)"),
                 action = { toggle_raw = true },
@@ -312,7 +317,9 @@ function Tools.panelItems(kind, st, T)
         -- 7.23: a página nova é no "+"; aqui, a folha vira uma nota com texto
         if st.can_type then items[#items + 1] = { label = T("Escrever com o teclado"), action = { type_note = true } } end
         items[#items + 1] = { label = T("Duplicar esta página"), action = { duplicate = true } }
-        items[#items + 1] = { label = T("Camadas"), action = { layers = true } }
+        if (st.used or {}).layers then
+            items[#items + 1] = { label = T("Camadas"), action = { layers = true } }
+        end
         items[#items + 1] = { label = T("Guardar como imagem (PNG)"), action = { export = true } }
         if st.has_inkaway then
             items[#items + 1] = { label = T("Sincronizar com o Ink Away"), action = { send = true } }

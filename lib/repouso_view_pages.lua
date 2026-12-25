@@ -229,7 +229,7 @@ local function buildWeekPage(ctx, width, max_h)
     local group = VerticalGroup:new{ align = "left" }
     local rf = face(C.FACE_REGULAR, fsize(0.026, 9))
     local ff = face(C.FACE_REGULAR, fsize(0.024, 8))
-    local time_w = TextWidget:new{ text = T("Dia todo") .. "  ", face = rf, bold = true }:getSize().w
+    local time_w = DashboardView.timeWidth(rf)
     local by_day = {}
     local today = startOfDay(ctx.now)
     for _, ev in ipairs(ctx.events or {}) do

@@ -264,19 +264,20 @@ function Tls.guard(url, auth, block, total, deps)
     end, state
 end
 
---- A frase de um resultado.
-function Tls.phrase(code, why, now)
+--- A frase de um resultado. `tr`: traduz (a tela); sem ela, em português (o registro).
+function Tls.phrase(code, why, now, tr)
+    tr = tr or function(s) return s end
     local day = os.date("%d-%m-%Y", now)
-    if code == "ok" then return "conferido" end
-    if code == "nolist" then return "não dá para conferir: não há lista de certificados neste aparelho" end
-    if code == "nossl" then return "não dá para conferir com esta versão do KOReader" end
-    if code == "net" then return "sem resposta (confira a rede)" end
-    if code == "http" then return "endereço sem https: a conexão não é protegida" end
+    if code == "ok" then return tr("conferido") end
+    if code == "nolist" then return tr("não dá para conferir: não há lista de certificados neste aparelho") end
+    if code == "nossl" then return tr("não dá para conferir com esta versão do KOReader") end
+    if code == "net" then return tr("sem resposta (confira a rede)") end
+    if code == "http" then return tr("endereço sem https: a conexão não é protegida") end
     if code == "future" then
-        return "ainda não vale em " .. day .. ", a data do Kindle. Ela parece errada: confira a data e a hora"
+        return string.format(tr("ainda não vale em %s, a data do Kindle. Ela parece errada: confira a data e a hora"), day)
     end
-    if code == "expired" then return "vencido em " .. day .. ", a data do Kindle. Confira se ela está certa" end
-    return "não confere (" .. tostring(why) .. ")"
+    if code == "expired" then return string.format(tr("vencido em %s, a data do Kindle. Confira se ela está certa"), day) end
+    return string.format(tr("não confere (%s)"), tostring(why))
 end
 
 --- Confere todos. Devolve as linhas para a tela, as mesmas sem identificar o
@@ -284,6 +285,7 @@ end
 --- os servidores parados (7.21).
 function Tls.run(plugin, deps)
     deps = deps or {}
+    local T = require("repouso_i18n").T
     local now = deps.now or os.time()
     local okS, ssl = pcall(function() return deps.ssl or require("ssl") end)
     local okN, socket = pcall(function() return deps.socket or require("socket") end)
@@ -302,22 +304,24 @@ function Tls.run(plugin, deps)
         local bad = code == "bad" or code == "future" or code == "expired"
         wrong = wrong or bad
         local mark = code == "ok" and "✓ " or bad and "✗ " or "· "
-        local phrase = Tls.phrase(code, why, now)
+        local phrase, shown, more = Tls.phrase(code, why, now), Tls.phrase(code, why, now, T), ""
         if code == "bad" and up and strict(t.host, why, list) then
             stopped = true
-            phrase = phrase .. ". Por isso a atualização e os jogos não são baixados: tente em outra rede"
+            more = ". Por isso a atualização e os jogos não são baixados: tente em outra rede"
         elseif code == "bad" and up and Tls.known(t.host, t.port) then
             stopped = true
             refused[#refused + 1] = t
-            phrase = phrase .. ". Antes conferia: o Repouso parou de usar este servidor"
+            more = ". Antes conferia: o Repouso parou de usar este servidor"
         end
-        screen[#screen + 1] = mark .. "Certificado de " .. t.host .. ": " .. phrase
+        phrase = phrase .. more
+        screen[#screen + 1] = mark .. string.format(T("Certificado de %s"), t.host) .. ": " .. shown
+            .. (more ~= "" and T(more) or "")
         anon[#anon + 1] = mark .. "Certificado de " .. t.who .. ": " .. phrase
         brief[#brief + 1] = t.who .. ": " .. phrase
     end
     if wrong and not stopped then
         local l = "· Certificados: é só um aviso, nada foi bloqueado"
-        screen[#screen + 1], anon[#anon + 1] = l, l
+        screen[#screen + 1], anon[#anon + 1] = T(l), l
     end
     local summary = "Certificados HTTPS (" .. os.date("%d-%m-%Y %H:%M", now) .. ", lista: "
         .. (list or "nenhuma") .. "): " .. table.concat(brief, "; ")

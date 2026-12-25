@@ -123,14 +123,20 @@ function Stats.simpleUIFrozen()
     return out
 end
 
+--- 7.28: um resultado com o livro serve também a quem não pediu o livro.
+local function withoutBook(c)
+    local res = {}
+    for key, v in pairs(c) do res[key] = v end
+    res.left_secs, res.book_days, res.book_secs, res.page_secs = nil, nil, nil, nil
+    return res
+end
+
 --- Só o que já está na memória (sem banco). nil se nada foi calculado hoje.
 function Stats.fromCache(opts, day)
     local c = Stats._cache
     local k = Stats._cache_key
     if not c or type(k) ~= "string" or k:sub(1, #day + 1) ~= day .. "|" then return nil end
-    local res = {}
-    for key, v in pairs(c) do res[key] = v end
-    res.left_secs, res.book_days, res.book_secs, res.page_secs = nil, nil, nil, nil
+    local res = withoutBook(c)
     if opts.md5 then
         local md5 = tostring(opts.md5):gsub("[^%x]", "")
         local b = Stats._books and Stats._books[md5]
@@ -139,6 +145,17 @@ function Stats.fromCache(opts, day)
     end
     res.from_cache = true
     return res
+end
+
+--- 7.28: segundos lidos nos 7 dias e a hora da conta, se já foram lidos do banco há
+--- menos de 10 min (nil: é preciso Stats.week).
+function Stats.weekTotal(now)
+    local c, at = Stats._cache, Stats._cache_at
+    if not Stats._cache_key or type(c) ~= "table" or type(c.week_secs) ~= "table" or not at or Stats._cache_db then return nil end
+    if now < at or now - at >= 600 or dayKey(now) ~= dayKey(at) then return nil end
+    local total = 0
+    for _, secs in ipairs(c.week_secs) do total = total + secs end
+    return total, at
 end
 
 --- 6.0.2: segundos por página do livro como o SimpleUI: a soma do tempo de
@@ -178,6 +195,11 @@ function Stats.get(opts)
     local key = table.concat({ day, math.floor(now / 600), tostring(opts.md5), tostring(opts.page),
         tostring(opts.percent), tostring(opts.cards) }, "|")
     if Stats._cache_key == key then return Stats._cache end
+    -- 7.28: a mesma hora, já com o livro: o que não é do livro serve (sem abrir o banco)
+    local base = table.concat({ day, math.floor(now / 600), tostring(opts.cards) }, "|")
+    if not opts.md5 and Stats._cache and Stats._cache_key and Stats._cache_base == base and Stats._cache_db == opts.db_path then
+        return withoutBook(Stats._cache)
+    end
     -- 5.4.2: bloqueio com livro aberto: NÃO abre o banco (o plugin de
     -- estatísticas e outros gravam nele ao bloquear). Usa o último resultado
     -- do dia, calculado com o aparelho acordado, e refaz só o "faltam ~"
@@ -288,6 +310,7 @@ function Stats.get(opts)
         return nil
     end
     Stats._cache, Stats._cache_key = res, key
+    Stats._cache_base, Stats._cache_db, Stats._cache_at = base, opts.db_path, now
     return res
 end
 

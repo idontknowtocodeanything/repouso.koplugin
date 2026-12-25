@@ -21,7 +21,7 @@ local UIManager = require("ui/uimanager")
 
 -- BUTTON: altura do botão; SECS: tempo na tela (menos que Queue.HOLD: enquanto
 -- a faixa está ali, dá para desfazer)
-local Undo = { SECS = 8, BUTTON = 54 }
+local Undo = { SECS = 20, BUTTON = 54 }
 
 local function T(s) return require("repouso_i18n").T(s) end
 

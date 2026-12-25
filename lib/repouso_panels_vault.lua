@@ -180,8 +180,7 @@ function Panels.vaultDelete(plugin, rel, done, cancel)
     local msg = string.format(T("Excluir a nota \"%s\"?"), VN.title(rel)) .. "\n\n"
         .. (copy and T("Ela sai do servidor agora e também do Kindle. No Obsidian, some na próxima sincronização dele.")
             or T("Ela sai do servidor agora. No Obsidian, some na próxima sincronização dele."))
-    local ConfirmBox = require("ui/widget/confirmbox")
-    UIManager:show(ConfirmBox:new{
+    Popup.confirm({
         text = msg,
         ok_text = T("Excluir"),
         cancel_text = T("Cancelar"),

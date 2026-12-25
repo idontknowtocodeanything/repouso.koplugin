@@ -63,7 +63,7 @@ local function buildNotesPage(ctx, width, max_h)
     end
     -- 7.4: duas seções na mesma página: Locais (só no Kindle, anotações
     -- rápidas) e Obsidian (o cofre: sincroniza, servidor, grafo). O toque troca.
-    local ah = math.floor(af.size * 1.9)
+    local ah = math.max(math.floor(af.size * 1.9), require("repouso_style").touchMin()) -- 7.28: para o dedo
     if d.has_vault then
         local seg = HorizontalGroup:new{ align = "center" }
         local half = math.floor(width / 2)
@@ -113,7 +113,7 @@ local function buildNotesPage(ctx, width, max_h)
     acts[#acts + 1] = { T("À mão"), own and { note_hand = own } or { note_draw = true } }
     if d.space ~= "local" then
         acts[#acts + 1] = { T("Cofre ›"), { vault_browse = true } }
-    elseif d.mode == "folder" and (d.total or 0) > 3 then
+    elseif d.mode == "folder" and math.max(d.total or 0, #(d.list or {})) > 3 then -- 7.28: conta os desenhos
         acts[#acts + 1] = { T("Todas ›"), { vault_browse = "local" } } -- 7.23: as que não cabem na lista
     end
     add(DashboardView.actionRow(acts, width))

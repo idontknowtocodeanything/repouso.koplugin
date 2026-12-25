@@ -845,10 +845,12 @@ function Panels.showBook(plugin, file, is_current, on_change)
         end })
     end
     -- 7.3: sem "Fechar": fecha-se pelo ×, tocando fora ou com Voltar
+    local pages
+    pages, buttons = Panels.bookLayout(plugin, file, is_current, Panels.bookContent(w, c, info), buttons, w)
     local popup = Popup:new{
         title = is_current and T("Lendo agora") or T("Próxima leitura"),
         colors = c,
-        pages = Popup.paginate({ Panels.bookContent(w, c, info) }, Popup.contentHeight(), w),
+        pages = pages,
         buttons = buttons,
     }
     UIManager:show(popup)

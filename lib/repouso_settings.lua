@@ -28,7 +28,7 @@ function Dashboard:spin(touchmenu, key, title, min, max, step, info)
         value_step = step or 1,
         value_hold_step = (step or 1) * 5,
         default_value = DEFAULTS[key],
-        ok_text = "Salvar",
+        ok_text = T("Salvar"),
         callback = function(spin)
             self:setSetting(key, spin.value)
             BookAdvisor.invalidate()
@@ -178,31 +178,30 @@ function Dashboard:addUrlDialog(touchmenu)
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
     dialog = InputDialog:new{
-        title = "URL do calendário (.ics)",
+        title = T("URL do calendário (.ics)"),
         input = "",
         input_hint = "https://calendar.google.com/…/basic.ics",
-        description = "Google Agenda: Configurações › Agenda › Endereço secreto no formato iCal.\nCalDAV (Nextcloud, "
-            .. "Fastmail…): escreva \"caldav \" antes do endereço do calendário; usuário e senha vêm do servidor de "
-            .. "mesmo endereço no Armazenamento em nuvem.",
+        description = T("Google Agenda: Configurações › a agenda › Endereço secreto no formato iCal.\nEndereço longo? No "
+            .. "computador, cole em koreader/repouso/calendarios.txt."),
         buttons = require("repouso_popup").tall(Safe.buttons({{
-            { text = "Cancelar", id = "close", callback = function()
+            { text = T("Cancelar"), id = "close", callback = function()
                 UIManager:close(dialog)
                 self:wizardNext()
             end },
-            { text = "Adicionar", is_enter_default = true, callback = function()
+            { text = T("Adicionar"), is_enter_default = true, callback = function()
                 local url = (dialog:getInputText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
-                UIManager:close(dialog)
                 local CalDav = require("repouso_caldav")
                 url = CalDav.normalize(url) or url
                 if not url:match("^https?://") and not url:match("^webcal://") and not CalDav.isCalDav(url) then
-                    UIManager:show(InfoMessage:new{ text = "A URL deve começar com https://, http://, webcal:// ou "
-                        .. "\"caldav https://\"" })
+                    -- 7.28: a janela fica, com o que foi digitado
+                    UIManager:show(InfoMessage:new{ text = T("O endereço deve começar com https://.") })
                     return
                 end
+                UIManager:close(dialog)
                 if CalDav.isCalDav(url) and not CalDav.findServer(url, Mindwtr.cloudServers()) then
                     UIManager:show(InfoMessage:new{
-                        text = "Adicionado. Falta cadastrar o servidor (endereço, usuário e senha) em Armazenamento "
-                            .. "em nuvem do KOReader, como WebDAV, com o mesmo endereço do calendário.",
+                        text = T("Adicionado. Falta cadastrar o servidor (endereço, usuário e senha) em Armazenamento "
+                            .. "em nuvem do KOReader, como WebDAV, com o mesmo endereço do calendário."),
                     })
                 end
                 local urls = self:getSetting("ics_urls")
@@ -226,10 +225,9 @@ function Dashboard:urlItems()
             text = url,
             keep_menu_open = true,
             callback = function(touchmenu)
-                local ConfirmBox = require("ui/widget/confirmbox")
-                UIManager:show(ConfirmBox:new{
-                    text = "Remover este calendário?\n\n" .. url,
-                    ok_text = "Remover",
+                require("repouso_popup").confirm({
+                    text = T("Remover este calendário?") .. "\n\n" .. url,
+                    ok_text = T("Remover"),
                     ok_callback = function()
                         local urls = self:getSetting("ics_urls")
                         table.remove(urls, i)
@@ -312,8 +310,8 @@ function Dashboard:bookshelfCardItem()
             if on and not Fill.install(self) then
                 self:setSetting("bookshelf_fill", nil)
                 UIManager:show(InfoMessage:new{
-                    text = "Esta versão do Bookshelf não deixa o Repouso esticar os cartões. No Bookshelf, toque e "
-                        .. "segure um cartão para mudar o tamanho dele.",
+                    text = T("Esta versão do Bookshelf não deixa o Repouso esticar os cartões. No Bookshelf, toque e "
+                        .. "segure um cartão para mudar o tamanho dele."),
                 })
             end
             Fill.redraw()
@@ -356,33 +354,33 @@ function Dashboard:countdownMenu()
             if tm and tm.backToUpperMenu then pcall(tm.backToUpperMenu, tm) end
         end
         dlg = InputDialog:new{
-            title = "Data e nome (25/12/2026 Viagem, ou 25/12 Natal para todo ano)",
+            title = T("Data e nome (25/12/2026 Viagem, ou 25/12 Natal para todo ano)"),
             input = cur and Countdown.entryText(cur) or "",
             input_type = "string",
             buttons = require("repouso_popup").tall{
                 {
                     {
-                        text = cur and "Apagar" or "Cancelar",
+                        text = cur and T("Apagar") or T("Cancelar"),
                         callback = function()
                             UIManager:close(dlg)
                             if cur then save(nil) end
                         end,
                     },
                     {
-                        text = "Salvar",
+                        text = T("Salvar"),
                         is_enter_default = true,
                         callback = function()
                             local item = Countdown.parseEntry(dlg:getInputText())
                             if not item then
                                 UIManager:show(require("ui/widget/infomessage"):new{
-                                    text = "Use a data e depois o nome: 25/12/2026 Viagem (ou 25/12 Natal).",
+                                    text = T("Use a data e depois o nome: 25/12/2026 Viagem (ou 25/12 Natal)."),
                                     timeout = 8,
                                 })
                                 return
                             end
                             if not cur and #list() >= Countdown.MAX then
                                 UIManager:show(require("ui/widget/infomessage"):new{
-                                    text = string.format("No máximo %d datas.", Countdown.MAX),
+                                    text = string.format(T("No máximo %d datas."), Countdown.MAX),
                                     timeout = 3,
                                 })
                                 return
@@ -397,7 +395,7 @@ function Dashboard:countdownMenu()
     return {
         text = "Contagem regressiva",
         help_text = "Até 8 datas, como \"Viagem · faltam 8 dias\". As 3 mais perto aparecem no Dia em faixas; a mais "
-            .. "perto, no Mês. Com só dia e mês (25/12), a data volta todo ano.",
+            .. "perto, no Calendário. Com só dia e mês (25/12), a data volta todo ano.",
         sub_item_table_func = function()
             local items = {
                 {
@@ -446,12 +444,12 @@ function Dashboard:cityDialog(touchmenu)
     -- 7.24: cancelar ou não achar também volta à configuração guiada
     local function next_step() self:wizardNext() end
     dialog = InputDialog:new{
-        title = "Cidade para o clima",
+        title = T("Cidade para o clima"),
         input = self:getSetting("weather_city") or "",
         input_hint = "São Paulo",
         buttons = require("repouso_popup").tall(Safe.buttons({{
-            { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog); next_step() end },
-            { text = "Buscar", is_enter_default = true, callback = function()
+            { text = T("Cancelar"), id = "close", callback = function() UIManager:close(dialog); next_step() end },
+            { text = T("Buscar"), is_enter_default = true, callback = function()
                 local name = (dialog:getInputText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
                 UIManager:close(dialog)
                 if name == "" then return next_step() end
@@ -463,7 +461,7 @@ function Dashboard:cityDialog(touchmenu)
                         return
                     end
                     if #results == 0 then
-                        UIManager:show(InfoMessage:new{ text = "Nenhuma cidade encontrada para \"" .. name .. "\".",
+                        UIManager:show(InfoMessage:new{ text = string.format(T("Nenhuma cidade encontrada para \"%s\"."), name),
                             dismiss_callback = next_step })
                         return
                     end
@@ -476,7 +474,7 @@ function Dashboard:cityDialog(touchmenu)
                             self:setCity(r, touchmenu)
                         end }})
                     end
-                    table.insert(buttons, {{ text = "Cancelar", callback = function()
+                    table.insert(buttons, {{ text = T("Cancelar"), callback = function()
                         UIManager:close(chooser)
                         next_step()
                     end }})
@@ -503,25 +501,25 @@ function Dashboard:textSettingDialog(key, title, hint, is_password, touchmenu)
     local dialog
     local current = self:getSetting(key)
     dialog = InputDialog:new{
-        title = title,
+        title = T(title),
         input = (not is_password and type(current) == "string") and current or "",
         input_hint = hint,
         text_type = is_password and "password" or nil,
         buttons = require("repouso_popup").tall(Safe.buttons({{
-            { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
-            { text = "Apagar", callback = function()
+            { text = T("Cancelar"), id = "close", callback = function() UIManager:close(dialog) end },
+            { text = T("Apagar"), callback = function()
                 UIManager:close(dialog)
                 self:setSetting(key, nil)
                 Mindwtr.invalidate()
                 if touchmenu then touchmenu:updateItems() end
             end },
-            { text = "Salvar", is_enter_default = true, callback = function()
+            { text = T("Salvar"), is_enter_default = true, callback = function()
                 local v = (dialog:getInputText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
-                UIManager:close(dialog)
                 if key == "mindwtr_url" and v ~= "" and not v:match("^https?://") then
-                    UIManager:show(InfoMessage:new{ text = "O endereço deve começar com https:// (ou http://)." })
+                    UIManager:show(InfoMessage:new{ text = T("O endereço deve começar com https://.") })
                     return
                 end
+                UIManager:close(dialog)
                 self:setSetting(key, v ~= "" and v or nil)
                 self:setSetting("mindwtr_last", 0) -- baixa de novo na próxima atualização
                 if touchmenu then touchmenu:updateItems() end
@@ -543,8 +541,8 @@ function Dashboard:useMindwtrCloud(srv, folder, touchmenu)
     if touchmenu then touchmenu:updateItems() end
     self:wizardNext()
     UIManager:show(InfoMessage:new{
-        text = "Tarefas ligadas a " .. srv.name .. " · " .. Mindwtr.normFolder(folder)
-            .. ".\n\nToque em \"Atualizar tudo agora\" para baixar.",
+        text = string.format(T("Tarefas ligadas a %s.\n\nToque em \"Atualizar tudo agora\" para baixar."),
+            srv.name .. " · " .. Mindwtr.normFolder(folder)),
         timeout = 10,
     })
 end
@@ -554,13 +552,13 @@ function Dashboard:mindwtrFolderDialog(srv, folder, touchmenu, note, use)
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
     dialog = InputDialog:new{
-        title = (use and "Pasta ou nota do cofre em " or "Pasta do Mindwtr em ") .. srv.name,
+        title = string.format(use and T("Pasta ou nota do cofre em %s") or T("Pasta do Mindwtr em %s"), srv.name),
         description = note,
         input = Mindwtr.normFolder(folder),
-        input_hint = use and "/Obsidian ou /Obsidian/Kindle.md" or "/mindwtr",
+        input_hint = use and T("/Obsidian ou /Obsidian/Kindle.md") or "/mindwtr",
         buttons = require("repouso_popup").tall(Safe.buttons({{
-            { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
-            { text = "Usar", is_enter_default = true, callback = function()
+            { text = T("Cancelar"), id = "close", callback = function() UIManager:close(dialog); self:wizardNext() end },
+            { text = T("Usar"), is_enter_default = true, callback = function()
                 local v = dialog:getInputText() or ""
                 UIManager:close(dialog)
                 -- 6.6.1: no cofre, um caminho terminado em .md é uma nota só
@@ -585,8 +583,13 @@ function Dashboard:browseMindwtrFolder(srv, folder, touchmenu, page, use)
     local folders, has_data, has_enc, notes = Mindwtr.listFolder(srv.address, srv.username, srv.password, folder)
     if not folders then
         Log.warn("WebDAV: listagem de pastas falhou: " .. tostring(has_data))
-        self:mindwtrFolderDialog(srv, folder, touchmenu,
-            "Não foi possível listar as pastas (" .. tostring(has_data) .. "). Digite o caminho.", use)
+        local NetError = require("repouso_neterror")
+        if NetError.notPath(has_data) then -- 7.28: senha ou conexão: outro caminho não resolve
+            UIManager:show(InfoMessage:new{ text = NetError.text(has_data),
+                dismiss_callback = function() self:wizardNext() end })
+            return
+        end
+        self:mindwtrFolderDialog(srv, folder, touchmenu, T("Não deu para listar as pastas. Digite o caminho."), use)
         return
     end
     if use then has_data, has_enc = false, false end
@@ -606,7 +609,7 @@ function Dashboard:browseMindwtrFolder(srv, folder, touchmenu, page, use)
     local buttons = {}
     table.insert(buttons, {
         {
-            text = (has_data and "✓ " or "") .. (use and "Usar a pasta inteira" or "Usar esta pasta"),
+            text = (has_data and "✓ " or "") .. (use and T("Usar a pasta inteira") or T("Usar esta pasta")),
             callback = go(function()
                 if use then
                     use(folder)
@@ -618,7 +621,7 @@ function Dashboard:browseMindwtrFolder(srv, folder, touchmenu, page, use)
     })
     if folder ~= "/" then
         local parent = folder:match("^(.*)/[^/]+$")
-        table.insert(buttons, {{ text = "‹ Pasta acima", callback = go(function()
+        table.insert(buttons, {{ text = T("‹ Pasta acima"), callback = go(function()
             self:browseMindwtrFolder(srv, parent, touchmenu, nil, use)
         end) }})
     end
@@ -629,7 +632,7 @@ function Dashboard:browseMindwtrFolder(srv, folder, touchmenu, page, use)
         if e.note then
             table.insert(
                 buttons,
-                { { text = "Só a nota: " .. e.name, callback = go(function() use(folder, e.name) end) } }
+                { { text = T("Só a nota: ") .. e.name, callback = go(function() use(folder, e.name) end) } }
             )
         else
             table.insert(buttons, {{ text = e.name .. "/", callback = go(function()
@@ -640,12 +643,12 @@ function Dashboard:browseMindwtrFolder(srv, folder, touchmenu, page, use)
     if pages > 1 then
         local row = {}
         if page > 1 then
-            table.insert(row, { text = "‹ Anteriores", callback = go(function()
+            table.insert(row, { text = T("‹ Anteriores"), callback = go(function()
                 self:browseMindwtrFolder(srv, folder, touchmenu, page - 1, use)
             end) })
         end
         if page < pages then
-            table.insert(row, { text = "Próximas ›", callback = go(function()
+            table.insert(row, { text = T("Próximas ›"), callback = go(function()
                 self:browseMindwtrFolder(srv, folder, touchmenu, page + 1, use)
             end) })
         end
@@ -653,15 +656,15 @@ function Dashboard:browseMindwtrFolder(srv, folder, touchmenu, page, use)
     end
     table.insert(buttons, {
         {
-            text = "Digitar caminho…",
+            text = T("Digitar caminho…"),
             callback = go(function() self:mindwtrFolderDialog(srv, folder, touchmenu, nil, use) end),
         },
-        { text = "Cancelar", callback = function() UIManager:close(chooser) end },
+        { text = T("Cancelar"), callback = function() UIManager:close(chooser); self:wizardNext() end },
     })
-    local status = use and "a pasta inteira do cofre, uma subpasta ou uma nota só"
-        or has_data and "data.json do Mindwtr encontrado aqui"
-        or (has_enc and "aqui há data.enc.json: desligue a criptografia da sincronização no Mindwtr")
-        or "sem data.json nesta pasta"
+    local status = use and T("a pasta inteira do cofre, uma subpasta ou uma nota só")
+        or has_data and T("data.json do Mindwtr encontrado aqui")
+        or (has_enc and T("aqui há data.enc.json: desligue a criptografia da sincronização no Mindwtr"))
+        or T("sem data.json nesta pasta")
     chooser = ButtonDialog:new{
         info_face = require("repouso_popup").titleFace(),
         title = srv.name .. " · " .. folder
@@ -677,9 +680,9 @@ function Dashboard:chooseMindwtrServer(touchmenu)
     local ref = self:mindwtrCloudRef()
     if #servers == 0 and not ref then
         UIManager:show(InfoMessage:new{
-            text = "Nenhum servidor WebDAV no Armazenamento em nuvem do KOReader.\n\n"
-                .. "Cadastre em Ferramentas › Armazenamento em nuvem › + › WebDAV. "
-                .. "Depois, escolha-o em " .. Dashboard.menuPath("mindwtr", true) .. ".",
+            text = T("Nenhum servidor WebDAV no Armazenamento em nuvem do KOReader.") .. "\n\n"
+                .. T("Cadastre em Ferramentas › Armazenamento em nuvem › + › WebDAV.") .. " "
+                .. string.format(T("Depois, escolha-o em %s."), Dashboard.menuPath("mindwtr")),
             dismiss_callback = function() self:wizardNext() end,
         })
         return
@@ -699,7 +702,7 @@ function Dashboard:chooseMindwtrServer(touchmenu)
         end }})
     end
     if ref then
-        table.insert(buttons, {{ text = "Parar de usar este servidor", callback = function()
+        table.insert(buttons, {{ text = T("Parar de usar este servidor"), callback = function()
             UIManager:close(chooser)
             self:setSetting("mindwtr_cloud", nil)
             self:setSetting("mindwtr_folder", nil)
@@ -708,13 +711,13 @@ function Dashboard:chooseMindwtrServer(touchmenu)
             if touchmenu then touchmenu:updateItems() end
         end }})
     end
-    table.insert(buttons, {{ text = "Cancelar", callback = function()
+    table.insert(buttons, {{ text = T("Cancelar"), callback = function()
         UIManager:close(chooser)
         self:wizardNext()
     end }})
     chooser = ButtonDialog:new{
         info_face = require("repouso_popup").titleFace(),
-        title = "Servidor WebDAV do Mindwtr\n(Armazenamento em nuvem do KOReader)",
+        title = T("Servidor WebDAV do Mindwtr") .. "\n" .. T("(Armazenamento em nuvem do KOReader)"),
         buttons = require("repouso_popup").tall(Safe.buttons(buttons, "Servidores WebDAV")),
     }
     UIManager:show(chooser)
@@ -724,13 +727,13 @@ function Dashboard:editHideWords(touchmenu)
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
     dialog = InputDialog:new{
-        title = "Esconder eventos com estas palavras",
-        description = "Separe com vírgulas. Maiúsculas e acentos não importam.",
+        title = T("Esconder eventos com estas palavras"),
+        description = T("Separe com vírgulas. Maiúsculas e acentos não importam."),
         input = self:getSetting("hide_words") or "",
-        input_hint = "aniversário, folga",
+        input_hint = T("aniversário, folga"),
         buttons = require("repouso_popup").tall(Safe.buttons({{
-            { text = "Cancelar", id = "close", callback = function() UIManager:close(dialog) end },
-            { text = "Salvar", is_enter_default = true, callback = function()
+            { text = T("Cancelar"), id = "close", callback = function() UIManager:close(dialog) end },
+            { text = T("Salvar"), is_enter_default = true, callback = function()
                 local txt = (dialog:getInputText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
                 UIManager:close(dialog)
                 self:setSetting("hide_words", txt ~= "" and txt:sub(1, 1000) or nil)
@@ -796,9 +799,8 @@ function Dashboard:useVaultCloud(srv, folder, touchmenu, note)
     Log.info("cofre do Obsidian: servidor do Armazenamento em nuvem escolhido")
     if touchmenu then touchmenu:updateItems() end
     UIManager:show(InfoMessage:new{
-        text = "Cofre ligado a " .. srv.name .. " · " .. self:vaultRemoteText()
-            .. ".\nCópia no Kindle: " .. dir
-            .. "\n\nAs notas aparecem na página Notas do painel. Toque em \"Sincronizar agora\" para a primeira cópia.",
+        text = string.format(T("Cofre ligado a %s.\nCópia no Kindle: %s\n\nAs notas aparecem na página Notas do painel. "
+            .. "Toque em \"Sincronizar agora\" para a primeira cópia."), srv.name .. " · " .. self:vaultRemoteText(), dir),
         timeout = 18,
     })
 end
@@ -819,10 +821,10 @@ function Dashboard:chooseVaultServer(touchmenu)
     local ref = self:vaultCloudRef()
     if #servers == 0 and not ref then
         UIManager:show(InfoMessage:new{
-            text = "Nenhum servidor WebDAV no Armazenamento em nuvem do KOReader.\n\n"
-                .. "Cadastre em Ferramentas › Armazenamento em nuvem › + › WebDAV.\n"
-                .. "Koofr: endereço https://app.koofr.net/dav/Koofr, o e-mail da conta e uma senha de app "
-                .. "(Koofr › Preferências › Senhas).",
+            text = T("Nenhum servidor WebDAV no Armazenamento em nuvem do KOReader.") .. "\n\n"
+                .. T("Cadastre em Ferramentas › Armazenamento em nuvem › + › WebDAV.") .. "\n"
+                .. T("Koofr: endereço https://app.koofr.net/dav/Koofr, o e-mail da conta e uma senha de app "
+                .. "(Koofr › Preferências › Senhas)."),
         })
         return
     end
@@ -844,15 +846,15 @@ function Dashboard:chooseVaultServer(touchmenu)
         end }})
     end
     if ref then
-        table.insert(buttons, {{ text = "Parar de sincronizar (a cópia fica no Kindle)", callback = function()
+        table.insert(buttons, {{ text = T("Parar de sincronizar (a cópia fica no Kindle)"), callback = function()
             UIManager:close(chooser)
             self:stopVaultSync(touchmenu)
         end }})
     end
-    table.insert(buttons, {{ text = "Cancelar", callback = function() UIManager:close(chooser) end }})
+    table.insert(buttons, {{ text = T("Cancelar"), callback = function() UIManager:close(chooser) end }})
     chooser = ButtonDialog:new{
         info_face = require("repouso_popup").titleFace(),
-        title = "Servidor do cofre do Obsidian\n(Armazenamento em nuvem do KOReader)",
+        title = T("Servidor do cofre do Obsidian") .. "\n" .. T("(Armazenamento em nuvem do KOReader)"),
         buttons = require("repouso_popup").tall(Safe.buttons(buttons, "Servidores do cofre")),
     }
     UIManager:show(chooser)
@@ -863,8 +865,7 @@ end
 --- ajuste sem aviso. Agora mostra a ajuda e pergunta antes.
 function Dashboard:confirmHold(help, label, fn)
     return function(tm)
-        local ConfirmBox = require("ui/widget/confirmbox")
-        UIManager:show(ConfirmBox:new{
+        require("repouso_popup").confirm({
             text = T(help) .. "\n\n" .. T(label) .. "?",
             ok_text = T(label),
             cancel_text = T("Cancelar"),

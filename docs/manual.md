@@ -34,7 +34,7 @@ O menu fica em **Ferramentas › Repouso (dashboard)**. Neste manual, os caminho
 | Abrir o painel | o painel |
 | Modelo do painel · Modelo da tela de descanso | o que aparece em cada tela; a primeira linha do segundo é **Usar como tela de descanso** |
 | Relógio de mesa · Notas à mão | deixar a hora na tela e escrever com o dedo |
-| Ver agora | tela de descanso, agenda, clima, leitura da semana, bateria, dados dos seus plugins e nota do livro |
+| Ver agora | tela de descanso, dados dos seus plugins e nota do livro; e a agenda, o clima, a leitura da semana e a bateria, quando o painel não os abre com um toque |
 | Atualizar tudo agora | calendários, tarefas, clima, notícias e cofre, de uma vez. Sem nada configurado, o lugar é da **Configuração guiada…** |
 | Economia de bateria | economia, modo viagem, painel aberto, de quanto em quanto tempo a hora muda e a limpeza da tela |
 | Avançado | Calendário, Tarefas, Clima, Livros e leitura, Notícias, Cofre do Obsidian, Tela e letra (com o tema e os toques), Idioma e, com o Bookshelf, os cartões |
@@ -60,7 +60,7 @@ Cada tela tem o seu modelo.
 
 **No painel:** **Dia** (em faixas ou com capas) ou **Livro**. Escolha em **Mais › Modelo**.
 
-**Na tela de descanso**, em **Modelo da tela de descanso**:
+**Na tela de descanso**, em **Modelo da tela de descanso** (no menu, ou em **Mais › Ajustes do painel**, com qualquer aba aberta):
 
 | Linha | O que faz |
 |---|---|
@@ -183,7 +183,7 @@ A aba usa o **Mindwtr** ou o **TaskNotes**. Escolha em **Mais › Ajustes do pai
 2. No KOReader, cadastre o mesmo servidor em **Armazenamento em nuvem**.
 3. No Repouso, toque em **Avançado › Tarefas (Mindwtr)**, escolha o servidor e a pasta do Mindwtr.
 
-Dá para criar uma tarefa, marcar **Feita ✓**, adiar para **Amanhã**, marcar os itens da lista e **Editar** o nome, o prazo, o início e a descrição. **Feita** e **Amanhã** valem no toque: a tarefa sai da lista e **Desfazer** fica 8 segundos na tela. Só depois a mudança vai para o Mindwtr. Sem Wi-Fi, espera numa fila e vai quando ele conectar.
+Dá para criar uma tarefa, marcar **Feita ✓**, adiar para **Amanhã**, marcar os itens da lista e **Editar** o nome, o prazo, o início e a descrição. **Feita** e **Amanhã** valem no toque: a tarefa sai da lista e **Desfazer** fica 20 segundos na tela. Só depois a mudança vai para o Mindwtr. Sem Wi-Fi, espera numa fila e vai quando ele conectar. Se o nome, o prazo ou o início também mudou noutro aparelho antes do envio, ou se a tarefa já foi concluída ou apagada lá, vale o que está no Mindwtr, e o que você escreveu no Kindle fica na nota local **Edições do Mindwtr**.
 
 - **Por vir** mostra as tarefas que começam nos próximos 7 dias.
 - **Tarefas com prazo na agenda** junta as duas coisas, sem repetir as que já vêm do Google Agenda.
@@ -220,12 +220,12 @@ Sem servidor, escolha apenas a **Pasta no Kindle** e copie o cofre por cabo ou S
 
 ### Ler e escrever
 
-- **Todas ›**, em **Locais**, lista todas as notas quando elas não cabem na aba, com busca por nome ou texto e a ordem.
+- **Todas ›**, em **Locais**, lista todas as notas e os desenhos quando eles não cabem na aba, com busca por nome ou texto e a ordem.
 - **Área de leitura:** o toque vira a página; o toque longo edita. Tocar numa caixa ○ marca a tarefa. O alfinete, embaixo, põe a nota no alto da lista; cheio, a nota está fixada, e outro toque tira.
 - **+ Nota**, **Anotar** (acrescenta no fim do texto, acima do desenho, sem data nem hora), **Editar** e **Excluir**. **Mais… › Renomear** muda o nome da nota: as páginas à mão, o alfinete e as ligações [[ ]] das outras notas vão junto, e no servidor a nota nova sobe antes de a antiga sair (se a antiga mudou no Obsidian, ficam as duas). A nota do dia e a nota única da sincronização não mudam de nome. A data de cada nota fica na lista, em dd/mm/aaaa. O rascunho é guardado enquanto você digita.
 - **Escrever e desenhar na mesma nota:** a nota é uma página só. **Abrir › À mão** abre essa página com o texto em cima e o espaço da caneta embaixo; ao fechar, a nota mostra os dois, na mesma página se couberem. Um toque no texto (ou **Arquivo › Escrever com o teclado**) volta ao teclado. Se o texto cresce, o desenho desce junto, sem mudar. De um texto comprido aparece só o fim; numa página já escrita até embaixo, o texto não aparece. Não dá para escrever por cima do texto. Outra página, só pelo **+** do caderno. Numa página solta, **Escrever com o teclado** a transforma em nota. As páginas de uma nota saem da lista e a acompanham se ela mudar de nome, também no Obsidian; se você excluir a nota, elas voltam como "À mão". Com o servidor do Obsidian, a imagem sobe para a pasta `Repouso` do cofre, só do Kindle para lá.
 - **Nota do dia:** a nota de hoje, criada se faltar. No Obsidian, com a pasta, o nome e o modelo das Notas diárias. Em **Locais** ou sem o Obsidian, fica só no Kindle.
-- **Cofre ›:** pastas, busca por nome ou texto, etiquetas, fixadas e as abertas há pouco.
+- **Cofre ›:** pastas, busca por nome ou texto, etiquetas, fixadas, as abertas há pouco e, no fim, os desenhos.
 - **Numa nota:** títulos e ligações. O toque longo seleciona texto.
 - **Ligações:** as notas a que esta leva e as que levam a ela. **+ Ligação** escolhe outra nota numa lista e põe `[[Nome]]` no fim do texto; **Desfazer** tira a última. Funciona também em **Locais**, sem o Obsidian.
 - **Grafo:** o desenho das notas ligadas, só no cofre do Obsidian.
@@ -235,7 +235,7 @@ Sem servidor, escolha apenas a **Pasta no Kindle** e copie o cofre por cabo ou S
 
 ## 8. Notas à mão
 
-Um caderno para escrever com o dedo. Abra em **À mão**, na aba Notas, ou na caneta do relógio de mesa. Cada desenho é uma nota: **À mão** começa um novo, e os outros estão na lista da aba e em **Desenhos**, no caderno. Com o Ink Away ligado, também: **À mão** abre o caderno do Repouso. Com uma nota só para tudo (sincronização numa nota), **À mão** abre a página dela.
+Um caderno para escrever com o dedo. Abra em **À mão**, na aba Notas, ou na caneta do relógio de mesa. Cada desenho é uma nota: **À mão** começa um novo, e os outros estão na lista da aba. Com o Ink Away ligado, também: **À mão** abre o caderno do Repouso. Com uma nota só para tudo (sincronização numa nota), **À mão** abre a página dela.
 
 <p>
 <img src="caderno.png" width="32%" alt="Caderno">
@@ -246,10 +246,11 @@ Um caderno para escrever com o dedo. Abra em **À mão**, na aba Notas, ou na ca
 - **Barra:** toque numa ferramenta para usar e de novo para os ajustes dela.
 - **Caneta:** caneta, lápis ou marcador, em três tamanhos. **Alisar a linha tremida** firma o traço. **Segurar para endireitar** deixa reta uma linha comprida quando você para o dedo no fim.
 - **Borracha:** o traço inteiro ou só a área. **Limpar a página** apaga tudo e pode ser desfeito; **Arquivo › Apagar esta página** é definitivo.
-- **Páginas:** nas de uma nota, ‹ e › viram a página; **+** cria uma nova. Num desenho solto, o botão é **Desenhos** e abre os outros.
+- **Páginas:** nas de uma nota, ‹ e › viram a página; **+** cria uma nova. Num desenho solto não há esse botão: os outros estão na aba **Notas** (todos, em **Todas ›** ou no fim de **Cofre ›**). Sem as abas, ou com uma nota só para tudo, o botão é **Desenhos** e os abre.
 - **Desfazer:** pelo botão ou com um toque de dois dedos.
 - **Zoom:** pela lupa ou abrindo dois dedos, até 400%. A mãozinha move a página.
-- **Camadas:** até cinco, em **Arquivo › Camadas**.
+- **Ajustes:** o papel e **Recolher a barra**. O lado da barra, o espaço das linhas e o traço fluido aparecem para quem já os mudou.
+- **Camadas:** até cinco, em **Arquivo › Camadas**, para quem já as usa em algum desenho.
 - **Mão apoiada:** a palma parada é ignorada.
 
 As páginas são gravadas sozinhas em `koreader/repouso/maos`. A mais nova pode aparecer na tela de descanso.
@@ -285,7 +286,7 @@ As manchetes vêm da lista do plugin **RSS Reader** ou, sem ele, de `koreader/re
 <img src="popup-leitura.png" width="32%" alt="Leitura da semana">
 </p>
 
-- **Lendo agora:** capa, progresso e tempo para terminar. O toque longo abre os detalhes, com **Hoje não** e **Nunca** para as sugestões.
+- **Lendo agora:** capa, progresso e tempo para terminar. O toque longo abre os detalhes, com **Hoje não** e **Nunca** para as sugestões e, no livro em leitura, **X-Ray** e **Estudar** (Page Scrubber), se estiverem instalados.
 - **Próximas leituras:** a lista "Quero ler" do SimpleUI ou uma coleção do KOReader e, depois, sugestões: a próxima da série, o mesmo autor, os livros novos. Ajuste em **Avançado › Livros e leitura**.
 - **Metas:** por dia e por ano, em **Avançado › Livros e leitura**.
 - **Leitura da semana:** toque nas estatísticas. Precisa do plugin Estatísticas do KOReader.
@@ -304,7 +305,7 @@ O Repouso convive com os dois e não altera os arquivos nem as telas deles.
 | Agenda | os próximos dias: compromissos, feriados e tarefas com prazo, como na página Semana |
 | Tarefas · Clima · Notícias | cada assunto sozinho |
 | Contagem regressiva | quantos dias faltam para as datas cadastradas |
-| Nota à mão | a página mais nova |
+| Nota à mão | a página mais nova; o toque abre essa nota ou, nos ajustes do cartão, um desenho novo |
 | Nota fixada | o texto da nota fixada na aba Notas (botão do alfinete), inteira ou só o que falta fazer |
 | Atalhos | painel, nota, tarefa nova e relógio de mesa; nos ajustes, também agenda, notícias, clima e jogos |
 
@@ -316,7 +317,7 @@ O Repouso convive com os dois e não altera os arquivos nem as telas deles.
 
 ### SimpleUI e gestos
 
-- **SimpleUI › Ações rápidas:** Repouso, Agenda, Clima, Notícias, Tarefas, Nova tarefa, Leitura e Livro atual.
+- **SimpleUI › Ações rápidas:** Repouso, Agenda, Clima, Notícias, Tarefas, Nova tarefa, Leitura, Livro atual, Notas, Nota à mão e Relógio de mesa. Elas só aparecem na lista: você escolhe quais usar.
 - **Gestos do KOReader:** as ações começam por "Repouso:". São elas: painel, agenda, clima, notícias, tarefas, nova tarefa, leitura da semana, livro em leitura, notas, nota à mão, relógio de mesa, jogos, receitas e atualizar tudo.
 
 ## 12. Relógio de mesa

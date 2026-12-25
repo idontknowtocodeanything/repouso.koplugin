@@ -22,9 +22,10 @@ local function quiet()
     return type(Safe) == "table" and Safe.locking and true or false
 end
 
+local hold = false -- 7.28: esta linha espera (Log.later)
 local function append(line)
     local path = Log.path()
-    if not path or (line and quiet()) then
+    if not path or (line and (hold or quiet())) then
         if line then
             table.insert(Log.pending, line)
             if #Log.pending > 50 then table.remove(Log.pending, 1) end
@@ -69,8 +70,16 @@ function Log.info(...) Log.add("info", ...) end
 function Log.warn(...) Log.add("aviso", ...) end
 function Log.err(...) Log.add("erro", ...) end
 
+--- 7.28: a linha espera a próxima gravação (não vale uma ida ao disco só por ela).
+function Log.later(...)
+    hold = true
+    pcall(Log.add, "info", ...)
+    hold = false
+end
+
 --- Últimas `n` linhas (mais recentes por último).
 function Log.tail(n)
+    Log.flushPending()
     local out = {}
     pcall(function()
         local path = Log.path()

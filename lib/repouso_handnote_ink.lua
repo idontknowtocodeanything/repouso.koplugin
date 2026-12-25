@@ -317,9 +317,12 @@ local function write(path, text)
     local tmp = path .. ".tmp"
     local f = io.open(tmp, "wb")
     if not f then return false end
+    local Safe = require("repouso_safe")
     local okw = f:write(text)
+    if okw and Safe.syncFile then okw = Safe.syncFile(f) end -- 7.28: uma queda de energia não corta o caderno
     local okc = f:close()
     if not okw or not okc or not os.rename(tmp, path) then os.remove(tmp); return false end
+    if Safe.syncDirs then pcall(Safe.syncDirs, { [path:match("^(.*)/[^/]*$") or "."] = true }) end
     return true
 end
 
@@ -463,7 +466,7 @@ function Ink.sync(dir, o)
     local ids, todo = HN.list(dir), {}
     for _, id in ipairs(o.only or ids) do
         local m = mtime(HN.path(dir, id))
-        if m and st.ids[id] and st.ids[id].mtime >= m then r.same = r.same + 1
+        if m and st.ids[id] and st.ids[id].mtime == m then r.same = r.same + 1
         elseif m then todo[#todo + 1] = { id = id, mtime = m } end
     end
     local create = o.create and not size
@@ -583,7 +586,10 @@ function Ink.sync(dir, o)
         local was = id and st.ids[id]
         if was and sumOf(p) ~= was.sum then
             local m = mtime(HN.path(dir, id))
-            if m and m > was.mtime then
+            -- 7.28: outra hora, até anterior (relógio atrasado). Só a hora mudou, e não os traços: não vira cópia
+            local mine = m and m ~= was.mtime and load(id)
+            if m and m ~= was.mtime
+                and not (mine and was.t and Ink.sum(Ink.ops(mine, was.t)) == was.sum) then
                 -- mudou dos dois lados: a de lá vira outra nota, a daqui vai como outra página
                 st.ids[id], mapped[p.id] = nil, nil
             else
@@ -625,7 +631,7 @@ function Ink.sync(dir, o)
     local points, changed = 0, 0
     for _, it in ipairs(todo) do
         local was = st.ids[it.id]
-        if was and was.mtime >= it.mtime then r.same = r.same + 1 -- reconhecida, ou acabou de vir de lá
+        if was and was.mtime == it.mtime then r.same = r.same + 1 -- reconhecida, ou acabou de vir de lá
         elseif points > Ink.MAX_POINTS then r.left = r.left + 1
         else
             local page = load(it.id)

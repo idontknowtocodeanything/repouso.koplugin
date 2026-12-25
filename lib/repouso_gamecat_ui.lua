@@ -565,7 +565,7 @@ end
 function CatScreen:install(e)
     self:online(function() return Cat.install(e) end, function()
         self:refresh()
-        UIManager:show(require("ui/widget/confirmbox"):new{
+        require("repouso_popup").confirm({
             text = string.format(T("%s: instalado. Aparece em Mais › Jogos depois de reiniciar o KOReader."), T(e.name)),
             ok_text = T("Reiniciar agora"),
             cancel_text = T("Depois"),

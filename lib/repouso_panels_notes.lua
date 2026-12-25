@@ -737,7 +737,7 @@ function Panels.draftClose(dialog, watch, key, base, close)
     local ok, v = pcall(dialog.getInputText, dialog)
     if ok and type(v) == "string" and v ~= base and v:match("%S") then
         if Draft.load(key) ~= v then
-            return UIManager:show(require("ui/widget/confirmbox"):new{
+            return Popup.confirm({
                 text = T("Não deu para guardar o rascunho. Descartar o que você digitou?"),
                 ok_text = T("Descartar"),
                 cancel_text = T("Cancelar"),
@@ -849,8 +849,7 @@ function Panels.noteDelete(plugin, rel, back, after)
     if okh and #sheets > 0 then
         msg = msg .. "\n" .. T("As páginas à mão dela continuam na lista, como \"À mão\".")
     end
-    local ConfirmBox = require("ui/widget/confirmbox")
-    UIManager:show(ConfirmBox:new{
+    Popup.confirm({
         text = msg,
         ok_text = T("Excluir"),
         cancel_text = T("Cancelar"),
@@ -927,7 +926,7 @@ function Panels.noteEdit(plugin, rel, back)
     }
     if draft then
         row[#row + 1] = { text = T("Descartar"), callback = function()
-            UIManager:show(require("ui/widget/confirmbox"):new{
+            Popup.confirm({
                 text = T("Descartar o rascunho e voltar ao texto salvo?"),
                 ok_text = T("Descartar"),
                 cancel_text = T("Cancelar"),

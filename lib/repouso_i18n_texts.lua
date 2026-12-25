@@ -549,7 +549,6 @@ add({
 { "ONTEM", "YESTERDAY", "AYER" },
 { "SEM DATA", "NO DATE", "SIN FECHA" },
 { "Ainda sem notícias. Conecte o Wi-Fi e toque em Atualizar.", "No news yet. Connect to Wi-Fi and tap Refresh.", "Aún no hay noticias. Conecta el Wi-Fi y toca Actualizar." },
-{ "Nenhum feed encontrado. As notícias usam a lista do plugin RSS Reader (os feeds locais dele) ou o arquivo repouso/feeds.txt, com uma URL por linha.", "No feeds found. News uses the RSS Reader plugin's list (its local feeds) or the file repouso/feeds.txt, one URL per line.", "No se encontraron feeds. Las noticias usan la lista del plugin RSS Reader (sus feeds locales) o el archivo repouso/feeds.txt, una URL por línea." },
 { "Escolha em Grupos quais grupos de feeds aparecem aqui.", "Choose in Groups which feed groups appear here.", "Elige en Grupos qué grupos de feeds aparecen aquí." },
 { "O feed não traz resumo desta notícia.", "The feed has no summary for this item.", "El feed no trae resumen de esta noticia." },
 { "Só os grupos marcados são baixados (com o Wi-Fi ligado, no máximo a cada 3 horas) e aparecem nas notícias.", "Only the checked groups are downloaded (with Wi-Fi on, at most every 3 hours) and shown in the news.", "Solo los grupos marcados se descargan (con el Wi-Fi encendido, como mucho cada 3 horas) y aparecen en las noticias." },
@@ -881,5 +880,12 @@ add({
 { "Receitas novas: %d.", "New recipes: %d.", "Recetas nuevas: %d." },
 { "1 receita", "1 recipe", "1 receta" },
 { "%d receitas", "%d recipes", "%d recetas" },
+-- 7.28: proteção dos dados
+{ "Não deu para gravar os ajustes (cartão cheio?). Eles valem por enquanto. Libere espaço: o Repouso tenta de novo sozinho.", "Could not save the settings (storage full?). They apply for now. Free some space: Repouso will try again by itself.", "No se pudieron guardar los ajustes (¿memoria llena?). Valen por ahora. Libera espacio: Repouso lo intentará de nuevo solo." },
+{ "Edições do Mindwtr", "Mindwtr edits", "Ediciones de Mindwtr" },
+{ "vazio", "empty", "vacío" },
+{ "mudou no Mindwtr antes do envio", "changed in Mindwtr before it was sent", "cambió en Mindwtr antes del envío" },
+{ "concluída ou apagada no Mindwtr antes do envio", "completed or deleted in Mindwtr before it was sent", "completada o borrada en Mindwtr antes del envío" },
+{ "A tarefa mudou no Mindwtr. O que você escreveu está na nota local \"%s\".", "The task changed in Mindwtr. What you wrote is in the local note \"%s\".", "La tarea cambió en Mindwtr. Lo que escribiste está en la nota local \"%s\"." },
 })
 end

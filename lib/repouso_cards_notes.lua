@@ -53,6 +53,12 @@ local function noteImage(plugin, E, maxw, maxh, rel)
     pic = { key = key, bb = bb } -- a anterior sai da memória quando nenhum cartão a usa mais
     return bb
 end
+--- A nota do cartão ainda existe?
+local function onDisk(plugin, rel)
+    local path = rel:sub(1, 5) == "hand:"
+        and require("repouso_handnote").path(plugin:icsDir() .. "/maos", rel:sub(6)) or rel:sub(5)
+    return require("libs/libkoreader-lfs").attributes(path, "mode") == "file"
+end
 D.note = {
     title = "Nota à mão",
     summary = "A página mais nova do caderno do Repouso ou do Ink Away. Funciona sem rede.",
@@ -138,7 +144,13 @@ D.note = {
     tap = function(plugin, ctx)
         local t = Cards.opt(ctx, "tap", "open")
         if t == "panel" then return panel(plugin) end
-        local n = t == "open" and D.note.newest(plugin, os.time())
+        -- 7.28: como na aba Notas: o Ink Away abriria o caderno dele, na última página
+        if t == "new" then return plugin:runAction({ note_draw = true }) end
+        local n = D.note.newest(plugin, os.time())
+        if n and not onDisk(plugin, n.rel) then -- apagada depois que o cartão foi lido: a mais nova que sobrou
+            D.reset()
+            n = D.note.newest(plugin, os.time())
+        end
         if n then return require("repouso_handnote_notes").open(plugin, n.rel) end
         return plugin:openHandnote()
     end,

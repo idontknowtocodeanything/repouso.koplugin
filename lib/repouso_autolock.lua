@@ -179,6 +179,26 @@ function Dashboard:setLockDay(k)
     self:setSetting("auto_day", k)
     self:applyModes()
 end
+--- 7.28: os modelos de Sempre o mesmo. O Dia é um só: faixas ou capas se escolhe na
+--- linha Dia (aqui, vale o último usado).
+function Dashboard:fixedList()
+    local out, day, cur = {}, nil, self:currentMode("lock")
+    for _, m in ipairs(self:modeList("lock")) do
+        if m.family ~= "day" and m.key ~= "smart" then
+            out[#out + 1] = { key = m.key, model = m, on = cur == m.key }
+        elseif m.family == "day" and not day then
+            day = { day = true, on = cur == "sheet" or cur == "full" }
+            day.key = day.on and cur or self:lastLockDay()
+            day.model = Dashboard.MODE_BY_KEY[day.key]
+            out[#out + 1] = day
+        end
+    end
+    return out
+end
+--- O nome de um modelo em Sempre o mesmo ("Dia", "Livro · Só a capa"...).
+function Dashboard.fixedName(m, T)
+    return m.family == "day" and (T and T("Dia") or "Dia") or Dashboard.modeFullName(m, T)
+end
 local function nameOf(list, key)
     for _, o in ipairs(list) do if o[1] == key then return o[2] end end
 end
@@ -190,7 +210,7 @@ function Dashboard:autoLines()
     local day = nameOf(Dashboard.AUTO_DAY, self:lockDayKey())
     return { { T("Livro aberto"), T(nameOf(Dashboard.AUTO_BOOK, self:autoBookKey())) },
         { T("Dia"), day and T(day) or "—" },
-        { T("Sempre o mesmo"), fixed and Dashboard.modeFullName(fixed, T) or T("não") } }
+        { T("Sempre o mesmo"), fixed and Dashboard.fixedName(fixed, T) or T("não") } }
 end
 
 --- O menu "Modelo da tela de descanso": a Automática, os dois ajustes dela e o
@@ -240,13 +260,18 @@ function Dashboard:lockModeItems()
             help_text = "Um modelo só, a qualquer hora. Para voltar atrás, escolha Automática.",
             sub_item_table_func = function()
                 local out = {}
-                for _, m in ipairs(self:modeList("lock")) do
-                    if m.key ~= "smart" then
-                        out[#out + 1] = { radio = true, text = Dashboard.modeFullName(m, T),
-                            help_text = Dashboard.modeText(m, "lock"),
-                            checked_func = function() return self:currentMode("lock") == m.key end,
-                            callback = function() self:applyMode(m.key, nil, "lock"); self:refreshOpenPanel() end }
-                    end
+                for i, f in ipairs(self:fixedList()) do
+                    out[i] = { radio = true, text = Dashboard.fixedName(f.model, T),
+                        help_text = Dashboard.modeText(f.model, "lock"),
+                        checked_func = function()
+                            local cur = self:currentMode("lock")
+                            if f.day then return cur == "sheet" or cur == "full" end
+                            return cur == f.key
+                        end,
+                        callback = function()
+                            self:applyMode(f.day and (self:lockDayKey() or self:lastLockDay()) or f.key, nil, "lock")
+                            self:refreshOpenPanel()
+                        end }
                 end
                 return out
             end } }

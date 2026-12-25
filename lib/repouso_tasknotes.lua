@@ -323,8 +323,9 @@ function TaskNotes.invalidate() cache = { files = {} }; cfg_cache = {} end
 function TaskNotes.once(fn, ...)
     if cache.once then return fn(...) end
     cache.once = true
+    TaskNotes.asked = {} -- 7.28: a origem das tarefas, também uma vez só (Dashboard:tasksSource)
     local res = { pcall(fn, ...) }
-    cache.once = nil
+    cache.once, TaskNotes.asked = nil, nil
     if not res[1] then error(res[2], 0) end
     return unpack(res, 2, table.maxn(res))
 end

@@ -147,6 +147,9 @@ end
 
 --- Tira o arquivo da caixa, só se ainda é o que o Kindle leu (`sig`): outro com
 --- o mesmo nome, posto lá nesse meio-tempo, fica e entra na próxima.
+--- 7.28: o que veio do celular vai já para o cartão (o setInbox espera uns minutos).
+local function saveNow() local D = main(); if D and D.flushSoft then pcall(D.flushSoft, true) end end
+
 local function removeLink(src, name, sig)
     if not src then return false end
     local Vault = require("repouso_vault")
@@ -549,6 +552,7 @@ function Inbox.take(text, old)
             s.entries[name] = nil
             if not e.phone then s.drop[name] = { sig = e.sig, at = os.time() } end -- (sai do Koofr na próxima vez)
             Recipes.setInbox(s)
+            saveNow()
             os.remove(Recipes.rawPath(name))
         end
         return { id = id, title = r.title }
@@ -571,6 +575,7 @@ function Inbox.take(text, old)
     -- keep: a leitura da pasta do Koofr não o tira da lista
     s.entries[name] = { sig = "celular", url = url, title = label, at = os.time(), phone = true, keep = true }
     Recipes.setInbox(s)
+    saveNow()
     return { wait = "@" .. name, title = label }
 end
 

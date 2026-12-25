@@ -67,7 +67,7 @@ local DEFAULTS = require("repouso_defaults")
 local settings -- LuaSettings compartilhado entre instâncias (FM e Leitor)
 local function loadSettings()
     if not settings then
-        settings = LuaSettings:open(DataStorage:getSettingsDir() .. "/repouso.lua")
+        settings = require("repouso_store").wrap(LuaSettings:open(DataStorage:getSettingsDir() .. "/repouso.lua"))
     end
     return settings
 end
@@ -132,14 +132,16 @@ function Dashboard:getSetting(key)
     return v
 end
 
+--- 7.28: toda gravação dos ajustes passa por aqui (repouso_store.lua).
+function Dashboard.saveStore(st) return require("repouso_store").save(Dashboard, st) end
+
 function Dashboard:setSetting(key, value)
     if value == nil then
         loadSettings():delSetting(key)
     else
         loadSettings():saveSetting(key, value)
     end
-    settings:flush()
-    Dashboard._soft_dirty = nil -- 7.1: o que estava pendente foi junto
+    Dashboard.saveStore(settings) -- 7.1: o que estava pendente vai junto
     -- 6.6.7: qualquer ajuste muda a assinatura do painel (a tela toda é
     -- atualizada, não só a faixa do relógio)
     Dashboard.settings_rev = (Dashboard.settings_rev or 0) + 1
@@ -264,6 +266,7 @@ end
 function Dashboard:onCloseWidget()
     self._closed = true
     pcall(Dashboard.flushSoft, true) -- 7.1: carimbos pendentes
+    self:cancelWake()
     -- solta o pré-cálculo agendado: não segura o leitor fechado na memória
     if self._warm_fn then
         pcall(UIManager.unschedule, UIManager, self._warm_fn)
@@ -296,9 +299,13 @@ function Dashboard:onFlushSettings() Dashboard.patchScreensaver() end
 function Dashboard:onPowerOff() require("repouso_bg").cancelAll("desligando"); pcall(Dashboard.flushSoft, true) end
 Dashboard.onReboot = Dashboard.onPowerOff
 -- 7.24: outro plugin pede memória ("soft" ou "critical"; ex.: o Memory Conductor do Storefront)
-function Dashboard:onMemoryReclaim(level) require("repouso_memory").reclaim(level) end
+function Dashboard:onMemoryReclaim(level)
+    Dashboard._prep = nil -- 7.28: o que foi solto pede um preparo novo
+    require("repouso_memory").reclaim(level)
+end
 function Dashboard:onSuspend()
     Dashboard._suspended = true -- downloads automáticos em andamento param na próxima etapa
+    self:cancelWake()
     Log.asleep = true -- 7.1: o registro espera acordar para ir ao disco
     -- painel aberto ao bloquear: o tempo dormindo não conta como painel
     if Dashboard._panel_open then pcall(self.panelBattery, self, "suspend") end
@@ -450,23 +457,40 @@ function Dashboard:onResume()
     Dashboard.markBusy(10)
     -- 6.2: grifo em rodízio: o próximo bloqueio mostra outro trecho (só memória)
     pcall(self.rotateQuote, self)
-    -- (a instância do leitor pode ter fechado até lá: aí não faz nada)
-    -- 20 s: tempo de o Wi-Fi reconectar de verdade depois de acordar
-    UIManager:scheduleIn(20, function() Dashboard.whenIdle(function()
-        if not self._closed then
+    self:scheduleWake()
+    pcall(self.scheduleLockCover, self) -- 7.26.1: bloqueou antes de a capa ficar pronta
+    self:scheduleWarm(6, true)
+end
+
+--- 7.28: o trabalho de depois de acordar, um só por vez. Bloqueou antes: não roda, e
+--- o próximo acordar marca de novo (a fila, os dados velhos e a bateria esperam).
+--- 20 s: tempo de o Wi-Fi reconectar de verdade depois de acordar.
+Dashboard.WAKE_SECS = 20
+function Dashboard:cancelWake()
+    if self._wake_fn then UIManager:unschedule(self._wake_fn) end
+    self._wake_fn, self._wake_mark = nil, nil
+end
+function Dashboard:scheduleWake()
+    self:cancelWake()
+    local mark = {} -- (o whenIdle pode esperar mais: a vez antiga não vale)
+    self._wake_mark = mark
+    self._wake_fn = function()
+        self._wake_fn = nil
+        Dashboard.whenIdle(function()
+            if self._closed or Dashboard._suspended or self._wake_mark ~= mark then return end
+            self._wake_mark = nil
             pcall(self.afterWake, self) -- bateria, limpeza do dia (repouso_news)
             self:autoRefresh()
             self:sendLeftover()
-        end
-    end) end)
-    pcall(self.scheduleLockCover, self) -- 7.26.1: bloqueou antes de a capa ficar pronta
-    self:scheduleWarm(6)
+        end)
+    end
+    UIManager:scheduleIn(Dashboard.WAKE_SECS, self._wake_fn)
 end
 
 -- preparo do bloqueio (caches): repouso_warm.lua
 mixin("repouso_warm", {
     BookAdvisor = BookAdvisor, CalendarStore = CalendarStore, Extras = Extras, Log = Log, Mindwtr = Mindwtr,
-    RSS = RSS, UIManager = UIManager, Weather = Weather, logger = logger,
+    RSS = RSS, UIManager = UIManager, Weather = Weather, logger = logger, TbrList = TbrList,
 })
 
 --- 7.22: bloqueou antes de a fila do Mindwtr sair e o Wi-Fi não caiu: vai agora.
@@ -483,6 +507,7 @@ function Dashboard:onNetworkConnected()
         -- 5.3.1: rede nova: a falha de antes não vale mais
         local HttpClient = require("repouso_http")
         HttpClient.markUp()
+        if Dashboard._suspended then return end -- 7.28: bloqueado, nada de rede: vai ao acordar
         -- 5.2: primeiro o que ficou na fila do Mindwtr sem Wi-Fi (7.3: no
         -- processo separado, pela etapa das tarefas; antes era aqui na tela)
         local okq, q = pcall(function() return require("repouso_mwqueue").list(self) end)
@@ -505,9 +530,9 @@ function Dashboard:flushMindwtrQueue(http)
     local online = okn and NM.isConnected and select(2, pcall(NM.isConnected, NM))
     if not self:mindwtrConfigured() or not online then return nil end
     Dashboard._mw_flushing = true
-    local ok, sent, dropped, err = pcall(Queue.flush, self, http)
+    local ok, sent, dropped, err, note = pcall(Queue.flush, self, http)
     Dashboard._mw_flushing = nil
-    if not ok then sent, dropped, err = 0, 0, tostring(sent) end
+    if not ok then sent, dropped, err, note = 0, 0, tostring(sent), nil end
     local left = #Queue.list(self)
     Dashboard.diag.mindwtr_queue = string.format("fila do Mindwtr: %d enviada(s), %d descartada(s), %d esperando%s",
         sent, dropped, left, err and (" (" .. tostring(err) .. ")") or "")
@@ -515,6 +540,7 @@ function Dashboard:flushMindwtrQueue(http)
     -- 5.4: a janela Tarefas mostra quando a fila não conseguiu enviar
     Dashboard.diag.mindwtr_queue_error = (err and left > 0) and tostring(err) or nil
     Dashboard.diag.mindwtr_queue_dropped = dropped > 0 and dropped or nil
+    Queue.notice(note)
     if sent > 0 and not Dashboard._child and self.standby_screen and self.standby_screen.render then
         pcall(self.standby_screen.render, self.standby_screen)
         UIManager:setDirty(self.standby_screen, "ui")

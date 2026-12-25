@@ -133,6 +133,21 @@ local function noteRow(w, c, mark, n, cb, folder, snippet)
     return Panels.vaultRow(w, c, mark, n.name, snippet or meta, cb, nil, date)
 end
 
+--- 7.28: os desenhos soltos no fim de uma lista: a aba Notas só mostra os primeiros,
+--- e o caderno não os repete mais. `leave`: fecha a janela antes de abrir um.
+local function drawings(plugin, w, c, items, leave)
+    local HNotes = require("repouso_handnote_notes")
+    local ok, list = pcall(HNotes.items, plugin, os.time())
+    if not ok or type(list) ~= "table" or #list == 0 then return end
+    items[#items + 1] = { widget = sectionLabel(require("repouso_view").upper(T("Desenhos")), w, c), keep_with_next = true }
+    for _, it in ipairs(list) do
+        items[#items + 1] = Panels.vaultRow(w, c, "·", it.name, nil, function()
+            leave()
+            require("repouso_safe").call("nota à mão", function() return HNotes.open(plugin, it.rel) end)
+        end, nil, it.when)
+    end
+end
+
 --- Uma pasta da cópia do cofre no Kindle ("" = a raiz). `page`: a página
 --- da lista (ao voltar).
 function Panels.showVaultLocal(plugin, rel_dir, page)
@@ -191,6 +206,7 @@ function Panels.showVaultLocal(plugin, rel_dir, page)
     if #list.dirs + #list.notes == 0 then
         items[#items + 1] = text(T("Pasta vazia. Toque em + Nota ou sincronize o cofre."), regular(0.024), c.muted, w)
     end
+    if rel_dir == "" then drawings(plugin, w, c, items, leave(function() end)) end
     local row1, row2 = {}, {}
     if rel_dir ~= "" then
         row1[#row1 + 1] = { text = T("‹ Pasta acima"), close = true, callback = function()
@@ -392,7 +408,7 @@ local function allNotes(files, skip, by_name)
     return all
 end
 
---- 7.23: "Todas ›" em Locais: a página Notas só mostra as primeiras.
+--- 7.23: "Todas ›" em Locais (7.28: e os desenhos soltos no fim): a página Notas só mostra as primeiras.
 function Panels.showLocalNotes(plugin, page)
     local sc = require("repouso_vaultnotes").scope(plugin)
     if not (sc and sc.is_local) then return nil end
@@ -411,6 +427,7 @@ function Panels.showLocalNotes(plugin, page)
             Panels.showNote(plugin, n.rel, { back = back })
         end, true)
     end
+    drawings(plugin, w, c, items, function() UIManager:close(popup) end)
     if #items == 0 then items[1] = text(T("Nenhuma nota ainda. Toque em + Nota."), regular(0.024), c.muted, w) end
     local pages = Popup.paginate(items, Popup.fixedBodyHeight(), w, true)
     popup = Popup:new{ title = T("Notas"), subtitle = #all == 1 and T("1 nota") or string.format(T("%d notas"), #all),

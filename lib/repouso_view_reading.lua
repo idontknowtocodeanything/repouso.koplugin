@@ -348,8 +348,10 @@ end
 --- vão no rótulo, ao lado de "SUA LEITURA".
 function DashboardView.readingStats(ctx, width, bar_max, compact)
     local nums = not compact and numbers(ctx, width) or nil
-    local bars = DashboardView.readingBars(ctx, width, bar_max)
-    if not nums and not bars then return nil end
+    -- 7.28: `_no_graph`: só a linha de hoje e da meta (a agenda precisou do espaço)
+    local only_line = compact and ctx._no_graph
+    local bars = not only_line and DashboardView.readingBars(ctx, width, bar_max) or nil
+    if not nums and not bars and not only_line then return nil end
     local right
     local goal = tonumber(ctx.daily_goal_min) or 0
     local wk = ctx.reading_week
@@ -359,7 +361,7 @@ function DashboardView.readingStats(ctx, width, bar_max, compact)
         right = string.format(T("%s na semana"), formatDuration(wk.total))
     end
     local st = ctx.stats
-    if compact and st and st.today_secs and bars then
+    if compact and st and st.today_secs and (bars or only_line) then
         local bits = { ((st.today_secs or 0) < 60 and "0 min" or formatDuration(st.today_secs)) .. " " .. T("hoje") }
         if (st.streak or 0) >= 2 then bits[#bits + 1] = string.format(T("%d dias seguidos"), st.streak) end
         if goal > 0 then bits[#bits + 1] = string.format(T("meta %d min"), goal) end
@@ -367,7 +369,12 @@ function DashboardView.readingStats(ctx, width, bar_max, compact)
     end
     local g = VerticalGroup:new{ align = "left", sectionLabel(T("SUA LEITURA"), width, right) }
     if nums then table.insert(g, nums) end
-    if bars then
+    -- 7.28: no painel, semana sem leitura: só esta linha (hoje e a meta), sem o gráfico vazio
+    local best = 0
+    for _, d in ipairs(bars and wk.days or {}) do best = math.max(best, d.secs or 0) end
+    if bars and compact and best < 60 then
+        if bars.free then bars:free() end
+    elseif bars then
         table.insert(g, VerticalSpan:new{ width = Size.span.vertical_large * (compact and 1 or 2) })
         table.insert(g, bars)
     end
@@ -443,6 +450,7 @@ function DashboardView.readingPeople(ctx, width, max_h)
 end
 
 local function buildReadingTemplate(ctx, width, height)
+    if DashboardView.quoteOnce then ctx = DashboardView.quoteOnce(ctx, ctx.current_book) end
     local gap_full = Size.span.vertical_large * 3
     local block_gap = gap_full
     -- 6.4: a barra igual à dos outros modelos (as estatísticas ficam embaixo)

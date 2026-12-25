@@ -151,8 +151,7 @@ end
 --- Sem nenhum feed: onde pôr as listas (na janela e na aba).
 function Panels.newsNoFeeds()
     return T(
-        "Nenhum feed encontrado. As notícias usam a lista do plugin RSS Reader (os feeds locais dele) ou o "
-            .. "arquivo repouso/feeds.txt, com uma URL por linha."
+        "Nenhum feed ainda. Adicione no plugin RSS Reader ou em koreader/repouso/feeds.txt, um endereço por linha."
     )
 end
 
@@ -177,7 +176,7 @@ function Panels.showNews(plugin)
     elseif not plugin:newsConfigured() then
         hint = T("Escolha em Grupos quais grupos de feeds aparecem aqui.")
     elseif plugin.diag and plugin.diag.news_error and not (shown and #shown.items > 0) then
-        hint = T("Erro na última atualização: ") .. plugin.diag.news_error
+        hint = T("Erro na última atualização: ") .. plugin.explainError(plugin.diag.news_error, "news", "quiet")
     end
     local sub = source == "rssreader" and "RSS Reader" or "RSS"
     local unread = Panels.newsUnread(shown)
@@ -498,8 +497,7 @@ function Panels.showSavedItem(plugin, e)
 end
 
 function Panels.confirmSavedRemove(plugin, e, pop)
-    local ConfirmBox = require("ui/widget/confirmbox")
-    UIManager:show(ConfirmBox:new{
+    Popup.confirm({
         text = T("Apagar esta nota da pasta das salvas?") .. "\n\n" .. tostring(e.title or ""),
         ok_text = T("Apagar"),
         cancel_text = T("Cancelar"),

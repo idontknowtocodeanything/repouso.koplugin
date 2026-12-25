@@ -360,7 +360,7 @@ function Dashboard:sendHandnotes()
     -- as imagens de antes ficam na pasta; apagar é escolha sua
     local old = r.path and HL.oldCopies(dir) or {}
     if #old > 0 then
-        UIManager:show(require("ui/widget/confirmbox"):new{
+        require("repouso_popup").confirm({
             text = text
                 .. "\n\n"
                 .. string.format(
@@ -417,6 +417,21 @@ function Dashboard:openHandnote(library)
     return Safe.call("nota à mão", function() return require("repouso_handnote_ui").open(self) end)
 end
 
+--- 7.28: "Modelo: Dia · Com capas ›"; onde não cabe em meia janela, "Modelo: Com capas ›".
+function Dashboard.moreModelText(mode, T)
+    if not mode then return T("Modelo") .. " ›" end
+    local full = T("Modelo") .. ": " .. Dashboard.modeFullName(mode, T) .. " ›"
+    local ok, fits = pcall(function()
+        local Screen = require("device").screen
+        local tw = require("ui/widget/textwidget"):new{ text = full, bold = true,
+            face = require("ui/font"):getFace((require("repouso_view").resolveFonts()), 20) }
+        local w = tw:getSize().w
+        tw:free()
+        return w <= math.floor(math.min(Screen:getWidth(), Screen:getHeight()) * 0.45) - Screen:scaleBySize(20)
+    end)
+    return ok and fits and full or T("Modelo") .. ": " .. T(mode.name) .. " ›"
+end
+
 --[[ 7.6.4: a aba "Mais" da barra de baixo do painel: o modelo da
 página Hoje e os ajustes. A barra fica com as
 mesmas 7 casas; o que é novo entra aqui, sem apertar as abas. ]]
@@ -444,9 +459,7 @@ function Dashboard:showPanelMore(screen)
         -- 7.26: sem "Fechar" (o das abas fecha o painel): toque fora ou Voltar
         {
             {
-                text = T("Modelo")
-                    .. (mode and ": " .. T(Dashboard.FAMILY_NAME[mode.family] or mode.name) or "")
-                    .. " ›",
+                text = Dashboard.moreModelText(mode, T),
                 callback = run(
                     function() require("repouso_panels").showModePicker(self, screen, "panel", nil, true) end
                 ),

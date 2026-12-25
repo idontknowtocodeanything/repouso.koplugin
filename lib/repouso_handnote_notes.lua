@@ -100,7 +100,10 @@ function HNotes.items(plugin, now)
             path = b.path,
         }
     end
-    table.sort(items, function(a, b) return a.mtime > b.mtime end)
+    table.sort(items, function(a, b) -- (arquivos copiados juntos têm a mesma hora: vale a data do desenho)
+        if a.mtime ~= b.mtime then return a.mtime > b.mtime end
+        return tostring(a.id or "") > tostring(b.id or "")
+    end)
     for _, it in ipairs(items) do it.when = it.id and HN.idDate(it.id) or os.date("%d/%m/%Y", it.mtime) end
     return items
 end

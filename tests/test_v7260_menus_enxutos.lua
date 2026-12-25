@@ -97,8 +97,10 @@ for _, on in ipairs({ true, false }) do
     local see = sub("Ver agora")
     T.eq(row(see, "Tarefas") == nil, on, "Tarefas " .. (on and "na aba" or "no menu"))
     T.eq(row(see, "Notícias") == nil, on, "Notícias " .. (on and "na aba" or "no menu"))
-    for _, w in ipairs({ "Tela de descanso", "Agenda", "Clima", "Leitura da semana", "Bateria", "Dos seus plugins" }) do
-        T.ok(row(see, w) ~= nil, w)
+    for _, w in ipairs({ "Tela de descanso", "Dos seus plugins" }) do T.ok(row(see, w) ~= nil, w) end
+    -- 7.28: com as abas, um toque no painel já as abre (test_v7280_telas)
+    if not on then
+        for _, w in ipairs({ "Agenda", "Clima", "Leitura da semana", "Bateria" }) do T.ok(row(see, w) ~= nil, w) end
     end
 end
 reset()

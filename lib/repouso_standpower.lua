@@ -36,16 +36,17 @@ end
 
 --- A linha de Testar configuração.
 function Power.line(plugin)
+    local T = require("repouso_i18n").T
     local d = plugin:getSetting("stand_power")
     local minutes, spent = type(d) == "table" and tonumber(d.minutes) or 0, type(d) == "table" and tonumber(d.spent) or 0
     if minutes < Power.MIN then
-        return "· Relógio de mesa: gasto ainda não medido (deixe-o aberto fora da tomada por 1 hora ou mais)"
+        return T("· Relógio de mesa: gasto ainda não medido (deixe-o aberto fora da tomada por 1 hora ou mais)")
     end
-    local time = minutes < 90 and string.format("%d minutos", minutes)
-        or string.format("%d horas", math.floor(minutes / 60 + 0.5))
-    if spent < 1 then return "✓ Relógio de mesa: menos de 1% da bateria em " .. time end
+    local time = minutes < 90 and string.format(T("%d minutos"), minutes)
+        or string.format(T("%d horas"), math.floor(minutes / 60 + 0.5))
+    if spent < 1 then return string.format(T("✓ Relógio de mesa: menos de 1%% da bateria em %s"), time) end
     local rate = string.format("%.1f", spent * 60 / minutes):gsub("%.", ",")
-    return "✓ Relógio de mesa: gasta cerca de " .. rate .. "% da bateria por hora (medido em " .. time .. ")"
+    return string.format(T("✓ Relógio de mesa: gasta cerca de %s%% da bateria por hora (medido em %s)"), rate, time)
 end
 
 return Power

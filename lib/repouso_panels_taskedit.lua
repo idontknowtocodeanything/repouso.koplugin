@@ -13,12 +13,8 @@ local T = deps.T
 
 local DESC_EDIT_MAX = 4000 -- a descrição guardada no Kindle é cortada nisso
 
-local function day(s) return type(s) == "string" and s:match("^(%d%d%d%d%-%d%d%-%d%d)") or "" end
 -- prazo gravado em UTC (…Z): o dia daqui, o mesmo que a lista mostra
-local function localDay(s)
-    local t = day(s) ~= "" and require("repouso_mindwtr").parseDate(s)
-    return t and os.date("%Y-%m-%d", t) or day(s)
-end
+local function localDay(s) return require("repouso_mindwtr").localDay(s) end
 local function shown(s)
     if s == "" then return T("nenhum") end
     local y, m, d = s:match("^(%d+)%-(%d+)%-(%d+)$")
@@ -134,9 +130,18 @@ function Panels.editTask(plugin, it, d, back, after)
         -- enviada depois, desfazia esta)
         local Queue = require("repouso_mwqueue")
         for k, v in pairs(Queue.edits(plugin, id) or {}) do if fields[k] == nil then fields[k] = v end end
-        if fields.description and fields.base_description == nil then fields.base_description = d.description or "" end
+        -- 7.28: o que havia em cada campo: se mudar no servidor antes do envio, fica o de lá
+        local base = { title = it.title or "", due = localDay(it.due_raw), start = localDay(it.start),
+            description = d.description or "" }
+        for k, v in pairs(base) do
+            if fields[k] ~= nil and fields["base_" .. k] == nil then fields["base_" .. k] = v end
+        end
         Panels.mindwtrWrite(plugin, "editar tarefa", function(dir, url, user, pass)
-            return require("repouso_mindwtr").edit(dir, url, user, pass, id, fields)
+            local ok, err, lost = require("repouso_mindwtr").edit(dir, url, user, pass, id, fields)
+            if not lost then return ok, err end
+            local note = Queue.keepText(plugin, base.title, lost, T("mudou no Mindwtr antes do envio"))
+            if not note then return nil, "não deu para guardar o texto numa nota local (cartão cheio?)" end
+            return ok, err, note
         end, T("Tarefa alterada. O Mindwtr recebe na próxima sincronização."), T("Não deu para alterar: "),
             { op = "edit", id = id, title = cur.title, fields = fields, again = show }, after)
     end

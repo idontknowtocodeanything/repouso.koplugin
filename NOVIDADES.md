@@ -1,5 +1,17 @@
 # Novidades do Repouso
 
+## 7.28
+- **Seus dados mais protegidos:** com o Kindle sem espaço, os ajustes não se perdem mais: o Repouso avisa e grava quando houver lugar. Um relógio atrasado não apaga mais desenhos nem rascunhos.
+- **Tarefas editadas sem Wi-Fi:** se a tarefa mudou no celular antes do envio, vale o que está no Mindwtr, e o que você escreveu no Kindle fica na nota **Edições do Mindwtr**.
+- **Hoje:** as linhas da agenda ficaram mais altas, e o próximo compromisso do dia aparece mesmo em feriado. Em semana sem leitura, sai o gráfico vazio.
+- **Tela de descanso:** no Dia em faixas, a letra da agenda e das tarefas é maior. No Dia com capas e no Livro, nada se repete.
+- **Desfazer e excluir:** o Desfazer fica 20 segundos na tela, e as confirmações têm botões maiores.
+- **Mensagens claras:** senha errada é dita como senha errada, e um endereço errado não apaga o que você digitou. A configuração guiada está toda em inglês e espanhol para quem usa esses idiomas.
+- **Notas e caderno:** **Locais | Obsidian** ficou maior. **Todas ›** traz também os desenhos. Os Ajustes do caderno ficam só com o papel e **Recolher**; quem já mudou as outras opções continua com elas.
+- **Menus mais curtos:** **Ver agora** não repete o que um toque no painel já abre, **Sempre o mesmo** tem um Dia só, e o modelo da tela de descanso está nos Ajustes de qualquer aba.
+- **Outros plugins:** o SimpleUI pode mostrar Notas, Nota à mão e Relógio de mesa. **Lendo agora** abre o X-Ray e o Estudar. No Bookshelf, a nota à mão em página nova abre sempre um desenho novo.
+- **Bateria:** acordar só para ver a hora não refaz a tela de descanso, e bloquear logo depois de acordar não deixa trabalho nem Wi-Fi em uso. O painel também lê e grava menos no cartão.
+
 ## 7.27
 - **Tela de descanso mais simples:** o menu passa de 10 linhas para 5. A **Automática** escolhe a tela a cada bloqueio, e só há três ajustes: **Livro aberto** (com detalhes, só a capa ou o Dia), **Dia** (em faixas ou com capas) e **Sempre o mesmo**, para um modelo fixo. Quem já usa um modelo continua com ele.
 - **Painel:** a lista de modelos fica com **Dia** e **Livro**. Compromisso e Calendário saem, porque o Dia e a aba Semana já mostram a agenda e o mês. Quem usa um deles continua com ele.

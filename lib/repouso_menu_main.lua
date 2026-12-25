@@ -10,6 +10,23 @@ local UIManager = MP.UIManager
 local Weather = MP.Weather
 local withText = MP.withText
 
+--- 7.28: o que o painel abre com um toque, como ele está agora (as abas, os toques,
+--- as partes à vista e o modelo da página Hoje).
+local WEATHER_IN = { full = true, sheet = true, agenda = true } -- modelos com o bloco do clima
+local READING_IN = { full = true, reading = true } -- ... e com os cartões da leitura
+function Dashboard:panelOpens()
+    if self:getSetting("panel_pages") == false then return {} end
+    local mode = self:currentMode("panel") or "full"
+    local function shows(k) return self:shows("standby", k) end
+    local tap = self:getSetting("tap_actions") and true or false
+    return {
+        agenda = shows("agenda"), -- a aba Semana, que não depende dos toques
+        weather = tap and shows("weather") and self:getSetting("weather_city") ~= nil and WEATHER_IN[mode] or false,
+        reading = tap and shows("cards") and shows("stats") and READING_IN[mode] or false,
+        battery = tap and self:getSetting("show_battery") and true or false,
+    }
+end
+
 function Dashboard:_menuSeeNow()
     -- 7.24: só o que dá para ver (sem o Mindwtr ou sem a nota do livro, a linha não aparece)
     local function hasBookNotes()
@@ -18,10 +35,11 @@ function Dashboard:_menuSeeNow()
     end
     return self:liveMenu({
         text = "Ver agora",
-        help_text = "A tela de descanso, a agenda, a previsão do tempo, a leitura da semana e a bateria, cada uma na "
-            .. "sua janela. As tarefas e as notícias estão nas abas do painel.",
+        help_text = "A tela de descanso, os dados dos seus plugins e a nota do livro. O resto se abre no painel: toque "
+            .. "no clima, na leitura ou na bateria. O que estiver escondido lá aparece aqui.",
     }, function()
         local alone = self:getSetting("panel_pages") == false -- 7.26: com as abas, elas já mostram as duas
+        local open = self:panelOpens() -- 7.28: o que um toque no painel já abre não se repete aqui
         return Dashboard.rows(
             {
                 -- 6.0: uma só prévia, montada como no bloqueio de verdade
@@ -31,7 +49,7 @@ function Dashboard:_menuSeeNow()
                     .. "Toque para fechar.",
                 callback = function() self:previewLock() end,
             },
-            {
+            not open.agenda and {
                 text = "Agenda",
                 callback = function(tm)
                     if tm then tm:closeMenu() end
@@ -47,7 +65,7 @@ function Dashboard:_menuSeeNow()
                     require("repouso_panels").showTasks(self)
                 end,
             },
-            {
+            not open.weather and {
                 text = "Clima",
                 callback = function(tm)
                     if tm then tm:closeMenu() end
@@ -64,7 +82,7 @@ function Dashboard:_menuSeeNow()
                     require("repouso_panels").showNews(self)
                 end,
             },
-            {
+            not open.reading and {
                 text = "Leitura da semana",
                 help_text = "Minutos lidos em cada um dos últimos 7 dias, total e média (plugin Estatísticas do "
                     .. "KOReader).",
@@ -73,7 +91,7 @@ function Dashboard:_menuSeeNow()
                     require("repouso_panels").showReadingWeek(self)
                 end,
             },
-            {
+            not open.battery and {
                 text = "Bateria",
                 help_text = "Quanto a bateria ainda dura, o ritmo desde a última recarga, quanto o painel gastou e o "
                     .. "nível de cada dia.",
