@@ -1,5 +1,5 @@
--- 6.6.8: tirar Foco e Caixa de entrada (e os outros grupos de tarefas) da
--- página Hoje do painel; Tarefas desmarcada esconde também as tarefas em destaque.
+-- 6.6.8: remove Focus and Inbox (and the other task groups) from the panel's
+-- Today page; Tasks unchecked also hides the highlighted tasks.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -36,7 +36,7 @@ plug:setSetting("panel_focus", "tasks")
 ---------------------------------------------------------------------------
 T.suite("6.6.8: grupos de tarefas no painel")
 local t0 = panelText()
--- 7.31: linhas de 48 px: com a agenda, cabem dois grupos; escondido um, o seguinte entra
+-- 7.31: 48 px lines: with the agenda, two groups fit; one hidden, the next one comes in
 T.ok(t0:find("FOCO", 1, true) and t0:find("PARA HOJE", 1, true), "de início, Foco e Para hoje")
 plug:setPanelTaskGroupShown("today", false)
 T.ok(panelText():find("CAIXA DE ENTRADA", 1, true), "sem o Para hoje, a Caixa de entrada")
@@ -50,7 +50,7 @@ T.ok(t1:find("PARA HOJE", 1, true) and t1:find("Tarefa de hoje", 1, true), "os o
 T.ok(c1.task_focus.focus and #c1.task_focus.focus == 0, "seleção filtrada")
 local cs = plug:buildContext("screensaver")
 T.ok(cs.task_focus == nil, "tela de descanso não usa o destaque")
--- todos escondidos: sem o "Nada pendente" enganoso
+-- all hidden: without the misleading "Nada pendente"
 for _, g in ipairs(plug.TASK_GROUPS) do plug:setPanelTaskGroupShown(g.key, false) end
 local t2 = panelText()
 T.ok(not t2:find("Nada pendente", 1, true), "todos escondidos: sem \"Nada pendente\"")

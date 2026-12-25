@@ -1,5 +1,5 @@
--- 7.5.4/7.5.5: "Por vir · próximos 7 dias", como na tela Foco do Mindwtr:
--- próximas ações que começam depois de hoje e até o 7º dia seguinte.
+-- 7.5.4/7.5.5: "Por vir · próximos 7 dias", as in Mindwtr's Focus screen:
+-- next actions starting after today and up to the 7th following day.
 local T = require("testlib")
 local S = require("stubs")
 local Mindwtr = require("repouso_mindwtr")
@@ -7,7 +7,7 @@ local Panels = require("repouso_panels")
 local Dashboard = require("main")
 
 T.suite("7.5.5: por vir (regra do Mindwtr)")
-local now = os.date("*t"); now = os.time{ year = now.year, month = now.month, day = now.day, hour = 10 } -- a janela usa a data de hoje
+local now = os.date("*t"); now = os.time{ year = now.year, month = now.month, day = now.day, hour = 10 } -- the window uses today's date
 local function d(n, h) return os.date("%Y-%m-%d", now + n * 86400) .. (h and ("T" .. h) or "") end
 local tasks = {
     { title = "Beta começa amanhã", start = d(1, "14:00"), due = d(1, "16:00"), status = "next", project = "Projeto X" },

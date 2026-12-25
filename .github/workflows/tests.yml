@@ -1,13 +1,13 @@
-name: Repouso (testes)
+name: Repouso (tests)
 
 on:
   push:
   pull_request:
   schedule:
-    - cron: "17 6 * * 1" # toda segunda: pega versões novas do KOReader
+    - cron: "17 6 * * 1" # every Monday: catches new KOReader versions
 
 permissions:
-  contents: read # só lê o repositório
+  contents: read # only reads the repository
 
 jobs:
   test:
@@ -19,31 +19,31 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Instalar LuaJIT e luafilesystem
+      - name: Install LuaJIT and luafilesystem
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list; (sudo apt-get update || true) && sudo apt-get install -y luajit lua-filesystem
-      - name: Sintaxe
+      - name: Syntax
         run: for f in *.lua lib/*.lua bookshelf_modules/*.lua tests/*.lua; do luajit -bl "$f" > /dev/null || exit 1; done
-      - name: Testes
+      - name: Tests
         env:
           TZ: ${{ matrix.tz }}
         run: luajit tests/run_all.lua
 
   koreader-api:
-    # Lê o código-fonte da última versão estável do KOReader (não executa nada
-    # dele) e confere se os módulos e as funções que o Repouso usa existem.
+    # Reads the source of the latest stable KOReader (runs none of it) and
+    # checks that the modules and functions Repouso uses exist.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Instalar LuaJIT e luafilesystem
+      - name: Install LuaJIT and luafilesystem
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list; (sudo apt-get update || true) && sudo apt-get install -y luajit lua-filesystem
-      - name: Baixar o código do KOReader estável
+      - name: Download the stable KOReader source
         run: |
           tag=$(git ls-remote --tags --refs https://github.com/koreader/koreader.git 'v20*' | sed 's#.*refs/tags/##' | grep -E '^v[0-9]{4}\.[0-9]{2}(\.[0-9]+)?$' | sort -V | tail -1)
           echo "KOReader $tag"
           git clone --depth 1 --branch "$tag" https://github.com/koreader/koreader.git "$RUNNER_TEMP/koreader"
-      - name: Conferir as APIs
+      - name: Check the APIs
         env:
           KOREADER_SRC: ${{ runner.temp }}/koreader
           KOREADER_REQUIRED: "1"

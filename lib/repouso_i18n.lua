@@ -1,27 +1,27 @@
 --[[--
-Traduções do Repouso (inglês e espanhol).
+Repouso translations (English and Spanish).
 
-T("texto em português") devolve o texto no idioma escolhido; sem tradução,
-devolve o próprio português. O idioma segue o do KOReader ("auto") ou o
-escolhido em Repouso › Avançado › Idioma.
+T("texto em português") returns the text in the chosen language; without a
+translation, returns the Portuguese itself. The language follows KOReader's ("auto")
+or the one chosen in Repouso › Advanced › Language.
 ]]
 local I18n = { lang = "pt" }
 
--- Textos por idioma, lidos no primeiro uso: em português nada disso ocupa
--- memória; em inglês ou espanhol, só o idioma em uso.
+-- Texts per language, read on first use: in Portuguese none of this takes
+-- memory; in English or Spanish, only the language in use.
 local FILES = { "repouso_i18n_texts", "repouso_i18n_cards", "repouso_i18n_menu", "repouso_i18n_recipes", "repouso_i18n_help" }
 local COLUMN = { en = 2, es = 3 }
 
 local function load(lang)
     local col, dict = COLUMN[lang], {}
-    local function add(list) -- pares { pt, en, es }
+    local function add(list) -- pairs { pt, en, es }
         for _, row in ipairs(list) do
             if row[col] then dict[row[1]] = row[col] end
         end
     end
-    for _, name in ipairs(FILES) do -- falha num arquivo não derruba os outros
+    for _, name in ipairs(FILES) do -- a failure in one file does not bring down the others
         pcall(function() require(name)(add) end)
-        package.loaded[name] = nil -- as tabelas dos três idiomas saem da memória
+        package.loaded[name] = nil -- the tables of the three languages leave memory
     end
     return dict
 end
@@ -39,10 +39,10 @@ function I18n.T(s)
     return d and d[s] or s
 end
 
---- Texto montado na hora ("Rótulo: valor"): traduz inteiro, senão rótulo e valor
---- separadamente. Números e nomes que não estão no dicionário ficam como estão.
--- com números: "Calor a partir de 30°" procura "Calor a partir de %d°"
--- devolve o texto traduzido e se havia tradução (mesmo que igual ao português)
+--- Text built on the fly ("Label: value"): translates whole, otherwise label and value
+--- separately. Numbers and names not in the dictionary stay as they are.
+-- with numbers: "Calor a partir de 30°" looks for "Calor a partir de %d°"
+-- returns the translated text and whether there was a translation (even if equal to Portuguese)
 local function withNumbers(s)
     local d = I18n.DICT[I18n.lang]
     if not d then return s, false end
@@ -66,8 +66,8 @@ function I18n.dynamic(s)
     return tl .. ": " .. (withNumbers(value))
 end
 
---- 7.28: frases curtas juntas ("2 notas baixadas, 1 enviada", "HTTP 404 → confira
---- a URL"): cada uma no idioma; a que não está no dicionário fica como está.
+--- 7.28: short sentences joined ("2 notas baixadas, 1 enviada", "HTTP 404 → confira
+--- a URL"): each in the language; one not in the dictionary stays as is.
 function I18n.list(s)
     if type(s) ~= "string" or I18n.lang == "pt" then return s end
     for _, sep in ipairs({ " → ", ": ", ", " }) do
@@ -79,8 +79,8 @@ function I18n.list(s)
     return (withNumbers(s))
 end
 
---- "pt", "en" ou "es" a partir de um código do KOReader ("pt_BR", "en", "es_AR"...).
---- Outros idiomas usam inglês.
+--- "pt", "en" or "es" from a KOReader code ("pt_BR", "en", "es_AR"...).
+--- Other languages use English.
 function I18n.fromCode(code)
     code = type(code) == "string" and code:lower() or ""
     if code == "" or code == "c" then return "en" end
@@ -89,7 +89,7 @@ function I18n.fromCode(code)
     return "en"
 end
 
---- Idioma do KOReader ("en" se não estiver definido).
+--- KOReader language ("en" if not set).
 function I18n.koreaderLanguage()
     local code
     pcall(function() code = G_reader_settings and G_reader_settings:readSetting("language") end)
@@ -106,11 +106,11 @@ function I18n.setLanguage(choice)
     for lang in pairs(COLUMN) do
         if lang ~= I18n.lang then rawset(I18n.DICT, lang, nil) end
     end
-    local _ = I18n.DICT[I18n.lang] -- lê já: a tela de descanso não pode ler disco
+    local _ = I18n.DICT[I18n.lang] -- reads now: the sleep screen cannot read disk
     return I18n.lang
 end
 
--- Nomes de dias e meses (os outros textos ficam em repouso_i18n_texts.lua)
+-- Day and month names (the other texts are in repouso_i18n_texts.lua)
 I18n.WEEKDAYS = {
     pt = { "domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado" },
     en = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" },
@@ -137,12 +137,12 @@ function I18n.names(kind)
     return t and (t[I18n.lang] or t.pt) or {}
 end
 
---- 7.20.1: os mesmos nomes numa tabela que segue o idioma escolhido.
+--- 7.20.1: the same names in a table that follows the chosen language.
 function I18n.live(kind)
     return setmetatable({}, { __index = function(_, k) return I18n.names(kind)[k] end })
 end
 
---- 7.20.1: as letras do alto do calendário, de domingo a sábado: D S T Q Q S S.
+--- 7.20.1: the letters atop the calendar, Sunday to Saturday: D S T Q Q S S.
 function I18n.weekLetters()
     local out = {}
     for i, n in ipairs(I18n.names("WEEKDAYS_SHORT")) do out[i] = n:sub(1, 1):upper() end

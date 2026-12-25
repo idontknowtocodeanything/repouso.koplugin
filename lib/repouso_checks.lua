@@ -1,6 +1,6 @@
 --[[--
-Testar configuração: confere calendários, clima, Mindwtr, notícias e o que é local, sem gravar nada.
-Carregado por main.lua: require("repouso_checks")(Dashboard, shared).
+Testar configuração: checks calendars, weather, Mindwtr, news and what is local, saving nothing.
+Loaded by main.lua: require("repouso_checks")(Dashboard, shared).
 ]]
 return function(Dashboard, shared)
 local InfoMessage = shared.InfoMessage
@@ -13,17 +13,17 @@ local Weather = shared.Weather
 local I18n = require("repouso_i18n")
 local T = I18n.T
 
---- Baixa calendário e/ou clima ligando o Wi-Fi se preciso; depois chama done.
---[[ Testar configuração: consulta cada fonte na rede e diz o que está certo,
-     sem gravar nada no cache (a tela continua com os dados de antes).
-     Nunca mostra as URLs (as do Google Agenda são secretas). Devolve linhas. ]]
+--- Downloads calendar and/or weather, turning Wi-Fi on if needed; then calls done.
+--[[ Testar configuração: queries each source on the network and says what is right,
+     without saving anything to the cache (the screen keeps the previous data).
+     Never shows the URLs (the Google Calendar ones are secret). Returns lines. ]]
 function Dashboard:testSetup(http)
     http = http or require("repouso_http")
     local lines = {}
     local function line(ok, txt, kind, err)
         lines[#lines + 1] = (ok and "✓ " or "✗ ") .. txt .. (err and (": " .. I18n.list(Dashboard.explainError(err, kind))) or "")
     end
-    -- calendários
+    -- calendars
     local urls, labels = self:calendarUrls()
     if #urls == 0 then
         lines[#lines + 1] = T("· Calendários: nenhum endereço (arquivos .ics locais não precisam de rede)")
@@ -35,7 +35,7 @@ function Dashboard:testSetup(http)
         end
         local name = (labels and labels[u])
             or (T("Calendário") .. " " .. i .. " (" .. (u:match("^[%a%+]+://([^/?#]+)") or "?"):gsub("^.*@", "") .. ")")
-        local ok, text, err = pcall(function() -- 7.31: como ao baixar (antes, webcal e CalDAV davam erro aqui)
+        local ok, text, err = pcall(function() -- 7.31: as when downloading (before, webcal and CalDAV gave an error here)
             local CalDav = require("repouso_caldav")
             if not CalDav.isCalDav(u) then return http.get((u:gsub("^webcal://", "https://")), "text/calendar") end
             local srv, now = CalDav.findServer(u, Mindwtr.cloudServers()), os.time()
@@ -60,7 +60,7 @@ function Dashboard:testSetup(http)
         text = nil -- luacheck: ignore
         collectgarbage("collect")
     end
-    -- tarefas
+    -- tasks
     if self:mindwtrConfigured() then
         local src, user, pass = self:mindwtrSource()
         if not src then
@@ -84,7 +84,7 @@ function Dashboard:testSetup(http)
                 else line(false, "Mindwtr", "mindwtr", "resposta não é o data.json do Mindwtr") end
                 data = nil -- luacheck: ignore
                 collectgarbage("collect")
-                -- 5.2: Feita, Amanhã e + Nova vão conseguir gravar? (sem gravar nada)
+                -- 5.2: will Feita, Amanhã and + Nova be able to save? (without saving anything)
                 if n and http.request then
                     local okw, lines_w = pcall(Dashboard.mindwtrWriteCheck, http, url, headers, resp_headers)
                     for _, l in ipairs(okw and lines_w or {}) do lines[#lines + 1] = l end
@@ -98,7 +98,7 @@ function Dashboard:testSetup(http)
     else
         lines[#lines + 1] = T("· Mindwtr: não configurado")
     end
-    -- clima
+    -- weather
     local lat, lon = self:getSetting("weather_lat"), self:getSetting("weather_lon")
     if not (self:getSetting("show_weather") and lat and lon) then
         lines[#lines + 1] = T("· Clima: cidade não definida ou clima desligado")
@@ -129,8 +129,8 @@ function Dashboard:testSetup(http)
     return lines
 end
 
---- 5.2: o servidor do Mindwtr aceita gravar? Pergunta com OPTIONS (não
---- grava nada) e confere o ETag, que protege contra gravar por cima.
+--- 5.2: does the Mindwtr server accept writes? Asks with OPTIONS (does not
+--- write anything) and checks the ETag, which protects against overwriting.
 function Dashboard.mindwtrWriteCheck(http, url, auth, get_headers)
     local out = {}
     local _, _, code, h = http.request(url, { method = "OPTIONS", headers = auth, ok_codes = { 200, 204 } })
@@ -158,7 +158,7 @@ function Dashboard.mindwtrWriteCheck(http, url, auth, get_headers)
     return out
 end
 
---- 5.2: o que não depende de rede: pasta das notícias salvas e grifos.
+--- 5.2: what does not depend on the network: saved news folder and highlights.
 function Dashboard:testLocal()
     local lines = {}
     local okS, Saved = pcall(require, "repouso_saved")
@@ -201,11 +201,11 @@ function Dashboard:testSetupInteractive()
             for _, l in ipairs(okl and extra or {}) do lines[#lines + 1] = l end
         end
         local text = ok and table.concat(lines, "\n") or (T("Erro no teste: ") .. tostring(lines))
-        -- 7.19: certificados HTTPS. O registro vai no relatório: lá o servidor da pessoa não aparece
+        -- 7.19: HTTPS certificates. The log goes in the report: the person's server does not appear there
         local okt, screen, anon, summary, refused = pcall(function() return require("repouso_tls").run(self) end)
         if okt then self:setSetting("tls_text", summary)
         else screen, anon = { T("✗ Certificados: não deu para testar") }, { "✗ Certificados: " .. tostring(screen) } end
-        -- 7.22: atualizado de uma versão antiga, podem faltar arquivos (os cartões do Bookshelf)
+        -- 7.22: updated from an old version, files may be missing (the Bookshelf cards)
         local okm, missing = pcall(Updater.missing)
         missing = okm and missing or nil
         if missing then
@@ -230,7 +230,7 @@ function Dashboard:testSetupInteractive()
                 ok_callback = Safe.later("reinstalar", function() self:installUpdate() end),
             })
         end
-        -- 7.21/7.31: os que pararam por causa do certificado: confiou, testa de novo
+        -- 7.21/7.31: those that stopped because of the certificate: trusted, tests again
         require("repouso_tls").ask(self, { list = okt and refused or nil, force = true, again = function()
             UIManager:close(viewer)
             self:testSetupInteractive()

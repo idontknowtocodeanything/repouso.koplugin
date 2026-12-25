@@ -1,6 +1,6 @@
 --[[--
-Diagnóstico, relatório e memória: o que aparece em Atualização e ajuda.
-Carregado por main.lua: require("repouso_diag")(Dashboard, shared).
+Diagnostics, report and memory: what appears in Update and help.
+Loaded by main.lua: require("repouso_diag")(Dashboard, shared).
 ]]
 return function(Dashboard, shared)
 local CalendarStore = shared.CalendarStore
@@ -13,8 +13,8 @@ local UIManager = shared.UIManager
 local cover_cache = shared.cover_cache
 local scaled_cache = shared.scaled_cache
 
---- Janela com as últimas linhas do registro do plugin.
--- Configurações que entram no relatório (nada de endereços, senhas ou local)
+--- Window with the last lines of the plugin log.
+-- Settings that go into the report (no addresses, passwords or location)
 local REPORT_KEYS = { "screensaver_enabled", "theme", "night_from", "night_to", "keep_awake",
     "battery_saver", "battery_saver_below", "news_font", "news_justify", "news_spacing",
     "clock_size", "clock_style", "show_battery", "show_agenda", "days_ahead", "max_events",
@@ -24,14 +24,14 @@ local REPORT_KEYS = { "screensaver_enabled", "theme", "night_from", "night_to", 
     "show_covers", "show_current", "next_source", "max_scan", "section_order", "show_stats",
     "daily_goal_min", "show_quote", "tap_actions", "update_check", "mindwtr_today_line", "mindwtr_in_agenda" }
 
---- Tira de um texto o que não deve sair do Kindle: endereços viram só o servidor.
+--- Removes from a text what must not leave the Kindle: addresses become just the server.
 function Dashboard.redact(text)
-    text = Log.clean(text) -- usuário:senha@
+    text = Log.clean(text) -- user:password@
     text = text:gsub("(%a+://[^%s/?#]+)[^%s]*", "%1/…")
     return text
 end
 
---- Texto do relatório: versão, aparelho, memória, configurações, diagnóstico e registro.
+--- Report text: version, device, memory, settings, diagnostics and log.
 function Dashboard:reportText()
     local out = {}
     local function add(l) out[#out + 1] = l end
@@ -67,7 +67,7 @@ function Dashboard:reportText()
     return text .. "\n"
 end
 
---- Grava o relatório em <pasta do Repouso>/repouso-relatorio.txt (para mandar por USB).
+--- Writes the report to <Repouso folder>/repouso-relatorio.txt (to send over USB).
 function Dashboard:saveReport()
     local dir = self:icsDir()
     CalendarStore.ensureDir(dir)
@@ -82,7 +82,7 @@ function Dashboard:saveReport()
     return ok, path
 end
 
---- 7.31: o diagnóstico, com o registro e a velocidade do bloqueio em botões.
+--- 7.31: the diagnostics, with the log and lock speed as buttons.
 function Dashboard:showDiagnostic()
     Dashboard.patchScreensaver()
     local text = self:diagnosticText()
@@ -125,7 +125,7 @@ function Dashboard:showLog()
         }}), "Registro"),
     }
     UIManager:show(viewer)
-    -- mostra o fim (os eventos mais recentes)
+    -- shows the end (the most recent events)
     pcall(function()
         if viewer.scroll_text_w and viewer.scroll_text_w.scrollToBottom then
             viewer.scroll_text_w:scrollToBottom()
@@ -133,8 +133,8 @@ function Dashboard:showLog()
     end)
 end
 
---- "112 MB livres de 256 MB · plugin 1,4 MB" (ou só a parte do Lua, fora do Linux).
---- Memória disponível em kB (MemAvailable, ou livre + buffers + cache).
+--- "112 MB livres de 256 MB · plugin 1,4 MB" (or just the Lua part, outside Linux).
+--- Available memory in kB (MemAvailable, or free + buffers + cache).
 function Dashboard.memAvailableKB(meminfo)
     local text = meminfo
     if not text then
@@ -149,9 +149,9 @@ function Dashboard.memAvailableKB(meminfo)
     return free + (tonumber(text:match("Buffers:%s*(%d+)")) or 0) + (tonumber(text:match("\nCached:%s*(%d+)")) or 0)
 end
 
---- Pouca memória: solta as capas guardadas (o coletor de lixo libera as que
---- nenhuma tela usa) e recolhe o lixo do Lua. true se precisou agir.
---- Limite de "pouca memória": 3% da RAM (entre 12 e 40 MB; 25 MB sem saber).
+--- Low memory: releases stored covers (the garbage collector frees those no
+--- screen uses) and collects Lua garbage. true if it had to act.
+--- "Low memory" limit: 3% of RAM (between 12 and 40 MB; 25 MB if unknown).
 function Dashboard.memoryLimitMB(meminfo)
     local total = meminfo and tonumber(meminfo:match("MemTotal:%s*(%d+)"))
     if not total then return 25 end
@@ -168,14 +168,14 @@ function Dashboard.relieveMemory(meminfo, limit_mb, now)
     now = now or os.time()
     if not avail then return false end
     if avail / 1024 >= limit_mb then
-        -- memória voltou (com folga): capas de novo
+        -- memory came back (with slack): covers again
         if Dashboard.low_memory and avail / 1024 >= limit_mb + 10 then
             Dashboard.low_memory = nil
             Log.info("memória recuperada: capas de volta")
         end
         return false
     end
-    -- já liberou há pouco e não adiantou: para de decodificar capas (sem vaivém)
+    -- already freed recently and it did not help: stops decoding covers (no back and forth)
     if Dashboard._relieved_at and now - Dashboard._relieved_at < 1800 then
         if not Dashboard.low_memory then
             Dashboard.low_memory = true
@@ -197,9 +197,9 @@ function Dashboard.relieveMemory(meminfo, limit_mb, now)
     return true
 end
 
---- 5.4: memória apertada para o bloqueio com um livro aberto: menos que o
---- dobro do limite de "pouca memória". Nesse bloqueio as capas ficam de fora
---- (decodificar uma capa grande é o passo que mais pede memória).
+--- 5.4: tight memory for locking with a book open: less than
+--- twice the "low memory" limit. On that lock the covers are left out
+--- (decoding a large cover is the step that needs the most memory).
 function Dashboard.memoryTight(meminfo)
     if not meminfo then
         local f = io.open("/proc/meminfo", "r")
@@ -210,8 +210,8 @@ function Dashboard.memoryTight(meminfo)
     return avail / 1024 < 2 * Dashboard.memoryLimitMB(meminfo), math.floor(avail / 1024)
 end
 
---- 7.5: uma linha no registro a cada despertar, com a memória livre: se o
---- Kindle reiniciar dormindo, o registro mostra como ele estava antes.
+--- 7.5: one log line on each wake, with free memory: if the
+--- Kindle restarts while asleep, the log shows how it was before.
 function Dashboard.logWake()
     Log.info("acordou · " .. Dashboard.memoryText())
 end
@@ -243,12 +243,12 @@ function Dashboard.memoryText(meminfo)
 end
 
 ---------------------------------------------------------------------------
--- 5.5: atividade em andamento. O crash.log do KOReader só diz
--- "Segmentation fault", sem dizer quem. Cada trabalho mais pesado do Repouso
--- fora do bloqueio (preparo do bloqueio, preparo da leitura) anota no
--- crash.log e num arquivo pequeno quando começa e quando termina. Se o
--- KOReader fechar no meio, a próxima abertura sabe o que o Repouso fazia.
--- (O bloqueio já tem o mesmo com as etapas de suspensao.txt.)
+-- 5.5: activity in progress. KOReader's crash.log only says
+-- "Segmentation fault", without saying who. Each heavier Repouso job
+-- outside the lock (lock preparation, reading preparation) notes in
+-- crash.log and in a small file when it starts and when it ends. If
+-- KOReader closes midway, the next start knows what Repouso was doing.
+-- (The lock already has the same with the steps in suspensao.txt.)
 ---------------------------------------------------------------------------
 function Dashboard:activityFile()
     return CalendarStore.cacheDir(self:icsDir()) .. "/atividade.txt"
@@ -261,11 +261,11 @@ local function writeActivity(self, text)
     end)
 end
 
---- Roda `fn` anotando o começo e o fim. Erros de `fn` voltam para quem chamou
---- (o fim é anotado mesmo assim: um erro de Lua não fecha o KOReader).
+--- Runs `fn` noting start and end. Errors from `fn` go back to the caller
+--- (the end is noted anyway: a Lua error does not close KOReader).
 function Dashboard:withActivity(name, fn, ...)
-    -- dentro de outra atividade (o preparo do bloqueio chama o da leitura):
-    -- só roda; quem começou anota o fim
+    -- inside another activity (lock preparation calls the reading one):
+    -- just run; whoever started notes the end
     if (Dashboard._activity_depth or 0) > 0 then return fn(...) end
     local logger = require("logger")
     pcall(logger.info, "Repouso: começou:", name)
@@ -280,8 +280,8 @@ function Dashboard:withActivity(name, fn, ...)
     return unpack(res, 2, res.n)
 end
 
---- Ao abrir: o KOReader fechou no meio de uma atividade do Repouso?
---- Devolve { name, at } e anota no registro e no diagnóstico; ou nil.
+--- On open: did KOReader close in the middle of a Repouso activity?
+--- Returns { name, at } and notes it in the log and diagnostics; or nil.
 function Dashboard:checkLastActivity()
     local f = io.open(self:activityFile(), "r")
     if not f then return nil end
@@ -296,8 +296,8 @@ function Dashboard:checkLastActivity()
     return res
 end
 
---- 5.4.2: outros plugins que trabalham ao bloquear com um livro aberto.
---- Devolve uma lista de avisos (vazia se nada a dizer). Só lê configurações.
+--- 5.4.2: other plugins that work on lock with a book open.
+--- Returns a list of warnings (empty if nothing to say). Only reads settings.
 function Dashboard.sleepConflicts()
     local notes = {}
     local loaded = package.loaded
@@ -309,7 +309,7 @@ function Dashboard.sleepConflicts()
         end
         local okc, on = pcall(function()
             local v = loaded["css_settings"].plugin():readSetting("customisable_ss_export_trigger_suspend")
-            return v == nil or v == true -- o padrão dele é ligado
+            return v == nil or v == true -- its default is on
         end)
         if okc and on then
             notes[#notes + 1] = "Customisable Sleep Screen exporta os dados do livro a cada bloqueio"
@@ -320,7 +320,7 @@ function Dashboard.sleepConflicts()
     return notes
 end
 
---- Uma linha no topo do diagnóstico: "tudo certo" ou o que precisa de atenção.
+--- One line at the top of the diagnostics: "all fine" or what needs attention.
 function Dashboard:diagnosticSummary()
     local ok, Screensaver = pcall(require, "ui/screensaver")
     local d = Dashboard.diag
@@ -335,7 +335,7 @@ function Dashboard:diagnosticSummary()
     if d.safe_mode then add("modo seguro ligado (o aparelho reiniciou no bloqueio)") end
     if d.closed_during then add("o KOReader fechou durante: " .. tostring(d.closed_during.name)) end
     if Dashboard.quiet_session then add("preparos pausados até reiniciar o KOReader") end
-    do -- 5.6: queda na última vez, causada por outro (só lê o crash.log quando pedido)
+    do -- 5.6: crash last time, caused by another (only reads crash.log when asked)
         local okc, info = pcall(Dashboard.lastCrash)
         if okc and info and info.launches_after <= 1 and not info.repouso then
             local who = info.last[1] and info.last[1].owner
@@ -394,7 +394,7 @@ function Dashboard:diagnosticText()
         end
     end
     do
-        -- 5.3.1: rede fraca (o segundo plano espera) e o que o bloqueio pulou
+        -- 5.3.1: weak network (background waits) and what the lock skipped
         local okh, H = pcall(require, "repouso_http")
         if okh and H.isDown() then
             table.insert(
@@ -449,7 +449,7 @@ function Dashboard:diagnosticText()
                 or "não interceptado"
             )
     )
-    do -- 6.0: o bloqueio só usa a memória
+    do -- 6.0: the lock only uses memory
         local at = Dashboard._snapshot_at
         local m = d.lock_misses
         table.insert(lines, "Retrato do bloqueio: "
@@ -461,7 +461,7 @@ function Dashboard:diagnosticText()
     local auto = self:autoLockText() -- 7.27
     if auto then table.insert(lines, "Tela de descanso automática: " .. auto) end
     table.insert(lines, "Capa do livro aberto no bloqueio: " .. self:lockCoverText()) -- 7.26.1
-    do -- 5.9: downloads num processo separado
+    do -- 5.9: downloads in a separate process
         local okb, Bg = pcall(require, "repouso_bg")
         local on = self:getSetting("bg_downloads") ~= false
         local avail = okb and Bg.available()
@@ -514,8 +514,8 @@ function Dashboard:diagnosticText()
             for _, n in ipairs(notes) do table.insert(lines, "Outro plugin: " .. n) end
         end
     end
-    -- 6.1: AI Assistant (plugin "assistant"): o Repouso só usa a ação pública dele
-    -- (AI Recaps) e não mexe no que ele altera no KOReader
+    -- 6.1: AI Assistant (plugin "assistant"): Repouso only uses its public action
+    -- (AI Recaps) and does not touch what it changes in KOReader
     do
         local a = self.ui and self.ui.assistant
         table.insert(lines, "AI Assistant: " .. (type(a) == "table"
@@ -526,7 +526,7 @@ function Dashboard:diagnosticText()
     local SUI = package.loaded["repouso_simpleui"]
     table.insert(lines, "Ações rápidas do SimpleUI: " .. ((SUI and (SUI.registered or 0) > 0)
         and string.format("%d registradas", SUI.registered) or "SimpleUI não encontrado"))
-    -- 7.6.2: só se há data (a data em si não entra no relatório)
+    -- 7.6.2: only whether there is a date (the date itself does not go into the report)
     table.insert(
         lines,
         "Contagem regressiva: "
@@ -582,7 +582,7 @@ function Dashboard:diagnosticText()
         table.insert(lines, string.format("Preparo adiado %d vez(es): %s (última às %s)", w.n or 1, tostring(w.reason),
             os.date("%H:%M", w.at or 0)))
     end
-    -- 5.7: personagens do X-Ray: quantos ficaram prontos, ou por que não
+    -- 5.7: X-Ray characters: how many were ready, or why not
     if Dashboard._xray_status then
         local st = Dashboard._xray_status
         local why = st.key == "ok" and string.format("%d personagem(ns) prontos", st.n or 0)
@@ -640,12 +640,12 @@ end
 
 
 ---------------------------------------------------------------------------
--- 5.6: convivência com outros plugins e o último travamento.
+-- 5.6: coexistence with other plugins and the last crash.
 ---------------------------------------------------------------------------
 
---- Outro plugin trabalhando pesado agora, ou memória curta? Devolve o motivo
---- (texto curto) ou nil. Só lê: indicadores públicos do X-Ray no leitor e a
---- memória livre. Nunca chama nada de outro plugin.
+--- Another plugin working hard right now, or low memory? Returns the reason
+--- (short text) or nil. Only reads: public X-Ray indicators in the reader and
+--- free memory. Never calls anything from another plugin.
 local XRAY_BUSY = {
     { "is_sequential_scan_active", "X-Ray pré-gerando o livro" },
     { "_entity_scan_in_progress", "X-Ray escaneando nomes" },
@@ -667,7 +667,7 @@ function Dashboard.othersBusy(ui, meminfo)
     return nil
 end
 
---- O crash.log do KOReader (pasta do KOReader). Só leitura.
+--- KOReader's crash.log (KOReader folder). Read only.
 function Dashboard.crashLogPaths()
     local paths, seen = {}, {}
     local function add(p) if p and not seen[p] then seen[p] = true; paths[#paths + 1] = p end end
@@ -686,7 +686,7 @@ local function readTail(path, bytes)
     return text
 end
 
--- Quem escreveu a linha (pelo começo da mensagem) -> nome do plugin.
+-- Who wrote the line (by the start of the message) -> plugin name.
 local CRASH_OWNERS = {
     { "^XRay", "X-Ray" }, { "^CacheManager", "X-Ray" }, { "^ChapterAnalyzer", "X-Ray" }, { "^EntityScanner", "X-Ray" },
     { "^Storefront", "Storefront" }, { "^tomedown", "Tomedown" }, { "^Repouso", "Repouso" },
@@ -694,8 +694,8 @@ local CRASH_OWNERS = {
     { "^Annas", "Annas" }, { "^Assistant", "Assistant" }, { "^bookends", "Bookends" },
 }
 
---- Uma linha do registro sem nada pessoal: caminhos, títulos (depois de
---- "/", "=" ou aspas) somem; no máximo 80 letras.
+--- A log line without anything personal: paths, titles (after
+--- "/", "=" or quotes) vanish; at most 80 letters.
 function Dashboard.crashLineText(msg)
     msg = tostring(msg or ""):gsub("%s+$", "")
     local cut = msg:find("[/=\"']")
@@ -704,9 +704,9 @@ function Dashboard.crashLineText(msg)
     return msg
 end
 
---- Lê o fim do crash.log e descreve a última queda: { kind, when, last =
---- { {owner, text}... }, repouso = atividade ou nil, launches_after }. nil se
---- não houver queda no trecho lido.
+--- Reads the end of crash.log and describes the last crash: { kind, when, last =
+--- { {owner, text}... }, repouso = activity or nil, launches_after }. nil if
+--- there is no crash in the part read.
 function Dashboard.parseCrash(text)
     if type(text) ~= "string" or text == "" then return nil end
     local best, kind
@@ -737,7 +737,7 @@ function Dashboard.parseCrash(text)
         if not a then break end
         info.launches_after, from = info.launches_after + 1, a + 1
     end
-    -- sessão da queda: do último "launching..." antes dela até a queda
+    -- crash session: from the last "launching..." before it up to the crash
     local before = text:sub(1, best - 1)
     local start = 1
     do
@@ -766,8 +766,8 @@ function Dashboard.parseCrash(text)
                 end
                 info.last[#info.last + 1] = { owner = owner, text = Dashboard.crashLineText(msg) }
             end
-            -- de trás para frente: o primeiro "terminou" diz que estava parado;
-            -- o primeiro "começou" sem fim, que estava no meio daquilo
+            -- back to front: the first "terminou" says it was idle;
+            -- the first "começou" without an end, that it was in the middle of that
             if state == nil then
                 if msg:find("^Repouso: terminou: ") or msg:find("^Repouso: bloqueio terminou") then
                     state = false
@@ -783,7 +783,7 @@ function Dashboard.parseCrash(text)
     return info
 end
 
---- A última queda registrada (lida uma vez por sessão, só quando pedida).
+--- The last recorded crash (read once per session, only when asked).
 function Dashboard.lastCrash(force)
     if Dashboard._crash_info ~= nil and not force then return Dashboard._crash_info or nil end
     local info
@@ -799,7 +799,7 @@ function Dashboard.lastCrash(force)
     return info
 end
 
---- Linhas do diagnóstico sobre a última queda (vazio se não houver).
+--- Diagnostics lines about the last crash (empty if none).
 function Dashboard.crashLines(info)
     if not info then return {} end
     local out = {}

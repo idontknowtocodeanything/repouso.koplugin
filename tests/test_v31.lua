@@ -1,5 +1,5 @@
--- 3.1: faixas parciais (lembrete, resumo de hoje), "agora" com término,
--- e as demais melhorias da 3.1 (acrescentadas abaixo).
+-- 3.1: partial bands (reminder, today's summary), "agora" with end time,
+-- and the other 3.1 improvements (added below).
 local T = require("testlib")
 local S = require("stubs")
 local V = require("repouso_view")
@@ -94,6 +94,17 @@ T.ok(names(sp):find("09/07 Revolução Constitucionalista", 1, true), "SP: 9 de 
 T.eq(#Holidays.between(loc(2027, 7, 1), loc(2027, 7, 31)), 0, "sem estado: julho sem feriado")
 T.eq(#Holidays.between(loc(2027, 7, 1), loc(2027, 7, 31), { state = "XX" }), 0, "sigla desconhecida não quebra")
 T.ok(#Holidays.states() >= 20, "lista de estados")
+do -- 7.31: SC: August 11, or the following Sunday
+    local function day(y)
+        for _, h in ipairs(Holidays.year(y, { state = "SC" })) do
+            if h.name == "Dia do Estado" then return os.date("%d/%m", h.start) end
+        end
+    end
+    T.eq(day(2024), "11/08", "SC: já é domingo")
+    T.eq(day(2026), "16/08", "SC: terça passa para o domingo")
+    T.eq(day(2027), "15/08", "SC: quarta passa para o domingo")
+    T.eq(day(2029), "12/08", "SC: sábado passa para o domingo")
+end
 local custom = Holidays.parseCustom("# comentário\n23/03 Aniversário da cidade\n15/08/2027 - Ponte\n31/02 Inválido\nlixo\n1/5 Repetido\n")
 T.eq(#custom, 4, "três boas, uma com data impossível (descartada depois)")
 local mar = Holidays.between(loc(2027, 3, 1), loc(2027, 3, 31), { custom = custom })
@@ -111,7 +122,7 @@ local merged = plug:withHolidays({}, loc(2027, 3, 20), loc(2027, 4, 30))
 T.ok(names(merged):find("23/03 Aniversário", 1, true) and names(merged):find("23/04 São Jorge", 1, true), "na agenda: estado e arquivo")
 plug:setSetting("holiday_state", nil)
 os.remove(tmp .. "/feriados.txt")
--- 7.16: o estado se escolhe numa janela
+-- 7.16: the state is chosen in a window
 local hd = plug:chooseHolidayState()
 T.eq(#hd.buttons, 2 + math.ceil(#Holidays.states() / 4), "janela dos estados: nenhum, 4 por linha e Cancelar")
 hd.buttons[2][1].callback()
@@ -334,7 +345,7 @@ end
 
 T.suite("aviso de atualização")
 local Up = require("repouso_updater")
--- 7.13.1: textos longos de versões antigas, fixos aqui (os documentos são curtos)
+-- 7.13.1: long texts from old versions, fixed here (the documents are short)
 local real = [==[
 # Novidades
 
@@ -355,7 +366,7 @@ local real = [==[
 - Menos bateria: o lembrete e o resumo de hoje também se atualizam só na faixa deles.
 - Cache mais limpo: cópias de calendários removidos e arquivos temporários esquecidos são apagados (uma vez por dia); o diagnóstico mostra o tamanho do cache.
 ]==]
--- o arquivo de verdade: a versão instalada vem primeiro e toda versão tem itens
+-- the real file: the installed version comes first and every version has items
 local news = io.open("NOVIDADES.md"):read("*a")
 T.eq(news:match("## ([%d.]+)"), Up.parseVersion(io.open("_meta.lua"):read("*a")), "a versão instalada é a primeira")
 local empty, last_v = {}, nil
@@ -373,7 +384,7 @@ T.ok(full:find("Versão 3.1.1", 1, true) and full:find("Versão 3.1.0", 1, true)
 T.ok(not full:find("\n… e mais", 1, true), "na janela, sem resumir")
 T.ok(full:find("Na tela de descanso acordada o relógio continua andando", 1, true), "item longo inteiro")
 T.ok(not full:find("`", 1, true) and full:find("arquivo feriados.txt", 1, true), "sem crases do Markdown")
--- janela com páginas: nenhuma página passa da altura
+-- paged window: no page exceeds the height
 local Popup = require("repouso_popup")
 local uw = Popup.contentWidth()
 local uitems = Panels.updateItems(uw, pc, Up.changesSince(real, "2.0.0", 40, 0))
@@ -389,7 +400,7 @@ require("ui/uimanager").show = function(_, w) shown = w end
 plug:offerUpdate("9.9.9", "3.1.1", "Versão 9.9.9:\n• Teste")
 require("ui/uimanager").show = oldshow
 T.ok(shown and shown.title == "Nova versão 9.9.9" and #shown.buttons == 2 and shown.buttons[2].text == "Atualizar", "janela com Depois e Atualizar")
--- falha na verificação automática: tenta de novo em 2 h, não em 20 h
+-- automatic check failed: retries in 2 h, not 20 h
 local UpdMod = package.loaded["repouso_updater"]
 local oldcheck = UpdMod.check
 UpdMod.check = function() return nil, "sem rede" end
@@ -415,7 +426,7 @@ local saved_offer = Main.offerUpdate
 Main.offerUpdate = function(_, remote) popups[#popups + 1] = remote end
 Main._update_shown = nil
 plug:setSetting("update_check", true)
-plug:setSetting("update_notified", "9.0.0") -- já avisada antes (em outra sessão)
+plug:setSetting("update_notified", "9.0.0") -- already notified before (in another session)
 plug:setSetting("update_available", nil)
 plug:setSetting("last_update_try", nil)
 T.ok(plug:notifyUpdateOnOpen(), "com internet: verifica ao abrir")

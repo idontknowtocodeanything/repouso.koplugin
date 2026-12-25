@@ -1,27 +1,27 @@
 --[[--
-7.10: relógio de mesa: a hora na tela toda, para deixar o Kindle em pé na mesa
-(Mais › Relógio de mesa). Anda a cada minuto, sem rede e sem disco (o clima é
-o já guardado, relido a cada meia hora). Tocar numa tarefa ou num compromisso
-abre o item (7.17); na data, o mês; no clima, a previsão (7.20). O botão no alto
-abre o menu: estilo, arranjo e posição, o que aparece com a hora, tema
-e Sair; ao lado, só com os ícones, a caneta abre a Nota à mão e o tomate, o
-Pomodoro (7.23, repouso_standfocus.lua).
+7.10: desk clock: the time on the whole screen, to stand the Kindle on the table
+(Mais › Relógio de mesa). Advances every minute, no network or disk (the weather
+is the stored one, reread every half hour). Tapping a task or appointment
+opens the item (7.17); the date, the month; the weather, the forecast (7.20). The
+button at the top opens the menu: style, arrangement and position, what shows
+with the time, theme and Exit; beside it, icons only, the pen opens the
+Handwritten note and the tomato, the Pomodoro (7.23, repouso_standfocus.lua).
 
-7.10.1: o arranjo do relógio do EinkDashboard (einkdashboard.com/templates/
-kindle-clock): a data em cima e a cidade com o clima embaixo, com traços
-finos; Clássico em letra fina, Placas claras. A hora continua grande, para ler de longe. Só a ideia: nenhum código foi copiado.
+7.10.1: the arrangement of EinkDashboard's clock (einkdashboard.com/templates/
+kindle-clock): date on top and city with weather below, with thin rules;
+Classic in thin type, light Cards. The time stays big, to read from afar. Only
+the idea: no code was copied.
 
-7.11: só a área que mudou vai para o e-ink; linha do próximo compromisso e "Só a
-hora".
+7.11: only the changed area goes to e-ink; next appointment line and "Time only".
 
-7.16: opções: a hora empilhada (em cima dos minutos), a Faixa do dia e o Modo
-noite (os dois em repouso_standday.lua; 7.24: à noite, a hora anda de 5 em 5
-minutos); menu em quatro linhas. Saíram a escolha
-do negrito (cada estilo tem o seu peso) e as placas que viravam.
+7.16: options: stacked time (hours above minutes), the Day band and Night
+mode (both in repouso_standday.lua; 7.24: at night, the time advances every 5
+minutes); menu in four rows. Removed: the bold choice (each style has its own
+weight) and the flipping cards.
 
-Enquanto está aberto, o Kindle não bloqueia sozinho; com menos de 15% de
-bateria e fora da tomada, volta a bloquear. Deitado, a imagem é girada aqui
-mesmo: a rotação do KOReader não muda.
+While open, the Kindle does not lock by itself; with less than 15% battery
+and unplugged, it locks again. In landscape, the image is rotated right
+here: KOReader's rotation does not change.
 ]]
 local Awake = require("repouso_awake")
 local Blitbuffer = require("ffi/blitbuffer")
@@ -50,9 +50,9 @@ local Power = require("repouso_standpower")
 local Undo = require("repouso_undo")
 local Screen = Device.screen
 
--- FLASH_EVERY: de tantos em tantos minutos, só a área da hora pisca (tira a
--- sombra do e-ink); FULL_EVERY: a tela toda; NIGHT_EVERY: o passo da hora à noite;
--- IDLE: segundos sem toque que o aviso de cada passo da noite cobre com folga
+-- FLASH_EVERY: every so many minutes, only the time area flashes (removes the
+-- e-ink ghosting); FULL_EVERY: whole screen; NIGHT_EVERY: time step at night;
+-- IDLE: seconds without touch that each night-step notice covers with margin
 local Stand = { LOW = Awake.LOW, NIGHT_EVERY = 5, IDLE = 360, FLASH_EVERY = 15, FULL_EVERY = 60, WEATHER_EVERY = 30,
     ICONS = { note = "hn_caneta", focus = "tomate" } }
 
@@ -76,7 +76,7 @@ function StandScreen:init()
         local ok, err = pcall(self.onTick, self)
         if not ok then
             require("logger").warn("Repouso: relógio de mesa:", err)
-            self:scheduleTick() -- o relógio continua
+            self:scheduleTick() -- the clock goes on
         end
     end
     self._beat = function()
@@ -84,25 +84,25 @@ function StandScreen:init()
         self:keepAwake()
         UIManager:scheduleIn(60, self._beat)
     end
-    Focus.back(self) -- 7.26: o Pomodoro que ficou com o tempo parado
+    Focus.back(self) -- 7.26: the Pomodoro left with its time stopped
     self:render()
 end
 
 function StandScreen:get(k) return self.plugin and self.plugin:getSetting(k) end
 
---- A posição: 0 (em pé), 90 ou 270 (deitado, para um lado ou para o outro).
+--- Position: 0 (portrait), 90 or 270 (landscape, one way or the other).
 function StandScreen:angle()
     local a = tonumber(self:get("stand_angle"))
     return (a == 90 or a == 270) and a or 0
 end
 
---- O estilo: "classic" ou "flip" (7.20: Módulos saiu; quem o usava volta ao Clássico).
+--- Style: "classic" or "flip" (7.20: Modules removed; its users go back to Classic).
 function StandScreen:style() return self:get("stand_style") == "flip" and "flip" or "classic" end
 
---- 7.20: o fim de uma etapa do Pomodoro pisca a tela.
+--- 7.20: the end of a Pomodoro step flashes the screen.
 function StandScreen:isDark() return self:isDarkTheme() ~= (self._invert == true) end
 
---- O tema só dele (sem escolha, o do Repouso). `night`: o KOReader já inverte a tela.
+--- Its own theme (no choice: Repouso's). `night`: KOReader already inverts the screen.
 function StandScreen:isDarkTheme()
     local own = self:get("stand_dark")
     if Day.isNight(self) then own = true end -- 7.16
@@ -111,10 +111,10 @@ function StandScreen:isDarkTheme()
     return own ~= night
 end
 
---- 7.16: a hora em cima dos minutos?
+--- 7.16: hours above minutes?
 function StandScreen:isStack() return self:get("stand_layout") == "stack" and not Focus.running(self) end
 
--- a agenda já guardada, relida a cada meia hora; sem rede
+-- the already stored agenda, reread every half hour; no network
 function StandScreen:events(now)
     if self._events_at and self.minutes - self._events_at < Stand.WEATHER_EVERY then return self._events end
     self._events_at, self._events = self.minutes, nil
@@ -130,8 +130,8 @@ function StandScreen:events(now)
     return self._events
 end
 
---- 7.11: o próximo compromisso até o fim de amanhã ("14:00 · Reunião") ou, sem
---- nenhum, a data mais perto da contagem regressiva. 7.17: e o compromisso.
+--- 7.11: the next appointment up to the end of tomorrow ("14:00 · Reunião") or, with
+--- none, the nearest countdown date. 7.17: and the appointment.
 function StandScreen:nextText()
     if self:get("stand_next") == false then return nil end
     local T, now = require("repouso_i18n").T, os.time()
@@ -157,7 +157,7 @@ function StandScreen:nextText()
     end
 end
 
--- "22° · nublado", do que já está guardado
+-- "22° · nublado", from what is already stored
 function StandScreen:weatherText()
     if self._weather_at and self.minutes - self._weather_at < Stand.WEATHER_EVERY then return self._weather end
     self._weather_at, self._weather = self.minutes, nil
@@ -174,11 +174,11 @@ function StandScreen:weatherText()
     return self._weather
 end
 
---- 7.16: o peso é o do estilo: o Clássico em letra fina, os outros em negrito.
+--- 7.16: the weight is the style's: Classic in thin type, the others in bold.
 function StandScreen:isBold() return self:style() ~= "classic" end
 
--- a hora no estilo escolhido. Placas: duas placas claras, com o corte em cinza
--- atrás dos números. No Pomodoro, os minutos que faltam.
+-- the time in the chosen style. Cards: two light cards, with the gray split
+-- behind the numbers. In Pomodoro, the minutes left.
 function StandScreen:clock(size, fonts, c, probing)
     local style, txt = self:style(), os.date("%H:%M")
     local f = Font:getFace(self:isBold() and fonts.bold or fonts.reg, size)
@@ -188,7 +188,7 @@ function StandScreen:clock(size, fonts, c, probing)
         return TextWidget:new{ text = t, face = f, fgcolor = c.text }
     end
     local hh, mm = txt:match("^(%d+):(%d+)$")
-    -- 7.16: empilhada: as horas em cima dos minutos, sem os dois-pontos
+    -- 7.16: stacked: hours above minutes, without the colon
     local function face()
         if not stack then return digits(txt) end
         return VerticalGroup:new{
@@ -207,7 +207,7 @@ function StandScreen:clock(size, fonts, c, probing)
         return FrameContainer:new{ bordersize = border, color = c.text, background = c.bg, radius = radius,
             margin = 0, padding = 0, CenterContainer:new{ dimen = Geom:new{ w = w, h = h }, inner } }
     end
-    local probe = digits("00") -- as duas placas iguais, sem mexer a cada minuto
+    local probe = digits("00") -- the two cards equal, not moving every minute
     local z = probe:getSize()
     if probe.free then probe:free() end
     local w, h = z.w + 2 * pad, z.h + (tight and 2 * pad or math.floor(pad / 2))
@@ -235,9 +235,9 @@ function StandScreen:clock(size, fonts, c, probing)
         HorizontalSpan:new{ width = gap }, tile(mm) }
 end
 
---- O tamanho em que a hora cabe em `w` por `h`; devolve a altura dela.
+--- The size at which the time fits in `w` by `h`; returns its height.
 function StandScreen:fitSize(w, h, fonts, c)
-    -- se acha uma vez (e de novo quando o estilo muda)
+    -- found once (and again when the style changes)
     local key = table.concat({
         self:style(),
         tostring(Focus.running(self)),
@@ -251,7 +251,7 @@ function StandScreen:fitSize(w, h, fonts, c)
     local found = self._sizes[key]
     if not found then
         local size, real = 100, 0
-        for k = 1, 4 do -- as margens crescem com a letra: três contas bastam
+        for k = 1, 4 do -- margins grow with the font: three passes are enough
             local probe = self:clock(size, fonts, c, true)
             local ps = probe:getSize()
             if probe.free then probe:free() end
@@ -267,8 +267,8 @@ function StandScreen:fitSize(w, h, fonts, c)
     return found[2]
 end
 
---- Monta a tela: a data e a bateria em cima, a hora do tamanho que couber no
---- meio, a cidade e o clima embaixo.
+--- Builds the screen: date and battery on top, the time as large as fits in the
+--- middle, city and weather below.
 function StandScreen:render()
     local V, T = require("repouso_view"), require("repouso_i18n").T
     local reg, bold = V.resolveFonts()
@@ -290,7 +290,7 @@ function StandScreen:render()
             max_width = max_w,
         }
     end
-    -- uma linha com um texto de cada lado
+    -- a line with a text on each side
     local function bar(right, left)
         local rw = right and right:getSize().w or 0
         local l = left(width - rw - (rw > 0 and gap or 0))
@@ -304,20 +304,20 @@ function StandScreen:render()
         return LineWidget:new{ dimen = Geom:new{ w = width, h = Size.line.medium or 1 }, background = c.line }
     end
     local cap, charging = battery()
-    -- 7.11: "Só a hora": sem data, bateria, clima e compromisso (o aviso de
-    -- bateria fraca continua)
+    -- 7.11: "Time only": no date, battery, weather or appointment (the low
+    -- battery notice stays)
     local night = Day.isNight(self)
     local focus = Focus.running(self)
     local only = focus or night or self:get("stand_minimal") == true
-    -- 7.16: a faixa do dia; deitado e empilhada, o resto vai numa coluna ao lado
+    -- 7.16: the day band; landscape and stacked, the rest goes in a side column
     local stack, day = self:isStack(), not only and self:get("stand_day") == true
     local side = stack and W > H and not only
     self._tight = stack or day or focus
-    -- 7.16: o que divide o meio da tela com a hora
+    -- 7.16: what shares the middle of the screen with the time
     local p = { short = short, V = V, c = c, reg = reg, bold = bold, hits = {} }
-    -- 7.20: o botão do menu, no canto de cima
+    -- 7.20: the menu button, in the top corner
     local btn = { w = math.floor(short * 0.045), h = math.floor(short * 0.033) }
-    -- 7.23: e, antes dele, a caneta (Nota à mão) e o tomate (Pomodoro)
+    -- 7.23: and, before it, the pen (Handwritten note) and the tomato (Pomodoro)
     local pitch, icon = math.floor(short * 0.10), math.floor(short * 0.06)
     local btns_w = math.floor((btn.w + icon) / 2) + 2 * pitch + gap
     local model = day and Day.model(self, os.time(), Stand.WEATHER_EVERY) or nil
@@ -327,12 +327,12 @@ function StandScreen:render()
         if cap and W > H then right[1] = text(string.format("%d%%", cap), 0.036, reg, c.muted) end
         right[#right + 1] = HorizontalSpan:new{ width = btns_w }
         top, top_h = bar(right, function(w)
-            local date = V.formatLongDate(os.time()) .. Day.MORE -- 7.21: "›": abre algo
+            local date = V.formatLongDate(os.time()) .. Day.MORE -- 7.21: "›": opens something
             local l
-            for _, k in ipairs({ 0.034, 0.032, 0.030, 0.028 }) do -- "SEGUNDA-FEIRA, 28 DE SETEMBRO": inteira
+            for _, k in ipairs({ 0.034, 0.032, 0.030, 0.028 }) do -- "SEGUNDA-FEIRA, 28 DE SETEMBRO": whole
                 l = text(V.upper(date), k, reg, c.muted)
                 if l:getSize().w <= w then
-                    if k == 0.034 then -- com lugar, as letras espaçadas
+                    if k == 0.034 then -- with room, spaced letters
                         l:free()
                         l = V.trackedText(date, Font:getFace(reg, math.floor(short * k)), c.muted, w)
                     end
@@ -345,7 +345,7 @@ function StandScreen:render()
             return Day.tappable(p, { month = date }, l:getSize().w, l)
         end)
     end
-    local head = only and btn.h + gap or 0 -- só a hora: a linha do botão fica livre
+    local head = only and btn.h + gap or 0 -- time only: the button row stays free
     local foot, foot_h = nil, 0
     local wt = not only and self:weatherText() or nil
     local city = self:get("weather_city")
@@ -364,15 +364,15 @@ function StandScreen:render()
             end
         )
     elseif (wt or cap and W < H) and not only and not side then
-        -- 7.23: em pé, a bateria fica aqui: em cima, os três botões precisam do lugar
+        -- 7.23: portrait, the battery goes here: on top, the three buttons need the room
         local place = wt and city or ""
         local bat = cap and W < H and string.format(T("Bateria %d%%"), cap) or nil
         local left = place .. (place ~= "" and bat and " · " or "") .. (bat or "")
-        for _, k in ipairs({ 0.04, 0.037, 0.034 }) do -- encolhe um pouco antes de cortar a cidade
+        for _, k in ipairs({ 0.04, 0.037, 0.034 }) do -- shrinks a bit before cutting the city
             local r = wt and text(wt .. Day.MORE, k, bold, c.text, math.floor(width * (left ~= "" and 0.7 or 1)))
             local l = left ~= "" and text(left, k, reg, c.text) or nil
             local room = width - (r and r:getSize().w + gap or 0)
-            if l and l:getSize().w > room and k == 0.034 then -- nem assim: fica só a cidade
+            if l and l:getSize().w > room and k == 0.034 then -- not even then: only the city stays
                 l:free()
                 l = text(place ~= "" and place or left, k, reg, c.text, room)
             end
@@ -419,7 +419,7 @@ function StandScreen:render()
             ),
         }
     elseif day then
-        -- em pé numa linha, a largura manda na hora: a faixa fica com o resto
+        -- portrait in one line, width rules the time: the band gets the rest
         local loose = not stack and W < H
         local max_h = math.floor(
             loose and mid - self:fitSize(width, mid * 0.5, fonts, c) - 3 * gap or stack and H * 0.35 or mid * 0.46
@@ -466,7 +466,7 @@ function StandScreen:render()
         g[#g + 1] = VerticalSpan:new{ width = gap }
         g[#g + 1] = foot
     end
-    -- 7.11: o que está em cada faixa, para só redesenhar a que mudou
+    -- 7.11: what is in each band, to redraw only the one that changed
     local cs = clock:getSize()
     self._areas = {
         clock = {
@@ -498,17 +498,17 @@ function StandScreen:render()
         },
     }
     self._areas.strip = area
-    self._hits = p.hits -- 7.17: o que o toque abre
+    self._hits = p.hits -- 7.17: what the tap opens
     btn.x, btn.y = W - m - btn.w, m + math.floor((math.max(top_h, btn.h) - btn.h) / 2)
     btn.color, btn.reach = c.text, math.floor((pitch - btn.w) / 2)
     self._btn = btn
     self._quick = {}
-    for k, name in ipairs({ "focus", "note" }) do -- da direita para a esquerda
+    for k, name in ipairs({ "focus", "note" }) do -- from right to left
         self._quick[k] = { name = name, x = btn.x + math.floor((btn.w - icon) / 2) - k * pitch,
             y = btn.y + math.floor((btn.h - icon) / 2), w = icon, h = icon, color = c.text }
     end
     local look = tostring(night) .. tostring(self:isDark())
-    self._look_new, self._look = self._look and self._look ~= look, look -- a noite começou ou acabou
+    self._look_new, self._look = self._look and self._look ~= look, look -- the night started or ended
     if self[1] and self[1].free then self[1]:free() end
     self.view_w, self.view_h, self.bg = W, H, c.bg
     self[1] = FrameContainer:new{ width = W, height = H, bordersize = 0, margin = 0, padding = 0, background = c.bg,
@@ -516,7 +516,7 @@ function StandScreen:render()
             VerticalSpan:new{ width = m } } } }
 end
 
---- 7.20: deitado, o clima ou o calendário no lugar da hora.
+--- 7.20: landscape, weather or calendar in place of the time.
 function StandScreen:renderPage(p, W, H)
     local content = Page.render(self, p, W, H)
     if self[1] and self[1].free then self[1]:free() end
@@ -540,27 +540,27 @@ function StandScreen:paintTo(bb, x, y)
     self[1]:paintTo(flat, 0, 0)
     self:paintButton(flat, 0, 0)
     self:paintMenu(flat, 0, 0)
-    Undo.paintClock(self, flat, 0, 0) -- 7.22: a faixa Desfazer e os avisos
+    Undo.paintClock(self, flat, 0, 0) -- 7.22: the Undo band and the notices
     local turned = flat:rotatedCopy(a)
     flat:free()
     bb:blitFrom(turned, x, y, 0, 0, self.dimen.w, self.dimen.h)
     turned:free()
 end
 
---- 7.20: o botão do menu: três traços no canto de cima.
+--- 7.20: the menu button: three strokes in the top corner.
 function StandScreen:paintButton(bb, x, y)
     local b = self._btn
-    if not b then return end -- numa página
+    if not b then return end -- on a page
     local t = math.max(2, math.floor(b.h * 0.16))
     for k = 0, 2 do bb:paintRect(x + b.x, y + b.y + math.floor(k * (b.h - t) / 2), b.w, t, b.color) end
     for _, q in ipairs(self._quick) do
         local V = require("repouso_view")
         local w = V.icon(Stand.ICONS[q.name], q.w)
         if w then
-            w.invert = self:isDark() or nil -- o tema é o do relógio, não o do painel
+            w.invert = self:isDark() or nil -- the theme is the clock's, not the panel's
             w:paintTo(bb, x + q.x, y + q.y)
             if w.free then w:free() end
-        else -- sem ícones (modo seguro): a inicial
+        else -- no icons (safe mode): the initial
             local tw = TextWidget:new{ text = q.name == "note" and "N" or "P", face = Font:getFace(
                 select(2, V.resolveFonts()), math.floor(q.h * 0.7)), fgcolor = q.color }
             local z = tw:getSize()
@@ -570,8 +570,8 @@ function StandScreen:paintButton(bb, x, y)
     end
 end
 
---- O toque caiu num deles? "menu", "focus" (o tomate) ou "note" (a caneta):
---- cada um vale até o meio do caminho para o vizinho.
+--- Did the tap land on one? "menu", "focus" (the tomato) or "note" (the pen):
+--- each one counts up to halfway to its neighbor.
 function StandScreen:onButton(px, py)
     local b = self._btn
     if not b or py >= b.y + b.h + 2 * b.reach + b.w / 2 then return nil end
@@ -583,15 +583,15 @@ end
 
 function StandScreen:getSize() return self.dimen end
 
---- 7.24: à noite, só com a hora na tela, o relógio anda de 5 em 5 minutos.
---- Pomodoro, menu, página, caderno e a faixa Desfazer pedem cada minuto; o
---- Pomodoro com o tempo parado, não.
+--- 7.24: at night, with only the time on screen, the clock advances every 5 minutes.
+--- Pomodoro, menu, page, notebook and the Undo band require every minute; a
+--- Pomodoro with its time stopped does not.
 function StandScreen:isSlow()
     return Day.isNight(self) and not (Focus.running(self) and not Focus.held(self) or self.menu or self.page or self.over or self.notice)
 end
 
--- a suspensão automática ou o AutoDim do KOReader esperam menos que um passo da
--- noite? Aí o aviso de keepAwake continua a cada minuto, sem desenhar nada
+-- do KOReader's auto suspend or AutoDim wait less than a night step?
+-- Then the keepAwake notice goes on every minute, drawing nothing
 local function shortIdle()
     local function secs(key, unit)
         local ok, v = pcall(function() return G_reader_settings:readSetting(key) end)
@@ -601,9 +601,9 @@ local function shortIdle()
     return secs("auto_suspend_timeout_seconds", 1) or secs("autodim_starttime_minutes", 60)
 end
 
---- Marca a próxima virada: a do minuto ou, à noite, a do múltiplo de 5 (as
---- horas em que a noite começa e acaba também são). `_step`: os minutos que ela
---- conta desde a última, mesmo que um toque a remarque no meio.
+--- Schedules the next tick: the minute one or, at night, the multiple of 5 (the
+--- hours when night starts and ends are too). `_step`: the minutes it counts
+--- since the last one, even if a tap reschedules it midway.
 function StandScreen:scheduleTick()
     UIManager:unschedule(self._tick)
     UIManager:unschedule(self._beat)
@@ -617,7 +617,7 @@ function StandScreen:scheduleTick()
     if wait > 1 and shortIdle() then UIManager:scheduleIn(60, self._beat) end
 end
 
---- Depois de um toque: a hora certa na tela e a próxima virada no passo certo.
+--- After a tap: the right time on screen and the next tick at the right step.
 function StandScreen:afterTap()
     if self.closed then return end
     local old = self._areas
@@ -629,17 +629,17 @@ function StandScreen:afterTap()
     self:scheduleTick()
 end
 
---- Nesta virada passou um múltiplo de `n` minutos?
+--- Did a multiple of `n` minutes pass on this tick?
 function StandScreen:passed(n) return math.floor(self.minutes / n) > math.floor(self._was / n) end
 
---- Segura o Kindle acordado (o mesmo aviso de toque que o painel usa).
+--- Keeps the Kindle awake (the same touch notice the panel uses).
 function StandScreen:keepAwake()
     local want, cap, charging = Awake.hold()
     self.awake = want
     Power.read(self, cap, charging) -- 7.21
 end
 
--- ao sair, a escolha do painel (Tela e bloqueio) volta a valer
+-- on exit, the panel's choice (Screen and lock) applies again
 function StandScreen:releaseAwake()
     self.awake = nil
     Awake.release()
@@ -658,17 +658,17 @@ function StandScreen:onTick()
     self._was, self.minutes = self.minutes, self.minutes + (self._step or 1)
     self._from, self._step = nil, nil
     Day.checkLight(self) -- 7.16
-    if self._reread then -- 7.17: uma janela aberta daqui pode ter mudado algo
+    if self._reread then -- 7.17: a window opened from here may have changed something
         self._events_at, self._tasks_at = nil, nil
         if self.minutes >= self._reread then self._reread = nil end
     end
-    if self.over then -- 7.20: escrevendo: só a faixa da hora
+    if self.over then -- 7.20: writing: only the time band
         self.over:clockTick(Focus.advance(self))
         self:keepAwake()
         return self:scheduleTick()
     end
     local old, turned, back = self._areas, Focus.advance(self), Page.expire(self)
-    if turned then self.page = nil end -- o fim de uma etapa do Pomodoro traz a hora de volta
+    if turned then self.page = nil end -- the end of a Pomodoro step brings the time back
     if back and not turned then self:changed()
     elseif not self.page then
         self:render()
@@ -678,10 +678,10 @@ function StandScreen:onTick()
     self:scheduleTick()
 end
 
---- Uma área da imagem deitada em posições da tela (o par de paintTo).
+--- An area of the landscape image in screen positions (the pair of paintTo).
 function StandScreen:toScreen(r)
     local a, W, H = self:angle(), self.view_w, self.view_h
-    -- um respiro de 2 pontos, sem sair da tela
+    -- a 2-point margin, without leaving the screen
     local x, y = math.max(0, r.x - 2), math.max(0, r.y - 2)
     local w, h = math.min(W, r.x + r.w + 2) - x, math.min(H, r.y + r.h + 2) - y
     if a == 90 then return Geom:new{ x = y, y = W - x - w, w = h, h = w } end
@@ -689,9 +689,9 @@ function StandScreen:toScreen(r)
     return Geom:new{ x = x, y = y, w = w, h = h }
 end
 
---[[ 7.11: a cada minuto, só a área da hora vai para o e-ink (e a faixa de cima
-ou a de baixo, se a data, a bateria, o clima ou o compromisso mudou). A cada 15
-minutos essa área pisca para tirar a sombra; a tela toda, só de hora em hora. ]]
+--[[ 7.11: every minute, only the time area goes to e-ink (and the top or
+bottom band, if date, battery, weather or appointment changed). Every 15
+minutes that area flashes to remove ghosting; the whole screen only hourly. ]]
 function StandScreen:refreshChanged(old)
     local new = self._areas
     if self:passed(Stand.FULL_EVERY) or self._look_new then
@@ -705,15 +705,15 @@ function StandScreen:refreshChanged(old)
     for _, k in ipairs({ "top", "foot", "strip" }) do
         if old[k].sig ~= new[k].sig and new[k].h > 0 then UIManager:setDirty(self, "ui", self:toScreen(new[k])) end
     end
-    if nc.held and nc.held == oc.held then return end -- 7.26: os minutos estão parados
+    if nc.held and nc.held == oc.held then return end -- 7.26: the minutes are stopped
     local x = math.min(oc.x, nc.x)
     local area = { x = x, y = nc.y, w = math.max(oc.x + oc.w, nc.x + nc.w) - x, h = nc.h }
     UIManager:setDirty(self, self:passed(Stand.FLASH_EVERY) and "flashui" or "ui", self:toScreen(area))
 end
 
---[[ 7.10.2: os ajustes do relógio de mesa, desenhados aqui mesmo para girar
-junto com ele (uma janela do KOReader sairia sempre em pé). Cada toque já vale;
-tocar fora fecha. ]]
+--[[ 7.10.2: the desk clock settings, drawn right here to rotate along
+with it (a KOReader window would always come out portrait). Each tap applies;
+tapping outside closes. ]]
 function StandScreen:menuRows()
     if self.menu == "night" then return Day.menuRows(self) end
     if type(self.menu) == "table" then
@@ -733,9 +733,9 @@ function StandScreen:menuRows()
     end
     local style, angle, stack = self:style(), self:angle(), self:get("stand_layout") == "stack"
     local night = G_reader_settings and G_reader_settings:isTrue("night_mode") or false
-    local dark = self:get("stand_dark") -- a escolha, mesmo durante o Modo noite
+    local dark = self:get("stand_dark") -- the choice, even during Night mode
     if dark == nil then dark = self.plugin:isDarkRender() ~= night end
-    -- 7.16: quatro linhas. O que aparece com a hora é um só dos três
+    -- 7.16: four rows. What shows with the time is only one of the three
     local only, day = self:get("stand_minimal") == true, self:get("stand_day") == true
     return {
         {
@@ -765,7 +765,7 @@ function StandScreen:menuRows()
     }
 end
 
---- As casas do menu, em posições da imagem (já deitada, se for o caso).
+--- The menu cells, in image positions (already rotated, if so).
 function StandScreen:menuLayout()
     local short = math.min(self.view_w, self.view_h)
     local w, h, gap, pad =
@@ -803,12 +803,12 @@ function StandScreen:paintMenu(bb, x, y)
     bb:paintBorder(x + box.x, y + box.y, box.w, box.h, bw, c.text, r)
     if box.rule then bb:paintRect(x + box.x + r, y + box.rule, box.w - 2 * r, Size.line.medium or 1, c.line) end
     for i, cell in ipairs(cells) do
-        local strong = cell.on or cell.label and i == 1 -- 7.23: o título do quadro em negrito
+        local strong = cell.on or cell.label and i == 1 -- 7.23: the panel title in bold
         local cx, cy = x + cell.x, y + cell.y
         if cell.on then bb:paintRoundedRect(cx, cy, cell.w, cell.h, c.text, r)
         elseif not cell.label then bb:paintBorder(cx, cy, cell.w, cell.h, Size.border.thin, c.text, r) end
         local tw, z
-        for k = 0, 3 do -- um nome comprido (noutro idioma) encolhe antes de ser cortado
+        for k = 0, 3 do -- a long name (in another language) shrinks before being cut
             if tw then tw:free() end
             tw = TextWidget:new{ text = cell.text, face = Font:getFace(strong and bold or reg, size - 2 * k),
                 fgcolor = cell.on and c.bg or c.text, max_width = k == 3 and cell.w - 8 or nil }
@@ -820,7 +820,7 @@ function StandScreen:paintMenu(bb, x, y)
     end
 end
 
---- Um ponto da tela em posições da imagem deitada (o contrário de paintTo).
+--- A screen point in positions of the landscape image (the reverse of paintTo).
 function StandScreen:toView(px, py)
     local a = self:angle()
     if a == 90 then return self.view_w - 1 - py, px end
@@ -828,15 +828,15 @@ function StandScreen:toView(px, py)
     return px, py
 end
 
---- Um ajuste mudou (ou a tela apareceu de novo): 7.16: a luz da noite também.
+--- A setting changed (or the screen appeared again): 7.16: the night light too.
 function StandScreen:changed(mode)
-    if self.over then return self.over:clockTick() end -- 7.20: por baixo do caderno, nada a pintar
+    if self.over then return self.over:clockTick() end -- 7.20: under the notebook, nothing to paint
     Day.checkLight(self)
     self:render()
     UIManager:setDirty(self, mode or "full")
 end
 
---- 7.18: uma janela aberta daqui gravou algo: relê e redesenha já.
+--- 7.18: a window opened from here saved something: reread and redraw now.
 function StandScreen:reload()
     if self.closed then return end
     self._events_at, self._tasks_at = nil, nil
@@ -849,7 +849,7 @@ function StandScreen:tapMenu(pos)
     local box, cells = self:menuLayout()
     if px < box.x or py < box.y or px >= box.x + box.w or py >= box.y + box.h then
         self.menu = nil
-        return self:changed("ui") -- 7.24: fechar ou folhear o menu não pisca a tela
+        return self:changed("ui") -- 7.24: closing or flipping the menu does not flash the screen
     end
     for _, cell in ipairs(cells) do
         if px >= cell.x and py >= cell.y and px < cell.x + cell.w and py < cell.y + cell.h then
@@ -870,7 +870,7 @@ function StandScreen:onTapStand(_, ges)
         if not (ges and ges.pos) then return end
         if self.notice and Undo.tapClock(self, self:toView(ges.pos.x, ges.pos.y)) then return end
         if self.menu then return self:tapMenu(ges.pos) end
-        -- 7.20: o botão abre os ajustes; um item, a janela dele; o resto, nada
+        -- 7.20: the button opens the settings; an item, its window; the rest, nothing
         local px, py = self:toView(ges.pos.x, ges.pos.y)
         local button = self:onButton(px, py)
         if button then
@@ -887,7 +887,7 @@ function StandScreen:onTapStand(_, ges)
             return self:changed(item.mode or not self.page and "full" or "ui")
         end
         if self:angle() == 0 then return Day.open(self, item) end
-        Page.open(self, item) -- deitado, as janelas do KOReader sairiam em pé
+        Page.open(self, item) -- in landscape, KOReader windows would come out portrait
         self:changed()
     end)
     if not ok then
@@ -917,7 +917,7 @@ function StandScreen:onResume()
 end
 
 function StandScreen:onClose()
-    if self.menu or self.page then -- a tecla Voltar fecha o menu ou a página primeiro
+    if self.menu or self.page then -- the Back key closes the menu or the page first
         if self.menu then self.menu = nil else self.page = nil end
         self:changed()
         self:scheduleTick()

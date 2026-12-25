@@ -1,16 +1,16 @@
 --[[--
-7.6.5: contagem regressiva para uma data ("Viagem · faltam 8 dias"), como a
-do EinkDashboard (Countdown). Sem rede e sem disco: a lista
-fica nos ajustes (countdown_list) e a conta é feita na hora.
+7.6.5: countdown to a date ("Viagem · faltam 8 dias"), like
+EinkDashboard's (Countdown). No network and no disk: the list
+is in the settings (countdown_list) and the count is computed on the spot.
 
-Cada item: { date = "AAAA-MM-DD", title = "Viagem", yearly = true|nil }.
-Com yearly, a data volta todo ano (aniversário, Natal).
-(A contagem antiga, "countdowns", saiu na 4.0.2 e a migração apaga aquele
-ajuste; por isso este usa outro nome.)
+Each item: { date = "AAAA-MM-DD", title = "Viagem", yearly = true|nil }.
+With yearly, the date returns every year (birthday, Christmas).
+(The old countdown, "countdowns", was removed in 4.0.2 and the migration deletes that
+setting; so this one uses another name.)
 ]]
 local Countdown = { MAX = 8 }
 
---- Número do dia (dias desde 1970-01-01), algoritmo days_from_civil de Howard Hinnant.
+--- Day number (days since 1970-01-01), Howard Hinnant's days_from_civil algorithm.
 local function dayNum(y, m, d)
     if m <= 2 then y = y - 1 end
     local era = math.floor(y / 400)
@@ -22,7 +22,7 @@ end
 local function leap(y) return (y % 4 == 0 and y % 100 ~= 0) or y % 400 == 0 end
 local MDAYS = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
 
---- "AAAA-MM-DD" ou "DD/MM/AAAA" → ano, mês, dia; nil se não for uma data válida.
+--- "AAAA-MM-DD" or "DD/MM/AAAA" → year, month, day; nil if not a valid date.
 function Countdown.parseDate(s)
     if type(s) ~= "string" then return nil end
     s = s:gsub("^%s+", ""):gsub("%s+$", "")
@@ -34,8 +34,8 @@ function Countdown.parseDate(s)
     return y, m, d
 end
 
---- "25/12/2026 Natal", "2026-12-25 Natal" ou "25/12 Natal" (todo ano).
---- Devolve um item ou nil e o motivo.
+--- "25/12/2026 Natal", "2026-12-25 Natal" or "25/12 Natal" (every year).
+--- Returns an item or nil and the reason.
 function Countdown.parseEntry(text)
     if type(text) ~= "string" then return nil, "vazio" end
     text = text:gsub("^%s+", ""):gsub("%s+$", "")
@@ -55,7 +55,7 @@ function Countdown.parseEntry(text)
     return { date = string.format("%04d-%02d-%02d", y, mm, dd), title = title }
 end
 
---- Texto para editar de novo ("25/12/2026 Natal" ou "25/12 Natal").
+--- Text to edit again ("25/12/2026 Natal" or "25/12 Natal").
 function Countdown.entryText(it)
     local y, m, d = tostring(it.date):match("^(%d+)-(%d+)-(%d+)$")
     if not y then return it.title or "" end
@@ -63,7 +63,7 @@ function Countdown.entryText(it)
     return string.format("%s/%s/%s %s", d, m, y, it.title or "")
 end
 
---- Dias até o item (0 = hoje) e a data do próximo; nil se já passou.
+--- Days until the item (0 = today) and the date of the next; nil if past.
 function Countdown.days(it, now)
     local y, m, d = tostring(it.date):match("^(%d+)-(%d+)-(%d+)$")
     if not y then return nil end
@@ -85,7 +85,7 @@ function Countdown.days(it, now)
     return n, y, m, d
 end
 
---- "hoje", "amanhã" ou "faltam 8 dias" (já traduzido com T, se vier).
+--- "hoje", "amanhã" or "faltam 8 dias" (already translated with T, if given).
 function Countdown.phrase(n, T)
     T = T or function(s) return s end
     if n == 0 then return T("é hoje") end
@@ -93,7 +93,7 @@ function Countdown.phrase(n, T)
     return string.format(T("faltam %d dias"), n)
 end
 
---- Os próximos (até `limit`), do mais perto ao mais longe:
+--- The next ones (up to `limit`), nearest to farthest:
 --- { { title, days, text = "Viagem · faltam 8 dias" } }
 function Countdown.upcoming(list, now, limit, T)
     local out = {}

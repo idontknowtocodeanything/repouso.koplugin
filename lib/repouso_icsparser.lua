@@ -1,21 +1,21 @@
 --[[--
-Parser de iCalendar (RFC 5545) para o Repouso.
+iCalendar (RFC 5545) parser for Repouso.
 
-Suporta:
-  * VEVENT com DTSTART/DTEND/DURATION, SUMMARY, LOCATION, UID, STATUS
-  * datas inteiras (VALUE=DATE), horários "flutuantes", UTC (sufixo Z) e TZID
-  * VTIMEZONE (STANDARD/DAYLIGHT com RRULE ou RDATE) para converter TZID;
-    sem VTIMEZONE, usa uma tabela embutida (Brasil, UTC, EUA, Europa) e,
-    se o fuso for desconhecido, a hora do aparelho
+Supports:
+  * VEVENT with DTSTART/DTEND/DURATION, SUMMARY, LOCATION, UID, STATUS
+  * all-day dates (VALUE=DATE), "floating" times, UTC (Z suffix) and TZID
+  * VTIMEZONE (STANDARD/DAYLIGHT with RRULE or RDATE) to convert TZID;
+    without VTIMEZONE, uses a built-in table (Brazil, UTC, US, Europe) and,
+    if the zone is unknown, the device time
   * RRULE: FREQ=DAILY/WEEKLY/MONTHLY/YEARLY, INTERVAL, COUNT, UNTIL, WKST,
-    BYDAY (com ordinais: 2TU, -1FR), BYMONTHDAY (inclusive negativos),
+    BYDAY (with ordinals: 2TU, -1FR), BYMONTHDAY (including negatives),
     BYMONTH, BYYEARDAY, BYSETPOS
-  * RDATE, EXDATE e RECURRENCE-ID (ocorrências extras, canceladas e alteradas)
-  * X-WR-CALNAME (nome do calendário)
+  * RDATE, EXDATE and RECURRENCE-ID (extra, cancelled and changed occurrences)
+  * X-WR-CALNAME (calendar name)
 
-As contas de data usam números de dia do calendário civil, sem os.time, para
-não sofrer com horário de verão. Sem dependências do KOReader: roda em
-qualquer Lua 5.1/LuaJIT.
+Date math uses civil calendar day numbers, without os.time, so as not to
+suffer from daylight saving time. No KOReader dependencies: runs on
+any Lua 5.1/LuaJIT.
 ]]
 
 local IcsParser = {}
@@ -25,7 +25,7 @@ local WEEKDAYS = { SU = 1, MO = 2, TU = 3, WE = 4, TH = 5, FR = 6, SA = 7 }
 local floor = math.floor
 
 ---------------------------------------------------------------------------
--- Calendário civil (algoritmos de Howard Hinnant)
+-- Civil calendar (Howard Hinnant's algorithms)
 ---------------------------------------------------------------------------
 local function daysFromCivil(y, m, d)
     if m <= 2 then y = y - 1 end
@@ -51,7 +51,7 @@ local function civilFromDays(z)
     return y, m, d
 end
 
--- 1 = domingo ... 7 = sábado (como os.date("*t").wday). 1970-01-01 = quinta.
+-- 1 = Sunday ... 7 = Saturday (like os.date("*t").wday). 1970-01-01 = Thursday.
 local function weekday(dn)
     return (dn + 4) % 7 + 1
 end
@@ -65,7 +65,7 @@ IcsParser.daysFromCivil = daysFromCivil
 IcsParser.civilFromDays = civilFromDays
 IcsParser.weekday = weekday
 
--- Epoch de uma hora de parede local do aparelho.
+-- Epoch of a device-local wall-clock time.
 local function localEpoch(dn, secs)
     local y, m, d = civilFromDays(dn)
     local h = floor(secs / 3600)
@@ -74,9 +74,9 @@ local function localEpoch(dn, secs)
 end
 
 ---------------------------------------------------------------------------
--- Fusos horários
+-- Time zones
 ---------------------------------------------------------------------------
--- Fusos sem horário de verão (offset fixo, em segundos).
+-- Zones without daylight saving time (fixed offset, in seconds).
 local FIXED = {
     ["UTC"] = 0, ["GMT"] = 0, ["Etc/UTC"] = 0, ["Etc/GMT"] = 0, ["Z"] = 0,
     ["America/Sao_Paulo"] = -10800, ["America/Bahia"] = -10800,
@@ -92,7 +92,7 @@ local FIXED = {
     ["America/Bogota"] = -18000, ["America/Lima"] = -18000,
     ["America/Noronha"] = -7200,
     ["Asia/Tokyo"] = 32400, ["Asia/Shanghai"] = 28800, ["Asia/Kolkata"] = 19800,
-    -- nomes do Windows (Outlook/Exchange)
+    -- Windows names (Outlook/Exchange)
     ["E. South America Standard Time"] = -10800,
     ["SA Eastern Standard Time"] = -10800,
     ["Central Brazilian Standard Time"] = -14400,
@@ -100,9 +100,9 @@ local FIXED = {
     ["UTC Standard Time"] = 0, ["GMT Standard Time"] = 0,
 }
 
--- Fusos com horário de verão, regras atuais.
--- eu: último domingo de março 01:00 UTC até último domingo de outubro 01:00 UTC
--- us: 2º domingo de março 02:00 local até 1º domingo de novembro 02:00 local
+-- Zones with daylight saving time, current rules.
+-- eu: last Sunday of March 01:00 UTC to last Sunday of October 01:00 UTC
+-- us: 2nd Sunday of March 02:00 local to 1st Sunday of November 02:00 local
 local DST = {
     ["Europe/Lisbon"] = { 0, "eu" }, ["Europe/London"] = { 0, "eu" },
     ["Europe/Dublin"] = { 0, "eu" },
@@ -122,7 +122,7 @@ local DST = {
     ["Romance Standard Time"] = { 3600, "eu" },
 }
 
--- Dia (número civil) do n-ésimo dia da semana `wd` no mês (n<0 conta do fim).
+-- Day (civil number) of the nth weekday `wd` in the month (n<0 counts from the end).
 local function nthWeekday(y, m, wd, n)
     if n > 0 then
         local first = daysFromCivil(y, m, 1)
@@ -135,7 +135,7 @@ local function nthWeekday(y, m, wd, n)
     end
 end
 
--- Offset (s) de um fuso embutido para uma hora de parede (dn, secs).
+-- Offset (s) of a built-in zone for a wall-clock time (dn, secs).
 local function builtinOffset(tzid, dn, secs)
     if FIXED[tzid] then return FIXED[tzid] end
     local rule = DST[tzid]
@@ -145,7 +145,7 @@ local function builtinOffset(tzid, dn, secs)
     local wall = dn * DAY_SECS + secs
     local on, off
     if kind == "eu" then
-        -- transições às 01:00 UTC, convertidas para parede local
+        -- transitions at 01:00 UTC, converted to local wall clock
         on = nthWeekday(y, 3, 1, -1) * DAY_SECS + 3600 + std
         off = nthWeekday(y, 10, 1, -1) * DAY_SECS + 3600 + std + 3600
     else
@@ -165,14 +165,14 @@ local function parseOffset(v)
 end
 
 ---------------------------------------------------------------------------
--- Valores de data/hora
+-- Date/time values
 ---------------------------------------------------------------------------
 --[[
-Uma data/hora interpretada é uma tabela:
-  dn    número do dia civil (hora de parede)
-  secs  segundos desde a meia-noite (0 em datas inteiras)
-  kind  "date" (dia inteiro), "utc", "tz" (com tzid) ou "float" (hora local)
-  tzid  quando kind == "tz"
+A parsed date/time is a table:
+  dn    civil day number (wall clock)
+  secs  seconds since midnight (0 on all-day dates)
+  kind  "date" (all day), "utc", "tz" (with tzid) or "float" (local time)
+  tzid  when kind == "tz"
 ]]
 local function parseValue(value, params)
     if not value then return nil end
@@ -199,8 +199,8 @@ local function parseValue(value, params)
     return dt
 end
 
--- Offset de um VTIMEZONE interpretado para uma hora de parede.
-local expandRule -- definida abaixo
+-- Offset of a parsed VTIMEZONE for a wall-clock time.
+local expandRule -- defined below
 local function vtimezoneOffset(tz, dn, secs)
     local wall = dn * DAY_SECS + secs
     local y = civilFromDays(dn)
@@ -239,7 +239,7 @@ local function vtimezoneOffset(tz, dn, secs)
     return earliest_from
 end
 
--- Converte uma data/hora para epoch. `zones` = VTIMEZONEs do arquivo.
+-- Converts a date/time to epoch. `zones` = the file's VTIMEZONEs.
 local function toEpoch(dt, zones)
     if dt.kind == "utc" then
         return dt.dn * DAY_SECS + dt.secs
@@ -256,7 +256,7 @@ end
 IcsParser.toEpoch = toEpoch
 IcsParser.parseValue = parseValue
 
---- Compatibilidade: {time=<epoch>, all_day=<bool>}.
+--- Compatibility: {time=<epoch>, all_day=<bool>}.
 function IcsParser.parseDateTime(value, params)
     local dt = parseValue(value, params)
     if not dt then return nil end
@@ -269,7 +269,7 @@ local function unescape(s)
 end
 
 local function oneLine(s)
-    -- 7.31: "%s*\n%s*" recomeçava a cada espaço: 100 KB de espaços travavam o Kindle
+    -- 7.31: "%s*\n%s*" restarted at every space: 100 KB of spaces froze the Kindle
     return (s:gsub("%s+", function(w) return w:find("\n", 1, true) and " " or nil end))
 end
 
@@ -288,7 +288,7 @@ local function parseDuration(v)
     return sign * secs
 end
 
--- Divide uma linha "NOME;P1=a;P2=b:valor" em nome, params, valor.
+-- Splits a line "NAME;P1=a;P2=b:value" into name, params, value.
 local function splitLine(line)
     local in_quotes = false
     local colon
@@ -338,8 +338,8 @@ local function parseRRule(v)
         byyearday = intList(r.BYYEARDAY, 1, 366),
         bysetpos = intList(r.BYSETPOS, 1, 366),
     }
-    -- BYWEEKNO, BYHOUR e afins não são suportados: em vez de gerar datas
-    -- erradas, o evento mostra só a primeira ocorrência.
+    -- BYWEEKNO, BYHOUR and the like are not supported: instead of generating wrong
+    -- dates, the event shows only the first occurrence.
     if r.BYWEEKNO or r.BYHOUR or r.BYMINUTE or r.BYSECOND then
         rule.unsupported = true
     end
@@ -361,7 +361,7 @@ end
 IcsParser.parseRRule = parseRRule
 
 ---------------------------------------------------------------------------
--- Expansão de RRULE (em números de dia civil)
+-- RRULE expansion (in civil day numbers)
 ---------------------------------------------------------------------------
 local function contains(list, v)
     for _, x in ipairs(list) do if x == v then return true end end
@@ -385,7 +385,7 @@ local function weekdayMatches(byday, dn)
     return false
 end
 
--- Dias do mês que casam com BYDAY (com ordinais relativos ao mês).
+-- Days of the month matching BYDAY (with ordinals relative to the month).
 local function monthByDay(byday, y, m)
     local out = {}
     local first = daysFromCivil(y, m, 1)
@@ -405,7 +405,7 @@ local function monthByDay(byday, y, m)
     return out
 end
 
--- Dias do ano que casam com BYDAY (ordinais relativos ao ano).
+-- Days of the year matching BYDAY (ordinals relative to the year).
 local function yearByDay(byday, y)
     local out = {}
     local first = daysFromCivil(y, 1, 1)
@@ -446,7 +446,7 @@ local function applySetPos(list, setpos)
     return out
 end
 
--- Candidatos de um mês para regras MONTHLY/YEARLY.
+-- Candidates of a month for MONTHLY/YEARLY rules.
 local function monthCandidates(rule, y, m, start_d)
     local set = {}
     if rule.byday then
@@ -469,7 +469,7 @@ local function monthCandidates(rule, y, m, start_d)
     return set
 end
 
--- Lista ordenada de dias (dn) do período `p` (índice a partir de DTSTART).
+-- Sorted list of days (dn) of period `p` (index from DTSTART).
 local function periodDays(rule, start, p)
     local sy, sm, sd = civilFromDays(start.dn)
     local list
@@ -482,7 +482,7 @@ local function periodDays(rule, start, p)
         if ok and rule.byday and not weekdayMatches(rule.byday, dn) then ok = false end
         list = ok and { dn } or {}
     elseif rule.freq == "WEEKLY" then
-        -- semana que contém DTSTART, alinhada a WKST
+        -- week containing DTSTART, aligned to WKST
         local week0 = start.dn - (weekday(start.dn) - rule.wkst) % 7
         local ws = week0 + p * 7 * rule.interval
         list = {}
@@ -529,10 +529,10 @@ local function periodDays(rule, start, p)
 end
 
 --[[
-Percorre as ocorrências (em dias civis) de `rule` a partir de `start`,
-chamando `emit(dn)` para cada uma até `to_dn` (inclusive). A primeira
-ocorrência é sempre DTSTART (RFC 5545). `untilFn(dn)` diz se o dia passou de
-UNTIL. `max_periods` limita o trabalho em regras muito antigas.
+Walks the occurrences (in civil days) of `rule` from `start`,
+calling `emit(dn)` for each up to `to_dn` (inclusive). The first
+occurrence is always DTSTART (RFC 5545). `untilFn(dn)` says whether the day is past
+UNTIL. `max_periods` limits the work on very old rules.
 ]]
 expandRule = function(rule, start, from_dn, to_dn, emit, max_periods, untilFn)
     local count = rule.count or math.huge
@@ -543,7 +543,7 @@ expandRule = function(rule, start, from_dn, to_dn, emit, max_periods, untilFn)
         return
     end
     if produced >= count then return end
-    -- sem COUNT, dá para pular direto para perto de `from_dn`
+    -- without COUNT, can jump straight to near `from_dn`
     local p0 = 0
     if not rule.count and from_dn > start.dn then
         local step
@@ -566,7 +566,7 @@ expandRule = function(rule, start, from_dn, to_dn, emit, max_periods, untilFn)
             end
         end
         if stop then return end
-        -- período já começa depois de `to_dn`
+        -- period already starts after `to_dn`
         if #days == 0 then
             local ref
             if rule.freq == "DAILY" then ref = start.dn + p * rule.interval
@@ -581,14 +581,14 @@ end
 IcsParser.expandRule = expandRule
 
 ---------------------------------------------------------------------------
--- Leitura do arquivo
+-- File reading
 ---------------------------------------------------------------------------
---- Lê o texto de um .ics. Devolve (eventos, meta) — meta.name = X-WR-CALNAME.
+--- Reads the text of an .ics. Returns (events, meta) — meta.name = X-WR-CALNAME.
 function IcsParser.parse(text, calendar_name)
     local events, meta = {}, {}
     if not text or text == "" then return events, meta end
     text = text:gsub("\r\n", "\n"):gsub("\r", "\n")
-    -- "unfolding": linhas que começam com espaço/tab continuam a anterior
+    -- "unfolding": lines starting with space/tab continue the previous one
     text = text:gsub("\n[ \t]", "")
 
     local zones = {}
@@ -666,7 +666,7 @@ function IcsParser.parse(text, calendar_name)
             elseif name == "STATUS" then
                 ev.status = value:upper()
             elseif name == "ATTENDEE" then
-                -- quem recusou o convite (para esconder os recusados pelo dono)
+                -- who declined the invite (to hide those the owner declined)
                 local ps = params.PARTSTAT
                 local mail = value:match("^[Mm][Aa][Ii][Ll][Tt][Oo]:(.+)$")
                 if mail and ps and ps:upper() == "DECLINED" then
@@ -678,10 +678,10 @@ function IcsParser.parse(text, calendar_name)
             meta.name = oneLine(unescape(value))
         end
     end
-    -- dono do calendário: no Google, o calendário principal tem o e-mail como nome
+    -- calendar owner: in Google, the primary calendar has the email as its name
     local owner = meta.name and meta.name:lower():match("^%s*([^@%s]+@[^@%s]+%.[^@%s]+)%s*$")
     meta.owner = owner
-    -- converte tudo para epoch agora que os fusos do arquivo são conhecidos
+    -- converts everything to epoch now that the file's zones are known
     for _, e in ipairs(events) do
         e.zones = zones
         if owner and e.declined_by and e.declined_by[owner] then e.declined = true end
@@ -691,7 +691,7 @@ function IcsParser.parse(text, calendar_name)
             if x.kind == "date" or e.start.kind == "date" then
                 exset["d" .. x.dn] = true
             else
-                -- data fora do que o aparelho representa: sem hora, sem exceção
+                -- date outside what the device represents: no time, no exception
                 local t = toEpoch(x, zones)
                 if t then exset[t] = true end
             end
@@ -703,8 +703,8 @@ function IcsParser.parse(text, calendar_name)
         end
     end
     meta.zones = zones
-    -- repetições que o plugin não sabe expandir (BYWEEKNO, por hora...): o
-    -- evento aparece só na primeira data; o diagnóstico conta quantos são
+    -- recurrences the plugin cannot expand (BYWEEKNO, hourly...): the
+    -- event appears only on the first date; the diagnostics count how many
     local unsupported = 0
     for _, e in ipairs(events) do
         if e.rrule and e.rrule.unsupported then unsupported = unsupported + 1 end
@@ -714,14 +714,14 @@ function IcsParser.parse(text, calendar_name)
 end
 
 ---------------------------------------------------------------------------
--- Ocorrências
+-- Occurrences
 ---------------------------------------------------------------------------
 local function occurrenceKey(ev, dt)
     if ev.start.kind == "date" then return "d" .. dt.dn end
     return toEpoch(dt, ev.zones)
 end
 
--- Duração do evento: dias (dia inteiro) ou segundos.
+-- Event duration: days (all day) or seconds.
 local function eventLength(ev)
     local zones = ev.zones
     if ev.start.kind == "date" then
@@ -766,7 +766,7 @@ local function expand(ev, from, to, out, overridden)
         end
     end
 
-    -- datas extras (RDATE) valem com ou sem RRULE
+    -- extra dates (RDATE) count with or without RRULE
     for _, r in ipairs(ev.rdates) do
         emitAt({
             dn = r.dn,
@@ -782,7 +782,7 @@ local function expand(ev, from, to, out, overridden)
         return
     end
 
-    -- janela em dias civis (com folga de 2 dias por causa de fusos)
+    -- window in civil days (with 2 days' slack because of time zones)
     local fy, fm, fd = os.date("*t", from).year, os.date("*t", from).month, os.date("*t", from).day
     local from_dn = daysFromCivil(fy, fm, fd) - (all_day and length or math.ceil(length / DAY_SECS)) - 2
     local td = os.date("*t", to)
@@ -817,11 +817,11 @@ local function expand(ev, from, to, out, overridden)
 end
 
 --[[--
-Tira da lista os eventos únicos que já terminaram antes de `before`.
-Com anos de histórico (exportação do Google), isso libera memória e deixa
-a expansão diária bem mais curta. Ficam sempre: eventos que se repetem,
-com datas extras (RDATE) e instâncias alteradas (RECURRENCE-ID), que podem
-esconder uma ocorrência futura.
+Removes from the list single events that ended before `before`.
+With years of history (Google export), this frees memory and makes
+the daily expansion much shorter. Always kept: recurring events, those
+with extra dates (RDATE) and changed instances (RECURRENCE-ID), which may
+hide a future occurrence.
 ]]
 function IcsParser.dropPast(events, before)
     local out = {}
@@ -839,10 +839,10 @@ function IcsParser.dropPast(events, before)
     return out
 end
 
---- Expande uma lista de eventos brutos para ocorrências em [from, to].
+--- Expands a list of raw events into occurrences in [from, to].
 function IcsParser.occurrences(events, from, to)
     local out = {}
-    -- RECURRENCE-ID: instâncias alteradas substituem a ocorrência original
+    -- RECURRENCE-ID: changed instances replace the original occurrence
     local overrides = {}
     for _, ev in ipairs(events) do
         if ev.recurrence_epoch and ev.uid then
@@ -862,7 +862,7 @@ function IcsParser.occurrences(events, from, to)
         if a.all_day ~= b.all_day then return a.all_day end
         return (a.summary or "") < (b.summary or "")
     end)
-    -- remove duplicatas exatas (o mesmo evento em dois calendários)
+    -- removes exact duplicates (the same event in two calendars)
     local dedup, seen = {}, {}
     for _, o in ipairs(out) do
         local k = (o.uid or o.summary) .. "@" .. o.start

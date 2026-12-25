@@ -1,4 +1,4 @@
--- 7.5.3: itens da lista (checklist) de uma tarefa do Mindwtr marcados no Kindle.
+-- 7.5.3: checklist items of a Mindwtr task checked on the Kindle.
 local T = require("testlib")
 local S = require("stubs")
 package.loaded["json"] = package.loaded["json"] or require("json_mini")
@@ -97,10 +97,10 @@ do
     r[1].tap_callback()
     T.ok(texts(pop.pages):find("✓ Ler o comentário", 1, true), "marca na hora, na mesma janela")
     T.eq(#Queue.list(plug), 1, "e guarda para enviar")
-    -- a janela de novo (antes do envio): o item continua marcado
+    -- the window again (before sending): the item stays checked
     local pop2 = Panels.showTaskDetails(plug, it, 1)
     T.ok(texts(pop2.pages):find("✓ Ler o comentário", 1, true), "reaberta: continua marcado")
-    -- sem Wi-Fi: fica na fila
+    -- without Wi-Fi: stays in the queue
     local real_nm = package.loaded["ui/network/manager"]
     local NM = { isConnected = function() return false end }
     package.loaded["ui/network/manager"] = NM

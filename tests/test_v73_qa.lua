@@ -1,7 +1,7 @@
--- 7.3: nada de rede nem varredura do cofre no fio da tela ao excluir uma
--- nota; prazo da sincronização pedida; corrida exclusão x cópia; forgetNote;
--- modo de nota única; listLocal para no limite; setSoft no processo
--- separado; redirecionamento https->http sem a senha; ![[Nota]] é ligação.
+-- 7.3: no network or vault scan on the screen thread when deleting a
+-- note; requested sync deadline; delete x copy race; forgetNote;
+-- single note mode; listLocal stops at the limit; setSoft in the separate
+-- process; https->http redirect without the password; ![[Nota]] is a link.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -37,13 +37,13 @@ local function propResp(href, dir, etag)
         .. "</d:prop></d:propstat></d:response>"
 end
 
--- rede "conectada" (o KOReader diz que sim)
+-- network "connected" (KOReader says so)
 local real_nm = package.loaded["ui/network/manager"]
 local online_calls = 0
 package.loaded["ui/network/manager"] = { isConnected = function() return true end, isWifiOn = function() return true end,
     runWhenOnline = function(_, f) online_calls = online_calls + 1; f() end }
 
--- servidor falso que só conta os pedidos
+-- fake server that only counts requests
 local calls, log = 0, {}
 local real_request = Http.request
 local function countingServer(url, opts)
@@ -137,7 +137,7 @@ local r, err = Vault.listRemote({ address = "https://dav.example/dav", folder = 
 T.eq(r, nil, "prazo vencido: sem lista")
 T.ok(tostring(err):find("tempo esgotado", 1, true), "erro diz tempo esgotado")
 T.eq(calls, 0, "nenhum PROPFIND depois do prazo")
--- o prazo vence no meio: para antes da próxima pasta
+-- the deadline expires midway: stops before the next folder
 local c = { address = "https://dav.example/dav", folder = "/V", deadline = os.time() + 100 }
 local many = { request = function(url, opts)
     calls = calls + 1
@@ -151,7 +151,7 @@ calls = 0
 r = Vault.listRemote(c, many)
 T.eq(r, nil, "prazo vencido no meio: sem lista")
 T.eq(calls, 1, "só o primeiro PROPFIND (20 pastas não são pedidas)")
--- e o Vault.sync inteiro também para
+-- and the whole Vault.sync stops too
 calls = 0
 local res, serr = Vault.sync({ address = "https://dav.example/dav", folder = "/V", dir = root .. "/dl", deadline = os.time() - 1,
     manifest = root .. "/dl-m.lua" }, { request = countingServer })
@@ -166,7 +166,7 @@ do
     local man = root .. "/corrida-m.lua"
     local dq = root .. "/corrida-d.lua"
     local cfg = { address = "https://h/dav", folder = "/V", dir = d .. "/v", manifest = man, deletes = dq }
-    -- primeira sincronização: A e B iguais dos dois lados (o manifesto anota)
+    -- first sync: A and B equal on both sides (the manifest records)
     writeAll(d .. "/v/A.md", "conteúdo do servidor\n")
     writeAll(d .. "/v/B.md", "conteúdo do servidor\n")
     local armed = false
@@ -179,7 +179,7 @@ do
                 .. propResp("/dav/V/B.md", false, "eB") .. "</d:multistatus>", nil, 207, {}
         end
         if m == "DELETE" and armed then
-            -- enquanto o servidor responde, você exclui B no Kindle
+            -- while the server replies, you delete B on the Kindle
             os.remove(d .. "/v/B.md")
             Vault.queueDelete(dq, "B.md")
             return "", nil, 204, {}
@@ -188,7 +188,7 @@ do
     end }
     local r0 = Vault.sync(cfg, http)
     T.ok(r0 and #r0.errors == 0, "primeira sincronização anota A e B")
-    -- A excluída no Kindle; na próxima, enquanto o DELETE de A corre, B é excluída
+    -- A deleted on the Kindle; on the next one, while A's DELETE runs, B is deleted
     os.remove(d .. "/v/A.md")
     Vault.queueDelete(dq, "A.md")
     armed = true
@@ -258,7 +258,7 @@ T.ok(tostring(box.text):find("Ela sai do Kindle.", 1, true), "diz que sai do Kin
 box.ok_callback(); drain()
 T.ok(not exists(vdir .. "/n2.md"), "excluída no Kindle")
 T.ok(not inList(Vault.loadDeletes(plug:vaultDeletesPath()), "n2.md"), "não vai para a fila do servidor")
--- a própria nota das anotações: vai ao servidor
+-- the annotations note itself: goes to the server
 Panels.noteDelete(plug, "n1.md", nil, nil)
 box = S.shown[#S.shown]
 T.ok(tostring(box.text):find("servidor", 1, true), "a nota sincronizada promete o servidor")
@@ -336,10 +336,10 @@ do
     T.eq(reqs[1].auth, "Basic c2VncmVkbw==", "primeiro pedido (https) leva a senha")
     T.eq(reqs[2].url, "http://seguro.example/dav/x", "foi para http")
     T.eq(reqs[2].auth, nil, "https->http: sem a senha")
-    -- mesmo host em https continua levando a senha
+    -- same host on https still sends the password
     Http.request("https://seguro.example/a", { headers = { Authorization = "Basic c2VncmVkbw==" } })
     T.eq(reqs[4] and reqs[4].auth, "Basic c2VncmVkbw==", "https->https no mesmo host: senha mantida")
-    -- 7.18: Location sem o servidor ("/novo", "novo"), como mandam alguns WebDAV
+    -- 7.18: Location without the server ("/novo", "novo"), as some WebDAV send
     local function via(loc, first)
         local seen = {}
         package.loaded["ssl.https"] = { request = function(t)
@@ -361,7 +361,7 @@ do
     to, auth = via("//outro.example/z")
     T.eq(to, "https://outro.example/z", "7.18: sem o protocolo")
     T.eq(auth, nil, "7.18: outro servidor: sem a senha")
-    -- 7.18: resposta sem fim
+    -- 7.18: endless reply
     local fed = 0
     package.loaded["ltn12"].sink.table = function(t) return function(c) if c then t[#t + 1] = c end return 1 end end
     package.loaded["ssl.https"] = { request = function(t)
@@ -445,7 +445,7 @@ do
     Bg.run = real_run
 end
 
--- por último: childMode troca os métodos de ajustes do Dashboard
+-- last: childMode swaps the Dashboard settings methods
 T.suite("7.3: setSoft no processo separado volta no resultado")
 do
     local keep = { set = Dashboard.setSetting, get = Dashboard.getSetting, soft = Dashboard.setSoft, child = Dashboard._child,
@@ -463,7 +463,7 @@ end
 Http.request = real_request
 package.loaded["ui/network/manager"] = real_nm
 
--- 7.3: esquecer a pasta do cofre pergunta antes (7.26: em Ajustes · Notas; era o toque longo no menu)
+-- 7.3: forgetting the vault folder asks first (7.26: in Ajustes · Notas; was the menu long press)
 do
     plug:setSetting("obsidian_vault", "/tmp/cofre-teste")
     local item
@@ -480,7 +480,7 @@ do
     T.eq(plug:getSetting("obsidian_vault"), nil, "confirmou: zera")
 end
 
--- 7.3.3: ordem da lista da página Notas e nota gravada sobe na hora
+-- 7.3.3: order of the Notes page list and a saved note uploads at once
 do
     local d = (os.getenv("TESTDIR") or "/tmp") .. "/v733sort"
     os.execute("rm -rf '" .. d .. "'; mkdir -p '" .. d .. "'")
@@ -548,7 +548,7 @@ do
     local s0 = #S.shown
     local p = Panels.showDay(plug, day)
     T.ok(#S.shown > s0 and p.title and p.title:find("16/12", 1, true), "janela do dia com a data")
-    do -- 7.18: tarefa com prazo no dia abre ao toque e volta ao dia; o dia volta ao mês
+    do -- 7.18: task due that day opens on tap and returns to the day; the day returns to month
         local M = require("repouso_mindwtr")
         local r_load, r_src, r_det, got = M.load, plug.tasksSource, Panels.showTaskDetails, nil
         M.load = function() return { { title = "Outra" }, { title = "Pagar a luz", due = "2026-12-16", status = "next" } }, 5 end
@@ -563,7 +563,7 @@ do
         T.eq(got and got.b.text, "‹ 16/12", "e volta ao dia")
         M.load, plug.tasksSource, Panels.showTaskDetails = r_load, r_src, r_det
     end
-    do -- 7.18: o que é do dia seguinte (feriado, dia inteiro) não entra neste dia
+    do -- 7.18: what belongs to the next day (holiday, all day) does not enter this day
         plug.eventsBetween = real
         local hol = plug:getSetting("show_holidays")
         plug:setSetting("show_holidays", true)
@@ -688,7 +688,7 @@ do
     local out = RSS.extractArticle(html)
     T.ok(out and out:find("⟦img https://img.exemplo.net/a.jpg?x=1&y=2 Uma legenda⟧", 1, true), "figura vira uma linha com endereço e legenda")
     T.ok(not out:find("relativa", 1, true), "endereço relativo fica de fora")
-    -- 7.4.1: <img> solta e figuras do próprio feed; ícones de fora
+    -- 7.4.1: loose <img> and figures from the feed itself; external icons
     local html2 = "<html><body><article><p>" .. para .. '</p><p><img data-src="https://img.exemplo.net/b.jpg" src="data:image/gif;base64,AA" alt="Foto b"></p>'
         .. '<img src="https://img.exemplo.net/logo.png"><img src="https://img.exemplo.net/c.jpg" width="40">'
         .. "<p>" .. para .. "</p></article></body></html>"
@@ -711,7 +711,7 @@ do
     T.ok(fig ~= nil, "placeholder tocável")
     fig.tap_callback()
     T.eq(tapped, "https://img.exemplo.net/a.jpg?x=1&y=2", "toque pede a figura")
-    -- na janela: baixa para a memória, mostra, e solta ao fechar
+    -- in the window: downloads to memory, shows, and frees on close
     local real_fetch = Panels.fetchFigure
     local freed = 0
     Panels.fetchFigure = function() return { getWidth = function() return 300 end, getHeight = function() return 200 end,
@@ -725,7 +725,7 @@ do
     T.ok(see ~= nil, "Ver as figuras no Mais…")
     S.shown = {}
     if see then see.callback(p) end
-    -- 7.5: abre a galeria (uma figura por página)
+    -- 7.5: opens the gallery (one figure per page)
     local gal = S.shown[#S.shown]
     T.eq(gal and gal.title, "Figuras", "abre a galeria")
     local has_img = false
@@ -786,7 +786,7 @@ do
     end }
     local a = lfs.attributes(d .. "/cofre/n.md")
     writeAll(d .. "/m.lua", string.format('return {key="https://dav.example/dav|V",files={["n.md"]={sig="e1",lmtime=%d,lsize=%d}}}', a.modification, a.size))
-    -- grava metade e só o close avisa que o disco encheu
+    -- writes half and only close reports the disk is full
     local real_open = io.open
     local function full(path, mode)
         local f, err = real_open(path, mode)
@@ -850,14 +850,14 @@ do
     local res, err = Vault.sync(cfg, portal)
     T.ok(res == nil and tostring(err):find("WebDAV", 1, true), "recusa e diz por quê: " .. tostring(err))
     T.ok(exists(d .. "/n1.md") and exists(d .. "/n2.md") and exists(d .. "/n3.md"), "as três notas continuam")
-    -- resposta de outro endereço (redirecionamento, proxy que troca o caminho)
+    -- reply from another address (redirect, proxy that changes the path)
     local moved = { request = function() return "<d:multistatus>" .. propResp("/novo/V/", true) .. propResp("/novo/V/n1.md", false, "e1")
         .. "</d:multistatus>", nil, 207, {} end }
     res, err = Vault.sync(cfg, moved)
     T.ok(res == nil and tostring(err):find("WebDAV", 1, true), "outro endereço: recusa: " .. tostring(err))
     T.ok(exists(d .. "/n1.md") and exists(d .. "/n2.md") and exists(d .. "/n3.md"), "e as três notas continuam")
-    -- cofre de verdade vazio no servidor: a regra de antes vale
-    -- (as formas de resposta que os servidores usam: sem prefixo, D:, ns0: e endereço inteiro)
+    -- a truly empty vault on the server: the earlier rule applies
+    -- (the reply shapes servers use: no prefix, D:, ns0: and full address)
     for _, form in ipairs({ { "", ' xmlns="DAV:"', "" }, { "D:", ' xmlns:D="DAV:"', "" }, { "ns0:", ' xmlns:ns0="DAV:"', "" },
         { "d:", ' xmlns:d="DAV:"', "https://dav.example" } }) do
         local px, ns, host = form[1], form[2], form[3]
@@ -867,7 +867,7 @@ do
         T.ok(r and next(r) == nil, "pasta vazia válida (" .. (px == "" and "sem prefixo" or px) .. "): " .. tostring(e))
     end
     local empty = { request = function() return '<d:multistatus xmlns:d="DAV:">' .. propResp("/dav/V/", true) .. "</d:multistatus>", nil, 207, {} end }
-    -- (7.24: tudo sumiu de uma vez: só quando uma sincronização de mais tarde vê o mesmo)
+    -- (7.24: everything vanished at once: only when a later sync sees the same)
     res = Vault.sync(cfg, empty)
     T.ok(res and res.removed == 0 and res.held == 3 and exists(d .. "/n1.md"), "sumiram todas: ficam, com aviso")
     local wait = Vault.GONE_WAIT
@@ -890,7 +890,7 @@ do
             local one = propResp("/dav/V/n1.md", false, srv.etag)
             if url:find("n1.md", 1, true) then return "<d:multistatus>" .. one .. "</d:multistatus>", nil, 207, {} end
             local all = "<d:multistatus>" .. propResp("/dav/V/", true) .. one .. "</d:multistatus>"
-            if srv.race then srv.etag, srv.race = "e2", nil end -- logo depois da lista
+            if srv.race then srv.etag, srv.race = "e2", nil end -- right after the list
             return all, nil, 207, {}
         elseif m == "PUT" then
             srv.puts[#srv.puts + 1] = url:match("[^/]+$")

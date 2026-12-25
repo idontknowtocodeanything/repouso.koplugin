@@ -1,5 +1,5 @@
--- 6.2: Almanaque, agenda em destaque, linha do clima, capa em tela cheia,
--- grifo em rodízio e capas maiores na tela de descanso.
+-- 6.2: Almanac, highlighted agenda, weather line, full-screen cover,
+-- highlight rotation and larger covers on the sleep screen.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -117,7 +117,7 @@ local noag = texts(V.build(base({ template = "almanac", show_agenda = false, alm
 T.ok(not noag:find("Agenda livre", 1, true), "agenda escondida na tela de descanso: o Almanaque não inventa \"livre\"")
 local emp = texts(V.build(base({ template = "almanac", events = {}, almanac = { agenda = true } })))
 T.ok(emp:find("Agenda livre hoje", 1, true), "sem compromissos: \"Agenda livre hoje\"")
--- letra grande e tela pequena: não passa da altura
+-- large font and small screen: does not exceed the height
 local okS, sw = pcall(V.build, base({ template = "almanac", font_scale = 1.3, agenda_focus = true,
     almanac = { weather = true, sun = true, season = true, south = true, agenda = true, quote = true, holiday = { name = "Natal", start = at(25, 0), days = 14 } } }))
 T.ok(okS and sw, "letra grande: monta")
@@ -129,7 +129,7 @@ T.eq(plug:lockTemplate(now), "almanac", "escolhido no menu")
 local okc, sctx = pcall(plug.buildContext, plug, "screensaver")
 T.ok(okc and sctx.template == "almanac" and type(sctx.almanac) == "table", "a tela de descanso recebe as opções do Almanaque")
 T.ok(okc and sctx.almanac.sun and sctx.almanac.agenda and sctx.almanac.quote, "tudo ligado de início")
--- 6.6: a estação precisa da cidade do clima (hemisfério)
+-- 6.6: the season needs the weather city (hemisphere)
 T.ok(okc and not sctx.almanac.season, "sem cidade do clima: sem estação")
 plug:setSetting("weather_lat", -23.5)
 okc, sctx = pcall(plug.buildContext, plug, "screensaver")
@@ -143,7 +143,7 @@ plug:setSetting("lock_agenda_focus", true)
 local okc2, sctx2 = pcall(plug.buildContext, plug, "screensaver")
 T.ok(okc2 and sctx2.agenda_focus, "opções chegam à tela de descanso")
 plug:setSetting("lock_agenda_focus", nil)
--- 7.0.6: sol, lua, estação e feriado são escolhas suas (o modo não muda)
+-- 7.0.6: sun, moon, season and holiday are your choices (the mode does not change)
 plug:setSetting("almanac_season", false)
 plug:applyMode("almanac")
 T.ok(plug:getSetting("almanac_season") == false and plug:getSetting("almanac_sun") and plug:getSetting("almanac_holiday"),

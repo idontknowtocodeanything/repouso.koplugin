@@ -1,6 +1,6 @@
--- 6.6.6: ao lado da capa (capítulo fora do livro, último grifo, as próximas
--- horas, amanhã), a Hora de ler só na tela de descanso, os Ajustes no painel
--- e os toques ignorados durante o download da atualização.
+-- 6.6.6: beside the cover (chapter outside the book, last highlight, the next
+-- hours, tomorrow), Time to read only on the sleep screen, Settings on the panel
+-- and taps ignored during the update download.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -121,7 +121,7 @@ local pc = plug:buildContext("standby")
 pc.pages, pc.page = V.PAGES, "today"
 local view = V.build(pc)
 local n = 0
-for _, hb in ipairs(view.repouso_hits or {}) do if hb.action and hb.action.panel_more then n = n + 1 end end -- 7.6.4: Ajustes virou Mais
+for _, hb in ipairs(view.repouso_hits or {}) do if hb.action and hb.action.panel_more then n = n + 1 end end -- 7.6.4: Settings became More
 T.eq(n, 1, "a aba Mais (era Ajustes)")
 T.ok(textsOf(view):find("Mais", 1, true) ~= nil, "com o nome")
 package.loaded["ui/widget/touchmenu"] = { new = function(_, o) return o end }

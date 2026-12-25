@@ -1,11 +1,11 @@
 --[[--
-Textos traduzidos do Repouso: { português, inglês, espanhol }.
-Só o que aparece nas telas, nas janelas e nos principais itens do menu;
-o que não estiver aqui continua em português.
+Repouso's translated texts: { Portuguese, English, Spanish }.
+Only what appears on screens, windows and the main menu items;
+what is not here stays in Portuguese.
 ]]
 return function(add)
 add({
--- 6.2: Almanaque, agenda em destaque e linha do clima
+-- 6.2: Almanac, featured calendar and weather line
 { "%s de %s", "%s, %s", "%s de %s" },
 { "AMANHÃ", "TOMORROW", "MAÑANA" },
 { "Agenda livre hoje", "Nothing on the agenda today", "Agenda libre hoy" },
@@ -22,7 +22,7 @@ add({
 { "%s amanhã", "%s tomorrow", "%s mañana" },
 { "%s em %d dias", "%s in %d days", "%s en %d días" },
 { "FERIADO", "HOLIDAY", "FESTIVO" },
--- tela (painel e tela de descanso)
+-- screen (panel and sleep screen)
 { "Hoje", "Today", "Hoy" },
 { "Todas as notícias ›", "All news ›", "Todas las noticias ›" },
 { "Nenhuma notícia guardada ainda.", "No news saved yet.", "Aún no hay noticias guardadas." },
@@ -162,7 +162,7 @@ add({
 { " · %d atrasadas", " · %d overdue", " · %d atrasadas" },
 { "atrasada · ", "overdue · ", "atrasada · " },
 { "hoje ", "today ", "hoy " }, { "hoje", "today", "hoy" }, { "aguardando", "waiting", "en espera" },
--- páginas do painel
+-- panel pages
 { "Semana", "Week", "Semana" },
 { "Tarefas", "Tasks", "Tareas" },
 { "FOCO", "FOCUS", "ENFOQUE" },
@@ -170,7 +170,7 @@ add({
 { "PRÓXIMAS AÇÕES", "NEXT ACTIONS", "PRÓXIMAS ACCIONES" },
 
 { "Esta página não abriu.", "This page did not open.", "Esta página no se abrió." },
--- janelas
+-- windows
 { "Cofre ›", "Vault ›", "Bóveda ›" },
 { "PRÓXIMAS DATAS", "UPCOMING DATES", "PRÓXIMAS FECHAS" },
 { "PARA HOJE · TASKNOTES", "FOR TODAY · TASKNOTES", "PARA HOY · TASKNOTES" },
@@ -317,14 +317,14 @@ add({
 { "lisa", "blank", "lisa" },
 { "Apagar esta página?", "Delete this page?", "¿Borrar esta página?" },
 { "Folha: ", "Paper: ", "Hoja: " },
--- 7.6.5: contagem regressiva e mês
+-- 7.6.5: countdown and month
 { "amanhã", "tomorrow", "mañana" },
 { "CONTAGEM REGRESSIVA", "COUNTDOWN", "CUENTA REGRESIVA" },
 { "PRÓXIMOS", "NEXT", "PRÓXIMOS" },
 { "é hoje", "today", "es hoy" },
 { "faltam %d dias", "%d days left", "faltan %d días" },
 { "mês", "month", "mes" },
--- 7.6.4: a aba Mais
+-- 7.6.4: the More tab
 { "Desfazer", "Undo", "Deshacer" },
 
 { "Novo", "New", "Nuevo" },
@@ -404,7 +404,7 @@ add({
 { "PRÓXIMOS DIAS", "NEXT DAYS", "PRÓXIMOS DÍAS" },
 { "PRÓXIMAS 24 HORAS", "NEXT 24 HOURS", "PRÓXIMAS 24 HORAS" },
 { "%s a %s · barras: chuva", "%s to %s · bars: rain", "%s a %s · barras: lluvia" },
--- condições do tempo
+-- weather conditions
 { "Céu limpo", "Clear sky", "Cielo despejado" },
 { "Predominantemente limpo", "Mostly clear", "Mayormente despejado" },
 { "Parcialmente nublado", "Partly cloudy", "Parcialmente nublado" },
@@ -424,7 +424,7 @@ add({
 { "Limpo", "Clear", "Despejado" }, { "Parc. nublado", "Partly cloudy", "Parc. nublado" }, { "Névoa", "Mist", "Neblina" },
 { "Pancadas", "Showers", "Chubascos" }, { "Trovoada", "Storm", "Tormenta" }, { "Vento", "Wind", "Viento" },
 { "Chuva/neve", "Rain/snow", "Lluvia/nieve" },
--- menu (itens principais)
+-- menu (main items)
 { "Abrir o painel", "Open the dashboard", "Abrir el panel" },
 
 { "Livros e leitura", "Books and reading", "Libros y lectura" },
@@ -481,7 +481,7 @@ add({
 { "Estatísticas de leitura", "Reading statistics", "Estadísticas de lectura" },
 { "Toques na tela", "Screen taps", "Toques en la pantalla" },
 { "Modo viagem", "Travel mode", "Modo viaje" },
--- nota do livro (Tomedown)
+-- book note (Tomedown)
 { "Nota do livro", "Book note", "Nota del libro" },
 { "Nota do livro atual", "Current book note", "Nota del libro actual" },
 { "Nota", "Note", "Nota" },
@@ -494,7 +494,7 @@ add({
 { "deixado de lado", "set aside", "abandonado" },
 { "Ainda não há nota do Tomedown para este livro. Exporte os grifos no Tomedown e tente de novo.", "There is no Tomedown note for this book yet. Export the highlights in Tomedown and try again.", "Todavía no hay nota de Tomedown para este libro. Exporta los subrayados en Tomedown y vuelve a intentarlo." },
 { "Pasta do Tomedown não encontrada. Instale o plugin Tomedown e exporte os grifos de um livro.", "Tomedown folder not found. Install the Tomedown plugin and export a book's highlights.", "No se encontró la carpeta de Tomedown. Instala el plugin Tomedown y exporta los subrayados de un libro." },
--- notícias (RSS)
+-- news (RSS)
 { "Notícias", "News", "Noticias" },
 { "Notícia", "News item", "Noticia" },
 { "‹ Notícias", "‹ News", "‹ Noticias" },
@@ -728,7 +728,7 @@ add({
 { "Estação do ano", "Season", "Estación del año" },
 { "nos próximos 60 dias", "in the next 60 days", "en los próximos 60 días" },
 { "das notícias RSS, as mais novas", "from the RSS news, newest first", "de las noticias RSS, las más nuevas" },
--- 7.1: limpeza das notícias, rascunho das notas, jornal do dia, relógio
+-- 7.1: news cleanup, note drafts, daily journal, clock
 { "LIMPEZA AUTOMÁTICA", "AUTOMATIC CLEANUP", "LIMPIEZA AUTOMÁTICA" },
 { "Até %d notícias por feed", "Up to %d stories per feed", "Hasta %d noticias por feed" },
 { "Apagar notícias com mais de %d dias", "Delete stories older than %d days", "Borrar noticias de más de %d días" },
@@ -746,7 +746,7 @@ add({
 { "Ela sai do servidor agora e também do Kindle. No Obsidian, some na próxima sincronização dele.", "It is removed from the server now and from the Kindle too. In Obsidian, it goes away on its next sync.", "Sale del servidor ahora y también del Kindle. En Obsidian, desaparece en su próxima sincronización." },
 { "Ela sai do servidor agora. No Obsidian, some na próxima sincronização dele.", "It is removed from the server now. In Obsidian, it goes away on its next sync.", "Sale del servidor ahora. En Obsidian, desaparece en su próxima sincronización." },
 { "Rascunho guardado: volta quando abrir de novo", "Draft kept: it comes back when you reopen", "Borrador guardado: vuelve al abrir de nuevo" },
--- 7.2: cofre do Obsidian (navegar, buscar, ligações, nota do dia)
+-- 7.2: Obsidian vault (browse, search, links, daily note)
 { "%d notas", "%d notes", "%d notas" },
 { "1 nota", "1 note", "1 nota" },
 { "ABERTAS HÁ POUCO", "RECENTLY OPENED", "ABIERTAS HACE POCO" },
@@ -803,26 +803,26 @@ add({
 -- 7.3
 { "Excluindo no servidor…", "Deleting on the server…", "Eliminando en el servidor…" },
 { "Consulta do Obsidian: abra no computador", "Obsidian query: open it on your computer", "Consulta de Obsidian: ábrela en el ordenador" },
--- 7.3: etiquetas e índice das ligações
+-- 7.3: tags and link index
 { "Etiquetas", "Tags", "Etiquetas" },
 { "Nenhuma etiqueta (#) nas notas do Kindle.", "No tags (#) in the notes on the Kindle.", "Ninguna etiqueta (#) en las notas del Kindle." },
 { "Ainda lendo as notas: volte daqui a pouco para ver todas.", "Still reading the notes: come back soon to see them all.", "Aún leyendo las notas: vuelva en un rato para verlas todas." },
 { "1 etiqueta", "1 tag", "1 etiqueta" },
 { "%d etiquetas", "%d tags", "%d etiquetas" },
 { "Nenhuma nota com esta etiqueta.", "No note with this tag.", "Ninguna nota con esta etiqueta." },
--- 7.3: toque longo no menu pergunta antes
+-- 7.3: long tap in the menu asks first
 { "Esquecer a pasta", "Forget the folder", "Olvidar la carpeta" },
 { "Parar de sincronizar", "Stop syncing", "Dejar de sincronizar" },
 { "Repouso: algo deu errado, mas nada foi perdido.", "Repouso: something went wrong, but nothing was lost.", "Repouso: algo salió mal, pero no se perdió nada." },
 { "por nome ⇅", "by name ⇅", "por nombre ⇅" },
 { "recentes ⇅", "recent ⇅", "recientes ⇅" },
 { "Usar a pasta padrão", "Use the default folder", "Usar la carpeta predeterminada" },
--- 7.24: segurança
+-- 7.24: safety
 { "O certificado do GitHub não confere, e nada foi baixado. Tente em outra rede. Se continuar, atualize o KOReader.", "GitHub's certificate doesn't check out, and nothing was downloaded. Try another network. If it keeps happening, update KOReader.", "El certificado de GitHub no es válido, y no se descargó nada. Pruebe en otra red. Si continúa, actualice KOReader." },
 { "A nota mudou enquanto você escrevia. As duas ficaram: a sua é \"%s\".", "The note changed while you were writing. Both were kept: yours is \"%s\".", "La nota cambió mientras escribías. Quedaron las dos: la tuya es \"%s\"." },
 { "A nota mudou depois dele: Salvar guarda as duas.", "The note changed after it: Save keeps both.", "La nota cambió después: Guardar conserva las dos." },
 { "notas que sumiram do servidor (%d) ficaram no Kindle: se continuar assim, saem numa sincronização daqui a uma hora", "notes gone from the server (%d) were kept on the Kindle: if nothing changes, they leave in a sync an hour from now", "las notas que desaparecieron del servidor (%d) quedaron en el Kindle: si sigue así, salen en una sincronización dentro de una hora" },
--- 7.24: as páginas do painel
+-- 7.24: the panel pages
 { "Escolher ›", "Choose ›", "Elegir ›" },
 { "Escolher os grupos ›", "Choose the groups ›", "Elegir los grupos ›" },
 { "Escolha os grupos de feeds para ver as manchetes aqui.", "Choose the feed groups to see headlines here.", "Elige los grupos de feeds para ver los titulares aquí." },
@@ -836,7 +836,7 @@ add({
 { "Ordem das abas", "Tab order", "Orden de pestañas" },
 { "da esquerda para a direita", "from left to right", "de izquierda a derecha" },
 { "Voltar à ordem original", "Restore the original order", "Volver al orden original" },
--- 7.26: receitas (caixa de entrada)
+-- 7.26: recipes (inbox)
 { "Receitas", "Recipes", "Recetas" },
 { "Falta o Koofr no Armazenamento em nuvem do KOReader.", "Koofr is missing from KOReader's Cloud storage.", "Falta Koofr en el Almacenamiento en la nube de KOReader." },
 { "A pasta Receitas ficaria dentro do cofre do Obsidian. Escolha uma pasta só para o cofre.", "The Receitas folder would be inside the Obsidian vault. Choose a folder just for the vault.", "La carpeta Receitas quedaría dentro de la bóveda de Obsidian. Elige una carpeta solo para la bóveda." },
@@ -856,14 +856,14 @@ add({
 { "Receitas novas: %d.", "New recipes: %d.", "Recetas nuevas: %d." },
 { "1 receita", "1 recipe", "1 receta" },
 { "%d receitas", "%d recipes", "%d recetas" },
--- 7.28: proteção dos dados
+-- 7.28: data protection
 { "Não deu para gravar os ajustes (cartão cheio?). Eles valem por enquanto. Libere espaço: o Repouso tenta de novo sozinho.", "Could not save the settings (storage full?). They apply for now. Free some space: Repouso will try again by itself.", "No se pudieron guardar los ajustes (¿memoria llena?). Valen por ahora. Libera espacio: Repouso lo intentará de nuevo solo." },
 { "Edições do Mindwtr", "Mindwtr edits", "Ediciones de Mindwtr" },
 { "vazio", "empty", "vacío" },
 { "mudou no Mindwtr antes do envio", "changed in Mindwtr before it was sent", "cambió en Mindwtr antes del envío" },
 { "concluída ou apagada no Mindwtr antes do envio", "completed or deleted in Mindwtr before it was sent", "completada o borrada en Mindwtr antes del envío" },
 { "A tarefa mudou no Mindwtr. O que você escreveu está na nota local \"%s\".", "The task changed in Mindwtr. What you wrote is in the local note \"%s\".", "La tarea cambió en Mindwtr. Lo que escribiste está en la nota local \"%s\"." },
--- 7.30: a atualização espera e continua
+-- 7.30: the update waits and continues
 { "O espaço acabou no meio da troca. Libere espaço no Kindle e reinicie o KOReader: a atualização termina sozinha.", "The space ran out halfway through. Free some space on the Kindle and restart KOReader: the update finishes by itself.", "Se acabó el espacio a mitad del cambio. Libera espacio en el Kindle y reinicia KOReader: la actualización termina sola." },
 { "GitHub ocupado, tentando de novo…", "GitHub is busy, trying again…", "GitHub está ocupado, intentando de nuevo…" },
 { "A conexão falhou, tentando de novo…", "The connection failed, trying again…", "La conexión falló, intentando de nuevo…" },

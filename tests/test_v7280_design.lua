@@ -1,4 +1,4 @@
--- 7.28: o desenho das telas: sem repetir, letra maior nas faixas, alinhamentos.
+-- 7.28: the screen design: no repetition, larger font in the bands, alignments.
 local T = require("testlib")
 require("stubs")
 local V, I18n = require("repouso_view"), require("repouso_i18n")
@@ -21,7 +21,7 @@ end
 local function has(w, s) return texts(w):find(s, 1, true) ~= nil end
 local function merge(c, extra) for k, v in pairs(extra or {}) do c[k] = v end return c end
 local function event(title, h) return { summary = title, start = D0 + h * 3600, finish = D0 + (h + 1) * 3600 } end
-V.build({ mode = "standby", now = now, events = {}, books = {} }) -- resolve as letras
+V.build({ mode = "standby", now = now, events = {}, books = {} }) -- resolves the fonts
 
 T.suite("7.28: Dia com capas, na tela de descanso, sem repetir")
 local meet = event("Reunião", 14)
@@ -87,9 +87,9 @@ for _, c in ipairs({ { 2, 3 }, { 1, 0 }, { 0, 2 }, { 3, 12 }, { 6, 12 } }) do
     for h = 300, 700, 50 do
         local g = sheet("screensaver", c[1], c[2], h)
         local n, size, tall = count(g)
-        -- a de sempre: a mesma tela sem a letra maior
+        -- the usual one: the same screen without the larger font
         local real = Style.TYPE.body_lock
-        Style.TYPE.body_lock = { 2, 10 } -- não cabe nunca
+        Style.TYPE.body_lock = { 2, 10 } -- never fits
         local n0, size0 = count(sheet("screensaver", c[1], c[2], h))
         Style.TYPE.body_lock = real
         local id = c[1] .. " + " .. c[2] .. " em " .. h

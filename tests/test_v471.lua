@@ -1,5 +1,5 @@
--- 4.7.1: capa listrada, respiro sobre as abas, uma janela por cartão de
--- leitura e a nota do livro redesenhada.
+-- 4.7.1: striped cover, breathing room above the tabs, one window per reading
+-- card and the book note redesigned.
 local T = require("testlib")
 local S = require("stubs")
 local Panels = require("repouso_panels")
@@ -11,7 +11,7 @@ local plug = Main:new{ ui = { menu = { registerToMainMenu = function() end } } }
 pcall(function() plug:init() end)
 
 T.suite("4.7.1: a capa guardada nunca é liberada ao reduzir")
--- imita o KOReader: scaleBlitBuffer libera a original, a menos que o 4º argumento seja false
+-- mimics KOReader: scaleBlitBuffer frees the original, unless the 4th argument is false
 local freed = {}
 package.loaded["ui/renderimage"] = { scaleBlitBuffer = function(_, bb, w, h, free_orig)
     if bb.freed then error("reduzindo uma capa já liberada") end
@@ -28,7 +28,7 @@ V.build = function(ctx) captured = ctx; return orig_build(ctx) end
 plug:buildView("standby")
 V.build = orig_build
 local a = captured.getCover("/capa.epub", 120, 180)
-local b = captured.getCover("/capa.epub", 80, 120) -- outro tamanho (outra página, tela de descanso)
+local b = captured.getCover("/capa.epub", 80, 120) -- another size (another page, sleep screen)
 T.ok(a and b and a ~= b, "dois tamanhos da mesma capa")
 T.eq(#freed, 0, "a original continua inteira (era o que deixava a capa listrada)")
 T.ok(not src.freed, "o cache não aponta para memória liberada")
@@ -37,7 +37,7 @@ package.loaded["ui/renderimage"] = nil
 
 T.suite("4.7.1: respiro entre os livros e as abas")
 local function gapAbovePages(view)
-    -- acha a barra das páginas e o que vem antes dela no conteúdo
+    -- finds the page bar and what comes before it in the content
     local found
     local function walk(w, depth)
         if found or type(w) ~= "table" or depth > 30 then return end
@@ -71,7 +71,7 @@ plug:runAction({ reading = "streak" })
 plug:runAction({ reading = true })
 T.eq(table.concat(opened, ","), "today,week,streak,week", "Hoje, Média diária e Sequência: três janelas")
 Panels.showReadingToday, Panels.showReadingWeek, Panels.showStreak = saved[1], saved[2], saved[3]
--- os cartões do painel levam as três ações diferentes
+-- the panel cards carry the three different actions
 ctx = plug:buildContext("standby")
 ctx.stats = { today_secs = 2340, today_pages = 17, avg7_secs = 780, streak = 2,
     week_days = { false, false, true, true, false, true, true } }
@@ -105,7 +105,7 @@ for _, it in ipairs(sitems) do
     T.ok(okp, "linha da sequência pinta")
 end
 T.ok(#Panels.streakItems(w, c, nil) == 1, "sem estatísticas: aviso")
--- Stats.streaks a partir do que Stats.get leu
+-- Stats.streaks from what Stats.get read
 Stats._day = { days = { [Stats.dayKey(now - 86400)] = true, [Stats.dayKey(now - 2 * 86400)] = true,
     [Stats.dayKey(now - 5 * 86400)] = true } }
 Stats._cache = { today_secs = 600 }
@@ -113,7 +113,7 @@ local info = Stats.streaks(now)
 T.ok(info and info.current == 3 and info.best == 3 and info.last30 == 4, "atual, a maior e dias no mês")
 Stats._day, Stats._cache, Stats._cache_key = nil, nil, nil
 T.eq(Stats.streaks(now), nil, "sem dados: nil")
--- Stats.today com um banco simulado
+-- Stats.today with a simulated database
 local db = S.dir .. "/v471.sqlite3"
 S.write(db, "x")
 package.loaded["lua-ljsqlite3/init"] = { open = function()

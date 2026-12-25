@@ -1,25 +1,25 @@
 --[[--
-7.6.1: convivência com o Bookshelf (github.com/AndyHazz/bookshelf.koplugin).
+7.6.1: coexistence with Bookshelf (github.com/AndyHazz/bookshelf.koplugin).
 
-O Bookshelf procura a pasta `bookshelf_modules/` em todo plugin instalado e
-mostra cada arquivo dela como um cartão (micro-módulo) na tela inicial, no
-menu Iniciar ou numa prateleira. O Repouso traz o cartão "Repouso" (o dia, o
-clima, os próximos compromissos e as tarefas) e, desde a 7.12, um para cada
-assunto: veja repouso_cards.lua (o desenho) e repouso_cards_data.lua.
+Bookshelf looks for the `bookshelf_modules/` folder in every installed plugin and
+shows each file in it as a card (micro-module) on the home screen, in the
+Start menu or on a shelf. Repouso brings the "Repouso" card (the day, the
+weather, the next appointments and the tasks) and, since 7.12, one for each
+subject: see repouso_cards.lua (the drawing) and repouso_cards_data.lua.
 
-Este arquivo junta os dados do cartão só do que já está guardado (calendário,
-tarefas e clima baixados antes): nada de rede. O Bookshelf desenha o cartão
-várias vezes seguidas para achar o tamanho; o resumo fica na memória por um
-minuto, para não ler os arquivos a cada vez.
+This file gathers the card's data only from what is already stored (calendar,
+tasks and weather downloaded before): no network. Bookshelf draws the card
+several times in a row to find the size; the summary stays in memory for a
+minute, so the files are not read every time.
 ]]
 local Bookshelf = { KEY = "repouso_today", MAX = 10 }
 
---- O Bookshelf está carregado?
+--- Is Bookshelf loaded?
 function Bookshelf.present()
     return package.loaded["lib/bookshelf_settings_store"] ~= nil or package.loaded["lib/bookshelf_module_kit"] ~= nil
 end
 
---- Volta à tela inicial do Bookshelf (como o SimpleUIGoHomescreen do SimpleUI).
+--- Returns to Bookshelf's home screen (like SimpleUI's SimpleUIGoHomescreen).
 function Bookshelf.goHome()
     if not Bookshelf.present() then return false end
     local UIManager = require("ui/uimanager")
@@ -32,7 +32,7 @@ local function kit()
     return nil
 end
 
---- O cartão "Repouso" está na prateleira inicial do Bookshelf?
+--- Is the "Repouso" card on Bookshelf's home shelf?
 function Bookshelf.onHomeShelf(key)
     local Kit = kit()
     if not Kit then return false end
@@ -40,10 +40,10 @@ function Bookshelf.onHomeShelf(key)
     return ok and on == true
 end
 
---- Põe ou tira o cartão da prateleira inicial (só quando você escolhe no menu).
---- 7.7: devolve true, ou false e o motivo ("old": o Bookshelf não tem essa
---- função; "refused": ele não achou o cartão ou uma prateleira de livros;
---- "error": deu erro, com a mensagem).
+--- Puts or removes the card from the home shelf (only when you choose in the menu).
+--- 7.7: returns true, or false and the reason ("old": Bookshelf lacks this
+--- function; "refused": it did not find the card or a book shelf;
+--- "error": it failed, with the message).
 function Bookshelf.setOnHomeShelf(on, key)
     local okk, K = pcall(require, "lib/bookshelf_module_kit")
     if not okk or type(K) ~= "table" then return false, "absent" end
@@ -54,7 +54,7 @@ function Bookshelf.setOnHomeShelf(on, key)
     return true
 end
 
---- 7.7: o aviso para cada motivo de não ter dado certo.
+--- 7.7: the notice for each reason it did not work.
 Bookshelf.WHY = {
     absent = "O Bookshelf não está carregado agora. Abra o Bookshelf uma vez e tente de novo.",
     old = "Esta versão do Bookshelf não deixa outro plugin pôr cartões na prateleira. Atualize o Bookshelf, ou ponha "
@@ -67,13 +67,13 @@ Bookshelf.WHY = {
 
 local memo = { key = nil, data = nil }
 
---- Resumo do dia para o cartão: { date, weather, events = { {time, title} },
---- tasks = { título... }, task_count }. `plugin`: a instância do Repouso.
+--- Day summary for the card: { date, weather, events = { {time, title} },
+--- tasks = { título... }, task_count }. `plugin`: the Repouso instance.
 function Bookshelf.summary(plugin, now)
     now = now or os.time()
     local key = math.floor(now / 60) .. ":" .. tostring(plugin and plugin.settings_rev or "")
     if memo.key == key and memo.data then return memo.data end
-    -- 7.8: com o Kindle bloqueando, só o que já estava na memória (nada de disco)
+    -- 7.8: with the Kindle locking, only what was already in memory (no disk access)
     local okS, Safe = pcall(require, "repouso_safe")
     if okS and Safe and Safe.locking and memo.data then return memo.data end
     local out = { events = {}, tasks = {}, task_count = 0 }
@@ -84,7 +84,7 @@ function Bookshelf.summary(plugin, now)
     end
     local dir = plugin and plugin.icsDir and plugin:icsDir()
     if not dir then memo.key, memo.data = key, out; return out end
-    -- clima já baixado
+    -- weather already downloaded
     pcall(function()
         if plugin:sectionEnabled("weather") == false then return end
         local Weather = require("repouso_weather")
@@ -97,11 +97,11 @@ function Bookshelf.summary(plugin, now)
             out.icon = Weather.icon(cur.code, Weather.isNight(w, now))
         end
     end)
-    -- os compromissos de hoje ainda por vir, na ordem do cartão Agenda (7.26: os com
-    -- hora primeiro; um de vários dias que já começou saía como "Amanhã")
+    -- today's appointments still to come, in the Agenda card order (7.26: timed ones
+    -- first; a multi-day one already started showed as "Amanhã")
     pcall(function()
         local evs = require("repouso_cards_data").todayEvents(plugin, now)
-        out.events.total = #evs -- 7.8: para o "+N"
+        out.events.total = #evs -- 7.8: for the "+N"
         for i = 1, math.min(#evs, Bookshelf.MAX) do
             local e = evs[i]
             out.events[i] = { title = e.summary or "", all_day = e.all_day or nil,
@@ -109,7 +109,7 @@ function Bookshelf.summary(plugin, now)
                     or os.date("%H:%M", e.start) }
         end
     end)
-    -- tarefas: foco, para hoje e próximas, da fonte da página Tarefas (7.24: Mindwtr ou TaskNotes)
+    -- tasks: focus, for today and next, from the Tasks page source (7.24: Mindwtr or TaskNotes)
     pcall(function()
         local D = require("repouso_cards_data")
         out.task_count = #D.todayTasks(plugin, now)

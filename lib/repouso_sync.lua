@@ -1,13 +1,13 @@
 --[[--
-Downloads (calendários, clima, tarefas, notícias, cofre), com as mensagens de
-erro explicadas. A atualização do plugin: repouso_versions.lua.
-Carregado por main.lua: require("repouso_sync")(Dashboard, shared).
+Downloads (calendars, weather, tasks, news, vault), with explained error
+messages. The plugin update: repouso_versions.lua.
+Loaded by main.lua: require("repouso_sync")(Dashboard, shared).
 ]]
 return function(Dashboard, shared)
--- 5.4.1: se a atualização cair no meio, este arquivo pode rodar com o
--- main.lua da versão anterior. O que a 5.4 acrescentou ao main.lua e às
--- partes novas ganha aqui uma versão simples, para nada quebrar até a troca
--- terminar (na próxima abertura).
+-- 5.4.1: if the update breaks off midway, this file may run with the previous
+-- version's main.lua. What 5.4 added to main.lua and to the new parts
+-- gets a simple version here, so nothing breaks until the swap
+-- finishes (on the next start).
 if not Dashboard.invalidateCaches then
     function Dashboard.invalidateCaches()
         for _, m in ipairs({
@@ -49,15 +49,15 @@ local logger = shared.logger
 local I18n = require("repouso_i18n")
 local T = I18n.T
 
---- Há um livro aberto na tela (e não a tela do Repouso por cima)?
---- 7.26.1: `lock`: para a tela de descanso, o painel aberto por cima não
---- esconde o livro (a Automática mostrava o Dia, sem a capa).
+--- Is there a book open on screen (and not the Repouso screen on top)?
+--- 7.26.1: `lock`: for the sleep screen, the panel open on top does not
+--- hide the book (Automatic showed the Day, without the cover).
 function Dashboard:isReading(lock)
     if self.standby_screen and not lock then return false end
     return Dashboard.bookOpen()
 end
 
---- Há um livro aberto, mesmo com o painel por cima?
+--- Is there a book open, even with the panel on top?
 function Dashboard.bookOpen()
     local ok, ReaderUI = pcall(require, "apps/reader/readerui")
     local inst = ok and type(ReaderUI) == "table" and ReaderUI.instance
@@ -65,7 +65,7 @@ function Dashboard.bookOpen()
 end
 
 
---- 7.0.7: o KOReader diz que o Wi-Fi está desconectado (sem a resposta dele: não).
+--- 7.0.7: KOReader says Wi-Fi is disconnected (without its answer: no).
 function Dashboard.offline()
     local ok, NM = pcall(require, "ui/network/manager")
     if not ok or type(NM) ~= "table" or not NM.isConnected then return false end
@@ -73,33 +73,33 @@ function Dashboard.offline()
     return ok2 and c == false
 end
 
---- Atualização silenciosa: só se o Wi-Fi já estiver conectado.
---- `done_cb(novo)`: false se não veio nada novo.
+--- Silent update: only if Wi-Fi is already connected.
+--- `done_cb(novo)`: false if nothing new came.
 function Dashboard:autoRefresh(done_cb)
-    -- modo viagem: nada de downloads automáticos (o toque longo ainda atualiza)
+    -- travel mode: no automatic downloads (long press still updates)
     if self:getSetting("travel_mode") then
         if done_cb then done_cb(false) end
         return
     end
-    -- lendo: nada de rede em segundo plano (logo depois de acordar o Wi-Fi
-    -- diz "conectado" antes de funcionar, e cada pedido prendia a tela).
-    -- Atualiza ao fechar o livro ou ao abrir o painel (refreshOnOpen).
+    -- reading: no background network (right after waking, Wi-Fi says
+    -- "connected" before it works, and each request froze the screen).
+    -- Updates when the book is closed or the panel is opened (refreshOnOpen).
     if self:isReading() then
         Dashboard.diag.refresh_skipped = os.time()
         if done_cb then done_cb(false) end
         return
     end
-    -- 5.3.1: a rede falhou há pouco (conexão fraca): espera uns minutos em
-    -- vez de prender a tela de novo a cada vez que o Kindle acorda
-    -- 7.0.7: e, se a rede falhou em vários despertares seguidos, espera cada
-    -- vez mais (15 min, 30 min, 1 h, até 2 h) antes de tentar de novo
+    -- 5.3.1: the network failed recently (weak connection): wait a few minutes
+    -- instead of freezing the screen again every time the Kindle wakes
+    -- 7.0.7: and, if the network failed on several wakes in a row, wait ever
+    -- longer (15 min, 30 min, 1 h, up to 2 h) before trying again
     if require("repouso_http").isDown() or require("repouso_http").backoff() then
         Dashboard.diag.refresh_skipped = os.time()
         if done_cb then done_cb(false) end
         return
     end
-    -- 7.24: acordar, o Wi-Fi conectar e fechar o livro chamam isto quase juntos:
-    -- uma atualização por vez; quem chegou depois é avisado no fim dela
+    -- 7.24: waking, Wi-Fi connecting and closing the book call this almost together:
+    -- one update at a time; whoever came later is told when it ends
     local full = Dashboard._full_download
     if full and Safe.since(full.at) < 1800 then
         full.waiting[#full.waiting + 1] = done_cb
@@ -115,10 +115,10 @@ function Dashboard:autoRefresh(done_cb)
     end
 end
 
---- 7.24: o painel aberto por cima de um livro: quem sempre bloqueia lendo não
---- tinha outro momento de atualizar. Só com dados velhos, o Wi-Fi já ligado e o
---- processo separado; fechado o painel, a próxima etapa não começa.
---- Devolve true se vai atualizar.
+--- 7.24: the panel open on top of a book: someone who always locks while reading had
+--- no other moment to update. Only with stale data, Wi-Fi already on and the
+--- separate process; once the panel is closed, the next step does not start.
+--- Returns true if it will update.
 function Dashboard:refreshOnOpen(done_cb)
     if not self.standby_screen or not Dashboard.bookOpen() or not isConnected() then return false end
     if self:getSetting("bg_downloads") == false or not require("repouso_bg").available() then return false end
@@ -129,16 +129,16 @@ function Dashboard:refreshOnOpen(done_cb)
     return true
 end
 
--- O que fazer para cada tipo de erro (o mais específico primeiro)
+-- What to do for each kind of error (most specific first)
 local FIXES = {
-    -- (o terceiro texto, se há, é o da tela: diz também o que aconteceu)
+    -- (the third text, if any, is the screen one: it also says what happened)
     { "chave do Pirate Weather recusada", "confira a chave em Repouso › Avançado › Clima › Chave do Pirate Weather",
         "chave do Pirate Weather recusada: confira em Repouso › Avançado › Clima" },
     { "limite de consultas", "aumente o intervalo em Repouso › Avançado › Calendário › Atualização automática",
         "limite de consultas atingido: aumente o intervalo em Repouso › Avançado › Calendário" },
     { "usuário ou senha", "confira o usuário e a senha em Armazenamento em nuvem",
         "usuário ou senha recusados: confira no Armazenamento em nuvem" },
-    -- 7.3: os caminhos vêm da tabela de caminhos (repouso_menu.lua)
+    -- 7.3: the paths come from the path table (repouso_menu.lua)
     { "cidade não definida", function() return "escolha a cidade em " .. Dashboard.menuPath("city", true) end },
     {
         "endereço WebDAV não definido",
@@ -163,7 +163,7 @@ local FIXES = {
     { "[Tt]imeout", "conexão lenta: chegue mais perto do roteador e tente de novo" },
     { "[Cc]ertificate", "confira a data e a hora do Kindle (o certificado depende delas)" },
     { "[Hh]andshake", "confira a data e a hora do Kindle (o certificado depende delas)" },
-    -- 7.24: os textos do LuaSocket (o "FIX_ONLY" abaixo tira o técnico da frase)
+    -- 7.24: the LuaSocket texts (the "FIX_ONLY" below drops the technical part of the sentence)
     { "host or service not provided", "sem internet: confira o Wi-Fi" },
     { "[Tt]emporary failure", "sem internet: confira o Wi-Fi" },
     { "[Nn]o route", "sem internet: confira o Wi-Fi" },
@@ -175,12 +175,12 @@ local FIXES = {
     { "não foi possível gravar", "o Kindle pode estar sem espaço: apague arquivos que não usa" },
 }
 
--- 7.24: em inglês, da biblioteca de rede: fica só a solução (o texto, no registro)
+-- 7.24: in English, from the network library: only the fix remains (the text goes to the log)
 local FIX_ONLY = { ["[Tt]imeout"] = true, ["[Cc]ertificate"] = true, ["[Hh]andshake"] = true, ["host not found"] = true,
     ["[Nn]ame or service not known"] = true, ["[Nn]etwork is unreachable"] = true, ["[Cc]onnection refused"] = true,
     ["host or service not provided"] = true, ["[Tt]emporary failure"] = true, ["[Nn]o route"] = true }
 
--- 7.28: os motivos do próprio Repouso que valem na tela
+-- 7.28: Repouso's own reasons that are fine on screen
 local OWN = {
     { "nenhuma notícia no feed", "nenhuma notícia no feed" },
     { "certificado do servidor", "o certificado do servidor não confere: veja em Testar configuração" },
@@ -204,8 +204,8 @@ local OWN = {
     { "closed", "conexão lenta: chegue mais perto do roteador e tente de novo" },
 }
 
---- 7.28: o erro como a tela mostra: de quem é ("Feed: ") e o que fazer, no
---- idioma escolhido. O texto técnico vai só para o registro.
+--- 7.28: the error as the screen shows it: whose it is ("Feed: ") and what to do, in
+--- the chosen language. The technical text goes only to the log.
 local function shownError(err, kind, quiet)
     if not quiet then Log.info("erro na atualização: " .. err) end
     local at, fix
@@ -229,9 +229,9 @@ local function shownError(err, kind, quiet)
     return (name and T(name) .. ": " or "") .. T(fix or "não deu certo agora: tente mais tarde")
 end
 
---- Acrescenta ao erro o que o usuário pode fazer ("… → confira o Wi-Fi").
---- `kind`: "calendar" | "mindwtr" | "weather" | "news". `show` (7.28): o texto
---- da tela, sem o técnico ("quiet": sem repetir no registro).
+--- Adds to the error what the user can do ("… → confira o Wi-Fi").
+--- `kind`: "calendar" | "mindwtr" | "weather" | "news". `show` (7.28): the screen
+--- text, without the technical part ("quiet": without repeating it in the log).
 function Dashboard.explainError(err, kind, show)
     err = tostring(err or "")
     if show then return shownError(err, kind, show == "quiet") end
@@ -252,7 +252,7 @@ function Dashboard.explainError(err, kind, show)
     return err
 end
 
---- Limpa o cache no máximo uma vez por dia (depois de baixar os calendários).
+--- Cleans the cache at most once a day (after downloading the calendars).
 function Dashboard:trimCacheDaily(urls, now)
     now = now or os.time()
     local last = tonumber(self:getSetting("cache_trim_at")) or 0
@@ -266,23 +266,23 @@ function Dashboard:trimCacheDaily(urls, now)
     end
 end
 
---- 5.9: o que uma etapa deixa para o KOReader aplicar (o mesmo rodando aqui
---- ou num processo separado): linhas da mensagem, ajustes, diagnóstico e o
---- estado da rede. `ctx.settings[k] = NIL` apaga o ajuste.
+--- 5.9: what a step leaves for KOReader to apply (the same whether run here
+--- or in a separate process): message lines, settings, diagnostics and
+--- network state. `ctx.settings[k] = NIL` deletes the setting.
 Dashboard.BG_NIL = "\0nil"
 local function newCtx()
     return { lines = {}, settings = {}, diag = {}, has_error = false, cal_ok = 0 }
 end
 
---- Aplica o resultado de uma etapa (venha de onde vier).
+--- Applies the result of a step (wherever it comes from).
 function Dashboard:applyJobResult(r, lines)
     if type(r) ~= "table" then return false end
     local HttpClient = require("repouso_http")
     for _, l in ipairs(r.lines or {}) do lines[#lines + 1] = tostring(l) end
     local settings_in = r.settings or {}
     if type(r.queue_before) == "table" then
-        -- 6.0: a fila do Mindwtr não é trocada pela do processo separado: sai
-        -- da fila de agora só o que ele enviou ou descartou
+        -- 6.0: the Mindwtr queue is not replaced by the separate process's: only
+        -- what it sent or discarded leaves the current queue
         local after = settings_in.mindwtr_queue
         settings_in.mindwtr_queue = nil
         local function key(it) return tostring(it.op) .. "|" .. tostring(it.id) .. "|" .. tostring(it.at) end
@@ -298,7 +298,7 @@ function Dashboard:applyJobResult(r, lines)
         end
         settings_in.mindwtr_queue = #out > 0 and out or Dashboard.BG_NIL
     end
-    -- 7.24: uma gravação só do arquivo de ajustes, com tudo
+    -- 7.24: a single write of the settings file, with everything
     if next(settings_in) ~= nil then
         local t = {}
         for k, v in pairs(settings_in) do t[k] = v == Dashboard.BG_NIL and Dashboard.NIL or v end
@@ -307,11 +307,11 @@ function Dashboard:applyJobResult(r, lines)
     for k, v in pairs(r.diag or {}) do
         if v == Dashboard.BG_NIL then Dashboard.diag[k] = nil else Dashboard.diag[k] = v end
     end
-    -- 7.28: o que não entrou no Mindwtr ficou numa nota local: diz qual
+    -- 7.28: what did not get into Mindwtr stayed in a local note: says which
     local note = type((r.diag or {}).mindwtr_queue_note) == "string" and r.diag.mindwtr_queue_note:match("\t(.+)$")
     if note then require("repouso_mwqueue").notice(note) end
     if type(r.http) == "table" then HttpClient.applyState(r.http) end
-    -- o processo separado gravou arquivos novos: a memória relê
+    -- the separate process wrote new files: memory rereads them
     if r.files then
         pcall(CalendarStore.invalidate)
         pcall(function() require("repouso_weather").invalidate() end)
@@ -321,24 +321,24 @@ function Dashboard:applyJobResult(r, lines)
     return r.has_error and true or false
 end
 
---- 6.6.1: o cofre está sincronizando agora? (marca com a hora: um processo
---- que morreu não trava o cofre por mais de 6 minutos)
+--- 6.6.1: is the vault syncing now? (timestamped mark: a process
+--- that died does not lock the vault for more than 6 minutes)
 function Dashboard.vaultBusy()
     local t = Dashboard._vault_running
     return t ~= nil and Safe.since(t) < 360
 end
 
---- 5.9: dentro do processo separado. Os ajustes NÃO são gravados no arquivo
---- (o KOReader pode estar gravando o mesmo arquivo): ficam numa tabela que
---- volta com o resultado e é aplicada pelo KOReader. Devolve essa tabela.
+--- 5.9: inside the separate process. Settings are NOT written to the file
+--- (KOReader may be writing the same file): they stay in a table that
+--- comes back with the result and is applied by KOReader. Returns that table.
 function Dashboard.childMode(silent)
     local HttpClient = require("repouso_http")
     local overlay = {}
     local real_get = Dashboard.getSetting
     Dashboard.setSetting = function(_, k, v) overlay[k] = (v == nil) and Dashboard.BG_NIL or v end
-    -- 7.3: o "gravar depois" (setSoft) também volta com o resultado; antes
-    -- ficava só no processo separado (a hora das notícias se perdia e toda
-    -- atualização automática baixava os feeds de novo)
+    -- 7.3: "save later" (setSoft) also comes back with the result; before, it
+    -- stayed only in the separate process (the news time was lost and every
+    -- automatic update downloaded the feeds again)
     Dashboard.setSoft = Dashboard.setSetting
     Dashboard.getSetting = function(plugin, k)
         local o = overlay[k]
@@ -352,30 +352,30 @@ function Dashboard.childMode(silent)
     return overlay
 end
 
---- `do_cal`: true (calendários, Mindwtr, notícias e cofre), "agenda"
---- (calendários e Mindwtr), "mindwtr" (só as tarefas, ex.: o Atualizar das
---- Tarefas) ou "vault" (só o cofre do Obsidian).
+--- `do_cal`: true (calendars, Mindwtr, news and vault), "agenda"
+--- (calendars and Mindwtr), "mindwtr" (tasks only, e.g. Update in
+--- Tasks) or "vault" (only the Obsidian vault).
 function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
     local HttpClient = require("repouso_http")
     local Bg = require("repouso_bg")
     local Tls = require("repouso_tls")
-    if not silent then Tls.waiting = {} end -- 7.31: só os servidores que pararem agora
+    if not silent then Tls.waiting = {} end -- 7.31: only the servers that stop now
     local urls = (do_cal == true or do_cal == "agenda") and self:calendarUrls() or {}
     local lines, has_error = {}, false
     local cal_ok = 0
     local timeouts = silent and Dashboard.AUTO_TIMEOUT or Dashboard.USER_TIMEOUT
-    -- cada parte é uma etapa: uma por vez, com a tela respondendo entre elas.
-    -- 5.9: as que só baixam e gravam arquivos (`bg`) rodam num processo
-    -- separado: a tela nem para enquanto esperam a rede.
+    -- each part is a step: one at a time, with the screen responding between them.
+    -- 5.9: those that only download and write files (`bg`) run in a separate
+    -- process: the screen does not even stop while they wait for the network.
     local jobs = {}
-    -- `timeout`: limite próprio no processo separado (segundos acordado)
+    -- `timeout`: own limit in the separate process (seconds awake)
     local function add(label, run, bg, after, timeout)
         jobs[#jobs + 1] = { label = label, run = run, bg = bg, after = after, timeout = timeout }
     end
     if #urls > 0 then
         for i, url in ipairs(urls) do
             add(#urls > 1 and string.format("calendário %d de %d", i, #urls) or "calendário", function(ctx)
-                -- 7.26: `files` só com arquivo novo: sem ele a memória continua valendo
+                -- 7.26: `files` only with a new file: without it, memory stays valid
                 local same = CalendarStore.unchanged or 0
                 local okc, errors = CalendarStore.downloadAll(self:icsDir(), { url }, self._cal_labels)
                 ctx.cal_ok = okc
@@ -385,7 +385,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                     ctx.has_error = true
                 end
             end, true, i == #urls and function()
-                -- depois do último calendário, aqui no KOReader (rápido)
+                -- after the last calendar, here in KOReader (fast)
                 if cal_ok > 0 then self:setSoft("last_fetch", os.time()) end
                 self:trimCacheDaily(urls)
                 table.insert(lines, 1, string.format(T("Calendários: %d de %d atualizado(s)."), cal_ok, #urls))
@@ -393,9 +393,9 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         end
     end
     if do_cal and do_cal ~= "vault" and self:mindwtrConfigured() then
-        -- 6.0: também com mudanças na fila. O processo separado devolve a fila
-        -- como estava ao começar; o KOReader tira da fila de agora só o que
-        -- foi enviado (uma mudança feita durante o envio não se perde)
+        -- 6.0: also with changes in the queue. The separate process returns the queue
+        -- as it was at the start; KOReader removes from the current queue only what
+        -- was sent (a change made during sending is not lost)
         add("tarefas do Mindwtr", function(ctx)
             CalendarStore.ensureDir(self:icsDir())
             if Dashboard._child then
@@ -405,23 +405,23 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             local okm, n
             local src_url, src_user, src_pass = self:mindwtrSource()
             if src_url then
-                -- 5.2: manda antes o que ficou na fila, para baixar já com as mudanças
+                -- 5.2: first send what was left in the queue, to download with the changes
                 local Queue = require("repouso_mwqueue")
-                local had = #Queue.list(self) > 0 -- o envio também grava a lista
+                local had = #Queue.list(self) > 0 -- sending also writes the list
                 local okf, sent = pcall(self.flushMindwtrQueue, self)
                 if okf and (sent or 0) > 0 then ctx.queue_sent = sent end
                 if okf and (sent or 0) > 0 and #Queue.list(self) == 0 then
-                    -- 5.3.1: o envio já gravou a lista nova: não baixa tudo de novo
+                    -- 5.3.1: sending already wrote the new list: don't download it all again
                     local tasks = Mindwtr.load(self:icsDir())
                     okm, n = true, tasks and #tasks or 0
                     ctx.files = true
                 else
-                    -- 7.26: a automática pede só se mudou; a sua, ou com algo na fila, baixa inteiro
+                    -- 7.26: automatic asks only if changed; yours, or with a queue, downloads all
                     local same
                     okm, n, same = Mindwtr.fetch(self:icsDir(), src_url, src_user, src_pass, nil, silent and not had)
                     ctx.files = had or okm and not same
                 end
-                -- o data.json decodificado pode ser grande: devolve a memória já
+                -- the decoded data.json can be large: give the memory back now
                 collectgarbage("collect")
             else
                 okm, n = nil, src_user
@@ -436,12 +436,12 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                 ctx.has_error = true
             end
         end, true, function(r)
-            -- tarefas enviadas: o painel aberto mostra a lista nova
+            -- tasks sent: the open panel shows the new list
             if r and r.queue_sent and self.standby_screen and self.standby_screen.render then
                 pcall(self.standby_screen.render, self.standby_screen)
                 UIManager:setDirty(self.standby_screen, "ui")
             end
-        end, 180) -- data.json grande: até 45 s para baixar e 60 s para enviar
+        end, 180) -- large data.json: up to 45 s to download and 60 s to send
     end
     if do_weather and self:weatherConfigured() then
         add("clima", function(ctx)
@@ -462,16 +462,16 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             end
         end, true)
     end
-    -- notícias: no "atualizar" do usuário sempre (agora); no automático, a
-    -- cada 3 h e aos poucos, em segundo plano (já agenda as próprias etapas)
+    -- news: on the user's "update", always (now); on automatic, every
+    -- 3 h and little by little, in the background (schedules its own steps)
     if (do_news or (do_cal == true and (not silent or self:newsStale()))) and self:newsConfigured() then
         local nfeeds = #self:newsFeeds()
         add("notícias", function(ctx)
             if silent and not Dashboard._child then
-                -- aqui mesmo: um feed por vez, esperando o usuário parar de mexer
+                -- right here: one feed at a time, waiting for the user to stop interacting
                 self:fetchNewsInBackground()
             else
-                -- 6.0: no processo separado, todos de uma vez (a tela não para)
+                -- 6.0: in the separate process, all at once (the screen does not stop)
                 local line, err = self:fetchNews()
                 ctx.files, ctx.news = true, true
                 if line and not silent then table.insert(ctx.lines, line) end
@@ -479,7 +479,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                 if err then ctx.has_error = not silent end
             end
         end, true, function(r)
-            -- com o Wi-Fi ainda ligado: o texto completo das manchetes novas, aos poucos
+            -- with Wi-Fi still on: the full text of new headlines, little by little
             if r and r.news and silent then
                 UIManager:scheduleIn(3, function()
                     Dashboard.whenIdle(function() pcall(self.prefetchNews, self) end)
@@ -487,14 +487,14 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             end
         end, math.min(300, nfeeds * (timeouts[2] or 20) + 15))
     end
-    -- 6.6: o cofre do Obsidian com o servidor WebDAV (no automático, 1x por hora)
-    -- (6.6.1: logo depois de uma anotação no Kindle, mesmo no automático)
+    -- 6.6: the Obsidian vault with the WebDAV server (on automatic, once an hour)
+    -- (6.6.1: right after a note on the Kindle, even on automatic)
     local vault_force = Dashboard._vault_force
     Dashboard._vault_force = nil
     local want_vault = (do_cal == true or do_cal == "vault") and self:vaultCloudRef()
         and (not silent or vault_force or Safe.since(self:getSetting("vault_last")) >= 3600)
     if want_vault and Dashboard.vaultBusy() then
-        -- 6.6.1: uma sincronização do cofre por vez; esta fica para o fim da que está rodando
+        -- 6.6.1: one vault sync at a time; this one waits for the end of the running one
         Dashboard._vault_again = true
         want_vault = false
         if not silent then table.insert(lines, T("Cofre do Obsidian: sincronizando; depois vai de novo.")) end
@@ -505,18 +505,18 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             local src, err = self:vaultSource()
             local res
             local t0 = os.time()
-            -- 7.2.1: fora do processo separado (o Kindle não conseguiu abrir
-            -- outro, p. ex. com pouca memória), a tela fica parada enquanto
-            -- sincroniza: no máximo 45 s por vez (era o limite de 240 s)
+            -- 7.2.1: outside the separate process (the Kindle could not start
+            -- another, e.g. low memory), the screen stays frozen while
+            -- syncing: at most 45 s at a time (the limit was 240 s)
             if src and not Dashboard._child then
                 src.budget = Dashboard.FG_VAULT_SECS
-                src.deadline = os.time() + Dashboard.FG_VAULT_SECS -- 7.3: também a lista e as exclusões
+                src.deadline = os.time() + Dashboard.FG_VAULT_SECS -- 7.3: also the list and the deletions
             end
             if src then
                 CalendarStore.ensureDir(self:icsDir())
-                -- 7.0.4: uma nota só, numa subpasta: a sincronização passa a
-                -- partir da raiz do cofre (a pasta com .obsidian), para o
-                -- TaskNotes e as notas diárias acharem a configuração deles
+                -- 7.0.4: a single note, in a subfolder: sync now starts
+                -- from the vault root (the folder with .obsidian), so that
+                -- TaskNotes and daily notes find their configuration
                 pcall(function()
                     local moved = Vault.adoptRoot(src, self:getSetting("vault_root_checked"))
                     if moved then
@@ -529,8 +529,8 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                     end
                 end)
                 res, err = Vault.sync(src)
-                -- 7.0.6: a configuração do TaskNotes acabou de chegar e aponta
-                -- outra pasta de tarefas: mais uma rodada, já com ela
+                -- 7.0.6: the TaskNotes configuration has just arrived and points to
+                -- another tasks folder: one more round, now using it
                 if res and src.only then
                     pcall(function()
                         local TN = require("repouso_tasknotes")
@@ -550,9 +550,9 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                     end)
                 end
             end
-            if res then -- 7.23: os desenhos das notas, depois delas
+            if res then -- 7.23: the note drawings, after the notes
                 local oki, e = pcall(function()
-                    -- a etapa inteira tem 300 s: cortada no meio, o resultado das notas se perderia
+                    -- the whole step has 300 s: cut midway, the notes result would be lost
                     src.deadline = src.deadline or t0 + 240
                     local HT = require("repouso_handtext")
                     ctx.hand = HT.scan(src.dir, res.hand, res.hand2)
@@ -579,11 +579,11 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                 ctx.has_error = true
             end
         end, true, function(r)
-            -- nota do dia e salvas relidas do cofre novo
+            -- daily note and saved ones reread from the new vault
             pcall(function() require("repouso_plugins").invalidate() end)
-            -- 7.3: o índice das ligações relê o que mudou (aos poucos, depois)
+            -- 7.3: the link index rereads what changed (little by little, later)
             if type(r) == "table" then
-                pcall(function() require("repouso_handtext").arrived(self, r.hand) end) -- 7.24: as folhas seguem a nota
+                pcall(function() require("repouso_handtext").arrived(self, r.hand) end) -- 7.24: the sheets follow the note
                 pcall(function()
                     require("repouso_vaultnav").invalidate()
                     require("repouso_panels").vaultIndexRefresh(self)
@@ -591,7 +591,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             end
         end, 300)
     end
-    -- 7.26: os links de receitas, por último e só se já usadas; no automático, nunca fora do processo separado
+    -- 7.26: recipe links, last and only if already used; on automatic, never outside the separate process
     local Inbox = self:getSetting("recipes_inbox") and require("repouso_recipe_inbox")
     if Inbox and (do_cal == true or do_weather or do_news) and Inbox.due(silent) then
         add("receitas", function(ctx)
@@ -604,7 +604,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         if job and job.label == "cofre do Obsidian" then
             Dashboard._vault_running = on and os.time() or nil
             if not on and Dashboard._vault_again then
-                -- 6.6.1: anotou durante a sincronização: mais uma rodada
+                -- 6.6.1: a note was taken during the sync: one more round
                 Dashboard._vault_again = nil
                 UIManager:scheduleIn(2, function() pcall(self.vaultChanged, self) end)
             end
@@ -612,16 +612,16 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
     end
     local msg
     local cancelled = false
-    local running -- etapa no processo separado
+    local running -- step in the separate process
     local function closeMsg()
         if msg then
-            msg.dismiss_callback = nil -- fechar daqui não é "cancelar"
+            msg.dismiss_callback = nil -- closing from here is not "cancel"
             UIManager:close(msg)
             msg = nil
         end
     end
-    local full = do_cal == true or do_weather or do_news -- (só a fila ou só o cofre não conta)
-    local ended, fresh = false, false -- fresh: alguma etapa trouxe dados novos
+    local full = do_cal == true or do_weather or do_news -- (only the queue or only the vault does not count)
+    local ended, fresh = false, false -- fresh: some step brought new data
     local function report(stopped)
         closeMsg()
         HttpClient.background, HttpClient.default_timeout = nil, nil
@@ -645,21 +645,21 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             local function tell()
                 UIManager:show(InfoMessage:new{ text = table.concat(lines, "\n"), timeout = (not has_error) and 3 or nil })
             end
-            -- 7.31: um certificado que não confere: a pergunta no lugar do erro; confiou, baixa de novo
+            -- 7.31: a certificate that does not match: ask instead of erroring; once trusted, download again
             local function again() self:download(false, do_cal, do_weather, done_cb, do_news) end
             if not Tls.ask(self, { no = tell, again = function()
                 local okn, NM = pcall(require, "ui/network/manager")
                 if okn and NM.runWhenOnline then NM:runWhenOnline(Safe.wrap("download", again)) else again() end
             end }) then tell() end
         end
-        -- 6.0: dados novos: o retrato do bloqueio é refeito com o aparelho parado
-        -- (7.3: não depois de só sincronizar o cofre: nada do bloqueio mudou)
+        -- 6.0: new data: the lock snapshot is redone while the device is idle
+        -- (7.3: not after only syncing the vault: nothing on the lock screen changed)
         if #jobs > 0 and not self._closed and do_cal ~= "vault" then pcall(self.scheduleWarm, self, 5) end
     end
     local function finish(stopped)
         if ended then return end
         ended = true
-        -- antes de tudo: um erro no aviso não deixa a conta presa
+        -- before anything: an error in the notice must not leave the count stuck
         Dashboard._downloads = math.max(0, (Dashboard._downloads or 1) - 1)
         local ok, err = pcall(report, stopped)
         if not ok then Log.warn("atualização: " .. tostring(err)) end
@@ -671,9 +671,9 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         if done_cb then done_cb(fresh) end
         for _, fn in ipairs(mine and mine.waiting or {}) do Safe.call("depois de atualizar", fn, fresh) end
     end
-    -- 5.3.1: no Atualizar do usuário a mensagem mostra a etapa e um toque nela
-    -- cancela o resto (5.9: inclusive a que está baixando agora); na 1ª falha
-    -- de rede ruim as outras etapas nem tentam.
+    -- 5.3.1: on the user's Update the message shows the step and a tap on it
+    -- cancels the rest (5.9: including the one downloading now); on the 1st
+    -- bad-network failure the other steps don't even try.
     local function progress(i)
         if silent then return end
         closeMsg()
@@ -689,7 +689,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         UIManager:forceRePaint()
     end
     if silent then
-        -- marca no registro (gravada na hora): se a tela congelar, mostra que foi aqui
+        -- mark in the log (written at once): if the screen freezes, shows it was here
         Log.info(string.format("atualização automática: começando (%d etapa(s))", #jobs))
     end
     local mark = HttpClient.mark()
@@ -711,7 +711,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         if silent then
             UIManager:scheduleIn(1, function() Dashboard.whenIdle(step) end)
         else
-            -- deixa a tela desenhar e o toque de cancelar chegar
+            -- let the screen draw and the cancel tap arrive
             UIManager:scheduleIn(0.2, step)
         end
     end
@@ -721,8 +721,8 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         if cancelled then return finish("cancelada") end
         if Dashboard._suspended then return finish("Kindle bloqueado") end
         if silent and self:isReading() then return finish("livro aberto") end
-        -- 7.0.7: o Wi-Fi caiu no meio: as próximas etapas esperam (7.1: também
-        -- na atualização pedida por você, em vez de esperar cada tempo-limite)
+        -- 7.0.7: Wi-Fi dropped midway: the next steps wait (7.1: also in
+        -- the update you asked for, instead of waiting out each timeout)
         if Dashboard.offline() then return finish("sem Wi-Fi") end
         if HttpClient.failedSince(mark) or (silent and HttpClient.isDown()) then
             return finish(string.format(T("%s; %d etapa(s) não tentada(s)"), T(HttpClient.WEAK_TEXT), #jobs - i + 1))
@@ -731,11 +731,11 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
         local job = jobs[i]
         markVault(job, true)
         if job.bg and self:getSetting("bg_downloads") ~= false then
-            -- 5.9: no processo separado; o resultado volta como uma tabela
+            -- 5.9: in the separate process; the result comes back as a table
             running = Bg.run(job.label, function()
                 local ctx = newCtx()
                 local overlay = Dashboard.childMode(silent)
-                -- o que a etapa anotar no diagnóstico volta junto
+                -- what the step records in diagnostics comes back too
                 local diag0 = {}
                 for k, v in pairs(Dashboard.diag) do diag0[k] = v end
                 job.run(ctx)
@@ -754,7 +754,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                 running = nil
                 if job.label == "tarefas do Mindwtr" then Dashboard._mw_flushing = nil end
                 if job.label == "notícias" then Dashboard._news_running = nil end
-                if later then -- 7.24: sem lugar agora: esta etapa e as outras vão na próxima atualização
+                if later then -- 7.24: no room now: this step and the others go in the next update
                     markVault(job, false)
                     if job.label == "cofre do Obsidian" then Dashboard._vault_force = vault_force end
                     return finish(string.format(T("%s; %d etapa(s) para depois"), T(tostring(r)), #jobs - i + 1))
@@ -765,7 +765,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                     if not cancelled then
                         r.lines[1] = I18n.dynamic(job.label) .. ": " .. Dashboard.explainError(why, nil, "show")
                         r.has_error = true
-                        -- passou do tempo: a rede está ruim (as próximas esperam)
+                        -- timed out: the network is bad (the next ones wait)
                         if why == "tempo esgotado" then HttpClient.markDown("timeout") end
                     end
                 end
@@ -774,33 +774,33 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                 if Dashboard._suspended then return false, "Kindle bloqueado" end
                 if silent and self:isReading() then return false, "livro aberto" end
                 if Dashboard.offline() then return false, "sem Wi-Fi" end
-                markVault(job, true) -- a espera pela vez não conta no tempo do cofre (vaultBusy)
+                markVault(job, true) -- waiting for a turn does not count in the vault time (vaultBusy)
                 return true
             end })
             if running then
-                -- enquanto o processo separado envia a fila ou baixa as
-                -- notícias, o KOReader não começa o mesmo envio por outro caminho
+                -- while the separate process sends the queue or downloads the
+                -- news, KOReader does not start the same sending by another path
                 if job.label == "tarefas do Mindwtr" then Dashboard._mw_flushing = true end
                 if job.label == "notícias" then Dashboard._news_running = true end
                 return
             end
         end
-        -- 7.2.1: sincronização automática do cofre (logo depois de excluir ou
-        -- anotar) sem o processo separado: fica para depois, para a tela
-        -- não congelar. A que você pede em Sincronizar roda aqui, limitada.
+        -- 7.2.1: automatic vault sync (right after deleting or
+        -- taking a note) without the separate process: left for later, so the screen
+        -- does not freeze. The one you ask for in Sync runs here, limited.
         if job.bg and silent and job.label == "cofre do Obsidian" then
             table.insert(lines, T("cofre do Obsidian: adiada (sem processo separado)"))
             Dashboard._vault_skipped = os.time()
             return afterJob(job, nil)
         end
-        -- do jeito de antes, aqui mesmo (sem o recurso, ou etapa que mexe em ajustes)
+        -- the old way, right here (without the feature, or a step that changes settings)
         HttpClient.background = silent and true or nil
         HttpClient.default_timeout = timeouts
         local ctx = newCtx()
         local ok, err = pcall(job.run, ctx)
         HttpClient.background, HttpClient.default_timeout = nil, nil
         if not ok then table.insert(ctx.lines, Dashboard.explainError(err, nil, "show")); ctx.has_error = true end
-        fresh, ctx.files = fresh or ctx.files and true or false, nil -- aqui mesmo: a memória já está em dia
+        fresh, ctx.files = fresh or ctx.files and true or false, nil -- right here: memory is already up to date
         afterJob(job, ctx)
     end
     step = function()
@@ -810,7 +810,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             finish("erro")
         end
     end
-    Dashboard._downloads = (Dashboard._downloads or 0) + 1 -- (o saverWifiOff espera todos)
+    Dashboard._downloads = (Dashboard._downloads or 0) + 1 -- (saverWifiOff waits for all of them)
     if full then
         local f = Dashboard._full_download or { n = 0, waiting = {} }
         f.n, f.at = f.n + 1, os.time()
@@ -819,22 +819,22 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
     if #jobs == 0 then return finish() end
     step()
 end
--- 5.3.1: tempos mais curtos. Automático: até 5 s parado (link morto falha
--- logo) e 15 s no total por pedido; pedido do usuário: 8 s e 20 s. Arquivos
--- grandes (data.json do Mindwtr) têm tempo próprio.
+-- 5.3.1: shorter timeouts. Automatic: up to 5 s stalled (dead link fails
+-- soon) and 15 s total per request; user request: 8 s and 20 s. Large
+-- files (Mindwtr data.json) have their own timeout.
 Dashboard.AUTO_TIMEOUT = { 5, 15 }
-Dashboard.FG_VAULT_SECS = 45 -- 7.2.1: cofre sincronizado sem o processo separado
+Dashboard.FG_VAULT_SECS = 45 -- 7.2.1: vault synced without the separate process
 Dashboard.USER_TIMEOUT = { 8, 20 }
 
---- Recalcula sugestões e baixa calendários + clima.
---- Interativo: liga o Wi-Fi se preciso. Silencioso: só se já conectado.
---- Há algo para baixar (calendário, clima, tarefas, notícias ou cofre)?
+--- Recomputes suggestions and downloads calendars + weather.
+--- Interactive: turns Wi-Fi on if needed. Silent: only if already connected.
+--- Is there anything to download (calendar, weather, tasks, news or vault)?
 function Dashboard:hasSources()
     return #self:calendarUrls() > 0 or self:weatherConfigured() or self:mindwtrConfigured() or self:newsConfigured()
         or self:vaultCloudRef() ~= nil
 end
 
---- 7.16: "Atualizar agora", do menu: uma vez só, para tudo.
+--- 7.16: "Update now", from the menu: just once, for everything.
 function Dashboard:refreshEverything()
     if not self:hasSources() then
         Dashboard.invalidateCaches()
@@ -855,9 +855,9 @@ function Dashboard:refreshAll(silent, done_cb)
         return
     end
     local ok, NetworkMgr = pcall(require, "ui/network/manager")
-    -- 7.3: silencioso (já conectado): direto. O runWhenOnline do KOReader
-    -- consulta o DNS aqui na tela e, sem internet, pode perguntar pelo Wi-Fi
-    -- sem nunca chamar de volta (o painel não se redesenhava)
+    -- 7.3: silent (already connected): direct. KOReader's runWhenOnline
+    -- queries DNS right here on the screen and, without internet, may ask about Wi-Fi
+    -- and never call back (the panel was not redrawn)
     if silent then
         Safe.background("download", self.download, self, silent, true, true, done_cb)
     elseif ok and NetworkMgr.runWhenOnline then
@@ -874,7 +874,7 @@ function Dashboard:refreshAll(silent, done_cb)
     end
 end
 
--- a procura e a troca de versão: repouso_versions.lua (pedido daqui para valer
--- também com o main.lua da versão anterior)
+-- the check and the version swap: repouso_versions.lua (required from here so it
+-- also works with the previous version's main.lua)
 require("repouso_versions")(Dashboard, shared)
 end

@@ -1,4 +1,4 @@
--- 7.20.1: nomes no idioma escolhido, letra mínima e a pergunta do Pomodoro.
+-- 7.20.1: names in the chosen language, minimum font and the Pomodoro question.
 local T = require("testlib")
 require("stubs")
 local I18n = require("repouso_i18n")

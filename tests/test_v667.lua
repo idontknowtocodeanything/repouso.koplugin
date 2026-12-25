@@ -1,5 +1,5 @@
--- 6.6.7: a janela flutuante "Ajustes do painel" e o painel que muda de verdade
--- quando uma seção é desligada (assinatura nova = tela toda atualizada).
+-- 6.6.7: the floating "Panel settings" window and the panel that really changes
+-- when a section is turned off (new signature = whole screen refreshed).
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -55,7 +55,7 @@ S.shown = {}
 local pop0 = plug:showPanelSettings(fake_screen)
 T.ok(pop0 and pop0.title and pop0.pages and #pop0.pages >= 1, "janela flutuante com páginas")
 T.ok(S.shown[#S.shown] == pop0, "aberta por cima do painel")
--- 7.0.2: a escolha do modo do painel (7.24: por Mais)
+-- 7.0.2: choosing the panel mode (7.24: through More)
 local pop = Panels.showModePicker(plug, fake_screen, "panel") or S.shown[#S.shown]
 T.ok(pop ~= pop0 and tostring(pop.title):find("Modelo do painel", 1, true) ~= nil, "a escolha do modo do painel")
 local taps = findTaps(pop.pages)
@@ -72,15 +72,15 @@ T.eq(plug:currentMode("lock"), "smart", "o da tela de descanso não")
 T.ok(not plug:shows("standby", "tasks"), "sem tarefas no painel")
 T.eq(rendered, 1, "o painel é redesenhado")
 T.ok(dirty >= 1, "e atualizado na tela")
-local again -- 7.3: o último aviso (toast) pode vir depois da janela
+local again -- 7.3: the last notice (toast) may come after the window
 for i = #S.shown, 1, -1 do if S.shown[i].pages then again = S.shown[i]; break end end
--- 7.3 (Q2): escolhido o modelo, a lista volta sozinha para Ajustes
+-- 7.3 (Q2): layout chosen, the list returns by itself to Settings
 T.ok(again ~= pop and tostring(again.title):find("Ajustes", 1, true) ~= nil, "volta sozinha para Ajustes")
 local after = panel()
 T.ok(after.repouso_sig ~= before.repouso_sig, "assinatura nova: a tela toda é atualizada")
 plug:applyMode("full")
 
--- desliga clima, agenda, livros e estatísticas: somem do painel
+-- turns off weather, agenda, books and statistics: they vanish from the panel
 for _, key in ipairs({ "weather", "agenda", "books", "stats", "tasks" }) do
     plug:setSectionShown("standby", key, false)
 end
@@ -96,9 +96,9 @@ local full = 0
 local real_full = plug.showFullSettings
 plug.showFullSettings = function() full = full + 1 end
 local p2 = plug:showPanelSettings(fake_screen)
-p2.buttons[#p2.buttons].callback() -- 7.26: depois de Ordem das abas
+p2.buttons[#p2.buttons].callback() -- 7.26: after Tab order
 T.eq(full, 1, "\"Todos os ajustes…\" abre o menu completo")
--- 7.3: sem "Fechar": fechar pelo × (ou tocando fora) redesenha o painel
+-- 7.3: no "Close": closing with × (or tapping outside) redraws the panel
 local p2b = plug:showPanelSettings(fake_screen)
 rendered = 0
 p2b._close_how = "×"

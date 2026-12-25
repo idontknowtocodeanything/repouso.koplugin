@@ -1,10 +1,10 @@
 --[[--
-7.1: "Jornal do dia": as notícias já baixadas num único arquivo HTML, aberto
-no leitor do KOReader (páginas, dicionário, grifos, tamanho da letra).
+7.1: "Daily paper": the already downloaded news in a single HTML file, opened
+in the KOReader reader (pages, dictionary, highlights, font size).
 
-Ideia do "Daily Digest" do E-Ink Feeder e do jornal matinal do Deckle (veja
-o README). Aqui não usa a rede: junta o que já está guardado (o texto
-completo, quando baixado; senão, o resumo do feed).
+Idea from E-Ink Feeder's "Daily Digest" and Deckle's morning paper (see
+the README). Here it does not use the network: gathers what is already stored (the full
+text, when downloaded; else the feed summary).
 ]]
 local lfs = require("libs/libkoreader-lfs")
 
@@ -16,7 +16,7 @@ local function esc(s)
     return (tostring(s or ""):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;"))
 end
 
---- Texto simples em parágrafos HTML (linha em branco separa parágrafos).
+--- Plain text into HTML paragraphs (blank line separates paragraphs).
 function Digest.paragraphs(text)
     local out = {}
     text = tostring(text or ""):gsub("\r", "")
@@ -29,12 +29,12 @@ end
 
 function Digest.dir(dir) return dir .. "/.cache/jornal" end
 
---- 7.5: o arquivo é o jornal do Repouso? (fica fora do histórico)
+--- 7.5: is the file Repouso's paper? (stays out of history)
 function Digest.isJornal(file)
     return type(file) == "string" and file:match("/%.cache/jornal/jornal%-[^/]*%.html$") ~= nil
 end
 
---- Apaga uma pasta pequena (a .sdr de um jornal antigo), um nível abaixo.
+--- Deletes a small folder (the .sdr of an old paper), one level down.
 function Digest.removeDir(p)
     local ok, iter, dobj = pcall(lfs.dir, p)
     if ok then
@@ -48,8 +48,8 @@ function Digest.removeDir(p)
     lfs.rmdir(p)
 end
 
---- Monta o HTML. `items`: as notícias (mais novas primeiro); `body_of(it)`:
---- o texto guardado (ou nil). Devolve o HTML e quantas notícias entraram.
+--- Builds the HTML. `items`: the news (newest first); `body_of(it)`:
+--- the stored text (or nil). Returns the HTML and how many items went in.
 function Digest.build(items, body_of, now, title)
     now = now or os.time()
     local list = {}
@@ -104,8 +104,8 @@ function Digest.build(items, body_of, now, title)
     return table.concat(h, "\n"), #list
 end
 
---- Grava o jornal de hoje (um arquivo por dia; os dos outros dias saem).
---- Devolve o caminho e quantas notícias, ou nil e o motivo.
+--- Writes today's paper (one file per day; other days' ones are removed).
+--- Returns the path and how many items, or nil and the reason.
 function Digest.write(dir, items, body_of, now)
     now = now or os.time()
     local html, n = Digest.build(items, body_of, now)
@@ -117,7 +117,7 @@ function Digest.write(dir, items, body_of, now)
     if ok then
         for f in iter, dobj do
             if f:match("^jornal%-.*%.html$") and f ~= name then os.remove(d .. "/" .. f) end
-            -- 7.5: e os dados do leitor (progresso, capa) dos outros dias
+            -- 7.5: and the reader data (progress, cover) of other days
             if f:match("^jornal%-.*%.sdr$") and f ~= name:gsub("%.html$", ".sdr") then
                 Digest.removeDir(d .. "/" .. f)
             end

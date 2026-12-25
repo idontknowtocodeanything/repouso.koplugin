@@ -1,4 +1,4 @@
--- 7.16: relógio de mesa: a hora empilhada, a Faixa do dia e o Modo noite.
+-- 7.16: desk clock: the stacked time, the Day band and Night mode.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -25,7 +25,7 @@ local o_today = Data.todayTasks
 Data.todayTasks = function() return todo end
 local o_weather = StandScreen.weatherText
 StandScreen.weatherText = function() return "24° · Nublado" end
--- a luz de mentira
+-- the fake light
 local light = { now = 10, set = 0 }
 local o_power = Device.getPowerDevice
 Device.hasFrontlight = function() return true end
@@ -190,8 +190,8 @@ do
     Data.todayTasks = function() return todo end
     evs = { { start = h(14), finish = h(15), summary = "Reunião" }, { start = h(17), summary = "Dentista" } }
     todo = { { title = "Regar", order = 1 }, { title = "Da nota", tasknote = { title = "Da nota" } } }
-    -- as linhas uma embaixo da outra, como se pintadas
-    local function rows() -- sem a data e o clima (7.20: tests/test_v7200_relogio.lua)
+    -- the lines one below the other, as if painted
+    local function rows() -- without date and weather (7.20: tests/test_v7200_clock.lua)
         local out = {}
         for _, x in ipairs(st._hits) do if x.item.event or x.item.task then out[#out + 1] = x end end
         return out
@@ -211,7 +211,7 @@ do
                 place()
                 local got = tapAt(100, 300 + i * 45 + 17)
                 if a ~= 0 then
-                    -- 7.21: deitado, no próprio relógio (tests/test_v7210.lua)
+                    -- 7.21: landscape, on the clock itself (tests/test_v7210.lua)
                     T.ok(got == nil and st.page and st.page.kind == "item" and not st.menu, tag .. ": abre deitado")
                     st:onClose(); T.ok(not st.page, "Voltar traz a hora")
                 else T.eq(got, want, tag .. ": abre " .. want); T.ok(not st.menu, "sem o menu dos ajustes") end
@@ -220,7 +220,7 @@ do
             st:onCloseWidget()
         end
     end
-    -- o que a janela mudou aparece no minuto seguinte
+    -- what the window changed appears the next minute
     use{ day = true }; clock = base; open(); place(); tapAt(100, 300 + 3 * 45 + 5)
     todo = {}; clock = clock + 60; st:onTick()
     T.ok(not has("Regar"), "tarefa feita: sai do relógio no minuto seguinte")

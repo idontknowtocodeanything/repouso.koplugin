@@ -1,10 +1,10 @@
 --[[--
-7.0.2: o navegador do cofre do Obsidian no servidor WebDAV (ex.: Koofr), como
-o navegador de pastas do Armazenamento em nuvem: o cofre inteiro, pasta por
-pasta, e as notas para ler. A nota que já tem cópia no Kindle pode ir para
-a página Notas. 7.1: e uma nota pode ser excluída (no servidor e no Kindle).
-Precisa do Wi-Fi; nunca roda no bloqueio.
-Carregado por repouso_panels.lua: require("repouso_panels_vault")(Panels, P).
+7.0.2: the Obsidian vault browser on the WebDAV server (e.g. Koofr), like
+the Cloud storage folder browser: the whole vault, folder by
+folder, and the notes to read. A note that already has a Kindle copy can go to
+the Notes page. 7.1: and a note can be deleted (on the server and the Kindle).
+Needs Wi-Fi; never runs on lock.
+Loaded by repouso_panels.lua: require("repouso_panels_vault")(Panels, P).
 ]]
 return function(Panels, P)
 local FrameContainer = P.FrameContainer
@@ -29,8 +29,8 @@ local function failed(msg)
     if ok then UIManager:show(InfoMessage:new{ text = msg, timeout = 6 }) end
 end
 
---- O servidor e a pasta do cofre (usuário e senha vêm do Armazenamento em
---- nuvem do KOReader, na hora), ou nil, erro.
+--- The vault server and folder (user and password come from KOReader's
+--- Cloud storage, on the spot), or nil, error.
 function Panels.vaultServer(plugin)
     local ref = plugin.vaultCloudRef and plugin:vaultCloudRef()
     if not ref then return nil, T("Escolha antes o servidor do cofre (Ajustes da página Notas › Servidor WebDAV).") end
@@ -49,7 +49,7 @@ local function parentOf(rel)
     return rel:match("^(.*)/[^/]+$") or ""
 end
 
---- Itens da lista: as pastas primeiro, depois as notas (o toque abre).
+--- List items: folders first, then notes (tap opens).
 function Panels.vaultItems(w, c, list, on_dir, on_note)
     local items = {}
     local name_face, meta_face, mark_face = regular(0.029), regular(0.022), bold(0.028)
@@ -97,18 +97,18 @@ local function online(fn)
     if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(fn) else fn() end
 end
 
--- 7.2: a página de cada pasta, para "‹ Acima" voltar aonde você estava
+-- 7.2: each folder's page, so "‹ Acima" returns to where you were
 local positions = {}
 
---- A janela de uma pasta do cofre ("" = a raiz). `page` (7.2): a página da lista.
+--- The window of a vault folder ("" = the root). `page` (7.2): the list page.
 function Panels.showVault(plugin, rel_dir, page)
-    -- 7.4: abrir o cofre é estar na seção Obsidian da página Notas
+    -- 7.4: opening the vault means being in the Obsidian section of the Notes page
     if plugin:getSetting("notes_space") == "local" then plugin:setSetting("notes_space", "vault") end
     local c_srv, err = Panels.vaultServer(plugin)
     if not c_srv then failed(err); return nil end
     rel_dir = rel_dir or ""
-    -- 7.4: a pasta vista há pouco volta sem rede (voltar é instantâneo no
-    -- e-ink); 5 minutos na memória, esquecida ao excluir uma nota
+    -- 7.4: a recently seen folder returns without network (going back is instant on
+    -- e-ink); 5 minutes in memory, forgotten when a note is deleted
     local hit = Panels._vault_lists[rel_dir]
     if hit and os.time() - hit.t < 300 then
         return Panels._showVaultList(plugin, c_srv, rel_dir, page, hit.list)
@@ -168,9 +168,9 @@ function Panels._showVaultList(plugin, c_srv, rel_dir, page, list)
     end
 end
 
---- 7.1: exclui uma nota do cofre no servidor agora (pergunta antes). Com
---- cópia no Kindle, ela sai também. `done`: depois de excluir (volta à
---- pasta); `cancel`: se desistir (volta à nota).
+--- 7.1: deletes a vault note on the server now (asks first). With a
+--- Kindle copy, that goes too. `done`: after deleting (back to the
+--- folder); `cancel`: if you give up (back to the note).
 function Panels.vaultDelete(plugin, rel, done, cancel)
     Panels._vault_lists = {}
     local c_srv, err = Panels.vaultServer(plugin)
@@ -186,8 +186,8 @@ function Panels.vaultDelete(plugin, rel, done, cancel)
         text = msg,
         ok_text = T("Excluir"),
         cancel_text = T("Cancelar"),
-        -- 7.3: depois que a caixa fecha, com um aviso na tela enquanto o
-        -- servidor responde (antes a caixa ficava parada, sem retorno)
+        -- 7.3: after the box closes, with a notice on screen while the
+        -- server responds (before, the box stayed frozen, with no feedback)
         ok_callback = Safe.later("excluir no servidor", function()
             pcall(Popup.markClosed, "confirmação")
             online(function()
@@ -217,8 +217,8 @@ function Panels.vaultDelete(plugin, rel, done, cancel)
     })
 end
 
---- Uma nota do servidor, para ler. Com cópia no Kindle (a pasta da página
---- Notas), dá para mostrá-la na página Notas.
+--- A server note, to read. With a copy on the Kindle (the Notes page
+--- folder), it can be shown on the Notes page.
 function Panels.showVaultNote(plugin, rel)
     local c_srv, err = Panels.vaultServer(plugin)
     if not c_srv then failed(err); return nil end
@@ -226,8 +226,8 @@ function Panels.showVaultNote(plugin, rel)
         local Vault = require("repouso_vault")
         local Http = require("repouso_http")
         local ok, body, ferr = pcall(Vault.fetch, c_srv, rel, Http)
-        -- 7.3.6: "wantread"/"timeout" é o servidor demorando (nota grande,
-        -- Wi-Fi fraco): tenta de novo uma vez, com mais tempo
+        -- 7.3.6: "wantread"/"timeout" is the server being slow (large note,
+        -- weak Wi-Fi): retries once, with more time
         local function slow(e)
             e = tostring(e or ""):lower()
             return e:find("wantread", 1, true) or e:find("timeout", 1, true) or e:find("closed", 1, true)
@@ -241,7 +241,7 @@ function Panels.showVaultNote(plugin, rel)
         local VN = require("repouso_vaultnotes")
         if not ok or not body then
             local e = tostring(ok and ferr or body)
-            -- com cópia no Kindle, abre a cópia (sem rede)
+            -- with a Kindle copy, open the copy (no network)
             local sc0 = VN.scope(plugin, { vault = true })
             local lfs0 = require("libs/libkoreader-lfs")
             if sc0 and lfs0.attributes(sc0.dir .. "/" .. rel, "mode") == "file" then
@@ -256,20 +256,20 @@ function Panels.showVaultNote(plugin, rel)
             return
         end
         local c = colors(plugin)
-        local w = Popup.contentWidth(true) -- 7.4: leitura em tela cheia
+        local w = Popup.contentWidth(true) -- 7.4: full-screen reading
         local back = function() Panels.showVault(plugin, parentOf(rel), positions[parentOf(rel)]) end
-        -- 7.3: uma linha: ‹ Pasta · No Kindle · Mais… (Mostrar na aba Notas e,
-        -- por último, Excluir do servidor…, que pede confirmação)
+        -- 7.3: one row: ‹ Pasta · No Kindle · Mais… (Mostrar na aba Notas and,
+        -- last, Excluir do servidor…, which asks for confirmation)
         local row = { { text = T("‹ Pasta"), close = true, callback = back } }
         local more = {}
         local sc = VN.scope(plugin, { vault = true })
         local lfs = require("libs/libkoreader-lfs")
         local has_copy = sc and lfs.attributes(sc.dir .. "/" .. rel, "mode") == "file"
-        -- 7.2: com cópia no Kindle, abre a nota de lá (anotar, editar, títulos, ligações)
+        -- 7.2: with a Kindle copy, opens that note (add, edit, headings, links)
         if has_copy then
             row[#row + 1] = { text = T("No Kindle"), close = true, callback = function()
-                -- 7.3: excluída lá, não reabre a do servidor (que ainda existe
-                -- até a sincronização e parecia não ter sido excluída)
+                -- 7.3: deleted there, does not reopen the server one (which still exists
+                -- until sync and looked as if it had not been deleted)
                 Panels.showNote(plugin, rel, { back = function() Panels.showVaultNote(plugin, rel) end,
                     after_delete = function() Panels.showVaultLocal(plugin, parentOf(rel)) end })
             end }
@@ -280,7 +280,7 @@ function Panels.showVaultNote(plugin, rel)
                 plugin:refreshPanel()
             end }
         end
-        -- 7.1: excluir a nota no servidor (e a cópia no Kindle), com confirmação
+        -- 7.1: delete the note on the server (and the Kindle copy), with confirmation
         more[#more + 1] = { text = T("Excluir do servidor…"), callback = function()
             Panels.vaultDelete(plugin, rel, back, function() Panels.showVaultNote(plugin, rel) end)
         end }

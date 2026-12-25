@@ -1,12 +1,12 @@
 --[[--
-Textos do menu do Repouso: { português, inglês, espanhol }.
-Os itens montados na hora ("Rótulo: valor", com números) passam por
-I18n.dynamic: o rótulo e o valor são procurados separadamente e os números
-viram %d ("Calor a partir de %d°").
+Repouso menu texts: { Portuguese, English, Spanish }.
+Items built on the fly ("Label: value", with numbers) go through
+I18n.dynamic: label and value are looked up separately and numbers
+become %d ("Calor a partir de %d°").
 ]]
 return function(add)
 add({
--- rótulos de "Rótulo: valor"
+-- labels of "Label: value"
 { "Altura", "Height", "Altura" },
 
 { "Espaço entre linhas", "Line spacing", "Interlineado" },
@@ -37,7 +37,7 @@ add({
 { "Manhã (%d às %d h)", "Morning (%d to %d h)", "Mañana (%d a %d h)" },
 { "Tarde (%d às %d h)", "Afternoon (%d to %d h)", "Tarde (%d a %d h)" },
 { "Noite (%d às %d h)", "Evening (%d to %d h)", "Noche (%d a %d h)" },
--- valores
+-- values
 { "a de cima", "same as above", "la de arriba" },
 
 { "acima", "higher", "más arriba" },
@@ -87,7 +87,7 @@ add({
 { "%d hora", "%d hour", "%d hora" },
 
 { "Modo seguro da tela de descanso (parou em: ", "Sleep screen safe mode (stopped at: ", "Modo seguro del salvapantallas (se detuvo en: " },
--- itens inteiros
+-- whole items
 
 
 { "Avisar quando houver nova versão", "Tell me when there is a new version", "Avisar cuando haya una nueva versión" },
@@ -211,15 +211,15 @@ add({
 
 { "não", "no", "no" },
 { "nenhuma", "none", "ninguna" },
--- 7.0: modos e menu reorganizado
+-- 7.0: modes and reorganized menu
 { "Modo", "Mode", "Modo" },
 { "escolha um", "choose one", "elige uno" },
 { "agora", "now", "ahora" },
--- 7.0.1: modo de cada horário e ajustes de cada página
+-- 7.0.1: mode for each time of day and settings for each page
 { "tela de descanso", "sleep screen", "salvapantallas" },
 { "painel", "panel", "panel" },
 { "‹ Mais", "‹ More", "‹ Más" }, { "estilo, tamanho e negrito", "style, size and bold", "estilo, tamaño y negrita" }, { "Modelo", "Template", "Plantilla" },
--- 7.23: os jogos do Repouso
+-- 7.23: Repouso's games
 { "FÁCIL", "EASY", "FÁCIL" },
 { "MÉDIO", "MEDIUM", "MEDIO" },
 { "DIFÍCIL", "HARD", "DIFÍCIL" },
@@ -247,7 +247,7 @@ add({
 { "Difícil · 29", "Hard · 29", "Difícil · 29" },
 { "Resolvido em %d min.", "Solved in %d min.", "Resuelto en %d min." },
 { "Seu melhor tempo neste nível.", "Your best time at this level.", "Tu mejor tiempo en este nivel." },
--- 7.24: os jogos instalados
+-- 7.24: installed games
 { "último", "last", "último" },
 { "Mais jogos no Storefront", "More games in Storefront", "Más juegos en Storefront" },
 { "Não deu para abrir o Storefront.", "Could not open Storefront.", "No se pudo abrir Storefront." },
@@ -316,9 +316,9 @@ add({
 { "um trecho grifado grande", "a large highlighted passage", "un fragmento subrayado grande" },
 { "Dos seus plugins", "From your plugins", "De tus plugins" },
 })
--- 7.3 (P0): nomes do glossário (Modelo, Grifo, Muda com a hora, + Nota,
--- + Tarefa, Nota do dia, ‹ Pasta acima) e dicas com o caminho do ajuste
--- montado pela tabela de caminhos (Dashboard.MENU_PATH)
+-- 7.3 (P0): glossary names (Modelo, Grifo, Muda com a hora, + Nota,
+-- + Tarefa, Nota do dia, ‹ Pasta acima) and hints with the setting path
+-- built from the path table (Dashboard.MENU_PATH)
 add({
 { "Grifo", "Highlight", "Subrayado" },
 
@@ -339,7 +339,7 @@ add({
 { "Configure o Mindwtr em %s, ou use o TaskNotes no cofre do Obsidian.", "Set up Mindwtr in %s, or use TaskNotes in your Obsidian vault.", "Configure Mindwtr en %s, o use TaskNotes en la bóveda de Obsidian." },
 { "Tema escuro (o automático volta em %s).", "Dark theme (automatic comes back in %s).", "Tema oscuro (el automático vuelve en %s)." },
 { "Tema claro (o automático volta em %s).", "Light theme (automatic comes back in %s).", "Tema claro (el automático vuelve en %s)." },
--- 7.3 (P0): "Mais…" nas janelas de nota, cofre e notícia
+-- 7.3 (P0): "Mais…" in the note, vault and news windows
 { "Mais…", "More…", "Más…" },
 { "Mostrar na aba Notas", "Show in the Notes tab", "Mostrar en la pestaña Notas" },
 { "Excluir…", "Delete…", "Eliminar…" },
@@ -347,17 +347,17 @@ add({
 { "Letra menor (A−)", "Smaller text (A−)", "Letra más pequeña (A−)" },
 { "Letra maior (A+)", "Larger text (A+)", "Letra más grande (A+)" },
 { "Apagar…", "Delete…", "Borrar…" },
--- 7.3 (P0): a hora do bloqueio num lugar só (o rodapé da tela de descanso)
+-- 7.3 (P0): the lock time in one place only (the sleep screen footer)
 { "Bloqueado às %s", "Locked at %s", "Bloqueado a las %s" },
--- 7.3 (Q2): a escolha do modelo volta sozinha para Ajustes, com um aviso
+-- 7.3 (Q2): choosing the layout returns by itself to Settings, with a notice
 { "Modelo do painel: %s", "Panel template: %s", "Plantilla del panel: %s" },
 { "Modelo da tela de descanso: %s", "Sleep screen template: %s", "Plantilla del salvapantallas: %s" },
--- 7.3 (Q6): quando a lista corta
+-- 7.3 (Q6): when the list cuts off
 { "mais 1 tarefa", "1 more task", "1 tarea más" },
 { "mais %d tarefas", "%d more tasks", "%d tareas más" },
 { "mais 1 compromisso", "1 more event", "1 evento más" },
 { "mais %d compromissos", "%d more events", "%d eventos más" },
--- 7.3 (Q5): estados vazios com botão
+-- 7.3 (Q5): empty states with a button
 { "Suas tarefas aparecem aqui.", "Your tasks show up here.", "Tus tareas aparecen aquí." },
 { "Conectar o Mindwtr ›", "Connect Mindwtr ›", "Conectar Mindwtr ›" },
 { "Usar o TaskNotes ›", "Use TaskNotes ›", "Usar TaskNotes ›" },
@@ -369,7 +369,7 @@ add({
 { "Escolher a cidade ›", "Choose the city ›", "Elegir la ciudad ›" },
 
 
--- 7.6.5: contagem regressiva e mês
+-- 7.6.5: countdown and month
 { "Mês", "Month", "Mes" },
 
 { "Números das semanas", "Week numbers", "Números de semana" },
@@ -430,14 +430,14 @@ add({
 
 { "O que vem antes no Dia com capas: a agenda ou os livros. Vale para as duas telas.", "What comes first in Day with covers: the agenda or the books. Applies to both screens.", "Qué va primero en el Día con portadas: la agenda o los libros. Vale para las dos pantallas." },
 
--- 7.16: relógio de mesa
+-- 7.16: desk clock
 { "Uma linha", "One line", "Una línea" }, { "Empilhada", "Stacked", "Apilada" },
 { "Noite ›", "Night ›", "Noche ›" }, { "Noite ligada", "Night on", "Noche activada" }, { "Noite desligada", "Night off", "Noche desactivada" },
 { "Começa às %02d:00", "Starts at %02d:00", "Empieza a las %02d:00" }, { "Termina às %02d:00", "Ends at %02d:00", "Termina a las %02d:00" },
 { "Luz à noite: nível %d", "Light at night: level %d", "Luz de noche: nivel %d" }, { "De dia, a luz fica apagada", "By day, the light stays off", "De día, la luz queda apagada" },
 { "À noite, a hora anda de 5 em 5 minutos", "At night, the time updates every 5 minutes", "De noche, la hora avanza cada 5 minutos" }, { "Nada marcado para hoje", "Nothing planned for today", "Nada previsto para hoy" },
 { "Girar", "Rotate", "Girar" }, { "Claro", "Light", "Claro" }, { "Escuro", "Dark", "Oscuro" },
--- 7.16: menus mais curtos
+-- 7.16: shorter menus
 { "Nada para baixar ainda. Comece pela Configuração guiada.", "Nothing to download yet. Start with Guided setup.", "Aún no hay nada que descargar. Empieza por la Configuración guiada." },
 { "Calendários por endereço", "Calendars by address", "Calendarios por dirección" }, { "Feriados estaduais", "State holidays (Brazil)", "Festivos estatales (Brasil)" },
 { "Onde o Repouso procura livros para sugerir.", "Where Repouso looks for books to suggest.", "Dónde busca Repouso los libros que sugiere." },
@@ -451,13 +451,13 @@ add({
 { "nunca bloqueia", "never locks", "nunca se bloquea" },
 { "Procurar atualização (instalada: %d.%d)", "Check for updates (installed: %d.%d)", "Buscar actualización (instalada: %d.%d)" },
 { "Procurar atualização (instalada: %d.%d.%d)", "Check for updates (installed: %d.%d.%d)", "Buscar actualización (instalada: %d.%d.%d)" },
--- 7.23: a nota escrita e a nota à mão juntas
+-- 7.23: the typed note and the handwritten note together
 { "Escrever com o teclado", "Write with the keyboard", "Escribir con el teclado" },
 { "Esta página não está neste Kindle", "This page is not on this Kindle", "Esta página no está en este Kindle" },
 { "As páginas à mão dela continuam na lista, como \"Nota à mão\".", "Its handwritten pages stay in the list, as \"Handwritten note\".", "Sus páginas a mano siguen en la lista, como \"Nota a mano\"." },
 { "Não deu para gravar na nota. O que você escreveu está na lista, como Nota à mão.", "Could not save to the note. What you wrote is in the list, as Handwritten note.", "No se pudo guardar en la nota. Lo que escribiste está en la lista, como Nota a mano." },
 { "Seções (só nos modelos Dia)", "Sections (Day templates only)", "Secciones (solo en las plantillas Día)" },
--- 7.24: renomear, buscar nas notas locais e a cópia das notas
+-- 7.24: rename, search local notes and the copy of notes
 { "Renomear", "Rename", "Renombrar" },
 { "Renomear a nota", "Rename the note", "Renombrar la nota" },
 { "Atualizando as ligações…", "Updating the links…", "Actualizando los enlaces…" },
@@ -479,7 +479,7 @@ add({
 { "os arquivos da pasta notas", "the files in the notes folder", "los archivos de la carpeta notas" },
 })
 add({
--- 7.24: menus mais curtos
+-- 7.24: shorter menus
 { "Economia", "Saver", "Ahorro" },
 { "Hora do painel", "Panel time", "Hora del panel" },
 { "a cada minuto", "every minute", "cada minuto" },
@@ -511,16 +511,16 @@ add({
 { "Apagar notícias com mais de 1 dia", "Delete stories older than 1 day", "Borrar noticias de más de 1 día" },
 { "toque para trocar: 3, 7, 14, 30 dias ou nunca; as 3 mais novas de cada feed ficam", "tap to change: 3, 7, 14, 30 days or never; the 3 newest of each feed stay", "toca para cambiar: 3, 7, 14, 30 días o nunca; las 3 más nuevas de cada feed quedan" },
 { "toque para trocar; as que ainda estão no feed ficam até 14 dias, e as 3 mais novas sempre", "tap to change; stories still in the feed stay up to 14 days, and the 3 newest always", "toca para cambiar; las que siguen en el feed quedan hasta 14 días, y las 3 más nuevas siempre" },
--- 7.26: tela de descanso Automática
+-- 7.26: Automatic sleep screen
 { "Automática", "Automatic", "Automática" }, { "o mais útil na hora", "whatever helps most", "lo más útil del momento" },
--- 7.27: os ajustes da Automática
+-- 7.27: the Automatic settings
 { "Livro aberto", "Open book", "Libro abierto" }, { "Com detalhes", "With details", "Con detalles" },
 { "O Dia", "The Day", "El Día" }, { "Sempre o mesmo", "Always the same", "Siempre el mismo" },
 { "O que a Automática mostra quando você bloqueia com um livro aberto.", "What Automatic shows when you lock with a book open.", "Lo que muestra Automática al bloquear con un libro abierto." },
 { "O desenho do Dia e o que aparece nele.", "The layout of Day and what it shows.", "El diseño del Día y lo que aparece en él." },
 { "Um modelo só, a qualquer hora. Para voltar atrás, escolha Automática.", "One layout, at any time. To go back, choose Automatic.", "Un solo modelo, a cualquier hora. Para volver, elige Automática." },
 { "a cada bloqueio, o mais útil: o compromisso até 3 h antes, o livro aberto ou o dia (à noite, amanhã)", "at each lock, whatever helps most: an event up to 3 h ahead, the open book, or the day (in the evening, tomorrow)", "en cada bloqueo, lo más útil: el evento hasta 3 h antes, el libro abierto o el día (por la noche, mañana)" },
--- 7.28: configuração guiada, atualizar, Testar configuração e a troca de versão
+-- 7.28: guided setup, update, Test setup and the version switch
 { "Endereço do calendário (.ics)", "Calendar address (.ics)", "Dirección del calendario (.ics)" },
 { "Google Agenda: Configurações › a agenda › Endereço secreto no formato iCal.", "Google Calendar: Settings › the calendar › Secret address in iCal format.", "Google Calendar: Configuración › el calendario › Dirección secreta en formato iCal." },
 { "Pelo celular ›", "From phone ›", "Por móvil ›" },
@@ -716,7 +716,7 @@ add({
 { "Faltam %d arquivos do Repouso neste Kindle. Baixar de novo a mesma versão? As configurações são mantidas.", "%d Repouso files are missing on this Kindle. Download the same version again? Settings are kept.", "Faltan %d archivos de Repouso en este Kindle. ¿Descargar de nuevo la misma versión? Se mantienen los ajustes." },
 { "Reinstalar", "Reinstall", "Reinstalar" },
 { "Agora não", "Not now", "Ahora no" },
--- 7.31: a pergunta do certificado (repouso_tls.lua)
+-- 7.31: the certificate question (repouso_tls.lua)
 { "O certificado de %s não confere: %s.", "The certificate of %s doesn't check out: %s.", "El certificado de %s no es válido: %s." },
 { "O certificado de %s mudou e não confere: %s.", "The certificate of %s has changed and doesn't check out: %s.", "El certificado de %s cambió y no es válido: %s." },
 { "foi feito pelo próprio servidor", "it was made by the server itself", "lo hizo el propio servidor" },

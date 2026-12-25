@@ -1,39 +1,39 @@
 --[[--
-Execução protegida dos toques e botões do Repouso.
+Protected execution of Repouso taps and buttons.
 
-Um erro de Lua dentro de um evento do KOReader (toque, botão, temporizador)
-fecha o KOReader e volta para a tela inicial do Kindle. Aqui o erro vira
-uma mensagem na tela e uma linha no diagnóstico, e o KOReader continua.
+A Lua error inside a KOReader event (tap, button, timer)
+closes KOReader and returns to the Kindle home screen. Here the error becomes
+a message on screen and a line in the diagnostics, and KOReader goes on.
 ]]
 
 local Safe = { last_error = nil }
 
---[[ 6.0: durante o bloqueio o Repouso só usa o que já está na memória
-(preparado com o aparelho acordado). `locking` fica ligado enquanto a tela de
-descanso é montada; os módulos que leem arquivos devolvem a última leitura
-sem consultar o disco. Sem nada na memória (primeiro bloqueio depois de
-abrir o KOReader), leem do disco como antes e anotam em `lock_misses`, que
-o Diagnóstico mostra. ]]
+--[[ 6.0: during lock Repouso only uses what is already in memory
+(prepared with the device awake). `locking` stays on while the sleep
+screen is built; modules that read files return the last reading
+without querying the disk. With nothing in memory (first lock after
+opening KOReader), they read from disk as before and note it in `lock_misses`, which
+Diagnostics shows. ]]
 Safe.locking = false
 Safe.lock_misses = nil
--- arquivos gravados pelo próprio Repouso: a memória de quem leu antes
--- deixa de valer (o bloqueio lê de novo)
+-- files written by Repouso itself: the memory of whoever read before
+-- is no longer valid (lock reads again)
 Safe.gen = 0
 Safe.written = {}
 
---- true se `path` não foi gravado depois da leitura feita em `gen`.
+--- true if `path` was not written after the reading made in `gen`.
 function Safe.unchanged(path, gen)
     return gen ~= nil and (Safe.written[path] or 0) <= gen
 end
 
---- 7.31: segundos desde `at`. Uma marca no futuro (o relógio do Kindle voltou) conta como
---- velhíssima: antes a atualização só voltava quando a hora alcançasse a marca.
+--- 7.31: seconds since `at`. A mark in the future (Kindle clock went back) counts as
+--- very old: before, the update only returned when the time caught up with the mark.
 function Safe.since(at, now)
     local age = (now or os.time()) - (tonumber(at) or 0)
     return age >= -60 and age or math.huge
 end
 
---- Anota que o bloqueio precisou ler `what` do disco.
+--- Notes that lock needed to read `what` from disk.
 function Safe.lockMiss(what)
     if not Safe.locking then return end
     local m = Safe.lock_misses or {}
@@ -58,17 +58,17 @@ local function report(where, err)
     pcall(function()
         local UIManager = require("ui/uimanager")
         local InfoMessage = require("ui/widget/infomessage")
-        -- 7.3: frase simples; o erro inteiro fica só no registro
+        -- 7.3: simple sentence; the whole error stays only in the log
         local T = require("repouso_i18n").T
         UIManager:show(InfoMessage:new{ text = T("Repouso: algo deu errado, mas nada foi perdido.") .. "\n\n"
             .. T("Detalhes em Repouso › Atualização e ajuda › Testes e diagnóstico › Ver diagnóstico."), timeout = 14 })
     end)
 end
 
---- 5.3.1: devolve uma função que roda fn(...) logo DEPOIS (protegida).
---- Para janelas de confirmação: o KOReader chama o ok_callback antes de
---- fechar a caixa, então um trabalho demorado ali deixava a caixa parada na
---- tela, como se o toque não tivesse pegado. Agendado, a caixa some antes.
+--- 5.3.1: returns a function that runs fn(...) right AFTER (protected).
+--- For confirmation windows: KOReader calls ok_callback before
+--- closing the box, so long work there left the box stuck on
+--- screen, as if the tap had not registered. Scheduled, the box disappears first.
 function Safe.later(where, fn, delay)
     return function(...)
         local args = { n = select("#", ...), ... }
@@ -77,8 +77,8 @@ function Safe.later(where, fn, delay)
     end
 end
 
---- Chama fn(...) protegido. Em erro devolve `fallback` (padrão true:
---- o evento é considerado tratado e não segue para outras janelas).
+--- Calls fn(...) protected. On error returns `fallback` (default true:
+--- the event is considered handled and does not go on to other windows).
 function Safe.call(where, fn, ...)
     local res = { n = 0 }
     local function pack(...) res = { n = select("#", ...), ... } end
@@ -88,8 +88,8 @@ function Safe.call(where, fn, ...)
     return true
 end
 
---- Para trabalho em segundo plano (downloads, pré-cálculo, temporizadores):
---- em erro só anota no log e no diagnóstico, sem janela (pode estar bloqueado).
+--- For background work (downloads, precomputation, timers):
+--- on error only notes it in the log and diagnostics, no window (may be locked).
 function Safe.background(where, fn, ...)
     local ok, err = pcall(fn, ...)
     if ok then return end
@@ -103,8 +103,8 @@ function Safe.background(where, fn, ...)
     end)
 end
 
---- Como Safe.call, mas em erro devolve nil: para eventos do KOReader
---- (suspender, acordar, abrir livro) que outros plugins também precisam receber.
+--- Like Safe.call, but on error returns nil: for KOReader events
+--- (suspend, wake, open book) that other plugins also need to receive.
 function Safe.quiet(where, fn, ...)
     local res = { n = 0 }
     local function pack(...) res = { n = select("#", ...), ... } end
@@ -114,7 +114,7 @@ function Safe.quiet(where, fn, ...)
     return nil
 end
 
---- Protege os toques de um menu inteiro (callback e hold_callback de cada item).
+--- Protects the taps of a whole menu (callback and hold_callback of each item).
 function Safe.menu(items, prefix)
     for _, item in ipairs(items or {}) do
         if type(item) == "table" then
@@ -127,7 +127,7 @@ function Safe.menu(items, prefix)
     return items
 end
 
---- Protege os botões de uma janela (lista de linhas de botões).
+--- Protects the buttons of a window (list of button rows).
 function Safe.buttons(rows, prefix)
     for _, row in ipairs(rows or {}) do
         for _, b in ipairs(row) do
@@ -139,15 +139,15 @@ function Safe.buttons(rows, prefix)
     return rows
 end
 
---[[ 6.6.1, 7.19: o Kindle guarda as escritas na memória por alguns segundos;
-     se ele desligar nesse meio-tempo, um arquivo recém-trocado pode ficar
-     vazio ou pela metade. syncFile manda o arquivo aberto para o cartão (antes
-     de trocar o nome) e syncDirs, as pastas (depois). É o recurso que o
-     KOReader usa nas configurações dele; faltar ou falhar aqui não é erro.
-     Com o cartão cheio, porém, quem falha é o flush, e o close que vem depois
-     diz que deu certo: por isso syncFile devolve false e a gravação não vale.
-     Confira se a função existe: logo depois de atualizar, a versão antiga
-     deste arquivo ainda está na memória. ]]
+--[[ 6.6.1, 7.19: the Kindle keeps writes in memory for a few seconds;
+     if it shuts down meanwhile, a just-swapped file may end up
+     empty or half-written. syncFile sends the open file to the card (before
+     renaming) and syncDirs, the folders (after). It is the facility that
+     KOReader uses in its settings; missing or failing here is not an error.
+     With the card full, however, it is flush that fails, and the following close
+     says it worked: so syncFile returns false and the write does not count.
+     Check that the function exists: right after updating, the old version
+     of this file is still in memory. ]]
 local function ffiUtil(name)
     local ok, fu = pcall(require, "ffi/util")
     return ok and type(fu) == "table" and fu[name] or nil
@@ -159,10 +159,10 @@ function Safe.syncFile(f)
     if fsync then pcall(fsync, f) end
     return true
 end
--- compilado, o LuaJIT repete o flush que falhou, e a repetição diz que deu certo
+-- compiled, LuaJIT repeats the failed flush, and the repeat says it worked
 if type(jit) == "table" then jit.off(Safe.syncFile) end
 
---- `dirs`: { [pasta] = true }. Devolve quantas foram pedidas.
+--- `dirs`: { [folder] = true }. Returns how many were requested.
 function Safe.syncDirs(dirs)
     local fsync, n = ffiUtil("fsyncDirectory"), 0
     if not fsync then return 0 end
@@ -173,8 +173,8 @@ function Safe.syncDirs(dirs)
     return n
 end
 
---- Grava um arquivo de forma atômica: escreve em "<path>.tmp" e renomeia.
---- Se o aparelho dormir ou desligar no meio, o arquivo antigo continua inteiro.
+--- Writes a file atomically: writes to "<path>.tmp" and renames.
+--- If the device sleeps or shuts down midway, the old file stays whole.
 function Safe.writeFile(path, data)
     local tmp = path .. ".tmp"
     local f = io.open(tmp, "wb")
@@ -189,13 +189,13 @@ function Safe.writeFile(path, data)
     return true
 end
 
---- Versão "embrulhada" de fn.
+--- "Wrapped" version of fn.
 function Safe.wrap(where, fn)
     if type(fn) ~= "function" then return fn end
     return function(...) return Safe.call(where, fn, ...) end
 end
 
---- Protege métodos de uma classe de widget.
+--- Protects methods of a widget class.
 function Safe.methods(class, names, prefix)
     for _, m in ipairs(names) do
         if type(class[m]) == "function" then
@@ -205,8 +205,8 @@ function Safe.methods(class, names, prefix)
     return class
 end
 
---- 7.24: dá para chamar? O KOReader embrulha as ações (on…) de cada plugin numa
---- tabela que se chama como função: `type(x) == "function"` diz não para elas.
+--- 7.24: can it be called? KOReader wraps each plugin's actions (on…) in a
+--- table that is called like a function: `type(x) == "function"` says no for them.
 function Safe.callable(x)
     if type(x) == "function" then return true end
     local mt = type(x) == "table" and getmetatable(x)

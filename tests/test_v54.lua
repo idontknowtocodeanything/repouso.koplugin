@@ -1,4 +1,4 @@
--- 5.4: memória apertada no bloqueio com livro aberto, timers seguros na suspensão.
+-- 5.4: tight memory on lock with an open book, safe timers on suspend.
 local T = require("testlib")
 local S = require("stubs")
 local Main = require("main")
@@ -12,7 +12,7 @@ local function meminfo(total_mb, avail_mb)
 end
 
 T.suite("5.4: memória apertada")
--- 256 MB: limite de pouca memória = 8 -> 12 MB (mínimo); apertada abaixo de 24 MB
+-- 256 MB: low memory limit = 8 -> 12 MB (minimum); tight below 24 MB
 T.eq(Main.memoryLimitMB(meminfo(256, 100)), 12, "limite mínimo de 12 MB")
 T.ok(Main.memoryTight(meminfo(256, 20)), "20 MB livres: apertada")
 T.ok(not Main.memoryTight(meminfo(256, 30)), "30 MB livres: folgada")
@@ -34,7 +34,7 @@ T.eq(ctx.getCover("/nada/novo.epub", 100, 150), nil, "nada é decodificado no bl
 local pctx = plug:buildContext("standby")
 T.ok(pctx.show_covers, "o painel continua com capas")
 T.ok(plug:diagnosticSummary():find("só capas já preparadas", 1, true) ~= nil, "aparece no resumo do diagnóstico")
--- sem livro aberto: o próximo bloqueio volta ao normal
+-- without an open book: the next lock is back to normal
 plug.isReading = function() return false end
 pcall(plug.showAsScreensaver, plug, {})
 S.runScheduled()
@@ -64,7 +64,7 @@ T.ok(not plug:canDoExtraNetwork(), "economia ligada fora da tomada: não")
 S.charging = true
 T.ok(plug:canDoExtraNetwork(), "economia ligada na tomada: pode")
 S.charging = false
--- procurar atualização respeita
+-- the update check respects
 local checked = 0
 local HttpClient = require("repouso_http")
 local real_bg = HttpClient.inBackground
@@ -85,7 +85,7 @@ Queue.push(plug, "complete", "t1", "Lavar a louça")
 local pop = Panels.showTasks(plug)
 T.ok(tostring(pop.subtitle):find("esperando o Wi-Fi", 1, true) ~= nil, "sem erro: esperando o Wi-Fi")
 pcall(function() require("ui/uimanager"):close(pop) end)
--- envio falhou: o servidor respondeu com erro
+-- send failed: the server answered with an error
 local real_flush = Queue.flush
 Queue.flush = function() return 0, 0, "HTTP 500" end
 local real_nm = package.loaded["ui/network/manager"]
@@ -95,7 +95,7 @@ T.eq(Main.diag.mindwtr_queue_error, "HTTP 500", "guardou o erro")
 pop = Panels.showTasks(plug)
 T.ok(tostring(pop.subtitle):find("1 não enviada", 1, true) ~= nil, "subtítulo diz que não foi enviada")
 pcall(function() require("ui/uimanager"):close(pop) end)
--- deu certo depois: o aviso some
+-- worked later: the notice goes away
 Queue.flush = function(p) p:setSetting("mindwtr_queue", nil); return 1, 0, nil end
 plug:flushMindwtrQueue()
 T.eq(Main.diag.mindwtr_queue_error, nil, "enviou: limpa o erro")

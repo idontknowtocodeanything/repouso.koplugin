@@ -1,6 +1,6 @@
 --[[--
-Janelas da leitura: semana, hoje, sequência e mês.
-Carregado por repouso_panels.lua: require("repouso_panels_reading")(Panels, P).
+Reading windows: week, today, streak and month.
+Loaded by repouso_panels.lua: require("repouso_panels_reading")(Panels, P).
 ]]
 return function(Panels, P)
 local CenterContainer = P.CenterContainer
@@ -37,8 +37,8 @@ function Panels.readingWeekItems(w, c, week, goal_min, finished)
     goal_min = tonumber(goal_min) or 0
     local total = week.total or 0
     local function dur(s) return (s or 0) >= 60 and Stats.formatDuration(s) or "0 min" end
-    -- 6.0.1: números grandes (como os cartões) e as barras verticais da
-    -- modelo Leitura da tela de descanso, no lugar das barras deitadas
+    -- 6.0.1: large numbers (like the cards) and the vertical bars of the
+    -- sleep screen's Reading layout, instead of horizontal bars
     local third
     if goal_min > 0 then
         local hit = 0
@@ -111,7 +111,7 @@ function Panels.showReadingWeek(plugin)
         pages = Popup.paginate(Panels.readingWeekItems(w, c, ok and week or nil,
             plugin:getSetting("show_stats") and plugin:getSetting("daily_goal_min") or 0,
             okf and finished or nil), Popup.fixedBodyHeight(), w, true),
-        -- 7.3: fecha pelo ×, tocando fora ou com Voltar
+        -- 7.3: closes with ×, tapping outside or with Back
         buttons = { calendar and { text = T("Calendário"), close = true, callback = calendar } or nil },
     }
     UIManager:show(popup)
@@ -119,10 +119,10 @@ function Panels.showReadingWeek(plugin)
 end
 
 ---------------------------------------------------------------------------
--- Cartões de leitura: cada um abre a sua janela
+-- Reading cards: each opens its window
 ---------------------------------------------------------------------------
 
---- Números grandes lado a lado, com a legenda embaixo (como os cartões do painel).
+--- Large numbers side by side, with the caption below (like the panel cards).
 -- tiles = { { value = "39 min", label = "lido hoje" }, ... }
 function Panels.statTiles(w, c, tiles)
     local n = math.max(1, #tiles)
@@ -142,7 +142,7 @@ end
 
 local function hm(t) return os.date("%H:%M", t) end
 
---- Itens da janela "Leitura de hoje".
+--- Items of the "Today's reading" window.
 function Panels.readingTodayItems(w, c, today, goal_min, streak)
     local Stats = require("repouso_extras").Stats
     local items = {}
@@ -188,8 +188,8 @@ function Panels.readingTodayItems(w, c, today, goal_min, streak)
     table.insert(items, P.sectionLabel(DashboardView.upper(T("Livros de hoje")), w, c))
     table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default })
     local tf, mf = bold(0.026), regular(0.022)
-    -- 6.0.1: cada livro com uma barra do tempo lido (a maior é a do livro
-    -- mais lido hoje), no estilo das barras de progresso do painel
+    -- 6.0.1: each book with a bar of time read (the largest is that of the book
+    -- most read today), in the style of the panel's progress bars
     local most = 0
     for _, b in ipairs(today.books) do most = math.max(most, b.secs or 0) end
     for _, b in ipairs(today.books) do
@@ -238,7 +238,7 @@ function Panels.showReadingToday(plugin)
     return popup
 end
 
---- Itens da janela "Sequência": números e as últimas 5 semanas em pontos.
+--- Items of the "Streak" window: numbers and the last 5 weeks as dots.
 function Panels.streakItems(w, c, info, now)
     local Stats = require("repouso_extras").Stats
     now = now or os.time()
@@ -257,7 +257,7 @@ function Panels.streakItems(w, c, info, now)
     table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
     table.insert(items, P.sectionLabel(DashboardView.upper(T("Últimas 5 semanas")), w, c))
     table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default })
-    -- grade de 7 colunas (dom a sáb), a última linha termina na semana de hoje
+    -- 7-column grid (Sun to Sat), the last row ends in today's week
     local col = math.floor(w / 7)
     local hf = bold(0.020)
     local head = {}
@@ -280,17 +280,17 @@ function Panels.streakItems(w, c, info, now)
             local t = start + (wk * 7 + d) * 86400
             local inner
             if t > today0 + 3600 then
-                inner = HorizontalSpan:new{ width = 1 } -- dias ainda por vir
+                inner = HorizontalSpan:new{ width = 1 } -- days still to come
             else
                 local key = Stats.dayKey(t)
                 local read = info.days[key] == true
                 local is_today = math.abs(t - today0) < 3600
                 if info.frozen and info.frozen[key] then
-                    -- 6.0.2: dia congelado no SimpleUI: conta na sequência, vazado
+                    -- 6.0.2: day frozen in SimpleUI: counts in the streak, hollow
                     any_frozen = true
                     inner = DashboardView.ring(dot, c.text, c.bg)
                 else
-                    -- 7.24: sem leitura, um ponto pequeno (antes, só um cinza mais claro)
+                    -- 7.24: without reading, a small dot (before, only a lighter grey)
                     local d1 = read and dot or math.max(3, math.floor(dot * 0.3))
                     inner = CenterContainer:new{ dimen = Geom:new{ w = dot, h = dot }, DashboardView.pill(d1, d1, c.text) }
                 end
@@ -318,7 +318,7 @@ function Panels.showStreak(plugin)
     local Stats = require("repouso_extras").Stats
     local c = colors(plugin)
     local w = Popup.contentWidth()
-    pcall(Stats.get, { cards = true }) -- garante os dias com leitura em memória
+    pcall(Stats.get, { cards = true }) -- ensures the days with reading in memory
     local ok, info = pcall(Stats.streaks)
     local popup = Popup:new{
         title = T("Sequência"),
@@ -335,10 +335,10 @@ function Panels.showStreak(plugin)
 end
 
 ---------------------------------------------------------------------------
--- O mês num calendário pequeno (toque no relógio)
+-- The month in a small calendar (tap on the clock)
 ---------------------------------------------------------------------------
 
---- Dados do mês `offset` (0 = este): { year, month, first, days, first_wday, marks = { [dia] = n } }.
+--- Data of month `offset` (0 = this one): { year, month, first, days, first_wday, marks = { [day] = n } }.
 function Panels.monthData(events, now, offset)
     local t = os.date("*t", now)
     local y, m = t.year, t.month + (offset or 0)
@@ -348,7 +348,7 @@ function Panels.monthData(events, now, offset)
     local days = tonumber(os.date("*t", os.time{ year = y, month = m + 1, day = 0, hour = 12 }).day)
     local marks = {}
     for _, e in ipairs(events or {}) do
-        -- cada dia que o evento ocupa (eventos de vários dias marcam todos)
+        -- each day the event occupies (multi-day events mark all of them)
         local last = math.max(e.finish or e.start, e.start + 1) - 1
         local d = os.date("*t", e.start)
         d.hour, d.min, d.sec, d.isdst = 12, 0, 0, nil
@@ -369,7 +369,7 @@ end
 function Panels.monthItems(w, c, md, on_day)
     local items = {}
     local col = math.floor(w / 7)
-    local big = md.cell_h and 0.036 or 0.028 -- 7.20: `cell_h`: no relógio de mesa, a altura toda
+    local big = md.cell_h and 0.036 or 0.028 -- 7.20: `cell_h`: on the desk clock, the whole height
     local hf, df, bf = bold(0.022), regular(big), bold(big)
     local cell_h = math.max(math.floor(df.size * 2.4), Popup.touchRow(), md.cell_h or 0)
     local head = HorizontalGroup:new{ align = "center" }
@@ -396,7 +396,7 @@ function Panels.monthItems(w, c, md, on_day)
         if is_today then
             cell = FrameContainer:new{ bordersize = 0, margin = 0, padding = 0, background = c.text,
                 radius = Size.radius.default, cell }
-        elseif md.selected == day then -- 7.20: o dia escolhido no relógio de mesa
+        elseif md.selected == day then -- 7.20: the day chosen on the desk clock
             local b = Size.border.thin
             cell[1], cell.dimen = inner, Geom:new{ w = col - 2 * b, h = cell_h - 2 * b }
             cell = FrameContainer:new{ bordersize = b, margin = 0, padding = 0, background = c.bg, color = c.text,
@@ -450,7 +450,7 @@ function Panels.showMonth(plugin, offset)
         pages = Popup.paginate(Panels.monthItems(w, c, md, function(day)
             UIManager:close(popup)
             local d0 = os.time{ year = md.year, month = md.month, day = day, hour = 0 }
-            -- 7.18: a mesma janela da faixa da semana (os itens abrem ao toque)
+            -- 7.18: the same window as the week band (items open on tap)
             Panels.showDay(
                 plugin,
                 d0,
@@ -477,7 +477,7 @@ function Panels.showMonth(plugin, offset)
                     callback = function() Panels.showMonth(plugin, offset + 1) end,
                 }
             end
-            -- os 7 dias em lista, sem tocar dia por dia
+            -- the 7 days as a list, without tapping day by day
             b[#b + 1] = { text = T("Semana"), close = true, callback = function()
                 Panels.showAgenda(plugin, nil, { days = 7, title = T("Semana"),
                     back = { text = T("‹ Mês"), callback = function() Panels.showMonth(plugin, offset) end } })
@@ -490,7 +490,7 @@ function Panels.showMonth(plugin, offset)
 end
 
 ---------------------------------------------------------------------------
--- Resumo da manhã: o dia em letras grandes
+-- Morning summary: the day in large text
 ---------------------------------------------------------------------------
 
 end

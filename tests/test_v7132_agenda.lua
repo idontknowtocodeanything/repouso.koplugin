@@ -1,4 +1,4 @@
--- 7.13.2: com pouca altura, a agenda do painel mostra ao menos um compromisso.
+-- 7.13.2: with little height, the panel agenda shows at least one appointment.
 local T = require("testlib")
 require("stubs")
 local V = require("repouso_view")
@@ -32,7 +32,7 @@ local function texts(w)
 end
 
 T.suite("agenda em pouca altura")
-V.build(ctx{ books = {}, show_agenda = true }) -- resolve as letras
+V.build(ctx{ books = {}, show_agenda = true }) -- resolves the fonts
 local first, last, prev = nil, nil, 0
 local ok_h, ok_mono = true, true
 for h = 20, 320 do

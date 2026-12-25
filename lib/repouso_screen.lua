@@ -1,15 +1,15 @@
 --[[--
-Painel interativo (aparelho acordado, ex.: num suporte carregando).
+Interactive panel (device awake, e.g. on a stand while charging).
 
-* relógio atualizado a cada virada de minuto (refresh "ui", sem piscar)
-* refresh completo (com flash) a cada N minutos para limpar fantasmas do e-ink
-* opcionalmente impede a suspensão automática (sempre / só carregando)
-* toque num livro: abre o livro · agenda ou clima: abre a janela
-* toque em outro lugar: fecha · toque longo: atualiza calendários, clima e sugestões
-* a cada 30 min tenta atualizar clima/calendários (só com Wi-Fi já conectado)
-* economia de bateria (sempre, ou fora da tomada com pouca bateria): relógio
-  de 5 em 5 minutos, refresh completo no máximo a cada hora, nada de rede
-  em segundo plano e "manter sempre acordado" só na tomada
+* clock updated at every minute change ("ui" refresh, no flash)
+* full refresh (with flash) every N minutes to clear e-ink ghosting
+* optionally prevents auto suspend (always / only while charging)
+* tap on a book: opens the book · calendar or weather: opens the window
+* tap elsewhere: closes · long tap: updates calendars, weather and suggestions
+* every 30 min tries to update weather/calendars (only with Wi-Fi already connected)
+* battery saving (always, or unplugged with low battery): clock every
+  5 minutes, full refresh at most every hour, no background
+  network and "keep always awake" only when plugged in
 ]]
 
 local Device = require("device")
@@ -23,14 +23,14 @@ local Screen = Device.screen
 local DashboardScreen = InputContainer:extend{
     name = "repouso_screen",
     covers_fullscreen = true,
-    -- NÃO modal: o KOReader coloca janelas comuns (teclado + caixa de texto,
-    -- "ligar o Wi-Fi?", menus) por baixo das modais; com a tela modal elas
-    -- ficavam escondidas atrás dela e o aparelho parecia travado
+    -- NOT modal: KOReader puts ordinary windows (keyboard + text box,
+    -- "turn on Wi-Fi?", menus) below modal ones; with a modal screen they
+    -- were hidden behind it and the device seemed frozen
     modal = false,
-    plugin = nil, -- instância do plugin (main.lua)
-    mode = "standby", -- "screensaver" na pré-visualização
-    static = false,   -- true: não atualiza o relógio (pré-visualização)
-    page = "today",   -- página do painel: today | week | tasks | reading
+    plugin = nil, -- plugin instance (main.lua)
+    mode = "standby", -- "screensaver" in the preview
+    static = false,   -- true: don't update the clock (preview)
+    page = "today",   -- panel page: today | week | tasks | reading
 }
 
 function DashboardScreen:init()
@@ -52,7 +52,7 @@ function DashboardScreen:init()
 end
 
 function DashboardScreen:render()
-    -- guarda a assinatura e onde estavam as faixas marcadas na montagem anterior
+    -- stores the signature and where the marked bands were in the previous build
     local old = self[1]
     self._prev_sig = old and old.repouso_sig or nil
     local prev = {}
@@ -60,7 +60,7 @@ function DashboardScreen:render()
         if m.rect then prev[id] = { rect = m.rect, text = m.mark_text } end
     end
     self._prev_marks = prev
-    -- blocos que não mudaram (os livros) são reaproveitados de um minuto para o outro
+    -- blocks that didn't change (the books) are reused from one minute to the next
     local DashboardView = require("repouso_view")
     local cache
     if not self.static then
@@ -87,20 +87,20 @@ function DashboardScreen:render()
     self[1] = view
 end
 
---- Economia de bateria ligada agora? (guarda em self.saver)
+--- Is battery saving on now? (stored in self.saver)
 function DashboardScreen:saverOn()
     local ok, on = pcall(function() return self.plugin.batterySaverOn and self.plugin:batterySaverOn() end)
     self.saver = (ok and on) and true or false
     return self.saver
 end
 
-DashboardScreen.SAVER_STEP = 5 -- minutos entre redesenhos com a economia ligada
+DashboardScreen.SAVER_STEP = 5 -- minutes between redraws with saving on
 
---- Próxima virada de minuto (ou de 5 minutos, com a economia ligada).
+--- Next minute change (or 5 minutes, with saving on).
 function DashboardScreen:scheduleTick()
     UIManager:unschedule(self._tick)
     local t = os.date("*t")
-    -- 7.1: o intervalo escolhido (1, 5 ou 15 min); com a economia, no mínimo 5
+    -- 7.1: the chosen interval (1, 5 or 15 min); with saving, at least 5
     local ok, user = pcall(function() return tonumber(self.plugin:getSetting("panel_clock_step")) end)
     user = ok and user and user >= 1 and math.floor(user) or 1
     local step = self:saverOn() and math.max(DashboardScreen.SAVER_STEP, user) or user
@@ -109,7 +109,7 @@ function DashboardScreen:scheduleTick()
     UIManager:scheduleIn(self.next_wait, self._tick)
 end
 
---- Contadores do painel (diagnóstico e testes): montagens e atualizações do e-ink.
+--- Panel counters (diagnostics and tests): builds and e-ink refreshes.
 function DashboardScreen:count(kind)
     self.counts = self.counts or { renders = 0, full = 0, ui = 0, partial = 0, skipped = 0, net = 0 }
     self.counts[kind] = (self.counts[kind] or 0) + 1
@@ -117,7 +117,7 @@ function DashboardScreen:count(kind)
     if ok and type(main) == "table" then main.panel_counts = self.counts end
 end
 
--- passou por um múltiplo de n minutos entre a e b?
+-- passed a multiple of n minutes between a and b?
 local function crossed(a, b, n)
     return n > 0 and math.floor(b / n) > math.floor(a / n)
 end
@@ -131,7 +131,7 @@ function DashboardScreen:updateKeepAwake()
         local ok, charging = pcall(function() return Device:getPowerDevice():isCharging() end)
         want = ok and charging or false
     end
-    -- economia de bateria: "sempre acordado" vale só na tomada
+    -- battery saving: "always awake" applies only when plugged in
     if want and mode == "always" and self.saver then
         local ok, charging = pcall(function() return Device:getPowerDevice():isCharging() end)
         want = ok and charging or false
@@ -141,14 +141,14 @@ function DashboardScreen:updateKeepAwake()
         PluginShare.pause_auto_suspend = want
         self._paused_autosuspend = want
     end
-    -- 6.0.3: no Kindle, pause_auto_suspend não basta: o próprio sistema
-    -- (powerd) bloqueia sozinho se o KOReader parar de adiar o prazo dele, e
-    -- o KOReader só adia enquanto houve um toque há menos tempo que o
-    -- "suspender após" (15 min). O aviso de toque que o próprio KOReader
-    -- usa (event_hook "InputEvent") reinicia essa conta, a cada minuto
-    -- (a cada 5 com a economia de bateria), só com o painel na frente
-    -- 7.0.2: só com o painel na frente mesmo (uma janela esquecida por cima
-    -- não segura o Kindle acordado)
+    -- 6.0.3: on the Kindle, pause_auto_suspend is not enough: the system itself
+    -- (powerd) locks on its own if KOReader stops postponing its deadline, and
+    -- KOReader only postpones while there was a touch more recently than
+    -- "suspend after" (15 min). The touch notice KOReader itself
+    -- uses (event_hook "InputEvent") restarts that count, every minute
+    -- (every 5 with battery saving), only with the panel in front
+    -- 7.0.2: only with the panel really in front (a window forgotten on top
+    -- does not keep the Kindle awake)
     if want and not self.static and not self:isCovered() then
         local ok = pcall(function() UIManager.event_hook:execute("InputEvent") end)
         if ok then self.keepalive_pings = (self.keepalive_pings or 0) + 1 end
@@ -166,8 +166,8 @@ function DashboardScreen:onShow()
     if self.mode == "standby" and self.plugin and self.plugin.panelBattery then
         pcall(self.plugin.panelBattery, self.plugin, "open")
     end
-    -- 7.24: aberto por cima de um livro, com dados velhos: atualiza em silêncio,
-    -- com a tela já desenhada
+    -- 7.24: opened over a book, with old data: update silently,
+    -- with the screen already drawn
     if self.mode == "standby" and self.plugin and self.plugin.refreshOnOpen then
         self._net_fn = function()
             self._net_fn = nil
@@ -179,7 +179,7 @@ function DashboardScreen:onShow()
     return true
 end
 
---- Há uma janela (clima, agenda, menu) por cima do painel?
+--- Is there a window (weather, calendar, menu) on top of the panel?
 function DashboardScreen:isCovered()
     local ok, top = pcall(function() return UIManager:getTopmostVisibleWidget() end)
     return ok and top ~= nil and top ~= self
@@ -190,9 +190,9 @@ function DashboardScreen:onTick()
     local prev = self.minutes or 0
     self.minutes = prev + (self._step or 1)
     local saver = self.saver
-    -- 7.0.2 (bateria): coberto por uma janela (do Repouso, do SimpleUI, do
-    -- KOReader), o painel não remonta a tela a cada minuto à toa: marca e
-    -- remonta quando a janela do Repouso fechar (ou no minuto seguinte)
+    -- 7.0.2 (battery): covered by a window (from Repouso, SimpleUI,
+    -- KOReader), the panel does not rebuild the screen every minute for nothing: it marks and
+    -- rebuilds when the Repouso window closes (or the following minute)
     local covered = self:isCovered()
     if covered then
         self._render_stale = true
@@ -202,26 +202,26 @@ function DashboardScreen:onTick()
         self:render()
         self:count("renders")
     end
-    -- 7.29: parado, 15 min (60 na economia) contam como uma página para o KOReader, que
-    -- limpa a tela na vez dele (a taxa de "Tela de tinta")
+    -- 7.29: idle, 15 min (60 when saving) count as one page for KOReader, which
+    -- cleans the screen on its turn (the "E-ink" rate)
     local mode = crossed(prev, self.minutes, saver and 60 or 15) and "partial" or "ui"
-    -- o tema automático trocou (pôr do sol, horário): redesenho completo
+    -- the automatic theme switched (sunset, time): full redraw
     local dark = self.plugin:isDarkRender()
     if self._dark ~= nil and dark ~= self._dark then mode = "full" end
     self._dark = dark
     local rect = not covered and self:clockOnlyRect(mode)
     if covered then
-        -- atualizar o e-ink agora só piscaria a janela aberta e gastaria bateria
+        -- refreshing e-ink now would only flash the open window and drain battery
         self.skipped_refreshes = (self.skipped_refreshes or 0) + 1
         self._stale_outside = true
         self:count("skipped")
     elseif self._stale_outside and mode == "ui" then
-        -- depois de uma janela: atualiza a tela toda uma vez, sem piscar
+        -- after a window: refresh the whole screen once, without flashing
         self._stale_outside = nil
         UIManager:setDirty(self, "ui")
         self:count("ui")
     elseif rect then
-        -- só os dígitos mudaram: atualiza só a faixa do relógio (menos e-ink, menos bateria)
+        -- only the digits changed: refresh only the clock band (less e-ink, less battery)
         UIManager:setDirty(self, function() return "ui", rect end)
         self:count("partial")
     else
@@ -229,30 +229,30 @@ function DashboardScreen:onTick()
         UIManager:setDirty(self, mode)
         self:count(mode == "partial" and "turns" or mode)
     end
-    self:scheduleTick() -- antes de updateKeepAwake: confere a economia agora
+    self:scheduleTick() -- before updateKeepAwake: check saving now
     self:updateKeepAwake()
-    -- a cada 10 min, confere a memória (aparelhos antigos com pouca RAM)
+    -- every 10 min, check memory (old devices with little RAM)
     if crossed(prev, self.minutes, 10) and self.plugin.relieveMemory then pcall(self.plugin.relieveMemory) end
-    -- a cada 30 min, atualiza clima/calendários se o Wi-Fi estiver conectado
-    -- (com a economia ligada, não: a rede fica para o toque longo ou o bloqueio)
+    -- every 30 min, update weather/calendars if Wi-Fi is connected
+    -- (not with saving on: the network is left for the long tap or the lock)
     if crossed(prev, self.minutes, 30) and not saver then
         self:count("net")
         self.plugin.whenIdle(function() self.plugin:autoRefresh(function(fresh) self:onNewData(fresh) end) end)
     end
 end
 
---- A atualização em segundo plano acabou. Sem nada novo, a tela fica como está.
+--- The background update finished. With nothing new, the screen stays as is.
 function DashboardScreen:onNewData(fresh)
     if fresh == false then return end
-    if self.plugin.standby_screen ~= self then return end -- já fechada
-    -- 7.7.1: coberta (o caderno aberto, por exemplo): redesenha ao voltar
+    if self.plugin.standby_screen ~= self then return end -- already closed
+    -- 7.7.1: covered (the notebook open, for example): redraw on return
     if self:isCovered() then self._render_stale = true return end
     self:render()
     UIManager:setDirty(self, "ui")
 end
 
---- Faixa a atualizar quando só o relógio (e talvez o lembrete ou o resumo
---- de hoje) mudou: junta as faixas que mudaram. Senão nil (tela toda).
+--- Band to refresh when only the clock (and maybe the reminder or today's
+--- summary) changed: join the bands that changed. Otherwise nil (whole screen).
 function DashboardScreen:clockOnlyRect(mode)
     if mode ~= "ui" or not self.plugin:getSetting("partial_clock") then return nil end
     local view, prev = self[1], self._prev_marks
@@ -262,29 +262,29 @@ function DashboardScreen:clockOnlyRect(mode)
     local top, bottom
     for id, m in pairs(view.repouso_marks or {}) do
         local p = prev[id]
-        if not p then return nil end -- faixa nova: tela toda
+        if not p then return nil end -- new band: whole screen
         if id == "clock" or p.text ~= m.mark_text then
             top = math.min(top or p.rect.y, p.rect.y)
             bottom = math.max(bottom or 0, p.rect.y + p.rect.h)
         end
     end
     if not top then return nil end
-    -- a largura toda da tela: "9:59" e "10:00" têm larguras diferentes
+    -- the full screen width: "9:59" and "10:00" have different widths
     return Geom:new{ x = 0, y = top, w = self.dimen.w, h = bottom - top }
 end
 
--- Área tocável (livro / agenda / clima) sob o ponto, se houver.
+-- Tappable area (book / calendar / weather) under the point, if any.
 function DashboardScreen:hitAt(pos)
     local view = self[1]
     return self.plugin.hitAt(view and view.repouso_hits, pos)
 end
 
---- O painel, com as abas? (a prévia e a tela de descanso não as têm)
+--- The panel, with tabs? (the preview and the sleep screen don't have them)
 function DashboardScreen:pagesOn()
     return not self.static and self.mode == "standby"
 end
 
--- quanto da tela as capas, fotos e desenhos (não os ícones) ocupam, de 0 a 1
+-- how much of the screen covers, photos and drawings (not icons) take up, 0 to 1
 local function imageShare(w)
     local area = 0
     local function add(x)
@@ -299,17 +299,17 @@ local function imageShare(w)
     return area / (Device.screen:getWidth() * Device.screen:getHeight())
 end
 
---- 7.29: a limpeza ao trocar de aba é a de "Tela de tinta" do KOReader: ele conta as
---- "partial" e pisca na vez dele (nunca, toda página, a cada N; a taxa do modo noturno; "por
---- capítulo" não conta aqui). Pisca já se o tema mudou ou, com o ajuste dele das páginas com
---- imagens ligado, ao entrar ou sair de uma (a mesma medida de readerview.lua).
+--- 7.29: cleanup on tab change is KOReader's "E-ink" one: it counts the
+--- "partial" ones and flashes on its turn (never, every page, every N; night mode rate; "per
+--- chapter" doesn't count here). Flash now if the theme changed or, with its setting for pages with
+--- images on, when entering or leaving one (same measure as readerview.lua).
 function DashboardScreen:turnMode(before, after, dark)
     if self._dark ~= nil and dark ~= self._dark then return "full" end
     local big = after >= 0.075 or math.abs(after - before) >= 0.075
     return big and G_reader_settings:nilOrTrue("refresh_on_pages_with_images") and "full" or "partial"
 end
 
---- Vai para outra página ("week", "tasks"...) ou anda +1/-1.
+--- Go to another page ("week", "tasks"...) or move +1/-1.
 function DashboardScreen:goPage(target)
     local pages = require("repouso_view").pagesIn(self.plugin:getSetting("page_order"))
     local idx = 1
@@ -322,8 +322,8 @@ function DashboardScreen:goPage(target)
     if pages[idx] == self.page then return end
     local before = imageShare(self[1])
     self.page = pages[idx]
-    -- marcas no registro: "montando" vai na hora (se a página derrubar o KOReader, o relatório
-    -- mostra qual); 7.28: "montada" e "pintada" esperam a próxima gravação
+    -- log marks: "montando" is written right away (if the page crashes KOReader, the report
+    -- shows which); 7.28: "montada" and "pintada" wait for the next write
     local okl, Log = pcall(require, "repouso_log")
     Log = okl and Log or nil
     if Log then pcall(Log.info, "página " .. self.page .. ": montando") end
@@ -336,8 +336,8 @@ function DashboardScreen:goPage(target)
 end
 
 function DashboardScreen:paintTo(bb, x, y)
-    -- um erro ao desenhar (fora de qualquer pcall do KOReader) fecharia o
-    -- KOReader: em vez disso aparece a mensagem e o erro vai para o registro
+    -- a drawing error (outside any KOReader pcall) would close
+    -- KOReader: instead the message appears and the error goes to the log
     local ok, err = pcall(InputContainer.paintTo, self, bb, x, y)
     if not ok then
         self:paintError(bb, x or 0, y or 0, err)
@@ -354,7 +354,7 @@ function DashboardScreen:paintTo(bb, x, y)
     end
 end
 
---- Tela de erro no lugar do painel (só texto; toque fecha).
+--- Error screen in place of the panel (text only; tap closes).
 function DashboardScreen:paintError(bb, x, y, err)
     local msg = "painel: erro ao desenhar: " .. tostring(err)
     if self._paint_error ~= msg then
@@ -381,8 +381,8 @@ function DashboardScreen:paintError(bb, x, y, err)
     end)
 end
 
---- 7.3.5: com uma janela do Repouso aberta por cima, o painel não recebe
---- gesto nenhum (o deslize para mudar a página da janela mudava a do painel).
+--- 7.3.5: with a Repouso window open on top, the panel receives no
+--- gestures at all (the swipe to change the window's page changed the panel's).
 function DashboardScreen:onGesture(ev)
     local P = package.loaded["repouso_popup"]
     if type(P) == "table" and P.anyOpen and P.anyOpen() then return true end
@@ -393,20 +393,20 @@ function DashboardScreen:onSwipePage(_, ges)
     if not self:pagesOn() or not ges then return false end
     if ges.direction == "west" then self:goPage(1); return true end
     if ges.direction == "east" then self:goPage(-1); return true end
-    return false -- para cima/baixo: o KOReader segue com os gestos dele
+    return false -- up/down: KOReader carries on with its own gestures
 end
 
---- 6.6.1: segundos desde que uma janela do Repouso fechou por cima do painel
---- (nil: nenhuma) e como ela fechou.
+--- 6.6.1: seconds since a Repouso window closed over the panel
+--- (nil: none) and how it closed.
 function DashboardScreen:sincePopup()
     local Popup = package.loaded["repouso_popup"]
     if type(Popup) ~= "table" or not Popup.sinceClosed then return nil end
     return Popup.sinceClosed()
 end
 
---- 7.2: os botões da página Notas são botões: funcionam mesmo com os
---- toques nas áreas desligados (antes, "Abrir", "+ Anotar", "Cofre" e
---- "Sincronizar" não respondiam com "Toques na tela" desligado).
+--- 7.2: the Notes page buttons are buttons: they work even with
+--- area taps turned off (before, "Abrir", "+ Anotar", "Cofre" and
+--- "Sincronizar" didn't respond with "Toques na tela" off).
 local ALWAYS = { "note", "note_pick", "note_page", "note_edit", "note_add", "note_pin", "note_new", "note_daily", "note_task",
     "vault_browse", "vault_sync", "vault_remote", "note_hold", "setup", "notes_sort", "week_day", "notes_space",
     "handnote", "note_draw", "note_hand", "new_task", "news_digest", "news_refresh", "news" }
@@ -418,13 +418,13 @@ end
 
 function DashboardScreen:onTapClose(_, ges)
     local hit = not self.static and self:hitAt(ges and ges.pos) or nil
-    -- as abas, o Fechar e a área de leitura das notas funcionam mesmo com os
-    -- toques nas áreas desligados
+    -- tabs, Close and the notes reading area work even with
+    -- area taps turned off
     local action = hit and (self.plugin:getSetting("tap_actions") or hit.page or hit.close_panel or hit.panel_settings
         or hit.panel_more or DashboardScreen.alwaysTap(hit))
         and hit or nil
-    -- 6.6.1: o toque repetido de quem fechou uma janela não fecha o painel
-    -- nem abre outra janela (ver Popup.GUARD_CLOSE)
+    -- 6.6.1: the repeated tap of someone who closed a window neither closes the panel
+    -- nor opens another window (see Popup.GUARD_CLOSE)
     local since = self:sincePopup()
     if since and not self.static then
         local Popup = package.loaded["repouso_popup"]
@@ -439,12 +439,12 @@ function DashboardScreen:onTapClose(_, ges)
         self:goPage(action.page)
         return true
     end
-    -- 7.24: em Hoje, a agenda e a linha das tarefas vão para a aba delas (sem abas, a janela)
+    -- 7.24: on Today, the calendar and the tasks line go to their tab (without tabs, the window)
     if action and self.page == "today" and self:pagesOn() and (action.week or action.tasks) then
         self:goPage(action.week and "week" or "tasks")
         return true
     end
-    -- 6.6.6: os ajustes do Repouso por cima do painel (sem ir ao menu)
+    -- 6.6.6: Repouso's settings over the panel (without going to the menu)
     if action and action.panel_settings then
         self.plugin:showPanelSettings(self)
         return true
@@ -458,22 +458,22 @@ function DashboardScreen:onTapClose(_, ges)
         UIManager:close(self)
         return true
     end
-    -- 6.6.2: com as abas (e o Fechar nelas), um toque fora das áreas não
-    -- fecha o painel, a menos que você ligue isso no menu
+    -- 6.6.2: with tabs (and Close in them), a tap outside the areas does not
+    -- close the panel, unless you enable that in the menu
     if not action and self:pagesOn() and self.plugin:getSetting("panel_tap_close") ~= true then
         self.plugin.diag.last_tap = "painel: fora das áreas (não fecha; use Fechar)"
         return true
     end
     if action and action.open then
-        -- abre o livro já: sem redesenhar a biblioteca inteira com flash
-        -- antes (o leitor desenha a tela dele em seguida)
+        -- open the book right away: without redrawing the whole library with a flash
+        -- first (the reader draws its screen next)
         local plugin = self.plugin
         plugin.markBusy(20)
         self:handOff("abrindo um livro")
         plugin:runAction(action)
         return true
     elseif action then
-        self.plugin:runAction(action) -- popup por cima do painel
+        self.plugin:runAction(action) -- popup over the panel
         return true
     end
     self._close_reason = "toque fora das áreas"
@@ -492,11 +492,11 @@ function DashboardScreen:onClose()
     return true
 end
 
---[[ 6.6: o painel sai da frente para outra tela (o leitor, um livro, o
-     Page Scrubber, o X-Ray). Avisa o SimpleUI que o fechamento é de
-     propósito (a mesma marca que ele usa nas telas dele): sem ela, a tela
-     inicial do SimpleUI voltava por cima do que o painel acabou de abrir.
-     Sem o SimpleUI a marca não faz nada. ]]
+--[[ 6.6: the panel gets out of the way for another screen (the reader, a book,
+     Page Scrubber, X-Ray). Tells SimpleUI the close is on purpose
+     (the same mark it uses on its own screens): without it, SimpleUI's
+     home screen came back over what the panel had just opened.
+     Without SimpleUI the mark does nothing. ]]
 function DashboardScreen:handOff(reason)
     self._close_reason = reason or "abrindo outra tela"
     self._skip_full_refresh = true
@@ -505,9 +505,9 @@ function DashboardScreen:handOff(reason)
 end
 
 function DashboardScreen:onHoldRefresh(_, ges)
-    -- toque longo num livro: detalhes (abrir, não sugerir hoje / nunca)
+    -- long tap on a book: details (open, don't suggest today / ever)
     local action = (not self.static) and self:hitAt(ges and ges.pos) or nil
-    -- toque longo no relógio ou na data: claro ↔ escuro
+    -- long tap on the clock or date: light ↔ dark
     if action and action.month and self.plugin.toggleTheme then
         local dark = self.plugin:toggleTheme()
         self:render()
@@ -515,7 +515,7 @@ function DashboardScreen:onHoldRefresh(_, ges)
         local okI, I18n = pcall(require, "repouso_i18n")
         local T = okI and type(I18n) == "table" and I18n.T or function(x) return x end
         UIManager:show(require("ui/widget/infomessage"):new{
-            -- 7.3: o caminho vem da tabela de caminhos (repouso_menu.lua)
+            -- 7.3: the path comes from the path table (repouso_menu.lua)
             text = string.format(
                 dark and T("Tema escuro (o automático volta em %s).") or T("Tema claro (o automático volta em %s)."),
                 self.plugin and self.plugin.menuPath and self.plugin.menuPath("theme") or "Repouso › Avançado › Tela e letra › Tema"
@@ -524,7 +524,7 @@ function DashboardScreen:onHoldRefresh(_, ges)
         })
         return true
     end
-    -- 7.3 (Q7): toque longo no texto da área de leitura das notas: editar
+    -- 7.3 (Q7): long tap on the text of the notes reading area: edit
     if action and action.note_hold then
         self.plugin:runAction({ note_edit = action.note_hold })
         return true
@@ -539,15 +539,15 @@ function DashboardScreen:onHoldRefresh(_, ges)
         return true
     end
     self.plugin:refreshAll(true, function()
-        if self.plugin.standby_screen ~= self then return end -- fechado enquanto baixava
+        if self.plugin.standby_screen ~= self then return end -- closed while downloading
         self:render()
         UIManager:setDirty(self, "full")
     end)
     return true
 end
 
---- 7.0.2: a janela do Repouso que cobria o painel fechou: remonta já o que
---- ficou parado (o relógio) e atualiza o e-ink sem piscar.
+--- 7.0.2: the Repouso window covering the panel closed: rebuild now what
+--- stood still (the clock) and refresh e-ink without flashing.
 function DashboardScreen:catchUp()
     if not self._render_stale or self.static or self:isCovered() then return end
     if self.plugin and self.plugin.standby_screen ~= self then return end
@@ -564,7 +564,7 @@ end
 
 function DashboardScreen:onResume()
     if self.static then return end
-    -- o relógio ficou parado durante a suspensão: redesenha já
+    -- the clock stood still during suspend: redraw now
     self:render()
     UIManager:setDirty(self, "full")
     self:scheduleTick()
@@ -574,7 +574,7 @@ function DashboardScreen:onCloseWidget()
     UIManager:unschedule(self._tick)
     if self._net_fn then UIManager:unschedule(self._net_fn); self._net_fn = nil end
     if DashboardScreen.active == self then DashboardScreen.active = nil end
-    -- 6.6: por que o painel fechou (Diagnóstico › registro), para achar quem o tirou da frente
+    -- 6.6: why the panel closed (Diagnostics › log), to find who took it off the front
     pcall(
         function()
             require("repouso_log").info(
@@ -591,20 +591,20 @@ function DashboardScreen:onCloseWidget()
     end
     if self.plugin and self.plugin.standby_screen == self then self.plugin.standby_screen = nil end
     if not self._skip_full_refresh then UIManager:setDirty(nil, "full") end
-    -- libera a última montagem (capas e textos) já ao fechar
+    -- free the last build (covers and texts) right on close
     if self[1] and self[1].free then pcall(self[1].free, self[1]) end
     if self._sections then pcall(require("repouso_view").sweepCache, self._sections, true) end
     local HNotes = self.mode == "standby" and not self.static and package.loaded["repouso_handnote_notes"]
-    if HNotes then pcall(HNotes.release) end -- a imagem da nota à mão da página Notas
+    if HNotes then pcall(HNotes.release) end -- the image of the handwritten note on the Notes page
     local HT = self.mode == "standby" and not self.static and package.loaded["repouso_handtext"]
-    if HT then HT.release() end -- 7.23: e os desenhos dentro das notas
-    -- 7.12.1: os cartões do Bookshelf (se algum foi desenhado) mostram o que mudou
+    if HT then HT.release() end -- 7.23: and the drawings inside notes
+    -- 7.12.1: Bookshelf cards (if any was drawn) show what changed
     local C = self.mode == "standby" and not self.static and package.loaded["repouso_cards"]
     if C then UIManager:nextTick(function() pcall(C.poke, self.plugin) end) end
 end
 
--- 7.0.2: fechou uma janela do Repouso: o painel aberto põe o relógio em dia
--- (no próximo giro, quando a janela já saiu da pilha)
+-- 7.0.2: a Repouso window closed: the open panel brings the clock up to date
+-- (on the next cycle, once the window is off the stack)
 do
     local okp, Popup = pcall(require, "repouso_popup")
     if okp and type(Popup) == "table" then
@@ -617,7 +617,7 @@ do
     end
 end
 
--- erros nos toques e no relógio não fecham o KOReader
+-- errors in taps and clock don't close KOReader
 local Safe = require("repouso_safe")
 Safe.methods(DashboardScreen, { "onTapClose", "onHoldRefresh", "onSwipePage" }, "painel: ")
 local tick = DashboardScreen.onTick
@@ -625,7 +625,7 @@ DashboardScreen.onTick = function(self)
     local ok, err = pcall(tick, self)
     if not ok then
         require("logger").warn("Repouso: relógio:", err)
-        pcall(self.scheduleTick, self) -- o relógio continua
+        pcall(self.scheduleTick, self) -- the clock keeps going
     end
 end
 

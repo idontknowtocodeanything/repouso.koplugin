@@ -1,15 +1,15 @@
--- 5.0: confere, no código-fonte do KOReader, se os módulos e as funções que
--- o plugin usa existem (só leitura do código; nada do KOReader é executado).
--- Roda com KOREADER_SRC apontando para uma cópia do KOReader:
+-- 5.0: checks, in the KOReader source code, that the modules and functions the
+-- plugin uses exist (only reads the code; nothing of KOReader is run).
+-- Runs with KOREADER_SRC pointing to a copy of KOReader:
 --     KOREADER_SRC=~/koreader luajit tests/run_all.lua test_koreader_api
--- Sem a variável (como no CI), só avisa que pulou.
+-- Without the variable (as in CI), just says it skipped.
 local T = require("testlib")
 local lfs = require("lfs")
 
 T.suite("5.0: APIs do KOReader usadas pelo plugin")
 local K = os.getenv("KOREADER_SRC")
 if not K or K == "" or not lfs.attributes(K .. "/frontend", "mode") then
-    -- no GitHub (KOREADER_REQUIRED) a falta do código é erro, não pulo
+    -- on GitHub (KOREADER_REQUIRED) missing code is an error, not a skip
     T.ok(not os.getenv("KOREADER_REQUIRED"), "código do KOReader encontrado em KOREADER_SRC")
     return
 end
@@ -22,7 +22,7 @@ local function read(p)
     return s
 end
 
--- arquivos do plugin (sem os testes)
+-- plugin files (without the tests)
 local sources = {}
 for _, d in ipairs({ "", "lib/" }) do
     for name in lfs.dir("./" .. d) do
@@ -30,8 +30,8 @@ for _, d in ipairs({ "", "lib/" }) do
     end
 end
 
--- 1) todo require de módulo do KOReader aponta para um arquivo que existe
--- json, lfs, ffi e LuaSocket vêm do koreader-base, não do frontend
+-- 1) every require of a KOReader module points to an existing file
+-- json, lfs, ffi and LuaSocket come from koreader-base, not from frontend
 local OWN = { bit = true, json = true, lfs = true, ffi = true, ["ffi/util"] = true, ltn12 = true, socket = true, ["socket.http"] = true, ["socket.url"] = true, ssl = true, ["ssl.https"] = true, ["ssl.context"] = true }
 local missing, checked = {}, 0
 local function exists(mod)
@@ -39,7 +39,7 @@ local function exists(mod)
     for _, base in ipairs({ K .. "/frontend/", K .. "/", K .. "/base/" }) do
         if lfs.attributes(base .. path .. ".lua", "mode") then return true end
     end
-    -- módulos binários (libs/libkoreader-lfs, ffi/blitbuffer...) vêm do koreader-base
+    -- binary modules (libs/libkoreader-lfs, ffi/blitbuffer...) come from koreader-base
     return path:match("^libs/") or path:match("^ffi/") or path:match("^lib") ~= nil
 end
 for file, src in pairs(sources) do
@@ -53,7 +53,7 @@ end
 T.ok(checked > 20, "módulos conferidos: " .. checked)
 T.eq(table.concat(missing, " | "), "", "todos os módulos do KOReader existem")
 
--- 2) métodos chamados nos objetos principais existem no arquivo da classe
+-- 2) methods called on the main objects exist in the class file
 local CLASSES = {
     UIManager = { "frontend/ui/uimanager.lua", "UIManager" },
     NetworkMgr = { "frontend/ui/network/manager.lua", "NetworkMgr" },
@@ -71,7 +71,7 @@ for alias, info in pairs(CLASSES) do
     for name in code:gmatch("\n%s+([%w_]+)%s*=") do defined[name] = defined[name] or "field" end
     for file, src in pairs(sources) do
         local ours = {}
-        -- o que o próprio plugin põe no objeto (embrulhos da tela de descanso)
+        -- what the plugin itself puts on the object (sleep screen wrappers)
         for name in src:gmatch(alias .. "%.([%w_]+)%s*=[^=]") do ours[name] = true end
         local seen = {}
         for name in src:gmatch(alias .. ":([%w_]+)%s*%(") do seen[name] = true end

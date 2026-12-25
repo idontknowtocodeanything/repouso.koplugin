@@ -1,5 +1,5 @@
--- 3.0.1: lista do foco com várias tarefas, modo foco com início = fim,
--- configuração guiada que não volta sozinha, detalhes dos itens da agenda.
+-- 3.0.1: focus list with several tasks, focus mode with start = end,
+-- guided setup that does not come back by itself, agenda item details.
 local T = require("testlib")
 local S = require("stubs")
 local Mindwtr = require("repouso_mindwtr")
@@ -76,7 +76,7 @@ shown_before = #S.shown
 plug:wizardNext(); run()
 T.ok(not wizardShown(), "fechada sem \"Pronto\": não reaparece ao mexer no menu")
 plug:startWizard()
-plug._wizard_step_at = os.time() -- um passo começado nela
+plug._wizard_step_at = os.time() -- a step started in it
 shown_before = #S.shown
 plug:wizardNext(); run()
 T.ok(wizardShown(), "depois de um passo, volta")
@@ -121,7 +121,7 @@ T.ok(pcall(Panels.eventDetailItems, 400, c, { summary = "Natal", start = loc(202
     all_day = true, is_holiday = true, calendar = "Feriado" }), "feriado")
 T.ok(pcall(Panels.eventDetailItems, 400, c, { start = loc(2026, 12, 25) }), "evento sem título nem fim")
 
--- toque na agenda: cada evento é tocável e abre o item certo
+-- tap on the agenda: each event is tappable and opens the right item
 local events = {
     { summary = "Reunião", start = loc(2026, 12, 12, 10), finish = loc(2026, 12, 12, 11), calendar = "Trabalho" },
     { summary = "Natal", start = loc(2026, 12, 25), finish = loc(2026, 12, 26), all_day = true, is_holiday = true },
@@ -136,7 +136,7 @@ T.eq(tapped, events[2], "abre o evento tocado")
 T.eq(#(function() local n = {} for _, it in ipairs(Panels.agendaItems(nil, 400, c, events, now)) do
     if type(it) == "table" and it.tap_callback then n[#n + 1] = it end end return n end)(), 0, "sem on_tap: nada tocável (compatível)")
 
--- tarefa do Mindwtr na agenda abre os detalhes da tarefa, com "‹ Agenda"
+-- a Mindwtr task in the agenda opens the task details, with "‹ Agenda"
 local mt = { { title = "Pagar luz", status = "next", due = "2026-12-12", start = "", project = "Casa", focused = false } }
 local de = Mindwtr.dueEvents(mt, now, now + 7 * 86400, now)
 T.ok(de[1].task and de[1].task.order == 1 and de[1].task.title == "Pagar luz", "evento da tarefa leva a tarefa")

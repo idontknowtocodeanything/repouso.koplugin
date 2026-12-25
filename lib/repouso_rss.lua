@@ -1,11 +1,11 @@
 --[[--
-Notícias (RSS/Atom): manchetes dos grupos de feeds escolhidos.
+News (RSS/Atom): headlines from the chosen feed groups.
 
-A lista de feeds vem do plugin RSS Reader (rssreader_local_defaults.lua,
-os feeds locais dele), para não ter duas listas; sem ele, de
-repouso/feeds.txt. Baixa só com o Wi-Fi já ligado (ou no "atualizar" do
-usuário) e guarda as manchetes em repouso/.cache/news.txt: a janela de
-notícias funciona sem internet.
+The feed list comes from the RSS Reader plugin (rssreader_local_defaults.lua,
+its local feeds), so there are not two lists; without it, from
+repouso/feeds.txt. Downloads only with Wi-Fi already on (or on the user's
+"refresh") and keeps headlines in repouso/.cache/news.txt: the news
+window works without internet.
 ]]
 
 local lfs = require("libs/libkoreader-lfs")
@@ -14,23 +14,23 @@ local Safe = require("repouso_safe")
 
 local RSS = {}
 
-RSS.PER_FEED = 6          -- manchetes guardadas por feed
-RSS.MAX_ITEMS = 300       -- no total (com as guardadas dos dias anteriores)
-RSS.MAX_BYTES = 600 * 1024 -- de cada resposta, no máximo
-RSS.STALE_SECS = 3 * 3600 -- atualização automática no máximo a cada 3 h
-RSS.keep_days = 3         -- manchetes que saíram do feed ficam guardadas por esses dias
-RSS.MAX_BODY = 40 * 1024  -- texto completo de uma notícia, no máximo
-RSS.FULL_ENOUGH = 1500    -- texto do feed com isso já conta como completo
-RSS.MAX_PAGE = 300 * 1024 -- da página de uma notícia, no máximo (para achar o texto)
-RSS.MAX_FIGURES = 6        -- 7.4: figuras por notícia (só o endereço; a imagem fica na memória)
-RSS.MAX_FIGURE_BYTES = 1536 * 1024 -- uma figura maior que isso não é baixada
--- 7.1: limpeza automática (ideia do QuickRSS e do E-Ink Feeder, veja o README)
-RSS.per_feed_max = 20     -- no máximo, por feed (as mais novas)
-RSS.max_age_days = 14     -- notícia com data mais antiga que isso sai (0 = nunca)
-RSS.KEEP_MIN = 3          -- as 3 mais novas de cada feed ficam, mesmo antigas
+RSS.PER_FEED = 6          -- headlines kept per feed
+RSS.MAX_ITEMS = 300       -- in total (with those kept from previous days)
+RSS.MAX_BYTES = 600 * 1024 -- from each response, at most
+RSS.STALE_SECS = 3 * 3600 -- automatic update at most every 3 h
+RSS.keep_days = 3         -- headlines that left the feed are kept for this many days
+RSS.MAX_BODY = 40 * 1024  -- full text of a news item, at most
+RSS.FULL_ENOUGH = 1500    -- feed text of this size already counts as full
+RSS.MAX_PAGE = 300 * 1024 -- of a news item's page, at most (to find the text)
+RSS.MAX_FIGURES = 6        -- 7.4: pictures per item (only the address; the image stays in memory)
+RSS.MAX_FIGURE_BYTES = 1536 * 1024 -- a picture larger than this is not downloaded
+-- 7.1: automatic cleanup (idea from QuickRSS and E-Ink Feeder, see the README)
+RSS.per_feed_max = 20     -- at most, per feed (the newest)
+RSS.max_age_days = 14     -- news dated older than this is removed (0 = never)
+RSS.KEEP_MIN = 3          -- the 3 newest of each feed stay, even if old
 
 ---------------------------------------------------------------------------
--- Lista de feeds
+-- Feed list
 ---------------------------------------------------------------------------
 local function dataDir()
     local ok, DataStorage = pcall(require, "datastorage")
@@ -43,7 +43,7 @@ end
 
 local function isFile(p) return p and lfs.attributes(p, "mode") == "file" end
 
---- Pasta do plugin RSS Reader (ou nil).
+--- Folder of the RSS Reader plugin (or nil).
 function RSS.readerDir()
     local cands = { dataDir() .. "/plugins/rssreader.koplugin" }
     local okc, cwd = pcall(lfs.currentdir)
@@ -54,14 +54,14 @@ function RSS.readerDir()
     return nil
 end
 
---- Caminho do arquivo de feeds do RSS Reader (ou nil).
+--- Path of the RSS Reader feeds file (or nil).
 function RSS.readerFeedsFile()
     local d = RSS.readerDir()
     local p = d and (d .. "/rssreader_local_defaults.lua")
     return isFile(p) and p or nil
 end
 
---- Lê a tabela do RSS Reader num ambiente vazio (sem acesso a nada).
+--- Reads the RSS Reader table in an empty environment (no access to anything).
 local function loadLuaTable(path)
     local f = io.open(path, "rb")
     if not f then return nil end
@@ -75,7 +75,7 @@ local function loadLuaTable(path)
     return ok and type(t) == "table" and t or nil
 end
 
---- Grupos da tabela do RSS Reader: { { title, feeds = { {title, url} } } }.
+--- Groups of the RSS Reader table: { { title, feeds = { {title, url} } } }.
 function RSS.groupsFromReader(t)
     local groups = {}
     if type(t) ~= "table" or type(t.accounts) ~= "table" then return groups end
@@ -88,7 +88,7 @@ function RSS.groupsFromReader(t)
         for _, g in ipairs(type(acc) == "table" and type(acc.groups) == "table" and acc.groups or {}) do
             all[#all + 1] = g
         end
-        -- 7.24: os feeds fora dos grupos, num grupo com o nome da conta
+        -- 7.24: feeds outside groups, in a group with the account name
         if type(acc) == "table" and type(acc.feeds) == "table" then
             all[#all + 1] = { title = name, feeds = acc.feeds }
         end
@@ -107,7 +107,7 @@ function RSS.groupsFromReader(t)
     return groups
 end
 
---- feeds.txt: "# Grupo" abre um grupo; cada linha "Título | URL" ou só a URL.
+--- feeds.txt: "# Grupo" opens a group; each line "Título | URL" or just the URL.
 function RSS.groupsFromText(s)
     local groups, cur = {}, nil
     for raw in ((s or "") .. "\n"):gmatch("([^\n]*)\n") do
@@ -136,7 +136,7 @@ function RSS.groupsFromText(s)
     return out
 end
 
---- Todos os grupos disponíveis e de onde vieram ("rssreader" | "arquivo").
+--- All available groups and where they came from ("rssreader" | "arquivo").
 function RSS.groups(dir)
     local p = RSS.readerFeedsFile()
     if p then
@@ -154,8 +154,8 @@ function RSS.groups(dir)
     return {}, nil
 end
 
---- 7.30: põe um endereço no fim de feeds.txt, sem tocar no que há lá. Devolve o
---- grupo em que ele ficou, ou nil e "url" | "arquivo".
+--- 7.30: puts an address at the end of feeds.txt, without touching what is there. Returns the
+--- group it went into, or nil and "url" | "arquivo".
 function RSS.addFeed(dir, url)
     url = tostring(url or ""):gsub("^%s+", ""):gsub("%s+$", ""):gsub("^%a+://", string.lower)
     if not url:match("^https?://%w[^%s/]*%S*$") then return nil, "url" end
@@ -169,7 +169,7 @@ function RSS.addFeed(dir, url)
         local f = io.open(path, "rb")
         old = f and f:read("*a")
         if f then f:close() end
-        if not old then return nil, "arquivo" end -- não deu para ler: não grava por cima
+        if not old then return nil, "arquivo" end -- could not read: do not overwrite
     end
     local had = groupOf(old)
     if had then return had end
@@ -179,7 +179,7 @@ function RSS.addFeed(dir, url)
     return groupOf(new)
 end
 
---- Feeds dos grupos escolhidos (lista de títulos).
+--- Feeds of the chosen groups (list of titles).
 function RSS.selectedFeeds(groups, chosen)
     local want = {}
     for _, t in ipairs(type(chosen) == "table" and chosen or {}) do want[t] = true end
@@ -193,14 +193,14 @@ function RSS.selectedFeeds(groups, chosen)
 end
 
 ---------------------------------------------------------------------------
--- Leitura do XML
+-- XML reading
 ---------------------------------------------------------------------------
 local ENT = { amp = "&", lt = "<", gt = ">", quot = '"', apos = "'", nbsp = " ", hellip = "…",
     mdash = "—", ndash = "–", lsquo = "‘", rsquo = "’", ldquo = "“", rdquo = "”", laquo = "«", raquo = "»",
     aacute = "á", eacute = "é", iacute = "í", oacute = "ó", uacute = "ú", atilde = "ã", otilde = "õ",
     acirc = "â", ecirc = "ê", ocirc = "ô", agrave = "à", ccedil = "ç", Aacute = "Á", Eacute = "É",
     Iacute = "Í", Oacute = "Ó", Uacute = "Ú", Atilde = "Ã", Otilde = "Õ", Ccedil = "Ç", uuml = "ü",
-    -- 7.26: o que aparece nas receitas
+    -- 7.26: what shows up in the recipes
     deg = "°", ordm = "º", ordf = "ª", frac12 = "½", frac14 = "¼", frac34 = "¾", times = "×", middot = "·",
     bull = "•", ntilde = "ñ", Ntilde = "Ñ", Acirc = "Â", Ecirc = "Ê", Ocirc = "Ô", Agrave = "À", iexcl = "¡",
     iquest = "¿" }
@@ -225,9 +225,9 @@ local function decode(s)
 end
 RSS.decode = decode
 
---- Troca cada trecho de `open` (padrão) até `close` (texto) por `with`
---- (texto, ou função do trecho inteiro e do miolo). Sem fechamento, para: um
---- "<.->" do Lua recomeçaria a busca a cada abertura e travaria a tela.
+--- Replaces each span from `open` (pattern) to `close` (text) with `with`
+--- (text, or a function of the whole span and its inside). No closing, stop: a
+--- Lua "<.->" would restart the search at every opening and freeze the screen.
 local function swap(s, open, close, with)
     local out, pos = {}, 1
     while true do
@@ -245,11 +245,11 @@ local function swap(s, open, close, with)
 end
 local function noCdata(s) return swap(s, "<!%[CDATA%[", "]]>", function(_, inner) return inner end) end
 
---- Texto puro: sem CDATA, sem tags, com entidades decodificadas.
+--- Plain text: no CDATA, no tags, with entities decoded.
 function RSS.plain(s)
     s = tostring(s or "")
     s = noCdata(s)
-    -- conteúdo HTML vem escapado (&lt;p&gt;): decodifica antes de tirar as tags
+    -- HTML content comes escaped (&lt;p&gt;): decode before stripping tags
     if s:find("&lt;", 1, true) then s = decode(s) end
     s = swap(swap(s, "<script", "</script>", " "), "<style", "</style>", " ")
     s = s:gsub("<br%s*/?>", "\n"):gsub("</p>", "\n")
@@ -262,7 +262,7 @@ end
 local MONTHS =
     { jan = 1, feb = 2, mar = 3, apr = 4, may = 5, jun = 6, jul = 7, aug = 8, sep = 9, oct = 10, nov = 11, dec = 12 }
 
--- segundos a somar a um os.time() de campos UTC para virar UTC de verdade
+-- seconds to add to an os.time() of UTC fields to get true UTC
 local function utcOffset(t)
     local l = os.date("*t", t)
     local u = os.date("!*t", t)
@@ -287,7 +287,7 @@ local function zoneSecs(z)
     return (US[z] or 0) * 3600
 end
 
---- Data RFC 822 ("Sat, 12 Dec 2026 10:20:00 -0300") ou ISO 8601 → epoch.
+--- RFC 822 ("Sat, 12 Dec 2026 10:20:00 -0300") or ISO 8601 date → epoch.
 function RSS.parseDate(s)
     s = tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", "")
     local d, mon, y, h, mi, sec, z = s:match("(%d%d?)%s+(%a%a%a)%a*%s+(%d%d%d%d)%s+(%d%d?):(%d%d):?(%d*)%s*(%S*)")
@@ -307,12 +307,12 @@ function RSS.parseDate(s)
     return nil
 end
 
--- corta em `n` bytes sem partir um caractere UTF-8
+-- cuts at `n` bytes without splitting a UTF-8 character
 local function cut(s, n)
     return (s:sub(1, n):gsub("[\192-\255][\128-\191]*$", "")) .. "…"
 end
 
---- Nome do arquivo do texto completo de uma notícia (pelo link).
+--- File name of a news item's full text (by the link).
 function RSS.key(s)
     s = tostring(s or "")
     local h = 5381
@@ -327,14 +327,14 @@ local function tag(block, name)
     return c and block:sub(e + 1, c - 1) or nil
 end
 
---- A primeira etiqueta `name` inteira ("<img ...>"), ou nil.
+--- The first whole `name` tag ("<img ...>"), or nil.
 local function openTag(s, name)
     local a = s:find("<" .. name, 1, true)
     local b = a and s:find(">", a, true)
     return b and s:sub(a, b) or nil
 end
 
---- Link de um item Atom: o rel="alternate" ou, sem ele, o primeiro.
+--- Link of an Atom item: rel="alternate" or, without it, the first one.
 local function atomLink(b)
     local first, pos = nil, 1
     while true do
@@ -349,7 +349,7 @@ local function atomLink(b)
     end
 end
 
---- Itens de um feed RSS 2.0, RSS 1.0 ou Atom: { {title, link, time, summary} }.
+--- Items of an RSS 2.0, RSS 1.0 or Atom feed: { {title, link, time, summary} }.
 function RSS.parse(xml, limit)
     local items = {}
     if type(xml) ~= "string" then return items end
@@ -375,8 +375,8 @@ function RSS.parse(xml, limit)
         local date = tag(b, "pubDate") or tag(b, "dc:date") or tag(b, "updated") or tag(b, "published")
         local desc = tag(b, "description") or tag(b, "summary")
         local full = tag(b, "content:encoded") or tag(b, "content")
-        -- texto completo: o conteúdo inteiro do feed, quando ele traz
-        -- 7.4.1: as figuras do feed também (conteúdo completo no próprio feed)
+        -- full text: the feed's whole content, when it brings it
+        -- 7.4.1: the feed's pictures too (full content in the feed itself)
         local raw = noCdata(tostring(full or desc or ""))
         if raw:find("&lt;", 1, true) then raw = decode(raw) end
         local body = RSS.plain(RSS.figures(raw))
@@ -395,7 +395,7 @@ function RSS.parse(xml, limit)
 end
 
 ---------------------------------------------------------------------------
--- Cache em disco (texto, uma manchete por linha)
+-- Disk cache (text, one headline per line)
 ---------------------------------------------------------------------------
 function RSS.cachePath(dir) return dir .. "/.cache/news.txt" end
 
@@ -433,7 +433,7 @@ function RSS.deserialize(s)
     return data
 end
 
---- Manchetes guardadas (relê só se o arquivo mudou). { fetched_at, items }.
+--- Stored headlines (rereads only if the file changed). { fetched_at, items }.
 function RSS.load(dir)
     local path = RSS.cachePath(dir)
     local attr = lfs.attributes(path)
@@ -450,9 +450,9 @@ end
 
 function RSS.invalidate() RSS._data, RSS._sig = nil, nil end
 
---- 7.0.5: as manchetes mais recentes dos grupos escolhidos (`groups`:
---- { [nome] = true }), para o Almanaque: { {title, feed, time} } ou nil.
---- `memory_only` (no bloqueio): só o que já está na memória, sem tocar no disco.
+--- 7.0.5: the most recent headlines of the chosen groups (`groups`:
+--- { [name] = true }), for the Almanac: { {title, feed, time} } or nil.
+--- `memory_only` (on lock): only what is already in memory, without touching disk.
 function RSS.headlines(dir, groups, n, memory_only)
     local data
     if memory_only then data = RSS._data else data = RSS.load(dir) end
@@ -462,7 +462,7 @@ function RSS.headlines(dir, groups, n, memory_only)
         if groups[it.group] and type(it.title) == "string" and it.title:match("%S") then list[#list + 1] = it end
     end
     if #list == 0 then return nil end
-    -- as mais novas primeiro (as sem data, por último, na ordem do feed)
+    -- newest first (undated ones last, in feed order)
     for i, it in ipairs(list) do it._i = i end
     table.sort(list, function(a, b)
         if (a.time ~= nil) ~= (b.time ~= nil) then return a.time ~= nil end
@@ -477,7 +477,7 @@ function RSS.headlines(dir, groups, n, memory_only)
     return out
 end
 
---- Pasta dos textos completos (um arquivo por notícia).
+--- Folder of the full texts (one file per news item).
 function RSS.bodyDir(dir) return dir .. "/.cache/news" end
 local function bodyPath(dir, key) return RSS.bodyDir(dir) .. "/" .. key .. ".txt" end
 
@@ -487,7 +487,7 @@ local function writeBody(dir, key, text)
     return Safe.writeFile(bodyPath(dir, key), text)
 end
 
---- Texto completo guardado de uma notícia (ou nil).
+--- Stored full text of a news item (or nil).
 function RSS.loadBody(dir, it)
     if not (it and it.key) then return nil end
     local f = io.open(bodyPath(dir, it.key), "rb")
@@ -513,7 +513,7 @@ local function okSrc(src)
     if src:match("^//") then src = "https:" .. src end
     if not src:match("^https?://[^%s]+$") then return nil end
     local low = src:lower()
-    -- ícones, logotipos, pixels de rastreio: não são figuras da notícia
+    -- icons, logos, tracking pixels: not pictures of the news item
     if low:match("%.svg") or low:match("%.gif") or low:match("logo") or low:match("icon")
         or low:match("avatar") or low:match("sprite") or low:match("pixel") or low:match("feedburner") then
         return nil
@@ -521,11 +521,11 @@ local function okSrc(src)
     return src
 end
 
---- 7.4: as figuras viram uma linha "⟦img endereço legenda⟧" (só o
---- endereço: a imagem é baixada para a memória quando você toca nela,
---- nunca guardada). Legenda: <figcaption> ou o texto alternativo (como faz
---- o Deckle). 7.4.1: também <img> solta (muitos sites e feeds não usam
---- <figure>), sem ícones nem imagens pequenas. No máximo RSS.MAX_FIGURES.
+--- 7.4: pictures become a line "⟦img address caption⟧" (only the
+--- address: the image is downloaded to memory when you tap it,
+--- never stored). Caption: <figcaption> or the alt text (as
+--- Deckle does). 7.4.1: also a loose <img> (many sites and feeds do not use
+--- <figure>), without icons or small images. At most RSS.MAX_FIGURES.
 function RSS.figures(html)
     local figs = 0
     local function line(src, cap)
@@ -553,10 +553,10 @@ function RSS.figures(html)
     return html
 end
 
---- Texto do artigo numa página de notícia: os parágrafos do <article>
---- (ou do <main>, ou da página), sem menus, rodapés e scripts. nil se não
---- achar texto que pareça um artigo. Lê no máximo RSS.MAX_PAGE e procura
---- cada fechamento só nos 16 KB seguintes: uma página mal formada não trava.
+--- Article text in a news page: the paragraphs of <article>
+--- (or <main>, or the page), without menus, footers and scripts. nil if no
+--- text that looks like an article is found. Reads at most RSS.MAX_PAGE and looks for
+--- each closing tag only in the next 16 KB: a malformed page does not freeze.
 function RSS.extractArticle(html)
     if type(html) ~= "string" or html == "" then return nil end
     if #html > RSS.MAX_PAGE then html = html:sub(1, RSS.MAX_PAGE) end
@@ -567,7 +567,7 @@ function RSS.extractArticle(html)
     }) do
         html = swap(html, "<" .. t .. "[%s>]", "</" .. t .. ">", " ")
     end
-    -- o maior <article>; sem ele, o <main>; sem ele, a página toda
+    -- the largest <article>; without it, <main>; without it, the whole page
     local best
     swap(html, "<article[%s>]", "</article>", function(a)
         if not best or #a > #best then best = a end
@@ -582,8 +582,8 @@ function RSS.extractArticle(html)
         best = b and html:sub(b + 1) or html
     end
     local paras, total, pos = {}, 0, 1
-    -- próximo fechamento de cada tag, procurado só para a frente: a página
-    -- é lida uma vez (sem fechamento, não procura de novo)
+    -- next closing of each tag, searched only forward: the page
+    -- is read once (no closing, no searching again)
     local next_close = {}
     local low = best:lower()
     while true do
@@ -618,9 +618,9 @@ function RSS.extractArticle(html)
     return out
 end
 
---- 7.31: quem escreve um feed da internet não escolhe endereços da rede de casa
---- para o Kindle abrir (o roteador). Um feed que já é de casa segue como antes.
---- Devolve a conferência de cada conexão (`peer` do HttpClient) desta notícia.
+--- 7.31: whoever writes an internet feed does not get to choose home network addresses
+--- for the Kindle to open (the router). A feed already at home works as before.
+--- Returns the check of each connection (HttpClient `peer`) for this item.
 function RSS.peerFor(dir, it)
     local home
     return function(ip)
@@ -637,11 +637,11 @@ function RSS.peerFor(dir, it)
     end
 end
 
---- Texto completo de uma notícia, na hora em que ela é aberta: o guardado
---- (do feed) se já for completo; senão baixa a página dessa notícia (só
---- ela) e guarda o artigo. Devolve texto, completo? (false = só o resumo).
---- timeout (opcional): { entre blocos, total } em segundos; na leitura
---- (6.4) é mais curto que o dos downloads em segundo plano.
+--- Full text of a news item, at the time it is opened: the stored one
+--- (from the feed) if already full; else downloads that item's page (only
+--- it) and stores the article. Returns text, full? (false = only the summary).
+--- timeout (optional): { between blocks, total } in seconds; when reading
+--- (6.4) it is shorter than that of background downloads.
 function RSS.fullText(dir, it, http, timeout)
     local body = RSS.loadBody(dir, it) or (it and it.summary)
     if (body and #body >= RSS.FULL_ENOUGH) or not (it and it.link) or (it and it.tried) then
@@ -663,9 +663,9 @@ function RSS.fullText(dir, it, http, timeout)
     return body, false
 end
 
---- Notícias que ainda não têm o texto completo guardado (mais novas
---- primeiro), para baixar aos poucos com o Wi-Fi já ligado. Cada uma é
---- tentada no máximo uma vez por sessão (página que não deixa não volta).
+--- News that does not yet have its full text stored (newest
+--- first), to download gradually with Wi-Fi already on. Each one is
+--- tried at most once per session (a page that refuses is not retried).
 RSS._prefetch_tried = {}
 function RSS.prefetchList(dir, limit)
     local data = RSS.load(dir)
@@ -681,8 +681,8 @@ function RSS.prefetchList(dir, limit)
     return out
 end
 
---- Baixa o texto completo de uma notícia da lista (para ler depois sem
---- internet). true se guardou o texto completo.
+--- Downloads the full text of a news item in the list (to read later without
+--- internet). true if it stored the full text.
 function RSS.prefetchOne(dir, it, http)
     if not (it and it.key) then return false end
     RSS._prefetch_tried[it.key] = true
@@ -693,8 +693,8 @@ end
 ---------------------------------------------------------------------------
 -- Download
 ---------------------------------------------------------------------------
-RSS.TIMEOUT = { 10, 20 } -- segundos: entre blocos e total, por feed
-RSS.READ_TIMEOUT = { 6, 12 } -- 6.4: abrir uma notícia com você esperando
+RSS.TIMEOUT = { 10, 20 } -- seconds: between blocks and total, per feed
+RSS.READ_TIMEOUT = { 6, 12 } -- 6.4: opening a news item with you waiting
 
 local function begin(dir, now)
     local old = RSS.load(dir)
@@ -708,9 +708,9 @@ local function begin(dir, now)
         validators = RSS.readValidators(dir), new_validators = {}, unchanged = 0 }
 end
 
---- 7.1: validadores de cada feed (ETag / Last-Modified), um por linha:
---- "url<TAB>etag<TAB>last-modified". Com eles, um feed que não mudou
---- responde 304 e não manda o arquivo de novo.
+--- 7.1: validators of each feed (ETag / Last-Modified), one per line:
+--- "url<TAB>etag<TAB>last-modified". With them, an unchanged feed
+--- answers 304 and does not send the file again.
 function RSS.validatorsPath(dir) return dir .. "/.cache/news-validators.txt" end
 function RSS.readValidators(dir)
     local out = {}
@@ -743,9 +743,9 @@ end
 
 local function fetchOne(st, fd, http)
     local old_items = st.by_feed[(fd.group or "") .. "\0" .. (fd.title or "")]
-    -- 7.1: só pergunta "mudou?" se as manchetes da vez anterior estão guardadas
+    -- 7.1: only ask "changed?" if last time's headlines are stored
     local hdr = old_items and #old_items > 0 and HttpClient.conditionalHeaders(st.validators[fd.url]) or nil
-    local home -- 7.31: o próprio feed também não é mandado da internet para a rede de casa
+    local home -- 7.31: the feed itself is not sent from the internet to the home network either
     local ok, text, err, code, headers = pcall(http.get, fd.url,
         "application/rss+xml, application/atom+xml, application/xml, text/xml, */*", nil, hdr, RSS.TIMEOUT, function(ip)
             local private = HttpClient.privateIp(ip)
@@ -772,7 +772,7 @@ local function fetchOne(st, fd, http)
         st.new_validators[fd.url] = HttpClient.validatorsOf(headers)
         for _, it in ipairs(list) do
             it.group, it.feed = fd.group, fd.title
-            -- o texto do feed vai já para o disco (não fica na memória)
+            -- the feed text goes to disk right away (does not stay in memory)
             if it.key and it.body and it.body ~= "" and not isFile(bodyPath(st.dir, it.key)) then
                 pcall(writeBody, st.dir, it.key, it.body)
             end
@@ -780,15 +780,15 @@ local function fetchOne(st, fd, http)
             table.insert(st.items, it)
         end
     else
-        st.new_validators[fd.url] = st.validators[fd.url] -- feed fora do ar: guarda os de antes
+        st.new_validators[fd.url] = st.validators[fd.url] -- feed down: keep the earlier ones
         table.insert(st.errors, tostring(fd.title or fd.url) .. ": " .. why)
-        -- feed fora do ar: fica com as manchetes da vez anterior
+        -- feed down: keeps last time's headlines
         for _, it in ipairs(old_items or {}) do table.insert(st.items, it) end
     end
 end
 
---- Junta às manchetes novas as da vez anterior que saíram do feed, se ainda
---- estão no prazo de guarda (data da notícia; sem data, a do download).
+--- Adds to the new headlines last time's ones that left the feed, if still
+--- within retention (news date; without a date, download date).
 function RSS.keepOld(items, old, now, days)
     if not old or not old.items or (days or 0) <= 0 then return items end
     local seen = {}
@@ -828,11 +828,11 @@ local function finish(st)
     return st.n_ok, st.errors
 end
 
---- 7.1: limpeza automática. Ordena (mais novas primeiro; sem data, no fim,
---- na ordem do feed), deixa no máximo `RSS.per_feed_max` por feed, tira as
---- mais antigas que `RSS.max_age_days` (as `RSS.KEEP_MIN` mais novas de cada
---- feed sempre ficam, para um feed parado não sumir) e corta em MAX_ITEMS.
---- Devolve a lista e quantas saíram.
+--- 7.1: automatic cleanup. Sorts (newest first; undated at the end,
+--- in feed order), leaves at most `RSS.per_feed_max` per feed, removes those
+--- older than `RSS.max_age_days` (the `RSS.KEEP_MIN` newest of each
+--- feed always stay, so a stalled feed does not vanish) and cuts at MAX_ITEMS.
+--- Returns the list and how many were removed.
 function RSS.cleanup(items, now)
     items = items or {}
     local before = #items
@@ -861,8 +861,8 @@ function RSS.cleanup(items, now)
     return out, before - #out
 end
 
---- 7.1: apaga os textos guardados das notícias que saíram da lista e os
---- restos de gravações interrompidas (.tmp). Devolve quantos apagou.
+--- 7.1: deletes stored texts of news that left the list and the
+--- leftovers of interrupted writes (.tmp). Returns how many it deleted.
 function RSS.removeOrphans(dir, items)
     local keep = {}
     for _, it in ipairs(items or {}) do
@@ -883,8 +883,8 @@ function RSS.removeOrphans(dir, items)
     return n
 end
 
---- 7.1: a mesma limpeza sem rede (uma vez por dia, com o Kindle acordado):
---- regrava a lista só se algo saiu. Devolve { items = n, files = n, keys = set }.
+--- 7.1: the same cleanup without network (once a day, with the Kindle awake):
+--- rewrites the list only if something was removed. Returns { items = n, files = n, keys = set }.
 function RSS.prune(dir, now)
     local data = RSS.load(dir)
     if type(data) ~= "table" or type(data.items) ~= "table" then
@@ -903,16 +903,16 @@ function RSS.prune(dir, now)
     return { items = removed, files = files, keys = keys }
 end
 
---- Baixa os feeds e grava o cache. Devolve n_ok, erros ({ "Feed: motivo" })
---- Com `schedule` (fn → agenda fn para depois), baixa um feed por vez e
---- devolve o resultado em `done(n_ok, erros)`: a tela não trava entre um
---- feed e outro.
+--- Downloads the feeds and writes the cache. Returns n_ok, errors ({ "Feed: reason" })
+--- With `schedule` (fn → schedules fn for later), downloads one feed at a time and
+--- returns the result in `done(n_ok, errors)`: the screen does not freeze between one
+--- feed and the next.
 function RSS.fetch(dir, feeds, http, now, schedule, done)
     http = http or HttpClient
     local st = begin(dir, now)
     feeds = feeds or {}
-    -- 5.3.1: na 1ª falha de rede ruim, não tenta os outros feeds (cada um
-    -- prenderia a tela até o tempo esgotar)
+    -- 5.3.1: at the 1st bad-network failure, do not try the other feeds (each
+    -- would hold the screen until timeout)
     local mark = HttpClient.mark()
     local function giveUp(from)
         local left = #feeds - from + 1
@@ -951,7 +951,7 @@ function RSS.ago(t, now)
     now = now or os.time()
     local d = now - t
     if d < 0 then d = 0 end
-    local T = require("repouso_i18n").T -- 7.26: também no idioma escolhido
+    local T = require("repouso_i18n").T -- 7.26: also in the chosen language
     if d < 3600 then return string.format(T("há %d min"), math.max(1, math.floor(d / 60))) end
     if d < 86400 then return string.format(T("há %d h"), math.floor(d / 3600)) end
     if d < 2 * 86400 then return T("ontem") end
@@ -959,9 +959,9 @@ function RSS.ago(t, now)
 end
 
 ---------------------------------------------------------------------------
--- Ler o artigo inteiro pelo RSS Reader (baixa, limpa e abre no KOReader)
+-- Read the whole article through RSS Reader (downloads, cleans and opens in KOReader)
 ---------------------------------------------------------------------------
---- Chave de uma notícia para marcar como lida (sem \0: vai para as configurações).
+--- Key of a news item to mark as read (no \0: it goes to the settings).
 function RSS.newsKey(it)
     if type(it) ~= "table" then return "" end
     return it.key or it.link or ((it.feed or "") .. " | " .. (it.title or ""))

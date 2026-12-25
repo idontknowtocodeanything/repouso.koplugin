@@ -1,12 +1,12 @@
 -- 7.14: "Preencher a largura no Bookshelf".
--- BSHELF_SRC=<pasta do Bookshelf>: usa a grade e a arrumação dele de verdade.
+-- BSHELF_SRC=<Bookshelf folder>: uses its real grid and arrangement.
 local T = require("testlib")
 local S = require("stubs")
 local Fill = require("repouso_shelffill")
 
 local function box(id, c, r, w, h, p) return { id = id, page = p or 1, col = c, row = r, w = w, h = h } end
 local function dims(c, r) return { cols = c, rows = r, cell_w = 80, cell_h = 80, gap = 8 } end
--- quantas células livres, e se algo ficou sobreposto ou fora
+-- how many free cells, and whether anything overlapped or fell outside
 local function check(list, d, page)
     local seen, n = {}, 0
     for _, b in ipairs(list) do
@@ -77,7 +77,7 @@ local ITEMS = {}
 for i, b in ipairs(PHOTO) do ITEMS[i] = { id = b.id, module = "m", at = { page = b.page, col = b.col, row = b.row, w = b.w, h = b.h } } end
 function H._storedLayout(bw, Model, items, d) -- luacheck: ignore
     if src then return (require("lib/bookshelf_module_layout").resolveFor(items, d, { migrated = true })) end
-    local o, p2 = {}, 0 -- imitação: o que não cabe vai para a página 2
+    local o, p2 = {}, 0 -- imitation: what does not fit goes to page 2
     for i, it in ipairs(items) do
         local at = it.at
         if at.col + at.w - 1 <= d.cols and at.row + at.h - 1 <= d.rows then o[i] = box(it.id, at.col, at.row, at.w, at.h, at.page)
@@ -137,7 +137,7 @@ for _, c2 in ipairs({ 5, 3, 2, 4, 8 }) do
 end
 bw.dims = dims(6, 2); H.build(bw, 564, 190, 9)
 T.eq(sizes(bw.drawn), first, "ampliar e reduzir volta ao mesmo desenho")
--- o editor aberto num zoom apertado
+-- the editor open at a tight zoom
 local saved = 0
 local Session = src and require("lib/bookshelf_module_grid_session") or package.loaded["lib/bookshelf_module_grid_session"]
 local function deep(v) if type(v) ~= "table" then return v end local o = {}; for k, x in pairs(v) do o[k] = deep(x) end return o end
@@ -153,7 +153,7 @@ T.ok(saved == 1 and sizes(ats()) == sizes(PHOTO), "abrir e fechar sem mudar nada
 local s2 = session(); s2.boxes[1].col, s2.boxes[2].col = s2.boxes[2].col, s2.boxes[1].col
 local want = sizes(s2.boxes); s2:commit()
 T.ok(saved == 2 and sizes(ats()) == want and pagesOf(ats()) == 1, "uma mudança sua é guardada, numa página só")
--- 7.22.1: um módulo levado para uma página nova fica nela depois de Concluir
+-- 7.22.1: a module moved to a new page stays on it after Done
 for i, p in ipairs(PHOTO) do ITEMS[i].at = { page = 1, col = p.col, row = p.row, w = p.w, h = p.h } end
 for _, c2 in ipairs({ 6, 3 }) do
     for i, p in ipairs(PHOTO) do ITEMS[i].at = { page = 1, col = p.col, row = p.row, w = p.w, h = p.h } end
@@ -174,7 +174,7 @@ for _, c2 in ipairs({ 6, 3 }) do
     bw.dims = dims(2, 2); H.build(bw, 564, 460, 9)
     T.eq(pagesOf(bw.drawn), 2, "e o zoom também não junta")
 end
--- 7.23: ao concluir, o painel fica na página em que a edição terminou
+-- 7.23: on finishing, the panel stays on the page where editing ended
 for _, on in ipairs({ true, false }) do
     local way = on and "opção ligada" or "opção desligada"
     plug:setSetting(Fill.KEY, on)
@@ -189,7 +189,7 @@ for _, on in ipairs({ true, false }) do
     T.eq(bw._hero_page, 1, way .. ": depois, a página é a que você escolher")
 end
 plug:setSetting(Fill.KEY, true); bw._hero_page = nil
--- páginas guardadas com um buraco (1 e 3): Concluir sem mudança usa a numeração do editor
+-- stored pages with a gap (1 and 3): Done without change uses the editor's numbering
 if src then
     for i, p in ipairs(PHOTO) do ITEMS[i].at = { page = i == 4 and 3 or 1, col = p.col, row = p.row, w = p.w, h = p.h } end
     H.build(bw, 564, 190, 9); session():commit()
@@ -211,7 +211,7 @@ H.build(bw, 564, 190, 9); T.eq(check(bw.drawn, bw.dims), 0, "instalar de novo n�
 item.callback()
 T.ok(rebuilt == 1 and not item.checked_func(), "desligar redesenha a estante")
 H.build(bw, 564, 190, 9); T.eq(check(bw.drawn, bw.dims), 6, "e volta ao desenho do Bookshelf")
--- Bookshelf que mudou por dentro
+-- Bookshelf that changed inside
 package.loaded["lib/bookshelf_hero_modules"] = { build = plain }
 local n = #S.infos
 item.callback()

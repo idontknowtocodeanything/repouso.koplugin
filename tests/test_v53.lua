@@ -1,5 +1,5 @@
--- 5.3: modelo por horário, grifo ajustável, comentário ao salvar e gráfico
--- da bateria.
+-- 5.3: layout by time of day, adjustable highlight, comment on save and battery
+-- chart.
 local T = require("testlib")
 local S = require("stubs")
 local Main = require("main")
@@ -65,7 +65,7 @@ BA.history = function() return { { file = "/a.epub" } } end
 T.eq(plug:quoteOptions(now).only_file, "/a.epub", "livro atual: o último aberto")
 BA.history = real_hist
 plug:setSetting("quote_source", nil); plug:setSetting("quote_skip", nil)
--- toque no trecho do painel
+-- tap on the panel excerpt
 local shown_render = 0
 plug.standby_screen = { render = function() shown_render = shown_render + 1 end }
 plug:runAction({ quote = true })
@@ -103,7 +103,7 @@ plug:setSetting("news_save_dir", TESTDIR .. "/salvas53")
 S.shown = {}
 local pop = Panels.showNewsText(plug, it, "Corpo.", true)
 local save
-plug:setSetting("news_save_comment", true) -- 7.29: desligado de início
+plug:setSetting("news_save_comment", true) -- 7.29: off initially
 for _, b in ipairs(Popup.flatButtons(pop.buttons)) do if b.text == "Salvar" then save = b end end
 save.callback(pop)
 local dlg = S.shown[#S.shown]

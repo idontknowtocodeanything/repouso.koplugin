@@ -1,8 +1,8 @@
 --[[--
-7.26: Mais › Receitas: a lista, a receita aberta, "Texto todo" e os avisos de um
-link que ainda não virou receita. As telas de cozinhar estão em
-repouso_recipe_cook.lua; guardar e buscar, em repouso_recipes.lua e
-repouso_recipe_inbox.lua. Da lista só se abre a receita tocada.
+7.26: More › Recipes: the list, the open recipe, "Full text" and the notices of a
+link that has not become a recipe yet. The cooking screens are in
+repouso_recipe_cook.lua; saving and fetching, in repouso_recipes.lua and
+repouso_recipe_inbox.lua. From the list only the tapped recipe is opened.
 ]]
 require("repouso_compat")
 local Count = require("repouso_recipe_count")
@@ -19,15 +19,15 @@ local VerticalSpan = require("ui/widget/verticalspan")
 local View = require("repouso_view")
 local T = require("repouso_i18n").T
 
-local UI = { MAX = 100, RESUME = 3 } -- linhas da lista (receitas e links); receitas em "Continuar"
+local UI = { MAX = 100, RESUME = 3 } -- list lines (recipes and links); recipes in "Continue"
 
--- o lado dos dados: nil se o módulo faltar ou não abrir
+-- the data side: nil if the module is missing or does not open
 local function data(name)
     local ok, m = pcall(require, name)
     if ok and type(m) == "table" then return m end
     require("logger").warn("Repouso: receitas:", m)
 end
--- chama Recipes[fn]; um erro lá vira nil, e o aviso fica no registro
+-- calls Recipes[fn]; an error there becomes nil, and the warning goes to the log
 local function ask(fn, ...)
     local R = data("repouso_recipes")
     if not R then return nil end
@@ -50,25 +50,25 @@ local function stack(...)
 end
 
 local function close(p) if p then UIManager:close(p) end end
--- fecha a janela antes de abrir outra (as do Repouso ficam por cima das telas)
+-- closes the window before opening another (Repouso's stay on top of the screens)
 local function after(get, fn) return function() close(get()); fn() end end
 
--- ------------------------------------------------------------------ a lista
+-- ------------------------------------------------------------------ the list
 local function sortOf(plugin) return plugin:getSetting("recipes_sort") == "name" and "name" or "recent" end
 
--- o motivo, nas palavras de quem busca
+-- the reason, in the words of whoever fetches
 local function why(code)
     local Inbox = data("repouso_recipe_inbox")
     local ok, t = pcall(function() return Inbox.reason(code) end)
     return ok and t or T("Não deu para buscar agora. Tente de novo mais tarde.")
 end
 
--- nada de aviso em pé por cima de quem está cozinhando
+-- no standing notice over someone who is cooking
 local function tell(t) if not Recipe.active or Popup.anyOpen() then Popup.brief(t) end end
 
 local function plural(n, one, many) return n == 1 and T(one) or string.format(T(many), n) end
 
---- Busca o que está no Koofr. A lista só se refaz se ainda estiver aberta.
+--- Fetches what is on Koofr. The list is only rebuilt if still open.
 function UI.sync(plugin, accepted)
     local Inbox = data("repouso_recipe_inbox")
     if not Inbox then return tell(why()) end
@@ -90,9 +90,9 @@ function UI.sync(plugin, accepted)
     end), plugin, accepted)
 end
 
---- A pasta do Koofr já tinha arquivos: a pergunta, uma vez, antes de tocar neles.
+--- The Koofr folder already had files: the question, once, before touching them.
 function UI.ask(plugin, n)
-    if Recipe.active or require("device").screen_saver_mode then return end -- fica para o próximo Sincronizar
+    if Recipe.active or require("device").screen_saver_mode then return end -- left for the next Sync
     Popup.confirm({ modal = true,
         text = plural(n, "A pasta Receitas do Koofr já tem 1 arquivo.", "A pasta Receitas do Koofr já tem %d arquivos.") .. " "
             .. T("O Repouso guarda as receitas no Kindle e apaga os arquivos de lá. Continuar?"),
@@ -101,26 +101,26 @@ function UI.ask(plugin, n)
     })
 end
 
--- receber por código QR: o módulo, ou nil se não der para receber aqui
+-- receiving by QR code: the module, or nil if it cannot receive here
 local function receiver()
     local Receive = data("repouso_recipe_receive")
     local ok, yes = pcall(function() return Receive.available() end)
     return ok and yes and Receive or nil
 end
 
---- O celular manda pelo código QR. O que chegar aparece na lista, se ela estiver aberta.
+--- The phone sends via the QR code. What arrives appears in the list, if it is open.
 function UI.receive(plugin)
     local Receive = receiver()
     if not Receive then return end
     Receive.open(plugin, function(id)
-        -- um download que acabou depois, com o código aberto de novo: a lista espera ele fechar
+        -- a download that ended later, with the code open again: the list waits for it to close
         if Receive.active then Receive.active.changed = true; return end
         if id then close(UI.open_list); return UI.recipe(plugin, id) end
         if UI.open_list then UI.list(plugin, UI.open_list.page) end
     end)
 end
 
--- há um Koofr para sincronizar? (dentro do cofre conta: o botão diz por que não dá)
+-- is there a Koofr to sync? (inside the vault counts: the button says why it cannot)
 local function hasCloud(plugin)
     local Inbox = data("repouso_recipe_inbox")
     local ok, ready, err = pcall(function() return Inbox.ready(plugin) end)
@@ -146,8 +146,8 @@ function UI.list(plugin, page)
         items[#items + 1] = Panels.vaultRow(w, c, step and "▸" or "·", Text.cut(Text.clean(r.title), 120), nil,
             after(get, function() UI.recipe(plugin, r.id, { cook = step ~= nil }) end), nil, side)
     end
-    -- as começadas há pouco, no alto
-    local going, ready = {}, 0 -- ready: as baixadas, que são as que contam para o limite
+    -- the recently started ones, at the top
+    local going, ready = {}, 0 -- ready: the downloaded ones, which are those that count toward the limit
     for _, r in ipairs(list) do
         if r.state == "ok" then ready = ready + 1 end
         local p = r.state == "ok" and #going < UI.RESUME and ask("progress", r.id)
@@ -193,7 +193,7 @@ function UI.list(plugin, page)
     return popup
 end
 
--- ------------------------------------------------------------------ uma receita
+-- ------------------------------------------------------------------ a recipe
 function UI.delete(plugin, r)
     local ok, token = ask("delete", r.id)
     UI.list(plugin)
@@ -204,7 +204,7 @@ function UI.delete(plugin, r)
     end)
 end
 
---- O texto corrido em tela cheia: a receita inteira ou, sem receita, a página do site.
+--- The running text in full screen: the whole recipe or, without one, the site's page.
 function UI.text(plugin, title, about, md, back, remove)
     local c, w, h = View.palette(plugin:isDarkRender()), Popup.contentWidth(true), Popup.fixedBodyHeight(0, true)
     local popup
@@ -220,7 +220,7 @@ end
 
 local PASTE = { recusou = true, sem_receita = true, nao_existe = true, grande = true }
 
---- Só o link chegou, ou o site não deu a receita.
+--- Only the link arrived, or the site did not give the recipe.
 function UI.waiting(plugin, r)
     local c, w, popup = View.palette(plugin:isDarkRender()), Popup.contentWidth(), nil
     local function get() return popup end
@@ -234,7 +234,7 @@ function UI.waiting(plugin, r)
         Popup.brief(T("Baixando a receita…"))
         Inbox.fetch(r.id, Safe.wrap("receitas", function(res)
             res = type(res) == "table" and res or {}
-            if popup.gone then -- a pessoa já saiu daqui: só a lista, se estiver aberta
+            if popup.gone then -- the person already left here: only the list, if it is open
                 if UI.open_list then UI.list(plugin, UI.open_list.page) end
                 return
             end
@@ -246,7 +246,7 @@ function UI.waiting(plugin, r)
     local buttons = { { text = T("‹ Voltar"), callback = after(get, back) } }
     local del = { text = T("Excluir"), callback = after(get, remove) }
     local again = { text = T("Tentar de novo"), callback = fetch, keep = true }
-    -- o site não dá a receita: o texto dela, copiado no celular, resolve
+    -- the site does not give the recipe: its text, copied on the phone, solves it
     local paste = failed and PASTE[r.reason or "sem_receita"] and receiver() and { text = T("Receber ›"),
         callback = after(get, function() UI.list(plugin); UI.receive(plugin) end) }
     if failed and raw then
@@ -271,7 +271,7 @@ function UI.waiting(plugin, r)
     return popup
 end
 
--- guarda onde parou, na memória; vai para o cartão ao fechar e antes de dormir
+-- saves where it stopped, in memory; goes to the card on closing and before sleeping
 local function keep(plugin, r)
     return function(scr)
         local step, how, p = scr.cooking and scr.step or nil, scr.how, nil
@@ -280,13 +280,13 @@ local function keep(plugin, r)
             ask("setProgress", r.id, p)
             scr.had = p ~= nil
         end
-        -- entre a receita, o texto e os passos, ainda não
+        -- among recipe, text and steps, not yet
         local inside = how == "cook" or how == "back" and scr.name == "repouso_recipe_cook"
         if not inside and plugin.flushSoft then plugin.flushSoft(true) end
     end
 end
 
---- Abre a receita (ou o aviso, se for só um link). opts.cook: direto no passo em que parou.
+--- Opens the recipe (or the notice, if it is only a link). opts.cook: straight to the step where it stopped.
 function UI.recipe(plugin, id, opts)
     opts = opts or {}
     local r = ask("get", id)
@@ -298,7 +298,7 @@ function UI.recipe(plugin, id, opts)
     local p = ask("progress", id)
     p = type(p) == "table" and p or {}
     local step, checks = tonumber(p.step), type(p.checks) == "table" and p.checks or {}
-    local save, had = keep(plugin, r), next(p) ~= nil -- had: há algo guardado
+    local save, had = keep(plugin, r), next(p) ~= nil -- had: there is something saved
     local page, cook, timer
     local function show(class, more)
         more.plugin, more.recipe, more.checks, more.save, more.had = plugin, r, checks, save, had
@@ -309,7 +309,7 @@ function UI.recipe(plugin, id, opts)
         UIManager:show(scr)
         return scr
     end
-    -- para a lista; um tempo que ainda contava acaba, e dá para voltar atrás
+    -- to the list; a time still counting ends, and it can be undone
     local function leave(again)
         UI.list(plugin)
         local t = timer
@@ -327,7 +327,7 @@ function UI.recipe(plugin, id, opts)
             if how ~= "delete" then leave(page) end
         end, on_text = function(scr)
             return UI.text(plugin, Text.clean(r.title), Text.about(r), Text.markdown(r), nil, function()
-                scr.save = nil -- o que está guardado volta com o Desfazer
+                scr.save = nil -- what is saved comes back with Undo
                 scr:exit("delete")
                 UI.delete(plugin, r)
             end)
@@ -344,7 +344,7 @@ function UI.recipe(plugin, id, opts)
     return page()
 end
 
---- Mais › Receitas ›
+--- More › Recipes ›
 function UI.open(plugin) return UI.list(plugin) end
 
 return UI

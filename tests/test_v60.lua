@@ -1,6 +1,6 @@
--- 6.0: o bloqueio só usa o retrato preparado com o aparelho acordado.
--- Nada de disco (além da marca de etapa), banco de estatísticas, banco de
--- capas, histórico ou configurações de livros na hora de bloquear.
+-- 6.0: the lock only uses the snapshot prepared while the device is awake.
+-- No disk (beyond the step mark), statistics database, cover database,
+-- history or book settings at lock time.
 local T = require("testlib")
 local S = require("stubs")
 local Main = require("main")
@@ -13,7 +13,7 @@ local RUI = {}
 package.loaded["apps/reader/readerui"] = RUI
 pcall(function() plug:init() end)
 S.runScheduled()
-plug:applyMode("full", nil, "lock") -- 7.27: instalação nova: Automática
+plug:applyMode("full", nil, "lock") -- 7.27: new install: Automatic
 
 local now = os.time()
 local dir = plug:icsDir()
@@ -22,7 +22,7 @@ local Mindwtr = require("repouso_mindwtr")
 local Weather = require("repouso_weather")
 CS.ensureDir(dir)
 
--- dados de tudo o que a tela de descanso pode mostrar
+-- data for everything the sleep screen can show
 local url = "https://cal.exemplo/a.ics"
 plug:setSetting("ics_urls", { url })
 local function ics(summary)
@@ -37,7 +37,7 @@ local function weatherJson(t)
         .. os.date("%Y-%m-%d", now) .. '"],"temperature_2m_max":[25],"temperature_2m_min":[15],"weather_code":[1],'
         .. '"precipitation_probability_max":[10],"sunrise":["06:00"],"sunset":["19:00"]}}'
 end
--- (sem decodificador de JSON nos testes: o essencial do formato)
+-- (no JSON decoder in tests: the essentials of the format)
 Weather.parse = function(text, at)
     local t = tostring(text):match('"temperature_2m":(%d+)')
     return t and { fetched_at = at, current = { temp = tonumber(t) }, daily = {}, hourly = {} } or nil
@@ -48,7 +48,7 @@ plug:setSetting("mindwtr_url", "https://dav.exemplo/mw/")
 Safe.writeFile(Mindwtr.cachePath(dir), Mindwtr.serialize({
     { focused = true, status = "next", due = os.date("%Y-%m-%d", now), start = "", project = "Casa", title = "Lavar", id = "t1" },
 }, now))
--- livros: um em leitura no histórico, com grifos e capa; outros para sugerir
+-- books: one being read in history, with highlights and cover; others to suggest
 local books = S.dir .. "/books"
 local reading_file = books .. "/Autora - Em leitura.epub"
 for i, f in ipairs({ reading_file, books .. "/Outra - Novo.epub", books .. "/Mais - Outro.epub" }) do
@@ -57,7 +57,7 @@ for i, f in ipairs({ reading_file, books .. "/Outra - Novo.epub", books .. "/Mai
         cover_bb = { getWidth = function() return 300 end, getHeight = function() return 450 end, free = function() end } }
 end
 S.history[1] = { file = reading_file, time = now - 600 }
-require("repouso_bookadvisor").invalidate() -- a lista do início (sem livros) não vale
+require("repouso_bookadvisor").invalidate() -- the initial list (without books) does not count
 S.sidecars[reading_file] = { percent_finished = 0.4, doc_pages = 300,
     annotations = { { text = "Um grifo para o dia", pos0 = "a" } } }
 for k, v in pairs({ screensaver_enabled = true, show_today_line = true, mindwtr_checklist_line = true,
@@ -66,14 +66,14 @@ for k, v in pairs({ screensaver_enabled = true, show_today_line = true, mindwtr_
     plug:setSetting(k, v)
 end
 S.write(S.dir .. "/settings/statistics.sqlite3", "SQLite format 3")
--- banco de estatísticas de mentira: conta as aberturas
+-- fake statistics database: counts openings
 local db_opens = 0
 package.loaded["lua-ljsqlite3/init"] = { open = function()
     db_opens = db_opens + 1
     return { rowexec = function() return 900 end, exec = function() return { {} } end, close = function() end }
 end }
 
--- o que conta como ler do disco no bloqueio
+-- what counts as reading from disk on lock
 local ALLOWED = { "suspensao%.txt", "^/proc/", "%.log$", "repouso%-log" }
 local function allowed(p)
     for _, pat in ipairs(ALLOWED) do if tostring(p):find(pat) then return true end end
@@ -109,7 +109,7 @@ local function lock()
 end
 
 T.suite("6.0: primeiro bloqueio sem retrato: lê do disco e anota")
-Main._step_dir_ok = true -- as pastas da marca de etapa já existem
+Main._step_dir_ok = true -- the step mark folders already exist
 local ok, err = lock()
 T.ok(ok, "bloqueou: " .. tostring(err))
 T.ok(#seen > 0, "sem retrato, leu do disco")
@@ -121,7 +121,7 @@ for _, where in ipairs({ "biblioteca", "livro aberto" }) do
     if where == "livro aberto" then
         plug.ui.document = { file = reading_file, getPageCount = function() return 300 end }
         plug.ui.getCurrentPage = function() return 150 end
-        -- X-Ray simulado: cada chamada a ele é contada
+        -- simulated X-Ray: each call to it is counted
         xray_calls = 0
         local function counted(fn) return function(...) xray_calls = xray_calls + 1; return fn(...) end end
         plug.ui.xray = {
@@ -132,15 +132,15 @@ for _, where in ipairs({ "biblioteca", "livro aberto" }) do
             resolveEntityState = counted(function(_, c) return "personagem", nil, c.description end),
         }
         plug:setSetting("lock_xray", true)
-        RUI.instance = plug.ui -- o leitor está aberto
+        RUI.instance = plug.ui -- the reader is open
         T.ok(plug:isReading(), "lendo")
     end
-    -- 6.6.5: estatísticas desligadas na tela de descanso de início; aqui ligadas
+    -- 6.6.5: sleep screen statistics off by default; on here
     plug:setHiddenIn("screensaver", "stats", false)
     for _, tpl in ipairs(templates) do
         plug:setSetting("lock_template", tpl)
         T.suite("6.0: " .. where .. ", modelo " .. tpl .. ": bloqueio só da memória")
-        -- aparelho acordado: preparo (inclui o retrato do bloqueio)
+        -- device awake: preparation (includes the lock snapshot)
         Main._snapshot_at = nil
         plug:_warmCaches()
         S.runScheduled()
@@ -152,7 +152,7 @@ for _, where in ipairs({ "biblioteca", "livro aberto" }) do
         if xc then T.eq(xray_calls, xc, "o X-Ray não é chamado no bloqueio") end
         T.eq(table.concat(Main.diag.lock_misses or {}, ","), "", "nada faltou")
         if tpl == "full" then
-            -- o conteúdo continua lá, vindo da memória
+            -- the content is still there, coming from memory
             Safe.locking = true
             Main.lock_light = (where == "livro aberto") or nil
             local okc, ctx = pcall(plug.buildContext, plug, "screensaver")

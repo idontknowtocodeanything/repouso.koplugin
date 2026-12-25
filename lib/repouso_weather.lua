@@ -1,12 +1,12 @@
 --[[--
-Clima via Open-Meteo (https://open-meteo.com): gratuito, sem chave de API.
-Opcional: Pirate Weather (https://pirateweather.net), com chave gratuita;
-se ele falhar, o plugin baixa do Open-Meteo.
+Weather via Open-Meteo (https://open-meteo.com): free, no API key.
+Optional: Pirate Weather (https://pirateweather.net), with a free key;
+if it fails, the plugin downloads from Open-Meteo.
 
-* a previsão é baixada só com Wi-Fi conectado e guardada em
-  repouso/.cache/weather.json, então a tela de descanso mostra a última
-  previsão mesmo offline
-* a busca de cidade usa a API de geocodificação do Open-Meteo
+* the forecast is downloaded only with Wi-Fi connected and kept in
+  repouso/.cache/weather.json, so the sleep screen shows the last
+  forecast even offline
+* city search uses the Open-Meteo geocoding API
 ]]
 
 local HttpClient = require("repouso_http")
@@ -28,7 +28,7 @@ local FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 local GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search"
 local PIRATE_URL = "https://api.pirateweather.net/forecast/"
 
--- Códigos WMO usados pelo Open-Meteo
+-- WMO codes used by Open-Meteo
 local CODES = {
     [0] = "Céu limpo",
     [1] = "Predominantemente limpo",
@@ -43,11 +43,11 @@ local CODES = {
     [80] = "Pancadas fracas", [81] = "Pancadas de chuva", [82] = "Pancadas fortes",
     [85] = "Pancadas de neve", [86] = "Pancadas de neve",
     [95] = "Trovoadas", [96] = "Trovoadas com granizo", [99] = "Trovoadas com granizo",
-    -- códigos próprios (não WMO), usados pelo Pirate Weather
+    -- own codes (not WMO), used by Pirate Weather
     [1000] = "Ventania", [1001] = "Tornado", [1002] = "Chuva e neve", [1003] = "Granizo",
 }
 
--- Versões curtas para a previsão em colunas
+-- Short versions for the column forecast
 local SHORT = {
     [0] = "Limpo", [1] = "Limpo", [2] = "Parc. nublado", [3] = "Nublado",
     [45] = "Névoa", [48] = "Névoa",
@@ -59,7 +59,7 @@ local SHORT = {
     [1000] = "Vento", [1001] = "Tornado", [1002] = "Chuva/neve", [1003] = "Granizo",
 }
 
--- Ícone (arquivo em icons/) para cada código WMO
+-- Icon (file in icons/) for each WMO code
 local ICONS = {
     [0] = "sol", [1] = "sol", [2] = "parcial", [3] = "nublado",
     [45] = "nevoa", [48] = "nevoa",
@@ -71,21 +71,21 @@ local ICONS = {
     [1000] = "nublado", [1001] = "trovoada", [1002] = "neve", [1003] = "chuva",
 }
 
--- de noite, céu limpo vira lua
+-- at night, clear sky becomes a moon
 local NIGHT = { sol = "lua", parcial = "parcial-noite" }
 
---- Nome do ícone (sem extensão) para um código WMO; `night` troca sol por lua.
+--- Icon name (no extension) for a WMO code; `night` swaps sun for moon.
 function Weather.icon(code, night)
     local name = ICONS[tonumber(code) or -1] or "nublado"
     return night and NIGHT[name] or name
 end
 
---- Está de noite agora? Usa o nascer/pôr do sol da previsão; sem ele, 18h–6h.
+--- Is it night now? Uses the forecast's sunrise/sunset; without it, 18h–6h.
 function Weather.isNight(data, now)
     now = now or os.time()
     local rise, set = Weather.sunTimes(data, now)
     if not rise then
-        -- hora de amanhã (previsão por hora): usa o nascer e o pôr de hoje, um dia depois
+        -- tomorrow's hour (hourly forecast): uses today's sunrise and sunset, one day later
         rise, set = Weather.sunTimes(data, os.time())
         if rise and set then
             local days = math.floor((now - rise) / 86400)
@@ -103,7 +103,7 @@ function Weather.describe(code, short)
     return T((short and SHORT[code]) or CODES[code] or "—")
 end
 
--- rapidjson devolve null como userdata: só aceita números
+-- rapidjson returns null as userdata: only accepts numbers
 local function num(v)
     if type(v) == "number" then return v end
     return nil
@@ -122,7 +122,7 @@ function Weather.forecastUrl(lat, lon)
         .. "&timezone=auto&forecast_days=7", FORECAST_URL, lat, lon)
 end
 
---- "2026-12-11T05:21" (hora local, timezone=auto) → epoch, ou nil.
+--- "2026-12-11T05:21" (local time, timezone=auto) → epoch, or nil.
 function Weather.parseLocalTime(s)
     local y, m, d, hh, mm = tostring(s or ""):match("^(%d+)%-(%d+)%-(%d+)T(%d+):(%d+)")
     if not y then return nil end
@@ -135,7 +135,7 @@ function Weather.parseLocalTime(s)
     }
 end
 
---- Nascer e pôr do sol de hoje a partir da previsão em cache: (sunrise, sunset) ou nil.
+--- Today's sunrise and sunset from the cached forecast: (sunrise, sunset) or nil.
 function Weather.sunTimes(data, now)
     now = now or os.time()
     local today = os.date("%Y%m%d", now)
@@ -155,8 +155,8 @@ local function dayOf(data, now, offset)
     end
 end
 
---- Próximas horas para a janela do clima: até `n` horas a partir da próxima,
---- de `step` em `step` horas, só as que têm temperatura.
+--- Next hours for the weather window: up to `n` hours from the next one,
+--- every `step` hours, only those with a temperature.
 function Weather.nextHours(data, now, n, step)
     now = now or os.time()
     n, step = n or 6, step or 2
@@ -171,8 +171,8 @@ function Weather.nextHours(data, now, n, step)
     return out
 end
 
---- Pontos do gráfico de 24 h: { {time, temp, pop, t = 0..1}, ... }, mín, máx.
---- t é a temperatura na escala do gráfico (0 = a mínima, 1 = a máxima).
+--- Points of the 24 h chart: { {time, temp, pop, t = 0..1}, ... }, min, max.
+--- t is the temperature on the chart scale (0 = the low, 1 = the high).
 function Weather.graphPoints(data, now, hours)
     local list = Weather.nextHours(data, now, hours or 24, 1)
     local lo, hi
@@ -189,7 +189,7 @@ function Weather.graphPoints(data, now, hours)
     return out, lo, hi
 end
 
---- Índice UV → nível em palavras (escala da OMS).
+--- UV index → level in words (WHO scale).
 function Weather.uvLevel(uv)
     uv = tonumber(uv)
     if not uv then return nil end
@@ -198,7 +198,7 @@ function Weather.uvLevel(uv)
     return "extremo"
 end
 
---- "UV muito alto hoje (9)" quando o índice de hoje passa de `min` (padrão 8).
+--- "UV muito alto hoje (9)" when today's index is above `min` (default 8).
 function Weather.uvText(data, now, min)
     local d = dayOf(data, now, 0)
     local uv = d and tonumber(d.uv)
@@ -206,9 +206,9 @@ function Weather.uvText(data, now, min)
     return string.format(T("UV %s hoje (%d)"), T(Weather.uvLevel(uv)), math.floor(uv + 0.5))
 end
 
---[[ Aviso de temperatura: calor quando a máxima de hoje chega a `hot`; frio
-     quando a mínima de hoje (de manhã) ou a de amanhã (à tarde e à noite)
-     fica em `cold` ou menos. Devolve o texto ou nil. ]]
+--[[ Temperature warning: heat when today's high reaches `hot`; cold
+     when today's low (in the morning) or tomorrow's (afternoon and evening)
+     is `cold` or less. Returns the text or nil. ]]
 function Weather.alert(data, now, hot, cold)
     now = now or os.time()
     hot, cold = tonumber(hot) or 35, tonumber(cold) or 8
@@ -230,7 +230,7 @@ function Weather.alert(data, now, hot, cold)
     return nil
 end
 
---- Ícone do Pirate Weather (formato Dark Sky) → código usado pelo plugin.
+--- Pirate Weather icon (Dark Sky format) → code used by the plugin.
 function Weather.pirateCode(icon, intensity)
     icon = tostring(icon or "")
     if icon == "clear-day" or icon == "clear-night" then return 0 end
@@ -261,7 +261,7 @@ local function list(t)
     return type(t) == "table" and type(t.data) == "table" and t.data or {}
 end
 
---- Resposta do Pirate Weather (units=ca: °C, km/h, mm/h; acumulado em cm).
+--- Pirate Weather response (units=ca: °C, km/h, mm/h; accumulation in cm).
 function Weather.parsePirate(raw, fetched_at)
     local cur = type(raw.currently) == "table" and raw.currently or {}
     local data = {
@@ -282,7 +282,7 @@ function Weather.parsePirate(raw, fetched_at)
         if t then
             local acc = num(d.precipAccumulation)
             table.insert(data.daily, {
-                -- meia-noite local da cidade; meio-dia evita escorregar de dia
+                -- local midnight of the city; noon avoids slipping a day
                 date = t + 12 * 3600,
                 code = Weather.pirateCode(d.icon, d.precipIntensityMax or d.precipIntensity),
                 tmax = num(d.temperatureMax) or num(d.temperatureHigh),
@@ -307,10 +307,10 @@ function Weather.parsePirate(raw, fetched_at)
     return data
 end
 
--- 7.31: um cache estragado pode ter um número no lugar da lista
+-- 7.31: a broken cache may have a number where the list should be
 local function at(t, i) if type(t) == "table" then return t[i] end end
 
---- Converte a resposta do Open-Meteo (ou do Pirate Weather) numa tabela simples.
+--- Converts the Open-Meteo (or Pirate Weather) response into a simple table.
 function Weather.parse(text, fetched_at)
     local raw = HttpClient.decodeJSON(text)
     if type(raw) ~= "table" then return nil end
@@ -348,7 +348,7 @@ function Weather.parse(text, fetched_at)
             })
         end
     end
-    -- próximas 24 horas: só chance e volume de chuva (para "chuva às 15h")
+    -- next 24 hours: only rain chance and volume (for "chuva às 15h")
     data.hourly = {}
     local h = type(raw.hourly) == "table" and raw.hourly or {}
     local htimes = type(h.time) == "table" and h.time or {}
@@ -369,9 +369,9 @@ function Weather.parse(text, fetched_at)
     return data
 end
 
---- Próxima hora com chuva provável (chance >= limite ou >= 0,5 mm) nas
---- próximas `within` horas: epoch da hora e chance, ou nil.
---- A hora em curso conta (devolve a própria hora: T("chuva agora")).
+--- Next hour with likely rain (chance >= limit or >= 0.5 mm) in the
+--- next `within` hours: the hour's epoch and chance, or nil.
+--- The current hour counts (returns the hour itself: T("chuva agora")).
 function Weather.nextRain(data, now, threshold, within)
     now = now or os.time()
     threshold = threshold or 50
@@ -386,7 +386,7 @@ function Weather.nextRain(data, now, threshold, within)
     return nil
 end
 
---- T("chuva agora") | "chuva às 15h" (ou nil).
+--- T("chuva agora") | "chuva às 15h" (or nil).
 function Weather.rainText(data, now)
     local t, pop = Weather.nextRain(data, now)
     if not t then return nil end
@@ -395,9 +395,9 @@ function Weather.rainText(data, now)
     return txt
 end
 
---- 6.6.6: as próximas horas numa linha, para o espaço ao lado da capa:
---- rótulo ("Esta noite" das 17 às 5 h, senão "Próximas horas") e texto
---- ("22° → 18° · chuva às 23h (70%)" ou "… · sem chuva"). Só a memória.
+--- 6.6.6: the next hours in one line, for the space beside the cover:
+--- label ("Esta noite" from 17 to 5 h, else "Próximas horas") and text
+--- ("22° → 18° · chuva às 23h (70%)" or "… · sem chuva"). Memory only.
 function Weather.tonightText(data, now, hours)
     now = now or os.time()
     hours = hours or 6
@@ -423,14 +423,14 @@ function Weather.tonightText(data, now, hours)
     return (h >= 17 or h < 5) and T("Esta noite") or T("Próximas horas"), temps .. " · " .. rain
 end
 
---- Lê a previsão em cache (relê só se o arquivo mudou).
---- 7.24: a partir de quantos segundos o tempo "de agora" está velho: a mesma
---- regra do aviso "atualizado há N h" (repouso_events.lua), no máximo um dia.
+--- Reads the cached forecast (rereads only if the file changed).
+--- 7.24: after how many seconds the "now" weather is old: the same
+--- rule as the "atualizado há N h" notice (repouso_events.lua), at most one day.
 function Weather.staleAfter() return 6 * 3600 end
 
---- 7.24: os dados com um "agora" que ainda vale, para todas as telas. Velho, ele
---- vira a previsão desta hora (vêm 24 h ou mais); sem ela, some, e ficam a
---- máxima e a mínima de hoje (`range`); sem o dia de hoje, não há previsão.
+--- 7.24: the data with a "now" that still holds, for all screens. Old, it
+--- becomes this hour's forecast (24 h or more come); without it, it goes, leaving
+--- today's high and low (`range`); without today, there is no forecast.
 local fresh = {}
 function Weather.fresh(data, now)
     if type(data) ~= "table" then return nil end
@@ -458,7 +458,7 @@ end
 
 function Weather.load(dir)
     local path = Weather.cachePath(dir)
-    -- 6.0: no bloqueio, a última leitura (também "não há arquivo")
+    -- 6.0: on lock, the last reading (also "there is no file")
     local Safe = require("repouso_safe")
     if Safe.locking and Weather._sig and Weather._path == path and Safe.unchanged(path, Weather._gen) then
         return Weather.fresh(Weather._data)
@@ -497,7 +497,7 @@ function Weather.pirateUrl(key, lat, lon)
         PIRATE_URL, HttpClient.urlEncode(key), lat, lon)
 end
 
---- Chave limpa (uma linha, sem espaços) ou nil.
+--- Clean key (one line, no spaces) or nil.
 function Weather.cleanKey(k)
     if type(k) ~= "string" then return nil end
     k = k:match("^%s*([%w%-_]+)%s*$")
@@ -505,7 +505,7 @@ function Weather.cleanKey(k)
     return k
 end
 
---- Primeira linha útil de <dir>/pirateweather.txt (opcional), ou nil.
+--- First useful line of <dir>/pirateweather.txt (optional), or nil.
 function Weather.keyFromFile(dir)
     local f = io.open(dir .. "/pirateweather.txt", "rb")
     if not f then return nil end
@@ -520,7 +520,7 @@ function Weather.keyFromFile(dir)
     return nil
 end
 
--- a chave nunca sai em mensagens nem no registro
+-- the key never appears in messages or the log
 local function scrub(msg, key)
     msg = tostring(msg or "")
     if key and key ~= "" then
@@ -538,8 +538,8 @@ local function save(dir, text)
     return true
 end
 
---- Baixa a previsão. Retorna true (e um aviso, se precisou trocar de fonte)
---- ou nil, erro. opts.key: chave do Pirate Weather (sem chave: Open-Meteo).
+--- Downloads the forecast. Returns true (and a notice, if it had to switch source)
+--- or nil, error. opts.key: Pirate Weather key (no key: Open-Meteo).
 function Weather.fetch(dir, lat, lon, opts, http)
     http = http or HttpClient
     if not lat or not lon then return nil, "cidade não definida" end
@@ -550,8 +550,8 @@ function Weather.fetch(dir, lat, lon, opts, http)
         if text and Weather.parse(text, os.time()) then
             return save(dir, text)
         end
-        -- 5.3.1: rede ruim (tempo esgotado, sem rota): o Open-Meteo também
-        -- falharia; desiste já em vez de prender a tela por mais 30 s
+        -- 5.3.1: bad network (timed out, no route): Open-Meteo would also
+        -- fail; give up now instead of holding the screen for another 30 s
         if not text and code == nil and HttpClient.isWeakError(err) then
             return nil, "Pirate Weather: " .. scrub(err, key)
         end
@@ -573,9 +573,9 @@ function Weather.fetch(dir, lat, lon, opts, http)
     return true, note
 end
 
---- Busca cidades pelo nome. Retorna lista de { name, label, lat, lon }.
+--- Searches cities by name. Returns a list of { name, label, lat, lon }.
 function Weather.geocode(name)
-    name = name:match("^%s*([^,/%s][^,/]-)%s*[,/]") or name -- 7.31: "Vila, SC": a busca é só pelo nome da cidade
+    name = name:match("^%s*([^,/%s][^,/]-)%s*[,/]") or name -- 7.31: "Vila, SC": the search is by city name only
     local url = string.format("%s?name=%s&count=8&language=%s&format=json",
         GEOCODE_URL, HttpClient.urlEncode(name), require("repouso_i18n").lang)
     local text, err = HttpClient.get(url, "application/json")

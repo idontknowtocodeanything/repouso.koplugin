@@ -1,14 +1,14 @@
 --[[--
-7.10: ver a folha de perto (zoom) e movê-la, como no Ink Away
-(https://github.com/EmirErtorer/ink-away.koplugin, docs/FEATURES.md, "Zoom" e
-"Gestures"; nenhum código copiado). A lupa na barra das páginas mostra os
-botões no canto da folha: Mover, +, a porcentagem (volta a 100%) e −. Com o
-toque direto, dois dedos também: juntos movem, abrindo ou fechando dão zoom.
+7.10: see the sheet up close (zoom) and move it, as in Ink Away
+(https://github.com/EmirErtorer/ink-away.koplugin, docs/FEATURES.md, "Zoom" and
+"Gestures"; no code copied). The magnifier in the page bar shows the
+buttons in the sheet corner: Mover, +, the percentage (back to 100%) and −. With
+direct touch, two fingers too: together they move, spreading or pinching zooms.
 
-self.z: o zoom (1 a 4). self.vx, self.vy: o canto da folha à vista, em px da
-tela já com zoom. Na página o traço guarda sempre a posição de 100%.
-Enquanto o dedo move, anda uma foto da folha (barato); os traços são
-redesenhados uma vez só, no fim.
+self.z: the zoom (1 to 4). self.vx, self.vy: the visible sheet corner, in screen
+px already zoomed. On the page the stroke always keeps the 100% position.
+While the finger moves, a snapshot of the sheet moves (cheap); the strokes are
+redrawn only once, at the end.
 ]]
 local Blitbuffer = require("ffi/blitbuffer")
 local Geom = require("ui/geometry")
@@ -18,14 +18,14 @@ local HN = require("repouso_handnote")
 local Tools = require("repouso_handnote_tools")
 
 local STEPS = { 1, 1.5, 2, 3, 4 }
-local PAN_PACE = 0.12 -- s entre duas atualizações da tela enquanto o dedo move
+local PAN_PACE = 0.12 -- s between two screen refreshes while the finger moves
 
 return function(NoteScreen)
 
 local function clamp(v, lo, hi) return v < lo and lo or v > hi and hi or v end
 local function round(v) return math.floor(v + 0.5) end
 
---- 100%, sem mover (página nova, folha de outro tamanho).
+--- 100%, not moved (new page, sheet of another size).
 function NoteScreen:resetView()
     self.z, self.vx, self.vy = 1, 0, 0
     self:panDone()
@@ -43,15 +43,15 @@ function NoteScreen:viewChanged()
     end
 end
 
---- Um ponto da tela na página (a 100%), sem sair da folha à vista.
+--- A screen point on the page (at 100%), without leaving the visible sheet.
 function NoteScreen:toPage(pos)
     local cv = self.canvas
     return (clamp(pos.x - cv.x, 0, cv.w - 1) + self.vx) / self.z, (clamp(pos.y - cv.y, 0, cv.h - 1) + self.vy) / self.z
 end
---- E de volta: da página para a folha à vista.
+--- And back: from the page to the visible sheet.
 function NoteScreen:toCanvas(x, y) return x * self.z - self.vx, y * self.z - self.vy end
 
---- Zoom `z`, com o ponto (sx, sy) da tela parado (sem ele, o meio da folha).
+--- Zoom `z`, with screen point (sx, sy) held still (without it, the sheet middle).
 function NoteScreen:setZoom(z, sx, sy)
     z = clamp(z, STEPS[1], STEPS[#STEPS])
     if z < 1.08 then z = 1 end
@@ -72,7 +72,7 @@ function NoteScreen:zoomStep(dir)
     return false
 end
 
--- o botão Mover: toca, move com um dedo; toca de novo, volta a ferramenta de antes
+-- the Mover button: tap, move with one finger; tap again, the previous tool returns
 function NoteScreen:toggleHand()
     if self.tool == "hand" then return self:leaveHand() end
     if self.z <= 1 then return end
@@ -80,8 +80,8 @@ function NoteScreen:toggleHand()
 end
 function NoteScreen:leaveHand() self.tool, self.tool_before = self.tool_before or "pen", nil end
 
--- ---------------------------------------------------------------- mover
---- A folha anda (dx, dy) na tela, junto com o dedo.
+-- ---------------------------------------------------------------- moving
+--- The sheet moves (dx, dy) on screen, along with the finger.
 function NoteScreen:panBy(dx, dy)
     local ox, oy = self.vx, self.vy
     self.vx, self.vy = self.vx - dx, self.vy - dy
@@ -115,7 +115,7 @@ function NoteScreen:panShow()
     UIManager:scheduleIn(PAN_PACE, self._pan_cb)
 end
 
---- O dedo saiu: larga a foto. true se a folha andou.
+--- The finger left: drop the snapshot. true if the sheet moved.
 function NoteScreen:panDone()
     if self._pan_cb then UIManager:unschedule(self._pan_cb) end
     local pan = self.pan
@@ -130,8 +130,8 @@ function NoteScreen:handMove(pos)
     if at then self:panBy(pos.x - at.x, pos.y - at.y) end
 end
 
--- dois dedos (só com o toque direto): juntos movem; abrindo ou fechando, zoom
--- de uma vez, no fim (como o Ink Away: menos fantasmas no e-ink)
+-- two fingers (only with direct touch): together they move; spreading or pinching, zoom
+-- all at once, at the end (like Ink Away: less e-ink ghosting)
 local function middle(ax, ay, bx, by)
     return (ax + bx) / 2, (ay + by) / 2, math.max(1, math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2))
 end
@@ -158,8 +158,8 @@ function NoteScreen:rawPinchEnd()
     elseif moved then self:repaintBox() end
 end
 
--- ---------------------------------------------------------------- os botões do canto
---- Os botões do zoom, em cima à direita da folha (longe da mão de quem escreve).
+-- ---------------------------------------------------------------- the corner buttons
+--- The zoom buttons, at the top right of the sheet (away from the writing hand).
 function NoteScreen:stripBox()
     if not self.strip_on then return nil end
     local cv, b = self.canvas, self.touch
@@ -175,7 +175,7 @@ function NoteScreen:zoomLabel() return string.format("%d%%", round(self.z * 100)
 
 function NoteScreen:paintStrip()
     local box = self:stripBox()
-    if self.strip_bb then -- já desenhados: só repõe por cima do traço
+    if self.strip_bb then -- already drawn: just put them back over the stroke
         if box then self.frame:blitFrom(self.strip_bb, box.x, box.y, 0, 0, box.w, box.h) end
         return
     end
@@ -207,14 +207,14 @@ function NoteScreen:dropStrip()
     if self.strip_bb then self.strip_bb:free(); self.strip_bb = nil end
 end
 
---- O botão do canto em `p`, se houver.
+--- The corner button at `p`, if any.
 function NoteScreen:stripHit(p)
     local box = not self.panel and self:stripBox()
     if not box or p.x < box.x or p.x >= box.x + box.w or p.y < box.y or p.y >= box.y + box.h then return nil end
     return box.cells[math.min(#box.cells, math.floor((p.y - box.y) / self.touch) + 1)]
 end
 
---- As ações da lupa e dos botões do canto. true se era uma delas.
+--- The actions of the magnifier and corner buttons. true if it was one of them.
 function NoteScreen:pressView(a)
     if a.zoom_bar then
         self.strip_on = not self.strip_on or nil

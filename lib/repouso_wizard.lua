@@ -1,6 +1,6 @@
 --[[--
-Configuração guiada e a fonte do clima (Pirate Weather / Open-Meteo).
-Carregado por main.lua: require("repouso_wizard")(Dashboard, shared).
+Guided setup and the weather source (Pirate Weather / Open-Meteo).
+Loaded by main.lua: require("repouso_wizard")(Dashboard, shared).
 ]]
 return function(Dashboard, shared)
 local InfoMessage = shared.InfoMessage
@@ -10,7 +10,7 @@ local T = require("repouso_i18n").T
 local UIManager = shared.UIManager
 local Weather = shared.Weather
 
---- Chave do Pirate Weather a usar agora (menu ou arquivo), ou nil (Open-Meteo).
+--- Pirate Weather key to use now (menu or file), or nil (Open-Meteo).
 function Dashboard:pirateKey()
     if self:getSetting("weather_provider") == "openmeteo" then return nil end
     local k = Weather.cleanKey(self:getSetting("pirate_key"))
@@ -20,12 +20,12 @@ function Dashboard:pirateKey()
 end
 
 ---------------------------------------------------------------------------
--- Configuração guiada: uma janela com os 3 passos e o estado de cada um.
--- Cada passo abre o diálogo de sempre; ao terminar, a janela volta.
+-- Guided setup: a window with the 3 steps and the state of each one.
+-- Each step opens the usual dialog; on finishing, the window returns.
 ---------------------------------------------------------------------------
 
---- 7.25: os três passos com o estado ("✓ 1. Cidade do clima: Vila"), escritos
---- nos próprios botões (antes, uma lista em cima repetia os botões de baixo).
+--- 7.25: the three steps with their state ("✓ 1. Cidade do clima: Vila"), written
+--- on the buttons themselves (before, a list on top repeated the buttons below).
 function Dashboard:wizardSteps()
     local mark = function(ok) return ok and "✓" or "○" end
     local city = self:getSetting("weather_city")
@@ -44,8 +44,8 @@ function Dashboard:wizardSteps()
     }
 end
 
--- A janela só volta depois de um passo começado nela (e por até 10 min):
--- fechada por fora, ela não reaparece quando você mexe no menu.
+-- The window only returns after a step started from it (and for up to 10 min):
+-- closed from outside, it does not reappear when you use the menu.
 local WIZARD_RETURN_SECS = 600
 
 function Dashboard:startWizard()
@@ -65,13 +65,13 @@ function Dashboard:startWizard()
         title = T("Configuração guiada") .. "\n\n" .. T("Toque num passo para configurar. Dá para pular qualquer um."),
         title_align = "left",
         info_face = require("ui/font"):getFace((require("repouso_view").resolveFonts()), require("repouso_style").fsize(0.030)),
-        -- tocar fora ou voltar: encerra
+        -- tapping outside or back: ends
         tap_close_callback = function() self._wizard_active = false; self._wizard_step_at = nil end,
         buttons = require("repouso_popup").tall(Safe.buttons({
             { { text = steps[1], align = "left", callback = step(function() self:cityDialog() end) } },
             { { text = steps[2], align = "left", callback = step(function() self:addUrlDialog() end) } },
             { { text = steps[3], align = "left", callback = step(function() self:chooseMindwtrServer() end) } },
-            -- 7.31: fora do painel, o último botão leva a ele
+            -- 7.31: outside the panel, the last button leads to it
             { { text = self.standby_screen and T("Pronto") or T("Abrir o painel"), callback = function()
                 self._wizard_active, self._wizard_step_at = false, nil
                 UIManager:close(dialog)
@@ -82,7 +82,7 @@ function Dashboard:startWizard()
     UIManager:show(dialog)
 end
 
---- Volta para a configuração guiada depois de um passo (se ela estava aberta).
+--- Returns to the guided setup after a step (if it was open).
 function Dashboard:wizardNext()
     local at = self._wizard_step_at
     if not (self._wizard_active and at and os.time() - at <= WIZARD_RETURN_SECS) then
@@ -97,7 +97,7 @@ function Dashboard:wizardNext()
     end)
 end
 
---- Diálogo da chave do Pirate Weather (nunca mostra a chave salva).
+--- Pirate Weather key dialog (never shows the saved key).
 function Dashboard:pirateKeyDialog(touchmenu)
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
@@ -116,7 +116,7 @@ function Dashboard:pirateKeyDialog(touchmenu)
             end },
             { text = T("Salvar"), is_enter_default = true, callback = function()
                 local k = Weather.cleanKey(dialog:getInputText())
-                if not k then -- 7.28: a janela fica, com o que foi digitado
+                if not k then -- 7.28: the window stays, with what was typed
                     UIManager:show(InfoMessage:new{ text = T("Chave inválida: use só letras, números, - e _.") })
                     return
                 end

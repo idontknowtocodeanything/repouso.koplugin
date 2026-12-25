@@ -1,5 +1,5 @@
 --[[--
-Configurações padrão do Repouso (6.1: saíram do main.lua).
+Repouso default settings (6.1: moved out of main.lua).
 ]]
 return {
     screensaver_enabled = true,
@@ -10,155 +10,155 @@ return {
     show_location = true,
     auto_refresh_hours = 6,
     last_fetch = 0,
-    books_dir = nil,            -- nil = pasta inicial (home) do KOReader
+    books_dir = nil,            -- nil = KOReader's home folder
     book_count = 3,
     show_covers = true,
-    show_current = true,        -- widget "Lendo agora"
-    next_source = "auto",       -- "auto" (Quero ler + sugestões) | "tbr" (só Quero ler) | "algo"
-    tbr_collection = nil,       -- nil = detectar (SimpleUI / coleção "Quero ler")
-    theme = "auto",             -- "auto" (segue o modo noturno) | "light" | "dark" | "sun" | "night_hours"
-    night_from = 21,            -- tema escuro em horário fixo: início
-    night_to = 7,               -- ... e fim
+    show_current = true,        -- "Reading now" widget
+    next_source = "auto",       -- "auto" (Want to read + suggestions) | "tbr" (Want to read only) | "algo"
+    tbr_collection = nil,       -- nil = detect (SimpleUI / "Quero ler" collection)
+    theme = "auto",             -- "auto" (follows night mode) | "light" | "dark" | "sun" | "night_hours"
+    night_from = 21,            -- dark theme at fixed hours: start
+    night_to = 7,               -- ... and end
     max_scan = 400,
     keep_awake = "charging",    -- "never" | "charging" | "always"
     clock_size = "medium",
     clock_bold = true,
     clock_style = "classic",
-    stand_style = "classic",    -- 7.10.1: relógio de mesa: o estilo dele (sem escolha, stand_dark segue o Repouso)
-    stand_next = true,         -- 7.11: relógio de mesa: a linha do próximo compromisso
-    stand_minimal = false,     -- 7.11: relógio de mesa: só a hora
-    stand_angle = 0,            -- 7.10: relógio de mesa: 0 em pé, 90 ou 270 deitado
-    stand_layout = "line",      -- 7.16: relógio de mesa: "line" (12:34) | "stack" (a hora em cima dos minutos)
-    stand_day = false,          -- 7.16: relógio de mesa: a faixa do dia (compromissos e tarefas de hoje)
-    stand_night = false,        -- 7.16: relógio de mesa: modo noite (escuro, só a hora, luz baixa)
-    stand_night_from = 22,      -- ... das 22 h
-    stand_night_to = 7,         -- ... às 7 h
-    stand_night_light = 2,      -- ... e o nível da luz
-    lock_handnote = true,       -- 7.7: a nota à mão mais nova na tela de descanso
-    handnote_lock_inkaway = true, -- 7.7: vale também uma imagem exportada do Ink Away
-    handnote_to_inkaway = true, -- 7.7: cópia das páginas na biblioteca do Ink Away
-    handnote_inkaway_notebook = true, -- 7.7: no Ink Away, abre o caderno do Repouso
-    handnote_app = "auto",      -- 7.6.9: "auto" (o Ink Away, se instalado) | "repouso"
-    handnote_paper = "lines",   -- 7.6.9: nota à mão: "lines" | "grid" | "dots" | "blank"
-    handnote_pen = 2,           -- ... e a caneta (1 fina, 2 média, 3 grossa)
-    custom_lock = nil,          -- 7.6.8: modo Personalizado: seções da tela de descanso (lista)
-    custom_panel = nil,         -- ... e do painel
-    custom_order = "agenda",    -- ... e o que vem primeiro ("agenda" | "books")
-    eink_notes = true,          -- 7.6.7: notas no desenho da Folha (hora numa coluna, sem caixa)
-    eink_highlight = true,      -- 7.6.7: grifos no desenho da Folha
-    sheet_quote = true,         -- 7.6.7: o grifo do dia na sobra da Folha
-    countdown_show = true,      -- 7.6.7: a contagem regressiva nas telas (Dia em faixas, Mês)
-    band_titles = true,         -- 7.6.3: títulos de seção em faixas (traço + rótulo cinza), como na Folha
-    month_week_start = "sun",   -- 7.6.5: calendário do mês: semana no domingo ("sun") ou na segunda ("mon")
+    stand_style = "classic",    -- 7.10.1: desk clock: its style (with no choice, stand_dark follows Repouso)
+    stand_next = true,         -- 7.11: desk clock: the next appointment line
+    stand_minimal = false,     -- 7.11: desk clock: time only
+    stand_angle = 0,            -- 7.10: desk clock: 0 upright, 90 or 270 landscape
+    stand_layout = "line",      -- 7.16: desk clock: "line" (12:34) | "stack" (hours above minutes)
+    stand_day = false,          -- 7.16: desk clock: the day band (today's appointments and tasks)
+    stand_night = false,        -- 7.16: desk clock: night mode (dark, time only, low light)
+    stand_night_from = 22,      -- ... from 22:00
+    stand_night_to = 7,         -- ... to 7:00
+    stand_night_light = 2,      -- ... and the light level
+    lock_handnote = true,       -- 7.7: the newest handwritten note on the sleep screen
+    handnote_lock_inkaway = true, -- 7.7: an image exported from Ink Away also counts
+    handnote_to_inkaway = true, -- 7.7: copy of the pages in the Ink Away library
+    handnote_inkaway_notebook = true, -- 7.7: in Ink Away, opens the Repouso notebook
+    handnote_app = "auto",      -- 7.6.9: "auto" (Ink Away, if installed) | "repouso"
+    handnote_paper = "lines",   -- 7.6.9: handwritten note: "lines" | "grid" | "dots" | "blank"
+    handnote_pen = 2,           -- ... and the pen (1 fine, 2 medium, 3 thick)
+    custom_lock = nil,          -- 7.6.8: Custom mode: sleep screen sections (list)
+    custom_panel = nil,         -- ... and the panel's
+    custom_order = "agenda",    -- ... and what comes first ("agenda" | "books")
+    eink_notes = true,          -- 7.6.7: notes in the Folha design (time in a column, no box)
+    eink_highlight = true,      -- 7.6.7: highlights in the Folha design
+    sheet_quote = true,         -- 7.6.7: the highlight of the day in the Folha's spare room
+    countdown_show = true,      -- 7.6.7: the countdown on the screens (Day in bands, Month)
+    band_titles = true,         -- 7.6.3: section titles as bands (rule + grey label), as in Folha
+    month_week_start = "sun",   -- 7.6.5: month calendar: week starts on Sunday ("sun") or Monday ("mon")
     month_week_numbers = false,
-    -- 7.6.0: "serif" (Noto Serif, como o EinkDashboard) | "ui" (a do KOReader)    -- 7.6.0: "classic" | "flip" |
+    -- 7.6.0: "serif" (Noto Serif, like EinkDashboard) | "ui" (KOReader's)    -- 7.6.0: "classic" | "flip" |
     -- "module"
     font_family = "serif",
     show_battery = true,
     show_weather = true,
-    weather_city = nil,         -- nome exibido
+    weather_city = nil,         -- displayed name
     weather_lat = nil,
     weather_lon = nil,
     weather_refresh_hours = 2,
-    weather_provider = "auto",  -- "auto" (Pirate Weather se houver chave) | "openmeteo" | "pirate"
-    pirate_key = nil,           -- digitada no Kindle; ou em repouso/pirateweather.txt
-    forecast_days = 3,          -- colunas de previsão (dias seguintes a hoje)
-    -- seções
+    weather_provider = "auto",  -- "auto" (Pirate Weather if there is a key) | "openmeteo" | "pirate"
+    pirate_key = nil,           -- typed on the Kindle; or in repouso/pirateweather.txt
+    forecast_days = 3,          -- forecast columns (days after today)
+    -- sections
     show_agenda = true,
     show_books = true,
-    section_order = "agenda",   -- "agenda" (agenda em cima) | "books" (livros em cima)
-    show_stats = true,          -- tempo lido hoje / sequência / tempo restante
-    show_quote = true,          -- trecho grifado do dia
-    show_calendar_tags = true,  -- etiqueta do calendário em cada evento
-    tap_actions = true,         -- tocar em livro abre; tocar na agenda mostra a semana
-    -- 6.1: segundos para tocar na tela de descanso ao acordar (6.6: 0 = fecha na hora, o padrão)
+    section_order = "agenda",   -- "agenda" (agenda on top) | "books" (books on top)
+    show_stats = true,          -- time read today / streak / time left
+    show_quote = true,          -- highlighted passage of the day
+    show_calendar_tags = true,  -- calendar label on each event
+    tap_actions = true,         -- tapping a book opens it; tapping the agenda shows the week
+    -- 6.1: seconds to tap the sleep screen on wake (6.6: 0 = closes at once, the default)
     lock_tap_secs = 0,
-    update_check = true,        -- procurar nova versão do plugin (1x por dia, com Wi-Fi)
-    show_icons = true,          -- ícones do clima
-    daily_goal_min = 30,        -- meta diária de leitura (0 = desligada)
-    show_today_line = true,     -- "3 eventos hoje · próximo 14:00 ..." sob a data
-    reminder_min = 15,          -- lembrete antes de eventos (painel; 0 = desligado)
-    screensaver_today_only = false, -- tela de descanso: só a agenda de hoje, letras maiores
-    panel_stats_style = "bars", -- 6.6.5: painel: "bars" (Sua leitura em barras) ou "cards"
-    reading_cards = true,       -- painel: cartões Hoje / Média diária / Sequência
-    show_plugins_line = true,   -- 6.5: painel: "Revisar 4 grifos · Nota do dia: 3 tarefas · 2 salvas"
-    obsidian_vault = nil,       -- 6.5: pasta do cofre do Obsidian no Kindle (nota do dia)
-    obsidian_cloud = nil,       -- 6.6: servidor do Armazenamento em nuvem para sincronizar o cofre: { name, address }
-    obsidian_remote = nil,      -- 6.6: pasta do cofre nesse servidor ("/Obsidian")
-    obsidian_note = nil,        -- 6.6.1: uma nota só dessa pasta ("Kindle.md"); nil = a pasta inteira
-    weather_graph = true,       -- bloco do clima: gráfico das próximas 12 h no lugar dos dias
-    -- tarefas do Mindwtr (sincronização WebDAV; 7.3: lê e grava data.json pela fila)
-    mindwtr_cloud = nil,        -- servidor do Armazenamento em nuvem: { name, address } (sem senha)
-    mindwtr_folder = nil,       -- pasta do Mindwtr nesse servidor ("/mindwtr")
-    mindwtr_url = nil,          -- configuração manual: pasta WebDAV do Mindwtr (ou endereço do data.json)
+    update_check = true,        -- check for a new plugin version (once a day, with Wi-Fi)
+    show_icons = true,          -- weather icons
+    daily_goal_min = 30,        -- daily reading goal (0 = off)
+    show_today_line = true,     -- "3 events today · next 14:00 ..." under the date
+    reminder_min = 15,          -- reminder before events (panel; 0 = off)
+    screensaver_today_only = false, -- sleep screen: only today's agenda, larger text
+    panel_stats_style = "bars", -- 6.6.5: panel: "bars" (Your reading as bars) or "cards"
+    reading_cards = true,       -- panel: Today / Daily average / Streak cards
+    show_plugins_line = true,   -- 6.5: panel: "Review 4 highlights · Daily note: 3 tasks · 2 saved"
+    obsidian_vault = nil,       -- 6.5: Obsidian vault folder on the Kindle (daily note)
+    obsidian_cloud = nil,       -- 6.6: Cloud storage server used to sync the vault: { name, address }
+    obsidian_remote = nil,      -- 6.6: vault folder on that server ("/Obsidian")
+    obsidian_note = nil,        -- 6.6.1: a single note from that folder ("Kindle.md"); nil = the whole folder
+    weather_graph = true,       -- weather block: chart of the next 12 h instead of the days
+    -- Mindwtr tasks (WebDAV sync; 7.3: reads and writes data.json through the queue)
+    mindwtr_cloud = nil,        -- Cloud storage server: { name, address } (no password)
+    mindwtr_folder = nil,       -- Mindwtr folder on that server ("/mindwtr")
+    mindwtr_url = nil,          -- manual setup: Mindwtr WebDAV folder (or the data.json address)
     mindwtr_user = nil,
     mindwtr_pass = nil,
-    mindwtr_today_line = true,  -- "2 tarefas para hoje" no resumo de hoje
+    mindwtr_today_line = true,  -- "2 tasks for today" in today's summary
     mindwtr_in_agenda = true,
-    week_page_strip = true,     -- 7.0.2: faixa dos 7 dias no alto da página Semana
-    -- 7.0.2: projetos (com o andamento) na página Tarefas   -- tarefas com prazo também aparecem na agenda
+    week_page_strip = true,     -- 7.0.2: 7-day band at the top of the Week page
+    -- 7.0.2: projects (with progress) on the Tasks page   -- tasks with a due date also show in the agenda
     tasks_page_projects = true,
-    mindwtr_checklist_line = true, -- itens pendentes da lista da tarefa em foco, sob as tarefas
-    show_holidays = true,       -- feriados nacionais na agenda (calculados, sem rede)
-    locked_clock = "lock",      -- tela de descanso: "lock" (bloqueado às), "none" (sem hora), "clock"
-    weather_alerts = true,      -- aviso de calor/frio (e UV muito alto) no lugar de sensação e umidade
+    mindwtr_checklist_line = true, -- pending items of the focused task's list, under the tasks
+    show_holidays = true,       -- national holidays in the agenda (computed, no network)
+    locked_clock = "lock",      -- sleep screen: "lock" (locked at), "none" (no time), "clock"
+    weather_alerts = true,      -- heat/cold (and very high UV) warning instead of feels-like and humidity
     alert_hot = 35,
     alert_cold = 8,
-    partial_clock = true,       -- painel: a cada minuto atualiza só a faixa do relógio
-    battery_saver = "auto",     -- painel: "off" | "on" | "auto" (fora da tomada e com pouca bateria)
-    battery_saver_below = 20,   -- "auto": liga com a bateria em até N %
-    news_font = 3,              -- letra da leitura das notícias (índice em Panels.NEWS_FONTS)
-    news_justify = false,       -- leitura das notícias: texto justificado
-    news_save_comment = false,  -- 5.3: Salvar pede um comentário (7.29: só para quem já ligou)
-    news_keep_days = 3,         -- 7.25: só lida; o prazo é um só, em `news_max_age` (Dashboard:newsAge)
-    news_prefetch = true,       -- baixa aos poucos o texto completo das manchetes novas (Wi-Fi já ligado)
-    news_prefetch_max = 8,      -- ... até tantas por vez
-    news_spacing = "normal",    -- leitura das notícias: "compact" | "normal" | "wide"
-    mindwtr_last = 0,           -- último download bem-sucedido
+    partial_clock = true,       -- panel: each minute refreshes only the clock band
+    battery_saver = "auto",     -- panel: "off" | "on" | "auto" (unplugged and low on battery)
+    battery_saver_below = 20,   -- "auto": turns on with battery at N % or less
+    news_font = 3,              -- news reading font (index in Panels.NEWS_FONTS)
+    news_justify = false,       -- news reading: justified text
+    news_save_comment = false,  -- 5.3: Save asks for a comment (7.29: only for those who had turned it on)
+    news_keep_days = 3,         -- 7.25: read only; there is a single age limit, in `news_max_age` (Dashboard:newsAge)
+    news_prefetch = true,       -- gradually downloads the full text of new headlines (Wi-Fi already on)
+    news_prefetch_max = 8,      -- ... up to this many at a time
+    news_spacing = "normal",    -- news reading: "compact" | "normal" | "wide"
+    mindwtr_last = 0,           -- last successful download
     -- 3.5
-    morning_summary = false,    -- resumo do dia na primeira tela da manhã (7.25: desligado de início)
-    show_week_goal = true,      -- tela de descanso: leitura da semana contra a meta
-    travel_mode = false,        -- sem clima e sem downloads automáticos
-    show_lock_time = false,     -- tempo do último bloqueio no canto do painel
-    lock_slow_ms = 2000,        -- acima disso, o aviso aparece mesmo desligado
+    morning_summary = false,    -- day summary on the first screen of the morning (7.25: off initially)
+    show_week_goal = true,      -- sleep screen: the week's reading against the goal
+    travel_mode = false,        -- no weather and no automatic downloads
+    show_lock_time = false,     -- time of the last lock in the panel's corner
+    lock_slow_ms = 2000,        -- above this, the warning shows even when off
     -- 3.7
-    show_week_strip = true,     -- painel: os 7 dias com um ponto onde há evento
-    side_tasks = true,          -- tarefas de hoje (nome) ao lado do clima, embaixo do relógio
-    panel_focus = "normal",     -- 5.7: "tasks" = painel com as tarefas em destaque (sem os livros)
-    footer_lift = 0,            -- rodapé: subir em passos de 2% da altura (0–5)
-    footer_gap = 1,             -- espaço entre o conteúdo e o rodapé: 0 pequeno, 1 médio, 2 grande
-    task_reminder = true,       -- lembrete "Em 10 min" também para tarefas com hora
-    hide_words = nil,           -- texto: palavras que escondem eventos da tela ("aniversário, …")
-    hide_on_panel = nil,        -- { weather = true, ... }: seções escondidas só no painel
-    hide_on_lock = nil,         -- ... e só na tela de descanso (bloqueado)
+    show_week_strip = true,     -- panel: the 7 days with a dot where there is an event
+    side_tasks = true,          -- today's tasks (name) beside the weather, below the clock
+    panel_focus = "normal",     -- 5.7: "tasks" = panel with tasks featured (without the books)
+    footer_lift = 0,            -- footer: move up in steps of 2% of the height (0–5)
+    footer_gap = 1,             -- space between content and footer: 0 small, 1 medium, 2 large
+    task_reminder = true,       -- "In 10 min" reminder also for tasks with a time
+    hide_words = nil,           -- text: words that hide events from the screen ("aniversário, …")
+    hide_on_panel = nil,        -- { weather = true, ... }: sections hidden only on the panel
+    hide_on_lock = nil,         -- ... and only on the sleep screen (locked)
     -- 3.9
-    lock_section_order = "same", -- tela de descanso: "same" (como no painel) | "agenda" | "books"
+    lock_section_order = "same", -- sleep screen: "same" (as on the panel) | "agenda" | "books"
     -- 3.10
-    hide_declined = true,       -- esconde convites que você recusou
-    show_tomorrow = false,      -- à noite (18 às 5 h), na tela de descanso: "Amanhã: 08:00 Reunião"
-    show_battery_days = true,   -- "~12 dias" ao lado da bateria na tela de descanso
-    battery_log = nil,          -- { {t, cap}, ... } amostras ao acordar (fora da tomada)
+    hide_declined = true,       -- hides invitations you declined
+    show_tomorrow = false,      -- at night (18:00 to 5:00), on the sleep screen: "Tomorrow: 08:00 Meeting"
+    show_battery_days = true,   -- "~12 days" beside the battery on the sleep screen
+    battery_log = nil,          -- { {t, cap}, ... } samples on wake (unplugged)
     -- 4.0
-    quote_source = "recent",    -- grifo do dia: "recent" (livros recentes) | "current" (só o livro atual)
-    quote_lines = 4,            -- 5.5: trecho do dia com até N linhas (2, 3 ou 4)
-    quote_show_book = true,     -- 5.5: o livro e o autor embaixo do trecho
-    auto_quiet = true,          -- 5.6: queda no meio de um preparo: pausa os preparos até reiniciar
-    -- 5.6: personagens do capítulo (X-Ray) na tela de descanso (6.3: ligado de início, como as outras seções)
+    quote_source = "recent",    -- highlight of the day: "recent" (recent books) | "current" (current book only)
+    quote_lines = 4,            -- 5.5: passage of the day with up to N lines (2, 3 or 4)
+    quote_show_book = true,     -- 5.5: the book and author below the passage
+    auto_quiet = true,          -- 5.6: crash in the middle of a preparation: pauses preparations until restart
+    -- 5.6: chapter characters (X-Ray) on the sleep screen (6.3: on initially, like the other sections)
     lock_xray = true,
-    -- 6.2: opções dos modelos da tela de descanso
-    lock_agenda_focus = false,  -- agenda em destaque: os 2 próximos compromissos em letra grande (Mínima e Almanaque)
-    quote_rotate = false,       -- grifo em rodízio: outro trecho a cada bloqueio (em vez de um por dia)
-    almanac_sun = true,         -- Almanaque: nascer e pôr do sol, fase da lua e próximo feriado
-    almanac_season = true,     -- 6.6: estação do ano no Almanaque (no lugar da lua)
+    -- 6.2: options of the sleep screen layouts
+    lock_agenda_focus = false,  -- featured agenda: the next 2 appointments in large text (Minimal and Almanac)
+    quote_rotate = false,       -- rotating highlight: a different passage at each lock (instead of one a day)
+    almanac_sun = true,         -- Almanac: sunrise and sunset, moon phase and next holiday
+    almanac_season = true,     -- 6.6: season of the year in the Almanac (instead of the moon)
     almanac_holiday = true,
-    almanac_moon = true,       -- 7.0.6: a lua volta (à noite e nas luas cheia e nova)
-    almanac_news = true,       -- 7.0.5: manchetes das notícias (RSS) no Almanaque
-    -- tela de descanso: "full" (completa) | "cover" (capa) | "minimal" | "quote" (grifo do dia)
+    almanac_moon = true,       -- 7.0.6: the moon is back (at night and on full and new moons)
+    almanac_news = true,       -- 7.0.5: news headlines (RSS) in the Almanac
+    -- sleep screen: "full" | "cover" | "minimal" | "quote" (highlight of the day)
     lock_template = "full",
     font_size = "medium",       -- "small" | "medium" | "large"
-    year_goal = 0,              -- livros por ano (0 = sem meta)
-    lock_open_book = true,      -- 7.9: o livro aberto numa linha nas telas sem capa
-    lock_hint = true,           -- 4.8: tela de descanso com o rodapé "Bloqueado · como voltar"
-    panel_tap_close = false,    -- 6.6.2: toque fora das áreas fecha o painel (desligado: só o Fechar das abas)
-    language = "auto",          -- "auto" (o do KOReader) | "pt" | "en" | "es"
+    year_goal = 0,              -- books per year (0 = no goal)
+    lock_open_book = true,      -- 7.9: the open book on one line on screens without a cover
+    lock_hint = true,           -- 4.8: sleep screen with the "Locked · how to return" footer
+    panel_tap_close = false,    -- 6.6.2: tapping outside the areas closes the panel (off: only Close on the tabs)
+    language = "auto",          -- "auto" (KOReader's) | "pt" | "en" | "es"
 }

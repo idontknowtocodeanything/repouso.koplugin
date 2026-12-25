@@ -1,7 +1,7 @@
 --[[--
-7.24: Mais › Jogos, no desenho do Repouso: um jogo por linha, com o desenho, e
-um toque abre. A página de "Mostrar na lista" é a mesma, com ☑/☐. Quem sabe
-quais são os jogos é repouso_games.lua.
+7.24: More › Games, in Repouso's design: one game per line, with its drawing, and
+one tap opens. The "Show in the list" page is the same, with ☑/☐. What knows
+which the games are is repouso_games.lua.
 ]]
 local Device = require("device")
 local Font = require("ui/font")
@@ -25,12 +25,12 @@ local List = InputContainer:extend{
     modal = false,
     plugin = nil,
     page = 1,
-    items = nil, -- { text, draw, item }, na ordem da tela
-    rest = nil, -- os plugins de "Mostrar na lista": { text, on, toggle }
-    last = nil, -- o primeiro é o último jogo aberto
-    picking = nil, -- a página de "Mostrar na lista"
-    store = nil, -- abre o Storefront; nil sem ele
-    model = nil, -- de onde vêm os quatro
+    items = nil, -- { text, draw, item }, in screen order
+    rest = nil, -- the plugins of "Show in the list": { text, on, toggle }
+    last = nil, -- the first is the last game opened
+    picking = nil, -- the "Show in the list" page
+    store = nil, -- opens the Storefront; nil without it
+    model = nil, -- where the four come from
 }
 
 function List:init()
@@ -70,7 +70,7 @@ end
 
 function List:load() self.items, self.rest, self.last, self.store = self.model() end
 
--- os botões de uma linha, cada um na medida do seu texto
+-- the buttons of a line, each sized to its text
 function List:buttonRow(y, row)
     local free, w = self.dimen.w - 2 * self.m - (#row - 1) * self.gap, {}
     for i, b in ipairs(row) do w[i] = measure(b[1], self.f_btn).w; free = free - w[i] end
@@ -129,7 +129,7 @@ function List:paintTo(bb, x, y)
             tx = m + put(bb, e.on and "☑" or "☐", self.f_name, c.text, x + m, ty, side) + Style.px(14)
             tw = r.w - tx - m
         else
-            local on = View.icons_enabled -- o desenho aparece mesmo com os ícones do painel desligados
+            local on = View.icons_enabled -- the drawing shows even with the panel icons off
             View.icons_enabled = true
             local ic = View.icon("jogo_" .. e.draw, side)
             View.icons_enabled = on
@@ -182,7 +182,7 @@ function List:onTapGame(_, ges)
     return true
 end
 
---- Abre o jogo por cima da lista: ao fechar, ela está embaixo, com ele em primeiro.
+--- Opens the game on top of the list: on closing, it is underneath, with the game first.
 function List:play(n)
     local e = table.remove(self.items, n)
     table.insert(self.items, 1, e)
@@ -193,7 +193,7 @@ end
 
 function List:press(action)
     if action == "back" then return self:onBack() end
-    if action == "store" then return self.store() end -- por cima daqui: ao fechar, a lista
+    if action == "store" then return self.store() end -- on top of here: on closing, the list
     if action == "pick" then
         self.picking, self.page = true, 1
         self:refresh()
@@ -203,7 +203,7 @@ function List:press(action)
     end
 end
 
---- Voltar: de "Mostrar na lista" para os jogos, já com a escolha; daí, fecha.
+--- Back: from "Show in the list" to the games, with the choice; from there, closes.
 function List:onBack()
     if not self.picking then return self:onClose() end
     self.picking, self.page = nil, 1
@@ -220,7 +220,7 @@ end
 
 function List:onCloseWidget() self.closed, self.items, self.rest = true, {}, {} end
 
---- `model()`: os jogos, os plugins a escolher, se o primeiro é o último aberto e o Storefront.
+--- `model()`: the games, the plugins to choose, whether the first is the last opened and the Storefront.
 function List.open(plugin, model)
     local scr = List:new{ plugin = plugin, model = model }
     UIManager:show(scr, "full")

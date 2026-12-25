@@ -1,4 +1,4 @@
--- Layout: tudo cabe na tela em todas as combinações; áreas tocáveis; tema.
+-- Layout: everything fits on screen in all combinations; touch areas; theme.
 local T = require("testlib")
 local S = require("stubs")
 local V = require("repouso_view")

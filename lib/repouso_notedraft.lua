@@ -1,20 +1,20 @@
 --[[--
-7.1: rascunho automático das notas e barra de Markdown do editor.
+7.1: automatic draft of notes and the editor's Markdown bar.
 
-Ideia do Fleeting Notes (salvar enquanto digita, "Salvar e nova" e botões de
-Markdown; veja o README). Adaptada ao Kindle: o texto vai para um rascunho
-local poucos segundos depois de você parar de digitar (não a cada tecla, e
-sem sincronizar com o servidor a cada vez). Se o KOReader fechar, a bateria
-acabar ou a janela fechar por engano, o texto volta na próxima vez que você
-abrir a mesma nota. "Salvar" grava a nota de verdade e apaga o rascunho.
+Idea from Fleeting Notes (save while typing, "Salvar e nova" and Markdown
+buttons; see the README). Adapted to the Kindle: the text goes to a local
+draft a few seconds after you stop typing (not at each key, and
+without syncing with the server every time). If KOReader closes, the battery
+runs out or the window closes by mistake, the text comes back the next time you
+open the same note. "Salvar" saves the note for real and deletes the draft.
 ]]
 local lfs = require("libs/libkoreader-lfs")
 
 local Draft = {}
 
-Draft.DELAY = 3          -- segundos sem digitar até gravar o rascunho
-Draft.MAX = 256 * 1024   -- rascunho maior que isso não é gravado
-Draft.MAX_AGE = 30 * 86400 -- rascunho esquecido some depois de 30 dias
+Draft.DELAY = 3          -- seconds without typing until the draft is saved
+Draft.MAX = 256 * 1024   -- a draft larger than this is not saved
+Draft.MAX_AGE = 30 * 86400 -- a forgotten draft goes away after 30 days
 
 function Draft.dir()
     local ok, DataStorage = pcall(require, "datastorage")
@@ -23,7 +23,7 @@ function Draft.dir()
     return base .. "/repouso-rascunhos"
 end
 
---- Nome do arquivo do rascunho: o tipo ("edit", "append") e a nota.
+--- Draft file name: the kind ("edit", "append") and the note.
 local function hash(s)
     local h1, h2 = 5381, 52711
     for i = 1, #s do
@@ -40,18 +40,18 @@ end
 
 function Draft.path(key) return Draft.dir() .. "/" .. key .. ".md" end
 
---- 7.24: a marca de um texto: diz se a nota ainda é a de quando a edição começou.
+--- 7.24: the mark of a text: tells whether the note is still the one from when editing began.
 function Draft.mark(text) return hash(text) .. "-" .. #text end
-local MARK = "^%[repouso:([%w%-]+)%]\n" -- a 1ª linha do arquivo do rascunho
+local MARK = "^%[repouso:([%w%-]+)%]\n" -- the 1st line of the draft file
 
---- Nada de disco com o Kindle bloqueando ou dormindo (`asleep`: o plugin diz).
+--- No disk with the Kindle locking or sleeping (`asleep`: the plugin says).
 local function quiet(asleep)
     local okS, Safe = pcall(require, "repouso_safe")
     if okS and Safe.locking then return true end
     return asleep and asleep() and true or false
 end
 
---- `mark`: a marca do texto da nota de que ele partiu (só no Editar).
+--- `mark`: the mark of the note text it started from (Edit only).
 function Draft.save(key, text, mark)
     if type(text) ~= "string" or #text > Draft.MAX then return false end
     lfs.mkdir(Draft.dir())
@@ -67,9 +67,9 @@ function Draft.save(key, text, mark)
     return true
 end
 
---- O rascunho guardado: texto, hora em que foi gravado e a marca (ou nil).
---- (A validade de 30 dias fica só na limpeza diária: um relógio que pula
---- para a frente não apaga um rascunho na hora de abrir a nota.)
+--- The stored draft: text, time it was saved and the mark (or nil).
+--- (The 30-day validity is only in the daily cleanup: a clock that jumps
+--- forward does not delete a draft at the moment of opening the note.)
 function Draft.load(key)
     local p = Draft.path(key)
     local mtime = lfs.attributes(p, "modification")
@@ -84,8 +84,8 @@ function Draft.load(key)
     return s, mtime, mark
 end
 
---- O Kindle mexeu na nota de `old` para `new` (`fn`: um nome trocado): o
---- rascunho que partiu de `old` recebe a mesma troca e continua valendo.
+--- The Kindle changed the note from `old` to `new` (`fn`: a renamed one): the
+--- draft that started from `old` gets the same change and stays valid.
 function Draft.follow(key, old, new, fn)
     local s, at, mark = Draft.load(key)
     if not mark or mark ~= Draft.mark(old) then return end
@@ -94,12 +94,12 @@ end
 
 function Draft.clear(key) os.remove(Draft.path(key)) end
 
---- Liga o rascunho automático a uma caixa de texto (InputDialog).
---- Devolve a função para `edited_callback` e um objeto com `flush()` (grava
---- agora, se mudou) e `stop()` (esquece o que estava agendado).
---- `base`: o texto inicial (o rascunho só é gravado se for diferente).
---- `asleep`: função que diz se o Kindle está dormindo (aí espera acordar).
---- `mark`: a marca que vai com o rascunho (Draft.save).
+--- Attaches the automatic draft to a text box (InputDialog).
+--- Returns the function for `edited_callback` and an object with `flush()` (saves
+--- now, if changed) and `stop()` (forgets what was scheduled).
+--- `base`: the initial text (the draft is only saved if different).
+--- `asleep`: function that says whether the Kindle is sleeping (then waits for wake).
+--- `mark`: the mark that goes with the draft (Draft.save).
 function Draft.watch(get_dialog, key, base, asleep, mark)
     local UIManager = require("ui/uimanager")
     local w = { last = base or "", gen = 0, stopped = false, writes = 0 }
@@ -122,7 +122,7 @@ function Draft.watch(get_dialog, key, base, asleep, mark)
     local function fire(gen)
         if w.stopped or gen ~= w.gen then return end
         if quiet(asleep) then
-            -- bloqueado: tenta de novo depois de acordar
+            -- locked: tries again after waking
             UIManager:scheduleIn(Draft.DELAY, function() fire(gen) end)
             return
         end
@@ -137,7 +137,7 @@ function Draft.watch(get_dialog, key, base, asleep, mark)
     return edited, w
 end
 
--- 7.28: os que já pareceram velhos: { [nome] = { hora do arquivo, quando foi visto } }
+-- 7.28: those that already looked old: { [name] = { file time, when it was seen } }
 local function seenPath() return Draft.dir() .. "/.velhos" end
 local function readSeen()
     local out, f = {}, io.open(seenPath(), "rb")
@@ -150,9 +150,9 @@ local function readSeen()
     return out
 end
 
---- Apaga os rascunhos esquecidos (mais de 30 dias). Devolve quantos. 7.28: na
---- primeira vez que um parece velho, só anota: pode ser o relógio, que estava
---- atrasado e se acertou. Sai 30 dias depois, se ninguém mexer nele.
+--- Deletes forgotten drafts (more than 30 days). Returns how many. 7.28: the
+--- first time one looks old, only notes it: it may be the clock, which was
+--- behind and got set. It goes 30 days later, if nobody touches it.
 function Draft.prune(now)
     now = now or os.time()
     local n = 0
@@ -182,9 +182,9 @@ function Draft.prune(now)
 end
 
 ---------------------------------------------------------------------------
--- Barra de Markdown (o teclado do Kindle não tem esses símbolos à mão)
+-- Markdown bar (the Kindle keyboard does not have these symbols at hand)
 ---------------------------------------------------------------------------
---- { rótulo, texto a inserir, quantos caracteres voltar o cursor, começa linha }
+--- { label, text to insert, how many characters to move the cursor back, starts line }
 Draft.TOOLBAR = {
     { "B", "****", 2 },
     { "I", "__", 1 },
@@ -194,8 +194,8 @@ Draft.TOOLBAR = {
     { "[[ ]]", "[[]]", 2 },
 }
 
---- Insere no cursor. Itens que começam linha ganham uma quebra antes, se o
---- cursor não estiver no começo de uma linha.
+--- Inserts at the cursor. Items that start a line get a break before, if the
+--- cursor is not at the start of a line.
 function Draft.insert(dialog, spec)
     local iw = dialog and dialog._input_widget
     local s, back, line = spec[2], spec[3] or 0, spec[4]
@@ -209,7 +209,7 @@ function Draft.insert(dialog, spec)
     end
 end
 
---- A linha de botões da barra, para `buttons` do InputDialog.
+--- The bar's button row, for the InputDialog's `buttons`.
 function Draft.toolbarRow(get_dialog)
     local row = {}
     for _, spec in ipairs(Draft.TOOLBAR) do

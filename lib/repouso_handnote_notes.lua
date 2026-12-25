@@ -1,30 +1,30 @@
 --[[--
-7.9: as notas à mão na página Notas (lista e área de leitura) e os cadernos
-do Ink Away no Repouso.
+7.9: handwritten notes on the Notes page (list and reading area) and Ink Away
+notebooks in Repouso.
 
-Duas fontes, numa lista só, da mais nova à mais velha:
-  * as páginas do caderno do Repouso (<icsDir>/maos/*.tinta), "hand:<id>";
-  * os cadernos do Ink Away que o Repouso abre (a pasta "ink away/Repouso" e
-    o caderno escolhido), "ink:<caminho>".
+Two sources, in a single list, newest to oldest:
+  * the pages of the Repouso notebook (<icsDir>/maos/*.tinta), "hand:<id>";
+  * the Ink Away notebooks that Repouso opens (the "ink away/Repouso" folder and
+    the chosen notebook), "ink:<path>".
 
-O Ink Away não deixa a barra dele entrar numa tela de outro plugin: a API de
-integração dele (docs/INTEGRATION.md) é para quem mostra as páginas de um
-livro aberto. Mas o caderno é um arquivo de dados ("return { ... }", lido
-sem código, como o próprio Ink Away faz em ink/project.lua): as páginas são
-listas de traços { kind = "ink" | "erase" | "shape", width, pts, color, alpha }.
-O Repouso lê o arquivo (pelo ink/project do Ink Away, quando ele está
-instalado, ou do mesmo jeito, numa caixa sem nada) e desenha a página mais
-nova, só para ver; escrever é sempre no Ink Away.
+Ink Away does not let its toolbar into another plugin's screen: its integration
+API (docs/INTEGRATION.md) is for those showing the pages of an
+open book. But the notebook is a data file ("return { ... }", read
+without code, as Ink Away itself does in ink/project.lua): the pages are
+lists of strokes { kind = "ink" | "erase" | "shape", width, pts, color, alpha }.
+Repouso reads the file (via Ink Away's ink/project, when it is
+installed, or the same way, in an empty sandbox) and draws the newest
+page, view only; writing is always in Ink Away.
 https://github.com/EmirErtorer/ink-away.koplugin (MIT, Emir Devlet Ertörer).
-Nenhum código foi copiado.
+No code was copied.
 ]]
 local HN = require("repouso_handnote")
 
 local HNotes = {}
 
-HNotes.MAX_FILE = 3 * 1024 * 1024 -- um caderno maior que isso não é lido no Kindle (memória; 7.9.2: era 12 MB)
-HNotes.MAX_POINTS = 400000         -- nem desenhado além disso (memória e tempo)
-HNotes.MAX_INK = 12                -- cadernos do Ink Away na lista
+HNotes.MAX_FILE = 3 * 1024 * 1024 -- a notebook larger than this is not read on the Kindle (memory; 7.9.2: it was 12 MB)
+HNotes.MAX_POINTS = 400000         -- nor drawn beyond this (memory and time)
+HNotes.MAX_INK = 12                -- Ink Away notebooks in the list
 
 local function lfs()
     local ok, l = pcall(require, "libs/libkoreader-lfs")
@@ -39,7 +39,7 @@ end
 
 function HNotes.isHand(rel) return type(rel) == "string" and (rel:sub(1, 5) == "hand:" or rel:sub(1, 4) == "ink:") end
 
---- Os cadernos do Ink Away que o Repouso usa: { path, mtime }.
+--- The Ink Away notebooks Repouso uses: { path, mtime }.
 function HNotes.inkAwayBooks(plugin)
     local l = lfs()
     if not l or not plugin then return {} end
@@ -47,7 +47,7 @@ function HNotes.inkAwayBooks(plugin)
     local function add(p)
         if type(p) ~= "string" or seen[p] or not p:match("%.inkaway$") then return end
         local a = l.attributes(p)
-        -- 7.12: o caderno enviado pelo Repouso só entra se foi mudado lá (senão, são as mesmas páginas)
+        -- 7.12: the notebook sent by Repouso only goes in if it was changed there (else, same pages)
         local copy = a
             and plugin.icsDir
             and require("repouso_handnote_ink").isCopy(plugin:icsDir() .. "/maos", p, a.modification)
@@ -67,23 +67,23 @@ function HNotes.inkAwayBooks(plugin)
     return out
 end
 
---- Os itens da lista da página Notas (mais novos primeiro).
+--- The list items of the Notes page (newest first).
 function HNotes.items(plugin, now)
-    -- 7.13: antes, o que mudou no caderno do Ink Away (sem mudança, só a hora do arquivo é vista)
+    -- 7.13: first, what changed in the Ink Away notebook (if unchanged, only the file time is checked)
     pcall(function() plugin.HandnoteLock.pullInk(plugin) end)
     local items = {}
     local l = lfs()
     if plugin and plugin.icsDir and l then
         local dir = plugin:icsDir() .. "/maos"
         local day, of_day
-        -- 7.23: só as soltas (as de uma nota aparecem nela), da mais antiga à mais nova
+        -- 7.23: only loose ones (those of a note appear in it), oldest to newest
         for _, id in ipairs(require("repouso_handtext").loose(plugin)) do
             of_day = HN.idDate(id) == day and of_day + 1 or 1
             day = HN.idDate(id)
             local m = l.attributes(HN.path(dir, id), "modification") or 0
             items[#items + 1] = {
                 rel = "hand:" .. id,
-                name = T("Nota à mão") .. (of_day > 1 and " " .. of_day or ""), -- a data fica à direita
+                name = T("Nota à mão") .. (of_day > 1 and " " .. of_day or ""), -- the date goes on the right
                 mtime = m,
                 hand = "repouso",
                 id = id,
@@ -100,7 +100,7 @@ function HNotes.items(plugin, now)
             path = b.path,
         }
     end
-    table.sort(items, function(a, b) -- (arquivos copiados juntos têm a mesma hora: vale a data do desenho)
+    table.sort(items, function(a, b) -- (files copied together have the same time: the drawing date applies)
         if a.mtime ~= b.mtime then return a.mtime > b.mtime end
         return tostring(a.id or "") > tostring(b.id or "")
     end)
@@ -108,14 +108,14 @@ function HNotes.items(plugin, now)
     return items
 end
 
---- Mistura as notas à mão na lista das notas de texto (pela data ou no fim).
+--- Mixes the handwritten notes into the text note list (by date or at the end).
 function HNotes.merge(list, items, by_name, max)
     if #items == 0 then return list end
     local out = {}
     for _, it in ipairs(list) do out[#out + 1] = it end
     for _, it in ipairs(items) do out[#out + 1] = it end
     if not by_name then
-        -- as fixadas continuam em cima
+        -- pinned ones stay on top
         table.sort(out, function(a, b)
             if (a.pinned and true or false) ~= (b.pinned and true or false) then return a.pinned and true or false end
             return (a.mtime or 0) > (b.mtime or 0)
@@ -126,12 +126,12 @@ function HNotes.merge(list, items, by_name, max)
 end
 
 -- ---------------------------------------------------------------- Ink Away
---- O caderno do Ink Away em `path` (os dados, sem executar nada), ou nil.
+--- The Ink Away notebook at `path` (the data, without executing anything), or nil.
 function HNotes.loadInkAway(path)
     local l = lfs()
     local size = l and l.attributes(path, "size")
     if size and size > HNotes.MAX_FILE then return nil, "grande demais" end
-    -- o leitor do próprio Ink Away (caixa sem nada, e os arquivos grandes divididos)
+    -- Ink Away's own reader (empty sandbox, and large files split)
     local okp, Project = pcall(require, "ink/project")
     if okp and type(Project) == "table" and type(Project.load) == "function" then
         local ok, data = pcall(Project.load, path)
@@ -148,7 +148,7 @@ function HNotes.loadInkAway(path)
     return ok and type(data) == "table" and data or nil
 end
 
---- A página mais nova do caderno: page, número, total.
+--- The notebook's newest page: page, number, total.
 function HNotes.newestPage(data)
     local pages = type(data.pages) == "table" and data.pages or { { ops = data.ops } }
     local best, bi
@@ -169,8 +169,8 @@ local function grayOf(op)
     return math.floor(255 - (255 - g) * math.max(0, math.min(255, a)) / 255 + 0.5)
 end
 
---- Desenha a página `page` (de um caderno de `pw`×`ph`) numa imagem de até
---- maxw×maxh. `crop`: só a parte escrita (o bloqueio). Devolve a imagem ou nil.
+--- Draws page `page` (of a `pw`×`ph` notebook) into an image up to
+--- maxw×maxh. `crop`: only the written part (the lock). Returns the image or nil.
 function HNotes.renderInkAway(page, pw, ph, maxw, maxh, crop)
     local ops = type(page) == "table" and page.ops
     if type(ops) ~= "table" or #ops == 0 then return nil end
@@ -246,19 +246,19 @@ function HNotes.renderInkAway(page, pw, ph, maxw, maxh, crop)
     return bb
 end
 
--- a última imagem feita (a página Notas pede de novo a cada desenho do painel)
+-- the last image made (the Notes page asks again on each panel redraw)
 local cache = { key = nil, bb = nil }
 function HNotes.release()
     if cache.bb then pcall(cache.bb.free, cache.bb) end
     cache.key, cache.bb = nil, nil
 end
 
---- 7.24: só larga a imagem (a tela que a mostra continua com ela; o coletor
---- de lixo a libera depois).
+--- 7.24: only drops the image (the screen showing it still has it; the garbage
+--- collector frees it later).
 function HNotes.forget() cache.key, cache.bb = nil, nil end
 
---- A imagem de um item ("hand:" ou "ink:") para a área de leitura: bb, rótulo.
---- A imagem é desta função (não libere); fica até a próxima.
+--- An item's image ("hand:" or "ink:") for the reading area: bb, label.
+--- The image belongs to this function (do not free it); it lasts until the next.
 function HNotes.preview(plugin, rel, maxw, maxh)
     local l = lfs()
     local key, path
@@ -272,7 +272,7 @@ function HNotes.preview(plugin, rel, maxw, maxh)
     local m = l and l.attributes(path, "modification")
     if not m then return nil end
     key = table.concat({ path, m, maxw, maxh }, "|")
-    -- 7.9.2: página em branco ou arquivo ilegível também fica na memória (cache.bb nil)
+    -- 7.9.2: a blank page or unreadable file also stays in memory (cache.bb nil)
     if cache.key == key then return cache.bb, cache.label end
     HNotes.release()
     local D = package.loaded["repouso_main"]
@@ -282,7 +282,7 @@ function HNotes.preview(plugin, rel, maxw, maxh)
         local id = rel:sub(6)
         local page = HN.load(plugin:icsDir() .. "/maos", id)
         if page and not HN.empty(page) then
-            bb = plugin.HandnoteLock.thumb(page, maxw, maxh) -- 7.26.1: só a parte escrita, como na folha de uma nota
+            bb = plugin.HandnoteLock.thumb(page, maxw, maxh) -- 7.26.1: only the written part, as in a note's sheet
         end
         label = HN.idDate(id)
     else
@@ -300,12 +300,12 @@ function HNotes.preview(plugin, rel, maxw, maxh)
     return bb, label
 end
 
---- Abre o item: a página no caderno do Repouso, ou o caderno no Ink Away.
+--- Opens the item: the page in the Repouso notebook, or the notebook in Ink Away.
 function HNotes.open(plugin, rel)
     if rel:sub(1, 4) == "ink:" then
         local ia = plugin.inkAway and plugin:inkAway()
         if ia and type(ia.openCanvas) == "function" and pcall(ia.openCanvas, ia, false, rel:sub(5)) then
-            if plugin.watchInkAwayClose then plugin:watchInkAwayClose() end -- 7.9.2: ao voltar, a imagem nova
+            if plugin.watchInkAwayClose then plugin:watchInkAwayClose() end -- 7.9.2: on return, the new image
             return true
         end
         pcall(function()
@@ -320,7 +320,7 @@ function HNotes.open(plugin, rel)
         return false
     end
     local id = rel:sub(6)
-    -- 7.23: a folha de uma nota abre entre as folhas dela
+    -- 7.23: a note's sheet opens among its sheets
     local oko, owned = pcall(require("repouso_handtext").owned, plugin)
     require("repouso_handnote_ui").open(plugin, { id = id, note = oko and owned[id] or nil })
     return true

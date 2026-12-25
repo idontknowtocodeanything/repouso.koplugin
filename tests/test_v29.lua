@@ -1,5 +1,5 @@
--- 2.9: tarefas na agenda, chuva por hora, relatório, capa com autor,
--- aviso de dados velhos e recontagem das tarefas a cada montagem.
+-- 2.9: tasks in the agenda, hourly rain, report, cover with author,
+-- stale data warning and task recount at each build.
 local T = require("testlib")
 local S = require("stubs")
 local Mindwtr = require("repouso_mindwtr")
@@ -125,7 +125,7 @@ local still = false
 for _, e in ipairs(ctx2.events or {}) do if e.is_task then still = true end end
 T.ok(not still, "pode tirar as tarefas da agenda")
 plug:setSetting("mindwtr_in_agenda", nil)
--- um novo download muda a contagem já na próxima montagem
+-- a new download changes the count already at the next build
 local two = { one[1], { focused = true, status = "next", due = "", start = "", project = "", title = "Foco" } }
 require("repouso_safe").writeFile(Mindwtr.cachePath(dir), Mindwtr.serialize(two, real + 1))
 Mindwtr.invalidate()

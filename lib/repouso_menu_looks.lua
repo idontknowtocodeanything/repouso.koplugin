@@ -1,7 +1,7 @@
 --[[--
-Menu: Economia de bateria (na frente) e, em Avançado, Livros e leitura, Tela e
-letra (com o tema e os toques) e Idioma.
-Carregado por repouso_menu.lua: require("repouso_menu_looks")(Dashboard, P).
+Menu: Battery saving (up front) and, in Advanced, Books and reading, Screen and
+font (with the theme and taps) and Language.
+Loaded by repouso_menu.lua: require("repouso_menu_looks")(Dashboard, P).
 ]]
 return function(Dashboard, P)
 local BookAdvisor = P.BookAdvisor
@@ -118,21 +118,21 @@ function Dashboard:_menuBooks()
                 "Conta os livros marcados como terminados neste ano (abertos neste ano). 0 = desligada.",
                 { separator = true }
             ),
-            -- 6.3: o grifo do dia (onde ele aparece se escolhe no modelo)
+            -- 6.3: the highlight of the day (where it appears is chosen in the layout)
             self:cycleRow("quote_source", "Grifo do dia vem de",
                 { { "recent", "livros recentes" }, { "current", "livro atual" } },
                 "Livros recentes: os grifos dos últimos livros abertos. Livro atual: só os do último livro aberto "
                     .. "(sem grifos nele, usa os recentes)."),
-            -- 7.26: só o Dia com capas o usa, quando sobra espaço: só para quem mudou
+            -- 7.26: only the Day with covers uses it, when there is room: only for who changed it
             self:getSetting("quote_lines") ~= 4 and self:spinRow("quote_lines", "Tamanho do trecho: até %d linhas", "Tamanho do trecho (linhas)", 2, 4, 1,
                 "Quantas linhas o trecho do dia ocupa no máximo. Um trecho mais longo termina com \"…\". (No modelo "
                     .. "Grifo, o trecho ocupa a tela.)"),
-            -- 7.30: só para quem o ligou
+            -- 7.30: only for who turned it on
             rare("quote_rotate", false) and withText(self:toggle("quote_rotate"), "Trocar o grifo a cada bloqueio", {
                 help_text = "Cada bloqueio mostra outro trecho dos seus grifos, em vez de um por dia.",
                 callback = function()
                     self:setSetting("quote_rotate", not self:getSetting("quote_rotate"))
-                    -- a lista do dia é refeita no próximo preparo
+                    -- the day's list is redone at the next preparation
                     pcall(function() require("repouso_extras").Highlight.invalidate() end)
                     pcall(self.scheduleWarm, self, 3)
                 end,
@@ -141,7 +141,7 @@ function Dashboard:_menuBooks()
     end)
 end
 
---- 7.24: o tema numa janela (eram sete linhas). "Horário fixo" pergunta as horas.
+--- 7.24: the theme in a window (it was seven rows). "Fixed time" asks for the hours.
 function Dashboard:themeRow()
     local names = { auto = "seguir o modo noturno", light = "claro", dark = "escuro", sun = "pôr do sol" }
     return {
@@ -181,9 +181,9 @@ function Dashboard:themeHours(tm)
     })
 end
 
---- O que aparece em cada tela é do modelo; aqui, o tema, a letra, as datas, o
---- rodapé e os toques. 7.24: o relógio do painel, o resumo da manhã e fechar com
---- um toque ficam em Ajustes · Hoje.
+--- What shows on each screen belongs to the layout; here, theme, font, dates, the
+--- footer and taps. 7.24: the panel clock, morning summary and close with
+--- one tap are in Settings · Today.
 function Dashboard:_menuLooks()
     return self:liveMenu({
         text = "Tela e letra",
@@ -192,7 +192,7 @@ function Dashboard:_menuLooks()
     }, function(live, rare)
         return Dashboard.rows(
             self:themeRow(),
-            -- 7.3: mudar a letra muda na hora também as janelas (repouso_style.lua)
+            -- 7.3: changing the font also changes the windows at once (repouso_style.lua)
             self:cycleRow(
                 "font_size",
                 "Tamanho da letra",
@@ -217,19 +217,19 @@ function Dashboard:_menuLooks()
                 { { "sun", "no domingo" }, { "mon", "na segunda" } },
                 "No calendário do mês."
             ),
-            -- 7.30: os números das semanas e a altura do rodapé: só para quem mudou
+            -- 7.30: week numbers and footer height: only for who changed them
             rare("month_week_numbers", false) and withText(self:toggle("month_week_numbers"), "Números das semanas",
                 { help_text = "No calendário do mês." }),
             withText(self:toggle("show_battery"), "Mostrar bateria", { separator = not rare("footer_lift", 0) or nil }),
             rare("footer_lift", 0) and self:spinRow("footer_lift", "Altura do rodapé: %d", "Altura do rodapé", 0, 5, 1,
                 "Suba o rodapé (abas e \"Bloqueado\") se ele ficar perto demais da borda. 0 = na margem.",
                 { separator = true }),
-            -- 7.26: as duas chaves abaixo só aparecem para quem as desligou
+            -- 7.26: the two keys below only appear for who turned them off
             not self:getSetting("tap_actions") and self:liveToggle(live, "tap_actions", "Toques na tela", {
                 help_text = "No painel e na tela de descanso, tocar num livro abre o livro; na agenda ou no clima, "
                     .. "abre a janela.",
             }),
-            -- 6.1: no padrão do KOReader a tela de descanso fecha ao acordar e o toque nunca chegava
+            -- 6.1: by KOReader default the sleep screen closes on wake and the tap never arrived
             self:getSetting("tap_actions") and self:spinRow(
                 "lock_tap_secs",
                 function(n)
@@ -272,8 +272,8 @@ function Dashboard:_menuLanguage()
     }
 end
 
---- 7.24: tudo o que gasta ou poupa bateria num lugar; o estado aparece no menu
---- principal e a primeira linha o troca.
+--- 7.24: everything that spends or saves battery in one place; the state shows in the main
+--- menu and the first row toggles it.
 function Dashboard:_menuBattery()
     local SAVER = { { "auto", "automática" }, { "on", "ligada" }, { "off", "desligada" } }
     local help = "O relógio do painel muda de 5 em 5 minutos, nada é baixado sozinho e o Wi-Fi que o "
@@ -287,7 +287,7 @@ function Dashboard:_menuBattery()
         saver.callback = function(tm) cycle(live(tm)) end
         return Dashboard.rows(
             saver,
-            -- 7.30: o nível (20%) e a hora do painel: só para quem mudou
+            -- 7.30: the level (20%) and panel time: only for who changed them
             self:getSetting("battery_saver") == "auto" and rare("battery_saver_below", 20) and self:spinRow(
                 "battery_saver_below",
                 "Economia automática a partir de: %d%%",
@@ -307,7 +307,7 @@ function Dashboard:_menuBattery()
                     { "always", "nunca bloqueia" } },
                 "Se o KOReader pode bloquear o Kindle com o painel aberto e parado. \"Nunca bloqueia\" gasta bateria: "
                     .. "com a economia de bateria ligada, ele só vale na tomada."),
-            -- 7.1; 7.24: vinha em Ajustes · Hoje, com o nome da linha do estilo do relógio
+            -- 7.1; 7.24: it was in Settings · Today, with the clock style row name
             rare("panel_clock_step", 1) and self:cycleRow("panel_clock_step", "Hora do painel",
                 { { 1, "a cada minuto" }, { 5, "a cada 5 min" }, { 15, "a cada 15 min" } },
                 "De quanto em quanto tempo o relógio do painel muda. Menos vezes gasta menos bateria.")

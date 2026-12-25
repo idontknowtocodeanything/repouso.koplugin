@@ -1,4 +1,4 @@
--- 7.12: os cartões do Repouso no Bookshelf, em qualquer tamanho de célula.
+-- 7.12: the Repouso cards in Bookshelf, at any cell size.
 local T = require("testlib")
 require("stubs")
 local Dashboard = require("main")
@@ -118,7 +118,7 @@ T.ok(draw("dates", 260, 200):find("Viagem|8 dias", 1, true), "datas: a mais pró
 t = draw("today", 260, 300, { weather = false, order = "tasks" })
 T.ok(not t:find("24°", 1, true) and t:find("TAREFAS", 1, true) < t:find("AGENDA", 1, true), "o cartão do dia: partes e ordem")
 T.ok(not draw("today", 260, 300, { agenda = false }):find("AGENDA", 1, true), "sem a agenda")
--- 7.13: notícias numa coluna, sempre com a fonte e o tempo pedidos
+-- 7.13: news in one column, always with the source and time asked
 news = { items = {} }
 for i = 1, 20 do news.items[i] = { title = "Manchete número " .. i .. " com um texto de tamanho comum", feed = "Jornal", time = now - 7200 } end
 D.reset()
@@ -133,7 +133,7 @@ for _, w in ipairs({ 120, 180, 257, 420, 548, 580 }) do
     end
 end
 T.eq(table.concat(miss, " "), "", "notícias: a fonte e o tempo aparecem em cada uma, e somem quando você desliga")
--- 7.13: o cartão ocupa a célula inteira, sem cortar mais texto do que no tamanho normal
+-- 7.13: the card fills the whole cell, without cutting more text than at normal size
 fill()
 local holes = {}
 for _, k in ipairs({ "today", "agenda", "tasks", "weather", "news", "dates" }) do
@@ -179,7 +179,7 @@ SPEC.tasks.show_settings({ config = config(cfg) })
 dlg.buttons[1][1].callback(); T.eq(cfg.count, 1, "cada toque passa ao próximo valor")
 for _ = 1, 5 do dlg.buttons[1][1].callback() end
 T.eq(cfg.count, nil, "e volta ao automático, sem deixar nada gravado")
--- 7.12.1: na célula mínima e na faixa estreita, a troca aparece
+-- 7.12.1: in the minimum cell and the narrow band, the change shows
 T.ok(draw("today", 60, 100, { order = "tasks" }):find("^4|tarefas"), "célula mínima: as tarefas primeiro")
 T.ok(draw("today", 60, 100, { agenda = false }):find("^4|tarefas"), "sem a agenda: as tarefas")
 T.ok(draw("today", 60, 100, { tasks = false }):find("Reunião", 1, true), "sem as tarefas: o próximo compromisso")
@@ -189,7 +189,7 @@ UIM.nextTick, UIM.show, UIM.close = o_next, o_show, o_close
 plug:setSetting("bookshelf_cards_off", { news = true })
 T.ok(not SPEC.news.available() and SPEC.tasks.available(), "só os escolhidos no seletor")
 plug:setSetting("bookshelf_cards_off", nil)
--- a cada 5 minutos, só redesenha se mudou
+-- every 5 minutes, only redraws if changed
 local o_date, n = os.date, 0
 os.date = function(f, tt) if f == "*t" and not tt then return { min = 5, day = 1, month = 1, year = 2026, hour = 1 } end return o_date(f, tt) end -- luacheck: ignore
 local bw = { chip = "todos" }
@@ -201,7 +201,7 @@ T.eq(n, 0, "nada mudou: não redesenha")
 sel = { focus = { { title = "Outra" } } }; D.reset()
 tick("tasks", "a"); tick("tasks", "b"); T.eq(n, 2, "7.12.1: mudou: os dois cartões iguais, já na primeira conferência")
 live("tasks", "a"); tick("tasks", "a"); T.eq(n, 2, "e só uma vez")
--- ao fechar o painel
+-- on closing the panel
 live("tasks", "b"); live("today", "s", "shelf")
 local cells, shelves, o_bc = {}, {}, UIM.broadcastEvent
 local o_ev = package.loaded["ui/event"]
@@ -236,7 +236,7 @@ local item = plug:bookshelfCardItem()
 T.eq(#item.sub_item_table, #D.ORDER + 1, "todos os cartões e preencher a largura")
 item.sub_item_table[3].callback()
 T.ok(on.repouso_tasks and item.sub_item_table[3].checked_func(), "marca: vai para a prateleira")
--- 7.25: a lista do seletor só para quem já tinha escondido algum
+-- 7.25: the picker list only for those who had already hidden some
 plug:setSetting("bookshelf_cards_off", { note = true })
 item = plug:bookshelfCardItem()
 T.eq(#item.sub_item_table, #D.ORDER + 2, "com um escondido: também a lista do seletor")

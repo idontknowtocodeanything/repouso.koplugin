@@ -1,4 +1,4 @@
--- 5.4.1: atualização interrompida no meio não deixa o plugin quebrado.
+-- 5.4.1: an update interrupted midway doesn't leave the plugin broken.
 local T = require("testlib")
 require("stubs")
 local Updater = require("repouso_updater")
@@ -18,7 +18,7 @@ local function exists(path) return get(path) ~= nil end
 
 T.suite("5.4.1: troca interrompida pela 5.3.1 termina ao abrir")
 local d = newDir()
--- já trocados (novos): _meta.lua e um módulo; faltam main.lua e outro módulo
+-- already swapped (new): _meta.lua and one module; main.lua and another module missing
 put(d .. "/_meta.lua", 'return { version = "5.4.1" }')
 put(d .. "/repouso_a.lua", "return 'novo a'")
 put(d .. "/repouso_b.lua", "return 'velho b'")
@@ -80,7 +80,7 @@ for _, x in ipairs({ { "", "nova", "7.18.0" }, { "/.anterior", "velha", "7.17" }
 end
 do
     local real_rename = os.rename
-    os.rename = function(a, b) -- cai depois do primeiro arquivo trocado
+    os.rename = function(a, b) -- drops after the first swapped file
         if b == d .. "/repouso_a.lua" or b == d .. "/main.lua" then return nil, "queda" end
         return real_rename(a, b)
     end
@@ -117,7 +117,7 @@ for _, x in ipairs({ { "", "instalado", "7.18.0" }, { "/.anterior", "anterior", 
 end
 do
     local real_remove, real_dir, left = os.remove, lfs.dir, 0
-    lfs.dir = function(p) -- no cartão (FAT) os nomes vêm na ordem em que foram criados
+    lfs.dir = function(p) -- on storage (FAT) names come in the order they were created
         local names, i = {}, 0
         for name in real_dir(p) do names[#names + 1] = name end
         table.sort(names)

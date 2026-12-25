@@ -1,15 +1,15 @@
 --[[--
-7.7: as notas à mão na tela de descanso, no desenho da Folha (rótulo
-espaçado, traço, a página). A imagem já vem pronta da memória
-(ctx.handnote, feita em repouso_handnote_lock.lua): aqui não há disco.
+7.7: handwritten notes on the sleep screen, in the Sheet's style (spaced
+label, rule, the page). The image comes ready from memory
+(ctx.handnote, made in repouso_handnote_lock.lua): no disk here.
 
-  - DashboardView.handnoteBand: a faixa do modelo Completo (e do
-    Personalizado), quando sobra lugar;
-  - DashboardView._buildHandnoteTemplate: o modelo Nota à mão, com a página
-    grande.
-No tema escuro a imagem inverte junto com a tela (tinta clara no fundo
-escuro), diferente das capas.
-Carregado por repouso_view.lua: require("repouso_view_handnote")(DashboardView, P).
+  - DashboardView.handnoteBand: the band of the Complete (and
+    Custom) layout, when there is room left;
+  - DashboardView._buildHandnoteTemplate: the Handwritten note layout, with the large
+    page.
+In the dark theme the image inverts along with the screen (light ink on dark
+background), unlike covers.
+Loaded by repouso_view.lua: require("repouso_view_handnote")(DashboardView, P).
 ]]
 return function(DashboardView, P)
 local C = P.C
@@ -29,7 +29,7 @@ local function rule(width)
     return LineWidget:new{ dimen = Geom:new{ w = width, h = math.max(1, Size.line.medium or 2) }, background = C.TEXT }
 end
 
---- A imagem da página, reduzida para caber em w×h (nil se não couber nada).
+--- The page image, scaled down to fit in w×h (nil if nothing fits).
 local function picture(hn, w, h)
     if not (hn and hn.bb) or w < 8 or h < 8 then return nil end
     local okd, bw, bh = pcall(function() return hn.bb:getWidth(), hn.bb:getHeight() end)
@@ -39,11 +39,11 @@ local function picture(hn, w, h)
     local ImageWidget = require("ui/widget/imagewidget")
     local ok, img = pcall(ImageWidget.new, ImageWidget, {
         image = hn.bb,
-        image_disposable = false, -- a imagem é da memória do Repouso (dura até a próxima)
+        image_disposable = false, -- the image is from Repouso's memory (lasts until the next one)
         width = iw, height = ih,
         scale_factor = 0,
-        invert = C.dark or nil, -- 7.9.2: o tema escuro desenhado pelo plugin
-        original_in_nightmode = false, -- no tema escuro, tinta clara no fundo escuro
+        invert = C.dark or nil, -- 7.9.2: the dark theme drawn by the plugin
+        original_in_nightmode = false, -- in the dark theme, light ink on dark background
     })
     if not ok then return nil end
     return img, iw, ih
@@ -55,15 +55,15 @@ local function title(hn)
     return t
 end
 
--- 7.10: no painel, tocar na nota abre a página no caderno
+-- 7.10: on the panel, tapping the note opens the page in the notebook
 local function tappable(ctx, w)
     if ctx.mode ~= "standby" then return w end
     local hn = ctx.handnote
     return P.hitbox(w, hn and hn.rel and { note = hn.rel } or { handnote = true })
 end
 
---- A faixa do Completo: rótulo e a página, em até `max_h`. nil se não cabe
---- (menos de um quinto da altura da página fica pequeno demais para ler).
+--- The Complete layout's band: label and page, within `max_h`. nil if it does not fit
+--- (less than a fifth of the page height gets too small to read).
 function DashboardView.handnoteBand(ctx, width, max_h)
     local hn = ctx.handnote
     if not (hn and hn.bb) or not max_h then return nil end
@@ -81,13 +81,13 @@ function DashboardView.handnoteBand(ctx, width, max_h)
     })
 end
 
---- O modelo Nota à mão: a data, a hora e o clima numa linha; a página grande.
---- Sem nota nenhuma ainda: nil (o bloqueio cai no mínimo, com o relógio).
+--- The Handwritten note layout: date, time and weather on one line; the large page.
+--- With no note yet: nil (the lock falls back to the minimum, with the clock).
 function DashboardView._buildHandnoteTemplate(ctx, width, height)
     local hn = ctx.handnote
     if not (hn and hn.bb) then
         if ctx.mode ~= "standby" then return nil end
-        -- 7.10: no painel, um convite (tocar abre o caderno)
+        -- 7.10: on the panel, an invitation (tap opens the notebook)
         return tappable(
             ctx,
             CenterContainer:new{
@@ -128,7 +128,7 @@ function DashboardView._buildHandnoteTemplate(ctx, width, height)
         fgcolor = C.TEXT,
         max_width = width,
     }
-    -- 7.8: o clima na linha de baixo, em cinza (numa linha só, a condição era cortada)
+    -- 7.8: weather on the line below, in gray (on a single line, the condition got cut)
     local cur = type(ctx.weather) == "table" and ctx.weather.current
     if cur and cur.temp then
         local okd, desc = pcall(function() return require("repouso_weather").describe(cur.code) end)
@@ -152,9 +152,9 @@ function DashboardView._buildHandnoteTemplate(ctx, width, height)
 end
 
 
---- 7.9: a área de leitura da página Notas para uma nota à mão (do Repouso ou
---- um caderno do Ink Away): a página desenhada, o rótulo embaixo e "Abrir ›".
---- Tocar abre no caderno (ou no Ink Away). Devolve o widget e a altura.
+--- 7.9: the reading area of the Notes page for a handwritten note (from Repouso or
+--- an Ink Away notebook): the drawn page, the label below and "Abrir ›".
+--- Tap opens in the notebook (or in Ink Away). Returns the widget and height.
 function DashboardView.handnoteViewport(nt, width, room_h, f)
     local lab_h = math.floor(f.sf.size * 2)
     local room = room_h - lab_h

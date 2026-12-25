@@ -1,22 +1,22 @@
 --[[--
-7.26: a receita na tela de descanso. Só quando o Kindle bloqueia com uma receita
-aberta (a folha ou Cozinhar); em qualquer outro caso, ou se algo der errado, vale o
-modelo de sempre. Tudo já está na memória: a receita, o passo e as letras. Nada se
-guarda aqui: fechou a receita, o bloqueio seguinte é o normal.
+7.26: the recipe on the sleep screen. Only when the Kindle locks with a recipe
+open (the sheet or Cozinhar); in any other case, or if something goes wrong, the usual
+layout applies. Everything is already in memory: the recipe, the step and the fonts. Nothing
+is stored here: once the recipe is closed, the next lock is the normal one.
 
-Cabendo, a receita inteira, na maior letra que der (nunca menor que 14). Senão, em
-Cozinhar, o passo atual e os seguintes, com os ingredientes se couberem; na folha, os
-ingredientes e o começo do preparo. Nenhum texto sai cortado: o que não coube inteiro
-fica de fora, e a tela diz que continua no Repouso.
+If it fits, the whole recipe, in the largest font possible (never under 14). Otherwise, in
+Cozinhar, the current step and the following ones, with the ingredients if they fit; on the sheet, the
+ingredients and the start of the preparation. No text comes out cut: what did not fit whole
+is left out, and the screen says it continues in Repouso.
 ]]
 local Lock = {
-    WHOLE = 3000, -- bytes: acima disto não cabe numa tela, nem se mede
-    GROUP = 6, -- o vão antes de cada grupo de ingredientes
+    WHOLE = 3000, -- bytes: above this it does not fit a screen, not even measured
+    GROUP = 6, -- the gap before each ingredient group
 }
 
 local function T(s) return require("repouso_i18n").T(s) end
 
---- A receita que está na frente agora, ou nil.
+--- The recipe in front right now, or nil.
 function Lock.screen()
     local R = package.loaded["repouso_recipe_cook"]
     local scr = type(R) == "table" and R.active
@@ -25,13 +25,13 @@ function Lock.screen()
     for i = #stack, 1, -1 do
         local w = stack[i].widget
         if w == scr then return scr end
-        if w and w.covers_fullscreen and not w.is_repouso_popup then return nil end -- outra tela por cima
+        if w and w.covers_fullscreen and not w.is_repouso_popup then return nil end -- another screen on top
     end
     return scr
 end
 
--- 7.29: um bloco por ingrediente, na ordem, em até `n` colunas de no máximo `max` de altura
--- ({ h, … } cada), ou nil. O nome de um grupo não fica sozinho no pé de uma coluna.
+-- 7.29: one block per ingredient, in order, in up to `n` columns of at most `max` height
+-- ({ h, … } each), or nil. A group name is not left alone at the foot of a column.
 local function columns(blocks, n, max, gap)
     local cols, c = {}, nil
     local function put(b)
@@ -53,13 +53,13 @@ local function columns(blocks, n, max, gap)
     return cols
 end
 
--- Uma página que se monta de cima para baixo: cada bloco mede antes de entrar.
+-- A page built from top to bottom: each block is measured before going in.
 local Page = {}
 Page.__index = Page
 
 function Page:tall(t, f, w) return (self.scr:tall(t, f, w or self.w)) end
 
---- { altura, pintar(bb, x, y) } de cada bloco.
+--- { height, paint(bb, x, y) } of each block.
 function Page:text(t, f, color, indent, mark, width)
     local scr, w = self.scr, (width or self.w) - (indent or 0)
     return { h = self:tall(t, f, w), draw = function(bb, x, y)
@@ -84,12 +84,12 @@ function Page:rule(size)
     return { h = self.gap + size, draw = function(bb, x, y) bb:paintRect(x, y, self.w, size, size > 1 and c.text or c.line) end }
 end
 
---- Os ingredientes em colunas parecidas, cada um com o recuo do ☐.
+--- The ingredients in similar columns, each with the ☐ indent.
 function Page:ingredients(items, f)
     local scr, n, cg = self.scr, self.W > self.H and 3 or 2, 2 * self.gap
     local w = math.floor((self.w - (n - 1) * cg) / n)
     local ind = math.max(select(2, scr:face(f, "☐ ")), select(2, scr:face(f, "☑ ")))
-    local seen = self.seen[f] or {} -- a mesma lista é medida mais de uma vez
+    local seen = self.seen[f] or {} -- the same list is measured more than once
     self.seen[f] = seen
     local blocks, low, high = {}, 0, 0
     for i, it in ipairs(items) do
@@ -101,7 +101,7 @@ function Page:ingredients(items, f)
         end
         blocks[i], low, high = b, math.max(low, b.h), high + b.h + Lock.GROUP
     end
-    while low < high do -- a menor altura em que tudo cabe
+    while low < high do -- the smallest height at which everything fits
         local mid = math.floor((low + high) / 2)
         if columns(blocks, n, mid, Lock.GROUP) then high = mid else low = mid + 1 end
     end
@@ -126,7 +126,7 @@ function Page:height(blocks)
     return h
 end
 
--- a receita inteira na letra `f`, ou nil
+-- the whole recipe in font `f`, or nil
 function Page:whole(f)
     local scr, out, group = self.scr, {}, nil
     if #scr.items > 0 then out[1], out[2] = self:ingredients(scr.items, f), self:rule(1) end
@@ -139,7 +139,7 @@ function Page:whole(f)
     return self:height(out) <= self.room and out or nil
 end
 
--- o passo atual e o que vem depois
+-- the current step and what comes after
 function Page:cooking()
     local scr, out, cur = self.scr, {}, nil
     local lab = string.format(T("Passo %d de %d"), scr.step, #scr.steps)
@@ -153,7 +153,7 @@ function Page:cooking()
     if not cur then return nil end
     out[2], out[3] = cur, self:rule(1)
     local f, small, rest = scr.f_lock[2], scr.f_lock[3], {}
-    local function follow(n) -- o n-ésimo pedaço que vem depois
+    local function follow(n) -- the n-th piece that comes after
         local p = scr.part + n
         if p <= #scr.parts then return self:text(scr.parts[p], f, scr.c.text) end
         local i = scr.step + p - #scr.parts
@@ -174,19 +174,19 @@ function Page:cooking()
         free, out[#out + 1], n = free - b.h - self.gap, b, n + 1
         b = follow(n)
     end
-    if #out == 3 then out[3] = nil end -- nada depois: sem o traço
+    if #out == 3 then out[3] = nil end -- nothing after: without the dash
     for _, x in ipairs(rest) do out[#out + 1] = x end
     return out, left
 end
 
--- a folha: os ingredientes e o começo do preparo
+-- the sheet: the ingredients and the start of the preparation
 function Page:sheet()
     local scr, f, out = self.scr, self.scr.f_lock[3], {}
     local n = #scr.items
     while n > 0 do
         local some = {}
         for i = 1, n do some[i] = scr.items[i] end
-        if some[n].label then some[n] = nil end -- o nome de um grupo não fica sozinho
+        if some[n].label then some[n] = nil end -- a group name is not left alone
         local b = #some > 0 and self:ingredients(some, f)
         if b and b.h + self.gap <= self.room then out[1] = b; break end
         n = math.min(n - 1, math.floor(n * (b and self.room / b.h or 0) + 1))
@@ -201,14 +201,14 @@ function Page:sheet()
     return out[1] and out, true
 end
 
---- Desenha a tela inteira em `bb`, já na posição certa.
+--- Draws the whole screen in `bb`, already in the right position.
 function Page:draw(bb, ox, oy)
     local scr, Text = self.scr, require("repouso_recipe_text")
     local c, gap = scr.c, self.gap
     local w = self.W - 2 * scr.m
     self.w, self.seen = w, {}
     bb:paintRect(ox, oy, self.W, self.H, c.bg)
-    -- o alto: nome e resumo; o pé: a hora e como voltar
+    -- the top: name and summary; the foot: the time and how to return
     local title = Text.cut(Text.clean(scr.recipe.title), Text.PIECE)
     local th, line = scr:tall(title, scr.f_title, w)
     local y = scr.m - gap
@@ -233,17 +233,17 @@ function Page:draw(bb, ox, oy)
     local back = T("Bloqueado · aperte o botão de ligar para voltar"):match(" · (.*)$")
     scr.put(bb, string.format(T("Bloqueado às %s"), os.date("%H:%M")) .. " · " .. back, scr.f_label, c.secondary,
         ox + scr.m, oy + foot, w, true)
-    -- o corpo
+    -- the body
     self.room = foot - gap - y
     local size, body, left = 0, nil, nil
     for _, x in ipairs(scr.items) do size = size + #(x.text or x.label) end
     for _, x in ipairs(scr.steps) do size = size + #x.text end
     for _, f in ipairs(scr.f_lock) do
-        -- só mede as letras em que a conta por alto diz que dá
+        -- only measures the fonts that the rough estimate says will work
         if not body and size <= Lock.WHOLE and size * f.size * f.size * 0.45 <= w * self.room then body = self:whole(f) end
     end
     if not body then
-        self.room = self.room - scr:face(scr.f_info) - gap -- a linha do aviso
+        self.room = self.room - scr:face(scr.f_info) - gap -- the notice line
         if scr.part then body, left = self:cooking() else body, left = self:sheet() end
         if not body then error("a receita não cabe", 0) end
     end
@@ -257,8 +257,8 @@ function Page:draw(bb, ox, oy)
     end
 end
 
---- Chamada pelo bloqueio, antes de qualquer modelo: a tela pronta, ou nil (e então o
---- modelo de sempre). `safe`: a última suspensão falhou, nada de diferente agora.
+--- Called by lock, before any layout: the finished screen, or nil (and then the
+--- usual layout). `safe`: the last suspend failed, nothing different now.
 function Lock.build(plugin, bg, safe)
     local ok, view, painted = pcall(function()
         local scr = not safe and Lock.screen()

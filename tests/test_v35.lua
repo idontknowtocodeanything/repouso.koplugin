@@ -1,6 +1,6 @@
--- 3.5: resumo da manhã, meta da semana, modo viagem,
--- exportar/importar, símbolos dos calendários, tempo do bloqueio e
--- blocos reaproveitados no painel.
+-- 3.5: morning summary, weekly goal, travel mode,
+-- export/import, calendar symbols, lock timing and
+-- reused blocks on the panel.
 local T = require("testlib")
 local S = require("stubs")
 local V = require("repouso_view")
@@ -166,7 +166,7 @@ local h4 = openHits(v4)
 T.ok(#h4 == 1 and h4[1] ~= h1[1] and released >= 1, "livros mudaram: monta de novo e solta o antigo")
 local freed = false
 for _, e in pairs(cache) do local r = e.release; e.release = function() freed = true; r() end end
-v4:free() -- liberar a tela não solta o bloco guardado
+v4:free() -- freeing the screen does not release the kept block
 T.ok(not freed and next(cache) ~= nil, "liberar a tela não solta o bloco guardado")
 V.sweepCache(cache, true)
 T.ok(freed and next(cache) == nil, "tela fechando: solta tudo")

@@ -1,12 +1,12 @@
 --[[--
-7.20: o Pomodoro do relógio de mesa (repouso_stand.lua): 25 minutos de foco, 5
-de pausa e, depois de quatro focos, uma pausa de 15. Mostra os minutos que
-faltam em número grande e uma barra. Sem som no Kindle, o fim de cada etapa
-pisca a tela. A pausa começa sozinha; o foco seguinte espera um toque.
-Anda no mesmo minuto do relógio e vive só na memória: sair do relógio encerra.
-7.24: só a conta dos focos de hoje, no todo e por tarefa, fica guardada.
-7.26: "Parar o tempo" e "Continuar" (repouso_steptimer.lua). Parado, sair do
-relógio não encerra: na volta, ele está como ficou, por até HOLD_MAX segundos.
+7.20: the desk clock's Pomodoro (repouso_stand.lua): 25 minutes of focus, 5
+of break and, after four focuses, a 15-minute break. Shows the minutes
+left in a large number and a bar. With no sound on the Kindle, the end of each step
+flashes the screen. The break starts by itself; the next focus waits for a tap.
+Ticks on the same minute as the clock and lives only in memory: leaving the clock ends it.
+7.24: only the count of today's focuses, in total and per task, is stored.
+7.26: "Stop the time" and "Continue" (repouso_steptimer.lua). Stopped, leaving the
+clock does not end it: on return, it is as it was, for up to HOLD_MAX seconds.
 ]]
 local CenterContainer = require("ui/widget/container/centercontainer")
 local Timer = require("repouso_steptimer")
@@ -22,24 +22,24 @@ local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local VerticalSpan = require("ui/widget/verticalspan")
 
--- 7.22: no fim do foco, a tarefa em que você estava, com "Feita ✓", na pausa
--- e no cartão do fim dela
--- 7.23: você escolhe a tarefa, ou só o tempo, antes de começar (como no
--- Mindwtr: docs.mindwtr.app/use/pomodoro-focus; só a ideia). Ela continua nos
--- focos seguintes até ficar pronta ou você trocar
+-- 7.22: at the end of focus, the task you were on, with "Feita ✓", in the break
+-- and on its end card
+-- 7.23: you choose the task, or just the time, before starting (as in
+-- Mindwtr: docs.mindwtr.app/use/pomodoro-focus; only the idea). It stays for
+-- the following focuses until done or you switch
 local Focus = { FOCUS = 25, PAUSE = 5, LONG = 15, ROUNDS = 4, BLINKS = 4, BLINK_SECS = 0.8, PICK = 5, READ = 30,
     HOLD_MAX = 3 * 3600 }
 
 local function T(s) return require("repouso_i18n").T(s) end
 
--- etapa: "focus", "pause", "long" ou "wait" (o próximo foco espera um toque)
+-- step: "focus", "pause", "long" or "wait" (the next focus waits for a tap)
 local function begin(scr, step, minutes, from)
     scr.focus.step = step
     Timer.start(scr.focus, minutes, from)
 end
 
--- ------------------------------------------------------- os focos de hoje
--- { day, total, by = { [tarefa] = n } }; de outro dia: some
+-- ------------------------------------------------------- today's focuses
+-- { day, total, by = { [task] = n } }; from another day: gone
 local KEY = "focus_today"
 local function dayOf(t) return os.date("%Y-%m-%d", t) end
 local function keyOf(x)
@@ -58,9 +58,9 @@ local function today(scr)
     soft(scr, nil)
 end
 
---- Um foco inteiro acabou em `at`, nesta tarefa ou só no tempo (nil).
+--- A whole focus ended at `at`, on this task or just the time (nil).
 local function count(scr, x, at)
-    if dayOf(at) ~= dayOf(os.time()) then return end -- acabou ontem, com o Kindle dormindo
+    if dayOf(at) ~= dayOf(os.time()) then return end -- ended yesterday, with the Kindle asleep
     local d = today(scr) or { day = dayOf(at), total = 0, by = {} }
     d.total = d.total + 1
     if x then d.by[keyOf(x)] = (tonumber(d.by[keyOf(x)]) or 0) + 1 end
@@ -69,8 +69,8 @@ end
 
 local function focuses(n) return n == 1 and T("1 foco hoje") or string.format(T("%d focos hoje"), n) end
 
---- "3 focos hoje", "5 focos hoje · 2 nesta tarefa" ou, com `named` (o nome não
---- está na tela), "2 focos hoje · Revisar o capítulo". nil: nenhum.
+--- "3 focos hoje", "5 focos hoje · 2 nesta tarefa" or, with `named` (the name is not
+--- on screen), "2 focos hoje · Revisar o capítulo". nil: none.
 local function countText(scr, x, named)
     local d = today(scr)
     if not d or d.total < 1 then return nil end
@@ -81,7 +81,7 @@ local function countText(scr, x, named)
     return focuses(d.total) .. " · " .. string.format(T("%d nesta tarefa"), n)
 end
 
---- As tarefas de hoje, para escolher; nil: não deu para ler.
+--- Today's tasks, to choose from; nil: could not read.
 local function todayList(scr)
     local ok, list = pcall(function()
         return require("repouso_standday").pickTasks(scr, os.time(), Focus.READ)
@@ -89,7 +89,7 @@ local function todayList(scr)
     return ok and list or nil
 end
 
---- A tarefa escolhida, como está agora. Pronta, adiada ou apagada: nenhuma.
+--- The chosen task, as it is now. Done, postponed or deleted: none.
 local function chosen(scr)
     local f = scr.focus
     local list = f and f.task and todayList(scr)
@@ -102,7 +102,7 @@ local function chosen(scr)
     return found
 end
 
---- O toque no tomate: escolher a tarefa e começar; correndo, a pergunta de encerrar.
+--- The tap on the tomato: choose the task and start; running, ask whether to end.
 function Focus.tap(scr)
     local f = scr.focus
     if f then
@@ -114,13 +114,13 @@ function Focus.tap(scr)
     end
 end
 
---- Começa (ou, se esperava, segue com) o próximo foco. `task`: { title, task };
---- false: só o tempo; nil: a mesma de antes.
+--- Starts (or, if waiting, continues with) the next focus. `task`: { title, task };
+--- false: just the time; nil: the same as before.
 function Focus.start(scr, task)
     scr.focus = scr.focus or { round = 1 }
     if task ~= nil then scr.focus.task = task or nil end
     scr.focus.shown, scr.focus.last = nil, nil
-    scr.focus.on = scr.focus.task -- a conta é dela, mesmo se ficar pronta no meio
+    scr.focus.on = scr.focus.task -- the count is its own, even if done midway
     begin(scr, "focus", Focus.FOCUS, os.time())
 end
 
@@ -129,47 +129,47 @@ function Focus.stop(scr)
     Focus.unblink(scr)
 end
 
---- Uma etapa está na tela, correndo ou parada?
+--- Is a step on screen, running or stopped?
 function Focus.running(scr) return scr.focus ~= nil and scr.focus.step ~= "wait" end
 
---- 7.26: o tempo dela está parado?
+--- 7.26: is its time stopped?
 function Focus.held(scr) return Focus.running(scr) and scr.focus.held ~= nil end
 
---- Para o tempo ou, parado, continua.
+--- Stops the time or, if stopped, continues.
 function Focus.toggle(scr)
     if not Focus.running(scr) then return end
     if scr.focus.held then Timer.resume(scr.focus, os.time()) else Timer.hold(scr.focus, os.time()) end
 end
 
---- O relógio fechou: correndo, o Pomodoro acaba; parado, espera a volta.
+--- The clock closed: running, the Pomodoro ends; stopped, waits for the return.
 function Focus.leave(scr)
-    -- (a tela do KOReader de onde ele saiu não fica presa na memória)
+    -- (the KOReader screen it left from is not held in memory)
     Focus.kept = Focus.held(scr) and { focus = scr.focus, from = setmetatable({ plugin = scr.plugin }, { __mode = "v" }) } or nil
     Focus.stop(scr)
 end
 
---- O relógio abriu: o que ficou parado volta, se ainda vale.
+--- The clock opened: what was stopped comes back, if still valid.
 function Focus.back(scr)
     local k = Focus.kept
     Focus.kept = nil
     if not k then return end
     scr.focus = k.focus
-    if k.from.plugin ~= scr.plugin then scr.focus.last = nil end -- "Feita ✓" era da outra tela do KOReader
+    if k.from.plugin ~= scr.plugin then scr.focus.last = nil end -- "Feita ✓" belonged to the other KOReader screen
     Focus.advance(scr)
 end
 
---- Minutos que faltam, de 1 ao total da etapa.
+--- Minutes left, from 1 to the step's total.
 function Focus.left(scr) return Timer.left(scr.focus, os.time()) end
 
---- Passa de etapa se a hora chegou (também depois de o Kindle dormir). true:
---- mudou.
+--- Moves to the next step if the time has come (also after the Kindle slept). true:
+--- changed.
 function Focus.advance(scr)
     local changed, now, f0 = false, os.time(), scr.focus
-    if Focus.held(scr) then -- esquecido parado: acaba sem piscar, e a hora volta
+    if Focus.held(scr) then -- forgotten while stopped: ends without flashing, and the time returns
         if Timer.heldFor(f0, now) >= Focus.HOLD_MAX then Focus.stop(scr) end
         return false
     end
-    -- o relógio do Kindle foi atrasado: a etapa recomeça, em vez de durar horas
+    -- the Kindle clock was set back: the step restarts, instead of lasting hours
     if Focus.running(scr) and f0.stop - now > f0.minutes * 60 + 60 then begin(scr, f0.step, f0.minutes, now) end
     while Focus.running(scr) and now >= scr.focus.stop do
         local f = scr.focus
@@ -192,13 +192,13 @@ function Focus.advance(scr)
     return changed
 end
 
--- ------------------------------------------------------------ a tela pisca
+-- ------------------------------------------------------------ the screen flashes
 function Focus.unblink(scr)
     if scr._blink then UIManager:unschedule(scr._blink) end
     scr._blink, scr._invert = nil, nil
 end
 
---- Inverte as cores algumas vezes e volta ao normal.
+--- Inverts the colors a few times and returns to normal.
 function Focus.blink(scr)
     Focus.unblink(scr)
     local n = 0
@@ -213,7 +213,7 @@ function Focus.blink(scr)
     scr._blink()
 end
 
--- ---------------------------------------------------------------- o que se vê
+-- ---------------------------------------------------------------- what is seen
 local function roundText(f) return string.format(T("Foco %d de %d"), f.round, Focus.ROUNDS) end
 
 local function title(f)
@@ -221,7 +221,7 @@ local function title(f)
     return f.step == "long" and T("Pausa longa") or T("Pausa")
 end
 
---- A tarefa do foco que acabou, se ainda dá para concluir daqui.
+--- The task of the focus that ended, if it can still be completed from here.
 local function last(scr)
     local l = scr.focus and scr.focus.last
     return l and not l.done and l or nil
@@ -230,12 +230,12 @@ end
 local function finishLast(scr, l)
     local f = scr.focus
     local task = f.task
-    l.done, f.task = true, nil -- pronta: o foco seguinte não continua nela
+    l.done, f.task = true, nil -- done: the next focus does not stay on it
     local function undo() l.done, f.task = nil, task end
     if l.fn(undo) == false then undo() end
 end
 
---- Escolher a tarefa: um toque nela já começa. `from`: a primeira que aparece.
+--- Choose the task: a tap on it already starts. `from`: the first one shown.
 local function pickRows(scr)
     local list, from = todayList(scr) or {}, scr.menu.from or 1
     local n = countText(scr)
@@ -256,9 +256,9 @@ local function pickRows(scr)
     return rows
 end
 
---- O cartão do fim da pausa.
+--- The end-of-break card.
 function Focus.cardRows(scr)
-    if scr.menu.focus == "stop" then -- 7.20.1: a pergunta, para um toque errado não perder a contagem
+    if scr.menu.focus == "stop" then -- 7.20.1: the question, so a wrong tap does not lose the count
         return { { { text = T("Encerrar o Pomodoro") .. "?", label = true } }, {
             { text = T("Encerrar"), close = true, fn = function() Focus.stop(scr) end },
             { text = T("Cancelar"), close = true },
@@ -282,8 +282,8 @@ function Focus.cardRows(scr)
     return rows
 end
 
---- Embaixo do número: a etapa, a barra, as horas e (7.23) a tarefa
---- escolhida, que abre com um toque. `p` e a largura vêm do relógio. Devolve o widget, a altura e o que está escrito.
+--- Below the number: the step, the bar, the times and (7.23) the chosen
+--- task; a tap opens it. `p` and the width come from the clock. Returns widget, height and written text.
 function Focus.strip(scr, p, w)
     local f, left, task = scr.focus, Focus.left(scr), chosen(scr)
     local gap = math.floor(p.short * 0.03)
@@ -291,7 +291,7 @@ function Focus.strip(scr, p, w)
         return TextWidget:new{ text = t, face = Font:getFace(name, math.floor(p.short * k)), fgcolor = color,
             max_width = w }
     end
-    -- um botão de 54 pontos ou mais; o toque não pisca a tela
+    -- a button of 54 points or more; the tap does not flash the screen
     local function button(t, fn)
         local bh, b = math.max(54, math.floor(p.short * 0.09)), Size.border.button or 2
         local tw = text(T(t), 0.036, p.bold, p.c.text)
@@ -303,7 +303,7 @@ function Focus.strip(scr, p, w)
     end
     local head = text(title(f), 0.06, p.bold, p.c.text)
     local now, held = os.date("%H:%M"), f.held ~= nil
-    -- 7.26: a hora, até quando vai e, ao lado, o botão que para o tempo e continua
+    -- 7.26: the time, until when it runs and, beside it, the button that stops the time and continues
     local hold, _, foot_h = button(held and "Continuar" or "Parar o tempo", function() Focus.toggle(scr) end)
     local foot = HorizontalGroup:new{ align = "center",
         text(now .. " · " .. (held and T("tempo parado") or string.format(T("até %s"), os.date("%H:%M", f.stop))), 0.045,
@@ -336,7 +336,7 @@ function Focus.strip(scr, p, w)
             math.floor(gap / 2))
         h = h + gap + name:getSize().h
     end
-    -- 7.24: na pausa, os focos de hoje
+    -- 7.24: on break, today's focuses
     local n = f.step ~= "focus" and countText(scr, f.on, not (l or task))
     if n then
         local line = text(n, 0.04, p.reg, p.c.text)

@@ -1,4 +1,4 @@
--- 7.0.3: as tarefas do TaskNotes (Obsidian) no painel.
+-- 7.0.3: TaskNotes (Obsidian) tasks on the panel.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -95,7 +95,7 @@ T.ok(Plugins.line(data, true):find("4 tarefas", 1, true) ~= nil, "curta")
 local Vault = require("repouso_vault")
 T.ok(Vault.wanted(".obsidian/plugins/tasknotes/data.json"), "a sincronização traz a configuração")
 T.ok(not Vault.wanted(".obsidian/plugins/outro/data.json"), "a de outros plugins não")
--- a janela: tocar na tarefa abre os detalhes; Feita grava
+-- the window: tapping the task opens the details; Feita writes
 local Panels = require("repouso_panels")
 local real_summary = Plugins.summary
 Plugins.summary = function(p, b) return real_summary(p, b, now) end
@@ -152,12 +152,12 @@ for _, row in ipairs(rows) do
 end
 T.eq(radios, 2, "Mindwtr ou TaskNotes")
 T.ok(not nova, "7.18: nova tarefa só na aba, sem repetir nos ajustes")
--- o toque numa tarefa da página abre a janela dela (sem Voltar)
+-- tapping a task on the page opens its window (without Voltar)
 plug:runAction({ task = sel.today[1] })
 local d2 = S.shown[#S.shown]
 T.eq(d2.title, "Atrasada", "a tarefa")
 T.eq(d2.buttons[1].text, "Ver a nota", "sem Voltar (veio do painel)")
--- + Nova tarefa cria a nota do TaskNotes
+-- + Nova tarefa creates the TaskNotes note
 plug:runAction({ new_task = true })
 local dlg = S.shown[#S.shown]
 T.eq(dlg.title, "Nova tarefa (TaskNotes)", "o teclado")

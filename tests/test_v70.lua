@@ -1,5 +1,5 @@
--- 7.0: modos. Cada modo decide o que aparece na tela de descanso e no
--- painel; o Automático troca de modo inteiro conforme a parte do dia.
+-- 7.0: modes. Each mode decides what shows on the sleep screen and on the
+-- panel; Automatic switches the whole mode according to the part of the day.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -84,7 +84,7 @@ local function walk(items, d)
 end
 walk(mi.repouso.sub_item_table, 0)
 local all = table.concat(texts, "\n")
-T.ok(n < 180, "menos itens (" .. n .. ")") -- 7.0.2: dois modos; 7.6.0: modo Folha, estilo e letra; 7.6.2: modo e calendário da vida; 7.6.5: modo Mês e contagem; 7.6.8: seções do Personalizado nas duas telas; 7.7: notas à mão
+T.ok(n < 180, "menos itens (" .. n .. ")") -- 7.0.2: 2 modes; 7.6.0: Sheet, style, font; 7.6.2: life; 7.6.5: Month; 7.6.8: Custom; 7.7: handwriting
 T.ok(mi.repouso.sub_item_table[2].text_func and mi.repouso.sub_item_table[2].text_func():find("^Modelo do painel: ") ~= nil, "Modelo do painel logo depois de Abrir o painel")
 T.ok(mi.repouso.sub_item_table[3].text_func and mi.repouso.sub_item_table[3].text_func():find("^Modelo da tela de descanso: ") ~= nil, "e o da tela de descanso")
 for _, gone in ipairs({ "O que aparece no painel", "O que aparece na tela de descanso", "Opções dos modelos", "Modelo por horário",

@@ -1,6 +1,6 @@
 --[[--
-7.24: um erro de rede ou do servidor em uma frase curta, com o que fazer. O
-texto técnico ("host or service not provided…") fica só no registro (Diagnóstico).
+7.24: a network or server error in one short sentence, with what to do. The
+technical text ("host or service not provided…") stays only in the log (Diagnostics).
 ]]
 local T = require("repouso_i18n").T
 
@@ -10,7 +10,7 @@ local WIFI = { "Sem internet.", "Confira o Wi-Fi." }
 local SLOW = { "O servidor demorou a responder.", LATER }
 local CERT = { "A conexão segura falhou.", "Confira a data e a hora do Kindle." }
 local OTHER = { "Não deu certo agora.", LATER }
--- o mais específico primeiro (com as frases de Dashboard.explainError)
+-- the most specific first (with the sentences of Dashboard.explainError)
 local RULES = {
     { "usuário ou senha", { "Usuário ou senha recusados.", "Confira no Armazenamento em nuvem do KOReader." } },
     { "certificado do servidor", { "O certificado do servidor não confere.", "Veja em Testar configuração." } },
@@ -39,12 +39,12 @@ local RULES = {
     { "falha de rede", WIFI },
     { "sem internet", WIFI },
 }
--- daqui para a frente o texto é o da biblioteca de rede
+-- from here on the text is the network library's
 local WRAPPED = { "^não deu para baixar as tarefas: ", "^o servidor não aceitou a gravação: " }
 
---- A frase para mostrar. `opts`: own = o erro pode ser um motivo nosso ("a
---- tarefa já estava feita"): sem regra, aparece como está; queued = já ficou
---- guardado e vai sozinho (sem "tente de novo").
+--- The sentence to show. `opts`: own = the error may be a reason of ours ("the
+--- task was already done"): with no rule, appears as is; queued = already
+--- stored and goes by itself (without "try again").
 function NetError.text(err, opts)
     err, opts = tostring(err or ""), opts or {}
     local own = opts.own and err ~= "" and not err:find("%.lua:%d")
@@ -59,7 +59,7 @@ function NetError.text(err, opts)
     return T(hit[1]) .. " " .. T(hit[2])
 end
 
---- 7.28: o erro é da senha ou da conexão? Digitar outro caminho não resolveria.
+--- 7.28: is the error from the password or the connection? Typing another path would not fix it.
 function NetError.notPath(err)
     err = tostring(err or "")
     if err:find("HTTP 404") or err:find("HTTP 5%d%d") then return false end

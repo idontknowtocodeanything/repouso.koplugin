@@ -1,6 +1,6 @@
 --[[--
-Painel com páginas (Semana, Tarefas, Notícias), rodapé, pílulas e cartões de leitura.
-Carregado por repouso_view.lua: require("repouso_view_pages")(DashboardView, P).
+Panel with pages (Week, Tasks, News), footer, pills and reading cards.
+Loaded by repouso_view.lua: require("repouso_view_pages")(DashboardView, P).
 ]]
 return function(DashboardView, P)
 local C = P.C
@@ -31,14 +31,14 @@ local mark = P.mark
 local sectionLabel = P.sectionLabel
 local startOfDay = P.startOfDay
 
---- Pontos das páginas do painel ("● ○ ○ ○"); o toque num ponto vai à página.
--- (a página Leitura saiu na 4.5.0: cartões, barras da semana e a janela
--- "Leitura da semana" mostram o mesmo sem uma página a mais)
--- 6.6.1: Notas (as anotações do Obsidian e os outros plugins)
+--- Panel page dots ("● ○ ○ ○"); tapping a dot goes to the page.
+-- (the Reading page left in 4.5.0: cards, week bars and the "Leitura da semana"
+-- window show the same without an extra page)
+-- 6.6.1: Notes (Obsidian notes and the other plugins)
 DashboardView.PAGES = { "today", "week", "tasks", "notes", "news" }
 
---- 7.26: as páginas na ordem escolhida (`order`: ajuste page_order; nil, a de
---- sempre). Nome desconhecido ou repetido sai; página que falta vai para o fim.
+--- 7.26: the pages in the chosen order (`order`: setting page_order; nil, the usual
+--- one). Unknown or repeated names drop; a missing page goes to the end.
 function DashboardView.pagesIn(order)
     if type(order) ~= "table" then return DashboardView.PAGES end
     local known, out = {}, {}
@@ -53,8 +53,8 @@ end
 
 DashboardView.PAGE_TITLES = { today = "Hoje", week = "Semana", tasks = "Tarefas", notes = "Notas", news = "Notícias" }
 
--- Barra de abas embaixo, como a barra de navegação do SimpleUI: ícone (Solar)
--- e nome; a aba atual em negrito com um traço grosso em cima.
+-- Tab bar at the bottom, like SimpleUI's navigation bar: icon (Solar)
+-- and name; the current tab in bold with a thick rule on top.
 local NAV_ICONS =
     { today = "nav_hoje", week = "nav_semana", tasks = "nav_tarefas", notes = "nav_notas", news = "qa_noticias" }
 
@@ -63,15 +63,15 @@ local function pageDots(ctx, width)
     local f = face(C.FACE_REGULAR, fsize(0.021, 8))
     local bf = face(C.FACE_BOLD, fsize(0.021, 8))
     local isz = math.floor(f.size * 1.25)
-    -- 7.3: marcador da aba atual com 3 px e célula de no mínimo 64 px (alvo de toque)
+    -- 7.3: current tab marker 3 px thick and a cell of at least 64 px (touch target)
     local Style = require("repouso_style")
     local bar_h = math.max(2, Style.px(Style.RULE))
     local tab_h = Style.px(Style.TAB_H)
     local row = HorizontalGroup:new{ align = "top" }
-    local extra = 0 -- 7.3: o que a barra cresceu para chegar a 64 px
-    -- 6.6.2: a última aba fecha o painel (o toque fora das áreas não fecha mais)
+    local extra = 0 -- 7.3: how much the bar grew to reach 64 px
+    -- 6.6.2: the last tab closes the panel (a tap outside the areas no longer closes)
     local close = ctx.mode == "standby"
-    -- 6.6.6: e a penúltima abre os ajustes do Repouso por cima do painel
+    -- 6.6.6: and the second to last opens Repouso's settings on top of the panel
     local cell_w = math.floor(width / math.max(1, #pages + (close and 2 or 0)))
     for _, p in ipairs(pages) do
         local cur = p == (ctx.page or "today")
@@ -119,7 +119,7 @@ local function pageDots(ctx, width)
         )
     end
     if close then
-        plainCell("nav_mais", "Mais", { panel_more = true }) -- 7.6.4: modelos, relógios e ajustes
+        plainCell("nav_mais", "Mais", { panel_more = true }) -- 7.6.4: layouts, clocks and settings
         plainCell("nav_fechar", "Fechar", { close_panel = true })
     end
     local group = VerticalGroup:new{
@@ -137,17 +137,17 @@ end
 
 DashboardView.pageDots = pageDots
 
---- 7.3: a barra de abas cresceu até 64 px (o desenho fica no meio da
---- célula): o espaço acima dela encolhe a metade que cresceu em cima, nunca
---- a barra. O respiro entre o conteúdo e o traço da aba fica o da 7.2.
+--- 7.3: the tab bar grew to 64 px (the drawing sits in the middle of the
+--- cell): the space above it shrinks by half of what grew on top, never
+--- the bar. The gap between content and the tab rule stays as in 7.2.
 function DashboardView.tabGap(dots, gap)
     local extra = dots and tonumber(dots.tab_extra) or 0
     return math.max(Size.span.vertical_large or 0, gap - math.floor(extra / 2))
 end
 
---- Rodapé da tela de descanso: filete fino, cadeado e como voltar. É o que
---- separa à primeira vista a tela de descanso (Kindle bloqueado) do painel
---- (que tem as abas e áreas tocáveis no mesmo lugar).
+--- Sleep screen footer: thin rule, padlock and how to get back. It is what
+--- tells the sleep screen (Kindle locked) apart at a glance from the panel
+--- (which has the tabs and touch areas in the same place).
 local function lockFooter(ctx, width)
     if not ctx.lock_hint then return nil end
     local f = face(C.FACE_REGULAR, fsize(0.021, 8))
@@ -171,18 +171,18 @@ DashboardView.lockFooter = lockFooter
 local ACCENTS = { ["á"] = "Á", ["à"] = "À", ["â"] = "Â", ["ã"] = "Ã", ["é"] = "É", ["ê"] = "Ê", ["í"] = "Í",
     ["ó"] = "Ó", ["ô"] = "Ô", ["õ"] = "Õ", ["ú"] = "Ú", ["ç"] = "Ç", ["ñ"] = "Ñ", ["ü"] = "Ü" }
 
---- Maiúsculas também nas letras acentuadas ("amanhã" → "AMANHÃ").
+--- Uppercase also in accented letters ("amanhã" → "AMANHÃ").
 function DashboardView.upper(s)
     s = tostring(s or ""):upper()
     return (s:gsub("\195[\128-\191]", function(c) return ACCENTS[c] or c end))
 end
 
---- Semana: os próximos 7 dias, um bloco por dia.
---- Ponto ou barra de cantos arredondados (nada de tamanho zero).
+--- Week: the next 7 days, one block per day.
+--- Dot or bar with rounded corners (no zero size).
 local function pill(w, h, color)
     w, h = math.max(1, math.floor(w)), math.max(1, math.floor(h))
-    -- o tamanho vem do filho: o FrameContainer do KOReader ignora width/height
-    -- no getSize (só os usa para pintar)
+    -- size comes from the child: KOReader's FrameContainer ignores width/height
+    -- in getSize (only uses them to paint)
     return FrameContainer:new{ width = w, height = h, bordersize = 0, padding = 0, margin = 0,
         radius = math.floor(math.min(w, h) / 2), background = color,
         Widget:new{ dimen = Geom:new{ w = w, h = h } } }
@@ -190,7 +190,7 @@ end
 
 DashboardView.pill = pill
 
---- 6.0.2: ponto vazado (só o contorno): dia congelado da sequência do SimpleUI.
+--- 6.0.2: hollow dot (outline only): frozen day of SimpleUI's streak.
 local function ring(d, color, bg)
     d = math.max(4, math.floor(d))
     local b = math.max(2, math.floor(d / 6))
@@ -199,20 +199,20 @@ local function ring(d, color, bg)
 end
 DashboardView.ring = ring
 
---- Barra de progresso arredondada: trilho cinza e a parte feita em preto.
+--- Rounded progress bar: gray track and the done part in black.
 local function progressPill(frac, width, h)
     frac = math.max(0, math.min(1, frac or 0))
     local done = math.floor(width * frac + 0.5)
     local track = pill(width, h, C.LINE)
-    if done < h then return track end -- menos que um ponto: só o trilho
+    if done < h then return track end -- less than one dot: only the track
     return OverlapGroup:new{ dimen = Geom:new{ w = width, h = h }, track, pill(done, h, C.TEXT) }
 end
 
 DashboardView.progressPill = progressPill
 
 
---[==[ 7.3: a linha "mais N tarefas ›" / "mais N compromissos ›" quando a
-     lista corta (o toque abre a janela com tudo) ]==]
+--[==[ 7.3: the "mais N tarefas ›" / "mais N compromissos ›" line when the
+     list is cut (tapping opens the window with everything) ]==]
 local function moreHeight()
     local f = face(C.FACE_BOLD, fsize(0.025, 9))
     return math.max(math.floor(f.size * 1.8), require("repouso_style").touchMin())
@@ -247,7 +247,7 @@ local function buildWeekPage(ctx, width, max_h)
     end
     local total = 0
     for _, list in pairs(by_day) do total = total + #list end
-    -- 7.26: o compromisso número `n`, na ordem da página: a janela abre nele
+    -- 7.26: appointment number `n`, in page order: the window opens on it
     local function nextEvent(n)
         for i = 0, 13 do
             local list = by_day[startOfDay(today + i * 86400 + 12 * 3600)] or {}
@@ -257,19 +257,19 @@ local function buildWeekPage(ctx, width, max_h)
     end
     local label_h = sectionLabel("X", width):getSize().h
     local free_h = math.floor(ff.size * 1.8)
-    -- 7.25: a linha tem no mínimo 40 px, para o dedo; o que não couber fica em "mais N compromissos ›"
+    -- 7.25: the row is at least 40 px, for the finger; what doesn't fit goes to "mais N compromissos ›"
     local base_h = math.floor(rf.size * 1.55)
     local min_h = math.max(base_h, require("repouso_style").px(40))
-    -- 7.30: sem calendário, o botão que liga um no lugar dos dias livres (os feriados ficam)
+    -- 7.30: with no calendar, the button that adds one in place of the free days (holidays stay)
     local connect = ctx.calendar_empty_hint and ctx.mode ~= "screensaver" and DashboardView.emptyState(ctx,
         T("Ligue um calendário para ver seus compromissos aqui."),
         { { T("Adicionar calendário ›"), "calendar" } }, width, rf) or nil
     if connect then max_h = max_h - connect:getSize().h - Size.span.vertical_large end
-    -- os 7 dias sempre aparecem (os livres numa linha discreta); com espaço
-    -- sobrando, seguem os dias com eventos da semana seguinte
-    -- 7.3: devolve também quantos compromissos couberam
+    -- the 7 days always show (free ones on a discreet line); with space
+    -- left, the days with events of the following week follow
+    -- 7.3: also returns how many appointments fit
     local function fill(limit, air, row_h)
-        air = air or 0 -- 7.18: a sobra vira respiro entre os dias
+        air = air or 0 -- 7.18: leftover becomes spacing between days
         row_h = row_h or min_h
         local g = VerticalGroup:new{ align = "left" }
         local used, shown, days = 0, 0, 0
@@ -295,7 +295,7 @@ local function buildWeekPage(ctx, width, max_h)
                 if used + label_h + math.max(label_h, row_h) + (any_day and Size.span.vertical_default + air or 0) > limit then
                     break
                 end
-                -- 7.0.2: um respiro entre os dias
+                -- 7.0.2: a gap between days
                 if any_day then
                     table.insert(g, VerticalSpan:new{ width = Size.span.vertical_default + air })
                     used = used + Size.span.vertical_default + air
@@ -331,7 +331,7 @@ local function buildWeekPage(ctx, width, max_h)
     end
     local function airy(limit)
         local g, shown, days, spare = fill(limit)
-        -- 7.24: cabe tudo: a linha cresce até o alvo de toque, como nas Tarefas
+        -- 7.24: it all fits: the row grows up to the touch target, as in Tasks
         local rh
         if shown == total and shown > 0 then
             rh = math.min(math.max(min_h, require("repouso_style").touchMin()), min_h + math.floor(spare / shown))
@@ -346,9 +346,9 @@ local function buildWeekPage(ctx, width, max_h)
     end
     local g, shown = airy(max_h)
     if shown < total then
-        -- 7.3: a lista cortou: monta de novo com lugar para "mais N compromissos ›"
+        -- 7.3: the list was cut: build again with room for "mais N compromissos ›"
         g, shown = airy(max_h - moreHeight())
-        if shown == 0 and min_h > base_h then -- tela baixa: a linha encolhe antes de não mostrar nenhum
+        if shown == 0 and min_h > base_h then -- short screen: the row shrinks before showing none
             min_h = base_h
             g, shown = airy(max_h - moreHeight())
         end
@@ -368,21 +368,21 @@ local TASK_PARTS = {
     { "upcoming", "POR VIR · PRÓXIMOS 7 DIAS", true }, { "later", "PRÓXIMOS PRAZOS" }, { "waiting", "AGUARDANDO" },
 }
 
---- 6.0.2: "+ Nova tarefa" logo no alto: um toque abre o teclado.
+--- 6.0.2: "+ Nova tarefa" right at the top: one tap opens the keyboard.
 local function newTaskRow(width)
     local row, h = DashboardView.actionRow(DashboardView.PAGE_ACTIONS.tasks({ task_list = true }), width)
     return VerticalGroup:new{ align = "left", row, VerticalSpan:new{ width = Size.span.vertical_large } },
         h + Size.span.vertical_large
 end
 
---- Linhas de tarefas por grupo até `max_h`; `tap` = cada linha abre a tarefa.
---- `k` (5.7): escala da letra (1 = a da página Tarefas).
+--- Task rows by group up to `max_h`; `tap` = each row opens the task.
+--- `k` (5.7): font scale (1 = that of the Tasks page).
 local function taskRows(group, sel, width, max_h, parts, tap, k, row_h)
     k = k or 1
     local rf = face(C.FACE_REGULAR, fsize(0.027 * k, 9))
     local sf = face(C.FACE_REGULAR, fsize(0.022 * k, 8))
     local used, any = 0, false
-    local shown, total = 0, 0 -- 7.3: quantas couberam e quantas há
+    local shown, total = 0, 0 -- 7.3: how many fit and how many there are
     local listed = {}
     local label_h = sectionLabel("X", width):getSize().h
     for _, part in ipairs(parts) do
@@ -390,13 +390,13 @@ local function taskRows(group, sel, width, max_h, parts, tap, k, row_h)
         total = total + #list
         local h = row_h or math.floor(rf.size * 1.7)
         if #list > 0 and used + label_h + math.max(label_h, h) + (any and Size.span.vertical_default or 0) <= max_h then
-            -- 7.0.2: um respiro entre os grupos
+            -- 7.0.2: a gap between groups
             if any then
                 table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
                 used = used + Size.span.vertical_default
             end
             any = true
-            -- 7.0.3: o TaskNotes dá outros nomes aos grupos (sem data…)
+            -- 7.0.3: TaskNotes gives the groups other names (no date…)
             table.insert(
                 group,
                 sectionLabel(
@@ -410,7 +410,7 @@ local function taskRows(group, sel, width, max_h, parts, tap, k, row_h)
             for _, it in ipairs(list) do
                 if used + h > max_h then break end
                 local due = it.due_text
-                -- 7.26: em "Para hoje", só a hora ou o atraso (o "hoje" o título já diz)
+                -- 7.26: in "Para hoje", only the time or the delay (the title already says "today")
                 if part[1] == "today" and (due == "hoje" or due == T("hoje")) then due = nil end
                 local due_w = 0
                 local due_widget
@@ -450,29 +450,29 @@ local function taskRows(group, sel, width, max_h, parts, tap, k, row_h)
 end
 
 
---- Tarefas: foco, para hoje, próximas, prazos, aguardando e projetos.
+--- Tasks: focus, due today, upcoming, deadlines, waiting and projects.
 local function buildTasksPage(ctx, width, max_h, titled)
     local group = VerticalGroup:new{ align = "left" }
     local rf = face(C.FACE_REGULAR, fsize(0.027, 9))
     local sel = ctx.task_list
     if not sel then
-        -- 7.3 (Q5): estado vazio com os botões que resolvem (sem caminho de menu)
+        -- 7.3 (Q5): empty state with the buttons that solve it (no menu path)
         table.insert(group, DashboardView.emptyState(ctx, T("Suas tarefas aparecem aqui."),
-            -- 7.25: o TaskNotes mora no cofre: sem cofre, o botão não teria o que mostrar
+            -- 7.25: TaskNotes lives in the vault: with no vault, the button would have nothing to show
             { { T("Conectar o Mindwtr ›"), "mindwtr" }, ctx.has_vault and { T("Usar o TaskNotes ›"), "tasknotes" } or nil },
             width, rf))
         return group
     end
     local add_h = 0
     if not titled then group[1], add_h = newTaskRow(width) end
-    -- 7.3: se a lista corta, monta de novo com lugar para "mais N tarefas ›"
-    -- 7.25: a linha tem no mínimo 40 px, para o dedo
+    -- 7.3: if the list is cut, build again with room for "mais N tarefas ›"
+    -- 7.25: the row is at least 40 px, for the finger
     local base_h = math.floor(rf.size * 1.7)
-    local min_h = math.max(base_h, require("repouso_style").px(48)) -- 7.31: para o dedo
+    local min_h = math.max(base_h, require("repouso_style").px(48)) -- 7.31: for the finger
     local rows_g = VerticalGroup:new{ align = "left" }
     local used, any, shown, n_tasks = taskRows(rows_g, sel, width, max_h - add_h, TASK_PARTS, true, nil, min_h)
     local more_h = 0
-    if shown == n_tasks and n_tasks > 0 then -- 7.9.2: com espaço, a linha cresce até o alvo de toque
+    if shown == n_tasks and n_tasks > 0 then -- 7.9.2: with room, the row grows up to the touch target
         local spare = max_h
             - add_h
             - used
@@ -487,14 +487,14 @@ local function buildTasksPage(ctx, width, max_h, titled)
         more_h = moreHeight()
         rows_g = VerticalGroup:new{ align = "left" }
         used, any, shown, n_tasks = taskRows(rows_g, sel, width, max_h - add_h - more_h, TASK_PARTS, true, nil, min_h)
-        if shown == 0 and min_h > base_h then -- tela baixa: a linha encolhe antes de não mostrar nenhuma
+        if shown == 0 and min_h > base_h then -- short screen: the row shrinks before showing none
             rows_g = VerticalGroup:new{ align = "left" }
             used, any, shown, n_tasks = taskRows(rows_g, sel, width, max_h - add_h - more_h, TASK_PARTS, true, nil, base_h)
         end
     end
     table.insert(group, rows_g)
     if shown < n_tasks then
-        local n, first = shown + 1, nil -- 7.26: a primeira que ficou de fora: a janela abre nela
+        local n, first = shown + 1, nil -- 7.26: the first one left out: the window opens on it
         for _, part in ipairs(TASK_PARTS) do
             local list = sel[part[1]] or {}
             if n >= 1 and n <= #list then first = list[n] end
@@ -503,12 +503,12 @@ local function buildTasksPage(ctx, width, max_h, titled)
         table.insert(group, (moreRow(n_tasks - shown, "mais 1 tarefa", "mais %d tarefas", width,
             { tasks = true, first = first })))
         used = used + more_h
-        -- o que sobrar fica vazio: os projetos não entram depois do "mais"
+        -- whatever is left stays empty: projects don't come after "mais"
         max_h = used + add_h
     end
     used = used + add_h
-    -- projetos ativos com o andamento, no espaço que sobrar
-    -- 7.0.2: opcional (Ajustes da página Tarefas)
+    -- active projects with progress, in the space left
+    -- 7.0.2: optional (Tasks page settings)
     local projects = ctx.tasks_page_projects ~= false and sel.projects or {}
     local label_h = sectionLabel("X", width):getSize().h
     local pf = face(C.FACE_REGULAR, fsize(0.025, 9))
@@ -521,7 +521,7 @@ local function buildTasksPage(ctx, width, max_h, titled)
         any = true
         table.insert(group, sectionLabel(T("PROJETOS"), width, nil, true))
         used = used + label_h
-        -- cada projeto: nome à esquerda, "7 de 9" à direita e a barra embaixo
+        -- each project: name on the left, "7 de 9" on the right and the bar below
         local cf = face(C.FACE_REGULAR, fsize(0.021, 8))
         local bar_h = math.max(4, math.floor(pf.size * 0.32))
         local line_h = math.floor(pf.size * 1.45)
@@ -556,7 +556,7 @@ local function buildTasksPage(ctx, width, max_h, titled)
         end
     end
     if not any then
-        -- 7.0.4: TaskNotes escolhido, mas a pasta das tarefas ainda não chegou
+        -- 7.0.4: TaskNotes chosen, but the tasks folder has not arrived yet
         local msg = sel.missing
                 and T(
                     "As tarefas do TaskNotes ainda não estão no Kindle. Sincronize o cofre (Ajustes desta página). "
@@ -568,7 +568,7 @@ local function buildTasksPage(ctx, width, max_h, titled)
     return group
 end
 
---- Painel sem agenda: as tarefas ocupam o meio (o toque abre a janela de tarefas).
+--- Panel without agenda: tasks take the middle (tapping opens the tasks window).
 local function buildTasksFill(ctx, width, max_h)
     local group = VerticalGroup:new{ align = "left" }
     local _, any = taskRows(group, ctx.fill_tasks, width, max_h, TASK_PARTS, false)
@@ -576,14 +576,14 @@ local function buildTasksFill(ctx, width, max_h)
     return group
 end
 
---- Texto em até `max` linhas, com "…" se passar; mede e usa só as linhas
---- que o texto ocupa (sem linha vazia embaixo).
+--- Text in up to `max` lines, with "…" if longer; measures and uses only the lines
+--- the text takes (no empty line below).
 local function boxLines(txt, f, color, width, max)
     local lh = math.floor((1 + 0.3) * f.size + 0.5)
     local box = TextBoxWidget:new{ text = txt or "", face = f, width = width, fgcolor = color,
         alignment = "left", height = max * lh, height_overflow_show_ellipsis = true }
-    -- getAllLineCount: as linhas do texto inteiro (getVisLineCount devolve
-    -- as que CABEM, sempre `max`: a manchete curta ficava com uma linha vazia)
+    -- getAllLineCount: the lines of the whole text (getVisLineCount returns
+    -- those that FIT, always `max`: a short headline got an empty line)
     local okn, nl = pcall(function() return box:getAllLineCount() end)
     if okn and nl and nl >= 1 and nl < max then
         box:free()
@@ -593,7 +593,7 @@ local function boxLines(txt, f, color, width, max)
     return box
 end
 
---- Rótulo do dia de uma notícia: HOJE, ONTEM ou a data.
+--- Day label of a news item: HOJE, ONTEM or the date.
 function DashboardView.newsDayLabel(t, now)
     if not t then return T("SEM DATA") end
     local d = startOfDay(t)
@@ -603,17 +603,17 @@ function DashboardView.newsDayLabel(t, now)
     return os.date("%d/%m", t)
 end
 
---[[ Notícias (6.4; 7.5.1): em cima, os botões Jornal do dia e Atualizar;
-     depois a contagem de novas e a hora da atualização e as manchetes,
-     todas do mesmo tamanho, separadas por dia com os mesmos rótulos das
-     outras páginas. O toque numa manchete abre a notícia. ]]
+--[[ News (6.4; 7.5.1): on top, the Jornal do dia and Update buttons;
+     then the new count and update time and the headlines,
+     all the same size, separated by day with the same labels as the
+     other pages. Tapping a headline opens the story. ]]
 local function buildNewsPage(ctx, width, max_h, titled)
     local group = VerticalGroup:new{ align = "left" }
     local tf = face(C.FACE_REGULAR, fsize(0.026, 9))
     local mf = face(C.FACE_REGULAR, fsize(0.020, 7))
     local items = ctx.news_items or {}
     if #items == 0 then
-        -- 7.24: o botão do que falta (os grupos ou baixar); sem feeds, só o texto
+        -- 7.24: the button for what is missing (groups or download); no feeds, only the text
         table.insert(group, DashboardView.emptyState(ctx, ctx.news_hint or T("Nenhuma notícia guardada ainda."),
             ctx.news_action and { ctx.news_action }, width, tf))
         return group
@@ -631,9 +631,9 @@ local function buildNewsPage(ctx, width, max_h, titled)
             max_width = width,
         }
     end
-    -- 7.5.1: Jornal do dia e Atualizar em cima, botões grandes com borda
-    -- (um toque cada); embaixo, a manchete principal e as outras por dia
-    -- 7.18: na linha do título, quando cabem
+    -- 7.5.1: Jornal do dia and Update on top, large bordered buttons
+    -- (one tap each); below, the main headline and the others by day
+    -- 7.18: on the title line, when they fit
     if not titled then
         add((DashboardView.actionRow(DashboardView.PAGE_ACTIONS.news(ctx), width)))
         add(VerticalSpan:new{ width = gap })
@@ -641,7 +641,7 @@ local function buildNewsPage(ctx, width, max_h, titled)
     if ctx.news_status then
         add(TextWidget:new{ text = ctx.news_status, face = mf, fgcolor = C.SUBTLE, max_width = width })
     end
-    -- a manchete principal: a primeira não lida (todas lidas: nenhuma)
+    -- the main headline: the first unread one (all read: none)
     local lead
     for _, it in ipairs(items) do if not it.read then lead = it; break end end
     if lead then
@@ -709,18 +709,18 @@ local function buildNewsPage(ctx, width, max_h, titled)
     return group
 end
 
--- a página Notas entra aqui por repouso_view_notes.lua
+-- the Notes page comes in here through repouso_view_notes.lua
 local PAGE_BUILDERS = { week = buildWeekPage, tasks = buildTasksPage, news = buildNewsPage }
 
---- Margens de baixo e espaço acima do rodapé, iguais em TODAS as telas
---- (Hoje, Semana, Tarefas e os modelos da tela de descanso). Ajustáveis no
---- menu: subir o rodapé (0–5, passos de 2% da altura) e o espaço entre o
---- conteúdo e o rodapé (0 pequeno, 1 médio, 2 grande).
+--- Bottom margins and space above the footer, equal on ALL screens
+--- (Today, Week, Tasks and the sleep screen layouts). Adjustable in the
+--- menu: raise the footer (0–5, steps of 2% of height) and the space between
+--- content and footer (0 small, 1 medium, 2 large).
 function DashboardView.footerMetrics(ctx)
     local sw, sh = Screen:getWidth(), Screen:getHeight()
     local margin = math.floor(math.min(sw, sh) * 0.06)
-    -- embaixo, um pouco mais: o texto da barra de cima já fica alguns pixels
-    -- abaixo da margem; assim a tinta fica à mesma distância da borda
+    -- at the bottom, a bit more: the top bar text already sits a few pixels
+    -- below the margin; this way the ink is the same distance from the edge
     local margin_b = margin + math.floor(margin * 0.11)
     local lift = math.max(0, math.min(5, math.floor(tonumber(ctx.footer_lift) or 0)))
     margin_b = margin_b + math.floor(sh * 0.02 * lift)
@@ -741,8 +741,8 @@ local function buildPage(ctx, width, height)
     }
     local _, _, dots_gap = DashboardView.footerMetrics(ctx)
     dots_gap = DashboardView.tabGap(dots, dots_gap)
-    -- 6.0.1: os dois espaços que entram de fato (com 3, a página ficava
-    -- mais curta e centralizada: lembrete e abas 5 px fora do lugar da Hoje)
+    -- 6.0.1: the two spaces that actually go in (with 3, the page came out
+    -- shorter and centered: reminder and tabs 5 px off from Today's)
     local fixed = top:getSize().h + title:getSize().h + dots:getSize().h + Size.span.vertical_large * 2 + dots_gap
     local acts = DashboardView.PAGE_ACTIONS[ctx.page] and DashboardView.PAGE_ACTIONS[ctx.page](ctx)
     local head = acts and DashboardView.titleRow(title, acts, width)
@@ -766,9 +766,9 @@ local function buildPage(ctx, width, height)
     }
 end
 
---- 5.7: painel com as tarefas em destaque: foco, hoje, próximas ações e
---- prazos, em letra maior, logo abaixo do relógio e do clima. Cada linha
---- abre a tarefa; sem nada pendente, uma linha curta (e o resto é da agenda).
+--- 5.7: panel with tasks highlighted: focus, today, next actions and
+--- deadlines, in larger text, right below the clock and weather. Each row
+--- opens the task; with nothing pending, a short line (the rest is for agenda).
 local FOCUS_PARTS = {
     { "focus", "FOCO" }, { "today", "PARA HOJE" }, { "inbox", "CAIXA DE ENTRADA" }, { "next", "PRÓXIMAS AÇÕES" },
     { "later", "PRÓXIMOS PRAZOS" },
@@ -779,13 +779,13 @@ function DashboardView.buildTaskFocus(ctx, width, max_h, min_row)
     local group = VerticalGroup:new{ align = "left" }
     local used, any, _, _, listed = taskRows(group, sel, width, max_h, FOCUS_PARTS, true, 1.12, min_row)
     if any then
-        -- 6.0.2: + Nova tarefa no fim, se couber
+        -- 6.0.2: + Nova tarefa at the end, if it fits
         local add, add_h = newTaskRow(width, 1.12)
         if used + add_h <= max_h then table.insert(group, add) else add:free() end
         return group, listed
     end
     group:free()
-    -- 6.6.8: grupos escondidos nos Ajustes: sem "Nada pendente" (pode haver tarefas neles)
+    -- 6.6.8: groups hidden in Settings: no "Nada pendente" (there may be tasks in them)
     if ctx.task_groups_filtered then return nil end
     local f = face(C.FACE_REGULAR, fsize(0.029, 10))
     local label = sectionLabel(T("TAREFAS"), width)

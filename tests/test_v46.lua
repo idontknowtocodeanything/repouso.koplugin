@@ -1,4 +1,4 @@
--- 4.6: notícias (RSS/Atom) com a lista de feeds do RSS Reader.
+-- 4.6: news (RSS/Atom) with RSS Reader's feed list.
 local T = require("testlib")
 local S = require("stubs")
 local lfs = require("lfs")
@@ -88,12 +88,12 @@ local sel = RSS.selectedFeeds(groups, { "Ciência" })
 T.eq(#sel, 1, "só os grupos escolhidos")
 T.eq(sel[1].group, "Ciência", "grupo no feed")
 T.eq(#RSS.selectedFeeds(groups, nil), 0, "nada escolhido: nada")
--- o arquivo do RSS Reader roda sem acesso a nada (nem os.execute)
+-- the RSS Reader file runs with access to nothing (not even os.execute)
 write(reader_dir .. "/rssreader_local_defaults.lua", "os.execute('touch " .. S.dir .. "/pwned'); return { accounts = {} }")
 local g2 = RSS.groups(nil)
 T.eq(#g2, 0, "arquivo que tenta rodar comandos: ignorado")
 T.eq(lfs.attributes(S.dir .. "/pwned"), nil, "e nada foi executado")
--- feeds.txt como reserva
+-- feeds.txt as fallback
 os.remove(reader_dir .. "/rssreader_local_defaults.lua")
 local rdir = S.dir .. "/rssdir"
 lfs.mkdir(rdir)
@@ -125,14 +125,14 @@ T.eq(#data.items, 4, "manchetes juntas")
 T.eq(data.items[1].title, "Cidades & bicicletas: o que muda", "mais nova primeiro")
 T.eq(data.items[1].group, "Cidades", "grupo guardado")
 T.eq(data.items[1].summary, "Primeiro & segundo parágrafo.\nOutro “trecho”.", "resumo com quebra de linha guardado")
--- um feed que falha depois guarda as manchetes antigas
+-- a feed that fails later keeps the old headlines
 fail["https://blog.exemplo/atom"] = true
 RSS.fetch(rdir, feeds, http, now + 3600)
 local d2 = RSS.load(rdir)
 local blog = 0
 for _, it in ipairs(d2.items) do if it.feed == "blog.exemplo" then blog = blog + 1 end end
 T.eq(blog, 2, "feed fora do ar: mantém as manchetes de antes")
--- ida e volta do arquivo com tabulações e quebras
+-- file round trip with tabs and line breaks
 local rt = RSS.deserialize(RSS.serialize({ fetched_at = 5, items = { { group = "G\t1", feed = "F", time = 7, title = "T\\x", summary = "a\nb", link = "https://x" } } }))
 T.ok(rt.items[1].group == "G 1" and rt.items[1].title == "T\\x" and rt.items[1].summary == "a\nb", "serialização segura")
 T.eq(RSS.deserialize("lixo"), nil, "arquivo estranho: nil")
@@ -160,7 +160,7 @@ S.textboxes = {}
 pop = Panels.showNews(plug)
 T.ok(not texts():find("Cidades & bicicletas", 1, true), "só o grupo escolhido")
 T.ok(texts():find("Novo ensaio", 1, true), "manchete do grupo")
--- toque abre o detalhe
+-- tap opens the detail
 local tapped
 for _, p in ipairs(pop.pages) do
     for _, wd in ipairs(p) do if wd.tap_callback and not tapped then tapped = wd end end
@@ -173,7 +173,7 @@ T.ok(det and det.title == "Notícia", "detalhe da notícia")
 local names = {}
 for _, b in ipairs(require("repouso_popup").flatButtons(det.buttons)) do names[#names + 1] = b.text end
 T.ok(not table.concat(names, ","):find("Ler artigo", 1, true), "sem RSS Reader: sem Ler artigo")
--- 4.8.7: leitura só na janela, mesmo com o RSS Reader instalado
+-- 4.8.7: reading only in the window, even with RSS Reader installed
 local opened
 package.loaded["rssreader_external_api"] = { isAvailable = function() return true end,
     openSanitized = function(url, title) opened = url .. "|" .. title end }
@@ -183,7 +183,7 @@ for _, b in ipairs(require("repouso_popup").flatButtons(det2.buttons)) do names2
 T.ok(not table.concat(names2, ","):find("Ler artigo", 1, true), "com RSS Reader: sem Ler artigo (só a janela)")
 T.ok(opened == nil, "não abre fora da janela")
 package.loaded["rssreader_external_api"] = nil
--- grupos: toque liga e desliga
+-- groups: tap turns on and off
 local gp = Panels.showNewsGroups(plug)
 local rows = {}
 for _, p in ipairs(gp.pages) do for _, wd in ipairs(p) do if wd.tap_callback then rows[#rows + 1] = wd end end end
@@ -225,7 +225,7 @@ local steps = 0
 while #queue > 0 do table.remove(queue, 1)(); steps = steps + 1 end
 T.eq(steps, #feeds + 1, "um passo por feed, mais o fim")
 T.ok(got and got[1] >= 1, "resultado no fim")
--- pelo plugin: usa o agendador do KOReader e registra no log
+-- via the plugin: uses KOReader's scheduler and logs
 local H = require("repouso_http")
 local real_get = H.get
 local gets = 0

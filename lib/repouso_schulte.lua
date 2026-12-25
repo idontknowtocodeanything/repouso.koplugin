@@ -1,12 +1,12 @@
 --[[--
-7.6.4: Tabela de Schulte, como a do EinkDashboard: uma grade 5 × 5
-embaralhada; toque nos números de 1 a 25, em ordem. Os números só aparecem
-ao tocar em Começar; a pausa esconde a grade e não conta o tempo. Guarda o
-melhor tempo sem erro. Só a lógica; a tela fica em repouso_games_ui.lua.
+7.6.4: Schulte Table, like EinkDashboard's: a shuffled 5 × 5 grid;
+tap the numbers from 1 to 25, in order. The numbers only appear
+on tapping Start; pause hides the grid and does not count time. Keeps the
+best error-free time. Logic only; the screen is in repouso_games_ui.lua.
 ]]
 local Schulte = { SIZE = 5 }
 
---- Jogo novo, embaralhado. `seed` para repetir nos testes.
+--- New game, shuffled. `seed` to repeat in tests.
 function Schulte.new(seed)
     local n = Schulte.SIZE * Schulte.SIZE
     local state = seed or os.time()
@@ -20,7 +20,7 @@ function Schulte.new(seed)
     return { cells = cells, n = n, next = 1, errors = 0, state = "ready", elapsed = 0, started_at = nil }
 end
 
---- Começa ou continua (`now`: segundos, com fração).
+--- Starts or continues (`now`: seconds, with fraction).
 function Schulte.start(g, now)
     if g.state == "ready" or g.state == "paused" then
         g.state, g.started_at = "running", now
@@ -38,7 +38,7 @@ function Schulte.time(g, now)
     return g.elapsed
 end
 
---- Toque na casa `i`. Devolve "ok", "wrong", "done" ou nil (fora de jogo).
+--- Tap on cell `i`. Returns "ok", "wrong", "done" or nil (out of play).
 function Schulte.tap(g, i, now)
     if g.state ~= "running" or not g.cells[i] then return nil end
     if g.cells[i] ~= g.next then
@@ -54,11 +54,11 @@ function Schulte.tap(g, i, now)
     return "ok"
 end
 
---- O número já foi achado?
+--- Has the number been found?
 function Schulte.found(g, i) return g.cells[i] and g.cells[i] < g.next end
 
---- Melhor tempo: só conta jogo terminado sem erro. Devolve o novo melhor e
---- se é recorde.
+--- Best time: only counts a game finished without error. Returns the new best and
+--- whether it is a record.
 function Schulte.best(g, old)
     if g.state ~= "done" or g.errors > 0 then return old, false end
     local t = math.floor(g.elapsed * 10 + 0.5) / 10
@@ -66,7 +66,7 @@ function Schulte.best(g, old)
     return old, false
 end
 
---- "42,3 s" ou "1 min 05 s"
+--- "42,3 s" or "1 min 05 s"
 function Schulte.formatTime(s, comma)
     s = tonumber(s) or 0
     if s < 60 then

@@ -1,6 +1,6 @@
--- 7.9.2: o toque de dois dedos que prendia a tela, a fila do Mindwtr que
--- parava, e as correções do caderno. Com KOREADER_SRC (no GitHub e aqui), o
--- toque passa pelo detector de gestos de verdade do KOReader.
+-- 7.9.2: the two-finger tap that froze the screen, the Mindwtr queue that
+-- stopped, and the notebook fixes. With KOREADER_SRC (on GitHub and here), the
+-- touch goes through KOReader's real gesture detector.
 local T = require("testlib")
 require("stubs")
 package.loaded["json"] = package.loaded["json"] or require("json_mini")
@@ -152,7 +152,7 @@ T.eq(drawn, 0, "o painel nunca redesenha com o Kindle bloqueado")
 plug.standby_screen = nil
 
 
--- o detector de gestos do KOReader de verdade
+-- KOReader's real gesture detector
 local KO = os.getenv("KOREADER_SRC")
 local gf = KO and loadfile(KO .. "/frontend/device/gesturedetector.lua")
 if not gf then return end
@@ -193,7 +193,7 @@ for _, raw in ipairs({ true, false }) do
     scr = UI.NoteScreen:new{ plugin = plug, isLoose = function() return false end }
     T.eq(scr.raw ~= nil, raw, tag .. "ligado como pedido")
     local cv, ev, seen = scr.canvas, {}, {}
-    local function frame(t, list) -- como o Input do KOReader: um quadro vivo por slot, só os que mudaram
+    local function frame(t, list) -- like KOReader's Input: one live frame per slot, only those that changed
         local mt = {}
         for _, e in ipairs(list) do
             local sl = ev[e[1]] or { slot = e[1] }

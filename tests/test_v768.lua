@@ -1,4 +1,4 @@
--- 7.6.8: modo Personalizado (você escolhe as seções de cada tela).
+-- 7.6.8: Custom mode (you choose the sections of each screen).
 local T = require("testlib")
 require("stubs")
 local Dashboard = require("main")
@@ -7,7 +7,7 @@ local plug = Dashboard:new{ ui = { menu = { registerToMainMenu = function() end 
 T.suite("7.6.8: modo Personalizado")
 plug:applyMode("agenda")
 T.ok(plug:getSetting("custom_lock") == nil, "sem escolha, nada gravado")
--- 7.8: o Personalizado é o Dia com capas, com as seções que você escolher
+-- 7.8: Custom is Day with covers, with the sections you choose
 plug:applyMode("custom")
 T.ok(plug:getSetting("custom_lock") == nil, "trocar de modo não grava seções")
 T.eq(plug:currentMode("lock"), "full", "modo da tela de descanso: Dia com capas")

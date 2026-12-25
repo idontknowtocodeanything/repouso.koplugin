@@ -1,7 +1,7 @@
 --[[--
-Exportar e importar as configurações.
-7.24: o mesmo Exportar guarda as notas locais e as páginas à mão num zip.
-Carregado por main.lua: require("repouso_export")(Dashboard, shared).
+Export and import the settings.
+7.24: the same Export saves the local notes and handwritten pages in a zip.
+Loaded by main.lua: require("repouso_export")(Dashboard, shared).
 ]]
 return function(Dashboard, shared)
 local CalendarStore = shared.CalendarStore
@@ -14,16 +14,16 @@ local loadSettings = shared.loadSettings
 local T = require("repouso_i18n").T
 
 ---------------------------------------------------------------------------
--- 3.5: exportar e importar as configurações
+-- 3.5: export and import the settings
 ---------------------------------------------------------------------------
--- O que vai para o arquivo: preferências, cidade, calendários e regras.
--- Não vão: senhas, estado interno (últimos downloads, avisos já mostrados).
+-- What goes into the file: preferences, city, calendars and rules.
+-- What does not: passwords, internal state (last downloads, notices already shown).
 local EXPORT_EXTRA = { "ics_dir", "books_dir", "tbr_collection", "weather_city", "weather_lat", "weather_lon",
     "pirate_key", "mindwtr_cloud", "mindwtr_folder", "mindwtr_url", "mindwtr_user",
     "obsidian_vault", "obsidian_cloud", "obsidian_remote", "obsidian_note",
     "holiday_state", "never_suggest", "calendar_rules", "hide_words", "hide_on_panel", "hide_on_lock",
     "bookshelf_cards_off", "news_max_age", "page_order",
-    -- 7.26: o modelo de cada tela e as partes do Dia
+    -- 7.26: each screen's layout and the Day parts
     "mode_lock", "mode_panel", "auto_day", "auto_book", "custom_lock", "custom_panel", "day_lock", "day_panel" }
 local EXPORT_SKIP = { last_fetch = true, mindwtr_last = true, mindwtr_pass = true, battery_log = true,
     vault_last = true, vault_text = true }
@@ -57,7 +57,7 @@ Dashboard._serialize = serialize
 
 function Dashboard:exportPath() return self:icsDir() .. "/repouso-config.lua" end
 
--- 7.24: o endereço sem "usuario:senha@"
+-- 7.24: the address without "usuario:senha@"
 local function bare(url) return type(url) == "string" and url:gsub("^(%a[%w+.-]*://)[^/?#]*@", "%1") or url end
 
 function Dashboard:exportSettings()
@@ -83,15 +83,15 @@ function Dashboard:exportSettings()
 end
 
 ---------------------------------------------------------------------------
--- 7.24: a cópia das notas locais (notas/) e das páginas à mão (maos/)
+-- 7.24: the copy of local notes (notas/) and handwritten pages (maos/)
 ---------------------------------------------------------------------------
--- As mesmas pastas de koreader/repouso: para voltar, é só copiá-las por cima.
--- O cofre do Obsidian fica de fora (está no servidor ou no computador).
-Dashboard.ZIP_MAX = 64 * 1024 * 1024 -- bytes, somando os arquivos
-Dashboard.ZIP_KEEP = 2               -- quantos zips nossos ficam
+-- The same folders as koreader/repouso: to restore, just copy them over.
+-- The Obsidian vault is left out (it is on the server or computer).
+Dashboard.ZIP_MAX = 64 * 1024 * 1024 -- bytes, adding up the files
+Dashboard.ZIP_KEEP = 2               -- how many of our zips are kept
 
---- Os arquivos da cópia, em ordem: { {name = "notas/x.md", path, size, mtime} },
---- os bytes, quantas notas, quantas páginas à mão e quantas receitas.
+--- The copy's files, in order: { {name = "notas/x.md", path, size, mtime} },
+--- the bytes, how many notes, how many handwritten pages and how many recipes.
 function Dashboard:notesFiles()
     local lfs = require("libs/libkoreader-lfs")
     local base, out, bytes, notes, inks, recipes = self:icsDir(), {}, 0, 0, 0, 0
@@ -118,8 +118,8 @@ function Dashboard:notesFiles()
     return out, bytes, notes, inks, recipes
 end
 
--- Confere o zip fechado (o disco cheio no fim não dá erro ao gravar) e marca
--- os nomes com acento como UTF-8, para o Windows os mostrar certos.
+-- Checks the closed zip (a disk full at the end gives no write error) and marks
+-- accented names as UTF-8, so Windows shows them right.
 local function sealZip(path, n)
     local f = io.open(path, "r+b")
     if not f then return false end
@@ -134,7 +134,7 @@ local function sealZip(path, n)
     local ok = eocd:sub(1, 4) == "PK\5\6" and le(eocd, 11, 2) == n and cd_at + cd_size + 22 == size
     local cd = ok and f:seek("set", cd_at) and f:read(cd_size) or ""
     local p = 1
-    local function mark(at) -- bit 11 das opções da entrada
+    local function mark(at) -- bit 11 of the entry's options
         f:seek("set", at)
         local b = (f:read(1) or "\0"):byte()
         f:seek("set", at)
@@ -153,9 +153,9 @@ local function sealZip(path, n)
     return f:close() and ok and true or false
 end
 
---- Grava repouso-notas-AAAA-MM-DD.zip ao lado do arquivo das configurações.
---- Devolve { name, notes, inks, recipes }; nil sem nada a guardar; ou nil e o erro.
---- Um erro não deixa nada pela metade, nem mexe nos zips de antes.
+--- Writes repouso-notas-AAAA-MM-DD.zip beside the settings file.
+--- Returns { name, notes, inks, recipes }; nil with nothing to save; or nil and the error.
+--- An error leaves nothing half done, nor touches earlier zips.
 function Dashboard:exportNotes(now)
     local files, bytes, notes, inks, recipes = self:notesFiles()
     if #files == 0 then return nil end
@@ -170,12 +170,12 @@ function Dashboard:exportNotes(now)
     local ok, err = pcall(function()
         zip = require("ffi/archiver").Writer:new{}
         if not zip:open(tmp, "zip") then error("não foi possível criar o arquivo", 0) end
-        for _, it in ipairs(files) do -- um por vez na memória
+        for _, it in ipairs(files) do -- one at a time in memory
             local f = io.open(it.path, "rb")
             local data = f and f:read("*a")
             if f then f:close() end
             if not data then error("não deu para ler " .. it.name, 0) end
-            -- a imagem já é comprimida
+            -- the image is already compressed
             zip:setZipCompression(it.name:match("%.png$") and "store" or "deflate")
             if not zip:addFileFromMemory(it.name, data, it.mtime) then error("não foi possível gravar (disco cheio?)", 0) end
         end
@@ -185,7 +185,7 @@ function Dashboard:exportNotes(now)
     if ok and not os.rename(tmp, dir .. "/" .. name) then ok, err = false, "não foi possível gravar" end
     if not ok then os.remove(tmp); return nil, tostring(err) end
     pcall(Safe.syncDirs, { [dir] = true })
-    pcall(function() -- só os nossos, pelo nome
+    pcall(function() -- only ours, by name
         local old = {}
         for f in require("libs/libkoreader-lfs").dir(dir) do
             if f:match("^repouso%-notas%-%d%d%d%d%-%d%d%-%d%d%.zip$") and f ~= name then old[#old + 1] = f end
@@ -196,12 +196,12 @@ function Dashboard:exportNotes(now)
     return { name = name, notes = notes, inks = inks, recipes = recipes }
 end
 
---- 7.24: o texto é só uma tabela de valores? Sem função, laço, chamada nem conta,
---- e nada já compilado: um arquivo de outra pessoa não trava nem roda nada.
+--- 7.24: is the text only a table of values? No function, loop, call or arithmetic,
+--- and nothing precompiled: someone else's file neither freezes nor runs anything.
 local function onlyTable(text)
     local pos, first = text:match("^\239\187\191()") or 1, true
     while true do
-        if pos > #text + 1 then return false end -- texto que não fecha (o match daria nil)
+        if pos > #text + 1 then return false end -- text that does not close (the match would give nil)
         pos = text:match("^%s*()", pos)
         if pos > #text then return not first end
         local c, stop = text:sub(pos, pos), nil
@@ -212,7 +212,7 @@ local function onlyTable(text)
         elseif first then
             if word ~= "return" then return false end
             first, stop = false, pos + #word
-        elseif word then -- uma chave, ou true, false e nil: nada que chame ou acesse
+        elseif word then -- a key, or true, false and nil: nothing that calls or accesses
             stop = pos + #word
             if not text:find("^%s*[=,;}%]]", stop) then return false end
         elseif c == '"' or c == "'" then
@@ -231,7 +231,7 @@ local function onlyTable(text)
     end
 end
 
---- Lê o arquivo exportado (sem executar nada além de uma tabela). Tabela ou nil, erro.
+--- Reads the exported file (executing nothing but a table). Table or nil, error.
 function Dashboard.readExport(text)
     if type(text) ~= "string" or text == "" then return nil, "arquivo vazio" end
     if #text > 200000 then return nil, "arquivo grande demais" end
@@ -255,23 +255,23 @@ function Dashboard:importSettings(text)
         local tv = type(v)
         if allowed[k] and (tv == "string" or tv == "number" or tv == "boolean" or tv == "table")
             and (def == nil or type(def) == tv) then
-            if k == "ics_urls" then -- 7.31: idem, para os calendários
+            if k == "ics_urls" then -- 7.31: same, for the calendars
                 local mine = {}
                 for _, u in ipairs(self:getSetting(k) or {}) do mine[bare(u)] = u end
                 for i, u in ipairs(v) do v[i] = mine[u] or u end
             end
-            -- 7.24: o mesmo endereço, só sem a senha: fica o daqui, que funciona
+            -- 7.24: the same address, only without the password: the one here stays, which works
             if not (k == "mindwtr_url" and v == bare(self:getSetting(k))) then self:setSetting(k, v) end
             n = n + 1
         end
     end
-    -- 7.16: um arquivo antigo pode trazer opções que saíram
+    -- 7.16: an old file may bring removed options
     pcall(function()
         Dashboard.dropOptions716(Dashboard._store())
         local m = Dashboard._pending_mode
         Dashboard._pending_mode = nil
         if m or data.mode_lock or data.mode_panel then self:applyMode(m or "keep") end
-        -- 7.27: um arquivo antigo, só com o desenho da tela: o modelo mais parecido, não a Automática daqui
+        -- 7.27: an old file, with only the screen design: the closest layout, not Automatic from here
         if data.mode_lock == nil and data.lock_template ~= nil and self:currentMode("lock") == "smart" then
             self:applyMode(Dashboard.guessMode(function(k) return data[k] end), nil, "lock")
         end
@@ -299,7 +299,7 @@ function Dashboard:exportInteractive()
         return
     end
     Log.info("configurações exportadas (" .. n .. " itens)")
-    -- 7.24: as notas depois; um erro nelas não muda o que já foi salvo
+    -- 7.24: notes afterwards; an error in them does not change what was already saved
     local wait = InfoMessage:new{ text = T("Guardando as notas…") }
     UIManager:show(wait)
     UIManager:forceRePaint()

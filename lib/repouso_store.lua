@@ -1,18 +1,18 @@
 --[[--
-7.28: a gravação dos ajustes (settings/repouso.lua), num caminho só.
+7.28: writing of the settings (settings/repouso.lua), through a single path.
 
-O KOReader grava por cima do arquivo e não vê o cartão cheio: a primeira
-gravação cortava os ajustes e a seguinte punha o arquivo cortado no lugar da
-cópia (.old). Aqui o texto vai para um provisório, e só um provisório inteiro
-troca de nome. O formato, os nomes e a regra dos 60 s da cópia são os do
-KOReader (luasettings.lua), que continua lendo os dois.
+KOReader writes over the file and does not see a full card: the first
+write truncated the settings and the next put the truncated file in place of the
+copy (.old). Here the text goes to a temporary file, and only a complete one
+is renamed. The format, names and 60 s rule of the copy are
+KOReader's (luasettings.lua), which still reads both.
 ]]
 local lfs = require("libs/libkoreader-lfs")
 local Safe = require("repouso_safe")
 
 local Store = {}
 
---- O arquivo abre? Só uma vez por sessão: depois, é o que gravamos.
+--- Does the file open? Only once per session: after that, it is what we wrote.
 local function opens(path)
     local fn = loadfile(path)
     if not fn then return false end
@@ -20,7 +20,7 @@ local function opens(path)
     return ok and type(t) == "table"
 end
 
---- Grava `text` inteiro ou deixa tudo como estava. true ou false.
+--- Writes `text` whole or leaves everything as it was. true or false.
 local function write(st, text)
     local path = st.file
     local tmp, old = path .. ".tmp", path .. ".old"
@@ -29,7 +29,7 @@ local function write(st, text)
     local ok = f:write(text)
     if ok and Safe.syncFile then ok = Safe.syncFile(f) end
     if not f:close() or not ok or lfs.attributes(tmp, "size") ~= #text then os.remove(tmp); return false end
-    -- a cópia: o arquivo de antes, parado há mais de 60 s, e só se ele abre
+    -- the copy: the previous file, untouched for over 60 s, and only if it opens
     local at, moved = lfs.attributes(path, "modification"), false
     if at and at < os.time() - 60 and (st._opens or opens(path)) then moved = os.rename(path, old) end
     if not os.rename(tmp, path) then
@@ -42,21 +42,21 @@ local function write(st, text)
     return true
 end
 
---- Troca o flush de `st` (LuaSettings) pelo seguro: devolve false se não gravou.
+--- Swaps the flush of `st` (LuaSettings) for the safe one: returns false if not written.
 function Store.wrap(st)
     local before = st.flush
     function st.flush(self)
         local okd, dump = pcall(require, "dump")
         local okt, text = false, nil
         if okd and type(self.file) == "string" then okt, text = pcall(dump, self.data, nil, true) end
-        if not okt or type(text) ~= "string" then return before(self) end -- outro KOReader: como ele fazia
+        if not okt or type(text) ~= "string" then return before(self) end -- another KOReader: as it did
         return write(self, "-- " .. self.file .. "\nreturn " .. text .. "\n") and self or false
     end
     return st
 end
 
---- Grava os ajustes. Não deu: continuam valendo na memória, a pessoa fica
---- sabendo uma vez (até voltar a gravar) e o "gravar depois" tenta de novo.
+--- Writes the settings. If it fails: they stay valid in memory, the person is
+--- told once (until writing works again) and "save later" tries again.
 function Store.save(D, st)
     local ok, res = pcall(st.flush, st)
     if ok and res ~= false then

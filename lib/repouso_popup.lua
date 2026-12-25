@@ -1,18 +1,18 @@
 --[[--
-Janela (popup) no estilo do SimpleUI: cartão branco com cantos arredondados
-e borda fina, título em negrito com subtítulo discreto, botão de fechar,
-conteúdo com bastante respiro e botões planos do próprio KOReader no rodapé.
+Window (popup) in the SimpleUI style: white card with rounded corners
+and a thin border, bold title with a discreet subtitle, close button,
+content with plenty of breathing room and KOReader's own flat buttons at the bottom.
 
-Uso:
+Usage:
     Popup:new{
         title = "Agenda", subtitle = "próximos 14 dias",
-        pages = { widget1, widget2 },      -- ou content = widget
+        pages = { widget1, widget2 },      -- or content = widget
         buttons = { { text = "Atualizar", callback = fn } },
         dark = false,
     }
-O conteúdo de cada página é montado por quem chama, com a largura
-`Popup.contentWidth()` e a altura `Popup.contentHeight()`.
-Toque fora do cartão ou no × fecha. ‹ › trocam de página.
+The content of each page is built by the caller, with width
+`Popup.contentWidth()` and height `Popup.contentHeight()`.
+A tap outside the card or on × closes it. ‹ › change pages.
 ]]
 
 local Blitbuffer = require("ffi/blitbuffer")
@@ -47,35 +47,35 @@ local Popup = InputContainer:extend{
     subtitle = nil,
     pages = nil,
     content = nil,
-    buttons = nil,     -- { {text=, callback=}, ... } (uma linha) ou { {linha 1}, {linha 2} }
+    buttons = nil,     -- { {text=, callback=}, ... } (one row) or { {row 1}, {row 2} }
     dark = false,
-    colors = nil,      -- paleta (DashboardView.palette)
+    colors = nil,      -- palette (DashboardView.palette)
     page = 1,
     on_close = nil,
-    tap_pages = false, -- leitura: toque na metade direita do texto avança, na esquerda volta
-    keep_pages = false, -- true: quem chamou reaproveita as páginas depois de fechar
-    fullscreen = false, -- 5.3.1: ocupa a tela toda (leitura), mas continua popup: ×, Voltar e botões fecham
+    tap_pages = false, -- reading: a tap on the right half of the text goes forward, on the left goes back
+    keep_pages = false, -- true: the caller reuses the pages after closing
+    fullscreen = false, -- 5.3.1: fills the whole screen (reading), but is still a popup: ×, Back and buttons close it
 }
 
 local function short() return math.min(Screen:getWidth(), Screen:getHeight()) end
 
 function Popup.outerWidth(full)
     if full then return Screen:getWidth() end
-    -- 7.26: a margem é a do lado menor: deitado, a janela também cobre o painel
+    -- 7.26: the margin is that of the shorter side: in landscape, the window also covers the panel
     return Screen:getWidth() - (short() - math.floor(short() * 0.9))
 end
 
 function Popup.padding()
     return math.floor(short() * 0.045)
 end
---- 7.18: o respiro entre o título, o corpo e os botões.
+--- 7.18: the spacing between the title, the body and the buttons.
 function Popup.gap() return math.floor(Popup.padding() / 3) end
 
---- 7.18: altura mínima do que se toca numa janela: botões e linhas das listas.
+--- 7.18: minimum height of anything tapped in a window: buttons and list rows.
 function Popup.touchRow() return Style.px(54) end
 function Popup.listRow() return Style.px(48) end
---- Uma linha de lista: o conteúdo no meio da altura; as linhas encostam uma na
---- outra. A FrameContainer guarda a posição ao pintar (dimen): é a área do toque.
+--- A list row: the content centred in the height; the rows touch each
+--- other. The FrameContainer stores its position when painting (dimen): that is the touch area.
 function Popup.row(w, bg, on_tap)
     local spare = math.max(Size.span.vertical_default * 2, on_tap and Popup.listRow() - w:getSize().h or 0)
     local top = math.floor(spare / 2)
@@ -92,20 +92,20 @@ local function fontNames()
     end
     return "NotoSans-Regular.ttf", "NotoSans-Bold.ttf"
 end
---- Linhas de um ButtonTable ou ButtonDialog nessa altura (a do KOReader, com a
---- letra dos botões, dá uns 36 px tocáveis num Kindle de 600 px). Devolve `rows`.
+--- Rows of a ButtonTable or ButtonDialog at this height (KOReader's, with the
+--- button font, gives about 36 tappable px on a 600 px Kindle). Returns `rows`.
 function Popup.tall(rows)
     local h = math.max(1, Popup.touchRow() - 2 * (Size.padding.buttontable or 0))
-    local face = fontNames() -- 7.24: a letra das janelas em todos os quadros
+    local face = fontNames() -- 7.24: the window font in all frames
     for _, r in ipairs(rows) do
         for _, b in ipairs(r) do b.height, b.font_face = b.height or h, b.font_face or face end
     end
     return rows
 end
 
---- 7.28: a pergunta do KOReader (ConfirmBox) com os botões nessa altura. Os
---- campos são os dela; ela monta os botões sozinha, então a tabela é ajustada
---- só enquanto a caixa se monta.
+--- 7.28: KOReader's question (ConfirmBox) with the buttons at this height. The
+--- fields are its own; it builds the buttons itself, so the table is adjusted
+--- only while the box is being built.
 function Popup.confirm(o)
     local ConfirmBox = require("ui/widget/confirmbox")
     local ButtonTable = require("ui/widget/buttontable")
@@ -118,7 +118,7 @@ function Popup.confirm(o)
             return new(class, t)
         end
         local ok, err = pcall(ConfirmBox.init, box)
-        ButtonTable.new = own -- (nil: volta a valer a herdada)
+        ButtonTable.new = own -- (nil: the inherited one applies again)
         if not ok then error(err, 0) end
     end
     local box = ConfirmBox:new(o)
@@ -132,10 +132,10 @@ function Popup.contentWidth(full)
     return Popup.outerWidth(full) - 2 * Popup.padding() - 2 * border(full)
 end
 
---- 5.5.1: altura real de `rows` linhas de botões (com o filete de cima),
---- medida numa ButtonTable do próprio KOReader. Antes era estimada com a
---- altura de um item de menu, menor que a de um botão: com três linhas
---- (páginas, navegação, letra) a última saía cortada na borda da tela.
+--- 5.5.1: real height of `rows` rows of buttons (with the rule above),
+--- measured in KOReader's own ButtonTable. It used to be estimated from the
+--- height of a menu item, smaller than that of a button: with three rows
+--- (pages, navigation, font) the last one was cut off at the screen edge.
 local footer_cache = {}
 function Popup.footerHeight(rows)
     rows = math.max(0, rows or 1)
@@ -155,43 +155,43 @@ function Popup.footerHeight(rows)
         return hh
     end)
     local res = (ok and type(h) == "number" and h > 0) and (h + Size.line.thin) or estimate
-    -- nunca menos que a estimativa antiga (ela já era usada e cabia nas janelas menores)
+    -- never less than the old estimate (it was already in use and fitted the smaller windows)
     res = math.max(res, estimate)
     footer_cache[key] = res
     return res
 end
 
--- Altura útil do conteúdo: tela menos margens, título e rodapé.
--- `rows`: linhas de botões embaixo (padrão 1). As medidas seguem as do build.
+-- Usable content height: screen minus margins, title and footer.
+-- `rows`: rows of buttons at the bottom (default 1). The measures follow those of the build.
 function Popup.contentHeight(full, rows)
     local sh = Screen:getHeight()
-    -- barra do título (padding em cima, respiro embaixo) + filete + os dois respiros do corpo
+    -- title bar (padding above, spacing below) + rule + the body's two spacings
     local chrome = math.floor(Popup.titleFace().size * 1.6) + Popup.padding() + Popup.gap() * 3 + Size.line.thin
     local footer_h = Popup.footerHeight(rows or 1)
     if full then
-        -- tela cheia: só o título, o corpo e o rodapé (sem margem em volta)
+        -- full screen: only the title, the body and the footer (no margin around)
         return sh - chrome - footer_h
     end
-    -- 7.18: a mesma margem dos lados em cima e embaixo: cobre a barra do alto e as abas por inteiro
+    -- 7.18: the same side margin above and below: fully covers the top bar and the tabs
     return sh - (Screen:getWidth() - Popup.outerWidth()) - chrome - footer_h - 2 * border(full)
 end
 
---- 6.5: aviso curto que some sozinho e não pede toque (a Notification do
---- KOReader, no alto da tela, como os avisos do próprio KOReader e do
---- SimpleUI). Texto longo, que não caberia numa linha, ou erro: a janela de
---- aviso de sempre, com o tempo dado.
-Popup.TOAST_MAX = 44 -- caracteres
--- Não se chama "toast": o KOReader lê widget.toast e trataria toda janela como aviso passageiro.
+--- 6.5: short notice that goes away by itself and asks for no tap (KOReader's
+--- Notification, at the top of the screen, like the notices of KOReader and
+--- SimpleUI themselves). Long text, which would not fit on one line, or an error: the usual
+--- notice window, with the given time.
+Popup.TOAST_MAX = 44 -- characters
+-- Not called "toast": KOReader reads widget.toast and would treat every window as a passing notice.
 function Popup.brief(text, timeout)
     text = tostring(text or "")
-    if Device.screen_saver_mode and Popup.lockAt() then -- 7.10.2: bloqueado: só no registro
+    if Device.screen_saver_mode and Popup.lockAt() then -- 7.10.2: locked: only in the log
         pcall(function() require("repouso_log").info("aviso com a tela bloqueada: " .. text) end)
         return "bloqueado"
     end
     local len = 0
     for _ in text:gmatch("[^\128-\191]") do len = len + 1 end
-    timeout = math.max(timeout or 3, math.ceil(2 + len / 12)) -- 7.24: tempo de ler
-    -- 7.22: sobre o relógio de mesa deitado, o aviso é desenhado por ele, na posição dele
+    timeout = math.max(timeout or 3, math.ceil(2 + len / 12)) -- 7.24: time to read
+    -- 7.22: over the landscape desk clock, the notice is drawn by it, in its position
     local stand = package.loaded["repouso_stand"]
     local scr = type(stand) == "table" and stand.active
     if scr and not scr.closed and not scr.over and scr:angle() ~= 0 and not Popup.anyOpen() then
@@ -201,7 +201,7 @@ function Popup.brief(text, timeout)
     if len <= Popup.TOAST_MAX and not text:find("\n", 1, true) then
         local ok = pcall(function()
             local Notification = require("ui/widget/notification")
-            -- modal: sem isso o KOReader o põe atrás de uma janela aberta
+            -- modal: without it KOReader puts it behind an open window
             UIManager:show(Notification:new{ text = text, modal = true, timeout = timeout })
         end)
         if ok then return "toast" end
@@ -211,11 +211,11 @@ function Popup.brief(text, timeout)
     return "info"
 end
 
---- 6.4: "atualizado 21:10" (hoje) ou "atualizado 11/12 21:10": o mesmo
---- formato no subtítulo de todas as janelas e na página de notícias.
+--- 6.4: "atualizado 21:10" (today) or "atualizado 11/12 21:10": the same
+--- format in the subtitle of all windows and on the news page.
 function Popup.updatedText(ts, now)
     ts = tonumber(ts)
-    if not ts or ts <= 0 or ts > 4e9 then return nil end -- (hora de um arquivo estragado)
+    if not ts or ts <= 0 or ts > 4e9 then return nil end -- (time of a damaged file)
     now = now or os.time()
     local ok, I18n = pcall(require, "repouso_i18n")
     local T = ok and type(I18n) == "table" and I18n.T or function(x) return x end
@@ -225,7 +225,7 @@ function Popup.updatedText(ts, now)
     return T("atualizado") .. " " .. os.date("%d/%m %H:%M", ts)
 end
 
--- 7.3: título e subtítulo na escala da letra escolhida (repouso_style.lua)
+-- 7.3: title and subtitle at the chosen font scale (repouso_style.lua)
 function Popup.titleFace() return Font:getFace(select(2, fontNames()), Style.fsize(0.036, 1)) end
 function Popup.subFace() return Font:getFace((fontNames()), Style.fsize(0.026, 1)) end
 
@@ -235,7 +235,7 @@ function Popup:init()
         muted = Blitbuffer.COLOR_DARK_GRAY, line = Blitbuffer.COLOR_DARK_GRAY,
     }
     if not self.pages then self.pages = { self.content } end
-    -- tela cheia: o KOReader não repinta o que está por baixo (mais rápido)
+    -- full screen: KOReader does not repaint what is underneath (faster)
     if self.fullscreen then self.covers_fullscreen = true end
     self.dimen = Geom:new{ x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() }
     if Device:isTouchDevice() then
@@ -243,8 +243,8 @@ function Popup:init()
             TapOutside = { GestureRange:new{ ges = "tap", range = self.dimen } },
             SwipePage = { GestureRange:new{ ges = "swipe", range = self.dimen } },
         }
-        -- 7.4: toque longo seleciona palavras no texto (como no TextViewer do
-        -- KOReader); ao soltar, Copiar e as ações de quem abriu a janela
+        -- 7.4: long press selects words in the text (as in KOReader's
+        -- TextViewer); on release, Copy and the actions of whoever opened the window
         if self.text_select then
             self.ges_events.HoldStartText = { GestureRange:new{ ges = "hold", range = self.dimen } }
             self.ges_events.HoldPanText = { GestureRange:new{ ges = "hold_pan", range = self.dimen } }
@@ -264,12 +264,12 @@ function Popup:build()
     local inner_w = Popup.outerWidth(full) - 2 * border(full)
     local cw = Popup.contentWidth(full)
 
-    -- título + subtítulo à esquerda, × à direita
+    -- title + subtitle on the left, × on the right
     local tface, sface = Popup.titleFace(), Popup.subFace()
     local close_face = Font:getFace("cfont", math.floor(tface.size * 1.25))
     local close = TextWidget:new{ text = "×", face = close_face, fgcolor = c.text }
     local close_w = close:getSize().w + pad
-    -- sem subtítulo o título usa a largura toda (ex.: "domingo, 13 de dezembro")
+    -- without a subtitle the title uses the full width (e.g.: "domingo, 13 de dezembro")
     local has_sub = self.subtitle and self.subtitle ~= ""
     local title_max = has_sub and math.floor((cw - close_w) * 0.6) or math.max(10, cw - close_w - pad)
     local head = HorizontalGroup:new{ align = "center",
@@ -281,7 +281,7 @@ function Popup:build()
                 max_width = math.max(10, cw - close_w - used) } }
     end
     local title_h = math.floor(tface.size * 1.6)
-    -- área generosa (7.3: no mínimo 52 × 52 px)
+    -- generous area (7.3: at least 52 × 52 px)
     self.close_box =
         { w = math.max(close_w + pad, Style.touchMin()), h = math.max(title_h + pad + 2 * gap, Style.touchMin()) }
     local title_bar = FrameContainer:new{
@@ -294,23 +294,23 @@ function Popup:build()
         },
     }
 
-    -- 7.3.6: o Mais… abre na própria janela, no lugar da página
+    -- 7.3.6: More… opens in the window itself, in place of the page
     local page = self._more and self:moreList(cw) or self.pages[self.page] or VerticalSpan:new{ width = 0 }
-    -- altura do corpo: fixa (janela sempre do mesmo tamanho) ou a da maior
-    -- página, para a janela não encolher ao virar a página
+    -- body height: fixed (window always the same size) or that of the tallest
+    -- page, so the window does not shrink when turning the page
     local body_h = 0
     if self.fixed then
         local nrows = #Popup.buttonRows(self.buttons)
-        -- 7.3: sem botões (só o ×), o corpo ganha a altura do rodapé
+        -- 7.3: without buttons (only ×), the body gains the footer height
         body_h = Popup.contentHeight(full, nrows + 1)
-        -- 6.4: com uma página só, sem a linha "‹ 1 / 1 ›" (botões apagados
-        -- não dizem nada); o espaço dela fica no corpo e a janela não muda
+        -- 6.4: with a single page, without the "‹ 1 / 1 ›" row (greyed-out buttons
+        -- say nothing); its space stays in the body and the window does not change
         if #self.pages <= 1 then
             body_h = body_h + math.max(0, Popup.footerHeight(nrows + 1) - Popup.footerHeight(nrows))
         end
     else
         for _, p in ipairs(self.pages) do body_h = math.max(body_h, p:getSize().h) end
-        if self._more then body_h = math.max(body_h, page:getSize().h) end -- a lista do Mais… inteira
+        if self._more then body_h = math.max(body_h, page:getSize().h) end -- the whole More… list
     end
     local page_h = page:getSize().h
     local body = FrameContainer:new{
@@ -328,8 +328,8 @@ function Popup:build()
         body,
     }
 
-    -- rodapé: paginação numa linha própria (‹ 1 / 2 ›) e botões do chamador
-    -- tela cheia: espaço entre o corpo e o rodapé (a altura vem depois)
+    -- footer: pagination on its own row (‹ 1 / 2 ›) and the caller's buttons
+    -- full screen: space between the body and the footer (the height comes later)
     local filler
     if full then
         filler = VerticalSpan:new{ width = 0 }
@@ -371,8 +371,8 @@ function Popup:build()
                 LineWidget:new{ dimen = Geom:new{ w = inner_w, h = Size.line.thin }, background = c.bg }
             )
             if c.dark then
-                -- o Button do KOReader tem fundo branco e texto preto fixos:
-                -- no tema escuro, fundo do tema (via `background`) e texto claro
+                -- KOReader's Button has a fixed white background and black text:
+                -- in the dark theme, theme background (via `background`) and light text
                 for _, r in ipairs(rows) do
                     for _, b in ipairs(r) do b.background = c.bg end
                 end
@@ -385,7 +385,7 @@ function Popup:build()
             }
             if c.dark then Popup.darkenButtons(bt, c) end
             local count = bt.getButtonById and bt:getButtonById("page_count")
-            if count and count.label_widget then count.label_widget.fgcolor = c.text end -- 7.24: informação, não botão apagado
+            if count and count.label_widget then count.label_widget.fgcolor = c.text end -- 7.24: information, not a greyed-out button
             Popup.hideRules(bt, c)
             table.insert(footer, bt)
         end
@@ -393,9 +393,9 @@ function Popup:build()
 
     local content = vg
     if full then
-        -- tela cheia: os botões ficam colados embaixo
-        -- soma das partes (medir o grupo antes de incluir o rodapé faria o
-        -- KOReader guardar a medida errada e quebrar a pintura)
+        -- full screen: the buttons are stuck to the bottom
+        -- sum of the parts (measuring the group before adding the footer would make
+        -- KOReader store the wrong measure and break the painting)
         local top_h = 0
         for _, part in ipairs(vg) do top_h = top_h + part:getSize().h end
         local foot_h = footer and footer:getSize().h or 0
@@ -405,8 +405,8 @@ function Popup:build()
             if footer then table.insert(vg, footer) end
             if vg.resetLayout then vg:resetLayout() end
         elseif footer then
-            -- 5.5.1: o conteúdo passou da tela: os botões ficam presos à borda
-            -- de baixo, inteiros e por cima do texto (antes saíam cortados)
+            -- 5.5.1: the content went past the screen: the buttons are pinned to the bottom
+            -- edge, whole and over the text (they used to be cut off)
             local screen = Geom:new{ w = self.dimen.w, h = self.dimen.h }
             content = OverlapGroup:new{ dimen = screen, vg,
                 BottomContainer:new{ dimen = screen:copy(),
@@ -419,7 +419,7 @@ function Popup:build()
     self.frame = FrameContainer:new{
         radius = (not full) and Size.radius.window or nil,
         bordersize = border(full),
-        -- tela cheia: o fundo cobre a tela toda, mesmo que o conteúdo sobre um pouco
+        -- full screen: the background covers the whole screen, even if the content spills a bit
         width = full and self.dimen.w or nil,
         height = full and self.dimen.h or nil,
         color = c.text,
@@ -428,14 +428,14 @@ function Popup:build()
         margin = 0,
         content,
     }
-    -- medidas guardadas apagadas antes de pintar (ver DashboardView.relayout)
+    -- stored measures cleared before painting (see DashboardView.relayout)
     pcall(function() require("repouso_view").relayout(content) end)
     self[1] = full and self.frame or CenterContainer:new{ dimen = self.dimen:copy(), self.frame }
 end
 
---- Pinta o texto dos botões de uma ButtonTable com as cores do tema escuro.
---- Sem filetes, como no SimpleUI: as linhas entre os botões do ButtonTable
---- do KOReader ficam da cor do fundo (o espaço que ocupam continua igual).
+--- Paints the button text of a ButtonTable with the dark theme colours.
+--- No rules, as in SimpleUI: the lines between the buttons of KOReader's
+--- ButtonTable take the background colour (the space they occupy stays the same).
 function Popup.hideRules(widget, c, depth)
     depth = depth or 0
     if type(widget) ~= "table" or depth > 12 then return end
@@ -454,7 +454,7 @@ function Popup.darkenButtons(widget, c, depth)
     if widget.label_widget and widget.frame then
         local lw = widget.label_widget
         lw.fgcolor = (widget.enabled == false) and c.line or c.text
-        if lw.bgcolor then lw.bgcolor = c.bg end -- 5.6: sem `~= nil` (cor é cdata)
+        if lw.bgcolor then lw.bgcolor = c.bg end -- 5.6: without `~= nil` (colour is cdata)
         widget.frame.background = c.bg
         return
     end
@@ -467,25 +467,25 @@ function Popup:goPage(n)
     if n < 1 or n > #self.pages or n == self.page then return end
     self.page = n
     self:build()
-    -- redesenha também o que está por baixo: nada da página anterior sobra
+    -- also redraws what is underneath: nothing of the previous page is left
     UIManager:setDirty("all", "ui")
 end
 
---[==[ 7.3: "Mais…": as ações que não cabem na janela (no máximo 4 por
-     janela) num ButtonDialog do KOReader, um botão por linha. `entries`:
-     { text, callback(parent), enabled, keep } (keep: não fecha a janela de
-     baixo). Um toque fora fecha só o Mais…. O botão guarda as entradas em
-     `more` (para procurar uma ação pelo nome). ]==]
+--[==[ 7.3: "More…": the actions that do not fit in the window (at most 4 per
+     window) in a KOReader ButtonDialog, one button per row. `entries`:
+     { text, callback(parent), enabled, keep } (keep: does not close the window
+     below). A tap outside closes only More…. The button keeps the entries in
+     `more` (to look up an action by name). ]==]
 function Popup.moreButton(entries, title)
     local okI, I18n = pcall(require, "repouso_i18n")
     local T = okI and type(I18n) == "table" and I18n.T or function(x) return x end
     local list = {}
     for _, e in ipairs(entries or {}) do if type(e) == "table" and e.text then list[#list + 1] = e end end
     return { text = T("Mais…"), more = list, callback = function(parent)
-        -- 7.3.6: dentro da janela (lista no lugar da página, "‹ Voltar"
-        -- embaixo). Um ButtonDialog por cima não respondia nas janelas de
-        -- várias páginas e na leitura em tela cheia; e no e-ink uma janela
-        -- só é um redesenho a menos.
+        -- 7.3.6: inside the window (list in place of the page, "‹ Voltar"
+        -- below). A ButtonDialog on top did not respond in multi-page
+        -- windows and in full-screen reading; and on e-ink a single window
+        -- is one redraw less.
         if type(parent) == "table" and parent.openMore then
             parent:openMore(list, title)
             return
@@ -519,7 +519,7 @@ function Popup:closeMore()
     UIManager:setDirty("all", "ui")
 end
 
---- As ações do Mais…, uma por linha, botões largos (alvo de toque grande).
+--- The More… actions, one per row, wide buttons (large touch target).
 function Popup:moreList(cw)
     local c = self.colors
     local rows = {}
@@ -541,7 +541,7 @@ function Popup:moreList(cw)
     local bt = ButtonTable:new{ width = cw, buttons = Popup.tall(rows), zero_sep = true, show_parent = self }
     if c.dark then Popup.darkenButtons(bt, c) end
     self.more_table = bt
-    -- o nome da lista (ou o trecho selecionado) em cima, discreto
+    -- the list name (or the selected passage) on top, discreet
     if type(self._more_title) == "string" and self._more_title ~= "" and self._more_title ~= self.title then
         local okT, TB = pcall(require, "ui/widget/textboxwidget")
         if okT then
@@ -562,7 +562,7 @@ function Popup:moreList(cw)
     return bt
 end
 
---- 7.3: todas as ações de uma janela, as do Mais… incluídas (testes, busca).
+--- 7.3: all the actions of a window, More… ones included (tests, search).
 function Popup.allActions(buttons)
     local out = {}
     for _, b in ipairs(Popup.flatButtons(buttons)) do
@@ -572,7 +572,7 @@ function Popup.allActions(buttons)
     return out
 end
 
---- Botões em linhas: uma lista simples é uma linha só.
+--- Buttons in rows: a plain list is a single row.
 function Popup.buttonRows(buttons)
     if type(buttons) ~= "table" or #buttons == 0 then return {} end
     if type(buttons[1]) == "table" and buttons[1].text == nil and type(buttons[1][1]) == "table" then
@@ -581,7 +581,7 @@ function Popup.buttonRows(buttons)
     return { buttons }
 end
 
---- Todos os botões numa lista só (para procurar um pelo texto).
+--- All the buttons in a single list (to find one by its text).
 function Popup.flatButtons(buttons)
     local out = {}
     for _, row in ipairs(Popup.buttonRows(buttons)) do
@@ -590,18 +590,18 @@ function Popup.flatButtons(buttons)
     return out
 end
 
---- Altura do corpo nas janelas de tamanho fixo (já descontada a linha "‹ 1 / 2 ›").
---- extra_rows: linhas de botões além da primeira.
+--- Body height in fixed-size windows (the "‹ 1 / 2 ›" row already subtracted).
+--- extra_rows: rows of buttons beyond the first.
 function Popup.fixedBodyHeight(extra_rows, full)
-    -- a linha "‹ 1 / 2 ›" + a primeira linha de botões + as extras
+    -- the "‹ 1 / 2 ›" row + the first row of buttons + the extra ones
     return Popup.contentHeight(full, 2 + (extra_rows or 0))
 end
 
---[[ 7.10.2: com a tela de descanso na frente, nenhuma janela do Repouso (nem
-     aviso de linha única) fica por cima dela: o que abriu depois do bloqueio,
-     por exemplo um download que terminou, desce para baixo da tela e aparece ao
-     desbloquear. Só mexe nas janelas do Repouso e nos avisos passageiros; a
-     tela de senha de outro plugin continua por cima. Devolve quantas desceram. ]]
+--[[ 7.10.2: with the sleep screen in front, no Repouso window (nor
+     single-line notice) stays on top of it: what opened after the lock,
+     for example a finished download, goes below the screen and shows on
+     unlock. Only touches Repouso windows and passing notices; another
+     plugin's password screen stays on top. Returns how many went down. ]]
 local function lockAt()
     local stack = UIManager._window_stack
     for i = 1, type(stack) == "table" and #stack or 0 do
@@ -627,13 +627,13 @@ end
 function Popup:onShow()
     if Device.screen_saver_mode then
         local ok, n = pcall(Popup.belowLock)
-        if ok and n > 0 then return true end -- nada a pintar agora
+        if ok and n > 0 then return true end -- nothing to paint now
     end
     UIManager:setDirty(self, "full")
     return true
 end
 
---- `how`: como fechou (vai para o registro quando o painel fecha logo depois)
+--- `how`: how it closed (goes to the log when the panel closes right after)
 function Popup:close(how)
     self._close_how = self._close_how or how
     UIManager:close(self)
@@ -644,24 +644,24 @@ function Popup:onClose()
     return true
 end
 
---[[ 6.6.1: o toque que fecha uma janela às vezes chega duas vezes ao
-     Kindle (ou a tela demora e o dedo toca de novo): o segundo caía no
-     painel, fora das áreas, e fechava o painel também, voltando à tela do
-     SimpleUI. O painel ignora toques logo depois de uma janela fechar. ]]
-Popup.GUARD_CLOSE = 1.0  -- s: toque fora das áreas (fecharia o painel)
-Popup.GUARD_ACTION = 0.5 -- s: toque numa área (abriria outra janela)
+--[[ 6.6.1: the tap that closes a window sometimes reaches the Kindle
+     twice (or the screen lags and the finger taps again): the second fell on
+     the panel, outside the areas, and closed the panel too, going back to the
+     SimpleUI screen. The panel ignores taps right after a window closes. ]]
+Popup.GUARD_CLOSE = 1.0  -- s: tap outside the areas (would close the panel)
+Popup.GUARD_ACTION = 0.5 -- s: tap on an area (would open another window)
 local okSocket, socket = pcall(require, "socket")
 local gettime = okSocket and type(socket) == "table" and socket.gettime or nil
 function Popup.now() return gettime and gettime() or os.time() end
 
---- Para as caixas do KOReader abertas sobre o painel (teclado, confirmação):
---- conta como uma janela que acabou de fechar.
+--- For KOReader boxes opened over the panel (keyboard, confirmation):
+--- counts as a window that has just closed.
 function Popup.markClosed(how)
     Popup.last_closed, Popup.last_how = Popup.now(), how or "caixa de texto"
 end
 
---- Segundos desde que a última janela fechou (nil: nenhuma fechou ainda) e como.
---- 7.3.5: há uma janela do Repouso aberta (na pilha de janelas do KOReader)?
+--- Seconds since the last window closed (nil: none closed yet) and how.
+--- 7.3.5: is there a Repouso window open (in KOReader's window stack)?
 function Popup.anyOpen()
     local stack = UIManager._window_stack
     if type(stack) ~= "table" then return false end
@@ -678,7 +678,7 @@ end
 
 function Popup:onCloseWidget()
     Popup.last_closed, Popup.last_how = Popup.now(), self._close_how or "pelo Repouso"
-    -- 5.3.1: limpa só a área da janela (antes: a tela inteira piscava)
+    -- 5.3.1: clears only the window area (before: the whole screen flashed)
     local region = self.frame and self.frame.dimen
     if region and region.w and region.w > 0 then
         region = region:copy()
@@ -687,14 +687,14 @@ function Popup:onCloseWidget()
         UIManager:setDirty(nil, "full")
     end
     if self.on_close then self.on_close() end
-    -- 7.0.2: o painel por baixo remonta o que ficou parado (repouso_screen.lua)
+    -- 7.0.2: the panel underneath rebuilds what was stale (repouso_screen.lua)
     if Popup.after_close then pcall(Popup.after_close) end
-    -- 7.15: aberta por um cartão do Bookshelf: ele mostra o que mudou
+    -- 7.15: opened by a Bookshelf card: it shows what changed
     local C = package.loaded["repouso_cards"]
     if type(C) == "table" and C.touched then UIManager:nextTick(function() pcall(C.settle) end) end
-    -- solta a memória das páginas (textos e caixas) já ao fechar: no Kindle
-    -- com pouca RAM, várias janelas abertas e fechadas somavam até o coletor
-    -- passar. Ícones vêm do cache do KOReader e não são soltos aqui.
+    -- frees the page memory (texts and boxes) right on closing: on a Kindle
+    -- with little RAM, several windows opened and closed added up until the
+    -- collector ran. Icons come from KOReader's cache and are not freed here.
     if not self.keep_pages and not self._freed then
         self._freed = true
         Popup.freed = (Popup.freed or 0) + 1
@@ -705,16 +705,16 @@ function Popup:onCloseWidget()
     end
 end
 
---- 7.3.2: a janela fica com todos os gestos (toque, toque longo, arrastar...).
---- O KOReader passa o gesto que ninguém usou aos widgets "sempre ativos" de
---- baixo, e a tela inicial do SimpleUI abria o livro tocado por baixo da janela.
+--- 7.3.2: the window takes all gestures (tap, long press, drag...).
+--- KOReader passes an unused gesture to the "always active" widgets
+--- underneath, and SimpleUI's home screen opened the book tapped below the window.
 function Popup:onGesture(ev)
     local ok, handled = pcall(InputContainer.onGesture, self, ev)
     if ok and handled then return handled end
     return true
 end
 
--- 7.14.1: a seleção marca o próprio texto (repouso_textselect.lua)
+-- 7.14.1: the selection marks the text itself (repouso_textselect.lua)
 function Popup:onHoldStartText(_, ges)
     if not self._more and ges and ges.pos then
         Select.start(self, self.pages and self.pages[self.page], ges.pos)
@@ -731,7 +731,7 @@ function Popup:onHoldReleaseText(_, ges)
     return true
 end
 
---- O que fazer com o texto selecionado, num menu perto dele.
+--- What to do with the selected text, in a menu near it.
 function Popup:onTextSelected(text)
     if type(text) ~= "string" or not text:match("%S") then return end
     text = text:gsub("^%s+", ""):gsub("%s+$", "")
@@ -743,13 +743,13 @@ function Popup:onTextSelected(text)
         Popup.clipboard = text
         Popup.brief(T("Copiado."), 2)
     end } }
-    -- 7.5: como no KOReader: Dicionário e Traduzir. A janela deixa de ser
-    -- "modal" por um instante, para a resposta aparecer por cima dela.
+    -- 7.5: as in KOReader: Dictionary and Translate. The window stops being
+    -- "modal" for a moment, so the answer appears on top of it.
     local function above(fn)
         return function()
             self.modal = false
             pcall(fn)
-            UIManager:scheduleIn(20, function() self.modal = true end) -- a tradução pode demorar
+            UIManager:scheduleIn(20, function() self.modal = true end) -- translation may take a while
         end
     end
     local RUI, FM = package.loaded["apps/reader/readerui"], package.loaded["apps/filemanager/filemanager"]
@@ -769,19 +769,19 @@ function Popup:onTapOutside(_, ges)
     local pos = ges and ges.pos
     if not f or not pos then self:close("toque fora") return true end
     if pos.x < f.x or pos.x >= f.x + f.w or pos.y < f.y or pos.y >= f.y + f.h then
-        self:close("toque fora") -- fora do cartão
+        self:close("toque fora") -- outside the card
         return true
     end
-    -- canto superior direito: ×
+    -- top right corner: ×
     if self.close_box and pos.x >= f.x + f.w - self.close_box.w and pos.y < f.y + self.close_box.h then
         self:close("×")
         return true
     end
-    -- itens tocáveis da página (ex.: uma tarefa): têm tap_callback e dimen (da pintura)
-    -- (7.0: também um nível abaixo, para um título agrupado com a 1ª linha)
-    if self._more then return true end -- a lista do Mais… responde pelos próprios botões
+    -- tappable items of the page (e.g.: a task): they have tap_callback and dimen (from painting)
+    -- (7.0: also one level down, for a title grouped with the 1st row)
+    if self._more then return true end -- the More… list answers through its own buttons
     local page = self.pages and self.pages[self.page]
-    -- 7.3: sem acerto exato, a área ampliada até 52 px de centro mais perto
+    -- 7.3: without an exact hit, the area enlarged to 52 px with the nearest centre
     local m, near, near_d = Style.touchMin(), nil, nil
     local function hitIn(list, depth)
         for _, w in ipairs(list or {}) do
@@ -790,7 +790,7 @@ function Popup:onTapOutside(_, ges)
                 if d and d.x and pos.x >= d.x and pos.x < d.x + d.w and pos.y >= d.y and pos.y < d.y + d.h then
                     return w
                 end
-                -- 7.5: ligações no texto só pelo toque exato (o resto vira a página)
+                -- 7.5: links in the text only by an exact tap (the rest turns the page)
                 local nd = d and d.x and not w.exact_tap and Style.nearDistance(d, pos, m)
                 if nd and (not near_d or nd < near_d) then near, near_d = w, nd end
                 if depth < 1 and not w.tap_callback then
@@ -802,11 +802,11 @@ function Popup:onTapOutside(_, ges)
     end
     local hit = hitIn(page, 0) or near
     if hit then
-        -- 7.3: a posição do toque vai junto (quem desenha sabe onde foi)
+        -- 7.3: the tap position goes along (whoever draws knows where it was)
         hit.tap_callback(pos)
         return true
     end
-    -- leitura: toque no texto vira a página (metade direita avança)
+    -- reading: a tap on the text turns the page (right half goes forward)
     local b = self.tap_pages and #self.pages > 1 and self.body and self.body.dimen
     if b and b.x and pos.x >= b.x and pos.x < b.x + b.w and pos.y >= b.y and pos.y < b.y + b.h then
         if pos.x >= b.x + b.w / 2 then self:goPage(self.page + 1) else self:goPage(self.page - 1) end
@@ -823,8 +823,8 @@ function Popup:onSwipePage(_, ges)
     return false
 end
 
---- Divide uma lista de widgets em páginas que caibam em `max_h`.
---- `items` pode conter { widget, keep_with_next = true } para cabeçalhos.
+--- Splits a list of widgets into pages that fit in `max_h`.
+--- `items` may contain { widget, keep_with_next = true } for headers.
 function Popup.paginate(items, max_h, width, paging_reserved)
     local pages, cur, used = {}, VerticalGroup:new{ align = "left" }, 0
     local function flush()
@@ -842,7 +842,7 @@ function Popup.paginate(items, max_h, width, paging_reserved)
             extra = (nx.widget or nx):getSize().h
         end
         if used > 0 and used + h + extra > max_h then flush() end
-        -- 7.18: um respiro não abre página (ela começaria mais baixa que as outras)
+        -- 7.18: a spacer does not open a page (it would start lower than the others)
         if #pages == 0 or used > 0 or getmetatable(w) ~= VerticalSpan then
             table.insert(cur, w)
             used = used + h
@@ -851,15 +851,15 @@ function Popup.paginate(items, max_h, width, paging_reserved)
     end
     flush()
     if #pages == 0 then table.insert(pages, VerticalGroup:new{ align = "left" }) end
-    -- com mais de uma página o rodapé ganha a linha "‹ 1 / 2 ›": refaz com essa altura a menos
+    -- with more than one page the footer gains the "‹ 1 / 2 ›" row: redo with that much less height
     if #pages > 1 and not paging_reserved then
         return Popup.paginate(items, max_h - Popup.footerHeight(2) + Popup.footerHeight(1), width, true)
     end
     return pages
 end
 
---- 7.26: a página onde está a linha de `entry` (o "mais N ›" do painel abre a
---- janela no primeiro item que ele não mostrou). As linhas levam `entry`.
+--- 7.26: the page with the row of `entry` (the panel's "mais N ›" opens the
+--- window at the first item it did not show). The rows carry `entry`.
 function Popup.pageOf(pages, entry)
     if type(entry) ~= "table" then return nil end
     for n, page in ipairs(pages) do

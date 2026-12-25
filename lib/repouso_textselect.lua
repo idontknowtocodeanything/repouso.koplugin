@@ -1,15 +1,15 @@
 --[[--
-7.14.1: selecionar texto nas leituras do Repouso (notícias e notas) como no
-KOReader: segure e arraste, o trecho fica marcado no próprio texto e um menu
-pequeno abre perto dele. Um toque fora desmarca.
+7.14.1: select text in Repouso readings (news and notes) as in
+KOReader: hold and drag, the passage is marked in the text itself and a small
+menu opens near it. A tap outside unmarks.
 
-Cada parágrafo é uma TextBoxWidget do KOReader (https://github.com/koreader/koreader)
-e é ela que acha as palavras e desenha a marca; aqui a seleção só passa de um
-parágrafo para o outro e se redesenha apenas o que mudou.
+Each paragraph is a KOReader TextBoxWidget (https://github.com/koreader/koreader)
+and it is what finds the words and draws the mark; here the selection just passes from one
+paragraph to the next and only what changed is redrawn.
 ]]
 local Select = {}
 
---- As caixas de texto da página à mostra, de cima para baixo.
+--- The text boxes of the visible page, top to bottom.
 local function boxesOf(page)
     local out = {}
     local function walk(w, depth)
@@ -33,12 +33,12 @@ local function inside(b, pos)
     return pos.x >= d.x and pos.x < d.x + d.w and pos.y >= d.y and pos.y < d.y + d.h
 end
 
---- O ponto dentro da caixa (o dedo pode sair dela ao arrastar).
+--- The point inside the box (the finger may leave it while dragging).
 local function pointIn(b, pos)
     local d = b.dimen
     local p = { x = math.max(0, math.min(d.w - 1, pos.x - d.x)), y = math.max(1, math.min(d.h - 1, pos.y - d.y)) }
-    -- sem o xtext, à direita do fim da linha o KOReader não acha palavra
-    -- nenhuma: vale a última da linha
+    -- without xtext, right of the line end KOReader finds no word
+    -- at all: the line's last one applies
     if not b.use_xtext and b.line_height_px then
         local line = b.vertical_string_list[math.min(
             #b.vertical_string_list,
@@ -49,11 +49,11 @@ local function pointIn(b, pos)
     return p
 end
 
---- Refaz a marca de uma caixa e pede só aquele pedaço da tela.
+--- Redoes a box's mark and requests only that piece of the screen.
 local function redraw(popup, b)
     if type(b._updateLayout) ~= "function" then return end
     local dark = popup.colors and popup.colors.dark
-    -- fundo preto: escurecer não aparece; clareia
+    -- black background: darkening does not show; lighten
     if dark then
         local rects = b.highlight_rects
         b.highlight_rects = nil
@@ -98,7 +98,7 @@ local function update(popup, sel, pos)
     end
 end
 
---- O dedo segurou: começa, se há texto ali.
+--- The finger held: starts, if there is text there.
 function Select.start(popup, page, pos)
     Select.clear(popup)
     local list = boxesOf(page)
@@ -117,7 +117,7 @@ function Select.pan(popup, pos)
     if sel and not sel.done then update(popup, sel, pos) end
 end
 
---- Soltou: o texto marcado (os parágrafos em linhas) ou nil.
+--- Released: the marked text (paragraphs as lines) or nil.
 function Select.finish(popup, pos)
     local sel = popup._selection
     if not sel or sel.done then return nil end
@@ -137,7 +137,7 @@ function Select.finish(popup, pos)
     return table.concat(parts, "\n")
 end
 
---- Desmarca (só as caixas marcadas são redesenhadas).
+--- Unmarks (only marked boxes are redrawn).
 function Select.clear(popup)
     local sel = popup._selection
     popup._selection = nil
@@ -147,7 +147,7 @@ function Select.clear(popup)
     end
 end
 
---- Do alto ao pé do que está marcado, na tela.
+--- From top to bottom of what is marked, on screen.
 function Select.extent(popup)
     local y0, y1
     for _, b in ipairs(popup._selection and popup._selection.boxes or {}) do
@@ -159,8 +159,8 @@ function Select.extent(popup)
     return y0, y1
 end
 
---- O menu, duas ações por linha, embaixo do trecho (ou em cima; sem lugar, no
---- meio). `actions`: { text, callback }.
+--- The menu, two actions per row, below the passage (or above; lacking room, in the
+--- middle). `actions`: { text, callback }.
 function Select.menu(popup, actions)
     local ButtonDialog = require("ui/widget/buttondialog")
     local UIManager = require("ui/uimanager")
@@ -179,7 +179,7 @@ function Select.menu(popup, actions)
     end
     dialog = ButtonDialog:new{
         buttons = require("repouso_popup").tall(rows),
-        modal = true, -- a leitura também é: sem isso o menu abriria atrás dela
+        modal = true, -- the reading is too: without this the menu would open behind it
         anchor = function()
             if not y0 then return end
             local pad = math.floor(Screen:getHeight() * 0.008)

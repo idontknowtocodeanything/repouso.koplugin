@@ -1,27 +1,27 @@
 --[[--
-7.0.3: as tarefas do plugin TaskNotes do Obsidian, na cópia do cofre no Kindle.
+7.0.3: the tasks of Obsidian's TaskNotes plugin, in the vault copy on the Kindle.
 
-No TaskNotes cada tarefa é uma nota: o título é o nome do arquivo (ou o
-campo `title`), e o cabeçalho de propriedades guarda o status, o prazo
-(`due`), a data marcada (`scheduled`), a prioridade e a etiqueta `task`.
-O Repouso lê a configuração do próprio TaskNotes
-(.obsidian/plugins/tasknotes/data.json: a pasta das tarefas, como uma nota
-vira tarefa, os nomes dos campos e quais status contam como feitos); sem
-ela, os padrões do TaskNotes (pasta TaskNotes/Tasks, etiqueta task, status
-done = feita).
+In TaskNotes each task is a note: the title is the file name (or the
+`title` field), and the properties header holds the status, the due date
+(`due`), the scheduled date (`scheduled`), the priority and the `task` tag.
+Repouso reads TaskNotes' own settings
+(.obsidian/plugins/tasknotes/data.json: the tasks folder, how a note
+becomes a task, the field names and which statuses count as done); without
+them, the TaskNotes defaults (folder TaskNotes/Tasks, tag task, status
+done = done).
 
-Ler é barato: cada nota só é lida de novo quando muda (data e tamanho), e
-só o cabeçalho. "Feita" grava o status de feita e a data (completedDate) na
-nota, inteira ou nada; a sincronização do cofre leva ao servidor.
-Nunca roda no bloqueio.
+Reading is cheap: each note is only reread when it changes (date and size), and
+only the header. "Done" writes the done status and date (completedDate) to
+the note, all or nothing; the vault sync takes it to the server.
+Never runs at lock.
 ]]
 local lfs = require("libs/libkoreader-lfs")
 
 local TaskNotes = {
     CONFIG = ".obsidian/plugins/tasknotes/data.json",
-    MAX_FILES = 800,      -- notas percorridas na pasta das tarefas
+    MAX_FILES = 800,      -- notes walked through in the tasks folder
     MAX_DIRS = 120,
-    HEAD_BYTES = 8 * 1024, -- só o começo (o cabeçalho) de cada nota
+    HEAD_BYTES = 8 * 1024, -- only the start (the header) of each note
     LIST_MAX = 40,
 }
 
@@ -45,7 +45,7 @@ TaskNotes.DEFAULTS = {
 }
 
 ---------------------------------------------------------------------------
--- JSON (a configuração). No KOReader vem o rapidjson; este é só a reserva.
+-- JSON (the settings). KOReader brings rapidjson; this one is just the fallback.
 ---------------------------------------------------------------------------
 
 local function jsonDecode(s)
@@ -138,10 +138,10 @@ local function readHead(path, max)
     return s
 end
 
---- A configuração do TaskNotes no cofre (com os padrões no que faltar).
+--- The TaskNotes settings in the vault (with defaults for what is missing).
 local cfg_cache = {}
 function TaskNotes.config(vault)
-    -- 7.0.4: lida de novo só quando o arquivo muda (a página Notas pergunta a cada desenho)
+    -- 7.0.4: reread only when the file changes (the Notes page asks on every draw)
     local cpath = tostring(vault) .. "/" .. TaskNotes.CONFIG
     local ca = lfs.attributes(cpath)
     local ckey = ca and (tostring(ca.modification) .. ":" .. tostring(ca.size)) or "-"
@@ -199,9 +199,9 @@ function TaskNotes._readConfig(vault)
     return cfg
 end
 
---- 7.0.3: as pastas que a sincronização de uma nota só traz junto: a
---- configuração do TaskNotes e a pasta das tarefas (a da configuração já
---- copiada, ou a padrão).
+--- 7.0.3: the folders a single-note sync brings along: the
+--- TaskNotes settings and the tasks folder (that of the already copied
+--- settings, or the default).
 function TaskNotes.syncDirs(vault)
     local cfg = TaskNotes.config(vault)
     local out = { ".obsidian/plugins/tasknotes" }
@@ -210,7 +210,7 @@ function TaskNotes.syncDirs(vault)
 end
 
 ---------------------------------------------------------------------------
--- O cabeçalho de propriedades (YAML simples: o que o TaskNotes grava)
+-- The properties header (simple YAML: what TaskNotes writes)
 ---------------------------------------------------------------------------
 
 local function unquote(v)
@@ -218,13 +218,13 @@ local function unquote(v)
     local q = v:sub(1, 1)
     if (q == '"' or q == "'") and v:sub(-1) == q and #v >= 2 then
         v = v:sub(2, -2)
-        -- as aspas de dentro, como o YAML as guarda: \" e ''
+        -- the inner quotes, as YAML stores them: \" and ''
         if q == '"' then v = v:gsub('\\(["\\/])', "%1") else v = v:gsub("''", "'") end
     end
     return v
 end
 
---- { chave = "texto" | { lista } } do cabeçalho (--- … ---), ou nil.
+--- { key = "text" | { list } } from the header (--- … ---), or nil.
 function TaskNotes.frontmatter(text)
     text = tostring(text or ""):gsub("\r\n", "\n")
     if text:sub(1, 4) ~= "---\n" then return nil end
@@ -271,7 +271,7 @@ local function hasTag(fm, tag)
     return false
 end
 
---- A nota é uma tarefa do TaskNotes? (pela etiqueta ou pela propriedade)
+--- Is the note a TaskNotes task? (by tag or by property)
 function TaskNotes.isTask(fm, cfg)
     if type(fm) ~= "table" then return false end
     if cfg.taskIdentificationMethod == "property" and cfg.taskPropertyName ~= "" then
@@ -291,8 +291,8 @@ local function day(v)
     return type(v) == "string" and v:match("^(%d%d%d%d%-%d%d%-%d%d)") or nil
 end
 
---- A tarefa de uma nota: { rel, title, status, due, scheduled, priority,
---- recurring, done, archived } (datas "AAAA-MM-DD").
+--- A note's task: { rel, title, status, due, scheduled, priority,
+--- recurring, done, archived } (dates "AAAA-MM-DD").
 function TaskNotes.task(fm, rel, cfg)
     local F = cfg.fieldMapping
     local title = type(fm[F.title]) == "string" and fm[F.title] ~= "" and fm[F.title]
@@ -315,26 +315,26 @@ function TaskNotes.task(fm, rel, cfg)
 end
 
 ---------------------------------------------------------------------------
--- A lista (com cache por nota: só relê o que mudou)
+-- The list (cached per note: only rereads what changed)
 ---------------------------------------------------------------------------
 
 local cache = { files = {} }
 
 function TaskNotes.invalidate() cache = { files = {} }; cfg_cache = {} end
 
---- 7.24: fn(...) olhando a pasta das tarefas uma vez só (uma tela pergunta por
---- elas várias vezes: resumo, agenda, lista).
+--- 7.24: fn(...) looking at the tasks folder only once (a screen asks for
+--- them several times: summary, agenda, list).
 function TaskNotes.once(fn, ...)
     if cache.once then return fn(...) end
     cache.once = true
-    TaskNotes.asked = {} -- 7.28: a origem das tarefas, também uma vez só (Dashboard:tasksSource)
+    TaskNotes.asked = {} -- 7.28: the task source, also only once (Dashboard:tasksSource)
     local res = { pcall(fn, ...) }
     cache.once, TaskNotes.asked = nil, nil
     if not res[1] then error(res[2], 0) end
     return unpack(res, 2, table.maxn(res))
 end
 
---- A nota mudou por aqui: relida na próxima vez, e certa já na memória.
+--- The note changed from here: reread next time, and already right in memory.
 local function noteChanged(rel, done)
     cache.files[rel] = nil
     for _, t in ipairs(cache.list or {}) do if t.rel == rel then t.done = done end end
@@ -363,10 +363,10 @@ local function scan(base, rel_dir, out, budget)
     end
 end
 
---- Todas as tarefas da pasta do TaskNotes (abertas e feitas), ou nil se a
---- pasta não existe no Kindle.
+--- All tasks in the TaskNotes folder (open and done), or nil if the
+--- folder does not exist on the Kindle.
 function TaskNotes.tasks(vault, cfg)
-    -- 7.24: no bloqueio, só a última lista lida, sem olhar a pasta
+    -- 7.24: at lock, only the last list read, without looking at the folder
     local Safe = require("repouso_safe")
     if Safe.locking then
         if cache.list and cache.vault == vault then return cache.list, cache.cfg end
@@ -401,8 +401,8 @@ end
 
 local PRIO = { highest = 0, high = 1, medium = 2, normal = 2, low = 3, lowest = 4, none = 5 }
 
---- O resumo de hoje: { today = { tarefas para hoje ou atrasadas }, overdue,
---- open (abertas, no total), undated, cfg } (ou nil sem a pasta).
+--- Today's summary: { today = { tasks for today or overdue }, overdue,
+--- open (open ones, in total), undated, cfg } (or nil without the folder).
 function TaskNotes.summary(vault, now)
     if type(vault) ~= "string" or vault == "" then return nil end
     if not require("repouso_safe").locking and lfs.attributes(vault, "mode") ~= "directory" then return nil end
@@ -412,7 +412,7 @@ function TaskNotes.summary(vault, now)
     local out = { today = {}, later = {}, undated_list = {}, overdue = 0, open = 0, undated = 0, cfg = cfg }
     for _, t in ipairs(list) do
         if not t.done and not t.archived then
-            -- recorrente: a vez de hoje já foi feita?
+            -- recurring: was today's turn already done?
             local done_today = false
             if t.recurring then
                 for _, d in ipairs(t.instances) do if day(d) == today then done_today = true end end
@@ -455,7 +455,7 @@ function TaskNotes.summary(vault, now)
     return out
 end
 
---- A tarefa como as telas a mostram. `order`: a nota (para não repetir a mesma).
+--- The task as screens show it. `order`: the note (so it is not repeated).
 local function item(t, now)
     local due_text
     if t.when then
@@ -467,7 +467,7 @@ local function item(t, now)
     return { title = t.title, due_text = due_text, overdue = t.late or nil, tasknote = t, order = t.rel }
 end
 
---- 7.24: as abertas com data: { { title, due = "AAAA-MM-DD", item } }.
+--- 7.24: the open ones with a date: { { title, due = "AAAA-MM-DD", item } }.
 function TaskNotes.dated(vault, now)
     local sum, out = TaskNotes.summary(vault, now), {}
     for _, list in ipairs(sum and { sum.today, sum.later } or {}) do
@@ -476,11 +476,11 @@ function TaskNotes.dated(vault, now)
     return out
 end
 
---- 7.0.3: a página Tarefas pelo TaskNotes: os grupos que ela já desenha
---- (Para hoje, Próximas datas e, por último, Sem data), cada item com a
---- tarefa (`tasknote`) para o toque. nil sem a pasta das tarefas.
+--- 7.0.3: the Tasks page by TaskNotes: the groups it already draws
+--- (For today, Upcoming dates and, last, No date), each item with the
+--- task (`tasknote`) for the tap. nil without the tasks folder.
 function TaskNotes.pageSel(vault, now)
-    -- 7.0.4: sem a pasta das tarefas no Kindle: a página vazia, com o aviso
+    -- 7.0.4: without the tasks folder on the Kindle: the empty page, with the notice
     local sum = TaskNotes.summary(vault, now) or { today = {}, later = {}, undated_list = {}, missing = true }
     local sel = {
         focus = {},
@@ -507,9 +507,9 @@ function TaskNotes.pageSel(vault, now)
     return sel
 end
 
---- 7.0.3: uma tarefa nova, como o TaskNotes cria: o título no nome do
---- arquivo, na pasta das tarefas, com o status e a prioridade padrão e a
---- etiqueta (ou a propriedade) que a faz ser tarefa. Devolve rel ou nil, erro.
+--- 7.0.3: a new task, as TaskNotes creates it: the title in the file
+--- name, in the tasks folder, with the default status and priority and the
+--- tag (or property) that makes it a task. Returns rel or nil, error.
 function TaskNotes.create(vault, title, now)
     title = tostring(title or ""):gsub("[\r\n]+", " "):gsub("^%s+", ""):gsub("%s+$", "")
     if title == "" then return nil, "tarefa sem título" end
@@ -524,7 +524,7 @@ function TaskNotes.create(vault, title, now)
     data = type(data) == "table" and data or {}
     local status = type(data.defaultTaskStatus) == "string" and data.defaultTaskStatus or "open"
     local priority = type(data.defaultTaskPriority) == "string" and data.defaultTaskPriority or "normal"
-    -- o nome do arquivo: sem os caracteres que o Kindle (e o Obsidian) não aceitam
+    -- the file name: without the characters the Kindle (and Obsidian) do not accept
     local name = title:gsub('[:%*%?"<>|\\/#%^%[%]]', " "):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
     if name == "" then name = "Tarefa" end
     if #name > 120 then name = name:sub(1, 120):gsub("[\192-\255][\128-\191]*$", "") end
@@ -541,7 +541,7 @@ function TaskNotes.create(vault, title, now)
     z = z:match("^[%+%-]%d%d%d%d$") and (z:sub(1, 3) .. ":" .. z:sub(4)) or ""
     local stamp = os.date("%Y-%m-%dT%H:%M:%S", t) .. z
     local lines = { "---" }
-    -- o título só no cabeçalho se o nome do arquivo não o guarda inteiro
+    -- the title only in the header if the file name does not keep it whole
     if name ~= title or data.storeTitleInFilename == false then
         lines[#lines + 1] = F.title .. ': "' .. title:gsub('["\\]', "\\%0") .. '"'
     end
@@ -565,11 +565,11 @@ function TaskNotes.create(vault, title, now)
 end
 
 ---------------------------------------------------------------------------
--- Feita
+-- Done
 ---------------------------------------------------------------------------
 
---- O texto da nota com a tarefa feita (status de feita e completedDate).
---- nil se a nota não tem cabeçalho, ou nil, "recorrente".
+--- The note text with the task done (done status and completedDate).
+--- nil if the note has no header, or nil, "recorrente".
 function TaskNotes.completedText(text, cfg, now)
     text = tostring(text or ""):gsub("\r\n", "\n")
     if text:sub(1, 4) ~= "---\n" then return nil end
@@ -586,15 +586,15 @@ function TaskNotes.completedText(text, cfg, now)
         if n > 0 then return h2:sub(2) end
         return h .. key .. ": " .. value .. "\n"
     end
-    -- recorrente: o TaskNotes calcula a próxima vez pela regra de repetição;
-    -- o Kindle não imita isso (marque no Obsidian)
+    -- recurring: TaskNotes computes the next turn by the repeat rule;
+    -- the Kindle does not imitate that (mark it in Obsidian)
     if fm[F.recurrence] ~= nil and fm[F.recurrence] ~= "" then return nil, "recorrente" end
     do
         head = setLine(head, F.status, cfg.done_value)
         head = setLine(head, F.completedDate, today)
     end
     if fm[F.dateModified] then
-        -- como o TaskNotes grava: 2026-12-15T21:05:00-03:00
+        -- as TaskNotes writes it: 2026-12-15T21:05:00-03:00
         local t = now or os.time()
         local z = os.date("%z", t)
         z = z:match("^[%+%-]%d%d%d%d$") and (z:sub(1, 3) .. ":" .. z:sub(4)) or ""
@@ -603,8 +603,8 @@ function TaskNotes.completedText(text, cfg, now)
     return "---\n" .. head .. rest
 end
 
---- Marca a tarefa como feita na cópia do cofre (inteiro ou nada). Devolve
---- true e (7.22) a função que desfaz, se a nota não mudou depois.
+--- Marks the task as done in the vault copy (all or nothing). Returns
+--- true and (7.22) the function that undoes, if the note has not changed since.
 function TaskNotes.complete(vault, rel, now)
     local cfg = TaskNotes.config(vault)
     local path = vault .. "/" .. rel

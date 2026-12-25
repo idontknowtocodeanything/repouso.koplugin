@@ -1,16 +1,16 @@
 --[[--
-Construção visual do Dashboard.
+Visual construction of the Dashboard.
 
-Estética alinhada ao SimpleUI: fundo branco, tipografia Noto Sans do
-KOReader, rótulos de seção em versalete pequeno, separadores finos,
-cartões com cantos arredondados e muito espaço em branco. Tudo em tons
-de cinza pensados para e-ink (Kindle Basic 3: 600×800, 167 ppi).
+Aesthetics aligned with SimpleUI: white background, KOReader's Noto Sans
+typography, section labels in small caps, thin separators, cards with
+rounded corners and lots of white space. All in shades of gray designed
+for e-ink (Kindle Basic 3: 600×800, 167 ppi).
 
-DashboardView.build(ctx) devolve um widget de tela cheia, sem eventos
-de toque, para que possa ser usado tanto dentro do ScreenSaverWidget
-quanto dentro do painel interativo (DashboardScreen). As áreas
-tocáveis (livros, agenda) ficam em `widget.repouso_hits`: cada uma guarda,
-ao ser pintada, o retângulo que ocupa na tela.
+DashboardView.build(ctx) returns a full-screen widget, without touch
+events, so it can be used both inside the ScreenSaverWidget and inside
+the interactive panel (DashboardScreen). The touchable areas (books,
+agenda) are in `widget.repouso_hits`: each one stores, when painted,
+the rectangle it occupies on screen.
 ]]
 
 local Blitbuffer = require("ffi/blitbuffer")
@@ -34,7 +34,7 @@ local VerticalSpan = require("ui/widget/verticalspan")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local logger = require("logger")
 local Screen = Device.screen
--- traduções (inglês e espanhol); sem o arquivo, o texto fica em português
+-- translations (English and Spanish); without the file, the text stays in Portuguese
 local T, I18n
 do
     local ok, mod = pcall(require, "repouso_i18n")
@@ -52,36 +52,36 @@ local MONTHS = { "janeiro", "fevereiro", "março", "abril", "maio", "junho", "ju
 local MONTHS_SHORT = { "jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago",
                        "set", "out", "nov", "dez" }
 
--- Hierarquia em três níveis de cinza (valores de 8 bits; 0x00 = preto):
---   COLOR_TEXT   destaque: relógio, temperatura, horários, eventos, títulos
---   COLOR_MUTED  apoio: data, rótulos de seção, dias, autor, detalhes do clima
---   COLOR_SUBTLE discreto: barra superior, atualização, chuva, motivo, avisos
--- No e-ink do Kindle Basic 3, cinzas claros em letra pequena ficam difíceis
--- de ler: os níveis de apoio ficam bem escuros (0x22 e 0x30); a barra do
--- alto usa o nível do meio, quase preto, em letra um pouco maior.
+-- Hierarchy in three levels of gray (8-bit values; 0x00 = black):
+--   COLOR_TEXT   emphasis: clock, temperature, times, events, titles
+--   COLOR_MUTED  support: date, section labels, days, author, weather details
+--   COLOR_SUBTLE discreet: top bar, update, rain, reason, notices
+-- On the Kindle Basic 3 e-ink, light grays in small text are hard to read:
+-- the support levels are quite dark (0x22 and 0x30); the top bar uses the
+-- middle level, almost black, in slightly larger text.
 local function gray(v, fallback)
     local ok, c = pcall(function() return Blitbuffer.Color8(v) end)
     return ok and c or fallback
 end
 local COLOR_TEXT, COLOR_MUTED, COLOR_SUBTLE, COLOR_LINE, COLOR_CARD, COLOR_PLACEHOLDER, COLOR_BG
 
--- O TextBoxWidget do KOReader desenha num buffer próprio pintado de branco
--- (bgcolor padrão). No tema escuro isso vira um bloco branco atrás do texto:
--- todo texto de várias linhas recebe o fundo do tema.
--- 5.6: nunca `cor == nil`: a cor do KOReader é cdata, e a comparação dela
--- (__eq) lê o outro lado como cor; contra nil quebra a tela inteira
+-- KOReader's TextBoxWidget draws in its own buffer painted white (default
+-- bgcolor). In the dark theme this becomes a white block behind the text:
+-- every multi-line text gets the theme background.
+-- 5.6: never `cor == nil`: KOReader's color is cdata, and its comparison
+-- (__eq) reads the other side as a color; against nil it breaks the whole screen
 -- ("blitbuffer.lua:601: attempt to index local 'color'").
 local TextBoxWidget = { new = function(_, args)
     if not args.bgcolor then args.bgcolor = COLOR_BG end
     return RawTextBoxWidget:new(args)
 end }
 
--- Paletas. A escura é a clara espelhada (mesmos contrastes sobre fundo preto).
--- No tema "seguir o modo noturno" usamos a clara: o KOReader inverte a tela
--- inteira e as capas (ImageWidget) são desinvertidas por ele.
-local dark_render = false -- o plugin está desenhando o tema escuro?
--- 5.4: as mesmas cores numa tabela, para as partes em outros arquivos
--- (repouso_view_*.lua) lerem a paleta atual, não a do momento em que carregaram
+-- Palettes. The dark one is the light one mirrored (same contrasts on black).
+-- In the "follow night mode" theme we use the light one: KOReader inverts the
+-- whole screen and the covers (ImageWidget) are un-inverted by it.
+local dark_render = false -- is the plugin drawing the dark theme?
+-- 5.4: the same colors in a table, so the parts in other files
+-- (repouso_view_*.lua) read the current palette, not the one at load time
 local C = {}
 DashboardView.C = C
 DashboardView.icons_enabled = true
@@ -99,12 +99,12 @@ local function applyPalette(dark)
     else
         COLOR_BG = Blitbuffer.COLOR_WHITE
         COLOR_TEXT = Blitbuffer.COLOR_BLACK
-        COLOR_MUTED = Blitbuffer.COLOR_BLACK -- SimpleUI: texto secundário também em preto
+        COLOR_MUTED = Blitbuffer.COLOR_BLACK -- SimpleUI: secondary text also in black
         COLOR_SUBTLE = gray(0x30, Blitbuffer.COLOR_DARK_GRAY)
         COLOR_LINE = gray(0x99, Blitbuffer.COLOR_DARK_GRAY)
         COLOR_CARD = Blitbuffer.COLOR_WHITE
         COLOR_PLACEHOLDER = Blitbuffer.COLOR_LIGHT_GRAY
-        -- 7.8: o cinza do texto secundário que se vê no e-ink (o 0x30 sai preto)
+        -- 7.8: the gray of secondary text that is visible on e-ink (0x30 comes out black)
         C.SECONDARY = gray(0x66, Blitbuffer.COLOR_DARK_GRAY)
     end
     C.BG, C.TEXT, C.MUTED, C.SUBTLE = COLOR_BG, COLOR_TEXT, COLOR_MUTED, COLOR_SUBTLE
@@ -112,18 +112,18 @@ local function applyPalette(dark)
 end
 applyPalette(false)
 
---- Cores do tema (para os popups seguirem a mesma paleta).
+--- Theme colors (so the popups follow the same palette).
 function DashboardView.palette(dark)
     applyPalette(dark)
     return { bg = COLOR_BG, text = COLOR_TEXT, muted = COLOR_MUTED, subtle = COLOR_SUBTLE,
              line = COLOR_LINE, secondary = C.SECONDARY, card = COLOR_CARD, placeholder = COLOR_PLACEHOLDER, dark = dark }
 end
 
--- Pasta do plugin (para os ícones em icons/)
+-- Plugin folder (for the icons in icons/)
 local PLUGIN_DIR = (debug.getinfo(1, "S").source:match("^@(.*)/lib/[^/]*$")) or "."
 DashboardView.PLUGIN_DIR = PLUGIN_DIR
 
---- Ícone SVG do plugin (icons/<name>.svg), quadrado de lado `size`.
+--- Plugin SVG icon (icons/<name>.svg), square with side `size`.
 function DashboardView.icon(name, size)
     if not DashboardView.icons_enabled then return nil end
     local ok, IconWidget = pcall(require, "ui/widget/iconwidget")
@@ -131,17 +131,17 @@ function DashboardView.icon(name, size)
     local okw, w = pcall(IconWidget.new, IconWidget, {
         file = PLUGIN_DIR .. "/icons/" .. name .. ".svg",
         width = size, height = size,
-        -- sem canal alfa: o ícone é desenhado sobre fundo sólido (caminho
-        -- mais simples e mais seguro na tela de descanso com dithering)
-        invert = dark_render or nil, -- tema escuro desenhado pelo plugin
+        -- no alpha channel: the icon is drawn on a solid background (simpler
+        -- and safer path on the dithered sleep screen)
+        invert = dark_render or nil, -- dark theme drawn by the plugin
     })
     return okw and w or nil
 end
 
--- Faces padrão do KOReader (as mesmas usadas pelo SimpleUI e pelos menus)
--- Fontes: a da interface do KOReader, quando ela tem negrito de verdade (o
--- regular e o negrito ficam da mesma família, como no SimpleUI); senão,
--- NotoSans nos dois. Resolvidas a cada montagem (a fonte pode mudar no menu).
+-- KOReader default faces (the same used by SimpleUI and the menus)
+-- Fonts: KOReader's interface font, when it has a real bold (regular and
+-- bold are from the same family, as in SimpleUI); otherwise NotoSans for
+-- both. Resolved on each build (the font can change in the menu).
 local FACE_REGULAR = "NotoSans-Regular.ttf"
 local FACE_BOLD = "NotoSans-Bold.ttf"
 C.FACE_REGULAR, C.FACE_BOLD = FACE_REGULAR, FACE_BOLD
@@ -167,16 +167,16 @@ function DashboardView.resolveFonts()
         reg = Font.fontmap and Font.fontmap.cfont
         bold = reg and Font.bold_font_variant and Font.bold_font_variant[reg]
     end)
-    -- 7.6.0: letra com serifa (Noto Serif, que vem com o KOReader), como no EinkDashboard
+    -- 7.6.0: serif font (Noto Serif, which ships with KOReader), as in EinkDashboard
     local fam = DashboardView.font_family
     pcall(function()
         local D = package.loaded["repouso_main"]
         local st = type(D) == "table" and D._store and D._store()
         if not st then return end
         if fam == nil then fam = st:readSetting("font_family") end
-        -- 7.6.3: títulos em faixas (7.16: sem linha no menu)
+        -- 7.6.3: titles in bands (7.16: no menu entry)
         DashboardView.bands = st:readSetting("band_titles") ~= false
-        -- 7.6.7: cada módulo do desenho do EinkDashboard pode ser desligado
+        -- 7.6.7: each module of the EinkDashboard design can be turned off
         DashboardView.einkNotes = st:readSetting("eink_notes") ~= false
         DashboardView.einkHighlight = st:readSetting("eink_highlight") ~= false
     end)
@@ -196,16 +196,16 @@ local function face(name, size)
     return Font:getFace(name, size)
 end
 
--- Tamanho de fonte (pt KOReader) proporcional ao lado menor da tela.
--- tamanho da letra escolhido no menu (pequena 0,9 · média 1 · grande 1,12)
--- 7.3: a conta fica em repouso_style.lua (a mesma das janelas)
+-- Font size (KOReader pt) proportional to the shorter side of the screen.
+-- font size chosen in the menu (small 0.9 · medium 1 · large 1.12)
+-- 7.3: the math is in repouso_style.lua (the same as the windows)
 DashboardView.font_scale = 1
 local Style = require("repouso_style")
 local function fsize(ratio, min)
     return Style.fsize(ratio, min, DashboardView.font_scale)
 end
---- 7.24: um TextWidget de uma linha; se passa de `o.max_width`, a letra
---- diminui até caber (no mínimo 12), antes de cortar o fim.
+--- 7.24: a one-line TextWidget; if it exceeds `o.max_width`, the font
+--- shrinks until it fits (at least 12), before cutting the end.
 local function fitLine(o, name, ratio, min)
     local size = fsize(ratio, min)
     while true do
@@ -217,33 +217,33 @@ local function fitLine(o, name, ratio, min)
         size = size - 1
     end
 end
---- 7.8: os cinco tamanhos do desenho (rótulo, corpo, título, número, relógio)
+--- 7.8: the five sizes of the design (label, body, title, number, clock)
 function DashboardView.tsize(kind)
     local t = Style.TYPE[kind] or Style.TYPE.body
     return fsize(t[1], t[2])
 end
 
--- Área tocável: repassa tudo ao filho e anota onde foi pintada.
+-- Touchable area: passes everything to the child and records where it was painted.
 local HitBox = WidgetContainer:extend{ action = nil }
 function HitBox:getSize() return self[1]:getSize() end
 function HitBox:_mark(x, y)
     local s = self[1]:getSize()
     self.hit = { x = x, y = y, w = s.w, h = s.h }
     if self.up then self.hit.y, self.hit.h = y - self.up, s.h + self.up + (self.down or self.up) end
-    if self.to_top then self.hit.y, self.hit.h = 0, y + s.h end -- 7.31: a linha do alto: até a borda da tela
+    if self.to_top then self.hit.y, self.hit.h = 0, y + s.h end -- 7.31: the top line: up to the screen edge
 end
 function HitBox:paintTo(bb, x, y)
     self:_mark(x, y)
     self[1]:paintTo(bb, x, y)
 end
-function HitBox:paintAt(x, y) -- usado pelo renderizador de prévias
+function HitBox:paintAt(x, y) -- used by the preview renderer
     self:_mark(x, y)
     if self[1].paintAt then self[1]:paintAt(x, y) end
 end
 
--- Marcas de faixas que mudam sozinhas (relógio, lembrete, resumo de hoje):
--- guardam onde foram desenhadas e o texto, para o painel
--- atualizar no e-ink só a faixa que mudou quando o resto é igual
+-- Marks of bands that change on their own (clock, reminder, today's summary):
+-- they store where they were drawn and the text, so the panel
+-- updates on e-ink only the band that changed when the rest is the same
 local Mark = WidgetContainer:extend{ rect = nil, mark_id = nil, mark_text = nil, mark_extra = nil }
 function Mark:getSize() return self[1]:getSize() end
 function Mark:paintTo(bb, x, y)
@@ -265,9 +265,9 @@ local function mark(id, widget, text, extra)
     return m
 end
 
---- Assinatura do que está na tela, menos as faixas marcadas (só entram o
---- nome delas e o tamanho do relógio): textos da agenda, livros, clima e
---- barra. Igual de um minuto para o outro = só as faixas marcadas mudaram.
+--- Signature of what is on screen, minus the marked bands (only their names
+--- and the clock size go in): agenda texts, books, weather and
+--- bar. Same from one minute to the next = only the marked bands changed.
 function DashboardView.signature(widget, ctx)
     local parts, seen = {}, {}
     local function walk(w, depth)
@@ -278,18 +278,18 @@ function DashboardView.signature(widget, ctx)
             return
         end
         if type(w.text) == "string" then parts[#parts + 1] = w.text end
-        if type(w.file) == "string" then parts[#parts + 1] = w.file end -- ícones (dia/noite)
+        if type(w.file) == "string" then parts[#parts + 1] = w.file end -- icons (day/night)
         for _, c in ipairs(w) do walk(c, depth + 1) end
     end
     walk(widget, 0)
     parts[#parts + 1] = tostring(ctx and ctx.dark)
     parts[#parts + 1] = tostring(ctx and ctx.settings_rev)
-    -- 7.10: a página mudou (a imagem não tem texto)
+    -- 7.10: the page changed (the image has no text)
     parts[#parts + 1] = tostring(ctx and ctx.handnote and ctx.handnote.rev)
     return table.concat(parts, "\1")
 end
 
-local current_hits -- lista preenchida durante build()
+local current_hits -- list filled during build()
 local function hitbox(widget, action)
     if not current_hits then return widget end
     local box = HitBox:new{ action = action, widget }
@@ -297,10 +297,10 @@ local function hitbox(widget, action)
     return box
 end
 
---- 7.31: a menor linha de tocar da aba Hoje.
+--- 7.31: the smallest tap row of the Today tab.
 function DashboardView.rowMin() return Style.px(48) end
---- 7.31: na aba Hoje, um rótulo que se toca ("AGENDA · HOJE   + 5 eventos"): com o vão de
---- `above` px em cima dele, a área tem pelo menos rowMin(); o que faltar é respiro embaixo.
+--- 7.31: on the Today tab, a tappable label ("AGENDA · HOJE   + 5 eventos"): with the gap of
+--- `above` px above it, the area has at least rowMin(); the shortfall is padding below.
 function DashboardView.tapLabel(w, above, action)
     local pad = DashboardView.rowMin() - above - w:getSize().h
     if pad > 0 then w = VerticalGroup:new{ align = "left", w, VerticalSpan:new{ width = pad } } end
@@ -322,7 +322,7 @@ function DashboardView.formatLongDate(t)
     return string.format("%s, %d de %s", WEEKDAYS[d.wday], d.day, MONTHS[d.month])
 end
 
---- 7.26: a data numa linha de `width` px, nunca cortada: por extenso; se não couber,
+--- 7.26: the date on a line `width` px wide, never cut: in full; if it doesn't fit,
 --- "qui, 24 de dezembro".
 function DashboardView.fitLongDate(t, f, width)
     local long = DashboardView.formatLongDate(t)
@@ -334,7 +334,7 @@ function DashboardView.fitLongDate(t, f, width)
     return short[os.date("*t", t).wday] .. long:sub((long:find(",", 1, true)))
 end
 
---- 7.0.6: "quinta-feira" (no idioma das telas).
+--- 7.0.6: "quinta-feira" (in the screen language).
 function DashboardView.weekdayName(t)
     local wday = os.date("*t", t).wday
     if I18n and I18n.lang ~= "pt" and I18n.names then
@@ -359,30 +359,30 @@ function DashboardView.dayLabel(t, now)
     return string.format("%s, %d %s", WEEKDAYS_SHORT[d.wday], d.day, MONTHS_SHORT[d.month])
 end
 
--- Rótulos como no SimpleUI: só a primeira letra maiúscula ("Próximas leituras"),
--- em negrito e na cor do texto. Os textos guardados continuam em maiúsculas.
+-- Labels as in SimpleUI: only the first letter capitalized ("Próximas leituras"),
+-- in bold and in the text color. The stored texts stay in uppercase.
 local LOWER_ACC = { ["Á"] = "á", ["À"] = "à", ["Â"] = "â", ["Ã"] = "ã", ["É"] = "é", ["Ê"] = "ê", ["Í"] = "í",
     ["Ó"] = "ó", ["Ô"] = "ô", ["Õ"] = "õ", ["Ú"] = "ú", ["Ç"] = "ç", ["Ñ"] = "ñ", ["Ü"] = "ü" }
 local UPPER_ACC = {}
 for up, low in pairs(LOWER_ACC) do UPPER_ACC[low] = up end
 function DashboardView.sentence(s)
     s = tostring(s or "")
-    if s:find("%l") then return s end -- já tem minúsculas: fica como está
+    if s:find("%l") then return s end -- already has lowercase: leave as is
     s = s:lower():gsub("\195[\128-\159]", function(c) return LOWER_ACC[c] or c end)
     local first, rest = s:match("^([%z\1-\127\194-\244][\128-\191]*)(.*)$")
     if not first then return s end
     first = UPPER_ACC[first] or first:upper()
     s = first .. rest
-    if I18n and I18n.lang == "en" then -- 7.31: "Mon, Dec 14": em inglês, o dia e o mês têm maiúscula
+    if I18n and I18n.lang == "en" then -- 7.31: "Mon, Dec 14": in English, day and month are capitalized
         for _, n in ipairs(I18n.names("MONTHS_SHORT")) do s = s:gsub("%f[%a]" .. n:lower() .. "( %d)", n .. "%1") end
         for _, n in ipairs(I18n.names("WEEKDAYS_SHORT")) do s = s:gsub("%f[%a]" .. n:lower() .. ", ", n .. ", ") end
     end
     return s
 end
 
---- Rótulo em maiúsculas espaçadas, como o estilo "caps" do SimpleUI
---- ("LENDO AGORA"): uma letra por TextWidget com um respiro depois de cada
---- uma (TextWidget não tem espaçamento entre letras). Sem caber, texto simples.
+--- Spaced uppercase label, like SimpleUI's "caps" style
+--- ("LENDO AGORA"): one letter per TextWidget with a gap after each
+--- one (TextWidget has no letter spacing). If it doesn't fit, plain text.
 function DashboardView.trackedText(text, f, color, max_width)
     local up = DashboardView.upper(text)
     local track = math.max(1, math.floor(f.size * 0.10))
@@ -395,7 +395,7 @@ function DashboardView.trackedText(text, f, color, max_width)
             if i < #chars then group[#group + 1] = HorizontalSpan:new{ width = track } end
         end
         if not max_width or group:getSize().w <= max_width then
-            group.text = up -- o texto inteiro, para busca e testes
+            group.text = up -- the whole text, for search and tests
             return group
         end
         group:free()
@@ -403,12 +403,12 @@ function DashboardView.trackedText(text, f, color, max_width)
     return TextWidget:new{ text = up, face = f, fgcolor = color, max_width = max_width }
 end
 
---- 7.6.3: títulos em faixas (o desenho da Folha e do EinkDashboard): um traço
---- na largura toda e, embaixo, o rótulo pequeno e espaçado em cinza.
---- `DashboardView.bands = false` volta aos títulos de antes (negrito, sem traço).
+--- 7.6.3: titles in bands (the Folha and EinkDashboard design): a full-width
+--- rule and, below, the small spaced label in gray.
+--- `DashboardView.bands = false` goes back to the old titles (bold, no rule).
 DashboardView.bands = true
 DashboardView.einkNotes, DashboardView.einkHighlight = true, true
---- 7.18: `thin` = traço fino em cinza, entre grupos da mesma lista (a altura é a mesma).
+--- 7.18: `thin` = thin gray rule, between groups of the same list (same height).
 function DashboardView.bandWrap(label, width, rule_color, thin)
     local full = math.max(1, Size.line.medium or 2)
     local h = thin and math.min(full, Size.line.thin or 1) or full
@@ -422,8 +422,8 @@ end
 local function sectionLabel(text, width, right_text, thin)
     local bands = DashboardView.bands ~= false
     local f = bands and face(FACE_REGULAR, DashboardView.tsize("label")) or face(FACE_BOLD, fsize(0.021, 8))
-    -- com o traço, o respiro do rótulo diminui: a altura total fica a de antes
-    local hs = bands and fsize(0.020, 8) or f.size -- 7.9.2: a letra cresceu; a altura, não
+    -- with the rule, the label padding shrinks: total height stays as before
+    local hs = bands and fsize(0.020, 8) or f.size -- 7.9.2: the font grew; the height did not
     local h = math.floor(hs * 2.0)
     if bands then
         h = math.max(math.floor(hs * 1.4), h - math.max(1, Size.line.medium or 2) - Size.span.vertical_default)
@@ -460,9 +460,9 @@ local function sectionLabel(text, width, right_text, thin)
     }
 end
 
-DashboardView.sectionLabel = sectionLabel -- 7.6.3: para os testes
+DashboardView.sectionLabel = sectionLabel -- 7.6.3: for the tests
 
---- 7.9.2: o rótulo pequeno espaçado ("AGENDA"), um só em todas as telas.
+--- 7.9.2: the small spaced label ("AGENDA"), a single one on all screens.
 function DashboardView.capsLabel(text, width)
     return DashboardView.trackedText(
         text,
@@ -472,16 +472,16 @@ function DashboardView.capsLabel(text, width)
     )
 end
 
---- 7.6.7: a altura de um grupo que ainda vai crescer. O KOReader guarda o
---- tamanho (e a posição dos filhos) na primeira medida; um filho incluído
---- depois fica sem posição e a pintura quebra. Mede e esquece a medida.
+--- 7.6.7: the height of a group that will still grow. KOReader stores the
+--- size (and children positions) on the first measure; a child added
+--- later has no position and painting breaks. Measure and forget the measure.
 function DashboardView.heightOf(g)
     local h = g:getSize().h
     if g.resetLayout then g:resetLayout() end
     return h
 end
 
--- Entre os blocos, só espaço (SimpleUI: módulos separados por respiro, sem filetes)
+-- Between blocks, only space (SimpleUI: modules separated by padding, no rules)
 local function noop() end
 local function cachedSection(ctx, name, key, fn)
     local cache = ctx.section_cache
@@ -490,8 +490,8 @@ local function cachedSection(ctx, name, key, fn)
     local e = cache[id]
     if e then
         e.used = true
-        -- posições antigas não valem: são anotadas de novo quando o bloco for pintado
-        -- (um bloco reaproveitado que não aparecer não deixa área de toque velha)
+        -- old positions are not valid: they are recorded again when the block is painted
+        -- (a reused block that does not appear leaves no stale touch area)
         for _, hb in ipairs(e.hits) do hb.hit = nil; table.insert(current_hits, hb) end
         for mid, m in pairs(e.marks) do m.rect = nil; current_marks[mid] = m end
         return e.widget
@@ -511,13 +511,13 @@ local function cachedSection(ctx, name, key, fn)
     return w
 end
 
---- Antes de montar: nada está em uso.
+--- Before building: nothing is in use.
 function DashboardView.beginCache(cache)
     for _, e in pairs(cache or {}) do e.used = false end
 end
 
---- Depois de montar (e de liberar a tela anterior): solta o que não foi usado.
---- `all` = solta tudo (tela fechando).
+--- After building (and freeing the previous screen): release what was not used.
+--- `all` = release everything (screen closing).
 function DashboardView.sweepCache(cache, all)
     for id, e in pairs(cache or {}) do
         if all or not e.used then
@@ -528,28 +528,28 @@ function DashboardView.sweepCache(cache, all)
 end
 
 ---------------------------------------------------------------------------
--- Montagem da página
+-- Page assembly
 ---------------------------------------------------------------------------
 --[[--
 ctx = {
     mode = "screensaver" | "standby",
     now = os.time(),
-    events = { ocorrências },
-    books = { sugestões },
+    events = { occurrences },
+    books = { suggestions },
     current_book, stats, quote,
     getCover = function(file) -> Blitbuffer|nil,
     show_covers, show_battery, show_location, clock_bold, calendar_tags,
     show_agenda, show_books (nil = true), section_order = "agenda" | "books",
     clock_size = "small"|"medium"|"large",
-    locked_clock = "lock"|"none"|"clock" (só no modo screensaver),
+    locked_clock = "lock"|"none"|"clock" (screensaver mode only),
     days_ahead, max_events, calendar_empty_hint,
 }
 ]]
---- Rede de segurança: apaga as medidas guardadas de todos os grupos da
---- árvore. O KOReader mede um grupo uma vez e guarda a posição de cada
---- filho; um filho incluído depois da medida ficava sem posição e a pintura
---- fechava o KOReader ("horizontalgroup.lua:51"). Com as medidas apagadas,
---- a pintura mede de novo com todos os filhos.
+--- Safety net: erases the stored measures of all groups in the
+--- tree. KOReader measures a group once and stores each child's
+--- position; a child added after the measure had no position and painting
+--- closed KOReader ("horizontalgroup.lua:51"). With the measures erased,
+--- painting measures again with all children.
 function DashboardView.relayout(w, seen, depth)
     seen, depth = seen or {}, depth or 0
     if type(w) ~= "table" or seen[w] or depth > 60 then return w end
@@ -567,7 +567,7 @@ function DashboardView.build(ctx)
     DashboardView.icons_enabled = ctx.show_icons ~= false
     local fs = tonumber(ctx.font_scale)
     DashboardView.font_scale = (fs and fs >= 0.8 and fs <= 1.3) and fs or 1
-    Style.setScale(DashboardView.font_scale) -- 7.3: as janelas abertas depois seguem
+    Style.setScale(DashboardView.font_scale) -- 7.3: windows opened later follow
     current_hits = {}
     current_marks = {}
     local hits, marks = current_hits, current_marks
@@ -588,8 +588,8 @@ function DashboardView._build(ctx)
     local margin, margin_b, foot_gap = DashboardView.footerMetrics(ctx)
     local width = sw - 2 * margin
     local height = sh - margin - margin_b
-    -- 7.0.4: no painel, a página Hoje dos modos Capa, Almanaque e Calmo usa o
-    -- modelo deles (as abas embaixo, no lugar do rodapé do bloqueio)
+    -- 7.0.4: in the panel, the Today page of the Cover, Almanac and Calm modes uses
+    -- their layout (tabs below, in place of the lock screen footer)
     local panel_tpl = ctx.mode == "standby"
         and (ctx.page or "today") == "today"
         and (
@@ -622,14 +622,14 @@ function DashboardView._build(ctx)
         if panel_tpl then
             if ctx.pages then okf, f = pcall(DashboardView.pageDots, ctx, width) end
         else
-            -- 7.9: com o livro aberto
+            -- 7.9: with the book open
             okf, f = pcall(DashboardView.lockFooterBook or DashboardView.lockFooter, ctx, width)
         end
         if okf and f then footer = f elseif okf == false then logger.warn("Repouso: rodapé:", f) end
         if panel_tpl and footer then foot_gap = DashboardView.tabGap(footer, foot_gap) end -- 7.3
         local foot_h = footer and (footer:getSize().h + foot_gap) or 0
-        -- 6.4: a mesma barra de cima em todos os modelos (a Leitura e o
-        -- Almanaque montam a sua, igual, junto com o resto)
+        -- 6.4: the same top bar in all layouts (Reading and
+        -- Almanac build their own, identical, along with the rest)
         local own_bar = ctx.template == "reading" or ctx.template == "almanac"
         local bar_h = 0
         if not own_bar then
@@ -646,8 +646,8 @@ function DashboardView._build(ctx)
             if ok then content = res else logger.warn("Repouso: modelo capa:", res) end
         end
         if ctx.template == "quote" then
-            -- sem grifo nenhum ainda: cai na mínima
-            -- 7.6.7: com os títulos em faixas, no desenho da Folha
+            -- no highlight yet: falls back to minimal
+            -- 7.6.7: with titles in bands, in the Folha design
             local build = DashboardView.bands ~= false
                     and DashboardView.einkHighlight ~= false
                     and DashboardView._buildHighlightTemplate
@@ -711,8 +711,8 @@ function DashboardView._build(ctx)
     return DashboardView._buildFull(ctx)
 end
 
--- 5.4: clima, tela de descanso e páginas do painel em arquivos próprios
--- (este tinha 2.600 linhas). As cores e fontes vêm de DashboardView.C.
+-- 5.4: weather, sleep screen and panel pages in their own files
+-- (this one had 2,600 lines). Colors and fonts come from DashboardView.C.
 do
     local P = {
         C = C, CenterContainer = CenterContainer, Device = Device, FrameContainer = FrameContainer,
@@ -723,7 +723,7 @@ do
         applyPalette = applyPalette, face = face, fsize = fsize, fitLine = fitLine, hitbox = hitbox, logger = logger, mark = mark,
         sectionLabel = sectionLabel, startOfDay = startOfDay, cachedSection = cachedSection,
     }
-    -- 6.1: as partes novas primeiro (elas põem em P o que as outras usam)
+    -- 6.1: the new parts first (they put into P what the others use)
     for _, name in ipairs({
         "repouso_view_top",
         "repouso_view_agenda",

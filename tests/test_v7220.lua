@@ -1,6 +1,6 @@
--- 7.22: Desfazer (Feita e Amanhã na fila por alguns segundos), os avisos no
--- relógio de mesa, a tarefa na pausa do Pomodoro, o clima com letra grande e os
--- arquivos que faltam.
+-- 7.22: Undo (Done and Tomorrow queued for a few seconds), the notices on the
+-- desk clock, the task during the Pomodoro break, weather with large text and the
+-- missing files.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -32,7 +32,7 @@ UIManager.close = function(_, w)
     for i = #stack, 1, -1 do if stack[i].widget == w then table.remove(stack, i); if w.onCloseWidget then w:onCloseWidget() end end end
 end
 UIManager.nextTick = function(_, f) f() end
--- o tempo passa e o que estava marcado roda
+-- time passes and what was scheduled runs
 local function pass(secs)
     clock = clock + secs
     local run = {}

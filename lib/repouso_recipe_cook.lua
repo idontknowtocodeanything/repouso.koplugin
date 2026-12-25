@@ -1,11 +1,11 @@
 --[[--
-7.26: Receitas, as duas telas de cozinhar. `Sheet` é a folha da receita: os
-ingredientes com ☐, em grupos. `Cook` é um passo por vez, em letra grande, com
-os ingredientes a um toque. Texto pintado direto na tela, uma receita na memória.
-A tela fica acesa pela regra do relógio de mesa (repouso_awake.lua) e volta a
-dormir depois de meia hora sem toque. Deitado, só a imagem gira, como no relógio:
-a posição do KOReader não muda, então não há o que desfazer ao sair.
-A lista e os avisos ficam em repouso_recipe_ui.lua.
+7.26: Recipes, the two cooking screens. `Sheet` is the recipe sheet: the
+ingredients with ☐, in groups. `Cook` is one step at a time, in large text, with
+the ingredients one tap away. Text painted straight on the screen, one recipe in memory.
+The screen stays lit by the desk clock rule (repouso_awake.lua) and goes back
+to sleep after half an hour without a tap. In landscape, only the image rotates, as in the clock:
+KOReader's orientation does not change, so there is nothing to undo on leaving.
+The list and the notices are in repouso_recipe_ui.lua.
 ]]
 local Awake = require("repouso_awake")
 local Blitbuffer = require("ffi/blitbuffer")
@@ -27,12 +27,12 @@ local T = require("repouso_i18n").T
 local Screen = Device.screen
 local clean, cut = Text.clean, Text.cut
 
--- BTN e BAR: botões da folha e de cozinhar (altos, para a mão molhada); IDLE: segundos
--- sem toque com a tela acesa; TWICE: dois toques mais juntos que isto são um só
+-- BTN and BAR: sheet and cooking buttons (tall, for a wet hand); IDLE: seconds
+-- without a tap with the screen lit; TWICE: two taps closer than this count as one
 local Recipe = { BTN = 54, BAR = 96, ROW = 48, GAP = 8, IDLE = 1800, TWICE = 0.35,
-    active = nil } -- a tela aberta agora
+    active = nil } -- the screen open now
 
--- ------------------------------------------------------------------ a folha
+-- ------------------------------------------------------------------ the sheet
 local Sheet = InputContainer:extend{
     name = "repouso_recipe",
     covers_fullscreen = true,
@@ -40,10 +40,10 @@ local Sheet = InputContainer:extend{
     recipe = nil,
     checks = nil, -- { ["grupo.item"] = true }
     page = 1,
-    on_exit = nil, -- (como, tela): "back", "text", "cook", "done" ou "error"
-    on_text = nil, -- (tela): abre "Texto todo" por cima e devolve a janela
-    save = nil, -- (tela): guarda o passo e as marcas
-    timer = nil, over = nil, -- o tempo de um passo (repouso_recipe_count.lua)
+    on_exit = nil, -- (how, screen): "back", "text", "cook", "done" or "error"
+    on_text = nil, -- (screen): opens "Full text" on top and returns the window
+    save = nil, -- (screen): saves the step and the marks
+    timer = nil, over = nil, -- a step's time (repouso_recipe_count.lua)
 }
 Recipe.Sheet = Sheet
 
@@ -58,8 +58,8 @@ function Sheet:init()
     local function f(n, k) return Font:getFace(n, Style.fsize(k, 9)) end
     self.f_title, self.f_label, self.f_info, self.f_item = f(bold, 0.040), f(reg, 0.026), f(reg, 0.028), f(reg, 0.034)
     self.f_btn, self.f_bar = f(bold, 0.034), f(bold, 0.040)
-    self.sizes = { f(reg, 0.066), f(reg, 0.056), f(reg, 0.047) } -- a letra do passo: a maior em que ele cabe
-    -- as da tela de descanso, já abertas: ao bloquear não se lê nada
+    self.sizes = { f(reg, 0.066), f(reg, 0.056), f(reg, 0.047) } -- the step's font: the largest in which it fits
+    -- the sleep screen ones, already open: nothing is read on locking
     self.f_lock = {}
     for i, k in ipairs({ 0.040, 0.034, 0.029, 0.025 }) do self.f_lock[i] = Font:getFace(reg, Style.fsize(k, 14)) end
     self.m, self.gap, self.touched, self.turns = Style.px(36), Style.px(Recipe.GAP), os.time(), 0
@@ -70,10 +70,10 @@ function Sheet:init()
     self:layout()
 end
 
---- 0 (em pé), 90 ou 270: só a tela de cozinhar gira.
+--- 0 (upright), 90 or 270: only the cooking screen rotates.
 function Sheet:angle() return 0 end
 
--- a altura de uma linha e a largura do texto
+-- a line's height and the text width
 function Sheet:face(f, s)
     local tw = TextWidget:new{ text = s or "Ág", face = f }
     local z = tw:getSize()
@@ -86,8 +86,8 @@ function Sheet:box(s, f, w, color, h)
         height = h, height_adjust = h and true or nil, height_overflow_show_ellipsis = h and true or nil }
 end
 
---- A altura do texto e a de uma linha. A caixa medida tem uma linha só: a imagem
---- de um texto comprido, inteira, encheria a memória do Kindle.
+--- The text height and a line's. The measured box has a single line: the image
+--- of a long text, whole, would fill the Kindle's memory.
 function Sheet:tall(s, f, w)
     local line = math.floor(1.3 * f.size + 0.5)
     local b = TextBoxWidget:new{ text = s, face = f, width = w, height = line }
@@ -96,7 +96,7 @@ function Sheet:tall(s, f, w)
     return n * line, line
 end
 
---- As medidas da imagem, já girada.
+--- The image measurements, already rotated.
 function Sheet:frame()
     self.W, self.H = self.dimen.w, self.dimen.h
     if self:angle() ~= 0 then self.W, self.H = self.H, self.W end
@@ -108,7 +108,7 @@ function Sheet:layout()
     self:layoutItems()
 end
 
--- uma linha de botões de um lado ao outro: { rótulo, ação, cheio, apagado }
+-- a row of buttons from side to side: { label, action, filled, dimmed }
 function Sheet:row(y, list)
     local x, h, n = self.m, Style.px(Recipe.BTN), #list
     local free, wide = self.W - 2 * self.m - (n - 1) * self.gap, {}
@@ -117,7 +117,7 @@ function Sheet:row(y, list)
         wide[i] = select(2, self:face(self.f_btn, b[1]))
         spare = spare - wide[i]
     end
-    local even = spare < 0 or not list[math.min(2, n)][2] -- iguais em ‹ 1 / 2 ›
+    local even = spare < 0 or not list[math.min(2, n)][2] -- equal in ‹ 1 / 2 ›
     for i, b in ipairs(list) do
         local w = i == n and self.W - self.m - x or math.floor(even and free / n or wide[i] + spare / n)
         self.buttons[#self.buttons + 1] = { x = x, y = y, w = w, h = h, label = b[1], action = b[2], main = b[3], off = b[4] }
@@ -142,7 +142,7 @@ function Sheet:layoutItems()
     self.top = self.y0 + self.title_h + self:face(self.f_info) + Style.px(14)
     local y = H - Style.px(24) - b
     self:row(y, self:actions())
-    -- as linhas: uma coluna em pé, duas deitado
+    -- the lines: one column upright, two in landscape
     local cols, cg = self.wide and 2 or 1, Style.px(28)
     local cw = math.floor((W - 2 * m - (cols - 1) * cg) / cols)
     local tick = select(2, self:face(self.f_item, "☐")) + Style.px(12)
@@ -155,8 +155,8 @@ function Sheet:layoutItems()
     local function place(bottom)
         local pages, col, cy = { {} }, 1, y0
         for i, it in ipairs(self.items) do
-            local h = math.min(high[i], bottom - y0 - lab) -- um ingrediente nunca passa de uma coluna
-            local need = it.label and h + math.min(high[i + 1] or 0, bottom - y0 - lab) or h -- o nome do grupo não fica só no pé
+            local h = math.min(high[i], bottom - y0 - lab) -- an ingredient never goes over one column
+            local need = it.label and h + math.min(high[i + 1] or 0, bottom - y0 - lab) or h -- the group name is not left alone at the foot
             if cy + need > bottom and cy > y0 then
                 col, cy = col + 1, y0
                 if col > cols then col = 1; pages[#pages + 1] = {} end
@@ -172,7 +172,7 @@ function Sheet:layoutItems()
     if #pages > 1 then
         self.pager = y - b - self.gap
         pages = place(self.pager - Style.px(6))
-    elseif cols == 2 then -- as duas colunas do mesmo tamanho
+    elseif cols == 2 then -- both columns the same size
         for low = y0 + 2 * min, y, Style.px(12) do
             local even = place(low)
             if #even == 1 then pages = even; break end
@@ -182,7 +182,7 @@ function Sheet:layoutItems()
     self:turnTo(self.page)
 end
 
---- Uma página dos ingredientes: só os botões ‹ 1 / 2 › mudam.
+--- A page of ingredients: only the ‹ 1 / 2 › buttons change.
 function Sheet:turnTo(n)
     self.page = math.max(1, math.min(n, #self.pages))
     for i = #self.buttons, self.fixed + 1, -1 do self.buttons[i] = nil end
@@ -193,7 +193,7 @@ function Sheet:turnTo(n)
     self.rows = self.pages[self.page]
 end
 
--- ------------------------------------------------------------------ pintura
+-- ------------------------------------------------------------------ painting
 function Sheet:getSize() return self.dimen end
 
 function Sheet.put(bb, s, f, color, x, y, w, center)
@@ -204,7 +204,7 @@ function Sheet.put(bb, s, f, color, x, y, w, center)
 end
 local put = Sheet.put
 
---- Pinta `draw(bb, x, y)` em `bb`, girada se for o caso.
+--- Paints `draw(bb, x, y)` on `bb`, rotated if that is the case.
 function Sheet:turned(bb, x, y, a, draw)
     if a == 0 then return draw(bb, x, y) end
     local w, h = self.dimen.w, self.dimen.h
@@ -279,8 +279,8 @@ function Sheet:drawItems(bb, x, y)
     end
 end
 
--- ------------------------------------------------------------------ toques
---- Um ponto da tela na imagem girada, e uma área da imagem na tela.
+-- ------------------------------------------------------------------ taps
+--- A screen point on the rotated image, and an image area on the screen.
 function Sheet:toView(x, y)
     local a = self:angle()
     if a == 90 then return self.W - 1 - y, x end
@@ -294,18 +294,18 @@ function Sheet:toScreen(r)
     return Geom:new{ x = r.x, y = r.y, w = r.w, h = r.h }
 end
 
---- Onde o tempo aparece.
+--- Where the time appears.
 function Sheet:clockArea()
     return { x = self.m, y = self.y0 + self.title_h, w = self.W - 2 * self.m, h = self:face(self.f_info) }
 end
 
---- `r`: só esta área da imagem mudou.
+--- `r`: only this area of the image changed.
 function Sheet:refresh(r, mode)
     if self.closed then return end
     if not r then self.turns = self.turns + 1 end
-    -- 7.29: trocar de tela conta como uma página para o KOReader (a taxa de "Tela de tinta")
+    -- 7.29: switching screens counts as a page for KOReader (the "E-ink screen" rate)
     mode = mode or r and "ui" or self.turns == 0 and "full" or "partial"
-    -- 7.30: a tela toda vai sem área: com área, "evitar piscar" do KOReader não a deixa limpar
+    -- 7.30: the whole screen goes without area: with area, KOReader's "avoid flashing" blocks cleaning
     UIManager:setDirty(self, function() return mode, r and self:toScreen(r) or nil end)
 end
 
@@ -346,7 +346,7 @@ function Sheet:press(a)
     return self:exit(a)
 end
 
---- Fecha e diz por quê; quem abriu decide o que vem depois.
+--- Closes and says why; whoever opened decides what comes next.
 function Sheet:exit(how)
     if self.closed then return end
     self.how = how
@@ -359,7 +359,7 @@ function Sheet:onClose()
     return true
 end
 
---- Um erro ao pintar ou ao tocar: solta o Kindle, fecha e mostra o aviso de sempre.
+--- An error on painting or tapping: releases the Kindle, closes and shows the usual notice.
 function Sheet:fail(err)
     if self.failed then return end
     self.failed = true
@@ -370,8 +370,8 @@ function Sheet:fail(err)
     end)
 end
 
--- ------------------------------------------------------------------ acordado
---- Cada toque recomeça a meia hora.
+-- ------------------------------------------------------------------ awake
+--- Each tap restarts the half hour.
 function Sheet:stayAwake()
     self.touched = os.time()
     if not self.awake and not self.failed then self:beat() end
@@ -381,7 +381,7 @@ function Sheet:beat()
     UIManager:unschedule(self._beat)
     if self.closed or self.failed then return end
     local now = os.time()
-    if now < self.touched then self.touched = now end -- a hora do Kindle mudou
+    if now < self.touched then self.touched = now end -- the Kindle's time changed
     local wait = Count.tick(self)
     if now - self.touched >= Recipe.IDLE and not Count.running(self) then return self:sleep() end
     self.awake = true
@@ -397,13 +397,13 @@ end
 
 function Sheet:onShow()
     Recipe.active = self
-    pcall(require, "repouso_recipe_lock") -- já na memória: ao bloquear não se lê nada
+    pcall(require, "repouso_recipe_lock") -- already in memory: nothing is read on locking
     self:stayAwake()
     UIManager:setDirty(self, "full")
     return true
 end
 
---- Ao bloquear: solta e guarda onde parou; ao acordar, a mesma tela, no mesmo passo.
+--- On locking: releases and saves where it stopped; on wake, the same screen, at the same step.
 function Sheet:onSuspend()
     self:sleep()
     self:store()
@@ -421,7 +421,7 @@ function Sheet:onCloseWidget()
     self.items, self.steps, self.pages, self.rows, self.parts = nil, nil, nil, nil, nil
 end
 
--- ------------------------------------------------------------------ cozinhar
+-- ------------------------------------------------------------------ cooking
 local Cook = Sheet:extend{ name = "repouso_recipe_cook", step = 1, part = 1, peek = nil }
 Recipe.Cook = Cook
 
@@ -430,10 +430,10 @@ function Cook:angle()
     return (a == 90 or a == 270) and a or 0
 end
 
---- O passo inteiro na maior letra em que couber, ou em partes, sem cortar uma frase.
+--- The whole step in the largest font it fits, or in parts, without cutting a sentence.
 function Cook:split(t, w, h)
     local small = self.sizes[#self.sizes]
-    if #t <= 4 * Text.PIECE then -- acima disso, nem na menor letra
+    if #t <= 4 * Text.PIECE then -- above this, not even in the smallest font
         for _, f in ipairs(self.sizes) do if self:tall(t, f, w) <= h then return { t }, f end end
     end
     local parts, cur = {}, nil
@@ -444,7 +444,7 @@ function Cook:split(t, w, h)
     for _, s in ipairs(Text.pieces(t)) do
         if not add(s) then
             if cur then parts[#parts + 1], cur = cur, nil end
-            if not add(s) then -- uma frase maior que a tela: por palavras
+            if not add(s) then -- a sentence longer than the screen: by words
                 for word in s:gmatch("%S+") do
                     if not add(word) then parts[#parts + 1], cur = cur or word, cur and word or nil end
                 end
@@ -465,7 +465,7 @@ function Cook:layout()
     local m, W, H, gap = self.m, self.W, self.H, self.gap
     local bar, foot = Style.px(Recipe.BAR), Style.px(24)
     self.head = Style.px(62)
-    -- o alto: sair e girar
+    -- the top: exit and rotate
     local xw = Style.px(84)
     local gw = select(2, self:face(self.f_btn, T("Girar"))) + Style.px(28)
     self.buttons = {
@@ -473,7 +473,7 @@ function Cook:layout()
             face = Font:getFace("cfont", math.floor(self.f_title.size * 1.25)) },
         { x = W - xw - gw, y = 0, w = gw, h = self.head, label = T("Girar"), action = "turn", bare = true },
     }
-    -- os três grandes: embaixo ou, deitado, à direita
+    -- the three big ones: below or, in landscape, on the right
     local go = { action = "next", main = true, face = self.f_bar }
     local back = { action = "prev", label = "‹", face = self.f_bar }
     local list = { action = "peek", label = T("Ingredientes"), off = self.total == 0 }
@@ -497,7 +497,7 @@ function Cook:layout()
         tw, bottom = W - 2 * m, y - Style.px(14)
     end
     for _, b in ipairs({ go, back, list }) do self.buttons[#self.buttons + 1] = b end
-    -- o tempo: no alto, em qualquer passo (um toque leva ao dele); os botões, só no passo dele
+    -- the time: at the top, at any step (a tap goes to its step); the buttons, only at its step
     local t = self.timer
     if t then
         self.buttons[#self.buttons + 1] = { x = m, y = 0, w = self.buttons[2].x - m, h = self.head, label = "", action = "clock", bare = true }
@@ -506,7 +506,7 @@ function Cook:layout()
     if t and t.step == self.step then
         slot = t.held and { { T("Continuar"), "hold" }, { T("Encerrar"), "drop" } } or { { T("Parar o tempo"), "hold" } }
     end
-    -- o passo e, embaixo dele, o começo do próximo
+    -- the step and, below it, the beginning of the next
     self.tw, self.text_y = tw, self.head + Style.px(26) + self:face(self.f_info)
     self.after_h = 2 * select(2, self:tall("Ág", self.f_info, tw))
     self.after_y = bottom - self.after_h - Style.px(10)
@@ -514,7 +514,7 @@ function Cook:layout()
     if slot or mins then self.text_end = self.text_end - Style.px(6) - h - gap end
     self.parts, self.f_step = self:split(self.steps[self.step].text, tw, self.text_end - self.text_y)
     self.part = math.max(1, math.min(self.part, #self.parts))
-    -- num passo em partes, só o tempo que está escrito nesta
+    -- in a step split into parts, only the time written in this one
     self.offer = mins and Count.offer(self, { text = self.parts[self.part] })
     if self.offer then slot = { { string.format(T("Contar %s"), Text.time(self.offer)), "count" } } end
     local sx = m
@@ -561,7 +561,7 @@ end
 
 function Cook:tap(p)
     if Sheet.tap(self, p) or self.peek then return end
-    -- na folha, a metade direita avança e a esquerda volta, como na leitura
+    -- on the sheet, the right half advances and the left goes back, as in reading
     if p.y > self.head and p.y < self.text_end and p.x < self.m + self.tw then
         self:press(p.x > self.m + self.tw / 2 and "next" or "prev")
     end
@@ -569,7 +569,7 @@ end
 
 function Cook:press(a)
     if a == "next" or a == "prev" then
-        -- dois toques colados: a gota d'água ou o dedo que tremeu
+        -- two taps stuck together: a drop of water or a finger that trembled
         local now, last = require("repouso_popup").now(), self.last_turn
         if last and now >= last and now - last < Recipe.TWICE then return end
         self.last_turn = now
@@ -585,7 +585,7 @@ function Cook:press(a)
     elseif a == "turn" then
         local n = self:angle()
         self.plugin:setSetting("recipe_angle", n == 0 and 90 or n == 90 and 270 or nil)
-        self.turns = -1 -- a tela inteira se limpa
+        self.turns = -1 -- the whole screen is cleaned
     elseif a == "count" then
         Count.start(self, self.offer, self.step)
         self.timer.part = self.part
@@ -601,7 +601,7 @@ function Cook:press(a)
     self:refresh()
 end
 
---- A tecla Voltar: dos ingredientes para o passo; do passo, sai.
+--- The Back key: from the ingredients to the step; from the step, leaves.
 function Cook:onClose()
     if self.over then Count.dismiss(self) elseif self.peek then self:press("peek") else self:exit("back") end
     return true

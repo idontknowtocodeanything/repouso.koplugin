@@ -1,5 +1,5 @@
--- 7.0: a área de leitura da página Notas: o texto da nota escolhida no
--- próprio painel, uma página por vez, antes de abrir a nota.
+-- 7.0: the reading area of the Notes page: the chosen note's text on the
+-- panel itself, one page at a time, before opening the note.
 local T = require("testlib")
 require("stubs")
 local Dashboard = require("main")
@@ -86,7 +86,7 @@ T.ok(t:find("texto da beta", 1, true) == nil, "o das outras não")
 local h, list = hitsOf(v)
 T.eq(h.note_pick, 2, "as outras duas: tocar escolhe")
 T.eq(h.note_page, nil, "nota curta: sem páginas")
--- escolher a Gama pelo toque (mesmo com os toques nas áreas desligados)
+-- choose Gama by tap (even with area taps off)
 plug:setSetting("tap_actions", false)
 local refreshed = 0
 local real_refresh = plug.refreshPanel
@@ -125,21 +125,21 @@ T.ok(t:find("2 / ", 1, true) ~= nil, "página 2")
 T.ok(t:find("parágrafo 1 ", 1, true) == nil, "sem a primeira página")
 h = hitsOf(v)
 T.eq(h.note_page, 4, "Acima e Abaixo (7.3: botões e as duas metades do texto)")
--- a nota mudou: volta ao começo
+-- the note changed: back to the start
 writeFile(fd .. "/Gama.md", "# Gama\n\nnova\n\n" .. table.concat(long, "\n\n") .. "\n")
 d = VN.pageData(plug, now)
 T.eq(d.note.page, nil, "nota mudou: trecho esquecido")
--- página pedida além do fim: a última
+-- page requested past the end: the last one
 VN.setView("Gama.md", 999, d.note.mtime)
 d = VN.pageData(plug, now)
 v = pageView(d)
 t = textsOf(v)
 T.ok(t:find("parágrafo 120 ", 1, true) ~= nil, "além do fim: a última página")
--- nota escolhida apagada: volta à mais recente
+-- chosen note deleted: back to the most recent
 VN.setView("Sumiu.md")
 local dz = VN.pageData(plug, now)
 T.eq(dz.note.rel, dz.list[1].rel, "nota que sumiu: a mais recente")
--- cabe na tela
+-- fits on screen
 local okb, built = pcall(pageView, VN.pageData(plug, now))
 T.ok(okb and built:getSize().h <= require("device").screen:getHeight(), "cabe na tela")
 
@@ -159,7 +159,7 @@ T.eq(h.note_page, 2, "só Acima na última página (7.3: ▲ e a metade esquerda
 local up = find(list, "note_page")
 T.ok(up.note_page.page < 999 and up.note_page.page >= 1, "Acima vai à anterior")
 T.ok(h.note >= 1 and (h.note_hold or 0) >= 2, "o Abrir abre a nota; 7.3: o toque longo no texto, a edição")
--- nota enorme: só os últimos parágrafos na área (o resto, ao abrir)
+-- huge note: only the last paragraphs in the area (the rest, on opening)
 local huge = {}
 for i = 1, 400 do huge[#huge + 1] = "- item " .. i end
 writeFile(fd .. "/Gama.md", table.concat(huge, "\n") .. "\n")

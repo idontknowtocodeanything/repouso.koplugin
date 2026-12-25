@@ -1,6 +1,6 @@
 --[[--
-Ajudantes do menu: números, opções, pastas, cidade e palavras escondidas.
-Carregado por main.lua: require("repouso_settings")(Dashboard, shared).
+Menu helpers: numbers, options, folders, city and hidden words.
+Loaded by main.lua: require("repouso_settings")(Dashboard, shared).
 ]]
 return function(Dashboard, shared)
 local BookAdvisor = shared.BookAdvisor
@@ -37,8 +37,8 @@ function Dashboard:spin(touchmenu, key, title, min, max, step, info)
     })
 end
 
---[[ 7.16: uma linha por ajuste, no lugar de uma lista de opções:
-     spinRow abre a janela de número; cycleRow troca de valor a cada toque. ]]
+--[[ 7.16: one row per setting, instead of a list of options:
+     spinRow opens the number window; cycleRow changes value at each tap. ]]
 function Dashboard:spinRow(key, fmt, title, min, max, step, info, extra)
     local item = {
         text_func = function()
@@ -53,7 +53,7 @@ function Dashboard:spinRow(key, fmt, title, min, max, step, info, extra)
     return item
 end
 
---- `values`: { { valor, nome }, ... }; `after`: o que fazer depois de trocar.
+--- `values`: { { value, name }, ... }; `after`: what to do after changing.
 function Dashboard:cycleRow(key, label, values, help, after, extra)
     local function index()
         local cur = self:getSetting(key)
@@ -75,7 +75,7 @@ function Dashboard:cycleRow(key, label, values, help, after, extra)
     return item
 end
 
---- 7.24: as linhas de um submenu, sem as que não valem agora (false ou nil).
+--- 7.24: the rows of a submenu, without those that don't apply now (false or nil).
 function Dashboard.rows(...)
     local out = {}
     for i = 1, select("#", ...) do
@@ -85,11 +85,11 @@ function Dashboard.rows(...)
     return out
 end
 
---- 7.24: um submenu cujas linhas dependem dos ajustes. `build(live)` monta as
---- linhas; `live(tm)` é o menu `tm` que, ao atualizar, as monta de novo: a que
---- passou a valer aparece na hora, sem sair e voltar.
---- 7.30: `rare(key, def)`: vale mostrar esta linha, que quase ninguém muda? Só
---- com o ajuste fora do padrão; de volta a ele, ela some na próxima abertura.
+--- 7.24: a submenu whose rows depend on settings. `build(live)` builds the
+--- rows; `live(tm)` is menu `tm` which, on update, builds them again: one that
+--- now applies appears at once, without leaving and returning.
+--- 7.30: `rare(key, def)`: worth showing this row, which almost nobody changes? Only
+--- with the setting off default; back to it, the row disappears on next open.
 function Dashboard:liveMenu(item, build)
     local kept, again = {}, false
     local function rare(key, def)
@@ -101,7 +101,7 @@ function Dashboard:liveMenu(item, build)
         if type(tm) ~= "table" or type(tm.item_table) ~= "table" then return tm end
         local at = tm.item_table
         return setmetatable({ updateItems = function()
-            -- (se você já saiu desta lista, só redesenha)
+            -- (if you already left this list, just redraw)
             if tm.item_table == at then
                 again = true
                 at = item.sub_item_table_func()
@@ -118,7 +118,7 @@ function Dashboard:liveMenu(item, build)
     return item
 end
 
---- Um liga e desliga que muda as linhas do submenu dele.
+--- An on/off that changes the rows of its submenu.
 function Dashboard:liveToggle(live, key, text, extra)
     local item = self:toggle(key)
     local flip = item.callback
@@ -128,7 +128,7 @@ function Dashboard:liveToggle(live, key, text, extra)
     return item
 end
 
---- Uma janela com as opções de um ajuste (`cols` por linha; `wide`: sozinha).
+--- A window with the options of a setting (`cols` per row; `wide`: alone).
 function Dashboard:choose(touchmenu, key, title, options, cols, after)
     local ButtonDialog = require("ui/widget/buttondialog")
     local cur, dlg, rows, row = self:getSetting(key), nil, {}, {}
@@ -151,9 +151,9 @@ function Dashboard:choose(touchmenu, key, title, options, cols, after)
     return dlg
 end
 
---- 6.3: liga ou desliga a seção numa tela. A opção geral segue as duas
---- listas: ligada se alguma tela mostra (só então o Repouso baixa e
---- prepara os dados dela). Ligar numa tela não muda a outra.
+--- 6.3: turn the section on or off on one screen. The general option follows both
+--- lists: on if some screen shows it (only then does Repouso download and
+--- prepare its data). Turning on for one screen doesn't change the other.
 function Dashboard:setSectionShown(mode, key, on)
     local s
     for _, it in ipairs(Dashboard.SECTIONS) do if it.key == key then s = it end end
@@ -163,13 +163,13 @@ function Dashboard:setSectionShown(mode, key, on)
     if on then
         if s.master and not self:getSetting(s.master) then
             self:setSetting(s.master, true)
-            -- a opção geral estava desligada: a outra tela continua sem
+            -- the general option was off: the other screen stays without
             if not only_here then self:setHiddenIn(other, key, true) end
         end
         self:setHiddenIn(mode, key, false)
     else
         self:setHiddenIn(mode, key, true)
-        -- nenhuma tela mostra mais: a opção geral desliga (nada a preparar)
+        -- no screen shows it anymore: the general option turns off (nothing to prepare)
         if s.master and (only_here or self:hiddenIn(other, key)) then
             self:setSetting(s.master, false)
             self:setHiddenIn(mode, key, false)
@@ -184,13 +184,13 @@ function Dashboard:toggle(key)
         callback = function()
             self:setSetting(key, not self:getSetting(key))
             BookAdvisor.invalidate()
-            Dashboard._year_cache = nil -- meta/contagem do ano podem mudar de origem
+            Dashboard._year_cache = nil -- year goal/count may change source
         end,
     }
 end
 
 
---- Um calendário novo, digitado ou vindo do celular: guarda e já baixa.
+--- A new calendar, typed or coming from the phone: save and download at once.
 function Dashboard:addCalendarUrl(url, touchmenu)
     local CalDav = require("repouso_caldav")
     if CalDav.isCalDav(url) and not CalDav.findServer(url, Mindwtr.cloudServers()) then
@@ -214,7 +214,7 @@ end
 function Dashboard:addUrlDialog(touchmenu)
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
-    -- 7.31: o endereço longo vem do celular, pela janela do código QR
+    -- 7.31: the long address comes from the phone, via the QR code window
     local okr, Receive = pcall(require, "repouso_recipe_receive")
     local phone = okr and Receive.available() and { text = T("Pelo celular ›"), callback = function()
         UIManager:close(dialog)
@@ -233,7 +233,7 @@ function Dashboard:addUrlDialog(touchmenu)
             local CalDav = require("repouso_caldav")
             url = CalDav.normalize(url) or url
             if not url:match("^https?://") and not url:match("^webcal://") and not CalDav.isCalDav(url) then
-                -- 7.28: a janela fica, com o que foi digitado
+                -- 7.28: the window stays, with what was typed
                 UIManager:show(InfoMessage:new{ text = T("O endereço deve começar com https://.") })
                 return
             end
@@ -253,7 +253,7 @@ function Dashboard:addUrlDialog(touchmenu)
     dialog:onShowKeyboard()
 end
 
--- 7.31: o nome do calendário e o servidor; o endereço inteiro é uma senha e não aparece
+-- 7.31: the calendar name and server; the full address is a password and isn't shown
 local function urlName(dir, url, labels)
     url = tostring(url)
     local name = labels and labels[url]
@@ -301,8 +301,8 @@ function Dashboard:urlItems()
     return items
 end
 
---- 7.6.1/7.12: os cartões do Repouso no Bookshelf (só se ele está instalado):
---- quais ficam na primeira prateleira e quais o seletor de módulos oferece.
+--- 7.6.1/7.12: Repouso's cards in Bookshelf (only if installed):
+--- which stay on the first shelf and which the module selector offers.
 function Dashboard:bookshelfCardItem()
     local BS = require("repouso_bookshelf")
     local Data = require("repouso_cards_data")
@@ -312,7 +312,7 @@ function Dashboard:bookshelfCardItem()
             checked_func = function() return BS.onHomeShelf("repouso_" .. key) end,
             keep_menu_open = true,
             callback = function(tm)
-                -- 7.7: se o Bookshelf recusar, diz o motivo (antes nada acontecia)
+                -- 7.7: if Bookshelf refuses, say why (before nothing happened)
                 local ok, why, err = BS.setOnHomeShelf(not BS.onHomeShelf("repouso_" .. key), "repouso_" .. key)
                 if not ok then
                     if err then require("logger").warn("Repouso: cartão do Bookshelf:", err) end
@@ -361,7 +361,7 @@ function Dashboard:bookshelfCardItem()
             if tm and tm.updateItems then tm:updateItems() end
         end,
     }
-    -- 7.25: só para quem escondeu algum da lista
+    -- 7.25: only for those who hid something from the list
     local offers = {}
     if next(cardsOff()) then for i, key in ipairs(Data.ORDER) do offers[i] = offer(key) end end
     items[#items + 1] = offers[1] and {
@@ -378,7 +378,7 @@ function Dashboard:bookshelfCardItem()
     }
 end
 
---- 7.6.5: contagem regressiva ("Viagem · faltam 8 dias") e o calendário do mês.
+--- 7.6.5: countdown ("Viagem · faltam 8 dias") and the month calendar.
 function Dashboard:countdownMenu()
     local Countdown = require("repouso_countdown")
     local function list()
@@ -482,11 +482,11 @@ function Dashboard:setCity(result, touchmenu)
     self:wizardNext()
 end
 
---- `typed`: o que foi digitado antes, se a busca não achou (a janela volta com ele).
+--- `typed`: what was typed before, if the search found nothing (the window returns with it).
 function Dashboard:cityDialog(touchmenu, typed)
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
-    -- 7.24: cancelar ou não achar também volta à configuração guiada
+    -- 7.24: cancelling or not finding also returns to the guided setup
     local function next_step() self:wizardNext() end
     dialog = InputDialog:new{
         title = T("Cidade para o clima"),
@@ -541,7 +541,7 @@ function Dashboard:cityDialog(touchmenu, typed)
     dialog:onShowKeyboard()
 end
 
---- Janela de texto para uma configuração (endereço, usuário, senha).
+--- Text window for a setting (address, user, password).
 function Dashboard:textSettingDialog(key, title, hint, is_password, touchmenu)
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
@@ -567,7 +567,7 @@ function Dashboard:textSettingDialog(key, title, hint, is_password, touchmenu)
                 end
                 UIManager:close(dialog)
                 self:setSetting(key, v ~= "" and v or nil)
-                self:setSetting("mindwtr_last", 0) -- baixa de novo na próxima atualização
+                self:setSetting("mindwtr_last", 0) -- download again at the next update
                 if touchmenu then touchmenu:updateItems() end
             end },
         }}, "Janela " .. title)),
@@ -576,11 +576,11 @@ function Dashboard:textSettingDialog(key, title, hint, is_password, touchmenu)
     dialog:onShowKeyboard()
 end
 
---- Liga o Mindwtr a um servidor do Armazenamento em nuvem e a uma pasta dele.
+--- Connect Mindwtr to a Cloud storage server and one of its folders.
 function Dashboard:useMindwtrCloud(srv, folder, touchmenu)
     self:setSetting("mindwtr_cloud", { name = srv.name, address = srv.address })
     self:setSetting("mindwtr_folder", Mindwtr.normFolder(folder))
-    self:setSetting("mindwtr_last", 0) -- baixa de novo na próxima atualização
+    self:setSetting("mindwtr_last", 0) -- download again at the next update
     Dashboard.diag.mindwtr_error = nil
     Mindwtr.invalidate()
     Log.info("Mindwtr: servidor do Armazenamento em nuvem escolhido")
@@ -589,11 +589,11 @@ function Dashboard:useMindwtrCloud(srv, folder, touchmenu)
         text = string.format(T("Tarefas ligadas a %s."), srv.name .. " · " .. Mindwtr.normFolder(folder)),
         timeout = 4,
     })
-    self:refreshAll(false) -- 7.31: já baixa, como o calendário e a cidade
+    self:refreshAll(false) -- 7.31: downloads right away, like calendar and city
     self:wizardNext()
 end
 
---- Digitar o caminho da pasta (quando a listagem do servidor não funciona).
+--- Type the folder path (when the server listing doesn't work).
 function Dashboard:mindwtrFolderDialog(srv, folder, touchmenu, note, use)
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
@@ -607,7 +607,7 @@ function Dashboard:mindwtrFolderDialog(srv, folder, touchmenu, note, use)
             { text = T("Usar"), is_enter_default = true, callback = function()
                 local v = dialog:getInputText() or ""
                 UIManager:close(dialog)
-                -- 6.6.1: no cofre, um caminho terminado em .md é uma nota só
+                -- 6.6.1: in the vault, a path ending in .md is a single note
                 local f, n = v:gsub("/+$", ""):match("^(.*)/([^/]+%.[mM][dD])$")
                 if use and n then use(f ~= "" and f or "/", n)
                 elseif use then use(v)
@@ -621,8 +621,8 @@ end
 
 local FOLDERS_PER_PAGE = 8
 
---- Navega pelas pastas do servidor (PROPFIND, só leitura). 6.6: `use`
---- (opcional) recebe a pasta escolhida no lugar do Mindwtr (ex.: o cofre).
+--- Browse the server folders (PROPFIND, read only). 6.6: `use`
+--- (optional) receives the chosen folder instead of Mindwtr (e.g. the vault).
 function Dashboard:browseMindwtrFolder(srv, folder, touchmenu, page, use)
     folder = Mindwtr.normFolder(folder)
     page = page or 1
@@ -634,7 +634,7 @@ function Dashboard:browseMindwtrFolder(srv, folder, touchmenu, page, use)
         if Tls.ask(self, { force = true, no = function() self:wizardNext() end, -- 7.31
             again = function() self:browseMindwtrFolder(srv, folder, touchmenu, page, use) end }) then return end
         local NetError = require("repouso_neterror")
-        if NetError.notPath(has_data) then -- 7.28: senha ou conexão: outro caminho não resolve
+        if NetError.notPath(has_data) then -- 7.28: password or connection: another path won't help
             UIManager:show(InfoMessage:new{ text = NetError.text(has_data),
                 dismiss_callback = function() self:wizardNext() end })
             return
@@ -643,11 +643,11 @@ function Dashboard:browseMindwtrFolder(srv, folder, touchmenu, page, use)
         return
     end
     if use then has_data, has_enc = false, false end
-    -- 6.6.1: no cofre, as notas da pasta também (escolher uma nota só)
+    -- 6.6.1: in the vault, the folder's notes too (to choose a single note)
     local entries = {}
     for _, name in ipairs(folders) do entries[#entries + 1] = { name = name } end
     if use then
-        -- só as que o Kindle aceita no nome (as outras nem sincronizariam)
+        -- only those the Kindle accepts in the name (the others wouldn't even sync)
         local Vault = require("repouso_vault")
         for _, name in ipairs(notes or {}) do
             if Vault.wanted(name) then entries[#entries + 1] = { name = name, note = true } end
@@ -724,7 +724,7 @@ function Dashboard:browseMindwtrFolder(srv, folder, touchmenu, page, use)
     UIManager:show(chooser)
 end
 
---- Escolhe um servidor WebDAV já cadastrado no Armazenamento em nuvem do KOReader.
+--- Choose a WebDAV server already registered in KOReader's Cloud storage.
 function Dashboard:chooseMindwtrServer(touchmenu)
     local servers = Mindwtr.cloudServers()
     local ref = self:mindwtrCloudRef()
@@ -797,9 +797,9 @@ end
 
 
 ---------------------------------------------------------------------------
--- 6.6: cofre do Obsidian (pasta no Kindle e sincronização por WebDAV)
+-- 6.6: Obsidian vault (folder on the Kindle and sync over WebDAV)
 ---------------------------------------------------------------------------
---- Pasta sugerida para a cópia do cofre: a pasta inicial do KOReader + /Obsidian.
+--- Suggested folder for the vault copy: KOReader's home folder + /Obsidian.
 function Dashboard:defaultVaultDir()
     local home = G_reader_settings and G_reader_settings:readSetting("home_dir")
     if type(home) ~= "string" or home == "" then
@@ -831,8 +831,8 @@ function Dashboard:chooseVaultDir(touchmenu)
     })
 end
 
---- Liga a sincronização do cofre a um servidor e a uma pasta dele (6.6.1:
---- ou a uma nota só dessa pasta, `note`).
+--- Connect the vault sync to a server and one of its folders (6.6.1:
+--- or a single note of that folder, `note`).
 function Dashboard:useVaultCloud(srv, folder, touchmenu, note)
     if type(note) ~= "string" or not note:lower():match("%.md$") then note = nil end
     self:setSetting("obsidian_cloud", { name = srv.name, address = srv.address })
@@ -848,7 +848,7 @@ function Dashboard:useVaultCloud(srv, folder, touchmenu, note)
     require("repouso_plugins").invalidate()
     Log.info("cofre do Obsidian: servidor do Armazenamento em nuvem escolhido")
     if touchmenu then touchmenu:updateItems() end
-    -- 7.31: a primeira cópia, a um toque daqui
+    -- 7.31: the first copy, one tap from here
     require("repouso_popup").confirm({
         text = string.format(T("Cofre ligado a %s.\nCópia no Kindle: %s\n\nAs notas aparecem na página Notas do painel."),
             srv.name .. " · " .. self:vaultRemoteText(), dir),
@@ -858,7 +858,7 @@ function Dashboard:useVaultCloud(srv, folder, touchmenu, note)
     })
 end
 
---- "/Obsidian" ou "/Obsidian/Kindle.md" (6.6.1)
+--- "/Obsidian" or "/Obsidian/Kindle.md" (6.6.1)
 function Dashboard:vaultRemoteText()
     local folder = Mindwtr.normFolder(self:getSetting("obsidian_remote") or "/")
     local note = self:getSetting("obsidian_note")
@@ -868,7 +868,7 @@ function Dashboard:vaultRemoteText()
     return folder
 end
 
---- Escolhe o servidor do cofre (o mesmo cadastro do Armazenamento em nuvem).
+--- Choose the vault server (the same Cloud storage registration).
 function Dashboard:chooseVaultServer(touchmenu)
     local servers = Mindwtr.cloudServers()
     local ref = self:vaultCloudRef()
@@ -913,9 +913,9 @@ function Dashboard:chooseVaultServer(touchmenu)
     UIManager:show(chooser)
 end
 
---- 7.3: toque longo num item do menu. O KOReader dá o toque longo ao
---- hold_callback antes da ajuda: quem segurava para ler a ajuda zerava o
---- ajuste sem aviso. Agora mostra a ajuda e pergunta antes.
+--- 7.3: long tap on a menu item. KOReader gives the long tap to
+--- hold_callback before the help: whoever held to read the help reset the
+--- setting without warning. Now it shows the help and asks first.
 function Dashboard:confirmHold(help, label, fn)
     return function(tm)
         require("repouso_popup").confirm({
@@ -935,7 +935,7 @@ function Dashboard:stopVaultSync(touchmenu)
     if touchmenu then touchmenu:updateItems() end
 end
 
---- "hoje 10:32 · 2 notas baixadas" (ou nil, nunca sincronizou).
+--- "hoje 10:32 · 2 notas baixadas" (or nil, never synced).
 function Dashboard:vaultStatus(now)
     local t = tonumber(self:getSetting("vault_last"))
     local text = self:getSetting("vault_text")
@@ -950,16 +950,16 @@ function Dashboard:vaultStatus(now)
     return #bits > 0 and table.concat(bits, " · ") or nil
 end
 
---- 7.5.1: liga ou desliga a integração com o Obsidian. Desligada, o
---- Repouso age como se não houvesse cofre nem servidor (a escolha fica
---- guardada para quando ligar de novo).
+--- 7.5.1: turn the Obsidian integration on or off. Off,
+--- Repouso acts as if there were no vault or server (the choice stays
+--- saved for when it is turned on again).
 function Dashboard:setObsidianEnabled(on)
     self:setSetting("obsidian_off", (not on) or nil)
     pcall(function() require("repouso_plugins").invalidate() end)
     pcall(function() require("repouso_vaultnotes").view = {} end)
 end
 
---- 7.26: Ajustes · Notas › Esquecer a pasta (era o toque longo do submenu do cofre).
+--- 7.26: Settings · Notes › Forget the folder (was the long tap of the vault submenu).
 function Dashboard:forgetVaultDir(touchmenu)
     self:confirmHold("O Repouso deixa de ler esta cópia do cofre. As notas continuam na pasta.", "Esquecer a pasta",
         function(tm)

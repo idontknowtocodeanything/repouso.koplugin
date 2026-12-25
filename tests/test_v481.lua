@@ -1,5 +1,5 @@
--- 4.8.1: bloqueio com livro aberto sem a capa em tamanho real do KOReader,
--- em retrato, e livros com capa no painel com cartões e agenda.
+-- 4.8.1: lock with a book open without KOReader's full-size cover,
+-- in portrait, and books with cover on the panel with cards and agenda.
 local T = require("testlib")
 require("stubs")
 local V = require("repouso_view")
@@ -15,7 +15,7 @@ local SS = require("ui/screensaver")
 local setup_calls, inner_shows = {}, 0
 SS.setup = function(ss, event, msg)
     setup_calls[#setup_calls + 1] = event or "suspensão"
-    -- imita o KOReader com a capa do livro: imagem grande
+    -- imitates KOReader with the book cover: large image
     ss.prefix = event and (event .. "_") or ""
     ss.image = { free = function(img) img.freed = true end }
 end
@@ -35,14 +35,14 @@ T.eq(SS.screensaver_type, "repouso", "preparo mínimo")
 SS:show()
 T.ok(shown_ok == 1 and inner_shows == 0, "tela do Repouso")
 
--- falhou: o preparo original roda e a proteção padrão aparece
+-- failed: the original preparation runs and the default protection appears
 plug.showAsScreensaver = function() error("sem memória") end
 SS:setup()
 SS:show()
 T.eq(setup_calls[#setup_calls], "suspensão", "falha: o preparo original roda")
 T.eq(inner_shows, 1, "e a proteção padrão aparece")
 
--- desligar / reiniciar: tudo com o KOReader
+-- turn off / restart: all with KOReader
 setup_calls, inner_shows = {}, 0
 plug.showAsScreensaver = function() shown_ok = shown_ok + 100 end
 SS:setup("poweroff", "Desligado")
@@ -50,8 +50,8 @@ SS:show()
 T.eq(setup_calls[1], "poweroff", "desligando: preparo do KOReader")
 T.ok(inner_shows == 1 and shown_ok < 100, "desligando: proteção padrão")
 
--- imagem preparada por outro plugin por cima: a referência sai, mas a imagem
--- NÃO é liberada (pode ser do cache dele; liberar derrubaria o KOReader)
+-- image prepared by another plugin on top: the reference leaves, but the image
+-- is NOT freed (may be from its cache; freeing would crash KOReader)
 setup_calls, inner_shows = {}, 0
 local img = { free = function(i) i.freed = true end }
 SS.image = img
@@ -60,7 +60,7 @@ plug.showAsScreensaver = function(_, ss) T.eq(ss.image, nil, "capa solta antes d
 SS:show()
 T.ok(not img.freed, "imagem de outro plugin não é liberada por nós")
 
--- opção desligada no menu: tudo como o KOReader
+-- option off in the menu: all as KOReader
 plug:setSetting("screensaver_enabled", false)
 setup_calls, inner_shows = {}, 0
 SS:setup()
@@ -115,7 +115,7 @@ if okv then
     T.ok(pcall(v.paintTo, v, {}, 0, 0), "pinta")
     T.ok(count(v, function(w) return w.text == "Livro A" end) >= 1, "título do livro atual")
 end
--- sem capas no menu: continua a lista
+-- without covers in the menu: the list continues
 ctx.show_covers = false
 covers = 0
 local okl = pcall(V.build, ctx)

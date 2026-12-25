@@ -1,6 +1,6 @@
 --[[--
-Tela de descanso: modelos Mínima, Capa e Grifo do dia e a versão de emergência.
-Carregado por repouso_view.lua: require("repouso_view_lock")(DashboardView, P).
+Sleep screen: Mínima, Capa and Grifo do dia layouts and the emergency version.
+Loaded by repouso_view.lua: require("repouso_view_lock")(DashboardView, P).
 ]]
 return function(DashboardView, P)
 local C = P.C
@@ -25,10 +25,10 @@ local linesBox = P.linesBox
 local mark = P.mark
 local startOfDay = P.startOfDay
 
---- Tela de emergência: o livro que está sendo lido (capa e título), a data,
---- a hora do bloqueio e a bateria. Usada quando as outras versões falham.
---- `book` (opcional): { title, author, cover = blitbuffer }. Cada parte é
---- protegida: se a capa falhar fica só o título; se o título falhar, só a data.
+--- Emergency screen: the book being read (cover and title), the date,
+--- the lock time and the battery. Used when the other versions fail.
+--- `book` (optional): { title, author, cover = blitbuffer }. Each part is
+--- protected: if the cover fails only the title stays; if the title fails, only the date.
 function DashboardView.buildMinimal(now, battery, book)
     applyPalette(false)
     now = now or os.time()
@@ -47,8 +47,8 @@ function DashboardView.buildMinimal(now, battery, book)
                 local ImageWidget = require("ui/widget/imagewidget")
                 local ch = math.floor(sh * 0.36)
                 local cw = math.floor(ch * 2 / 3)
-                -- a capa vem do KOReader só para esta tela (book.cover_owned):
-                -- o ImageWidget reduz e libera ao fechar
+                -- the cover comes from KOReader just for this screen (book.cover_owned):
+                -- the ImageWidget scales it down and frees it on close
                 local img = ImageWidget:new{ image = book.cover, image_disposable = book.cover_owned and true or false,
                     width = cw, height = ch, scale_factor = 0 }
                 table.insert(group, FrameContainer:new{ bordersize = Size.border.thin, color = C.LINE,
@@ -75,7 +75,7 @@ function DashboardView.buildMinimal(now, battery, book)
 end
 
 ---------------------------------------------------------------------------
--- 4.0: modelos da tela de descanso (Capa, Mínima) e páginas do painel
+-- 4.0: sleep screen layouts (Capa, Mínima) and panel pages
 ---------------------------------------------------------------------------
 
 local function screenFrame(content, sw, sh, margin, margin_b, width, height)
@@ -93,7 +93,7 @@ local function centerLine(text, f, color, width, bold)
     return CenterContainer:new{ dimen = Geom:new{ w = width, h = tw:getSize().h }, tw }
 end
 
---- Primeiro evento ainda por vir (ou em andamento) hoje: "14:00 Reunião".
+--- First event still to come (or ongoing) today: "14:00 Reunião".
 function DashboardView.nextEventText(events, now)
     local eod = startOfDay(startOfDay(now) + 36 * 3600)
     for _, ev in ipairs(events or {}) do
@@ -104,7 +104,7 @@ function DashboardView.nextEventText(events, now)
     return nil
 end
 
---- Mínima: a data grande, a hora do bloqueio e o próximo compromisso.
+--- Mínima: the large date, the lock time and the next event.
 local function buildMinimalTemplate(ctx, width, height)
     local now = ctx.now
     local group = VerticalGroup:new{ align = "center" }
@@ -120,7 +120,7 @@ local function buildMinimalTemplate(ctx, width, height)
     if rest ~= "" then
         table.insert(group, centerLine(rest, face(C.FACE_REGULAR, fsize(0.045, 14)), C.MUTED, width))
     end
-    -- 6.4: a hora do bloqueio como nos outros modelos (Hora na tela de descanso)
+    -- 6.4: the lock time as in the other layouts (Hora na tela de descanso)
     local locked, is_clock = DashboardView.lockedAtText(ctx)
     if locked then
         table.insert(group, VerticalSpan:new{ width = gap })
@@ -134,7 +134,7 @@ local function buildMinimalTemplate(ctx, width, height)
             )
         )
     end
-    -- 6.2: o clima numa linha discreta (opção)
+    -- 6.2: the weather in a discreet line (option)
     if ctx.weather_line and DashboardView.weatherLine then
         local okw, wl = pcall(DashboardView.weatherLine, ctx, width, true)
         if okw and wl then
@@ -142,7 +142,7 @@ local function buildMinimalTemplate(ctx, width, height)
             table.insert(group, wl)
         end
     end
-    -- 6.2: agenda em destaque: os 2 próximos compromissos em letra grande
+    -- 6.2: featured calendar: the next 2 events in large text
     local focus
     if ctx.agenda_focus and ctx.show_agenda ~= false and DashboardView.agendaFocus then
         local okf, fw = pcall(DashboardView.agendaFocus, ctx, width, true, true, math.floor(height * 0.4))
@@ -183,15 +183,15 @@ local function buildMinimalTemplate(ctx, width, height)
             )
         )
     end
-    -- 6.4: a bateria fica na barra de cima, como nos outros modelos
+    -- 6.4: the battery stays in the top bar, as in the other layouts
     return CenterContainer:new{ dimen = Geom:new{ w = width, h = height }, group }
 end
 
---- Capa (6.3: a antiga "capa em tela cheia" virou o modelo): a capa do
---- livro em leitura o maior possível, uma barra fina de progresso do
---- tamanho dela e, embaixo, o título numa linha e uma linha discreta com a
---- porcentagem, o tempo que falta e a hora do bloqueio. Com o clima na
---- tela de descanso, a linha do clima; à noite, o compromisso de amanhã.
+--- Capa (6.3: the old "capa em tela cheia" became the layout): the cover of the
+--- current book as large as possible, a thin progress bar its size
+--- and, below, the title on one line and a discreet line with the
+--- percentage, the time left and the lock time. With weather on the
+--- sleep screen, the weather line; at night, tomorrow's event.
 local function buildCoverTemplate(ctx, width, height)
     local book = ctx.current_book or (ctx.books and ctx.books[1])
     if not book then return nil end
@@ -225,7 +225,7 @@ local function buildCoverTemplate(ctx, width, height)
     local cover_w = math.floor(cover_h * 2 / 3)
     if cover_w > width then cover_w = width; cover_h = math.floor(width * 3 / 2) end
     local group = VerticalGroup:new{ align = "center",
-        hitbox(CenterContainer:new{ dimen = Geom:new{ w = width, h = cover_h }, repouso_cover_h = cover_h, -- (testes)
+        hitbox(CenterContainer:new{ dimen = Geom:new{ w = width, h = cover_h }, repouso_cover_h = cover_h, -- (tests)
             coverWidget(book, cover_w, cover_h, ctx) },
             { open = book.file, current = ctx.current_book ~= nil }),
     }
@@ -241,9 +241,9 @@ local function buildCoverTemplate(ctx, width, height)
     return group
 end
 
---- 5.1: grifo do dia. Um trecho grifado em letra grande no meio da tela,
---- com a data e a hora do bloqueio em cima e o livro embaixo. A letra é a
---- maior que deixa o trecho inteiro caber; trecho enorme: a menor, com "…".
+--- 5.1: highlight of the day. A highlighted passage in large text mid-screen,
+--- with the date and lock time above and the book below. The text size is the
+--- largest that fits the whole passage; a huge one: the smallest, with "…".
 DashboardView.QUOTE_SIZES = { 0.052, 0.046, 0.040, 0.035, 0.031, 0.028 }
 
 local function buildQuoteTemplate(ctx, width, height)
@@ -264,7 +264,7 @@ local function buildQuoteTemplate(ctx, width, height)
             )
         )
     end
-    -- 6.2: o clima numa linha discreta (opção)
+    -- 6.2: the weather in a discreet line (option)
     if ctx.weather_line and DashboardView.weatherLine then
         local okw, wl = pcall(DashboardView.weatherLine, ctx, width, true)
         if okw and wl then table.insert(top, wl) end

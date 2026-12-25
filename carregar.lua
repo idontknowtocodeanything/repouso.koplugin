@@ -1,13 +1,13 @@
 --[[--
-7.22.1: os módulos do Repouso ficam na pasta lib/ (na raiz, só o que o KOReader
-e o GitHub precisam encontrar ali).
+7.22.1: the Repouso modules are in the lib/ folder (in the root, only what KOReader
+and GitHub need to find there).
 
-- install(): faz require("repouso_…") procurar em lib/. Só responde por esses
-  nomes; o package.path, que é de todos os plugins, não muda.
-- bridge(): até a 7.22 a atualização só conhecia os .lua da raiz e não baixa
-  lib/. Quem vem dela recebe este main.lua sem os módulos: aqui a versão
-  guardada em .anterior abre no lugar, já sabendo baixar a pasta, e a mesma
-  janela de atualização aparece de novo para terminar.
+- install(): makes require("repouso_…") search in lib/. Only answers for those
+  names; package.path, which belongs to all plugins, does not change.
+- bridge(): up to 7.22 the update only knew the root .lua files and does not download
+  lib/. Whoever comes from it receives this main.lua without the modules: here the version
+  kept in .anterior opens in its place, already able to download the folder, and the same
+  update window appears again to finish.
 ]]
 local DIR = debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$") or "."
 local Load = { DIR = DIR }
@@ -41,14 +41,14 @@ function Load.install()
     end)
 end
 
---- O main.lua é da época em que os módulos ficavam na raiz?
+--- Is main.lua from the time when the modules were in the root?
 local function oldMain(path)
     local text = read(path)
     return text ~= nil and text:find("%S") ~= nil and not text:find("carregar.lua", 1, true)
 end
 
---- "Voltar à versão anterior" pela 7.22 tira da raiz os módulos que esta não tem
---- ali: voltam da cópia guardada.
+--- "Voltar à versão anterior" through 7.22 removes from the root the modules this one
+--- does not have there: they come back from the kept copy.
 local function refill()
     local lfs = require("libs/libkoreader-lfs")
     if lfs.attributes(DIR .. "/.anterior", "mode") ~= "directory" then return end
@@ -63,9 +63,9 @@ local function refill()
     end
 end
 
---- Falta a segunda parte da atualização: avisa uma vez por sessão, mesmo sem
---- Wi-Fi (o botão pede a conexão). O aviso da 7.22 depende de o Wi-Fi já estar
---- ligado e não diz que a primeira parte ainda roda a versão anterior.
+--- The second part of the update is missing: notifies once per session, even without
+--- Wi-Fi (the button asks for the connection). The 7.22 notice depends on Wi-Fi already being
+--- on and does not say that the first part still runs the previous version.
 local function askSecond(plugin)
     if type(plugin) ~= "table" or type(plugin.notifyUpdateOnOpen) ~= "function"
         or type(plugin.installUpdate) ~= "function" then return end
@@ -73,7 +73,7 @@ local function askSecond(plugin)
     function plugin.notifyUpdateOnOpen(self)
         if shown then return false end
         if type(self.isReading) == "function" and self:isReading() then
-            plugin._update_deferred = true -- ao fechar o livro
+            plugin._update_deferred = true -- on closing the book
             return false
         end
         local ok = pcall(function()
@@ -91,10 +91,10 @@ local function askSecond(plugin)
     end
 end
 
---- O plugin da versão anterior, quando faltam os módulos desta; senão nil.
+--- The previous version's plugin, when this one's modules are missing; else nil.
 function Load.bridge()
     if has(".update/.pronto") and has("repouso_updater.lua") then
-        -- troca entre as duas arrumações interrompida: termina antes de escolher
+        -- swap between the two layouts interrupted: finishes before choosing
         pcall(dofile, DIR .. (has("lib/repouso_updater.lua") and "/lib" or "") .. "/repouso_updater.lua")
     end
     if oldMain("main.lua") then return dofile(DIR .. "/main.lua") end
@@ -110,13 +110,13 @@ function Load.bridge()
     local Updater = require("repouso_updater")
     local wanted = Updater.wanted
     function Updater.wanted(path) return path:match("^lib/[%w_%-]+%.lua$") ~= nil or wanted(path) end
-    -- a versão que está rodando, e não a do _meta.lua que já foi trocado
+    -- the version that is running, not that of the already replaced _meta.lua
     local installed = Updater.installed
     function Updater.installed(dir)
         if dir and dir ~= DIR then return installed(dir) end
         return Updater.parseVersion(read(".anterior/_meta.lua")) or "0"
     end
-    -- .anterior já tem a versão completa; a pasta agora está pela metade
+    -- .anterior already has the full version; the folder is now half done
     function Updater.backup() return 0 end
     Load.bridged = true
     pcall(askSecond, plugin)

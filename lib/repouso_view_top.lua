@@ -1,6 +1,6 @@
 --[[--
-Barra de cima, relógio com as metas e o bloco relógio + clima (6.1: saíram do repouso_view.lua).
-Carregado por repouso_view.lua: require("repouso_view_top")(DashboardView, P).
+Top bar, clock with goals and the clock + weather block (6.1: moved out of repouso_view.lua).
+Loaded by repouso_view.lua: require("repouso_view_top")(DashboardView, P).
 ]]
 return function(DashboardView, P)
 local C = P.C
@@ -32,12 +32,12 @@ end
 local logger = P.logger
 local mark = P.mark
 ---------------------------------------------------------------------------
--- Barra superior (estilo da top bar do SimpleUI)
+-- Top bar (in the style of SimpleUI's top bar)
 ---------------------------------------------------------------------------
---[==[ 7.3 (Q5): estado vazio com botão: o texto diz o que falta e o botão
-     (alvo de 52 px, a borda dos outros botões soltos) abre o diálogo certo ({ setup = "calendar" |
-     "city" | "mindwtr" | "tasknotes" | "vault" }, repouso_actions.lua). Na tela
-     de descanso o toque desbloqueia: só o texto. ]==]
+--[==[ 7.3 (Q5): empty state with a button: the text says what is missing and the button
+     (52 px target, border of the other loose buttons) opens the right dialog ({ setup = "calendar" |
+     "city" | "mindwtr" | "tasknotes" | "vault" }, repouso_actions.lua). On the sleep
+     screen a tap unlocks: text only. ]==]
 function DashboardView.emptyState(ctx, txt, buttons, width, f)
     local g = VerticalGroup:new{
         align = "left",
@@ -70,14 +70,14 @@ function DashboardView.emptyState(ctx, txt, buttons, width, f)
     return g
 end
 
---- 7.9.2: as ações do alto de uma página (Tarefas, Notas, Notícias): botões com
---- borda, do mesmo tamanho e alvo de toque. `acts` = { { texto, ação }, ... }.
+--- 7.9.2: the actions at the top of a page (Tasks, Notes, News): bordered
+--- buttons, of the same size and touch target. `acts` = { { text, action }, ... }.
 function DashboardView.actionRow(acts, width)
     local f, bb = face(C.FACE_BOLD, fsize(0.026, 9)), Size.border.button or Size.border.thin * 2
     local gap, h = Size.span.horizontal_default, require("repouso_style").touchMin()
     if #acts > 3 then gap = Size.span.horizontal_small or 4 end
     local cell = math.floor((width - gap * (#acts - 1)) / #acts)
-    -- 7.18: se um texto não cabe com folga na célula igual, a largura segue o texto
+    -- 7.18: if a text does not fit comfortably in the equal cell, the width follows the text
     local texts, sum, widest = {}, 0, 0
     for i, a in ipairs(acts) do
         texts[i] = TextWidget:new{ text = a[1], face = f, fgcolor = C.TEXT }
@@ -115,19 +115,19 @@ function DashboardView.actionRow(acts, width)
     return row, h
 end
 
--- 7.18: as ações que ficam na linha do título (sem dados, os botões da página vazia)
+-- 7.18: the actions on the title line (without data, the buttons of the empty page)
 DashboardView.PAGE_ACTIONS = {
     tasks = function(ctx) return ctx.task_list and { { T("+ Tarefa"), { new_task = true } } } end,
     news = function(ctx) return #(ctx.news_items or {}) > 0 and
         { { T("Jornal do dia"), { news_digest = true } }, { T("Atualizar"), { news_refresh = true } } } end,
 }
 
---- 7.18: o título da página com as ações à direita, na mesma linha. A altura
---- é a do título com os dois respiros (54 px ou mais). nil se não couber na largura.
+--- 7.18: the page title with the actions on the right, on the same line. The height
+--- is that of the title with the two spacings (54 px or more). nil if it does not fit the width.
 function DashboardView.titleRow(title, acts, width)
     local f, bb = face(C.FACE_BOLD, fsize(0.026, 9)), Size.border.button or Size.border.thin * 2
     local gap, pad = Size.span.horizontal_default, Size.padding.large or 10
-    -- a moldura é mais baixa que a área de toque (54 px), para não encostar na barra do alto
+    -- the frame is lower than the touch area (54 px), so as not to touch the top bar
     local th = require("repouso_style").px(54)
     local h = math.max(th, title:getSize().h + Size.span.vertical_large * 2)
     local bh = math.min(th, math.floor(f.size * 2.4))
@@ -148,8 +148,8 @@ end
 
 local function buildTopBar(ctx, width)
     local small = face(C.FACE_REGULAR, fsize(0.025, 8))
-    -- 7.3: aviso em negrito com uma régua de 3 px à esquerda, no fundo da
-    -- tela (faixa preta deixava fantasma no e-ink)
+    -- 7.3: bold notice with a 3 px rule on the left, at the bottom of the
+    -- screen (a black band left ghosting on e-ink)
     local function ruleBar(txt, ratio)
         local h = small.size * 2
         local bf = face(C.FACE_BOLD, fsize(ratio or 0.025, 8))
@@ -167,7 +167,7 @@ local function buildTopBar(ctx, width)
             },
         }
     end
-    -- bloqueado com menos de 10%: o aviso é a última coisa vista antes de dormir
+    -- locked with under 10%: the warning is the last thing seen before sleeping
     if ctx.mode == "screensaver" then
         local okp, powerd = pcall(function() return Device:getPowerDevice() end)
         local okc, cap = pcall(function() return powerd:getCapacity() end)
@@ -176,9 +176,9 @@ local function buildTopBar(ctx, width)
             return ruleBar(string.format(T("Bateria %d%% · carregue o Kindle"), cap))
         end
     end
-    -- lembrete: um evento começa em poucos minutos (painel)
+    -- reminder: an event starts in a few minutes (panel)
     if ctx.reminder then
-        local bar = ruleBar(ctx.reminder, 0.024) -- 7.3: sem faixa preta
+        local bar = ruleBar(ctx.reminder, 0.024) -- 7.3: no black band
         return mark("reminder", hitbox(bar, { week = true }), ctx.reminder)
     end
     local battery_text, battery_low = nil, false
@@ -191,7 +191,7 @@ local function buildTopBar(ctx, width)
                 if ok3 and charging then
                     battery_text = string.format(T("Carregando %d%%"), cap)
                 elseif cap < 15 then
-                    -- bateria baixa: aviso em destaque, para carregar antes de dormir
+                    -- low battery: prominent warning, to charge before sleeping
                     battery_text = string.format(T("Bateria %d%% · carregue"), cap)
                     battery_low = true
                 else
@@ -208,7 +208,7 @@ local function buildTopBar(ctx, width)
             end
         end
     end
-    -- estatísticas de leitura (plugin Estatísticas do KOReader)
+    -- reading statistics (KOReader's Statistics plugin)
     local stat_parts = {}
     local st = ctx.stats
     if
@@ -225,11 +225,11 @@ local function buildTopBar(ctx, width)
         end
         if (st.streak or 0) >= 2 then table.insert(stat_parts, string.format(T("%d dias seguidos"), st.streak)) end
     end
-    -- dados velhos (sem Wi-Fi há horas) aparecem no lugar do texto padrão
-    -- versão nova do plugin: em negrito, o toque abre o aviso de atualização
-    -- 7.3: sem o nome do modelo e sem "Toque para sair" (não era verdade):
-    -- dados velhos, versão nova, bloqueio lento ou "atualizado 21:10"; fora
-    -- isso, vazia (ou a hora do bloqueio, com o rodapé desligado)
+    -- stale data (no Wi-Fi for hours) shows in place of the default text
+    -- new plugin version: in bold, a tap opens the update notice
+    -- 7.3: without the layout name and without "Toque para sair" (it was not true):
+    -- stale data, new version, slow lock or "atualizado 21:10"; otherwise,
+    -- empty (or the lock time, with the footer off)
     local right_text = ctx.stale_text or ctx.update_text or ctx.lock_text
     if not right_text then
         if ctx.mode == "screensaver" then
@@ -238,12 +238,12 @@ local function buildTopBar(ctx, width)
             right_text = ctx.fresh_text or ""
         end
     end
-    -- o texto inteiro, sem abreviar; se não couber, sai primeiro a sequência
-    -- 7.3: com a direita vazia, a esquerda pode usar a largura toda
+    -- the whole text, unabbreviated; if it does not fit, the streak goes first
+    -- 7.3: with the right side empty, the left side may use the full width
     local left_max = math.floor(width * (right_text == "" and 0.95 or 0.70))
     local left_text = ""
-    -- 7.3: "Modo viagem" é um estado do aparelho: fica à
-    -- esquerda, logo depois da bateria ("Bateria 82% · Modo viagem")
+    -- 7.3: "Modo viagem" is a state of the device: it sits on
+    -- the left, right after the battery ("Bateria 82% · Modo viagem")
     local state_text = ctx.travel_mode and T("Modo viagem") or nil
     local lead = battery_text
     if state_text then lead = lead and (lead .. " · " .. state_text) or state_text end
@@ -259,9 +259,9 @@ local function buildTopBar(ctx, width)
         if fits then break end
     end
     local right_update = not ctx.stale_text and ctx.update_text ~= nil
-    -- bloqueio lento: em negrito, chama a atenção (o toque abre o diagnóstico)
+    -- slow lock: in bold, draws attention (a tap opens the diagnostics)
     local right_lock = not ctx.stale_text and not right_update and ctx.lock_text ~= nil
-    -- no painel, "atualizado 21:10" (ou dados velhos): o toque atualiza tudo
+    -- in the panel, "atualizado 21:10" (or stale data): a tap updates everything
     local right_refresh = ctx.mode ~= "screensaver" and not right_update and not right_lock
         and (right_text == ctx.stale_text or right_text == ctx.fresh_text) and right_text ~= nil
     local lock_bold = right_lock and ctx.lock_slow
@@ -276,8 +276,8 @@ local function buildTopBar(ctx, width)
                     local tw = TextWidget:new{ text = txt, face = small, fgcolor = color, bold = b, max_width = max_w }
                     return tophit(CenterContainer:new{ dimen = Geom:new{ w = tw:getSize().w, h = h }, tw }, action)
                 end
-                -- 6.0.2: cada parte abre a sua janela: a bateria abre a janela
-                -- da bateria; as estatísticas, a leitura da semana
+                -- 6.0.2: each part opens its window: the battery opens the battery
+                -- window; the statistics, the week's reading
                 if not battery_text then
                     if #stat_parts == 0 or left_text == lead then
                         return TextWidget:new{ text = left_text, face = small, fgcolor = color, max_width = left_max }
@@ -288,7 +288,7 @@ local function buildTopBar(ctx, width)
                 local rest = left_text:sub(#battery_text + 1)
                 local room = left_max - bat:getSize().w
                 if rest == "" or room < 20 then return bat end
-                -- 7.3: só o estado (sem estatísticas): texto sem toque
+                -- 7.3: state only (without statistics): text without tap
                 if left_text == lead then
                     return HorizontalGroup:new{ align = "center", bat,
                         TextWidget:new{ text = rest, face = small, fgcolor = color, max_width = room } }
@@ -328,7 +328,7 @@ local function buildTopBar(ctx, width)
     }
 end
 
---- Texto pequeno com uma barra de progresso embaixo (metas da semana e do ano).
+--- Small text with a progress bar below (weekly and yearly goals).
 local function goalBar(group, Container, width, txt, frac, action)
     local wf = face(C.FACE_REGULAR, fsize(0.022, 8))
     local lbl = TextWidget:new{ text = txt, face = wf, fgcolor = C.MUTED, max_width = width }
@@ -356,22 +356,22 @@ local function goalBar(group, Container, width, txt, frac, action)
 end
 
 ---------------------------------------------------------------------------
--- Relógio 24h + data
+-- 24h clock + date
 ---------------------------------------------------------------------------
 local function buildClock(ctx, width, scales, align, date_ratio)
     local now = ctx.now
     scales = scales or { small = 0.15, medium = 0.19, large = 0.23 }
     align = align or "center"
-    -- bloqueado, o Kindle dorme e a hora não anda: "bloqueado às", sem relógio ou o relógio de sempre
+    -- locked, the Kindle sleeps and the time stands still: "bloqueado às", no clock or the usual clock
     local lock_style = ctx.mode == "screensaver" and ctx.locked_clock or "clock"
     if lock_style ~= "lock" and lock_style ~= "none" then lock_style = "clock" end
     local Container = align == "left" and LeftContainer or CenterContainer
     local group = VerticalGroup:new{ align = align }
     if lock_style ~= "clock" then
-        -- a data vira o título; com "lock", a hora do bloqueio vai numa linha discreta
+        -- the date becomes the title; with "lock", the lock time goes on a discreet line
         local dface = face(C.FACE_BOLD, fsize((date_ratio or 0.036) * 1.6, 12))
         local dtext = DashboardView.formatLongDate(now)
-        -- se não cabe numa linha, quebra depois da vírgula ("sexta-feira," / "11 de dezembro")
+        -- if it does not fit on one line, breaks after the comma ("sexta-feira," / "11 de dezembro")
         local probe = TextWidget:new{ text = dtext, face = dface }
         if probe:getSize().w > width then dtext = dtext:gsub(", ", ",\n", 1) end
         probe:free()
@@ -384,19 +384,19 @@ local function buildClock(ctx, width, scales, align, date_ratio)
             group,
             Container:new{ dimen = Geom:new{ w = width, h = date:getSize().h }, hitbox(date, { month = true }) }
         )
-        -- 7.3: a hora do bloqueio fica no rodapé (ou na barra de cima, com o
-        -- rodapé desligado): um lugar só em todos os modelos
+        -- 7.3: the lock time goes in the footer (or in the top bar, with the
+        -- footer off): a single place in all layouts
     else
         local size = fsize(scales[ctx.clock_size] or scales.medium, 30)
         local clock_face = ctx.clock_bold and C.FACE_BOLD or C.FACE_REGULAR
         local clock
-        -- 7.6.0: estilo Placas (flip) ou Módulos; os dois um pouco menores
+        -- 7.6.0: Plates (flip) or Modules style; both a little smaller
         local style = (ctx.clock_style == "flip" or ctx.clock_style == "module") and ctx.clock_style or nil
         if style then size = math.floor(size * 0.8) end
-        -- 7.10.2: numa coluna estreita (ao lado do clima), o Grande ocupa a
-        -- largura toda e os outros, uma parte: os três continuam diferentes
+        -- 7.10.2: in a narrow column (beside the weather), the Large one takes the
+        -- full width and the others, a part: the three remain different
         local max_w = width * 0.97 * (({ small = 0.72, large = 1 })[ctx.clock_size] or 0.87)
-        -- encolhe se não couber (telas estreitas / rotação / coluna do clima)
+        -- shrinks if it does not fit (narrow screens / rotation / weather column)
         for i = 1, 8 do
             if style then
                 clock = require("repouso_clockstyles").build(style, os.date("%H:%M", now), clock_face, size, {
@@ -420,12 +420,12 @@ local function buildClock(ctx, width, scales, align, date_ratio)
             clock:free()
             size = math.min(size - 1, math.floor(size * max_w / cw))
         end
-        -- 7.31: na aba Hoje, sem parte da folga da letra em cima e embaixo dos números (o
-        -- espaço vai para as linhas que se tocam)
+        -- 7.31: on the Today tab, without part of the font slack above and below the numbers (the
+        -- space goes to the touching lines)
         local cut = ctx.mode == "standby" and not style and math.floor(clock:getSize().h * 0.125) or 0
         local chit = hitbox(clock, { month = true })
         if cut > 0 and chit ~= clock then chit.up = -cut end
-        -- toque no relógio: o mês num calendário pequeno
+        -- tap on the clock: the month in a small calendar
         table.insert(
             group,
             mark(
@@ -441,7 +441,7 @@ local function buildClock(ctx, width, scales, align, date_ratio)
         local dface = face(C.FACE_REGULAR, fsize(date_ratio or 0.036, 10))
         local dtext = DashboardView.fitLongDate(now, dface, width)
         local approx_line
-        -- 7.4: clima numa linha junto da data (modelos sem o bloco do clima)
+        -- 7.4: weather on one line next to the date (layouts without the weather block)
         if ctx.weather_inline and not ctx.show_weather then
             local joined = dtext .. " · " .. ctx.weather_inline
             local probe = TextWidget:new{ text = joined, face = dface }
@@ -449,8 +449,8 @@ local function buildClock(ctx, width, scales, align, date_ratio)
             probe:free()
         end
         if ctx.clock_approx then
-            -- economia de bateria: a hora anda de 5 em 5 minutos; diz isso
-            -- junto da data (ou numa linha pequena, se não couber)
+            -- battery saving: the time advances every 5 minutes; says so
+            -- next to the date (or on a small line, if it does not fit)
             local joined = dtext .. " · " .. T("relógio a cada 5 min")
             local probe = TextWidget:new{ text = joined, face = dface }
             if probe:getSize().w <= width then
@@ -482,7 +482,7 @@ local function buildClock(ctx, width, scales, align, date_ratio)
         local box = Container:new{ dimen = Geom:new{ w = width, h = h }, id and mark(id, hit, sig) or hit }
         table.insert(group, box)
     end
-    -- a semana: sete dias com um ponto onde há evento (toque abre a agenda)
+    -- the week: seven days with a dot where there is an event (tap opens the agenda)
     if ctx.week_strip and #ctx.week_strip == 7 then
         local lf = face(C.FACE_REGULAR, fsize(0.020, 8))
         local bf = face(C.FACE_BOLD, fsize(0.020, 8))
@@ -501,7 +501,7 @@ local function buildClock(ctx, width, scales, align, date_ratio)
         local rs = row:getSize()
         tapRow(row, rs.w, rs.h, { week = true }, "week", DashboardView.weekStripText(ctx.week_strip))
     end
-    -- à noite, na tela de descanso: "Amanhã: 08:00 Reunião"
+    -- at night, on the sleep screen: "Amanhã: 08:00 Reunião"
     if ctx.tomorrow_text and ctx.tomorrow_text ~= "" then
         local tt = TextWidget:new{ text = ctx.tomorrow_text, face = face(C.FACE_REGULAR, fsize(0.026, 9)),
             fgcolor = C.TEXT, max_width = width }
@@ -510,11 +510,11 @@ local function buildClock(ctx, width, scales, align, date_ratio)
             mark("tomorrow", hitbox(tt, { week = true }), ctx.tomorrow_text) })
     end
     local has_tasks = ctx.tasks_line and ctx.tasks_line ~= ""
-    -- "Hoje em uma linha": quantos eventos e qual o próximo (toque abre a agenda)
-    -- (7.26: `today_hidden`: o compromisso já está na agenda da página)
+    -- "Today in one line": how many events and which is next (tap opens the agenda)
+    -- (7.26: `today_hidden`: the appointment is already in the page's agenda)
     if ctx.today_line and ctx.today_line ~= "" and not ctx.today_hidden then
         local tf = face(C.FACE_REGULAR, fsize(0.026, 9))
-        -- numa linha só, "próximo" sai antes de cortar o nome do evento
+        -- on a single line, "próximo" goes before the event name is cut
         local today_text = ctx.today_line
         local lines_allowed = has_tasks and 1 or 2
         local probe = TextWidget:new{ text = today_text, face = tf }
@@ -525,7 +525,7 @@ local function buildClock(ctx, width, scales, align, date_ratio)
         local line = TextBoxWidget:new{
             text = today_text, face = tf, width = width, fgcolor = C.TEXT,
             alignment = align == "left" and "left" or "center",
-            -- com o botão das tarefas embaixo, uma linha só (cabe na coluna do relógio)
+            -- with the tasks button below, a single line (fits in the clock column)
             height = math.floor((1 + 0.3) * tf.size + 0.5) * (has_tasks and 1 or 2),
             height_overflow_show_ellipsis = true,
         }
@@ -534,26 +534,26 @@ local function buildClock(ctx, width, scales, align, date_ratio)
             and Container:new{ dimen = Geom:new{ w = width, h = math.max(line:getSize().h, DashboardView.rowMin()) }, line }
             or line, { week = true }), ctx.today_line))
     end
-    -- tarefas do Mindwtr: texto do mesmo tamanho, sem negrito nem borda; o toque abre as tarefas
+    -- Mindwtr tasks: text of the same size, without bold or border; a tap opens the tasks
     if has_tasks then
-        -- com tarefa atrasada, em negrito (o resto do tempo, texto normal)
+        -- with an overdue task, in bold (the rest of the time, normal text)
         local late = (tonumber(ctx.tasks_late) or 0) > 0
         if not ctx.tasks_in_side then
-            -- 7.28: o "›" só onde se toca
+            -- 7.28: the "›" only where one taps
             local label = P.fitLine(
                 { text = ctx.tasks_line .. (ctx.mode == "screensaver" and "" or " ›"), fgcolor = C.TEXT,
                     max_width = width, bold = late or nil },
                 late and C.FACE_BOLD or C.FACE_REGULAR, 0.028, 9
             )
-            -- área de toque um pouco mais alta que o texto
+            -- touch area a little taller than the text
             local ls = label:getSize()
             tapRow(label, ls.w + Size.padding.default, ls.h + 2 * Size.padding.small, { tasks = true })
         end
-        -- lista (checklist) da tarefa em foco: só os itens pendentes, numa linha
+        -- list (checklist) of the focused task: only the pending items, on one line
         if ctx.checklist_line and ctx.checklist_line ~= "" then
             local lf = face(C.FACE_REGULAR, fsize(0.022, 8))
-            -- a primeira forma que cabe: a linha inteira, a curta (5.4.3), o nome e o próximo
-            -- passo; 7.26: se nem esses dois cabem, só o nome da tarefa, na largura toda
+            -- the first form that fits: the whole line, the short one (5.4.3), the name and the next
+            -- step; 7.26: if not even these two fit, only the task name, at full width
             local text
             local name = ctx.checklist_task and ctx.checklist_task.title
             for _, x in ipairs({ ctx.checklist_line, ctx.checklist_short or false, ctx.checklist_step or false }) do
@@ -562,18 +562,18 @@ local function buildClock(ctx, width, scales, align, date_ratio)
                 if probe then probe:free() end
                 if text then break end
             end
-            -- 7.28: só o nome, com ele já em "Tarefas de hoje": sem a linha
+            -- 7.28: only the name, with it already in "Tarefas de hoje": without the line
             text = text or name or ctx.checklist_short or ctx.checklist_line
             if ctx.tasks_in_side and text == name then text = nil end
             if text then
                 local list = TextWidget:new{ text = text, face = lf, fgcolor = C.MUTED, max_width = width }
-                -- o toque abre a própria tarefa da lista (todos os itens); sem ela, as tarefas
+                -- a tap opens the task's own list (all items); without it, the tasks
                 local ls2 = list:getSize()
                 tapRow(list, ls2.w, ls2.h, ctx.checklist_task and { task = ctx.checklist_task } or { tasks = true })
             end
         end
     end
-    -- 6.5: "Dos seus plugins": discreta, numa linha; o toque abre a janela
+    -- 6.5: "Dos seus plugins": discreet, on one line; a tap opens the window
     if ctx.plugins_line and ctx.plugins_line ~= "" then
         local pf = face(C.FACE_REGULAR, fsize(0.024, 8))
         local ptext = ctx.plugins_line .. " ›"
@@ -585,7 +585,7 @@ local function buildClock(ctx, width, scales, align, date_ratio)
         tapRow(pl, ps.w + Size.padding.default, ps.h + 2 * Size.padding.small, ctx.plugins_action or { plugins = true },
             "plugins", ctx.plugins_line)
     end
-    -- leitura da semana contra a meta (tela de descanso)
+    -- week's reading against the goal (sleep screen)
     if ctx.week_goal then
         local wg = ctx.week_goal
         local Stats = require("repouso_extras").Stats
@@ -596,7 +596,7 @@ local function buildClock(ctx, width, scales, align, date_ratio)
         )
         goalBar(group, Container, width, txt, wg.secs / math.max(1, wg.goal_secs))
     end
-    -- livros terminados no ano contra a meta anual
+    -- books finished in the year against the yearly goal
     if ctx.year_goal then
         local yg = ctx.year_goal
         local txt = string.format(
@@ -615,7 +615,7 @@ local function buildHero(ctx, width)
     local gap = Size.span.horizontal_default * 3
     local right_w = width - left_w - 2 * gap - Size.line.thin
     local scales = { small = 0.14, medium = 0.17, large = 0.20 }
-    -- 7.28: na tela de descanso, "Tarefas de hoje" (embaixo) dispensa a linha "4 tarefas para hoje"
+    -- 7.28: on the sleep screen, "Tarefas de hoje" (below) makes the "4 tarefas para hoje" line unnecessary
     local cctx = ctx.mode == "screensaver" and (ctx.tasks_line or "") ~= "" and ctx.side_tasks
         and setmetatable({ tasks_in_side = true }, { __index = ctx }) or ctx
     local clock = buildClock(cctx, left_w, scales, "left", 0.031)
@@ -629,10 +629,10 @@ local function buildHero(ctx, width)
         }
     end
     panel = hitbox(panel, { weather = true })
-    -- o clima costuma ser mais alto que o relógio: a sobra embaixo do
-    -- relógio recebe as tarefas de hoje pelo nome (toque abre a tarefa)
+    -- the weather is usually taller than the clock: the space left under the
+    -- clock gets today's tasks by name (tap opens the task)
     local okside, side, listed = pcall(DashboardView.sideTasks, cctx, left_w, panel:getSize().h - clock:getSize().h)
-    if cctx ~= ctx and not (okside and side) then -- a lista não coube: a linha volta
+    if cctx ~= ctx and not (okside and side) then -- the list did not fit: the line comes back
         clock:free()
         clock = buildClock(ctx, left_w, scales, "left", 0.031)
     end
@@ -644,7 +644,7 @@ local function buildHero(ctx, width)
     local h = math.max(clock:getSize().h, panel:getSize().h)
     return HorizontalGroup:new{
         align = "center",
-        listed = okside and side and listed or nil, -- 7.28: as tarefas que aparecem pelo nome
+        listed = okside and side and listed or nil, -- 7.28: the tasks shown by name
         LeftContainer:new{ dimen = Geom:new{ w = left_w, h = h }, clock },
         HorizontalSpan:new{ width = gap },
         LineWidget:new{ dimen = Geom:new{ w = Size.line.thin, h = math.floor(h * 0.85) }, background = C.BG },
@@ -655,23 +655,23 @@ end
 
 P.buildTopBar = buildTopBar
 
---[[ 6.4: as mesmas informações, do mesmo jeito, em todos os modelos da
-     tela de descanso. A barra de cima é igual em todos, sem o nome do
-     modelo (7.24), com a bateria à esquerda. As
-     estatísticas ficam só na Completa (os outros modelos têm as suas, ou
-     não mostram números). ]]
---- A barra de cima da tela de descanso nos modelos que não são a Completa.
+--[[ 6.4: the same information, in the same way, in all sleep screen
+     layouts. The top bar is the same in all, without the layout
+     name (7.24), with the battery on the left. The
+     statistics are only in Complete (the other layouts have their own, or
+     show no numbers). ]]
+--- The top bar of the sleep screen in the layouts other than Complete.
 function DashboardView.lockBar(ctx, width, template)
     local view = { stats = false }
     if template then view.template = template end
     return buildTopBar(setmetatable(view, { __index = ctx }), width)
 end
 
---- A hora do bloqueio, igual em todos os modelos (conforme "Hora na tela
---- de descanso"): "bloqueado às 21:47", o relógio parado ou nada.
---- Devolve o texto e se é o relógio grande.
---- 7.3: com "bloqueado às", a hora vai para o rodapé (ou para a barra de
---- cima): os modelos não desenham mais a sua.
+--- The lock time, the same in all layouts (according to "Hora na tela
+--- de descanso"): "bloqueado às 21:47", the stopped clock or nothing.
+--- Returns the text and whether it is the large clock.
+--- 7.3: with "bloqueado às", the time goes to the footer (or to the top
+--- bar): the layouts no longer draw their own.
 function DashboardView.lockedAtText(ctx)
     if ctx.locked_clock == "none" then return nil, false end
     if ctx.locked_clock == "clock" then return os.date("%H:%M", ctx.now), true end
@@ -679,15 +679,15 @@ function DashboardView.lockedAtText(ctx)
     return T("bloqueado às ") .. os.date("%H:%M", ctx.now), false
 end
 
---- 7.3: "bloqueado às 21:47" na direita da barra de cima, só quando o
---- rodapé está desligado (com ele, a hora vai no rodapé).
+--- 7.3: "bloqueado às 21:47" on the right of the top bar, only when the
+--- footer is off (with it, the time goes in the footer).
 function DashboardView.lockedTopText(ctx)
     if ctx.mode ~= "screensaver" or ctx.lock_hint then return nil end
     if ctx.locked_clock ~= "lock" then return nil end
     return T("bloqueado às ") .. os.date("%H:%M", ctx.now or os.time())
 end
 
---- Letra das informações discretas (hora do bloqueio, porcentagem, livro).
+--- Font of the discreet information (lock time, percentage, book).
 function DashboardView.metaFace()
     return face(C.FACE_REGULAR, fsize(0.026, 9))
 end

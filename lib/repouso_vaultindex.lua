@@ -1,28 +1,28 @@
 --[==[--
-7.3: índice das ligações do cofre (a cópia no Kindle), guardado num arquivo
-e atualizado aos poucos: só relê as notas cuja hora ou tamanho mudou.
+7.3: index of the vault links (the Kindle copy), kept in a file
+and updated little by little: only rereads notes whose time or size changed.
 
-Para cada nota: { mtime, size, links = alvos [[ ]] como escritos, out = notas
-ligadas (rel), tags = etiquetas
-(#etiqueta no texto, inclusive a/b, e tags: das propriedades), aliases =
-apelidos (aliases: das propriedades) }. Daí saem, na memória: nome → notas,
-apelido → nota e quem aponta para cada nota (ligações de volta na hora).
+For each note: { mtime, size, links = [[ ]] targets as written, out = linked
+notes (rel), tags = tags
+(#etiqueta in the text, including a/b, and tags: of the properties), aliases =
+nicknames (aliases: of the properties) }. From these come, in memory: name → notes,
+alias → note and who points to each note (backlinks on the spot).
 
-Quem chama confere antes que o Kindle não está bloqueado; Index.refresh
-confere de novo a cada pedaço. O arquivo só é gravado quando algo mudou
-(arquivo temporário e troca: nunca fica pela metade).
+The caller checks first that the Kindle is not locked; Index.refresh
+checks again on each chunk. The file is only written when something changed
+(temporary file and swap: never left half done).
 ]==]
 local lfs = require("libs/libkoreader-lfs")
 
 local Index = {
     VERSION = 1,
-    READ_BYTES = 256 * 1024, -- de cada nota, só o começo (como a busca)
-    CHUNK_FILES = 40,        -- notas lidas por pedaço
-    CHUNK_SECS = 0.3,        -- e no máximo este tempo por pedaço
-    CHUNK_GAP = 0.2,         -- s entre um pedaço e outro (a tela responde)
+    READ_BYTES = 256 * 1024, -- from each note, only the beginning (like the search)
+    CHUNK_FILES = 40,        -- notes read per chunk
+    CHUNK_SECS = 0.3,        -- and at most this time per chunk
+    CHUNK_GAP = 0.2,         -- s between chunks (the screen responds)
 }
 
--- o índice na memória (um cofre por vez)
+-- the index in memory (one vault at a time)
 local st = { path = nil, dir = nil, notes = {}, unsaved = false, derived = nil }
 
 local function clock()
@@ -41,14 +41,14 @@ end
 local function title(rel) return ((tostring(rel or ""):match("([^/]+)$") or ""):gsub("%.[mM][dD]$", "")) end
 local function parent(rel) return tostring(rel or ""):match("^(.*)/[^/]+$") or "" end
 
-local function low(s) return require("repouso_vaultnav").low(s) end -- 7.24: também "Á" → "á"
+local function low(s) return require("repouso_vaultnav").low(s) end -- 7.24: also "Á" → "á"
 
---- Esquece o índice da memória (os testes usam; o arquivo fica).
+--- Forgets the in-memory index (used by tests; the file stays).
 function Index.reset()
     st = { path = nil, dir = nil, notes = {}, unsaved = false, derived = nil }
 end
 
---- 7.24: solta o índice se nada se perde com isso (o próximo uso lê o arquivo).
+--- 7.24: releases the index if nothing is lost by it (the next use reads the file).
 function Index.release()
     if not st.path or st.unsaved or Index.busy() then return false end
     Index.reset()
@@ -61,11 +61,11 @@ local function texts(t)
     return out
 end
 
---- Lê o índice guardado em `path` (uma vez; `force` lê de novo).
+--- Reads the index stored at `path` (once; `force` reads again).
 function Index.load(path, force)
     if not path then return false end
     if st.path == path and not force then return true end
-    if st.path and st.path ~= path and st.unsaved then pcall(Index.save) end -- 7.5.1: troca cofre ↔ locais
+    if st.path and st.path ~= path and st.unsaved then pcall(Index.save) end -- 7.5.1: switch vault ↔ local
     st.path, st.notes, st.dir, st.unsaved, st.derived = path, {}, nil, false, nil
     local chunk = loadfile(path)
     if not chunk then return false end
@@ -79,15 +79,15 @@ function Index.load(path, force)
                 out = texts(e.out), tags = texts(e.tags), aliases = texts(e.aliases) }
         end
     end
-    -- as ligações já vieram resolvidas: só os mapas são refeitos
+    -- links came already resolved: only the maps are rebuilt
     st.derived = nil
-    -- (7.24: um índice de antes tem as ligações com "Á" por resolver: de novo, sem reler as notas)
+    -- (7.24: an older index has links with "Á" unresolved: redo, without rereading notes)
     st.resolved = t.fold == 1
     return true
 end
 
 ---------------------------------------------------------------------------
--- leitura de uma nota: ligações, etiquetas e apelidos
+-- reading a note: links, tags and aliases
 
 local function strip(s)
     s = tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", "")
@@ -111,7 +111,7 @@ local function splitList(v, by_space)
     return out
 end
 
---- As propriedades (--- … ---) no começo do texto: { tags = {}, aliases = {} } e o resto.
+--- The properties (--- … ---) at the start of the text: { tags = {}, aliases = {} } and the rest.
 function Index.frontmatter(text)
     text = tostring(text or ""):gsub("\r\n", "\n")
     local res = { tags = {}, aliases = {} }
@@ -149,7 +149,7 @@ local function addTag(list, seen, t)
     if not seen[k] then seen[k] = true; list[#list + 1] = t end
 end
 
---- Etiquetas (#etiqueta no texto e tags: das propriedades), sem repetir.
+--- Tags (#etiqueta in the text and tags: of the properties), without repeats.
 function Index.tagsOf(text)
     local fm, body = Index.frontmatter(text)
     local out, seen = {}, {}
@@ -159,7 +159,7 @@ function Index.tagsOf(text)
         if line:match("^%s*```") or line:match("^%s*~~~") then
             in_code = not in_code
         elseif not in_code then
-            -- sem código `assim` e sem [[ligações#título]]
+            -- without `assim` code and without [[ligações#título]]
             local l = " " .. require("repouso_markdown").near(line:gsub("`[^`]*`", " "), "]]"):gsub("%[%[.-%]%]", " ")
             for t in l:gmatch("%s#([%w_/%-\128-\255]+)") do addTag(out, seen, t) end
         end
@@ -167,7 +167,7 @@ function Index.tagsOf(text)
     return out, fm.aliases
 end
 
---- Lê uma nota (o começo) e devolve a entrada do índice (sem out).
+--- Reads a note (the beginning) and returns the index entry (without out).
 function Index.parse(text)
     local Nav = require("repouso_vaultnav")
     local links, seen = {}, {}
@@ -182,7 +182,7 @@ function Index.parse(text)
 end
 
 ---------------------------------------------------------------------------
--- mapas na memória (refeitos quando algo mudou, só quando alguém pergunta)
+-- maps in memory (rebuilt when something changed, only when someone asks)
 
 local function derive()
     if st.derived then return st.derived end
@@ -204,7 +204,7 @@ local function derive()
         end
     end
     st.derived = d
-    -- resolve de novo as ligações (as notas mudaram desde a última vez)
+    -- resolves links again (notes changed since last time)
     if not st.resolved then
         for _, rel in ipairs(rels) do
             local e = st.notes[rel]
@@ -233,9 +233,9 @@ local function changed()
 end
 
 ---------------------------------------------------------------------------
--- atualização aos poucos
+-- incremental update
 
---- O índice está em dia com `files` (o índice do Nav: { [rel] = {mtime, size} })?
+--- Is the index up to date with `files` (the Nav index: { [rel] = {mtime, size} })?
 function Index.fresh(dir, files)
     if st.dir ~= dir or type(files) ~= "table" then return false end
     for rel, f in pairs(files) do
@@ -246,10 +246,10 @@ function Index.fresh(dir, files)
     return true
 end
 
---- Relê as notas que mudaram (hora ou tamanho), até `opts.max_files` notas
---- e `opts.max_secs` segundos por vez; `opts.first`: esta nota antes das
---- outras; `opts.stop()`: true para parar já. Devolve { done, read,
---- pending, changed }. Com tudo em dia e algo mudado, grava o arquivo.
+--- Rereads the notes that changed (time or size), up to `opts.max_files` notes
+--- and `opts.max_secs` seconds at a time; `opts.first`: this note before the
+--- others; `opts.stop()`: true to stop now. Returns { done, read,
+--- pending, changed }. With all up to date and something changed, writes the file.
 function Index.update(dir, files, opts)
     opts = opts or {}
     files = files or {}
@@ -260,7 +260,7 @@ function Index.update(dir, files, opts)
         st.dir, st.notes = dir, {}
         changed()
     end
-    -- as que saíram da cópia
+    -- those that left the copy
     for rel in pairs(st.notes) do
         if not files[rel] then st.notes[rel] = nil; removed = removed + 1 end
     end
@@ -304,7 +304,7 @@ local function ser(v)
     return "{" .. table.concat(parts, ",") .. "}"
 end
 
---- Grava o índice (só se algo mudou). Devolve true se gravou.
+--- Writes the index (only if something changed). Returns true if written.
 function Index.save()
     if not st.path or not st.unsaved then return false end
     derive()
@@ -337,11 +337,11 @@ function Index.save()
 end
 
 ---------------------------------------------------------------------------
--- perguntas (o índice responde sem ler as notas)
+-- queries (the index answers without reading the notes)
 
---- Para qual nota aponta [[target]] escrita em `from_rel`? A ordem do
---- gitnotes (caminho exato a partir da raiz, a mesma pasta, o caminho mais
---- curto), pelo mapa de nomes; por último, um apelido (aliases:).
+--- Which note does [[target]] written in `from_rel` point to? The gitnotes
+--- order (exact path from the root, same folder, shortest path),
+--- by the name map; last, an alias (aliases:).
 function Index.resolve(target, from_rel)
     local d = derive()
     local t = low((tostring(target or ""):gsub("^/+", ""):gsub("%.[mM][dD]$", "")))
@@ -365,7 +365,7 @@ function Index.resolve(target, from_rel)
     return cands[1]
 end
 
---- As notas que apontam para `rel` (lista de rels, na ordem do nome).
+--- The notes pointing to `rel` (list of rels, in name order).
 function Index.backlinks(rel)
     local d = derive()
     local out = {}
@@ -374,18 +374,18 @@ function Index.backlinks(rel)
     return out
 end
 
---- A entrada de uma nota (ou nil).
+--- The entry of a note (or nil).
 function Index.note(rel) return st.notes[rel] end
 
---- Quantas notas o índice tem.
+--- How many notes the index has.
 function Index.count()
     local n = 0
     for _ in pairs(st.notes) do n = n + 1 end
     return n
 end
 
---- Etiquetas com quantas notas cada uma tem (as de cima contam as de baixo:
---- "a" conta as notas com "a/b"), na ordem do nome: { {tag, count} }.
+--- Tags with how many notes each has (parents count children:
+--- "a" counts notes with "a/b"), in name order: { {tag, count} }.
 function Index.tags()
     local d = derive()
     if d.tags then return d.tags end
@@ -415,7 +415,7 @@ function Index.tags()
     return list
 end
 
---- As notas com a etiqueta `tag` (ou uma abaixo dela: "a" pega "a/b").
+--- Notes with tag `tag` (or one below it: "a" catches "a/b").
 function Index.notesWithTag(tag)
     local k = tostring(tag or ""):gsub("^#", ""):lower()
     local out = {}
@@ -435,13 +435,13 @@ function Index.notesWithTag(tag)
 end
 
 ---------------------------------------------------------------------------
--- atualização em segundo plano, em pedaços
+-- background update, in chunks
 
 local running
 
---- Atualiza o índice aos poucos (pedaços de CHUNK_FILES notas ou CHUNK_SECS
---- segundos, com CHUNK_GAP entre eles). Para se o Kindle bloquear, se um
---- livro abrir ou se o plugin fechar. Devolve true se começou.
+--- Updates the index little by little (chunks of CHUNK_FILES notes or CHUNK_SECS
+--- seconds, with CHUNK_GAP between them). Stops if the Kindle locks, if a
+--- book opens or if the plugin closes. Returns true if it started.
 function Index.refresh(plugin, dir, path, done_cb)
     if not dir or not path then return false end
     local now = os.time()
@@ -460,8 +460,8 @@ function Index.refresh(plugin, dir, path, done_cb)
     local function step()
         if blocked() then running = nil; return end
         running = os.time()
-        Index.load(path) -- 7.5.1: as ligações das notas locais podem ter trocado o índice aberto
-        -- a lista das notas, uma vez (o Nav guarda por 2 min)
+        Index.load(path) -- 7.5.1: local note links may have swapped the open index
+        -- the note list, once (Nav keeps it for 2 min)
         if not files then
             files = require("repouso_vaultnav").index(dir)
             if Index.fresh(dir, files) then running = nil; return end
@@ -484,13 +484,13 @@ function Index.refresh(plugin, dir, path, done_cb)
     return true
 end
 
---- Está atualizando em segundo plano?
+--- Is it updating in the background?
 function Index.busy() return running ~= nil end
 
---- O caminho do arquivo do índice deste plugin.
+--- The path of this plugin's index file.
 function Index.pathFor(plugin, is_local)
     local ok, d = pcall(plugin.icsDir, plugin)
-    -- 7.5.1: as notas locais têm o índice delas
+    -- 7.5.1: local notes have their own index
     return ok and d and (d .. (is_local and "/local-index.lua" or "/vault-index.lua")) or nil
 end
 

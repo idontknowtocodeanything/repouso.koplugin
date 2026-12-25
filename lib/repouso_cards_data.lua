@@ -1,7 +1,7 @@
 --[[--
-7.12: o que cada cartão do Repouso mostra no Bookshelf: os dados (só do que já
-está guardado: nada de rede), os ajustes de cada um e o que o toque abre. O
-desenho, igual para todos: repouso_cards.lua.
+7.12: what each Repouso card shows in Bookshelf: the data (only from what
+is already stored: no network), each one's settings and what a tap opens. The
+drawing, the same for all: repouso_cards.lua.
 ]]
 local Cards = require("repouso_cards")
 local T = Cards.T
@@ -12,7 +12,7 @@ local function noon(t)
     local d = os.date("*t", t)
     return os.time { year = d.year, month = d.month, day = d.day, hour = 12 }
 end
---- Quantos dias de hoje até `t`.
+--- How many days from today to `t`.
 local function daysTo(t, now) return math.floor((noon(t) - noon(now)) / DAY + 0.5) end
 
 local WD_PT = { "dom", "seg", "ter", "qua", "qui", "sex", "sáb" }
@@ -32,14 +32,14 @@ local function dayName(t, now)
     return n <= 0 and T("Hoje") or n == 1 and T("Amanhã") or (weekday(t) .. os.date(" %d", t))
 end
 
--- O Bookshelf desenha um cartão várias vezes seguidas: os dados ficam na
--- memória por um minuto.
+-- Bookshelf draws a card several times in a row: the data stays in
+-- memory for a minute.
 local memo = {}
 local function cached(plugin, key, now, fn)
     local at = math.floor(now / 60) .. ":" .. tostring(plugin.settings_rev or "") .. ":" .. tostring(plugin)
     local m = memo[key]
     if m and m.at == at then return m.v end
-    -- com o Kindle bloqueando, nada de disco
+    -- with the Kindle locking, no disk access
     local okS, Safe = pcall(require, "repouso_safe")
     if okS and Safe and Safe.locking then return m and m.v or nil end
     local v = fn()
@@ -48,7 +48,7 @@ local function cached(plugin, key, now, fn)
 end
 function D.reset() memo = {} end
 
--- ---------------------------------------------------------------- toques
+-- ---------------------------------------------------------------- taps
 local function panel(plugin, page) return plugin:showStandby("Bookshelf", page) end
 local function panels() return require("repouso_panels") end
 local TAP = { key = "tap", label = "Ao tocar" }
@@ -59,31 +59,31 @@ local COUNT = {
     default = 0,
     values = { { 0, "o que couber" }, { 1, "1" }, { 2, "2" }, { 3, "3" }, { 5, "5" }, { 8, "8" } },
 }
--- 7.25: "o painel" saiu dos toques (Repouso e Contagem já o abrem): só para o
--- cartão que o tinha escolhido
+-- 7.25: "o painel" left the taps (Repouso and Contagem already open it): only for the
+-- card that had it chosen
 local PANEL = { "panel", "o painel", retired = true }
 local function onOff(key, label, default)
     return { key = key, label = label, default = default, values = { { true, "sim" }, { false, "não" } } }
 end
 
---- 7.26: um liga e desliga que só aparece no cartão que o tem desligado.
+--- 7.26: a toggle that only appears on the card that has it off.
 local function onlyOff(key, label)
     local f = onOff(key, label, true)
     f.values[2].retired = true
     return f
 end
 
---- 7.25: "Detalhes" no lugar de vários liga e desliga (`old`, as chaves de antes).
+--- 7.25: "Detalhes" instead of several toggles (`old`, the previous keys).
 local function details(old, default)
     local f = onOff("details", "Detalhes", default)
     f.old = old
     return f
 end
 
--- ---------------------------------------------------------------- dados
---- 7.26: um compromisso com hora que já começou ("Agora", como no painel).
+-- ---------------------------------------------------------------- data
+--- 7.26: a timed appointment that already started ("Agora", as on the panel).
 local function going(e, now) return not e.all_day and e.start <= now and (e.finish or e.start) > now end
---- 7.26: em cada dia, os com hora primeiro, depois os de dia todo e os prazos.
+--- 7.26: on each day, timed ones first, then all-day ones and due dates.
 local function byDay(list, now)
     local day, kind, at = {}, {}, {}
     for i, e in ipairs(list) do
@@ -98,8 +98,8 @@ local function byDay(list, now)
     end)
     return list
 end
---- 7.26: os mesmos da página Semana: calendários, feriados e, com `due`, as
---- tarefas com data (o cartão Repouso já as lista em TAREFAS).
+--- 7.26: the same as on the Week page: calendars, holidays and, with `due`, the
+--- tasks with a date (the Repouso card already lists them under TAREFAS).
 local function events(plugin, now, days, due)
     return cached(plugin, "events" .. days .. (due and "+" or ""), now, function()
         local urls, labels = plugin:calendarUrls()
@@ -116,7 +116,7 @@ local function events(plugin, now, days, due)
         return byDay(out, now)
     end) or {}
 end
---- 7.26: os de hoje, para o cartão Repouso (repouso_bookshelf.lua).
+--- 7.26: today's, for the Repouso card (repouso_bookshelf.lua).
 function D.todayEvents(plugin, now) return events(plugin, now, 1) end
 
 local function tasks(plugin, now)
@@ -133,7 +133,7 @@ end
 
 local function deg(v) return v and string.format("%d°", math.floor(v + 0.5)) or nil end
 
--- ------------------------------------------------------------- linhas
+-- ------------------------------------------------------------- lines
 local function eventRow(e, now, with_day, opts)
     local lead = e.all_day and T(e.is_task and "Prazo" or "Dia todo") or going(e, now) and T("Agora")
         or os.date("%H:%M", math.max(e.start, 0))
@@ -160,7 +160,7 @@ end
 local function taskRow(k, it, opts)
     local note = {}
     if opts.due then
-        -- 7.26: o prazo como na página Tarefas ("hoje 14:00", "atrasada · 20/12")
+        -- 7.26: the due date as on the Tasks page ("hoje 14:00", "atrasada · 20/12")
         if it.due then note[1] = require("repouso_mindwtr").dueLabel(it)
         elseif it.due_text then note[1] = (it.overdue and T("atrasada · ") or "") .. T(it.due_text) end
     end
@@ -174,17 +174,17 @@ local function taskRow(k, it, opts)
 end
 
 local function pickTasks(sel, scope)
-    -- (no TaskNotes, as próximas são as com data depois de hoje)
+    -- (in TaskNotes, next ones are those dated after today)
     local groups = scope == "focus" and { sel.focus } or scope == "today" and { sel.focus, sel.today }
         or { sel.focus, sel.today, sel.source == "tasknotes" and sel.later or sel.next }
     local out = {}
     for i = 1, 3 do for _, it in ipairs(groups[i] or {}) do out[#out + 1] = it end end
     return out
 end
---- 7.16: as tarefas de hoje (foco e para hoje), também para o relógio de mesa.
+--- 7.16: today's tasks (focus and for today), also for the desk clock.
 function D.todayTasks(plugin, now) return pickTasks(tasks(plugin, now), "today") end
---- 7.24: todas as do cartão, da mesma fonte da página Tarefas; 7.26: sem os grupos
---- escondidos em "Tarefas na página Hoje".
+--- 7.24: all of the card's, from the same source as the Tasks page; 7.26: without the groups
+--- hidden in "Tarefas na página Hoje".
 function D.allTasks(plugin, now)
     local sel = tasks(plugin, now)
     return pickTasks(plugin.panelTaskGroups and plugin:panelTaskGroups(sel) or sel, "all")
@@ -193,7 +193,7 @@ end
 -- ================================================================ Agenda
 local function agendaModel(evs, E, now, opts)
     local sections, first = {}, evs[1]
-    -- com altura, um grupo por dia; sem ela, o dia vai junto da hora
+    -- with height, one group per day; without it, the day goes with the time
     local by_day = E.rows >= 7 and evs[#evs] and daysTo(evs[#evs].start, now) > 0
     local cur
     for _, e in ipairs(evs) do
@@ -221,7 +221,7 @@ local function agendaModel(evs, E, now, opts)
     end
     return m
 end
--- 7.25: a hora em que acaba, o lugar e o calendário num ajuste só
+-- 7.25: end time, place and calendar in a single setting
 local AGENDA_MORE = details({ "finish", "place", "calendar" }, false)
 local function agendaOpts(ctx)
     local o = {}
@@ -261,7 +261,7 @@ D.agenda = {
     end,
 }
 
--- =============================================================== Tarefas
+-- =============================================================== Tasks
 local function tasksModel(list, E, opts, off)
     local rows = {}
     for k, it in ipairs(list) do
@@ -327,14 +327,14 @@ D.tasks = {
     end,
 }
 
---- 7.15: qual tarefa marcar: uma linha larga para cada (as do cartão são
---- estreitas para o dedo). 7.22: marcou, dá para desfazer.
+--- 7.15: which task to mark: a wide row for each (the card's are
+--- narrow for a finger). 7.22: once marked, it can be undone.
 function D.tasks.choose(plugin, list)
     local UIManager = require("ui/uimanager")
     local dlg
     local function mark(it)
-        -- 7.26: o mesmo "Feita ✓" do painel, com Desfazer, também no TaskNotes; a que
-        -- não pode ser concluída daqui abre a janela dela
+        -- 7.26: the same "Feita ✓" as the panel, with Undo, also in TaskNotes; one that
+        -- cannot be completed from here opens its window
         local done = panels().doneAction(plugin, it)
         if done then return done() end
         if it.tasknote then return panels().showTaskNote(plugin, it.tasknote, false) end
@@ -365,8 +365,8 @@ function D.tasks.choose(plugin, list)
     return dlg
 end
 
--- ================================================================= Clima
---- Os dias lado a lado: o nome, o ícone, a máxima e a mínima.
+-- ================================================================= Weather
+--- The days side by side: name, icon, high and low.
 local function dayColumns(days, rain)
     return function(E, w, h, h_ref)
         local W = E.W
@@ -382,7 +382,7 @@ local function dayColumns(days, rain)
         local tall_rain = rain and (not h_ref or texts(ref, true) + small <= h_ref)
         local g = W.HG:new{ align = "top" }
         local cw = math.floor(w / n)
-        -- o ícone ocupa o que os números deixam; o resto separa as linhas
+        -- the icon takes what the numbers leave; the rest separates the lines
         local ih = math.min(E.lineH(26, true), cw - 4)
         if h then ih = math.max(8, math.min(ih, h - texts(E.s, tall_rain))) end
         local gap = 0
@@ -425,7 +425,7 @@ local function weatherModel(cur, days, E, opts)
         if cur and temp then m.low = { temp .. ((cur.short or "") ~= "" and " · " .. cur.short or ""), temp } end
     end
     if opts.what ~= "now" then
-        -- "os próximos dias" começa em hoje; com o de agora ao lado, também: a máxima e a mínima
+        -- "the next days" starts today; with the current one beside it, too: the high and low
         m.extra = dayColumns(days, opts.rain)
         local rows = {}
         for i, d in ipairs(days) do
@@ -468,7 +468,7 @@ D.weather = {
         local cur, days = nil, {}
         local max = tonumber(Cards.opt(ctx, "days", 5)) or 5
         if data then
-            local c = data.current -- (velho: Weather.load já o trocou pela previsão desta hora, ou tirou)
+            local c = data.current -- (old: Weather.load already swapped it for this hour's forecast, or removed it)
             if c and c.temp then
                 local okr, rain = pcall(We.rainText, data, now)
                 cur = {
@@ -486,7 +486,7 @@ D.weather = {
                         icon = We.icon(d.code),
                         max = deg(d.tmax),
                         min = deg(d.tmin),
-                        -- 7.24: pouca chance não aparece: "0%" sozinho não dizia do que era
+                        -- 7.24: low chance does not appear: "0%" alone did not say of what
                         rain = d.pop and d.pop >= 10 and string.format("%d%%", math.floor(d.pop + 0.5)) or nil,
                     }
                 end
@@ -529,7 +529,7 @@ D.weather = {
     end,
 }
 
--- ============================================================== Notícias
+-- ============================================================== News
 local function newsModel(list, total, E, opts, now, off)
     local rows, RSS = {}, require("repouso_rss")
     for i, it in ipairs(list) do
@@ -553,7 +553,7 @@ local function newsModel(list, total, E, opts, now, off)
     m.more = total - #m.line
     return m
 end
-local NEWS_MORE = details({ "feed", "age" }, true) -- 7.25: de onde vem e há quanto tempo
+local NEWS_MORE = details({ "feed", "age" }, true) -- 7.25: where it comes from and how long ago
 D.news = {
     title = "Notícias",
     summary = "As manchetes que o Repouso já baixou dos seus feeds. Funciona sem rede.",
@@ -603,8 +603,8 @@ D.news = {
     end,
 }
 
--- ================================================================= Datas
---- 7.26: "Hoje", "Amanhã" ou "8 dias", como no painel.
+-- ================================================================= Dates
+--- 7.26: "Hoje", "Amanhã" or "8 dias", as on the panel.
 local function inDays(n)
     return n == 0 and T("Hoje") or n == 1 and T("Amanhã") or string.format(T("%d dias"), n)
 end
@@ -630,11 +630,11 @@ local function datesModel(list, E, now, empty)
     if not a then m.line = { m.empty }; return m end
     m.big = a.days == 0 and T("Hoje") or tostring(a.days)
     m.word = a.days == 0 and a.title or T(a.days == 1 and "dia" or "dias")
-    -- a mais próxima em destaque; as outras embaixo, ou ao lado
+    -- the nearest highlighted; the others below, or beside
     m.kicker = a.title
     m.value = inDays(a.days)
     m.sub = a.days > 0 and os.date("%d/%m", noon(now) + a.days * DAY) or nil
-    -- 7.24: os dias antes do nome: num lugar estreito, é o nome que fica cortado
+    -- 7.24: days before the name: in a narrow spot, it is the name that gets cut
     m.line[1] = m.value .. " · " .. a.title
     if list[2] then m.line[2] = rows[2].lead .. " · " .. list[2].title end
     m.more = #list - #m.line
@@ -668,7 +668,7 @@ D.dates = {
     tap = function(plugin, ctx) return panel(plugin, Cards.opt(ctx, "tap", "panel") == "week" and "week" or nil) end,
 }
 
--- Nota à mão, Nota fixada e Atalhos: repouso_cards_notes.lua
+-- Handwritten note, Pinned note and Shortcuts: repouso_cards_notes.lua
 require("repouso_cards_notes")(D, {
     COUNT = COUNT, Cards = Cards, T = T, cached = cached, onOff = onOff, panel = panel, panels = panels,
     tapField = tapField, PANEL = PANEL,
@@ -681,7 +681,7 @@ D.today = {
     category = "time",
     fields = {
         COUNT,
-        -- 7.26: uma coisa só já tem o seu cartão (Clima, Agenda, Tarefas)
+        -- 7.26: a single thing already has its own card (Weather, Agenda, Tasks)
         onlyOff("weather", "O clima"),
         onlyOff("agenda", "A agenda"),
         onlyOff("tasks", "As tarefas"),
@@ -720,11 +720,11 @@ D.today = {
             sections = Cards.opt(ctx, "order", "agenda") == "tasks" and { tks, evs } or { evs, tks },
         }
         m.kickers = { date, date:match(",%s*(.+)$") or date, os.date("%d/%m", now) }
-        if m.value then -- 7.24: numa célula baixa, a temperatura vai no título
+        if m.value then -- 7.24: in a low cell, the temperature goes in the title
             m.low = {}
             for i, t in ipairs(m.kickers) do m.low[i] = t .. " · " .. m.value end
         end
-        -- 7.12.1: na célula mínima só cabe uma coisa: a que vem primeiro
+        -- 7.12.1: only one thing fits in the minimum cell: the one that comes first
         local first = m.sections[1].rows[1] and m.sections[1] or nil
         if E.level == "min" then
             local on_a, on_t = Cards.opt(ctx, "agenda", true), Cards.opt(ctx, "tasks", true)
@@ -739,15 +739,15 @@ D.today = {
                     nil
             end
         end
-        -- sem o clima, o dia é o destaque do cartão largo
+        -- without the weather, the day is the highlight of the wide card
         if E.wide and not m.value then
             m.kicker, m.kickers, m.value, m.sub =
                 date:match("^(.-),") or date, nil, date:match(",%s*(.+)$") or date, nil
         end
-        -- numa linha: sem o dia da semana ("quarta-feira, 23 de dezembro")
+        -- on one line: without the weekday ("quarta-feira, 23 de dezembro")
         m.line = { date:match(",%s*(.+)$") or date }
         if m.value and show_w and d.temp then m.line[2] = d.temp end
-        -- 7.12.1: numa faixa estreita, o dia não toma o lugar da agenda e das tarefas
+        -- 7.12.1: in a narrow strip, the day does not take the agenda's and tasks' place
         if E.level == "line" and E.cols < 36 and #evs.rows + #tks.rows > 0 then m.line = {} end
         m.fixed = #m.line
         local more = 0
@@ -777,8 +777,8 @@ D.today = {
     end,
 }
 
---- O que um cartão mostra, resumido num texto: muda quando ele precisa ser
---- desenhado de novo.
+--- What a card shows, summed up in a text: changes when it needs to be
+--- drawn again.
 function D.signature(plugin, key)
     local now = os.time()
     if key == "today" then
@@ -795,7 +795,7 @@ function D.signature(plugin, key)
         end
         return table.concat(out, "|")
     elseif key == "tasks" then
-        -- 7.26: todas, também as dos grupos escondidos em Hoje (o cartão as mostra); o dia: "hoje", "atrasada"
+        -- 7.26: all, also those of groups hidden in Today (the card shows them); the day: "hoje", "atrasada"
         local out = { os.date("%d", now) }
         for _, t in ipairs(pickTasks(tasks(plugin, now), "all")) do
             out[#out + 1] = table.concat({ t.title or "", tostring(t.due_text or t.due or ""), t.overdue and "!" or "",
@@ -809,10 +809,10 @@ function D.signature(plugin, key)
             .. (w and w.current and tostring(w.current.temp) .. " " .. tostring(w.current.code) or "")
     elseif key == "news" then
         local s = require("repouso_rss").load(plugin:icsDir())
-        -- (a lista das lidas tem limite: cheia, só a última muda)
+        -- (the read list has a limit: when full, only the last changes)
         local read, groups = plugin:getSetting("news_read"), plugin:getSetting("news_groups")
         read = type(read) == "table" and read or {}
-        -- 7.26: e quantas há: o prazo ou o limite por feed mudou no painel
+        -- 7.26: and how many there are: the period or per-feed limit changed on the panel
         return table.concat({ tostring(s and s.fetched_at), s and s.items and #s.items or 0, #read, tostring(read[1] or ""), tostring(read[#read] or ""),
             type(groups) == "table" and table.concat(groups, ",") or "" }, "|")
     elseif key == "dates" then
@@ -824,7 +824,7 @@ function D.signature(plugin, key)
     return os.date("%d", now)
 end
 
---- Os cartões, na ordem do menu.
+--- The cards, in menu order.
 D.ORDER = { "today", "agenda", "tasks", "weather", "news", "dates", "note", "pin", "shortcuts" }
 
 return D

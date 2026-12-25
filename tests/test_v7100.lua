@@ -1,5 +1,5 @@
--- 7.10: a palma apoiada, zoom e mover, a nota à mão no painel e o
--- relógio de mesa.
+-- 7.10: the resting palm, zoom and pan, the handwritten note on the panel and the
+-- desk clock.
 local T = require("testlib")
 require("stubs")
 local Dashboard = require("main")
@@ -11,8 +11,8 @@ local HN = require("repouso_handnote")
 local UI = require("repouso_handnote_ui")
 local Raw = require("repouso_handnote_raw")
 
--- ---------------------------------------------------------------- a palma
--- `snow`: o Kindle Basic 3, que não avisa quando só um dedo sai
+-- ---------------------------------------------------------------- the palm
+-- `snow`: the Kindle Basic 3, which does not report when only one finger leaves
 local function rig(snow)
     local o = { log = {}, undo = 0, strokes = 0, dropped = 0, contacts = {}, taps = {} }
     local gd = {}
@@ -55,7 +55,7 @@ T.suite("7.10: a palma apoiada antes de escrever")
 for _, snow in ipairs({ false, true }) do
     local tag = snow and "Kindle Basic 3: " or "outros: "
     local o = rig(snow)
-    -- a mão pousa e fica; o dedo escreve três letras
+    -- the hand lands and stays; the finger writes three letters
     for t = 0, 600, 20 do o.frame(1000 + t, { { 0, 0, 400 + (t / 200) % 2, 600 } }) end
     T.eq(#o.log, 0, tag .. "a mão parada não desenha")
     local t = 1700
@@ -63,7 +63,7 @@ for _, snow in ipairs({ false, true }) do
         for i = 0, 10 do o.frame(t + i * 15, { { 0, 0, 400, 601 }, { 1, 1, 200 + k * 40 + i * 2, 300 + i * 3 } }) end
         t = t + 165
         if not snow then o.frame(t, { { 1, -1 } }) end
-        for i = 1, 8 do o.frame(t + i * 15, { { 0, 0, 400, 601 + i % 2 } }) end -- só a mão continua
+        for i = 1, 8 do o.frame(t + i * 15, { { 0, 0, 400, 601 + i % 2 } }) end -- only the hand remains
         t = t + 140
     end
     T.eq(o.strokes, 3, tag .. "três letras, três traços")
@@ -77,27 +77,27 @@ end
 
 T.suite("7.10: outros jeitos de apoiar a mão")
 local o = rig(true)
--- a mão pousa junto com o dedo (quase ao mesmo tempo)
+-- the hand lands together with the finger (almost at once)
 o.frame(1000, { { 0, 0, 420, 600 } })
 for i = 0, 10 do o.frame(1040 + i * 15, { { 0, 0, 420, 600 }, { 1, 1, 200 + i * 5, 300 } }) end
 o.frame(1220, { { 0, -1 }, { 1, -1 } })
 T.eq(o.logs(), "D200,300 U", "mão e dedo juntos: o traço é do dedo")
 o = rig(true)
--- a mão escorrega um pouco antes de o dedo chegar
+-- the hand slides a bit before the finger arrives
 for i = 0, 12 do o.frame(1000 + i * 20, { { 0, 0, 420 + i * 2, 600 } }) end
 for i = 0, 10 do o.frame(1300 + i * 15, { { 0, 0, 444, 600 }, { 1, 1, 200 + i * 5, 300 } }) end
 o.frame(1500, { { 0, -1 }, { 1, -1 } })
 T.eq(o.strokes, 1, "a mão que escorregou não deixa risco")
 T.ok(o.logs():find("X D200,300", 1, true), "o risco dela some e o dedo escreve")
 o = rig(true)
--- a mão na barra das páginas (fora da folha)
+-- the hand on the page bar (outside the sheet)
 for i = 0, 10 do o.frame(1000 + i * 20, { { 0, 0, 300, 760 } }) end
 for i = 0, 10 do o.frame(1300 + i * 15, { { 0, 0, 300, 760 }, { 1, 1, 200 + i * 5, 300 } }) end
 T.eq(o.dropped, 1, "a mão sai dos gestos")
 o.frame(1500, { { 0, -1 }, { 1, -1 } })
 T.eq(#o.taps .. " " .. o.strokes, "0 1", "e não aperta ‹ › + ao levantar")
 o = rig(true)
--- com a mão na folha, um toque num botão
+-- with the hand on the sheet, a tap on a button
 for i = 0, 20 do o.frame(1000 + i * 20, { { 0, 0, 420, 600 } }) end
 o.frame(1420, { { 0, 0, 420, 600 }, { 1, 1, 100, 750 } })
 o.frame(1440, { { 0, 0, 420, 600 }, { 1, 1, 100, 750 } })
@@ -181,7 +181,7 @@ T.eq(out, 0, "com zoom, papel e traços param na borda da folha")
 scr.frame = real
 scr:onClose(); scr:onCloseWidget()
 
--- ---------------------------------------------------------------- painel
+-- ---------------------------------------------------------------- panel
 T.suite("7.10: a nota à mão no painel")
 local V = require("repouso_view")
 plug:applyMode("handnote", nil, "panel")
@@ -211,7 +211,7 @@ plug:setSetting("day_panel", { "weather", "agenda", "handnote" }); plug:applyMod
 T.ok(plug:shows("standby", "handnote"), "e dá para ligar a faixa")
 plug:setSetting("day_panel", nil); plug:applyMode("full", nil, "panel")
 
--- ---------------------------------------------------------------- relógio de mesa
+-- ---------------------------------------------------------------- desk clock
 T.suite("7.10: relógio de mesa")
 local PS = require("pluginshare")
 local UIManager = require("ui/uimanager")
@@ -241,7 +241,7 @@ for _, style in ipairs({ "classic", "flip" }) do
     end
 end
 plug:setSetting("stand_style", nil); plug:setSetting("stand_angle", nil)
--- 7.10.1: o arranjo do EinkDashboard
+-- 7.10.1: the EinkDashboard arrangement
 local function said(w, acc)
     acc = acc or {}
     if type(w) == "table" then
@@ -261,12 +261,12 @@ T.ok(pcall(st.changed, st), "sem clima: sem rodapé")
 plug:setSetting("stand_style", "module"); st:changed()
 T.ok(st:style() == "classic" and not table.concat(said(st), "|"):find("HORA LOCAL", 1, true), "7.20: Módulos saiu")
 plug:setSetting("stand_style", nil)
--- 7.10.2: o menu é desenhado no próprio relógio e gira com ele
+-- 7.10.2: the menu is drawn on the clock itself and rotates with it
 local function cellOf(text)
     local _, cells = st:menuLayout()
     for _, c in ipairs(cells) do if c.text == text then return c end end
 end
---- toca na casa `text`: do ponto da imagem deitada para o da tela
+--- taps the cell `text`: from the landscape image point to the screen one
 local function press(text)
     local c = assert(cellOf(text), text)
     local x, y, a = c.x + math.floor(c.w / 2), c.y + math.floor(c.h / 2), st:angle()
@@ -276,7 +276,7 @@ local function press(text)
 end
 for _, a in ipairs({ 0, 90, 270 }) do
     plug:setSetting("stand_angle", a); st:changed()
-    -- 7.20: pelo botão, no canto de cima
+    -- 7.20: by the button, in the top corner
     local bx, by = st._btn.x + 5, st._btn.y + 5
     if a == 90 then bx, by = by, st.view_w - 1 - bx elseif a == 270 then bx, by = st.view_h - 1 - by, bx end
     st:onTapStand(nil, { pos = { x = bx, y = by } })
@@ -288,7 +288,7 @@ for _, a in ipairs({ 0, 90, 270 }) do
     T.ok(fits, a .. ": casas grandes e dentro da janela")
     press("Placas"); T.eq(plug:getSetting("stand_style"), "flip", a .. ": Placas")
     T.ok(st:isBold() and not cellOf("Módulos"), "Placas: em negrito")
-    plug:setSetting("stand_bold", true) -- 7.16: a escolha de antes não vale mais
+    plug:setSetting("stand_bold", true) -- 7.16: the previous choice no longer applies
     press("Clássico"); T.ok(not st:isBold() and not cellOf("Negrito") and not cellOf("Letra fina"), "Clássico: sempre em letra fina")
     press("Fechar"); T.ok(not st.menu, a .. ": Fechar")
     plug:setSetting("stand_bold", nil); plug:setSetting("stand_style", nil)
@@ -299,7 +299,7 @@ st:onTapStand(nil, { pos = { x = 2, y = 2 } }); T.ok(not st.menu, "tocar fora fe
 st.menu = true; st:onClose(); T.ok(not st.menu and not st.closed, "Voltar fecha o menu, não o relógio")
 local before = plug:isDarkRender()
 st.menu = true; press("Escuro"); T.ok(st:isDark() and plug:isDarkRender() == before, "o tema é só dele")
--- 7.11: só a área que mudou; o próximo compromisso; só a hora
+-- 7.11: only the area that changed; next appointment; time only
 do
     st.menu = nil
     local date, time, dirty = os.date, os.time, UIManager.setDirty
@@ -344,7 +344,7 @@ do
     T.eq(#areas, 2, "a bateria mudou: a faixa de cima também")
     plug:setSetting("stand_minimal", true); st:changed()
     T.ok(not table.concat(said(st), "|"):find("61%", 1, true), "Só a hora: sem data nem bateria")
-    -- 7.16: as placas não viram mais: uma área só, sem quadros no meio
+    -- 7.16: cards no longer flip: a single area, no intermediate frames
     plug:setSetting("stand_style", "flip"); plug:setSetting("stand_flip", true); st:changed(); st.minutes = 1
     clock, areas = clock + 60, {}; tick()
     T.ok(#areas == 1 and areas[1][1] == "ui", "Placas: só a área da hora")
@@ -370,7 +370,7 @@ T.ok(scheduled == nil and not PS.pause_auto_suspend, "fechou: nada marcado, e o 
 tick()
 T.ok(scheduled == nil, "nem depois")
 UIManager.scheduleIn, UIManager.unschedule = o_in, o_un
-plug.hasSources = function() return true end -- 7.24: sem nada configurado, é a configuração guiada
+plug.hasSources = function() return true end -- 7.24: with nothing set up, it is the guided setup
 local more = plug:showPanelMore()
 plug.hasSources = nil
 local found
@@ -384,7 +384,7 @@ more.buttons[1][1].callback()
 T.ok(asked == false, "e baixa tudo, pedindo o Wi-Fi se preciso")
 plug.refreshAll = o_ref
 
--- ---------------------------------------------------------------- tarefas
+-- ---------------------------------------------------------------- tasks
 T.suite("7.10: o Dia sem espaço vazio nas tarefas")
 local function texts(w, acc)
     acc = acc or {}

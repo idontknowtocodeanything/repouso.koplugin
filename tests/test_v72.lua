@@ -1,7 +1,7 @@
--- 7.2: o cofre do Obsidian pela cópia no Kindle (navegar, buscar, nota do
--- dia, fixadas e abertas há pouco), a nota com títulos, ligações e caixas
--- que se marcam com um toque, e a página Notas sem a seção dos plugins e
--- com os botões que sempre respondem.
+-- 7.2: the Obsidian vault through the copy on the Kindle (browse, search, daily
+-- note, pinned and recently opened), the note with headings, links and boxes
+-- that are ticked with a tap, and the Notes page without the plugins section and
+-- with buttons that always respond.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -50,14 +50,14 @@ local function tapText(pop, needle)
     end
     return false
 end
--- 7.3: as ações que foram para o Mais… continuam alcançáveis pelo nome
+-- 7.3: the actions moved to Mais… remain reachable by name
 local function button(pop, label)
     for _, b in ipairs(Popup.allActions(pop.buttons)) do if b.text == label then return b end end
 end
 local function lastShown() return S.shown[#S.shown] end
 local NOW = os.time{ year = 2026, month = 12, day = 16, hour = 10, min = 0 }
 
--- um cofre inventado
+-- a made-up vault
 local dir = root .. "/cofre"
 writeAll(dir .. "/Início.md", "# Início\n\nVeja [[Projetos/Plano]] e [[Receitas|as receitas]].\n")
 writeAll(dir .. "/Receitas.md", "---\ntags: [cozinha]\n---\n# Receitas\n\n- [ ] comprar farinha\n- [x] testar forno\n\nPão de ló com açúcar.\n")
@@ -194,7 +194,7 @@ T.eq(data.plugins, nil, "sem o resumo dos outros plugins")
 T.eq(data.list[1].rel, "Projetos/Antigo/Velho.md", "a fixada primeiro, mesmo velha")
 T.ok(data.list[1].pinned, "marcada como fixada")
 T.eq(data.note.rel, "Projetos/Antigo/Velho.md", "e na área de leitura, sem escolha")
--- escolhida fora das recentes (no navegador): aparece mesmo assim
+-- chosen outside the recents (in the browser): appears anyway
 plug:setSetting("notes_pinned", nil)
 local old_max_list = VN.MAX_LIST
 VN.MAX_LIST = 2
@@ -222,14 +222,14 @@ T.eq(h.vault_sync, nil, "sem servidor, sem Sincronizar")
 T.eq(h.plugins, nil, "nada abre a janela dos plugins")
 VN.MAX_LIST = old_max_list
 VN.setView(nil)
--- botões que sempre respondem, mesmo com "Toques na tela" desligado
+-- buttons that always respond, even with "Screen taps" off
 local Screen = require("repouso_screen")
 for _, k in ipairs({ "note", "note_add", "note_new", "note_daily", "vault_browse", "vault_sync", "vault_remote", "note_pick", "note_page", "note_edit" }) do
     T.ok(Screen.alwaysTap({ [k] = true }), "sempre responde: " .. k)
 end
 T.ok(not Screen.alwaysTap({ open = "livro.epub" }), "um livro segue o ajuste dos toques")
 T.ok(not Screen.alwaysTap(nil), "sem área: nada")
--- a ação abre a janela certa
+-- the action opens the right window
 local calls = {}
 local saved = {}
 for _, k in ipairs({ "showVaultLocal", "openDaily", "showVault" }) do
@@ -274,13 +274,13 @@ T.eq(pop.title, "Projetos", "volta para a pasta")
 button(pop, "‹ Pasta acima").callback()
 pop = lastShown()
 T.eq(pop.title, "Cofre", "e para a raiz")
--- a ordem pelo nome fica guardada
+-- sorting by name is kept
 button(pop, "recentes ⇅").callback()
 T.eq(plug:getSetting("notes_sort"), "name", "ordem pelo nome")
 pop = lastShown()
 T.ok(button(pop, "por nome ⇅") ~= nil, "o botão mostra a ordem")
 plug:setSetting("notes_sort", nil)
--- nova nota na pasta aberta
+-- new note in the open folder
 S.shown = {}
 Panels.noteNew(plug, "Projetos", function() end)
 local dlg = lastShown()
@@ -288,7 +288,7 @@ T.ok(tostring(dlg.title):find("Projetos", 1, true), "a caixa diz em que pasta")
 dlg.input = "Ideia nova"
 dlg.buttons[2][3].callback()
 T.ok(readAll(dir .. "/Projetos/Ideia nova.md") ~= nil, "criada dentro da pasta")
--- sem pasta escolhida: só um aviso
+-- no folder chosen: just a notice
 plug:setSetting("obsidian_vault", nil)
 local ni = #S.infos
 T.eq(Panels.showVaultLocal(plug), nil, "sem cofre: nada de janela")
@@ -326,7 +326,7 @@ T.ok(tapText(out, "Etapa dois"), "toca num título")
 T.eq(lastShown().title, "Plano", "a nota abre de novo (na página do título)")
 local heads = Panels.headPages({ { text = "a", level = 1, widget = "W2" } }, { { "W1" }, { "x", "W2" } })
 T.eq(heads[1].page, 2, "acha a página de cada título")
--- ligações
+-- links
 S.shown = {}
 local ini = Panels.showNote(plug, "Início.md")
 button(ini, "Ligações").callback()
@@ -340,7 +340,7 @@ T.ok(tapText(lpop, "as receitas"), "toca numa ligação")
 T.eq(lastShown().title, "Receitas", "abre a nota ligada")
 button(lastShown(), "‹ Voltar").callback()
 T.eq(lastShown().title, "Ligações", "‹ Voltar volta às ligações")
--- fixar
+-- pin
 S.shown = {}
 local rpop2 = Panels.showNote(plug, "Receitas.md")
 button(rpop2, "Fixar").callback()
@@ -350,11 +350,11 @@ T.ok(button(lastShown(), "Desafixar") ~= nil, "o botão vira Desafixar")
 button(lastShown(), "Desafixar").callback()
 pl = plug:getSetting("notes_pinned")
 T.ok(not pl or pl[#pl] ~= "Receitas.md", "desfixada")
--- na página
+-- on the page
 button(lastShown(), "Mostrar na aba Notas").callback()
 T.eq(VN.view.rel, "Receitas.md", "vai para a área de leitura da página Notas")
 VN.setView(nil)
--- caixa: o toque marca e grava (o cabeçalho de propriedades não atrapalha)
+-- box: tap ticks and saves (the properties header does not get in the way)
 S.shown = {}
 local real_changed = plug.vaultChanged
 local nchanged = 0
@@ -368,7 +368,7 @@ T.eq(nchanged, 1, "avisa para sincronizar")
 T.ok(tapText(lastShown(), "testar forno"), "toca numa feita")
 T.ok(readAll(dir .. "/Receitas.md"):find("- [ ] testar forno", 1, true) ~= nil, "desmarcada")
 plug.vaultChanged = real_changed
--- excluir pela janela aberta no cofre volta para o cofre
+-- deleting from the window opened in the vault returns to the vault
 local after = 0
 S.shown = {}
 writeAll(dir .. "/Lixo.md", "x\n")
@@ -376,7 +376,7 @@ local real_remove = VN.remove
 VN.remove = function() return true end
 Panels.noteDelete(plug, "Lixo.md", nil, function() after = after + 1 end)
 lastShown().ok_callback()
-S.runScheduled() -- 7.3: roda depois que a caixa fecha
+S.runScheduled() -- 7.3: runs after the box closes
 VN.remove = real_remove
 T.eq(after, 1, "depois de excluir, volta para onde estava")
 

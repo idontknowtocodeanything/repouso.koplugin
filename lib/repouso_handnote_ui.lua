@@ -1,17 +1,17 @@
 --[[--
-7.6.9: a tela das notas à mão.
-7.7: no arranjo do Ink Away: a barra das ferramentas (ícone e nome; o segundo
-toque numa ferramenta abre os ajustes dela), a folha e a barra das páginas.
-7.9: a barra inteira do Ink Away (Caneta, Borracha, Formas, Desfazer, Refazer,
-Ajustes, Páginas, Arquivo, Sair) em qualquer lado e recolhível
-(repouso_handnote_tools.lua); o dedo desenhado direto do toque, sem esperar
-os gestos (repouso_handnote_raw.lua), com estabilizador; ponta redonda; e a
-parte do traço atualizada em tons de cinza no fim (sem os restos do modo
-rápido do e-ink).
-O desenho fica numa imagem do tamanho da tela; cada trecho do traço é
-pintado nela e só aquele pedaço da tela é atualizado. A página é gravada ao
-trocar de página, ao fechar e antes de o Kindle dormir, nunca durante o
-traço. Sem rede.
+7.6.9: the handwritten notes screen.
+7.7: in Ink Away's arrangement: the toolbar (icon and name; a second
+tap on a tool opens its settings), the sheet and the page bar.
+7.9: Ink Away's whole bar (Pen, Eraser, Shapes, Undo, Redo,
+Settings, Pages, File, Exit) on any side and collapsible
+(repouso_handnote_tools.lua); the finger drawn straight from touch, without waiting
+for gestures (repouso_handnote_raw.lua), with stabilizer; round tip; and the
+stroke area refreshed in grays at the end (without the leftovers of the e-ink
+fast mode).
+The drawing lives in a screen-sized image; each stroke segment is
+painted on it and only that piece of the screen is refreshed. The page is saved on
+page change, on close and before the Kindle sleeps, never during a
+stroke. No network.
 ]]
 require("repouso_compat")
 local Blitbuffer = require("ffi/blitbuffer")
@@ -75,9 +75,9 @@ function NoteScreen:init()
     self.paper_color = dark and gray(0x44, Blitbuffer.COLOR_DARK_GRAY) or gray(0xC8, Blitbuffer.COLOR_LIGHT_GRAY)
     self.reg, self.bold = reg, bold
     self.dir = self.plugin and self.plugin.icsDir and (self.plugin:icsDir() .. "/maos") or "maos"
-    -- as escolhas (guardadas): caneta, tamanho, estabilizador, borracha, forma, barra, folha
+    -- the choices (stored): pen, size, stabilizer, eraser, shape, bar, sheet
     self.pen_kind = HN.PEN_BY_KEY[self:get("handnote_pen_kind") or ""] and self:get("handnote_pen_kind") or "fine"
-    local old = tonumber(self:get("handnote_pen")) -- 7.9: a caneta de antes (fina, média, grossa)
+    local old = tonumber(self:get("handnote_pen")) -- 7.9: the earlier pen (fine, medium, thick)
     self.size = tonumber(self:get("handnote_size")) or (old and ({ 2, 3, 4 })[old]) or 3
     if not HN.SIZES[self.size] then self.size = 3 end
     self.stab = tonumber(self:get("handnote_stab")) or 2
@@ -95,17 +95,17 @@ function NoteScreen:init()
     self.raw_wanted = self:get("handnote_raw") ~= false
     self.tool = "pen"
     self.erasing = false
-    self.z, self.vx, self.vy = 1, 0, 0 -- 7.10: o zoom (repouso_handnote_view)
+    self.z, self.vx, self.vy = 1, 0, 0 -- 7.10: zoom (repouso_handnote_view)
     self:layout()
     self:setGestures()
     if Device:hasKeys() then self.key_events = { Close = { { Device.input.group.Back } } } end
     self.ids = self:listIds()
-    self.had_note = self.note and self:noteThere() -- a nota ainda sem arquivo é criada na 1ª folha
+    self.had_note = self.note and self:noteThere() -- the note still without a file is created on the 1st sheet
     self:openPage(self:firstPage())
     self:installRaw()
 end
 
---- 7.23: as folhas deste caderno: as da nota (`self.note`) ou, sem ela, as soltas.
+--- 7.23: this notebook's sheets: those of the note (`self.note`) or, without it, the loose ones.
 function NoteScreen:listIds()
     if not (self.plugin and self.plugin.icsDir) then return HN.list(self.dir) end
     local HT = require("repouso_handtext")
@@ -113,7 +113,7 @@ function NoteScreen:listIds()
     return HT.loose(self.plugin)
 end
 
---- Nomes já usados: os de todas as folhas, também as das notas.
+--- Names already used: those of all sheets, including the notes' ones.
 function NoteScreen:taken()
     local t = {}
     for _, id in ipairs(HN.list(self.dir)) do t[id] = true end
@@ -125,8 +125,8 @@ function NoteScreen:noteThere()
     return require("libs/libkoreader-lfs").attributes(self.note.sc.dir .. "/" .. self.note.rel, "mode") == "file"
 end
 
---- 7.23: a folha nova `id` entra no texto da nota. Não gravou: ela fica solta
---- na lista (a tinta já está no disco) e a próxima gravação tenta de novo.
+--- 7.23: the new sheet `id` goes into the note text. Not saved: it stays loose
+--- in the list (the ink is already on disk) and the next save tries again.
 function NoteScreen:noteSync(id)
     if not self.note then return end
     self.to_link = self.to_link or {}
@@ -138,29 +138,29 @@ function NoteScreen:noteSync(id)
     require("logger").warn("Repouso: a folha não entrou na nota:", tostring(ok and err or done))
 end
 
---- A página em que o caderno abre (nil: uma nova).
---- 7.26.1: fora de uma nota, cada desenho é uma nota: sem um pedido (`start_id`), um novo.
+--- The page the notebook opens on (nil: a new one).
+--- 7.26.1: outside a note, each drawing is a note: without a request (`start_id`), a new one.
 function NoteScreen:firstPage()
     for i, id in ipairs(self.ids) do if id == self.start_id then return i end end
     if self:isLoose() then return nil end
     return #self.ids > 0 and #self.ids or nil
 end
 
---- 7.26.1: um desenho solto (de nenhuma nota)? Os outros não são páginas dele.
---- (o do relógio de mesa continua um caderno, com as setas)
+--- 7.26.1: a loose drawing (of no note)? The others are not its pages.
+--- (the desk clock one is still a notebook, with the arrows)
 function NoteScreen:isLoose()
     return self.plugin ~= nil and self.plugin.icsDir ~= nil and not self.note and not self.stand
 end
 
---- 7.28: os outros desenhos estão na aba Notas? (com uma nota só para tudo, ela
---- não os lista: o botão Desenhos continua)
+--- 7.28: are the other drawings in the Notes tab? (with a single note for all, it
+--- does not list them: the Drawings button stays)
 function NoteScreen:inNotesList()
     if not self:isLoose() then return false end
     local ok, sc = pcall(function() return require("repouso_vaultnotes").scope(self.plugin) end)
     return ok and sc and not sc.note or false
 end
 
---- 7.28: as opções que a pessoa já mudou, as únicas raras que a folha mostra.
+--- 7.28: options the person has already changed, the only rare ones the sheet shows.
 function NoteScreen:usedOptions()
     return { side = self:get("handnote_bar") ~= nil, gap = self:get("handnote_gap") ~= nil,
         raw = self:get("handnote_raw") ~= nil }
@@ -180,38 +180,38 @@ function NoteScreen:setGestures()
         HoldReleaseNote = { GestureRange:new{ ges = "hold_release", range = self.dimen } },
         SwipeNote = { GestureRange:new{ ges = "swipe", range = cv } },
         HoldNote = { GestureRange:new{ ges = "hold", range = cv } },
-        -- 7.9: dois dedos tocam = desfazer (como no Ink Away)
+        -- 7.9: two-finger tap = undo (as in Ink Away)
         TwoTapNote = { GestureRange:new{ ges = "two_finger_tap", range = cv } },
     }
 end
 
---- 7.7: as funções de bloqueio e Ink Away (repouso_handnote_lock), se carregadas.
+--- 7.7: the lock and Ink Away functions (repouso_handnote_lock), if loaded.
 function NoteScreen:lockHelper()
     return self.plugin and self.plugin.HandnoteLock
 end
 function NoteScreen:get(k) return self.plugin and self.plugin.getSetting and self.plugin:getSetting(k) end
 function NoteScreen:set(k, v) if self.plugin and self.plugin.setSetting then self.plugin:setSetting(k, v) end end
 
--- ---------------------------------------------------------------- medidas
+-- ---------------------------------------------------------------- measures
 function NoteScreen:layout()
     local W, H = self.dimen.w, self.dimen.h
     local m = Screen:scaleBySize(8)
     self.m = m
     local touch = Screen:scaleBySize(52)
     self.touch = touch
-    -- 7.9.2: a escala de letra do Repouso (e o tamanho escolhido no menu)
+    -- 7.9.2: Repouso's font scale (and the size chosen in the menu)
     local function f(name, ratio, min) return Font:getFace(name, Style.fsize(ratio, min)) end
-    self.f_label = f(self.reg, 0.024, 12)    -- as células e a data
+    self.f_label = f(self.reg, 0.024, 12)    -- the cells and the date
     self.f_cell_on = f(self.bold, 0.024, 12)
     self.f_label_small, self.f_cell_on_small = f(self.reg, 0.020, 12), f(self.bold, 0.020, 12)
-    self.f_head = f(self.reg, 0.020, 12)     -- rótulos espaçados
+    self.f_head = f(self.reg, 0.020, 12)     -- spaced labels
     self.f_status = f(self.bold, 0.028, 10)
     self.f_btn = f(self.bold, 0.028, 10)
     self.f_item, self.f_item_on = f(self.reg, 0.027, 9), f(self.bold, 0.027, 9)
     local L = Tools.layout{ W = W, H = H, m = m, touch = touch, side = self.side, folded = self.folded,
         head = self.head_h, no_pages = self:inNotesList() }
     self.L, self.buttons, self.canvas = L, L.buttons, L.canvas
-    if self.head_h then -- 7.20: no relógio de mesa, o botão de voltar à hora, na faixa
+    if self.head_h then -- 7.20: on the desk clock, the button back to the time, in the band
         local w = math.floor(touch * 1.8)
         self.back = { x = W - m - w, y = math.floor((self.head_h - touch) / 2), w = w, h = touch, label = T("Fechar"),
             action = { close = true }, nav = true }
@@ -219,7 +219,7 @@ function NoteScreen:layout()
     end
     self.btn_h = L.bar and (L.vertical and L.buttons[1].h or L.bar.h) or touch
     self.nav_h = math.max(touch, math.floor(H * 0.066))
-    -- a letra dos nomes cabe no mais comprido ("Borracha", "Desfazer")
+    -- the name font fits the longest one ("Borracha", "Desfazer")
     local tw = L.buttons[1] and L.buttons[1].tool and L.buttons[1].w or W
     local longest = 0
     for _, t in ipairs(Tools.TOOLS) do
@@ -232,8 +232,8 @@ function NoteScreen:layout()
     self.f_tool, self.f_tool_on = Font:getFace(self.reg, size), Font:getFace(self.bold, size)
 end
 
---- Mudou o lado da barra (ou recolheu): a folha muda de tamanho; a página é
---- ajustada ao novo tamanho (os traços guardados não se perdem).
+--- Bar side changed (or collapsed): the sheet changes size; the page is
+--- fitted to the new size (stored strokes are not lost).
 function NoteScreen:relayout()
     self:savePage(true)
     self:layout()
@@ -246,11 +246,11 @@ function NoteScreen:relayout()
     self:refresh("full")
 end
 
--- ---------------------------------------------------------------- estado
---- A ferramenta aparece escolhida (uma por vez)?
+-- ---------------------------------------------------------------- state
+--- Is the tool shown as selected (one at a time)?
 function NoteScreen:toolActive(b)
     if not b.tool then return false end
-    -- 7.9.1: com uma folha aberta, só o botão dela fica escolhido
+    -- 7.9.1: with a sheet open, only its button stays selected
     if self.panel then return self.panel.kind == b.tool end
     if Tools.MODES[b.tool] then return self.tool == b.tool end
     return false
@@ -262,7 +262,7 @@ function NoteScreen:buttonLabel(b)
         local n = #self.ids + (self.index and 0 or 1)
         return string.format(T("Página %d de %d"), self.index or n, n)
     end
-    if b.tool == "pages" and self:isLoose() then return T("Notas") end -- 7.27: são outras notas, não páginas desta
+    if b.tool == "pages" and self:isLoose() then return T("Notas") end -- 7.27: they are other notes, not pages of this one
     return T(b.label)
 end
 
@@ -293,8 +293,8 @@ function NoteScreen:state()
     }
 end
 
--- ---------------------------------------------------------------- folhas
---- Abre (ou fecha, se já aberta) a folha de ajustes de `kind`.
+-- ---------------------------------------------------------------- sheets
+--- Opens (or closes, if already open) the settings sheet of `kind`.
 function NoteScreen:togglePanel(kind)
     if self.panel and self.panel.kind == kind then self.panel = nil; return end
     local st = self:state()
@@ -308,13 +308,13 @@ require("repouso_handnote_paint")(NoteScreen, T)
 require("repouso_handnote_view")(NoteScreen)
 require("repouso_handnote_text")(NoteScreen)
 
--- ---------------------------------------------------------------- páginas
---- Abre a página `i` da lista (nil: uma página nova, ainda sem arquivo).
+-- ---------------------------------------------------------------- pages
+--- Opens page `i` of the list (nil: a new page, still without a file).
 function NoteScreen:openPage(i)
     if i and self.ids[i] then
         self.index, self.id = i, self.ids[i]
         self.page = HN.load(self.dir, self.id, self.L.canvas.w, self.L.canvas.h)
-        self.unread = not self.page or nil -- não deu para ler: o arquivo fica
+        self.unread = not self.page or nil -- could not read: the file stays
         self.page = self.page or HN.new(self.canvas.w, self.canvas.h)
     else
         self.unread = nil
@@ -329,23 +329,23 @@ function NoteScreen:openPage(i)
     self:rebuild()
 end
 
---- 7.21: não há página para lá? Uma folha nova é só no "+".
+--- 7.21: no page that way? A new sheet is only on "+".
 function NoteScreen:pageEnd(a)
-    if self:isLoose() then return (a.prev or a.next) and true or false end -- os outros desenhos: em Notas e em "Páginas"
+    if self:isLoose() then return (a.prev or a.next) and true or false end -- the other drawings: in Notes and in "Páginas"
     local at = self.index or #self.ids + 1
     return a.prev and at <= 1 or a.next and at >= #self.ids or false
 end
 
---- Grava a página, se mudou (e a imagem PNG ao lado, para usar fora).
---- `light`: só a tinta (antes de dormir e na gravação automática); a imagem
---- PNG e a cópia para o Ink Away ficam para quando o caderno fechar.
+--- Saves the page, if changed (and the PNG image alongside, for use outside).
+--- `light`: only the ink (before sleeping and on autosave); the PNG
+--- image and the copy for Ink Away wait until the notebook closes.
 function NoteScreen:savePage(light)
     if not self.dirty or not self.page then
         if not light and self.png_pending then self:exportPending() end
         return false
     end
     if HN.empty(self.page) and (self.unread or not self.index) then self.dirty = false; return false end
-    if self.unread then -- a página nova fica no lugar; o arquivo que não abriu, ao lado
+    if self.unread then -- the new page takes the place; the file that did not open, alongside
         os.rename(HN.path(self.dir, self.id), HN.path(self.dir, self.id, ".tinta.ruim"))
         self.unread = nil
     end
@@ -364,7 +364,7 @@ function NoteScreen:savePage(light)
         self.png_pending[self.id] = self.page
         if not light then self:exportPending() end
     else
-        -- 7.7.1: não gravou: a página continua "por gravar" e a pessoa fica sabendo
+        -- 7.7.1: not saved: the page stays "to be saved" and the person is told
         require("logger").warn("Repouso: nota à mão: não gravou", tostring(self.id), tostring(saved))
         if not self.warned_save then
             self.warned_save = true
@@ -382,15 +382,15 @@ function NoteScreen:savePage(light)
     return ok
 end
 
---- 7.9.2: pode sair desta página? (gravou, ou não havia o que gravar)
+--- 7.9.2: can we leave this page? (saved, or nothing to save)
 function NoteScreen:leavePage()
     if self.index and HN.empty(self.page) and not self.unread then self:dropPage(); return true end
-    self.warned_save = nil -- avisa de novo a cada tentativa
+    self.warned_save = nil -- warns again at each attempt
     self:savePage()
     return not self.dirty
 end
 
---- Tira a página da lista, do disco e da fila das imagens.
+--- Removes the page from the list, from disk and from the image queue.
 function NoteScreen:dropPage()
     if self.index then
         if self.plugin and self.plugin.icsDir then pcall(require("repouso_handtext").drop, self.plugin, self.id) end
@@ -407,7 +407,7 @@ function NoteScreen:dropPage()
     self.dirty = false
 end
 
---- A imagem PNG das páginas gravadas (e a cópia na biblioteca do Ink Away).
+--- The PNG image of saved pages (and the copy in the Ink Away library).
 function NoteScreen:exportPending()
     local pend = self.png_pending
     self.png_pending = nil
@@ -417,12 +417,12 @@ function NoteScreen:exportPending()
         pcall(UI.exportPNG, page, HN.path(self.dir, id, ".png"))
         ids[#ids + 1] = id
     end
-    -- 7.12: e o caderno do Repouso no Ink Away, com traços que ele edita
+    -- 7.12: and the Repouso notebook in Ink Away, with strokes it can edit
     table.sort(ids)
     if HL then pcall(HL.shareSaved, self.plugin, ids, function(id) return HN.path(self.dir, id, ".png") end) end
 end
 
---- A página como imagem (fundo branco, tinta preta, cinzas em cinza), sem o papel.
+--- The page as an image (white background, black ink, grays in gray), without the paper.
 function UI.exportPNG(page, path)
     page = HN.unfit(page)
     local img = Blitbuffer.new(page.w, page.h, Blitbuffer.TYPE_BB8)
@@ -445,7 +445,7 @@ end
 
 require("repouso_handnote_touch")(NoteScreen)
 
--- as escolhas que ficam na folha aberta (o resto fecha a folha)
+-- the choices that stay on the open sheet (the rest close the sheet)
 local KEEP_OPEN = {
     set_size = true,
     set_stab = true,
@@ -458,7 +458,7 @@ local KEEP_OPEN = {
     pages_top = true,
 }
 
---- Escolhe a ferramenta `tool`: se já era ela, abre (ou fecha) a folha dela.
+--- Selects tool `tool`: if it already was, opens (or closes) its sheet.
 function NoteScreen:pickTool(tool)
     if self.tool == tool then self:togglePanel(tool)
     else self.tool, self.panel = tool, nil end
@@ -471,10 +471,10 @@ function NoteScreen:press(a, from_panel)
     local reopen = from_panel and self.panel and self.panel.kind
     if from_panel then
         self.panel = nil
-        -- 7.9.2: as escolhas que voltam antes do fim não deixam a folha pintada
+        -- 7.9.2: choices that return before the end do not leave the sheet painted
         if a.new or a.duplicate or a.delete then self:rebuild(); self:refresh("ui") end
     end
-    if self:pressView(a) then self.panel = nil -- 7.10: zoom e mover
+    if self:pressView(a) then self.panel = nil -- 7.10: zoom and move
     elseif a.pen then self:pickTool("pen")
     elseif a.eraser then self:pickTool("eraser")
     elseif a.shapes then self:pickTool("shapes")
@@ -526,12 +526,12 @@ function NoteScreen:press(a, from_panel)
     elseif a.clear then
         if HN.clear(self.page) then self.dirty = true end
     elseif a.send then
-        -- 7.12: grava a página aberta e envia tudo o que falta; a janela fica
+        -- 7.12: saves the open page and sends everything pending; the window stays
         self:savePage(true)
         if self.dirty then return self:afterFail() end
         self:rebuild(); self:refresh("ui")
         local r = self.plugin:sendHandnotes()
-        -- 7.13: o que veio do Ink Away (a página aberta, ou outras)
+        -- 7.13: what came from Ink Away (the open page, or others)
         if type(r) == "table" and r.notes and #r.notes > 0 then
             self.ids = self:listIds()
             local at
@@ -544,7 +544,7 @@ function NoteScreen:press(a, from_panel)
         local p = self.plugin
         local ia = p and p.inkAway and p:inkAway()
         UIManager:close(self)
-        -- 7.7.1: a biblioteca dele direto
+        -- 7.7.1: its library directly
         if ia then UIManager:nextTick(function() pcall(ia.onInkAwayLibrary, ia) end) end
         return
     elseif a.undo then
@@ -595,20 +595,20 @@ function NoteScreen:press(a, from_panel)
     elseif a.type_note then
         return self:typeNote()
     end
-    -- os ajustes de tamanho, folha etc. deixam a folha aberta (para ver a mudança)
+    -- size, sheet etc. settings leave the sheet open (to see the change)
     if reopen and self:keepOpen(a) then self:togglePanel(reopen) end
     self:rebuild()
     self:refresh("ui")
 end
 
-function NoteScreen:afterFail() self:rebuild(); self:refresh("ui") end -- a página fica (a tinta não se perde)
+function NoteScreen:afterFail() self:rebuild(); self:refresh("ui") end -- the page stays (the ink is not lost)
 
 function NoteScreen:keepOpen(a)
     for k in pairs(a) do if KEEP_OPEN[k] then return true end end
     return false
 end
 
---- 7.9: uma cópia desta página, como página nova (do Ink Away: Duplicar).
+--- 7.9: a copy of this page, as a new page (from Ink Away: Duplicate).
 function NoteScreen:duplicatePage()
     self:savePage()
     if HN.empty(self.page) then return end
@@ -623,8 +623,8 @@ function NoteScreen:duplicatePage()
     self:refresh("ui")
 end
 
---- 7.23: "Escrever com o teclado": a folha solta vira uma nota (ou entra na
---- nota única que sincroniza) e o teclado abre. 7.26: a da nota: edita o texto dela.
+--- 7.23: "Write with the keyboard": the loose sheet becomes a note (or goes into the
+--- single note that syncs) and the keyboard opens. 7.26: the note's one: edits its text.
 function NoteScreen:typeNote()
     self:savePage()
     if self.dirty then return self:afterFail() end
@@ -651,7 +651,7 @@ function NoteScreen:typeNote()
 end
 
 function NoteScreen:confirmDelete()
-    -- 7.26.1: um desenho novo, em branco: não há o que apagar
+    -- 7.26.1: a new, blank drawing: nothing to delete
     if self:isLoose() and not self.index and HN.empty(self.page) then return end
     require("repouso_popup").confirm({
         text = T("Apagar esta página?"),
@@ -659,7 +659,7 @@ function NoteScreen:confirmDelete()
         ok_callback = function()
             local at = self.index
             self:dropPage()
-            -- (solto: uma folha nova, nunca o desenho de outra nota)
+            -- (loose: a new sheet, never another note's drawing)
             self:openPage(not self:isLoose() and #self.ids > 0 and math.min(at or #self.ids, #self.ids) or nil)
             self:refresh("full")
         end,
@@ -680,14 +680,14 @@ function NoteScreen:onClose()
         return true
     end
     self:uninstallRaw()
-    self:noteSync() -- o que ficou por pôr na nota: mais uma vez
+    self:noteSync() -- what was left to put in the note: once more
     if self.to_link then
         UIManager:show(require("ui/widget/infomessage"):new{
             text = T("Não deu para gravar na nota. O que você escreveu está na lista, como Nota à mão."), timeout = 5 })
     end
     UIManager:close(self)
     UIManager:setDirty(nil, "full")
-    -- 7.23: de volta à nota, já com o desenho (e a sincronização, se mudou)
+    -- 7.23: back to the note, now with the drawing (and sync, if changed)
     local done, plugin, edited = self.done, self.plugin, self.note and self.saved_any
     if done or edited then
         self.done = nil
@@ -701,7 +701,7 @@ end
 
 function NoteScreen:onCloseWidget()
     self:uninstallRaw()
-    -- 7.9.2: fechado por fora (sem o Sair): a tinta vai para o disco assim mesmo
+    -- 7.9.2: closed from outside (without Exit): the ink goes to disk anyway
     if self.dirty and not self.leave_anyway then pcall(function() self:endStroke(); self:savePage(true) end) end
     self:stopTimers()
     pcall(self.exportPending, self)
@@ -709,7 +709,7 @@ function NoteScreen:onCloseWidget()
     self:dropStrip()
     self:dropText()
     if self.frame then self.frame:free(); self.frame = nil end
-    -- 7.9: a página aparece na área de leitura da página Notas, logo ao voltar
+    -- 7.9: the page appears in the reading area of the Notes page, right on return
     if self.saved_any then
         local show = self.index and self.id or self.last_saved
         local nt = self.note
@@ -723,8 +723,8 @@ function NoteScreen:onCloseWidget()
         for _, id in ipairs(not nt and self.ids or {}) do
             if id == show then pcall(function() require("repouso_vaultnotes").setView("hand:" .. show) end) end
         end
-        -- 7.7: a tela de descanso já encontra a página nova (acordado, logo depois);
-        -- 7.10: e o painel, que a mostra, só se redesenha com ela pronta
+        -- 7.7: the sleep screen already finds the new page (awake, right after);
+        -- 7.10: and the panel, which shows it, only redraws with it ready
         local pl = self.plugin
         UIManager:nextTick(function()
             if pl and pl.prepareLockHandnote then pcall(pl.prepareLockHandnote, pl, true) end
@@ -739,17 +739,17 @@ function NoteScreen:stopTimers()
     end
 end
 
--- antes de dormir, a página vai para o disco (e nada pinta por baixo do bloqueio)
+-- before sleeping, the page goes to disk (and nothing paints under the lock)
 function NoteScreen:onSuspend()
     pcall(function() self:endStroke(); self:savePage(true) end)
     self:stopTimers()
 end
 
---- Abre o caderno na última página (ou numa nova, se não houver). 7.23: `opts`:
---- note = { sc, rel } (as folhas dessa nota), id (a folha) e done (ao fechar).
+--- Opens the notebook on the last page (or a new one, if none). 7.23: `opts`:
+--- note = { sc, rel } (that note's sheets), id (the sheet) and done (on close).
 function UI.open(plugin, opts)
     opts = type(opts) == "table" and opts or {}
-    -- 7.13: antes, o que mudou no caderno do Ink Away
+    -- 7.13: first, what changed in the Ink Away notebook
     pcall(function() plugin.HandnoteLock.pullInk(plugin) end)
     local scr = NoteScreen:new{ plugin = plugin, note = opts.note, start_id = opts.id, done = opts.done }
     UIManager:show(scr, "full")

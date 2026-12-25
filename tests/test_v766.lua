@@ -1,4 +1,4 @@
--- 7.6.6: notas no desenho da Folha (hora numa coluna, sem caixa).
+-- 7.6.6: notes in the Sheet drawing (time in a column, no box).
 local T = require("testlib")
 require("stubs")
 require("main")

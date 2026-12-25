@@ -1,4 +1,4 @@
--- Lista "Quero ler" (coleções / SimpleUI) e sugestões.
+-- "Quero ler" list (collections / SimpleUI) and suggestions.
 local T = require("testlib")
 local S = require("stubs")
 local B = S.dir .. "/books/"
@@ -46,7 +46,7 @@ local orig = BA._compute
 BA._compute = function(o) calls = calls + 1; return orig(o) end
 local opts = { home_dir = B, count = 3, tbr = files, source = "auto" }
 BA.suggest(opts)
-BA.invalidate() -- ex.: livro fechado
+BA.invalidate() -- e.g.: book closed
 opts.allow_stale = true
 local st = BA.suggest(opts)
 T.eq(calls, 1, "com allow_stale não recalcula")

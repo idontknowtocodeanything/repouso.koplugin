@@ -1,5 +1,5 @@
--- 5.0: Mindwtr (nova tarefa e adiar para amanhã), notícias completas aos
--- poucos, memória solta ao fechar janelas e menu Essenciais/Avançado.
+-- 5.0: Mindwtr (new task and postpone to tomorrow), full news a little
+-- at a time, memory freed on closing windows and Essentials/Advanced menu.
 local T = require("testlib")
 local S = require("stubs")
 package.loaded["json"] = require("json_mini")
@@ -36,7 +36,7 @@ T.eq(t3.startTime, TOMORROW, "sem prazo: começa amanhã")
 T.eq(t3.dueDate, nil, "sem inventar prazo")
 T.eq(select(2, Mindwtr.postponeInText(DOC, "t4", NOW)), "já feita", "feita: não adia")
 T.eq(select(2, Mindwtr.postponeInText(DOC, "zz", NOW)), "não encontrada", "inexistente")
--- prazo em UTC: cai no dia de amanhã do relógio do Kindle (qualquer fuso)
+-- UTC due date: falls on tomorrow by the Kindle clock (any time zone)
 local t5 = byId(decode(Mindwtr.postponeInText(DOC, "t5", NOW)), "t5")
 local y, m, d, H, M = t5.dueDate:match("^(%d+)%-(%d+)%-(%d+)T(%d+):(%d+)")
 local as_local = os.time{ year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = tonumber(H), min = tonumber(M) }
@@ -103,7 +103,7 @@ local function names(pop)
     for _, b in ipairs(Popup.flatButtons(pop.buttons)) do out[b.text] = b end
     return out
 end
--- com Wi-Fi (sem ele, 5.2 pergunta se deixa na fila)
+-- with Wi-Fi (without it, 5.2 asks whether to leave it in the queue)
 package.loaded["ui/network/manager"] = { isConnected = function() return true end }
 local tp = Panels.showTasks(plug)
 T.ok(names(tp)["+ Tarefa"] ~= nil, "Tarefas: botão + Tarefa (7.3: era + Nova)")
@@ -115,7 +115,7 @@ local dlg = Panels.newTaskDialog(plug)
 dlg.input = "  Regar as plantas "
 for _, row in ipairs(dlg.buttons) do for _, b in ipairs(row) do if b.text == "Adicionar" then b.callback() end end end
 T.eq(calls[1], "add:Regar as plantas", "Adicionar grava no Mindwtr")
--- detalhes da tarefa: Feita ✓ e Amanhã
+-- task details: Feita ✓ and Amanhã
 local real_details = Mindwtr.loadDetails
 Mindwtr.loadDetails = function() return { id = "t1" } end
 S.shown = {}
@@ -143,10 +143,10 @@ RSS._prefetch_tried = {}
 local long = string.rep("x", RSS.FULL_ENOUGH + 10)
 RSS.load = function() return { items = {
     { key = "a", link = "https://n/a", summary = "curto" },
-    { key = "b", link = "https://n/b", summary = long },          -- o feed já trouxe tudo
-    { key = "c", summary = "sem link" },                            -- não tem de onde baixar
+    { key = "b", link = "https://n/b", summary = long },          -- the feed already brought everything
+    { key = "c", summary = "sem link" },                            -- nowhere to download from
     { key = "d", link = "https://n/d", summary = "curto", tried = true },
-    { key = "e", link = "https://n/e", summary = "curto" },          -- já guardado
+    { key = "e", link = "https://n/e", summary = "curto" },          -- already stored
     { key = "f", link = "https://n/f", summary = "curto" },
 } } end
 RSS.loadBody = function(_, it) return it.key == "e" and long or nil end
@@ -160,7 +160,7 @@ T.eq(#RSS.prefetchList(TESTDIR, 8), 1, "a que já tentou não volta para a fila"
 RSS.fullText = function() error("rede caiu") end
 T.eq(RSS.prefetchOne(TESTDIR, { key = "f" }), false, "erro na rede: só não guarda")
 
--- o painel: uma por vez, e para sozinho
+-- the panel: one at a time, and stops by itself
 RSS._prefetch_tried = {}
 local got = {}
 RSS.fullText = function(_, it) got[#got + 1] = it.key; return "t", true end

@@ -1,27 +1,27 @@
 --[[--
-7.12: o desenho comum dos cartões do Repouso no Bookshelf
+7.12: the common drawing of Repouso cards in Bookshelf
 (https://github.com/AndyHazz/bookshelf.koplugin, micromodules/README.md).
 
-Um cartão pode cair numa célula de qualquer tamanho: uma coluna estreita entre
-capas, uma faixa de uma linha no painel de cima, a tela inteira. Quem decide
-quanto mostrar é a célula (ctx.width × ctx.height); quem decide o tamanho da
-letra é o Bookshelf (ctx.scale: ele desenha várias vezes até achar o que cabe).
+A card may land in a cell of any size: a narrow column between
+covers, a one-line band in the top panel, the whole screen. The cell decides
+how much to show (ctx.width × ctx.height); Bookshelf decides the font
+size (ctx.scale: it draws several times until it finds what fits).
 
-  mínimo   um número (ou a hora) e uma palavra
-  linha    tudo numa linha, do mais importante ao menos
-  lista    as linhas que couberem; o que falta vira "+3". Sobrou lugar: o
-           detalhe de cada item, depois os textos longos em mais de uma linha
-  largo    o destaque à esquerda e as listas à direita
+  minimum  a number (or the time) and a word
+  line     everything on one line, from the most to the least important
+  list     as many rows as fit; what is left out becomes "+3". Room to spare: the
+           detail of each item, then long texts on more than one line
+  wide     the highlight value on the left and the lists on the right
 
-Quantos itens cabem é contado no tamanho 100% (ou menor): ao aumentar a letra,
-o Bookshelf não perde itens. E se, maior, algum texto ficaria cortado, o cartão
-diz que não coube (veja `over`), e ele fica no tamanho de antes.
+How many items fit is counted at 100% size (or smaller): when the font grows,
+Bookshelf loses no items. And if, larger, any text would be cut, the card
+says it did not fit (see `over`), and stays at the previous size.
 
-Só o desenho; os dados de cada cartão: repouso_cards_data.lua.
+Only the drawing; the data of each card: repouso_cards_data.lua.
 ]]
 local Cards = {}
 
-Cards.MIN = 12 -- a menor letra (no Kindle de 167 ppi, 1,8 mm)
+Cards.MIN = 12 -- the smallest font (on a 167 ppi Kindle, 1.8 mm)
 
 local function T(s)
     local ok, I18n = pcall(require, "repouso_i18n")
@@ -30,14 +30,14 @@ local function T(s)
 end
 Cards.T = T
 
---- A instância do Repouso (nil: desligado).
+--- The Repouso instance (nil: off).
 function Cards.plugin(dir)
     local okk, Kit = pcall(require, "lib/bookshelf_module_kit")
     if okk and Kit and Kit.plugin then
         local ok, p = pcall(Kit.plugin, dir)
         if ok and p then return p end
     end
-    -- Bookshelf antigo (sem Kit.plugin): a instância do Repouso no leitor ou na biblioteca
+    -- old Bookshelf (without Kit.plugin): the Repouso instance in the reader or library
     local ok, inst = pcall(function()
         local FM = package.loaded["apps/filemanager/filemanager"]
         local RUI = package.loaded["apps/reader/readerui"]
@@ -47,15 +47,15 @@ function Cards.plugin(dir)
     return ok and inst or nil
 end
 
---- Um ajuste deste cartão (cada cartão posto tem os seus).
+--- A setting of this card (each placed card has its own).
 function Cards.opt(ctx, key, default)
     local ok, v = pcall(function() return ctx.config and ctx.config:get(key) end)
     if ok and v ~= nil then return v end
     return default
 end
 
---- 7.25: um ajuste que juntou outros (`f.old`, as chaves de antes): vale o novo;
---- sem ele, os de antes, até o primeiro toque. "some" = só uma parte ligada.
+--- 7.25: a setting that merged others (`f.old`, the former keys): the new one wins;
+--- without it, the former ones, until the first tap. "some" = only one part on.
 function Cards.value(ctx, f)
     if not f.old then return Cards.opt(ctx, f.key, f.default) end
     local v, on = Cards.opt(ctx, f.key), 0
@@ -63,15 +63,15 @@ function Cards.value(ctx, f)
     for _, k in ipairs(f.old) do if Cards.opt(ctx, k, f.default) then on = on + 1 end end
     return on == #f.old or (on > 0 and "some")
 end
---- Uma das partes de um ajuste desses.
+--- One of the parts of such a setting.
 function Cards.part(ctx, f, old)
     local v = Cards.opt(ctx, f.key)
     if v == nil then v = Cards.opt(ctx, old, f.default) end
     return v
 end
 
--- ---------------------------------------------------------------- medidas
---- As ferramentas de um desenho: letras, medidas e as cores do cartão.
+-- ---------------------------------------------------------------- measures
+--- The tools of a drawing: fonts, measures and the card colours.
 function Cards.env(ctx)
     local Kit = require("lib/bookshelf_module_kit")
     local W = {
@@ -83,20 +83,20 @@ function Cards.env(ctx)
     local card = ctx.card or {}
     local E = { W = W, Kit = Kit, ctx = ctx, w = math.max(1, ctx.width or 1), s = ctx.scale or 100,
         ink = card.ink or Kit.COLOR_PRIMARY, muted = card.muted or Kit.COLOR_MUTED, cuts = 0, spread = ctx.spread }
-    -- a altura da célula; sem ela (menu Iniciar), o teto, se houver
+    -- the cell height; without it (Start menu), the cap, if any
     E.h = ctx.height or ctx.max_height
     E.free_h = ctx.height == nil
-    -- o tamanho em que se conta o que cabe: aumentar a letra não tira nenhum item
+    -- the size at which what fits is counted: growing the font removes no item
     E.ref = ctx.base or E.s
     local heights = {}
     local function scaleFor(size, s) return math.max(s, math.ceil(Cards.MIN * 100 / size)) end
 
     local function make(text, size, s, bold, color, max_w)
-        -- Kit.face devolve a letra e, se não há versão negrita, o negrito sintético
+        -- Kit.face returns the font and, if there is no bold version, synthetic bold
         local face, fake = Kit.face(size, scaleFor(size, s), bold and { bold = true } or nil)
         return W.Text:new{ text = text, face = face, bold = fake or nil, fgcolor = color, max_width = max_w }
     end
-    --- A largura e a altura de um texto no tamanho `s`.
+    --- The width and height of a text at size `s`.
     function E.measure(text, size, bold, s)
         local w = make(text, size, s or E.s, bold)
         local sz = w:getSize()
@@ -104,29 +104,29 @@ function Cards.env(ctx)
         w:free()
         return mw, mh
     end
-    --- A altura de uma linha (guardada: é pedida muitas vezes).
+    --- The height of one line (cached: it is asked for many times).
     function E.lineH(size, bold, s)
         s = s or E.s
         local k = size .. (bold and "b" or "") .. s
         if not heights[k] then local _, h = E.measure("Ág0", size, bold, s); heights[k] = h end
         return heights[k]
     end
-    --- Um texto numa linha, com reticências se passar de `max_w`; `E.cuts`
-    --- conta os cortados (a letra só aumenta se nenhum outro for cortado).
+    --- A text on one line, with an ellipsis if it exceeds `max_w`; `E.cuts`
+    --- counts the cut ones (the font only grows if no other one gets cut).
     function E.text(text, size, color, bold, max_w)
         max_w = math.max(1, math.floor(max_w or E.w))
         text = tostring(text or "")
         if E.measure(text, size, bold) > max_w then E.cuts = E.cuts + 1 end
         return make(text, size, E.s, bold, color or E.ink, max_w)
     end
-    --- Parte um texto em até `lines` linhas de `max_w` (a última pode passar).
+    --- Splits a text into up to `lines` lines of `max_w` (the last may exceed it).
     function E.split(text, size, bold, max_w, lines, sc)
         text = tostring(text or "")
         local out = {}
         while lines > 1 do
             local tw = E.measure(text, size, bold, sc)
             if tw <= max_w then break end
-            -- um corte por estimativa, no espaço antes dele; encurta até caber
+            -- a cut by estimate, at the space before it; shortens until it fits
             local cut = math.max(1, math.floor(#text * max_w / tw))
             local head
             repeat
@@ -135,7 +135,7 @@ function Cards.env(ctx)
                 head = at and text:sub(1, at - 1) or nil
                 cut = at and at - 1 or 0
             until not head or E.measure(head, size, bold, sc) <= max_w
-            -- e estica enquanto a palavra seguinte couber
+            -- and stretches while the next word fits
             while true do
                 local at = text:find(" ", head and #head + 2 or 1, true)
                 local more = at and text:sub(1, at - 1)
@@ -150,7 +150,7 @@ function Cards.env(ctx)
         out[#out + 1] = text
         return out
     end
-    --- O mesmo, já como widgets.
+    --- The same, already as widgets.
     function E.wrap(text, size, color, bold, max_w, lines)
         local out = E.split(text, size, bold, max_w, lines)
         for i, l in ipairs(out) do out[i] = E.text(l, size, color, bold, max_w) end
@@ -158,7 +158,7 @@ function Cards.env(ctx)
     end
     function E.sc(n) return math.max(1, math.floor(n * E.s / 100 + 0.5)) end
     function E.gap(n, s) return math.max(1, math.floor(n * (s or E.s) / 100 + 0.5)) end
-    --- Um ícone do Repouso na cor da letra do cartão.
+    --- A Repouso icon in the card's text colour.
     function E.icon(name, size)
         local ok, w = pcall(function()
             local dir = require("repouso_view").PLUGIN_DIR
@@ -172,7 +172,7 @@ function Cards.env(ctx)
         if not ok or not w then return nil end
         return Kit.tintIcon and Kit.tintIcon(w, E.ink) or w
     end
-    -- quantos algarismos cabem na largura, e quantas linhas na altura
+    -- how many digits fit in the width, and how many lines in the height
     local cw = math.max(1, E.measure("0000000000", 14, false, E.ref) / 10)
     E.cols = E.w / cw
     E.rows = E.h and E.h / E.lineH(14, false, E.ref) or 99
@@ -184,8 +184,8 @@ function Cards.env(ctx)
     return E
 end
 
---- O cartão pronto. Com a altura da célula, ele a ocupa inteira: as listas a
---- partir de cima, o mínimo e a linha no meio.
+--- The finished card. With the cell height, it fills it completely: lists from
+--- the top, the minimum and the line in the middle.
 function Cards.done(E, widget)
     local sz = widget:getSize()
     if not E.spread or E.free_h or sz.h > E.h or sz.w > E.w then
@@ -202,17 +202,17 @@ function Cards.done(E, widget)
     }
 end
 
--- ---------------------------------------------------------------- níveis
---- mínimo: um valor grande e uma palavra embaixo, no meio. 7.30: o cartão sempre
---- diz de que é: o número diminui para a palavra caber; se nenhuma cabe inteira,
---- vai o ícone do cartão (E.sym). Sem dado, o ícone no lugar do número.
---- O que cabe se decide no tamanho E.ref: aumentar a letra não troca nada.
+-- ---------------------------------------------------------------- levels
+--- minimum: a large value and a word below, centred. 7.30: the card always
+--- says what it is about: the number shrinks for the word to fit; if none fits whole,
+--- the card icon goes (E.sym). Without data, the icon in place of the number.
+--- What fits is decided at size E.ref: growing the font changes nothing.
 local function minimum(E, m)
     local big, h = tostring(m.big or m.count or ""), E.h or math.huge
     local none = big == "" or big == "–" or big == "0"
     local g = E.W.VG:new{ align = "center" }
     local line = E.lineH(12, false, E.ref)
-    -- a primeira palavra que cabe inteira em até `room` de altura, e em quantas linhas
+    -- the first word that fits whole within `room` of height, and on how many lines
     local function pick(words, room)
         for i = 1, 2 do
             local t = words[i]
@@ -229,7 +229,7 @@ local function minimum(E, m)
     end
     local function put(t, n) for _, l in ipairs(E.wrap(t, 12, E.muted, false, E.w, n)) do g[#g + 1] = l end end
     if none then
-        local function cap(t) return t and (t:gsub("^%l", string.upper)) end -- sozinha, é o nome do cartão
+        local function cap(t) return t and (t:gsub("^%l", string.upper)) end -- alone, it is the card name
         local side = math.floor(math.min(E.w, h) * 0.8)
         local word, n = pick({ cap(m.alt or m.word or m.kicker), cap(m.word) }, h - math.min(side, E.w * 0.5))
         if word then side = math.floor(math.min(E.w * 0.6, h - n * line)) end
@@ -245,13 +245,13 @@ local function minimum(E, m)
     while size > least and high() + line > h do size = size - 2 end
     local word, n = pick(words, h - high())
     if word then
-        -- baixo e estreito: só o ícone, se houver lugar para ele e não para o texto
+        -- low and narrow: only the icon, if there is room for it and not for the text
         if m.icon and h >= high() + 2 * line + E.w * 0.5 then g[1] = E.icon(m.icon, math.floor(E.w * 0.45)) end
         g[#g + 1] = E.text(big, size, E.ink, true)
         put(word, n)
         return g
     end
-    -- sem lugar para a palavra: o ícone em cima do número, ao lado dele ou sozinho
+    -- no room for the word: the icon above the number, beside it or alone
     size = top
     local small = E.lineH(12, true, E.ref)
     while size > least and high() + small > h do size = size - 2 end
@@ -270,7 +270,7 @@ local function minimum(E, m)
     return E.W.HG:new{ align = "center", icon, E.W.HS:new{ width = 4 }, E.text(big, size, E.ink, true) }
 end
 
---- linha: as partes, da mais importante à menos, com um ponto entre elas.
+--- line: the parts, from the most to the least important, with a dot between them.
 local function strip(E, m)
     local size = 14
     while size > 12 and E.h and E.lineH(size, false, E.ref) > E.h do size = size - 1 end
@@ -278,7 +278,7 @@ local function strip(E, m)
     for _, p in ipairs(m.line or {}) do parts[#parts + 1] = p end
     if #parts == 0 then parts[1] = m.empty or m.kicker or "" end
     local SEP = "  ·  "
-    -- entra o que couber inteiro; o seguinte, cortado, se sobrar um pedaço que se leia
+    -- whatever fits whole goes in; the next one, cut, if a readable piece is left
     local function tail(n) return n > 0 and SEP .. "+" .. n or "" end
     local function wide(t) return (E.measure(t, size, false, E.ref)) end
     local text = parts[1]
@@ -301,9 +301,9 @@ end
 local function rowH(E, s) return E.lineH(14, false, s) + E.gap(4, s) end
 local function labelH(E, s) return E.lineH(12, true, s) + E.gap(2, s) end
 
---- Quantos itens de cada seção entram em `h` (contados no tamanho de
---- referência) e quantas linhas cada texto ganha (no tamanho do desenho).
---- `width(sec, s)`: a largura dos textos da seção.
+--- How many items of each section go in `h` (counted at the reference
+--- size) and how many lines each text gets (at the drawing size).
+--- `width(sec, s)`: the width of the section's texts.
 local function plan(E, secs, h, h_ref, cap, width)
     local out = { n = {}, lines = {} }
     if not h then
@@ -313,14 +313,14 @@ local function plan(E, secs, h, h_ref, cap, width)
     end
     local MAXL = E.narrow and 4 or 3
     local function needs(i, r, s) return #E.split(r.text, 14, false, width(secs[i], s), MAXL, s) end
-    -- uma linha do item, com a hora em cima e o detalhe embaixo, se for o caso
+    -- one item row, with the time above and the detail below, where applicable
     local function base(i, r, s)
         return rowH(E, s)
             + (secs[i].stack and r.lead and E.lineH(12, false, s) or 0)
             + (secs[i].below and r.note and E.lineH(12, false, s) or 0)
     end
     local function headH(i, s) return secs[i].label and (labelH(E, s) + (i > 1 and E.gap(8, s) or 0)) or 0 end
-    -- numa seção de textos longos (notícias), menos itens e mais inteiros
+    -- in a section of long texts (news), fewer items and more of them whole
     local ref, lr = E.ref, E.lineH(14, false, E.ref)
     local function cost(i, k)
         local r = secs[i].rows[k]
@@ -330,9 +330,9 @@ local function plan(E, secs, h, h_ref, cap, width)
     for i, sec in ipairs(secs) do
         out.n[i] = 0
         if #sec.rows > 0 then
-            -- nem um item inteiro: sem o detalhe
+            -- not even one whole item: without the detail
             if sec.below and left < headH(i, ref) + base(i, sec.rows[1], ref) then sec.below = false end
-            -- 7.24: célula baixa: sem o rótulo, só na primeira (as de baixo ficariam sob o rótulo de outra)
+            -- 7.24: low cell: without the label, first only (those below would fall under another's label)
             if #open == 0 and left < headH(i, ref) + base(i, sec.rows[1], ref) then sec.label = nil end
             if left >= headH(i, ref) + base(i, sec.rows[1], ref) then
                 left = left - headH(i, ref) - math.min(cost(i, 1), left - headH(i, ref))
@@ -341,7 +341,7 @@ local function plan(E, secs, h, h_ref, cap, width)
             end
         end
     end
-    -- um item por vez para cada seção: nenhuma toma o lugar da outra
+    -- one item at a time for each section: none takes another's place
     local grew = true
     while grew do
         grew = false
@@ -352,7 +352,7 @@ local function plan(E, secs, h, h_ref, cap, width)
             end
         end
     end
-    -- o que sobrou, para os textos que não cabem numa linha
+    -- what is left over, for the texts that do not fit on one line
     local s, lh = E.s, E.lineH(14)
     left = h + E.gap(4)
     for i, sec in ipairs(secs) do
@@ -370,8 +370,8 @@ local function plan(E, secs, h, h_ref, cap, width)
     return out
 end
 
---- Uma linha da lista: o que vem antes (hora, número), o texto e o detalhe
---- (embaixo, ou numa coluna à direita de largura `note_w`).
+--- A list row: what comes before (time, number), the text and the detail
+--- (below, or in a column on the right of width `note_w`).
 local function row(E, sec, r, w, lead_w, note_w, lines)
     local W = E.W
     local g = W.VG:new{ align = "left" }
@@ -400,13 +400,13 @@ local function row(E, sec, r, w, lead_w, note_w, lines)
     return out
 end
 
---- As seções numa coluna de largura `w`, dentro de `h` (`h_ref`: a altura no
---- tamanho de referência). O que sobrar da altura vai para entre os itens.
+--- The sections in a column of width `w`, within `h` (`h_ref`: the height at
+--- the reference size). Leftover height goes between the items.
 local function sections(E, secs, w, h, cap, h_ref)
     local W = E.W
     h_ref = h_ref or h
-    -- a coluna da hora: a mais larga das que aparecem; se toma muito da
-    -- largura, a hora vai em cima do texto
+    -- the time column: the widest of those shown; if it takes too much of the
+    -- width, the time goes above the text
     local function widest(sec, n, s, key, size, bold)
         local lw = 0
         for k = 1, math.min(n, #sec.rows) do
@@ -419,8 +419,8 @@ local function sections(E, secs, w, h, cap, h_ref)
     for _, sec in ipairs(secs) do
         sec.stack = widest(sec, guess, E.ref, "lead", 13, true) > w * 0.4
         local nw = widest(sec, guess, E.ref, "note", 12)
-        -- detalhe curto (uma data): à direita; longo, de texto longo, ou se
-        -- uma palavra ficaria cortada: embaixo
+        -- short detail (a date): on the right; long, from a long text, or if
+        -- a word would be cut: below
         sec.below = nw > 0 and (sec.wrap or sec.stack or E.cols < 20 or nw > w * 0.3)
         if nw > 0 and not sec.below then
             local lw = widest(sec, guess, E.ref, "lead", 13, true)
@@ -490,13 +490,13 @@ local function sections(E, secs, w, h, cap, h_ref)
     return g, shown
 end
 
---- O destaque: título em cinza, o valor grande e o complemento.
+--- The highlight block: title in grey, the large value and the complement.
 local function headOf(E, m, w, more)
     local W = E.W
     local g = W.VG:new{ align = "left" }
     if m.kicker then
-        -- várias formas do título ("quarta-feira, 23 de dezembro", "23 de
-        -- dezembro"...): a primeira que couber inteira
+        -- several forms of the title ("quarta-feira, 23 de dezembro", "23 de
+        -- dezembro"...): the first that fits whole
         local title = m.kicker
         for _, t in ipairs(m.kickers or {}) do title = t; if E.measure(t, 13, true, E.ref) <= w then break end end
         local mw = more and more > 0 and E.measure("+" .. more, 13) + E.sc(8) or 0
@@ -516,14 +516,14 @@ local function headOf(E, m, w, more)
     return g
 end
 
---- A altura do destaque num tamanho de letra.
+--- The height of the highlight block at a font size.
 local function headH(E, m, s)
     return (m.kicker and E.lineH(13, true, s) or 0)
         + (m.value and E.lineH(26, true, s) + (m.sub and m.sub ~= "" and E.lineH(13, false, s) or 0) or 0)
 end
 
---- 7.26: o maior tamanho (até o dobro) em que o destaque cabe na altura e, com `w`,
---- o valor cabe na largura.
+--- 7.26: the largest size (up to double) at which the block fits the height and, with `w`,
+--- the value fits the width.
 local function headScale(E, m, h, w)
     local best = E.s
     for k = 1, 14 do
@@ -535,8 +535,8 @@ local function headScale(E, m, h, w)
     return best
 end
 
---- O destaque numa coluna só dele: com a maior letra que couber, do alto, como a
---- lista ao lado (no meio, ao lado de um desenho que ocupa a altura toda).
+--- The highlight in a column of its own: in the largest font that fits, from the top, like the
+--- list beside it (in the middle, next to a drawing that takes the whole height).
 local function headColumn(E, m, w, h)
     local s0, cuts0 = E.s, E.cuts
     local best = headOf(E, m, w)
@@ -553,7 +553,7 @@ local function headColumn(E, m, w, h)
     return E.W.Left:new{ dimen = E.W.Geom:new{ w = w, h = m.extra and E.spread and h or best:getSize().h }, best }
 end
 
---- O destaque numa linha: o título à esquerda, o valor à direita.
+--- The highlight on one line: the title on the left, the value on the right.
 local function headLine(E, m)
     local W = E.W
     local v = W.HG:new{ align = "center" }
@@ -571,10 +571,10 @@ local function headLine(E, m)
     return W.HG:new{ align = "center", k, W.HS:new{ width = math.max(0, E.w - vw - k:getSize().w) }, v }
 end
 
---- O cartão de um modelo: { kicker, value, sub, icon (o destaque), big, word (o
---- mínimo; `alt`: a palavra curta, se ela não couber), line, more (a linha), sections = { { label, rows =
---- { { lead, text, note } }, total, wrap (textos longos) } }, empty, cap
---- (itens no máximo), extra (E, w, h) → outro desenho no lugar das listas }.
+--- A layout's card: { kicker, value, sub, icon (the highlight), big, word (the
+--- minimum; `alt`: the short word, if it does not fit), line, more (the line), sections = { { label, rows =
+--- { { lead, text, note } }, total, wrap (long texts) } }, empty, cap
+--- (maximum items), extra (E, w, h) → another drawing in place of the lists }.
 function Cards.build(E, m)
     if E.level == "min" then return Cards.done(E, minimum(E, m)) end
     if E.level == "line" then return Cards.done(E, strip(E, m)) end
@@ -583,7 +583,7 @@ function Cards.build(E, m)
     for _, sec in ipairs(m.sections or {}) do
         if #sec.rows > 0 then secs[#secs + 1] = sec; items = items + (sec.total or #sec.rows) end
     end
-    local loose = #secs == 1 and not secs[1].label and not m.uncounted -- o "+N" vai no título
+    local loose = #secs == 1 and not secs[1].label and not m.uncounted -- the "+N" goes in the title
     local function lists(w, h, h_ref)
         if m.extra then local x = m.extra(E, w, h, h_ref or h); if x then return x end end
         if #secs == 0 then
@@ -608,7 +608,7 @@ function Cards.build(E, m)
         return sections(E, secs, w, h, m.cap, h_ref)
     end
     if E.wide and m.value and (#secs > 0 or m.extra) then
-        -- duas listas: o destaque numa linha e elas lado a lado
+        -- two lists: the highlight on one line and they side by side
         if #secs == 2 and not m.extra and E.rows >= 5 then
             local head = headLine(E, m)
             local gap, gh = E.sc(8), E.sc(20)
@@ -632,11 +632,11 @@ function Cards.build(E, m)
                 }
             )
         end
-        -- senão, o destaque à esquerda e a lista ao lado
+        -- otherwise, the highlight on the left and the list beside it
         local hw = math.floor(E.w * 0.36)
         local cuts0 = E.cuts
         local body, shown = lists(E.w - hw - E.sc(16), E.h)
-        -- 7.26: um valor comprido ("Amanhã") ganha mais largura, se a lista não perder nada
+        -- 7.26: a long value ("Amanhã") gets more width, if the list loses nothing
         local want = body and not m.icon and not m.extra
             and math.min(math.floor(E.w * 0.5), E.measure(m.value, 26, true, headScale(E, m, E.h)) + 2) or 0
         local extra, cuts = want - hw, E.cuts
@@ -660,17 +660,17 @@ function Cards.build(E, m)
         end
     end
     local function roomAt(s) local hh = headH(E, m, s); return E.h and E.h - hh - (hh > 0 and E.gap(6, s) or 0) or nil end
-    -- pouca altura: o destaque sai, fica o título
+    -- little height: the highlight goes, the title stays
     if E.h and m.value and roomAt(E.ref) < rowH(E, E.ref) and #secs > 0 then
         m.value = nil
-        if m.low then m.kicker, m.kickers = m.low[1], m.low end -- 7.14: o valor vai no título ("24° · Limpo")
+        if m.low then m.kicker, m.kickers = m.low[1], m.low end -- 7.14: the value goes in the title ("24° · Limpo")
     end
     local body, shown = lists(E.w, roomAt(E.s), roomAt(E.ref))
     local g = headOf(E, m, E.w, loose and items - (shown or 0) or 0)
     if body then
         if #g > 0 then
             local free = E.spread and E.h and E.h - g:getSize().h - E.sc(6) - body:getSize().h or 0
-            -- o que nem os itens ocuparam: um respiro depois do destaque
+            -- what not even the items used: a spacing after the highlight
             g = W.VG:new{
                 align = "left",
                 g,
@@ -684,9 +684,9 @@ function Cards.build(E, m)
     return Cards.done(E, g)
 end
 
---- 7.12.2: desenha no maior tamanho em que tudo o que cabia continua inteiro, e
---- então reparte o que sobrou. O Bookshelf recebe a célula já cheia e não
---- precisa procurar o tamanho. `draw(E, ctx)`: o desenho num tamanho.
+--- 7.12.2: draws at the largest size at which everything that fitted stays whole, and
+--- then shares out what is left. Bookshelf receives the cell already full and does not
+--- need to search for the size. `draw(E, ctx)`: the drawing at one size.
 function Cards.fill(ctx, draw)
     local base = ctx.scale or 100
     local function at(s, spread)
@@ -695,9 +695,9 @@ function Cards.fill(ctx, draw)
         local w = draw(E, c)
         return w, E, w:getSize()
     end
-    if not ctx.height then return (at(base)) end -- menu Iniciar: a altura é a do conteúdo
+    if not ctx.height then return (at(base)) end -- Start menu: the height is that of the content
     local w, E, sz = at(base)
-    if sz.h > E.h or sz.w > E.w then return w end -- não coube: o Bookshelf diminui
+    if sz.h > E.h or sz.w > E.w then return w end -- did not fit: Bookshelf shrinks it
     local best, cuts = base, E.cuts
     local top = base * (E.level == "list" and 2 or 2.4)
     while true do
@@ -711,11 +711,11 @@ function Cards.fill(ctx, draw)
     return (at(best, true))
 end
 
--- ---------------------------------------------------------------- ajustes
---- "Ajustes do módulo" (toque longo no cartão): cada linha passa ao próximo
---- valor. `fields`: { { key, label, values = { { valor, nome } }, default } }.
---- 7.25: um valor com `retired` só aparece enquanto é o deste cartão, e um
---- ajuste com um valor só não aparece.
+-- ---------------------------------------------------------------- settings
+--- "Module settings" (long press on the card): each row moves to the next
+--- value. `fields`: { { key, label, values = { { value, name } }, default } }.
+--- 7.25: a value with `retired` only shows while it is this card's one, and a
+--- setting with a single value does not show.
 function Cards.settings(ctx, title, fields)
     if not (ctx and ctx.config) then return end
     local UIManager = require("ui/uimanager")
@@ -740,7 +740,7 @@ function Cards.settings(ctx, title, fields)
                         for _, k in ipairs(f.old or {}) do
                             if Cards.opt(ctx, k) ~= nil then ctx.config:delete(k) end
                         end
-                        -- (ao gravar, o próprio Bookshelf redesenha o cartão)
+                        -- (on saving, Bookshelf itself redraws the card)
                         open()
                     end,
                 },
@@ -754,9 +754,9 @@ function Cards.settings(ctx, title, fields)
     open()
 end
 
--- 7.12.1: o que cada cartão na tela está mostrando, para saber se ficou velho.
--- Um registro por cartão (o mesmo cartão pode estar em dois lugares); a tela do
--- Bookshelf fica por referência fraca, para não segurar a memória dela.
+-- 7.12.1: what each on-screen card is showing, to know whether it went stale.
+-- One record per card (the same card may be in two places); the Bookshelf
+-- screen is held by a weak reference, so as not to keep its memory.
 local shown = {}
 
 local function idOf(ctx, key)
@@ -780,7 +780,7 @@ function Cards.remember(ctx, key, plugin)
         chip = ctx.bw.chip, ref = setmetatable({ bw = ctx.bw }, { __mode = "v" }) }
 end
 
---- 7.14: a tela aberta do Bookshelf que mostra um cartão do Repouso, se houver.
+--- 7.14: the open Bookshelf screen showing a Repouso card, if any.
 function Cards.openShelf()
     for _, r in pairs(shown) do
         local bw = r.ref.bw
@@ -788,8 +788,8 @@ function Cards.openShelf()
     end
 end
 
---- O painel fechou: os cartões que mostram outra coisa são redesenhados já,
---- sem esperar a conferência de 5 minutos.
+--- The panel closed: cards showing something else are redrawn right away,
+--- without waiting for the 5-minute check.
 function Cards.poke(plugin)
     if next(shown) == nil then return end
     require("repouso_cards_data").reset()
@@ -815,7 +815,7 @@ function Cards.poke(plugin)
     end
 end
 
---- 7.15: a última janela aberta por um cartão fechou (sem o painel por baixo).
+--- 7.15: the last window opened by a card closed (without the panel underneath).
 function Cards.settle()
     local plugin = Cards.touched
     if not plugin or require("repouso_popup").anyOpen() then return end
@@ -823,16 +823,16 @@ function Cards.settle()
     Cards.poke(plugin)
 end
 
---- 7.30: o ícone de cada cartão, para a célula mínima.
+--- 7.30: each card's icon, for the minimum cell.
 Cards.ICONS = { today = "nav_hoje", agenda = "qa_agenda", tasks = "qa_tarefas", weather = "qa_clima", news = "qa_noticias",
     dates = "nav_semana", note = "hn_caneta", pin = "pin" }
 
---- A descrição de um cartão para o Bookshelf. `d` (repouso_cards_data):
+--- The description of a card for Bookshelf. `d` (repouso_cards_data):
 --- { title, summary, category, fields, model(plugin, ctx, E, now), sample(E),
---- render (no lugar do modelo), tap(plugin, ctx) }.
+--- render (instead of the layout), tap(plugin, ctx) }.
 function Cards.spec(key, dir)
     local d = require("repouso_cards_data")[key]
-    pcall(function() require("repouso_shelffill").install() end) -- 7.14: Bookshelf aberto depois do Repouso
+    pcall(function() require("repouso_shelffill").install() end) -- 7.14: Bookshelf opened after Repouso
     local spec = {
         key = "repouso_" .. key, title = T(d.title), summary = T(d.summary), category = d.category, pack = "Repouso",
         min_w = 1, min_h = 1, start_w = d.start_w, start_h = d.start_h, aspect = d.aspect, tap_feedback = true,
@@ -884,8 +884,8 @@ function Cards.spec(key, dir)
                 pcall(function() require("repouso_safe").call("cartão do Bookshelf", d.tap, plugin, ctx or {}) end)
             end)
         end,
-        -- a cada 5 minutos, com o cartão à vista: só redesenha se o que ele
-        -- mostra mudou (o Bookshelf chama; o Repouso não tem relógio próprio)
+        -- every 5 minutes, with the card in view: only redraws if what it
+        -- shows changed (Bookshelf calls; Repouso has no clock of its own)
         on_minute = d.model and function(ctx)
             if not (ctx and ctx.refresh) or os.date("*t").min % 5 ~= 0 then return end
             local plugin = Cards.plugin(dir)

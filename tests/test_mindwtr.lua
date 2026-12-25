@@ -1,4 +1,4 @@
--- Tarefas do Mindwtr (WebDAV, só leitura) e registro próprio do plugin.
+-- Mindwtr tasks (WebDAV, read only) and the plugin's own log.
 local T = require("testlib")
 local S = require("stubs")
 local Mindwtr = require("repouso_mindwtr")
@@ -150,7 +150,7 @@ local lines = Log.tail(10)
 T.eq(#lines, 2, "pendente gravado ao definir a pasta")
 T.ok(lines[2]:find("[erro] algo deu errado | com quebra", 1, true), "linha com nível e sem quebra")
 for i = 1, 400 do Log.info("linha " .. i) end
-Log.setDir(ldir) -- apara ao abrir
+Log.setDir(ldir) -- trims on open
 local after = Log.tail(1000)
 T.ok(#after <= Log.MAX_LINES + 1 and after[#after]:find("linha 400", 1, true), "aparado, com as mais recentes")
 Log.clear()
@@ -329,7 +329,7 @@ T.ok(Mindwtr.parseDetails(dtext, 2, 1797000001) == nil, "detalhes de outro downl
 T.ok(Mindwtr.parseDetails("lixo", 2) == nil, "arquivo estranho não derruba")
 T.ok(Mindwtr.parseDetails(dtext, 22, 1797000000) == nil, "nº 22 não confunde com 2")
 
--- o download grava os detalhes com a mesma marca da lista
+-- the download writes the details with the same mark as the list
 HttpClient.decodeJSON = function() return { tasks = { { id = "b", title = "Com descrição", status = "next", description = "Texto" } } } end
 local okd = Mindwtr.fetch(dir, "https://dav.exemplo/m", "", "", fakeHttp({ ["https://dav.exemplo/m/data.json"] = { "X" } }))
 HttpClient.decodeJSON = orig_decode
@@ -361,7 +361,7 @@ T.ok(#pgs > 1, "descrição longa vira várias páginas")
 for _, pg in ipairs(pgs) do T.ok(pg:getSize().h <= Popup.fixedBodyHeight(), "página de detalhes cabe") end
 T.eq(#Panels.taskDetailItems(w, c, sel_d.next[1], nil, now_d) > 0, true, "sem arquivo de detalhes: janela ainda abre")
 
--- toque numa tarefa abre os detalhes
+-- tapping a task opens the details
 local tapped
 local titems = Panels.taskItems(w, c, sel_d, now_d, nil, function(it) tapped = it end)
 local target

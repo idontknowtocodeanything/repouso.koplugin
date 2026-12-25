@@ -1,11 +1,11 @@
 --[[--
-7.26: Receitas: contar o tempo de um passo. Um por vez, com a conta de
-repouso_steptimer.lua. A tela se atualiza uma vez por minuto, só na linha do tempo; no
-fim ela pisca e mostra o aviso até um toque (o Kindle não tem som). Enquanto conta, a
-tela fica acesa. Bloqueado, o Kindle não avisa: a tela de descanso diz a hora em que
-acaba e, ao acordar, o aviso aparece.
-`scr` é a folha ou Cozinhar: scr.timer = { minutes, due, stop, held, step }; scr.over: o
-tempo que acabou.
+7.26: Recipes: timing a step. One at a time, with the counting of
+repouso_steptimer.lua. The screen updates once a minute, only on the time line; at the
+end it flashes and shows the notice until a tap (the Kindle has no sound). While counting,
+the screen stays on. Locked, the Kindle does not notify: the sleep screen tells the time it
+ends and, on wake, the notice appears.
+`scr` is the sheet or Cook mode: scr.timer = { minutes, due, stop, held, step }; scr.over: the
+time that ran out.
 ]]
 local Safe = require("repouso_safe")
 local Style = require("repouso_style")
@@ -14,24 +14,24 @@ local Timer = require("repouso_steptimer")
 local UIManager = require("ui/uimanager")
 local T = require("repouso_i18n").T
 
--- MAX: minutos; mais que isto não é para esperar com a tela acesa. GUARD: segundos em
--- que um toque que já vinha não some com o aviso
+-- MAX: minutes; more than this is not to wait with the screen on. GUARD: seconds during
+-- which a tap already on its way does not dismiss the notice
 local Count = { MAX = 180, BLINKS = 4, BLINK_SECS = 0.8, GUARD = 1 }
 
 function Count.running(scr) return scr.timer ~= nil and scr.timer.held == nil end
 
---- O tempo que este passo pede, se não há outro contando.
+--- The time this step asks for, if no other is counting.
 function Count.offer(scr, step) return not scr.timer and Text.minutes(step.text, Count.MAX) or nil end
 
 function Count.start(scr, minutes, step)
     local t = { step = step }
     Timer.start(t, minutes, os.time())
-    t.stop = t.due -- aqui vale o minuto inteiro, não o do relógio
+    t.stop = t.due -- here the whole minute counts, not the clock's
     scr.timer = t
     scr:beat()
 end
 
---- Para ou continua.
+--- Stops or resumes.
 function Count.toggle(scr)
     local t, now = scr.timer, os.time()
     if t.held then Timer.resume(t, now); t.stop = t.due else Timer.hold(t, now) end
@@ -47,7 +47,7 @@ function Count.text(t)
     return string.format(T(left == "1 min" and "Falta %s · até %s" or "Faltam %s · até %s"), left, os.date("%H:%M", t.due))
 end
 
---- Na tela de descanso.
+--- On the sleep screen.
 function Count.locked(scr)
     local t = scr.timer or scr.over
     if not t then return nil end
@@ -57,12 +57,12 @@ function Count.locked(scr)
     return string.format(T("O tempo acaba às %s. Bloqueado, o Kindle não avisa."), at)
 end
 
---- Uma vez por minuto. Devolve em quantos segundos olhar de novo.
+--- Once a minute. Returns in how many seconds to look again.
 function Count.tick(scr)
     local t = scr.timer
     if not t or t.held then return 60 end
     local now = os.time()
-    -- a hora do Kindle foi atrasada: recomeça, em vez de durar horas
+    -- the Kindle time was set back: starts over, instead of lasting hours
     if t.due - now > t.minutes * 60 + 60 then Timer.start(t, t.minutes, now); t.stop = t.due end
     if now >= t.due then
         Count.finish(scr)
@@ -78,7 +78,7 @@ end
 function Count.finish(scr)
     scr.over, scr.timer = scr.timer, nil
     scr.over_at, scr.touched = require("repouso_popup").now(), os.time()
-    if scr.above then UIManager:close(scr.above); scr.above = nil end -- "Texto todo" taparia o aviso
+    if scr.above then UIManager:close(scr.above); scr.above = nil end -- "Texto todo" would cover the notice
     scr:layout()
     Count.unblink(scr)
     local n = 0
@@ -97,7 +97,7 @@ function Count.unblink(scr)
     scr._blink, scr.invert = nil, nil
 end
 
---- Um toque no aviso: volta ao passo.
+--- A tap on the notice: back to the step.
 function Count.dismiss(scr)
     local since = require("repouso_popup").now() - scr.over_at
     if since >= 0 and since < Count.GUARD then return end
@@ -106,7 +106,7 @@ function Count.dismiss(scr)
     scr:refresh(nil, "full")
 end
 
---- O aviso do fim, na tela inteira.
+--- The end notice, full screen.
 function Count.draw(scr, bb, x, y)
     local c, m, o = scr.c, scr.m, scr.over
     local w = scr.W - 2 * m

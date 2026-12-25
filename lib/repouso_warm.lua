@@ -1,6 +1,6 @@
 --[[--
-Preparo do bloqueio fora da hora: caches, adiamentos e agendamento.
-Carregado por main.lua (mixin).
+Off-hours lock preparation: caches, postponements and scheduling.
+Loaded by main.lua (mixin).
 ]]
 return function(Dashboard, P)
 local BookAdvisor = P.BookAdvisor
@@ -13,12 +13,12 @@ local UIManager = P.UIManager
 local Weather = P.Weather
 local logger = P.logger
 
---[[ Pré-cálculo: varrer a pasta de livros e os grifos leva alguns segundos
-     num Kindle. Fazemos isso logo depois de abrir/acordar/fechar um livro,
-     para que a tela de descanso só leia o que já está pronto. ]]
---- 5.4: um lugar só para "esquecer o que foi calculado" (atualizar tudo,
---- importar configurações). O próximo uso relê dos arquivos; warmCaches
---- prepara de novo fora do bloqueio.
+--[[ Precompute: scanning the book folder and highlights takes a few seconds
+     on a Kindle. We do it right after opening/waking/closing a book,
+     so the sleep screen only reads what is already ready. ]]
+--- 5.4: a single place to "forget what was computed" (refresh all,
+--- import settings). The next use rereads the files; warmCaches
+--- prepares again outside the lock.
 function Dashboard.invalidateCaches()
     Dashboard._prep = nil
     BookAdvisor.invalidate()
@@ -30,12 +30,12 @@ function Dashboard.invalidateCaches()
     pcall(RSS.invalidate)
 end
 
---- Pré-cálculo com registro de atividade (5.5: se o KOReader fechar no meio,
---- a próxima abertura sabe que o Repouso estava preparando o bloqueio).
---- 5.6: antes de um preparo: pausado nesta sessão (o KOReader fechou no
---- meio de um preparo da vez passada) ou outro plugin ocupado / memória curta?
---- Ocupado: tenta de novo em 2 minutos, até 5 vezes; depois desiste até o
---- próximo gatilho (abrir/fechar livro, acordar). true = não preparar agora.
+--- Precompute with activity record (5.5: if KOReader closes midway,
+--- the next start knows Repouso was preparing the lock).
+--- 5.6: before a preparation: paused in this session (KOReader closed in
+--- the middle of one last time) or another plugin busy / low memory?
+--- Busy: tries again in 2 minutes, up to 5 times; then gives up until the
+--- next trigger (open/close book, wake). true = do not prepare now.
 Dashboard.DEFER_SECS, Dashboard.DEFER_MAX = 120, 5
 function Dashboard:holdWarm(kind)
     if Dashboard.quiet_session then return true end
@@ -73,27 +73,27 @@ function Dashboard:warmCaches()
     return self:withActivity("preparo do bloqueio", self._warmCaches, self)
 end
 
---[[ 7.28: acordar só para ver a hora não refaz o preparo. Ele vale por até 10 min, se
-     nada do que o bloqueio usa mudou. Na dúvida (nil), prepara. ]]
+--[[ 7.28: waking just to see the time does not redo the preparation. It holds for up to 10 min, if
+     nothing the lock uses changed. In doubt (nil), prepares. ]]
 Dashboard.PREP_SECS = 600
 
---- O que o preparo leu, em um texto para comparar (umas poucas datas de arquivo).
---- nil: há algo que não dá para conferir sem ler tudo.
+--- What the preparation read, as a text to compare (a few file dates).
+--- nil: there is something that cannot be checked without reading everything.
 function Dashboard:prepSign(now)
     local d = Dashboard.diag
     if Dashboard.low_memory or Dashboard.quiet_session or self:getSetting("safe_screensaver") then return nil end
     if d.minimal or d.last_error or d.snapshot_error or #(d.lock_misses or {}) > 0 then return nil end
-    if self:tasksSource() == "tasknotes" then return nil end -- as tarefas são notas do cofre
+    if self:tasksSource() == "tasknotes" then return nil end -- tasks are vault notes
     local lfs = require("libs/libkoreader-lfs")
     local dir = self:icsDir()
     local out = {}
     local function add(v) out[#out + 1] = tostring(v) end
     local function mtime(path) add(lfs.attributes(path, "modification")) end
-    -- a hora: o Dia muda às 20 h e à meia-noite
+    -- the time: Day changes at 20:00 and at midnight
     add(os.date("%Y-%m-%d %H", now))
     add(Dashboard.settings_rev)
     add(require("repouso_safe").gen)
-    -- a data da pasta muda com um arquivo novo ou trocado (também o do processo separado)
+    -- the folder date changes with a new or replaced file (also from the separate process)
     mtime(dir)
     mtime(CalendarStore.cacheDir(dir))
     for _, name in ipairs({ "calendarios.txt", "feriados.txt" }) do mtime(dir .. "/" .. name) end
@@ -115,7 +115,7 @@ function Dashboard:prepSign(now)
             local best = Extras.Highlight.latest(ann)
             add(type(best) == "table" and best.text or best)
         end
-        local x = Dashboard.xrayModule(self.ui) -- o original ou o offline
+        local x = Dashboard.xrayModule(self.ui) -- the original or the offline one
         local people = x and x.characters
         add(type(people) == "table" and #people)
     else
@@ -129,8 +129,8 @@ function Dashboard:prepSign(now)
     return table.concat(out, "\31")
 end
 
---- O último preparo ainda serve? No fim, monta os dados de cada modelo que pode sair
---- como o bloqueio faria, só da memória: faltou algum, prepara.
+--- Is the last preparation still good? At the end, assembles the data of each layout that may show
+--- as the lock would, from memory only: if any is missing, prepares.
 function Dashboard:prepStillGood(now)
     now = now or os.time()
     local p, Safe = Dashboard._prep, require("repouso_safe")
@@ -152,16 +152,16 @@ end
 function Dashboard:_warmCaches()
     if self._closed then return end
     Dashboard._prep = nil
-    -- relê a lista "para ler" aqui (fora do bloqueio): coleções podem ter mudado
+    -- rereads the "to read" list here (outside the lock): collections may have changed
     Dashboard._tbr_memo = nil
     pcall(Dashboard.relieveMemory)
     local ok, err = pcall(function()
-        pcall(self.taskSel, self, os.time()) -- 7.24: da fonte escolhida
-        -- calendários: expande as repetições do dia agora, não na hora de bloquear
+        pcall(self.taskSel, self, os.time()) -- 7.24: from the chosen source
+        -- calendars: expands the day's repeats now, not at lock time
         if self:getSetting("show_agenda") then
             local urls, labels = self:calendarUrls()
             CalendarStore.upcoming(self:icsDir(), urls, self:getSetting("days_ahead"), os.time(), labels)
-            -- agenda de 1 dia com "Amanhã" à noite: prepara também os 2 dias
+            -- 1-day agenda with "Tomorrow" at night: also prepares the 2 days
             if Dashboard.agendaDays(self, 2) ~= tonumber(self:getSetting("days_ahead"))
                 and (self:getSetting("show_tomorrow") or self:usesReadingTemplate()) then
                 CalendarStore.upcoming(self:icsDir(), urls, 2, os.time(), labels)
@@ -172,10 +172,10 @@ function Dashboard:_warmCaches()
         if self:lockWantsQuote() then
             self:todayQuote()
         end
-        -- 5.3.1: estatísticas do dia (a 1ª consulta do dia varre 400 dias do
-        -- banco de leitura): aqui, não no primeiro bloqueio do dia
-        -- 7.28: uma consulta só: lendo, é a do livro (warmReading, abaixo); fora
-        -- do livro, já com o que a tela de descanso mostra
+        -- 5.3.1: day statistics (the day's 1st query scans 400 days of the
+        -- reading database): here, not on the day's first lock
+        -- 7.28: a single query: while reading, it is the book's (warmReading, below); outside
+        -- a book, already with what the sleep screen shows
         if self:getSetting("show_stats") ~= false and not self:isReading(true) then
             local opts = {}
             if self:shows("screensaver", "stats") then
@@ -184,11 +184,11 @@ function Dashboard:_warmCaches()
             pcall(Extras.Stats.get, opts)
         end
     end)
-    -- 5.4.2: lendo: estatísticas do livro e capa atual prontos para o bloqueio
+    -- 5.4.2: reading: book statistics and current cover ready for the lock
     pcall(self.warmReading, self)
     if not ok then logger.warn("Repouso: pré-cálculo:", err) end
-    pcall(require, "repouso_popup") -- 7.24: o bloqueio pergunta por janelas abertas: já lido do disco
-    -- 6.0: e o retrato do bloqueio (tudo o que a tela de descanso vai ler)
+    pcall(require, "repouso_popup") -- 7.24: the lock asks about open windows: already read from disk
+    -- 6.0: and the lock snapshot (everything the sleep screen will read)
     local oks, ctx = pcall(self.prepareLockSnapshot, self)
     if ok and oks and ctx then
         local at = os.time()
@@ -198,26 +198,26 @@ function Dashboard:_warmCaches()
 end
 
 
---[[ 4.6.1: o "ensaio" automático do bloqueio (4.5.0) saiu. Ele montava a
-     tela de descanso inteira fora da tela logo depois de fechar um livro,
-     junto com a tela inicial do SimpleUI, e no Kindle Basic 3 isso fechava
-     o KOReader. O primeiro bloqueio volta a montar a tela na hora; o
-     pré-cálculo acima (sugestões, agenda, trecho) continua. ]]
+--[[ 4.6.1: the automatic lock "rehearsal" (4.5.0) was removed. It built the
+     whole sleep screen offscreen right after closing a book,
+     together with SimpleUI's home screen, and on the Kindle Basic 3 that closed
+     KOReader. The first lock builds the screen on the spot again; the
+     precompute above (suggestions, agenda, passage) remains. ]]
 
---- 7.24: um preparo do bloqueio está marcado: o Memory Conductor não o segura
+--- 7.24: a lock preparation is scheduled: the Memory Conductor does not hold it back
 --- (repouso_memory.lua).
 local function expected(secs)
     Dashboard._prep_until = math.max(Dashboard._prep_until or 0, os.time() + secs + 30)
 end
 
---- `wake`: ao acordar; não refaz o que ainda serve. Os outros pedidos sempre preparam
---- (e, se o Kindle for bloqueado antes, quem prepara é o próximo acordar).
+--- `wake`: on wake; does not redo what is still good. Other requests always prepare
+--- (and, if the Kindle is locked first, the next wake prepares).
 function Dashboard:scheduleWarm(secs, wake)
     if not wake then Dashboard._prep = nil end
     expected(secs or 5)
     if self._warm_fn then UIManager:unschedule(self._warm_fn) end
     self._warm_fn = function() self._warm_fn = nil; Dashboard.whenIdle(function()
-        -- fechou ou bloqueou enquanto esperava: o próximo agendamento refaz
+        -- closed or locked while waiting: the next scheduling redoes it
         if self._closed or Dashboard._suspended then return end
         if wake and self:prepStillGood() then return end
         self:warmCaches()
@@ -225,7 +225,7 @@ function Dashboard:scheduleWarm(secs, wake)
     UIManager:scheduleIn(secs or 5, self._warm_fn)
 end
 
--- Ao fechar o livro a instância do leitor some: usa a que estiver viva depois.
+-- On closing a book the reader instance disappears: uses whichever is alive afterwards.
 function Dashboard.scheduleWarmAny(secs)
     Dashboard._prep = nil
     expected(secs or 3)

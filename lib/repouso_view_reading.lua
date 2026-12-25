@@ -1,8 +1,8 @@
 --[[--
-Tela de descanso "Leitura" (5.7): o livro em leitura (capa, título, progresso),
-a leitura dos últimos 7 dias em barras e os personagens do capítulo (X-Ray).
-Letra maior que a tela completa: é para ler de longe, com o Kindle na mesa.
-Carregado por repouso_view.lua: require("repouso_view_reading")(DashboardView, P).
+"Leitura" sleep screen (5.7): the book being read (cover, title, progress),
+the last 7 days of reading as bars and the chapter's characters (X-Ray).
+Larger text than the full screen: meant to be read from afar, Kindle on the table.
+Loaded by repouso_view.lua: require("repouso_view_reading")(DashboardView, P).
 ]]
 return function(DashboardView, P)
 local C = P.C
@@ -29,7 +29,7 @@ local fsize = P.fsize
 local hitbox = P.hitbox
 local logger = P.logger
 
--- 6.6.3: apaga a medida guardada de um grupo (o KOReader mede uma vez só)
+-- 6.6.3: clears a group's stored measurement (KOReader measures only once)
 local function resetGroup(g)
     if type(g.resetLayout) == "function" then g:resetLayout() else g._size = nil end
 end
@@ -46,7 +46,7 @@ local function text(t, f, color, max_w, bold)
     return TextWidget:new{ text = t, face = f, fgcolor = color or C.TEXT, max_width = max_w, bold = bold }
 end
 
---- Caixa de texto com a altura das linhas usadas (até `max_lines`).
+--- Text box with the height of the lines used (up to `max_lines`).
 local function fitBox(t, f, width, max_lines, color, bold)
     local lh = math.floor((1 + 0.3) * f.size + 0.5)
     local box = TextBoxWidget:new{ text = t or "", face = f, width = width, fgcolor = color or C.TEXT,
@@ -60,7 +60,7 @@ local function fitBox(t, f, width, max_lines, color, bold)
     return box
 end
 
---- Data à esquerda e a hora do bloqueio à direita, numa linha só.
+--- Date on the left and lock time on the right, on one line.
 local function header(ctx, width)
     local df = face(C.FACE_BOLD, fsize(0.032, 11))
     local h = math.floor(df.size * 1.6)
@@ -80,7 +80,7 @@ local function header(ctx, width)
     return hitbox(g, { month = true })
 end
 
---- O livro: capa à esquerda; título, autor, progresso e tempo à direita.
+--- The book: cover on the left; title, author, progress and time on the right.
 function DashboardView.readingBook(ctx, width, cover_h)
     local book = ctx.current_book or (ctx.books and ctx.books[1])
     if not book then return nil end
@@ -105,7 +105,7 @@ function DashboardView.readingBook(ctx, width, cover_h)
         local row = OverlapGroup:new{ dimen = Geom:new{ w = rw, h = row_h },
             LeftContainer:new{ dimen = Geom:new{ w = rw, h = row_h }, pct } }
         if book.page and book.pages then
-            -- 6.0.2: com páginas de referência ligadas no livro, o número lógico
+            -- 6.0.2: with reference pages enabled in the book, the logical number
             local ptext = book.page_label and string.format(T("p. %s de %s"), book.page_label, book.pages_label)
                 or string.format(T("p. %d de %d"), book.page, book.pages)
             table.insert(row, RightContainer:new{ dimen = Geom:new{ w = rw, h = row_h },
@@ -121,15 +121,15 @@ function DashboardView.readingBook(ctx, width, cover_h)
             table.insert(col, VerticalSpan:new{ width = Size.span.vertical_default })
             table.insert(col, text(book.left_text, mf, C.MUTED, rw))
         end
-        -- 6.0.2: o espaço ao lado da capa: o capítulo atual (e quanto falta
-        -- nele) e o tempo lido no livro; cada linha só entra se couber na
-        -- altura da capa (o bloco nunca cresce por causa delas)
+        -- 6.0.2: the space beside the cover: the current chapter (and how much is left
+        -- in it) and the time read in the book; each line only goes in if it fits within
+        -- the cover height (the block never grows because of them)
         if with_cover then
-            -- 6.6.2: o KOReader guarda a medida do grupo; sem apagá-la, as
-            -- linhas incluídas depois não contavam, o bloco ficava mais baixo
-            -- que o texto e era centralizado: a capa subia por cima do clima
+            -- 6.6.2: KOReader keeps the group's measurement; without clearing it, lines
+            -- added later did not count, the block ended up shorter
+            -- than the text and was centred: the cover rose over the weather
             local function colH() resetGroup(col); return col:getSize().h end
-            -- um grupo de linhas entra inteiro, se couber na altura da capa
+            -- a group of lines goes in whole, if it fits within the cover height
             local function addIfRoom(part)
                 local fits = colH() + part:getSize().h <= cover_h
                 resetGroup(col)
@@ -142,8 +142,8 @@ function DashboardView.readingBook(ctx, width, cover_h)
             end
             local gap_l = Size.span.vertical_large * 2
             if book.chapter_text then
-                -- capítulo numerado: "CAPÍTULO 7" no rótulo e só quanto falta;
-                -- com título: o título e quanto falta, numa linha se couber
+                -- numbered chapter: "CAPÍTULO 7" in the label and only how much is left;
+                -- with a title: the title and how much is left, on one line if it fits
                 local n = book.chapter_left
                 local left_t = n
                         and (n == 0 and T("última página do capítulo") or string.format(
@@ -181,12 +181,12 @@ function DashboardView.readingBook(ctx, width, cover_h)
                 addIfRoom(VerticalGroup:new{ align = "left", VerticalSpan:new{ width = gap_l },
                     sectionLabel(T("NESTE LIVRO"), rw), text(book.read_text, mf, C.MUTED, rw) })
             end
-            -- 6.6.6: as próximas horas e o primeiro compromisso de amanhã
-            -- (fora da Hora de ler), uma linha cada
-            -- (sem rótulo, para sobrar espaço ao grifo)
+            -- 6.6.6: the next hours and tomorrow's first appointment
+            -- (except in Time to read), one line each
+            -- (no label, to leave room for the highlight)
             local lines = {}
             local tn = ctx.reading_tonight
-            -- o clima perde as partes do fim ("· chuva…"); o compromisso termina em "…"
+            -- the weather loses its end parts ("· chuva…"); the appointment ends in "…"
             if type(tn) == "table" and tn.text then
                 local pre = tn.label .. ": "
                 local fit = DashboardView.fitPhrase(tn.text, mf, rw, pre)
@@ -202,19 +202,19 @@ function DashboardView.readingBook(ctx, width, cover_h)
                 table.insert(part, text(l, mf, C.MUTED, rw))
                 addIfRoom(part)
             end
-            -- 6.6.5: sobrou espaço ao lado da capa (sem estatísticas na tela de
-            -- descanso): o trecho do dia entra ali, cortado na altura da capa.
-            -- 6.6.6: o seu último grifo deste livro, quando houver
+            -- 6.6.5: space left beside the cover (no statistics on the sleep
+            -- screen): the excerpt of the day goes there, cut at the cover height.
+            -- 6.6.6: your latest highlight of this book, when there is one
             local hl = type(book.last_highlight) == "table" and book.last_highlight.text and book.last_highlight
             local qctx = hl and setmetatable({ quote = { text = hl.text }, quote_show_book = false }, { __index = ctx })
                 or ctx
             if qctx.quote then
                 local spare = cover_h - colH() - gap_l
                 local budget = spare
-                -- a medida do trecho é estimada: passou da sobra, monta de novo
-                -- com menos espaço (no máximo 3 vezes)
+                -- the excerpt's size is estimated: if it exceeded the space, build again
+                -- with less space (at most 3 times)
                 for _ = 1, 3 do
-                    -- 7.3: inteiro ou nada (o modelo Grifo mostra inteiro)
+                    -- 7.3: whole or nothing (the Grifo layout shows it whole)
                     local okq, q = pcall(DashboardView._buildQuote, qctx, rw, budget,
                         math.max(ctx.quote_lines or 4, 8), hl and T("SEU ÚLTIMO GRIFO") or nil, true)
                     if not (okq and q) then break end
@@ -222,7 +222,7 @@ function DashboardView.readingBook(ctx, width, cover_h)
                     if over <= 0 then
                         local fits =
                             addIfRoom(VerticalGroup:new{ align = "left", VerticalSpan:new{ width = gap_l }, q })
-                        -- só o trecho do dia deixa de aparecer embaixo
+                        -- only the excerpt of the day stops appearing below
                         quote_used = fits and not hl
                         break
                     end
@@ -245,12 +245,12 @@ function DashboardView.readingBook(ctx, width, cover_h)
     local h = math.max(with_cover and cover_h or 0, col:getSize().h)
     local w = hitbox(LeftContainer:new{ dimen = Geom:new{ w = width, h = h }, row },
         { open = book.file, current = current })
-    -- o modelo Leitura não repete o trecho embaixo
+    -- the Leitura layout does not repeat the excerpt below
     if quote_used then w.repouso_quote = true end
     return w
 end
 
---- Três números grandes (hoje, média de 7 dias, sequência), um por coluna.
+--- Three big numbers (today, 7-day average, streak), one per column.
 local function numbers(ctx, width)
     local st = ctx.stats
     if not st or not st.today_secs then return nil end
@@ -280,9 +280,9 @@ local function numbers(ctx, width)
     }
 end
 
---- Barras dos últimos 7 dias: altura pelo maior dia (ou pela meta), os
---- minutos em cima, o dia embaixo. Com meta: linha tracejada na altura da
---- meta, dias que a cumpriram em preto e os outros em cinza; hoje em negrito.
+--- Bars of the last 7 days: height by the largest day (or by the goal), the
+--- minutes above, the day below. With a goal: dashed line at goal
+--- height, days that met it in black and others in grey; today in bold.
 function DashboardView.readingBars(ctx, width, bar_max)
     local wk = ctx.reading_week
     if not wk or type(wk.days) ~= "table" or #wk.days ~= 7 then return nil end
@@ -292,7 +292,7 @@ function DashboardView.readingBars(ctx, width, bar_max)
     local db = face(C.FACE_BOLD, fsize(0.025, 9))
     local col_w = math.floor(width / 7)
     bar_max = math.max(30, bar_max or math.floor(width * 0.16))
-    -- barras baixas ficam mais finas (senão viram bolinhas)
+    -- low bars get thinner (otherwise they look like little balls)
     local bar_w = math.max(8, math.min(math.floor(col_w * 0.46), math.floor(bar_max * 0.45)))
     local val_h = math.floor(vf.size * 1.5)
     local day_h = math.floor(df.size * 1.6)
@@ -312,7 +312,7 @@ function DashboardView.readingBars(ctx, width, bar_max)
         if not read then color = C.LINE end
         local col = VerticalGroup:new{ align = "center", VerticalSpan:new{ width = bar_max - bh } }
         if read then
-            -- fundo da cor da tela: a linha da meta não corta o número
+            -- screen-colour background: the goal line does not cross the number
             table.insert(col, CenterContainer:new{ dimen = Geom:new{ w = col_w, h = val_h },
                 FrameContainer:new{ bordersize = 0, margin = 0, padding = 0, padding_left = 3, padding_right = 3,
                     background = C.BG, text(tostring(math.floor(secs / 60)), today and vb or vf, C.TEXT, col_w - 6) } })
@@ -329,7 +329,7 @@ function DashboardView.readingBars(ctx, width, bar_max)
     local rh = row:getSize().h
     local chart = OverlapGroup:new{ dimen = Geom:new{ w = width, h = rh } }
     if goal > 0 then
-        -- a linha da meta por trás das barras, em traços curtos
+        -- the goal line behind the bars, in short dashes
         local y = val_h + bar_max - math.floor(bar_max * math.min(1, goal / top) + 0.5)
         local dash = HorizontalGroup:new{ align = "center" }
         local step, seg = 10, 5
@@ -343,12 +343,12 @@ function DashboardView.readingBars(ctx, width, bar_max)
     return chart
 end
 
---- Bloco de estatísticas: rótulo, números grandes e as barras da semana.
---- 6.6.5 `compact` (o painel): sem os números grandes; hoje e a sequência
---- vão no rótulo, ao lado de "SUA LEITURA".
+--- Statistics block: label, big numbers and the week's bars.
+--- 6.6.5 `compact` (the panel): without the big numbers; today and the streak
+--- go in the label, next to "SUA LEITURA".
 function DashboardView.readingStats(ctx, width, bar_max, compact)
     local nums = not compact and numbers(ctx, width) or nil
-    -- 7.28: `_no_graph`: só a linha de hoje e da meta (a agenda precisou do espaço)
+    -- 7.28: `_no_graph`: only the today and goal line (the agenda needed the space)
     local only_line = compact and ctx._no_graph
     local bars = not only_line and DashboardView.readingBars(ctx, width, bar_max) or nil
     if not nums and not bars and not only_line then return nil end
@@ -369,7 +369,7 @@ function DashboardView.readingStats(ctx, width, bar_max, compact)
     end
     local g = VerticalGroup:new{ align = "left", sectionLabel(T("SUA LEITURA"), width, right) }
     if nums then table.insert(g, nums) end
-    -- 7.28: no painel, semana sem leitura: só esta linha (hoje e a meta), sem o gráfico vazio
+    -- 7.28: on the panel, week with no reading: only this line (today and goal), without the empty chart
     local best = 0
     for _, d in ipairs(bars and wk.days or {}) do best = math.max(best, d.secs or 0) end
     if bars and compact and best < 60 then
@@ -381,11 +381,11 @@ function DashboardView.readingStats(ctx, width, bar_max, compact)
     return hitbox(g, { reading = true })
 end
 
---- Personagens do capítulo: nome em negrito e, na linha de baixo, o papel
---- (formato alto); sem espaço, "Nome — papel" numa linha só. Sem nenhum,
---- nada: o motivo fica no Diagnóstico.
---- 6.6: sem livro aberto, o mesmo espaço mostra `ctx.aside` (as próximas
---- leituras: título e autor).
+--- Chapter characters: name in bold and, on the line below, the role
+--- (tall format); without space, "Nome — papel" on one line. With none,
+--- nothing: the reason is in Diagnostics.
+--- 6.6: with no book open, the same space shows `ctx.aside` (the next
+--- reads: title and author).
 function DashboardView.sideList(ctx)
     if type(ctx.xray_people) == "table" and #ctx.xray_people > 0 then
         return ctx.xray_people, T("PERSONAGENS"), ctx.xray_where, "people"
@@ -404,7 +404,7 @@ function DashboardView.readingPeople(ctx, width, max_h)
     local df = face(C.FACE_REGULAR, fsize(0.025, 9))
     local label = sectionLabel(title or T("PERSONAGENS"), width, where)
     local label_h = label:getSize().h
-    -- 5.7.1: sem personagens (X-Ray sem análise, ausente…), a seção some
+    -- 5.7.1: without characters (X-Ray without analysis, absent…), the section disappears
     if #list == 0 then label:free(); return nil end
     local name_h = math.floor(nf.size * 1.45)
     local desc_h = math.floor(df.size * 1.45)
@@ -414,7 +414,7 @@ function DashboardView.readingPeople(ctx, width, max_h)
     local room = max_h - label_h
     local n_tall = math.min(#list, math.floor(room / tall))
     local n_short = math.min(#list, math.floor(room / short))
-    -- formato alto só se couberem tantos quanto no de uma linha (até 3)
+    -- tall format only if as many fit as in the one-line one (up to 3)
     local use_tall = n_tall >= math.min(#list, 3, n_short)
     local n = use_tall and n_tall or n_short
     if n < 1 then label:free(); return nil end
@@ -425,16 +425,16 @@ function DashboardView.readingPeople(ctx, width, max_h)
             local item = VerticalGroup:new{ align = "left",
                 LeftContainer:new{ dimen = Geom:new{ w = width, h = name_h },
                     text(tostring(p.name), nf, C.TEXT, width) },
-                -- 6.0.2: frase encurtada em palavras inteiras, sem "…"
+                -- 6.0.2: sentence shortened to whole words, without "…"
                 LeftContainer:new{ dimen = Geom:new{ w = width, h = desc_h },
                     text(DashboardView.fitPhrase(p.desc, df, width) or "—", df, C.MUTED, width) },
             }
-            -- 6.6: uma próxima leitura: tocar abre o livro
+            -- 6.6: a next read: tapping opens the book
             table.insert(g, (kind == "aside" and p.file) and hitbox(item, { open = p.file }) or item)
             if i < n then table.insert(g, VerticalSpan:new{ width = gap }) end
         else
-            -- 6.6.3: o título de um livro vem inteiro (o autor cede o
-            -- espaço ou sai); o nome de um personagem, até 45% da linha
+            -- 6.6.3: a book title comes whole (the author gives up
+            -- space or drops out); a character's name, up to 45% of the line
             local name = text(tostring(p.name), nf, C.TEXT, kind == "aside" and width or math.floor(width * 0.45))
             local row = HorizontalGroup:new{ align = "center", name }
             local rest = width - name:getSize().w
@@ -453,38 +453,38 @@ local function buildReadingTemplate(ctx, width, height)
     if DashboardView.quoteOnce then ctx = DashboardView.quoteOnce(ctx, ctx.current_book) end
     local gap_full = Size.span.vertical_large * 3
     local block_gap = gap_full
-    -- 6.4: a barra igual à dos outros modelos (as estatísticas ficam embaixo)
+    -- 6.4: the same bar as the other layouts (statistics go below)
     local top = DashboardView.lockBar(ctx, width)
     local head = header(ctx, width)
-    -- 6.2: o clima numa linha discreta embaixo da data (opção)
+    -- 6.2: the weather on a discreet line below the date (option)
     if ctx.weather_line and DashboardView.weatherLine then
         local okw, wl = pcall(DashboardView.weatherLine, ctx, width, false)
         if okw and wl then head = VerticalGroup:new{ align = "left", head, wl } end
     end
     local fixed = top:getSize().h + head:getSize().h + Size.span.vertical_large
-    -- personagens: garante o rótulo e 3 linhas
+    -- characters: ensures the label and 3 lines
     local people_raw = 0
     if DashboardView.sideList(ctx) then
         people_raw = math.floor(face(C.FACE_BOLD, fsize(0.021, 8)).size * 2.0)
             + 3 * math.floor(face(C.FACE_BOLD, fsize(0.028, 9)).size * 1.6)
     end
     local avail = height - fixed
-    -- capa: diminui se as barras e os personagens não couberem
+    -- cover: shrinks if the bars and characters do not fit
     local bar_max = math.floor(height * 0.11)
     local stats = DashboardView.readingStats(ctx, width, bar_max)
-    -- 5.7.2: capa maior (36% da altura, até 44% da largura)
-    -- 6.6.3: sem as estatísticas, a capa usa o espaço delas (até metade da altura)
+    -- 5.7.2: larger cover (36% of the height, up to 44% of the width)
+    -- 6.6.3: without statistics, the cover uses their space (up to half the height)
     local cover_h = math.floor(math.min(height * (stats and 0.36 or 0.5), width * 0.44 * 3 / 2))
     local function roomFor(gap)
         return avail - (stats and stats:getSize().h + gap or 0)
             - (people_raw > 0 and people_raw + gap or 0) - gap
     end
-    -- 5.8: apertado: primeiro os espaços entre os blocos ficam pela metade,
-    -- antes de a capa ou as barras diminuírem (a capa grande e os personagens cabem)
+    -- 5.8: tight: first the gaps between blocks are halved,
+    -- before the cover or bars shrink (the large cover and characters fit)
     if cover_h > roomFor(block_gap) then block_gap = math.max(Size.span.vertical_large, math.floor(gap_full / 2)) end
     local stats_h = stats and (stats:getSize().h + block_gap) or 0
     local people_min = people_raw > 0 and (people_raw + block_gap) or 0
-    -- barras mais baixas (até `floor`) para liberar `need` pixels
+    -- shorter bars (down to `floor`) to free `need` pixels
     local function lowerBars(need, floor)
         if not stats or need <= 0 or bar_max <= floor then return end
         local nb = math.max(floor, bar_max - need)
@@ -495,7 +495,7 @@ local function buildReadingTemplate(ctx, width, height)
         end
     end
     local room = avail - stats_h - people_min - block_gap
-    -- 5.7.2: capa apertada: as barras cedem um pouco de altura (até 56)
+    -- 5.7.2: tight cover: the bars give up some height (down to 56)
     if cover_h > room then
         lowerBars(cover_h - room, 56)
         room = avail - stats_h - people_min - block_gap
@@ -504,7 +504,7 @@ local function buildReadingTemplate(ctx, width, height)
     local book
     local okb, b = pcall(DashboardView.readingBook, ctx, width, cover_h)
     if okb then book = b else logger.warn("Repouso: Leitura, livro:", b) end
-    -- o texto ao lado da capa pode passar da altura dela: sem capa, então
+    -- the text beside the cover may exceed its height: then no cover
     if book and book:getSize().h + stats_h + people_min + block_gap > avail and cover_h > 0 then
         book:free()
         okb, b = pcall(DashboardView.readingBook, ctx, width, 0)
@@ -514,7 +514,7 @@ local function buildReadingTemplate(ctx, width, height)
     if stats and book_h + stats_h > avail then
         stats:free(); stats, stats_h = nil, 0
     end
-    -- faltou espaço para os personagens: as barras ficam mais baixas (até 40)
+    -- not enough space for the characters: the bars get shorter (down to 40)
     lowerBars(people_min - (avail - book_h - stats_h), 40)
     local people
     local left = avail - book_h - stats_h
@@ -527,10 +527,10 @@ local function buildReadingTemplate(ctx, width, height)
             logger.warn("Repouso: Leitura, personagens:", pw)
         end
     end
-    -- sobrou bastante: o trecho do dia embaixo
+    -- plenty left over: the excerpt of the day below
     local quote
     if left > block_gap * 3 and ctx.quote and not (book and book.repouso_quote) then
-        -- 7.3: o grifo inteiro, ou nada (nunca cortado com "…")
+        -- 7.3: the whole highlight, or nothing (never cut with "…")
         local okq, q = pcall(
             DashboardView._buildQuote,
             ctx,
@@ -546,17 +546,17 @@ local function buildReadingTemplate(ctx, width, height)
         end
     end
     local blocks = {}
-    -- 6.1: sem ipairs: um bloco vazio (sem estatísticas) cortava os seguintes
+    -- 6.1: no ipairs: an empty block (no statistics) cut off the following ones
     local parts = { book, stats, people, quote }
     for i = 1, 4 do
         if parts[i] then blocks[#blocks + 1] = parts[i] end
     end
-    if #blocks == 0 then -- 7.9.2: sem livro nem leitura: a tela do Compromisso, com a mesma barra
+    if #blocks == 0 then -- 7.9.2: no book or reading: the Compromisso screen, with the same bar
         head:free()
         return VerticalGroup:new{ align = "left", top, VerticalSpan:new{ width = Size.span.vertical_large },
             DashboardView._buildMinimalTemplate(ctx, width, height - top:getSize().h - Size.span.vertical_large) }
     end
-    -- a sobra vai para os espaços entre os blocos (até o dobro), o resto embaixo
+    -- the leftover goes to the gaps between blocks (up to double), the rest below
     local extra = 0
     if #blocks > 1 and left > 0 then extra = math.min(block_gap, math.floor(left / #blocks)) end
     local g = VerticalGroup:new{ align = "left", top, VerticalSpan:new{ width = Size.span.vertical_large }, head }
@@ -564,7 +564,7 @@ local function buildReadingTemplate(ctx, width, height)
         table.insert(g, VerticalSpan:new{ width = block_gap + extra })
         table.insert(g, w)
     end
-    -- o resto embaixo: a barra de cima fica sempre no mesmo lugar
+    -- the rest below: the top bar always stays in the same place
     local rest = left - extra * #blocks
     if rest > 0 then table.insert(g, VerticalSpan:new{ width = rest }) end
     return g
@@ -574,9 +574,9 @@ DashboardView._buildReadingTemplate = buildReadingTemplate
 
 local pill, ring = DashboardView.pill, DashboardView.ring
 
---- Cartões de leitura do painel, como os do SimpleUI: Hoje (tempo e páginas),
---- Média diária (últimos 7 dias) e Sequência (dias seguidos, com um ponto
---- por dia da semana). Usa só o que Stats.get já leu; nil sem estatísticas.
+--- Panel reading cards, like SimpleUI's: Today (time and pages),
+--- Daily average (last 7 days) and Streak (consecutive days, with a dot
+--- per weekday). Uses only what Stats.get already read; nil without statistics.
 function DashboardView.readingCards(ctx, width)
     local st = ctx.stats
     if not st or not st.today_secs then return nil end
@@ -600,9 +600,9 @@ function DashboardView.readingCards(ctx, width)
                 TextWidget:new{ text = label, face = lab_f, fgcolor = C.TEXT, max_width = inner - isz - 4 } } }
         local ic = DashboardView.icon(icon_name, isz)
         if ic then table.insert(head, RightContainer:new{ dimen = Geom:new{ w = inner, h = head_h }, ic }) end
-        -- mede o número antes de montar a linha: o KOReader guarda as medidas
-        -- do grupo na primeira vez, e um filho incluído depois ficava sem
-        -- posição (4.6.0: "horizontalgroup.lua:51" fechava o KOReader)
+        -- measure the number before building the row: KOReader stores the group's
+        -- measurements the first time, and a child added later was left without
+        -- a position (4.6.0: "horizontalgroup.lua:51" crashed KOReader)
         local value_w = TextWidget:new{ text = value, face = big_f, fgcolor = C.TEXT, max_width = inner }
         local used = value_w:getSize().w
         local vrow = HorizontalGroup:new{ align = "bottom", value_w }
@@ -632,7 +632,7 @@ function DashboardView.readingCards(ctx, width)
             TextWidget:new{ text = t, face = cap_f, fgcolor = C.SUBTLE, max_width = inner } }
     end
 
-    -- com meta: quanto falta ("faltam 12 min"); cumprida ou sem meta: as páginas
+    -- with a goal: how much is left ("faltam 12 min"); met or no goal: the pages
     local today_cap = Stats.goalLeft(st.today_secs, ctx.daily_goal_min, true)
     local goal_met = (tonumber(ctx.daily_goal_min) or 0) > 0 and (st.today_secs or 0) >= ctx.daily_goal_min * 60
     if (not today_cap or goal_met) and (st.today_pages or 0) > 0 then
@@ -642,15 +642,15 @@ function DashboardView.readingCards(ctx, width)
     local today_val = (st.today_secs or 0) < 60 and "0 min" or Stats.formatDuration(st.today_secs)
     local c1 = card(T("Hoje"), "card_hoje", today_val, nil, caption(today_cap or T("lido hoje")), { reading = "today" })
 
-    -- 6.0.1: a média com os 7 dias em barrinhas (a altura pelo maior dia);
-    -- sem os minutos de cada dia ou sem leitura, a legenda de antes
+    -- 6.0.1: the average with the 7 days as mini bars (height by the largest day);
+    -- without each day's minutes or without reading, the previous caption
     local avg = st.avg7_secs or 0
     local mini
     if type(st.week_secs) == "table" and #st.week_secs == 7 then
         local best = 0
         for _, s in ipairs(st.week_secs) do best = math.max(best, tonumber(s) or 0) end
         if best >= 60 then
-            -- finas, para lerem como barras (largas e baixas viravam bolinhas)
+            -- thin, so they read as bars (wide and low ones looked like little balls)
             local bw = math.max(4, math.min(math.floor(cap_h * 0.4), math.floor((inner - 6 * 3) / 7 * 0.45)))
             local step = math.floor((inner - bw) / 6)
             local bh_max = cap_h
@@ -667,7 +667,7 @@ function DashboardView.readingCards(ctx, width)
     local c2 = card(T("Média diária"), "card_media", avg < 60 and "0 min" or Stats.formatDuration(avg), nil,
         mini or caption(T("últimos 7 dias")), { reading = "week" })
 
-    -- um ponto por dia (o último é hoje): cheio com leitura, cinza sem
+    -- one dot per day (the last is today): filled with reading, grey without
     local dots
     if st.week_days and #st.week_days == 7 then
         local d = math.max(5, math.min(cap_h - 4, math.floor((inner - 6 * 3) / 7 * 0.75)))
@@ -684,7 +684,7 @@ function DashboardView.readingCards(ctx, width)
     local c3 = card(T("Sequência"), "card_sequencia", tostring(streak), streak == 1 and T("dia") or T("dias"),
         dots or caption(T("dias seguidos")), { reading = "streak" })
 
-    -- todos com a altura do mais alto
+    -- all with the height of the tallest
     local h = math.max(c1:getSize().h, c2:getSize().h, c3:getSize().h)
     local row = HorizontalGroup:new{ align = "top", c1, HorizontalSpan:new{ width = gap }, c2,
         HorizontalSpan:new{ width = gap }, c3 }

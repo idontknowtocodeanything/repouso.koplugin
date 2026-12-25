@@ -1,23 +1,23 @@
 --[[--
-7.12: as notas à mão do Repouso como um caderno de verdade do Ink Away
-(https://github.com/EmirErtorer/ink-away.koplugin), com traços que a borracha,
-o laço e o desfazer dele alcançam, em vez de imagens. 7.13: nos dois sentidos:
-o que muda lá volta para a nota, e uma página nova de lá vira uma nota.
+7.12: Repouso's handwritten notes as a real Ink Away notebook
+(https://github.com/EmirErtorer/ink-away.koplugin), with strokes its eraser,
+lasso and undo can reach, instead of images. 7.13: both ways:
+what changes there goes back to the note, and a new page from there becomes a note.
 
-O caderno é só destas notas ("Notas do Repouso.inkaway", na pasta "Repouso" da
-biblioteca dele); nenhum outro é tocado. O arquivo é lido e montado pelo
-próprio Ink Away (ink/project); nenhum código dele foi copiado.
+The notebook holds only these notes ("Notas do Repouso.inkaway", in the "Repouso" folder of
+its library); no other is touched. The file is read and built by
+Ink Away itself (ink/project); none of its code was copied.
 
-O que já foi acertado fica em <pasta das notas>/inkaway.txt:
-    caderno <hora do caderno> <caminho>
+What has been reconciled is in <notes folder>/inkaway.txt:
+    caderno <notebook time> <path>
     ida-e-volta
-    mexido (há no caderno algo que só o Ink Away mostra: texto, imagem…)
-    antigo <hora> <caminho> (o caderno de antes da 7.13, já copiado para este)
-    <nota> <hora da tinta> <página no caderno> <soma> <escala> <dx> <dy>
-A soma diz se a página mudou no Ink Away; a hora, se a nota mudou aqui. Só um
-lado mudou: o outro acompanha. Os dois: ficam as duas versões, cada uma numa
-página. Uma página apagada num lado não é apagada no outro, nem volta.
-O ponto do caderno é o da nota × escala + (dx, dy).
+    mexido (the notebook has something only Ink Away shows: text, image…)
+    antigo <time> <path> (the pre-7.13 notebook, already copied into this one)
+    <note> <ink time> <page in notebook> <checksum> <scale> <dx> <dy>
+The checksum says whether the page changed in Ink Away; the time, whether the note changed here. Only one
+side changed: the other follows. Both: both versions stay, each on a
+page. A page deleted on one side is not deleted on the other, nor does it come back.
+The notebook point is the note's × scale + (dx, dy).
 ]]
 local HN = require("repouso_handnote")
 
@@ -25,9 +25,9 @@ local Ink = {}
 
 Ink.BOOK = "Notas do Repouso.inkaway"
 Ink.STATE = "inkaway.txt"
-Ink.MAX_FILE = 6 * 1024 * 1024  -- um caderno maior não é aberto (memória do Kindle)
-Ink.AUTO_FILE = 1536 * 1024     -- nem acertado sozinho: só a pedido
-Ink.MAX_POINTS = 300000         -- pontos por envio; o resto vai no próximo
+Ink.MAX_FILE = 6 * 1024 * 1024  -- a larger notebook is not opened (Kindle memory)
+Ink.AUTO_FILE = 1536 * 1024     -- nor reconciled on its own: only on request
+Ink.MAX_POINTS = 300000         -- points per upload; the rest goes in the next
 
 local function lfs()
     local ok, l = pcall(require, "libs/libkoreader-lfs")
@@ -39,7 +39,7 @@ local function mtime(path)
     return l and tonumber((l.attributes(path, "modification"))) or nil
 end
 
---- A soma dos traços de uma página (para saber se mudou).
+--- The checksum of a page's strokes (to know if it changed).
 function Ink.sum(ops)
     local a, n = 7, 0
     local function add(v) a = (a * 31 + math.floor((tonumber(v) or 0) * 4 + 0.5)) % 2147483647 end
@@ -56,7 +56,7 @@ end
 local floor = math.floor
 local function q4(v) return floor(v * 4 + 0.5) / 4 end
 
--- 7.20: algum ponto fora da folha `w`×`h`?
+-- 7.20: any point outside the `w`×`h` sheet?
 local function past(ops, w, h)
     for _, op in ipairs(ops) do
         local pts = type(op) == "table" and type(op.pts) == "table" and op.pts or {}
@@ -67,9 +67,9 @@ local function past(ops, w, h)
     return false
 end
 
---- Onde a página do Repouso fica na folha `w`×`h` do caderno, com linhas a
---- cada `gap`: no meio; na altura, em passos de uma linha, para a letra
---- continuar sobre a pauta.
+--- Where the Repouso page sits on the notebook's `w`×`h` sheet, with lines every
+--- `gap`: in the middle; in height, in steps of one line, so the writing
+--- stays on the ruling.
 function Ink.place(page, w, h, gap)
     local k = math.min(1, w / page.w, h / page.h)
     local ox, oy = floor((w - page.w * k) / 2), floor((h - page.h * k) / 2)
@@ -84,7 +84,7 @@ local function toOp(s, t)
         color = g > 0 and { g, g, g } or nil, pts = pts }
 end
 
---- O cinza (0 preto, 255 branco) de um traço do Ink Away.
+--- The gray (0 black, 255 white) of an Ink Away stroke.
 local function grayOf(op)
     local g, c = 0, op.color
     if type(c) == "table" then
@@ -94,14 +94,14 @@ local function grayOf(op)
     return floor(255 - (255 - g) * a / 255 + 0.5)
 end
 
---- O Repouso desenha isto? (tinta e formas vazias)
+--- Does Repouso draw this? (ink and empty shapes)
 local function drawable(op)
     return type(op) == "table" and type(op.pts) == "table" and not op.hidden and (not op.sym or op.sym == "off")
         and ((op.kind == "ink" and #op.pts >= 2) or (op.kind == "shape" and not op.fill and #op.pts >= 4))
 end
 
---- Um traço ou uma forma do Ink Away como traços do Repouso. nil: o que o
---- Repouso não desenha (texto, imagem, preenchimento, simetria).
+--- An Ink Away stroke or shape as Repouso strokes. nil: what Repouso
+--- does not draw (text, image, fill, symmetry).
 local function toStrokes(op, t)
     if not drawable(op) then return nil end
     local lines
@@ -136,13 +136,13 @@ local function pool(list, key)
 end
 local function take(by, k) return by[k] and table.remove(by[k], 1) end
 
---- Os traços de uma página do Repouso como os do Ink Away, no lugar `t`. `there`: o que está na página de lá: o
---- que não mudou aqui continua o mesmo traço (cor, pincel, pressão, forma), e
---- o que o Repouso não desenha fica embaixo.
---- Devolve os traços e quantos pontos eles têm.
+--- The strokes of a Repouso page as Ink Away's, at place `t`. `there`: what is on the page there: what
+--- didn't change here remains the same stroke (color, brush, pressure, shape), and
+--- what Repouso doesn't draw stays underneath.
+--- Returns the strokes and how many points they have.
 function Ink.ops(page, t, there)
     local list, out, n = {}, {}, 0
-    for _, s in ipairs(page.strokes) do if s.u and #s >= 2 then list[#list + 1] = s end end -- o marcador embaixo da tinta
+    for _, s in ipairs(page.strokes) do if s.u and #s >= 2 then list[#list + 1] = s end end -- the highlighter under the ink
     for _, s in ipairs(page.strokes) do if not s.u and #s >= 2 then list[#list + 1] = s end end
     local same, gone = {}, {}
     if there then
@@ -170,7 +170,7 @@ function Ink.ops(page, t, there)
     return out, n
 end
 
---- As duas páginas têm os mesmos traços?
+--- Do the two pages have the same strokes?
 local function sameInk(a, b)
     local function keys(p)
         local out = {}
@@ -181,7 +181,7 @@ local function sameInk(a, b)
     return keys(a) == keys(b)
 end
 
---- A borracha do Ink Away nos traços que já estavam embaixo dela.
+--- Ink Away's eraser on the strokes that were already under it.
 local function rub(p, op, t)
     local pts, r = op.pts, (tonumber(op.width) or 20) / 2 / t.k
     local step, lx, ly = math.max(1, r * 0.6), nil, nil
@@ -197,9 +197,9 @@ local function rub(p, op, t)
     end
 end
 
---- A página do Ink Away (`ops`, numa folha `w`×`h`) como página do Repouso.
---- `old`: a nota de antes (o traço que não mudou lá continua com a sua ponta) ou só o tamanho dela. Devolve a página, o lugar dela na
---- folha e se ficou de fora algo que só o Ink Away mostra; nil: tinta demais.
+--- The Ink Away page (`ops`, on a `w`×`h` sheet) as a Repouso page.
+--- `old`: the previous note (a stroke unchanged there keeps its tip) or just its size. Returns the page,
+--- its place on the sheet and whether something only Ink Away shows was left out; nil: too much ink.
 function Ink.page(ops, t, old, w, h)
     local p = { v = 1, w = old.w, h = old.h, strokes = {}, ops = {}, redo = {} }
     local by = pool(old.strokes or {}, function(s) return Ink.sum({ toOp(s, t) }) end)
@@ -224,11 +224,11 @@ function Ink.page(ops, t, old, w, h)
             if s[i] < 0 or s[i + 1] < 0 or s[i] > p.w - 1 or s[i + 1] > p.h - 1 then out = true end
         end
     end
-    -- 7.31: o que estava numa camada oculta nunca foi enviado: continua na nota
+    -- 7.31: what was on a hidden layer was never sent: it stays in the note
     for _, s in ipairs(old.unsent or {}) do p.strokes[#p.strokes + 1] = s end
     if out then
-        -- escrito fora da área da nota: a folha inteira do caderno cabe nela
-        -- (e o que passar da folha, numa página maior do Ink Away)
+        -- written outside the note area: the notebook's whole sheet fits in it
+        -- (and what exceeds the sheet, in a larger Ink Away page)
         local x0, y0 = 0, 0
         for _, s in ipairs(p.strokes) do
             for i = 1, #s - 1, 2 do
@@ -242,8 +242,8 @@ function Ink.page(ops, t, old, w, h)
         n.ox, n.oy = floor(x0 + (w - p.w * n.k) / 2), floor(y0 + (h - p.h * n.k) / 2)
         for i, s in ipairs(p.strokes) do
             local c = { w = math.max(1, floor((s.w or 1) * t.k / n.k + 0.5)), g = s.g, t = s.t, u = s.u }
-            -- direto do traço de lá, para reconhecê-lo depois; o que a
-            -- borracha cortou, do pedaço
+            -- straight from the stroke there, to recognize it later; what the
+            -- eraser cut, from the piece
             local o = from[s] and toStrokes(from[s][1], n)[from[s][2]]
             if o then
                 c.w = o.w
@@ -273,7 +273,7 @@ local function idTime(id)
     } or 0
 end
 
--- ---------------------------------------------------------------- o que já foi
+-- ---------------------------------------------------------------- what already was
 function Ink.readState(dir)
     local st = { ids = {} }
     local f = io.open(dir .. "/" .. Ink.STATE, "rb")
@@ -301,15 +301,15 @@ function Ink.readState(dir)
     return st
 end
 
---- Grava num provisório e só troca se tudo foi para o disco (com o disco
---- cheio, quem falha é o close).
+--- Write to a temporary file and swap only if everything reached the disk (with a full
+--- disk, it is the close that fails).
 local function write(path, text)
     local tmp = path .. ".tmp"
     local f = io.open(tmp, "wb")
     if not f then return false end
     local Safe = require("repouso_safe")
     local okw = f:write(text)
-    if okw and Safe.syncFile then okw = Safe.syncFile(f) end -- 7.28: uma queda de energia não corta o caderno
+    if okw and Safe.syncFile then okw = Safe.syncFile(f) end -- 7.28: a power cut doesn't truncate the notebook
     local okc = f:close()
     if not okw or not okc or not os.rename(tmp, path) then os.remove(tmp); return false end
     if Safe.syncDirs then pcall(Safe.syncDirs, { [path:match("^(.*)/[^/]*$") or "."] = true }) end
@@ -330,9 +330,9 @@ local function writeState(dir, st)
     return write(dir .. "/" .. Ink.STATE, table.concat(out, "\n") .. "\n")
 end
 
---- O caderno enviado, sem mudança do lado de lá: as mesmas notas que o Repouso
---- já mostra (não aparece duas vezes na lista, nem no bloqueio). O caderno
---- antigo, depois de copiado, também.
+--- The sent notebook, unchanged on that side: the same notes Repouso
+--- already shows (doesn't appear twice in the list, nor on the lock). The old
+--- notebook, once copied, too.
 function Ink.isCopy(dir, path, m)
     if type(path) ~= "string" then return false end
     local st = Ink.readState(dir)
@@ -341,8 +341,8 @@ function Ink.isCopy(dir, path, m)
     return st.path == path and st.at ~= nil and not st.edited and (m or 0) <= st.at + 1
 end
 
--- ---------------------------------------------------------------- acertar
---- O caderno está aberto no Ink Away agora? (ele gravaria por cima)
+-- ---------------------------------------------------------------- reconcile
+--- Is the notebook open in Ink Away now? (it would write over it)
 local function isOpen(path)
     local ok, UIManager = pcall(require, "ui/uimanager")
     for _, w in ipairs(ok and UIManager._window_stack or {}) do
@@ -352,8 +352,8 @@ local function isOpen(path)
     return false
 end
 
---- Falta copiar o caderno antigo `old`? Uma vez só; grande demais, junto com
---- `size` (o do comum): "big", e os dois ficam como estão.
+--- Still need to copy the old notebook `old`? Only once; too large, together with
+--- `size` (the regular one's): "big", and both stay as they are.
 local function wantsOld(st, old, size)
     if type(old) ~= "string" or old:sub(-#Ink.BOOK) == Ink.BOOK or (st.old and st.old.path == old) then return false end
     local l = lfs()
@@ -362,18 +362,18 @@ local function wantsOld(st, old, size)
     return (a.size or 0) + (size or 0) > Ink.AUTO_FILE and "big" or not isOpen(old)
 end
 
---- Copia as páginas de `old` (um caderno do Ink Away já lido) para o fim de
---- `data`, inteiras: também os textos e as imagens. As que já estão lá e as em
---- branco ficam de fora. Devolve quantas foram.
+--- Copy the pages of `old` (an already read Ink Away notebook) to the end of
+--- `data`, whole: texts and images too. Those already there and blank
+--- ones are left out. Returns how many went.
 local function adopt(data, old, dw, dh)
     local top, have, n, ids, new = 0, {}, 0, {}, {}
-    -- a mesma página: feita no mesmo segundo (mesmo que já mudada); sem a hora, com os mesmos traços
+    -- the same page: made in the same second (even if changed); without the time, with the same strokes
     local function key(p) return (tonumber(p.created) or 0) > 0 and tonumber(p.created) or Ink.sum(p.ops) end
     for _, p in ipairs(data.pages) do
         if type(p) == "table" then top = math.max(top, tonumber(p.id) or 0); have[key(p)] = tonumber(p.id) or true end
     end
     for _, p in ipairs(type(old.pages) == "table" and old.pages or { { ops = old.ops } }) do
-        if type(p) == "table" and p.ops == nil and p.id == nil then p = { ops = p } end -- um arquivo bem antigo
+        if type(p) == "table" and p.ops == nil and p.id == nil then p = { ops = p } end -- a very old file
         if type(p) == "table" and type(p.ops) == "table" and #p.ops > 0 then
             local there = have[key(p)]
             if there then ids[p.id or 0] = there
@@ -383,7 +383,7 @@ local function adopt(data, old, dw, dh)
                 top = top + 1; n = n + 1
                 ids[p.id or 0] = top
                 c.id, c.src = top, nil
-                -- numa folha maior que a deste caderno, a página continua grande
+                -- on a sheet larger than this notebook's, the page stays large
                 local wx = (tonumber(p.wx) or tonumber(old.wx) or 1) * math.max(1, (tonumber(old.w) or dw) / dw)
                 local hx = (tonumber(p.hx) or tonumber(old.hx) or 1) * math.max(1, (tonumber(old.h) or dh) / dh)
                 c.wx, c.hx = wx > 1 and wx or nil, hx > 1 and hx or nil
@@ -391,7 +391,7 @@ local function adopt(data, old, dw, dh)
             end
         end
     end
-    -- as ligações entre as páginas copiadas
+    -- the links between the copied pages
     for _, p in ipairs(new) do
         for _, op in ipairs(p.ops) do
             local to = type(op) == "table" and op.kind == "link" and type(op.to) == "table" and not op.to.path and op.to
@@ -401,8 +401,8 @@ local function adopt(data, old, dw, dh)
     return n
 end
 
---- O que está em `path` mudou desde o último acerto, ou falta copiar `old`?
---- (só olha a hora dos arquivos)
+--- Did what is at `path` change since the last reconcile, or is `old` still to be copied?
+--- (only looks at file times)
 function Ink.stale(dir, path, old)
     local m = mtime(path)
     local st = Ink.readState(dir)
@@ -411,15 +411,14 @@ function Ink.stale(dir, path, old)
     return st.path ~= path or not st.both or st.at ~= m
 end
 
---- Acerta as notas de `dir` com o caderno, nos dois sentidos. `o`: { root (a
---- biblioteca), w, h, paper, gap, only (as notas a enviar; nil: todas), auto
---- (sem ninguém pedir), create (faz o caderno mesmo sem nota nenhuma), old (o
---- caderno que o Repouso abria antes da 7.13: copiado uma vez, sem mexer nele) }.
---- Devolve { sent, updated (no caderno), pulled, came (no Repouso), partial,
---- same, failed, left, path, notes (as notas que mudaram aqui), copied (páginas
---- do caderno antigo), old_big }, ou nil e o motivo: "off" (Ink Away desligado), "open", "big", "damaged" ou "write".
+--- Reconcile the notes in `dir` with the notebook, both ways. `o`: { root (the library), w, h, paper,
+--- gap, only (the notes to send; nil: all), auto (without anyone asking), create (make the notebook
+--- even with no note), old (the notebook Repouso opened before 7.13: copied once, without touching
+--- it) }. Returns { sent, updated (in the notebook), pulled, came (in Repouso), partial, same, failed,
+--- left, path, notes (the notes that changed here), copied (pages of the old notebook), old_big }, or
+--- nil and the reason: "off" (Ink Away off), "open", "big", "damaged" or "write".
 function Ink.sync(dir, o)
-    -- entre atualizar para a 7.31 e reiniciar, o caderno antigo ainda separa as camadas: espera
+    -- between updating to 7.31 and restarting, the old notebook still separates layers: wait
     if HN.Layers then return nil, "open" end
     local okp, Project = pcall(require, "ink/project")
     if
@@ -439,10 +438,10 @@ function Ink.sync(dir, o)
     local st = Ink.readState(dir)
     local size = l.attributes(path, "size")
     if size and size > (o.auto and Ink.AUTO_FILE or Ink.MAX_FILE) then return nil, "big" end
-    -- apagado, ou outra biblioteca: vai tudo de novo
+    -- deleted, or another library: everything goes again
     if not size or st.path ~= path then st = { ids = {}, old = st.old } end
 
-    -- o que mudou aqui desde a última vez (sem ler o caderno, se nada mudou)
+    -- what changed here since last time (without reading the notebook, if nothing changed)
     local r = {
         sent = 0,
         updated = 0,
@@ -484,7 +483,7 @@ function Ink.sync(dir, o)
     local dw, dh = tonumber(data.w) or o.w, tonumber(data.h) or o.h
     local gap = type(data.template) == "table" and tonumber(data.template.size) or o.gap
     local function save()
-        -- o que mais houver no arquivo continua nele
+        -- whatever else is in the file stays in it
         local extra = {}
         for k, v in pairs(data) do
             if
@@ -504,14 +503,14 @@ function Ink.sync(dir, o)
         local ok, old = pcall(Project.load, o.old)
         if ok and type(old) == "table" and (type(old.pages) == "table" or type(old.ops) == "table") then
             r.copied = adopt(data, old, dw, dh)
-            -- gravadas antes de tudo: se algo falhar depois, elas já estão no caderno
+            -- saved before anything: if something fails later, they are already in the notebook
             local why = r.copied > 0 and save()
             if why then return nil, why end
             st.old = { mtime = at or 0, path = o.old }
         else
             r.failed = r.failed + 1
             st.old = { mtime = 0, path = o.old }
-        end -- ilegível: não tenta a cada vez, e continua na lista
+        end -- unreadable: don't retry each time, and stays in the list
     end
     local by, top, sums = {}, 0, {}
     for _, p in ipairs(data.pages) do
@@ -526,14 +525,14 @@ function Ink.sync(dir, o)
         return ok and page or nil
     end
 
-    -- 1) do Ink Away para cá
+    -- 1) from Ink Away to here
     local mapped, taken, note_w, note_h = {}, {}, nil, nil
     for _, id in ipairs(ids) do taken[id] = true end
     for id, was in pairs(st.ids) do
         taken[id] = true
         if by[was.page] then mapped[was.page] = id end
     end
-    -- o registro se perdeu: a mesma página já está lá?
+    -- the record was lost: is the same page already there?
     for _, id in ipairs(ids) do
         if not st.ids[id] then
             local born, page = idTime(id), nil
@@ -548,7 +547,7 @@ function Ink.sync(dir, o)
                     local t = page and Ink.place(page, dw, dh, gap)
                     local same = t and Ink.sum(Ink.ops(page, t)) == sumOf(p)
                     if t and not same then
-                        -- ou a nota veio dela
+                        -- or the note came from it
                         local got, at = Ink.page(p.ops, t, { w = page.w, h = page.h }, dw, dh)
                         if got and sameInk(got, page) then same, t = true, at end
                     end
@@ -561,7 +560,7 @@ function Ink.sync(dir, o)
             end
         end
     end
-    -- grava aqui a página `p` do caderno na nota `id`
+    -- write page `p` of the notebook here into note `id`
     local function pull(id, p, old, t)
         local page, at, partial = Ink.page(p.ops, t, old, dw, dh)
         if partial then r.partial = r.partial + 1 end
@@ -569,7 +568,7 @@ function Ink.sync(dir, o)
         local ok, saved = pcall(HN.save, dir, id, page)
         if not ok or not saved then r.failed = r.failed + 1; return false end
         st.ids[id] = { mtime = mtime(HN.path(dir, id)) or os.time(), page = p.id, sum = sumOf(p), t = at }
-        if old.unsent then -- 7.31: os traços que estavam ocultos vão agora para o caderno
+        if old.unsent then -- 7.31: the strokes that were hidden now go to the notebook
             todo[#todo + 1] = { id = id, mtime = st.ids[id].mtime }
             st.ids[id].mtime = 0
         end
@@ -582,11 +581,11 @@ function Ink.sync(dir, o)
         local was = id and st.ids[id]
         if was and sumOf(p) ~= was.sum then
             local m = mtime(HN.path(dir, id))
-            -- 7.28: outra hora, até anterior (relógio atrasado). Só a hora mudou, e não os traços: não vira cópia
+            -- 7.28: another time, even earlier (clock behind). Only the time changed, not the strokes: no copy
             local mine = m and m ~= was.mtime and load(id)
             if m and m ~= was.mtime
                 and not (mine and was.t and Ink.sum(Ink.ops(mine, was.t)) == was.sum) then
-                -- mudou dos dois lados: a de lá vira outra nota, a daqui vai como outra página
+                -- changed on both sides: the one there becomes another note, the one here goes as another page
                 st.ids[id], mapped[p.id] = nil, nil
             else
                 local old = m and load(id)
@@ -606,9 +605,9 @@ function Ink.sync(dir, o)
             end
             if any then
                 if not note_w then
-                    -- do tamanho das outras notas
+                    -- the size of the other notes
                     local last = #ids > 0 and load(ids[#ids])
-                    if last and last.w > last.h then last = nil end -- 7.20: escrita deitada, no relógio de mesa
+                    if last and last.w > last.h then last = nil end -- 7.20: written in landscape, on the desk clock
                     note_w, note_h = last and last.w or o.pw or dw, last and last.h or o.ph or dh
                 end
                 local born = tonumber(p.created) or 0
@@ -623,11 +622,11 @@ function Ink.sync(dir, o)
         end
     end
 
-    -- 2) daqui para o Ink Away
+    -- 2) from here to Ink Away
     local points, changed = 0, 0
     for _, it in ipairs(todo) do
         local was = st.ids[it.id]
-        if was and was.mtime == it.mtime then r.same = r.same + 1 -- reconhecida, ou acabou de vir de lá
+        if was and was.mtime == it.mtime then r.same = r.same + 1 -- recognized, or just came from there
         elseif points > Ink.MAX_POINTS then r.left = r.left + 1
         else
             local page = load(it.id)
@@ -636,7 +635,7 @@ function Ink.sync(dir, o)
                 local there = was and by[was.page]
                 local t = there and was.t or Ink.place(page, dw, dh, gap)
                 local ops, n = Ink.ops(page, t, there and there.ops)
-                if there and past(ops, dw, dh) and not past(there.ops, dw, dh) then -- a nota cresceu
+                if there and past(ops, dw, dh) and not past(there.ops, dw, dh) then -- the note grew
                     t = Ink.place(page, dw, dh, gap)
                     ops, n = Ink.ops(page, t, there.ops)
                 end
@@ -649,7 +648,7 @@ function Ink.sync(dir, o)
                         r.updated, changed = r.updated + 1, changed + 1
                     end
                     st.ids[it.id] = { mtime = it.mtime, page = there.id, sum = sum, t = t }
-                elseif #ops > 0 then -- em branco e nova: nada a enviar
+                elseif #ops > 0 then -- blank and new: nothing to send
                     top = top + 1
                     data.pages[#data.pages + 1] = {
                         id = top,
@@ -666,14 +665,14 @@ function Ink.sync(dir, o)
     end
     st.path = path
     if create and #data.pages == 0 then
-        -- vai ser aberto agora: com uma folha em branco
+        -- it is about to be opened: with a blank sheet
         data.pages[1] = { id = 1, ops = {}, created = os.time(), modified = os.time() }
         changed = 1
     end
     local why
     if changed > 0 then why = save() end
     if why then
-        -- o que veio de lá já está gravado; o que ia fica para a próxima
+        -- what came from there is already saved; what was going is left for next time
         if #r.notes == 0 then return nil, why end
         local keep = Ink.readState(dir)
         if keep.path ~= path then keep = { ids = {} } end
@@ -686,7 +685,7 @@ function Ink.sync(dir, o)
         writeState(dir, keep)
         return nil, why, r
     end
-    -- um texto ou uma imagem só de lá: o caderno continua na lista das notas
+    -- a text or image only there: the notebook stays in the notes list
     st.edited = false
     for _, p in ipairs(data.pages) do
         for _, op in ipairs(type(p) == "table" and type(p.ops) == "table" and p.ops or {}) do

@@ -1,6 +1,6 @@
 --[[--
-Página Notas do painel: as ações, a nota (em páginas) e as notas da pasta.
-Carregado por repouso_view.lua: require("repouso_view_notes")(DashboardView, P).
+The panel's Notes page: the actions, the note (in pages) and the folder's notes.
+Loaded by repouso_view.lua: require("repouso_view_notes")(DashboardView, P).
 ]]
 return function(DashboardView, P)
 local C = P.C
@@ -25,11 +25,11 @@ local hitbox = P.hitbox
 local sectionLabel = P.sectionLabel
 local function shownName(name) return require("repouso_vaultnotes").shown(name) end
 
---[[ 6.6.1: Notas. Em cima, as ações ("+ Anotar" numa nota só, ou "+ Nova" e
-     "Hoje" numa pasta; "Cofre ›") e a linha do servidor ("Sincronizar ›"); depois a nota (as
-     anotações mais recentes, que ficam no fim dela) ou as notas da pasta,
-     as fixadas primeiro. 7.2: sem a seção dos outros plugins (a área de
-     leitura ganhou o espaço). Cada toque abre a nota ou a janela. ]]
+--[[ 6.6.1: Notes. At the top, the actions ("+ Jot down" for a single note, or "+ New" and
+     "Today" for a folder; "Vault ›") and the server line ("Sync ›"); then the note (the
+     most recent entries, which are at its end) or the folder's notes,
+     pinned ones first. 7.2: without the other plugins section (the reading
+     area gained the space). Each tap opens the note or the window. ]]
 local function buildNotesPage(ctx, width, max_h)
     local group = VerticalGroup:new{ align = "left" }
     local d = ctx.notes or {}
@@ -61,9 +61,9 @@ local function buildNotesPage(ctx, width, max_h)
         ) -- 7.3 (Q5)
         return group
     end
-    -- 7.4: duas seções na mesma página: Locais (só no Kindle, anotações
-    -- rápidas) e Obsidian (o cofre: sincroniza, servidor, grafo). O toque troca.
-    local ah = math.max(math.floor(af.size * 1.9), require("repouso_style").touchMin()) -- 7.28: para o dedo
+    -- 7.4: two sections on the same page: Local (only on the Kindle, quick
+    -- notes) and Obsidian (the vault: sync, server, graph). Tapping switches.
+    local ah = math.max(math.floor(af.size * 1.9), require("repouso_style").touchMin()) -- 7.28: for the finger
     if d.has_vault then
         local seg = HorizontalGroup:new{ align = "center" }
         local half = math.floor(width / 2)
@@ -97,33 +97,33 @@ local function buildNotesPage(ctx, width, max_h)
         add(seg, ah + 4)
         add(VerticalSpan:new{ width = math.floor(gap / 2) }, math.floor(gap / 2))
     end
-    -- ações, em células iguais (7.2: "Nota do dia" abre a nota do dia; "Cofre ›",
-    -- a cópia do cofre no Kindle, sem Wi-Fi; o servidor fica dentro dela)
+    -- actions, in equal cells (7.2: "Daily note" opens the daily note; "Vault ›",
+    -- the vault copy on the Kindle, without Wi-Fi; the server is inside it)
     local acts = {}
     if d.mode == "note" then
-        acts[#acts + 1] = { T("Anotar"), { note_add = d.note and d.note.rel } } -- 7.3: glossário
+        acts[#acts + 1] = { T("Anotar"), { note_add = d.note and d.note.rel } } -- 7.3: glossary
     else
         acts[#acts + 1] = { T("+ Nota"), { note_new = true } }
         acts[#acts + 1] = { T("Nota do dia"), { note_daily = true } }
     end
-    -- 7.7: um desenho novo (7.26.1: antes entrava na nota escolhida, e há sempre uma: os desenhos iam todos para
-    -- ela). Na nota, por Abrir › À mão; com uma nota só para tudo, a folha dela
+    -- 7.7: a new drawing (7.26.1: it used to go into the chosen note, and there is always one: all drawings
+    -- went to it). In a note, via Open › Handwritten; with a single note for everything, its sheet
     local own = d.mode == "note" and d.note and not d.note.hand and tostring(d.note.rel) or ""
-    own = own:lower():match("%.md$") and own -- num .base (tabela do Obsidian), a linha da folha estragaria o arquivo
+    own = own:lower():match("%.md$") and own -- in a .base (Obsidian table), the sheet line would break the file
     acts[#acts + 1] = { T("Nota à mão"), own and { note_hand = own } or { note_draw = true } }
     if d.space ~= "local" then
         acts[#acts + 1] = { T("Cofre ›"), { vault_browse = true } }
-    elseif d.mode == "folder" and math.max(d.total or 0, #(d.list or {})) > 3 then -- 7.28: conta os desenhos
-        acts[#acts + 1] = { T("Todas ›"), { vault_browse = "local" } } -- 7.23: as que não cabem na lista
+    elseif d.mode == "folder" and math.max(d.total or 0, #(d.list or {})) > 3 then -- 7.28: counts the drawings
+        acts[#acts + 1] = { T("Todas ›"), { vault_browse = "local" } } -- 7.23: the ones that do not fit in the list
     end
     add(DashboardView.actionRow(acts, width))
     add(VerticalSpan:new{ width = Size.span.vertical_default }, Size.span.vertical_default)
-    -- onde estão e quando sincronizou (7.5.1: Obsidian desligado, nada: as notas locais ocupam a página;
-    -- 7.25: com notas, nem o convite: a pasta do cofre se escolhe em Mais › Ajustes e no menu)
+    -- where they are and when it synced (7.5.1: Obsidian off, nothing: local notes fill the page;
+    -- 7.25: with notes, not even the invitation: the vault folder is chosen in More › Settings and in the menu)
     if d.obsidian_off or (d.space == "local" and not d.has_vault and (d.total or 0) > 0) then
         add(VerticalSpan:new{ width = math.floor(gap / 2) }, math.floor(gap / 2))
     elseif d.space == "local" and not d.has_vault then
-        -- sem cofre: as notas locais funcionam; o Obsidian é um toque adiante
+        -- without a vault: local notes work; Obsidian is one tap further
         add(
             hitbox(
                 LeftContainer:new{
@@ -140,7 +140,7 @@ local function buildNotesPage(ctx, width, max_h)
             math.floor(sf.size * 1.8)
         )
     elseif d.space ~= "local" and d.cloud then
-        -- 7.25: a linha do servidor é o botão: de onde vem, quando sincronizou e "Sincronizar ›"
+        -- 7.25: the server line is the button: where it comes from, when it synced and "Sync ›"
         local lh = require("repouso_style").touchMin()
         local go = TextWidget:new{ text = T("Sincronizar ›"), face = af, fgcolor = C.TEXT, max_width = math.floor(width / 2) }
         local gw = go:getSize().w + Size.span.horizontal_default * 2
@@ -158,16 +158,16 @@ local function buildNotesPage(ctx, width, max_h)
     add(VerticalSpan:new{ width = gap }, gap)
     local nt = d.note
     if d.mode == "folder" then
-        -- 7.0: os títulos (o escolhido com ▸, as fixadas com o alfinete); o toque
-        -- escolhe a nota e o texto dela aparece na área de leitura logo abaixo
+        -- 7.0: the titles (the chosen one with ▸, pinned ones with the pin); tapping
+        -- chooses the note and its text appears in the reading area just below
         local list = d.list or {}
-        local files = 0 -- 7.24: as folhas à mão estão em À mão, não no total das notas
+        local files = 0 -- 7.24: handwritten sheets are in Handwritten, not in the notes total
         for _, it in ipairs(list) do if not it.hand then files = files + 1 end end
         local right = (d.total or 0) > files and string.format(T("%d no total"), d.total) or nil
-        -- 7.3.3: tocar no título da lista troca a ordem (recentes ↔ nome)
+        -- 7.3.3: tapping the list title switches the order (recent ↔ name)
         local order = d.sort == "name" and T("por nome ⇅") or T("recentes ⇅")
         right = right and (right .. " · " .. order) or order
-        -- 7.26.1: a ordem com 40 px de altura, para o dedo
+        -- 7.26.1: the order with 40 px of height, for the finger
         local rest = math.max(0, require("repouso_style").px(40) - label_h)
         add(hitbox(VerticalGroup:new{ align = "left", sectionLabel(T("NOTAS"), width, right),
             VerticalSpan:new{ width = rest } }, { notes_sort = true }), label_h + rest)
@@ -175,13 +175,13 @@ local function buildNotesPage(ctx, width, max_h)
             hint((d.space == "local" or not d.cloud) and T("Nenhuma nota ainda. Toque em + Nota.")
                 or T("Nenhuma nota ainda. Toque em + Nota ou em Sincronizar."))
         end
-        local nh = math.max(math.floor(rf.size * 2.2), require("repouso_style").px(48)) -- 7.23: linhas mais altas, para o dedo
-        -- a área de leitura fica com pelo menos metade do que sobra
+        local nh = math.max(math.floor(rf.size * 2.2), require("repouso_style").px(48)) -- 7.23: taller lines, for the finger
+        -- the reading area gets at least half of what is left
         local fit = math.floor((avail - used) * 0.45 / nh)
         local shown = math.max(math.min(#list, fit, DashboardView.NOTE_TITLES), (#list > 0) and 1 or 0)
         local rows = {}
         for idx = 1, shown do rows[idx] = list[idx] end
-        -- 7.2: a nota escolhida sempre aparece na lista (no lugar da última)
+        -- 7.2: the chosen note always shows in the list (in place of the last one)
         local on_list = false
         for _, it in ipairs(rows) do if nt and it.rel == nt.rel then on_list = true end end
         if nt and not on_list and #rows > 0 then
@@ -192,7 +192,7 @@ local function buildNotesPage(ctx, width, max_h)
         for _, it in ipairs(rows) do
             local on = nt and it.rel == nt.rel
             local when = TextWidget:new{ text = it.when ~= shownName(it.name) and it.when or "", face = sf, fgcolor = C.SUBTLE }
-            if it.pinned then -- 7.23: o alfinete antes da data, também na escolhida
+            if it.pinned then -- 7.23: the pin before the date, also on the chosen one
                 local mark = DashboardView.icon("pin_on", math.floor(sf.size * 1.2))
                     or TextWidget:new{ text = T("fixada") .. " ·", face = sf, fgcolor = C.SUBTLE }
                 when = HorizontalGroup:new{ align = "center", mark, HorizontalSpan:new{ width = 6 }, when }
@@ -204,10 +204,10 @@ local function buildNotesPage(ctx, width, max_h)
             local trow = OverlapGroup:new{ dimen = Geom:new{ w = width, h = nh },
                 LeftContainer:new{ dimen = Geom:new{ w = width, h = nh }, name },
                 RightContainer:new{ dimen = Geom:new{ w = width, h = nh }, when } }
-            -- tocar na nota já escolhida abre a nota
+            -- tapping the already chosen note opens it
             add(hitbox(trow, on and { note = it.rel } or { note_pick = it.rel }), nh)
         end
-        if nt then -- 7.18: um traço fino separa a lista do texto da nota
+        if nt then -- 7.18: a thin rule separates the list from the note text
             local lh = Size.line.thin or 1
             add(VerticalGroup:new{ align = "left", VerticalSpan:new{ width = math.floor(gap / 2) },
                 LineWidget:new{ dimen = Geom:new{ w = width, h = lh }, background = C.LINE },
@@ -224,16 +224,16 @@ local function buildNotesPage(ctx, width, max_h)
     return group
 end
 
---- 7.0: até quantos títulos a página Notas lista acima da área de leitura.
+--- 7.0: up to how many titles the Notes page lists above the reading area.
 DashboardView.NOTE_TITLES = 5
 
---- 7.0: divide os parágrafos (alturas em `heights`) em páginas que cabem em
---- `room`: { {primeiro, último}, ... }. from_end: a última página fica cheia
---- (nas anotações, o mais recente está no fim). Um parágrafo maior que a
---- área fica sozinho numa página (cortado, com reticências).
---- 7.26.1: `flex`: a altura mínima de cada desenho. Ele fica na página do texto
---- que vem antes, no espaço que sobra (heights[i] passa a ser esse espaço); com
---- menos que o mínimo, vai para a página seguinte, no tamanho dele.
+--- 7.0: splits the paragraphs (heights in `heights`) into pages that fit in
+--- `room`: { {first, last}, ... }. from_end: the last page is full
+--- (in entries, the most recent is at the end). A paragraph larger than the
+--- area goes alone on a page (cut, with an ellipsis).
+--- 7.26.1: `flex`: the minimum height of each drawing. It stays on the page of the text
+--- before it, in the space left (heights[i] becomes that space); with
+--- less than the minimum, it goes to the next page, at its own size.
 function DashboardView.notePages(heights, room, from_end, heads, flex)
     heads, flex = heads or {}, flex or {}
     local pages, n = {}, #heights
@@ -241,7 +241,7 @@ function DashboardView.notePages(heights, room, from_end, heads, flex)
         local b = n
         while b >= 1 do
             local a, used = b, heights[b]
-            if flex[b] then -- todo o texto deste desenho cabe com ele?
+            if flex[b] then -- does all the text of this drawing fit with it?
                 local top, text = b, 0
                 while top > 1 and not flex[top - 1] do top = top - 1; text = text + heights[top] end
                 if text + used > room and text + flex[b] <= room then
@@ -250,7 +250,7 @@ function DashboardView.notePages(heights, room, from_end, heads, flex)
                 end
             end
             while a > 1 and used + heights[a - 1] <= room do a = a - 1; used = used + heights[a] end
-            -- um título não fecha a página de cima: o primeiro parágrafo dele vai junto
+            -- a heading does not close the page above: its first paragraph goes with it
             if a > 1 and a < b and heads[a - 1] then a = a + 1 end
             table.insert(pages, 1, { a, b })
             b = a - 1
@@ -266,7 +266,7 @@ function DashboardView.notePages(heights, room, from_end, heads, flex)
                 b = b + 1
                 used = used + heights[b]
             end
-            -- um título no pé da página passa para a próxima, junto do texto dele
+            -- a heading at the foot of a page moves to the next, with its text
             if b > a and b < n and heads[b] then b = b - 1 end
             pages[#pages + 1] = { a, b }
             a = b + 1
@@ -275,26 +275,26 @@ function DashboardView.notePages(heights, room, from_end, heads, flex)
     return pages
 end
 
--- as páginas da última nota medida (medir é o que custa: cada parágrafo
--- vira um TextBoxWidget); muda a nota, a largura ou a altura, mede de novo
+-- the pages of the last note measured (measuring is the costly part: each paragraph
+-- becomes a TextBoxWidget); if note, width or height change, measures again
 local pages_cache = { key = nil, pages = nil, sizes = nil }
---- 7.26.1: até quanto um desenho encolhe para ficar na página do texto.
+--- 7.26.1: how far a drawing shrinks to stay on the text page.
 DashboardView.NOTE_HAND_MIN = 0.4
 
---- 7.0: a área de leitura da página Notas: o texto da nota numa caixa, uma
---- página por vez, com "▲", "2 / 5", "▼" e "Abrir ›" embaixo (7.3: setas sem texto).
---- Tocar no texto também abre a nota. Devolve o widget e a altura (ou nil,
---- sem espaço).
+--- 7.0: the Notes page reading area: the note text in a box, one
+--- page at a time, with "▲", "2 / 5", "▼" and "Open ›" below (7.3: arrows without text).
+--- Tapping the text also opens the note. Returns the widget and the height (or nil,
+--- with no space).
 local function flatName(s)
     return (require("repouso_vaultnotes").shown(s):gsub("[%s_]+", " "):gsub("^ ", ""):gsub(" $", ""))
 end
 function DashboardView.noteViewport(nt, width, room_h, f, from_start)
     if nt.hand then return DashboardView.handnoteViewport(nt, width, room_h, f) end -- 7.9 (repouso_view_handnote)
-    local flat = DashboardView.bands ~= false and DashboardView.einkNotes ~= false -- 7.6.6: sem caixa, como na Folha
+    local flat = DashboardView.bands ~= false and DashboardView.einkNotes ~= false -- 7.6.6: no box, as in Folha
     local border = flat and 0 or math.max(1, Size.border.thin or 1)
     local pad = flat and 0 or math.floor(f.rf.size * 0.6)
     local nav_h = math.floor(f.af.size * 2.5)
-    -- 7.23: Fixar e Abrir com a altura de um botão (7.24: também deitado, se ainda couber o texto)
+    -- 7.23: Pin and Open with a button's height (7.24: also in landscape, if the text still fits)
     local touch = require("repouso_style").touchMin()
     if room_h - touch - 2 * (border + pad) >= f.rf.size * 3 then nav_h = math.max(nav_h, touch) end
     local inner_w = width - 2 * (border + pad)
@@ -302,15 +302,15 @@ function DashboardView.noteViewport(nt, width, room_h, f, from_start)
     if inner_h < f.rf.size * 3 or inner_w < 40 then return nil end
     local bgap = math.floor(f.rf.size * 0.45)
     local from_end = not from_start
-    local col_w = DashboardView.noteColumn(f) -- 7.6.6: no desenho da Folha (repouso_view_noterow)
-    -- 7.23: a folha à mão da nota é o desenho dela (sem tinta aqui, o nome)
+    local col_w = DashboardView.noteColumn(f) -- 7.6.6: in the Folha design (repouso_view_noterow)
+    -- 7.23: the note's handwritten sheet is its drawing (with no ink here, the name)
     local function box(b, h)
         local img = b.stamp and nt.plugin
             and require("repouso_handtext").widget(nt.plugin, b.hand, inner_w, math.min(h or inner_h, inner_h), C.dark)
         return img or DashboardView.noteRow(b, f, inner_w, h, col_w)
     end
     local blocks = nt.blocks or {}
-    -- 7.24: o nome já está na lista de cima: a 1ª linha "# título" igual a ele não se repete
+    -- 7.24: the name is already in the list above: a 1st line "# title" equal to it is not repeated
     if #blocks > 1 and blocks[1].heading and not nt.cut_before
         and flatName(blocks[1].text) == flatName(nt.name) then
         blocks = { unpack(blocks, 2) }
@@ -356,13 +356,13 @@ function DashboardView.noteViewport(nt, width, room_h, f, from_start)
             local w = box(blocks[i], sizes[i])
             local h = w:getSize().h
             if h > inner_h - content_h then
-                -- sozinho não cabe: o começo dele, com reticências (o resto, ao abrir)
+                -- does not fit even alone: its beginning, with an ellipsis (the rest, on opening)
                 w:free()
                 h = math.max(f.rf.size, inner_h - content_h)
                 w = box(blocks[i], h)
             end
-            -- 7.2: o toque numa caixa marca a tarefa (área menor que a da
-            -- caixa inteira, que abre a edição: vence no toque)
+            -- 7.2: tapping a box marks the task (area smaller than that of the
+            -- whole box, which opens editing: wins the tap)
             local b = blocks[i]
             if b.task and b.line then
                 w = hitbox(w, { note_task = { rel = nt.rel, line = b.line }, note_hold = nt.rel })
@@ -375,14 +375,14 @@ function DashboardView.noteViewport(nt, width, room_h, f, from_start)
             end
         end
     end
-    -- a caixa tem sempre a mesma altura: os botões não mudam de lugar
+    -- the box always has the same height: the buttons do not move
     if inner_h > content_h then table.insert(content, VerticalSpan:new{ width = inner_h - content_h }) end
     local frame = FrameContainer:new{ bordersize = border, radius = Size.radius.window or 7, padding = pad,
         margin = 0, color = C.TEXT, background = C.BG, content }
-    --[==[ 7.3 (Q7): tocar no texto vira a página (metade direita: adiante;
-         esquerda: volta), como no leitor de notícias; editar fica no toque
-         longo (note_hold) e no Editar da janela da nota. Nenhum toque
-         simples abre o teclado. ]==]
+    --[==[ 7.3 (Q7): tapping the text turns the page (right half: forward;
+         left: back), as in the news reader; editing is on long
+         press (note_hold) and in Edit in the note window. No simple
+         tap opens the keyboard. ]==]
     local fs = frame:getSize()
     local half = math.floor(fs.w / 2)
     local function side(p, w)
@@ -393,8 +393,8 @@ function DashboardView.noteViewport(nt, width, room_h, f, from_start)
     local out = VerticalGroup:new{ align = "left", OverlapGroup:new{ dimen = Geom:new{ w = fs.w, h = fs.h }, frame,
         LeftContainer:new{ dimen = Geom:new{ w = fs.w, h = fs.h }, side(cur - 1, half) },
         RightContainer:new{ dimen = Geom:new{ w = fs.w, h = fs.h }, side(cur + 1, fs.w - half) } } }
-    -- embaixo: as páginas à esquerda (▲ 1 / 2 ▼, juntas); à direita, o alfinete
-    -- (7.26.1: só o ícone, cheio na nota fixada) e o Abrir, na margem do texto
+    -- below: pages on the left (▲ 1 / 2 ▼, together); on the right, the pin
+    -- (7.26.1: icon only, filled on a pinned note) and Open, at the text margin
     local cell = math.min(touch, math.floor(width / 6))
     local ends, row_w = HorizontalGroup:new{ align = "center" }, 0
     local function put(group, widget, w, container, action)

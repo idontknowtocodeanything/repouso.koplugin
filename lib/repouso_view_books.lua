@@ -1,6 +1,6 @@
 --[[--
-Livros: capas, cartões, listas e as tarefas ao lado do relógio (6.1: saíram do repouso_view.lua).
-Carregado por repouso_view.lua: require("repouso_view_books")(DashboardView, P).
+Books: covers, cards, lists and the tasks beside the clock (6.1: moved out of repouso_view.lua).
+Loaded by repouso_view.lua: require("repouso_view_books")(DashboardView, P).
 ]]
 return function(DashboardView, P)
 local C = P.C
@@ -26,27 +26,27 @@ local logger = P.logger
 local mark = P.mark
 local sectionLabel = P.sectionLabel
 ---------------------------------------------------------------------------
--- Próximas leituras
+-- Next reads
 ---------------------------------------------------------------------------
 local function coverWidget(book, w, h, ctx)
     local ImageWidget = require("ui/widget/imagewidget")
     local inner
     local iw, ih = math.floor(w - 2 * Size.border.thin), math.floor(h - 2 * Size.border.thin)
-    -- a capa já vem reduzida ao tamanho (e guardada): não reduz a cada minuto
+    -- the cover already comes reduced to size (and stored): does not reduce every minute
     local bb = ctx.show_covers and ctx.getCover and ctx.getCover(book.file, iw, ih)
     if bb then
         local ok, img = pcall(ImageWidget.new, ImageWidget, {
             image = bb,
-            image_disposable = false, -- o cache de capas é dono do blitbuffer
+            image_disposable = false, -- the cover cache owns the blitbuffer
             width = iw,
             height = ih,
-            scale_factor = 0, -- ajusta mantendo a proporção
+            scale_factor = 0, -- fits keeping the proportion
         })
         if ok then inner = img end
     end
     if not inner then
-        -- placeholder tipográfico, como no SimpleUI quando falta capa
-        -- título (e autor, se couber) centralizados no lugar da capa
+        -- typographic placeholder, as in SimpleUI when the cover is missing
+        -- title (and author, if it fits) centred in place of the cover
         local inner_w = w - 2 * Size.border.thin - 2 * Size.padding.default
         local inner_h = h - 2 * Size.border.thin - 2 * Size.padding.default
         local author_face = face(C.FACE_REGULAR, fsize(0.020, 8))
@@ -59,7 +59,7 @@ local function coverWidget(book, w, h, ctx)
                 width = inner_w,
                 alignment = "center",
                 fgcolor = C.TEXT,
-                bgcolor = C.PLACEHOLDER, -- mesmo fundo da capa sem imagem
+                bgcolor = C.PLACEHOLDER, -- same background as the cover without image
                 height = inner_h - (show_author and (author_h + Size.span.vertical_default) or 0),
                 height_overflow_show_ellipsis = true,
             },
@@ -104,7 +104,7 @@ local function linesBox(text, f, width, lines, color, bold, alignment)
     }
 end
 
--- Barra de progresso fina (dois filetes) + porcentagem; `left`: junto do título (capa ao lado)
+-- Thin progress bar (two rules) + percentage; `left`: next to the title (cover beside)
 local function progressLine(percent, width, left)
     local f = face(C.FACE_BOLD, fsize(0.022, 8))
     local label = TextWidget:new{ text = string.format(" %d%%", math.floor(percent * 100 + 0.5)),
@@ -124,7 +124,7 @@ local function progressLine(percent, width, left)
     return (left and LeftContainer or CenterContainer):new{ dimen = Geom:new{ w = width, h = lh }, row }
 end
 
--- Quantas linhas o título ocupa (1 ou 2) na largura do cartão.
+-- How many lines the title takes (1 or 2) in the card width.
 local function titleLines(title, card_w)
     local f = face(C.FACE_BOLD, fsize(0.026, 9))
     local lh = math.floor((1 + 0.3) * f.size + 0.5)
@@ -135,9 +135,9 @@ local function titleLines(title, card_w)
     return h > lh * 1.5 and 2 or 1
 end
 
--- Linhas reservadas para os títulos de uma fileira: a do maior título, para
--- que capas, títulos e autores fiquem na mesma altura em todos os cartões
--- (sem um buraco sob títulos de uma linha só).
+-- Lines reserved for the titles of a row: that of the longest title, so
+-- that covers, titles and authors are at the same height on all cards
+-- (without a hole under single-line titles).
 local function rowTitleLines(list, card_w)
     local n = 1
     for _, b in ipairs(list) do
@@ -158,7 +158,7 @@ local function bookCard(book, card_w, cover_h, ctx, title_lines)
     local group = VerticalGroup:new{ align = "center" }
     table.insert(group, CenterContainer:new{
         dimen = Geom:new{ w = card_w, h = cover_h },
-        repouso_cover_h = cover_h, -- (testes: o tamanho da capa)
+        repouso_cover_h = cover_h, -- (tests: the cover size)
         coverWidget(book, cover_w, cover_h, ctx),
     })
     table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
@@ -189,7 +189,7 @@ local function bookListRow(book, width)
     local text = book.title or ""
     if book.author_text then text = text .. " — " .. book.author_text end
     local reason = book.reason and ("  " .. book.reason) or ""
-    -- motivo limitado a 40% da linha (um motivo longo invadia o título)
+    -- reason limited to 40% of the line (a long reason invaded the title)
     local reason_w = TextWidget:new{ text = reason, face = face(C.FACE_REGULAR, fsize(0.023, 8)),
                                      fgcolor = C.SUBTLE, max_width = math.max(10, math.floor(width * 0.4)) }
     local rw = math.min(reason_w:getSize().w, math.floor(width * 0.4))
@@ -212,9 +212,9 @@ local function emptyBooksText(width)
     }
 end
 
---- Livros compactos com capa (painel com cartões e agenda): até dois lado a
---- lado, cada um com a capa pequena à esquerda e título, autor e progresso
---- (ou o motivo) ao lado, como o "lendo agora" do SimpleUI. nil se não couber.
+--- Compact books with cover (panel with cards and agenda): up to two side by
+--- side, each with the small cover on the left and title, author and progress
+--- (or the reason) beside it, like SimpleUI's "reading now". nil if it does not fit.
 local function buildCompactBooks(ctx, width, max_height)
     local list = {}
     if ctx.current_book then list[#list + 1] = setmetatable({ is_current = true }, { __index = ctx.current_book }) end
@@ -229,7 +229,7 @@ local function buildCompactBooks(ctx, width, max_height)
     local tf = face(C.FACE_BOLD, fsize(0.024, 9))
     local mf = face(C.FACE_REGULAR, fsize(0.021, 8))
     local cover_h = math.min(math.floor(Screen:getHeight() * 0.16), max_height - label_h)
-    -- 7.13.2: pouca altura no painel: ao menos a menor capa, e o título numa linha
+    -- 7.13.2: little height on the panel: at least the smallest cover, and the title on one line
     if ctx.tight_books then cover_h = math.max(cover_h, math.floor(Screen:getHeight() * 0.08)) end
     if cover_h < math.floor(Screen:getHeight() * 0.08) then return nil end
     local cover_w = math.floor(cover_h * 2 / 3)
@@ -244,7 +244,7 @@ local function buildCompactBooks(ctx, width, max_height)
         else
             label = T("PRÓXIMA LEITURA")
         end
-        -- coluna de texto montada inteira antes de entrar na linha
+        -- text column built whole before going into the row
         local col = VerticalGroup:new{ align = "left",
             linesBox(book.title, tf, text_w, ctx.tight_books and 1 or 2, C.TEXT, true, "left") }
         if book.author_text then table.insert(col, linesBox(book.author_text, mf, text_w, 1, C.MUTED, nil, "left")) end
@@ -256,7 +256,7 @@ local function buildCompactBooks(ctx, width, max_height)
                 table.insert(col, VerticalSpan:new{ width = Size.span.vertical_default })
                 table.insert(col, progressLine(book.percent, text_w, true))
             end
-            -- com pouca altura, o "faltam ~2 h" só entra se couber ao lado da capa
+            -- with little height, "faltam ~2 h" only goes in if it fits beside the cover
             if
                 book.left_text
                 and not (
@@ -300,7 +300,7 @@ function buildBooks(ctx, width, max_height)
         current = setmetatable({ is_current = true }, { __index = current })
     end
 
-    -- modo lista (sem capas)
+    -- list mode (without covers)
     if not ctx.show_covers then
         local group = VerticalGroup:new{ align = "left" }
         if current then
@@ -316,7 +316,7 @@ function buildBooks(ctx, width, max_height)
                     or nil,
             }, width)
             table.insert(group, hitbox(row, { open = current.file, current = true }))
-            if ctx.short_books then return group end -- 7.24: deitado, só o livro aberto
+            if ctx.short_books then return group end -- 7.24: landscape, only the open book
         end
         table.insert(group, sectionLabel(T("PRÓXIMAS LEITURAS"), width))
         if #books == 0 then table.insert(group, emptyBooksText(width)) end
@@ -324,7 +324,7 @@ function buildBooks(ctx, width, max_height)
         return group
     end
 
-    -- capas pequenas demais (letra grande, tela cheia): a lista sem capas lê melhor
+    -- covers too small (large font, full screen): the list without covers reads better
     local min_cover = math.floor(math.min(Screen:getWidth(), Screen:getHeight()) * 0.09)
     local function tooSmall(h)
         return h < min_cover and not ctx._covers_fallback
@@ -337,17 +337,17 @@ function buildBooks(ctx, width, max_height)
         )
     end
     local gap = Size.span.horizontal_default * 3
-    -- respiro entre o rótulo da seção e as capas
+    -- spacing between the section label and the covers
     local label_gap = Size.span.vertical_default * 2
     local label_h = sectionLabel("X", width):getSize().h + label_gap
-    -- reserva espaço para título (2 linhas) + autor + motivo/progresso
+    -- reserves space for title (2 lines) + author + reason/progress
     local meta_lines = 2 + ((current and current.left_text) and 1 or 0) + ((current and current.series_text) and 1 or 0)
     local function coverHeight(card_w, title_lines)
         local text_h = math.floor(face(C.FACE_BOLD, fsize(0.026, 9)).size * 1.3 * (title_lines or 2)
             + face(C.FACE_REGULAR, fsize(0.023, 8)).size * 1.3 * meta_lines + Size.span.vertical_default)
         return math.max(40, math.min(math.floor(card_w * 1.5), max_height - label_h - text_h))
     end
-    -- centraliza só na horizontal (a fileira fica colada no rótulo, como à esquerda)
+    -- centres only horizontally (the row stays stuck to the label, as on the left)
     local function hcenter(widget, w)
         local pad = math.max(0, math.floor((w - widget:getSize().w) / 2))
         if pad == 0 then return widget end
@@ -376,8 +376,8 @@ function buildBooks(ctx, width, max_height)
         return group
     end
 
-    -- "Lendo agora" à esquerda | filete | "Próximas leituras" à direita.
-    -- Só entram as sugestões que cabem com cartões de largura confortável.
+    -- "Lendo agora" on the left | rule | "Próximas leituras" on the right.
+    -- Only the suggestions that fit with comfortably wide cards go in.
     local divider_w = 2 * gap + Size.line.thin
     local min_card = math.floor(width * 0.26)
     local max_cards = math.max(1, math.floor((width - divider_w + gap) / (min_card + gap)))
@@ -429,10 +429,10 @@ function buildBooks(ctx, width, max_height)
 end
 
 ---------------------------------------------------------------------------
--- Clima (Open-Meteo, lido do cache) — painel à direita do relógio
+-- Weather (Open-Meteo, read from cache) — panel right of the clock
 ---------------------------------------------------------------------------
 ---------------------------------------------------------------------------
--- Reaproveitar o bloco dos livros entre um minuto e outro (painel)
+-- Reusing the books block from one minute to the next (panel)
 ---------------------------------------------------------------------------
 local function bookKey(b)
     if not b then return "-" end
@@ -440,7 +440,7 @@ local function bookKey(b)
         tostring(b.percent), tostring(b.left_text) }, "\2")
 end
 
---- Chave de tudo o que o bloco dos livros mostra; igual = mesmo desenho.
+--- Key of everything the books block shows; equal = same drawing.
 function DashboardView.booksKey(ctx, width, max_height)
     local parts = {
         tostring(width),
@@ -463,10 +463,10 @@ function DashboardView.booksKey(ctx, width, max_height)
 end
 
 --[[--
-`ctx.section_cache` (só o painel passa) guarda blocos já montados.
-Um bloco reaproveitado devolve também as áreas de toque que tinha. Quem é
-dono da memória é o cache: `free()` do bloco não faz nada enquanto ele
-estiver lá; `DashboardView.sweepCache` libera os que não foram usados.
+`ctx.section_cache` (only the panel passes it) keeps already built blocks.
+A reused block also returns the touch areas it had. The cache
+owns the memory: the block's `free()` does nothing while it
+is there; `DashboardView.sweepCache` frees those not used.
 ]]
 local cachedSection = P.cachedSection
 
@@ -476,8 +476,8 @@ local function cachedBooks(ctx, width, max_height)
     end)
 end
 
--- Relógio à esquerda + clima à direita, separados por um filete vertical
---- Tarefas de hoje (nome) para a sobra da coluna do relógio. nil se não cabe.
+-- Clock on the left + weather on the right, separated by a vertical rule
+--- Today's tasks (name) for the leftover of the clock column. nil if it does not fit.
 function DashboardView.sideTasks(ctx, width, room)
     local list = ctx.side_tasks
     if not list or #list == 0 or not room then return nil end
@@ -487,7 +487,7 @@ function DashboardView.sideTasks(ctx, width, room)
     local gap = Size.span.vertical_large
     local label = DashboardView.bands ~= false and DashboardView.capsLabel(T("TAREFAS DE HOJE"), width)
         or TextWidget:new{ text = T("TAREFAS DE HOJE"), face = lf, fgcolor = C.MUTED, max_width = width }
-    -- 7.28: sem a linha "4 tarefas para hoje · 1 atrasada", o atraso fica aqui
+    -- 7.28: without the "4 tarefas para hoje · 1 atrasada" line, the overdue count is here
     local late = ctx.tasks_in_side and tonumber(ctx.tasks_late) or 0
     if late > 0 then
         local txt = late == 1 and T(" · 1 atrasada") or string.format(T(" · %d atrasadas"), late)
@@ -497,7 +497,7 @@ function DashboardView.sideTasks(ctx, width, room)
     local label_h = label:getSize().h + Size.span.vertical_default
     local n = math.floor((room - gap - label_h) / line_h)
     if n < 1 then label:free(); return nil end
-    -- 7.28: sem a linha da contagem, só as de hoje; o "+N" conta as que faltam
+    -- 7.28: without the count line, only today's; the "+N" counts those left
     local listed, total = #list, #list
     if ctx.tasks_in_side and (list.today or 0) > 0 then
         listed, total = list.today, math.max(list.today, tonumber(list.count) or 0)

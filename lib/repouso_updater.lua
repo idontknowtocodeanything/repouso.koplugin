@@ -1,32 +1,32 @@
 --[[--
-Atualização do próprio plugin a partir do repositório no GitHub.
+Update of the plugin itself from the GitHub repository.
 
-- check(): lê o `_meta.lua` do commit atual do ramo principal e compara com a
-  versão instalada.
-- install(): baixa os arquivos do plugin que mudaram (lista vinda da árvore do
-  repositório), grava tudo numa pasta temporária e só então substitui os instalados.
-  Testes, prévias e a configuração do GitHub não são baixados.
+- check(): reads `_meta.lua` of the main branch's current commit and compares it with
+  the installed version.
+- install(): downloads the plugin files that changed (list taken from the repository
+  tree), writes everything to a temporary folder and only then replaces the installed ones.
+  Tests, previews and the GitHub configuration are not downloaded.
 
-Os calendários e as configurações ficam fora da pasta do plugin
-(`koreader/repouso/` e `settings/repouso.lua`) e não são tocados.
+Calendars and settings live outside the plugin folder
+(`koreader/repouso/` and `settings/repouso.lua`) and are not touched.
 ]]
 
 local Updater = {
     REPO = "idontknowtocodeanything/repouso.koplugin",
     BRANCH = "main",
-    READY = ".pronto", -- marca em .update: tudo baixado, a troca pode começar
+    READY = ".pronto", -- mark in .update: everything downloaded, the swap may begin
 }
 
 local PLUGIN_DIR = (debug.getinfo(1, "S").source:match("^@(.*)/lib/[^/]*$")) or "."
 Updater.PLUGIN_DIR = PLUGIN_DIR
 
---- Versão declarada num texto de `_meta.lua` ("2.2.0").
+--- Version declared in a `_meta.lua` text ("2.2.0").
 function Updater.parseVersion(text)
     if type(text) ~= "string" then return nil end
     return text:match('version%s*=%s*"([%d%.]+)"')
 end
 
---- Compara "2.10.0" com "2.9.1": -1, 0 ou 1.
+--- Compares "2.10.0" with "2.9.1": -1, 0 or 1.
 function Updater.compare(a, b)
     local function parts(v)
         local t = {}
@@ -49,9 +49,9 @@ local function readFile(path)
     return s
 end
 
---- 6.6.1: na troca dos arquivos do plugin, cada um vai para o cartão antes de
---- trocar o nome, e as pastas no fim (ver Safe.syncFile). As pastas são as que
---- têm `files` (caminhos relativos a `dir`).
+--- 6.6.1: when swapping the plugin files, each one goes to storage before
+--- the rename, and the folders at the end (see Safe.syncFile). The folders are the ones
+--- that hold `files` (paths relative to `dir`).
 function Updater.flush(dir, files)
     local dirs = { [dir] = true }
     for _, f in ipairs(files or {}) do
@@ -62,10 +62,10 @@ function Updater.flush(dir, files)
     return ok and n or 0
 end
 
---- 5.4.1: grava num arquivo ao lado e troca pelo nome certo (os.rename é
---- atômico na mesma pasta). Se o KOReader cair no meio, o arquivo antigo
---- continua inteiro, nunca fica cortado.
---- 6.6.1: `durable`: grava no cartão antes de trocar o nome (ver Updater.flush).
+--- 5.4.1: writes to a file alongside and renames it to the right name (os.rename is
+--- atomic within a folder). If KOReader crashes midway, the old file
+--- stays whole, never truncated.
+--- 6.6.1: `durable`: writes to storage before renaming (see Updater.flush).
 local function writeFile(path, data, durable)
     local tmp = path .. ".novo"
     local f, err = io.open(tmp, "wb")
@@ -80,7 +80,7 @@ local function writeFile(path, data, durable)
     return true
 end
 
---- 7.28: a do plugin aberto fica na memória até a próxima troca de arquivos (applyStaged).
+--- 7.28: the open plugin's one stays in memory until the next file swap (applyStaged).
 local version_read
 function Updater.installed(dir)
     if dir and dir ~= PLUGIN_DIR then return Updater.parseVersion(readFile(dir .. "/_meta.lua")) end
@@ -88,15 +88,15 @@ function Updater.installed(dir)
     return version_read
 end
 
---- Endereço de um arquivo no GitHub. `ref`: o commit (padrão: o ramo principal).
---- Pelo commit o endereço nunca muda, e o cache do GitHub não mistura versões.
+--- Address of a file on GitHub. `ref`: the commit (default: the main branch).
+--- By commit the address never changes, and GitHub's cache does not mix versions.
 function Updater.rawUrl(path, ref)
     return string.format("https://raw.githubusercontent.com/%s/%s/%s", Updater.REPO, ref or Updater.BRANCH, path)
 end
 
---- Commit atual do ramo principal (40 caracteres hexadecimais) ou (nil, erro).
---- O cache do raw.githubusercontent.com leva até 5 min para ver uma versão
---- nova e ignora "?t=": baixar pelo commit garante arquivos todos da mesma versão.
+--- Current commit of the main branch (40 hex characters) or (nil, error).
+--- The raw.githubusercontent.com cache takes up to 5 min to see a new
+--- version and ignores "?t=": downloading by commit ensures all files are the same version.
 function Updater.headSha(http)
     http = http or require("repouso_http")
     local url = string.format("https://api.github.com/repos/%s/commits/%s", Updater.REPO, Updater.BRANCH)
@@ -106,26 +106,26 @@ function Updater.headSha(http)
     return nil, err or "commit não encontrado"
 end
 
---- Arquivos que fazem parte do plugin instalado.
+--- Files that are part of the installed plugin.
 function Updater.wanted(path)
     if path:match("^%.") or path:match("/%.") then return false end
     if path:match("^tests/") or path:match("^docs/") then return false end
     if path:match("^[%w_%-]+%.lua$") then return true end
     if path:match("^lib/[%w_%-]+%.lua$") then return true end -- 7.22.1
     if path:match("^icons/[%w_%-]+%.svg$") then return true end
-    -- 7.6.1: o cartão do Repouso para o Bookshelf
+    -- 7.6.1: the Repouso card for Bookshelf
     if path:match("^bookshelf_modules/[%w_%-]+%.lua$") then return true end
     if path:match("^exemplo/[%w_%-%.]+$") then return true end
     return path == "README.md" or path == "NOVIDADES.md" or path == "LICENSE"
 end
 
---- Novidades das versões depois de `installed`, a partir de um NOVIDADES.md
---- ("## 3.0.0" seguido de itens "- ..."). Texto curto (até `max_items`) ou nil.
---- Corta um item longo numa palavra inteira, sem partir letras acentuadas.
+--- What's new in versions after `installed`, from a NOVIDADES.md
+--- ("## 3.0.0" followed by "- ..." items). Short text (up to `max_items`) or nil.
+--- Cuts a long item at a whole word, without splitting accented letters.
 function Updater.shorten(item, max_len)
     if not max_len or max_len <= 0 or #item <= max_len then return item end
     local cut = item:sub(1, max_len)
-    cut = cut:gsub("[\192-\255][\128-\191]*$", "") -- caractere UTF-8 incompleto no fim
+    cut = cut:gsub("[\192-\255][\128-\191]*$", "") -- incomplete UTF-8 character at the end
     local at_word = cut:match("^(.*%S)%s+%S*$")
     if at_word and #at_word >= max_len * 0.6 then cut = at_word end
     cut = cut:gsub("[%s,;:%.%-–(]+$", "")
@@ -146,7 +146,7 @@ function Updater.changesSince(text, installed, max_items, max_len)
             local item = line:match("^%s*[-*]%s+(.+)")
             if item then
                 if n < max_items then
-                    item = item:gsub("`", ""):gsub("%*%*", "") -- sem marcas de Markdown na tela
+                    item = item:gsub("`", ""):gsub("%*%*", "") -- no Markdown marks on screen
                     out[#out + 1] = "• " .. Updater.shorten(item, max_len)
                     n = n + 1
                 else
@@ -160,8 +160,8 @@ function Updater.changesSince(text, installed, max_items, max_len)
     return table.concat(out, "\n")
 end
 
---- Baixa o NOVIDADES.md do GitHub e devolve as novidades depois de `installed`
---- (a janela do aviso tem páginas: cabem todas, sem cortar os itens).
+--- Downloads NOVIDADES.md from GitHub and returns what's new after `installed`
+--- (the notice window has pages: all fit, without cutting items).
 function Updater.changes(installed, http, ref)
     http = http or require("repouso_http")
     local text = http.get(
@@ -170,13 +170,13 @@ function Updater.changes(installed, http, ref)
     return Updater.changesSince(text, installed, 40, 0)
 end
 
---- Novidades da versão instalada (NOVIDADES.md local), para o menu.
+--- What's new in the installed version (local NOVIDADES.md), for the menu.
 function Updater.localChanges()
     return readFile(PLUGIN_DIR .. "/NOVIDADES.md")
 end
 
---- Versão disponível no GitHub. Retorna (versão, erro, commit).
---- Pelo commit atual (sempre fresco); se a API do GitHub não responder, pelo ramo.
+--- Version available on GitHub. Returns (version, error, commit).
+--- By the current commit (always fresh); if the GitHub API does not answer, by the branch.
 function Updater.check(http)
     http = http or require("repouso_http")
     local sha = Updater.headSha(http)
@@ -192,23 +192,23 @@ function Updater.check(http)
     return v, nil, sha
 end
 
---- 7.30: o `sha` que a árvore do GitHub dá a um arquivo (o do git), ou nil: sem
---- o ffi/sha2 do KOReader, ou com um que não faz a conta certa.
-local EMPTY_SHA = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391" -- o de um arquivo vazio
+--- 7.30: the `sha` the GitHub tree gives a file (git's), or nil: without
+--- KOReader's ffi/sha2, or with one that computes it wrong.
+local EMPTY_SHA = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391" -- that of an empty file
 function Updater.blobSha(data)
     local ok, sum = pcall(function() return require("ffi/sha2").sha1("blob " .. #data .. "\0" .. data) end)
     return ok and type(sum) == "string" and sum:lower() or nil
 end
 
---- `path` tem o conteúdo que a árvore diz? (o tamanho primeiro: evita ler)
+--- does `path` have the content the tree says? (size first: avoids reading)
 local function matches(lfs, path, blob)
     if not blob or lfs.attributes(path, "size") ~= blob.size then return false end
     local data = readFile(path)
     return data ~= nil and Updater.blobSha(data) == blob.sha
 end
 
---- Lista de arquivos do plugin no ramo principal. 7.30: o 3º valor é o sha e o
---- tamanho de cada um, ou nil se a árvore veio cortada ou sem eles.
+--- List of plugin files on the main branch. 7.30: the 3rd value is the sha and
+--- size of each, or nil if the tree came truncated or without them.
 function Updater.fileList(http, ref)
     http = http or require("repouso_http")
     local url =
@@ -233,9 +233,9 @@ function Updater.fileList(http, ref)
     return files, nil, blobs
 end
 
---- 7.22: arquivos da versão instalada que não estão no Kindle (uma versão
---- antiga atualizada não trazia as pastas novas). Só quando a do GitHub é a
---- mesma; nil: não deu para saber.
+--- 7.22: files of the installed version that are not on the Kindle (an old
+--- version being updated did not bring the new folders). Only when GitHub's is the
+--- same; nil: could not tell.
 function Updater.missing(http, dir, lfs)
     dir = dir or PLUGIN_DIR
     lfs = lfs or require("libs/libkoreader-lfs")
@@ -258,13 +258,13 @@ local function mkdirs(lfs, path)
 end
 
 ---------------------------------------------------------------------------
--- 5.2: versão anterior. Antes de instalar, os arquivos atuais vão para
--- `.anterior` (pasta oculta: o KOReader não carrega). "Voltar à versão
--- anterior" troca as duas de lugar, e dá para voltar de novo.
+-- 5.2: previous version. Before installing, the current files go to
+-- `.anterior` (hidden folder: KOReader does not load it). "Back to the previous
+-- version" swaps the two, and you can go back again.
 ---------------------------------------------------------------------------
 Updater.BACKUP = ".anterior"
 
---- Arquivos do plugin que estão instalados em `dir` (mesmas regras do download).
+--- Plugin files installed in `dir` (same rules as the download).
 function Updater.localFiles(dir, lfs)
     local out = {}
     local function scan(sub)
@@ -300,16 +300,16 @@ local function rmTree(lfs, path)
     pcall(lfs.rmdir, path)
 end
 
---- Apaga a pasta temporária: a marca e o main.lua primeiro. Interrompida com
---- o main.lua lá e o _meta.lua já fora, pareceria uma troca começada
---- (ver finishPending) e o resto de um download seria instalado.
+--- Deletes the temporary folder: the mark and main.lua first. Interrupted with
+--- main.lua there and _meta.lua already gone, it would look like a started swap
+--- (see finishPending) and the rest of a download would be installed.
 local function dropStaged(lfs, tmp)
     os.remove(tmp .. "/" .. Updater.READY)
     os.remove(tmp .. "/main.lua")
     rmTree(lfs, tmp)
 end
 
---- Copia os arquivos `files` de `from` para `to` (main.lua por último).
+--- Copies the `files` from `from` to `to` (main.lua last).
 local function copyFiles(lfs, files, from, to)
     local list = {}
     for _, f in ipairs(files) do list[#list + 1] = f end
@@ -322,7 +322,7 @@ local function copyFiles(lfs, files, from, to)
         if sub then mkdirs(lfs, to .. "/" .. sub) end
         local data = readFile(from .. "/" .. f)
         if not data then return nil, f .. ": não encontrado" end
-        -- 6.6.1: igual ao que já está lá: não grava de novo
+        -- 6.6.1: same as what is already there: not written again
         if readFile(to .. "/" .. f) ~= data then
             local ok, we = writeFile(to .. "/" .. f, data)
             if not ok then return nil, f .. ": " .. tostring(we) end
@@ -331,8 +331,8 @@ local function copyFiles(lfs, files, from, to)
     return #list
 end
 
---- Guarda a versão instalada em `.anterior` (substitui a cópia antiga só
---- depois que a nova ficou completa).
+--- Keeps the installed version in `.anterior` (replaces the old copy only
+--- after the new one is complete).
 function Updater.backup(dir, lfs)
     dir = dir or PLUGIN_DIR
     lfs = lfs or require("libs/libkoreader-lfs")
@@ -352,13 +352,13 @@ function Updater.backup(dir, lfs)
     return n
 end
 
---- Versão guardada em `.anterior`, ou nil.
+--- Version kept in `.anterior`, or nil.
 function Updater.backupVersion(dir)
     return Updater.parseVersion(readFile((dir or PLUGIN_DIR) .. "/" .. Updater.BACKUP .. "/_meta.lua"))
 end
 
---- Volta à versão guardada. A atual vai para `.anterior` (dá para voltar
---- de novo). Retorna (versão restaurada, nº de arquivos) ou (nil, erro).
+--- Goes back to the kept version. The current one goes to `.anterior` (you can go back
+--- again). Returns (restored version, no. of files) or (nil, error).
 function Updater.restore(dir, lfs)
     dir = dir or PLUGIN_DIR
     lfs = lfs or require("libs/libkoreader-lfs")
@@ -369,7 +369,7 @@ function Updater.restore(dir, lfs)
     local has_main = false
     for _, f in ipairs(files) do if f == "main.lua" then has_main = true end end
     if not has_main then return nil, "a cópia guardada está incompleta" end
-    -- confere a cópia antes de mexer em qualquer coisa
+    -- checks the copy before touching anything
     for _, f in ipairs(files) do
         local data = readFile(saved .. "/" .. f)
         if not data then return nil, f .. ": não encontrado" end
@@ -377,13 +377,13 @@ function Updater.restore(dir, lfs)
             return nil, f .. ": arquivo inválido"
         end
     end
-    -- 7.18: pela mesma troca da atualização (.update e a marca): interrompida,
-    -- a próxima abertura termina, em vez de ficar metade de cada versão
+    -- 7.18: through the same swap as the update (.update and the mark): if interrupted,
+    -- the next start finishes it, instead of leaving half of each version
     local swap = dir .. "/.update"
     dropStaged(lfs, swap)
     local okr, rerr = os.rename(saved, swap)
     if not okr then return nil, tostring(rerr) end
-    -- a atual vira a "anterior"; se não der, desfaz e para
+    -- the current one becomes the "previous"; if that fails, undo and stop
     local okb, berr = Updater.backup(dir, lfs)
     if not okb then os.rename(swap, saved); return nil, "não deu para guardar a versão atual: " .. tostring(berr) end
     local current = Updater.localFiles(dir, lfs)
@@ -394,8 +394,8 @@ function Updater.restore(dir, lfs)
     end
     local okc, n = Updater.applyStaged(dir, lfs, files)
     if not okc then return nil, n end
-    -- 7.2: módulos que só a versão atual tinha saem da pasta (seguem
-    -- guardados em `.anterior`); só arquivos do próprio plugin
+    -- 7.2: modules only the current version had leave the folder (still
+    -- kept in `.anterior`); only the plugin's own files
     local keep = {}
     for _, f in ipairs(files) do keep[f] = true end
     for _, f in ipairs(current) do
@@ -411,13 +411,13 @@ function Updater.restore(dir, lfs)
             os.remove(dir .. "/" .. f)
         end
     end
-    pcall(lfs.rmdir, dir .. "/lib") -- vazia, se a versão guardada não a usa
+    pcall(lfs.rmdir, dir .. "/lib") -- empty, if the kept version does not use it
     return version, n
 end
 
 ---------------------------------------------------------------------------
--- 7.30: GitHub ocupado (429, 5xx) ou conexão que caiu: até 3 tentativas por
--- pedido, com espera, e no máximo RETRY_TOTAL segundos perdidos ao todo.
+-- 7.30: GitHub busy (429, 5xx) or dropped connection: up to 3 attempts per
+-- request, with a wait, and at most RETRY_TOTAL seconds lost in total.
 ---------------------------------------------------------------------------
 Updater.TRIES, Updater.WAITS, Updater.RETRY_TOTAL = 3, { 5, 15 }, 90
 Updater.LOCKED = "Kindle bloqueado"
@@ -428,7 +428,7 @@ function Updater.sleep(secs)
     if ok and type(fu) == "table" and fu.sleep then fu.sleep(secs) else require("socket").sleep(secs) end
 end
 
---- Vale tentar de novo? Um certificado recusado ou um 404 não mudam em segundos.
+--- Worth retrying? A rejected certificate or a 404 do not change in seconds.
 local function transient(err, code)
     err = tostring(err)
     code = tonumber(code) or tonumber(err:match("HTTP (%d+)"))
@@ -437,16 +437,16 @@ local function transient(err, code)
     return not (err:find("ertificad", 1, true) or err == Http.TOO_BIG or err == Http.REFUSED)
 end
 
---- `Retry-After` em segundos (a forma com data não é usada).
+--- `Retry-After` in seconds (the date form is not used).
 local function retryAfter(headers)
     for k, v in pairs(type(headers) == "table" and headers or {}) do
         if tostring(k):lower() == "retry-after" then return tonumber(v) end
     end
 end
 
---- O `http` com novas tentativas. `opts`: sleep(s), stop() (parar agora?),
---- waiting(on, busy) (começou ou terminou uma espera; busy: é o GitHub).
---- get(url, accept, good): good(corpo) = false: chegou estragado.
+--- `http` with retries. `opts`: sleep(s), stop() (stop now?),
+--- waiting(on, busy) (a wait began or ended; busy: it is GitHub).
+--- get(url, accept, good): good(body) = false: arrived damaged.
 local function patient(http, opts)
     local spent = 0
     local function get(url, accept, good)
@@ -464,7 +464,7 @@ local function patient(http, opts)
             if data then err, code, headers = BAD_DATA, nil, nil end
             spent = spent + math.max(0, os.time() - t0)
             local wait = math.max(1, retryAfter(headers) or Updater.WAITS[try] or 15)
-            -- o GitHub pediu mais do que dá para esperar: insistir antes só piora
+            -- GitHub asked for more than can be waited: insisting earlier only makes it worse
             if try == Updater.TRIES or not transient(err, code) or spent + wait > Updater.RETRY_TOTAL then break end
             waited, spent = true, spent + wait
             if opts.waiting then pcall(opts.waiting, true, tostring(code or err):find("%d%d%d") ~= nil) end
@@ -475,9 +475,9 @@ local function patient(http, opts)
     return { get = get, decodeJSON = http.decodeJSON }
 end
 
---- O que uma tentativa interrompida deixou em `.update`: fica só o que tem o
---- hash certo. O _meta.lua nunca sai antes do main.lua (ver finishPending).
---- Devolve { caminho → true } do que serve.
+--- What an interrupted attempt left in `.update`: only what has the right
+--- hash stays. _meta.lua never leaves before main.lua (see finishPending).
+--- Returns { path → true } of what is usable.
 local function keepStaged(lfs, tmp, need, blobs)
     os.remove(tmp .. "/" .. Updater.READY)
     local kept = {}
@@ -490,7 +490,7 @@ local function keepStaged(lfs, tmp, need, blobs)
             local path = r:sub(2)
             if lfs.attributes(tmp .. r, "mode") == "directory" then
                 walk(r)
-                pcall(lfs.rmdir, tmp .. r) -- só sai se ficou vazia
+                pcall(lfs.rmdir, tmp .. r) -- only removed if left empty
             elseif need[path] and matches(lfs, tmp .. r, blobs[path]) then
                 kept[path] = true
             elseif path ~= "_meta.lua" then
@@ -502,23 +502,23 @@ local function keepStaged(lfs, tmp, need, blobs)
     return kept
 end
 
---- Baixa e instala. Retorna (versão instalada, nº de arquivos) ou (nil, erro,
---- nº de arquivos já baixados que a próxima tentativa aproveita).
---- 7.30: com o sha de cada arquivo na árvore, baixa só os que faltam ou estão
---- diferentes, e confere o que chegou; sem ele, baixa todos. `opts`: ver patient.
+--- Downloads and installs. Returns (installed version, no. of files) or (nil, error,
+--- no. of files already downloaded that the next attempt reuses).
+--- 7.30: with each file's sha in the tree, downloads only missing or
+--- different ones, and checks what arrived; without it, downloads all. `opts`: see patient.
 function Updater.install(http, dir, lfs, opts)
     opts = opts or {}
     http = patient(http or require("repouso_http"), opts)
     dir = dir or PLUGIN_DIR
     lfs = lfs or require("libs/libkoreader-lfs")
     local tmp = dir .. "/.update"
-    -- uma troca que parou no meio (cartão cheio) termina antes: sem a marca dela,
-    -- ficariam arquivos de duas versões
+    -- a swap that stopped midway (storage full) finishes first: without its mark,
+    -- files of two versions would remain
     if lfs.attributes(tmp .. "/" .. Updater.READY, "mode") == "file" then
         local n, perr = Updater.finishPending(dir, lfs)
         if not n and perr then return nil, perr end
     end
-    -- tudo do mesmo commit: lista e arquivos nunca de versões diferentes
+    -- all from the same commit: list and files never from different versions
     local ref = Updater.headSha(http)
     local files, err, blobs = Updater.fileList(http, ref)
     if not files then return nil, err end
@@ -530,7 +530,7 @@ function Updater.install(http, dir, lfs, opts)
     if not (has_meta and has_main) then return nil, "o repositório não parece conter o plugin" end
     if blobs and Updater.blobSha("") ~= EMPTY_SHA then blobs = nil end
 
-    -- 1) baixa para uma pasta temporária (os arquivos instalados não são tocados)
+    -- 1) downloads to a temporary folder (installed files are not touched)
     local need, list = {}, {}
     for i, f in ipairs(files) do
         if not blobs or f == "_meta.lua" or not matches(lfs, dir .. "/" .. f, blobs[f]) then
@@ -539,7 +539,7 @@ function Updater.install(http, dir, lfs, opts)
         end
         if i % 16 == 0 then collectgarbage("collect") end
     end
-    -- o _meta.lua primeiro e o main.lua por último: ver finishPending
+    -- _meta.lua first and main.lua last: see finishPending
     local function rank(f) return f == "_meta.lua" and 0 or f == "main.lua" and 2 or 1 end
     table.sort(list, function(a, b)
         if rank(a) ~= rank(b) then return rank(a) < rank(b) end
@@ -561,14 +561,14 @@ function Updater.install(http, dir, lfs, opts)
             end
             local sub = f:match("^(.*)/[^/]+$")
             if sub then mkdirs(lfs, tmp .. "/" .. sub) end
-            -- no cartão já aqui: a marca só vale se o que ela promete está gravado
+            -- to storage right here: the mark only counts if what it promises is written
             local ok, we = writeFile(tmp .. "/" .. f, data, true)
             if not ok or lfs.attributes(tmp .. "/" .. f, "size") ~= #data then
-                dropStaged(lfs, tmp) -- cartão cheio: não segura o espaço
+                dropStaged(lfs, tmp) -- storage full: do not hold the space
                 return nil, "não consegui gravar " .. f .. ": " .. tostring(we)
             end
-            -- 5.4.1: cada download (HTTPS) deixa lixo na memória; no Kindle,
-            -- dezenas seguidas sem recolher podiam fechar o KOReader
+            -- 5.4.1: each download (HTTPS) leaves garbage in memory; on the Kindle,
+            -- dozens in a row without collecting could close KOReader
             data = nil -- luacheck: ignore
             if i % 4 == 0 then collectgarbage("collect") else collectgarbage("step", 0) end
         end
@@ -578,14 +578,14 @@ function Updater.install(http, dir, lfs, opts)
     local version = Updater.parseVersion(readFile(tmp .. "/_meta.lua"))
     if not version then return nil, "_meta.lua baixado sem versão" end
     if opts.stop and opts.stop() then return fail(Updater.LOCKED) end
-    -- guarda a versão atual para poder voltar (se falhar, instala mesmo assim).
-    -- 7.30: a mesma versão por cima não toma o lugar da anterior guardada
+    -- keeps the current version to be able to go back (if it fails, installs anyway).
+    -- 7.30: the same version on top does not take the place of the kept previous one
     local saved = Updater.backupVersion(dir)
     if not saved or saved == version or Updater.installed(dir) ~= version then pcall(Updater.backup, dir, lfs) end
 
-    -- 2) marca "tudo baixado": se o KOReader cair durante a troca, a próxima
-    --    abertura termina a troca (Updater.finishPending) em vez de deixar
-    --    arquivos de duas versões misturados
+    -- 2) mark "all downloaded": if KOReader crashes during the swap, the next
+    --    start finishes the swap (Updater.finishPending) instead of leaving
+    --    files of two versions mixed
     Updater.flush(tmp, got)
     local okr = writeFile(tmp .. "/" .. Updater.READY, table.concat(got, "\n"), true)
     if not okr then
@@ -597,15 +597,15 @@ function Updater.install(http, dir, lfs, opts)
     return version, #got
 end
 
---- 7.30: uma troca começou e não terminou? (termina ao abrir o KOReader)
+--- 7.30: did a swap start and not finish? (finishes when KOReader opens)
 function Updater.halfway(dir, lfs)
     lfs = lfs or require("libs/libkoreader-lfs")
     return lfs.attributes((dir or PLUGIN_DIR) .. "/.update/" .. Updater.READY, "mode") == "file"
 end
 
---- Troca os arquivos instalados pelos de `.update` (main.lua por último) e
---- apaga a pasta temporária. `got`: lista dos arquivos a trocar.
---- Devolve (true, nº de arquivos, nº que mudaram de fato).
+--- Swaps the installed files for those in `.update` (main.lua last) and
+--- deletes the temporary folder. `got`: list of files to swap.
+--- Returns (true, no. of files, no. that actually changed).
 function Updater.applyStaged(dir, lfs, got)
     version_read = nil
     local tmp = dir .. "/.update"
@@ -617,8 +617,8 @@ function Updater.applyStaged(dir, lfs, got)
     for _, f in ipairs(got) do
         local data = readFile(tmp .. "/" .. f)
         if data then
-            -- 6.6.1: um arquivo igual ao instalado não é gravado de novo
-            -- (menos escrita no cartão; a troca termina mais depressa)
+            -- 6.6.1: a file equal to the installed one is not written again
+            -- (less writing to storage; the swap finishes sooner)
             if readFile(dir .. "/" .. f) ~= data then
                 local sub = f:match("^(.*)/[^/]+$")
                 if sub then mkdirs(lfs, dir .. "/" .. sub) end
@@ -628,7 +628,7 @@ function Updater.applyStaged(dir, lfs, got)
             end
         end
     end
-    -- os baixados só saem depois que as pastas do plugin estão no cartão
+    -- the downloaded ones only go after the plugin folders are on storage
     Updater.flush(dir, got)
     for _, f in ipairs(got) do os.remove(tmp .. "/" .. f) end
     os.remove(tmp .. "/" .. Updater.READY)
@@ -638,7 +638,7 @@ end
 
 function Updater.cleanTmp(dir, lfs, got)
     local tmp = dir .. "/.update"
-    -- apaga a pasta temporária (as subpastas primeiro)
+    -- deletes the temporary folder (subfolders first)
     local dirs = {}
     for _, f in ipairs(got) do
         local sub = f:match("^(.*)/[^/]+$")
@@ -654,27 +654,27 @@ function Updater.cleanTmp(dir, lfs, got)
     pcall(lfs.rmdir, tmp)
 end
 
---- 7.10.2: arquivos que saíram do plugin. A atualização só troca e cria: sem
---- isto, o cartão da vida continuaria aparecendo no Bookshelf.
+--- 7.10.2: files that left the plugin. The update only swaps and creates: without
+--- this, the life card would keep showing in Bookshelf.
 Updater.RETIRED = { "repouso_lifecal.lua", "repouso_view_life.lua", "bookshelf_modules/repouso_life.lua",
-    "repouso_games_ui.lua", "repouso_sudoku.lua", "repouso_schulte.lua", "repouso_ri.lua", -- 7.16 (os jogos voltaram na 7.23, em lib/)
+    "repouso_games_ui.lua", "repouso_sudoku.lua", "repouso_schulte.lua", "repouso_ri.lua", -- 7.16 (the games came back in 7.23, in lib/)
     "lib/repouso_gamecat.lua", "lib/repouso_gamecat_ui.lua", "lib/repouso_gamestore.lua", "lib/repouso_graph.lua",
     "lib/repouso_query.lua", "lib/repouso_query_base.lua", "lib/repouso_handnote_layers.lua", -- 7.31
-    "icons/hn_barra.svg" } -- 7.22: saiu na 7.21, ficou nos Kindles
+    "icons/hn_barra.svg" } -- 7.22: removed in 7.21, stayed on Kindles
 function Updater.removeRetired(dir)
     for _, f in ipairs(Updater.RETIRED) do os.remove((dir or PLUGIN_DIR) .. "/" .. f) end
 end
 
---- 5.4.1: termina uma troca de arquivos interrompida (o KOReader caiu no
---- meio da atualização). Roda ao carregar o plugin. Só age quando a troca já
---- tinha começado:
---- - marca `.update/.pronto` (5.4.1 em diante): tudo foi baixado e conferido;
---- - sem a marca (atualização feita pela 5.3.1 ou anterior): `main.lua` ainda
----   em `.update` e `_meta.lua` não (ele é dos primeiros a ser trocados e o
----   main.lua o último). Numa queda durante o download, `_meta.lua` ainda está
----   lá e nada é feito: os arquivos instalados não foram tocados.
---- Todo .lua que falta trocar precisa compilar. Devolve quantos trocou, ou nil
---- (e o erro, se a troca parou no meio).
+--- 5.4.1: finishes an interrupted file swap (KOReader crashed in the
+--- middle of the update). Runs when the plugin loads. Only acts when the swap had
+--- already started:
+--- - mark `.update/.pronto` (5.4.1 onwards): everything was downloaded and checked;
+--- - without the mark (update made by 5.3.1 or earlier): `main.lua` still
+---   in `.update` and `_meta.lua` not (it is among the first swapped and
+---   main.lua the last). In a crash during the download, `_meta.lua` is still
+---   there and nothing is done: the installed files were not touched.
+--- Every .lua still to be swapped must compile. Returns how many it swapped, or nil
+--- (and the error, if the swap stopped midway).
 function Updater.finishPending(dir, lfs)
     dir = dir or PLUGIN_DIR
     local tmp = dir .. "/.update"
@@ -697,7 +697,7 @@ function Updater.finishPending(dir, lfs)
     for _, f in ipairs(files) do
         if f:match("%.lua$") and loadstring then
             local data = readFile(tmp .. "/" .. f)
-            -- vazio também compila: é um arquivo que não chegou ao cartão
+            -- empty also compiles: it is a file that did not reach storage
             if not (data and data:find("%S") and loadstring(data, f)) then return nil end
         end
     end
@@ -706,9 +706,9 @@ function Updater.finishPending(dir, lfs)
     return #files
 end
 
---- 7.22.1: os módulos passaram da raiz para lib/. Os da arrumação que o main.lua
---- instalado não usa saem (o main.lua é o último a ser trocado: vale o que ele
---- diz). O repouso_updater.lua por último: interrompida, a próxima termina.
+--- 7.22.1: the modules moved from the root to lib/. Those from the move that the installed
+--- main.lua does not use are removed (main.lua is swapped last: what it says
+--- counts). repouso_updater.lua last: if interrupted, the next one finishes.
 function Updater.tidy(dir, lfs)
     dir = dir or PLUGIN_DIR
     if not (readFile(dir .. "/repouso_updater.lua") and readFile(dir .. "/lib/repouso_updater.lua")) then return 0 end
@@ -726,8 +726,8 @@ function Updater.tidy(dir, lfs)
     return #names
 end
 
--- ao carregar (antes do resto do plugin usar os arquivos): termina uma troca
--- interrompida; um erro aqui nunca impede o plugin de abrir
+-- on load (before the rest of the plugin uses the files): finishes an interrupted
+-- swap; an error here never stops the plugin from opening
 do
     pcall(Updater.removeRetired)
     local ok, n = pcall(Updater.finishPending)

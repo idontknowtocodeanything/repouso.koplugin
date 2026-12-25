@@ -1,12 +1,12 @@
--- 5.4: varredura. Abre cada item do menu (texto, marcado, ativo, ação) e
--- cada janela em vários estados (vazio, configurado, tema escuro, inglês).
--- Nenhum pode dar erro.
+-- 5.4: sweep. Opens each menu item (text, checked, enabled, action) and
+-- each window in various states (empty, configured, dark theme, English).
+-- None may fail.
 local T = require("testlib")
 local S = require("stubs")
 local Main = require("main")
 local Safe = require("repouso_safe")
 
--- janelas do KOReader que os testes não têm: abrem e guardam os dados
+-- KOReader windows the tests do not have: open and keep the data
 for _, mod in ipairs({ "ui/widget/spinwidget", "ui/widget/pathchooser", "ui/widget/textviewer",
     "ui/widget/doublespinwidget", "ui/widget/datetimewidget", "ui/widget/multiinputdialog",
     "ui/widget/radiobuttonwidget", "ui/widget/keyvaluepage", "ui/widget/filechooser" }) do
@@ -21,7 +21,7 @@ pcall(function() plug:init() end)
 S.runScheduled()
 
 local errors = {}
--- erro engolido pela proteção também conta
+-- an error swallowed by the protection also counts
 local touched = 0
 local function guard(where, fn, ...)
     touched = touched + 1
@@ -32,7 +32,7 @@ local function guard(where, fn, ...)
     return ok
 end
 
--- ações que não podem rodar aqui (reiniciar, abrir arquivos de verdade)
+-- actions that cannot run here (restart, open real files)
 local SKIP = { ["Reiniciar o KOReader"] = true }
 
 local function walk(items, path, depth, seen)
@@ -58,7 +58,7 @@ local function walk(items, path, depth, seen)
                 guard(here .. " (toque)", it.callback, tm)
                 if KEEP_LANG then require("repouso_i18n").setLanguage(KEEP_LANG) end -- luacheck: ignore
                 S.runScheduled()
-                -- janelas abertas pelo toque: aciona o fechar e descarta
+                -- windows opened by tap: triggers close and discards
                 for _, w in ipairs(S.shown or {}) do
                     if type(w) == "table" and w.onCloseWidget then pcall(w.onCloseWidget, w) end
                 end
@@ -136,7 +136,7 @@ local function pressAll(pop, label, depth)
             S.shown = {}
         end
     end
-    -- paginação e toque nos itens da página
+    -- pagination and tap on the page items
     if pop.goPage then guard(label .. " › página 2", pop.goPage, pop, 2) end
     for _, w in ipairs(pop.pages and pop.pages[pop.page] or {}) do
         if type(w) == "table" and w.tap_callback then
@@ -191,7 +191,7 @@ local HttpClient = require("repouso_http")
 local Wsafe = require("repouso_safe")
 local dir = plug:icsDir()
 os.execute("mkdir -p '" .. dir .. "/.cache'")
--- agenda: um .ics local com evento hoje, amanhã, dia inteiro e repetição
+-- agenda: a local .ics with an event today, tomorrow, all-day and recurring
 local function ymd(t) return os.date("%Y%m%d", t) end
 local function ymdhm(t) return os.date("%Y%m%dT%H%M00", t) end
 Wsafe.writeFile(dir .. "/agenda.ics", table.concat({
@@ -202,7 +202,7 @@ Wsafe.writeFile(dir .. "/agenda.ics", table.concat({
     "BEGIN:VEVENT", "UID:3", "SUMMARY:Toda semana", "DTSTART:" .. ymdhm(now - 7 * 86400), "DURATION:PT1H",
     "RRULE:FREQ=WEEKLY", "END:VEVENT",
     "END:VCALENDAR" }, "\r\n"))
--- clima
+-- weather
 local raw = {
     current = { temperature_2m = 22, weather_code = 61, relative_humidity_2m = 80, wind_speed_10m = 12, apparent_temperature = 24 },
     daily = { time = {}, temperature_2m_max = {}, temperature_2m_min = {}, precipitation_sum = {}, weather_code = {},
@@ -234,7 +234,7 @@ local wdata = Weather.parse("x", now)
 HttpClient.decodeJSON = origDJ
 local origWL = Weather.load
 Weather.load = function() return wdata end
--- tarefas
+-- tasks
 local today = os.date("%Y-%m-%d", now)
 Wsafe.writeFile(Mindwtr.cachePath(dir), Mindwtr.serialize({
     { focused = true, status = "next", due = today, start = "", project = "Casa", title = "Lavar a louça", id = "t1" },
@@ -242,7 +242,7 @@ Wsafe.writeFile(Mindwtr.cachePath(dir), Mindwtr.serialize({
     { focused = false, status = "waiting", due = os.date("%Y-%m-%d", now - 86400 * 3), start = "", project = "Trabalho", title = "Atrasada", id = "t3" },
 }, now))
 Mindwtr.invalidate()
--- notícias
+-- news
 Wsafe.writeFile(RSS.cachePath(dir), RSS.serialize({ fetched_at = now, items = {
     { group = "Esporte", feed = "Jornal", time = now - 600, title = "Manchete", summary = "Resumo", link = "https://j.exemplo/1", key = "k1" },
     { group = "Esporte", feed = "Jornal", time = now - 7200, title = string.rep("Longa ", 30), summary = "", link = "https://j.exemplo/2", key = "k2" },
@@ -261,7 +261,7 @@ for _, dark in ipairs({ false, true }) do
         S.shown = {}
     end
 end
--- o painel e a tela de descanso, todos os modelos e horários
+-- the panel and the sleep screen, all layouts and times
 for _, tpl in ipairs({ "full", "cover", "minimal", "quote" }) do
     plug:setSetting("lock_template", tpl)
     for _, mode in ipairs({ "standby", "screensaver" }) do
@@ -274,7 +274,7 @@ end
 plug:setSetting("lock_template", nil)
 Weather.load = origWL
 T.eq(#errors, 0, "nenhum erro: " .. table.concat(errors, "\n"))
--- os dados chegaram às janelas (senão a varredura acima não prova nada)
+-- the data reached the windows (otherwise the sweep above proves nothing)
 Weather.load = function() return wdata end
 local function textsOf(w, out, depth)
     out = out or {}; depth = depth or 0
@@ -323,7 +323,7 @@ local BAD = { number = "abc", table = "x", boolean = "talvez", string = 42 }
 for k, v in pairs(Main.DEFAULTS) do
     plug:setSetting(k, BAD[type(v)])
 end
--- e as que não têm padrão mas são usadas
+-- and those that have no default but are used
 for _, k in ipairs({ "news_groups", "news_read", "hide_words", "hide_on_panel", "hide_on_lock", "battery_log",
                      "year_goal", "week_goal_min", "lock_template", "skipped_books", "mindwtr_queue", "news_keep_days" }) do
     plug:setSetting(k, "x")
@@ -398,8 +398,8 @@ do
     I.setLanguage("en")
     local seen = {}
     local found = {}
-    local DATA = { "Reunião", "livro" } -- dados de exemplo do teste, não textos do plugin
-    -- os feriados são do Brasil e aparecem com o nome daqui, no dia em que caem
+    local DATA = { "Reunião", "livro" } -- test sample data, not plugin texts
+    -- the holidays are Brazil's and appear with the local name, on the day they fall
     for y = 0, 1 do
         for _, h in ipairs(require("repouso_holidays").year(os.date("*t").year + y)) do DATA[#DATA + 1] = h.name end
     end

@@ -1,12 +1,12 @@
 --[[--
-7.9: a barra do caderno, no arranjo e no comportamento da do Ink Away
+7.9: the notebook toolbar, with the arrangement and behaviour of Ink Away's
 (https://github.com/EmirErtorer/ink-away.koplugin, docs/FEATURES.md,
-"Toolbar"): Caneta, Borracha, Formas, Desfazer, Refazer, Ajustes, Páginas,
-Arquivo e Sair, em qualquer lado da tela, e recolhível. Toque numa ferramenta
-para usar; toque de novo para a folha de ajustes dela. Nenhum código do Ink
-Away foi copiado: só a disposição e os nomes.
+"Toolbar"): Pen, Eraser, Shapes, Undo, Redo, Settings, Pages,
+File and Exit, on any side of the screen, and collapsible. Tap a tool
+to use it; tap again for its settings sheet. No Ink Away
+code was copied: only the layout and the names.
 
-Só medidas, ícones e a lista dos ajustes (sem estado): a tela fica em
+Only measures, icons and the settings list (no state): the screen is in
 repouso_handnote_ui.lua.
 ]]
 local HN = require("repouso_handnote")
@@ -18,7 +18,7 @@ Tools.TOOLS = {
     { key = "undo", label = "Desfazer" }, { key = "redo", label = "Refazer" }, { key = "settings", label = "Ajustes" },
     { key = "pages", label = "Páginas" }, { key = "file", label = "Arquivo" }, { key = "close", label = "Sair" },
 }
--- as que ficam escolhidas (as outras fazem algo e pronto)
+-- the ones that stay selected (the others do something and that's it)
 Tools.MODES = { pen = true, eraser = true, shapes = true }
 Tools.SIDES = { "top", "bottom", "left", "right" }
 Tools.SIDE_NAMES = { top = "Em cima", bottom = "Embaixo", left = "À esquerda", right = "À direita" }
@@ -26,12 +26,12 @@ Tools.SHAPES = { "line", "arrow", "rect", "ellipse" }
 Tools.SHAPE_NAMES = { line = "Linha", arrow = "Seta", rect = "Retângulo", ellipse = "Elipse" }
 Tools.ERASERS = { 12, 24, 44 }
 Tools.ERASER_NAMES = { "Pequena", "Média", "Grande" }
-Tools.STAB = { 1, 0.55, 0.32 } -- 7.9: o estabilizador (média móvel): desligado, leve, forte
+Tools.STAB = { 1, 0.55, 0.32 } -- 7.9: the stabilizer (moving average): off, light, strong
 Tools.GAPS = { 0.8, 1, 1.35 }
 Tools.GAP_NAMES = { "Estreito", "Médio", "Largo" }
 Tools.PAPER_NAMES = { lines = "Pautada", grid = "Quadriculada", dots = "Pontilhada", blank = "Lisa" }
 
--- ---------------------------------------------------------------- ícones
+-- ---------------------------------------------------------------- icons
 local function line(bb, x0, y0, x1, y1, w, c) HN.drawSegment(bb, 0, 0, x0, y0, x1, y1, w, c) end
 local function box(bb, x0, y0, x1, y1, w, c)
     line(bb, x0, y0, x1, y0, w, c); line(bb, x1, y0, x1, y1, w, c)
@@ -98,7 +98,7 @@ local ICONS = {
         line(bb, cx - s * 0.38, cy - s * 0.38, cx + s * 0.38, cy + s * 0.38, w + 1, c)
         line(bb, cx + s * 0.38, cy - s * 0.38, cx - s * 0.38, cy + s * 0.38, w + 1, c)
     end,
-    hand = function(bb, cx, cy, s, c, w) -- quatro setas: mover
+    hand = function(bb, cx, cy, s, c, w) -- four arrows: move
         line(bb, cx - s * 0.45, cy, cx + s * 0.45, cy, w, c); line(bb, cx, cy - s * 0.45, cx, cy + s * 0.45, w, c)
         for k = -1, 1, 2 do
             line(bb, cx + k * s * 0.45, cy, cx + k * s * 0.3, cy - s * 0.15, w, c)
@@ -114,7 +114,7 @@ local ICONS = {
     end,
 }
 Tools.ICONS = ICONS
---- 7.9.2: os ícones Solar (icons/), como os das abas; sem o SVG, os desenhos acima
+--- 7.9.2: the Solar icons (icons/), like the tabs'; without the SVG, the drawings above
 Tools.SVG = {
     pen = "hn_caneta",
     eraser = "hn_borracha",
@@ -133,21 +133,21 @@ function Tools.icon(bb, key, cx, cy, s, fg, active)
     local V = package.loaded["repouso_view"]
     local w = V and Tools.SVG[key] and V.icon(Tools.SVG[key], s)
     if not w then return ICONS[key](bb, cx, cy, s, fg, 2) end
-    if active then w.invert = not w.invert end -- o quadrado do ícone já vem com o fundo
+    if active then w.invert = not w.invert end -- the icon square already comes with the background
     w:paintTo(bb, math.floor(cx - s / 2), math.floor(cy - s / 2))
     if w.free then w:free() end
 end
 
--- ---------------------------------------------------------------- medidas
---- As medidas da tela: a barra (num lado, ou recolhida), a folha e a barra
---- das páginas (‹ · página · › · +). `o`: { W, H, m, touch, side, folded,
---- tool_face_size, longest }. Devolve { buttons, bar, canvas, handle, vertical }.
+-- ---------------------------------------------------------------- measures
+--- Screen measures: the toolbar (on a side, or collapsed), the sheet and the
+--- page bar (‹ · page · › · +). `o`: { W, H, m, touch, side, folded,
+--- tool_face_size, longest }. Returns { buttons, bar, canvas, handle, vertical }.
 function Tools.layout(o)
     local W, H, m, touch = o.W, o.H, o.m, o.touch
     local side = o.side or "top"
-    local tools = {} -- 7.20: com a faixa da hora, quem sai é o Fechar dela
+    local tools = {} -- 7.20: with the clock band, its Fechar is the one that exits
     for _, t in ipairs(Tools.TOOLS) do
-        -- 7.28: num desenho solto, sem Páginas (os outros desenhos estão em Notas)
+        -- 7.28: in a loose drawing, no Pages (the other drawings are in Notes)
         if not (o.head and t.key == "close" or o.no_pages and t.key == "pages") then tools[#tools + 1] = t end
     end
     local n = #tools
@@ -155,7 +155,7 @@ function Tools.layout(o)
     local nav_h = math.max(touch, math.floor(H * 0.066))
     local bar_h = math.max(touch, math.floor(H * 0.08))
     local bar_w = math.max(touch, math.floor(W * 0.13))
-    -- a barra das páginas fica do lado oposto (no lado de baixo, com a barra na lateral)
+    -- the page bar is on the opposite side (at the bottom, with the toolbar on the side)
     local nav_top = side == "bottom"
     local top, bottom, left, right = m + (o.head or 0), H - m, m, W - m
     if nav_top then top = top + nav_h + m else bottom = bottom - nav_h - m end
@@ -189,11 +189,11 @@ function Tools.layout(o)
         end
     end
     out.canvas = { x = left, y = top, w = right - left, h = bottom - top }
-    -- embaixo (ou em cima): ‹ · a página e a data · › · a lupa (7.10) · +
+    -- bottom (or top): ‹ · page and date · › · magnifier (7.10) · +
     local bw = math.max(touch, math.floor(W * 0.14))
     local nav = { { "‹", { prev = true }, bw }, { "", { info = true }, 0 }, { "›", { next = true }, bw },
         { "", { zoom_bar = true }, touch }, { "+", { new = true }, bw } }
-    -- 7.9.2: recolhida, o botão que traz a barra de volta fica aqui, fora da folha
+    -- 7.9.2: when collapsed, the button that brings the bar back is here, off the sheet
     if o.folded then table.insert(nav, side == "left" and 1 or #nav + 1, { "", { unfold = true }, touch }) end
     local mid = W - 2 * m - (#nav - 1) * m
     for _, it in ipairs(nav) do mid = mid - it[3] end
@@ -208,16 +208,16 @@ function Tools.layout(o)
     return out
 end
 
--- ---------------------------------------------------------------- folhas
---- Os ajustes de cada ferramenta. `st`: o estado da tela ({ pen_kind, size,
+-- ---------------------------------------------------------------- sheets
+--- Each tool's settings. `st`: the screen state ({ pen_kind, size,
 --- stab, eraser_mode, eraser, shape, straighten, side, folded, paper, gap,
---- raw, raw_ok, ids, index, can_type, has_inkaway, used }). Cada item: { label, action, on }
---- ou { head, cells = { {label, action, on, sample} } }.
+--- raw, raw_ok, ids, index, can_type, has_inkaway, used }). Each item: { label, action, on }
+--- or { head, cells = { {label, action, on, sample} } }.
 function Tools.panelItems(kind, st, T)
     local items = {}
     local function cells(head, list) items[#items + 1] = { head = head and T(head) or nil, cells = list } end
     if kind == "pen" then
-        -- 7.27: só o essencial; o que saiu aparece para quem o usa, até escolher outro
+        -- 7.27: only the essentials; what was removed shows for its users, until they pick another
         for _, t in ipairs(HN.PEN_TYPES) do
             if not t.old or st.pen_kind == t.key then
                 local w, g = HN.penStyle(t.key, st.size)
@@ -272,13 +272,13 @@ function Tools.panelItems(kind, st, T)
         end
         cells("Forma · arraste na página", sh)
     elseif kind == "settings" then
-        -- 7.28: o papel e recolher; o resto, só para quem já o mudou (`used`)
+        -- 7.28: the paper and collapse; the rest, only for those who already changed it (`used`)
         local used = st.used or {}
         local sd = {}
         for _, k in ipairs(Tools.SIDES) do
             sd[#sd + 1] = { label = T(Tools.SIDE_NAMES[k]), action = { set_side = k }, on = st.side == k }
         end
-        if used.side and not st.clock then cells("Barra", sd) end -- 7.20: no relógio de mesa, sempre em cima
+        if used.side and not st.clock then cells("Barra", sd) end -- 7.20: on the desk clock, always on top
         items[#items + 1] = { label = T("Recolher a barra"), action = { fold = true } }
         local pp = {}
         for _, k in ipairs(HN.PAPERS) do
@@ -301,7 +301,7 @@ function Tools.panelItems(kind, st, T)
     elseif kind == "pages" then
         local ids = st.ids or {}
         local n = #ids
-        -- 7.9.2: a página aberta sempre na lista; "Mais novas/antigas" anda de 5 em 5
+        -- 7.9.2: the open page always in the list; "Mais novas/antigas" steps 5 at a time
         local top = st.pages_top or (st.index and st.index < n - 4 and math.min(n, st.index + 2)) or n
         top = math.max(math.min(5, n), math.min(n, top))
         if top < n then
@@ -314,7 +314,7 @@ function Tools.panelItems(kind, st, T)
         if top > 5 then items[#items + 1] = { label = T("Mais antigas"), action = { pages_top = top - 5 } } end
         if n == 0 then items[#items + 1] = { label = T("Nenhuma página gravada ainda"), action = { noop = true } } end
     elseif kind == "file" then
-        -- 7.23: a página nova é no "+"; aqui, a folha vira uma nota com texto
+        -- 7.23: a new page is via "+"; here, the sheet becomes a note with text
         if st.can_type then items[#items + 1] = { label = T("Escrever com o teclado"), action = { type_note = true } } end
         items[#items + 1] = { label = T("Duplicar esta página"), action = { duplicate = true } }
         items[#items + 1] = { label = T("Guardar como imagem (PNG)"), action = { export = true } }
@@ -322,21 +322,21 @@ function Tools.panelItems(kind, st, T)
             items[#items + 1] = { label = T("Sincronizar com o Ink Away"), action = { send = true } }
             items[#items + 1] = { label = T("Biblioteca do Ink Away"), action = { inkaway = true } }
         end
-        items[#items + 1] = { label = T("Apagar esta página"), action = { delete = true } } -- 7.24: por último
+        items[#items + 1] = { label = T("Apagar esta página"), action = { delete = true } } -- 7.24: last
     end
     return items
 end
 
---- A folha de ajustes da ferramenta, junto do botão (abaixo de uma barra em
---- cima, acima de uma embaixo, ao lado de uma lateral).
+--- The tool's settings sheet, next to the button (below a top bar,
+--- above a bottom one, beside a side one).
 function Tools.panelBox(L, kind, items, W, H, m, ih)
     local anchor
     for _, b in ipairs(L.buttons) do if b.tool == kind then anchor = b end end
-    local pad = math.floor(ih * 0.27) -- 7.9.2: uma margem só para rótulos, linhas e células
+    local pad = math.floor(ih * 0.27) -- 7.9.2: a single margin for labels, rows and cells
     local h = 2 * pad
     for _, it in ipairs(items) do it.h = it.head and math.floor(ih * 1.65) or ih; h = h + it.h end
     local cv = L.canvas
-    local cols = (W > H and h > cv.h - m) and 2 or 1 -- 7.20: em paisagem, o que não cabe vai em duas colunas
+    local cols = (W > H and h > cv.h - m) and 2 or 1 -- 7.20: in landscape, what does not fit goes in two columns
     local split = #items
     if cols == 2 then
         local all, sum = h - 2 * pad, 0
@@ -370,7 +370,7 @@ function Tools.panelBox(L, kind, items, W, H, m, ih)
         it.x, it.y, it.w = px + pad + (i > split and iw + pad or 0), y, iw
         if it.cells then
             local n = #it.cells
-            local gap = math.floor(ih * 0.08) -- 4 px, como os botões da página Notas
+            local gap = math.floor(ih * 0.08) -- 4 px, like the Notes page buttons
             local top = it.head and (y + it.h - ih - 2 * gap) or y
             local cw = math.floor((it.w + gap) / n)
             for k, c in ipairs(it.cells) do

@@ -1,5 +1,5 @@
--- 6.5: "Dos seus plugins" (Page Scrubber, Obsidian, salvas), avisos curtos
--- e Markdown seguro nas notas salvas.
+-- 6.5: "From your plugins" (Page Scrubber, Obsidian, saved), short notices
+-- and safe Markdown in saved notes.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -46,21 +46,21 @@ local anns = {
     { pos0 = "/a", pos1 = "/b", text = "um", datetime = "2026-12-01", drawer = "lighten" },
     { pos0 = "/c", pos1 = "/d", text = "dois", datetime = "2026-12-02", drawer = "lighten" },
     { pos0 = "/e", pos1 = "/f", text = "três", datetime = "2026-12-03", drawer = "lighten" },
-    { page = "/g", datetime = "2026-12-04" }, -- marcador de página: não é cartão
-    { page = { page = 3, x = 1, y = 2 }, note = "nota", datetime = "2026-12-05" }, -- PDF, com nota
+    { page = "/g", datetime = "2026-12-04" }, -- page bookmark: not a card
+    { page = { page = 3, x = 1, y = 2 }, note = "nota", datetime = "2026-12-05" }, -- PDF, with note
 }
 T.eq(Plugins.cardSignature(anns[1]), "/a|/b|um|2026-12-01", "mesma assinatura do Page Scrubber")
 T.eq(Plugins.cardSignature(anns[5]), "3:1.0:2.0|||2026-12-05", "posição de PDF como texto estável")
 local cards = {
-    [id(Plugins.cardSignature(anns[1]))] = { next_review = now + 86400 }, -- revisado, volta amanhã
-    [id(Plugins.cardSignature(anns[2]))] = { next_review = now - 60 },    -- venceu
+    [id(Plugins.cardSignature(anns[1]))] = { next_review = now + 86400 }, -- reviewed, back tomorrow
+    [id(Plugins.cardSignature(anns[2]))] = { next_review = now - 60 },    -- expired
 }
 local due, total = Plugins.dueCount(anns, cards, now, id)
 T.eq(total, 4, "grifos e notas viram cartões; marcadores não")
 T.eq(due, 3, "vencidos e nunca estudados")
 T.eq(select(1, Plugins.dueCount(nil, nil, now, id)), 0, "sem grifos: zero")
 
--- o livro de verdade: grifos no .sdr e o arquivo do Page Scrubber ao lado
+-- the real book: highlights in .sdr and the Page Scrubber file beside it
 local book = TESTDIR .. "/estudo.epub"
 writeFile(book, "x")
 S.sidecars[book] = { annotations = anns }
@@ -125,7 +125,7 @@ T.eq(Plugins.line({ study = { due = 1 }, daily = { open = {} }, saved = 1 }), "R
     "singular; nota do dia sem tarefas fica de fora")
 
 T.suite("6.5: resumo guardado por alguns minutos")
--- 6.6: só com o Page Scrubber instalado (a pasta do plugin existe)
+-- 6.6: only with Page Scrubber installed (the plugin folder exists)
 lfs.mkdir(TESTDIR .. "/plugins")
 lfs.mkdir(TESTDIR .. "/plugins/page_scrubber.koplugin")
 Plugins.DIRS = { TESTDIR .. "/plugins" }
@@ -159,7 +159,7 @@ plug:setSetting("hide_on_panel", nil)
 
 T.suite("6.5: janela Dos seus plugins")
 local Panels = require("repouso_panels")
--- a janela usa a hora do aparelho: a nota "de hoje" é a do relógio real
+-- the window uses the device time: "today's" note is that of the real clock
 writeFile(Plugins.dailyPath(vault, os.time()), "- [ ] Uma\n- [ ] Duas\n")
 local pop = Panels.showPlugins(plug)
 local pt = texts(pop)
@@ -168,7 +168,7 @@ T.ok(pt:find("Uma", 1, true) and pt:find("Duas", 1, true), "as tarefas abertas d
 pop:onClose()
 plug:setSetting("obsidian_vault", nil)
 local pop2 = Panels.showPlugins(plug)
--- 6.6: sem cofre, a seção do Obsidian some (só o que está em uso aparece)
+-- 6.6: without a vault, the Obsidian section disappears (only what is in use shows)
 T.ok(not texts(pop2):find("NOTA DO DIA", 1, true), "sem cofre: sem a seção do Obsidian")
 pop2:onClose()
 local saved_dirs = Plugins.DIRS
@@ -218,7 +218,7 @@ T.eq(Popup.brief("curto"), "info", "KOReader sem Notification: a janela de sempr
 package.loaded["ui/widget/notification"] = nil
 
 T.suite("7.24: o que abre sobre uma janela fica por cima dela")
--- o KOReader lê estes campos em toda janela: um nome igual no plugin muda o comportamento dela
+-- KOReader reads these fields in every window: an equal name in the plugin changes its behavior
 for _, name in ipairs({ "toast", "invisible", "dithered", "stop_events_propagation", "disable_double_tap",
     "tap_interval_override", "is_always_active", "active_widgets", "honor_silent_mode" }) do
     T.eq(rawget(Popup, name), nil, "a janela não tem o campo " .. name)

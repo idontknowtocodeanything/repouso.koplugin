@@ -1,4 +1,4 @@
--- Testes do parser ICS (regras de repetição e fusos).
+-- ICS parser tests (recurrence rules and time zones).
 local T = require("testlib")
 local Ics = require("repouso_icsparser")
 
@@ -14,7 +14,7 @@ local function at(y, m, d, H, M)
     return os.time{ year = y, month = m, day = d, hour = H or 0, min = M or 0, sec = 0 }
 end
 
--- Datas (locais) das ocorrências entre duas datas.
+-- (Local) dates of occurrences between two dates.
 local function dates(text, from, to, f)
     local evs = Ics.parse(text, "t")
     local out = {}
@@ -128,7 +128,7 @@ T.list(utc(cal(vtz .. vevent{ "UID:z5", "SUMMARY:V", "DTSTART;TZID=Custom/Zone:2
 T.list(utc(cal(vtz .. vevent{ "UID:z6", "SUMMARY:I", "DTSTART;TZID=Custom/Zone:20261201T120000" }),
     at(2026,11,1), at(2026,12,31)), { "2026-12-01 11:00" }, "VTIMEZONE no inverno")
 
--- VTIMEZONE antigo de São Paulo, com horário de verão encerrado em 2019 (UNTIL)
+-- Old São Paulo VTIMEZONE, with daylight saving time ended in 2019 (UNTIL)
 local sp = table.concat({
     "BEGIN:VTIMEZONE", "TZID:America/Sao_Paulo",
     "BEGIN:DAYLIGHT", "DTSTART:20181104T000000", "TZOFFSETFROM:-0300", "TZOFFSETTO:-0200",

@@ -1,5 +1,5 @@
--- 2.10: Pirate Weather (com volta ao Open-Meteo) e prioridade das tarefas
--- do Mindwtr sobre as cópias sincronizadas no calendário.
+-- 2.10: Pirate Weather (with fallback to Open-Meteo) and priority of Mindwtr
+-- tasks over the copies synced in the calendar.
 local T = require("testlib")
 require("stubs")
 local Mindwtr = require("repouso_mindwtr")
@@ -167,7 +167,7 @@ local withst = { mode = "screensaver", now = now, events = {}, books = {}, show_
     stats = { today_secs = 18 * 60, streak = 6 }, daily_goal_min = 30 }
 local t = topText(withst)
 T.ok(t:find("^Carregando 19%%") and not t:find("+", 1, true), "com estatísticas: sem o \"+\" abreviado")
--- 6.0.2: bateria e estatísticas são duas áreas de toque (bateria / semana)
+-- 6.0.2: battery and statistics are two touch areas (battery / week)
 local all, actions = {}, {}
 local function scan2(w) if type(w) ~= "table" then return end
     if type(w.text) == "string" then all[#all + 1] = w.text end

@@ -1,28 +1,28 @@
 --[[--
-Sugestões de próximos livros para o Dashboard.
+Next book suggestions for the Dashboard.
 
-Fontes (todas opcionais e protegidas por pcall, para funcionar em várias
-versões do KOReader):
-  * Histórico de leitura (readhistory)
-  * Status do livro gravado no sidecar (.sdr): reading / complete / abandoned
-  * Coleções / Favoritos (readcollection)
-  * Metadados e capas do cache do Navegador de capas (coverbrowser →
-    bookinfomanager), o mesmo cache usado pelo SimpleUI para as capas
-  * Varredura limitada da pasta de livros
+Sources (all optional and protected by pcall, to work across several
+KOReader versions):
+  * Reading history (readhistory)
+  * Book status saved in the sidecar (.sdr): reading / complete / abandoned
+  * Collections / Favorites (readcollection)
+  * Metadata and covers from the Cover Browser cache (coverbrowser →
+    bookinfomanager), the same cache SimpleUI uses for covers
+  * Limited scan of the books folder
 
-Ordem das sugestões:
-  1. Próximo volume de uma série que você leu
-  2. Outro livro de um autor que você leu
-  3. Livros das suas coleções/favoritos ainda não lidos
-  4. Novos na biblioteca (mais recentes)
-  5. Escolha do dia (sorteio estável durante o dia)
+Suggestion order:
+  1. Next volume of a series you read
+  2. Another book by an author you read
+  3. Unread books from your collections/favorites
+  4. New in the library (most recent)
+  5. Pick of the day (draw stable during the day)
 ]]
 
 local lfs = require("libs/libkoreader-lfs")
 local logger = require("logger")
 
 local BookAdvisor = {
-    -- cache em nível de módulo: sobrevive à troca FileManager <-> Leitor
+    -- module-level cache: survives the FileManager <-> Reader switch
     _cache = nil,
     _cache_time = 0,
     _cache_key = nil,
@@ -36,7 +36,7 @@ local FALLBACK_EXT = {
     html = true, htm = true, kepub = true, prc = true, chm = true, doc = true,
 }
 
--- "/a//b/" -> "/a/b": evita o mesmo livro com dois caminhos diferentes
+-- "/a//b/" -> "/a/b": avoids the same book with two different paths
 local function normPath(p)
     if type(p) ~= "string" then return p end
     p = p:gsub("/+", "/")
@@ -63,7 +63,7 @@ local function isBook(path)
     return ext and FALLBACK_EXT[ext:lower()] or false
 end
 
---- Status de leitura: "new", "reading", "complete" ou "abandoned".
+--- Reading status: "new", "reading", "complete" or "abandoned".
 function BookAdvisor.getStatus(file)
     local ok, DocSettings = pcall(require, "docsettings")
     if not ok then return "new" end
@@ -99,7 +99,7 @@ local function titleFromFilename(file)
     return name, nil
 end
 
---- Metadados básicos: title, authors (lista), series, series_index, has_cover.
+--- Basic metadata: title, authors (list), series, series_index, has_cover.
 function BookAdvisor.getMeta(file)
     local meta = { file = file }
     local BIM = getBookInfoManager()
@@ -128,15 +128,15 @@ function BookAdvisor.getMeta(file)
     return meta
 end
 
--- Tamanho conhecido de cada série (maior número visto ou quantos livros dela
--- há na biblioteca), atualizado a cada cálculo das sugestões.
+-- Known size of each series (highest number seen or how many of its books are
+-- in the library), updated on each suggestion computation.
 BookAdvisor._series_total = {}
 
 local function fmtIndex(i)
     return (tostring(i):gsub("%.0$", ""))
 end
 
---- "3 de 5 · Série X" (ou "nº 3 · Série X" sem o total; nil fora de série).
+--- "3 de 5 · Série X" (or "nº 3 · Série X" without the total; nil outside a series).
 function BookAdvisor.seriesText(meta)
     if type(meta) ~= "table" or type(meta.series) ~= "string" or meta.series == "" then return nil end
     local idx = tonumber(meta.series_index)
@@ -148,7 +148,7 @@ function BookAdvisor.seriesText(meta)
     return string.format("nº %s · %s", fmtIndex(idx), meta.series)
 end
 
---- Pasta onde o Calibre (sem fio) entrega os livros (nil se nunca usado).
+--- Folder where Calibre (wireless) delivers books (nil if never used).
 function BookAdvisor.calibreInbox()
     if not G_reader_settings or not G_reader_settings.readSetting then return nil end
     local ok, dir = pcall(G_reader_settings.readSetting, G_reader_settings, "inbox_dir")
@@ -158,7 +158,7 @@ function BookAdvisor.calibreInbox()
     return nil
 end
 
---- Capa (Blitbuffer) do cache do coverbrowser; o chamador passa a ser dono.
+--- Cover (Blitbuffer) from the coverbrowser cache; the caller becomes the owner.
 function BookAdvisor.getCover(file)
     local BIM = getBookInfoManager()
     if not BIM then return nil end
@@ -200,14 +200,14 @@ local function collectionFiles()
     local ok, ReadCollection = pcall(require, "readcollection")
     if not ok or type(ReadCollection) ~= "table" then return files end
     if type(ReadCollection.coll) == "table" then
-        -- API nova (2024+): coll[nome][arquivo] = { file=, order= }
+        -- new API (2024+): coll[name][file] = { file=, order= }
         for _, coll in pairs(ReadCollection.coll) do
             if type(coll) == "table" then
                 for file in pairs(coll) do files[file] = true end
             end
         end
     elseif ReadCollection.prepareList then
-        -- API antiga: somente "favorites"
+        -- old API: only "favorites"
         local ok2, list = pcall(ReadCollection.prepareList, ReadCollection, "favorites")
         if ok2 and type(list) == "table" then
             for _, item in ipairs(list) do
@@ -233,12 +233,12 @@ local function historyEntries(limit)
     return out
 end
 
---- Entradas do histórico cujo arquivo ainda existe: { {file, time}, ... }.
+--- History entries whose file still exists: { {file, time}, ... }.
 BookAdvisor.history = historyEntries
 
---[[ Livros terminados no mês: abertos neste mês (histórico) e marcados como
-     "terminado" no sidecar com data deste mês. Só olha o que foi aberto no
-     mês, para não abrir centenas de sidecars no Kindle. ]]
+--[[ Books finished in the month: opened this month (history) and marked as
+     "finished" in the sidecar dated this month. Only looks at what was opened
+     in the month, to avoid opening hundreds of sidecars on the Kindle. ]]
 function BookAdvisor.finishedThisMonth(now, history)
     now = now or os.time()
     local t = os.date("*t", now)
@@ -262,8 +262,8 @@ function BookAdvisor.finishedThisMonth(now, history)
     return out
 end
 
---[[ Livros terminados no ano: abertos neste ano (histórico, até 400) e
-     marcados como "terminado" com data deste ano. ]]
+--[[ Books finished in the year: opened this year (history, up to 400) and
+     marked as "finished" dated this year. ]]
 function BookAdvisor.finishedThisYear(now, history)
     now = now or os.time()
     local t = os.date("*t", now)
@@ -286,7 +286,7 @@ function BookAdvisor.finishedThisYear(now, history)
     return n
 end
 
--- Gerador pseudoaleatório determinístico (não mexe em math.random global).
+-- Deterministic pseudo-random generator (does not touch global math.random).
 local function dailyPick(list, salt)
     if #list == 0 then return nil end
     local seed = tonumber(os.date("%Y%m%d")) + (salt or 0)
@@ -294,15 +294,15 @@ local function dailyPick(list, salt)
     return list[(seed % #list) + 1]
 end
 
---- Escolha estável durante o dia (muda à meia-noite).
+--- Choice stable during the day (changes at midnight).
 BookAdvisor.dailyPick = dailyPick
 
 local function num(v) return type(v) == "number" and v or nil end
 
 --[[--
-Livro atual: o documento aberto (se houver) ou o mais recente do histórico
-ainda em leitura. Retorna { file, title, author_text, percent (0..1), page,
-pages, last_read } ou nil.
+Current book: the open document (if any) or the most recent one in history
+still being read. Returns { file, title, author_text, percent (0..1), page,
+pages, last_read } or nil.
 ]]
 local function uiPosition(ui)
     local percent, page, pages
@@ -319,13 +319,13 @@ local function uiPosition(ui)
         page, pages = cur, total
         percent = cur / total
     end
-    -- 6.0.2: a porcentagem do rodapé do KOReader (a que vai para o
-    -- percent_finished e que o SimpleUI mostra): considera os trechos ocultos
+    -- 6.0.2: the percentage of KOReader's footer (the one that goes into
+    -- percent_finished and SimpleUI shows): accounts for hidden flows
     local okf, fp = pcall(function() return ui.view.footer.percent_finished end)
     if okf and num(fp) and fp >= 0 and fp <= 1 then percent = fp end
-    -- 6.0.2: páginas de referência (número lógico, a do livro impresso),
-    -- como o SimpleUI: só para mostrar "p. X de Y"; porcentagem, tempo e
-    -- capítulo seguem as páginas da tela (as que a estatística conta)
+    -- 6.0.2: reference pages (logical number, that of the printed book),
+    -- like SimpleUI: only to show "p. X de Y"; percentage, time and
+    -- chapter follow the screen pages (those the statistics count)
     local label, last_label
     pcall(function()
         local pm = ui.pagemap
@@ -348,9 +348,9 @@ local function copyMeta(m)
 end
 
 function BookAdvisor.current(ui)
-    -- 6.0: no bloqueio, o livro atual preparado com o aparelho acordado
-    -- (sem histórico, configurações do livro nem banco de capas); lendo,
-    -- só a página vem do leitor (memória)
+    -- 6.0: on lock, the current book prepared while the device is awake
+    -- (no history, book settings or cover database); while reading,
+    -- only the page comes from the reader (memory)
     local Safe = require("repouso_safe")
     local open_file = ui and ui.document and ui.document.file or false
     local memo = BookAdvisor._current_memo
@@ -399,7 +399,7 @@ function BookAdvisor._current(ui)
                 pages = num(ds:readSetting("doc_pages"))
             end
         end
-        -- 6.0.2: sem doc_pages, as páginas do BookInfoManager (como o SimpleUI)
+        -- 6.0.2: without doc_pages, the BookInfoManager pages (like SimpleUI)
         if not pages then
             local BIM = getBookInfoManager()
             local okb, info = pcall(function() return BIM and BIM:getBookInfo(file, false) end)
@@ -415,14 +415,14 @@ function BookAdvisor._current(ui)
 end
 
 --[[--
-Calcula sugestões.
+Computes suggestions.
 opts = {
     home_dir = "/mnt/us/documents",
     count = 3,
-    exclude = { [arquivo_atual] = true },
+    exclude = { [current_file] = true },
     max_scan = 400,
 }
-Retorna lista de { file, title, author_text, reason, ... }.
+Returns a list of { file, title, author_text, reason, ... }.
 ]]
 function BookAdvisor.suggest(opts)
     opts = opts or {}
@@ -434,14 +434,14 @@ function BookAdvisor.suggest(opts)
         and require("repouso_safe").since(BookAdvisor._cache_time, now) < CACHE_TTL then
         return BookAdvisor._filter(BookAdvisor._cache, opts.exclude, count)
     end
-    -- na tela de descanso vale a última lista calculada, mesmo antiga:
-    -- varrer a pasta de livros na hora de bloquear deixa o bloqueio lento
+    -- on the sleep screen the last computed list counts, even if old:
+    -- scanning the books folder at lock time makes locking slow
     if opts.allow_stale and BookAdvisor._last and BookAdvisor._last_key == key then
         return BookAdvisor._filter(BookAdvisor._last, opts.exclude, count)
     end
-    -- 5.3.1: no bloqueio NUNCA varre a pasta (com um livro aberto e pouca
-    -- memória isso travava o Kindle): a última lista, mesmo de outra
-    -- configuração, ou nenhuma. O pré-cálculo ao acordar refaz a lista.
+    -- 5.3.1: on lock NEVER scan the folder (with a book open and little
+    -- memory this froze the Kindle): the last list, even from another
+    -- configuration, or none. The precompute on wake redoes the list.
     if opts.never_compute then
         BookAdvisor.missed = (BookAdvisor.missed or 0) + 1
         return BookAdvisor._last and BookAdvisor._filter(BookAdvisor._last, opts.exclude, count) or {}
@@ -462,7 +462,7 @@ end
 function BookAdvisor._filter(list, exclude, count)
     local out = {}
     for _, s in ipairs(list) do
-        -- 6.0: no bloqueio a lista já foi conferida com o aparelho acordado
+        -- 6.0: on lock the list was already checked while the device was awake
         if not (exclude and (exclude[s.file] or exclude[normPath(s.file)]))
             and (require("repouso_safe").locking or fileExists(s.file)) then
             table.insert(out, s)
@@ -472,21 +472,21 @@ function BookAdvisor._filter(list, exclude, count)
     return out
 end
 
---- Marca as sugestões como desatualizadas (a última lista continua
---- disponível para `allow_stale` até o próximo cálculo).
+--- Marks the suggestions as stale (the last list stays available for
+--- `allow_stale` until the next computation).
 function BookAdvisor.invalidate()
     BookAdvisor._cache = nil
     BookAdvisor._cache_time = 0
 end
 
 function BookAdvisor._compute(opts)
-    -- calcula alguns a mais que o pedido, para o filtro de exclusão
+    -- computes a few more than requested, for the exclusion filter
     local want = (opts.count or 3) + 2
     local history = historyEntries(30)
     local opened = {}
     for _, h in ipairs(history) do opened[normPath(h.file)] = true end
 
-    -- candidatos: arquivos nunca abertos
+    -- candidates: never opened files
     local candidates = {}
     local seen = {}
     local function addCandidate(file, mtime)
@@ -507,13 +507,13 @@ function BookAdvisor._compute(opts)
         end
     end
 
-    -- metadados dos candidatos
+    -- candidate metadata
     for _, c in ipairs(candidates) do
         local m = BookAdvisor.getMeta(c.file)
         for k, v in pairs(m) do c[k] = v end
     end
 
-    -- gosto do leitor: séries e autores lidos recentemente
+    -- reader taste: series and authors read recently
     local read_series, read_authors = {}, {}
     for i, h in ipairs(history) do
         if i > 15 then break end
@@ -534,7 +534,7 @@ function BookAdvisor._compute(opts)
         end
     end
 
-    -- tamanho das séries (o que a biblioteca e o histórico conhecem)
+    -- series size (what the library and history know)
     local known = {}
     local function know(m)
         if type(m.series) ~= "string" or m.series == "" then return end
@@ -565,7 +565,7 @@ function BookAdvisor._compute(opts)
         table.insert(out, c)
     end
 
-    -- 0. lista "Quero ler" (SimpleUI / coleção), na ordem da lista
+    -- 0. "Quero ler" list (SimpleUI / collection), in list order
     if opts.source ~= "algo" then
         for _, tbr_file in ipairs(opts.tbr or {}) do
             local file = normPath(tbr_file)
@@ -581,7 +581,7 @@ function BookAdvisor._compute(opts)
         if opts.source == "tbr" then return out end
     end
 
-    -- 1. próximo volume da série
+    -- 1. next volume of the series
     local series_best = {}
     for _, c in ipairs(candidates) do
         local s = lower(c.series)
@@ -598,7 +598,7 @@ function BookAdvisor._compute(opts)
     end
     local nexts = {}
     for _, c in pairs(series_best) do nexts[#nexts + 1] = c end
-    -- a série lida mais recentemente primeiro (ordem estável)
+    -- the most recently read series first (stable order)
     table.sort(nexts, function(a, b)
         local ra, rb = read_series[lower(a.series)], read_series[lower(b.series)]
         if (ra.rank or 99) ~= (rb.rank or 99) then return (ra.rank or 99) < (rb.rank or 99) end
@@ -608,7 +608,7 @@ function BookAdvisor._compute(opts)
         pick(c, c.series_text and ("Próximo da série: " .. c.series_text) or "Próximo da série")
     end
 
-    -- 1b. chegaram do Calibre (sem fio) nos últimos 7 dias
+    -- 1b. arrived from Calibre (wireless) in the last 7 days
     local inbox = BookAdvisor.calibreInbox()
     if inbox then
         local now = os.time()
@@ -626,7 +626,7 @@ function BookAdvisor._compute(opts)
         end
     end
 
-    -- 2. mesmo autor (prioriza autores lidos mais recentemente)
+    -- 2. same author (prioritizes most recently read authors)
     local by_author = {}
     for _, c in ipairs(candidates) do
         local best_rank
@@ -641,22 +641,22 @@ function BookAdvisor._compute(opts)
         return a.c.mtime > b.c.mtime
     end)
     for _, e in ipairs(by_author) do
-        if #out >= 2 then break end -- não deixa um autor dominar o painel
+        if #out >= 2 then break end -- does not let one author dominate the panel
         pick(e.c, "Mesmo autor")
     end
 
-    -- 3. coleções / favoritos
+    -- 3. collections / favorites
     for _, c in ipairs(candidates) do
         if in_collection[c.file] then pick(c, "Da sua coleção") end
     end
 
-    -- 4. novos na biblioteca
+    -- 4. new in the library
     local recent = {}
     for _, c in ipairs(candidates) do table.insert(recent, c) end
     table.sort(recent, function(a, b) return a.mtime > b.mtime end)
     if recent[1] then pick(recent[1], "Novo na biblioteca") end
 
-    -- 5. escolha do dia entre os restantes
+    -- 5. pick of the day among the rest
     local rest = {}
     for _, c in ipairs(candidates) do
         if not picked[normPath(c.file)] then table.insert(rest, c) end
@@ -670,7 +670,7 @@ function BookAdvisor._compute(opts)
         end
         salt = salt + 7
     end
-    -- completa com os mais recentes, se ainda faltar
+    -- fills with the most recent ones, if still short
     for _, c in ipairs(recent) do pick(c, "Novo na biblioteca") end
 
     return out

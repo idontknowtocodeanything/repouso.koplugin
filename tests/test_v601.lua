@@ -1,6 +1,6 @@
--- 6.0.1: as estatísticas do painel também com as barras novas: a janela
--- Leitura da semana (barras verticais com a meta tracejada) e o cartão
--- Média diária (os 7 dias em barrinhas).
+-- 6.0.1: panel statistics also with the new bars: the Reading of the
+-- week window (vertical bars with the dashed goal) and the Daily
+-- average card (the 7 days as mini bars).
 local T = require("testlib")
 local S = require("stubs")
 local Main = require("main")
@@ -21,7 +21,7 @@ local function texts(w, out, seen)
     return out
 end
 local function has(w, s) return table.concat(texts(w), "|"):find(s, 1, true) ~= nil end
--- barras (pill): FrameContainer com raio e um Widget vazio dentro
+-- bars (pill): FrameContainer with radius and an empty Widget inside
 local function pills(w, out, seen)
     out, seen = out or {}, seen or {}
     if type(w) ~= "table" or seen[w] then return out end
@@ -80,7 +80,7 @@ local st = { today_secs = 1200, today_pages = 5, avg7_secs = 1371, streak = 2,
     week_secs = { 600, 0, 1800, 2400, 0, 3600, 1200 } }
 local cards = V.readingCards({ stats = st, now = now, daily_goal_min = 0 }, 560)
 T.ok(cards ~= nil and not has(cards, "últimos 7 dias"), "barrinhas no lugar da legenda")
--- 7 pontos da sequência + 7 barrinhas da média
+-- 7 streak dots + 7 average mini bars
 T.ok(#pills(cards) == 14, "7 barrinhas e os 7 pontos da sequência")
 local heights = {}
 for _, p in ipairs(pills(cards)) do heights[#heights + 1] = p.height end

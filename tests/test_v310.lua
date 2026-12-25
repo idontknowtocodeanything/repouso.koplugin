@@ -1,6 +1,6 @@
--- 3.10: convites recusados, atualizar sem internet, "continuar" na memória
--- do bloco dos livros, virada da meia-noite, "Amanhã" à noite, bateria em
--- dias, tema no toque longo do relógio e a semana na janela do mês.
+-- 3.10: declined invitations, refreshing without internet, "continue" in the memory
+-- of the books block, midnight rollover, "Tomorrow" at night, battery in
+-- days, theme on long press of the clock and the week in the month window.
 local T = require("testlib")
 local S = require("stubs")
 local V = require("repouso_view")
@@ -44,7 +44,7 @@ local queue = {}
 local orig_sched = UI.scheduleIn
 UI.scheduleIn = function(_, secs, f) queue[#queue + 1] = { secs, f } end
 local orig_refresh = plug.refreshAll
-plug.refreshAll = function() end -- recusou ligar o Wi-Fi: nunca termina
+plug.refreshAll = function() end -- refused to turn on Wi-Fi: never finishes
 S.infos = {}
 plug:runAction({ refresh = true })
 UI.scheduleIn = orig_sched

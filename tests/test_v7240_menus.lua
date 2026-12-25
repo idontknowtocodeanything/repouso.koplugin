@@ -1,5 +1,5 @@
--- 7.24: menus mais curtos (uma tela por lista), cada ajuste num lugar só, os
--- botões das janelas mais altos e a chave da nota à mão que saiu do menu.
+-- 7.24: shorter menus (one screen per list), each setting in a single place, the
+-- window buttons taller and the handwritten note switch that left the menu.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -84,12 +84,12 @@ T.eq(table.concat(gone, "|"), "", "nenhuma linha apagada: a que não vale não a
 
 T.suite("7.24: Economia de bateria")
 reset()
--- 7.30: o nível e a hora do painel só aparecem para quem os mudou
+-- 7.30: the panel level and time only show to those who changed them
 plug:setSetting("battery_saver_below", 40); plug:setSetting("panel_clock_step", 5)
 local bat = sub("Economia de bateria")
 T.eq(label(bat[1]), "Economia: automática", "a primeira linha é a chave dela")
 T.ok(row(bat, "Economia automática a partir de") ~= nil, "automática: o nível")
--- um menu de verdade: a linha que passou a valer aparece na hora
+-- a real menu: the row that now applies shows right away
 local tm = { item_table = bat, n = 0 }
 function tm:updateItems() self.n = self.n + 1 end
 bat[1].callback(tm)
@@ -104,7 +104,7 @@ T.ok(row(tm.item_table, "Economia automática a partir de") ~= nil, "de volta à
 local proxy
 local probe = plug:liveMenu({ text = "x" }, function(live) proxy = live; return {} end)
 probe.sub_item_table_func()
-local late = proxy(tm) -- um diálogo aberto daqui, que atualiza o menu ao fechar
+local late = proxy(tm) -- a dialog opened from here, which updates the menu on closing
 local elsewhere = { "outra lista" }
 tm.item_table = elsewhere
 late:updateItems()
@@ -192,7 +192,7 @@ local week = labels("week")
 T.ok(week:find("|Local do evento|", 1, true) and not week:find("recusados", 1, true), "Semana: o local; os recusados em Calendário")
 
 T.suite("7.24: o que é das páginas fica só nelas")
-local ROWS = { -- o que só a janela de ajustes das páginas teria
+local ROWS = { -- what only the pages' settings window would have
     { "Resumo da manhã", "Tela e letra" }, { "Relógio do painel", "Tela e letra" }, { "Local do evento", "Calendário" },
     { "Calendário de cada evento", "Calendário" }, { "Feriados nacionais", "Calendário" },
     { "Tarefas com prazo na agenda", "Tarefas" },
@@ -219,7 +219,7 @@ for _, lang in ipairs({ "en", "es" }) do
     T.eq(table.concat(left, "|"), "", lang)
     local wt = table.concat(plug:wizardSteps(), "\n")
     T.ok(not wt:find("Cidade", 1, true) and not wt:find("nenhum", 1, true), lang .. ": a configuração guiada")
-    -- o submenu remontado por um toque também sai traduzido
+    -- the submenu rebuilt by a tap also comes out translated
     local b = row(m.repouso.sub_item_table, lang == "en" and "Battery saver" or "Ahorro de batería")
     local list = subOf(b)
     local menu = { item_table = list, updateItems = function() end }
@@ -262,7 +262,7 @@ do
     T.ok(on[#on - 1][1].id == "step" and on[#on][1].back, "a linha dos 5 minutos e ‹ Voltar")
 end
 
--- A nota à mão na tela de descanso: a chave que saiu -------------------------
+-- The handwritten note on the sleep screen: the switch that left -------------
 local st = Dashboard._store()
 local NOTE = { "lock_handnote", "hide_on_lock", "hide_on_panel", "custom_lock", "custom_panel", "day_lock", "day_panel",
     "mode_lock", "mode_panel", "lock_template", "settings_version" }
@@ -275,7 +275,7 @@ local function setup(t)
     Dashboard.loadCustom(function(k) return st:readSetting(k) end)
 end
 local function has(list) for _, k in ipairs(list or {}) do if k == "handnote" then return true end end return false end
-local function start() -- como em main.lua, ao abrir o KOReader
+local function start() -- as in main.lua, when KOReader opens
     local from = Dashboard.migrateSettings()
     if Dashboard._pending_mode then
         local m = Dashboard._pending_mode
@@ -312,7 +312,7 @@ st:saveSetting("settings_version", 17)
 start()
 T.eq(table.concat(st:readSetting("custom_lock"), ","), copy, "rodar de novo dá no mesmo")
 T.eq(start(), nil, "e só converte uma vez")
--- ligar pela seção mostra
+-- turning it on through the section shows
 plug:setSettings({ custom_lock = { "weather", "handnote" } }); plug:applyModes()
 T.ok(onLock(), "ligar a seção mostra a nota")
 T.eq(start(), nil, "e o próximo início")
@@ -375,11 +375,11 @@ T.ok(plug:panelTemplate() == "handnote" and not onLock(), "o modelo Nota à mão
 T.suite("7.24: a nota à mão: de volta à 7.23 e de novo aqui")
 setup({ settings_version = 17, mode_lock = "full", mode_panel = "full", lock_handnote = false })
 start()
--- a 7.23 não converte nada (a versão gravada é maior) e regrava pelos mesmos modelos
+-- 7.23 converts nothing (the stored version is higher) and saves again with the same layouts
 T.ok(st:readSetting("settings_version") >= 17, "a 7.23 aceita o arquivo")
 plug:applyModes()
 T.ok(not onLock(), "lá, continua escondida")
--- lá, a pessoa liga a seção e desliga a chave; depois atualiza outra vez
+-- there, the person turns the section on and the switch off; then updates again
 st:saveSetting("custom_lock", { "weather", "handnote" }); st:saveSetting("lock_handnote", false); st:saveSetting("hide_on_lock", {})
 T.eq(start(), nil, "nada a converter")
 T.ok(not onLock(), "e a nota não volta")

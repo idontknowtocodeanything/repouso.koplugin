@@ -1,5 +1,5 @@
--- 7.3: índice das ligações do cofre (guardado e atualizado aos poucos) e
--- as etiquetas.
+-- 7.3: index of the vault links (stored and updated little by little) and
+-- the tags.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -54,7 +54,7 @@ end
 local function lastShown() return S.shown[#S.shown] end
 local NOW = os.time{ year = 2026, month = 12, day = 16, hour = 10, min = 0 }
 
--- um cofre inventado
+-- a made-up vault
 local dir = root .. "/cofre"
 local function note(rel, body, age)
     writeAll(dir .. "/" .. rel, body)
@@ -123,7 +123,7 @@ writeAll(twin .. "/A/Nota.md", "a\n"); writeAll(twin .. "/B/Nota.md", "b\n"); wr
 writeAll(twin .. "/B/Outra.md", "[[Nota]]\n"); writeAll(twin .. "/Z/Outra.md", "[[nota]]\n")
 local tfiles = Nav.index(twin, NOW + 1)
 local same = true
--- sem arquivo do índice (reset): só para comparar com a resolução antiga
+-- without the index file (reset): only to compare with the old resolution
 Index.reset()
 Index.update(twin, tfiles, { max_files = 100 })
 for _, rel in ipairs({ "B/Outra.md", "Z/Outra.md" }) do
@@ -134,14 +134,14 @@ end
 T.eq(Index.resolve("Nota", "B/Outra.md"), "B/Nota.md", "a mesma pasta da nota vem antes")
 T.eq(Index.resolve("nota", "Z/Outra.md"), "A/Nota.md", "senão, o caminho mais curto")
 T.ok(same, "a mesma resposta do Nav.resolve (mesma pasta, caminho mais curto)")
--- de volta ao cofre
+-- back to the vault
 Index.reset()
 Index.load(ipath)
 T.ok(Index.fresh(dir, files), "lido do arquivo: em dia")
 T.eq(table.concat(Index.backlinks("Rio.md"), ","), "Lugares/Praia.md,Mapa.md,Outra/Nota.md", "quem aponta para Rio (lido do arquivo)")
 T.eq(table.concat(Index.backlinks("Lugares/Montanha.md"), ","), "Mapa.md", "![[Montanha]] conta como ligação")
 T.eq(#Index.backlinks("Solta.md"), 0, "ninguém aponta")
--- o Nav usa o índice em dia (sem ler as notas)
+-- Nav uses the up-to-date index (without reading notes)
 local old_scan = Nav.SCAN_FILES
 Nav.SCAN_FILES = 0
 local backs, cut = Nav.backlinks(dir, files, "Rio.md")
@@ -172,7 +172,7 @@ res = Index.update(dir, files)
 T.ok(res.done and res.read == 0 and res.changed == false, "nada para ler")
 T.eq(Index.writes, 0, "não grava")
 T.eq(readAll(ipath), before, "o arquivo fica igual")
--- uma nota mudou
+-- a note changed
 writeAll(dir .. "/Rio.md", readAll(dir .. "/Rio.md") .. "\nE a [[Ilha]].\n")
 touch(dir .. "/Rio.md", NOW - 10)
 Nav.invalidate()
@@ -182,7 +182,7 @@ res = Index.update(dir, files)
 T.ok(res.done and res.read == 1, "relê só a que mudou")
 T.eq(Index.writes, 1, "e grava")
 T.ok(has(Index.backlinks("Ilha.md"), "Rio.md"), "a ligação nova já aparece")
--- uma saiu, outra chegou (e resolve a que faltava)
+-- one left, another arrived (and resolves the missing one)
 os.remove(dir .. "/Solta.md")
 note("Fantasma.md", "# Fantasma\n", 5)
 Nav.invalidate()
@@ -191,21 +191,21 @@ Index.update(dir, files)
 T.eq(Index.note("Solta.md"), nil, "a excluída sai")
 T.ok(has(Index.note("Mapa.md").out, "Fantasma.md"), "[[Fantasma]] agora resolve")
 T.eq(Index.writes, 2, "gravou de novo")
--- arquivo estragado não quebra
+-- a damaged file does not break
 writeAll(root .. "/ruim.lua", "return {{{")
 Index.reset()
 T.eq(Index.load(root .. "/ruim.lua"), false, "arquivo estragado: começa do zero")
 Index.reset()
 Index.load(ipath)
 T.ok(Index.fresh(dir, files), "o bom continua valendo")
--- parar no meio (bloqueio)
+-- stop midway (lock)
 Index.reset()
 res = Index.update(dir, files, { stop = function() return true end })
 T.ok(res.read == 0 and not res.done, "parou: nada lido")
 Index.reset()
 Index.load(ipath)
 
--- o Popup passa a posição do toque
+-- the Popup passes the tap position
 local got_pos
 local fake_child = { dimen = { x = 50, y = 60, w = 100, h = 100 }, tap_callback = function(pos) got_pos = pos end }
 Popup.onTapOutside({ frame = { dimen = { x = 0, y = 0, w = 600, h = 800 } }, close_box = { w = 10, h = 10 },
@@ -226,10 +226,10 @@ button(npop, "Ligações").callback()
 local lpop = lastShown()
 T.eq(lpop.title, "Ligações", "as ligações")
 T.ok(Index.fresh(dir, Nav.index(dir)), "o índice ficou em dia (cofre pequeno: na hora)")
--- com o índice em dia, as que apontam aparecem logo
+-- with the index up to date, the ones pointing show right away
 local lt2 = textsOf(lastShown().pages)
 T.ok(lt2:find("Procurar as notas", 1, true) == nil and lt2:find("Outra", 1, true) ~= nil, "as de volta sem precisar procurar")
--- etiquetas no cofre
+-- tags in the vault
 S.shown = {}
 local vpop = Panels.showVaultLocal(plug)
 T.ok(button(vpop, "Etiquetas") ~= nil, "Etiquetas na raiz do cofre")

@@ -1,32 +1,32 @@
 --[[--
-7.6.9: notas feitas à mão (caderno no desenho dos cadernos de e-ink).
-Só a lógica, sem tela: os traços de uma página, a borracha, desfazer e
-refazer, o arquivo e o desenho de cada traço numa imagem. A tela fica em
+7.6.9: handwritten notes (notebook in the style of e-ink notebooks).
+Logic only, no screen: a page's strokes, the eraser, undo and
+redo, the file and the drawing of each stroke into an image. The screen is in
 repouso_handnote_ui.lua.
 
-Arquivo (texto, um traço por linha, coordenadas inteiras na página):
-    repouso-tinta 1 <largura> <altura>
-    <espessura> x,y x,y ...   ou   <espessura>:<cinza>:<ponta> x,y ...
-(7.9: o cinza, 0 preto a 255 branco, e a ponta "s" quadrada; sem eles, preto
-e redonda, como antes. 7.10: quartos de pixel no que foi escrito com zoom.
-Da 7.10 à 7.30 havia camadas: a do traço no fim, <espessura>:<cinza>:<ponta>:
-<camada>, e uma linha "camada <número> [oculta] [atual]" por camada, de baixo
-para cima. 7.31: lidas numa folha só, veja `flatten`.)
+File (text, one stroke per line, integer page coordinates):
+    repouso-tinta 1 <width> <height>
+    <thickness> x,y x,y ...   or   <thickness>:<gray>:<tip> x,y ...
+(7.9: gray, 0 black to 255 white, and tip "s" square; without them, black
+and round, as before. 7.10: quarter pixels in what was written zoomed.
+From 7.10 to 7.30 there were layers: the stroke's at the end, <thickness>:<gray>:<tip>:
+<layer>, and a line "camada <number> [oculta] [atual]" per layer, bottom
+to top. 7.31: read into a single sheet, see `flatten`.)
 ]]
 local HN = {}
 
-HN.PENS = { 2, 4, 7 }     -- fina, média, grossa (px da página)
-HN.ERASER = 18            -- raio da borracha
-HN.ERASERS = { 18, 40 }   -- 7.7: pequena e grande
-HN.MIN_STEP = 2           -- pontos mais perto que isto não entram
-HN.MAX_POINTS = 4000      -- por traço (um traço gigante é cortado)
-HN.MAX_STROKES = 3000     -- por página
+HN.PENS = { 2, 4, 7 }     -- fine, medium, thick (page px)
+HN.ERASER = 18            -- eraser radius
+HN.ERASERS = { 18, 40 }   -- 7.7: small and large
+HN.MIN_STEP = 2           -- points closer than this are not added
+HN.MAX_POINTS = 4000      -- per stroke (a giant stroke is cut)
+HN.MAX_STROKES = 3000     -- per page
 HN.PAPERS = { "lines", "grid", "dots", "blank" }
 
--- 7.9: as canetas, como as do Ink Away (nome, cinza e ponta); o tamanho é
--- um dos HN.SIZES. O marcador fica embaixo da tinta (desenhado antes).
--- 7.27: `old`: quase igual à Caneta na tela de 16 cinzas; saiu da folha dela,
--- menos para quem ainda a usa (os traços guardam a própria espessura e cinza).
+-- 7.9: the pens, like those of Ink Away (name, gray and tip); the size is
+-- one of HN.SIZES. The marker goes under the ink (drawn first).
+-- 7.27: `old`: almost equal to the Pen on the 16-gray screen; left its sheet,
+-- except for those still using it (strokes keep their own thickness and gray).
 HN.PEN_TYPES = {
     { key = "fine", name = "Caneta", g = 0 },
     { key = "gel", name = "Gel", g = 0, extra = 1, old = true },
@@ -36,33 +36,33 @@ HN.PEN_TYPES = {
 }
 HN.PEN_BY_KEY = {}
 for _, t in ipairs(HN.PEN_TYPES) do HN.PEN_BY_KEY[t.key] = t end
-HN.SIZES = { 1, 2, 4, 7, 10, 14 } -- 7.9: 2, 4 e 7 são as três canetas de antes
-HN.MAIN_SIZES = { [2] = true, [3] = true, [4] = true } -- 7.27: as que a folha oferece
+HN.SIZES = { 1, 2, 4, 7, 10, 14 } -- 7.9: 2, 4 and 7 are the three earlier pens
+HN.MAIN_SIZES = { [2] = true, [3] = true, [4] = true } -- 7.27: those the sheet offers
 
---- A espessura e o cinza da caneta `kind` (chave) no tamanho `size` (índice).
+--- Thickness and gray of pen `kind` (key) at size `size` (index).
 function HN.penStyle(kind, size)
     local t = HN.PEN_BY_KEY[kind] or HN.PEN_TYPES[1]
     local w = (HN.SIZES[size] or HN.SIZES[2]) * (t.scale or 1) + (t.extra or 0)
     return math.max(1, math.floor(w + 0.5)), t.g or 0, t.tip, t.under
 end
 
---- Página nova, do tamanho da área de desenho.
+--- New page, the size of the drawing area.
 function HN.new(w, h)
     return { v = 1, w = math.floor(w), h = math.floor(h), strokes = {}, ops = {}, redo = {} }
 end
 
 local function clamp(v, lo, hi) return v < lo and lo or v > hi and hi or v end
 
--- 7.10: com zoom, a página guarda quartos de pixel (a letra ampliada sai lisa)
+-- 7.10: with zoom, the page keeps quarter pixels (enlarged writing comes out smooth)
 local function snap(p, v)
     if p.fine then return math.floor(v * 4 + 0.5) / 4 end
     return math.floor(v + 0.5)
 end
 
-HN.MAX_OPS = 200        -- passos que dá para desfazer
-HN.MAX_TOTAL = 150000   -- 7.7.1: pontos na página inteira (memória do Kindle)
+HN.MAX_OPS = 200        -- steps that can be undone
+HN.MAX_TOTAL = 150000   -- 7.7.1: points in the whole page (Kindle memory)
 
--- 7.7.1: toda ação entra no histórico por aqui (com teto)
+-- 7.7.1: every action enters history here (with a cap)
 local function pushOp(p, op)
     p.ops = p.ops or {}
     p.ops[#p.ops + 1] = op
@@ -70,7 +70,7 @@ local function pushOp(p, op)
 end
 HN.pushOp = pushOp
 
---- Começa um traço em (x, y) com a espessura `width`.
+--- Starts a stroke at (x, y) with thickness `width`.
 function HN.begin(p, x, y, width, gray, tip, under)
     if #p.strokes >= HN.MAX_STROKES or (p.total or 0) >= HN.MAX_TOTAL then return nil end
     p.total = (p.total or 0) + 1
@@ -86,8 +86,8 @@ function HN.begin(p, x, y, width, gray, tip, under)
     return s
 end
 
---- Continua o traço atual até (x, y). Devolve o trecho novo
---- (x0, y0, x1, y1) para desenhar, ou nil se o dedo quase não andou.
+--- Continues the current stroke to (x, y). Returns the new segment
+--- (x0, y0, x1, y1) to draw, or nil if the finger barely moved.
 function HN.extend(p, x, y)
     local s = p.cur
     if not s then return nil end
@@ -102,8 +102,8 @@ function HN.extend(p, x, y)
     return lx, ly, x, y
 end
 
---- 7.9.2: o traço de agora não valeu (um segundo dedo chegou): some, e o
---- refazer de antes volta.
+--- 7.9.2: the current stroke did not count (a second finger arrived): it goes, and the
+--- earlier redo comes back.
 function HN.cancel(p)
     local s = p.cur
     p.cur = nil
@@ -114,14 +114,14 @@ function HN.cancel(p)
     p.redo = p.redo_kept or {}
 end
 
---- Termina o traço atual.
+--- Ends the current stroke.
 function HN.finish(p)
     local s = p.cur
     p.cur = nil
     return s
 end
 
---- Desfaz a última ação (um traço ou uma borrachada). true se havia o que desfazer.
+--- Undoes the last action (a stroke or an erase). true if there was something to undo.
 local function indexOf(list, x) for i = #list, 1, -1 do if list[i] == x then return i end end end
 function HN.undo(p)
     local op = p.ops and table.remove(p.ops)
@@ -130,11 +130,11 @@ function HN.undo(p)
         local i = indexOf(p.strokes, op.stroke)
         if i then table.remove(p.strokes, i) end
     else
-        -- uma borrachada pode ter várias partes (um gesto inteiro): volta da última para a primeira
+        -- an erase may have several parts (a whole gesture): revert from last to first
         local parts = op.parts or { op.removed }
         for k = #parts, 1, -1 do
             for _, it in ipairs(parts[k]) do
-                -- 7.9: a borracha de área deixou pedaços no lugar do traço
+                -- 7.9: the area eraser left pieces in place of the stroke
                 for _, piece in ipairs(it.add or {}) do
                     local j = indexOf(p.strokes, piece)
                     if j then table.remove(p.strokes, j) end
@@ -152,7 +152,7 @@ function HN.undo(p)
     return true
 end
 
---- Refaz o que o desfazer tirou.
+--- Redoes what undo removed.
 function HN.redo(p)
     local op = p.redo and table.remove(p.redo)
     if not op then return false end
@@ -174,7 +174,7 @@ function HN.redo(p)
     return true
 end
 
--- distância de (px, py) ao trecho (ax, ay)-(bx, by), ao quadrado
+-- squared distance from (px, py) to segment (ax, ay)-(bx, by)
 local function dist2(px, py, ax, ay, bx, by)
     local dx, dy = bx - ax, by - ay
     local len = dx * dx + dy * dy
@@ -184,9 +184,9 @@ local function dist2(px, py, ax, ay, bx, by)
     return cx * cx + cy * cy
 end
 
---- A borracha em (x, y): tira os traços que passam perto. Devolve quantos.
---- 7.7.1: com `group` (uma tabela do gesto), o gesto inteiro vira um passo só
---- do desfazer.
+--- The eraser at (x, y): removes strokes passing nearby. Returns how many.
+--- 7.7.1: with `group` (a table of the gesture), the whole gesture becomes a single
+--- undo step.
 function HN.eraseAt(p, x, y, r, group)
     r = r or HN.ERASER
     local removed = {}
@@ -220,8 +220,8 @@ function HN.eraseAt(p, x, y, r, group)
     return #removed
 end
 
---- Onde o trecho (ax, ay)-(bx, by) entra e sai do círculo da borracha:
---- { xe, ye, xs, ys } (nil no lado que ficou dentro dele).
+--- Where segment (ax, ay)-(bx, by) enters and leaves the eraser circle:
+--- { xe, ye, xs, ys } (nil on the side that stayed inside it).
 function HN.cutSegment(ax, ay, bx, by, x, y, lim)
     local dx, dy = bx - ax, by - ay
     local a = dx * dx + dy * dy
@@ -238,16 +238,16 @@ function HN.cutSegment(ax, ay, bx, by, x, y, lim)
     return out
 end
 
---- 7.9: a borracha de área (como a do Ink Away): tira só a parte do traço
---- debaixo da borracha; o resto fica, em pedaços. Devolve quantos traços mudaram.
+--- 7.9: the area eraser (like Ink Away's): removes only the part of the stroke
+--- under the eraser; the rest stays, in pieces. Returns how many strokes changed.
 function HN.eraseArea(p, x, y, r, group)
     r = r or HN.ERASER
     local changed = {}
     for i = #p.strokes, 1, -1 do
         local s = p.strokes[i]
         local lim = (r + (s.w or 1) / 2) ^ 2
-        -- 7.9.2: primeiro vê se a borracha pega o traço; só então o divide
-        -- (dividir todos a cada quadro enchia a memória de cópias)
+        -- 7.9.2: first see whether the eraser hits the stroke; only then split it
+        -- (splitting all on every frame filled memory with copies)
         local pieces, cur, hit = {}, nil, false
         local touched = #s == 2 and (s[1] - x) ^ 2 + (s[2] - y) ^ 2 <= lim
         for k = 1, #s - 3, 2 do
@@ -256,7 +256,7 @@ function HN.eraseArea(p, x, y, r, group)
         for k = 1, touched and #s - 1 or 0, 2 do
             local px, py = s[k], s[k + 1]
             local gone = (px - x) ^ 2 + (py - y) ^ 2 <= lim
-            -- um trecho comprido que passa pela borracha também conta
+            -- a long segment passing through the eraser also counts
             if not gone and k > 1 and dist2(x, y, s[k - 2], s[k - 1], px, py) <= lim then
                 gone = true
             end
@@ -300,8 +300,8 @@ function HN.eraseArea(p, x, y, r, group)
     return #changed
 end
 
---- 7.9: os pontos de uma forma de (x0, y0) a (x1, y1): "line", "arrow",
---- "rect" ou "ellipse" (uma lista x, y, x, y...).
+--- 7.9: the points of a shape from (x0, y0) to (x1, y1): "line", "arrow",
+--- "rect" or "ellipse" (a list x, y, x, y...).
 function HN.shapePoints(kind, x0, y0, x1, y1)
     local r = function(v) return math.floor(v + 0.5) end
     if kind == "rect" then
@@ -327,7 +327,7 @@ function HN.shapePoints(kind, x0, y0, x1, y1)
     return { r(x0), r(y0), r(x1), r(y1) }
 end
 
---- 7.9: põe uma forma pronta na página (um passo do desfazer).
+--- 7.9: puts a ready shape on the page (one undo step).
 function HN.addShape(p, pts, width, gray, tip, under)
     if #p.strokes >= HN.MAX_STROKES or #pts < 2 then return nil end
     local s = { w = math.floor(width or HN.PENS[2]) }
@@ -344,13 +344,13 @@ function HN.addShape(p, pts, width, gray, tip, under)
     return s
 end
 
---- 7.9: "segurar para endireitar" (do Ink Away): o traço quase reto vira
---- uma reta. true se endireitou. A escrita (curvas) fica como está.
+--- 7.9: "hold to straighten" (from Ink Away): the almost straight stroke becomes
+--- a straight line. true if straightened. Writing (curves) stays as is.
 function HN.straighten(s, min)
     if not s or #s < 6 then return false end
     local x0, y0, x1, y1 = s[1], s[2], s[#s - 1], s[#s]
     local len = math.sqrt((x1 - x0) ^ 2 + (y1 - y0) ^ 2)
-    if len < (min or HN.STRAIGHT_MIN or 90) then return false end -- uma letra é menor que isto
+    if len < (min or HN.STRAIGHT_MIN or 90) then return false end -- a letter is smaller than this
     local tol = math.max(4, len * 0.05) ^ 2
     for k = 3, #s - 3, 2 do
         if dist2(s[k], s[k + 1], x0, y0, x1, y1) > tol then return false end
@@ -360,7 +360,7 @@ function HN.straighten(s, min)
     return true
 end
 
---- 7.7: apaga a página toda (dá para desfazer). true se havia traço.
+--- 7.7: erases the whole page (can be undone). true if there were strokes.
 function HN.clear(p)
     if #p.strokes == 0 then return false end
     local removed = {}
@@ -371,10 +371,10 @@ function HN.clear(p)
     return true
 end
 
---- Página vazia?
+--- Empty page?
 function HN.empty(p) return not p or #p.strokes == 0 end
 
---- Texto do arquivo.
+--- File text.
 function HN.serialize(p)
     local out = { string.format("repouso-tinta 1 %d %d", p.w, p.h) }
     for _, s in ipairs(p.strokes) do
@@ -387,15 +387,15 @@ function HN.serialize(p)
     return table.concat(out, "\n") .. "\n"
 end
 
---- 7.31: as camadas saíram. Os traços de `p` (a camada de cada um em `of`) numa folha
---- só, de baixo para cima, e o desenho fica igual: o marcador que cobria a tinta de uma
---- camada de baixo continua por cima dela. O que estava oculto aparece no lugar dele (o
---- marcador, embaixo da tinta) e fica também em `p.unsent`: o caderno do Ink Away nunca
---- o recebeu. O arquivo só muda quando a página é gravada.
+--- 7.31: layers were removed. The strokes of `p` (each one's layer in `of`) on a single
+--- sheet, bottom to top, and the drawing stays the same: a marker that covered the ink of a
+--- lower layer stays on top of it. What was hidden appears in its place (the
+--- marker, under the ink) and also stays in `p.unsent`: the Ink Away notebook never
+--- received it. The file only changes when the page is saved.
 local function flatten(p, layers, of)
     local by, out, inked = {}, {}, false
     for _, l in ipairs(layers) do by[l.id] = by[l.id] or { hidden = l.hidden } end
-    -- um traço de uma camada que não está na lista: na de baixo
+    -- a stroke of a layer not in the list: on the bottom one
     for _, s in ipairs(p.strokes) do table.insert(by[of[s]] or by[layers[1].id], s) end
     for _, l in ipairs(layers) do
         local t, ink = by[l.id], {}
@@ -413,8 +413,8 @@ local function flatten(p, layers, of)
     p.strokes = out
 end
 
---- A página de um texto do arquivo (nil se não for um). Uma página de outro
---- tamanho (outro aparelho, outra orientação) é ajustada ao tamanho `w`×`h`.
+--- The page from a file's text (nil if not one). A page of another
+--- size (another device, another orientation) is fitted to size `w`×`h`.
 function HN.deserialize(text, w, h)
     if type(text) ~= "string" then return nil end
     local pw, ph = text:match("^repouso%-tinta 1 (%d+) (%d+)")
@@ -430,7 +430,7 @@ function HN.deserialize(text, w, h)
         elseif #p.strokes < HN.MAX_STROKES then
             local width, opt, rest = line:match("^(%d+)([:%w]*) (.+)$")
             if width then
-                local s = { w = math.min(tonumber(width), 100) } -- um número estragado não trava o desenho
+                local s = { w = math.min(tonumber(width), 100) } -- a broken number does not freeze the drawing
                 local g, tip, l = opt:match("^:(%d+):?(%a?):?(%d*)")
                 if g and tonumber(g) > 0 then s.g = tonumber(g) end
                 if tip == "s" then s.t = "s" elseif tip == "m" then s.t, s.u = "s", true end
@@ -453,7 +453,7 @@ function HN.deserialize(text, w, h)
     return p
 end
 
---- Até onde vai a tinta da página, também a do desfazer: x, y.
+--- How far the page ink reaches, also that of undo: x, y.
 function HN.extent(p)
     local mx, my = 0, 0
     local function see(s)
@@ -472,9 +472,9 @@ function HN.extent(p)
     return mx, my
 end
 
---- 7.9.2: a folha mudou de tamanho: a página continua a mesma (sem esticar, com
---- o desfazer) quando a tinta cabe; senão, devolve uma cópia reduzida por igual.
---- 7.20: `scale`, `full_w`, `full_h`: o quanto foi reduzida e o tamanho dela (HN.unfit).
+--- 7.9.2: the sheet changed size: the page stays the same (no stretching, with
+--- undo) when the ink fits; else, returns a uniformly reduced copy.
+--- 7.20: `scale`, `full_w`, `full_h`: how much it was reduced and its size (HN.unfit).
 function HN.refit(p, w, h)
     local mx, my = HN.extent(p)
     if mx < w and my < h then
@@ -494,8 +494,8 @@ function HN.refit(p, w, h)
     return q
 end
 
---- 7.20: a página do tamanho em que foi escrita: aberta numa folha menor (deitada, no
---- relógio de mesa), ela é gravada sem encolher.
+--- 7.20: the page at the size it was written: opened on a smaller sheet (landscape, on the
+--- desk clock), it is saved without shrinking.
 function HN.unfit(p)
     local k = p.scale
     if not k or k >= 1 then return p end
@@ -513,10 +513,10 @@ function HN.unfit(p)
 end
 
 ---------------------------------------------------------------------------
--- desenho (em qualquer objeto com paintRect(x, y, w, h, cor): a tela do
--- KOReader ou uma imagem)
+-- drawing (on any object with paintRect(x, y, w, h, color): the KOReader
+-- screen or an image)
 ---------------------------------------------------------------------------
--- 7.9: a ponta redonda, em faixas (uma linha de pixels por faixa)
+-- 7.9: the round tip, in bands (one line of pixels per band)
 local discs = {}
 local function disc(w)
     local d = discs[w]
@@ -536,9 +536,9 @@ local function disc(w)
     return d
 end
 
---- Um trecho de espessura `w`. 7.9: ponta redonda (sem os dentes da ponta
---- quadrada nas diagonais) a partir de 3 px; `square`: a ponta quadrada (lápis,
---- marcador).
+--- A segment of thickness `w`. 7.9: round tip (without the square tip's jagged
+--- edges on diagonals) from 3 px up; `square`: the square tip (pencil,
+--- marker).
 function HN.drawSegment(bb, ox, oy, x0, y0, x1, y1, w, color, square)
     w = math.max(1, w or 1)
     local half = math.floor(w / 2)
@@ -569,9 +569,9 @@ function HN.drawSegment(bb, ox, oy, x0, y0, x1, y1, w, color, square)
     end
 end
 
---- Um traço inteiro. 7.9: `tone(g)`: a cor de um traço cinza (lápis,
---- marcador); sem ela, tudo sai na cor `color`. 7.10: `clip` ({ x0, y0, x1,
---- y1 } no destino): o que cai todo fora dele nem é desenhado.
+--- A whole stroke. 7.9: `tone(g)`: the color of a gray stroke (pencil,
+--- marker); without it, everything comes out in color `color`. 7.10: `clip` ({ x0, y0, x1,
+--- y1 } in the destination): what falls fully outside it is not even drawn.
 function HN.drawStroke(bb, ox, oy, s, color, scale, tone, clip)
     scale = scale or 1
     local w = math.max(1, math.floor((s.w or 1) * scale + 0.5))
@@ -599,26 +599,26 @@ function HN.drawStroke(bb, ox, oy, s, color, scale, tone, clip)
     end
 end
 
---- 7.9: a cor de um cinza para a tinta escura (papel claro) ou clara (escuro).
+--- 7.9: the color of a gray for dark ink (light paper) or light (dark).
 function HN.toneFor(Blitbuffer, dark)
     return function(g) return Blitbuffer.Color8(dark and (255 - g) or g) end
 end
 
---- 7.9: todos os traços, o marcador primeiro (fica embaixo da tinta).
+--- 7.9: all strokes, marker first (it goes under the ink).
 function HN.drawAll(bb, ox, oy, strokes, color, scale, tone, clip)
     for _, s in ipairs(strokes) do if s.u then HN.drawStroke(bb, ox, oy, s, color, scale, tone, clip) end end
     for _, s in ipairs(strokes) do if not s.u then HN.drawStroke(bb, ox, oy, s, color, scale, tone, clip) end end
 end
 
---- A página como se vê.
+--- The page as seen.
 function HN.drawPage(bb, ox, oy, p, color, scale, tone, clip)
     HN.drawAll(bb, ox, oy, p.strokes, color, scale, tone, clip)
 end
 
---- O papel: pautado, quadriculado, pontilhado ou liso. `gap`: o espaço.
+--- The paper: ruled, grid, dotted or plain. `gap`: the spacing.
 function HN.drawPaper(bb, ox, oy, w, h, kind, gap, color)
     gap = math.max(8, gap or 40)
-    local int = math.floor -- 7.10: com zoom, o espaço pode ser quebrado
+    local int = math.floor -- 7.10: with zoom, the spacing may be fractional
     if kind == "lines" or kind == "grid" then
         for y = gap, h - 1, gap do bb:paintRect(ox, oy + int(y), w, 1, color) end
         if kind == "grid" then for x = gap, w - 1, gap do bb:paintRect(ox + int(x), oy, 1, h, color) end end
@@ -630,10 +630,10 @@ function HN.drawPaper(bb, ox, oy, w, h, kind, gap, color)
 end
 
 ---------------------------------------------------------------------------
--- arquivos (uma página por arquivo: <pasta>/<id>.tinta, e a imagem
--- <id>.png ao lado, para usar fora do Repouso)
+-- files (one page per file: <folder>/<id>.tinta, and the image
+-- <id>.png alongside, for use outside Repouso)
 ---------------------------------------------------------------------------
---- Nome novo, pela hora ("2026-12-22-213005"); `taken`: os que já existem.
+--- New name, by time ("2026-12-22-213005"); `taken`: those that already exist.
 function HN.newId(now, taken)
     local base = os.date("%Y-%m-%d-%H%M%S", now or os.time())
     local id, n = base, 1
@@ -641,7 +641,7 @@ function HN.newId(now, taken)
     return id
 end
 
---- As páginas da pasta, da mais antiga à mais nova.
+--- The folder's pages, oldest to newest.
 function HN.list(dir)
     local ids = {}
     local ok, lfs = pcall(require, "libs/libkoreader-lfs")
@@ -656,14 +656,14 @@ function HN.list(dir)
     return ids
 end
 
---- "22/12 · 21:30" a partir do nome.
+--- "22/12 · 21:30" from the name.
 function HN.idLabel(id)
     local y, m, d, hh, mm = tostring(id):match("^(%d%d%d%d)%-(%d%d)%-(%d%d)%-(%d%d)(%d%d)")
     if not y then return tostring(id) end
     return string.format("%s/%s · %s:%s", d, m, hh, mm)
 end
 
---- 7.23: a data que aparece: "22/12/2026".
+--- 7.23: the date shown: "22/12/2026".
 function HN.idDate(id)
     local y, m, d = tostring(id):match("^(%d%d%d%d)%-(%d%d)%-(%d%d)")
     return y and d .. "/" .. m .. "/" .. y or tostring(id)
@@ -671,12 +671,12 @@ end
 
 function HN.path(dir, id, ext) return dir .. "/" .. id .. (ext or ".tinta") end
 
---- Grava a página (primeiro num arquivo provisório, depois troca: uma queda
---- no meio não estraga a página de antes).
+--- Saves the page (first to a temporary file, then renames: a crash
+--- midway does not spoil the earlier page).
 function HN.save(dir, id, p)
     local okl, lfs = pcall(require, "libs/libkoreader-lfs")
     if okl and lfs.attributes(dir, "mode") ~= "directory" then
-        -- cria a pasta e as de cima que faltarem
+        -- creates the folder and any missing parents
         local path = dir:sub(1, 1) == "/" and "" or "."
         for part in dir:gmatch("[^/]+") do
             path = path .. "/" .. part
@@ -689,8 +689,8 @@ function HN.save(dir, id, p)
     if not f then return false end
     local ok = f:write(HN.serialize(HN.unfit(p)))
     local Safe = require("repouso_safe")
-    if ok and Safe.syncFile then ok = Safe.syncFile(f) end -- 7.19: uma queda de energia não corta o desenho
-    -- 7.7.1: com o disco cheio, quem falha é o close; aí a página boa fica onde está
+    if ok and Safe.syncFile then ok = Safe.syncFile(f) end -- 7.19: a power cut does not truncate the drawing
+    -- 7.7.1: with a full disk, it is close that fails; then the good page stays where it is
     local closed = f:close()
     if not ok or not closed then os.remove(tmp); return false end
     local okr = os.rename(tmp, final)
@@ -706,14 +706,14 @@ function HN.load(dir, id, w, h)
     f:close()
     local p = HN.deserialize(text)
     if not (p and w and h) then return p end
-    -- de uma tela bem menor: cresce por igual. 7.20: de uma maior, só o refit reduz, e a página
-    -- é gravada do tamanho dela
+    -- from a much smaller screen: grows uniformly. 7.20: from a larger one, only refit reduces, and
+    -- the page is saved at its own size
     local k = math.min(w / p.w, h / p.h)
     if k > 1.5 then p = HN.deserialize(text, math.floor(p.w * k), math.floor(p.h * k)) end
     return HN.refit(p, w, h)
 end
 
---- Apaga a página e a imagem dela.
+--- Deletes the page and its image.
 function HN.delete(dir, id)
     os.remove(HN.path(dir, id))
     os.remove(HN.path(dir, id, ".png"))

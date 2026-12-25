@@ -1,9 +1,9 @@
 --[[--
-6.6.1: janelas das anotações do Obsidian (página Notas do painel): ver a
-nota, anotar (o texto no fim), criar uma nota e editar.
-Gravar é sempre inteiro ou nada (repouso_vaultnotes.lua); com o Wi-Fi
-ligado, a sincronização com o servidor roda logo depois, em segundo plano.
-Carregado por repouso_panels.lua: require("repouso_panels_notes")(Panels, P).
+6.6.1: windows for Obsidian notes (the panel's Notes page): view the
+note, jot (text at the end), create a note and edit.
+Saving is always all or nothing (repouso_vaultnotes.lua); with Wi-Fi
+on, sync with the server runs right after, in the background.
+Loaded by repouso_panels.lua: require("repouso_panels_notes")(Panels, P).
 ]]
 return function(Panels, P)
 local Popup = P.Popup
@@ -27,8 +27,8 @@ local function failed(msg)
     if ok then UIManager:show(InfoMessage:new{ text = msg, timeout = 6 }) end
 end
 
---- 7.24: onde passa o sublinhado de uma TextBoxWidget: { {x, y, w} }, um traço
---- por linha do texto. `ranges`: { {primeira, última letra} }.
+--- 7.24: where the underline of a TextBoxWidget goes: { {x, y, w} }, one stroke
+--- per text line. `ranges`: { {first, last letter} }.
 function Panels.underlineSpans(tb, ranges)
     local out = {}
     local lines, lh = tb.vertical_string_list, tb.line_height_px
@@ -58,9 +58,9 @@ function Panels.underlineSpans(tb, ranges)
     return out
 end
 
---- Sublinha as ligações com uma linha só, contínua. (Antes, U+0332 depois de
---- cada letra: a fonte emendava traços de larguras diferentes, uns por cima
---- dos outros, e a linha saía falhada e dobrada.)
+--- Underlines the links with a single, continuous line. (Before, U+0332 after
+--- each letter: the font joined strokes of different widths, one over
+--- the other, and the line came out broken and doubled.)
 function Panels.underline(tb, ranges, color)
     if not (ranges and tb.paintTo) then return tb end
     local paint, spans = tb.paintTo, nil
@@ -75,10 +75,10 @@ function Panels.underline(tb, ranges, color)
     return tb
 end
 
---- 7.0.6: Markdown desenhado (repouso_markdown.lua): títulos maiores, listas
---- com recuo e marcador à parte, caixas de seleção, citações e avisos com
---- filete, código em fonte fixa, linhas e tabelas simples. `md` é o texto
---- sem as propriedades. Um item por bloco (a paginação corta entre eles).
+--- 7.0.6: drawn Markdown (repouso_markdown.lua): larger headings, lists
+--- with indent and separate marker, checkboxes, quotes and callouts with
+--- a rule, code in a fixed-width font, lines and simple tables. `md` is the text
+--- without the properties. One item per block (pagination cuts between them).
 function Panels.markdownItems(w, c, md, opts)
     opts = opts or {}
     local Markdown = require("repouso_markdown")
@@ -95,15 +95,15 @@ function Panels.markdownItems(w, c, md, opts)
     end
     local function span(h) return VerticalSpan:new{ width = h } end
     local items = {}
-    -- 7.3.6: nenhum bloco mais alto que a página da janela. Um parágrafo
-    -- longo (comum no Obsidian) passava da altura do corpo, a janela saía da
-    -- tela e os botões de baixo (Mais…) ficavam fora do lugar do toque.
+    -- 7.3.6: no block taller than the window page. A long paragraph
+    -- (common in Obsidian) exceeded the body height, the window went off
+    -- the screen and the bottom buttons (More…) were out of place for tapping.
     local line_h = math.floor((1 + 0.3) * tf.size + 0.5)
     local page_h = opts.max_h or (P.Popup and P.Popup.fixedBodyHeight and P.Popup.fixedBodyHeight()) or line_h * 20
     local max_lines = math.max(3, math.min(30, math.floor(page_h / line_h) - 1))
-    -- 7.4.1: corta em pedaços de ~700 bytes ANTES de medir. A 7.3.6 media o
-    -- parágrafo inteiro a cada passo (uma TextBoxWidget do texto todo), e um
-    -- parágrafo enorme esgotava a memória do Kindle até ele reiniciar.
+    -- 7.4.1: cuts into pieces of ~700 bytes BEFORE measuring. 7.3.6 measured the
+    -- whole paragraph at each step (a TextBoxWidget of the entire text), and a
+    -- huge paragraph exhausted the Kindle's memory until it rebooted.
     local CHUNK = 700
     local function chunks(t)
         local out, i, n = {}, 1, #t
@@ -132,7 +132,7 @@ function Panels.markdownItems(w, c, md, opts)
                 items[#items + 1] = cappedBox(t, face, w, c.text, c.bg, max_lines)
                 return
             end
-            -- corta numa fração que caiba (com folga), sempre num espaço
+            -- cuts at a fraction that fits (with slack), always at a space
             local n = math.max(60, math.floor(#t * limit / h * 0.85))
             local cut = t:find("%s", n) or #t
             if cut >= #t then cut = (t:sub(1, n):match(".*()%s") or n) end
@@ -159,7 +159,7 @@ function Panels.markdownItems(w, c, md, opts)
         row[#row + 1] = body
         return row
     end
-    -- 7.5: trecho com uma ligação [[ ]]: o toque abre a nota
+    -- 7.5: passage with a [[ ]] link: a tap opens the note
     local function linked(widget, b)
         if not (opts.on_link and b.link) then return widget end
         local box = P.FrameContainer:new{ bordersize = 0, margin = 0, padding = 0, background = c.bg, widget }
@@ -167,13 +167,13 @@ function Panels.markdownItems(w, c, md, opts)
         box.exact_tap = true
         return box
     end
-    -- 7.23: a folha à mão da nota: o desenho; o toque abre a folha
+    -- 7.23: the handwritten sheet of the note: the drawing; a tap opens the sheet
     local hands = 0
     local function handItem(id, more)
         local HT = require("repouso_handtext")
         hands = hands + 1
         local img = opts.plugin and hands <= HT.MAX_SHOWN and HT.widget(opts.plugin, id, w, page_h, c.dark)
-        if img then -- 7.26.1: na página do texto que vem antes, no espaço que sobra (o rodapé cresce com 2 páginas)
+        if img then -- 7.26.1: on the page of the preceding text, in the leftover space (the footer grows with 2 pages)
             local h, least = img:getSize().h, require("repouso_view").NOTE_HAND_MIN
             local function room(max, many)
                 local pages = Popup.paginate(items, max, w, many)
@@ -202,18 +202,18 @@ function Panels.markdownItems(w, c, md, opts)
     local prev
     for i, b in ipairs(blocks) do
         local k = b.kind
-        -- respiro entre tipos diferentes (listas e linhas de tabela ficam juntas)
+        -- spacing between different types (lists and table rows stay together)
         if i > 1 and (k ~= prev or k == "p" or k == "quote" or k == "code" or k == "hand") then
             items[#items + 1] = span(k == "h" and Size.span.vertical_large * 2 or Size.span.vertical_default)
         end
         prev = k
         if k == "h" then
             local hw = cappedBox(b.text, H[math.min(b.level, 3)], w, b.level > 3 and c.muted or c.text, c.bg, 4)
-            -- 7.2: os títulos, para a lista "Títulos" achar a página de cada um
+            -- 7.2: the headings, for the "Títulos" list to find the page of each
             if opts.heads then opts.heads[#opts.heads + 1] = { text = b.text, level = b.level, widget = hw } end
             items[#items + 1] = { widget = hw, keep_with_next = true }
         elseif k == "p" then
-            -- parágrafo longo em pedaços: a paginação corta entre eles
+            -- long paragraph in pieces: pagination cuts between them
             if b.text:match("%S") then
                 local face = b.strong and bold(base) or tf
                 for _, part in ipairs(chunks(b.text)) do fitText(part, face) end
@@ -230,9 +230,9 @@ function Panels.markdownItems(w, c, md, opts)
             )
         elseif k == "task" then
             local row = listRow(b.done and "✓" or "○", b.text, b.indent, nil, b.done, b.under)
-            -- 7.2: o toque na caixa marca ou desmarca (grava na nota)
+            -- 7.2: a tap on the box checks or unchecks it (saves to the note)
             if opts.on_task and b.line then
-                -- 7.6.9: a altura de um alvo de toque, com o texto no meio
+                -- 7.6.9: the height of a touch target, with the text in the middle
                 local tall = require("repouso_style").touchMin()
                 local rh = row:getSize().h
                 local pad = rh < tall and math.floor((tall - rh) / 2) or 0
@@ -278,7 +278,7 @@ function Panels.markdownItems(w, c, md, opts)
     return items
 end
 
---- Em que página de `pages` está cada título (`heads` de markdownItems).
+--- On which page of `pages` each heading is (`heads` from markdownItems).
 function Panels.headPages(heads, pages)
     local out = {}
     for _, h in ipairs(heads or {}) do
@@ -293,19 +293,19 @@ function Panels.headPages(heads, pages)
     return out
 end
 
---- Janela de uma nota. Devolve o popup (ou nil).
---- 7.2: `opts.back` (função): "‹ Voltar" (volta ao cofre, à busca ou às
---- ligações); `opts.page`: abre nessa página (senão, na última: as
---- anotações mais recentes ficam no fim). 7.3: Anotar, Editar e Mais… (o
---- resto); o toque numa caixa "○" marca a tarefa. 7.23: À mão (as folhas da
---- nota); com "‹ Voltar", Editar vai para Mais….
---- 7.23: o título já está no alto da janela: a 1ª linha "# título" igual a ele não se repete
---- (fica uma linha vazia, para as caixas ○ continuarem na linha certa).
+--- Window of a note. Returns the popup (or nil).
+--- 7.2: `opts.back` (function): "‹ Voltar" (goes back to the vault, search or
+--- links); `opts.page`: opens on this page (otherwise on the last: the most
+--- recent entries are at the end). 7.3: Jot, Edit and More… (the
+--- rest); a tap on a "○" box checks the task. 7.23: Handwrite (the note's
+--- sheets); with "‹ Voltar", Edit goes to More….
+--- 7.23: the title is already at the top of the window: a 1st "# title" line equal to it is not repeated
+--- (an empty line remains, so the ○ boxes stay on the right line).
 function Panels.untitled(md, rel)
     local VN = require("repouso_vaultnotes")
     local function flat(s) return (VN.shown(s):gsub("[%s_]+", " "):gsub(" $", "")) end
     return (md:gsub("^(%s*)#%s+([^\n]*)", function(gap, t)
-        local name = flat(VN.title(rel)) -- 7.29: ou igual sem o que não cabe num nome de arquivo ("Feira: lista")
+        local name = flat(VN.title(rel)) -- 7.29: or equal without what does not fit in a file name ("Feira: lista")
         return (flat(t) == name or flat(VN.safeName(t)) == name) and gap or nil
     end, 1))
 end
@@ -318,8 +318,8 @@ function Panels.showNote(plugin, rel, opts)
     if not sc or type(rel) ~= "string" then return nil end
     local body = VN.read(sc.dir, rel)
     local c = colors(plugin)
-    -- 7.4: leitura em tela cheia, como a das notícias (toque no texto vira a
-    -- página; toque longo seleciona)
+    -- 7.4: full-screen reading, like that of the news (a tap on the text turns the
+    -- page; long press selects)
     local w = Popup.contentWidth(true)
     local page_h = Popup.fixedBodyHeight(0, true)
     local lfs = require("libs/libkoreader-lfs")
@@ -327,13 +327,13 @@ function Panels.showNote(plugin, rel, opts)
     local sub = mt and string.format(T("alterada %s"), os.date("%d/%m/%Y", mt)) or T("ainda não está no Kindle")
     if Nav.parent(rel) ~= "" then sub = Nav.parent(rel) .. " · " .. sub end
     local popup
-    -- o teclado do KOReader fica por baixo de uma janela modal: a nota fecha
-    -- antes e volta (já com a mudança) quando a caixa de texto fecha
+    -- KOReader's keyboard stays under a modal window: the note closes
+    -- first and comes back (already with the change) when the text box closes
     local function reopen(page)
         Panels.showNote(plugin, rel, { back = opts.back, page = page or (popup and popup.page) })
     end
     local function back() reopen() end
-    -- 7.2: abertas há pouco (na memória; vão para o disco junto com as outras)
+    -- 7.2: recently opened (in memory; they go to disk with the others)
     if body then
         local recent = Nav.touchRecent(plugin:getSetting("notes_recent"), rel)
         if plugin.setSoft then
@@ -344,7 +344,7 @@ function Panels.showNote(plugin, rel, opts)
     end
     local heads = {}
     local shown = Panels.untitled(VN.body(body or ""), rel)
-    -- 7.5: o toque num trecho com [[ligação]] abre a nota (‹ Voltar volta aqui)
+    -- 7.5: a tap on a passage with a [[link]] opens the note (‹ Voltar returns here)
     local function onLink(target)
         local files = Nav.index(sc.dir)
         if target:lower():match("%.base$") then toast(require("repouso_markdown").queryText()); return end
@@ -372,7 +372,7 @@ function Panels.showNote(plugin, rel, opts)
         Panels.noteChanged(plugin)
         reopen(page)
     end
-    -- 7.23: as folhas à mão desta nota; na volta, a nota de novo (a folha nova está no fim)
+    -- 7.23: the handwritten sheets of this note; on return, the note again (the new sheet is at the end)
     local HT = require("repouso_handtext")
     local okh, sheets = pcall(HT.learn, plugin, sc, rel, body)
     local function openHand(id)
@@ -389,8 +389,8 @@ function Panels.showNote(plugin, rel, opts)
     end
     local items = Panels.markdownItems(w, c, shown, { heads = heads, on_task = body and onTask or nil, max_h = page_h,
         on_link = body and onLink or nil, on_hand = body and onHand or nil, plugin = plugin })
-    -- 7.5: quem aponta para esta (com o índice em dia; sem ler as notas)
-    if body then -- 7.5.1: também nas notas locais (índice próprio)
+    -- 7.5: who points to this one (with the index up to date; without reading the notes)
+    if body then -- 7.5.1: also in local notes (own index)
         pcall(function()
             local Index = require("repouso_vaultindex")
             Index.load(Index.pathFor(plugin, sc.is_local))
@@ -410,17 +410,17 @@ function Panels.showNote(plugin, rel, opts)
                 end)
         end)
     end
-    local pages = Popup.paginate(items, page_h, w, true) -- 7.3: uma linha de botões
+    local pages = Popup.paginate(items, page_h, w, true) -- 7.3: one row of buttons
     local pinned = false
     for _, r in
         ipairs(type(plugin:getSetting("notes_pinned")) == "table" and plugin:getSetting("notes_pinned") or {})
     do
         if r == rel then pinned = true end
     end
-    --[==[ 7.3: uma linha só, com no máximo 4 ações. 7.23: Anotar · À mão ·
-         Editar · Mais… ou ‹ Voltar · Anotar · À mão · Mais…. O resto fica em
-         Mais… (Editar, Títulos, Ligações, Fixar, Mostrar na aba Notas
-         e, por último, Excluir…, que pede confirmação). ]==]
+    --[==[ 7.3: a single row, with at most 4 actions. 7.23: Jot · Handwrite ·
+         Edit · More… or ‹ Voltar · Jot · Handwrite · More…. The rest is in
+         More… (Edit, Headings, Links, Pin, Show on the Notes tab
+         and, last, Delete…, which asks for confirmation). ]==]
     local row = {}
     if opts.back then
         row[#row + 1] = { text = T("‹ Voltar"), close = true, callback = function() opts.back() end }
@@ -450,7 +450,7 @@ function Panels.showNote(plugin, rel, opts)
         pcall(plugin.refreshPanel, plugin)
         reopen()
     end }
-    -- numa pasta: mostrar esta nota na área de leitura da página Notas
+    -- in a folder: show this note in the reading area of the Notes page
     if not sc.note and body then
         more[#more + 1] = { text = T("Mostrar na aba Notas"), callback = function()
             VN.setView(rel)
@@ -458,7 +458,7 @@ function Panels.showNote(plugin, rel, opts)
             toast(T("Na área de leitura da página Notas"))
         end }
     end
-    -- 7.0.4: excluir (com confirmação), sempre por último
+    -- 7.0.4: delete (with confirmation), always last
     if body then
         more[#more + 1] = { text = T("Excluir…"), callback = function()
             Panels.noteDelete(plugin, rel, back, opts.after_delete or opts.back)
@@ -481,8 +481,8 @@ function Panels.showNote(plugin, rel, opts)
     return popup
 end
 
---- 7.23: "À mão": as folhas da nota no caderno: a `id`, a última ou uma nova.
---- `back`: ao fechar o caderno.
+--- 7.23: "Handwrite": the note's sheets in the notebook: `id`, the last one or a new one.
+--- `back`: when closing the notebook.
 function Panels.noteHand(plugin, rel, id, back)
     local sc = require("repouso_vaultnotes").scope(plugin)
     if not sc or type(rel) ~= "string" then return end
@@ -491,9 +491,9 @@ function Panels.noteHand(plugin, rel, id, back)
     end)
 end
 
---- Depois de gravar: atualiza o painel e sincroniza com o servidor (se der).
---- 7.3: depois de excluir `rel` (no Kindle ou no servidor): sai das fixadas,
---- das abertas há pouco, da área de leitura e dos rascunhos.
+--- After saving: updates the panel and syncs with the server (if possible).
+--- 7.3: after deleting `rel` (on the Kindle or on the server): leaves the pinned,
+--- the recently opened, the reading area and the drafts.
 function Panels.forgetNote(plugin, rel)
     if type(rel) ~= "string" then return end
     local function drop(key)
@@ -525,15 +525,15 @@ local function changed(plugin)
 end
 Panels.noteChanged = changed
 
---- Fecha a caixa de texto. O toque repetido de quem fechou não cai no
---- painel (Popup.markClosed); `back` (se houver) reabre a janela de onde veio.
+--- Closes the text box. The repeated tap of whoever closed it does not fall on the
+--- panel (Popup.markClosed); `back` (if any) reopens the window it came from.
 local function closeDialog(dialog, back)
     UIManager:close(dialog)
     pcall(Popup.markClosed, "caixa de texto")
     if back then pcall(back) end
 end
 
---- O fim da nota (as últimas linhas com texto), para lembrar onde parou.
+--- The end of the note (the last lines with text), to recall where you stopped.
 function Panels.noteContext(VN, body, n)
     local blocks = VN.blocks(body or "")
     if #blocks == 0 then return T("A nota está vazia: esta será a primeira anotação.") end
@@ -546,8 +546,8 @@ function Panels.noteContext(VN, body, n)
     return table.concat(out, "\n")
 end
 
---- "Anotar": o texto no fim da nota (cria a nota se faltar).
---- `back`: reabre a janela de onde veio (salvando ou cancelando).
+--- "Jot": the text at the end of the note (creates the note if missing).
+--- `back`: reopens the window it came from (saving or cancelling).
 function Panels.noteAppend(plugin, rel, back)
     local VN = require("repouso_vaultnotes")
     local Draft = require("repouso_notedraft")
@@ -555,10 +555,10 @@ function Panels.noteAppend(plugin, rel, back)
     if not sc or type(rel) ~= "string" then return end
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
-    -- 7.1: o que você digitou volta, se a janela fechou sem salvar
+    -- 7.1: what you typed comes back, if the window closed without saving
     local key = Draft.key("append", rel)
     local draft, at = Draft.load(key)
-    -- 7.24: poucas linhas do fim: com o teclado aberto, sobra lugar para escrever (deitado, menos ainda)
+    -- 7.24: few lines of the end: with the keyboard open, there is room to write (even less in landscape)
     local screen = require("device").screen
     local wide = screen:getWidth() > screen:getHeight()
     local context = Panels.noteContext(VN, require("repouso_handtext").split(VN.readEnd(sc.dir, rel)), wide and 1 or 3)
@@ -569,7 +569,7 @@ function Panels.noteAppend(plugin, rel, back)
         local ok, err = true, nil
         if v:match("%S") then ok, err = VN.append(sc.dir, rel, v) end
         if ok then pcall(require("repouso_handtext").learn, plugin, sc, rel) end
-        -- 7.24: não gravou: a caixa fica aberta, com o rascunho automático ainda ligado
+        -- 7.24: not saved: the box stays open, with the automatic draft still on
         if not ok then failed(T("Não deu para gravar a anotação: ") .. tostring(err)); return end
         watch.stop()
         Draft.clear(key)
@@ -578,10 +578,10 @@ function Panels.noteAppend(plugin, rel, back)
             toast(T("Anotado"))
             changed(plugin)
         end
-        -- 7.1: "Salvar e nova": já abre outra anotação em branco
+        -- 7.1: "Salvar e nova": opens another blank entry right away
         if again then Panels.noteAppend(plugin, rel, back) end
     end
-    -- 6.6.2: a tela inteira, como a de Editar, com o fim da nota em cima
+    -- 6.6.2: the whole screen, like that of Edit, with the end of the note on top
     dialog = InputDialog:new{
         title = string.format(T("Anotar em %s"), VN.shown(VN.title(rel))),
         description = context,
@@ -613,9 +613,9 @@ function Panels.draftNotice(at)
     return string.format(T("Rascunho de %s recuperado (não salvo ainda)."), os.date("%H:%M", at or os.time()))
 end
 
---- 7.1: ao fechar sem salvar: o texto fica como rascunho (ou o rascunho sai,
---- se você voltou ao texto de antes). `close` fecha a caixa; se o rascunho
---- não pôde ser gravado (cartão cheio), pergunta antes (7.24).
+--- 7.1: on closing without saving: the text is kept as a draft (or the draft goes,
+--- if you returned to the earlier text). `close` closes the box; if the draft
+--- could not be saved (card full), asks first (7.24).
 function Panels.draftClose(dialog, watch, key, base, close)
     local Draft = require("repouso_notedraft")
     pcall(watch.flush)
@@ -637,8 +637,8 @@ function Panels.draftClose(dialog, watch, key, base, close)
     close()
 end
 
---- 7.24: "Renomear": o título numa caixa de texto. `back`: a nota de novo, se
---- nada mudou; `done(to)`: a nota com o nome novo.
+--- 7.24: "Rename": the title in a text box. `back`: the note again, if
+--- nothing changed; `done(to)`: the note with the new name.
 function Panels.noteRename(plugin, rel, back, done)
     local VN = require("repouso_vaultnotes")
     local sc = VN.scope(plugin)
@@ -663,7 +663,7 @@ function Panels.noteRename(plugin, rel, back, done)
                 if not ok or not to then
                     failed(ok and n == "taken" and T("Já existe uma nota com esse nome.")
                         or T("Não deu para renomear a nota."))
-                    return -- a caixa fica aberta: o que foi digitado não se perde
+                    return -- the box stays open: what was typed is not lost
                 end
                 closeDialog(dialog)
                 local msg = T("Nota renomeada")
@@ -683,15 +683,15 @@ function Panels.noteRename(plugin, rel, back, done)
     return dialog
 end
 
---- 7.0.4: "Excluir": pergunta antes; a nota sai do Kindle e, com servidor,
---- de lá na próxima sincronização (se não mudou lá nesse meio-tempo).
---- `back`: reabre a nota se você desistir; `after` (7.2): depois de excluir.
+--- 7.0.4: "Delete": asks first; the note leaves the Kindle and, with a server,
+--- leaves it at the next sync (if it did not change there meanwhile).
+--- `back`: reopens the note if you give up; `after` (7.2): after deleting.
 function Panels.noteDelete(plugin, rel, back, after)
     local VN = require("repouso_vaultnotes")
     local sc = VN.scope(plugin)
     if not sc or type(rel) ~= "string" then return end
-    -- 7.3: com uma nota só sincronizada, as outras notas da pasta não vão ao
-    -- servidor: a exclusão fica só no Kindle (antes prometia o servidor)
+    -- 7.3: with a single note synced, the other notes in the folder do not go to the
+    -- server: the deletion stays only on the Kindle (it used to promise the server)
     local remote = sc.cloud and (not sc.note or sc.note == rel)
     local msg = string.format(T("Excluir a nota \"%s\"?"), VN.shown(VN.title(rel))) .. "\n\n"
         .. (remote and T("Ela sai do Kindle agora e do servidor na próxima sincronização. Se ela mudar no Obsidian "
@@ -708,8 +708,8 @@ function Panels.noteDelete(plugin, rel, back, after)
         text = msg,
         ok_text = T("Excluir"),
         cancel_text = T("Cancelar"),
-        -- 7.3: o trabalho roda depois que a caixa fecha (o KOReader chama o
-        -- ok_callback com a caixa ainda na tela)
+        -- 7.3: the work runs after the box closes (KOReader calls the
+        -- ok_callback with the box still on screen)
         ok_callback = Safe.later("excluir nota", function()
             pcall(Popup.markClosed, "confirmação")
             local ok, err = VN.remove(sc.dir, rel, remote and plugin:vaultDeletesPath() or nil,
@@ -718,7 +718,7 @@ function Panels.noteDelete(plugin, rel, back, after)
             Panels.forgetNote(plugin, rel)
             toast(T("Nota excluída"))
             changed(plugin)
-            -- 7.2: aberta pelo cofre ou pela busca: volta para lá
+            -- 7.2: opened from the vault or search: goes back there
             if after then pcall(after) end
         end),
         cancel_callback = function()
@@ -728,7 +728,7 @@ function Panels.noteDelete(plugin, rel, back, after)
     })
 end
 
---- "Editar": a nota inteira no teclado (só notas pequenas).
+--- "Edit": the whole note on the keyboard (small notes only).
 function Panels.noteEdit(plugin, rel, back)
     local VN = require("repouso_vaultnotes")
     local sc = VN.scope(plugin)
@@ -738,7 +738,7 @@ function Panels.noteEdit(plugin, rel, back)
         if back then back() end
         return
     end
-    -- 7.26: as folhas à mão do fim ficam fora da caixa: não se apagam por engano, e o texto cresce acima delas
+    -- 7.26: the handwritten sheets at the end stay out of the box: no accidental erasing; text grows above them
     local HT = require("repouso_handtext")
     local raw = VN.read(sc.dir, rel) or ""
     local current, sheets = HT.split(raw)
@@ -747,14 +747,14 @@ function Panels.noteEdit(plugin, rel, back)
     local InputDialog = require("ui/widget/inputdialog")
     local Draft = require("repouso_notedraft")
     local dialog
-    -- 7.1: rascunho automático (volta se a janela fechou sem salvar)
+    -- 7.1: automatic draft (comes back if the window closed without saving)
     local key = Draft.key("edit", rel)
     local draft, at, mark = Draft.load(key)
     if draft == current or draft == raw then
         Draft.clear(key)
         draft = nil
     end
-    -- 7.24: a marca do texto de que a edição partiu (num rascunho de antes, sem ela: pela hora)
+    -- 7.24: the mark of the text the edit started from (in an older draft, without it: by time)
     local base = Draft.mark(raw)
     if draft and not mark and (lfs.attributes(sc.dir .. "/" .. rel, "modification") or 0) > at then mark = "0" end
     mark = draft and mark or base
@@ -769,8 +769,8 @@ function Panels.noteEdit(plugin, rel, back)
         { text = T("Fechar"), id = "close", callback = function()
             Panels.draftClose(dialog, watch, key, current, function() closeDialog(dialog, back) end)
         end },
-        -- 7.0.4: excluir a nota daqui também (7.3: o toque longo no texto abre esta tela)
-        -- 7.24: a caixa só fecha quando a nota sai: Cancelar volta ao que estava escrito
+        -- 7.0.4: delete the note from here too (7.3: a long press on the text opens this screen)
+        -- 7.24: the box only closes when the note goes: Cancel returns to what was written
         { text = T("Excluir"), callback = function()
             Panels.noteDelete(plugin, rel, nil, function()
                 watch.stop()
@@ -796,7 +796,7 @@ function Panels.noteEdit(plugin, rel, back)
     end
     row[#row + 1] = { text = T("Salvar"), callback = function()
         local v = dialog:getInputText() or ""
-        -- 7.24: a nota mudou desde então (a sincronização, por exemplo)? As duas ficam
+        -- 7.24: has the note changed since then (sync, for example)? Both are kept
         local now, to, full = VN.read(sc.dir, rel), rel, HT.join(v, sheets)
         if full == now then v = current end
         if v == current then watch.stop(); Draft.clear(key); closeDialog(dialog, back); return end

@@ -1,11 +1,11 @@
 --[[--
-7.6.0: modelo Folha, inspirado no layout do EinkDashboard: faixas na largura
-toda, separadas por um traço. No alto, o dia da semana espaçado, o relógio
-grande e a data; depois o clima (cidade e condição à esquerda, temperatura
-grande à direita, máxima, mínima, umidade e vento embaixo), a agenda
-(rótulo, o dia em negrito, hora em cinza e o título) e as tarefas numeradas.
-O que não couber fica de fora, de baixo para cima.
-Carregado por repouso_view.lua: require("repouso_view_sheet")(DashboardView, P).
+7.6.0: Sheet layout, inspired by the EinkDashboard layout: full-width bands,
+separated by a rule. At the top, the spaced weekday, the big
+clock and the date; then the weather (city and condition on the left, big
+temperature on the right, high, low, humidity and wind below), the agenda
+(label, the day in bold, time in grey and the title) and the numbered tasks.
+What does not fit is left out, from the bottom up.
+Loaded by repouso_view.lua: require("repouso_view_sheet")(DashboardView, P).
 ]]
 return function(DashboardView, P)
 local C = P.C
@@ -40,12 +40,12 @@ local function rule(width)
     return LineWidget:new{ dimen = Geom:new{ w = width, h = math.max(1, Size.line.medium or 2) }, background = C.TEXT }
 end
 
---- Rótulo pequeno e espaçado ("AGENDA"), em cinza, como os do EinkDashboard.
+--- Small spaced label ("AGENDA"), in grey, like EinkDashboard's.
 local function label(text, width)
     return DashboardView.capsLabel(T(text), width)
 end
 
--- topo: dia da semana espaçado, relógio, data
+-- top: spaced weekday, clock, date
 local function header(ctx, width)
     local now = ctx.now
     local g = VerticalGroup:new{ align = "center" }
@@ -59,7 +59,7 @@ local function header(ctx, width)
     local locked, is_clock = DashboardView.lockedAtText(ctx)
     if ctx.mode ~= "screensaver" or is_clock or not locked then
         local txt = os.date("%H:%M", now)
-        -- 7.10.2: o tamanho e o negrito escolhidos valem aqui também
+        -- 7.10.2: the chosen size and bold apply here too
         local size = fsize(0.17 * (({ small = 0.75, large = 1.35 })[ctx.clock_size] or 1)
             * (ctx._lean and 0.6 or 1), 26)
         local cface = ctx.clock_bold == false and C.FACE_REGULAR or C.FACE_BOLD
@@ -88,7 +88,7 @@ local function header(ctx, width)
             clock:free()
             size = math.min(size - 1, math.floor(size * width * 0.97 / cw))
         end
-        -- 7.31: na aba Hoje, sem parte da folga da letra em cima e embaixo dos números
+        -- 7.31: on the Today tab, without part of the font's slack above and below the numbers
         local cut = ctx.mode == "standby" and not style and math.floor(clock:getSize().h * 0.125) or 0
         g[#g + 1] = mark(
             "clock",
@@ -107,10 +107,10 @@ local function header(ctx, width)
         local d = line(rest, face(C.FACE_REGULAR, ts("body")), gray(), width)
         g[#g + 1] = CenterContainer:new{ dimen = Geom:new{ w = width, h = d:getSize().h }, ctx.mode == "standby" and d or hitbox(d, { month = true }) }
     end
-    return ctx.mode == "standby" and hitbox(g, { month = true }) or g -- 7.31: um alvo só, com a data
+    return ctx.mode == "standby" and hitbox(g, { month = true }) or g -- 7.31: a single target, with the date
 end
 
--- clima: cidade e condição | temperatura grande; os números embaixo
+-- weather: city and condition | big temperature; the numbers below
 local function weather(ctx, width)
     local w = ctx.weather
     if type(w) ~= "table" or not w.current then return nil end
@@ -122,14 +122,14 @@ local function weather(ctx, width)
     local city = ctx.weather_city and ctx.weather_city ~= "" and ctx.weather_city:gsub(",.*$", "") or T("Clima")
     local okd, desc = pcall(function() return require("repouso_weather").describe(cur.code) end)
     if not okd or desc == "" then desc = nil end
-    if ctx._lean then -- 7.24: deitado, uma linha só
+    if ctx._lean then -- 7.24: landscape, a single line
         local f = face(C.FACE_BOLD, ts("body"))
         local t = TextWidget:new{ text = shown, face = f, fgcolor = C.TEXT }
         local dimen = Geom:new{ w = width, h = t:getSize().h }
         local box = hitbox(OverlapGroup:new{ dimen = dimen, LeftContainer:new{ dimen = dimen,
             line(city .. (desc and " · " .. desc or ""), f, C.TEXT, math.max(10, width - t:getSize().w * 2)) },
             RightContainer:new{ dimen = dimen, t } }, { weather = true })
-        box.up = Size.span.vertical_large * 2 -- 7.31: com o vão até os traços
+        box.up = Size.span.vertical_large * 2 -- 7.31: with the gap up to the rules
         return box
     end
     local temp = TextWidget:new{ text = shown, face = face(C.FACE_BOLD, ts("big")), fgcolor = C.TEXT }
@@ -159,14 +159,14 @@ local function weather(ctx, width)
     return hitbox(g, { weather = true })
 end
 
--- 7.8: "+3" em cinza quando faltou lugar
+-- 7.8: "+3" in grey when room ran out
 local function more(n, f, width)
     return line("+" .. n, f, gray(), width)
 end
 
--- agenda: o dia em negrito; "09:00  Reunião" (7.18: a hora em negrito, como nas
--- outras telas; o "+N" fica na linha do rótulo, como nas tarefas)
--- 7.31: no painel (`min_row`), linhas da largura toda e o rótulo também se toca
+-- agenda: the day in bold; "09:00  Reunião" (7.18: the time in bold, as on the
+-- other screens; the "+N" stays on the label line, as in tasks)
+-- 7.31: on the panel (`min_row`), full-width rows and the label is tappable too
 local function above() return 4 * Size.span.vertical_large + math.max(1, Size.line.medium or 2) end
 local function head(w, panel, action, width)
     if not panel then return w end
@@ -174,8 +174,8 @@ local function head(w, panel, action, width)
     return DashboardView.tapLabel(w, above(), action)
 end
 
--- (devolve também quantos couberam e quantos há). 7.28: `body`, outro tamanho de letra
--- (o "body_lock" da tela de descanso); `most`, no máximo tantos
+-- (also returns how many fit and how many there are). 7.28: `body`, another font size
+-- (the sleep screen's "body_lock"); `most`, at most this many
 local function agenda(ctx, width, max_h, min_row, body, most)
     body = body or "body"
     local events = ctx.events or {}
@@ -189,7 +189,7 @@ local function agenda(ctx, width, max_h, min_row, body, most)
         m:free()
     end
     local gap = Size.span.horizontal_default * 2
-    local panel = min_row and ctx.mode == "standby" -- (a tela de descanso também passa a altura)
+    local panel = min_row and ctx.mode == "standby" -- (the sleep screen also passes the height)
     local row_h = min_row or math.floor(ef.size * 1.6)
     local used, last_day, shown, left = DashboardView.heightOf(g), nil, 0, 0
     local now = ctx.now
@@ -198,7 +198,7 @@ local function agenda(ctx, width, max_h, min_row, body, most)
         local fin = e.finish or e.start
         if e.start and (fin or 0) >= now - 60 then pending[#pending + 1] = e end
     end
-    -- 7.26: o primeiro dia vai sempre no rótulo ("AGENDA · HOJE"), como nos outros modelos
+    -- 7.26: the first day always goes in the label ("AGENDA · HOJE"), as in the other layouts
     if pending[1] then
         last_day = startOfDay(math.max(pending[1].start, startOfDay(now)))
         g[1] = label(T("AGENDA") .. " · " .. DashboardView.upper(DashboardView.dayLabel(last_day, now)), width)
@@ -249,9 +249,9 @@ local function agenda(ctx, width, max_h, min_row, body, most)
     return hitbox(g, { week = true }), shown, #pending
 end
 
--- tarefas numeradas: "1.  Devolver os livros". 7.10: a altura toda para elas:
--- o "+N" fica na linha de TAREFAS, e o grupo (Próximas ações, Caixa de
--- entrada), em cinza, à direita da primeira tarefa dele
+-- numbered tasks: "1.  Devolver os livros". 7.10: the whole height for them:
+-- the "+N" stays on the TAREFAS line, and the group (next actions, Inbox),
+-- in grey, to the right of its first task
 local function tasks(ctx, width, max_h, min_row, body, most)
     body = body or "body"
     local list = ctx.sheet_tasks
@@ -261,7 +261,7 @@ local function tasks(ctx, width, max_h, min_row, body, most)
     local group = list.group or {}
     local last = group[1] or ctx.sheet_tasks_title or "Para hoje"
     local panel = min_row and ctx.mode == "standby"
-    -- 7.31: no painel, o grupo vai no rótulo ("TAREFAS · PARA HOJE"), como o dia na agenda
+    -- 7.31: on the panel, the group goes in the label ("TAREFAS · PARA HOJE"), like the day in the agenda
     local caps = panel and label(T("TAREFAS") .. " · " .. DashboardView.upper(T(last)), width) or label("TAREFAS", width)
     local title = panel and VerticalSpan:new{ width = 0 } or line(T(last), nf, C.TEXT, width)
     local caps_h = caps:getSize().h
@@ -297,8 +297,8 @@ local function tasks(ctx, width, max_h, min_row, body, most)
     return g, shown, total
 end
 
--- 7.8: sol, lua, estação e feriado (o que era o Almanaque), as duas linhas
--- mais importantes agora: "SOL   põe-se às 18:42"
+-- 7.8: sun, moon, season and holiday (formerly the Almanac), the two
+-- most important lines now: "SOL   põe-se às 18:42"
 local function almanacBand(ctx, width)
     if not ctx.almanac or not DashboardView.almanacFacts then return nil end
     local ok, rows = pcall(DashboardView.almanacFacts, ctx, ctx.almanac)
@@ -322,7 +322,7 @@ local function almanacBand(ctx, width)
     return g
 end
 
--- 7.8: o livro aberto numa linha: "LENDO  O nome do livro · 42%"
+-- 7.8: the open book on one line: "LENDO  O nome do livro · 42%"
 local function bookBand(ctx, width, b)
     b = b or ctx.sheet_book
     if type(b) ~= "table" or not b.title then return nil end
@@ -347,18 +347,18 @@ local function bookBand(ctx, width, b)
         row[#row + 1] = pw_w
     end
     local box = hitbox(row, { open = b.file, current = true })
-    if ctx.mode == "standby" and box ~= row then box.up = Size.span.vertical_large end -- 7.31: 48 px, com o vão até o traço
+    if ctx.mode == "standby" and box ~= row then box.up = Size.span.vertical_large end -- 7.31: 48 px, with the gap up to the rule
     return box
 end
 
---- 7.9: nos modelos da tela de descanso que não mostram a capa, o livro
---- aberto numa linha, logo acima do rodapé ("LENDO  título · 42%").
+--- 7.9: in sleep screen layouts that do not show the cover, the open
+--- book on one line, just above the footer ("LENDO  título · 42%").
 DashboardView.OPEN_BOOK_TEMPLATES = { minimal = true, quote = true, month = true, handnote = true, sheet = true }
 function DashboardView.lockFooterBook(ctx, width)
     local footer = DashboardView.lockFooter(ctx, width)
     local b = ctx.open_book
     if not (type(b) == "table" and b.title and DashboardView.OPEN_BOOK_TEMPLATES[ctx.template]) then return footer end
-    if ctx.template == "sheet" and ctx.sheet_book then return footer end -- a Folha já tem a faixa do livro
+    if ctx.template == "sheet" and ctx.sheet_book then return footer end -- the Sheet already has the book band
     local row = bookBand(ctx, width, b)
     if not row then return footer end
     local g = VerticalGroup:new{ align = "left",
@@ -368,8 +368,8 @@ function DashboardView.lockFooterBook(ctx, width)
     return g
 end
 
--- 7.28: na tela de descanso, a sobra (`spare`) aumenta a letra da agenda e das tarefas (~22 px),
--- com os mesmos itens e as mesmas faixas (linhas mais juntas, se preciso); não cabendo, fica a de sempre
+-- 7.28: on the sleep screen, the leftover (`spare`) enlarges the agenda and task text (~22 px),
+-- with the same items and bands (tighter lines, if needed); if it does not fit, the usual one stays
 local function largerRows(blocks, g, width, height, spare)
     for _, air in ipairs({ 1.6, 1.45 }) do
         local new, left = {}, spare
@@ -378,7 +378,7 @@ local function largerRows(blocks, g, width, height, spare)
             if ok and w then
                 new[b.at], left = w, left + DashboardView.heightOf(g[b.at]) - DashboardView.heightOf(w)
             end
-            if not ok or n ~= b.n then left = -math.huge end -- faltou item
+            if not ok or n ~= b.n then left = -math.huge end -- an item was missing
         end
         for at, w in pairs(new) do
             local out = w
@@ -389,10 +389,10 @@ local function largerRows(blocks, g, width, height, spare)
     end
 end
 
---- Folha: as faixas umas embaixo das outras, cada uma entre traços.
+--- Sheet: the bands one below the other, each between rules.
 function DashboardView._buildSheetTemplate(ctx, width, height)
     local pad = Size.span.vertical_large * 2
-    -- 7.31: no painel, linhas de pelo menos 48 px; só se nem assim couber nada, as de antes
+    -- 7.31: on the panel, rows of at least 48 px; only if nothing fits even then, the previous ones
     local min_row = ctx.mode == "standby" and (ctx._lean or 0) < 3 and DashboardView.rowMin() or nil
     local g = VerticalGroup:new{ align = "left" }
     local used = 0
@@ -412,7 +412,7 @@ function DashboardView._buildSheetTemplate(ctx, width, height)
     local function fits(w) return w and used + sep + w:getSize().h <= height end
     local okw, ww = pcall(weather, ctx, width)
     if okw and ww then if fits(ww) and (ctx._lean or 0) < 2 then add(ww) else ww:free() end end
-    -- 7.6.5: a contagem regressiva, se houver e couber
+    -- 7.6.5: the countdown, if there is one and it fits
     if DashboardView.countdownBand then
         local okc, cw = pcall(
             DashboardView.countdownBand,
@@ -428,20 +428,20 @@ function DashboardView._buildSheetTemplate(ctx, width, height)
             end
         end
     end
-    -- 7.8: as faixas curtas do fim (sol e lua, o livro) ficam reservadas antes
+    -- 7.8: the short bands at the end (sun and moon, the book) are reserved first
     local oka2, alw = pcall(almanacBand, ctx, width)
     if not oka2 then alw = nil end
     local okb, bkw = pcall(bookBand, ctx, width)
     if not okb then bkw = nil end
     if ctx._lean and bkw then bkw:free(); bkw = nil end
     local reserve = (alw and alw:getSize().h + sep or 0) + (bkw and bkw:getSize().h + sep or 0)
-    -- as tarefas ficam com até metade do que sobra; a agenda, com o resto
+    -- tasks get up to half of what is left; the agenda, the rest
     local okt, tw, shown, total = pcall(tasks, ctx, width, math.floor((height - used - reserve - 2 * sep) * 0.5), min_row)
     if not okt then tw = nil end
-    -- 7.24: quem está nas tarefas daqui não se repete na agenda
+    -- 7.24: what is in the tasks here is not repeated in the agenda
     local function actx(n) return DashboardView.withoutListed(ctx, tw and { unpack(ctx.sheet_tasks, 1, n) }) end
     local agenda_at, n_events
-    -- as de hoje cabem todas em TAREFAS se a agenda ceder as linhas que seriam delas?
+    -- do today's all fit in TAREFAS if the agenda gives up the lines that would be theirs?
     if ctx.show_agenda ~= false and tw and total > shown then
         local lean_ctx, room = actx(#ctx.sheet_tasks), height - used - reserve - 2 * sep
         local n_ev = #(lean_ctx.events or {})
@@ -460,10 +460,10 @@ function DashboardView._buildSheetTemplate(ctx, width, height)
     if ctx.show_agenda ~= false then
         local room = height - used - sep - reserve - (tw and (tw:getSize().h + sep) or 0)
         local oka, aw, n, all = pcall(agenda, actx(shown), width, room, min_row)
-        -- 7.24: pouca altura (deitado): o relógio menor e sem a faixa do livro, para
-        -- caberem um compromisso e uma tarefa; se ainda faltar, sem o clima
+        -- 7.24: little height (landscape): smaller clock and no book band, to
+        -- fit one appointment and one task; if still short, without the weather
         if (ctx._lean or 0) < (ctx.mode == "standby" and 3 or 2) and oka and ((not aw or n == 0) and (all or 0) > 0
-            or min_row and not ctx._lean and n == 1 and all > 1 -- 7.31: linhas altas: ao menos dois
+            or min_row and not ctx._lean and n == 1 and all > 1 -- 7.31: tall rows: at least two
             or not tw and ctx.sheet_tasks and #ctx.sheet_tasks > 0) then
             for _, x in ipairs({ g, aw or false, tw or false, alw or false, bkw or false }) do
                 if x and x.free then pcall(x.free, x) end
@@ -473,8 +473,8 @@ function DashboardView._buildSheetTemplate(ctx, width, height)
         end
         if oka and aw then add(aw); agenda_at, n_events = #g, n end
     end
-    -- 7.10: agenda curta: as tarefas que faltavam ("+7") ocupam a sobra. O
-    -- grifo que cabe, as manchetes e a nota à mão mantêm o lugar deles
+    -- 7.10: short agenda: the missing tasks ("+7") take the leftover. The
+    -- highlight that fits, headlines and handwritten note keep their place
     if tw and total > shown and not ctx.handnote then
         local room = height - used - sep - reserve
         local keep = ctx.news_headlines and 60 + sep or 0
@@ -501,7 +501,7 @@ function DashboardView._buildSheetTemplate(ctx, width, height)
                     tw:free()
                     tw = bigger
                     shown = n
-                    -- as que entraram agora também saem da agenda
+                    -- those that just got in also leave the agenda
                     local before, after = actx(was), actx(n)
                     if agenda_at and #(after.events or {}) < #(before.events or {}) then
                         local old_h = DashboardView.heightOf(g[agenda_at])
@@ -524,12 +524,12 @@ function DashboardView._buildSheetTemplate(ctx, width, height)
     for _, w in ipairs({ alw or false, bkw or false }) do
         if w then if fits(w) then add(w) else w:free() end end
     end
-    -- 7.8: as manchetes (opção da faixa do sol e da lua, como era no Almanaque)
+    -- 7.8: the headlines (option of the sun and moon band, as in the Almanac)
     if ctx.news_headlines and DashboardView.almanacNews and height - used - sep > 60 then
         local okn, nw = pcall(DashboardView.almanacNews, ctx, width, height - used - sep)
         if okn and nw then if fits(nw) then add(nw) else nw:free() end end
     end
-    -- 7.6.7: o grifo do dia na sobra, se houver (inteiro ou nada); 7.8: ou a nota à mão
+    -- 7.6.7: the highlight of the day in the leftover, if any (whole or nothing); 7.8: or the handwritten note
     if ctx.quote and DashboardView.highlightBand then
         local okq, qw = pcall(DashboardView.highlightBand, ctx, width, height - used - sep, 4, nil, true)
         if okq and qw then add(qw) end
@@ -538,7 +538,7 @@ function DashboardView._buildSheetTemplate(ctx, width, height)
         local okh, hw = pcall(DashboardView.handnoteBand, ctx, width, height - used - sep)
         if okh and hw then add(hw) end
     end
-    -- 7.25: em pé, o que ainda sobrar aumenta as linhas (o dedo)
+    -- 7.25: in portrait, what is still left over enlarges the rows (the finger)
     if ctx.mode == "standby" and height > width and height > used then
         local ab = { w = agenda_at and g[agenda_at] or {}, key = "event",
             build = function(h, row_h) return (agenda(actx(shown), width, h, row_h)) end }
@@ -547,7 +547,7 @@ function DashboardView._buildSheetTemplate(ctx, width, height)
         DashboardView.growRows({ ab, tb }, height - used)
         if agenda_at then g[agenda_at] = ab.w end
         if tasks_at then g[tasks_at] = tb.w end
-        -- 7.31: dia com pouca coisa: a sobra abre o espaço entre as faixas
+        -- 7.31: day with little content: the leftover opens up the space between bands
         local n = 0
         for i = 2, #g do if g[i].width == pad then n = n + 1 end end
         local more_air = n > 0 and math.min(Size.span.vertical_large * 3, math.floor((height - DashboardView.heightOf(g)) / n)) or 0

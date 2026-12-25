@@ -1,9 +1,9 @@
--- Cartão do Repouso para o Bookshelf. O desenho e os dados: repouso_cards.lua
--- e repouso_cards_data.lua, na pasta lib/ do plugin.
+-- Repouso card for Bookshelf. The drawing and data: repouso_cards.lua
+-- and repouso_cards_data.lua, in the plugin's lib/ folder.
 local DIR = ...
 local ok, Cards = pcall(require, "repouso_cards")
 if not ok then
-    -- o Repouso ainda não foi carregado: os arquivos dele, pela pasta
+    -- Repouso not loaded yet: its files, by the folder
     package.path = package.path .. ";" .. tostring(DIR or ".") .. "/../lib/?.lua;" .. tostring(DIR or ".") .. "/../?.lua"
     Cards = require("repouso_cards")
 end

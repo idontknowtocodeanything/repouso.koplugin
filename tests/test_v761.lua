@@ -1,4 +1,4 @@
--- 7.6.1: cartão do Repouso para o Bookshelf (micro-módulo) e convivência.
+-- 7.6.1: Repouso card for Bookshelf (micro-module) and coexistence.
 local T = require("testlib")
 require("stubs")
 local Dashboard = require("main")
@@ -9,7 +9,7 @@ T.ok(not BS.present(), "sem o Bookshelf: ausente")
 T.ok(not BS.onHomeShelf() and not BS.setOnHomeShelf(true), "sem o Bookshelf: a prateleira não faz nada")
 T.ok(BS.goHome() == false, "sem o Bookshelf: não volta a lugar nenhum")
 
--- um Bookshelf de mentira: só o kit dos módulos
+-- a fake Bookshelf: only the module kit
 local shelf = {}
 local Font = require("ui/font")
 local fake_plugin
@@ -43,7 +43,7 @@ end
 local ok, g = pcall(spec.render, { width = 300, scale = 100, preview = true })
 T.ok(ok and g, "prévia monta sem o Repouso")
 
--- com o Repouso: o resumo vem do que já está guardado
+-- with Repouso: the summary comes from what is already stored
 local opened
 fake_plugin = setmetatable({
     icsDir = function() return TESTDIR .. "/bs_none" end,
@@ -60,7 +60,7 @@ local d = BS.summary(fake_plugin, now)
 T.ok(type(d.date) == "string" and d.date ~= "", "data do dia")
 T.eq(#d.events + #d.tasks, 0, "nada guardado: listas vazias")
 T.ok(BS.summary(fake_plugin, now) == d, "o resumo fica na memória no mesmo minuto")
--- o relógio fica no mesmo dia do teste: num feriado, o cartão mostra o feriado
+-- the clock stays on the test's day: on a holiday, the card shows the holiday
 local real_time, real_date = os.time, os.date
 os.time = function(x) if x then return real_time(x) end return now end
 os.date = function(f, x) return real_date(f, x or now) end
@@ -79,7 +79,7 @@ all = ok and table.concat(texts(g), "|") or ""
 BS.summary = real_sum
 T.ok(all:find("12°", 1, true) and all:find("Reunião de equipe", 1, true) and all:find("Regar a planta", 1, true)
     and all:find("Dia todo", 1, true) and all:find("2.  ", 1, true), "cartão com clima, agenda e tarefas numeradas")
--- toque abre o painel (no próximo ciclo)
+-- tap opens the panel (on the next cycle)
 local UIManager = require("ui/uimanager")
 local queued = {}
 local real = UIManager.nextTick

@@ -1,13 +1,13 @@
 --[[--
-7.6.4: a tela dos jogos (Sudoku e Tabela de Schulte), no desenho da Folha:
-rótulo espaçado em cinza, linha de situação em negrito, traço e o tabuleiro.
-Tudo é desenhado direto na tela, numa peça só, e cada toque redesenha sem
-piscar (refresh "ui"); o refresh completo fica para quando a tela fecha.
-Sem rede. O Sudoku é guardado nos ajustes ao sair e antes de dormir.
-7.24: e, durante o jogo, a cada SAVE_EVERY mudanças num arquivo pequeno só dele
-(uns 500 bytes, o mesmo jeito seguro dos rascunhos das notas), para uma queda do
-KOReader não perder o jogo. Gravar os ajustes reescreveria o arquivo inteiro.
-7.23: de volta (tinham saído na 7.16), em Mais › Jogos.
+7.6.4: the games screen (Sudoku and Schulte Table), in the Sheet design:
+spaced label in grey, status line in bold, rule and the board.
+Everything is drawn directly on screen, in a single piece, and each tap redraws without
+flashing (refresh "ui"); the full refresh is left for when the screen closes.
+No network. Sudoku is saved in the settings on exit and before sleeping.
+7.24: and, during the game, every SAVE_EVERY changes in a small file of its own
+(some 500 bytes, the same safe way as note drafts), so a KOReader
+crash does not lose the game. Saving the settings would rewrite the whole file.
+7.23: back (removed in 7.16), under Mais › Jogos.
 ]]
 local Device = require("device")
 local Font = require("ui/font")
@@ -30,7 +30,7 @@ local function T(s)
 end
 Games.T = T
 
--- segundos com fração, num relógio que não pula com o acerto da hora
+-- seconds with fraction, on a clock that does not jump when the time is adjusted
 local function now()
     local ok, t = pcall(function() local time = require("ui/time"); return time.to_s(time.monotonic()) end)
     if ok and type(t) == "number" then return t end
@@ -38,7 +38,7 @@ local function now()
 end
 Games.now = now
 
-local LEVEL_NAMES = { easy = "FÁCIL", medium = "MÉDIO", hard = "DIFÍCIL" } -- já em maiúsculas (upper() não sabe acentos)
+local LEVEL_NAMES = { easy = "FÁCIL", medium = "MÉDIO", hard = "DIFÍCIL" } -- already in uppercase (upper() does not know accents)
 
 local GameScreen = InputContainer:extend{
     name = "repouso_game",
@@ -62,11 +62,11 @@ function GameScreen:init()
     self:layout()
 end
 
--- ---------------------------------------------------------------- estado
+-- ---------------------------------------------------------------- state
 function GameScreen:get(k) return self.plugin and self.plugin.getSetting and self.plugin:getSetting(k) end
 function GameScreen:set(k, v) if self.plugin and self.plugin.setSetting then self.plugin:setSetting(k, v) end end
 
--- 7.24: o jogo em curso, no arquivo dele: uma linha para cada campo
+-- 7.24: the game in progress, in its file: one line per field
 function Games.readRun()
     local ok, txt = pcall(function() return (require("repouso_notedraft").load(Games.RUN)) end)
     if not ok or type(txt) ~= "string" then return nil end
@@ -79,24 +79,24 @@ function Games.readRun()
     return require("repouso_sudoku").deserialize(t) and t or nil
 end
 
---- `saved`: o dos ajustes; `run`: o do arquivo, que só existe depois de uma
---- queda. Vale o mais novo. Outro jogo nos ajustes: veio depois, da 7.23 (aqui,
---- Novo apaga o de lá antes).
+--- `saved`: the one in settings; `run`: the file's, which only exists after a
+--- crash. The newest wins. Another game in settings: it came later, from 7.23 (here,
+--- New deletes the one there first).
 function Games.newer(saved, run)
     if type(saved) ~= "table" or not run then return run or saved end
     if saved.puzzle ~= run.puzzle or (tonumber(saved.elapsed) or 0) > run.elapsed then return saved end
     return run
 end
 
---- Soma ao jogo o tempo desde a última vez.
+--- Adds to the game the time since last time.
 function GameScreen:countTime()
     local g, t = self.game, now()
     g.elapsed = (g.elapsed or 0) + math.max(0, t - (self.opened_at or t))
     self.opened_at = t
 end
 
---- O jogo mudou: depois de algumas mudanças (ou `at_once`), guarda no arquivo,
---- com a tela já desenhada.
+--- The game changed: after a few changes (or `at_once`), saves to the file,
+--- with the screen already drawn.
 function GameScreen:changedGame(at_once)
     self.moves = self.moves + 1
     if not at_once and self.moves < Games.SAVE_EVERY then return end
@@ -122,7 +122,7 @@ function GameScreen:dropRun()
     pcall(function() require("repouso_notedraft").clear(Games.RUN) end)
 end
 
---- Ao sair e antes de dormir: nos ajustes, e o arquivo sai.
+--- On exit and before sleeping: into the settings, and the file goes.
 function GameScreen:store()
     if self.kind ~= "sudoku" or self.finished or not self.game then return end
     self:countTime()
@@ -132,7 +132,7 @@ end
 function GameScreen:initSudoku()
     local S = require("repouso_sudoku")
     self.S = S
-    self.moves = 0 -- mudanças ainda não guardadas
+    self.moves = 0 -- changes not yet saved
     self._keep = function() self:keepRun() end
     self.game = S.deserialize(Games.newer(self:get("sudoku_save"), Games.readRun()))
     if not self.game then self.game = S.newGame(self:get("sudoku_level") or "easy") end
@@ -146,18 +146,18 @@ function GameScreen:initSchulte()
     self.game = self.S.new()
 end
 
--- ---------------------------------------------------------------- medidas
-local function height(face) -- de uma linha nesta letra
+-- ---------------------------------------------------------------- measures
+local function height(face) -- of one line in this font
     local tw = TextWidget:new{ text = "Ág", face = face }
     local h = tw:getSize().h
     tw:free()
     return h
 end
 
--- letra com `px` de altura na tela (o Font:getFace já multiplica pela escala do aparelho)
+-- font `px` tall on screen (Font:getFace already multiplies by the device scale)
 local function pxface(name, px) return Font:getFace(name, math.max(Style.minFont(), math.floor(px * 100 / Screen:scaleBySize(100)))) end
 
---- A maior letra, até `size`, em que todos os textos cabem em `w`.
+--- The largest font, up to `size`, in which all texts fit in `w`.
 local function fit(name, size, texts, w)
     while true do
         local face, widest = Font:getFace(name, size), 0
@@ -171,25 +171,25 @@ local function fit(name, size, texts, w)
     end
 end
 
-local ACTIONS = { -- os botões com palavras
+local ACTIONS = { -- the buttons with words
     notes = { "Notas", { notes = true } }, erase = { "Apagar", { erase = true } }, undo = { "Desfazer", { undo = true } },
     check = { "Conferir", { check = true } }, new = { "Novo", { new = true } }, close = { "Fechar", { close = true } },
 }
 
---- As medidas da tela: rótulo, situação, traço, e os botões no pé.
---- Deitado, o tabuleiro fica à esquerda e os botões à direita.
+--- Screen measures: label, status, rule, and the buttons at the foot.
+--- Landscape, the board is on the left and the buttons on the right.
 function GameScreen:layout()
     local W, H = self.dimen.w, self.dimen.h
     local m, gap = Style.px(16), Style.px(8)
     self.m = m
     self.f_label = Font:getFace(self.reg, Style.fsize(0.024, 9))
     self.title_size = Style.fsize(0.040, 13)
-    self.top = m + height(self.f_label) + height(Font:getFace(self.bold, self.title_size)) + Style.px(8) -- o traço
+    self.top = m + height(self.f_label) + height(Font:getFace(self.bold, self.title_size)) + Style.px(8) -- the rule
     self.btn_h = Style.px(54)
     local sudoku, wide = self.kind == "sudoku", W > H
     local rows
     if not sudoku then
-        -- "De novo" só com a tabela em andamento (no fim, é o próprio botão de começar)
+        -- "De novo" only with the table in progress (at the end, it is the start button itself)
         local st = self.game.state
         local keys = (st == "ready" or st == "done") and { "start", "close" } or { "start", "again", "close" }
         rows = { keys }
@@ -200,7 +200,7 @@ function GameScreen:layout()
         rows = { { 1, 2, 3, 4, 5, 6, 7, 8, 9 }, { "notes", "erase", "undo" }, { "check", "new", "close" } }
     end
     local pad_h = #rows * self.btn_h + (#rows - 1) * gap
-    local room = H - self.top - 2 * m -- do traço até a margem de baixo
+    local room = H - self.top - 2 * m -- from the rule to the bottom margin
     local side = wide and math.min(room, W - 3 * m - Style.px(220)) or math.min(W - 2 * m, room - pad_h - m)
     local cells = sudoku and 9 or self.S.SIZE
     side = side - side % cells
@@ -209,7 +209,7 @@ function GameScreen:layout()
     self.board = { x = wide and m or math.floor((W - side) / 2), y = self.top + m + math.floor(spare / 2), w = side, h = side }
     self.buttons = {}
     local bx = wide and 2 * m + side or m
-    local apart = wide and sudoku and math.max(0, side - pad_h) or 0 -- deitado: os números no alto, as palavras no pé
+    local apart = wide and sudoku and math.max(0, side - pad_h) or 0 -- landscape: numbers at the top, words at the foot
     self:buttonRows(rows, bx, wide and self.board.y + side - pad_h - apart or H - m - pad_h, W - m - bx, gap, apart)
 end
 
@@ -219,7 +219,7 @@ function GameScreen:buttonRows(rows, x, y, full, gap, apart)
     for _, row in ipairs(rows) do
         local w = math.floor((full - (#row - 1) * gap) / #row)
         for i, k in ipairs(row) do
-            local left = math.floor((i - 1) * (full + gap) / #row + 0.5) -- o último chega à margem
+            local left = math.floor((i - 1) * (full + gap) / #row + 0.5) -- the last one reaches the margin
             local b = { x = x + left, y = y, w = math.floor(i * (full + gap) / #row + 0.5) - gap - left, h = self.btn_h }
             if type(k) == "number" then
                 b.label, b.action, b.face = tostring(k), { digit = k }, self:digitFace()
@@ -237,10 +237,10 @@ function GameScreen:buttonRows(rows, x, y, full, gap, apart)
     self.f_btn = fit(self.bold, Style.fsize(0.031, 10), words, narrow - 2 * Style.px(6))
 end
 
--- os números são maiores que as palavras: é o que mais se toca
+-- numbers are larger than words: they are what gets tapped most
 function GameScreen:digitFace() return Font:getFace(self.reg, Style.fsize(0.046, 15)) end
 
--- ---------------------------------------------------------------- textos
+-- ---------------------------------------------------------------- texts
 function GameScreen:labelText()
     if self.kind == "sudoku" then
         return T("SUDOKU") .. " · " .. T(LEVEL_NAMES[self.game.level] or "FÁCIL")
@@ -277,7 +277,7 @@ function GameScreen:buttonLabel(b)
     return b.label
 end
 
--- ---------------------------------------------------------------- pintura
+-- ---------------------------------------------------------------- painting
 local function text(bb, s, face, color, x, y, max_w)
     local tw = TextWidget:new{ text = s, face = face, fgcolor = color, max_width = max_w }
     local sz = tw:getSize()
@@ -299,7 +299,7 @@ function GameScreen:paintTo(bb, x, y)
     local c, m = self.c, self.m
     local w = self.dimen.w - 2 * m
     bb:paintRect(x, y, self.dimen.w, self.dimen.h, c.bg)
-    -- rótulo, situação e traço
+    -- label, status and rule
     local lab = View.trackedText(self:labelText(), self.f_label, c.secondary, w)
     lab:paintTo(bb, x + m, y + m)
     lab:free()
@@ -308,7 +308,7 @@ function GameScreen:paintTo(bb, x, y)
     bb:paintRect(x + m, y + self.top, w, Size.line.medium, c.text)
     if self.kind == "sudoku" then self:paintSudoku(bb, x, y) else self:paintSchulte(bb, x, y) end
     for _, b in ipairs(self.buttons) do
-        -- cheio: o modo Notas ligado e o botão que começa a tabela
+        -- filled: Notes mode on and the button that starts the table
         local on = b.action.notes and self.notes_mode or b.action.toggle and self.game.state ~= "running"
         local r = Size.radius.window
         bb:paintRoundedRect(x + b.x, y + b.y, b.w, b.h, on and c.text or c.bg, r)
@@ -317,7 +317,7 @@ function GameScreen:paintTo(bb, x, y)
     end
 end
 
---- As linhas da grade: finas, e grossas em volta e a cada `group` casas.
+--- The grid lines: thin, and thick around and every `group` cells.
 function GameScreen:paintGrid(bb, bx, by, n, group)
     local side, thin, thick = self.board.w, math.max(1, Style.px(1)), math.max(2, Style.px(3))
     for pass = 1, 2 do
@@ -348,19 +348,19 @@ function GameScreen:paintSudoku(bb, x, y)
         local v = g.values[i]
         local sel = i == self.sel
         local ink = sel and c.bg or c.text
-        -- a casa escolhida, invertida; as do mesmo número, em cinza-claro
+        -- the chosen cell, inverted; those with the same number, in light grey
         if sel then bb:paintRect(cx, cy, cell, cell, c.text)
         elseif v ~= 0 and v == selv then bb:paintRect(cx, cy, cell, cell, c.placeholder) end
         if v ~= 0 then
             centered(bb, tostring(v), S.isGiven(g, i) and f_given or f_val, ink, cx, cy, cell, cell)
-            if wrong[i] then -- conferir: um traço na diagonal das erradas
+            if wrong[i] then -- check: a diagonal stroke on the wrong ones
                 local w, a = math.max(2, Style.px(2)), math.floor(cell * 0.14)
                 for k = 0, cell - 2 * a - w do
                     bb:paintRect(cx + a + k, cy + cell - a - w - k, w, w, ink)
                 end
             end
         elseif g.notes[i] ~= 0 then
-            local edge = math.max(2, Style.px(3)) -- longe das linhas grossas
+            local edge = math.max(2, Style.px(3)) -- away from the thick lines
             local sub = (cell - 2 * edge) / 3
             for d = 1, 9 do
                 if S.hasNote(g, i, d) then
@@ -381,12 +381,12 @@ function GameScreen:paintSchulte(bb, x, y)
     if g.state == "running" or g.state == "done" then
         for i = 1, n * n do
             local cx, cy = bx + (i - 1) % n * cell, by + math.floor((i - 1) / n) * cell
-            local found = S.found(g, i) -- os achados ficam em cinza, com o número legível
+            local found = S.found(g, i) -- found ones are grey, with the number legible
             if found then bb:paintRect(cx, cy, cell, cell, c.placeholder) end
             centered(bb, tostring(g.cells[i]), face, c.text, cx, cy, cell, cell)
         end
     end
-    if self.miss and g.state == "running" then -- o último toque foi errado: moldura grossa e um traço na casa
+    if self.miss and g.state == "running" then -- the last tap was wrong: thick frame and a stroke in the cell
         local cx, cy = bx + (self.miss - 1) % n * cell, by + math.floor((self.miss - 1) / n) * cell
         local w, a = math.max(2, Style.px(2)), math.floor(cell * 0.14)
         bb:paintBorder(cx, cy, cell, cell, 3 * w, c.text, 0)
@@ -395,10 +395,10 @@ function GameScreen:paintSchulte(bb, x, y)
     self:paintGrid(bb, bx, by, n, n)
 end
 
--- ---------------------------------------------------------------- toques
+-- ---------------------------------------------------------------- taps
 local function inside(r, p) return p.x >= r.x and p.x < r.x + r.w and p.y >= r.y and p.y < r.y + r.h end
 
---- `cells`: só estas casas e a linha de situação mudaram (o resto da tela não se mexe).
+--- `cells`: only these cells and the status line changed (the rest of the screen does not move).
 function GameScreen:refresh(cells)
     if not cells then return UIManager:setDirty(self, function() return "ui", self.dimen end) end
     local n, side = self.kind == "sudoku" and 9 or self.S.SIZE, self.cell
@@ -472,7 +472,7 @@ end
 
 function GameScreen:pressSudoku(a)
     local S, g = self.S, self.game
-    if S.solved(g) and not a.new then return end -- pronto: só Novo ou Fechar
+    if S.solved(g) and not a.new then return end -- done: only Novo or Fechar
     self.check_msg = nil
     if a.notes then
         self.notes_mode = not self.notes_mode
@@ -508,7 +508,7 @@ function GameScreen:chooseLevel()
         UIManager:close(dlg)
         self:set("sudoku_level", level)
         self.game = self.S.newGame(level)
-        self.finished = nil -- depois de resolver um, o novo também fica guardado
+        self.finished = nil -- after solving one, the new one is also saved
         self.sel, self.wrong, self.notes_mode, self.check_msg = nil, {}, false, nil
         self.opened_at = now()
         self:set("sudoku_save", nil)
@@ -544,7 +544,7 @@ function GameScreen:won()
         text = string.format(T("Resolvido em %d min."), mins) .. (rec and (" " .. T("Seu melhor tempo neste nível.")) or "") })
 end
 
---- Guarda o Sudoku (se não terminou) e fecha, com um refresh completo.
+--- Saves the Sudoku (if unfinished) and closes, with a full refresh.
 function GameScreen:onClose()
     self:store()
     self.closed = true
@@ -553,19 +553,19 @@ function GameScreen:onClose()
     return true
 end
 
--- fechada por fora (o KOReader saindo): o que faltava guardar
+-- closed from outside (KOReader quitting): what was left to save
 function GameScreen:onCloseWidget()
     if self.kind == "sudoku" and not self.closed then self:store() end
 end
 
--- antes de dormir, o Sudoku fica guardado; o tempo dormindo não conta
+-- before sleeping, the Sudoku is saved; time asleep does not count
 function GameScreen:onSuspend()
     if self.kind == "sudoku" then self:store()
     elseif self.game then pcall(self.S.pause, self.game, now()) end
 end
 function GameScreen:onResume() self.opened_at = now() end
 
---- Abre um jogo. `kind`: "sudoku" ou "schulte".
+--- Opens a game. `kind`: "sudoku" or "schulte".
 function Games.open(plugin, kind)
     local scr = GameScreen:new{ plugin = plugin, kind = kind == "schulte" and "schulte" or "sudoku" }
     UIManager:show(scr, "full")

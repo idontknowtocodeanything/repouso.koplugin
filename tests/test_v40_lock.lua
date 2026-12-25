@@ -1,5 +1,5 @@
--- 4.0: se repouso_lock.lua não carregar, o plugin continua (o Kindle bloqueia
--- com a imagem do KOReader).
+-- 4.0: if repouso_lock.lua does not load, the plugin continues (the Kindle locks
+-- with KOReader's image).
 local T = require("testlib")
 require("stubs")
 package.loaded["repouso_lock"] = function() error("arquivo quebrado") end

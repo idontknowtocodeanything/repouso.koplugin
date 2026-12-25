@@ -1,4 +1,4 @@
--- Ações rápidas do SimpleUI (API pública QA.register).
+-- SimpleUI quick actions (public API QA.register).
 local T = require("testlib")
 local S = require("stubs")
 local SUI = require("repouso_simpleui")

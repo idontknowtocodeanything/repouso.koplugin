@@ -1,4 +1,4 @@
--- Calendários: calendarios.txt com rótulos, nomes, contagem e URLs mascaradas.
+-- Calendars: calendarios.txt with labels, names, count and masked URLs.
 local T = require("testlib")
 local S = require("stubs")
 local Store = require("repouso_calendarstore")

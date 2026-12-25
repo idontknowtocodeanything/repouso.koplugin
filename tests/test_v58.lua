@@ -1,5 +1,5 @@
--- 5.8: o bloqueio nunca espera pelo lipc-probe, o Repouso não briga sem fim
--- por cima da tela de descanso e a capa do livro aberto sai no bloqueio.
+-- 5.8: the lock never waits for lipc-probe, Repouso doesn't fight endlessly
+-- to be on top of the sleep screen and the open book's cover shows on lock.
 local T = require("testlib")
 local S = require("stubs")
 local Main = require("main")
@@ -61,7 +61,7 @@ Main._rewraps = {}
 Main.patchScreensaver()
 local depth = 0
 for _ = 1, 10 do
-    -- outro plugin se põe por cima a cada vez
+    -- another plugin puts itself on top every time
     local inner = SS.show
     SS.show = function(...) return inner(...) end
     depth = depth + 1
@@ -90,7 +90,7 @@ local doc_bb = fakeBB(1200, 1800)
 local doc_calls = 0
 plug.ui = { menu = plug.ui.menu, document = { file = "/l/aberto.epub",
     getCoverPageImage = function() doc_calls = doc_calls + 1; return doc_bb end } }
-BA.getCover = function() return nil end -- o cache do KOReader não tem a capa
+BA.getCover = function() return nil end -- KOReader's cache doesn't have the cover
 Main._lock_cover, Main.low_memory = nil, nil
 plug:setSetting("show_covers", true)
 plug:setSetting("show_current", true)
@@ -101,11 +101,11 @@ plug:prepareLockCover()
 T.eq(doc_calls, 1, "uma vez por livro")
 T.eq(Main.lockCover("/l/aberto.epub"), bb, "fica guardada para o bloqueio")
 T.eq(Main.lockCover("/l/outro.epub"), nil, "nunca a de outro livro")
--- limpeza de memória e painel sem livros não a descartam
+-- memory cleanup and panel without books don't discard it
 pcall(Main.relieveMemory, "MemTotal: 512000 kB\nMemAvailable: 1000 kB\n", 25, os.time())
 T.eq(Main.lockCover("/l/aberto.epub"), bb, "sobrevive à limpeza de memória")
 Main.low_memory, Main._relieved_at = nil, nil
--- bloqueio leve (livro aberto): usa a capa pronta, sem decodificar nada
+-- light lock (book open): uses the ready cover, decoding nothing
 Main.lock_light = true
 local ctx = plug:buildContext("screensaver")
 T.ok(ctx.show_covers, "bloqueio com o livro aberto: capas ligadas")
@@ -113,18 +113,18 @@ local got = ctx.getCover("/l/aberto.epub", 180, 270)
 T.ok(got and got.w <= 180 and got.h <= 270, "a capa do bloqueio no tamanho pedido")
 T.eq(ctx.getCover("/l/outro.epub", 180, 270), nil, "outro livro: nada é decodificado")
 Main.lock_light = nil
--- livro sem capa nenhuma: 7.26.1: três vezes (antes, uma)
+-- book with no cover at all: 7.26.1: three times (before, once)
 plug.ui.document = { file = "/l/semcapa.epub", getCoverPageImage = function() doc_calls = doc_calls + 1; return nil end }
 doc_calls = 0
 T.eq(plug:prepareLockCover(), nil, "sem capa: nada")
 for _ = 1, 9 do plug:prepareLockCover() end
 T.eq(doc_calls, Main.LOCK_COVER_TRIES, "e não tenta de novo para sempre")
--- capas desligadas: não prepara
+-- covers off: doesn't prepare
 Main._lock_cover = nil
 plug:setSetting("show_covers", false)
 T.eq(plug:prepareLockCover(), nil, "capas desligadas: não prepara")
 plug:setSetting("show_covers", true)
--- ao abrir o livro: agendada, com o leitor parado
+-- on opening the book: scheduled, with the reader idle
 Main._lock_cover, Main.busy_until = nil, 0
 plug.ui.document = { file = "/l/aberto.epub", getCoverPageImage = function() return fakeBB(300, 450) end }
 plug._lock_cover_fn = nil
@@ -133,7 +133,7 @@ T.ok(plug._lock_cover_fn ~= nil, "agendada ao abrir o livro")
 Main.busy_until = 0
 for _ = 1, 4 do S.runScheduled() end
 T.ok(Main.lockCover("/l/aberto.epub") ~= nil, "pronta depois de alguns segundos")
--- pouca memória: a tela de descanso ainda mostra a capa pronta; o painel fica sem
+-- low memory: the sleep screen still shows the ready cover; the panel goes without
 Main.low_memory = true
 local lctx = plug:buildContext("screensaver")
 T.ok(lctx.show_covers and lctx.getCover("/l/aberto.epub", 120, 180) ~= nil, "pouca memória: a capa pronta aparece no bloqueio")
@@ -164,7 +164,7 @@ end)()) do
         n = n + 1
         if line:find("io%.popen%s*%(") and not line:find("^%s*%-%-") then popen[#popen + 1] = file .. ":" .. n end
         if line:find("os%.execute") and not line:find("^%s*%-%-") and not line:find("kafProbeCommand", 1, true)
-            and not line:find("end -- firewall", 1, true) then -- 7.26: iptables, só ao abrir e fechar o "Receber do celular"
+            and not line:find("end -- firewall", 1, true) then -- 7.26: iptables, only on opening and closing "Receber do celular"
             sync_exec[#sync_exec + 1] = file .. ":" .. n
         end
     end

@@ -1,6 +1,6 @@
--- 7.3 (P0): medidas num lugar só e letra nas janelas, alvos de toque maiores,
--- "Mais…" nas janelas cheias de botões, sem "Fechar" onde há ×, nomes do
--- glossário e a tela de descanso com a hora do bloqueio num lugar só.
+-- 7.3 (P0): measures in one place and text size in windows, larger touch targets,
+-- "Mais…" in button-filled windows, no "Fechar" where there is ×, glossary
+-- names and the sleep screen with the lock time in one place.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -20,7 +20,7 @@ local function lastShown() return S.shown[#S.shown] end
 ---------------------------------------------------------------------------
 T.suite("7.3: medidas num lugar só (repouso_style)")
 T.eq(Style.TOUCH_MIN, 54, "alvo de toque mínimo")
-do -- 7.18: botões e linhas das janelas com a altura de um dedo
+do -- 7.18: window buttons and rows with the height of a finger
     local Pop = require("repouso_popup")
     local rows = Pop.tall({ { { text = "a" }, { text = "b", height = 80 } } })
     local pad = require("ui/size").padding.buttontable or 0
@@ -31,7 +31,7 @@ T.eq(Style.TAB_H, 64, "barra de abas")
 T.eq(Style.RULE, 3, "régua")
 T.eq(Style.SIZES.title, 22, "título")
 T.eq(Style.px(52), 52, "600×800: px iguais")
--- com a letra média, a conta é a da 7.2 (painel, janelas e tela); 7.27: nunca menos de 12
+-- with medium text, the math is 7.2's (panel, windows and screen); 7.27: never less than 12
 Style.setScale("medium")
 local base = 600
 local same = true
@@ -54,13 +54,13 @@ Style.setScale("medium")
 local medium = Popup.titleFace().size
 T.ok(small < medium and medium < large, "pequena < média < grande")
 T.eq(medium, math.floor(base * 0.036 + 0.5), "média: igual à 7.2")
--- janela aberta por gesto com o painel nunca aberto: lê o ajuste
+-- window opened by gesture with the panel never opened: reads the setting
 plug:setSetting("font_size", "large")
 Style.setScale(nil)
 T.eq(Style.scale(), 1.12, "sem painel aberto: a escala vem do ajuste")
 local n0 = #S.shown
 local source0 = rawget(plug, "tasksSource")
-plug.tasksSource = function() return "mindwtr" end -- 7.24: sem fonte escolhida, só um aviso
+plug.tasksSource = function() return "mindwtr" end -- 7.24: with no font chosen, only a notice
 plug:onShowRepousoTasks(); plug.tasksSource = source0
 local pop = lastShown()
 T.ok(#S.shown > n0 and pop and pop.title, "tarefas abertas por gesto")
@@ -77,13 +77,13 @@ local sizes = faceSizes(pop)
 local has_large = false
 for _, s in ipairs(sizes) do if s == large then has_large = true end end
 T.ok(has_large, "o título da janela de tarefas já sai na letra grande")
--- mudar a letra no menu guarda a escala na hora
+-- changing text size in the menu saves the scale at once
 plug:setSetting("font_size", "medium")
 Style.setScale("small")
 T.eq(Style.scale(), 0.9, "escala guardada")
 Style.setScale(nil)
 T.eq(Style.scale(), 1, "volta ao ajuste (média)")
--- o painel montado guarda a escala do contexto (as janelas abertas depois seguem)
+-- the built panel saves the context scale (windows opened later follow)
 local ctx = plug:buildContext("standby")
 ctx.font_scale = 1.12
 V.build(ctx)
@@ -96,7 +96,7 @@ T.eq(Style.scale(), 1, "e voltam com ele")
 T.suite("7.3: alvos de toque de pelo menos 52 px")
 local Geom = require("ui/geometry")
 local A, B = { note = "a" }, { note = "b" }
--- duas linhas de ~27 px (lista de notas), com folga entre elas
+-- two lines of ~27 px (notes list), with space between them
 local hits = { { action = A, hit = { x = 36, y = 100, w = 528, h = 27 } },
     { action = B, hit = { x = 36, y = 160, w = 528, h = 27 } } }
 T.eq(Dashboard.hitAt(hits, { x = 200, y = 110 }), A, "toque exato")
@@ -104,16 +104,16 @@ T.eq(Dashboard.hitAt(hits, { x = 200, y = 113 + 20 }), A, "20 px abaixo do meio 
 T.eq(Dashboard.hitAt(hits, { x = 200, y = 165 }), B, "toque exato na vizinha: a vizinha")
 T.eq(Dashboard.hitAt(hits, { x = 200, y = 150 }), B, "na folga das duas: a de centro mais perto")
 T.eq(Dashboard.hitAt(hits, { x = 200, y = 400 }), nil, "longe de tudo: nada")
--- linhas coladas: o toque exato sempre vence a folga
+-- lines stuck together: the exact tap always beats the slack
 local glued = { { action = A, hit = { x = 0, y = 100, w = 600, h = 27 } }, { action = B, hit = { x = 0, y = 127, w = 600, h = 27 } } }
 T.eq(Dashboard.hitAt(glued, { x = 10, y = 128 }), B, "coladas: toque exato na de baixo")
 T.eq(Dashboard.hitAt(glued, { x = 10, y = 126 }), A, "coladas: toque exato na de cima")
--- ícone pequeno: a área cresce também na horizontal
+-- small icon: the area grows horizontally too
 local icon = { { action = A, hit = { x = 300, y = 300, w = 20, h = 20 } } }
 T.eq(Dashboard.hitAt(icon, { x = 290, y = 290 }), A, "ícone de 20 px: toque a 10 px fora")
 T.eq(Dashboard.hitAt(icon, { x = 270, y = 310 }), nil, "fora dos 52 px: nada")
 
--- janela: a mesma folga, e a posição vai junto
+-- window: the same slack, and the position goes along
 local tapped, tapped_pos = nil, nil
 local function row(name, y)
     local w = { tap_callback = function(p) tapped, tapped_pos = name, p end, dimen = Geom:new{ x = 40, y = y, w = 500, h = 27 } }
@@ -143,7 +143,7 @@ pp:onTapOutside(nil, { pos = { x = 5, y = 50 } })
 T.ok(closed, "toque fora do cartão fecha")
 T.ok(pp.close_box.w >= 52 and pp.close_box.h >= 52, "× com pelo menos 52 × 52 px")
 
--- abas: 64 px de altura e marcador de 3 px; a página Hoje cabe em todos os modelos
+-- tabs: 64 px high and a 3 px marker; the Today page fits in all layouts
 for _, m in ipairs(Dashboard.MODES) do
     if not m.auto then
         plug:applyMode(m.key)
@@ -219,12 +219,12 @@ I18n.setLanguage("en")
 T.eq(Dashboard.menuPath("city"), "Repouso › Advanced › Weather › City", "em inglês")
 T.eq(Dashboard.menuPath("city", true), "Repouso › Avançado › Clima › Cidade", "sem traduzir (frases em português)")
 I18n.setLanguage("pt")
--- dicas que citam um ajuste usam a tabela
+-- hints that quote a setting use the table
 local hint_ok = pcall(Panels.newTask, plug)
-T.ok(hint_ok, "tarefa nova sem Mindwtr: a janela com o botão que conecta (test_v7260_melhorias)")
+T.ok(hint_ok, "tarefa nova sem Mindwtr: a janela com o botão que conecta (test_v7260_improvements)")
 T.ok(Dashboard.explainError("cidade não definida", "weather"):find(Dashboard.menuPath("city", true), 1, true) ~= nil, "o erro explicado também")
 
--- todo texto novo tem inglês e espanhol
+-- every new text has English and Spanish
 local NEW = { "Grifo", "Modelo do painel", "Modelo da tela de descanso",
     "Todos os ajustes…", "GRIFO DO DIA",
     "+ Nota", "+ Tarefa", "‹ Pasta acima", "Nota do dia", "Anotar", "Completo", "Agenda",
@@ -241,7 +241,7 @@ for _, m in ipairs(Dashboard.MODES) do
     T.ok(I18n.DICT.en[m.name] and I18n.DICT.es[m.name], "nome do modelo traduzido: " .. m.name)
 end
 
--- nenhum texto visível com os nomes velhos
+-- no visible text with the old names
 local OLD = { "Modo do painel", "Modo da tela de descanso", "Calmo", "Automático", "Mínima", "+ Nova", "Trecho do dia", "TRECHO DO DIA", "Mais ajustes" }
 local function textsOf(w, acc, seen)
     acc, seen = acc or {}, seen or {}
@@ -287,7 +287,7 @@ local sp = S.shown[#S.shown]
 T.ok(#S.shown > n1, "ajustes abertos")
 T.eq(oldIn(textsOf(sp)), "", "janela de ajustes sem os nomes velhos")
 
--- quem gravou "calm" na 7.2 vê "Grifo", e o modelo continua funcionando
+-- whoever saved "calm" in 7.2 sees "Grifo", and the layout keeps working
 plug:setSetting("mode_lock", "calm")
 pcall(plug.applyModes, plug)
 T.ok(plug:modeLabel("lock"):find("Grifo", 1, true) ~= nil, "calm gravado pela 7.2: o menu diz Grifo")
@@ -296,7 +296,7 @@ plug:applyMode("full")
 
 ---------------------------------------------------------------------------
 T.suite("7.3: sem \"Fechar\" nas janelas que têm ×")
--- no código: só os diálogos do KOReader (sem ×) têm Fechar
+-- in the code: only KOReader dialogs (no ×) have Fechar
 local bad_src = {}
 for f in io.popen("ls lib/repouso_panels*.lua lib/repouso_popup.lua"):lines() do
     local src = io.open(f):read("*a")
@@ -307,7 +307,7 @@ for f in io.popen("ls lib/repouso_panels*.lua lib/repouso_popup.lua"):lines() do
     end
 end
 T.eq(table.concat(bad_src, " "), "", "nenhuma janela com Fechar no código")
--- as janelas que se abrem por aí
+-- the windows opened here and there
 local opened = {}
 local seen_pop = {}
 local function sweep(fn, ...)
@@ -339,7 +339,7 @@ for _, w in ipairs(opened) do
 end
 T.ok(#opened >= 10, "janelas abertas: " .. #opened)
 T.eq(table.concat(with_close, ", "), "", "nenhuma janela aberta tem Fechar")
--- janela fixa sem botões: o corpo fica com a altura do rodapé
+-- fixed window without buttons: the body gets the footer's height
 local VG2 = require("ui/widget/verticalgroup")
 local function bodyH(p) return p.body and p.body[1] and p.body[1].dimen and p.body[1].dimen.h end
 local p0b = Popup:new{ title = "A", fixed = true, content = VG2:new{}, buttons = {} }
@@ -374,7 +374,7 @@ end
 local function moreOf(w)
     for _, b in ipairs(Popup.flatButtons(w.buttons)) do if b.more then return b end end
 end
--- nota sem Voltar
+-- note without Voltar
 local np = Panels.showNote(plug, "Pasta/Nota.md")
 checkRows(np, "nota")
 local na = actionsOf(np)
@@ -387,7 +387,7 @@ T.eq(mb.more[#mb.more].text, "Excluir…", "Excluir… por último no Mais…")
 local row_names = {}
 for _, b in ipairs(Popup.flatButtons(np.buttons)) do row_names[#row_names + 1] = b.text end
 T.eq(table.concat(row_names, " · "), "Anotar · Nota à mão · Editar · Mais…", "nota: a linha de botões")
--- 7.3.6: o Mais… abre a lista na própria janela (no lugar da página)
+-- 7.3.6: Mais… opens the list in the window itself (in place of the page)
 local closed_np = false
 np.close = function() closed_np = true end
 local s0 = #S.shown
@@ -403,14 +403,14 @@ np:closeMore()
 T.ok(np._more == nil, "‹ Voltar volta à página")
 mb.callback(np)
 dlg = np.more_table
--- Excluir… ainda pede confirmação
+-- Excluir… still asks for confirmation
 s0 = #S.shown
 dlg.buttons[#dlg.buttons][1].callback()
 local confirm = S.shown[#S.shown]
 T.ok(closed_np, "escolher no Mais… fecha a nota")
 T.ok(#S.shown > s0 and confirm and (confirm.ok_callback or confirm.ok_text), "Excluir… pede confirmação")
 T.ok(io.open(root .. "/cofre/Pasta/Nota.md") ~= nil, "nada excluído sem confirmar")
--- nota com Voltar: Ligações vai para o Mais…
+-- note with Voltar: Ligações goes to Mais…
 local nb2 = Panels.showNote(plug, "Pasta/Nota.md", { back = function() end })
 checkRows(nb2, "nota com Voltar")
 row_names = {}
@@ -418,7 +418,7 @@ for _, b in ipairs(Popup.flatButtons(nb2.buttons)) do row_names[#row_names + 1] 
 T.eq(table.concat(row_names, " · "), "‹ Voltar · Anotar · Nota à mão · Mais…", "nota com Voltar: a linha")
 T.ok(actionsOf(nb2)["Ligações"] ~= nil, "Ligações no Mais…")
 
--- notícia
+-- news item
 local body_n = string.rep("Um parágrafo de notícia com bastante texto para quebrar.\n\n", 30)
 local news_it = { title = "Notícia", feed = "Feed", group = "G", time = os.time(), link = "https://n.example/a" }
 local nwp = Panels.showNewsText(plug, news_it, body_n, false)
@@ -444,7 +444,7 @@ T.ok(Panels.newsFontIndex(plug) == fbefore + 1, "A+ pelo Mais… muda a letra")
 T.ok(not closed_nw, "e a notícia continua aberta")
 T.ok(nwp._more == nil, "A+ volta ao texto")
 plug:setSetting("news_font", nil)
--- notícia salva: ‹ Salvas · Mais… (Apagar… com confirmação)
+-- saved news item: ‹ Salvas · Mais… (Apagar… with confirmation)
 local svp = Panels.showNewsText(plug, news_it, body_n, true, { path = root .. "/salva.md", title = "Notícia" })
 checkRows(svp, "notícia salva")
 row_names = {}
@@ -454,7 +454,7 @@ s0 = #S.shown
 actionsOf(svp)["Apagar…"].callback(svp)
 T.ok(#S.shown > s0 and S.shown[#S.shown].ok_callback ~= nil, "Apagar… pede confirmação")
 
--- nota do servidor
+-- server note
 local Mindwtr = require("repouso_mindwtr")
 local Http = require("repouso_http")
 local real_servers, real_request = Mindwtr.cloudServers, Http.request
@@ -523,10 +523,10 @@ for _, tpl in ipairs(TPLS) do
         T.ok(not bar:find(tlabel, 1, true), tpl .. ": sem nome de modelo na barra (" .. tlabel .. ")")
     end
 end
--- sem dica de desbloqueio (rodapé desligado): a hora vai para a barra de cima
+-- no unlock hint (footer off): the time goes to the top bar
 local nohint = allTexts(V.build(lockCtx({ template = "full", lock_hint = false })))
 T.eq(countOf(nohint, "loqueado às"), 1, "sem rodapé: a hora uma vez, na barra")
--- relógio: o relógio grande já é a hora, sem "bloqueado às"
+-- clock: the big clock is already the time, without "bloqueado às"
 local clock = allTexts(V.build(lockCtx({ template = "full", locked_clock = "clock",
     lock_hint = plug.unlockHint(lnow, "clock") })))
 T.eq(countOf(clock, "loqueado às"), 0, "estilo relógio: sem \"bloqueado às\"")
@@ -536,8 +536,8 @@ local function darkFrames(w)
     local n = 0
     local function walk(x, d)
         if type(x) ~= "table" or d > 60 then return end
-        -- 7.3: faixa preta = fundo escuro com texto dentro (régua e barra de
-        -- progresso não contam)
+        -- 7.3: black band = dark background with text inside (rule and progress
+        -- bar don't count)
         if type(x.background) ~= "nil" and x.background == V.C.TEXT and allTexts(x) ~= "" then n = n + 1 end
         for _, ch in ipairs(x) do walk(ch, d + 1) end
         if type(x[1]) ~= "table" and type(x.widget) == "table" then walk(x.widget, d + 1) end
@@ -588,7 +588,7 @@ T.ok(lok, "bloqueou: " .. tostring(lerr))
 T.ok(step_writes >= 1 and step_writes <= 2, "a marca de etapa é gravada no máximo 2 vezes (" .. step_writes .. ")")
 T.eq(flushes, 0, "nenhum ajuste gravado na hora do bloqueio")
 T.eq(http_calls, 0, "nenhuma chamada de rede no bloqueio")
--- um segundo bloqueio igual não regrava a mesma etapa à toa
+-- a second identical lock doesn't rewrite the same step for nothing
 step_writes = 0
 io.open = function(p, mode, ...) -- luacheck: ignore
     if mode and mode:find("w") and tostring(p):find("suspensao") then step_writes = step_writes + 1 end
@@ -603,7 +603,7 @@ T.ok(step_writes <= 2, "segundo bloqueio: no máximo 2 gravações (" .. step_wr
 T.suite("7.3 (Q1): sem \"Toque para sair\"; estados à esquerda")
 S.battery = 82
 local function topParts(tc)
-    -- a bateria e o resto são dois textos lado a lado: juntos sem quebra
+    -- the battery and the rest are two texts side by side: together without a break
     return (allTexts(V.build(tc)):gsub("\n", ""))
 end
 local ptxt = topParts({ mode = "standby", now = lnow, events = {}, books = {}, show_battery = true })
@@ -649,7 +649,7 @@ UIM.setDirty = function(_, w, how)
     if how == "full" then fulls = fulls + 1 end
     if w == qp and how == "ui" then ui_pop = ui_pop + 1 end
 end
--- 7.24: as linhas do Almanaque aparecem com a faixa dele numa das telas
+-- 7.24: the Almanac rows appear with its band on one of the screens
 plug:applyMode("sheet", nil, "panel")
 plug:setSetting("day_panel", { "weather", "almanac" }); plug:applyModes()
 plug:setSetting("almanac_moon", false)
@@ -665,18 +665,18 @@ T.eq(ui_pop, 1, "a janela é atualizada uma vez (ui)")
 T.eq(fulls, 0, "nenhum redesenho inteiro por toque")
 T.eq(renders, 0, "o painel por baixo espera a janela fechar")
 T.ok(tapByText(qp, "☑  Lua") ~= nil, "ligado: ☑ na mesma janela")
--- desliga de novo, ainda no lugar
+-- turns off again, still in place
 tapByText(qp, "☑  Lua").tap_callback()
 T.ok(not plug:getSetting("almanac_moon"), "o segundo toque desliga")
 plug:setSetting("almanac_moon", nil)
 T.eq(closes + shows, 0, "ainda na mesma janela")
--- fechar pelo botão de baixo depois de trocar: redesenha o painel
+-- closing by the bottom button after switching: redraws the panel
 qp._close_how = "botão Todos os ajustes…"
 qp:onCloseWidget()
 T.eq(renders, 1, "ao fechar, o painel é redesenhado uma vez")
--- ciclo (Relógio do painel; 7.24: em Economia de bateria) também troca no lugar
+-- cycle (Relógio do painel; 7.24: in Economia de bateria) also switches in place
 plug:setSetting("day_panel", nil)
-do -- a página Notícias, com um grupo de feeds
+do -- the News page, with a feed group
     local RSS = require("repouso_rss")
     local groups0 = RSS.groups
     RSS.groups = function() return { { title = "Jornais", feeds = {} } } end
@@ -698,7 +698,7 @@ end
 T.suite("7.3 (Q2): o modelo se escolhe numa lista e volta sozinho")
 plug:applyMode("full", nil, "panel")
 qp = plug:showPanelSettings(fscreen, nil, "today")
-require("repouso_panels").showModePicker(plug, fscreen, "panel") -- 7.24: por Mais
+require("repouso_panels").showModePicker(plug, fscreen, "panel") -- 7.24: via More
 local picker = S.shown[#S.shown]
 T.ok(tostring(picker.title):find("Modelo do painel", 1, true) ~= nil, "a linha do modelo abre a lista")
 local leitura = tapByText(picker, "○  Livro")
@@ -742,11 +742,11 @@ T.eq((more_n or 0) + shown_tasks, 20, "a contagem bate")
 local more_hit = hitWithText(tw, "tarefas ›")
 T.ok(more_hit and more_hit.action and more_hit.action.tasks, "o toque abre a janela Tarefas")
 T.ok(more_hit and more_hit:getSize().h >= 52, "alvo de pelo menos 52 px")
--- poucas tarefas: sem a linha
+-- few tasks: without the line
 local few = allTexts(V.build({ mode = "standby", now = lnow, events = {}, books = {}, page = "tasks", pages = V.PAGES,
     task_list = { focus = {}, today = {}, inbox = { { title = "Só uma" } }, next = {}, later = {}, waiting = {}, projects = {} } }))
 T.ok(few:find("Só uma", 1, true) and not few:find("mais ", 1, true), "lista inteira: sem \"mais\"")
--- agenda cortada
+-- calendar cut off
 local evs = {}
 for d = 0, 6 do
     for h = 8, 13 do
@@ -805,7 +805,7 @@ if #holds == 2 then
     T.ok(math.abs(w1 - w2) <= 1, "metades do mesmo tamanho")
     T.ok(holds[1]:getSize().h >= 52, "alvos altos")
 end
--- tocar na metade direita: página +1 (mesmo com os toques nas áreas desligados)
+-- tap on the right half: page +1 (even with area taps off)
 plug:setSetting("tap_actions", false)
 local q_refresh = 0
 local real_rp = plug.refreshPanel
@@ -829,13 +829,13 @@ if fwd then
     T.ok(q_refresh >= 1, "o painel redesenha")
     T.eq(edited, nil, "e nada de teclado")
 end
--- toque longo no texto: editar
+-- long tap on the text: edit
 if holds[1] then
     fakeScreen(holds[1].action):onHoldRefresh(nil, { pos = { x = 300, y = 400 } })
     S.runScheduled()
     T.ok(edited ~= nil and edited:find("Gama.md", 1, true), "o toque longo abre a edição (" .. tostring(edited) .. ")")
 end
--- na primeira página, a metade esquerda não vira nada (e não fecha o painel)
+-- on the first page, the left half turns nothing (and doesn't close the panel)
 VN.setView("Gama.md", 1, qdata.note.mtime)
 qctx.notes = VN.pageData(plug, qnow)
 local qv1 = V.build(qctx)
@@ -884,11 +884,11 @@ T.ok(setupHits(wx).city ~= nil, "clima sem cidade: Escolher a cidade")
 for name, w in pairs({ tarefas = tk, notas = nt5, agenda = ag, clima = wx }) do
     T.ok(not allTexts(w):find("Repouso › Avançado", 1, true), name .. ": sem caminho de menu")
 end
--- tela de descanso: o toque desbloqueia; só o texto
+-- sleep screen: the tap unlocks; only the text
 local ss5 = V.build(ctx5({ mode = "screensaver", show_agenda = true, calendar_empty_hint = "Adicione em Repouso › …",
     lock_hint = "x" }))
 T.ok(next(setupHits(ss5)) == nil, "tela de descanso: sem botões")
--- o toque abre o diálogo certo (mesmo com os toques nas áreas desligados)
+-- the tap opens the right dialog (even with area taps off)
 local opened5 = {}
 local real5 = {}
 for _, m in ipairs({ "addUrlDialog", "cityDialog", "chooseMindwtrServer", "chooseVaultDir" }) do
@@ -918,7 +918,7 @@ for m, fn in pairs(real5) do plug[m] = fn end
 T.ok(I18n.DICT.en["Adicionar calendário ›"] and I18n.DICT.es["Escolher a cidade ›"], "traduzidos")
 T.ok(wx:getSize().h <= 800 and ag:getSize().h <= 800 and tk:getSize().h <= 800, "as telas com botões cabem")
 
--- 7.3.2: a janela fica com todos os gestos (o SimpleUI por baixo abria o livro)
+-- 7.3.2: the window keeps all gestures (SimpleUI underneath opened the book)
 do
     local P = require("repouso_popup")
     local gp = setmetatable({}, { __index = P })
@@ -927,7 +927,7 @@ do
     T.ok(gp:onGesture({ ges = "swipe", direction = "north", pos = { x = 10, y = 10 } }) == true, "deslizar não passa para baixo")
 end
 
--- 7.3.5: com uma janela do Repouso aberta, o painel não recebe gestos
+-- 7.3.5: with a Repouso window open, the panel receives no gestures
 do
     local UIW = require("ui/uimanager")
     local P = require("repouso_popup")

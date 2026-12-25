@@ -1,26 +1,26 @@
 --[[--
-7.14: "Preencher a largura no Bookshelf" (desligado por padrão).
+7.14: "Preencher a largura no Bookshelf" (off by default).
 
-O Bookshelf (https://github.com/AndyHazz/bookshelf.koplugin) guarda o tamanho
-dos cartões do painel de cima em células, e o zoom da estante muda quantas
-colunas a grade tem. Uma arrumação feita com 3 colunas ocupa só metade de uma
-grade de 6; o contrário espalha os cartões em páginas. Aqui eles são
-redistribuídos na hora de desenhar, sempre a partir da arrumação guardada.
+Bookshelf (https://github.com/AndyHazz/bookshelf.koplugin) stores the size
+of the top panel cards in cells, and the shelf zoom changes how many
+columns the grid has. An arrangement made with 3 columns fills only half of a
+6-column grid; the reverse spreads the cards over pages. Here they are
+redistributed at draw time, always from the stored arrangement.
 
-Só na memória: o Repouso não altera arquivo nem ajuste do Bookshelf. Só o editor
-dele grava, e só quando você muda algo ali. Se o Bookshelf mudar por dentro,
-as funções não são encontradas e a grade fica como ele desenha.
+In memory only: Repouso changes no file or setting of Bookshelf. Only its
+editor saves, and only when you change something there. If Bookshelf changes inside,
+the functions are not found and the grid stays as it draws it.
 ]]
 local Fill = { KEY = "bookshelf_fill" }
 
 local MOD = "lib/bookshelf_hero_modules"
-local last = setmetatable({}, { __mode = "v" }) -- a tela do Bookshelf, sem segurar a memória dela
-local pending -- { stretched, original } da montagem em curso
+local last = setmetatable({}, { __mode = "v" }) -- the Bookshelf screen, without holding its memory
+local pending -- { stretched, original } of the build in progress
 
 local function whole(v) return type(v) == "number" and v >= 1 and v == math.floor(v) end
 
---- As mesmas caixas, na proporção, numa grade de `cols` × `rows` (3 colunas numa
---- grade de 6: tudo dobra; e o contrário). nil se alguma sumiria no caminho.
+--- The same boxes, in proportion, on a `cols` × `rows` grid (3 columns on a
+--- grid of 6: everything doubles; and the reverse). nil if any would vanish on the way.
 local function scaled(list, cols, rows)
     local used_c, used_r = 0, 0
     for _, b in ipairs(list) do
@@ -38,15 +38,15 @@ local function scaled(list, cols, rows)
     return out
 end
 
---- Em fila, na ordem de leitura: cada linha da grade recebe uma parte parecida e
---- os cartões dela dividem a largura na proporção do tamanho guardado.
+--- In a queue, in reading order: each grid row gets a similar share and
+--- its cards split the width in proportion to the stored size.
 local function queued(list, cols, rows)
     local n = #list
     if n > cols * rows then return nil end
     local R = math.min(rows, n)
     if n == 2 and cols >= 4 then R = 1 end
     local function weight(b) return b.w * b.h end
-    -- o melhor corte em R linhas: a linha mais cheia o menos cheia possível
+    -- the best cut into R rows: the fullest row as little full as possible
     local best = { [0] = { [0] = 0 } }
     local cut = {}
     for r = 1, R do
@@ -67,9 +67,9 @@ local function queued(list, cols, rows)
         local first = cut[r][last_i]
         local count, total = last_i - first + 1, 0
         for i = first, last_i do total = total + weight(list[i]) end
-        local ws, spare = {}, cols - count -- uma célula de cada um, o resto pela proporção
+        local ws, spare = {}, cols - count -- one cell each, the rest by proportion
         for i = first, last_i do ws[i] = 1 end
-        for _ = 1, spare do -- a próxima célula vai para quem está mais longe da sua parte
+        for _ = 1, spare do -- the next cell goes to whoever is furthest from its share
             local pick, lack
             for i = first, last_i do
                 local d = weight(list[i]) / total * cols - ws[i]
@@ -88,7 +88,7 @@ local function queued(list, cols, rows)
     return out
 end
 
---- Uma página inteira, sem buraco. nil: não coube.
+--- A whole page, without gaps. nil: didn't fit.
 local function fitPage(list, cols, rows, flow)
     local out = not flow and scaled(list, cols, rows) or queued(list, cols, rows)
     if not out then return nil end
@@ -97,7 +97,7 @@ local function fitPage(list, cols, rows, flow)
     for i, b in ipairs(out) do
         for r = b.row, b.row + b.h - 1 do
             for c = b.col, b.col + b.w - 1 do
-                if taken[r][c] then return nil end -- já vinha sobreposto: não mexe
+                if taken[r][c] then return nil end -- already overlapped: leave it
                 taken[r][c] = i
             end
         end
@@ -108,7 +108,7 @@ local function fitPage(list, cols, rows, flow)
         return true
     end
     local function take(i, c1, c2, r1, r2) for r = r1, r2 do for c = c1, c2 do taken[r][c] = i end end end
-    -- uma célula por vez, em rodadas: o buraco se divide entre os vizinhos
+    -- one cell at a time, in rounds: the gap is split among neighbors
     local grew = true
     while grew do
         grew = false
@@ -136,10 +136,10 @@ local function fitPage(list, cols, rows, flow)
     return out
 end
 
---- A arrumação guardada, desenhada nesta grade: sempre a partir do que está
---- guardado, por isso ampliar e reduzir volta ao mesmo desenho. Cada página por
---- si: a que você criou no editor continua (7.22.1; antes, tudo o que cabia numa
---- só era reunido nela). nil: use a do Bookshelf.
+--- The stored arrangement, drawn on this grid: always from what is
+--- stored, so zooming in and out returns to the same drawing. Each page on its
+--- own: the one you created in the editor stays (7.22.1; before, all that fit in
+--- one was gathered into it). nil: use Bookshelf's.
 function Fill.fit(stored, dims)
     if
         type(stored) ~= "table"
@@ -175,7 +175,7 @@ function Fill.fit(stored, dims)
     return out
 end
 
---- As posições guardadas nos próprios módulos; nil se falta alguma.
+--- The positions stored in the modules themselves; nil if any is missing.
 local function storedOf(items, landscape)
     local out = {}
     for i, it in ipairs(items or {}) do
@@ -206,7 +206,7 @@ local function same(a, b)
     return true
 end
 
---- A opção está ligada?
+--- Is the option on?
 function Fill.on()
     local D = package.loaded["repouso_main"]
     local p = type(D) == "table" and D.current or Fill._plugin
@@ -215,9 +215,9 @@ function Fill.on()
     return ok and v == true
 end
 
---- O editor do Bookshelf grava as posições ao fechar, mesmo sem mudança: aberto
---- num zoom apertado, deixava para sempre na página 2 o que não tinha cabido.
---- Sem mudança, ficam as guardadas.
+--- Bookshelf's editor saves positions on close, even with no change: opened
+--- at a tight zoom, it left on page 2 forever what hadn't fit.
+--- With no change, the stored ones stay.
 local function guardEditor()
     local ok, Session = pcall(require, "lib/bookshelf_module_grid_session")
     if not ok or type(Session) ~= "table" or Session._repouso_fill
@@ -242,7 +242,7 @@ local function guardEditor()
         local kept = start and same(start, s.boxes) and storedOf(s.items, s.key == "at_land")
         if not kept then s._repouso_start = nil; return commit(s, ...) end
         local shown = s.boxes
-        -- a numeração das páginas é a do editor, sem as que ficaram vazias
+        -- page numbering is the editor's, without those left empty
         local page = {}
         for _, b in ipairs(shown) do page[b.id] = b.page end
         for _, b in ipairs(kept) do b.page = page[b.id] or b.page end
@@ -254,9 +254,9 @@ local function guardEditor()
     end
 end
 
---- 7.23: ao concluir a edição, o painel de cima do Bookshelf voltava à página
---- de antes, e o módulo levado para uma página nova parecia não ter ido. Aqui
---- ele fica na página em que a edição terminou, com a opção ligada ou não.
+--- 7.23: on finishing editing, Bookshelf's top panel returned to the previous
+--- page, and the module moved to a new page seemed not to have gone. Here
+--- it stays on the page where editing ended, with the option on or not.
 local function follow(H)
     local build = H.build
     if H._repouso_follow or type(build) ~= "function" then return end
@@ -270,7 +270,7 @@ local function follow(H)
     end
 end
 
---- Liga o esticamento no Bookshelf que está na memória (uma vez).
+--- Hook the stretching into the Bookshelf in memory (once).
 function Fill.install(plugin)
     if plugin then Fill._plugin = plugin end
     if not require("repouso_bookshelf").present() then return false end
@@ -288,8 +288,8 @@ function Fill.install(plugin)
         if surface == "hero" and pending and Fill.on() then
             local oks, new, old = pcall(function()
                 local stored = storedOf(items, landscape) or boxes
-                -- o editor começa pelo tamanho guardado; se ele nem cabe nesta
-                -- grade ou foi reunido numa página, pelo que está na tela
+                -- the editor starts from the stored size; if it doesn't even fit this
+                -- grid or was gathered into one page, from what is on screen
                 local fit = Fill.fit(stored, dims)
                 local pages = {}
                 for _, b in ipairs(fit or {}) do pages[b.page] = true end
@@ -311,7 +311,7 @@ function Fill.install(plugin)
         pending = mine
         local res = { pcall(build, bw, ...) }
         pending = before
-        -- o editor começa por estas posições (veja acima)
+        -- the editor starts from these positions (see above)
         local info = type(bw) == "table" and rawget(bw, "_module_grid")
         if mine.new and type(info) == "table" and info.boxes == mine.new then
             info.boxes = mine.old
@@ -323,7 +323,7 @@ function Fill.install(plugin)
     return true
 end
 
---- Redesenha a estante aberta, depois de ligar ou desligar.
+--- Redraw the open shelf, after turning on or off.
 function Fill.redraw()
     local Cards = package.loaded["repouso_cards"]
     local bw = last.bw or (type(Cards) == "table" and Cards.openShelf and Cards.openShelf())

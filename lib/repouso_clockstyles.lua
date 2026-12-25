@@ -1,13 +1,13 @@
 --[[--
-7.6.0: estilos do relógio (Clássico, Placas, Módulos).
+7.6.0: clock styles (Clássico, Placas, Módulos).
 ]]
 local ClockStyles = {}
 
---- Relógio em placas (flip) ou módulos. `W` = widgets do KOReader e cores:
+--- Flip-card or module clock. `W` = KOReader widgets and colors:
 --- { C, FrameContainer, HorizontalGroup, HorizontalSpan, OverlapGroup,
 ---   LineWidget, CenterContainer, TextWidget, Geom, Size, face }.
---- Placas: "21" e "45" em placas escuras com um corte no meio.
---- Módulos: a hora inteira numa moldura.
+--- Placas: "21" and "45" on dark cards with a cut in the middle.
+--- Módulos: the whole time in one frame.
 function ClockStyles.build(style, text, face_name, size, W)
     local C, Geom, Size = W.C, W.Geom, W.Size
     local f = W.face(face_name, size)
@@ -29,7 +29,7 @@ function ClockStyles.build(style, text, face_name, size, W)
             background = dark and C.TEXT or C.BG, radius = math.floor(size * 0.12),
             margin = 0, padding = 0, inner }
         if not dark then return frame end
-        -- o corte horizontal das placas de virar
+        -- the horizontal cut of flip cards
         local fs = frame:getSize()
         local cut = math.max(1, math.floor(size * 0.03))
         return W.OverlapGroup:new{ dimen = Geom:new{ w = fs.w, h = fs.h }, frame,
@@ -41,7 +41,7 @@ function ClockStyles.build(style, text, face_name, size, W)
     if style == "flip" then
         row[#row + 1] = tile(hh, true); colon(); row[#row + 1] = tile(mm, true)
     else
-        -- 7.10.2: uma moldura só com a hora inteira, como no EinkDashboard
+        -- 7.10.2: a single frame with the whole time, as in EinkDashboard
         row[#row + 1] = tile(text, false)
     end
     row.text = text

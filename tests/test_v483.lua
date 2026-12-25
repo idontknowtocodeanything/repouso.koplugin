@@ -1,4 +1,4 @@
--- 4.8.3: nada empurra as abas ou o rodapé para a borda de baixo.
+-- 4.8.3: nothing pushes the tabs or the footer to the bottom edge.
 local T = require("testlib")
 require("stubs")
 local V = require("repouso_view")
@@ -6,7 +6,7 @@ local Main = require("main")
 local plug = Main:new{ ui = { menu = { registerToMainMenu = function() end } } }
 pcall(function() plug:init() end)
 
--- soma das alturas dos filhos da coluna principal (o que vai na tela)
+-- sum of the heights of the main column's children (what goes on screen)
 local function column(view)
     local w = view
     for _ = 1, 6 do

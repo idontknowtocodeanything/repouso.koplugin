@@ -1,5 +1,5 @@
--- 6.0.3: o tempo que falta do livro explicado ("no seu ritmo" e a conta
--- nos detalhes) e o painel que não bloqueia também no Kindle.
+-- 6.0.3: the book's time left explained ("at your pace" and the calculation
+-- in the details) and the panel that does not lock on the Kindle too.
 local T = require("testlib")
 local S = require("stubs")
 local Main = require("main")
@@ -78,7 +78,7 @@ T.suite("6.0.3: ajuste no menu principal")
 local items = {}
 plug:addToMainMenu(items)
 local found
--- 7.24: em Economia de bateria
+-- 7.24: in Battery saving
 local bat = {}
 for _, mi in ipairs(items.repouso and items.repouso.sub_item_table or {}) do
     if mi.text_func and mi.text_func():find("^Economia de bateria") then bat = mi.sub_item_table_func() end

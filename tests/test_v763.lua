@@ -1,4 +1,4 @@
--- 7.6.3: títulos em faixas no painel e nas janelas.
+-- 7.6.3: band titles on the panel and in windows.
 local T = require("testlib")
 require("stubs")
 local Dashboard = require("main")
@@ -6,7 +6,7 @@ local View = require("repouso_view")
 local Panels = require("repouso_panels")
 
 T.suite("7.6.3: títulos em faixas")
-pcall(View.build, { mode = "screensaver", now = os.time(), events = {}, books = {} }) -- aplica as cores
+pcall(View.build, { mode = "screensaver", now = os.time(), events = {}, books = {} }) -- applies the colors
 local function find(w, pred, seen)
     seen = seen or {}
     if type(w) ~= "table" or seen[w] then return nil end
@@ -32,7 +32,7 @@ local c = View.palette(false)
 local pl = Panels._sectionLabel("FOCO", 400, c)
 T.ok(find(pl, isRule) ~= nil, "janelas: traço na largura toda")
 
--- a configuração liga e desliga
+-- the setting turns on and off
 local plug = Dashboard:new{ ui = { menu = { registerToMainMenu = function() end } } }
 T.ok(plug:getSetting("band_titles") == true, "ligado por padrão")
 plug:setSetting("band_titles", false)
@@ -42,12 +42,12 @@ plug:setSetting("band_titles", true)
 pcall(View.resolveFonts)
 T.ok(View.bands == true, "e religar")
 
--- 7.18: traço fino entre os grupos da mesma lista, sem mudar a altura
+-- 7.18: thin rule between groups of the same list, without changing the height
 local thin, strong = View.sectionLabel("FOCO", 400, nil, true), View.sectionLabel("FOCO", 400)
 T.eq(thin:getSize().h, strong:getSize().h, "traço fino: a mesma altura")
 T.ok(find(thin, isRule).dimen.h <= find(strong, isRule).dimen.h, "traço fino: não passa do forte")
 
--- 7.18: as ações na linha do título, com a área de toque inteira
+-- 7.18: actions on the title line, with the whole tap area
 local TW = require("ui/widget/textwidget")
 local face = require("ui/font"):getFace("cfont", 24)
 local touch = require("repouso_style").px(54)
@@ -62,6 +62,6 @@ for _, h in ipairs(page.repouso_hits or {}) do if h.action and h.action.new_task
 T.ok(hit ~= nil and hit:getSize().h >= touch, "+ Tarefa na página, com a altura de toque")
 T.ok(View.titleRow(title(), acts, 90) == nil, "sem lugar: nada (o botão fica embaixo do título)")
 
--- 7.18: textos compridos: a fileira continua na largura exata, sem cortar
+-- 7.18: long texts: the row stays at the exact width, without cutting
 local long = { { "+ Nota", {} }, { "Nota do dia", {} }, { "À mão", {} }, { "Cofre ›", {} }, { "Sincronizar", {} } }
 T.eq(View.actionRow(long, 528):getSize().w, 528, "ações: a largura fecha certa")

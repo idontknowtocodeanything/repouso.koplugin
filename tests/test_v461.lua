@@ -1,5 +1,5 @@
--- 4.6.1: estabilidade fora do livro, tela de emergência com o livro e
--- texto completo das notícias (só na hora de abrir).
+-- 4.6.1: stability outside the book, emergency screen with the book and
+-- full news text (only at open time).
 local T = require("testlib")
 local S = require("stubs")
 local lfs = require("lfs")
@@ -62,7 +62,7 @@ local okb = pcall(RSS.extractArticle, bad)
 T.ok(okb and os.clock() - t0 < 2, "página com milhares de tags abertas: rápido")
 T.eq(RSS.extractArticle("<html><p>curto</p></html>"), nil, "sem artigo: nil")
 T.eq(RSS.extractArticle(nil), nil, "nada: nil")
--- 7.18: aberturas sem fechamento: uma passada só (antes, minutos com 300 KB)
+-- 7.18: openings without closing: a single pass (before, minutes with 300 KB)
 do
     local n, t0 = 60000, os.clock()
     for _, piece in ipairs({ "<", "<script", "<![CDATA[", "<style" }) do RSS.plain(piece:rep(n / #piece)) end
@@ -153,8 +153,8 @@ local TW = require("ui/widget/textwidget")
 local f20 = require("ui/font"):getFace("x", 20)
 local grp = HG:new{ align = "center", TW:new{ text = "a", face = f20 } }
 grp:getSize()
-grp[#grp + 1] = TW:new{ text = "b", face = f20 } -- incluído depois da medida
+grp[#grp + 1] = TW:new{ text = "b", face = f20 } -- included after the measurement
 T.ok(not pcall(grp.paintTo, grp, {}, 0, 0), "sem a rede: a pintura quebraria (como no Kindle)")
 V.relayout({ { grp } })
-while #S.late_inserts > 0 and S.late_inserts[#S.late_inserts]:find("test_v461", 1, true) do table.remove(S.late_inserts) end -- de propósito
+while #S.late_inserts > 0 and S.late_inserts[#S.late_inserts]:find("test_v461", 1, true) do table.remove(S.late_inserts) end -- on purpose
 T.ok(pcall(grp.paintTo, grp, {}, 0, 0), "com a rede: mede de novo e pinta")

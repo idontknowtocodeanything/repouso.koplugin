@@ -1,5 +1,5 @@
--- 7.26.1: a capa do livro logo depois de abrir ou de acordar, o desenho na
--- página do texto da nota e cada desenho solto como uma nota.
+-- 7.26.1: the book cover right after opening or waking, the drawing on the
+-- note text page and each loose drawing as a note.
 local T = require("testlib")
 local S = require("stubs")
 local Main = require("main")
@@ -150,7 +150,7 @@ do
         local pages = Popup.paginate(items, 600)
         local last = pages[#pages]
         local lim = #pages > 1 and 600 - Popup.footerHeight(2) + Popup.footerHeight(1) or 600
-        if #last == 1 and #pages > 1 then -- sozinho: só se no espaço que sobrou ele fosse ficar pequeno demais
+        if #last == 1 and #pages > 1 then -- on its own: only if in the leftover space it would end up too small
             local u, h = 0, last[1]:getSize().h
             for _, w in ipairs(pages[#pages - 1]) do u = u + w:getSize().h end
             if lim - u >= h * require("repouso_view").NOTE_HAND_MIN then moved = moved + 1 end

@@ -1,4 +1,4 @@
--- 7.27: a Automática com três ajustes, a madrugada e o porquê no Diagnóstico.
+-- 7.27: Automatic with three settings, the small hours and the why in Diagnostics.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -139,7 +139,7 @@ T.ok(plug:currentMode("lock") ~= "smart", "o modelo mais parecido, não a Autom�
 wipe(saved); plug:applyMode("smart", nil, "lock")
 
 T.suite("7.27: a capa, ao abrir o livro")
-do -- no evento de "livro aberto" o KOReader ainda não registrou o leitor
+do -- at the "book opened" event KOReader has not yet registered the reader
     local UM = require("ui/uimanager")
     local sched0, ui0, waits, r0 = UM.scheduleIn, plug.ui, {}, plug.isReading
     UM.scheduleIn = function(_, secs, fn) waits[#waits + 1] = { secs, fn } end

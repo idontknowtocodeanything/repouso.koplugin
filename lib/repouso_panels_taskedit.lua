@@ -1,19 +1,19 @@
 --[[--
-7.9: editar uma tarefa do Mindwtr pelo Repouso: o nome, o prazo, o dia em que
-começa e a descrição. Uma janela de botões grandes (dedo, sem caneta); cada
-campo abre o teclado ou a escolha de data. "Salvar" grava como as outras
-mudanças (Feita, Amanhã): baixa o data.json, troca só os campos dessa
-tarefa, confere e grava; sem Wi-Fi, fica na fila.
+7.9: edit a Mindwtr task from Repouso: name, due date, start
+day and description. A window with large buttons (finger, no pen); each
+field opens the keyboard or date picker. "Salvar" writes like the other
+changes (Feita, Amanhã): downloads data.json, replaces only that task's
+fields, checks and writes; without Wi-Fi, it is queued.
 
-Carregado por repouso_panels.lua: require("repouso_panels_taskedit")(Panels, P).
+Loaded by repouso_panels.lua: require("repouso_panels_taskedit")(Panels, P).
 ]]
 return function(Panels, deps)
 local UIManager = deps.UIManager
 local T = deps.T
 
-local DESC_EDIT_MAX = 4000 -- a descrição guardada no Kindle é cortada nisso
+local DESC_EDIT_MAX = 4000 -- the description stored on the Kindle is truncated at this
 
--- prazo gravado em UTC (…Z): o dia daqui, o mesmo que a lista mostra
+-- due date stored in UTC (…Z): the local day, the same the list shows
 local function localDay(s) return require("repouso_mindwtr").localDay(s) end
 local function shown(s)
     if s == "" then return T("nenhum") end
@@ -32,7 +32,7 @@ local function cut(s, n)
     return s:sub(1, n):gsub("[\128-\191]*$", ""):gsub("[\192-\255]$", "") .. "…"
 end
 
---- O que mudou entre `a` (como era) e `b` (como está): os campos para gravar.
+--- What changed between `a` (as it was) and `b` (as it is): the fields to write.
 function Panels.taskEditDiff(a, b)
     local out, any = {}, false
     for _, k in ipairs({ "title", "due", "start", "description" }) do
@@ -41,7 +41,7 @@ function Panels.taskEditDiff(a, b)
     return any and out or nil
 end
 
---- Os valores de começo da edição (com o que já espera o Wi-Fi por cima).
+--- The editing start values (with what already awaits Wi-Fi on top).
 function Panels.taskEditStart(plugin, it, d)
     local st = { title = it.title or "", due = localDay(it.due_raw), start = localDay(it.start),
         description = d and d.description or "" }
@@ -55,7 +55,7 @@ function Panels.editTask(plugin, it, d, back, after)
     local orig = Panels.taskEditStart(plugin, it, d)
     local cur = {}
     for k, v in pairs(orig) do cur[k] = v end
-    -- a descrição longa demais chegou cortada: editar aqui apagaria o resto
+    -- a too long description arrived truncated: editing here would erase the rest
     local desc_cut = #(orig.description or "") >= DESC_EDIT_MAX
     local ButtonDialog = require("ui/widget/buttondialog")
     local Safe = require("repouso_safe")
@@ -116,7 +116,7 @@ function Panels.editTask(plugin, it, d, back, after)
         }
         choose = ButtonDialog:new{ title = title, title_align = "center", info_face = require("repouso_popup").titleFace(),
             buttons = require("repouso_popup").tall(rows),
-            tap_close_callback = function() show() end } -- tocar fora = Voltar
+            tap_close_callback = function() show() end } -- tapping outside = Voltar
         UIManager:show(choose)
     end
 
@@ -126,11 +126,11 @@ function Panels.editTask(plugin, it, d, back, after)
         if fields.description and desc_cut then fields.description = nil end
         if not next(fields) then return end
         local id = d.id
-        -- 7.9.2: o que já esperava na fila vai junto (senão a edição velha,
-        -- enviada depois, desfazia esta)
+        -- 7.9.2: what was already queued goes along (otherwise the old edit,
+        -- sent later, undid this one)
         local Queue = require("repouso_mwqueue")
         for k, v in pairs(Queue.edits(plugin, id) or {}) do if fields[k] == nil then fields[k] = v end end
-        -- 7.28: o que havia em cada campo: se mudar no servidor antes do envio, fica o de lá
+        -- 7.28: what each field had: if it changes on the server before sending, the server's stays
         local base = { title = it.title or "", due = localDay(it.due_raw), start = localDay(it.start),
             description = d.description or "" }
         for k, v in pairs(base) do
@@ -174,7 +174,7 @@ function Panels.editTask(plugin, it, d, back, after)
             buttons = require("repouso_popup").tall(rows),
             dismissable = not changed,
             tap_close_callback = back,
-        } -- com mudança, só Cancelar ou Salvar fecham
+        } -- with changes, only Cancelar or Salvar close
         UIManager:show(dlg)
     end
     show()

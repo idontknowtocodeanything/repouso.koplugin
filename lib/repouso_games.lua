@@ -1,26 +1,26 @@
 --[[--
-7.22.1: Mais › Jogos: o Sudoku e a Tabela de Schulte do Repouso (7.23) e os
-jogos instalados como plugins do KOReader. "Mostrar na lista" marca quais
-aparecem. 7.31: sem catálogo próprio: com o Storefront ligado, um botão o abre.
+7.22.1: More › Games: Repouso's Sudoku and Schulte Table (7.23) and the
+games installed as KOReader plugins. "Mostrar na lista" marks which ones
+appear. 7.31: no catalog of its own: with Storefront on, a button opens it.
 
-Os plugins não são alterados: o Repouso lê os que estão ligados, pede a cada
-jogo o item de menu que ele mesmo registra e abre por ele. Nada roda fora do toque.
-7.24: a lista é do Repouso (repouso_gamelist.lua); o último jogo aberto vem
-primeiro nela e tem um botão em Mais.
+The plugins are not changed: Repouso reads those enabled, asks each
+game for the menu item it registers itself and opens through it. Nothing runs outside the tap.
+7.24: the list is Repouso's (repouso_gamelist.lua); the last game opened comes
+first in it and has a button in More.
 ]]
 local Games = {}
 
--- os do Repouso: tipo e nome
+-- Repouso's ones: type and name
 local MINE = { { "sudoku", "Sudoku" }, { "schulte", "Tabela de Schulte" } }
 
--- no nome da pasta ou no nome do plugin
+-- in the folder name or the plugin name
 local NAMES = {
     "game", "jogo", "juego", "doku", "chess", "xadrez", "crossword", "cruzadas", "2048", "solitaire", "mahjong",
     "nonogram", "sokoban", "wordle", "wordsearch", "gomoku", "minesweeper", "checkers", "backgammon", "tetris",
     "puzzle", "hangman", "yahtzee", "kakuro", "othello", "reversi", "frotz", "schulte", "inkmate",
     "battleship", "adarkroom",
 }
--- o nome exato da pasta: jogos cuja descrição não diz que são um jogo
+-- the exact folder name: games whose description does not say they are a game
 local EXACT = {}
 for w in ([[
     anagram awale boggle bridges cardstation cave codewords connect4 defuser detective dice dominosa dotsandboxes
@@ -32,16 +32,16 @@ for w in ([[
     numbrix
     solitaire boardgames game2048 sokoban checkers nonogram wordsearch slidepuzzle merchant
 ]]):gmatch("%S+") do EXACT[w] = true end
--- palavra inteira na descrição
+-- whole word in the description
 local WORDS = { "game", "games", "puzzle", "puzzles", "jogo", "jogos", "juego", "juegos", "solitaire", "chess", "sudoku", "weiqi",
     "interactive fiction" }
--- falam de jogos, mas não são um
+-- talk about games, but are not one
 local NOT_GAMES = { "controller", "gamepad", "pluginmanager", "tracker", "counter", "aidoku", "score sheet", "scoresheet",
     "dashboard", "skeleton", "chesscourse", "chessboard", "randomizer" }
 
 local function lower(s) return type(s) == "string" and s:lower() or "" end
 
---- Este plugin é um jogo? `name`: o nome da pasta, sem ".koplugin".
+--- Is this plugin a game? `name`: the folder name, without ".koplugin".
 function Games.isGame(name, fullname, description)
     if EXACT[lower(name)] then return true end
     local id, desc = lower(name) .. " " .. lower(fullname), lower(description)
@@ -61,7 +61,7 @@ local function label(item)
     return type(t) == "string" and t or nil
 end
 
--- os que vêm com o KOReader e as telas de início: nunca são um jogo a acrescentar
+-- those that come with KOReader and the home screens: never a game to add
 local OWN = {}
 for w in ([[
     archiveviewer autodim autofrontlight autostandby autosuspend autoturn autowarmth batterystat bookshortcuts calibre
@@ -71,9 +71,9 @@ for w in ([[
     simpleui storefront repouso
 ]]):gmatch("%S+") do OWN[w] = true end
 
---- Os plugins ligados: { nome da pasta → módulo }. O KOReader esvazia a lista
---- dele ao fechar um livro ou a biblioteca, mesmo quando a outra tela já abriu;
---- os que se registraram na tela aberta completam.
+--- The enabled plugins: { folder name → module }. KOReader empties its
+--- list when closing a book or the library, even when the other screen is already open;
+--- those registered on the open screen fill it in.
 function Games.loaded(plugin)
     local out = {}
     local ok, Loader = pcall(require, "pluginloader")
@@ -90,12 +90,12 @@ function Games.loaded(plugin)
     return out
 end
 
--- ---------------------------------------------------------- o último jogo
--- { own = tipo } ou { name = pasta, text = o nome na lista }
+-- ---------------------------------------------------------- the last game
+-- { own = type } or { name = folder, text = the name in the list }
 local LAST = "games_last"
 
---- Um jogo foi mesmo aberto. Fica na memória e vai para o disco com a próxima
---- gravação (setSoft): perder isto não faz falta.
+--- A game was really opened. Stays in memory and goes to disk with the next
+--- write (setSoft): losing this does not matter.
 local function played(plugin, d)
     if type(plugin) ~= "table" or not plugin.setSoft then return end
     local old = plugin:getSetting(LAST)
@@ -103,7 +103,7 @@ local function played(plugin, d)
     plugin:setSoft(LAST, d)
 end
 
---- O item que começa o jogo: ele mesmo ou, num submenu, o primeiro que abre algo.
+--- The item that starts the game: itself or, in a submenu, the first that opens something.
 local function starter(it)
     if type(it.callback) == "function" then return it end
     local sub = it.sub_item_table
@@ -115,7 +115,7 @@ local function starter(it)
     end
 end
 
--- `copy` anota o jogo ao abrir; com submenu, o primeiro item dele que abre algo
+-- `copy` records the game on open; with a submenu, its first item that opens something
 local function track(plugin, copy, d)
     local wrap = require("repouso_safe").wrap
     if type(copy.callback) == "function" then
@@ -144,10 +144,10 @@ local function track(plugin, copy, d)
     end
 end
 
---- Os itens de menu que abrem alguma coisa, dos que este plugin registra.
+--- The menu items that open something, among those this plugin registers.
 local function entries(name, mod, plugin)
     local menu, out = {}, {}
-    pcall(mod.addToMainMenu, mod, menu) -- um jogo com defeito não esconde os outros
+    pcall(mod.addToMainMenu, mod, menu) -- a broken game does not hide the others
     for _, it in pairs(menu) do
         local text = type(it) == "table" and label(it)
         if text and (it.callback or it.callback_func or it.sub_item_table or it.sub_item_table_func) then
@@ -165,12 +165,12 @@ local function entries(name, mod, plugin)
     return out
 end
 
--- jogos conhecidos (até a 7.30, instalados daqui): pasta → nome no idioma da pessoa
+-- known games (up to 7.30, installed from here): folder → name in the person's language
 local KNOWN = { solitaire = "Paciência", boardgames = "Jogos de tabuleiro", game2048 = "2048", sokoban = "Sokoban",
     checkers = "Damas", nonogram = "Nonograma", wordsearch = "Caça-palavras",
     slidepuzzle = "Quebra-cabeça de deslizar", merchant = "Mercador" }
 
---- "Paciência", e não "Solitaire". Só quando o plugin tem um item só.
+--- "Paciência", not "Solitaire". Only when the plugin has a single item.
 local function knownName(name, mine)
     if #mine ~= 1 or not KNOWN[name] then return end
     local text = require("repouso_i18n").T(KNOWN[name])
@@ -181,7 +181,7 @@ end
 
 local function byKey(a, b) return a.key < b.key end
 
--- este plugin aparece na lista? A sua escolha vale mais que o palpite
+-- does this plugin appear in the list? Your choice counts more than the guess
 local function listed(plugin, name, mod)
     if mod == plugin or type(mod) ~= "table" or type(mod.addToMainMenu) ~= "function" or OWN[name] then return nil end
     local picked = plugin.getSetting and plugin:getSetting("games_picked")
@@ -191,10 +191,10 @@ local function listed(plugin, name, mod)
     return on
 end
 
---- Os itens dos jogos ligados e os outros plugins que dá para acrescentar
---- ({ name, text, on }), por ordem de nome. `loaded`: os plugins (nome da
---- pasta → módulo). `last`: o último jogo aberto, que sai da ordem (volta em
---- terceiro) para ir na frente.
+--- The items of enabled games and the other plugins that can be added
+--- ({ name, text, on }), in name order. `loaded`: the plugins (folder
+--- name → module). `last`: the last game opened, taken out of order (comes back
+--- third) to go in front.
 function Games.items(plugin, loaded, last)
     local found, rest, front = {}, {}, nil
     for name, mod in pairs(loaded or Games.loaded(plugin)) do
@@ -219,7 +219,7 @@ function Games.items(plugin, loaded, last)
     return out, rest, front
 end
 
---- "Mostrar na lista": cada plugin instalado liga e desliga.
+--- "Mostrar na lista": each installed plugin toggles on and off.
 local function choices(plugin, rest)
     for _, r in ipairs(rest) do
         r.toggle = function()
@@ -233,7 +233,7 @@ local function choices(plugin, rest)
     return rest
 end
 
---- 7.23: os dois do Repouso, com proteção.
+--- 7.23: Repouso's two, with protection.
 function Games.own(plugin)
     local T, out = require("repouso_i18n").T, {}
     for i, g in ipairs(MINE) do
@@ -251,12 +251,12 @@ local function lastOf(plugin)
     return type(d) == "table" and d or nil
 end
 
--- o que o menu do KOReader passaria a quem ele chama
+-- what the KOReader menu would pass to whoever it calls
 local function quiet() return { closeMenu = function() end, updateItems = function() end } end
 
---- O botão de Mais: o nome do último jogo e a função que o abre; nil: nenhum
---- ainda, ou ele foi desligado, apagado ou tirado da lista. Só olha o que já
---- está na memória; os menus dos jogos ficam para o toque.
+--- The More button: the last game's name and the function that opens it; nil: none
+--- yet, or it was disabled, deleted or removed from the list. Only looks at what is
+--- already in memory; the game menus are left for the tap.
 function Games.last(plugin, loaded)
     local d = lastOf(plugin)
     if not d then return nil end
@@ -273,12 +273,12 @@ function Games.last(plugin, loaded)
         local it = mine[1]
         for _, e in ipairs(mine) do if e.text == d.text then it = e end end
         local ok, go = pcall(starter, it and it.item or {})
-        if not (ok and go) then return Games.show(plugin, loaded) end -- o jogo mudou: a lista
+        if not (ok and go) then return Games.show(plugin, loaded) end -- the game changed: the list
         return go.callback(quiet())
     end
 end
 
---- Começa o jogo deste item; sem um começo claro, o submenu dele no KOReader.
+--- Starts this item's game; without a clear start, its submenu in KOReader.
 local function open(plugin, it)
     local ok, go = pcall(starter, it)
     if ok and go then return go.callback(quiet()) end
@@ -290,7 +290,7 @@ local function open(plugin, it)
     return plugin:menuOverPanel(sub, "jogos")
 end
 
--- o desenho pelo que o nome da pasta contém ("=nome": só o nome inteiro)…
+-- the drawing by what the folder name contains ("=name": only the whole name)…
 local DRAW = {
     { "game2048", "2048" }, { "nonogram", "nonogram" }, { "sokoban", "sokoban" }, { "checkers", "checkers" },
     { "slidepuzzle", "slide" },
@@ -301,11 +301,11 @@ local DRAW = {
     { "numeros", [[doku kakuro hidato numbrix numberlink fillomino sumpuzzle rippleeffect minesweeper kenken
         futoshiki suguru skyscraper mentalmath hitori binairo schulte shikaku signpost dominosa tatami]] },
 }
--- … ou, sem isso, pelo que a descrição diz
+-- … or, failing that, by what the description says
 local SAYS = { { "chess", "boardgames" }, { "word game", "wordsearch" }, { "word guessing", "wordsearch" },
     { "card game", "solitaire" }, { "card decision game", "solitaire" }, { "sudoku", "numeros" } }
 
---- O desenho de um jogo instalado (icons/jogo_*.svg).
+--- The drawing of an installed game (icons/jogo_*.svg).
 function Games.drawing(name, description)
     if KNOWN[name] then return name end
     local folder, desc = lower(name), lower(description)
@@ -318,7 +318,7 @@ function Games.drawing(name, description)
     return "outros"
 end
 
---- 7.31: abre o Storefront pelo item que ele põe no menu do KOReader; nil sem ele.
+--- 7.31: opens Storefront through the item it puts in the KOReader menu; nil without it.
 function Games.store(plugin, loaded)
     local mod = (loaded or Games.loaded(plugin)).storefront
     if type(mod) ~= "table" or type(mod.addToMainMenu) ~= "function" then return nil end
@@ -332,8 +332,8 @@ function Games.store(plugin, loaded)
     end
 end
 
---- O que a lista mostra: { text, draw, open } por jogo (o último aberto, os do
---- Repouso, os instalados), os plugins a escolher, se há um último e o Storefront.
+--- What the list shows: { text, draw, open } per game (last opened, Repouso's,
+--- installed ones), the plugins to choose, whether there is a last one and Storefront.
 function Games.model(plugin, loaded)
     loaded = loaded or Games.loaded(plugin)
     local out, last = {}, lastOf(plugin)
@@ -351,7 +351,7 @@ function Games.model(plugin, loaded)
     return out, choices(plugin, rest), front and true or false, Games.store(plugin, loaded)
 end
 
---- Abre a lista de jogos (repouso_gamelist.lua).
+--- Opens the game list (repouso_gamelist.lua).
 function Games.show(plugin, loaded)
     return require("repouso_gamelist").open(plugin, function() return Games.model(plugin, loaded) end)
 end

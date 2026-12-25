@@ -1,4 +1,4 @@
--- 6.1: toque na tela de descanso ao acordar, tela calma e sugestões da 6.1.
+-- 6.1: tapping the sleep screen on wake, calm screen and the 6.1 suggestions.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -11,7 +11,7 @@ Dashboard.current = plug
 plug._closed = nil
 
 T.suite("6.1: tempo para tocar na tela de descanso ao acordar")
--- um Screensaver de mentira, com o fechar do KOReader ("não manter" fecha na hora)
+-- a fake Screensaver, with KOReader's closing ("do not keep" closes at once)
 local SSf = { closed_now = 0, widget_closed = 0 }
 function SSf:close() self.closed_now = self.closed_now + 1; return true end
 function SSf:close_widget() self.widget_closed = self.widget_closed + 1 end
@@ -25,7 +25,7 @@ UIManager.scheduleIn = function(_, secs, f, a) scheduled[#scheduled + 1] = { sec
 
 SSf.screensaver_widget = { _repouso = true }
 S.settings.screensaver_delay = nil
--- 6.6: o padrão é fechar na hora (desbloqueio rápido)
+-- 6.6: the default is closing at once (quick unlock)
 T.eq(SSf:close(), true, "padrão (6.6): fecha na hora")
 T.eq(SSf.closed_now, 1, "o fechar do KOReader roda")
 SSf.closed_now = 0
@@ -163,7 +163,7 @@ plug.ui = { document = { file = "/l/aberto.epub" } }
 plug:showCurrentBook()
 T.ok(shown_book and shown_book.file == "/l/aberto.epub" and shown_book.cur, "Livro atual: o livro aberto, como em leitura")
 Pnl.showBook = orig_showBook
--- AI Assistant de mentira: só a ação pública dele
+-- fake AI Assistant: only its public action
 package.preload["ui/event"] = package.preload["ui/event"] or function()
     return { new = function(_, name, ...) return { name = name, handler = "on" .. name, args = { ... } } end }
 end

@@ -1,22 +1,22 @@
 --[[--
-Fila do Mindwtr (5.2): "Feita", "Amanhã" e "+ Nova" sem Wi-Fi ficam aqui e
-vão para o Mindwtr quando o Wi-Fi conectar (ou na próxima atualização das
-tarefas), na ordem em que foram feitos.
+Mindwtr queue (5.2): "Feita", "Amanhã" and "+ Nova" without Wi-Fi stay here and
+go to Mindwtr when Wi-Fi connects (or at the next tasks
+update), in the order they were made.
 
-O envio usa a mesma gravação segura de sempre (ETag, só a tarefa certa),
-com todas as mudanças da fila de uma vez (5.3.1).
-"Amanhã" vale a partir do dia em que você tocou, não do dia do envio; se o
-envio atrasar tanto que esse amanhã já passou, a tarefa fica para hoje.
-Uma tarefa nova leva um id já na fila: se o envio cair no meio e for
-repetido, ela não aparece duas vezes.
+Sending uses the same safe saving as always (ETag, only the right task),
+with all the queued changes at once (5.3.1).
+"Amanhã" counts from the day you tapped, not the day of sending; if the
+sending is so late that this tomorrow already passed, the task is for today.
+A new task carries an id already in the queue: if sending fails midway and is
+repeated, it does not appear twice.
 ]]
 local Mindwtr = require("repouso_mindwtr")
 
 local Queue = {}
 Queue.MAX = 50
-Queue.HOLD = 22 -- 7.22: segundos em que "Feita" e "Amanhã" ainda podem ser desfeitas
+Queue.HOLD = 22 -- 7.22: seconds during which "Feita" and "Amanhã" can still be undone
 
--- motivos que não melhoram tentando de novo: a mudança sai da fila
+-- reasons that do not improve by retrying: the change leaves the queue
 local FINAL = {
     "não encontrada",
     "já feita",
@@ -44,21 +44,21 @@ local function save(plugin, list)
     plugin:setSetting("mindwtr_queue", #list > 0 and list or nil)
 end
 
---- 7.22: ainda dá para desfazer (não vai para o servidor)? Com o relógio do
---- Kindle atrasado depois do toque, não espera para sempre.
+--- 7.22: can it still be undone (does not go to the server)? With the Kindle
+--- clock set back after the tap, it does not wait forever.
 local function held(it)
     local left = (tonumber(it.hold) or 0) - os.time()
     return left > 0 and left <= Queue.HOLD
 end
 
---- O que já pode ir para o servidor.
+--- What can already go to the server.
 function Queue.ready(plugin)
     local out = {}
     for _, it in ipairs(Queue.list(plugin)) do if not held(it) then out[#out + 1] = it end end
     return out
 end
 
---- Tira da fila estas mudanças (as próprias, não outras iguais).
+--- Removes these changes from the queue (those very ones, not other equal ones).
 function Queue.drop(plugin, items)
     local gone, rest = {}, {}
     for _, it in ipairs(items or {}) do gone[it] = true end
@@ -66,7 +66,7 @@ function Queue.drop(plugin, items)
     save(plugin, rest)
 end
 
---- 7.22: desfaz uma mudança que ainda não foi. false: já foi.
+--- 7.22: undoes a change that has not gone yet. false: it already went.
 function Queue.cancel(plugin, item)
     for _, it in ipairs(Queue.list(plugin)) do
         if it == item then Queue.drop(plugin, { item }); return true end
@@ -74,10 +74,10 @@ function Queue.cancel(plugin, item)
     return false
 end
 
---- Põe na fila. `op`: "complete" | "postpone" | "add". Devolve true e a
---- mudança, ou nil e o motivo (fila cheia, repetido). Em "add", `id` é o da
---- tarefa nova (o mesmo do envio direto), ou nil. `opts`: { order = nº da
---- tarefa na lista guardada, undo = true (espera Queue.HOLD segundos) }.
+--- Queues. `op`: "complete" | "postpone" | "add". Returns true and the
+--- change, or nil and the reason (queue full, repeated). In "add", `id` is that of the
+--- new task (the same as in direct sending), or nil. `opts`: { order = number of the
+--- task in the stored list, undo = true (waits Queue.HOLD seconds) }.
 function Queue.push(plugin, op, id, title, now, opts)
     local list = Queue.list(plugin)
     if #list >= Queue.MAX then return nil, "fila cheia" end
@@ -97,8 +97,8 @@ function Queue.push(plugin, op, id, title, now, opts)
     return true, item
 end
 
---- 7.5.3: um item da lista (checklist) marcado ou desmarcado. Fica só o
---- último toque de cada item (marcar e desmarcar de novo não vira duas).
+--- 7.5.3: a list (checklist) item checked or unchecked. Only the last
+--- tap of each item stays (checking and unchecking again does not become two).
 function Queue.pushCheck(plugin, id, task_title, item, nth, done, now)
     if type(id) ~= "string" or id == "" then return nil, "atualize as tarefas e tente de novo" end
     local out = {}
@@ -112,7 +112,7 @@ function Queue.pushCheck(plugin, id, task_title, item, nth, done, now)
     return true
 end
 
---- Os itens da lista da tarefa `id` esperando envio: { ["nome\0n"] = feito }.
+--- The list items of task `id` waiting to be sent: { ["nome\0n"] = feito }.
 function Queue.checks(plugin, id)
     local out = {}
     for _, it in ipairs(Queue.list(plugin)) do
@@ -121,7 +121,7 @@ function Queue.checks(plugin, id)
     return out
 end
 
---- A tarefa `id` tem mudança esperando o Wi-Fi? Devolve "complete"/"postpone".
+--- Does task `id` have a change waiting for Wi-Fi? Returns "complete"/"postpone".
 function Queue.pending(plugin, id)
     if not id then return nil end
     for _, it in ipairs(Queue.list(plugin)) do
@@ -129,13 +129,13 @@ function Queue.pending(plugin, id)
     end
 end
 
---- 7.9: uma edição (nome, prazo...) esperando o Wi-Fi. Edições seguidas da
---- mesma tarefa viram uma só (os campos da última por cima).
+--- 7.9: an edit (name, due date...) waiting for Wi-Fi. Successive edits of the
+--- same task become one (the fields of the last on top).
 function Queue.pushEdit(plugin, id, title, fields, now)
     if type(id) ~= "string" or id == "" then return nil, "atualize as tarefas e tente de novo" end
     local merged, out = {}, {}
-    -- 7.9.2: um "Amanhã" tocado depois da edição velha fica entre as duas
-    -- (juntar traria o prazo velho de volta)
+    -- 7.9.2: an "Amanhã" tapped after the old edit stays between the two
+    -- (merging would bring the old due date back)
     local list, from = Queue.list(plugin), 0
     for i, it in ipairs(list) do if it.op == "postpone" and it.id == id then from = i end end
     for i, it in ipairs(list) do
@@ -143,11 +143,11 @@ function Queue.pushEdit(plugin, id, title, fields, now)
             for k, v in pairs(it.fields or {}) do merged[k] = v end
         else out[#out + 1] = it end
     end
-    local base = {} -- os valores de antes da primeira edição (7.28: de cada campo)
+    local base = {} -- the values from before the first edit (7.28: of each field)
     for k, v in pairs(merged) do if k:match("^base_") then base[k] = v end end
     for k, v in pairs(fields or {}) do merged[k] = v end
     for k, v in pairs(base) do merged[k] = v end
-    -- 7.29: o que este Kindle já mandou, ou pode ter mandado (a resposta se perdeu): não é mudança do celular
+    -- 7.29: what this Kindle already sent, or may have (the reply was lost): not a change from the phone
     for _, k in ipairs({ "title", "due", "start", "description" }) do
         if merged[k] ~= nil then
             local ours, known = {}, false
@@ -164,7 +164,7 @@ function Queue.pushEdit(plugin, id, title, fields, now)
     return true
 end
 
---- Os campos editados da tarefa `id` que esperam o Wi-Fi (ou nil).
+--- The edited fields of task `id` waiting for Wi-Fi (or nil).
 function Queue.edits(plugin, id)
     local out
     for _, it in ipairs(Queue.list(plugin)) do
@@ -176,8 +176,8 @@ function Queue.edits(plugin, id)
     return out
 end
 
---- 7.9.2: a edição da tarefa `id` já foi gravada (com os campos da fila): sai.
---- 7.24: a tarefa nova também (`op` = "add").
+--- 7.9.2: the edit of task `id` was already saved (with the queue fields): leaves.
+--- 7.24: the new task too (`op` = "add").
 function Queue.dropEdit(plugin, id, op)
     local rest = {}
     for _, it in ipairs(Queue.list(plugin)) do
@@ -186,11 +186,11 @@ function Queue.dropEdit(plugin, id, op)
     save(plugin, rest)
 end
 
---- O motivo não melhora tentando de novo?
+--- Does the reason not improve by retrying?
 function Queue.isFinal(err) return isFinal(err) end
 
---- 7.28: o que você escreveu e não entrou no Mindwtr vai para uma nota local.
---- Devolve o nome dela, ou nil se não deu para gravar.
+--- 7.28: what you wrote that did not get into Mindwtr goes to a local note.
+--- Returns its name, or nil if it could not be saved.
 function Queue.keepText(plugin, title, fields, why)
     local T = require("repouso_i18n").T
     local VN = require("repouso_vaultnotes")
@@ -208,14 +208,14 @@ function Queue.keepText(plugin, title, fields, why)
     local text = table.concat(out, "\n")
     local ok, saved = pcall(function()
         local dir, rel = VN.localDir(plugin), name .. ".md"
-        -- um envio repetido não a escreve de novo
+        -- a repeated send does not write it again
         if (VN.readEnd(dir, rel) or ""):find(text, 1, true) then return true end
         return VN.append(dir, rel, text)
     end)
     return ok and saved and name or nil
 end
 
---- O texto de uma edição que saiu da fila (só as datas: não precisa de nota).
+--- The text of an edit that left the queue (dates only: no note needed).
 local function written(f)
     f = type(f) == "table" and f or {}
     local title = type(f.title) == "string" and f.title ~= f.base_title and f.title or nil
@@ -227,9 +227,9 @@ function Queue.noticeText(name)
     return string.format(require("repouso_i18n").T("A tarefa mudou no Mindwtr. O que você escreveu está na nota local \"%s\"."), name)
 end
 
---- Avisa onde ficou o texto, e deixa anotado para a janela Tarefas. `note`: o
---- nome (nil: nada a dizer). No processo separado, só anota (com a hora: a
---- mesma nota outra vez também volta para o KOReader, que avisa).
+--- Says where the text ended up, and records it for the Tasks window. `note`: the
+--- name (nil: nothing to say). In the separate process, only records (with the time: the
+--- same note again also returns to KOReader, which notifies).
 function Queue.notice(note)
     local D = package.loaded["repouso_main"]
     if type(D) ~= "table" or type(D.diag) ~= "table" then return end
@@ -237,13 +237,13 @@ function Queue.notice(note)
     if note and not D._child then pcall(function() require("repouso_popup").brief(Queue.noticeText(note), 5) end) end
 end
 
---- Par (edit, check) da mudança `it`, ou nil se o item for desconhecido.
+--- Pair (edit, check) for change `it`, or nil if the item is unknown.
 local function opFor(it)
     if it.op == "complete" and type(it.id) == "string" and it.id ~= "" then
         return { Mindwtr.completeOp(it.id, it.at) }
     end
     if it.op == "postpone" and type(it.id) == "string" and it.id ~= "" then
-        -- enviado dias depois: "amanhã" do toque já passou; fica no máximo para hoje
+        -- sent days later: the tap's "tomorrow" already passed; becomes today at most
         local when = math.max(tonumber(it.at) or 0, os.time() - 86400)
         return { Mindwtr.postponeOp(it.id, when) }
     end
@@ -258,13 +258,13 @@ local function opFor(it)
     end
 end
 
---- Envia as mudanças de `list`. 5.3.1: tudo numa gravação só (um download e um envio do
---- data.json, em vez de um par por mudança: no Kindle cada par levava
---- vários segundos com a tela parada). Uma mudança que não dá mais certo
---- (tarefa apagada, já feita) sai da fila; num erro de rede ou do
---- servidor a fila inteira fica para depois. Não mexe na fila: devolve
---- enviados, descartados, erro (ou nil), as posições que saem dela e (7.28) o
---- nome da nota onde ficou o que você escreveu e não entrou no Mindwtr.
+--- Sends the changes of `list`. 5.3.1: all in one save (one download and one upload of
+--- data.json, instead of a pair per change: on the Kindle each pair took
+--- several seconds with the screen frozen). A change that no longer works
+--- (task deleted, already done) leaves the queue; on a network or
+--- server error the whole queue waits for later. Does not touch the queue: returns
+--- sent, discarded, error (or nil), the positions that leave it and (7.28) the
+--- name of the note holding what you wrote that did not get into Mindwtr.
 function Queue.send(plugin, list, http)
     if #list == 0 then return 0, 0, nil, {} end
     local url, user, pass = plugin:mindwtrSource()
@@ -274,12 +274,12 @@ function Queue.send(plugin, list, http)
     for i, it in ipairs(list) do
         local op = opFor(it)
         if op then
-            -- a mesma tarefa: só a última mudança é conferida no arquivo final
+            -- the same task: only the last change is checked in the final file
             op.key = it.op == "check" and table.concat({ it.id, tostring(it.item), tostring(it.nth) }, "\0") or it.id
             ops[#ops + 1] = op
             idx[#ops] = i
         else
-            dropped = dropped + 1 -- item desconhecido ou sem título: sai da fila
+            dropped = dropped + 1 -- unknown item or without title: leaves the queue
         end
     end
     local result = {}
@@ -289,8 +289,8 @@ function Queue.send(plugin, list, http)
         okc, ok, err = pcall(Mindwtr.writeMany, plugin:icsDir(), url, user, pass, ops, isFinal, http, result)
         if not okc then ok, err = nil, tostring(ok) end
     end
-    local gone, note, stuck = {}, nil, nil -- gone: posições na lista que saem
-    -- 7.28: sem conseguir guardar o texto, a edição continua na fila
+    local gone, note, stuck = {}, nil, nil -- gone: positions in the list that leave
+    -- 7.28: unable to keep the text, the edit stays in the queue
     local function keep(i, fields, why)
         if not fields or next(fields) == nil then return true end
         local it = list[idx[i]]
@@ -305,7 +305,7 @@ function Queue.send(plugin, list, http)
         if it.op ~= "edit" or keep(d[1], changed and lost or written(it.fields),
                 changed and T("mudou no Mindwtr antes do envio") or T("concluída ou apagada no Mindwtr antes do envio")) then
             gone[idx[d[1]]] = true
-            -- 7.24: a nova que já tinha chegado (a resposta é que se perdeu) não é um erro
+            -- 7.24: the new one that had already arrived (only the reply was lost) is not an error
             if it.op ~= "add" then dropped = dropped + 1 end
         end
         log.warn("Mindwtr (fila): " .. tostring(it.title or it.id) .. ": " .. tostring(d[2]))
@@ -318,7 +318,7 @@ function Queue.send(plugin, list, http)
         end
         err = nil
     elseif #ops > 0 and #(result.applied or {}) == 0 and (err == "nada a enviar" or isFinal(err)) then
-        err = nil -- só havia mudanças que não valem mais
+        err = nil -- there were only changes that no longer apply
     end
     if stuck then err = err or "não deu para guardar o texto numa nota local (cartão cheio?)" end
     for i, it in ipairs(list) do
@@ -329,14 +329,14 @@ function Queue.send(plugin, list, http)
     return sent, dropped, err, out, note
 end
 
---- As mudanças nas posições `at` de `list`.
+--- The changes at positions `at` of `list`.
 function Queue.pick(list, at)
     local out = {}
     for _, i in ipairs(at or {}) do out[#out + 1] = list[i] end
     return out
 end
 
---- Envia o que já pode ir e tira da fila. Devolve enviados, descartados, erro (ou nil) e a nota.
+--- Sends what can go and removes it from the queue. Returns sent, discarded, error (or nil) and the note.
 function Queue.flush(plugin, http)
     local list = Queue.ready(plugin)
     local sent, dropped, err, gone, note = Queue.send(plugin, list, http)

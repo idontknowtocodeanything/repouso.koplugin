@@ -1,4 +1,4 @@
--- Mini framework de testes (sem dependências).
+-- Mini test framework (no dependencies).
 local T = { passed = 0, failed = 0, current = "" }
 
 local function fmt(v)

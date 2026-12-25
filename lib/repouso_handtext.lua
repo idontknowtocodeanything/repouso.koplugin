@@ -1,37 +1,37 @@
 --[==[--
-7.23: a nota escrita e a nota à mão, numa nota só. A folha do caderno
-(<icsDir>/maos/<id>.tinta) entra no texto da nota como uma linha só dela,
-`![[<id>.png]]`: no Obsidian é a imagem; aqui, o desenho da tinta.
+7.23: the typed note and the handwritten note, in a single note. The notebook
+sheet (<icsDir>/maos/<id>.tinta) goes into the note text as a line of its own,
+`![[<id>.png]]`: in Obsidian it is the image; here, the ink drawing.
 
-Quem é de quem fica no ajuste `handnote_notes`:
+Who owns what is in the setting `handnote_notes`:
   { ["local:Nota.md"] = { sig = "hora:tamanho", ids = { "2026-12-22-213005" } } }
-O arquivo da nota é que vale: se ele mudou, as folhas são lidas de novo; se
-a nota sumiu ou a linha saiu, a folha volta à lista como "À mão". A tinta
-nunca é apagada daqui. Nada disto roda no bloqueio.
-7.24: a nota que mudou de nome (no Kindle, no Obsidian ou pelo USB) continua
-com as folhas: `rename`, `arrived` (depois da sincronização) e `adopt`.
+The note file is what counts: if it changed, the sheets are reread; if the
+note is gone or the line removed, the sheet returns to the list as "À mão". The
+ink is never deleted from here. None of this runs on the lock screen.
+7.24: a renamed note (on the Kindle, in Obsidian or over USB) keeps
+its sheets: `rename`, `arrived` (after syncing) and `adopt`.
 ]==]
 local HN = require("repouso_handnote")
 
 local HT = {}
 
 HT.KEY = "handnote_notes"
-HT.MAX_CACHE = 4 -- desenhos prontos na memória
-HT.MAX_SHOWN = 12 -- desenhos por nota aberta (os outros, só o nome, que abre a folha)
+HT.MAX_CACHE = 4 -- drawings ready in memory
+HT.MAX_SHOWN = 12 -- drawings per open note (the others, only the name, which opens the sheet)
 
 local function attrs(path)
     local ok, l = pcall(require, "libs/libkoreader-lfs")
     return ok and l.attributes(path) or nil
 end
 
--- ---------------------------------------------------------------- o texto
---- A folha desta linha (`![[id.png]]`, também com a pasta ou o tamanho que o
---- Obsidian põe), ou nil. Outra imagem, ou uma linha com mais texto: nil.
+-- ---------------------------------------------------------------- the text
+--- The sheet of this line (`![[id.png]]`, also with the folder or size that
+--- Obsidian adds), or nil. Another image, or a line with more text: nil.
 function HT.lineId(line)
     return HT.nameId(tostring(line or ""):match("^%s*!%[%[([^%[%]]+)%]%]%s*$"))
 end
 
---- A folha de um `![[inner]]`, ou nil.
+--- The sheet of a `![[inner]]`, or nil.
 function HT.nameId(inner)
     local name = inner and inner:gsub("|.*$", ""):match("([^/]+)%.png%s*$")
     if not name then return nil end
@@ -39,11 +39,11 @@ function HT.nameId(inner)
     if tail and (tail == "" or tail:match("^%-%d+$")) then return name end
 end
 
--- 7.26: `![[id.png]]` com texto na mesma linha (escrito ao lado dela no Obsidian, "- ![[…]]")
+-- 7.26: `![[id.png]]` with text on the same line (typed beside it in Obsidian, "- ![[…]]")
 local EMBED = "!%[%[([^%[%]]+)%]%]"
 
---- As folhas do texto, na ordem, sem repetir (também as com texto ao lado:
---- senão "À mão" não acharia a tinta e começaria outra folha).
+--- The sheets in the text, in order, without repeats (also those with text beside:
+--- otherwise "À mão" would not find the ink and would start another sheet).
 function HT.ids(text)
     local out, seen = {}, {}
     text = tostring(text or "")
@@ -55,8 +55,8 @@ function HT.ids(text)
     return out
 end
 
---- O texto sem as linhas das folhas em `drop` (e sem a linha em branco que
---- sobraria); o resto fica byte por byte. Devolve o texto e quantas saíram.
+--- The text without the sheet lines in `drop` (and without the blank line that
+--- would be left over); the rest stays byte for byte. Returns text and how many removed.
 function HT.without(text, drop)
     local lines, n = {}, 0
     for line, nl in tostring(text or ""):gmatch("([^\n]*)(\n?)") do
@@ -66,7 +66,7 @@ function HT.without(text, drop)
                 n = n + 1
                 lines.gap = #lines > 0 and not lines[#lines]:match("%S") or nil
             elseif lines.gap and not line:match("%S") then
-                lines.gap = nil -- uma só das duas em branco
+                lines.gap = nil -- only one of the two blank ones
             else
                 lines.gap = nil
                 if line:find("![[", 1, true) then
@@ -78,13 +78,13 @@ function HT.without(text, drop)
             end
         end
     end
-    if lines.gap then lines[#lines] = nil end -- era a última: a linha em branco de antes dela também sai
+    if lines.gap then lines[#lines] = nil end -- it was the last: the blank line before it goes too
     return table.concat(lines), n
 end
 
---- 7.26: o texto e as folhas do fim dele (com as linhas em branco entre elas).
---- O que se escreve com o teclado entra entre os dois: a tinta fica sempre
---- logo abaixo do texto. Os dois juntos são o texto de antes, byte por byte.
+--- 7.26: the text and the sheets at its end (with the blank lines between them).
+--- What is typed with the keyboard goes between the two: the ink always stays
+--- right below the text. The two together are the previous text, byte for byte.
 function HT.split(text)
     text = tostring(text or "")
     if not text:find("![[", 1, true) then return text, "" end
@@ -99,7 +99,7 @@ function HT.split(text)
     return text:sub(1, cut - 1), text:sub(cut)
 end
 
---- O texto `head` com as folhas `tail` de novo embaixo (as que ele já tem não se repetem).
+--- The text `head` with the sheets `tail` below again (those it has are not repeated).
 function HT.join(head, tail)
     local have = {}
     for _, id in ipairs(HT.ids(head)) do have[id] = true end
@@ -109,8 +109,8 @@ function HT.join(head, tail)
     return head:gsub("%s+$", "") .. "\n\n" .. tail
 end
 
---- O texto logo acima e logo abaixo da folha `id`, até a folha vizinha.
---- Uma folha que ainda não está na nota vai para o fim: só o de cima.
+--- The text right above and right below sheet `id`, up to the neighboring sheet.
+--- A sheet not yet in the note goes to the end: only the top one.
 function HT.around(text, id)
     local above, below, found = {}, {}, false
     for line in (tostring(text or "") .. "\n"):gmatch("([^\n]*)\n") do
@@ -120,20 +120,20 @@ function HT.around(text, id)
             if other == id then found = true else above = {} end
         else
             local to = found and below or above
-            to[#to + 1] = HT.without(line, { [id] = true }) -- a folha com texto ao lado: só o texto
+            to[#to + 1] = HT.without(line, { [id] = true }) -- a sheet with text beside it: only the text
         end
     end
     return table.concat(above, "\n"), table.concat(below, "\n")
 end
 
--- ---------------------------------------------------------------- de quem é
+-- ---------------------------------------------------------------- who owns it
 function HT.maos(plugin) return plugin:icsDir() .. "/maos" end
 function HT.key(sc, rel) return (sc.is_local and "local:" or "vault:") .. rel end
 
---- { sc, rel } da nota de `key`, ou nil (sem o cofre, por exemplo).
+--- { sc, rel } of the note of `key`, or nil (without the vault, for example).
 function HT.noteOf(plugin, key)
     local space, rel = tostring(key):match("^(%l+):(.+)$")
-    if not rel or ("/" .. rel .. "/"):find("/../", 1, true) then return nil end -- "E agora....md" pode
+    if not rel or ("/" .. rel .. "/"):find("/../", 1, true) then return nil end -- "E agora....md" is allowed
     local VN = require("repouso_vaultnotes")
     local sc
     if space == "local" then
@@ -169,7 +169,7 @@ local function keep(plugin, m)
     if plugin.setSoft then plugin:setSoft(HT.KEY, m) else plugin:setSetting(HT.KEY, m) end
 end
 
---- As folhas da nota, lidas dela e guardadas. `text`: o texto inteiro, se já lido.
+--- The note's sheets, read from it and stored. `text`: the whole text, if already read.
 function HT.learn(plugin, sc, rel, text)
     local path = sc.dir .. "/" .. rel
     local sig, size = sigOf(path)
@@ -187,7 +187,7 @@ function HT.learn(plugin, sc, rel, text)
     return ids
 end
 
---- id → { key, sc, rel }: as folhas que são de uma nota que está no Kindle.
+--- id → { key, sc, rel }: the sheets belonging to a note that is on the Kindle.
 function HT.owned(plugin)
     local out, keys, m = {}, {}, map(plugin)
     for key in pairs(m) do keys[#keys + 1] = key end
@@ -202,7 +202,7 @@ function HT.owned(plugin)
     return out
 end
 
---- As folhas soltas (de nenhuma nota), da mais antiga à mais nova.
+--- The loose sheets (of no note), from oldest to newest.
 function HT.loose(plugin)
     local all = HN.list(HT.maos(plugin))
     if #all == 0 or next(map(plugin)) == nil then return all end
@@ -213,7 +213,7 @@ function HT.loose(plugin)
     return out
 end
 
---- As folhas de uma nota que têm tinta neste Kindle.
+--- The sheets of a note that have ink on this Kindle.
 function HT.sheets(plugin, sc, rel)
     local mine, out = {}, {}
     for _, id in ipairs(HT.learn(plugin, sc, rel)) do mine[id] = true end
@@ -221,9 +221,9 @@ function HT.sheets(plugin, sc, rel)
     return out
 end
 
---- Põe as folhas `add` no fim da nota (as que faltam nela). true, ou nil e o
---- erro. `had`: a nota já existia; se sumiu (apagada ou com outro nome no
---- Obsidian), não volta: as folhas ficam soltas.
+--- Puts the sheets `add` at the end of the note (those missing). true, or nil and
+--- error. `had`: the note already existed; if gone (deleted or renamed in
+--- Obsidian), it does not come back: the sheets stay loose.
 function HT.write(plugin, sc, rel, add, had)
     local VN = require("repouso_vaultnotes")
     local text = readAll(sc.dir .. "/" .. rel)
@@ -241,12 +241,12 @@ function HT.write(plugin, sc, rel, add, had)
     return true
 end
 
--- ---------------------------------------------------------------- a nota mudou de nome
-HT.ADOPT_SECS = 0.4 -- lendo notas por vez; o que faltar, na próxima
-local read_sig = {} -- caminho → hora:tamanho das notas já lidas à toa (só na memória)
+-- ---------------------------------------------------------------- the note was renamed
+HT.ADOPT_SECS = 0.4 -- notes read at a time; the rest, next time
+local read_sig = {} -- path → time:size of notes already read for nothing (memory only)
 
---- No processo da sincronização: { [rel] = { sig, ids } } das notas `rels`
---- (e `more`, da 2ª rodada) que chegaram, para o KOReader anotar.
+--- In the sync process: { [rel] = { sig, ids } } of the notes `rels`
+--- (and `more`, from the 2nd round) that arrived, for KOReader to record.
 function HT.scan(dir, rels, more)
     local out, all = nil, {}
     for _, list in ipairs({ rels or {}, more or {} }) do for _, rel in ipairs(list) do all[#all + 1] = rel end end
@@ -258,8 +258,8 @@ function HT.scan(dir, rels, more)
     return out
 end
 
---- Depois da sincronização do cofre: anota as folhas das notas que chegaram
---- (`found`, de HT.scan) e procura as das notas que sumiram.
+--- After the vault sync: records the sheets of the notes that arrived
+--- (`found`, from HT.scan) and looks for those of notes that vanished.
 function HT.arrived(plugin, found)
     local ids = {}
     if type(found) == "table" and next(found) then
@@ -273,11 +273,11 @@ function HT.arrived(plugin, found)
     HT.adopt(plugin, ids)
 end
 
---- As folhas de uma nota que sumiu: procura a nota que ficou com elas (mudou
---- de nome) e anota. Só faz algo se falta uma nota: lê primeiro a de mesma
---- hora e tamanho, depois as mais novas, até achar, e por pouco tempo. Se
---- ninguém ficou com elas, a nota sai do ajuste (as folhas ficam soltas).
---- `known`: folhas já achadas ({ [id] = true }). Devolve quantas notas leu.
+--- The sheets of a note that vanished: looks for the note that kept them (was
+--- renamed) and records it. Only acts if a note is missing: reads first the one
+--- with the same time and size, then the newest, until found, and briefly. If
+--- nobody kept them, the note leaves the setting (the sheets stay loose).
+--- `known`: sheets already found ({ [id] = true }). Returns how many notes read.
 function HT.adopt(plugin, known)
     if require("repouso_safe").locking or (plugin and plugin._suspended) then return 0 end
     local m, lost = map(plugin), {}
@@ -290,7 +290,7 @@ function HT.adopt(plugin, known)
             l.keys[#l.keys + 1] = key
             l.sigs[tostring(e.sig)] = true
             for _, id in ipairs(e.ids) do
-                -- sem tinta aqui, não há o que seguir
+                -- with no ink here, nothing to follow
                 if not (known and known[id]) and attrs(HN.path(HT.maos(plugin), id)) then l.want[id] = true end
             end
         end
@@ -303,7 +303,7 @@ function HT.adopt(plugin, known)
         for rel, f in pairs(Nav.index(dir)) do
             local sig = string.format("%d:%d", f.mtime or 0, f.size or 0)
             local mine = m[HT.key(l.sc, rel)]
-            if mine then -- já anotada (aberta depois da troca)
+            if mine then -- already recorded (opened after the swap)
                 if l.sigs[sig] then for _, id in ipairs(mine.ids or {}) do l.want[id] = nil end end
             elseif rel:lower():match("%.md$") and read_sig[dir .. "/" .. rel] ~= sig then
                 list[#list + 1] = { rel = rel, sig = sig, first = l.sigs[sig] or false, mtime = f.mtime or 0 }
@@ -339,7 +339,7 @@ function HT.adopt(plugin, known)
     return n
 end
 
---- A nota mudou de nome no Kindle: as folhas vão com ela.
+--- The note was renamed on the Kindle: the sheets go with it.
 function HT.rename(plugin, sc, rel, to)
     local m = map(plugin)
     local e = m[HT.key(sc, rel)]
@@ -350,11 +350,11 @@ function HT.rename(plugin, sc, rel, to)
     HT.learn(plugin, sc, to)
 end
 
---- A folha vai ser apagada: a linha dela sai de todas as notas (antes da
---- tinta: uma queda no meio deixa a folha solta, não uma linha vazia).
+--- The sheet will be deleted: its line leaves all notes (before the
+--- ink: a crash midway leaves the sheet loose, not an empty line).
 function HT.drop(plugin, id)
     local VN = require("repouso_vaultnotes")
-    pcall(HT.adopt, plugin) -- 7.24: também da que mudou de nome
+    pcall(HT.adopt, plugin) -- 7.24: also the one that was renamed
     for key in pairs(map(plugin)) do
         local note = HT.noteOf(plugin, key)
         local path = note and note.sc.dir .. "/" .. note.rel
@@ -366,7 +366,7 @@ function HT.drop(plugin, id)
     end
 end
 
---- A nota saiu do Kindle: sai daqui (as folhas voltam à lista).
+--- The note left the Kindle: it leaves here (the sheets return to the list).
 function HT.forget(plugin, rel)
     local m, gone = map(plugin), false
     for _, space in ipairs({ "local:", "vault:" }) do
@@ -376,19 +376,19 @@ function HT.forget(plugin, rel)
     if gone then keep(plugin, m) end
 end
 
--- ---------------------------------------------------------------- o desenho
-local cache = {} -- a mais nova no fim; quem sai só perde a referência (uma janela ainda pode mostrá-la)
+-- ---------------------------------------------------------------- the drawing
+local cache = {} -- newest at the end; who leaves only loses the reference (a window may still show it)
 function HT.release() cache = {} end
 function HT.cached() return #cache end
 
---- A hora da tinta (0 sem ela): muda o desenho, muda a conta das páginas.
+--- The ink time (0 without it): the drawing changes, the page count changes.
 function HT.stamp(plugin, id)
     local a = attrs(HN.path(HT.maos(plugin), id))
     return a and a.modification or 0
 end
 
---- A parte escrita da folha, em até w×h; nil sem tinta. A imagem é desta
---- função (não libere).
+--- The written part of the sheet, within w×h; nil without ink. The image is this
+--- function's (do not free it).
 function HT.picture(plugin, id, w, h)
     if not (plugin and plugin.icsDir) or w < 8 or h < 8 then return nil end
     if require("repouso_safe").locking then return nil end
@@ -412,7 +412,7 @@ function HT.picture(plugin, id, w, h)
     return bb
 end
 
---- O desenho num widget, ou nil (sem tinta, em branco ou ilegível).
+--- The drawing in a widget, or nil (no ink, blank or unreadable).
 function HT.widget(plugin, id, w, h, dark)
     local ok, bb = pcall(HT.picture, plugin, id, w, h)
     if not ok or not bb then return nil end
@@ -423,7 +423,7 @@ function HT.widget(plugin, id, w, h, dark)
             width = bb:getWidth(),
             height = bb:getHeight(),
             scale_factor = 0,
-            invert = dark or nil, -- tinta clara no fundo escuro
+            invert = dark or nil, -- light ink on the dark background
             original_in_nightmode = false,
         }
     end)
@@ -431,7 +431,7 @@ function HT.widget(plugin, id, w, h, dark)
 end
 
 -- ---------------------------------------------------------------- Obsidian
--- vazia, ou um PNG sem o fim: uma queda ou o disco cheio cortaram a imagem
+-- empty, or a PNG without its end: a crash or full disk cut the image
 local function cut(path)
     local f = io.open(path, "rb")
     if not f then return true end
@@ -441,10 +441,10 @@ local function cut(path)
     return not head or head == "\137PNG" and tail ~= "IEND\174\66\96\130"
 end
 
---- As imagens das folhas das notas do cofre, para o envio: { id, path, sig }.
---- `only`: a nota única que sincroniza. A imagem que falta (ou mais velha que
---- a tinta) é feita aqui. Só lê o ajuste: roda também no processo separado.
---- `found`: as que chegaram agora (HT.scan), ainda fora do ajuste.
+--- The images of the sheets of the vault notes, for upload: { id, path, sig }.
+--- `only`: the single note being synced. A missing image (or older than
+--- the ink) is made here. Only reads the setting: also runs in the separate process.
+--- `found`: those that just arrived (HT.scan), not yet in the setting.
 function HT.images(plugin, only, found)
     local out, seen, keys = {}, {}, {}
     local dir = HT.maos(plugin)

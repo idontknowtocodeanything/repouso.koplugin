@@ -1,4 +1,4 @@
--- 7.6.9: notas à mão e linhas de tarefa com a altura de um alvo de toque.
+-- 7.6.9: handwritten notes and task rows with the height of a touch target.
 local T = require("testlib")
 require("stubs")
 local Dashboard = require("main")
@@ -101,7 +101,7 @@ scr:onTouchNote(nil, { pos = { x = cv.x + 10, y = cv.y + 10 } }); scr:onPanRelea
 tap("prev")
 T.eq(#HN.list(dir), 2, "trocar de página grava a nova")
 T.ok(scr.index ~= nil, "volta a uma página gravada")
--- (a página nova tem o nome da hora local: a ordem muda com o fuso)
+-- (the new page is named after local time: the order changes with the time zone)
 for i, id in ipairs(scr.ids) do if id == "2026-12-22-213005" then scr:openPage(i) end end
 T.eq(scr.id, "2026-12-22-213005", "abre a página escolhida")
 tap("eraser")

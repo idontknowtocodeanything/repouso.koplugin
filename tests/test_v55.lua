@@ -1,5 +1,5 @@
--- 5.5: reserva quando o Repouso falha, prévia do bloqueio, registro de
--- atividade, trecho do dia ajustável e local dos eventos sem cortes.
+-- 5.5: fallback when Repouso fails, lock preview, activity
+-- log, adjustable excerpt of the day and event location without cuts.
 local T = require("testlib")
 local S = require("stubs")
 local Main = require("main")
@@ -27,7 +27,7 @@ ss = { screensaver_type = "disable", ui = {} }
 T.ok(not Main.fallbackMessage(ss) and not ss.show_message, "sem bookinfo: não arrisca")
 T.ok(not Main.fallbackMessage(nil), "sem proteção: nada")
 
--- só quando o Repouso assumiu e falhou; quem escolheu outra coisa não muda
+-- only when Repouso took over and failed; who chose something else is unaffected
 local Screensaver = require("ui/screensaver")
 local shown
 local real_show = Screensaver.show
@@ -97,7 +97,7 @@ plug:withActivity("fora", function()
     inner_seen = readAct()
 end)
 T.ok(inner_seen and inner_seen:find("^fora|") ~= nil, "atividade dentro de outra: quem começou anota o fim")
--- KOReader fechou no meio
+-- KOReader closed midway
 local f = io.open(plug:activityFile(), "w"); f:write("preparo do bloqueio|" .. os.time()); f:close()
 local res = plug:checkLastActivity()
 T.ok(res and res.name == "preparo do bloqueio", "ao abrir: sabe o que o Repouso fazia")
@@ -105,7 +105,7 @@ T.ok(plug:diagnosticText():find("fechou", 1, true) ~= nil, "aparece no diagnóst
 T.eq(readAct(), "ok", "anotado uma vez só")
 T.eq(plug:checkLastActivity(), nil, "terminou direito: nada")
 Main.diag.closed_during = nil
--- o preparo do bloqueio usa o registro
+-- the lock setup uses the log
 local act_in_warm
 local real_wc = plug._warmCaches
 plug._warmCaches = function() act_in_warm = readAct() end
@@ -128,7 +128,7 @@ local function hasSrc(g)
         for _, c in ipairs(x) do scan(c) end end
     scan(g); return found
 end
-V.einkHighlight = false -- 7.6.7: aqui o grifo de antes
+V.einkHighlight = false -- 7.6.7: here the previous highlight
 local g1 = V._buildQuote({ quote = { text = "Curto.", title = "Livro" }, mode = "screensaver" }, 500, 400)
 T.ok(hasSrc(g1), "com o livro por padrão")
 local g2 = V._buildQuote({ quote = { text = "Curto.", title = "Livro" }, mode = "screensaver", quote_show_book = false }, 500, 400)
@@ -168,7 +168,7 @@ if okn and pop then
     end
     T.ok(not pop.footer_pinned, "sem precisar prender os botões (a medida já cabe)")
 end
--- conteúdo maior que a tela: os botões ficam presos embaixo
+-- content larger than the screen: buttons stay pinned at the bottom
 local big = Popup:new{ title = "Teste", fixed = false, fullscreen = true,
     pages = { require("ui/widget/verticalspan"):new{ width = 2000 } }, buttons = { { text = "A", callback = function() end } } }
 T.ok(big.footer_pinned, "conteúdo passou da tela: botões presos à borda de baixo")

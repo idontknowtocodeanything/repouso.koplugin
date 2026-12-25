@@ -1,6 +1,6 @@
 --[[--
-Ações: toques nas áreas da tela, janelas (clima, agenda), atualizar pedido pelo usuário e o resumo da manhã.
-Carregado por main.lua: require("repouso_actions")(Dashboard, shared).
+Actions: taps on screen areas, windows (weather, agenda), user-requested update and the morning summary.
+Loaded by main.lua: require("repouso_actions")(Dashboard, shared).
 ]]
 return function(Dashboard, shared)
 local CalendarStore = shared.CalendarStore
@@ -34,22 +34,22 @@ end
 -- Popups
 function Dashboard:showWeatherPopup() return require("repouso_panels").showWeather(self) end
 
---- 7.26: `first`: a janela abre na página dele ("mais N ›" do painel).
+--- 7.26: `first`: the window opens on its page ("mais N ›" of the panel).
 function Dashboard:showAgendaPopup(first)
     return require("repouso_panels").showAgenda(self, nil, first and { first = first })
 end
 
---- 6.6.1: redesenha o painel aberto (ex.: depois de anotar).
+--- 6.6.1: redraws the open panel (e.g. after taking a note).
 function Dashboard:refreshPanel()
     local scr = self.standby_screen
-    -- 7.9.2: nunca com o Kindle bloqueado (leria o disco e pintaria por baixo)
+    -- 7.9.2: never with the Kindle locked (it would read disk and paint underneath)
     if Dashboard._suspended or require("repouso_safe").locking then return end
     if scr and scr.render then
         pcall(scr.render, scr)
         UIManager:setDirty(scr, "ui")
-        return -- ao fechar, o painel avisa os cartões
+        return -- on close, the panel notifies the cards
     end
-    -- 7.24: sem o painel (o caderno aberto por um cartão do Bookshelf): os cartões
+    -- 7.24: without the panel (notebook opened by a Bookshelf card): the cards
     local Cards = package.loaded["repouso_cards"]
     if type(Cards) == "table" and Cards.settle then
         Cards.touched = self
@@ -57,15 +57,15 @@ function Dashboard:refreshPanel()
     end
 end
 
---- 7.24: uma página do painel: abre o painel nela ou, com ele aberto, vai até ela.
+--- 7.24: a panel page: opens the panel on it or, if open, goes to it.
 function Dashboard:openPage(page, origin)
     local scr = self.standby_screen
     if scr and scr.goPage then return scr:goPage(page) end
     return self:showStandby(origin or "gesto", page)
 end
 
---- 7.24: as tarefas, da fonte escolhida: a janela do Mindwtr ou a página do TaskNotes.
---- 7.26: `first`: a janela abre na página dela.
+--- 7.24: the tasks, from the chosen source: the Mindwtr window or the TaskNotes page.
+--- 7.26: `first`: the window opens on its page.
 function Dashboard:openTasks(first)
     local src = self:tasksSource()
     if src == "mindwtr" then return require("repouso_panels").showTasks(self, nil, first) end
@@ -74,7 +74,7 @@ function Dashboard:openTasks(first)
     return self:noTasksSource()
 end
 
---- 7.24: uma tarefa nova, na mesma fonte.
+--- 7.24: a new task, in the same source.
 function Dashboard:newTask()
     local src = self:tasksSource()
     if src == "mindwtr" then return require("repouso_panels").newTask(self) end
@@ -82,23 +82,23 @@ function Dashboard:newTask()
     return self:noTasksSource()
 end
 
---- 7.26: nenhuma fonte ainda: a janela com os botões que ligam uma.
+--- 7.26: no source yet: the window with the buttons that connect one.
 function Dashboard:noTasksSource() return require("repouso_panels").showTasks(self) end
 
---- 7.0.3: de onde vêm as tarefas: "mindwtr", "tasknotes" ou nil (nenhum).
---- 7.24: a ÚNICA resposta, para todas as telas (página Tarefas, Hoje, agenda,
---- resumo da manhã, bloqueio, relógio de mesa e cartões): quem mostra tarefas
---- usa taskSel ou datedTasks, logo abaixo, e nunca lê uma das fontes direto.
+--- 7.0.3: where tasks come from: "mindwtr", "tasknotes" or nil (none).
+--- 7.24: the ONLY answer, for all screens (Tasks page, Today, agenda,
+--- morning summary, lock, desk clock and cards): whoever shows tasks
+--- uses taskSel or datedTasks, just below, and never reads a source directly.
 function Dashboard:tasksSource()
     local want = self:getSetting("tasks_source")
     local key = table.concat({ tostring(want), tostring(self:getSetting("obsidian_vault")),
         tostring(self:mindwtrConfigured()) }, "|")
-    -- 7.28: uma resposta por montagem (ver TaskNotes.once, no fim deste arquivo)
+    -- 7.28: one answer per build (see TaskNotes.once, at the end of this file)
     local TN = package.loaded["repouso_tasknotes"]
     local asked = type(TN) == "table" and TN.asked or nil
     if asked and asked.key == key then return asked.src end
     local memo = Dashboard._tasks_source
-    -- no bloqueio, a última resposta, sem olhar o cofre
+    -- on lock, the last answer, without looking at the vault
     if Safe.locking and memo and memo.key == key then return memo.src end
     local function tasknotes()
         local vault = self:getSetting("obsidian_vault")
@@ -109,9 +109,9 @@ function Dashboard:tasksSource()
         local root = cfg.tasksFolder ~= "" and (vault .. "/" .. cfg.tasksFolder) or vault
         return cfg.found or lfs.attributes(root, "mode") == "directory"
     end
-    -- 7.0.4: escolhido o TaskNotes, vale mesmo antes de a pasta das tarefas
-    -- chegar (a página diz para sincronizar); no automático, o TaskNotes
-    -- encontrado no cofre vem antes do Mindwtr
+    -- 7.0.4: if TaskNotes is chosen, it applies even before the tasks folder
+    -- arrives (the page says to sync); on automatic, TaskNotes
+    -- found in the vault comes before Mindwtr
     local vault = self:getSetting("obsidian_vault")
     if want == "tasknotes" then return (type(vault) == "string" and vault ~= "") and "tasknotes" or nil end
     if want == "mindwtr" then return self:mindwtrConfigured() and "mindwtr" or nil end
@@ -122,9 +122,9 @@ function Dashboard:tasksSource()
     return src
 end
 
---- 7.24: as tarefas em grupos (focus, today, next, inbox; `more`: também
---- later, waiting, upcoming), da fonte escolhida e do que já está guardado.
---- Devolve sel (ou nil: sem dados), a fonte e quando foram baixadas.
+--- 7.24: tasks in groups (focus, today, next, inbox; `more`: also
+--- later, waiting, upcoming), from the chosen source and what is already stored.
+--- Returns sel (or nil: no data), the source and when they were downloaded.
 function Dashboard:taskSel(now, more)
     local src = self:tasksSource()
     if src == "tasknotes" then
@@ -141,15 +141,15 @@ function Dashboard:taskSel(now, more)
     end
 end
 
---- 7.24: os grupos de uma lista curta, na ordem: em foco, para hoje, as
---- próximas (no TaskNotes, as com data depois de hoje) e a caixa de entrada.
+--- 7.24: the groups of a short list, in order: in focus, today, the
+--- next ones (in TaskNotes, those dated after today) and the inbox.
 function Dashboard.taskGroups(sel)
     return { sel.focus or {}, sel.today or {}, (sel.source == "tasknotes" and sel.later or sel.next) or {},
         sel.inbox or {} }
 end
 
---- 7.24: as tarefas com data: `tasks` ({ title, due }) para achar as repetidas
---- na agenda, e `between(from, to, now)`, elas como eventos.
+--- 7.24: dated tasks: `tasks` ({ title, due }) to find duplicates
+--- in the agenda, and `between(from, to, now)`, them as events.
 function Dashboard:datedTasks(now)
     local src = self:tasksSource()
     if src == "tasknotes" then
@@ -165,21 +165,21 @@ function Dashboard:datedTasks(now)
     end
 end
 
---- 7.24: com as tarefas no cofre, a lista que o bloqueio usa também em dia.
+--- 7.24: with tasks in the vault, the list the lock uses is also up to date.
 local function vaultTasks(self)
     if self:tasksSource() == "tasknotes" then pcall(self.taskSel, self, os.time()) end
 end
 
---- 6.6.1: uma nota do cofre mudou no Kindle: o painel mostra já e, com o
---- Wi-Fi ligado, ela sobe para o servidor em segundo plano (sem Wi-Fi, sobe
---- na próxima sincronização).
+--- 6.6.1: a vault note changed on the Kindle: the panel shows it now and, with
+--- Wi-Fi on, it uploads to the server in the background (without Wi-Fi, it
+--- uploads on the next sync).
 function Dashboard:vaultChanged()
     vaultTasks(self)
     self:refreshPanel()
     if not self:vaultCloudRef() or not isConnected() then return end
     if Dashboard.vaultBusy() then Dashboard._vault_again = true; return end
     Dashboard._vault_force = true
-    -- 7.3: no próximo giro (a janela que pediu já fechou e a tela já respondeu)
+    -- 7.3: on the next turn (the requesting window has closed and the screen responded)
     UIManager:nextTick(function()
         Safe.background("cofre do Obsidian", self.download, self, true, "vault", false, function()
             pcall(function() require("repouso_vaultnav").invalidate() end)
@@ -189,14 +189,14 @@ function Dashboard:vaultChanged()
     end)
 end
 
---- 6.6.1: "Sincronizar" da página Notas (liga o Wi-Fi se precisar).
+--- 6.6.1: "Sincronizar" of the Notes page (turns Wi-Fi on if needed).
 function Dashboard:syncVaultNow()
     if not self:vaultCloudRef() then return end
     local was_on = wifiOn()
     local run = function()
         self:download(false, "vault", false, function()
             self:saverWifiOff(was_on)
-            pcall(function() require("repouso_vaultnav").invalidate() end) -- 7.2: o navegador relê a cópia
+            pcall(function() require("repouso_vaultnav").invalidate() end) -- 7.2: the browser rereads the copy
             vaultTasks(self)
             self:refreshPanel()
         end)
@@ -209,9 +209,9 @@ function Dashboard:syncVaultNow()
     end
 end
 
---- Executa a ação de uma área tocada (livro, agenda, clima).
---[==[ 7.3 (Q5): os botões dos estados vazios abrem o diálogo certo, com o
-     painel aberto por baixo (ao fechar, o painel é redesenhado). ]==]
+--- Runs the action of a tapped area (book, agenda, weather).
+--[==[ 7.3 (Q5): empty state buttons open the right dialog, with the
+     panel open underneath (on close, the panel is redrawn). ]==]
 function Dashboard:runSetup(what)
     if what == "calendar" then self:addUrlDialog()
     elseif what == "city" then self:cityDialog()
@@ -234,9 +234,9 @@ function Dashboard:runAction(action)
         elseif action.new_task then self:newTask()
         elseif action.projects then require("repouso_panels").showProjects(self)
         elseif action.plugins then require("repouso_panels").showPlugins(self)
-        -- 6.6.1: página Notas (anotações do Obsidian)
+        -- 6.6.1: Notes page (Obsidian notes)
         elseif action.note and require("repouso_handnote_notes").isHand(action.note) then
-            -- 7.9: a nota à mão abre no caderno (ou no Ink Away)
+            -- 7.9: the handwritten note opens in the notebook (or in Ink Away)
             local rel = action.note
             require("repouso_safe").call(
                 "nota à mão",
@@ -244,11 +244,11 @@ function Dashboard:runAction(action)
             )
         elseif action.note then
             require("repouso_panels").showNote(self, action.note)
-        -- 7.0: área de leitura da página Notas: escolher a nota, mudar o trecho
+        -- 7.0: Notes page reading area: choose the note, change the excerpt
         elseif action.note_pick then
             require("repouso_vaultnotes").setView(action.note_pick)
             self:refreshPanel()
-        -- 7.22.1: Fixar embaixo da nota; a nota à vista continua a mesma
+        -- 7.22.1: Pin below the note; the visible note stays the same
         elseif action.note_pin then
             local VN, rel = require("repouso_vaultnotes"), action.note_pin
             local list, on = require("repouso_vaultnav").togglePin(self:getSetting("notes_pinned"), rel)
@@ -263,15 +263,15 @@ function Dashboard:runAction(action)
             local np = action.note_page
             require("repouso_vaultnotes").setView(np.rel, np.page, np.mtime)
             self:refreshPanel()
-        -- 7.0.2: editar a nota da área de leitura (nota grande demais: Anotar
-        -- no fim); 7.3: pelo toque longo no texto (o toque vira a página)
+        -- 7.0.2: edit the reading area note (note too large: Append
+        -- at the end); 7.3: by long press on the text (tap turns the page)
         elseif action.note_edit then
             local VN = require("repouso_vaultnotes")
             local sc = VN.scope(self)
             local P = require("repouso_panels")
             if sc and VN.editable(sc.dir, action.note_edit) then P.noteEdit(self, action.note_edit)
             else P.noteAppend(self, action.note_edit) end
-        -- 7.2: caixa de tarefa na área de leitura: marca ou desmarca e grava
+        -- 7.2: task checkbox in the reading area: checks or unchecks and saves
         elseif action.note_task then
             local VN = require("repouso_vaultnotes")
             local sc = VN.scope(self)
@@ -290,27 +290,27 @@ function Dashboard:runAction(action)
         elseif action.note_add then require("repouso_panels").noteAppend(self, action.note_add)
         elseif action.note_new then require("repouso_panels").noteNew(self)
         elseif action.note_hand then require("repouso_panels").noteHand(self, action.note_hand) -- 7.26
-        elseif action.note_draw then -- 7.26.1: sempre aqui: o Ink Away abriria o caderno único dele, na última página
+        elseif action.note_draw then -- 7.26.1: always here: Ink Away would open its single notebook, on the last page
             Safe.call("nota à mão", function() return require("repouso_handnote_ui").open(self) end)
         elseif action.handnote then self:openHandnote() -- 7.7
-        -- 7.2: a nota do dia (a do cofre ou a local), criada se faltar
+        -- 7.2: the daily note (vault or local), created if missing
         elseif action.note_daily then require("repouso_panels").openDaily(self)
         elseif action.vault_sync then self:syncVaultNow()
-        -- 7.2: o cofre na cópia do Kindle, sem Wi-Fi (o servidor fica dentro)
+        -- 7.2: the vault in the Kindle copy, without Wi-Fi (the server is inside)
         elseif action.vault_browse then
             local Panels = require("repouso_panels")
             if action.vault_browse == "local" then Panels.showLocalNotes(self) else Panels.showVaultLocal(self) end
-        -- 7.0.2: o cofre inteiro no servidor, pasta por pasta
+        -- 7.0.2: the whole vault on the server, folder by folder
         elseif action.vault_remote then require("repouso_panels").showVault(self)
         elseif action.reading then
-            -- cada cartão abre a sua janela: Hoje, Média diária (semana), Sequência
+            -- each card opens its window: Today, Daily average (week), Streak
             local kind = type(action.reading) == "string" and action.reading or "week"
             local Panels = require("repouso_panels")
             if kind == "today" then Panels.showReadingToday(self)
             elseif kind == "streak" then Panels.showStreak(self)
             else Panels.showReadingWeek(self) end
         elseif action.quote then
-            -- 5.3: toque no trecho do dia: o próximo grifo (até a meia-noite)
+            -- 5.3: tap on the excerpt of the day: the next highlight (until midnight)
             self:nextQuote()
             if self.standby_screen and self.standby_screen.render then
                 self.standby_screen:render()
@@ -328,10 +328,10 @@ function Dashboard:runAction(action)
                     UIManager:setDirty(scr, "full")
                 end
             end)
-            -- sem Wi-Fi (recusou ligar, ou não há rede): diz que os dados continuam os mesmos
+            -- no Wi-Fi (refused to turn on, or no network): says the data is still the same
             UIManager:scheduleIn(45, function()
                 if finished or Dashboard._suspended or isConnected() then return end
-                if scr and self.standby_screen ~= scr then return end -- já saiu do painel
+                if scr and self.standby_screen ~= scr then return end -- already left the panel
                 local okf, ft = pcall(self.freshText, self)
                 UIManager:show(InfoMessage:new{
                     text = T("Sem internet: ") .. ((okf and ft) and ft:gsub("^atualizado", "dados de") or T(
@@ -365,13 +365,13 @@ function Dashboard:runAction(action)
         elseif action.setup then self:runSetup(action.setup)
         elseif action.week_day then require("repouso_panels").showDay(self, action.week_day)
         elseif action.notes_space then
-            -- 7.4: Locais ↔ Obsidian na página Notas
+            -- 7.4: Local ↔ Obsidian on the Notes page
             if self:getSetting("notes_space") ~= action.notes_space then
                 self:setSetting("notes_space", action.notes_space)
                 self:refreshPanel()
             end
         elseif action.notes_sort then
-            -- 7.3.3: ordem da lista da página Notas (recentes ↔ nome)
+            -- 7.3.3: order of the Notes page list (recent ↔ name)
             self:setSetting("notes_sort", self:getSetting("notes_sort") == "name" and "recent" or "name")
             self:refreshPanel()
         end
@@ -385,9 +385,9 @@ function Dashboard:runAction(action)
     end
 end
 
---- Área tocável sob um ponto (a menor, se houver sobreposição).
---- 7.3: sem acerto exato, vale a área ampliada até 52 px (repouso_style)
---- de centro mais perto; o toque exato continua vencendo.
+--- Touchable area under a point (the smallest, if overlapping).
+--- 7.3: without an exact hit, the area enlarged to 52 px (repouso_style)
+--- with the nearest center counts; the exact tap still wins.
 function Dashboard.hitAt(hits, pos)
     if not hits or not pos then return nil end
     local best, best_area
@@ -440,7 +440,7 @@ function Dashboard:morningData(now)
     return data
 end
 
---- Aparece só uma vez por dia, de manhã, no painel.
+--- Appears only once a day, in the morning, on the panel.
 function Dashboard:maybeMorning(now)
     now = now or os.time()
     if not self:getSetting("morning_summary") then return false end
@@ -454,7 +454,7 @@ function Dashboard:maybeMorning(now)
     return ok
 end
 
--- 7.24: cada tela olha a pasta das tarefas (TaskNotes) uma vez só
+-- 7.24: each screen looks at the tasks folder (TaskNotes) only once
 for _, name in ipairs({ "buildView", "buildContext", "pageData", "standEvents", "eventsBetween", "morningData" }) do
     local fn = Dashboard[name]
     if fn then Dashboard[name] = function(...) return require("repouso_tasknotes").once(fn, ...) end end

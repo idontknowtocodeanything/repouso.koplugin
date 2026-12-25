@@ -1,9 +1,9 @@
 --[[--
-7.22: "Feita: Regar as plantas  [Desfazer]": uma faixa no pé da tela, por
-alguns segundos, no lugar da pergunta antes de concluir ou adiar. Um toque
-fora dela a fecha e segue para o que está embaixo.
-No relógio de mesa a faixa é desenhada por ele, para girar junto; ali também
-saem os avisos curtos do Repouso quando ele está em paisagem.
+7.22: "Feita: Regar as plantas  [Desfazer]": a band at the bottom of the screen, for
+a few seconds, instead of asking before completing or postponing. A tap
+outside closes it and goes on to what is underneath.
+On the desk clock the band is drawn by the clock, to rotate with it; Repouso's
+short notices also come out there when it is in landscape.
 ]]
 local CenterContainer = require("ui/widget/container/centercontainer")
 local Device = require("device")
@@ -20,13 +20,13 @@ local TextWidget = require("ui/widget/textwidget")
 local UIManager = require("ui/uimanager")
 require("repouso_compat")
 
--- BUTTON: altura do botão; SECS: tempo na tela (menos que Queue.HOLD: enquanto
--- a faixa está ali, dá para desfazer)
+-- BUTTON: button height; SECS: time on screen (less than Queue.HOLD: while
+-- the band is there, you can undo)
 local Undo = { SECS = 20, BUTTON = 54 }
 
 local function T(s) return require("repouso_i18n").T(s) end
 
---- A faixa para uma tela de `w` por `h`: o widget, onde fica e onde está o botão.
+--- The band for a `w` by `h` screen: the widget, where it sits and where the button is.
 local function build(w, h, c, text, button, up)
     local V = require("repouso_view")
     local reg, bold = V.resolveFonts()
@@ -53,7 +53,7 @@ local function build(w, h, c, text, button, up)
         radius = Size.radius.window, line }
     local box = Geom:new{ w = bw_out, h = row_h + 2 * (pad + b) }
     box.x, box.y = math.floor((w - box.w) / 2), h - box.h - up
-    -- o canto direito inteiro da faixa vale como botão
+    -- the whole right corner of the band counts as the button
     local hit = btn and Geom:new{ x = box.x + box.w - btn_w - 2 * pad - b, y = box.y,
         w = btn_w + 2 * pad + b, h = box.h }
     return g, box, hit
@@ -61,13 +61,13 @@ end
 
 local function inside(r, x, y) return r and x >= r.x and y >= r.y and x < r.x + r.w and y < r.y + r.h end
 
--- ------------------------------------------------------- fora do relógio
-local Bar = InputContainer:extend{ name = "repouso_undo", modal = true } -- modal: por cima da janela aberta
+-- ------------------------------------------------------- outside the clock
+local Bar = InputContainer:extend{ name = "repouso_undo", modal = true } -- modal: on top of the open window
 
 function Bar:init()
     local Screen = Device.screen
     local W, H = Screen:getWidth(), Screen:getHeight()
-    -- acima das abas do painel
+    -- above the panel tabs
     self[1], self.dimen, self.hit = build(W, H, self.colors, self.text, self.button, require("repouso_style").px(114))
     if Device:hasKeys() then self.key_events = { Close = { { Device.input.group.Back } } } end
     self._end = function() self:finish() end
@@ -101,13 +101,13 @@ function Bar:onGesture(ev)
         end
         return true
     end
-    -- fora: a faixa sai e o toque segue para a tela de baixo
+    -- outside: the band leaves and the tap goes to the screen below
     self:finish()
     UIManager:nextTick(function() UIManager:handleInputEvent(require("ui/event"):new("Gesture", ev)) end)
     return true
 end
 
---- Mostra `text` com o botão Desfazer, que chama `fn`.
+--- Shows `text` with the Undo button, which calls `fn`.
 function Undo.show(plugin, text, fn)
     if Undo.bar then Undo.bar:finish() end
     local scr = plugin.stand_screen
@@ -121,8 +121,8 @@ function Undo.show(plugin, text, fn)
     return bar
 end
 
--- ------------------------------------------------------ no relógio de mesa
---- Põe a faixa no relógio `scr` por `secs` segundos.
+-- ------------------------------------------------------ on the desk clock
+--- Puts the band on clock `scr` for `secs` seconds.
 function Undo.inClock(scr, text, secs, button, fn)
     Undo.leaveClock(scr)
     local n = { text = text, button = button, fn = fn }
@@ -153,7 +153,7 @@ function Undo.paintClock(scr, bb, x, y)
     if g.free then g:free() end
 end
 
---- O toque caiu na faixa? Fecha (e desfaz, no botão). true: era dela.
+--- Did the tap land on the band? Closes (and undoes, on the button). true: it was its.
 function Undo.tapClock(scr, px, py)
     local n = scr.notice
     if not (n and inside(n.box, px, py)) then return false end

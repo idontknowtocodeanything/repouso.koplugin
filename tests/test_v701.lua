@@ -1,4 +1,4 @@
--- 7.0.1: a janela Ajustes mostra os ajustes da página do painel que está na tela.
+-- 7.0.1: the Settings window shows the settings of the panel page on screen.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -58,7 +58,7 @@ plug.mindwtrConfigured = real_conf
 local nr = Panels.panelSettingsRows(plug, "notes")
 T.ok(#nr >= 2 and nr[1].action and nr[2].action, "Notas: a pasta e o servidor")
 for _, r in ipairs(nr) do T.ok(not r.label:find("Navegar", 1, true) and not r.label:find("Buscar", 1, true), "Notas: só ajustes: " .. r.label) end
-do -- 7.18: cada título de grupo uma vez só
+do -- 7.18: each group title only once
     local seen, last, twice = {}, nil, nil
     for _, r in ipairs(Panels.panelSettingsRows(plug, "today")) do
         if r.group ~= last then twice = twice or seen[r.group] and r.group; seen[r.group], last = true, r.group end
@@ -90,7 +90,7 @@ T.eq(plug:getSetting("show_holidays"), not before, "trocado na hora")
 T.ok(tostring(S.shown[#S.shown].title):find("Semana", 1, true) ~= nil, "a janela reabre na mesma página")
 plug:setSetting("show_holidays", before)
 T.ok(not tapText(S.shown[#S.shown], "Atualizar os calendários agora"), "7.16: atualizar fica só em Mais")
--- Hoje: escolher o modelo pela janela
+-- Today: choose the layout via the window
 fake_screen.page = "today"
 pop = plug:showPanelSettings(fake_screen)
 T.ok(tapText(pop, "Modelo da tela de descanso"), "toque no modelo da tela de descanso")
@@ -101,7 +101,7 @@ mp = S.shown[#S.shown]
 T.ok(tapText(mp, "○  Grifo"), "escolhe o Grifo (7.3: era Calmo)")
 T.eq(plug:currentMode("lock"), "calm", "vale na tela de descanso")
 T.eq(plug:currentMode("panel"), "full", "e o painel continua o mesmo")
--- sem página (painel sem abas): Hoje
+-- no page (panel without tabs): Today
 fake_screen.page = nil
 pop = plug:showPanelSettings(fake_screen)
 T.ok(tostring(pop.title):find("Hoje", 1, true) ~= nil, "sem abas: os ajustes de Hoje")

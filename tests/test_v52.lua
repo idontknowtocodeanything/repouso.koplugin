@@ -1,4 +1,4 @@
--- 5.2: voltar à versão anterior, conferência completa, fila do Mindwtr.
+-- 5.2: roll back to the previous version, full check, Mindwtr queue.
 local T = require("testlib")
 local S = require("stubs")
 local lfs = require("lfs")
@@ -32,7 +32,7 @@ local listed = table.concat(files, ",")
 T.ok(not listed:find(".anterior", 1, true), "a cópia não entra na lista do plugin")
 
 T.suite("5.2: voltar e voltar de novo")
--- "atualiza" para a 5.2.0 (com um módulo novo)
+-- "updates" to 5.2.0 (with a new module)
 write(D .. "/_meta.lua", 'return { version = "5.2.0" }')
 write(D .. "/main.lua", 'return "main 5.2.0"')
 write(D .. "/repouso_novo.lua", "return 3")
@@ -148,7 +148,7 @@ T.eq(Queue.pending(plug, "t1"), "complete", "a tarefa sabe que está na fila")
 local add_id = Queue.list(plug)[3].id
 T.ok(type(add_id) == "string" and #add_id == 36, "nova já tem id")
 
--- 5.3.1: a fila vai numa gravação só (um GET e um PUT), num WebDAV de mentira
+-- 5.3.1: the queue goes in a single write (one GET and one PUT), on a fake WebDAV
 local QDOC = '{"version":3,"tasks":[{"id":"t1","title":"Comprar pão","status":"next"},'
     .. '{"id":"t2","title":"Reunião","status":"done"},{"id":"t5","title":"Ler","status":"next"}],"projects":[]}'
 local qs = { text = QDOC, gets = 0, puts = 0, up = false }
@@ -158,7 +158,7 @@ local qdav = { request = function(_, o)
     qs.gets = qs.gets + 1
     return qs.text, nil, 200, { etag = '"' .. #qs.text .. '"' }
 end }
--- sem rede: nada sai da fila, a ordem fica
+-- no network: nothing leaves the queue, order stays
 local sent, _, ferr = Queue.flush(plug, qdav)
 T.eq(sent, 0, "sem rede: nada enviado")
 T.ok(ferr and ferr:find("timeout"), "diz o erro")
@@ -178,7 +178,7 @@ local byId = {}
 for _, t in ipairs(qdata.tasks) do byId[t.id] = t end
 T.eq(byId.t1.status, "done", "feita gravada")
 T.ok(byId[add_id] and byId[add_id].status == "inbox" and byId[add_id].title == "Regar", "nova: com o mesmo id")
--- amanhã enviado meses depois: fica para hoje, não para o passado
+-- tomorrow sent months later: stays for today, not the past
 plug:setSetting("mindwtr_queue", { { op = "postpone", id = "t5", at = t_tap } })
 Queue.flush(plug, qdav)
 local pout = {}
@@ -195,7 +195,7 @@ Mindwtr.postponeInText(QDOC, "t5", recent, pout)
 qdata = require("repouso_http").decodeJSON(qs.text)
 for _, t in ipairs(qdata.tasks) do byId[t.id] = t end
 T.eq(byId.t5[pout.field], pout.value, "envio no mesmo dia: amanhã a partir do toque")
--- erro do servidor no envio: a fila inteira fica
+-- server error on send: the whole queue stays
 plug:setSetting("mindwtr_queue", { { op = "complete", id = "t5", at = recent } })
 local realReq = qdav.request
 qdav.request = function(u, o) if o.method == "PUT" then return nil, "HTTP 500", 500 end return realReq(u, o) end
@@ -240,7 +240,7 @@ os.time = function(t) return t and real_time(t) or real_time() + Queue.HOLD + 1 
 local tp = Panels.showTasks(plug)
 T.ok(tp.subtitle:find("1 esperando o Wi-Fi", 1, true), "lista mostra a fila")
 local wrote = 1
--- 7.18: depois de concluir, volta para onde a tarefa foi aberta
+-- 7.18: after completing, returns to where the task was opened
 do
     local real_tasks, lists, back_n = Panels.showTasks, 0, 0
     Panels.showTasks = function() lists = lists + 1 end
@@ -264,7 +264,7 @@ do
     plug.standby_screen = nil
     Panels.showTasks = real_tasks
 end
--- conectou: envia sozinho
+-- connected: sends by itself
 local realMany = Mindwtr.writeMany
 Mindwtr.writeMany = function(_, _, _, _, ops, _, _, result)
     wrote = wrote + 10 * #ops

@@ -1,5 +1,5 @@
--- 7.0.5: manchetes das notícias (RSS) no Almanaque, na tela de descanso e no
--- painel; no bloqueio, só o que já está na memória.
+-- 7.0.5: news headlines (RSS) in Almanac, on the sleep screen and on the
+-- panel; on lock, only what is already in memory.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -68,7 +68,7 @@ local txt = textsOf(view)
 T.ok(txt:find("MANCHETES", 1, true) ~= nil, "o bloco aparece")
 T.ok(txt:find("Chuva forte até domingo", 1, true) ~= nil, "com a manchete")
 T.ok(txt:find("Jornal Exemplo", 1, true) ~= nil, "e o feed")
--- no bloqueio, sem tocar no disco
+-- on lock, without touching disk
 Safe.locking = true
 local okl, lctx = pcall(plug.buildContext, plug, "screensaver")
 Safe.locking = false
@@ -76,20 +76,20 @@ T.ok(okl and lctx.news_headlines ~= nil, "no bloqueio, da memória")
 local pctx = plug:buildContext("standby")
 pctx.pages, pctx.page = V.PAGES, "today"
 T.ok(textsOf(V.build(pctx)):find("MANCHETES", 1, true) ~= nil, "no painel, no Almanaque também")
--- a opção
+-- the option
 plug:setSetting("almanac_news", false)
 ctx = plug:buildContext("screensaver")
 T.eq(ctx.news_headlines, nil, "desligada: sem manchetes")
 T.ok(textsOf(V.build(ctx)):find("MANCHETES", 1, true) == nil, "e sem o bloco")
 plug:setSetting("almanac_news", nil)
--- outros modos: nada
+-- other modes: nothing
 plug:applyMode("calm", nil, "lock")
 T.eq(plug:buildContext("screensaver").news_headlines, nil, "só no Almanaque")
--- sem grupos escolhidos: nada
+-- no groups chosen: nothing
 plug:applyMode("almanac", nil, "lock")
 plug:setSetting("news_groups", nil)
 T.eq(plug:buildContext("screensaver").news_headlines, nil, "sem grupos de notícias: nada")
--- os Ajustes
+-- the Settings
 plug:setSetting("news_groups", { "Cidade" })
 local Panels = require("repouso_panels")
 local function headlines()

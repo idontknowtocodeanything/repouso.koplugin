@@ -1,5 +1,5 @@
--- Recursos novos: proteção de erros, meta, ritmo, bateria, resumo de hoje,
--- lembrete, agenda só de hoje, tema automático e detalhes do livro.
+-- New features: error protection, goal, pace, battery, today's summary,
+-- reminder, today-only agenda, automatic theme and book details.
 local T = require("testlib")
 local S = require("stubs")
 local Extras = require("repouso_extras")
@@ -63,7 +63,7 @@ T.suite("resumo de hoje e lembrete")
 local now = os.time{ year = 2026, month = 12, day = 11, hour = 13, min = 50 }
 local function at(d, h, m) return os.time{ year = 2026, month = 12, day = d, hour = h, min = m or 0 } end
 local evs = {
-    { summary = "Café", start = at(11, 9), finish = at(11, 10) },               -- já passou
+    { summary = "Café", start = at(11, 9), finish = at(11, 10) },               -- already passed
     { summary = "Feira", start = at(11, 0), finish = at(12, 0), all_day = true },
     { summary = "Reunião", location = "Sala 2", start = at(11, 14), finish = at(11, 15) },
     { summary = "Jantar", start = at(11, 20), finish = at(11, 22) },

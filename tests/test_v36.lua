@@ -1,4 +1,4 @@
--- 3.6: aviso de versão espera a janela fechar (a contagem regressiva saiu na 4.0.2).
+-- 3.6: version notice waits for the window to close (the countdown was removed in 4.0.2).
 local T = require("testlib")
 local S = require("stubs")
 local UI = require("ui/uimanager")

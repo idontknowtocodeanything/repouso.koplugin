@@ -1,15 +1,15 @@
 --[[--
-7.6.7: os seus grifos no desenho da Folha (e do EinkDashboard), com os
-títulos em faixas ligados:
-* modelo Grifo do dia: no alto o dia espaçado, a data e a hora (ou "bloqueado
-  às") e o clima numa linha; depois, entre traços, o rótulo "GRIFO DO DIA",
-  o trecho grande alinhado à esquerda e, embaixo, o livro em negrito e o
-  autor em cinza;
-* bloco do grifo no painel e na tela Completa: o trecho em preto e o livro
-  · autor embaixo, à esquerda (antes cinza, com a fonte encostada à direita);
-* faixa do grifo na Folha, quando sobra espaço.
-Sem disco e sem rede: usa ctx.quote, que já vem pronto.
-Carregado por repouso_view.lua: require("repouso_view_highlight")(DashboardView, P).
+7.6.7: your highlights in the Sheet (and EinkDashboard) design, with
+band titles on:
+* Highlight of the day layout: at the top the spaced day, the date and time (or
+  "bloqueado às") and the weather on a line; then, between rules, the label
+  "GRIFO DO DIA", the large excerpt left-aligned and, below, the book in bold
+  and the author in grey;
+* highlight block on the panel and Full screen: the excerpt in black and book
+  · author below, on the left (before, grey, with the source pushed right);
+* highlight band in the Sheet, when there is space left.
+No disk and no network: uses ctx.quote, which comes ready.
+Loaded by repouso_view.lua: require("repouso_view_highlight")(DashboardView, P).
 ]]
 return function(DashboardView, P)
 local C = P.C
@@ -34,10 +34,10 @@ local function line(s, f, color, width)
 end
 local function label(s, width) return DashboardView.capsLabel(T(s), width) end
 
---- O livro e o autor, cada um na sua linha ({ título, autor }), curtos.
+--- Book and author, each on its own line ({ title, author }), short.
 function DashboardView.highlightSource(q)
     if type(q) ~= "table" then return nil, nil end
-    local src = DashboardView.quoteSource(q) -- "— Título, Autor" (já encurtado)
+    local src = DashboardView.quoteSource(q) -- "— Título, Autor" (already shortened)
     src = src:gsub("^— ", "")
     local title = tostring(q.title or ""):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
     local author = tostring(q.author or ""):match("^%s*([^\n;&]+)") or ""
@@ -48,8 +48,8 @@ function DashboardView.highlightSource(q)
     return title, author
 end
 
---- 7.28: na tela de descanso, o grifo do livro que a mesma tela já nomeia (`book`) vai sem o
---- título e o autor embaixo. Devolve o contexto para montar o grifo.
+--- 7.28: on the sleep screen, a highlight from the book the same screen already names (`book`) goes without
+--- title and author below. Returns the context to build the highlight.
 function DashboardView.quoteOnce(ctx, book)
     local q = ctx.quote
     if ctx.mode ~= "screensaver" or type(q) ~= "table" or type(book) ~= "table" then return ctx end
@@ -58,7 +58,7 @@ function DashboardView.quoteOnce(ctx, book)
     return same and setmetatable({ quote_show_book = false }, { __index = ctx }) or ctx
 end
 
--- livro em negrito e autor em cinza numa linha só (para a faixa, que é curta)
+-- book in bold and author in grey on one line (for the band, which is short)
 local function sourceLine(q, width, bf, rf)
     local title, author = DashboardView.highlightSource(q)
     if not (title or author) then return nil end
@@ -71,7 +71,7 @@ local function sourceLine(q, width, bf, rf)
     return hg
 end
 
--- livro em negrito e autor em cinza, à esquerda
+-- book in bold and author in grey, on the left
 local function sourceBlock(q, width, bf, rf)
     local title, author = DashboardView.highlightSource(q)
     if not (title or author) then return nil end
@@ -81,8 +81,8 @@ local function sourceBlock(q, width, bf, rf)
     return g
 end
 
---- A faixa do grifo (painel, Completa, Folha): rótulo, trecho e a fonte.
---- nil se não couber em `max_h` (o grifo inteiro ou nada, se `whole`).
+--- The highlight band (panel, Full, Sheet): label, excerpt and source.
+--- nil if it does not fit in `max_h` (the whole highlight or nothing, if `whole`).
 function DashboardView.highlightBand(ctx, width, max_h, max_lines, lab, whole)
     local q = ctx.quote
     local text = q and q.text and DashboardView.quoteText(q.text)
@@ -124,7 +124,7 @@ function DashboardView.highlightBand(ctx, width, max_h, max_lines, lab, whole)
     return g
 end
 
---- Modelo Grifo do dia em faixas.
+--- Highlight of the day layout in bands.
 function DashboardView._buildHighlightTemplate(ctx, width, height)
     local q = ctx.quote
     local text = q and q.text and DashboardView.quoteText(q.text)
@@ -132,7 +132,7 @@ function DashboardView._buildHighlightTemplate(ctx, width, height)
     local now = ctx.now
     local pad = Size.span.vertical_large * 2
     local g = VerticalGroup:new{ align = "left" }
-    -- topo: dia espaçado | a data e a hora (ou "bloqueado às") | o clima
+    -- top: spaced day | date and time (or "bloqueado às") | weather
     local wd = DashboardView.formatLongDate(now)
     local comma = wd:find(",")
     local day = comma and wd:sub(1, comma - 1) or wd
@@ -152,7 +152,7 @@ function DashboardView._buildHighlightTemplate(ctx, width, height)
     g[#g + 1] = VerticalSpan:new{ width = pad }
     g[#g + 1] = label("GRIFO DO DIA", width)
     g[#g + 1] = VerticalSpan:new{ width = Size.span.vertical_default }
-    -- embaixo: o livro e o autor, e "amanhã" se houver
+    -- below: book and author, and "amanhã" if any
     local bf, rf = face(C.FACE_BOLD, fsize(0.030, 10)), face(C.FACE_REGULAR, fsize(0.026, 9))
     local src = ctx.quote_show_book ~= false and sourceBlock(q, width, bf, rf) or nil
     local tail = VerticalGroup:new{ align = "left" }
@@ -167,7 +167,7 @@ function DashboardView._buildHighlightTemplate(ctx, width, height)
     end
     local avail = height - DashboardView.heightOf(g) - tail:getSize().h - pad * 2
     if avail < 40 then g:free(); tail:free(); return nil end
-    -- o trecho: a maior letra em que ele cabe inteiro, alinhado à esquerda
+    -- the excerpt: the largest font in which it fits whole, left-aligned
     local box
     for _, r in ipairs(DashboardView.QUOTE_SIZES or { 0.046, 0.040, 0.035, 0.031, 0.028 }) do
         local b = TextBoxWidget:new{
@@ -189,7 +189,7 @@ function DashboardView._buildHighlightTemplate(ctx, width, height)
         box = TextBoxWidget:new{ text = text, face = qf, width = width, alignment = "left", fgcolor = C.TEXT,
             height = lh * math.max(1, math.floor(avail / lh)), height_overflow_show_ellipsis = true }
     end
-    -- o trecho no meio da sobra, perto do rótulo (em cima), como uma página
+    -- the excerpt in the middle of the leftover, near the label (above), like a page
     g[#g + 1] = LeftContainer:new{ dimen = Geom:new{ w = width, h = avail }, box }
     g[#g + 1] = VerticalSpan:new{ width = pad }
     g[#g + 1] = tail

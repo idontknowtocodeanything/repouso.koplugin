@@ -1,13 +1,13 @@
 --[==[--
-7.2: o cofre do Obsidian pela cópia no Kindle (sem Wi-Fi): pastas com a
-contagem de notas, o caminho no alto ("Cofre › Projetos"), "‹ Acima" que
-volta à página onde você estava, notas fixadas e abertas há pouco, busca
-pelo nome ou pelo texto, nota nova na pasta aberta e a nota do dia. Na nota:
-os títulos (pular para um) e as ligações [[ ]] (e as notas que apontam para
-ela). A lógica fica em repouso_vaultnav.lua.
-7.3: as etiquetas, com o índice das ligações (repouso_vaultindex.lua),
-atualizado aos poucos.
-Carregado por repouso_panels.lua: require("repouso_panels_vaultlocal")(Panels, P).
+7.2: the Obsidian vault via the copy on the Kindle (no Wi-Fi): folders with
+note counts, the path at the top ("Cofre › Projetos"), "‹ Acima" which
+returns to the page you were on, pinned and recently opened notes, search
+by name or text, new note in the open folder and the day note. In a note:
+the headings (jump to one) and [[ ]] links (and notes that point to
+it). The logic is in repouso_vaultnav.lua.
+7.3: tags, with the link index (repouso_vaultindex.lua),
+updated incrementally.
+Loaded by repouso_panels.lua: require("repouso_panels_vaultlocal")(Panels, P).
 ]==]
 return function(Panels, P)
 local FrameContainer = P.FrameContainer
@@ -37,7 +37,7 @@ end
 
 local function scope(plugin)
     local VN = require("repouso_vaultnotes")
-    -- 7.4: abrir o cofre é estar na seção Obsidian da página Notas
+    -- 7.4: opening the vault means being in the Obsidian section of the Notes page
     if plugin:getSetting("notes_space") == "local" then plugin:setSetting("notes_space", "vault") end
     local sc = VN.scope(plugin, { vault = true })
     if not sc then
@@ -46,24 +46,24 @@ local function scope(plugin)
     return sc
 end
 
---- 7.5.1: as ligações valem também para as notas locais (na seção Locais).
+--- 7.5.1: links also apply to local notes (in the Locais section).
 local function noteScope(plugin)
     local sc = require("repouso_vaultnotes").scope(plugin)
     if sc and sc.is_local then return sc end
     return scope(plugin)
 end
 
--- a página de cada pasta, para "‹ Acima" voltar aonde você estava
+-- each folder's page, so "‹ Acima" returns to where you were
 local positions = {}
 
 local function when(mtime)
     return mtime and mtime > 0 and os.date("%d/%m/%Y", mtime) or nil
 end
 
---- 7.2: uma linha tocável das listas do cofre: a marca (▸ pasta, · nota,
---- "pin" fixada, com o alfinete), o nome e, embaixo, um detalhe em letra menor.
---- 7.24: `side` (a data, a conta) fica à direita do nome, na mesma linha; se o
---- nome é comprido, desce para o detalhe (ou não aparece, com `meta` cheio).
+--- 7.2: a tappable row of the vault lists: the mark (▸ folder, · note,
+--- "pin" pinned, with the pushpin), the name and, below, a detail in smaller text.
+--- 7.24: `side` (the date, the count) sits right of the name, on the same line; if the
+--- name is long, it moves down to the detail (or does not appear, with `meta` full).
 function Panels.vaultRow(w, c, mark, name, meta, cb, muted, side)
     local name_face, meta_face, mark_face = regular(0.029), regular(0.022), bold(0.028)
     local mark_w = text("▸", mark_face, c.text):getSize().w + Size.span.horizontal_default * 2
@@ -93,7 +93,7 @@ function Panels.vaultRow(w, c, mark, name, meta, cb, muted, side)
         },
     }
     if meta and meta ~= "" then table.insert(right, text(meta, meta_face, c.muted, name_w)) end
-    -- 7.23: a linha que abre algo tem pelo menos 48 px (o alvo do dedo e da caneta)
+    -- 7.23: a row that opens something is at least 48 px (the finger and pen target)
     local pad = Size.span.vertical_default * 2
     if cb then pad = math.max(pad, require("repouso_style").px(48) - right:getSize().h) end
     local above = cb and math.floor(pad / 2) or 0
@@ -120,21 +120,21 @@ function Panels.folderCount(dirs, notes)
         .. (notes == 1 and T("1 nota") or string.format(T("%d notas"), notes))
 end
 
--- a pasta (nas listas de várias) e a data de uma nota
+-- the folder (in lists of several) and a note's date
 local function noteMeta(n, folder)
     local p = folder and require("repouso_vaultnav").parent(n.rel) or ""
     local wt = when(n.mtime)
     return p ~= "" and p or nil, wt ~= require("repouso_vaultnotes").shown(n.name) and wt or nil
 end
 
---- A linha de uma nota nas listas: a pasta embaixo (se houver), a data à direita.
+--- A note's row in the lists: the folder below (if any), the date on the right.
 local function noteRow(w, c, mark, n, cb, folder, snippet)
     local meta, date = noteMeta(n, folder)
     return Panels.vaultRow(w, c, mark, n.name, snippet or meta, cb, nil, date)
 end
 
---- 7.28: os desenhos soltos no fim de uma lista: a aba Notas só mostra os primeiros,
---- e o caderno não os repete mais. `leave`: fecha a janela antes de abrir um.
+--- 7.28: loose drawings at the end of a list: the Notes tab only shows the first ones,
+--- and the notebook no longer repeats them. `leave`: closes the window before opening one.
 local function drawings(plugin, w, c, items, leave)
     local HNotes = require("repouso_handnote_notes")
     local ok, list = pcall(HNotes.items, plugin, os.time())
@@ -148,8 +148,8 @@ local function drawings(plugin, w, c, items, leave)
     end
 end
 
---- Uma pasta da cópia do cofre no Kindle ("" = a raiz). `page`: a página
---- da lista (ao voltar).
+--- A folder of the vault copy on the Kindle ("" = the root). `page`: the list
+--- page (on return).
 function Panels.showVaultLocal(plugin, rel_dir, page)
     local sc = scope(plugin)
     if not sc then return nil end
@@ -175,7 +175,7 @@ function Panels.showVaultLocal(plugin, rel_dir, page)
     local function section(label)
         items[#items + 1] = { widget = sectionLabel(label, w, c), keep_with_next = true }
     end
-    -- na raiz: as fixadas e as abertas há pouco, antes das pastas
+    -- at the root: pinned and recently opened ones, before the folders
     if rel_dir == "" then
         local pins = Nav.existing(files, plugin:getSetting("notes_pinned"))
         if #pins > 0 then
@@ -226,7 +226,7 @@ function Panels.showVaultLocal(plugin, rel_dir, page)
             Panels.showVaultLocal(plugin, rel_dir)
     end }
     row2[#row2 + 1] = { text = T("Hoje"), close = true, callback = function() Panels.openDaily(plugin, here()) end }
-    -- 7.3: na raiz, as etiquetas (#) das notas
+    -- 7.3: at the root, the notes' tags (#)
     if rel_dir == "" then
         row2[#row2 + 1] =
             { text = T("Etiquetas"), close = true, callback = function() Panels.vaultTags(plugin, here()) end }
@@ -247,13 +247,13 @@ function Panels.showVaultLocal(plugin, rel_dir, page)
         buttons = { row1, row2 },
     }
     UIManager:show(popup)
-    -- 7.3: o índice das ligações, se ficou para trás (aos poucos, depois)
+    -- 7.3: the link index, if it fell behind (incrementally, later)
     pcall(Panels.vaultIndexRefresh, plugin, sc)
     return popup
 end
 
---- "+ Nota". 7.29: uma tela só, e a 1ª linha é o título. A nota nasce ao Salvar; antes disso há só o
---- rascunho. `sub`: a pasta aberta no cofre ("" ou nil: a raiz); `back` volta à janela de onde veio.
+--- "+ Nota". 7.29: a single screen, line 1 is the title. The note is created on Salvar; before that only
+--- the draft exists. `sub`: the folder open in the vault ("" or nil: root); `back` returns to the window.
 function Panels.noteNew(plugin, sub, back)
     local VN, Draft = require("repouso_vaultnotes"), require("repouso_notedraft")
     local sc = VN.scope(plugin)
@@ -290,7 +290,7 @@ function Panels.noteNew(plugin, sub, back)
                 local v = dialog:getInputText() or ""
                 if not v:match("%S") then return drop() end
                 local rel, err = VN.createFrom(sc.dir, v, nil, sub)
-                -- não gravou: a caixa fica aberta, com o rascunho ligado
+                -- not written: the box stays open, with the draft on
                 if not rel then return failed(T("Não deu para criar a nota: ") .. tostring(err)) end
                 pcall(function() require("repouso_handtext").learn(plugin, sc, rel) end)
                 drop()
@@ -304,8 +304,8 @@ function Panels.noteNew(plugin, sub, back)
     return dialog, watch
 end
 
---- 7.2: busca no cofre (cópia no Kindle) ou, 7.24, nas notas locais. 7.29: um botão só: procura no
---- nome e, sem achado, no texto (até alguns segundos num cofre grande).
+--- 7.2: search the vault (copy on the Kindle) or, 7.24, the local notes. 7.29: a single button: searches
+--- names and, with no match, the text (up to a few seconds in a large vault).
 function Panels.vaultSearch(plugin, back, query)
     local sc = noteScope(plugin)
     if not sc then return end
@@ -336,7 +336,7 @@ function Panels.vaultSearch(plugin, back, query)
     return dialog
 end
 
---- 7.29: lê as notas, com um aviso na tela enquanto isso.
+--- 7.29: reads the notes, with a notice on screen meanwhile.
 local function searchText(sc, files, q)
     local wait = require("ui/widget/infomessage"):new{ text = T("Buscando no texto…") }
     UIManager:show(wait)
@@ -347,7 +347,7 @@ local function searchText(sc, files, q)
     return ok and hits or {}, ok and cut
 end
 
---- Os resultados da busca. `content`: já no texto; senão, no nome e, sem achado, no texto (o toque abre a nota; "‹ Voltar" na nota volta aqui).
+--- Results. `content`: in text; else name, then text (tap opens note; "‹ Voltar" there returns here).
 function Panels.vaultResults(plugin, q, content, back, page)
     local sc = noteScope(plugin)
     if not sc then return nil end
@@ -384,7 +384,7 @@ function Panels.vaultResults(plugin, q, content, back, page)
         buttons[2] = { text = T("Buscar no texto"), close = true,
             callback = function() Panels.vaultResults(plugin, q, true, back) end }
     end
-    -- 7.3: sem "Fechar" (há o ×); "‹ Voltar" fica, ele navega
+    -- 7.3: no "Fechar" (there is the ×); "‹ Voltar" stays, it navigates
     if back then table.insert(buttons, 1, { text = T("‹ Voltar"), close = true, callback = function() back() end }) end
     popup = Popup:new{
         title = string.format(T("Busca: %s"), q),
@@ -400,9 +400,9 @@ function Panels.vaultResults(plugin, q, content, back, page)
     return popup
 end
 
---- 7.2: a nota do dia; cria se faltar e abre. No cofre, a pasta, o formato e
---- o modelo vêm das Notas diárias do Obsidian. 7.22.1: sem cofre, ou na seção
---- Locais, é uma nota só no Kindle ("2026-03-10.md").
+--- 7.2: the day note; creates it if missing and opens. In the vault, folder, format and
+--- template come from Obsidian's Daily notes. 7.22.1: with no vault, or in the Locais
+--- section, it is a Kindle-only note ("2026-03-10.md").
 function Panels.openDaily(plugin, back)
     local sc = noteScope(plugin)
     if not sc then return nil end
@@ -415,7 +415,7 @@ function Panels.openDaily(plugin, back)
     return Panels.showNote(plugin, rel, { back = back })
 end
 
---- 7.2: os títulos da nota: o toque abre a nota na página do título.
+--- 7.2: the note's headings: tap opens the note at the heading's page.
 --- `heads`: { {text, level, page} }.
 function Panels.noteOutline(plugin, rel, heads, reopen)
     local c = colors(plugin)
@@ -443,15 +443,15 @@ function Panels.noteOutline(plugin, rel, heads, reopen)
     return popup
 end
 
---- 7.23: "Ligar a uma nota": escolhe outra nota numa lista e põe a ligação
---- [[ ]] no fim desta, sem digitar nada.
-local last_link -- { path, before, after }: só a última, só na memória
+--- 7.23: "Ligar a uma nota": picks another note from a list and puts the
+--- [[ ]] link at the end of this one, without typing anything.
+local last_link -- { path, before, after }: only the last one, in memory only
 function Panels.linkUndo(sc, rel, run)
     local path = sc.dir .. "/" .. rel
     local l = last_link
     if not l or l.path ~= path then return false end
     local VN = require("repouso_vaultnotes")
-    if VN.read(sc.dir, rel) ~= l.after then last_link = nil; return false end -- a nota mudou depois
+    if VN.read(sc.dir, rel) ~= l.after then last_link = nil; return false end -- the note changed afterwards
     if not run then return true end
     last_link = nil
     local ok, err = VN.writeFile(path, l.before)
@@ -459,7 +459,7 @@ function Panels.linkUndo(sc, rel, run)
     return ok and true or false
 end
 
---- As notas do índice, menos as de `skip`: as mais novas primeiro ou por nome.
+--- The index notes, minus those in `skip`: newest first or by name.
 local function allNotes(files, skip, by_name)
     local Nav, VN, all = require("repouso_vaultnav"), require("repouso_vaultnotes"), {}
     for r, e in pairs(files or {}) do
@@ -475,7 +475,7 @@ local function allNotes(files, skip, by_name)
     return all
 end
 
---- 7.23: "Todas ›" em Locais (7.28: e os desenhos soltos no fim): a página Notas só mostra as primeiras.
+--- 7.23: "Todas ›" in Locais (7.28: and loose drawings at the end): Notes page only shows the first ones.
 function Panels.showLocalNotes(plugin, page)
     local sc = require("repouso_vaultnotes").scope(plugin)
     if not (sc and sc.is_local) then return nil end
@@ -499,7 +499,7 @@ function Panels.showLocalNotes(plugin, page)
     local pages = Popup.paginate(items, Popup.fixedBodyHeight(), w, true)
     popup = Popup:new{ title = T("Notas"), subtitle = #all == 1 and T("1 nota") or string.format(T("%d notas"), #all),
         colors = c, fixed = true, pages = pages, page = math.max(1, math.min(#pages, tonumber(page) or 1)),
-        -- 7.24: os mesmos botões do Cofre
+        -- 7.24: the same buttons as the Vault
         buttons = {
             { text = T("Buscar"), close = true, callback = function() Panels.vaultSearch(plugin, here()) end },
             { text = T("+ Nota"), close = true, callback = function() Panels.noteNew(plugin, nil, here()) end },
@@ -512,7 +512,7 @@ function Panels.showLocalNotes(plugin, page)
     return popup
 end
 
---- `back` abre Ligações de novo, já com o resultado.
+--- `back` opens Links again, already with the result.
 function Panels.noteLinkPick(plugin, rel, back)
     local sc = noteScope(plugin)
     if not sc then return nil end
@@ -530,7 +530,7 @@ function Panels.noteLinkPick(plugin, rel, back)
         local n = all[i]
         items[i] = noteRow(w, c, "+", n, function()
             UIManager:close(popup)
-            -- o nome basta, se leva a esta nota; senão, com a pasta
+            -- the name is enough, if it leads to this note; otherwise, with the folder
             local target = Nav.title(n.rel)
             if Nav.resolve(files, target, rel) ~= n.rel then target = n.rel:gsub("%.[mM][dD]$", "") end
             local before = VN.editable(sc.dir, rel) and VN.read(sc.dir, rel) or nil
@@ -556,8 +556,8 @@ function Panels.noteLinkPick(plugin, rel, back)
 end
 Panels.LINK_PICK = 60
 
---- 7.2: as ligações [[ ]] da nota e, se pedido, as notas que apontam para
---- ela. O toque abre a nota ligada ("‹ Voltar" volta aqui).
+--- 7.2: the note's [[ ]] links and, if asked, the notes that point to
+--- it. Tap opens the linked note ("‹ Voltar" returns here).
 function Panels.noteLinks(plugin, rel, reopen, backs)
     local sc = noteScope(plugin)
     if not sc then return nil end
@@ -573,11 +573,11 @@ function Panels.noteLinks(plugin, rel, reopen, backs)
         UIManager:close(popup)
         Panels.showNote(plugin, target, { back = again })
     end end
-    -- 7.3: com o índice em dia, as que apontam para esta já aparecem
+    -- 7.3: with the index up to date, the ones pointing here already appear
     if not backs then
         pcall(function()
             local Index = require("repouso_vaultindex")
-            Panels.vaultIndexReady(plugin, sc, rel) -- em até 1 s; o resto depois, aos poucos
+            Panels.vaultIndexReady(plugin, sc, rel) -- within 1 s; the rest later, incrementally
             if Index.fresh(sc.dir, files) then backs = { list = Nav.backlinks(sc.dir, files, rel), cut = false } end
         end)
     end
@@ -621,11 +621,11 @@ function Panels.noteLinks(plugin, rel, reopen, backs)
                 Panels.noteLinks(plugin, rel, reopen, { list = list, cut = cut })
             end)
     end
-    local buttons = { -- 7.24: "‹ Voltar" é sempre o primeiro à esquerda
+    local buttons = { -- 7.24: "‹ Voltar" is always the first on the left
         { text = T("‹ Voltar"), close = true, callback = function() reopen() end },
         { text = T("+ Ligação"), close = true, callback = function() Panels.noteLinkPick(plugin, rel, again) end },
     }
-    -- 7.23: a última ligação criada ainda dá para desfazer
+    -- 7.23: the last link created can still be undone
     if Panels.linkUndo(sc, rel) then
         buttons[3] = { text = T("Desfazer"), close = true, callback = function()
             Panels.linkUndo(sc, rel, true)
@@ -647,12 +647,12 @@ end
 
 
 ---------------------------------------------------------------------------
--- 7.3: índice das ligações e etiquetas
+-- 7.3: link and tag index
 
 
---- O índice das ligações pronto para perguntar: lê o que mudou, até um
---- pouco agora (`first` antes das outras); o resto fica para depois, aos
---- poucos. Devolve Index, as notas da cópia e quantas faltam ler.
+--- The link index ready to query: reads what changed, up to a
+--- little now (`first` before the others); the rest is left for later,
+--- incrementally. Returns Index, the copy's notes and how many remain to read.
 local function indexReady(plugin, sc, first)
     local Index = require("repouso_vaultindex")
     local Nav = require("repouso_vaultnav")
@@ -668,8 +668,8 @@ local function indexReady(plugin, sc, first)
 end
 Panels.vaultIndexReady = indexReady
 
---- Atualiza o índice das ligações em segundo plano, se ficou para trás
---- (nunca com o Kindle bloqueado nem com um livro aberto).
+--- Updates the link index in the background, if it fell behind
+--- (never with the Kindle locked or with a book open).
 function Panels.vaultIndexRefresh(plugin, sc)
     sc = sc or require("repouso_vaultnotes").scope(plugin, { vault = true })
     if not sc then return false end
@@ -677,8 +677,8 @@ function Panels.vaultIndexRefresh(plugin, sc)
     return Index.refresh(plugin, sc.dir, Index.pathFor(plugin, sc.is_local))
 end
 
---- As etiquetas (#) das notas, com quantas notas cada uma tem (as de
---- dentro, como a/b, recuadas embaixo da de fora). O toque mostra as notas.
+--- The notes' tags (#), with how many notes each has (nested
+--- ones, like a/b, indented below the outer one). Tap shows the notes.
 function Panels.vaultTags(plugin, back, page)
     local sc = scope(plugin)
     if not sc then return nil end
@@ -712,14 +712,14 @@ function Panels.vaultTags(plugin, back, page)
         fixed = true,
         pages = pages,
         page = math.max(1, math.min(#pages, tonumber(page) or 1)),
-        -- 7.3: sem "Fechar" (há o ×); "‹ Voltar" fica, ele navega
+        -- 7.3: no "Fechar" (there is the ×); "‹ Voltar" stays, it navigates
         buttons = back and { { text = T("‹ Voltar"), close = true, callback = function() back() end } } or {},
     }
     UIManager:show(popup)
     return popup
 end
 
---- As notas com uma etiqueta (ou uma de dentro dela: #a pega #a/b).
+--- The notes with a tag (or one nested in it: #a catches #a/b).
 function Panels.vaultTagNotes(plugin, tag, back, page)
     local sc = scope(plugin)
     if not sc then return nil end

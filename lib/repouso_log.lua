@@ -1,10 +1,10 @@
 --[[--
-Registro próprio do Repouso: koreader/repouso/.cache/repouso.log
+Repouso's own log: koreader/repouso/.cache/repouso.log
 
-Guarda os eventos que ajudam a entender um problema: início (com a versão),
-bloqueios, downloads e erros. Cada linha é só acrescentada ao arquivo (barato
-e seguro); o arquivo é aparado para as últimas linhas ao abrir o KOReader,
-nunca na hora de bloquear. Nada aqui pode gerar erro para quem chama.
+Keeps the events that help understand a problem: start (with version),
+locks, downloads and errors. Each line is only appended to the file (cheap
+and safe); the file is trimmed to the last lines when KOReader opens,
+never at lock time. Nothing here may raise an error to the caller.
 ]]
 
 local Log = { dir = nil, pending = {}, MAX_LINES = 200 }
@@ -13,16 +13,16 @@ function Log.path()
     return Log.dir and (Log.dir .. "/.cache/repouso.log") or nil
 end
 
---- 7.1: com o Kindle bloqueando ou dormindo, nada vai para o disco: a linha
---- espera na memória e é gravada junto com a próxima, já acordado.
---- (`Log.asleep` é ligado pelo plugin ao bloquear e desligado ao acordar.)
+--- 7.1: with the Kindle locking or asleep, nothing goes to disk: the line
+--- waits in memory and is written with the next one, once awake.
+--- (`Log.asleep` is set by the plugin on lock and cleared on wake.)
 local function quiet()
     if Log.asleep then return true end
     local Safe = package.loaded["repouso_safe"]
     return type(Safe) == "table" and Safe.locking and true or false
 end
 
-local hold = false -- 7.28: esta linha espera (Log.later)
+local hold = false -- 7.28: this line waits (Log.later)
 local function append(line)
     local path = Log.path()
     if not path or (line and (hold or quiet())) then
@@ -43,19 +43,19 @@ local function append(line)
     f:close()
 end
 
---- 7.1: grava o que esperou o Kindle acordar (nada, se não há pendentes).
+--- 7.1: writes what waited for the Kindle to wake (nothing, if none pending).
 function Log.flushPending()
     if #Log.pending == 0 or quiet() then return false end
     pcall(append, nil)
     return true
 end
 
---- 7.24: sem o usuário e a senha de um endereço, com ou sem o "https://".
+--- 7.24: without the user and password of an address, with or without "https://".
 function Log.clean(text)
     return (tostring(text or ""):gsub("(%a+://)[^%s/]*@", "%1"):gsub("[^%s/(]+:[^%s/]*@", ""))
 end
 
---- Acrescenta uma linha: "12-12-2026 14:03:05 [erro] texto".
+--- Appends a line: "12-12-2026 14:03:05 [erro] text".
 function Log.add(level, ...)
     local n, args = select("#", ...), { ... }
     pcall(function()
@@ -70,14 +70,14 @@ function Log.info(...) Log.add("info", ...) end
 function Log.warn(...) Log.add("aviso", ...) end
 function Log.err(...) Log.add("erro", ...) end
 
---- 7.28: a linha espera a próxima gravação (não vale uma ida ao disco só por ela).
+--- 7.28: the line waits for the next write (not worth a disk trip just for it).
 function Log.later(...)
     hold = true
     pcall(Log.add, "info", ...)
     hold = false
 end
 
---- Últimas `n` linhas (mais recentes por último).
+--- Last `n` lines (most recent last).
 function Log.tail(n)
     Log.flushPending()
     local out = {}
@@ -101,7 +101,7 @@ function Log.tail(n)
     return res
 end
 
---- Define a pasta, grava o que ficou pendente e apara o arquivo.
+--- Sets the folder, writes what was pending and trims the file.
 function Log.setDir(dir)
     pcall(function()
         Log.dir = dir
@@ -111,7 +111,7 @@ function Log.setDir(dir)
             if lfs.attributes(dir, "mode") ~= "directory" then lfs.mkdir(dir) end
             lfs.mkdir(dir .. "/.cache")
         end
-        -- apara: mantém as últimas MAX_LINES (gravação atômica)
+        -- trim: keeps the last MAX_LINES (atomic write)
         local lines = Log.tail(Log.MAX_LINES * 2)
         if #lines > Log.MAX_LINES * 1.5 then
             local keep = {}

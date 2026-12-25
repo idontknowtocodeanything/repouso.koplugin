@@ -1,6 +1,6 @@
--- Substituto do ffi/util do KOReader para os testes, com fork de verdade
--- (Linux): o processo filho tem memória própria, como no Kindle. Mesmas
--- funções que o Repouso usa: runInSubProcess, isSubProcessDone,
+-- Replacement of KOReader's ffi/util for the tests, with real fork
+-- (Linux): the child process has its own memory, as on the Kindle. Same
+-- functions that Repouso uses: runInSubProcess, isSubProcessDone,
 -- getNonBlockingReadSize, readAllFromFD, writeToFD, terminateSubProcess.
 local ffi = require("ffi")
 pcall(ffi.cdef, [[
@@ -38,7 +38,7 @@ end
 function U.isSubProcessDone(pid, wait)
     local st = ffi.new("int[1]")
     local r = C.waitpid(pid, st, wait and 0 or WNOHANG)
-    return r ~= 0 -- pid recolhido (ou erro: não existe mais)
+    return r ~= 0 -- pid reaped (or error: no longer exists)
 end
 
 function U.getNonBlockingReadSize(fd)

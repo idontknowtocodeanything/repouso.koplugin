@@ -1,16 +1,16 @@
 --[[--
-Tarefas do Mindwtr (app de GTD), lidas da sincronização WebDAV. Escritas:
-marcar como feita (Mindwtr.complete), adiar para amanhã (Mindwtr.postpone)
-e nova tarefa na Caixa de entrada (Mindwtr.add). Só os campos dessa tarefa
-mudam no texto do data.json; o resto do arquivo fica igual, byte a byte.
+Mindwtr tasks (GTD app), read from WebDAV sync. Writes:
+mark as done (Mindwtr.complete), postpone to tomorrow (Mindwtr.postpone)
+and new task in the Inbox (Mindwtr.add). Only that task's fields
+change in the data.json text; the rest of the file stays the same, byte for byte.
 
-O Mindwtr guarda tudo em `data.json` na pasta WebDAV configurada nele
-(`<pasta>/data.json`). Com a criptografia da sincronização ligada o arquivo
-vira `data.enc.json`, que o Kindle não consegue ler.
+Mindwtr keeps everything in `data.json` in the WebDAV folder configured in it
+(`<folder>/data.json`). With sync encryption on, the file
+becomes `data.enc.json`, which the Kindle cannot read.
 
-Para a tela de descanso não processar JSON na hora de bloquear, o download
-já reduz o arquivo a uma lista pequena (título, situação, datas, foco e
-projeto), gravada de forma atômica em `.cache/mindwtr.txt`.
+So that the sleep screen does not process JSON at lock time, the download
+already reduces the file to a small list (title, status, dates, focus and
+project), written atomically to `.cache/mindwtr.txt`.
 ]]
 
 local T
@@ -26,8 +26,8 @@ local Mindwtr = {}
 local ACTIVE = { inbox = true, next = true, waiting = true, someday = true }
 local CACHE_HEADER = "mindwtr1"
 
---- Endereço do data.json a partir do que o usuário digitou (igual ao Mindwtr):
---- uma pasta ganha "/data.json"; um endereço terminado em .json fica como está.
+--- data.json address from what the user typed (same as Mindwtr):
+--- a folder gets "/data.json"; an address ending in .json stays as is.
 function Mindwtr.dataUrl(raw)
     raw = tostring(raw or ""):gsub("^%s+", ""):gsub("%s+$", "")
     if raw == "" then return nil end
@@ -37,12 +37,12 @@ function Mindwtr.dataUrl(raw)
     return path .. suffix
 end
 
---- data.json → data.enc.json (para reconhecer a criptografia ligada).
+--- data.json → data.enc.json (to detect that encryption is on).
 function Mindwtr.encryptedUrl(data_url)
     return (data_url:gsub("%.json([?#]?.*)$", ".enc.json%1"))
 end
 
---- Data ISO do Mindwtr → epoch local e se tem hora.
+--- Mindwtr ISO date → local epoch and whether it has a time.
 --- "2026-12-12" | "2026-12-12T14:00[:00[.000]]" | ...Z | ...-03:00
 local function readDate(s)
     local y, m, d, rest = s:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)(.*)$")
@@ -66,11 +66,11 @@ local function readDate(s)
         local off = (tonumber(oh) * 3600 + tonumber(om) * 60) * (sign == "+" and 1 or -1)
         return dt.time - off, true
     end
-    local dt = Ics.parseDateTime(base) -- hora local ("flutuante")
+    local dt = Ics.parseDateTime(base) -- local ("floating") time
     return dt and dt.time, true
 end
 
--- cada montagem lê o prazo de toda tarefa quatro vezes: as contas já feitas ficam
+-- each build reads every task's due date four times: computed values are kept
 local dates, n_dates = {}, 0
 function Mindwtr.parseDate(s)
     if type(s) ~= "string" then return nil end
@@ -83,8 +83,8 @@ function Mindwtr.parseDate(s)
     return d[1], d[2]
 end
 
--- as contas guardadas valem para um fuso (mudou no Kindle: a meia-noite é outra)
-local day_of, day_start -- a última conta de startOfDay: cada tarefa pergunta pelo mesmo `now`
+-- the kept values apply to one time zone (changed on the Kindle: midnight differs)
+local day_of, day_start -- the last startOfDay computation: every task asks for the same `now`
 local zone
 local function checkZone()
     local z = os.time { year = 2026, month = 1, day = 1, hour = 12 }
@@ -101,11 +101,11 @@ end
 
 local DESC_MAX, CHECK_MAX = 4000, 60
 
---- Corta um texto UTF-8 sem partir um caractere no meio.
+--- Truncates UTF-8 text without splitting a character.
 local function cutUtf8(s, max)
     if #s <= max then return s end
     s = s:sub(1, max)
-    -- tira um caractere multibyte incompleto no fim
+    -- removes an incomplete multibyte character at the end
     local i = #s
     while i > 0 and s:byte(i) >= 0x80 and s:byte(i) < 0xC0 do i = i - 1 end
     if i > 0 and s:byte(i) >= 0xC0 then
@@ -123,7 +123,7 @@ local function strList(v)
     return out
 end
 
---- Detalhes de uma tarefa (para a janela de detalhes; não vão para a tela de descanso).
+--- Details of a task (for the details window; they do not go to the sleep screen).
 function Mindwtr.taskDetails(t)
     local d = {}
     if type(t.description) == "string" then
@@ -153,7 +153,7 @@ function Mindwtr.taskDetails(t)
     return next(d) and d or nil
 end
 
---- Reduz o AppData do Mindwtr às tarefas ativas. Devolve lista ou nil, erro.
+--- Reduces Mindwtr's AppData to the active tasks. Returns list or nil, error.
 function Mindwtr.reduce(data)
     if type(data) ~= "table" or type(data.tasks) ~= "table" then
         return nil, "o arquivo não parece ser do Mindwtr (sem lista de tarefas)"
@@ -169,7 +169,7 @@ function Mindwtr.reduce(data)
             and not t.cancelledAt and not t.archivedAt then
             table.insert(out, {
                 details = Mindwtr.taskDetails(t),
-                -- identificação para marcar como feita (não aparece na tela)
+                -- identifier for marking as done (not shown on screen)
                 id = (type(t.id) == "string" and t.id ~= "" and not t.id:find("[\t\n]")) and t.id or nil,
                 title = clean(t.title),
                 status = t.status,
@@ -188,8 +188,8 @@ function Mindwtr.projectsPath(dir) return dir .. "/.cache/mindwtr-projetos.txt" 
 
 local DONE = { done = true, completed = true }
 
---- Progresso de cada projeto ativo: { title, done, total, open } em ordem de nome.
---- Conta as tarefas concluídas (não as apagadas, canceladas nem arquivadas sem conclusão).
+--- Progress of each active project: { title, done, total, open } in name order.
+--- Counts completed tasks (not deleted, cancelled or archived without completion).
 function Mindwtr.projectStats(data)
     if type(data) ~= "table" or type(data.projects) ~= "table" then return {} end
     local by_id, list = {}, {}
@@ -221,7 +221,7 @@ function Mindwtr.projectStats(data)
     return list
 end
 
---- Contextos de um projeto em ordem (mais tarefas primeiro): { {name, n}, ... }.
+--- Contexts of a project in order (most tasks first): { {name, n}, ... }.
 function Mindwtr.contextList(contexts)
     local out = {}
     for name, n in pairs(contexts or {}) do out[#out + 1] = { name = name, n = n } end
@@ -285,7 +285,7 @@ function Mindwtr.parseProjects(text)
     return out
 end
 
---- Prazo de um projeto ("AAAA-MM-DD"): texto e se está atrasado.
+--- Due date of a project ("AAAA-MM-DD"): text and whether it is overdue.
 function Mindwtr.deadlineText(due, now)
     local t = Mindwtr.parseDate(due)
     if not t then return nil end
@@ -308,7 +308,7 @@ function Mindwtr.loadProjects(dir)
     return Mindwtr.parseProjects(text)
 end
 
---- Serializa a lista reduzida (uma tarefa por linha, campos separados por TAB).
+--- Serializes the reduced list (one task per line, TAB-separated fields).
 function Mindwtr.serialize(tasks, fetched_at)
     local lines = { CACHE_HEADER .. "\t" .. tostring(math.floor(fetched_at or os.time())) }
     for _, t in ipairs(tasks) do
@@ -337,8 +337,8 @@ function Mindwtr.deserialize(text)
     return tasks, tonumber(fetched)
 end
 
--- Detalhes: arquivo à parte (.cache/mindwtr-detalhes.txt), lido só ao tocar
--- numa tarefa. Linhas "<nº da tarefa>\t<campo>\t<valor>", valor escapado.
+-- Details: separate file (.cache/mindwtr-detalhes.txt), read only on tapping
+-- a task. Lines "<task no.>\t<field>\t<value>", value escaped.
 local DETAILS_HEADER = "mindwtrd1"
 
 function Mindwtr.detailsPath(dir) return dir .. "/.cache/mindwtr-detalhes.txt" end
@@ -369,8 +369,8 @@ function Mindwtr.serializeDetails(tasks, fetched_at)
     return table.concat(lines, "\n") .. "\n"
 end
 
---- Detalhes da tarefa nº `index` (ordem do cache), ou nil.
---- `fetched` (opcional) garante que o arquivo é do mesmo download da lista.
+--- Details of task no. `index` (cache order), or nil.
+--- `fetched` (optional) ensures the file is from the same download as the list.
 function Mindwtr.parseDetails(text, index, fetched)
     if type(text) ~= "string" then return nil end
     local head, stamp = text:match("^([^\t\n]*)\t(%d+)\n")
@@ -402,17 +402,17 @@ function Mindwtr.loadDetails(dir, index, fetched)
     return Mindwtr.parseDetails(text, index, fetched)
 end
 
--- a linha da lista é montada a cada minuto: lê o arquivo de detalhes só
--- quando muda o download ou a tarefa
+-- the list line is built every minute: read the details file only
+-- when the download or the task changes
 local list_memo = {}
 
 local PRIORITY_RANK = { urgent = 4, high = 3, medium = 2, low = 1 }
 
---- Lista (checklist) para a tela. Entre as tarefas em foco (ou, sem lista
---- nelas, as para hoje), só as com itens pendentes; vale o prazo mais
---- próximo, depois a prioridade do Mindwtr, depois a ordem do Mindwtr.
---- Uma lista: "Mercado 2/5: Leite · Pão"; mais de uma:
---- "Mercado 2/5 (+1 lista): Leite · Pão". Ou nil.
+--- Checklist for the screen. Among focused tasks (or, with no checklist
+--- among them, today's), only those with pending items; the nearest due date
+--- wins, then Mindwtr priority, then Mindwtr order.
+--- One list: "Mercado 2/5: Leite · Pão"; more than one:
+--- "Mercado 2/5 (+1 lista): Leite · Pão". Or nil.
 function Mindwtr.checklistLine(dir, sel, fetched)
     if not sel then return nil end
     local orders = {}
@@ -458,14 +458,14 @@ function Mindwtr.checklistLine(dir, sel, fetched)
     if top then
         local items = table.concat(top.pending, " · ")
         local title = tostring(top.it.title or "")
-        -- 7.24: sempre com o nome da tarefa ("Lista 1 de 3" não dizia de quê)
+        -- 7.24: always with the task name ("Lista 1 de 3" did not say of what)
         line = string.format("%s %d/%d: %s", title, top.done, top.total, items)
-        -- 5.4.3: a forma curta, para colunas estreitas, é sem o "+N"
+        -- 5.4.3: the short form, for narrow columns, is without the "+N"
         short = line
-        -- 7.26: a mais curta: o nome inteiro e só o próximo passo
+        -- 7.26: the shortest: the whole name and only the next step
         step = string.format("%s %d/%d: %s", title, top.done, top.total, top.pending[1])
         if #list > 1 then
-            -- o "+N" vem antes dos itens: uma linha longa é cortada no fim
+            -- the "+N" comes before the items: a long line is cut at the end
             line = string.format("%s %d/%d (+%d %s): %s", title, top.done, top.total,
                 #list - 1, #list == 2 and T("lista") or T("listas"), items)
         end
@@ -478,11 +478,11 @@ end
 local memo = { path = nil, mtime = nil, tasks = nil, fetched = nil }
 function Mindwtr.invalidate() memo.path, dates, n_dates = nil, {}, 0 end
 
---- 7.22: função que devolve a fila de mudanças (posta pelo plugin).
+--- 7.22: function that returns the change queue (set by the plugin).
 Mindwtr.queue = nil
 
--- uma tarefa concluída que ainda não foi para o servidor já sai das listas; uma
--- adiada, só no dia do toque (sem Wi-Fi, amanhã ela volta a aparecer)
+-- a completed task not yet sent to the server already leaves the lists; a
+-- postponed one, only on the day of the tap (without Wi-Fi, tomorrow it shows again)
 local function markGone(tasks)
     if memo.marked then for _, t in ipairs(tasks or {}) do t.gone = nil end end
     memo.marked = nil
@@ -492,7 +492,7 @@ local function markGone(tasks)
         local hide = q.order and tasks and (q.op == "complete"
             or q.op == "postpone" and os.date("%Y%m%d", q.at) == today)
         local t = hide and tasks[q.order]
-        if hide and not (t and t.title == q.title) then -- lista baixada de novo: a única com esse nome
+        if hide and not (t and t.title == q.title) then -- list downloaded again: the only one with that name
             local n = 0
             for _, x in ipairs(tasks) do if x.title == q.title then t, n = x, n + 1 end end
             if n ~= 1 then t = nil end
@@ -502,11 +502,11 @@ local function markGone(tasks)
     return tasks
 end
 
---- Lista em cache (sem rede), com memória pela data do arquivo.
+--- Cached list (no network), memoized by the file date.
 function Mindwtr.load(dir)
     checkZone()
     local path = Mindwtr.cachePath(dir)
-    -- 6.0: no bloqueio, a última leitura (também "não há arquivo")
+    -- 6.0: on lock, the last read (also "there is no file")
     local Safe = require("repouso_safe")
     if Safe.locking and memo.path == path and Safe.unchanged(path, memo.gen) then return memo.tasks, memo.fetched end
     Safe.lockMiss("tarefas")
@@ -527,8 +527,8 @@ function Mindwtr.load(dir)
     return markGone(tasks), fetched
 end
 
---- Baixa o data.json do WebDAV e grava a lista reduzida. true, nº ou nil, erro.
---- 7.26: `cheap`: pede só se mudou; sem mudança, true, nº, true e nada gravado.
+--- Downloads data.json from WebDAV and writes the reduced list. true, count or nil, error.
+--- 7.26: `cheap`: asks only if changed; unchanged: true, count, true and nothing written.
 function Mindwtr.fetch(dir, raw_url, user, pass, http, cheap)
     http = http or HttpClient
     local url = Mindwtr.dataUrl(raw_url)
@@ -561,7 +561,7 @@ function Mindwtr.fetch(dir, raw_url, user, pass, http, cheap)
     return ok, count
 end
 
---- Grava os caches a partir do AppData já decodificado. true, nº ou nil, erro.
+--- Writes the caches from already decoded AppData. true, count or nil, error.
 function Mindwtr.store(dir, data, tasks)
     if not tasks then
         local rerr
@@ -575,9 +575,9 @@ function Mindwtr.store(dir, data, tasks)
         if not okl then okl, lfs = pcall(require, "lfs") end
         if okl and lfs.attributes(cache_dir, "mode") ~= "directory" then lfs.mkdir(cache_dir) end
     end)
-    os.remove(dir .. "/.cache/mindwtr-visto.txt") -- a lista muda: o "só se mudou" recomeça no próximo download
+    os.remove(dir .. "/.cache/mindwtr-visto.txt") -- the list changes: "only if changed" starts over on the next download
     local stamp = os.time()
-    -- detalhes primeiro: a lista só muda depois que os detalhes do mesmo download estão gravados
+    -- details first: the list only changes after the same download's details are written
     Safe.writeFile(Mindwtr.detailsPath(dir), Mindwtr.serializeDetails(tasks, stamp))
     pcall(
         function() Safe.writeFile(Mindwtr.projectsPath(dir), Mindwtr.serializeProjects(Mindwtr.projectStats(data))) end
@@ -596,10 +596,10 @@ local function startOfDay(now)
     if now then day_of, day_start = now, sod end
     return sod
 end
--- a meia-noite seguinte a `sod` (na troca do horário de verão o dia tem 23 ou 25 h)
+-- the midnight after `sod` (on daylight saving changes the day has 23 or 25 h)
 local function nextDay(sod) return os.date("%H", sod + 86400) == "00" and sod + 86400 or startOfDay(sod + 36 * 3600) end
 
---- Tarefa no formato das janelas (o mesmo de select): título, prazo, atraso...
+--- Task in the windows' format (same as select): title, due date, overdue...
 function Mindwtr.item(t, i, now)
     local due, due_time = Mindwtr.parseDate(t.due)
     return { title = t.title, project = t.project, status = t.status, due = due, due_raw = t.due,
@@ -607,9 +607,9 @@ function Mindwtr.item(t, i, now)
         focused = t.focused, start = t.start }
 end
 
---- Para a página Tarefas: além de foco/hoje/próximas/caixa de entrada, as
---- tarefas com prazo depois de hoje (por data), as que aguardam alguém e
---- (6.0.2) as de Algum dia.
+--- For the Tasks page: besides focus/today/next/inbox, the
+--- tasks due after today (by date), those waiting on someone and
+--- (6.0.2) the Someday ones.
 function Mindwtr.selectMore(tasks, sel, now)
     now = now or os.time()
     local eod = nextDay(startOfDay(now)) - 1
@@ -628,10 +628,10 @@ function Mindwtr.selectMore(tasks, sel, now)
     return sel
 end
 
---- 7.5.5: "Por vir · próximos 7 dias", como na tela Foco do Mindwtr
---- (getUpcomingDeferredTasks): próximas ações que começam depois de hoje e
---- até o fim do 7º dia seguinte, pela data de início e depois pelo título.
---- Cada item ganha `start_ts` e `start_has_time`. Devolve a lista e o total.
+--- 7.5.5: "Por vir · próximos 7 dias", as in Mindwtr's Focus screen
+--- (getUpcomingDeferredTasks): next actions that start after today and
+--- by the end of the 7th following day, by start date then by title.
+--- Each item gets `start_ts` and `start_has_time`. Returns the list and total.
 function Mindwtr.upcoming(tasks, now, days)
     now = now or os.time()
     local eod = nextDay(startOfDay(now)) - 1
@@ -656,8 +656,8 @@ function Mindwtr.upcoming(tasks, now, days)
     return out, #out
 end
 
---- Contextos e progresso da lista de várias tarefas, lendo o arquivo de
---- detalhes uma vez só: { [nº] = { contexts = "@a @b", done = 0, total = 6 } }.
+--- Contexts and checklist progress of several tasks, reading the details
+--- file only once: { [no.] = { contexts = "@a @b", done = 0, total = 6 } }.
 function Mindwtr.detailsSummary(dir, orders, fetched)
     local want, out = {}, {}
     for _, n in ipairs(orders or {}) do want[tostring(n)] = true end
@@ -679,9 +679,9 @@ function Mindwtr.detailsSummary(dir, orders, fetched)
     return out
 end
 
---- Separa as tarefas para hoje, no espírito da tela Foco do Mindwtr:
---- foco (estrela), para hoje (vence hoje ou atrasada) e próximas ações.
---- Tarefas com início no futuro (depois de hoje) ficam de fora.
+--- Splits tasks for today, in the spirit of Mindwtr's Focus screen:
+--- focus (star), for today (due today or overdue) and next actions.
+--- Tasks starting in the future (after today) are left out.
 function Mindwtr.select(tasks, now)
     now = now or os.time()
     local eod = nextDay(startOfDay(now)) - 1
@@ -694,20 +694,20 @@ function Mindwtr.select(tasks, now)
             if t.focused then table.insert(res.focus, item)
             elseif due and due <= eod then table.insert(res.today, item)
             elseif t.status == "next" then table.insert(res.next, item)
-            -- 6.0.2: a Caixa de entrada (o que acabou de chegar, + Nova
-            -- incluída); com prazo depois de hoje, fica em Próximos prazos
+            -- 6.0.2: the Inbox (what just arrived, + Nova
+            -- included); with a due date after today, it goes to upcoming due dates
             elseif t.status == "inbox" and not due then table.insert(res.inbox, item) end
         end
     end
     table.sort(res.today, function(a, b) if a.due ~= b.due then return a.due < b.due end return a.order < b.order end)
-    -- a mais nova primeiro (o Mindwtr acrescenta no fim da lista)
+    -- newest first (Mindwtr appends at the end of the list)
     table.sort(res.inbox, function(a, b) return a.order > b.order end)
     res.count_today = #res.focus + #res.today
     return res
 end
 
---- Tarefas ativas de um projeto, no formato de Mindwtr.select (foco e
---- prazos primeiro, depois a ordem do Mindwtr).
+--- Active tasks of a project, in Mindwtr.select format (focus and
+--- due dates first, then Mindwtr order).
 function Mindwtr.projectTasks(tasks, project, now)
     now = now or os.time()
     local out = {}
@@ -727,8 +727,8 @@ function Mindwtr.projectTasks(tasks, project, now)
     return out
 end
 
---- Tarefas com prazo entre `from` e `to`, no formato de evento da agenda
---- (calendar = "Tarefa"). Atrasadas ficam de fora: já aparecem nas tarefas.
+--- Tasks due between `from` and `to`, in calendar event format
+--- (calendar = "Tarefa"). Overdue ones are left out: they already show in tasks.
 function Mindwtr.dueEvents(tasks, from, to, now)
     now = now or os.time()
     local first = math.max(startOfDay(now), startOfDay(from))
@@ -736,7 +736,7 @@ function Mindwtr.dueEvents(tasks, from, to, now)
     for i, t in ipairs(tasks or {}) do
         local due, has_time = Mindwtr.parseDate(t.due)
         if due and due >= first and due <= to and not t.gone then
-            -- `task`: para abrir os detalhes da tarefa ao tocar na agenda
+            -- `task`: to open the task details on tapping in the agenda
             local ev = { summary = t.title, calendar = "Tarefa", is_task = true, task = Mindwtr.item(t, i, now) }
             if has_time then
                 ev.start, ev.finish, ev.all_day = due, due, false
@@ -750,7 +750,7 @@ function Mindwtr.dueEvents(tasks, from, to, now)
     return out
 end
 
--- letras acentuadas (UTF-8) → sem acento, para comparar títulos
+-- accented letters (UTF-8) → unaccented, to compare titles
 local FOLD = {
     ["á"] = "a", ["à"] = "a", ["â"] = "a", ["ã"] = "a", ["ä"] = "a",
     ["Á"] = "a", ["À"] = "a", ["Â"] = "a", ["Ã"] = "a", ["Ä"] = "a",
@@ -762,8 +762,8 @@ local FOLD = {
     ["ç"] = "c", ["Ç"] = "c", ["ñ"] = "n", ["Ñ"] = "n",
 }
 
---- Título comparável: minúsculo, sem acento, sem símbolos nas pontas
---- (☐, ✓, -, [ ]...) e com espaços simples.
+--- Comparable title: lowercase, no accents, no symbols at the ends
+--- (☐, ✓, -, [ ]...) and with single spaces.
 function Mindwtr.normTitle(t)
     t = tostring(t or ""):gsub("[\xC3][\x80-\xBF]", FOLD):lower()
     t = t:gsub("%s+", " ")
@@ -771,7 +771,7 @@ function Mindwtr.normTitle(t)
     return t
 end
 
---- Chaves "dia|título" das tarefas com prazo (qualquer data).
+--- "day|title" keys of tasks with a due date (any date).
 function Mindwtr.dueKeys(tasks)
     local keys, n = {}, 0
     for _, t in ipairs(tasks or {}) do
@@ -785,9 +785,9 @@ function Mindwtr.dueKeys(tasks)
     return keys, n
 end
 
---- Tira do calendário os eventos que são tarefas do Mindwtr (mesmo título no
---- mesmo dia): o Mindwtr sincroniza as tarefas com o Google Agenda, e a
---- versão que vale é a do Mindwtr (com prazo, projeto e detalhes).
+--- Removes from the calendar the events that are Mindwtr tasks (same title on
+--- the same day): Mindwtr syncs tasks with Google Calendar, and the
+--- version that counts is Mindwtr's (with due date, project and details).
 function Mindwtr.dropSynced(events, tasks)
     if not events or #events == 0 then return events end
     local keys, n = Mindwtr.dueKeys(tasks)
@@ -801,14 +801,14 @@ function Mindwtr.dropSynced(events, tasks)
     return out
 end
 
---- Junta eventos e tarefas em ordem. No mesmo dia: os de dia todo, os com hora e,
---- por último, as tarefas sem hora (7.24: elas escondiam a reunião das 14:00).
+--- Merges events and tasks in order. Same day: all-day ones, timed ones and,
+--- last, tasks without a time (7.24: they hid the 14:00 meeting).
 function Mindwtr.mergeEvents(events, extra)
     if not extra or #extra == 0 then return events end
     local all = {}
     for _, e in ipairs(events or {}) do all[#all + 1] = e end
     for _, e in ipairs(extra) do all[#all + 1] = e end
-    -- a chave de cada um uma vez só: calculada na comparação, gerava 1,2 MB de lixo
+    -- each one's key only once: computed during comparison, it made 1.2 MB of garbage
     local key, order = {}, {}
     for i, e in ipairs(all) do
         key[e] = not e.all_day and e.start or startOfDay(e.start) + (e.is_task and 86399 or 0)
@@ -834,9 +834,9 @@ function Mindwtr.dueLabel(item, now)
     return os.date("%d/%m", item.due)
 end
 
---- Trecho para o resumo de hoje: "2 tarefas para hoje" (ou nil).
---- "3 tarefas para hoje" ou "3 tarefas para hoje · 1 atrasada"; o segundo
---- valor é o número de atrasadas (a tela destaca em negrito).
+--- Snippet for today's summary: "2 tarefas para hoje" (or nil).
+--- "3 tarefas para hoje" or "3 tarefas para hoje · 1 atrasada"; the second
+--- value is the number of overdue ones (the screen shows it in bold).
 function Mindwtr.todayText(sel)
     local n = sel and sel.count_today or 0
     if n <= 0 then return nil end
@@ -850,9 +850,9 @@ function Mindwtr.todayText(sel)
 end
 
 -- ---------------------------------------------------------------------------
--- Servidores do "Armazenamento em nuvem" do KOReader (plugin cloudstorage).
--- Só LEITURA de koreader/settings/cloudstorage.lua: o Repouso guarda apenas o
--- nome e o endereço do servidor escolhido, nunca uma cópia da senha.
+-- KOReader "Cloud storage" servers (cloudstorage plugin).
+-- READ only of koreader/settings/cloudstorage.lua: Repouso keeps only the
+-- name and address of the chosen server, never a copy of the password.
 -- ---------------------------------------------------------------------------
 
 local function trimSlashes(s)
@@ -874,18 +874,18 @@ local function xmlUnescape(s)
     end))
 end
 
---- "/Minha pasta/mindwtr" → "/Minha%20pasta/mindwtr" (as barras ficam).
+--- "/Minha pasta/mindwtr" → "/Minha%20pasta/mindwtr" (slashes stay).
 function Mindwtr.encodePath(p)
     return (tostring(p or ""):gsub("[^%w%-%._~/]", function(c) return string.format("%%%02X", c:byte()) end))
 end
 
---- Caminho de pasta normalizado: "/" ou "/a/b".
+--- Normalized folder path: "/" or "/a/b".
 function Mindwtr.normFolder(p)
     local t = trimSlashes(p)
     return t == "" and "/" or ("/" .. t)
 end
 
---- Endereço do servidor + pasta → URL da pasta (terminada em "/").
+--- Server address + folder → folder URL (ending in "/").
 function Mindwtr.joinUrl(address, folder)
     local base = tostring(address or ""):gsub("/+$", "")
     local p = trimSlashes(folder)
@@ -899,8 +899,8 @@ function Mindwtr.cloudSettingsPath()
     return DataStorage:getSettingsDir() .. "/cloudstorage.lua"
 end
 
---- Servidores WebDAV cadastrados no Armazenamento em nuvem (lista vazia se
---- não houver nenhum, se o arquivo faltar ou não puder ser lido).
+--- WebDAV servers registered in Cloud storage (empty list if
+--- there are none, if the file is missing or cannot be read).
 function Mindwtr.cloudServers(path)
     path = path or Mindwtr.cloudSettingsPath()
     if not path then return {} end
@@ -927,8 +927,8 @@ function Mindwtr.cloudServers(path)
     return out
 end
 
---- Acha o servidor guardado ({name, address}): mesmo nome e endereço; senão,
---- só o endereço (o nome pode ter sido trocado no KOReader).
+--- Finds the saved server ({name, address}): same name and address; otherwise,
+--- address only (the name may have been changed in KOReader).
 function Mindwtr.findCloud(ref, servers)
     if type(ref) ~= "table" then return nil end
     for _, s in ipairs(servers or {}) do
@@ -940,11 +940,11 @@ function Mindwtr.findCloud(ref, servers)
     return nil
 end
 
---- Resposta do PROPFIND → subpastas (ordenadas), se há data.json e data.enc.json.
+--- PROPFIND response → subfolders (sorted), whether there are data.json and data.enc.json.
 function Mindwtr.parsePropfind(xml, request_url)
     local req_path = trimSlashes(urlDecode(tostring(request_url or ""):match("^%a+://[^/]*(.*)$") or ""))
     local folders, has_data, has_enc, seen = {}, false, false, {}
-    local files = {} -- 6.6.1: as notas (.md) da pasta, para o cofre do Obsidian
+    local files = {} -- 6.6.1: the folder's notes (.md), for the Obsidian vault
     for item in HttpClient.blocks(xml, "<[%w:]*response[%s>]", "</[%w:]*response>") do
         local href = item:match("<[%w:]*href[^>]*>%s*(.-)%s*</[%w:]*href>")
         if href then
@@ -970,7 +970,7 @@ end
 local PROPFIND_BODY = '<?xml version="1.0" encoding="utf-8"?>'
     .. '<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>'
 
---- Lista uma pasta do servidor WebDAV. folders, has_data, has_enc, files (.md) ou nil, erro.
+--- Lists a WebDAV server folder. folders, has_data, has_enc, files (.md) or nil, error.
 function Mindwtr.listFolder(address, user, pass, folder, http)
     http = http or HttpClient
     local url = Mindwtr.joinUrl(address, folder)
@@ -988,8 +988,8 @@ function Mindwtr.listFolder(address, user, pass, folder, http)
     return Mindwtr.parsePropfind(text, url)
 end
 
--- 5.4: gravar no Mindwtr (Feita, Amanhã, + Nova, fila) fica em
--- repouso_mindwtr_write.lua (este arquivo fica só com a leitura).
+-- 5.4: writing to Mindwtr (Feita, Amanhã, + Nova, queue) is in
+-- repouso_mindwtr_write.lua (this file keeps only reading).
 do
     local ok, err = pcall(function() require("repouso_mindwtr_write")(Mindwtr, { HttpClient = HttpClient }) end)
     if not ok then

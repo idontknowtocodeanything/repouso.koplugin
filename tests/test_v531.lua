@@ -1,5 +1,5 @@
--- 5.3.1: conexão fraca não trava, atualização em etapas canceláveis,
--- fila do Mindwtr numa gravação só, notícia em tela cheia.
+-- 5.3.1: weak connection does not freeze, update in cancellable steps,
+-- Mindwtr queue in a single write, full-screen news item.
 local T = require("testlib")
 local S = require("stubs")
 local Main = require("main")
@@ -29,7 +29,7 @@ HttpClient.markDown("timeout", t0)
 T.ok(HttpClient.isDown(t0 + 10), "tempo esgotado: abre na hora")
 T.ok(not HttpClient.isDown(t0 + HttpClient.DOWN_SECS + 1), "e fecha sozinho depois de alguns minutos")
 T.ok(HttpClient.isWeakError("Network is unreachable") and not HttpClient.isWeakError("HTTP 404"), "erros de rede ruim")
--- segundo plano desiste na hora com o disjuntor aberto
+-- background gives up at once with the breaker open
 HttpClient.markUp(); HttpClient.markDown("timeout")
 local body, err = HttpClient.inBackground(nil, HttpClient.request, "https://exemplo.invalid/x")
 T.eq(body, nil, "segundo plano: não tenta")
@@ -83,11 +83,11 @@ plug:download(false, true, true)
 T.eq(#calls, 1, "uma etapa por vez")
 local prog = S.shown[#S.shown]
 T.ok(prog and prog.text:find("(1 de 3)", 1, true) and prog.text:find("cancelar", 1, true), "mostra a etapa e como cancelar")
-prog.dismiss_callback() -- toque na mensagem
+prog.dismiss_callback() -- tap on the message
 drain()
 T.eq(#calls, 1, "cancelada: as outras etapas não rodam")
 T.ok(S.shown[#S.shown].text:find("interrompida (cancelada)", 1, true), "e diz que foi cancelada")
--- rede caindo no meio: para e explica
+-- network dropping midway: stops and explains
 calls = {}
 CalendarStore.downloadAll = function(_, urls) calls[#calls + 1] = urls[1]; HttpClient.markDown("timeout"); return 0, { "timeout" } end
 S.shown = {}
@@ -98,14 +98,14 @@ local last = S.shown[#S.shown].text
 T.ok(last:find(HttpClient.WEAK_TEXT, 1, true) and last:find("2 etapa(s) não tentada(s)", 1, true), "explica: conexão fraca")
 T.eq(HttpClient.background, nil, "pedidos voltam ao normal")
 T.eq(HttpClient.default_timeout, nil, "tempos voltam ao normal")
--- automático com o disjuntor aberto: nem começa a rede
+-- automatic with the breaker open: does not even start the network
 calls = {}
 local cb = false
 plug:download(true, true, true, function() cb = true end)
 drain()
 T.ok(#calls == 0 and cb, "automático com a rede caída: espera")
 HttpClient.markUp()
--- atualizar das Tarefas: só o Mindwtr
+-- Tasks refresh: only Mindwtr
 CalendarStore.downloadAll = function(_, urls) calls[#calls + 1] = urls[1]; return 1, {} end
 calls = {}
 plug.mindwtrConfigured = function() return true end
@@ -127,7 +127,7 @@ plug:download(false, "agenda", false)
 drain()
 T.eq(#calls, 2, "Agenda › Atualizar: calendários")
 T.eq(news, 0, "sem notícias")
--- com a fila enviada, não baixa o data.json de novo
+-- with the queue sent, does not download data.json again
 local Queue = require("repouso_mwqueue")
 plug:setSetting("mindwtr_queue", { { op = "complete", id = "t1", at = os.time() } })
 local orig_many = Mindwtr.writeMany
@@ -191,7 +191,7 @@ T.eq(ran, "xy", "roda logo depois, com os mesmos dados")
 local g = Safe.later("teste erro", function() error("falhou") end)
 g()
 T.ok(pcall(S.runScheduled), "erro não derruba o KOReader")
--- popup fecha limpando só a área dele
+-- popup closes clearing only its area
 local UI = require("ui/uimanager")
 local realDirty = UI.setDirty
 local got
@@ -222,7 +222,7 @@ BookAdvisor.suggest{ home_dir = "/outra", count = 5, allow_stale = true, never_c
 T.eq(computed, 1, "configuração mudou: no bloqueio usa a última lista mesmo assim")
 BookAdvisor._compute = real_compute
 BookAdvisor._last, BookAdvisor._last_key, BookAdvisor._cache = nil, nil, nil
--- grifo: no bloqueio não abre os arquivos dos livros
+-- highlight: on lock does not open the book files
 Extras.Highlight.invalidate()
 Extras.Highlight._value = { text = "grifo de ontem" }
 local opened = 0
@@ -235,7 +235,7 @@ Extras.Highlight.today({ { file = "a" }, { file = "b" } }, nil, function() retur
 T.eq(opened, 2, "fora do bloqueio procura")
 package.loaded["docsettings"] = DS
 Extras.Highlight.invalidate(); Extras.Highlight._value = nil
--- o contexto do bloqueio pede só o que está pronto
+-- the lock context asks only for what is ready
 local seen
 local realToday = Extras.Highlight.today
 Extras.Highlight.today = function(_, _, _, _, o) seen = o; return nil end

@@ -1,18 +1,18 @@
 --[[--
-7.21: quanto a bateria gasta com o relógio de mesa aberto fora da tomada. Usa a
-leitura que o relógio já faz a cada minuto e só grava ao sair (ou ao ligar na
-tomada). O resultado aparece em Testar configuração. Nada disso sai do Kindle.
+7.21: how much battery the desk clock uses when open and unplugged. Uses the
+reading the clock already takes every minute and only writes on leaving (or on
+plugging in). The result appears in Test setup. None of this leaves the Kindle.
 ]]
 local Power = {
-    MIN = 30, -- minutos: menos que isso não diz nada
-    KEEP = 48 * 60, -- acima disso, as medidas antigas passam a valer metade
+    MIN = 30, -- minutes: less than this says nothing
+    KEEP = 48 * 60, -- above this, the old measurements count for half
 }
 
---- Uma leitura (`cap` em %). Na tomada, a medida para.
+--- One reading (`cap` in %). Plugged in, the measurement stops.
 function Power.read(scr, cap, charging)
     local s, now = scr._power, os.time()
     if not cap or charging then return Power.finish(scr) end
-    -- carregou no meio, ou o relógio do Kindle mudou: começa outra
+    -- charged midway, or the Kindle clock changed: starts another
     if s and (cap > s.last or now < s.seen or now - s.seen > 600) then
         Power.finish(scr)
         s = nil
@@ -21,7 +21,7 @@ function Power.read(scr, cap, charging)
     else scr._power = { cap = cap, last = cap, at = now, seen = now } end
 end
 
---- Soma a medida em curso à guardada.
+--- Adds the ongoing measurement to the stored one.
 function Power.finish(scr)
     local s = scr._power
     scr._power = nil
@@ -34,7 +34,7 @@ function Power.finish(scr)
     scr.plugin:setSetting("stand_power", { spent = spent + s.cap - s.last, minutes = total + minutes })
 end
 
---- A linha de Testar configuração.
+--- The Test setup line.
 function Power.line(plugin)
     local T = require("repouso_i18n").T
     local d = plugin:getSetting("stand_power")

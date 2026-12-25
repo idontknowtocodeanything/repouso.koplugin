@@ -1,6 +1,6 @@
--- Tema escuro: nenhum texto pode ficar com o fundo branco padrão do KOReader.
--- (O TextBoxWidget pinta um retângulo com `bgcolor`, branco se não for dado,
--- e os botões da ButtonTable têm fundo branco e texto preto fixos.)
+-- Dark theme: no text may keep KOReader's default white background.
+-- (TextBoxWidget paints a rectangle with `bgcolor`, white if not given,
+-- and ButtonTable buttons have a fixed white background and black text.)
 local T = require("testlib")
 local S = require("stubs")
 local V = require("repouso_view")
@@ -36,7 +36,7 @@ local function check(label, expect_bg, allowed)
     T.ok(#S.textboxes > 0, label .. ": há textos de várias linhas")
     local bad = 0
     for _, tb in ipairs(S.textboxes) do
-        -- 5.6: cores são cdata; nunca comparar com nil
+        -- 5.6: colors are cdata; never compare with nil
         local ok = tb.bgcolor and (tb.bgcolor == expect_bg or (allowed and tb.bgcolor == allowed)) or false
         if not ok then bad = bad + 1 end
     end

@@ -1,6 +1,6 @@
 --[[--
-Menu do Repouso (Ferramentas › Repouso). Fica fora do main.lua para que
-mudanças no menu não mexam no resto do plugin. Usa só métodos do plugin.
+Repouso menu (Tools › Repouso). Kept out of main.lua so that
+menu changes do not touch the rest of the plugin. Uses only plugin methods.
 ]]
 local UIManager = require("ui/uimanager")
 local InfoMessage = require("ui/widget/infomessage")
@@ -18,9 +18,9 @@ end
 
 return function(Dashboard)
 
---[==[ 7.3: tabela de caminhos. Toda dica que cita um ajuste monta o caminho
-     daqui (Dashboard.menuPath), e um teste confere que cada caminho existe
-     no menu montado. Cada parte é o rótulo do item (sem o ": valor"). ]==]
+--[==[ 7.3: path table. Every hint that cites a setting builds the path
+     from here (Dashboard.menuPath), and a test checks that each path exists
+     in the built menu. Each part is the item label (without the ": value"). ]==]
 Dashboard.MENU_PATH = {
     mindwtr = { "Avançado", "Tarefas (Mindwtr)" },
     calendar = { "Avançado", "Calendário" },
@@ -31,8 +31,8 @@ Dashboard.MENU_PATH = {
     log = { "Atualização e ajuda", "Testes e diagnóstico", "Ver diagnóstico" },
 }
 
---- 7.3: "Repouso › Avançado › Clima › Cidade", no idioma escolhido.
---- `plain`: sem traduzir (frases que continuam em português).
+--- 7.3: "Repouso › Avançado › Clima › Cidade", in the chosen language.
+--- `plain`: without translating (sentences that stay in Portuguese).
 function Dashboard.menuPath(key, plain)
     local parts = Dashboard.MENU_PATH[key]
     if not parts then return "Repouso" end
@@ -43,10 +43,10 @@ function Dashboard.menuPath(key, plain)
     return table.concat(out, " › ")
 end
 
---- 7.24: o menu inteiro, numa tela só (10 linhas): abrir, os modelos, escrever
---- e ver, atualizar, a bateria e, em Avançado, os ajustes de cada assunto.
---- Cada ajuste tem um lugar só: o que muda uma página do painel está em Mais ›
---- Ajustes do painel, na página.
+--- 7.24: the whole menu, on a single screen (10 rows): open, the layouts, write
+--- and view, update, the battery and, under Advanced, the settings of each subject.
+--- Each setting has a single place: what changes a panel page is in More ›
+--- Panel settings, on the page.
 function Dashboard:menuItems()
     local out = {}
     local function add(it) if it then out[#out + 1] = it end end
@@ -58,7 +58,7 @@ function Dashboard:menuItems()
             self:showStandby()
         end,
     })
-    -- 7.0.2: um modelo para cada tela
+    -- 7.0.2: a layout for each screen
     for _, scr in ipairs({ "panel", "lock" }) do
         local ok, it = pcall(self.modeMenu, self, scr)
         add(ok and it)
@@ -71,7 +71,7 @@ function Dashboard:menuItems()
     })
     add(self:_menuHandnote())
     add(self:_menuSeeNow())
-    -- 7.24: enquanto não há o que baixar, o mesmo lugar abre a configuração guiada
+    -- 7.24: while there is nothing to download, the same place opens the guided setup
     add({
         text_func = function() return self:hasSources() and "Atualizar agora" or "Configuração guiada…" end,
         help_text = "Baixa tudo de uma vez, com o Wi-Fi: calendários, tarefas, clima, notícias e cofre do Obsidian. "
@@ -86,7 +86,7 @@ function Dashboard:menuItems()
     local ok, bat = pcall(self._menuBattery, self)
     add(ok and bat)
     out[#out].separator = true
-    -- 7.26: montado ao abrir (Tarefas é uma linha ou um submenu, conforme o que vale)
+    -- 7.26: built on opening (Tasks is a row or a submenu, depending on what applies)
     add(self:liveMenu({
         text = "Avançado",
         help_text = "Calendário, tarefas, clima, livros, notícias, cofre do Obsidian, tema, letra e idioma.",
@@ -100,7 +100,7 @@ function Dashboard:menuItems()
             self:_menuVault(),
             self:_menuLooks(),
             self:_menuLanguage(),
-            -- 7.6.1: só com o Bookshelf instalado (último da lista: nil não abre buraco)
+            -- 7.6.1: only with Bookshelf installed (last in the list: nil opens no hole)
             require("repouso_bookshelf").present() and self:bookshelfCardItem() or nil,
         }
     end))
@@ -108,22 +108,22 @@ function Dashboard:menuItems()
     return out
 end
 
---- 7.6.9: Notas à mão. 7.16: uma opção só para o Ink Away. Ligada (de início):
---- o caderno é o do Repouso dentro dele, as notas são as mesmas nos dois e uma
---- imagem exportada lá vale na tela de descanso. Quem tinha desligado uma
---- dessas partes continua sem ela até tocar aqui.
+--- 7.6.9: Handwritten notes. 7.16: a single option for Ink Away. On (by default):
+--- the notebook is Repouso's inside it, the notes are the same in both and an
+--- image exported there counts on the sleep screen. Whoever had turned off one
+--- of these parts stays without it until tapping here.
 Dashboard.INK_KEYS = { "handnote_inkaway_notebook", "handnote_lock_inkaway", "handnote_to_inkaway" }
 function Dashboard:setInkAway(on)
     self:setSetting("handnote_app", (not on) and "repouso" or nil)
-    local v -- (nil = o padrão)
+    local v -- (nil = the default)
     if not on then v = false end
     for _, k in ipairs(Dashboard.INK_KEYS) do self:setSetting(k, v) end
     pcall(self.prepareLockHandnote, self, true)
 end
 
---- 7.24: "Na tela de descanso" saiu daqui: a nota à mão se liga nas seções do
---- modelo Dia, como as outras (eram duas chaves para a mesma coisa). Sem o Ink
---- Away, um toque já abre o caderno.
+--- 7.24: "Na tela de descanso" left here: the handwritten note is turned on in the sections of the
+--- Day layout, like the others (they were two switches for the same thing). Without Ink
+--- Away, one tap already opens the notebook.
 function Dashboard:_menuHandnote()
     local function on() return self:getSetting("handnote_app") ~= "repouso" end
     local help = "Para escrever e desenhar com o dedo ou a caneta. Cada página fica no Kindle (pasta "
@@ -160,10 +160,10 @@ function Dashboard:_menuHandnote()
     }
 end
 
--- 5.4: as seções grandes do menu ficam em repouso_menu_main (Ver agora,
--- Calendário, Tarefas, Clima, Notícias, Cofre), repouso_menu_looks (Livros,
--- Tela e letra, Economia de bateria) e repouso_menu_help (Atualização e ajuda). Se uma faltar, a seção vira
--- um aviso e o resto do menu continua.
+-- 5.4: the large sections of the menu are in repouso_menu_main (View now,
+-- Calendar, Tasks, Weather, News, Vault), repouso_menu_looks (Books,
+-- Screen and font, Battery saving) and repouso_menu_help (Update and help). If one is missing, the section
+-- becomes a notice and the rest of the menu goes on.
 do
     local P = { BookAdvisor = BookAdvisor, InfoMessage = InfoMessage, Log = Log, Safe = Safe, TbrList = TbrList,
         UIManager = UIManager, Weather = Weather, withText = withText }
@@ -195,17 +195,17 @@ do
     end
 end
 
---[[ 6.6.7: a aba Ajustes abre uma janela flutuante (repouso_panels_settings)
-com o que aparece no painel; "Mais ajustes…" abre o menu completo. ]]
+--[[ 6.6.7: the Settings tab opens a floating window (repouso_panels_settings)
+with what shows on the panel; "Mais ajustes…" opens the full menu. ]]
 function Dashboard:showPanelSettings(screen)
     local ok, r = pcall(function() return require("repouso_panels").showPanelSettings(self, screen) end)
     if ok and r then return r end
     return self:showFullSettings(screen)
 end
 
---- 7.6.9: o Ink Away (ink-away.koplugin), se estiver instalado e ligado: o
---- módulo dele nesta tela do KOReader. A pasta pode ter outro nome e o KOReader
---- muda o `name` ("filemanagerinkaway"): é achado pelas ações públicas (7.24).
+--- 7.6.9: Ink Away (ink-away.koplugin), if installed and enabled: its
+--- module on this KOReader screen. The folder may have another name and KOReader
+--- changes the `name` ("filemanagerinkaway"): found by the public actions (7.24).
 function Dashboard:inkAway()
     local ui = self.ui
     if type(ui) ~= "table" then return nil end
@@ -223,27 +223,27 @@ function Dashboard:inkAway()
     return nil
 end
 
---- 7.7: o caderno do Repouso dentro do Ink Away, com a barra inteira dele
---- (caneta, borracha, formas, texto, laço...). Fica na pasta "Repouso" da
---- biblioteca do Ink Away: criado na primeira vez, reaberto nas outras.
---- Usa funções do Ink Away que não são uma API documentada (openCanvas,
---- newNotebook, doc_path, libraryDir): se mudarem, devolve false e o Ink Away
---- abre do jeito comum.
---- A pasta Repouso da biblioteca do Ink Away, se existe.
+--- 7.7: the Repouso notebook inside Ink Away, with its whole toolbar
+--- (pen, eraser, shapes, text, lasso...). It goes in the "Repouso" folder of the
+--- Ink Away library: created the first time, reopened the other times.
+--- Uses Ink Away functions that are not a documented API (openCanvas,
+--- newNotebook, doc_path, libraryDir): if they change, returns false and Ink Away
+--- opens the ordinary way.
+--- The Repouso folder of the Ink Away library, if it exists.
 function Dashboard:inkAwayRepousoDir()
     local dir = self._inkaway_repouso_dir
     if not dir then
-        local root = Dashboard.HandnoteLock.inkAwayLibrary() -- 7.11.1: também a pasta escolhida no Ink Away
+        local root = Dashboard.HandnoteLock.inkAwayLibrary() -- 7.11.1: also the folder chosen in Ink Away
         dir = root and root .. "/Repouso"
     end
     local lfs = require("libs/libkoreader-lfs")
     return dir and lfs.attributes(dir, "mode") == "directory" and dir or nil
 end
 
---- 7.9: quando o Ink Away fecha e o painel volta para a frente, a página
---- Notas é montada de novo (com a página nova). Olha a cada 10 s, só enquanto
---- o Ink Away está aberto (mesmo com uma janela dele por cima), e desiste
---- depois de uma hora. Com o Kindle bloqueado, só espera.
+--- 7.9: when Ink Away closes and the panel comes back to the front, the Notes
+--- page is rebuilt (with the new page). Looks every 10 s, only while
+--- Ink Away is open (even with one of its windows on top), and gives up
+--- after an hour. With the Kindle locked, it just waits.
 function Dashboard:watchInkAwayClose()
     if self._ia_watch then UIManager:unschedule(self._ia_watch) end
     local tries = 0
@@ -257,7 +257,7 @@ function Dashboard:watchInkAwayClose()
         end
         if open then UIManager:scheduleIn(10, self._ia_watch); return end
         self._ia_watch = nil
-        -- 7.13: o que você escreveu lá volta para as notas do Repouso
+        -- 7.13: what you wrote there comes back to Repouso's notes
         pcall(Dashboard.HandnoteLock.pullInk, self)
         if self.refreshPanel then pcall(self.refreshPanel, self) end
     end
@@ -268,21 +268,21 @@ end
 function Dashboard:openInkAwayNotebook(ia)
     if self:getSetting("handnote_inkaway_notebook") == false then return false end
     if type(ia) ~= "table" or type(ia.openCanvas) ~= "function" then return false end
-    -- 7.13: o mesmo caderno das notas do Repouso, acertado antes de abrir
+    -- 7.13: the same notebook as Repouso's notes, adjusted before opening
     local okb, book = pcall(Dashboard.HandnoteLock.inkBook, self)
     if okb and book then return (pcall(ia.openCanvas, ia, false, book)) end
     local lfs = require("libs/libkoreader-lfs")
     local path = self:getSetting("handnote_inkaway_path")
     if type(path) == "string" and lfs.attributes(path, "mode") == "file" then
-        -- 7.7.1: abriu (mesmo sem devolver a tela): não abre o Ink Away de novo
+        -- 7.7.1: it opened (even without returning the screen): does not open Ink Away again
         return (pcall(ia.openCanvas, ia, false, path))
     end
-    -- 7.7.1: o caderno já existe na pasta Repouso, mas o caminho se perdeu
+    -- 7.7.1: the notebook already exists in the Repouso folder, but the path was lost
     local okd, view0 = pcall(function()
         local dir = self:inkAwayRepousoDir()
         if not dir then return nil end
         for f in lfs.dir(dir) do
-            -- 7.12: o caderno das notas enviadas não é o de escrever
+            -- 7.12: the notebook of sent notes is not the writing one
             if f:match("%.inkaway$") and f ~= require("repouso_handnote_ink").BOOK then return dir .. "/" .. f end
         end
     end)
@@ -292,7 +292,7 @@ function Dashboard:openInkAwayNotebook(ia)
     end
     local ok, view = pcall(ia.openCanvas, ia)
     if not ok or type(view) ~= "table" then return false end
-    if type(view.newNotebook) ~= "function" then return true end -- abriu o Ink Away, só não deu para criar o caderno
+    if type(view.newNotebook) ~= "function" then return true end -- opened Ink Away, only could not create the notebook
     pcall(function()
         local root = view.libraryDir and view:libraryDir()
         if type(root) ~= "string" then return end
@@ -305,8 +305,8 @@ function Dashboard:openInkAwayNotebook(ia)
     return true
 end
 
---- 7.12: acerta as notas com o caderno do Repouso no Ink Away (7.13: nos dois
---- sentidos) e diz o que aconteceu. Com o Ink Away desligado, vão como imagem.
+--- 7.12: matches the notes with the Repouso notebook in Ink Away (7.13: both
+--- ways) and says what happened. With Ink Away off, they go as an image.
 function Dashboard:sendHandnotes()
     local T = require("repouso_i18n").T
     local HL = Dashboard.HandnoteLock
@@ -316,7 +316,7 @@ function Dashboard:sendHandnotes()
         if not res and reason == "off" then res = HL.sendAll(dir, require("repouso_handnote_ui").exportPNG) end
         return res or { why = reason or "none" }
     end)
-    if type(r) ~= "table" then return end -- deu erro (o aviso já apareceu)
+    if type(r) ~= "table" then return end -- it failed (the notice already showed)
     local WHY = {
         none = "A pasta do Ink Away não foi encontrada. Abra o Ink Away uma vez e tente de novo.",
         open = "O caderno \"Notas do Repouso\" está aberto no Ink Away. Feche-o e tente de novo.",
@@ -355,7 +355,7 @@ function Dashboard:sendHandnotes()
         if r.left > 0 then text = text .. "\n" .. string.format(T("Faltam %d: toque de novo."), r.left) end
         text = text .. "\n\n" .. T("No Ink Away: pasta Repouso, caderno \"Notas do Repouso\".")
     end
-    -- as imagens de antes ficam na pasta; apagar é escolha sua
+    -- the earlier images stay in the folder; deleting is your choice
     local old = r.path and HL.oldCopies(dir) or {}
     if #old > 0 then
         require("repouso_popup").confirm({
@@ -382,15 +382,15 @@ function Dashboard:sendHandnotes()
     return r
 end
 
---- 7.6.9: abre o caderno: o do Ink Away, quando ele está instalado (e você
---- não escolheu o do Repouso), ou o caderno leve do Repouso.
---- `library`: no Ink Away, abre a biblioteca (os cadernos) em vez da folha.
+--- 7.6.9: opens the notebook: that of Ink Away, when installed (and you
+--- did not choose Repouso's), or Repouso's light notebook.
+--- `library`: in Ink Away, opens the library (the notebooks) instead of the sheet.
 function Dashboard:openHandnote(library)
     local ia = self:getSetting("handnote_app") ~= "repouso" and self:inkAway() or nil
     if ia then
-        -- se o Ink Away falhar, fica anotado e abre o caderno do Repouso
-        -- 7.24: pela função da tela dele: nas ações (on…) o KOReader esconde o
-        -- erro, e nada abria
+        -- if Ink Away fails, it is recorded and Repouso's notebook opens
+        -- 7.24: through the function of its screen: in actions (on…) KOReader hides the
+        -- error, and nothing opened
         local direct = type(ia.openCanvas) == "function"
         local ok, err = pcall(function()
             if library then
@@ -400,10 +400,10 @@ function Dashboard:openHandnote(library)
             end
         end)
         if ok then
-            -- 7.9: de volta ao painel, a página Notas mostra este caderno
+            -- 7.9: back on the panel, the Notes page shows this notebook
             pcall(function()
                 local p = self:getSetting("handnote_inkaway_path")
-                -- a que você escreveu é a mais nova
+                -- the one you wrote in is the newest
                 if self:getSetting("handnote_to_inkaway") ~= false then require("repouso_vaultnotes").setView(nil)
                 elseif type(p) == "string" then require("repouso_vaultnotes").setView("ink:" .. p) end
                 self:watchInkAwayClose()
@@ -415,7 +415,7 @@ function Dashboard:openHandnote(library)
     return Safe.call("nota à mão", function() return require("repouso_handnote_ui").open(self) end)
 end
 
---- 7.28: "Modelo: Dia · Com capas ›"; onde não cabe em meia janela, "Modelo: Com capas ›".
+--- 7.28: "Modelo: Dia · Com capas ›"; where it does not fit half a window, "Modelo: Com capas ›".
 function Dashboard.moreModelText(mode, T)
     if not mode then return T("Modelo") .. " ›" end
     local full = T("Modelo") .. ": " .. Dashboard.modeFullName(mode, T) .. " ›"
@@ -430,21 +430,21 @@ function Dashboard.moreModelText(mode, T)
     return ok and fits and full or T("Modelo") .. ": " .. T(mode.name) .. " ›"
 end
 
---[[ 7.6.4: a aba "Mais" da barra de baixo do painel: o modelo da
-página Hoje e os ajustes. A barra fica com as
-mesmas 7 casas; o que é novo entra aqui, sem apertar as abas. ]]
+--[[ 7.6.4: the "More" tab of the panel's bottom bar: the layout of the
+Today page and the settings. The bar keeps the
+same 7 slots; what is new goes in here, without squeezing the tabs. ]]
 function Dashboard:showPanelMore(screen)
     local ButtonDialog = require("ui/widget/buttondialog")
     local T = require("repouso_i18n").T
     local dlg
     local function run(f) return function() UIManager:close(dlg); f() end end
-    -- 7.17: poucos botões; o modelo se escolhe na lista e o relógio do painel
-    -- fica nos Ajustes de Hoje
+    -- 7.17: few buttons; the layout is chosen in the list and the panel clock
+    -- is in the Today settings
     local mode = Dashboard.MODE_BY_KEY[self:currentMode("panel") or ""]
-    -- 7.26.1: em pares; sem "Nota à mão": é o botão À mão da aba Notas
+    -- 7.26.1: in pairs; without "Nota à mão": it is the Handwrite button of the Notes tab
     local buttons = {
         {
-            -- 7.24: nada para baixar ainda: o mesmo lugar abre a configuração guiada
+            -- 7.24: nothing to download yet: the same place opens the guided setup
             self:hasSources()
                 and { text = T("Atualizar agora"), callback = run(function() self:runAction({ refresh = true }) end) }
                 or { text = T("Configuração guiada…"), callback = run(function() self:startWizard() end) },
@@ -454,7 +454,7 @@ function Dashboard:showPanelMore(screen)
             { text = T("Receitas") .. " ›", callback = run(function() self:openRecipes() end) },
             { text = T("Jogos") .. " ›", callback = run(function() self:openGames() end) },
         },
-        -- 7.26: sem "Fechar" (o das abas fecha o painel): toque fora ou Voltar
+        -- 7.26: without "Fechar" (the tabs one closes the panel): tap outside or Back
         {
             {
                 text = Dashboard.moreModelText(mode, T),
@@ -465,13 +465,13 @@ function Dashboard:showPanelMore(screen)
             { text = T("Ajustes do painel"), callback = run(function() self:showPanelSettings(screen) end) },
         },
     }
-    -- 7.24: o último jogo aberto, a um toque
+    -- 7.24: the last game opened, one tap away
     local ok, last, play = pcall(function() return require("repouso_games").last(self) end)
     if ok and last and play then
         table.insert(buttons, 3, { { text = last, callback = run(function() Safe.call("jogo", play) end) } })
     end
     dlg = ButtonDialog:new{
-        -- 7.26: o toque repetido de quem fechou por fora não aciona o que está embaixo
+        -- 7.26: the repeated tap of whoever closed by tapping outside does not trigger what is below
         tap_close_callback = function() require("repouso_popup").markClosed("Mais") end,
         title = T("Mais"),
         title_align = "center", info_face = require("repouso_popup").titleFace(),
@@ -481,24 +481,24 @@ function Dashboard:showPanelMore(screen)
     return dlg
 end
 
---- 7.22.1: os jogos instalados como plugins do KOReader (repouso_games.lua).
+--- 7.22.1: the games installed as KOReader plugins (repouso_games.lua).
 function Dashboard:openGames()
     return Safe.call("jogos", function() return require("repouso_games").show(self) end)
 end
 
---- 7.26: as receitas enviadas pelo celular (repouso_recipe_ui.lua).
+--- 7.26: the recipes sent from the phone (repouso_recipe_ui.lua).
 function Dashboard:openRecipes()
     return Safe.call("receitas", function() return require("repouso_recipe_ui").open(self) end)
 end
 
---- 7.10: o relógio de mesa (repouso_stand.lua), com proteção.
+--- 7.10: the desk clock (repouso_stand.lua), with protection.
 function Dashboard:openStand()
     return Safe.call("relógio de mesa", function() return require("repouso_stand").open(self) end)
 end
 
---[[ 7.10: Ajustes de Hoje › Relógio do painel: estilo, tamanho e negrito (os do
-relógio de mesa ficam nele, em repouso_stand.lua). Cada toque já vale, e o
-relógio muda atrás da janela. ]]
+--[[ 7.10: Today settings › Panel clock: style, size and bold (those of the
+desk clock are in it, in repouso_stand.lua). Each tap applies at once, and the
+clock changes behind the window. ]]
 function Dashboard:showClockPicker(screen)
     local ButtonDialog = require("ui/widget/buttondialog")
     local T = require("repouso_i18n").T
@@ -538,7 +538,7 @@ function Dashboard:showClockPicker(screen)
                 "medium",
                 { { "small", "Pequeno" }, { "medium", "Médio" }, { "large", "Grande" } }
             ),
-            -- 7.26: sem o tema: o toque longo no relógio já o troca, e diz como voltar
+            -- 7.26: without the theme: a long press on the clock already switches it, and says how to go back
             {
                 {
                     text = (bold and "☑  " or "☐  ") .. T("Negrito"),
@@ -551,8 +551,8 @@ function Dashboard:showClockPicker(screen)
     return dlg
 end
 
---[[ 6.6.6: o menu de Ferramentas › Repouso por cima do painel, sem fechá-lo.
-Ao fechar, o painel é redesenhado com o que mudou. ]]
+--[[ 6.6.6: the Tools › Repouso menu on top of the panel, without closing it.
+On closing, the panel is redrawn with what changed. ]]
 function Dashboard:showFullSettings(screen)
     local t = {}
     self:addToMainMenu(t)
@@ -561,7 +561,7 @@ function Dashboard:showFullSettings(screen)
         if not it.repouso_open_panel then items[#items + 1] = it end
     end
     return self:menuOverPanel(items, "ajustes do painel", function()
-        -- o painel volta com as mudanças (se ainda estiver aberto)
+        -- the panel returns with the changes (if still open)
         if screen and self.standby_screen == screen and screen.render then
             pcall(screen.render, screen)
             UIManager:setDirty(screen, "ui")
@@ -569,8 +569,8 @@ function Dashboard:showFullSettings(screen)
     end)
 end
 
---- Um menu do KOReader com `items` por cima do painel. `after`: ao fechar.
---- `items.row_h`: a altura mínima de cada linha (sem ela, a do KOReader).
+--- A KOReader menu with `items` on top of the panel. `after`: on closing.
+--- `items.row_h`: the minimum height of each row (without it, KOReader's).
 function Dashboard:menuOverPanel(items, name, after)
     local Screen = require("device").screen
     local CenterContainer = require("ui/widget/container/centercontainer")
@@ -595,8 +595,8 @@ function Dashboard:menuOverPanel(items, name, after)
     return container
 end
 
---- 7.27: uma lista do menu pronta para a tela: traduzida (o que não está no dicionário
---- fica em português) e com os toques protegidos. Vale também para a lista que troca na hora.
+--- 7.27: a menu list ready for the screen: translated (what is not in the dictionary
+--- stays in Portuguese) and with protected taps. Also applies to the list swapped on the fly.
 function Dashboard.dressMenu(list)
     pcall(function()
         local I18n = require("repouso_i18n")

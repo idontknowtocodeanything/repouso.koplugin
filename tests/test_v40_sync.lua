@@ -1,4 +1,4 @@
--- 4.0: CalDAV com usuário e senha (servidor simulado); tarefas só leitura.
+-- 4.0: CalDAV with user and password (simulated server); read-only tasks.
 local T = require("testlib")
 local S = require("stubs")
 local H = require("repouso_http")

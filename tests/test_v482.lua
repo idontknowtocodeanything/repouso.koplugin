@@ -1,4 +1,4 @@
--- 4.8.2: atualização automática não congela a leitura.
+-- 4.8.2: automatic update does not freeze reading.
 local T = require("testlib")
 local S = require("stubs")
 local Main = require("main")
@@ -72,7 +72,7 @@ S.shown = {}
 plug:download(false, true, true)
 drain(10)
 T.eq(#calls, 3, "atualização pedida roda inteira")
--- 5.3.1: etapa por etapa, com tempos próprios (mais curtos que os do KOReader)
+-- 5.3.1: step by step, with its own timeouts (shorter than KOReader's)
 T.eq(timeouts[#timeouts], Main.USER_TIMEOUT, "com os tempos do pedido do usuário")
 
 CalendarStore.downloadAll, Weather.fetch = orig_dl, orig_wf

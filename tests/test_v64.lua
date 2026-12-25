@@ -1,7 +1,7 @@
--- 6.4: as mesmas informações do mesmo jeito em todos os modelos (barra de
--- cima com o nome do modelo, a hora do bloqueio igual) e notícias melhores
--- (página como primeira página de jornal, lidas que não voltam como novas,
--- leitura que não espera a rede fraca).
+-- 6.4: the same information the same way in all layouts (top bar with the
+-- layout name, same lock time) and better news
+-- (page like a newspaper front page, read ones that don't come back as new,
+-- reading that doesn't wait for a weak network).
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -45,7 +45,7 @@ local function base(extra)
 end
 
 T.suite("6.4: a mesma barra de cima em todos os modelos")
--- 7.3: a barra não mostra mais o nome do modelo (não ajudava quem olha)
+-- 7.3: the bar no longer shows the layout name (did not help the viewer)
 local LABELS = { full = "Dia", reading = "Livro", cover = "Livro", minimal = "Compromisso", quote = "Grifo", almanac = "Dia" } -- 7.8
 local function barText(c) return texts(V.lockBar(c, 528)) end
 for tpl, label in pairs(LABELS) do
@@ -71,7 +71,7 @@ S.battery = nil
 I18n.setLanguage("en")
 T.ok(not barText(base({ template = "almanac" })):find("Almanac", 1, true), "em inglês: sem o nome na barra")
 I18n.setLanguage("pt")
--- o painel não muda
+-- the panel does not change
 local panel = texts(V.build(base({ mode = "standby", template = nil, fresh_text = "atualizado 21:10" })))
 T.ok(panel:find("atualizado 21:10", 1, true) and not panel:find("Completa", 1, true), "painel: continua \"atualizado\"")
 
@@ -145,7 +145,7 @@ T.ok(pt:find("A linha fina da primeira.", 1, true), "a manchete principal com a 
 T.ok(pt:find("HOJE", 1, true), "as outras separadas por dia")
 T.eq(count(pt, "Manchete 1"), 1, "a principal não se repete na lista")
 T.ok(pt:find("✓ F", 1, true), "a lida com ✓")
--- todas lidas: sem manchete principal, só a lista
+-- all read: no main headline, only the list
 for _, n in ipairs(news) do n.read = true end
 local all = texts(V.build(pctx))
 T.ok(not all:find("A linha fina da primeira.", 1, true), "todas lidas: sem destaque")

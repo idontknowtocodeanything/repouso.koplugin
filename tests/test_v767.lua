@@ -1,4 +1,4 @@
--- 7.6.7: grifos no desenho da Folha e módulos do EinkDashboard opcionais.
+-- 7.6.7: highlights in the Folha design and optional EinkDashboard modules.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -46,7 +46,7 @@ T.ok(w and w.text == "• 21:05 · Oi", "notas desligadas: o texto corrido")
 V.einkNotes = true
 plug:setSetting("countdown_list", { require("repouso_countdown").parseEntry("25/12 Natal") })
 T.ok(plug:buildContext("screensaver").countdowns ~= nil, "contagem ligada")
-plug:setSetting("countdown_show", false) -- 7.16: saiu do menu, quem gravou continua
+plug:setSetting("countdown_show", false) -- 7.16: removed from the menu, whoever saved it keeps it
 T.ok( plug:buildContext("screensaver").countdowns == nil, "contagem desligada some das telas")
 T.ok(#plug:getSetting("countdown_list") == 1, "as datas ficam guardadas")
 plug:setSetting("countdown_show", nil)

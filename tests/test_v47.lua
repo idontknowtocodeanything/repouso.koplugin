@@ -1,4 +1,4 @@
--- 4.7: séries e livros do Calibre.
+-- 4.7: Calibre series and books.
 local T = require("testlib")
 local S = require("stubs")
 local lfs = require("lfs")
@@ -41,7 +41,7 @@ T.eq(BA.getMeta(B .. "/s3.epub").series_text, "3 de 5 · Ciclo", "o livro atual 
 T.suite("4.7: livros que chegaram do Calibre")
 book(inbox .. "/Autora/novo1.epub", { title = "Novo 1", authors = "Autora" })
 book(inbox .. "/Autora/novo2.epub", { title = "Novo 2", authors = "Autora" })
--- datas explícitas (os testes também rodam com o relógio deslocado)
+-- explicit dates (tests also run with a shifted clock)
 lfs.touch(inbox .. "/Autora/novo2.epub", os.time() - 60, os.time() - 60)
 lfs.touch(inbox .. "/Autora/novo1.epub", os.time() - 3600, os.time() - 3600)
 for _, f in ipairs({ "s1", "s2", "s3", "s5" }) do lfs.touch(B .. "/" .. f .. ".epub", os.time() - 20 * 86400, os.time() - 20 * 86400) end

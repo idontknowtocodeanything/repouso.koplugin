@@ -1,4 +1,4 @@
--- 7.31: textos nos três idiomas, telas vazias sem botão apagado e o prazo com o mesmo nome
+-- 7.31: texts in three languages, empty screens without dimmed buttons and the due date with the same name
 local T = require("testlib")
 require("stubs")
 local I18n = require("repouso_i18n")

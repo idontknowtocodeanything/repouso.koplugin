@@ -1,32 +1,32 @@
 --[==[--
-7.24: renomear uma nota no Kindle (Mais… › Renomear), local ou do cofre.
+7.24: renaming a note on the Kindle (More… › Rename), local or in the vault.
 
-A ordem, para uma queda em qualquer ponto não perder texto:
-  1. a troca é anotada para o servidor (Vault.queueRename): sem ela, a próxima
-     sincronização traria o nome antigo de volta; anotada à toa, não faz nada;
-  2. o arquivo muda de nome (é uma operação só do sistema: ou foi, ou não foi);
-  3. o que o Kindle guarda pelo nome (folhas à mão, fixadas, abertas há pouco,
-     área de leitura, rascunhos);
-  4. o título "# …" da própria nota;
-  5. as ligações [[ ]] das outras notas, uma por uma, cada gravação inteira.
-O arquivo antes das ligações: se o nome não pode mudar, nenhuma outra nota foi
-tocada; se parar no meio, o pior é uma ligação ainda com o nome antigo.
-No servidor, a nota nova sobe e só depois a antiga sai (repouso_vault.lua).
+The order, so that a crash at any point loses no text:
+  1. the change is noted for the server (Vault.queueRename): without it, the next
+     sync would bring the old name back; noted for nothing, it does nothing;
+  2. the file changes name (a single system operation: it either happened or not);
+  3. what the Kindle stores by name (handwritten sheets, pinned, recently opened,
+     reading area, drafts);
+  4. the "# …" title of the note itself;
+  5. the [[ ]] links of other notes, one by one, each write whole.
+The file before the links: if the name cannot change, no other note was
+touched; if it stops midway, the worst is a link still with the old name.
+On the server, the new note goes up and only then the old one goes (repouso_vault.lua).
 ]==]
 local lfs = require("libs/libkoreader-lfs")
 
 local Rename = {}
 
-Rename.MAX_NAME = 200 -- bytes: sobra lugar para ".md" e os sufixos dos temporários (limite 255)
+Rename.MAX_NAME = 200 -- bytes: leaves room for ".md" and the temporary suffixes (limit 255)
 
--- com o índice atrasado, relê as notas por até este tempo; numa que faltar, a
--- ligação fica com o nome antigo (com aviso) e o índice termina depois, aos poucos
+-- with the index behind, rereads notes for up to this long; in one left out, the
+-- link keeps the old name (with a notice) and the index finishes later, gradually
 Rename.READ_SECS = 3
 
 local function VN() return require("repouso_vaultnotes") end
 local function Nav() return require("repouso_vaultnav") end
 
---- Minúsculas também com acento (o cartão do Kindle não separa "Água" de "água").
+--- Lowercase with accents too (the Kindle card does not tell "Água" from "água").
 function Rename.low(s)
     s = tostring(s or "")
     local ok, U = pcall(require, "ffi/utf8proc")
@@ -38,11 +38,11 @@ function Rename.low(s)
 end
 local low = Rename.low
 
---- É uma nota do dia? (o nome é a data: "Nota do dia" a acha por ele)
+--- Is it a daily note? (the name is the date: "Daily note" finds it by it)
 function Rename.isDaily(dir, rel)
     local t = VN().title(rel)
     if t:match("^%d%d%d%d%-%d%d%-%d%d$") or t:match("^%d%d%-%d%d%-%d%d%d%d$") then return true end
-    -- com outro formato no Obsidian: a de hoje e a do dia em que foi gravada
+    -- with another format in Obsidian: today's and that of the day it was saved
     local ok, yes = pcall(function()
         local P = require("repouso_plugins")
         for _, at in ipairs({ os.time(), lfs.attributes(dir .. "/" .. rel, "modification") }) do
@@ -52,19 +52,19 @@ function Rename.isDaily(dir, rel)
     return ok and yes or false
 end
 
---- Pode mudar de nome aqui? Não: a nota do dia, a nota única da
---- sincronização (o ajuste e o Obsidian a acham pelo nome) e as que não são .md.
+--- Can it be renamed here? No: the daily note, the single note of the
+--- sync (the setting and Obsidian find it by name) and non-.md ones.
 function Rename.allowed(sc, rel)
     if not sc or type(rel) ~= "string" or not rel:match("%.[mM][dD]$") then return false end
     if ("/" .. rel):find("/../", 1, true) or sc.note == rel then return false end
     return lfs.attributes(sc.dir .. "/" .. rel, "mode") == "file" and not Rename.isDaily(sc.dir, rel)
 end
 
--- ---------------------------------------------------------------- o texto
--- uma ligação: troca o último pedaço do caminho; o título, o apelido e o ".md" ficam
+-- ---------------------------------------------------------------- the text
+-- one link: swaps the last part of the path; heading, alias and ".md" stay
 local function newLink(inner, old_low, wanted, name)
     local cut = inner:find("[#|]") or #inner + 1
-    if inner:sub(cut - 1, cut) == "\\|" then cut = cut - 1 end -- "\|" numa tabela
+    if inner:sub(cut - 1, cut) == "\\|" then cut = cut - 1 end -- "\|" in a table
     local target, rest = inner:sub(1, cut - 1), inner:sub(cut)
     local a, core, z = target:match("^(%s*)(.-)(%s*)$")
     local path, last = core:match("^(.*/)([^/]*)$")
@@ -74,8 +74,8 @@ local function newLink(inner, old_low, wanted, name)
     return a .. name(path) .. ext .. z .. rest
 end
 
---- `text` com as ligações trocadas (fora de código). `wanted(alvo)`: é esta
---- nota? `name(pasta)`: como escrever a nova. Devolve o texto e quantas.
+--- `text` with the links swapped (outside code). `wanted(target)`: is it this
+--- note? `name(folder)`: how to write the new one. Returns the text and how many.
 function Rename.relink(text, old_low, wanted, name)
     local n, in_code, out = 0, false, {}
     local function links(s)
@@ -91,11 +91,11 @@ function Rename.relink(text, old_low, wanted, name)
             in_code = not in_code
         elseif not in_code and line:find("[[", 1, true) then
             local done, at = {}, 1
-            while at <= #line do -- o `código` no meio da linha fica como está
+            while at <= #line do -- inline `code` stays as is
                 local s, e = line:find("`+", at)
                 local tick = s and line:sub(s, e)
                 local stop = s and e + 1
-                while stop do -- a marca que fecha tem o mesmo tamanho
+                while stop do -- the closing mark has the same length
                     local s2, e2 = line:find("`+", stop)
                     if not s2 then stop = nil; break end
                     if e2 - s2 == #tick - 1 then stop = e2; break end
@@ -112,14 +112,14 @@ function Rename.relink(text, old_low, wanted, name)
     return table.concat(out), n
 end
 
---- O título "# …" da 1ª linha com texto, se é o nome antigo; o resto igual.
+--- The "# …" title of the 1st line with text, if it is the old name; the rest unchanged.
 function Rename.retitle(text, old, new)
     local at, first = 1, true
     while true do
         local s, e = text:find("[^\n]*\n?", at)
         if not s or e < s then return text end
         local line = text:sub(s, e)
-        if first and line:match("^%-%-%-%s*$") then -- as propriedades
+        if first and line:match("^%-%-%-%s*$") then -- the properties
             local _, stop = text:find("\n%-%-%-[ \t\r]*\n", e)
             if not stop then return text end
             at = stop + 1
@@ -136,9 +136,9 @@ function Rename.retitle(text, old, new)
     end
 end
 
--- ---------------------------------------------------------------- a troca
---- O caminho novo para o título digitado, ou nil e por quê ("same", "taken",
---- "empty"). Só muda maiúsculas: pode.
+-- ---------------------------------------------------------------- the change
+--- The new path for the typed title, or nil and why ("same", "taken",
+--- "empty"). Changing only case: allowed.
 function Rename.target(dir, rel, title)
     local name = VN().safeName(title, Rename.MAX_NAME)
     if name == "" then return nil, "empty" end
@@ -153,7 +153,7 @@ function Rename.target(dir, rel, title)
     return to
 end
 
---- Vai demorar? (há notas que o índice das ligações ainda não leu)
+--- Will it take long? (there are notes the link index has not read yet)
 function Rename.slow(plugin, sc)
     local ok, fresh = pcall(function()
         local Index = require("repouso_vaultindex")
@@ -163,8 +163,8 @@ function Rename.slow(plugin, sc)
     return not (ok and fresh)
 end
 
--- as notas que levam a `rel` e que alvo de cada uma é ela, com o índice em dia
--- (só relê o que mudou). false no 2º: faltou ler alguma
+-- the notes that lead to `rel` and which target of each is it, with the index up to date
+-- (only rereads what changed). false in the 2nd: some were not read
 local function linkers(plugin, sc, rel)
     local Index = require("repouso_vaultindex")
     Nav().invalidate()
@@ -175,7 +175,7 @@ local function linkers(plugin, sc, rel)
     local twins = 0
     for r in pairs(files) do if low(VN().title(r)) == old then twins = twins + 1 end end
     local path = low(rel:gsub("%.[mM][dD]$", ""))
-    --- só sem dúvida: o caminho inteiro, ou o nome que nenhuma outra nota tem
+    --- only when unambiguous: the whole path, or the name no other note has
     local function wanted(from)
         return function(target)
             local t = low(target:gsub("^/+", ""):gsub("%.[mM][dD]$", ""))
@@ -187,8 +187,8 @@ local function linkers(plugin, sc, rel)
     return out, res.done, wanted(rel), files
 end
 
---- Muda o nome da nota. Devolve o caminho novo, quantas notas tiveram as
---- ligações trocadas e quantas ficaram para trás; ou nil e por quê.
+--- Renames the note. Returns the new path, how many notes had their
+--- links swapped and how many were left behind; or nil and why.
 function Rename.run(plugin, sc, rel, title)
     if not Rename.allowed(sc, rel) then return nil, "no" end
     local to, why = Rename.target(sc.dir, rel, title)
@@ -199,7 +199,7 @@ function Rename.run(plugin, sc, rel, title)
         require("logger").warn("Repouso: renomear, ligações:", tostring(from))
         from, whole, mine = {}, false, nil
     end
-    -- os alvos são decididos com os nomes de agora (depois o índice já é outro)
+    -- targets are decided with the current names (later the index is different)
     local old_low = low(N.title(rel))
     local plans = {}
     local function targets(r, wanted)
@@ -209,7 +209,7 @@ function Rename.run(plugin, sc, rel, title)
     end
     for _, r in ipairs(from) do plans[#plans + 1] = { rel = r, wanted = targets(r, from[r]) } end
     local self_wanted = mine and targets(rel, mine)
-    -- o nome novo sozinho basta, se nenhuma outra nota o tem
+    -- the new name alone is enough, if no other note has it
     local new, parent, alone = N.title(to), Nav().parent(to), true
     for r in pairs(Nav().index(dir)) do
         if r ~= rel and low(N.title(r)) == low(new) then alone = false end
@@ -228,7 +228,7 @@ function Rename.run(plugin, sc, rel, title)
     end)
     Nav().invalidate()
     Rename.follow(plugin, sc, rel, to)
-    -- a própria nota: o título e as ligações para ela mesma
+    -- the note itself: the title and links to itself
     local function rewrite(r, fn)
         local f = io.open(dir .. "/" .. r, "rb")
         local text = f and f:read("*a")
@@ -237,7 +237,7 @@ function Rename.run(plugin, sc, rel, title)
         local t2 = fn(text)
         if t2 == text then return true end
         if not N.writeFile(dir .. "/" .. r, t2) then return false end
-        pcall(function() -- o rascunho dela também
+        pcall(function() -- its draft too
             local Draft = require("repouso_notedraft")
             Draft.follow(Draft.key("edit", r), text, t2, fn)
         end)
@@ -265,7 +265,7 @@ function Rename.run(plugin, sc, rel, title)
     return to, done, left
 end
 
---- O que o Kindle guarda pelo nome da nota passa para o nome novo.
+--- What the Kindle stores by the note's name moves to the new name.
 function Rename.follow(plugin, sc, rel, to)
     pcall(function() require("repouso_handtext").rename(plugin, sc, rel, to) end)
     for _, key in ipairs({ "notes_pinned", "notes_recent" }) do

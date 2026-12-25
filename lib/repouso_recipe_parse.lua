@@ -1,17 +1,17 @@
 --[[--
-7.26: da página de um site (ou de um texto) para uma receita. Só texto, sem rede.
+7.26: from a site page (or a text) to a recipe. Text only, no network.
 
-Quase todo site de receitas traz, escondida na página, a receita em JSON-LD
-(schema.org/Recipe), a mesma que os buscadores leem. É dela que saem o nome,
-os ingredientes e os passos; do resto da página, só o que falta em dois sites:
+Almost every recipe site carries, hidden in the page, the recipe in JSON-LD
+(schema.org/Recipe), the same one search engines read. The name,
+ingredients and steps come from it; from the rest of the page, only what is missing on two sites:
 
-- TudoGostoso: os grupos dos ingredientes (Massa, Cobertura) só estão no HTML;
-- Panelinha: o rendimento e o tempo só estão no HTML.
+- TudoGostoso: the ingredient groups (Massa, Cobertura) are only in the HTML;
+- Panelinha: the yield and time are only in the HTML.
 
-Receita: { title, yield, time_min, site, url, intro,
+Recipe: { title, yield, time_min, site, url, intro,
   ingredients = { {group, items} }, steps = { {group, items} } }.
-Uma página pode vir com qualquer coisa: tudo aqui tem limite de tamanho, lê para
-a frente uma vez só e devolve texto puro, nunca HTML.
+A page may come with anything: everything here has a size limit, reads
+forward only once and returns plain text, never HTML.
 ]]
 local RSS = require("repouso_rss")
 
@@ -22,9 +22,9 @@ local Parse = {
 }
 
 ---------------------------------------------------------------------------
--- Texto
+-- Text
 ---------------------------------------------------------------------------
---- Corta em até `n` bytes sem partir uma letra acentuada.
+--- Cuts at up to `n` bytes without splitting an accented letter.
 function Parse.cut(s, n)
     if #s <= n then return s end
     while n > 0 do
@@ -50,7 +50,7 @@ local function validUtf8(s)
     return true
 end
 
---- Texto em UTF-8; o que não for, é lido como Latin-1 (páginas antigas).
+--- UTF-8 text; what is not, is read as Latin-1 (old pages).
 function Parse.utf8(s)
     if validUtf8(s) then return s end
     return (s:gsub("[\128-\255]", function(c)
@@ -59,10 +59,10 @@ function Parse.utf8(s)
     end))
 end
 
--- fim de bloco vira fim de linha: os passos num bloco só não se colam
+-- block end becomes line end: steps in a single block do not stick together
 local BLOCK = { li = true, p = true, div = true, tr = true, h1 = true, h2 = true, h3 = true, h4 = true }
 
---- HTML (mesmo escapado duas vezes, como no TudoGostoso) → texto puro, em linhas.
+--- HTML (even double-escaped, as on TudoGostoso) → plain text, in lines.
 function Parse.clean(v)
     if type(v) ~= "string" and type(v) ~= "number" then return "" end
     local s = Parse.cut(Parse.utf8(tostring(v)), 64 * 1024)
@@ -74,7 +74,7 @@ function Parse.clean(v)
     s = s:gsub("<(/?)(%a+)", function(a, b) return "<" .. a .. b:lower() end)
     s = s:gsub("</(%a%w*)%s*>", function(n) return BLOCK[n] and "\n" or nil end)
     s = RSS.plain(s)
-    s = s:gsub("\194\160", " "):gsub("\194\173", "") -- espaço fixo e hífen escondido
+    s = s:gsub("\194\160", " "):gsub("\194\173", "") -- non-breaking space and soft hyphen
         :gsub("\226\128[\139-\143\170-\174]", ""):gsub("\226\129[\160-\175]", ""):gsub("\239\187\191", "")
         :gsub("[%z\1-\9\11-\31\127]", " "):gsub(" +", " ")
         :gsub(" ?\n ?", "\n"):gsub("\n+", "\n")
@@ -92,7 +92,7 @@ local FOLD = {
 local function fold(s) return (s:gsub("\195[\128-\191]", FOLD):lower()) end
 Parse.fold = fold
 
---- "PT1H30M", "1h30", "Até 40 min", "2 horas" → minutos (nil: não diz).
+--- "PT1H30M", "1h30", "Até 40 min", "2 horas" → minutes (nil: does not say).
 function Parse.minutes(v)
     if type(v) ~= "string" then return nil end
     local s = fold(line(v, 60))
@@ -111,11 +111,11 @@ function Parse.minutes(v)
 end
 
 ---------------------------------------------------------------------------
--- Endereços
+-- Addresses
 ---------------------------------------------------------------------------
 local TRACK = { "^utm_", "^fbclid$", "^gclid$", "^igshid$", "^mc_", "^ref$", "^share" }
 
---- O endereço sem o #trecho e sem o que os aplicativos penduram ao compartilhar.
+--- The address without the #fragment and without what apps tack on when sharing.
 function Parse.tidyUrl(url)
     local base, query = url:gsub("#.*$", ""):match("^([^?]*)%??(.*)$")
     local keep = {}
@@ -132,8 +132,8 @@ function Parse.host(url)
         :gsub("^www%.", ""):gsub("^m%.", ""):gsub("^amp%.", "")
 end
 
---- A mesma receita, venha do celular, do computador ou com rastreadores: a mesma chave.
---- nil: não é o endereço de uma página, tem usuário e senha, ou é comprido demais.
+--- The same recipe, from phone, computer or with trackers: the same key.
+--- nil: not the address of a page, has user and password, or is too long.
 function Parse.key(url)
     if type(url) ~= "string" or #url > Parse.MAX_URL or not url:match("^https?://[^/?#@]+") then return nil end
     if url:match("^%a+://[^/?#]*@") then return nil end
@@ -147,7 +147,7 @@ function Parse.site(url)
     return SITES[h] or (h ~= "" and h) or nil
 end
 
---- ".../receita/23-bolo-de-fuba.html" → "Bolo de fuba" (até a página dizer o nome).
+--- ".../receita/23-bolo-de-fuba.html" → "Bolo de fuba" (until the page says the name).
 function Parse.slugTitle(url)
     local s = (Parse.tidyUrl(tostring(url or "")):match("^%a+://[^/?]+/([^?]*)") or ""):gsub("/+$", ""):match("[^/]*$")
     s = s:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end)
@@ -157,7 +157,7 @@ function Parse.slugTitle(url)
     return (s:gsub("^%l", string.upper))
 end
 
---- O que o celular mandou: o endereço (ou nil) e o resto do texto.
+--- What the phone sent: the address (or nil) and the rest of the text.
 --- "Bolo de fubá - https://site/x?utm_source=y" → "https://site/x", "Bolo de fubá".
 function Parse.link(text)
     text = tostring(text or "")
@@ -165,7 +165,7 @@ function Parse.link(text)
     if not a then return nil, text end
     if b - a > Parse.MAX_URL then return text:sub(a, b), text:sub(1, a - 1) .. "\n" .. text:sub(b + 1) end
     local url = text:sub(a, b)
-    -- a pontuação da frase não é do endereço; o ")" só se não abriu dentro dele
+    -- the sentence punctuation is not part of the address; ")" only if not opened inside it
     url = url:gsub("[%.,;:!]+$", "")
     if not url:find("(", 1, true) then url = url:gsub("%).*$", "") end
     url = url:gsub("^%a+", string.lower)
@@ -173,7 +173,7 @@ function Parse.link(text)
 end
 
 ---------------------------------------------------------------------------
--- Grupos (Massa, Recheio…) e itens
+-- Groups (Massa, Recheio…) and items
 ---------------------------------------------------------------------------
 local sectionOf
 
@@ -181,7 +181,7 @@ local function newGroups(max, max_len)
     local g, list, n = {}, { { items = {} } }, 0
     function g.group(name)
         name = name and name ~= "" and Parse.cut(name, 60) or nil
-        if name and sectionOf(name) then name = nil end -- "Modo de preparo" não é um grupo
+        if name and sectionOf(name) then name = nil end -- "Modo de preparo" is not a group
         local last = list[#list]
         if #last.items == 0 then last.group = name
         elseif last.group ~= name and #list < Parse.MAX_GROUPS then list[#list + 1] = { group = name, items = {} } end
@@ -189,7 +189,7 @@ local function newGroups(max, max_len)
     function g.add(s)
         while s ~= "" and n < max do
             local part = s
-            if #s > max_len then -- um passo sem fim vira mais de um, cortado entre frases
+            if #s > max_len then -- an endless step becomes more than one, cut between sentences
                 part = Parse.cut(s, max_len)
                 local at = part:match("^.*[%.!?;]() ") or part:match("^.*()%s")
                 if at and at > max_len / 3 then part = s:sub(1, at - 1) end
@@ -198,7 +198,7 @@ local function newGroups(max, max_len)
             n = n + 1
             table.insert(list[#list].items, part)
         end
-        g.cut = g.cut or s ~= "" -- passou do limite: o resto ficou de fora
+        g.cut = g.cut or s ~= "" -- past the limit: the rest was left out
     end
     function g.done()
         if #list[#list].items == 0 then list[#list] = nil end
@@ -213,7 +213,7 @@ local function unbullet(s)
     return (t:gsub("^%[[ xX]?%]%s*", ""))
 end
 
---- "Massa:" sozinho na linha é o nome de um grupo.
+--- "Massa:" alone on the line is the name of a group.
 local function heading(s)
     local h = s:match("^(.-)%s*:$")
     return h and h ~= "" and #h <= 60 and not h:match("^%d") and h or nil
@@ -239,7 +239,7 @@ local function addStep(g, s)
     if h then g.group(h) else g.add(s) end
 end
 
---- "1. Bata… 2. Asse…" numa linha só → uma linha por passo.
+--- "1. Bata… 2. Asse…" on a single line → one line per step.
 local function splitNumbered(s)
     if not s:match("^%s*1%s*[%.%)]%s") then return { s } end
     local out, pos, n = {}, 1, 1
@@ -263,14 +263,14 @@ end
 ---------------------------------------------------------------------------
 -- JSON-LD
 ---------------------------------------------------------------------------
---- Fundo demais? O leitor de JSON em C poderia estourar a pilha.
+--- Too deep? The JSON reader in C could overflow the stack.
 function Parse.tooDeep(s)
     local pos, depth = 1, 0
     while true do
         local a = s:find('[%[%]{}"]', pos)
         if not a then return false end
         local c = s:byte(a)
-        if c == 34 then -- pula o texto entre aspas
+        if c == 34 then -- skips the quoted text
             local p = a + 1
             while true do
                 p = s:find('["\\]', p)
@@ -291,8 +291,8 @@ end
 
 local function decodeJson(s)
     if #s > Parse.MAX_JSON then return nil end
-    -- quebras de linha dentro dos textos são comuns e o JSON não as aceita (os
-    -- espaços seguidos viram um: senão, as buscas até o fim recomeçam em cada um)
+    -- line breaks inside texts are common and JSON does not accept them (the
+    -- consecutive spaces become one: otherwise, searches to the end restart at each)
     s = Parse.utf8(s):gsub("%c", " "):gsub("  +", " "):gsub("^%s*<!%-%-", ""):gsub("%-%->%s*$", "")
         :gsub("^%s*/?/?%s*<!%[CDATA%[", ""):gsub("/?/?%s*%]%]>%s*$", ""):match("^.*[%]}]")
     if not s then return nil end
@@ -300,7 +300,7 @@ local function decodeJson(s)
     return require("repouso_http").decodeJSON(s)
 end
 
---- Os blocos <script type="application/ld+json">, lidos uma vez, para a frente.
+--- The <script type="application/ld+json"> blocks, read once, forward.
 local function ldBlocks(html)
     local out, pos = {}, 1
     while #out < Parse.MAX_BLOCKS do
@@ -350,7 +350,7 @@ local function readSteps(node, g, named, depth)
     if type(node) == "string" then return addStepText(g, Parse.clean(node)) end
     if type(node) ~= "table" or depth > 8 then return end
     if node[1] ~= nil then
-        if #node == 1 and type(node[1]) == "table" and type(node[1].text) == "string" then -- a receita toda num passo
+        if #node == 1 and type(node[1]) == "table" and type(node[1].text) == "string" then -- the whole recipe in one step
             return addStepText(g, Parse.clean(node[1].text))
         end
         for i, x in ipairs(node) do
@@ -369,7 +369,7 @@ local function readSteps(node, g, named, depth)
         if named and type(node.name) == "string" then g.group(line(node.name, 60)) end
         return addStep(g, line(node.text, 16384))
     end
-    if inner and hasType(node, "HowToStep") then -- Panelinha: o texto fica um nível abaixo
+    if inner and hasType(node, "HowToStep") then -- Panelinha: the text is one level down
         local parts = {}
         for _, x in ipairs(type(inner) == "table" and (inner[1] ~= nil and inner or { inner }) or {}) do
             local t = line(type(x) == "table" and (x.text or x.name) or x, 16384)
@@ -381,8 +381,8 @@ local function readSteps(node, g, named, depth)
     if type(node.name) == "string" then addStep(g, line(node.name, 16384)) end
 end
 
---- TudoGostoso: os títulos dos grupos, na ordem em que os ingredientes aparecem na
---- página. Só valem se os ingredientes forem exatamente os mesmos do JSON-LD.
+--- TudoGostoso: the group titles, in the order the ingredients appear on the
+--- page. Only valid if the ingredients are exactly the same as in JSON-LD.
 local function tudoGostosoGroups(html, items)
     local out, pos, n = {}, 1, 0
     for _ = 1, 400 do
@@ -439,7 +439,7 @@ local function yieldOf(v)
     return best
 end
 
---- A receita de uma página, ou nil e o texto dela (para "Ler a página"), se houver.
+--- The recipe of a page, or nil and its text (for "Ler a página"), if any.
 function Parse.page(html, url)
     html = type(html) == "string" and html or ""
     local node
@@ -459,7 +459,7 @@ function Parse.page(html, url)
         if ing.count() + steps.count() > 0 then
             local prep, cook = Parse.minutes(node.prepTime), Parse.minutes(node.cookTime)
             local total = Parse.minutes(node.totalTime)
-            -- um total menor que uma das partes está errado
+            -- a total smaller than one of the parts is wrong
             if not total or total < math.max(prep or 0, cook or 0) then total = (prep or 0) + (cook or 0) end
             local yield = yieldOf(node.recipeYield or node.yield)
             if host == "panelinha.com.br" then
@@ -478,7 +478,7 @@ function Parse.page(html, url)
 end
 
 ---------------------------------------------------------------------------
--- Texto solto e o arquivo guardado
+-- Loose text and the stored file
 ---------------------------------------------------------------------------
 local ING = { "ingredientes", "ingrediente", "ingredients", "lista de ingredientes" }
 local STEPS = { "modo de preparo", "modo de fazer", "modo de preparacion", "preparo", "preparacao", "preparacion",
@@ -492,7 +492,7 @@ local function isOne(s, words)
     return false
 end
 
---- "## Ingredientes", "INGREDIENTES:", "**Modo de preparo**" → "ing" ou "steps".
+--- "## Ingredientes", "INGREDIENTES:", "**Modo de preparo**" → "ing" or "steps".
 sectionOf = function(s)
     if #s > 80 then return nil end
     local f = fold(s):gsub("[%*_:]", ""):gsub("^%s+", ""):gsub("%s+$", "")
@@ -506,7 +506,7 @@ local function unquote(v)
     return v:match("^'(.*)'$") or v
 end
 
---- As propriedades do começo do arquivo, e onde o texto começa.
+--- The properties at the start of the file, and where the text begins.
 function Parse.front(text)
     local out = {}
     local e = text:match("^%-%-%-\n()")
@@ -522,8 +522,8 @@ function Parse.front(text)
     return {}, 1
 end
 
---- Um texto (.md ou .txt) → receita. `own`: arquivo gravado pelo Repouso, lido
---- sem adivinhar nada. Sem as palavras Ingredientes ou Preparo, cada linha é um passo.
+--- A text (.md or .txt) → recipe. `own`: file written by Repouso, read
+--- without guessing anything. Without the words Ingredientes or Preparo, each line is a step.
 function Parse.text(text, own)
     text = tostring(text or ""):gsub("^\239\187\191", ""):gsub("\r\n?", "\n")
     local fm, at = Parse.front(text)
@@ -537,7 +537,7 @@ function Parse.text(text, own)
         local marks, h = l:match("^(#+)%s+(.*)$")
         local sec = not (own and marks ~= "##") and sectionOf(h or l) or nil
         if l:match("^[%-%*_]*$") then
-            where = where -- linha vazia ou um traço
+            where = where -- empty line or a dash
         elseif sec then
             where = sec
         elseif h and not title and not where then
@@ -570,7 +570,7 @@ end
 
 local function yaml(s) return '"' .. tostring(s):gsub("%c", " "):gsub('[\\"]', "\\%0") .. '"' end
 
---- O arquivo da receita, em Markdown. `extra`: { at = hora, inbox = de onde veio }.
+--- The recipe file, in Markdown. `extra`: { at = time, inbox = where it came from }.
 function Parse.markdown(r, extra)
     extra = extra or {}
     local out = { "---", "tipo: receita" }

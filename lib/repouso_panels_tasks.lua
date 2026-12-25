@@ -1,6 +1,6 @@
 --[[--
-Janelas das tarefas do Mindwtr: lista, detalhes, Feita/Amanhã/+ Nova, projetos.
-Carregado por repouso_panels.lua: require("repouso_panels_tasks")(Panels, P).
+Mindwtr task windows: list, details, Feita/Amanhã/+ Nova, projects.
+Loaded by repouso_panels.lua: require("repouso_panels_tasks")(Panels, P).
 ]]
 return function(Panels, P)
 local Geom = P.Geom
@@ -21,13 +21,13 @@ local regular = P.regular
 local sectionLabel = P.sectionLabel
 local text = P.text
 
---- Itens da janela de tarefas. `sel` vem de Mindwtr.select (ou nil: sem dados).
+--- Items of the tasks window. `sel` comes from Mindwtr.select (or nil: no data).
 function Panels.taskItems(w, c, sel, now, hint, on_tap)
     local Mindwtr = require("repouso_mindwtr")
     now = now or os.time()
     local items = {}
     local title_face, meta_face = regular(0.029), regular(0.024)
-    local mark_w = text("□  ", title_face, c.text):getSize().w -- 7.26: o mesmo sinal da página
+    local mark_w = text("□  ", title_face, c.text):getSize().w -- 7.26: the same sign as the page
     local title_w = w - mark_w
     if not sel then
         table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = regular(0.028), width = w, fgcolor = c.muted,
@@ -36,14 +36,14 @@ function Panels.taskItems(w, c, sel, now, hint, on_tap)
     end
     local function row(it, group)
         local meta = {}
-        -- 7.5.5: por vir, como no cartão do Mindwtr: projeto · @contexto ·
-        -- prazo · lista 0/6 e, abaixo, "→ Início: Amanhã · 14:00"
+        -- 7.5.5: upcoming, as on the Mindwtr card: project · @context ·
+        -- due date · checklist 0/6 and, below, "→ Início: Amanhã · 14:00"
         local due = it.start_ts and it.due and Panels.whenLabel(it.due, it.due_has_time, now)
             or Mindwtr.dueLabel(it, now)
-        if it.tasknote and it.due_text then -- 7.26: o TaskNotes já traz a data escrita
+        if it.tasknote and it.due_text then -- 7.26: TaskNotes already brings the date written out
             due = (it.overdue and T("atrasada · ") or "") .. T(it.due_text)
         end
-        if group == "today" and due == T("hoje") then due = nil end -- 7.26: o título do grupo já diz
+        if group == "today" and due == T("hoje") then due = nil end -- 7.26: the group title already says it
         if it.start_ts then
             if it.project and it.project ~= "" then table.insert(meta, it.project) end
             if it.contexts then table.insert(meta, it.contexts) end
@@ -86,7 +86,7 @@ function Panels.taskItems(w, c, sel, now, hint, on_tap)
         r.entry = it
         table.insert(items, r)
     end
-    local labels = sel.labels or {} -- o TaskNotes dá outros nomes aos grupos
+    local labels = sel.labels or {} -- TaskNotes gives the groups other names
     local function section(label, list, group)
         if #list == 0 then return end
         if #items > 0 then table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large }) end
@@ -95,7 +95,7 @@ function Panels.taskItems(w, c, sel, now, hint, on_tap)
     end
     section(T("FOCO"), sel.focus or {})
     section(T("PARA HOJE"), sel.today or {}, "today")
-    -- 6.0.2: todas as listas do Mindwtr, não só foco e próximas ações
+    -- 6.0.2: all Mindwtr lists, not just focus and next actions
     section(T("CAIXA DE ENTRADA"), sel.inbox or {})
     section(T("PRÓXIMAS AÇÕES"), sel.next or {})
     if sel.upcoming and #sel.upcoming > 0 then
@@ -129,9 +129,9 @@ local function estimatePt(v)
     return v and (v:gsub("hr", " h"):gsub("min", " min"))
 end
 
---- Itens da janela de detalhes de uma tarefa (`it` de Mindwtr.select, `d` de loadDetails).
---- 7.5.3: `on_check(i)`: o toque num item da lista marca ou desmarca.
---- 7.21: `wrap(widget, i)`: quem responde ao toque é outro (o relógio deitado).
+--- Items of a task's details window (`it` from Mindwtr.select, `d` from loadDetails).
+--- 7.5.3: `on_check(i)`: tapping a checklist item checks or unchecks it.
+--- 7.21: `wrap(widget, i)`: something else handles the tap (the landscape clock).
 function Panels.taskDetailItems(w, c, it, d, now, on_check, wrap)
     local Mindwtr = require("repouso_mindwtr")
     d = d or {}
@@ -194,7 +194,7 @@ function Panels.taskDetailItems(w, c, it, d, now, on_check, wrap)
     if d.description then
         table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
         table.insert(items, { widget = sectionLabel(T("DESCRIÇÃO"), w, c), keep_with_next = true })
-        -- 7.0.6: a descrição em Markdown, desenhada (repouso_markdown.lua)
+        -- 7.0.6: the Markdown description, drawn (repouso_markdown.lua)
         for _, md in ipairs(Panels.markdownItems(w, c, d.description, { empty = false })) do
             table.insert(items, md)
         end
@@ -202,9 +202,9 @@ function Panels.taskDetailItems(w, c, it, d, now, on_check, wrap)
     return items
 end
 
---- 7.21: os detalhes de uma tarefa e o que dá para fazer com ela: d, can (o
---- Mindwtr aceita mudanças), nths (qual dos itens de nome igual é cada um da
---- lista). O que espera envio aparece como você deixou.
+--- 7.21: a task's details and what can be done with it: d, can (Mindwtr
+--- accepts changes), nths (which of the same-named items each one in the
+--- checklist is). What is awaiting upload appears as you left it.
 function Panels.taskDetails(plugin, it, fetched)
     local d = require("repouso_mindwtr").loadDetails(plugin:icsDir(), it.order, fetched)
     local can = d and d.id and plugin.mindwtrConfigured and plugin:mindwtrConfigured() or false
@@ -221,7 +221,7 @@ function Panels.taskDetails(plugin, it, fetched)
     return d, can, nths
 end
 
---- Marca ou desmarca o item `i` da lista; vai ao servidor logo depois. true: mudou.
+--- Checks or unchecks checklist item `i`; goes to the server right after. true: changed.
 function Panels.toggleCheck(plugin, it, d, nths, i)
     local ch = d.checklist[i]
     if not ch then return false end
@@ -236,10 +236,10 @@ function Panels.toggleCheck(plugin, it, d, nths, i)
     return true
 end
 
---- `back`: { text, callback } da lista de onde a tarefa foi aberta. 7.18: sem
---- `back` (painel, relógio, cartão), concluir ou editar volta para onde você estava.
+--- `back`: { text, callback } of the list the task was opened from. 7.18: without
+--- `back` (panel, clock, card), completing or editing returns to where you were.
 function Panels.showTaskDetails(plugin, it, fetched, back)
-    -- 7.24: a do TaskNotes abre a nota dela (e é nela que "Feita" grava)
+    -- 7.24: a TaskNotes one opens its note (and that is where "Feita" writes)
     if it.tasknote then return Panels.showTaskNote(plugin, it.tasknote, back and back.callback or false) end
     local c = colors(plugin)
     local w = Popup.contentWidth()
@@ -274,12 +274,12 @@ function Panels.showTaskDetails(plugin, it, fetched, back)
             local b = {}
             local scr = plugin.standby_screen
             if back then b[1] = { text = back.text, close = true, callback = back.callback }
-            elseif not (scr and scr.page == "tasks") then -- na aba Tarefas a lista já está atrás
+            elseif not (scr and scr.page == "tasks") then -- on the Tasks tab the list is already behind
                 b[1] = { text = T("Tarefas"), close = true, callback = function() Panels.showTasks(plugin) end }
             end
             local pending = d and d.id and require("repouso_mwqueue").pending(plugin, d.id)
             if pending then
-                -- 5.2: já tem uma mudança esperando o Wi-Fi
+                -- 5.2: there is already a change waiting for Wi-Fi
                 table.insert(b, {
                     text = pending == "complete" and T("Feita: esperando o Wi-Fi")
                         or T("Amanhã: esperando o Wi-Fi"),
@@ -294,7 +294,7 @@ function Panels.showTaskDetails(plugin, it, fetched, back)
                     Panels.taskTomorrow(plugin, it, d.id, after)
                 end })
             end
-            -- 7.9: editar o nome, o prazo, o início e a descrição
+            -- 7.9: edit the name, due date, start and description
             if not pending and can then
                 table.insert(b, {
                     text = T("Editar"),
@@ -309,7 +309,7 @@ function Panels.showTaskDetails(plugin, it, fetched, back)
                         )
                     end,
                 })
-            end -- 7.3: sem "Fechar" (há o ×)
+            end -- 7.3: no "Fechar" (there is the ×)
             return b
         end)(),
     }
@@ -317,9 +317,9 @@ function Panels.showTaskDetails(plugin, it, fetched, back)
     return popup
 end
 
---- 7.5.3: envia as mudanças da fila, alguns segundos depois do último toque
---- (vários toques, uma gravação só), no processo separado. Sem Wi-Fi, ficam na
---- fila e vão quando ele conectar. 7.22: também "Feita" e "Amanhã".
+--- 7.5.3: sends the queued changes, a few seconds after the last tap
+--- (several taps, a single write), in the separate process. Without Wi-Fi, they stay in
+--- the queue and go when it connects. 7.22: also "Feita" and "Amanhã".
 Panels.CHECK_SEND_DELAY = 6
 function Panels.sendSoon(plugin, delay)
     if Panels._send_task then UIManager:unschedule(Panels._send_task) end
@@ -327,7 +327,7 @@ function Panels.sendSoon(plugin, delay)
         Panels._send_task = nil
         Panels.sendQueue(plugin)
         local Queue = require("repouso_mwqueue")
-        -- o que ainda pode ser desfeito vai depois
+        -- what can still be undone goes later
         if not plugin._suspended and #Queue.ready(plugin) < #Queue.list(plugin) then
             Panels.sendSoon(plugin, Queue.HOLD + 1)
         end
@@ -338,7 +338,7 @@ end
 function Panels.sendQueue(plugin, http)
     local Queue, Log = require("repouso_mwqueue"), require("repouso_log")
     local list = Queue.ready(plugin)
-    -- bloqueado, nada de rede: vai ao acordar (Dashboard:onResume)
+    -- locked, no network: goes on wake-up (Dashboard:onResume)
     if #list == 0 or plugin._suspended then return end
     if not Panels.isOnline() then
         local check
@@ -349,7 +349,7 @@ function Panels.sendQueue(plugin, http)
         end
         return
     end
-    -- já há um envio (um que se perdeu não segura a fila para sempre)
+    -- a send is already running (a lost one does not hold the queue forever)
     local since = Panels._sending and os.time() - Panels._sending
     if since and since >= 0 and since < 240 then return Panels.sendSoon(plugin, 30) end
     if not plugin:mindwtrSource() then return end
@@ -366,7 +366,7 @@ function Panels.sendQueue(plugin, http)
         pcall(function() plugin.invalidateCaches() end)
         if res.err then Popup.brief(T("Não foi para o Mindwtr agora; vai na próxima atualização."), 4) end
         if res.note then Queue.notice(res.note) end
-        local moved -- uma tarefa concluída ou adiada: as telas mostram a lista nova
+        local moved -- a completed or postponed task: the screens show the new list
         for _, q in ipairs(list) do moved = moved or q.op ~= "check" end
         if moved and not res.err then Panels.tasksChanged(plugin) end
     end
@@ -383,7 +383,7 @@ function Panels.isOnline()
     return ok and NM.isConnected and select(2, pcall(NM.isConnected, NM)) == true
 end
 
---- O painel, o relógio de mesa e os cartões do Bookshelf mostram a mudança.
+--- The panel, the desk clock and the Bookshelf cards show the change.
 function Panels.tasksChanged(plugin)
     local scr, stand = plugin.standby_screen, plugin.stand_screen
     if scr and scr.render then
@@ -391,7 +391,7 @@ function Panels.tasksChanged(plugin)
         UIManager:setDirty(scr, "ui")
     end
     if stand then pcall(stand.reload, stand) end
-    -- os cartões, quando a última janela fechar
+    -- the cards, when the last window closes
     local Cards = package.loaded["repouso_cards"]
     if type(Cards) == "table" and Cards.settle then
         Cards.touched = plugin
@@ -399,28 +399,28 @@ function Panels.tasksChanged(plugin)
     end
 end
 
---- 7.18: depois de gravar: redesenha o painel e volta para a lista de onde a
---- tarefa foi aberta (`after`); sem lista, fica onde você estava. A gravação
---- pode demorar: se você já abriu outra janela ou trocou de tela (`from`: o
---- painel de quando começou), a lista não aparece por cima.
+--- 7.18: after writing: redraws the panel and returns to the list the
+--- task was opened from (`after`); without a list, stays where you were. Writing
+--- may take a while: if you already opened another window or changed screen (`from`: the
+--- panel when it started), the list does not appear on top.
 local function wentBack(plugin, after, from)
     Panels.tasksChanged(plugin)
     if after and plugin.standby_screen == from and not Popup.anyOpen() then return after() end
 end
 
---- Grava uma mudança no Mindwtr (liga o Wi-Fi se preciso): `write(dir,
---- url, user, pass)` devolve true ou nil, motivo (e a nota onde ficou o que não entrou). Mostra o resultado,
---- redesenha o painel e chama `after` (a lista de onde veio, se houver).
+--- Writes a change to Mindwtr (turns on Wi-Fi if needed): `write(dir,
+--- url, user, pass)` returns true or nil, reason (and the note with what did not go in). Shows the result,
+--- redraws the panel and calls `after` (the list it came from, if any).
 function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued, after)
     local InfoMessage = require("ui/widget/infomessage")
     local from = plugin.standby_screen
     local netText = require("repouso_neterror").text
-    -- 5.2: sem Wi-Fi, dá para deixar na fila e enviar quando conectar
+    -- 5.2: without Wi-Fi, it can be queued and sent when connected
     local okw, NM = pcall(require, "ui/network/manager")
     local online = okw and NM.isConnected and NM:isConnected()
     if queued and not online and queued.auto then
-        -- 6.0.2: + Nova sem Wi-Fi vai direto para a fila (um toque a menos):
-        -- acrescentar na Caixa de entrada não tem o que dar errado depois
+        -- 6.0.2: + Nova without Wi-Fi goes straight to the queue (one tap fewer):
+        -- adding to the Inbox has nothing that can go wrong later
         local ok, err = Panels.queuePush(plugin, queued)
         require("repouso_log")[ok and "info" or "warn"](
             "Mindwtr: " .. label .. ": " .. (ok and "na fila" or tostring(err))
@@ -434,8 +434,8 @@ function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued, a
         wentBack(plugin, after, from)
         return
     end
-    -- 7.24: a tarefa nova entra na fila antes do envio e só sai quando ele dá
-    -- certo: o que foi digitado não se perde (o id é o mesmo: não duplica)
+    -- 7.24: the new task enters the queue before sending and only leaves when it
+    -- succeeds: what was typed is not lost (the id is the same: no duplicates)
     local kept = queued and queued.op == "add" and queued.id and Panels.queuePush(plugin, queued)
     if queued and not online and not queued.now then
         Popup.confirm({
@@ -456,7 +456,7 @@ function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued, a
                 wentBack(plugin, after, from)
             end),
             cancel_callback = require("repouso_safe").later("Mindwtr: ligar Wi-Fi", function()
-                queued.now = true -- já escolheu: liga e grava (não pergunta de novo)
+                queued.now = true -- already chose: connect and write (do not ask again)
                 Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued, after)
             end),
         })
@@ -465,18 +465,18 @@ function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued, a
     local function finish(msg, ok, err, note)
         UIManager:close(msg)
         require("repouso_log")[ok and "info" or "warn"]("Mindwtr: " .. label .. ": " .. (ok and "ok" or tostring(err)))
-        -- 6.5: o sucesso num aviso curto (some sozinho); o erro, na janela de sempre
+        -- 6.5: success in a short notice (disappears by itself); error, in the usual window
         if queued and queued.op == "edit" then
             local Queue = require("repouso_mwqueue")
             if ok then Queue.dropEdit(plugin, queued.id)
             elseif not Queue.isFinal(err) and Panels.queuePush(plugin, queued) then
-                -- 7.9.2: não gravou agora (rede, servidor): o que foi digitado fica na fila
+                -- 7.9.2: not written now (network, server): what was typed stays in the queue
                 fail_text = T("Não deu para gravar agora; a edição ficou guardada e vai quando o Wi-Fi conectar. ")
                 queued.kept = true
             end
         elseif kept then
             local Queue = require("repouso_mwqueue")
-            if not ok and Queue.isFinal(err) then ok = true end -- outro envio já levou esta tarefa
+            if not ok and Queue.isFinal(err) then ok = true end -- another send already took this task
             if ok then Queue.dropEdit(plugin, queued.id, "add")
             else
                 fail_text = T("Guardada no Kindle: vai para o Mindwtr na próxima atualização.") .. "\n\n"
@@ -499,8 +499,8 @@ function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued, a
         UIManager:forceRePaint()
         local url, user, pass = plugin:mindwtrSource()
         local dir = plugin:icsDir()
-        -- 7.3: baixar e regravar o data.json vai no processo separado (antes a
-        -- tela ficava parada enquanto o servidor respondia, até minutos)
+        -- 7.3: downloading and rewriting data.json runs in the separate process (before, the
+        -- screen froze while the server responded, for up to minutes)
         local h = plugin:getSetting("bg_downloads") ~= false
             and require("repouso_bg").run("Mindwtr: " .. label, function()
                 local okc, ok, err, note = pcall(write, dir, url, user, pass)
@@ -508,7 +508,7 @@ function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued, a
                 return { ok = ok and true or false, err = err and tostring(err) or nil, note = note }
             end, function(okb, res)
                 if not okb or type(res) ~= "table" then return finish(msg, nil, res) end
-                -- o processo separado gravou arquivos: as cópias na memória ficam velhas
+                -- the separate process wrote files: the in-memory copies are stale
                 pcall(function() plugin.invalidateCaches() end)
                 finish(msg, res.ok, res.err, res.note)
             end, 180, { asked = true })
@@ -523,17 +523,17 @@ function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued, a
     else Safe.call(label, run) end
 end
 
---- Põe a mudança na fila (7.9: a edição guarda os campos).
+--- Queues the change (7.9: an edit keeps the fields).
 function Panels.queuePush(plugin, queued)
     local Queue = require("repouso_mwqueue")
     if queued.op == "edit" then return Queue.pushEdit(plugin, queued.id, queued.title, queued.fields) end
     return Queue.push(plugin, queued.op, queued.id, queued.title)
 end
 
---- 7.22: "Feita" e "Amanhã" sem pergunta: a tarefa sai da lista na hora e,
---- por alguns segundos, dá para desfazer; só depois vai para o Mindwtr.
---- `after`: a lista de onde a tarefa foi aberta (devolve a janela dela);
---- `undone`: chamada se for desfeita.
+--- 7.22: "Feita" and "Amanhã" without asking: the task leaves the list at once and,
+--- for a few seconds, can be undone; only then does it go to Mindwtr.
+--- `after`: the list the task was opened from (returns its window);
+--- `undone`: called if undone.
 local function change(plugin, op, it, id, after, undone)
     local Queue = require("repouso_mwqueue")
     local ok, q = Queue.push(plugin, op, id, it.title, nil, { order = it.order, undo = true })
@@ -559,8 +559,8 @@ end
 function Panels.taskDone(plugin, it, id, after, undone) return change(plugin, "complete", it, id, after, undone) end
 function Panels.taskTomorrow(plugin, it, id, after) return change(plugin, "postpone", it, id, after) end
 
---- 7.22: o que o botão "Feita ✓" faz com a tarefa `it`, ou nil se ela não pode
---- ser concluída daqui (sem ficha, recorrente do TaskNotes, já na fila).
+--- 7.22: what the "Feita ✓" button does with task `it`, or nil if it cannot
+--- be completed from here (no record, TaskNotes recurring, already queued).
 function Panels.doneAction(plugin, it)
     if it.tasknote then
         local t = it.tasknote
@@ -568,7 +568,7 @@ function Panels.doneAction(plugin, it)
         return function(undone) return Panels.taskNoteDone(plugin, plugin:getSetting("obsidian_vault"), t, undone) end
     end
     local list, fetched = require("repouso_mindwtr").load(plugin:icsDir())
-    -- a lista foi baixada de novo: neste lugar agora pode haver outra tarefa
+    -- the list was downloaded again: there may now be another task in this spot
     local same = list and list[it.order]
     if not (same and same.title == it.title) then return nil end
     local d, can = Panels.taskDetails(plugin, it, fetched)
@@ -576,8 +576,8 @@ function Panels.doneAction(plugin, it)
     return function(undone) return Panels.taskDone(plugin, it, d.id, nil, undone) end
 end
 
---- 6.0.2: "+ Nova" guardadas na fila (sem Wi-Fi), como itens da Caixa de
---- entrada (a mais nova primeiro).
+--- 6.0.2: "+ Nova" entries kept in the queue (no Wi-Fi), as Inbox
+--- items (newest first).
 function Panels.pendingInbox(plugin)
     local out = {}
     for _, q in ipairs(require("repouso_mwqueue").list(plugin)) do
@@ -588,17 +588,17 @@ function Panels.pendingInbox(plugin)
     return out
 end
 
---- 6.0.2: atalho de um toque (gesto, ação rápida do SimpleUI, painel):
---- abre direto o teclado da nova tarefa.
+--- 6.0.2: one-tap shortcut (gesture, SimpleUI quick action, panel):
+--- opens the new task keyboard directly.
 function Panels.newTask(plugin)
-    -- 7.26: nada ligado ainda: a janela com o botão que conecta
+    -- 7.26: nothing connected yet: the window with the button that connects
     if not (plugin.mindwtrConfigured and plugin:mindwtrConfigured()) then return Panels.showTasks(plugin) end
     return Panels.newTaskDialog(plugin)
 end
 
---- Nova tarefa na Caixa de entrada do Mindwtr, pelo teclado. `after`: a lista
---- de onde veio (7.18: reabre também ao cancelar); sem ela, fica onde você estava.
---- `typed`: o que já tinha sido digitado (7.24: a fila estava cheia e o envio falhou).
+--- New task in the Mindwtr Inbox, via keyboard. `after`: the list
+--- it came from (7.18: also reopens on cancel); without it, stays where you were.
+--- `typed`: what had already been typed (7.24: the queue was full and sending failed).
 function Panels.newTaskDialog(plugin, after, typed)
     local InputDialog = require("ui/widget/inputdialog")
     local Safe = require("repouso_safe")
@@ -611,7 +611,7 @@ function Panels.newTaskDialog(plugin, after, typed)
         buttons = Popup.tall(Safe.buttons({{
             { text = T("Cancelar"), id = "close", callback = function()
                 UIManager:close(dialog)
-                pcall(Popup.markClosed, "caixa de texto") -- 6.6.1: o toque repetido não fecha o painel
+                pcall(Popup.markClosed, "caixa de texto") -- 6.6.1: a repeated tap does not close the panel
                 if after then after() end
             end },
             { text = T("Adicionar"), is_enter_default = true, callback = function()
@@ -619,7 +619,7 @@ function Panels.newTaskDialog(plugin, after, typed)
                 UIManager:close(dialog)
                 pcall(Popup.markClosed, "caixa de texto")
                 if title == "" then return after and after() end
-                local id = require("repouso_mindwtr").newId() -- 7.24: o mesmo no envio e na fila
+                local id = require("repouso_mindwtr").newId() -- 7.24: the same for sending and queuing
                 Panels.mindwtrWrite(plugin, "nova tarefa", function(dir, url, user, pass)
                     return require("repouso_mindwtr").add(dir, url, user, pass, title, nil, nil, id)
                 end, T("Tarefa adicionada à Caixa de entrada."), T("Não deu para adicionar: "),
@@ -633,13 +633,13 @@ function Panels.newTaskDialog(plugin, after, typed)
     return dialog
 end
 
---- 7.5.5: "Amanhã · 14:00", "Sáb, 20 dez" (dia como na agenda, hora se houver).
+--- 7.5.5: "Amanhã · 14:00", "Sáb, 20 dez" (day as in the agenda, time if any).
 function Panels.whenLabel(t, has_time, now)
     local day = require("repouso_view").dayLabel(t, now or os.time())
     return has_time and (day .. " · " .. os.date("%H:%M", t)) or day
 end
 
---- 7.5.5: contextos e lista das tarefas por vir (um só arquivo lido).
+--- 7.5.5: contexts and checklist of upcoming tasks (a single file read).
 function Panels.decorateUpcoming(plugin, list, fetched)
     if not list or #list == 0 then return end
     local orders = {}
@@ -651,19 +651,19 @@ function Panels.decorateUpcoming(plugin, list, fetched)
     end
 end
 
---- `first` (7.26): abre na página desta tarefa.
+--- `first` (7.26): opens at this task's page.
 function Panels.showTasks(plugin, page, first)
     local Mindwtr = require("repouso_mindwtr")
     local c = colors(plugin)
     local w = Popup.contentWidth()
     local now = os.time()
-    -- 7.26: sem nenhuma fonte, a frase e os botões da página vazia
+    -- 7.26: with no source at all, the sentence and buttons of the empty page
     local unset = not plugin:mindwtrConfigured() or (plugin.tasksSource and not plugin:tasksSource())
     local tasks, fetched
     if not unset then tasks, fetched = Mindwtr.load(plugin:icsDir()) end
     local sel = tasks and Mindwtr.select(tasks, now) or nil
     if sel then pcall(Mindwtr.selectMore, tasks, sel, now); Panels.decorateUpcoming(plugin, sel.upcoming, fetched) end
-    -- 6.0.2: tarefas novas ainda na fila (sem Wi-Fi) já aparecem na Caixa de entrada
+    -- 6.0.2: new tasks still queued (no Wi-Fi) already show in the Inbox
     local okq, queued = pcall(Panels.pendingInbox, plugin)
     if okq and queued and #queued > 0 then
         sel = sel or { focus = {}, today = {}, next = {}, inbox = {} }
@@ -695,11 +695,11 @@ function Panels.showTasks(plugin, page, first)
             { text = T("Projetos"), close = true, callback = function() Panels.showProjects(plugin) end },
         }
     end
-    -- 7.26: a lista que não mudou não é gravada de novo: vale a hora da última conferida
+    -- 7.26: an unchanged list is not written again: the last check time applies
     local upd = Popup.updatedText(fetched and math.max(fetched, tonumber(plugin:getSetting("mindwtr_last")) or 0))
     if upd then sub = sub .. " · " .. upd end
     local waiting = #require("repouso_mwqueue").ready(plugin)
-    -- 5.4: fila com erro ao enviar (não é falta de Wi-Fi): diz isso, discreto
+    -- 5.4: queue with a send error (not lack of Wi-Fi): say so, discreetly
     local qerr = plugin.diag and plugin.diag.mindwtr_queue_error
     if waiting > 0 and qerr then
         sub = sub .. " · " .. string.format(T("%d não enviada(s)"), waiting)
@@ -750,8 +750,8 @@ function Panels.showTasks(plugin, page, first)
     return popup
 end
 
---- 7.26: a lista inteira do TaskNotes ("mais N tarefas ›" da página), aberta na
---- página da tarefa `first`. Criar e atualizar ficam na página, logo atrás.
+--- 7.26: the whole TaskNotes list (the page's "mais N tarefas ›"), opened at the
+--- page of task `first`. Create and update stay on the page, right behind.
 function Panels.showTaskNotes(plugin, page, first)
     local c = colors(plugin)
     local w = Popup.contentWidth()
@@ -773,7 +773,7 @@ function Panels.showTaskNotes(plugin, page, first)
     return popup
 end
 
---- Itens da janela de projetos: nome, "4 de 9 feitas" e barra; toque abre as tarefas.
+--- Items of the projects window: name, "4 de 9 feitas" and bar; tap opens the tasks.
 function Panels.projectItems(w, c, list, on_tap)
     local items = {}
     if not list or #list == 0 then
@@ -791,7 +791,7 @@ function Panels.projectItems(w, c, list, on_tap)
         end
         return #parts > 0 and table.concat(parts, " · ") or nil
     end
-    -- total de tarefas abertas por contexto, somando os projetos
+    -- total open tasks per context, summing the projects
     local all = {}
     for _, e in ipairs(list) do
         for name, n in pairs(e.contexts or {}) do all[name] = (all[name] or 0) + n end
@@ -823,12 +823,12 @@ function Panels.projectItems(w, c, list, on_tap)
                 late and bold(0.022) or regular(0.022), late and c.text or c.muted, w))
         end
         table.insert(g, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
-        table.insert(items, Popup.row(g, c.bg, on_tap and function() on_tap(e) end)) -- 7.31: linha de 48 px
+        table.insert(items, Popup.row(g, c.bg, on_tap and function() on_tap(e) end)) -- 7.31: 48 px row
     end
     return items
 end
 
--- 7.22: as concluídas que ainda não foram para o servidor já contam
+-- 7.22: completed ones not yet sent to the server already count
 local function projects(plugin)
     local Mindwtr = require("repouso_mindwtr")
     local list = Mindwtr.loadProjects(plugin:icsDir())
@@ -868,7 +868,7 @@ function Panels.showProject(plugin, e)
     local w = Popup.contentWidth()
     local now = os.time()
     local tasks, fetched = Mindwtr.load(plugin:icsDir())
-    -- 7.18: ao voltar de uma tarefa, a contagem de agora
+    -- 7.18: on return from a task, the current count
     for _, x in ipairs(projects(plugin)) do
         if x.title == e.title then e = x end
     end
@@ -909,7 +909,7 @@ function Panels.showProject(plugin, e)
 end
 
 ---------------------------------------------------------------------------
--- Leitura da semana (estatísticas do KOReader)
+-- Reading of the week (KOReader statistics)
 ---------------------------------------------------------------------------
 
 end

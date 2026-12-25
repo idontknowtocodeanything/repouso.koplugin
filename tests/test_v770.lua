@@ -1,5 +1,5 @@
--- 7.7: notas à mão na tela de descanso, Ink Away, botão na página Notas e o
--- cartão do Bookshelf que dizia nada ao falhar.
+-- 7.7: handwritten notes on the sleep screen, Ink Away, button on the Notes page and the
+-- Bookshelf card that said nothing when it failed.
 local T = require("testlib")
 require("stubs")
 local Dashboard = require("main")
@@ -89,7 +89,7 @@ T.ok(g ~= nil, "na pasta Repouso dela"); if g then g:close() end
 T.ok(not HL.copyToInkAway(png, "y", false), "opção desligada: não copia")
 HL.removeFromInkAway("2026-12-22-213005")
 T.ok(io.open(ia .. "/Repouso/2026-12-22-213005.png", "rb") == nil, "apagada a página, sai de lá também")
-do -- 7.11.1: as páginas antigas também vão, a pedido; e a pasta escolhida no Ink Away
+do -- 7.11.1: old pages go too, on request; and the folder chosen in Ink Away
     local d2 = root .. "/antigas"
     os.execute("rm -rf '" .. d2 .. "'; mkdir -p '" .. d2 .. "'")
     local function ink(id)
@@ -127,7 +127,7 @@ do -- 7.11.1: as páginas antigas também vão, a pedido; e a pasta escolhida no
     T.ok(res and type(shown) == "string" and #shown > 10, "o menu mostra o resultado")
     os.execute("rm -rf '" .. ia .. "/Repouso' '" .. d2 .. "' '" .. lib .. "'")
 end
--- uma exportação do Ink Away mais nova que a página do Repouso
+-- an Ink Away export newer than the Repouso page
 local ex = ia .. "/exports/painel.png"
 f = io.open(ex, "wb"); f:write("\137PNG\r\n\26\n\0\0\0\13IHDR\0\0\2\88\0\0\3\32" .. string.rep("\0", 8)); f:close() -- 600×800
 local lfs = require("libs/libkoreader-lfs")

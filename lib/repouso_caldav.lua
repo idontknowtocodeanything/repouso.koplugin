@@ -1,14 +1,14 @@
 --[[--
-Calendários CalDAV com usuário e senha (4.0).
+CalDAV calendars with user and password (4.0).
 
-Na lista de calendários, a linha começa com "caldav " (ou "caldav+"):
+In the calendar list, the line starts with "caldav " (or "caldav+"):
 
     caldav https://nuvem.exemplo.com/remote.php/dav/calendars/ana/pessoal/
 
-Usuário e senha vêm do servidor WebDAV do Armazenamento em nuvem do KOReader
-com o mesmo endereço (o Repouso não guarda cópia da senha). O plugin pede ao
-servidor só os eventos de uma janela de datas (REPORT calendar-query) e junta
-tudo num .ics, lido como os outros calendários.
+User and password come from the WebDAV server of KOReader's Cloud storage
+with the same address (Repouso keeps no copy of the password). The plugin asks the
+server only for the events of a date window (REPORT calendar-query) and joins
+everything into one .ics, read like the other calendars.
 ]]
 local HttpClient = require("repouso_http")
 
@@ -20,7 +20,7 @@ function CalDav.isCalDav(url)
     return type(url) == "string" and url:match("^caldav%+https?://") ~= nil
 end
 
---- "caldav https://x" ou "caldav+https://x" → "caldav+https://x" (ou nil).
+--- "caldav https://x" or "caldav+https://x" → "caldav+https://x" (or nil).
 function CalDav.normalize(line)
     if type(line) ~= "string" then return nil end
     local u = line:match("^[Cc][Aa][Ll][Dd][Aa][Vv]%s+(https?://%S+)$") or line:match("^caldav%+(https?://%S+)$")
@@ -33,8 +33,8 @@ end
 
 local function hostOf(u) return (tostring(u):match("^%a+://([^/?#]+)") or ""):lower() end
 
---- O servidor do Armazenamento em nuvem para esta URL: mesmo endereço do
---- servidor (host); entre vários, o de endereço mais parecido com a URL.
+--- The Cloud storage server for this URL: same server
+--- address (host); among several, the one whose address is most like the URL.
 function CalDav.findServer(url, servers)
     local real = CalDav.realUrl(url)
     local best, best_len = nil, -1
@@ -60,13 +60,13 @@ function CalDav.reportBody(from, to)
         .. '</c:comp-filter></c:comp-filter></c:filter></c:calendar-query>'
 end
 
--- (também "&#233;" → "é": antes, o acento sumia do título)
+-- (also "&#233;" → "é": before, the accent vanished from the title)
 local function xmlUnescape(s)
     return (require("repouso_rss").decode((s:gsub("<!%[CDATA%[(.-)%]%]>", "%1"))))
 end
 
---- Resposta do REPORT (multistatus) → um só VCALENDAR (ou nil se não houver eventos).
---- Os fusos (VTIMEZONE) aparecem uma vez cada; os eventos, todos.
+--- REPORT response (multistatus) → a single VCALENDAR (or nil if there are no events).
+--- Time zones (VTIMEZONE) appear once each; events, all of them.
 function CalDav.mergeMultistatus(xml)
     local tz_seen, tzs, events, name = {}, {}, {}, nil
     local count = 0
@@ -90,11 +90,11 @@ function CalDav.mergeMultistatus(xml)
     return table.concat(out, "\n"), #events
 end
 
---- Baixa os eventos de from a to. Devolve o texto .ics ou nil, erro.
+--- Downloads the events from `from` to `to`. Returns the .ics text or nil, error.
 function CalDav.fetch(url, server, from, to, http)
     http = http or HttpClient
     local real = CalDav.realUrl(url)
-    -- 7.31: o servidor foi cadastrado com https: a senha não vai às claras
+    -- 7.31: the server was registered with https: the password does not go in the clear
     if server and tostring(server.address):match("^https:") then real = real:gsub("^http:", "https:") end
     local headers = { Depth = "1", ["Content-Type"] = "application/xml; charset=utf-8" }
     if server and server.username and server.username ~= "" then
@@ -109,11 +109,11 @@ function CalDav.fetch(url, server, from, to, http)
         local ics = CalDav.mergeMultistatus(text)
         if ics then return ics end
         if text:find("multistatus", 1, true) then
-            -- resposta válida, sem eventos na janela: calendário vazio
+            -- valid response, without events in the window: empty calendar
             return "BEGIN:VCALENDAR\nVERSION:2.0\nEND:VCALENDAR\n"
         end
     end
-    -- servidor sem REPORT: tenta baixar o calendário inteiro (ex.: ?export)
+    -- server without REPORT: tries downloading the whole calendar (e.g. ?export)
     local get_headers = headers.Authorization and { Authorization = headers.Authorization } or nil
     local full, gerr, gcode = http.request(real, { accept = "text/calendar, */*", headers = get_headers })
     if full and full:find("BEGIN:VCALENDAR", 1, true) then return full end

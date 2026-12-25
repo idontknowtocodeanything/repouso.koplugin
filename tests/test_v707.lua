@@ -1,6 +1,6 @@
--- 7.0.7: bateria e rede. A simulação de vários dias achou gravações no disco
--- durante o bloqueio, downloads automáticos que seguiam depois de o Wi-Fi
--- cair e tentativas repetidas com a rede ruim. Aqui, cada correção.
+-- 7.0.7: battery and network. The multi-day simulation found disk writes
+-- during lock, automatic downloads that went on after Wi-Fi
+-- dropped and repeated attempts on a bad network. Here, each fix.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -13,7 +13,7 @@ S.runScheduled()
 Dashboard.current = plug
 
 ---------------------------------------------------------------------------
--- espera crescente depois de várias quedas da rede
+-- growing wait after several network drops
 local saved = HttpClient.state()
 HttpClient.bad_streak, HttpClient.bad_at = nil, nil
 local t0 = 1800000000
@@ -42,7 +42,7 @@ T.ok(st.bad_streak ~= nil and st.bad_at ~= nil, "a contagem passa de um processo
 HttpClient.applyState(saved)
 HttpClient.bad_streak, HttpClient.bad_at = nil, nil
 
--- a atualização automática respeita a espera
+-- the automatic update respects the wait
 local refreshed = 0
 local old_download = plug.download
 plug.download = function() refreshed = refreshed + 1 end
@@ -55,7 +55,7 @@ HttpClient.bad_streak, HttpClient.bad_at = nil, nil
 plug.download = old_download
 
 ---------------------------------------------------------------------------
--- Wi-Fi desconectado segundo o KOReader
+-- Wi-Fi disconnected according to KOReader
 local NM_KEY = "ui/network/manager"
 local old_nm = package.loaded[NM_KEY]
 package.loaded[NM_KEY] = nil
@@ -67,7 +67,7 @@ T.ok(not Dashboard.offline(), "erro no gerenciador: segue")
 package.loaded[NM_KEY] = { isConnected = function() return false end }
 T.ok(Dashboard.offline(), "desconectado de fato")
 
--- notícias em segundo plano param quando o Wi-Fi cai no meio
+-- background news stops when Wi-Fi drops midway
 local RSS = require("repouso_rss")
 local old_fetch, old_feeds = RSS.fetch, plug.newsFeeds
 local ran = 0
@@ -96,7 +96,7 @@ RSS.fetch, plug.newsFeeds = old_fetch, old_feeds
 package.loaded[NM_KEY] = old_nm
 
 ---------------------------------------------------------------------------
--- agendas novas não são gravadas durante o bloqueio
+-- new agendas are not written during lock
 plug:setSetting("known_calendars", { Casa = true })
 local writes = 0
 local old_set = plug.setSetting

@@ -1,22 +1,22 @@
 --[[--
-7.26: as receitas guardadas no Kindle.
+7.26: the recipes stored on the Kindle.
 
-Cada receita é um arquivo Markdown em koreader/repouso/receitas, fora das notas e
-do cofre: não sincroniza, não entra na busca nem em Recentes. Os links que ainda
-não viraram receita (ou que o site recusou) ficam no ajuste `recipes_inbox`,
-cuidado por repouso_recipe_inbox.lua; o texto de uma página sem receita, em
-receitas/.texto. Excluir leva o arquivo para receitas/.apagadas, só até a próxima.
+Each recipe is a Markdown file in koreader/repouso/receitas, outside the notes and
+the vault: it does not sync, is not in search or in Recents. Links that have not
+yet become a recipe (or that the site refused) stay in the `recipes_inbox` setting,
+handled by repouso_recipe_inbox.lua; the text of a page without a recipe, in
+receitas/.texto. Deleting moves the file to receitas/.apagadas, only until the next one.
 
-O processo separado só grava receitas novas (Recipes.save); os ajustes, só o KOReader.
+The separate process only writes new recipes (Recipes.save); the settings, only KOReader.
 ]]
 local lfs = require("libs/libkoreader-lfs")
 local Parse = require("repouso_recipe_parse")
 local Safe = require("repouso_safe")
 
 local Recipes = {
-    MAX = 30,                -- receitas guardadas
-    MAX_FILE = 128 * 1024,   -- um arquivo maior não é uma receita
-    HEAD = 4096,             -- o que a lista lê de cada arquivo (o endereço tem até 2000)
+    MAX = 30,                -- stored recipes
+    MAX_FILE = 128 * 1024,   -- a larger file is not a recipe
+    HEAD = 4096,             -- what the list reads from each file (the address has up to 2000)
     PROGRESS_SECS = 12 * 3600, PROGRESS_MAX = 5,
     STATE = "recipes_inbox", PROGRESS = "recipe_progress",
 }
@@ -48,7 +48,7 @@ local function mkdir(path)
     return lfs.attributes(path, "mode") == "directory"
 end
 
---- Grava inteiro ou não grava: arquivo ao lado, no cartão, e só então o nome.
+--- Writes whole or not at all: a file alongside, on storage, and only then the name.
 function Recipes.write(path, data)
     local dir = path:match("^(.*)/[^/]*$")
     if not mkdir(dir) then return false end
@@ -56,7 +56,7 @@ function Recipes.write(path, data)
     local f = io.open(tmp, "wb")
     if not f then return false end
     local ok = f:write(data) and Safe.syncFile(f)
-    if not f:close() then ok = false end -- com o disco cheio, quem falha é o close
+    if not f:close() then ok = false end -- with a full disk, it is close that fails
     if not ok or not os.rename(tmp, path) then os.remove(tmp); return false end
     pcall(Safe.syncDirs, { [dir] = true })
     return true
@@ -68,13 +68,13 @@ end
 local function pathOf(id) return Recipes.dir() .. "/" .. id .. ".md" end
 
 local function hex(s) return (s:gsub("[^%w%-]", function(c) return string.format("_%02X", c:byte()) end)) end
---- O texto da página de um link que não virou receita.
+--- The page text of a link that did not become a recipe.
 function Recipes.rawPath(name) return Recipes.dir() .. "/.texto/" .. hex(name) .. ".txt" end
 
 ---------------------------------------------------------------------------
--- Lista
+-- List
 ---------------------------------------------------------------------------
-local memo = {} -- arquivo -> o que a lista mostra, enquanto ele não mudar
+local memo = {} -- file -> what the list shows, while it does not change
 
 local function stamp(s)
     local y, m, d, h, mi, se = tostring(s or ""):match("^(%d+)%-(%d+)%-(%d+)T(%d+):(%d+):?(%d*)$")
@@ -95,7 +95,7 @@ local function info(id, path, a)
     return m
 end
 
---- Os arquivos guardados (sem os links): { info... }.
+--- The stored files (without the links): { info... }.
 function Recipes.files()
     local dir, out = Recipes.dir(), {}
     local ok, iter, st = pcall(lfs.dir, dir)
@@ -110,7 +110,7 @@ function Recipes.files()
     return out
 end
 
---- O estado da caixa de entrada: { on, last, crash, entries = { [arquivo] = … }, drop = { [arquivo] = … } }.
+--- Inbox state: { on, last, crash, entries = { [file] = … }, drop = { [file] = … } }.
 function Recipes.inbox()
     local s = Recipes.get_setting(Recipes.STATE)
     s = type(s) == "table" and s or {}
@@ -125,7 +125,7 @@ local function pending(name, e)
         site = Parse.site(e.url), url = e.url, added = e.at or 0, reason = e.reason, tries = e.tries or 0 }
 end
 
---- order: "name" ou "recent" (o padrão).
+--- order: "name" or "recent" (the default).
 function Recipes.list(order)
     local out = {}
     for _, m in ipairs(Recipes.files()) do
@@ -143,7 +143,7 @@ function Recipes.list(order)
     return out
 end
 
---- Uma receita inteira; ou nil e o motivo.
+--- A whole recipe; or nil and the reason.
 function Recipes.get(id)
     if not validId(id) then return nil, "nao_existe" end
     if id:sub(1, 1) == "@" then
@@ -164,14 +164,14 @@ function Recipes.get(id)
 end
 
 ---------------------------------------------------------------------------
--- Guardar, excluir e desfazer
+-- Save, delete and undo
 ---------------------------------------------------------------------------
 local function fileName(title)
     local s = tostring(title or ""):gsub('[%c/\\:%*%?"<>|#%^%[%]]', " "):gsub("%s+", " ")
     return (Parse.cut(s:gsub("^[%s%.@]+", ""), 80):gsub("[%s%.]+$", ""))
 end
 
---- Guarda uma receita nova. Só devolve o id depois de reler o arquivo do cartão.
+--- Saves a new recipe. Only returns the id after rereading the file from storage.
 function Recipes.save(r, extra)
     if #Recipes.files() >= Recipes.MAX then return nil, "cheio" end
     local base = fileName(r.title)
@@ -184,7 +184,7 @@ function Recipes.save(r, extra)
     return id
 end
 
---- Limpa o que uma queda deixou pela metade (com nenhuma gravação em andamento).
+--- Cleans up what a crash left half-done (with no write in progress).
 function Recipes.sweep()
     for _, dir in ipairs({ Recipes.dir(), Recipes.dir() .. "/.texto" }) do
         local ok, iter, st = pcall(lfs.dir, dir)
@@ -196,8 +196,8 @@ end
 
 local function trash() return Recipes.dir() .. "/.apagadas" end
 
---- Exclui. Devolve true e o que Recipes.restore precisa para desfazer. A cópia
---- fica até a próxima exclusão. Um link sai também da caixa de entrada, na próxima vez.
+--- Deletes. Returns true and what Recipes.restore needs to undo. The copy
+--- stays until the next deletion. A link also leaves the inbox, next time.
 function Recipes.delete(id)
     if not validId(id) then return false end
     local s = Recipes.inbox()
@@ -220,7 +220,7 @@ function Recipes.delete(id)
         for _, f in ipairs(old) do os.remove(trash() .. "/" .. f) end
         if not os.rename(path, trash() .. "/" .. id .. ".md") then return false end
         memo[path] = nil
-        -- o link dela pode ter ficado no servidor (caiu a rede): não volta como nova
+        -- its link may have stayed on the server (network dropped): does not return as new
         if name then
             token.drop = name:match("^[^|]*")
             s.drop[token.drop] = { sig = name:match("|(.*)$"), at = os.time() }
@@ -231,12 +231,12 @@ function Recipes.delete(id)
     return true, token
 end
 
---- Desfaz a última exclusão.
+--- Undoes the last deletion.
 function Recipes.restore(token)
     if type(token) ~= "table" or not validId(token.id) then return false end
     local s, id = Recipes.inbox(), token.id
     if token.entry then
-        token.entry.keep = true -- o arquivo pode já ter saído do servidor
+        token.entry.keep = true -- the file may already have left the server
         s.entries[id:sub(2)], s.drop[id:sub(2)] = token.entry, nil
     else
         local to, n = id, 1
@@ -251,11 +251,11 @@ function Recipes.restore(token)
 end
 
 ---------------------------------------------------------------------------
--- Onde a pessoa está em cada receita (nunca no arquivo)
+-- Where the person is in each recipe (never in the file)
 ---------------------------------------------------------------------------
 local function fileMod(id) return validId(id) and lfs.attributes(pathOf(id), "modification") or nil end
 
---- { step, checks }, ou nil: nunca aberta, terminada, passou de 12 horas ou o arquivo mudou.
+--- { step, checks }, or nil: never opened, finished, over 12 hours old or the file changed.
 function Recipes.progress(id)
     local all = Recipes.get_setting(Recipes.PROGRESS)
     local p = type(all) == "table" and all[id]
@@ -265,7 +265,7 @@ function Recipes.progress(id)
     return { step = p.step, checks = p.checks or {}, at = p.at }
 end
 
---- `p` = nil apaga. Vai pela gravação adiada: nada no cartão a cada toque.
+--- `p` = nil deletes. Goes through the deferred write: nothing to storage on each tap.
 function Recipes.setProgress(id, p)
     local old, list = Recipes.get_setting(Recipes.PROGRESS), {}
     if type(old) ~= "table" and not p then return end

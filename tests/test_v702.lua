@@ -1,5 +1,5 @@
--- 7.0.2: um modo para o painel e outro para a tela de descanso; o texto da
--- nota na página Notas abre a edição; o cofre inteiro no servidor (navegador).
+-- 7.0.2: one mode for the panel and another for the sleep screen; the note
+-- text on the Notes page opens editing; the whole vault on the server (browser).
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -52,7 +52,7 @@ T.eq(plug:getSetting("show_books"), true, "a seção fica ligada se alguma tela 
 plug:applyMode("almanac", at(10), "panel")
 T.eq(plug:currentMode("lock"), "calm", "trocar o painel não mexe na tela de descanso")
 T.eq(plug:getSetting("lock_template"), "quote", "o modelo continua o do Calmo")
--- as tarefas ao lado do clima: a tela de descanso segue o modo dela
+-- tasks beside the weather: the sleep screen follows its mode
 plug:applyMode("full", at(10), "lock")
 plug:applyMode("reading", at(10), "panel")
 T.eq(plug:getSetting("lock_side_tasks"), true, "Completo na tela de descanso: tarefas ao lado do clima")
@@ -152,7 +152,7 @@ T.eq(Vault.fetch(c, "Projetos/Tese.md", { request = http_request }), bodies["Pro
 local okb, errb = Vault.fetch(c, "sumiu.md", { request = http_request })
 T.ok(okb == nil and tostring(errb):find("não encontrado", 1, true) ~= nil, "nota que sumiu: erro claro")
 
--- a janela, com o servidor do Armazenamento em nuvem de mentira
+-- the window, with a fake Cloud storage server
 local Mindwtr = require("repouso_mindwtr")
 local Http = require("repouso_http")
 local real_servers, real_request = Mindwtr.cloudServers, Http.request
@@ -183,7 +183,7 @@ pop = lastShown()
 T.eq(pop.title, "Tese", "a nota aberta")
 T.ok(textsOf(pop.pages):find("capítulo 2", 1, true) ~= nil, "o texto do servidor")
 T.ok(tostring(pop.subtitle):find("só no servidor", 1, true) ~= nil, "sem cópia no Kindle")
--- a nota com cópia no Kindle vai para a página Notas
+-- the note with a copy on the Kindle goes to the Notes page
 Panels.showVaultNote(plug, "Kindle.md")
 pop = lastShown()
 T.ok(tostring(pop.subtitle):find("também no Kindle", 1, true) ~= nil, "com cópia no Kindle")
@@ -195,7 +195,7 @@ plug.refreshPanel = function() end
 to_page.callback()
 plug.refreshPanel = real_refresh
 T.eq(require("repouso_vaultnotes").view.rel, "Kindle.md", "a página Notas mostra essa nota")
--- só leitura: nada foi gravado no servidor
+-- read only: nothing was written to the server
 local wrote = false
 for _, l in ipairs(log) do if l:find("^PUT") or l:find("^MKCOL") or l:find("^DELETE") then wrote = true end end
 T.ok(not wrote, "o navegador nunca grava no servidor")
@@ -247,7 +247,7 @@ plug.standby_screen = fake
 DashboardScreen.onTick(fake)
 T.eq(renders, 0, "coberto: não monta a tela")
 T.eq(fake._render_stale, true, "fica marcado para depois")
--- a janela do Repouso fecha: o painel põe o relógio em dia
+-- Repouso's window closes: the panel brings the clock up to date
 covered = false
 DashboardScreen.active = fake
 local before = #S.shown
@@ -259,7 +259,7 @@ Popup.after_close()
 S.runScheduled()
 T.eq(renders, 1, "nada parado: não monta de novo")
 T.eq(#S.shown, before, "sem janela nova")
--- sempre acordado: o aviso de toque só com o painel na frente
+-- always awake: the tap notice only with the panel in front
 plug:setSetting("keep_awake", "always")
 local real_hook = UIManager.event_hook
 UIManager.event_hook = { execute = function() pings = pings + 1 end }

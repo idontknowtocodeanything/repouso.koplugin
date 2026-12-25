@@ -1,29 +1,29 @@
 --[[--
-5.9: tarefas em um processo separado (como o Trapper do KOReader).
+5.9: tasks in a separate process (like KOReader's Trapper).
 
-Baixar um calendário, o clima ou as tarefas leva segundos e, rodando no
-KOReader, prendia a tela (e um bloqueio no meio esperava o download acabar).
-Aqui a tarefa roda num processo filho: o KOReader continua respondendo e só
-confere de tempos em tempos se ela terminou. O filho só grava arquivos e
-devolve uma tabela simples; quem chamou aplica o resultado.
+Downloading a calendar, the weather or tasks takes seconds and, running in
+KOReader, froze the screen (and a lock midway waited for the download to end).
+Here the task runs in a child process: KOReader keeps responding and only
+checks now and then whether it has finished. The child only writes files and
+returns a simple table; the caller applies the result.
 
-Sem o recurso (KOReader antigo, sem string.buffer, fork recusado), `run`
-devolve nil e quem chamou roda do jeito de antes.
+Without the feature (old KOReader, no string.buffer, fork refused), `run`
+returns nil and the caller runs the old way.
 
-7.24: com o Memory Conductor do Storefront (repouso_memory.lua), a tarefa pede
-a vez antes de abrir o processo: um por vez entre os plugins, com memória
-livre. O que você pediu espera no máximo ASKED_WAIT e então começa de qualquer
-jeito; o automático que não teve vez fica para a próxima atualização.
+7.24: with Storefront's Memory Conductor (repouso_memory.lua), the task asks
+for its turn before opening the process: one at a time among plugins, with free
+memory. What you asked for waits at most ASKED_WAIT and then starts
+anyway; automatic work that got no turn is left for the next update.
 ]]
 
 local Bg = {
-    enabled = true,   -- desligável no menu (Atualização e ajuda › Testes e diagnóstico)
-    POLL = 0.5,       -- confere a cada meio segundo
-    ASKED_WAIT = 20,  -- espera pela vez: o que você pediu (depois começa assim mesmo)
-    IDLE_WAIT = 120,  -- e o automático (depois fica para a próxima)
-    running = {},     -- pid -> controle, para o diagnóstico e para cancelar
-    waiting = {},     -- controle -> true: esperando a vez
-    last = nil,       -- { name, ok, secs, err } da última tarefa
+    enabled = true,   -- can be disabled in the menu (Updates and help › Tests and diagnostics)
+    POLL = 0.5,       -- check every half second
+    ASKED_WAIT = 20,  -- wait for the turn: what you asked for (then starts anyway)
+    IDLE_WAIT = 120,  -- and the automatic (then left for the next)
+    running = {},     -- pid -> control, for diagnostics and for cancelling
+    waiting = {},     -- control -> true: waiting for the turn
+    last = nil,       -- { name, ok, secs, err } of the last task
 }
 
 local function ffiutil()
@@ -47,8 +47,8 @@ function Bg.available()
     return Bg.enabled and ffiutil() ~= nil and codec() ~= nil
 end
 
---- Copia `v` deixando só o que atravessa de um processo para o outro
---- (texto, número, booleano e tabelas disso). O resto vira nil.
+--- Copy `v` keeping only what crosses from one process to another
+--- (text, number, boolean and tables of these). The rest becomes nil.
 function Bg.plain(v, depth)
     local t = type(v)
     if t == "string" or t == "number" or t == "boolean" then return v end
@@ -64,27 +64,27 @@ function Bg.plain(v, depth)
     return out
 end
 
---- Recolhe o processo que terminou (sem deixar zumbi), sem esperar.
+--- Reap the finished process (leaving no zombie), without waiting.
 local function reap(fu, pid, fd, tries)
     local UIManager = require("ui/uimanager")
     tries = tries or 0
     local okd, done = pcall(fu.isSubProcessDone, pid)
     if (okd and done) or tries > 120 then
-        if fd then pcall(fu.readAllFromFD, fd) end -- fecha o nosso lado
+        if fd then pcall(fu.readAllFromFD, fd) end -- close our side
         return
     end
     UIManager:scheduleIn(1, function() reap(fu, pid, fd, tries + 1) end)
 end
 
 --[[--
-Roda `task()` num processo filho. `task` devolve uma tabela simples.
-`on_done(ok, result_or_error)` roda no KOReader quando ela termina, dá erro,
-passa de `timeout` segundos acordado ou é cancelada. Devolve um controle
-{ cancel = function(why) }, ou nil se não deu para usar outro processo
-(quem chamou roda do jeito antigo).
-`opts`: { asked = true (você pediu, agora), still = function() (depois da
-espera, ainda dá para começar? false, motivo) }. on_done(false, motivo, true): não começou ou parou para dar
-lugar; vai na próxima vez.
+Run `task()` in a child process. `task` returns a simple table.
+`on_done(ok, result_or_error)` runs in KOReader when it finishes, fails,
+exceeds `timeout` seconds awake or is cancelled. Returns a control
+{ cancel = function(why) }, or nil if another process couldn't be used
+(the caller runs the old way).
+`opts`: { asked = true (you asked, now), still = function() (after the
+wait, can it still start? false, reason) }. on_done(false, reason, true): didn't start or stopped to make
+room; goes next time.
 ]]
 function Bg.run(name, task, on_done, timeout, opts)
     if not Bg.enabled then return nil end
@@ -104,10 +104,10 @@ local WHY = {
 }
 
 --[[--
-A mesma tarefa, com a vez pedida ao Conductor `C`. Devolve se ele ficou com a
-tarefa e o controle (nil: a vez veio, mas o processo não abriu). A vez é
-devolvida uma vez só, antes de `on_done`, que nunca roda dentro de uma chamada
-do Conductor: ele pode estar no meio do bloqueio ou de uma limpeza de memória.
+The same task, with the turn requested from Conductor `C`. Returns whether it kept the
+task and the control (nil: the turn came, but the process didn't open). The turn is
+returned only once, before `on_done`, which never runs inside a Conductor
+call: it may be in the middle of a lock or a memory cleanup.
 ]]
 function Bg._queued(C, fu, buf, name, task, on_done, timeout, opts)
     local UIManager = require("ui/uimanager")
@@ -118,8 +118,8 @@ function Bg._queued(C, fu, buf, name, task, on_done, timeout, opts)
         ended = true
         Bg.waiting[h] = nil
         if late then UIManager:unschedule(late) end
-        if release then pcall(release) end -- ela terminou
-        if slot then pcall(slot.cancel) end -- ou nem começou (depois de terminar, não faz nada)
+        if release then pcall(release) end -- it finished
+        if slot then pcall(slot.cancel) end -- or didn't even start (after finishing, does nothing)
         UIManager:nextTick(function() Bg._deliver(name, on_done, ok, res, later) end)
     end
     local function begin()
@@ -133,21 +133,21 @@ function Bg._queued(C, fu, buf, name, task, on_done, timeout, opts)
         if late then UIManager:unschedule(late); late = nil end
         return Bg._start(fu, buf, h, task, finish, timeout, true) ~= nil
     end
-    -- parou ou nem começou por causa do Conductor; o que já tem resposta, aproveita
+    -- stopped or didn't start because of the Conductor; whatever already has an answer is used
     local function stop(reason)
         if ended then return end
         local why = WHY[reason] or "sem vez agora"
         if started then return h.cancel(why, not h.asked) end
-        -- o Conductor ficou dormindo com o Kindle acordado: do jeito de antes
+        -- the Conductor stayed asleep with the Kindle awake: the old way
         if reason == "suspended" then
             local D = package.loaded["repouso_main"]
             if not (type(D) == "table" and D._suspended) and begin() then return end
         end
         finish(false, why, true)
     end
-    function h.cancel(why, later) finish(false, why or "cancelada", later or nil) end -- _start põe o dele
-    -- o mesmo trabalho automático já espera a vez: basta um. (A chave de repetidos
-    -- do Conductor não serve: largaria este sem avisar quem pediu)
+    function h.cancel(why, later) finish(false, why or "cancelada", later or nil) end -- _start sets its own
+    -- the same automatic work already waits for its turn: one is enough. (The Conductor's
+    -- duplicate key won't do: it would drop this one without telling the caller)
     for other in pairs(opts.asked and {} or Bg.waiting) do
         if other.name == name and not other.asked then
             finish(false, "já está na fila", true)
@@ -169,7 +169,7 @@ function Bg._queued(C, fu, buf, name, task, on_done, timeout, opts)
         cancel = stop, on_rejected = stop,
     })
     sync = false
-    if not ok or failed then -- erro do Conductor (sem começar), ou o fork não abriu
+    if not ok or failed then -- Conductor error (not started), or the fork didn't open
         if started and not failed then return true, h end
         Bg.waiting[h] = nil
         if ended then return true, h end
@@ -192,7 +192,7 @@ function Bg._queued(C, fu, buf, name, task, on_done, timeout, opts)
     return true, h
 end
 
---- Entrega o resultado a quem pediu a tarefa.
+--- Deliver the result to whoever requested the task.
 function Bg._deliver(name, on_done, ...)
     local okc, err = pcall(on_done, ...)
     if not okc then
@@ -200,13 +200,13 @@ function Bg._deliver(name, on_done, ...)
     end
 end
 
---- Abre o processo e acompanha. `h`: o controle, com o nome. `raw`: `on_done`
---- é o fim da vez no Conductor, não quem pediu a tarefa.
+--- Open the process and monitor it. `h`: the control, with the name. `raw`: `on_done`
+--- is the end of the turn in the Conductor, not whoever requested the task.
 function Bg._start(fu, buf, h, task, on_done, timeout, raw)
     local UIManager = require("ui/uimanager")
     local name = h.name
     local okf, pid, fd = pcall(fu.runInSubProcess, function(_, wfd)
-        local srv = package.loaded["repouso_recipe_server"] -- 7.26: as conexões do celular são do KOReader
+        local srv = package.loaded["repouso_recipe_server"] -- 7.26: the phone connections are KOReader's
         if srv then pcall(srv.inChild) end
         local okt, res = pcall(task)
         local out = { ok = okt, res = Bg.plain(res) }
@@ -239,12 +239,12 @@ function Bg._start(fu, buf, h, task, on_done, timeout, raw)
     end
     local function poll()
         if done then return end
-        ticks = ticks + 1 -- conta só o tempo acordado (dormindo, nada roda)
+        ticks = ticks + 1 -- count only awake time (asleep, nothing runs)
         local oks, size = pcall(fu.getNonBlockingReadSize, fd)
         if oks and size and size ~= 0 then return readResult() end
         local okd, exited = pcall(fu.isSubProcessDone, pid)
         if okd and exited then
-            -- terminou: o que ele escreveu continua no cano
+            -- finished: what it wrote is still in the pipe
             oks, size = pcall(fu.getNonBlockingReadSize, fd)
             if oks and size and size ~= 0 then
                 local okr, s = pcall(fu.readAllFromFD, fd)
@@ -260,7 +260,7 @@ function Bg._start(fu, buf, h, task, on_done, timeout, raw)
         if ticks >= limit then return h.cancel("tempo esgotado") end
         UIManager:scheduleIn(Bg.POLL, poll)
     end
-    --- `later`: para dar lugar (uma resposta que já chegou vale).
+    --- `later`: to make room (an answer already received counts).
     function h.cancel(why, later)
         if done then return end
         if later ~= nil then
@@ -277,17 +277,17 @@ function Bg._start(fu, buf, h, task, on_done, timeout, raw)
     return h
 end
 
---- Encerra tudo que está rodando (ao fechar o KOReader).
+--- End everything running (when KOReader closes).
 function Bg.cancelAll(why)
     for _, set in ipairs({ Bg.running, Bg.waiting }) do
         for a, b in pairs(set) do pcall((type(a) == "table" and a or b).cancel, why or "encerrada") end
     end
 end
 
---- Há tarefa rodando ou esperando a vez?
+--- Is there a task running or waiting for its turn?
 function Bg.busy() return next(Bg.running) ~= nil or next(Bg.waiting) ~= nil end
 
---- 7.24: memória no fim: o automático para e fica para a próxima vez.
+--- 7.24: memory running out: automatic work stops and is left for next time.
 function Bg.cancelIdle(why)
     local list = {}
     for _, h in pairs(Bg.running) do if not h.asked then list[#list + 1] = h end end

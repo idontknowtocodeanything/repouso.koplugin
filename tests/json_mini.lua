@@ -1,4 +1,4 @@
--- Decodificador JSON mínimo, só para os testes (o KOReader tem o rapidjson).
+-- Minimal JSON decoder, only for tests (KOReader has rapidjson).
 local M = {}
 function M.decode(s)
     local i = 1

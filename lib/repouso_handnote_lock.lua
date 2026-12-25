@@ -1,21 +1,21 @@
 --[[--
-7.7: as notas à mão na tela de descanso e a troca com o Ink Away.
+7.7: handwritten notes on the sleep screen and the exchange with Ink Away.
 
-Tela de descanso: a página mais nova vira uma imagem pequena na memória
-(Dashboard._lock_handnote), feita com o aparelho acordado: no preparo do
-retrato do bloqueio e ao fechar o caderno. No bloqueio o Repouso só usa essa
-imagem: sem disco.
+Sleep screen: the newest page becomes a small image in memory
+(Dashboard._lock_handnote), made with the device awake: while preparing the
+lock snapshot and on closing the notebook. On lock, Repouso only uses this
+image: no disk.
 
-A página pode ser do caderno do Repouso (o arquivo .tinta, desenhado de novo
-no tamanho certo, só com a parte escrita) ou uma imagem PNG que você exportou
-no Ink Away (uma página ou um painel), na pasta "ink away/exports". O formato
-dos cadernos do Ink Away é dele; o Repouso não lê.
+The page may be from the Repouso notebook (the .tinta file, drawn again
+at the right size, only the written part) or a PNG image you exported
+in Ink Away (a page or a panel), in the "ink away/exports" folder. The format
+of Ink Away notebooks is its own; Repouso does not read it.
 
-Ink Away: com a pasta "ink away" no Kindle, cada página do caderno do Repouso
-também vai como PNG para "ink away/Repouso". A biblioteca do Ink Away mostra
-as imagens das pastas dela, em tela cheia.
+Ink Away: with the "ink away" folder on the Kindle, each page of the Repouso notebook
+also goes as PNG to "ink away/Repouso". The Ink Away library shows
+the images of its folders, full screen.
 
-Carregado por main.lua: require("repouso_handnote_lock")(Dashboard, P).
+Loaded by main.lua: require("repouso_handnote_lock")(Dashboard, P).
 ]]
 return function(Dashboard, P)
 local HN = require("repouso_handnote")
@@ -36,7 +36,7 @@ local function mtime(path)
     return tonumber(m)
 end
 
---- A pasta "ink away" do Kindle (a do Ink Away), ou nil se não existe.
+--- The Kindle's "ink away" folder (Ink Away's), or nil if it does not exist.
 function HL.inkAwayRoot()
     local l = lfs()
     if not l then return nil end
@@ -49,8 +49,8 @@ function HL.inkAwayRoot()
     return root
 end
 
---- 7.11.1: a pasta da biblioteca do Ink Away: a escolhida nos ajustes dele, se
---- ainda existe, ou a "ink away" (as exportações ficam sempre na "ink away").
+--- 7.11.1: the Ink Away library folder: the one chosen in its settings, if it
+--- still exists, or "ink away" (exports always stay in "ink away").
 function HL.inkAwayLibrary()
     local l = lfs()
     local ok, dir = pcall(function() return G_reader_settings:readSetting("inkaway_library_dir") end)
@@ -60,7 +60,7 @@ function HL.inkAwayLibrary()
     return HL.inkAwayRoot()
 end
 
---- Copia a imagem da página para a biblioteca do Ink Away. `on`: a opção.
+--- Copies the page image to the Ink Away library. `on`: the option.
 function HL.copyToInkAway(png, id, on)
     if on == false then return false end
     local root = HL.inkAwayLibrary()
@@ -82,14 +82,14 @@ function HL.copyToInkAway(png, id, on)
     return true
 end
 
---- Tira a cópia da biblioteca do Ink Away (a página foi apagada).
+--- Removes the copy from the Ink Away library (the page was deleted).
 function HL.removeFromInkAway(id)
     local root = HL.inkAwayLibrary()
     if root then os.remove(root .. "/" .. HL.INKAWAY_FOLDER .. "/" .. id .. ".png") end
 end
 
---- 7.12: as imagens que versões antigas copiaram para lá (só as que são de
---- páginas do caderno do Repouso), e apagar, se você quiser.
+--- 7.12: the images that old versions copied there (only those of
+--- Repouso notebook pages), and delete them, if you want.
 function HL.oldCopies(dir)
     local l, root, out = lfs(), HL.inkAwayLibrary(), {}
     for _, id in ipairs(l and root and HN.list(dir) or {}) do
@@ -99,9 +99,9 @@ function HL.oldCopies(dir)
     return out
 end
 
---- 7.12: acerta as notas com o caderno editável do Ink Away (7.13: nos dois
---- sentidos). `ids`: só estas vão; `auto`: sem ninguém pedir; `create`: faz o
---- caderno que faltar. Devolve o que Ink.sync devolve.
+--- 7.12: matches the notes with Ink Away's editable notebook (7.13: both
+--- ways). `ids`: only these go; `auto`: without anyone asking; `create`: makes the
+--- missing notebook. Returns what Ink.sync returns.
 function HL.syncInk(plugin, ids, auto, create)
     local root = HL.inkAwayLibrary()
     if not root then return nil, "none" end
@@ -130,7 +130,7 @@ function HL.syncInk(plugin, ids, auto, create)
     })
     local came = (r or part or {}).notes or {}
     if #came > 0 then
-        -- a imagem de fora acompanha, se já existia; a tela de descanso e os cartões, também
+        -- the outside image follows, if it already existed; the sleep screen and cards too
         for _, id in ipairs(came) do
             local png = HN.path(dir, id, ".png")
             if mtime(png) then
@@ -149,9 +149,9 @@ function HL.syncInk(plugin, ids, auto, create)
     return r, why
 end
 
---- 7.13: traz o que mudou no Ink Away, se o caderno mudou desde a última vez
---- (sem mudança, só a hora do arquivo é vista). Nunca com o Kindle bloqueando
---- nem com uma nota aberta na tela. true: chegou alguma coisa.
+--- 7.13: brings what changed in Ink Away, if the notebook changed since last time
+--- (without change, only the file time is checked). Never while the Kindle is locking
+--- or with a note open on screen. true: something arrived.
 function HL.pullInk(plugin)
     if
         plugin:getSetting("handnote_to_inkaway") == false
@@ -182,7 +182,7 @@ function HL.pullInk(plugin)
     return r ~= nil and #r.notes > 0
 end
 
---- 7.13: o caderno comum, já acertado, para escrever no Ink Away; nil: não dá.
+--- 7.13: the common notebook, already matched, to write in Ink Away; nil: not possible.
 function HL.inkBook(plugin)
     if plugin:getSetting("handnote_to_inkaway") == false then return nil end
     local r, why = HL.syncInk(plugin, nil, true, true)
@@ -191,8 +191,8 @@ function HL.inkBook(plugin)
     return mtime(path) and path or nil
 end
 
---- 7.12: depois de gravar: o caderno editável; com o Ink Away desligado, a
---- imagem, como antes (ele a mostra quando voltar).
+--- 7.12: after saving: the editable notebook; with Ink Away off, the
+--- image, as before (it shows it when it is back).
 function HL.shareSaved(plugin, ids, png_of)
     if plugin:getSetting("handnote_to_inkaway") == false then return end
     local r, why = HL.syncInk(plugin, ids, true)
@@ -200,11 +200,11 @@ function HL.shareSaved(plugin, ids, png_of)
     for _, id in ipairs(ids) do HL.copyToInkAway(png_of(id), id) end
 end
 
---- 7.11.1: manda para o Ink Away as páginas que já existiam (a cópia comum só
---- acontece quando uma página é gravada, e com o Ink Away ligado as antigas não
---- são mais abertas). Só a pedido, no menu: o que foi apagado lá não volta
---- sozinho. `render(page, png)`: faz a imagem que faltar.
---- Devolve { sent, same, failed, dir }, ou nil se não há a pasta do Ink Away.
+--- 7.11.1: sends to Ink Away the pages that already existed (the common copy only
+--- happens when a page is saved, and with Ink Away on the old ones are no
+--- longer opened). Only on request, in the menu: what was deleted there does not come back
+--- by itself. `render(page, png)`: makes a missing image.
+--- Returns { sent, same, failed, dir }, or nil if there is no Ink Away folder.
 function HL.sendAll(dir, render)
     local root = HL.inkAwayLibrary()
     if not root then return nil end
@@ -219,7 +219,7 @@ function HL.sendAll(dir, render)
             if not have then
                 local okl, page = pcall(HN.load, dir, id)
                 if okl and page and HN.empty(page) then
-                    have = nil -- em branco: não vai
+                    have = nil -- blank: does not go
                 elseif okl and page then
                     local okr, okw = pcall(render, page, png)
                     have = okr and okw and true or false
@@ -234,8 +234,8 @@ function HL.sendAll(dir, render)
     return r
 end
 
---- A imagem PNG mais nova em "ink away/exports" (e uma pasta abaixo):
---- path, mtime. nil se não há.
+--- The newest PNG image in "ink away/exports" (and one folder below):
+--- path, mtime. nil if none.
 function HL.newestInkAwayExport()
     local root = HL.inkAwayRoot()
     local l = lfs()
@@ -262,8 +262,8 @@ function HL.newestInkAwayExport()
     return best, best_m
 end
 
---- A caixa da imagem no bloqueio: a largura da tela menos as margens, até
---- 70% da altura.
+--- The image box on lock: the screen width minus the margins, up to
+--- 70% of the height.
 function HL.box()
     local w, h = 600, 800
     pcall(function()
@@ -273,11 +273,11 @@ function HL.box()
     return math.floor(w * 0.92), math.floor(h * 0.7), w, h
 end
 
---- A página mais nova (do Repouso ou exportada do Ink Away):
---- { kind = "repouso"|"inkaway", path, id, mtime }, ou nil.
+--- The newest page (from Repouso or exported from Ink Away):
+--- { kind = "repouso"|"inkaway", path, id, mtime }, or nil.
 function HL.newest(dir, with_inkaway, plugin)
     local cand
-    -- 7.7.1: a mais nova é a última que mudou (não a última criada)
+    -- 7.7.1: the newest is the last one changed (not the last created)
     for _, id in ipairs(HN.list(dir) or {}) do
         local p = HN.path(dir, id)
         local m = mtime(p) or 0
@@ -288,7 +288,7 @@ function HL.newest(dir, with_inkaway, plugin)
         if p and (not cand or (m or 0) > cand.mtime) then
             cand = { kind = "inkaway", path = p, mtime = m or 0 }
         end
-        -- 7.9: o caderno do Ink Away que o Repouso abre (a página mais nova dele)
+        -- 7.9: the Ink Away notebook that Repouso opens (its newest page)
         local okh, HNotes = pcall(require, "repouso_handnote_notes")
         local books = okh and plugin and HNotes.inkAwayBooks(plugin) or {}
         local b = books[1]
@@ -299,9 +299,9 @@ function HL.newest(dir, with_inkaway, plugin)
     return cand
 end
 
---- A imagem de uma página do Repouso para o bloqueio: só a parte escrita
---- (com uma margem), reduzida para caber em maxw×maxh. Tinta preta, fundo
---- branco. Devolve o blitbuffer (seu) ou nil para uma página vazia.
+--- The image of a Repouso page for the lock: only the written part
+--- (with a margin), reduced to fit in maxw×maxh. Black ink, white
+--- background. Returns the blitbuffer (yours) or nil for an empty page.
 function HL.thumb(page, maxw, maxh)
     if not page then return nil end
     local shown = page.strokes
@@ -325,15 +325,15 @@ function HL.thumb(page, maxw, maxh)
     local Blitbuffer = require("ffi/blitbuffer")
     local bb = Blitbuffer.new(w, h, Blitbuffer.TYPE_BB8)
     bb:fill(Blitbuffer.COLOR_WHITE)
-    -- 7.9: os cinzas (lápis, marcador) em cinza, o marcador embaixo
+    -- 7.9: greys (pencil, marker) in grey, the marker underneath
     HN.drawPage(bb, math.floor(-x0 * scale), math.floor(-y0 * scale), page, Blitbuffer.COLOR_BLACK, scale,
         function(g) return Blitbuffer.Color8(g) end)
     return bb
 end
 
---- Uma imagem PNG reduzida para caber em maxw×maxh (nil se não abrir).
-HL.MAX_PIXELS = 4 * 1000 * 1000 -- 7.7.1: maior que isso, nem abre (memória do Kindle)
---- Largura e altura de um PNG, lendo só o cabeçalho.
+--- A PNG image reduced to fit in maxw×maxh (nil if it does not open).
+HL.MAX_PIXELS = 4 * 1000 * 1000 -- 7.7.1: larger than this, not even opened (Kindle memory)
+--- Width and height of a PNG, reading only the header.
 function HL.pngSize(path)
     local f = io.open(path, "rb")
     if not f then return nil end
@@ -368,8 +368,8 @@ local function release()
 end
 HL.release = release
 
---- Prepara a imagem do bloqueio (aparelho acordado; nunca no bloqueio).
---- `force`: refaz mesmo se a página não mudou.
+--- Prepares the lock image (device awake; never on lock).
+--- `force`: redoes even if the page did not change.
 function Dashboard:prepareLockHandnote(force)
     if self._closed or Dashboard._suspended then return nil end
     local Safe = package.loaded["repouso_safe"]
@@ -386,12 +386,12 @@ function Dashboard:prepareLockHandnote(force)
     local key = c.path .. "@" .. tostring(c.mtime)
     local cur = Dashboard._lock_handnote
     if cur and cur.key == key and not force then return cur end
-    -- 7.9.2: esta página não deu imagem (em branco): não lê o arquivo de novo
+    -- 7.9.2: this page gave no image (blank): does not read the file again
     if not force and Dashboard._lock_handnote_none == key then return nil end
     local maxw, maxh = HL.box()
     local bb
     if c.kind == "repouso" then
-        local page = HN.load(dir, c.id) -- no tamanho em que foi escrita (thumb reduz sem esticar)
+        local page = HN.load(dir, c.id) -- at the size it was written (thumb shrinks without stretching)
         bb = HL.thumb(page, maxw, maxh)
     elseif c.kind == "notebook" then
         local HNotes = require("repouso_handnote_notes")
@@ -422,9 +422,9 @@ function Dashboard:prepareLockHandnote(force)
     return Dashboard._lock_handnote
 end
 
---- 7.10: a nota do painel: uma cópia da imagem (a do bloqueio é trocada assim que
---- a página muda, com o painel ainda na tela). Ninguém a apaga à mão: a memória
---- volta quando o painel não a usa mais.
+--- 7.10: the panel's note: a copy of the image (the lock one is replaced as soon as
+--- the page changes, with the panel still on screen). Nobody frees it by hand: memory
+--- returns when the panel no longer uses it.
 function Dashboard:panelHandnote()
     local cur = self:prepareLockHandnote()
     if not cur then Dashboard._panel_handnote = nil; return nil end
@@ -437,7 +437,7 @@ function Dashboard:panelHandnote()
     return mine
 end
 
---- O modelo da tela de descanso em uso agora (para saber se é o "Nota à mão").
+--- The sleep screen layout in use now (to know if it is the "Nota à mão" one).
 function Dashboard:currentLockTemplate()
     local ok, tpl = pcall(function()
         return self:lockTemplate()
@@ -445,7 +445,7 @@ function Dashboard:currentLockTemplate()
     return ok and tpl or nil
 end
 
---- O que o bloqueio usa (só memória): { bb, label, kind } ou nil.
+--- What the lock uses (memory only): { bb, label, kind } or nil.
 function Dashboard.lockHandnote()
     local cur = Dashboard._lock_handnote
     if cur and cur.bb then return cur end

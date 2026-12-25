@@ -1,8 +1,8 @@
 --[[--
-Conteúdo dos popups do Repouso (clima e agenda),
-montado sobre repouso_popup.lua no estilo do SimpleUI.
+Content of Repouso's popups (weather and agenda),
+built on repouso_popup.lua in SimpleUI's style.
 
-Cada função recebe a instância do plugin (main.lua) e mostra a janela.
+Each function receives the plugin instance (main.lua) and shows the window.
 ]]
 
 local Device = require("device")
@@ -37,13 +37,13 @@ local DashboardView = require("repouso_view")
 
 local Panels = {}
 
--- 7.20.1: os nomes seguem o idioma
+-- 7.20.1: names follow the language
 local I18n = require("repouso_i18n")
 local WEEKDAYS, WD_SHORT = I18n.live("WEEKDAYS"), I18n.live("WEEKDAYS_SHORT")
 
--- 7.3: a letra das janelas segue a escala escolhida (repouso_style.lua)
+-- 7.3: the window font follows the chosen scale (repouso_style.lua)
 local Style = require("repouso_style")
-local function fsize(ratio) return Style.fsize(ratio, 12) end -- 7.20.1: legível também na letra pequena
+local function fsize(ratio) return Style.fsize(ratio, 12) end -- 7.20.1: readable in small text too
 local function fontNames()
     local ok, r, b = pcall(function() return DashboardView.resolveFonts() end)
     if ok and r and b then return r, b end
@@ -68,8 +68,8 @@ local function text(t, f, color, max_w)
     return TextWidget:new{ text = t or "", face = f, fgcolor = color, max_width = max_w }
 end
 
---- Caixa de texto do tamanho do texto, até `lines` linhas (depois, "…").
---- (o height_adjust do KOReader não encolhe a caixa até o texto)
+--- Text box the size of the text, up to `lines` lines (then "…").
+--- (KOReader's height_adjust does not shrink the box to the text)
 local function cappedBox(t, f, w, color, bg, lines)
     local tb = TextBoxWidget:new{ bgcolor = bg, text = t, face = f, width = w, fgcolor = color }
     local max_h = math.floor((1 + 0.3) * f.size + 0.5) * (lines or 6)
@@ -82,8 +82,8 @@ local function cappedBox(t, f, w, color, bg, lines)
 end
 Panels.cappedBox = cappedBox
 
---- Citação com um filete à esquerda (grifos, trechos). A caixa é medida
---- antes de montar a linha: o filete nasce com a altura certa.
+--- Quote with a rule on the left (highlights, passages). The box is measured
+--- before building the line: the rule is born with the right height.
 local function quoteBlock(t, f, w, c, lines, color)
     local rule_w = math.max(2, Screen:scaleBySize(3))
     local gap = math.max(8, Screen:scaleBySize(12))
@@ -97,7 +97,7 @@ local function quoteBlock(t, f, w, c, lines, color)
 end
 Panels.quoteBlock = quoteBlock
 
---- Filete fino entre itens de uma lista.
+--- Thin rule between list items.
 local function divider(w, c)
     return CenterContainer:new{
         dimen = Geom:new{ w = w, h = Size.span.vertical_large * 2 },
@@ -113,7 +113,7 @@ local function hline(w, c)
 end
 
 local function sectionLabel(t, w, c)
-    -- 7.6.3: nas janelas também, o título em faixa (traço e rótulo cinza espaçado)
+    -- 7.6.3: in windows too, the title as a band (rule and spaced grey label)
     if DashboardView.bands ~= false then
         local f = regular(0.020)
         local h = math.max(
@@ -134,9 +134,9 @@ local function sectionLabel(t, w, c)
         DashboardView.trackedText(t, f, c.text, w) }
 end
 
-Panels._sectionLabel = sectionLabel -- 7.6.3: para os testes
+Panels._sectionLabel = sectionLabel -- 7.6.3: for the tests
 
--- Linha tocável dentro do popup
+-- Tappable line inside the popup
 local TapRow = InputContainer:extend{ callback = nil }
 function TapRow:init()
     self.ges_events = { Tap = { GestureRange:new{ ges = "tap", range = function() return self.dimen end } } }
@@ -157,7 +157,7 @@ local function colors(plugin)
 end
 
 ---------------------------------------------------------------------------
--- Aviso de nova versão (com páginas: as novidades nunca passam da tela)
+-- New version notice (paged: the release notes never run off the screen)
 ---------------------------------------------------------------------------
 function Panels.updateItems(w, c, notes)
     local items = {}
@@ -214,8 +214,8 @@ end
 ---------------------------------------------------------------------------
 -- Agenda
 ---------------------------------------------------------------------------
---- `opts.single_day`: lista de um dia só (toque no mês), sem as linhas
---- "sem eventos" dos outros dias da semana.
+--- `opts.single_day`: list of a single day (tap on the month), without the
+--- "no events" lines of the other weekdays.
 function Panels.agendaItems(plugin, w, c, events, now, on_tap, opts)
     now = now or os.time()
     local clock = opts and opts.single_day and os.time() or now
@@ -231,7 +231,7 @@ function Panels.agendaItems(plugin, w, c, events, now, on_tap, opts)
             face = regular(0.028), width = w, fgcolor = c.muted })
         return items
     end
-    -- dias livres da próxima semana: uma linha discreta "sem eventos"
+    -- free days of the next week: a discreet "no events" line
     local free_until = startOfDay(now) + 6.5 * 86400
     local next_free = startOfDay(now)
     local function freeDays(before)
@@ -265,7 +265,7 @@ function Panels.agendaItems(plugin, w, c, events, now, on_tap, opts)
                 text(name, bold(0.03), c.text),
                 text("  " .. os.date("%d/%m/%Y", day_t), regular(0.026), c.muted) }
             if #items > 0 then table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large }) end
-            -- 7.18: num dia só, o título da janela já diz a data (aqui saía sempre "Hoje")
+            -- 7.18: for a single day, the window title already gives the date (it always said "Today" here)
             if not (opts and opts.single_day) then
                 table.insert(items, { widget = LeftContainer:new{
                     dimen = Geom:new{ w = w, h = math.floor(bold(0.03).size * 1.9) }, head }, keep_with_next = true })
@@ -310,7 +310,7 @@ end
 
 local MONTHS = I18n.live("MONTHS")
 
---- Quando: "sexta-feira, 11 de dezembro · 22:30–23:30", "Dia todo · ...",
+--- When: "sexta-feira, 11 de dezembro · 22:30–23:30", "Dia todo · ...",
 --- "11 a 13 de dezembro (dia todo)", "11/12 22:30 até 12/12 01:00".
 function Panels.eventWhen(e)
     local long = DashboardView.formatLongDate(e.start)
@@ -336,13 +336,13 @@ end
 
 local ENTITIES = { amp = "&", lt = "<", gt = ">", quot = '"', apos = "'", nbsp = " ", ["#39"] = "'" }
 
---- Descrição legível: sem HTML, sem links (não abrem no Kindle) e sem o
---- bloco de convite de reunião do Google; no máximo `max` bytes.
+--- Readable description: no HTML, no links (they do not open on the Kindle) and without
+--- Google's meeting invitation block; at most `max` bytes.
 function Panels.cleanDescription(t, max)
     if type(t) ~= "string" or t == "" then return nil end
     max = max or 1500
     t = t:gsub("\r", "")
-    -- bloco "-::~:~::~:~..." do convite do Google Agenda (Meet, telefone)
+    -- "-::~:~::~:~..." block of the Google Calendar invitation (Meet, phone)
     t = t:gsub("%-::~[:~]*::%-.-%-::~[:~]*::%-", "")
     t = t:gsub("%-::~[:~]*::%-.*$", "")
     t = t:gsub("<[Bb][Rr]%s*/?>", "\n"):gsub("</?[Pp][^>]*>", "\n"):gsub("<li[^>]*>", "\n• ")
@@ -367,7 +367,7 @@ function Panels.cleanDescription(t, max)
     return t
 end
 
---- Itens da janela de um evento da agenda.
+--- Items of an agenda event's window.
 function Panels.eventDetailItems(w, c, e)
     local items = {}
     table.insert(
@@ -404,7 +404,7 @@ function Panels.eventDetailItems(w, c, e)
     local desc = Panels.cleanDescription(e.description)
     if desc then
         table.insert(items, hline(w, c))
-        -- parágrafos separados: a paginação pode quebrar entre eles
+        -- separate paragraphs: pagination can break between them
         for para in (desc .. "\n\n"):gmatch("(.-)\n\n") do
             if para ~= "" then
                 table.insert(
@@ -424,8 +424,8 @@ function Panels.eventDetailItems(w, c, e)
     return items
 end
 
---- Abre um item da agenda: tarefa → detalhes da tarefa; evento → janela do evento.
---- `back`: { text, callback } da lista de onde veio (7.18: sem ela, "Agenda" abre a lista).
+--- Opens an agenda item: task → task details; event → event window.
+--- `back`: { text, callback } of the list it came from (7.18: without it, "Agenda" opens the list).
 function Panels.showEvent(plugin, e, back)
     if e.is_task and e.task then
         local fetched
@@ -448,7 +448,7 @@ function Panels.showEvent(plugin, e, back)
     return popup
 end
 
---- `opts.first` (7.26): abre na página deste compromisso.
+--- `opts.first` (7.26): opens on this appointment's page.
 function Panels.showAgenda(plugin, page, opts)
     opts = opts or {}
     local days = opts.days or 14
@@ -461,11 +461,11 @@ function Panels.showAgenda(plugin, page, opts)
         title = opts.title or "Agenda",
         subtitle = string.format(T("próximos %d dias · toque num item"), days),
         colors = c,
-        fixed = true, -- sempre do mesmo tamanho, em todas as páginas
+        fixed = true, -- always the same size, on all pages
         pages = Popup.paginate(Panels.agendaItems(plugin, w, c, events, now, function(e)
             local current = popup and popup.page
             UIManager:close(popup)
-            -- 7.18: volta à mesma lista (a de 7 dias, aberta pelo mês, virava a de 14)
+            -- 7.18: back to the same list (the 7-day one, opened from the month, became the 14-day one)
             Panels.showEvent(plugin, e, { text = opts.title and "‹ " .. opts.title or T("‹ Agenda"),
                 callback = function() Panels.showAgenda(plugin, current, opts) end })
         end), Popup.fixedBodyHeight(), w, true),
@@ -491,7 +491,7 @@ function Panels.showAgenda(plugin, page, opts)
     return popup
 end
 
---- As tarefas com prazo no dia que ainda não estão em `events` (e quando foram baixadas).
+--- The tasks due on the day not yet in `events` (and when they were downloaded).
 function Panels.dayTasks(plugin, day, events)
     local src = plugin.tasksSource and plugin:tasksSource()
     if not src then return nil end
@@ -499,7 +499,7 @@ function Panels.dayTasks(plugin, day, events)
     local all, fetched
     if src == "mindwtr" then all, fetched = Mindwtr.load(plugin:icsDir()) end
     local key, out = os.date("%Y-%m-%d", day + 43200), {}
-    local seen = {} -- os que já vêm na agenda (Tarefas com prazo na agenda)
+    local seen = {} -- those already in the agenda (Due tasks in the agenda)
     for _, e in ipairs(events) do if e.task and e.task.order then seen[e.task.order] = true end end
     for i, t in ipairs(all or {}) do
         if not seen[i] and type(t.due) == "string" and t.due:sub(1, 10) == key
@@ -513,19 +513,19 @@ function Panels.dayTasks(plugin, day, events)
     return out, fetched
 end
 
---- 7.4: um dia da faixa da semana: os eventos dele (toque abre o evento) e
---- as tarefas com prazo nele, da fonte escolhida.
---- 7.18: `back`: { text, callback } de onde veio (o mês).
+--- 7.4: a day of the week band: its events (tap opens the event) and
+--- the tasks due on it, from the chosen source.
+--- 7.18: `back`: { text, callback } of where it came from (the month).
 function Panels.showDay(plugin, day, back)
     local c = colors(plugin)
     local w = Popup.contentWidth()
-    -- até o último segundo do dia: a meia-noite seguinte já é do outro (um feriado de amanhã)
+    -- up to the last second of the day: the next midnight belongs to the other (a holiday tomorrow)
     local d = os.date("*t", day + 43200)
     local events = plugin:eventsBetween(
         day,
         os.time { year = d.year, month = d.month, day = d.day + 1, hour = 0 } - 1
     ) or {}
-    -- 7.24: as tarefas ficam todas em TAREFAS (e não contam como eventos)
+    -- 7.24: tasks all stay under TASKS (and do not count as events)
     local dated = {}
     for i = #events, 1, -1 do
         if events[i].is_task and events[i].task then table.insert(dated, 1, table.remove(events, i)) end
@@ -586,17 +586,17 @@ function Panels.showDay(plugin, day, back)
 end
 
 ---------------------------------------------------------------------------
--- Tarefas do Mindwtr (7.3: lê e grava pela fila, repouso_mwqueue.lua)
+-- Mindwtr tasks (7.3: reads and writes through the queue, repouso_mwqueue.lua)
 ---------------------------------------------------------------------------
---- Barra de progresso das janelas. 6.0.1: a mesma barra arredondada do
---- painel e da tela de descanso (trilho cinza, parte feita na cor do texto).
+--- Progress bar of the windows. 6.0.1: the same rounded bar as the
+--- panel and sleep screen (grey track, done part in the text color).
 local function bar(w, frac, c)
     frac = math.max(0, math.min(1, frac or 0))
     w = math.max(1, math.floor(w))
     local h = math.max(Size.line.thick or 2, Screen:scaleBySize(6))
     local track = DashboardView.pill(w, h, c.line)
     local done = math.floor(w * frac + 0.5)
-    if done < h then return track end -- menos que um ponto: só o trilho
+    if done < h then return track end -- less than a dot: only the track
     return OverlapGroup:new{ dimen = Geom:new{ w = w, h = h }, track, DashboardView.pill(done, h, c.text) }
 end
 Panels.bar = bar
@@ -653,16 +653,16 @@ function Panels.showMorning(plugin, data)
         colors = c,
         fixed = true,
         pages = Popup.paginate(Panels.morningItems(w, c, data), Popup.fixedBodyHeight(), w, true),
-        buttons = {}, -- 7.3: fecha pelo ×, tocando fora ou com Voltar
+        buttons = {}, -- 7.3: closes with ×, tapping outside or with Back
     }
     UIManager:show(popup)
     return popup
 end
 
 ---------------------------------------------------------------------------
--- Livro (toque longo): detalhes, abrir, não sugerir
+-- Book (long press): details, open, do not suggest
 ---------------------------------------------------------------------------
---- Dados do livro para a janela: title, author, percent, status, quote.
+--- Book data for the window: title, author, percent, status, quote.
 function Panels.bookInfo(file)
     local BookAdvisor = require("repouso_bookadvisor")
     local info = { file = file }
@@ -710,7 +710,7 @@ function Panels.bookContent(w, c, info)
         table.insert(g, VerticalSpan:new{ width = Size.span.vertical_default })
         table.insert(g, bar(w, info.percent, c))
     end
-    -- 6.0.3: de onde vem o "~12 h" (livro em leitura)
+    -- 6.0.3: where the "~12 h" comes from (book being read)
     local pace = info.pace
     if pace and tonumber(pace.left_secs) then
         local Stats = require("repouso_extras").Stats
@@ -736,7 +736,7 @@ function Panels.bookContent(w, c, info)
             )
         end
     end
-    -- 6.1: personagens do capítulo (X-Ray), sem spoiler: os da tela de descanso
+    -- 6.1: chapter characters (X-Ray), spoiler free: those of the sleep screen
     if type(info.people) == "table" and #info.people > 0 then
         table.insert(g, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
         table.insert(
@@ -768,9 +768,9 @@ function Panels.bookContent(w, c, info)
     return g
 end
 
---- Janela do livro. is_current: o livro em leitura (sem "não sugerir").
---- 6.1: o AI Assistant (plugin "assistant") está no leitor aberto com este
---- livro? Usa só a ação pública dele ("AI Recaps", evento AskAIRecap).
+--- Book window. is_current: the book being read (without "do not suggest").
+--- 6.1: is AI Assistant ("assistant" plugin) in the open reader with this
+--- book? Uses only its public action ("AI Recaps", AskAIRecap event).
 function Panels.assistantFor(plugin, file)
     local ui = plugin and plugin.ui
     local a = ui and ui.assistant
@@ -785,7 +785,7 @@ function Panels.askAssistantRecap(plugin, file)
     if not a then return false end
     local ok, err = pcall(function()
         local Event = require("ui/event")
-        -- 7.24: false: a ação deu erro e o KOReader o guardou no crash.log
+        -- 7.24: false: the action failed and KOReader saved it in crash.log
         if a:handleEvent(Event:new("AskAIRecap")) == false then error(T("O erro ficou no crash.log do KOReader."), 0) end
     end)
     if not ok then
@@ -804,7 +804,7 @@ function Panels.showBook(plugin, file, is_current, on_change)
     local info = Panels.bookInfo(file)
     local pace = plugin._pace_info
     if is_current and type(pace) == "table" and pace.file == file then info.pace = pace end
-    -- 6.1: personagens do capítulo (os mesmos da tela de descanso, já prontos)
+    -- 6.1: chapter characters (the same as the sleep screen, already ready)
     local xp = plugin._xray_people
     if is_current and type(xp) == "table" and xp.file == file and type(xp.list) == "table" and #xp.list > 0 then
         info.people, info.people_where = xp.list, xp.where
@@ -826,8 +826,8 @@ function Panels.showBook(plugin, file, is_current, on_change)
             plugin:skipBook(file, true); if on_change then on_change() end
         end })
     end
-    -- 6.1: resumo do que já foi lido pelo AI Assistant (ação "AI Recaps" dele),
-    -- só para o livro aberto no leitor e com o plugin presente
+    -- 6.1: summary of what was read so far by AI Assistant (its "AI Recaps" action),
+    -- only for the book open in the reader and with the plugin present
     if is_current and Panels.assistantFor(plugin, file) then
         table.insert(buttons, { text = T("Resumo (IA)"), close = true, callback = function()
             local scr = plugin.standby_screen
@@ -843,7 +843,7 @@ function Panels.showBook(plugin, file, is_current, on_change)
             Panels.showBookNote(plugin, file)
         end })
     end
-    -- 7.3: sem "Fechar": fecha-se pelo ×, tocando fora ou com Voltar
+    -- 7.3: without "Close": closes with ×, tapping outside or with Back
     local pages
     pages, buttons = Panels.bookLayout(plugin, file, is_current, Panels.bookContent(w, c, info), buttons, w)
     local popup = Popup:new{
@@ -857,19 +857,19 @@ function Panels.showBook(plugin, file, is_current, on_change)
 end
 
 ---------------------------------------------------------------------------
--- Nota do livro (Tomedown): grifos e anotações, só leitura
+-- Book note (Tomedown): highlights and annotations, read only
 ---------------------------------------------------------------------------
 local NOTE_STATUS = { reading = "em leitura", complete = "terminado", abandoned = "deixado de lado" }
 
---- Itens da janela da nota (separado para os testes).
--- Cabeçalho com os números (progresso, grifos, favoritos); depois as suas
--- notas e os grifos por capítulo, cada um como citação com filete, a página
--- discreta embaixo e a sua anotação em destaque. Filetes finos separam os grifos.
+--- Items of the note window (separate for the tests).
+-- Header with the numbers (progress, highlights, favorites); then your
+-- notes and the highlights by chapter, each as a quote with a rule, the page
+-- discreet below and your annotation emphasized. Thin rules separate highlights.
 function Panels.bookNoteItems(w, c, note)
     local items = {}
     local tf, qf, sf, nf = regular(0.027), regular(0.026), regular(0.021), regular(0.023)
     local max_lines = 14
-    -- números do livro
+    -- book numbers
     local tiles = {}
     if note.status == "complete" then
         tiles[#tiles + 1] = { value = "✓", label = T(NOTE_STATUS.complete) }
@@ -937,7 +937,7 @@ function Panels.bookNoteItems(w, c, note)
     return items
 end
 
---- Janela com a nota do Tomedown de um livro. Devolve o popup ou nil.
+--- Window with a book's Tomedown note. Returns the popup or nil.
 function Panels.showBookNote(plugin, file)
     if not file then return nil end
     local Notes = require("repouso_notes")
@@ -960,17 +960,17 @@ function Panels.showBookNote(plugin, file)
         colors = c,
         fixed = true,
         pages = Popup.paginate(Panels.bookNoteItems(w, c, note), Popup.fixedBodyHeight(), w, true),
-        buttons = {}, -- 7.3: fecha pelo ×, tocando fora ou com Voltar
+        buttons = {}, -- 7.3: closes with ×, tapping outside or with Back
     }
     UIManager:show(popup)
     return popup
 end
 
 ---------------------------------------------------------------------------
--- Notícias (RSS): manchetes guardadas, detalhe e escolha dos grupos
+-- News (RSS): stored headlines, detail and choice of groups
 ---------------------------------------------------------------------------
--- 5.4: tarefas, leitura e notícias em arquivos próprios (este tinha 2.300
--- linhas). Se uma parte faltar, as outras janelas continuam funcionando.
+-- 5.4: tasks, reading and news in their own files (this one had 2,300
+-- lines). If a part is missing, the other windows keep working.
 do
     local P = {
         CenterContainer = CenterContainer, DashboardView = DashboardView, FrameContainer = FrameContainer,

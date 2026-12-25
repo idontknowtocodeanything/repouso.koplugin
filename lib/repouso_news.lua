@@ -1,6 +1,6 @@
 --[[--
-Notícias: feeds, atualização (agora e aos poucos) e textos completos para ler sem internet.
-Carregado por main.lua: require("repouso_news")(Dashboard, shared).
+News: feeds, update (now and little by little) and full texts to read offline.
+Loaded by main.lua: require("repouso_news")(Dashboard, shared).
 ]]
 return function(Dashboard, shared)
 local CalendarStore = shared.CalendarStore
@@ -14,7 +14,7 @@ local isConnected = shared.isConnected
 local wifiOn = shared.wifiOn
 local T = require("repouso_i18n").T
 
---- Novidades da versão instalada (NOVIDADES.md).
+--- What's new in the installed version (NOVIDADES.md).
 function Dashboard:showNews()
     local text = Updater.localChanges()
     if not text then
@@ -25,10 +25,10 @@ function Dashboard:showNews()
     UIManager:show(TextViewer:new{ title = T("Novidades do Repouso"), text = text:gsub("\r", "") })
 end
 
---- Notícias: feeds dos grupos escolhidos (lista vazia = desligado).
---- 7.25: um prazo só, em dias (0 = nunca apagar): o das manchetes que já
---- saíram do feed e o das que ainda estão nele. Sem escolha, 3 e 14, como
---- antes; o "Guardar notícias por" antigo (`news_keep_days`) vale até a troca.
+--- News: feeds of the chosen groups (empty list = off).
+--- 7.25: a single limit, in days (0 = never delete): for headlines that already
+--- left the feed and for those still in it. With no choice, 3 and 14, as
+--- before; the old "Guardar notícias por" (`news_keep_days`) applies until changed.
 function Dashboard:newsAge()
     local n = tonumber(self:getSetting("news_max_age"))
     if n and n >= 0 then return n, n end
@@ -36,26 +36,26 @@ function Dashboard:newsAge()
     return keep, math.max(keep, 14)
 end
 
---- O prazo, aplicado antes de cada download e de cada limpeza.
+--- The limit, applied before each download and each cleanup.
 function Dashboard:applyNewsKeep()
     local keep, age = self:newsAge()
-    RSS.keep_days = keep > 0 and keep or math.huge -- 0 = nunca apagar
-    -- 7.1: limpeza automática (por feed e por idade)
+    RSS.keep_days = keep > 0 and keep or math.huge -- 0 = never delete
+    -- 7.1: automatic cleanup (per feed and by age)
     RSS.per_feed_max = tonumber(self:getSetting("news_per_feed")) or 20
     RSS.max_age_days = age
 end
 
---- 7.1: tarefas de depois de acordar (com o Kindle acordado e parado):
---- grava o consumo do painel anotado no bloqueio (7.0.7) e, uma vez por dia,
---- limpa as notícias velhas sem usar a rede.
+--- 7.1: after-wake tasks (with the Kindle awake and idle):
+--- saves the panel usage noted on lock (7.0.7) and, once a day,
+--- cleans old news without using the network.
 function Dashboard:afterWake(now)
-    pcall(Log.flushPending) -- 7.1: o registro que esperou o Kindle acordar
+    pcall(Log.flushPending) -- 7.1: the log entry that waited for the Kindle to wake
     pcall(self.recordBattery, self)
     local save = Dashboard._battery_save
     Dashboard._battery_save = nil
     if save then pcall(save) end
     pcall(self.pruneNews, self, now)
-    -- rascunhos de notas esquecidos há mais de 30 dias (uma vez por dia)
+    -- note drafts forgotten for more than 30 days (once a day)
     local day = os.date("%Y-%m-%d", now or os.time())
     if Dashboard._drafts_pruned ~= day and not Safe.locking then
         Dashboard._drafts_pruned = day
@@ -63,9 +63,9 @@ function Dashboard:afterWake(now)
     end
 end
 
---- 7.1: limpeza diária das notícias: as que passaram do limite por feed ou
---- da idade, os textos sem notícia e as marcas de "lida" de notícias que já
---- saíram. Só grava se algo saiu. Devolve o resumo (ou nil se já foi hoje).
+--- 7.1: daily news cleanup: those past the per-feed limit or
+--- age, texts without a story and the "read" marks of stories that already
+--- left. Only writes if something left. Returns the summary (or nil if done today).
 function Dashboard:pruneNews(now, force)
     if require("repouso_safe").locking or Dashboard._suspended then return nil end
     now = now or os.time()
@@ -123,7 +123,7 @@ function Dashboard:newsSummary(n, errors, total)
     return line, #errors > 0 and n == 0
 end
 
---- Baixa as notícias agora (o usuário pediu). Devolve a linha do resumo e se houve erro.
+--- Downloads news now (the user asked). Returns the summary line and whether there was an error.
 function Dashboard:fetchNews()
     local feeds = self:newsFeeds()
     if #feeds == 0 then return nil end
@@ -135,8 +135,8 @@ function Dashboard:fetchNews()
     return self:newsSummary(n, errors, #feeds)
 end
 
---- Atualização automática: um feed por vez, com pausa entre eles e esperando
---- o usuário parar de mexer (Dashboard.whenIdle), para a tela não travar.
+--- Automatic update: one feed at a time, pausing between them and waiting
+--- for the user to stop interacting (Dashboard.whenIdle), so the screen doesn't freeze.
 function Dashboard:fetchNewsInBackground()
     if Dashboard._news_running then return end
     local feeds = self:newsFeeds()
@@ -145,13 +145,13 @@ function Dashboard:fetchNewsInBackground()
     Dashboard._news_running = true
     self:applyNewsKeep()
     local prev_last = self:getSetting("news_last")
-    self:setSoft("news_last", os.time()) -- não começa de novo enquanto baixa
+    self:setSoft("news_last", os.time()) -- doesn't start again while downloading
     local HttpClient = require("repouso_http")
     local ok, err = pcall(RSS.fetch, self:icsDir(), feeds, nil, nil, function(fn)
-        -- 5.3.1: pedido de segundo plano (desiste na hora com a rede caída)
+        -- 5.3.1: background request (gives up at once with the network down)
         UIManager:scheduleIn(0.5, function() Dashboard.whenIdle(function()
-            -- 7.0.7: bloqueou ou o Wi-Fi caiu no meio: para aqui e tenta de
-            -- novo na próxima atualização (sem pedidos que só iam falhar)
+            -- 7.0.7: locked or Wi-Fi dropped midway: stop here and try
+            -- again on the next update (no requests that would only fail)
             if Dashboard._suspended or (Dashboard.offline and Dashboard.offline()) then
                 Dashboard._news_running = nil
                 self:setSoft("news_last", prev_last)
@@ -173,7 +173,7 @@ function Dashboard:fetchNewsInBackground()
         Dashboard._news_running = nil
         local line, failed = self:newsSummary(n, errors, #feeds)
         Log.add(failed and "aviso" or "info", "atualização automática: " .. line)
-        -- com o Wi-Fi ainda ligado: o texto completo das manchetes novas, aos poucos
+        -- with Wi-Fi still on: the full text of new headlines, little by little
         UIManager:scheduleIn(3, function() Dashboard.whenIdle(function() pcall(self.prefetchNews, self) end) end)
     end)
     if not ok then
@@ -182,10 +182,10 @@ function Dashboard:fetchNewsInBackground()
     end
 end
 
---- Baixa aos poucos o texto completo das notícias novas (até
---- `news_prefetch_max` por vez), para ler depois sem internet. Só com o
---- Wi-Fi já conectado; para se o Kindle bloquear, um livro abrir, a
---- economia de bateria ligar ou o Wi-Fi cair.
+--- Downloads little by little the full text of new stories (up to
+--- `news_prefetch_max` at a time), to read offline later. Only with
+--- Wi-Fi already connected; stops if the Kindle locks, a book opens,
+--- battery saving turns on or Wi-Fi drops.
 function Dashboard:prefetchNews()
     if Dashboard._prefetching or self:getSetting("news_prefetch") == false then return 0 end
     if not self:newsConfigured() or self:getSetting("travel_mode") then return 0 end
@@ -214,8 +214,8 @@ function Dashboard:prefetchNews()
         if okp and full then got = got + 1 end
         UIManager:scheduleIn(2, function() Dashboard.whenIdle(step) end)
     end
-    -- 7.3: todos de uma vez no processo separado (antes, um a um aqui na
-    -- tela: até 15 s parada por notícia enquanto o painel estava em uso)
+    -- 7.3: all at once in the separate process (before, one by one here on
+    -- screen: up to 15 s frozen per story while the panel was in use)
     if self:getSetting("bg_downloads") ~= false and isConnected() then
         local dir = self:icsDir()
         local h = require("repouso_bg").run("textos completos", function()
@@ -243,12 +243,12 @@ function Dashboard:prefetchNews()
     return #list
 end
 
---- "Atualizar" das notícias: liga o Wi-Fi se preciso e baixa só as notícias.
+--- News "Update": turns Wi-Fi on if needed and downloads only the news.
 function Dashboard:refreshNewsInteractive(done)
     local was_on = wifiOn()
     local run = function()
-        -- 7.3: pela atualização de sempre (notícias no processo separado, com
-        -- a mensagem que mostra a etapa e cancela); antes, aqui na tela
+        -- 7.3: through the usual update (news in the separate process, with
+        -- the message that shows the step and cancels); before, here on screen
         if self:getSetting("bg_downloads") ~= false and require("repouso_bg").available() then
             self:download(false, false, false, function()
                 self:saverWifiOff(was_on)

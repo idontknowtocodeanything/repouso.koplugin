@@ -1,5 +1,5 @@
--- 6.3: opções unificadas (as listas "O que aparece" são o único lugar de
--- ligar e desligar), Almanaque com capa, previsão e personagens, Capa maior.
+-- 6.3: unified options (the "O que aparece" lists are the only place to
+-- turn on and off), Almanac with cover, forecast and characters, larger Cover.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -136,8 +136,8 @@ for _, gone in ipairs({ "Tela calma", "Capa em tela cheia (modelo Capa)", "Mostr
     "Mostrar personagens do capítulo (X-Ray)", "Clima numa linha (Leitura, Capa, Mínima e Grifo)", "Almanaque: o que mostrar" }) do
     T.eq(seen[gone], nil, "fora do menu: " .. gone)
 end
--- 7.16: as opções do grifo em linhas de Livros e leitura
-plug:setSetting("quote_rotate", true) -- 7.30: só aparece para quem o ligou
+-- 7.16: the highlight options in rows of Books and reading
+plug:setSetting("quote_rotate", true) -- 7.30: only shows to those who turned it on
 local bi = plug:_menuBooks().sub_item_table_func()
 local rot = bi[#bi]
 T.ok(rot.text == "Trocar o grifo a cada bloqueio", "o rodízio do grifo no menu")

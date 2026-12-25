@@ -1,17 +1,17 @@
 --[[--
-7.26: a caixa de entrada das receitas.
+7.26: the recipe inbox.
 
-O celular deixa um link (ou a própria receita, em .md ou .txt) na pasta Receitas do
-Koofr. Aqui o Kindle lê essa pasta, baixa a página, guarda a receita no cartão e só
-então apaga o link do servidor. A ordem importa: uma queda em qualquer ponto deixa o
-link lá, e a receita que já entrou é reconhecida pelo endereço, sem repetir.
+The phone leaves a link (or the recipe itself, as .md or .txt) in the Receitas folder
+on Koofr. Here the Kindle reads that folder, downloads the page, saves the recipe on the
+card and only then deletes the link from the server. Order matters: a crash at any point
+leaves the link there, and a recipe already in is recognized by its address, no repeats.
 
-- Usa o servidor que já está no Armazenamento em nuvem do KOReader; a senha só vai
-  para ele, nunca para o site da receita.
-- Só anda junto de uma atualização que já ligou o Wi-Fi, ou quando você pede.
-- Só sites públicos: nada de endereço da rede de casa, nem num redirecionamento.
-- Um site que recusa é respeitado: o link fica na lista, sem novas tentativas sozinho.
-- Baixar é no processo separado; ele não mexe nos ajustes: devolve o que mudou.
+- Uses the server already in KOReader's Cloud storage; the password goes only
+  to it, never to the recipe site.
+- Only runs along with an update that already turned Wi-Fi on, or when you ask.
+- Public sites only: no home network address, not even in a redirect.
+- A site that refuses is respected: the link stays listed, with no automatic retries.
+- Downloading is in the separate process; it doesn't touch settings: returns what changed.
 ]]
 local Parse = require("repouso_recipe_parse")
 local Recipes = require("repouso_recipes")
@@ -19,20 +19,20 @@ local T = require("repouso_i18n").T
 
 local Inbox = {
     FOLDER = "Receitas",
-    MAX_PAGE = 1536 * 1024,      -- uma página
-    MAX_NOTE = 64 * 1024,        -- um arquivo da caixa
-    MAX_FILES = 40,              -- arquivos lidos por vez
+    MAX_PAGE = 1536 * 1024,      -- a page
+    MAX_NOTE = 64 * 1024,        -- a file from the inbox
+    MAX_FILES = 40,              -- files read at a time
     PAGES_AUTO = 5, PAGES_ASKED = 15,
-    MAX_TRIES = 3,               -- depois disto, só por "tentar de novo"
-    EVERY = 900,                 -- no automático, no máximo de 15 em 15 min
-    BUDGET = 150, FG_BUDGET = 40, -- segundos por vez (sem o processo separado, a tela espera)
+    MAX_TRIES = 3,               -- after this, only via "try again"
+    EVERY = 900,                 -- on automatic, at most every 15 min
+    BUDGET = 150, FG_BUDGET = 40, -- seconds per run (without the separate process, the screen waits)
     TIMEOUT = { 10, 30 },
     DROP_SECS = 30 * 86400,
-    MAX_PHONE = 20,              -- links mandados direto do celular, à espera
+    MAX_PHONE = 20,              -- links sent straight from the phone, waiting
 }
 
 ---------------------------------------------------------------------------
--- Motivos (códigos para as telas) e os textos
+-- Reasons (codes for the screens) and the texts
 ---------------------------------------------------------------------------
 local REASONS = {
     sem_koofr = "Falta o Koofr no Armazenamento em nuvem do KOReader.",
@@ -53,21 +53,21 @@ local REASONS = {
     parou = "Parou no meio. Tente de novo.",
     links = "Há links demais à espera. Exclua alguns na lista.",
 }
---- O texto de um motivo, no idioma da tela.
+--- The text of a reason, in the screen language.
 function Inbox.reason(code) return code and T(REASONS[code] or REASONS.parou) or nil end
 
--- não adianta tentar de novo sozinho
+-- no use retrying on its own
 local FINAL = { recusou = true, nao_existe = true, grande = true, sem_receita = true, vazio = true, endereco = true }
 
 ---------------------------------------------------------------------------
--- Servidor
+-- Server
 ---------------------------------------------------------------------------
 local function main() return package.loaded["repouso_main"] end
 local function http() return require("repouso_http") end
 local function pathOf(url) return (tostring(url):match("^%a+://[^/]*/*(.-)/*$") or "") end
 local function under(path, dir) return dir == "" or path == dir or path:sub(1, #dir + 1) == dir .. "/" end
 
---- { address, user, pass }, ou nil e o motivo. Prefere um servidor do Koofr.
+--- { address, user, pass }, or nil and the reason. Prefers a Koofr server.
 function Inbox.source(plugin)
     local D = plugin or main()
     local Mindwtr = require("repouso_mindwtr")
@@ -82,7 +82,7 @@ function Inbox.source(plugin)
     end
     srv = srv or mine[1] or mine[2] or (#servers == 1 and servers[1]) or nil
     if not srv then return nil, "sem_koofr" end
-    -- a raiz da conta, mesmo que o endereço já aponte para uma pasta
+    -- the account root, even if the address already points to a folder
     local address = srv.address:match("^(https?://[^/]*koofr[^/]*/dav/[^/]+)") or srv.address
     if vault_srv and Parse.host(vault_srv.address) == Parse.host(address) then
         local function join(a, b) return ((pathOf(a) .. "/" .. b):gsub("//+", "/"):gsub("^/", ""):gsub("/$", "")) end
@@ -90,7 +90,7 @@ function Inbox.source(plugin)
         local box = join(address, Inbox.FOLDER)
         if under(box, v) or under(v, box) then return nil, "no_cofre" end
     end
-    local dir = D:getSetting("obsidian_vault") -- a cópia do cofre no Kindle também não pode conter as receitas
+    local dir = D:getSetting("obsidian_vault") -- the vault copy on the Kindle cannot contain the recipes either
     if type(dir) == "string" and dir ~= "" and under(Recipes.dir(), (dir:gsub("/+$", ""))) then
         return nil, "no_cofre"
     end
@@ -120,7 +120,7 @@ end
 local PROPFIND = '<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/>'
     .. "<d:getetag/><d:getlastmodified/><d:getcontentlength/></d:prop></d:propfind>"
 
---- Os arquivos da caixa: { {name, sig, size}… }, ou nil e o motivo. `create`: se a pasta não existe, cria.
+--- The inbox files: { {name, sig, size}… }, or nil and the reason. `create`: creates the folder if missing.
 local function listBox(src, create)
     local Vault = require("repouso_vault")
     local body, err, code = call(src, "", { method = "PROPFIND", accept = "application/xml", max_body = 2 * 1024 * 1024,
@@ -147,9 +147,9 @@ local function listBox(src, create)
     return out
 end
 
---- Tira o arquivo da caixa, só se ainda é o que o Kindle leu (`sig`): outro com
---- o mesmo nome, posto lá nesse meio-tempo, fica e entra na próxima.
---- 7.28: o que veio do celular vai já para o cartão (o setInbox espera uns minutos).
+--- Removes the file from the inbox, only if it is still what the Kindle read (`sig`): another with
+--- the same name, put there meanwhile, stays and goes in next time.
+--- 7.28: what came from the phone goes to the card now (setInbox waits a few minutes).
 local function saveNow() local D = main(); if D and D.flushSoft then pcall(D.flushSoft, true) end end
 
 local function removeLink(src, name, sig)
@@ -168,20 +168,20 @@ local function removeLink(src, name, sig)
 end
 
 ---------------------------------------------------------------------------
--- O site
+-- The site
 ---------------------------------------------------------------------------
 local function privateIp(ip) return http().privateIp(ip) end
 
---- Os endereços de um nome (trocado nos testes).
+--- The addresses of a name (replaced in tests).
 function Inbox.lookup(host) return http().lookup(host) end
 
---- Um site público? true; ou false e o motivo. `quick`: só pela escrita, sem perguntar à rede.
+--- A public site? true; or false and the reason. `quick`: by spelling only, without asking the network.
 function Inbox.allowed(url, quick)
     local auth = tostring(url):match("^https?://([^/?#\\]+)")
     if not auth or #url > 2000 or url:find("[%s%c\\]") or auth:find("@", 1, true) then return false, "endereco" end
     local host, port = auth:lower():match("^([%w%-%.]+):?(%d*)$")
     if not host or not (port == "" or port == "80" or port == "443") then return false, "endereco" end
-    -- só nomes, nunca números ("127.0.0.1", "2130706433", "0x7f.1")
+    -- names only, never numbers ("127.0.0.1", "2130706433", "0x7f.1")
     local tld = host:match("%.(%a[%w%-]*)%.?$")
     if not tld or tld == "local" or tld == "lan" or tld == "home" or tld == "internal" or tld == "localhost"
         or tld == "localdomain" or tld == "arpa" or tld == "corp" or tld == "intranet" then
@@ -194,13 +194,13 @@ function Inbox.allowed(url, quick)
     return true
 end
 
---- Baixa e lê a página: receita; ou nil, motivo e o texto da página.
+--- Downloads and reads the page: recipe; or nil, reason and the page text.
 local function fetchPage(url)
     local ok, why = Inbox.allowed(url)
     if not ok then return nil, why end
     local H, last = http(), url
     if H.background and H.isDown() then return nil, "sem_rede" end
-    local state = H.state() -- um site fora do ar não faz o resto do Repouso achar que a rede caiu
+    local state = H.state() -- a site that is down doesn't make the rest of Repouso think the network is down
     local body, err, code, headers = H.request(url, { accept = "text/html,application/xhtml+xml",
         timeout = Inbox.TIMEOUT, max_body = Inbox.MAX_PAGE, peer = function(ip)
             if privateIp(ip) then why = "endereco"; return false end
@@ -228,12 +228,12 @@ local function fetchPage(url)
     return r
 end
 
---- O que veio num texto: a receita; ou nil, o link e o título dele; ou nil, nil e o motivo.
+--- What came in a text: the recipe; or nil, the link and its title; or nil, nil and the reason.
 function Inbox.read(text)
     local url, rest = Parse.link(text)
-    rest = rest:gsub('^%s*"', ""):gsub('"%s*$', "") -- o Chrome põe aspas no trecho compartilhado
+    rest = rest:gsub('^%s*"', ""):gsub('"%s*$', "") -- Chrome puts quotes around the shared excerpt
     local r, fm = Parse.text(rest)
-    -- a receita inteira (escrita ou selecionada no navegador), ou só o link com o título?
+    -- the whole recipe (typed or selected in the browser), or only the link with the title?
     if fm.fonte or #rest > 300 or #r.ingredients > 0 or (not url and #r.steps > 0) then
         r = Parse.text(fm.fonte and text or rest)
         r.url = r.url or url
@@ -241,20 +241,20 @@ function Inbox.read(text)
         r.site = r.site or Parse.site(r.url)
         r.title = r.title or Parse.slugTitle(r.url)
         if #r.ingredients + #r.steps == 0 then return nil, nil, "vazio" end
-        if r.cut then return nil, nil, "grande" end -- não coube inteira
+        if r.cut then return nil, nil, "grande" end -- did not fit whole
         return r
     end
     if not url then return nil, nil, "vazio" end
-    if not Parse.key(url) then return nil, nil, "endereco" end -- (não guarda: pode ter uma senha)
+    if not Parse.key(url) then return nil, nil, "endereco" end -- (not stored: may contain a password)
     local label = Parse.clean(rest):gsub("\n", " "):gsub('^[%s%-–|:"]+', ""):gsub('[%s%-–|:"]+$', "")
     return nil, url, #label > 2 and Parse.cut(label, 100) or Parse.slugTitle(url)
 end
 
 ---------------------------------------------------------------------------
--- Uma passada pela caixa (no processo separado)
+-- One pass through the inbox (in the separate process)
 ---------------------------------------------------------------------------
---- o: { src, asked, only = nome do arquivo, budget }. Devolve só o que mudou:
---- { new, failed, err, id, listed, seen, entries, dropped }. Quem chamou aplica (Inbox.apply).
+--- o: { src, asked, only = file name, budget }. Returns only what changed:
+--- { new, failed, err, id, listed, seen, entries, dropped }. The caller applies it (Inbox.apply).
 function Inbox.run(o)
     local s = Recipes.inbox()
     local res = { new = 0, failed = 0, seen = {}, entries = {}, dropped = {} }
@@ -271,12 +271,12 @@ function Inbox.run(o)
     if o.only then
         local e = s.entries[o.only]
         if not e then res.err = "nao_existe"; return res end
-        if e.phone then o.src = nil end -- veio direto do celular: o Koofr nem é consultado
+        if e.phone then o.src = nil end -- came straight from the phone: Koofr is not even queried
         files = { { name = o.only, sig = e.sig, size = 0 } }
     else
         files, why = listBox(o.src, o.asked)
         if not files then res.err = why; return res end
-        -- a pasta já existia, com arquivos: antes de tocar neles, a pessoa responde uma vez
+        -- the folder already existed, with files: before touching them, the person answers once
         if not s.on and not o.accepted and #files > 0 then
             res.err, res.ask = "perguntar", #files
             return res
@@ -284,7 +284,7 @@ function Inbox.run(o)
         res.listed = true
     end
 
-    -- guarda; só com o arquivo relido do cartão o link sai do servidor
+    -- save; only with the file reread from the card does the link leave the server
     local function keep(f, r)
         local mine = s.entries[f.name]
         local id, bad = Recipes.save(r, { at = os.time(),
@@ -304,15 +304,15 @@ function Inbox.run(o)
         res.failed, res.entries[f.name] = res.failed + 1, e
     end
     local work = 0
-    -- devolve o motivo que faz parar a passada inteira
+    -- returns the reason that stops the whole pass
     local function one(f)
         local drop = s.drop[f.name]
-        if drop and drop.sig == f.sig and not o.only then -- você excluiu
+        if drop and drop.sig == f.sig and not o.only then -- you deleted it
             if removeLink(o.src, f.name, f.sig) then res.dropped[#res.dropped + 1] = f.name end
             return
         end
         res.seen[f.name] = true
-        if by_file[f.name .. "|" .. f.sig] then -- já entrou; só faltou apagar o link
+        if by_file[f.name .. "|" .. f.sig] then -- already in; only deleting the link was left
             removeLink(o.src, f.name, f.sig)
             res.entries[f.name] = false
             return
@@ -332,16 +332,16 @@ function Inbox.run(o)
                 return serverReason(code, err)
             end
             local r, url, label = Inbox.read(text)
-            if r then -- a receita veio no próprio arquivo
+            if r then -- the recipe came in the file itself
                 r.title = r.title or f.name:gsub("%.%w+$", "")
                 local id, bad = keep(f, r)
                 if bad == "grande" then return fail(f, e, bad) end
                 return not id and bad or nil
             end
-            if not url then return fail(f, e, label) end -- (grande: o arquivo fica no Koofr)
+            if not url then return fail(f, e, label) end -- (large: the file stays on Koofr)
             e.url, e.title = url, label
         end
-        if by_url[Parse.key(e.url)] then -- a mesma receita outra vez
+        if by_url[Parse.key(e.url)] then -- the same recipe again
             res.id = by_url[Parse.key(e.url)]
             removeLink(o.src, f.name, f.sig)
             res.entries[f.name] = false
@@ -349,7 +349,7 @@ function Inbox.run(o)
         end
         pages = pages + 1
         if pages > max_pages or os.time() + Inbox.TIMEOUT[2] > deadline then
-            res.entries[f.name] = e -- fica como link para a próxima
+            res.entries[f.name] = e -- stays as a link for next time
             return
         end
         local r, bad, raw = fetchPage(e.url)
@@ -365,13 +365,13 @@ function Inbox.run(o)
             if not id then res.entries[f.name] = e end
             return not id and stop or nil
         end
-        if bad == "sem_rede" then res.entries[f.name] = e; return bad end -- não conta como tentativa
+        if bad == "sem_rede" then res.entries[f.name] = e; return bad end -- does not count as an attempt
         fail(f, e, bad, raw)
     end
     if #Recipes.files() >= Recipes.MAX then res.err = "cheio" end
     for _, f in ipairs(files) do
         if res.err or work >= Inbox.MAX_FILES or os.time() > deadline then
-            res.seen[f.name] = true -- continua na lista; vai na próxima
+            res.seen[f.name] = true -- stays listed; goes next time
         else
             res.err = one(f)
         end
@@ -380,9 +380,9 @@ function Inbox.run(o)
 end
 
 ---------------------------------------------------------------------------
--- No KOReader: aplicar, pedir, contar
+-- In KOReader: apply, request, count
 ---------------------------------------------------------------------------
---- Junta aos ajustes o que a passada mudou. O que você excluiu enquanto isso continua excluído.
+--- Merges into settings what the pass changed. What you deleted meanwhile stays deleted.
 function Inbox.apply(res, now)
     now = now or os.time()
     local s = Recipes.inbox()
@@ -398,7 +398,7 @@ function Inbox.apply(res, now)
         end
     end
     if res.listed then
-        for name, e in pairs(s.entries) do -- você apagou o link no Koofr
+        for name, e in pairs(s.entries) do -- you deleted the link on Koofr
             if not res.seen[name] and not e.keep then
                 s.entries[name] = nil
                 os.remove(Recipes.rawPath(name))
@@ -409,13 +409,13 @@ function Inbox.apply(res, now)
         end
     end
     Recipes.setInbox(s)
-    if res.new > 0 or res.failed > 0 or res.err then -- sem endereço nem nome no registro
+    if res.new > 0 or res.failed > 0 or res.err then -- no address or name in the log
         require("repouso_log").info(string.format("receitas: %d nova(s), %d sem baixar%s", res.new, res.failed,
             res.err and " (" .. res.err .. ")" or ""))
     end
 end
 
---- O processo separado caiu ou passou do tempo: depois de 3 vezes, só quando você pedir.
+--- The separate process crashed or timed out: after 3 times, only when you ask.
 function Inbox.crashed()
     local s = Recipes.inbox()
     s.crash = (tonumber(s.crash) or 0) + 1
@@ -424,14 +424,14 @@ end
 
 local busy, queue = nil, {}
 local start
---- Uma passada por vez (a marca vence em 6 min: um processo morto não trava).
+--- One pass at a time (the mark expires in 6 min: a dead process does not lock).
 function Inbox.busy() return busy ~= nil and require("repouso_safe").since(busy) < 360 end
 function Inbox.mark(on)
     busy = on and os.time() or nil
     if not on and #queue > 0 then start(table.remove(queue, 1)) end
 end
 
---- Entra nesta atualização? Só se a pessoa já usou as receitas (o 1º Sincronizar liga).
+--- Goes in this update? Only if the person already used recipes (the 1st Sync turns it on).
 function Inbox.due(silent, now)
     local s = Recipes.inbox()
     if not s.on or Inbox.busy() then return false end
@@ -442,7 +442,7 @@ function Inbox.due(silent, now)
     return Inbox.ready()
 end
 
---- A etapa da atualização (repouso_sync.lua): roda no processo separado.
+--- The update step (repouso_sync.lua): runs in the separate process.
 function Inbox.job(ctx, silent)
     local src, why = Inbox.source()
     local res = src and Inbox.run({ src = src, asked = not silent,
@@ -456,7 +456,7 @@ function Inbox.job(ctx, silent)
     end
 end
 
---- Depois da etapa, no KOReader.
+--- After the step, in KOReader.
 function Inbox.finished(r)
     if type(r) == "table" and r.recipes then return Inbox.apply(r.recipes) end
     local last = require("repouso_bg").last or {}
@@ -464,7 +464,7 @@ function Inbox.finished(r)
     if err == "tempo esgotado" or err == "o processo terminou sem resposta" then Inbox.crashed() end
 end
 
---- q: { only, cb, plugin, here = o Wi-Fi já está em uso }. Liga o Wi-Fi se preciso e roda no processo separado.
+--- q: { only, cb, plugin, here = Wi-Fi already in use }. Turns Wi-Fi on if needed, runs in separate process.
 start = function(q)
     local D = q.plugin or main()
     local Bg, Safe = require("repouso_bg"), require("repouso_safe")
@@ -480,7 +480,7 @@ start = function(q)
     local function go()
         if Inbox.busy() then queue[#queue + 1] = q; return end
         Inbox.mark(true)
-        D._downloads = (D._downloads or 0) + 1 -- (o saverWifiOff espera)
+        D._downloads = (D._downloads or 0) + 1 -- (saverWifiOff waits)
         local function done(ok, r)
             D._downloads = math.max(0, (D._downloads or 1) - 1)
             r = ok and type(r) == "table" and r or { new = 0, failed = 0, err = "parou" }
@@ -509,12 +509,12 @@ start = function(q)
     if ok and NM.runWhenOnline then NM:runWhenOnline(Safe.wrap("receitas com Wi-Fi", go)) else go() end
 end
 
---- "Sincronizar ›": cb({ new, failed, err, id }). Se a pessoa não ligar o Wi-Fi, cb não é chamado.
---- Na primeira vez, com arquivos já na pasta: err = "perguntar" e ask = quantos; nada foi
---- lido nem apagado. `accepted`: a pessoa concordou.
+--- "Sincronizar ›": cb({ new, failed, err, id }). If the person doesn't turn Wi-Fi on, cb is not called.
+--- The first time, with files already in the folder: err = "perguntar" and ask = how many; nothing was
+--- read or deleted. `accepted`: the person agreed.
 function Inbox.sync(cb, plugin, accepted) start({ cb = cb, plugin = plugin, accepted = accepted }) end
 
---- Baixar agora um link da lista (também depois das 3 tentativas): cb({ new, failed, err, id }).
+--- Download a link from the list now (also after the 3 attempts): cb({ new, failed, err, id }).
 function Inbox.fetch(id, cb, plugin, here)
     local name = type(id) == "string" and id:match("^@(.+)$")
     local e = name and Recipes.inbox().entries[name]
@@ -523,9 +523,9 @@ function Inbox.fetch(id, cb, plugin, here)
     start({ only = name, cb = cb, plugin = plugin, here = here })
 end
 
---- Um texto ou link mandado direto do celular (repouso_recipe_receive.lua), sem o Koofr.
---- `old`: o link que o site recusou; a receita colada depois entra no lugar dele.
---- Devolve { id, title }; { wait = id, title }, um link que falta baixar (Inbox.fetch); ou nil e o motivo.
+--- A text or link sent straight from the phone (repouso_recipe_receive.lua), without Koofr.
+--- `old`: the link the site refused; the recipe pasted later takes its place.
+--- Returns { id, title }; { wait = id, title }, a link still to download (Inbox.fetch); or nil and reason.
 function Inbox.take(text, old)
     local r, url, label = Inbox.read(text)
     local s, files = Recipes.inbox(), Recipes.files()
@@ -538,7 +538,7 @@ function Inbox.take(text, old)
         if not id then return nil, bad end
         if e then
             s.entries[name] = nil
-            if not e.phone then s.drop[name] = { sig = e.sig, at = os.time() } end -- (sai do Koofr na próxima vez)
+            if not e.phone then s.drop[name] = { sig = e.sig, at = os.time() } end -- (leaves Koofr next time)
             Recipes.setInbox(s)
             saveNow()
             os.remove(Recipes.rawPath(name))
@@ -549,7 +549,7 @@ function Inbox.take(text, old)
     if not Inbox.allowed(url, true) then return nil, "endereco" end
     local key, waiting = Parse.key(url), 0
     for _, m in ipairs(files) do
-        if Parse.key(m.url) == key then return { id = m.id, title = m.title } end -- já está no Kindle
+        if Parse.key(m.url) == key then return { id = m.id, title = m.title } end -- already on the Kindle
     end
     for name, e in pairs(s.entries) do
         if Parse.key(e.url) == key then return { wait = "@" .. name, title = e.title } end
@@ -560,7 +560,7 @@ function Inbox.take(text, old)
     local n = 0
     local name
     repeat n = n + 1; name = "celular-" .. os.time() .. "-" .. n until not s.entries[name]
-    -- keep: a leitura da pasta do Koofr não o tira da lista
+    -- keep: reading the Koofr folder does not remove it from the list
     s.entries[name] = { sig = "celular", url = url, title = label, at = os.time(), phone = true, keep = true }
     Recipes.setInbox(s)
     saveNow()

@@ -1,6 +1,6 @@
 --[[--
-Menu: Atualização e ajuda.
-Carregado por repouso_menu.lua: require("repouso_menu_help")(Dashboard, P).
+Menu: Update and help.
+Loaded by repouso_menu.lua: require("repouso_menu_help")(Dashboard, P).
 ]]
 return function(Dashboard, P)
 local T = require("repouso_i18n").T
@@ -31,7 +31,7 @@ function Dashboard:_menuHelp()
                 callback = function() self:showNews() end,
                 separator = true,
             },
-            self:hasSources() and { -- (sem nada configurado, ela está no menu principal)
+            self:hasSources() and { -- (with nothing configured, it is in the main menu)
                 text = "Configuração guiada…",
                 help_text = "Cidade, calendários e tarefas do Mindwtr, um passo de cada vez.",
                 callback = function(tm)
@@ -64,7 +64,7 @@ function Dashboard:_menuHelp()
                 text = "Testes e diagnóstico",
                 help_text = "Para quando a tela de descanso demora ou não aparece: diagnóstico e relatório.",
                 sub_item_table = Dashboard.rows(
-                -- 7.31: eram quatro linhas; o registro e a medição são botões do diagnóstico
+                -- 7.31: there were four lines; log and measurement are diagnostics buttons
                 {
                     text = "Ver diagnóstico",
                     keep_menu_open = true,
@@ -79,11 +79,11 @@ function Dashboard:_menuHelp()
                         .. "koreader/repouso/repouso-relatorio.txt, sem senhas, endereços secretos nem a cidade.",
                     callback = function() self:saveReport() end,
                 },
-                -- 7.26: "Pausar a tela até reiniciar" saiu: desligar "Usar como tela de
-                -- descanso" faz o mesmo. O modo seguro só aparece ligado, para desligar
-                -- 6.6: saíram do menu "Pausar os preparos" (liga sozinho depois de
-                -- uma queda), "Pausar sozinho" e "Baixar em um processo separado"
-                -- (os padrões continuam valendo; o Diagnóstico mostra o estado)
+                -- 7.26: "Pause the screen until restart" was removed: turning off "Use as sleep
+                -- screen" does the same. Safe mode only shows when on, to turn it off
+                -- 6.6: removed from the menu "Pause preparations" (turns on by itself after
+                -- a crash), "Pause automatically" and "Download in a separate process"
+                -- (the defaults still apply; Diagnostics shows the state)
                 self:getSetting("safe_screensaver") and {
                     text_func = function()
                         local s = self:getSetting("safe_screensaver")
@@ -100,7 +100,7 @@ function Dashboard:_menuHelp()
                         )
                     end,
                 },
-                    -- 7.25: só para quem o tinha ligado (acima de 2 segundos, aparece sozinho)
+                    -- 7.25: only for those who had it on (above 2 seconds, shows by itself)
                     self:getSetting("show_lock_time") and withText(self:toggle("show_lock_time"),
                         "Tempo do bloqueio no canto", {
                         help_text = "Mostra no canto de cima quanto o último bloqueio levou. Acima de 2 segundos, "
@@ -108,7 +108,7 @@ function Dashboard:_menuHelp()
                     })
                 ),
             },
-            -- 7.24: por último, e só com uma versão guardada
+            -- 7.24: last, and only with a saved version
             okb and before and {
                 text_func = function() return string.format("Voltar à versão anterior (%s)", before) end,
                 help_text = "A cada atualização, o Repouso guarda a versão anterior. Se a nova der problema, volte a "

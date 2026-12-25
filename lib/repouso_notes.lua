@@ -1,22 +1,22 @@
 --[[--
-Nota do livro: lê (só leitura) a nota em Markdown que o plugin Tomedown
-grava para cada livro, para mostrar grifos e anotações numa janela.
+Book note: reads (read-only) the Markdown note that the Tomedown plugin
+writes for each book, to show highlights and annotations in a window.
 
-Nada aqui escreve arquivos nem usa a rede. O caminho da nota vem do
-registro do próprio Tomedown (tomedown.exports[arquivo].base); se faltar,
-procura na pasta pelas propriedades (title/author) do cabeçalho YAML.
+Nothing here writes files or uses the network. The note path comes from
+Tomedown's own record (tomedown.exports[file].base); if missing,
+searches the folder by the properties (title/author) of the YAML header.
 ]]
 
 local lfs = require("libs/libkoreader-lfs")
 
 local Notes = {}
 
-local MAX_BYTES = 512 * 1024   -- uma nota maior que isso é lida até aqui
-local MAX_ITEMS = 400          -- grifos mostrados no máximo
-local MAX_SCAN = 800           -- arquivos .md olhados na busca de reserva
+local MAX_BYTES = 512 * 1024   -- a note larger than this is read up to here
+local MAX_ITEMS = 400          -- maximum highlights shown
+local MAX_SCAN = 800           -- .md files looked at in the fallback search
 local SKIP_DIRS = { covers = true, drawings = true, snapshots = true }
 
-Notes._cache = {}              -- arquivo do livro -> caminho da nota (ou false)
+Notes._cache = {}              -- book file -> note path (or false)
 
 local function tomedownSettings()
     if not G_reader_settings then return {} end
@@ -24,7 +24,7 @@ local function tomedownSettings()
     return (ok and type(s) == "table") and s or {}
 end
 
---- Pasta das notas do Tomedown (nil quando não existe).
+--- Tomedown notes folder (nil when it does not exist).
 function Notes.dir()
     local s = tomedownSettings()
     local dir = type(s.local_dir) == "string" and s.local_dir ~= "" and s.local_dir or nil
@@ -65,7 +65,7 @@ local function unquote(v)
     return v
 end
 
---- Lê o cabeçalho YAML (só campos simples "chave: valor").
+--- Reads the YAML header (only simple "key: value" fields).
 function Notes.frontmatter(s)
     local fm = {}
     if type(s) ~= "string" then return fm, s end
@@ -87,14 +87,14 @@ end
 
 local function norm(t)
     t = tostring(t or ""):lower()
-    t = t:gsub("\226\128[\144-\191]", "")   -- travessões, aspas curvas, reticências
-    t = t:gsub("\194[\160-\191]", "")         -- espaço fixo, «», ¡, ¿
+    t = t:gsub("\226\128[\144-\191]", "")   -- dashes, curly quotes, ellipses
+    t = t:gsub("\194[\160-\191]", "")         -- non-breaking space, «», ¡, ¿
     t = t:gsub("[%s%p]+", "")
     return t
 end
 
---- Encontra a nota de um livro: caminho ou nil.
---- meta: { title=, author= } (opcional, para a busca de reserva).
+--- Finds a book's note: path or nil.
+--- meta: { title=, author= } (optional, for the fallback search).
 function Notes.find(file, meta)
     if not file then return nil end
     local cached = Notes._cache[file]
@@ -104,7 +104,7 @@ function Notes.find(file, meta)
     end
     local dir = Notes.dir()
     if not dir then return nil end
-    -- caminho exato que o Tomedown registrou para o livro
+    -- exact path that Tomedown recorded for the book
     local rec = tomedownSettings().exports
     rec = type(rec) == "table" and rec[file] or nil
     if type(rec) == "table" and type(rec.base) == "string" and rec.base ~= "" then
@@ -116,7 +116,7 @@ function Notes.find(file, meta)
             return Notes._cache[file]
         end
     end
-    -- reserva: o título (e autor) do cabeçalho de cada nota
+    -- fallback: the title (and author) in each note's header
     meta = meta or {}
     local want_t, want_a = norm(meta.title), norm(meta.author)
     if want_t == "" then Notes._cache[file] = false; return nil end
@@ -153,10 +153,10 @@ function Notes.forget() Notes._cache = {} end
 local function clean(t)
     t = t or ""
     t = t:gsub("%^[%w%-]+%s*$", "")                    -- ^hl-xxxx
-    t = t:gsub("!%[[^%]]*%]%([^%)]*%)", "")            -- imagens
-    t = t:gsub("%[%[[^%]|]*|([^%]]*)%]%]", "%1")       -- [[alvo|texto]]
-    t = t:gsub("%[%[([^%]]*)%]%]", "%1")               -- [[alvo]]
-    t = t:gsub("%[([^%]]*)%]%([^%)]*%)", "%1")         -- [texto](url)
+    t = t:gsub("!%[[^%]]*%]%([^%)]*%)", "")            -- images
+    t = t:gsub("%[%[[^%]|]*|([^%]]*)%]%]", "%1")       -- [[target|text]]
+    t = t:gsub("%[%[([^%]]*)%]%]", "%1")               -- [[target]]
+    t = t:gsub("%[([^%]]*)%]%([^%)]*%)", "%1")         -- [text](url)
     t = t:gsub("%[%^[^%]]*%]", "")                     -- [^1]
     t = t:gsub("==", "")
     t = t:gsub("%*%*", ""):gsub("__", "")
@@ -168,8 +168,8 @@ local function clean(t)
 end
 Notes.clean = clean
 
---- Interpreta o texto de uma nota do Tomedown.
---- Devolve { title, author, status, progress, highlights, special,
+--- Parses the text of a Tomedown note.
+--- Returns { title, author, status, progress, highlights, special,
 ---           mynotes, sections = { { title, items = { {quote, page, note, special} } } } }
 function Notes.parse(s)
     local fm, rest = Notes.frontmatter(s or "")
@@ -179,7 +179,7 @@ function Notes.parse(s)
         rating = tonumber(fm.rating), sections = {}, count = 0,
     }
     rest = rest or ""
-    -- "Minhas notas": o texto livre acima da zona gerada
+    -- "Minhas notas": the free text above the generated zone
     local zb = rest:find("<!%-%- tomedown:begin")
     local mine, body = nil, rest
     if zb then
@@ -249,7 +249,7 @@ function Notes.parse(s)
                 end
             elseif line:match("^%-%s+%*%*[^%*]+%*%*") then
                 in_callout = false
-                -- metadados sem citação antes (ex.: nota manuscrita): item próprio
+                -- metadata without a quote before (e.g.: handwritten note): its own item
                 if not item or item.page then newItem() end
                 local pg = line:match("^%-%s+%*%*[^%d%*]*(%d+)[^%*]*%*%*")
                 item.page = item.page or pg or line:match("^%-%s+%*%*([^%*]+)%*%*")
@@ -265,7 +265,7 @@ function Notes.parse(s)
             end
         end
     end
-    -- arruma os itens: junta as linhas, descarta vazios
+    -- tidies the items: joins the lines, discards empty ones
     for _, s2 in ipairs(note.sections) do
         local keep = {}
         for _, it in ipairs(s2.items) do
@@ -287,7 +287,7 @@ function Notes.parse(s)
     return note
 end
 
---- Lê e interpreta a nota de um livro. Devolve note, path (ou nil).
+--- Reads and parses a book's note. Returns note, path (or nil).
 function Notes.load(file, meta)
     local path = Notes.find(file, meta)
     if not path then return nil end

@@ -1,6 +1,6 @@
--- 6.6: cofre do Obsidian por WebDAV, X-Ray (original e offline), Page
--- Scrubber direto no leitor, estação no Almanaque, próximas leituras fora
--- do livro, painel que passa a vez sem a tela do SimpleUI e desbloqueio na hora.
+-- 6.6: Obsidian vault over WebDAV, X-Ray (original and offline), Page
+-- Scrubber direct in the reader, season in Almanac, upcoming reads outside
+-- the book, panel that yields its turn without the SimpleUI screen and instant unlock.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -35,7 +35,7 @@ local function rmrf(path)
 end
 
 ---------------------------------------------------------------------------
--- Servidor WebDAV de mentira (em memória)
+-- Fake WebDAV server (in memory)
 ---------------------------------------------------------------------------
 local function fakeDav(base_path)
     local dav = { files = {}, dirs = {}, log = {}, n = 0, etag_on_put = true, deny = false }
@@ -332,7 +332,7 @@ local keys = table.concat(Dashboard.exportKeys(), ",")
 T.ok(keys:find("obsidian_cloud", 1, true) ~= nil, "servidor do cofre vai no arquivo de configurações")
 T.ok(not keys:find("vault_last", 1, true), "estado da sincronização não vai")
 
--- Sincronizar agora, aqui mesmo, com o servidor de mentira
+-- Sync now, right here, with the fake server
 local Http = require("repouso_http")
 local real_request = Http.request
 Http.request = function(url, opts) return dav.request(url, opts) end

@@ -1,4 +1,4 @@
--- 7.7.1: correções da revisão de estabilidade, memória e bateria das notas à mão.
+-- 7.7.1: fixes from the stability, memory and battery review of handwritten notes.
 local T = require("testlib")
 require("stubs")
 local Dashboard = require("main")
@@ -71,7 +71,7 @@ plug:prepareLockHandnote(true)
 local hn = Dashboard._lock_handnote
 T.ok(hn and hn.bb and math.abs(hn.bb.w - hn.bb.h) <= 2, "quadrado continua quadrado (" .. (hn and hn.bb and hn.bb.w .. "×" .. hn.bb.h or "?") .. ")")
 HL.box = o_box
--- a mais nova é a que mudou por último, não a criada por último
+-- the newest is the one changed last, not the one created last
 os.execute("touch -d '2026-01-01 00:00' '" .. HN.path(dir, "2026-01-02-100000") .. "'")
 os.execute("touch '" .. HN.path(dir, "2026-01-01-100000") .. "'")
 local c = HL.newest(dir, false)
@@ -120,7 +120,7 @@ local calls = {}
 local IA = { name = "inkaway" }
 function IA:onInkAwayOpen() calls[#calls + 1] = "open" end
 function IA:onInkAwayLibrary() calls[#calls + 1] = "library" end
-function IA:openCanvas(_, path) calls[#calls + 1] = "canvas " .. tostring(path and path:match("[^/]+$")) end -- abre e devolve nil
+function IA:openCanvas(_, path) calls[#calls + 1] = "canvas " .. tostring(path and path:match("[^/]+$")) end -- opens and returns nil
 local nb = root .. "/Repouso"
 os.execute("mkdir -p '" .. nb .. "'")
 local fh = io.open(nb .. "/Antigo.inkaway", "wb"); fh:write("x"); fh:close()

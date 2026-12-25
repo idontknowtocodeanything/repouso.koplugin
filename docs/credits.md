@@ -1,6 +1,6 @@
 # Credits
 
-**English** · [Português](creditos.md)
+**English** · [Português](credits.pt.md)
 
 [README](../README.md) · [Manual](manual.md)
 

@@ -1,6 +1,6 @@
--- 3.0: feriados, modo foco, lista do foco, projetos, leitura da semana,
--- chuva no lembrete, ícones noturnos, relógio com atualização parcial,
--- erros com solução, novidades e configuração guiada.
+-- 3.0: holidays, focus mode, focus list, projects, reading of the week,
+-- rain in the reminder, night icons, clock with partial refresh,
+-- errors with solutions, what's new and guided setup.
 local T = require("testlib")
 require("stubs")
 local Mindwtr = require("repouso_mindwtr")
@@ -116,7 +116,7 @@ for i = 0, 6 do
     week.best = math.max(week.best, secs)
 end
 local okw, witems = pcall(Panels.readingWeekItems, 400, c, week, 30)
--- 6.0.1: números, espaço, barras verticais, espaço e a legenda da meta
+-- 6.0.1: numbers, space, vertical bars, space and the goal caption
 T.ok(okw and #witems == 5, "números, barras e a legenda da meta")
 local function findText(w, needle) if type(w) ~= "table" then return false end
     if type(w.text) == "string" and w.text:find(needle, 1, true) then return true end

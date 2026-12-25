@@ -1,4 +1,4 @@
--- 4.5: nota do livro (Tomedown), só leitura.
+-- 4.5: book note (Tomedown), read-only.
 local T = require("testlib")
 local S = require("stubs")
 local lfs = require("lfs")
@@ -137,13 +137,13 @@ T.eq(Notes.dir(), dir, "pasta do Tomedown")
 local p = Notes.find("/livros/gsv.epub", { title = "Grande sertão — veredas", author = "João Guimarães Rosa" })
 T.eq(p, dir .. "/João Guimarães Rosa/João Guimarães Rosa - Grande Sertão.md", "busca pelo cabeçalho (sem capas nem índice)")
 T.eq(Notes.find("/livros/outro.epub", { title = "Outro livro" }), nil, "livro sem nota")
--- o registro do Tomedown tem prioridade
+-- Tomedown's record has priority
 write(dir .. "/Registro.md", NOTE:gsub("38%%", "77%%"))
 S.settings.tomedown = { local_dir = dir, exports = { ["/livros/reg.epub"] = { base = "Registro" } } }
 Notes.forget()
 local note = Notes.load("/livros/reg.epub", { title = "Nada a ver" })
 T.eq(note and note.progress, "77%", "caminho do registro do Tomedown")
--- cache: a segunda busca não varre a pasta
+-- cache: the second search does not scan the folder
 Notes.find("/livros/outro.epub", { title = "Outro livro" })
 local scans = 0
 local real_dir = lfs.dir
@@ -178,10 +178,10 @@ S.shown = {}
 local none = Panels.showBookNote(plugin, "/livros/outro.epub")
 T.eq(none, nil, "sem nota: sem janela")
 T.ok(S.shown[1] and tostring(S.shown[1].text):find("Tomedown", 1, true), "avisa que não há nota")
--- nota vazia (só cabeçalho)
+-- empty note (header only)
 local empty = Panels.bookNoteItems(w, c, Notes.parse("---\ntomedown: 1\n---\n"))
 T.ok(#empty >= 1, "nota sem grifos mostra aviso")
--- botão Nota na janela do livro
+-- Note button in the book window
 S.shown = {}
 local bp = Panels.showBook(plugin, "/livros/gsv.epub", true)
 local names = {}

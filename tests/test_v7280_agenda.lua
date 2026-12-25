@@ -1,5 +1,5 @@
--- 7.28: a agenda no painel Hoje e no Dia com capas, e o que é feito menos vezes: montagens da
--- página, perguntas sobre as tarefas, gravações do registro e leituras da versão.
+-- 7.28: the agenda on the Today panel and Day with covers, and what is done less often: page
+-- builds, task queries, log writes and version reads.
 local T = require("testlib")
 local S = require("stubs")
 local V, I18n = require("repouso_view"), require("repouso_i18n")

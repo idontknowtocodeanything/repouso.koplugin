@@ -1,7 +1,7 @@
--- 7.1: limpeza automática das notícias, rascunho automático das notas
--- (com "Salvar e nova" e a barra de Markdown), jornal do dia, pedidos
--- condicionais (ETag / Last-Modified), carimbos gravados juntos e o
--- intervalo do relógio do painel.
+-- 7.1: automatic news cleanup, automatic note draft
+-- (with "Save and new" and the Markdown bar), daily paper, conditional
+-- requests (ETag / Last-Modified), stamps saved together and the
+-- panel clock interval.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -33,7 +33,7 @@ end
 RSS.per_feed_max, RSS.max_age_days = 20, 14
 local items = {}
 for n = 1, 30 do items[#items + 1] = item("A", n, 0) end
-for n = 1, 5 do items[#items + 1] = item("B", n, 40) end -- feed parado, tudo velho
+for n = 1, 5 do items[#items + 1] = item("B", n, 40) end -- stalled feed, all old
 items[#items + 1] = { group = "G", feed = "C", title = "sem data" }
 local kept, removed = RSS.cleanup(items, NOW)
 local per = {}
@@ -49,7 +49,7 @@ local _, r0 = RSS.cleanup({ item("B", 1, 400), item("B", 2, 400), item("B", 3, 4
 T.eq(r0, 0, "idade 0: nada sai pela idade")
 RSS.max_age_days = 14
 
--- sem rede, uma vez por dia: regrava a lista e apaga textos e marcas que sobraram
+-- no network, once a day: rewrites the list and deletes leftover texts and marks
 local dir = root .. "/ics"
 os.execute("mkdir -p '" .. dir .. "/.cache/news'")
 local cache = {}
@@ -69,7 +69,7 @@ T.eq(#RSS.load(dir).items, 20, "a lista regravada")
 local res2 = RSS.prune(dir, NOW)
 T.eq(res2.items + res2.files, 0, "de novo: nada a fazer (sem regravar)")
 
--- pelo plugin: marcas de "lida" de notícias que já saíram também somem
+-- through the plugin: "read" marks of news already gone also vanish
 local old_dir, old_conf = plug.icsDir, plug.newsConfigured
 plug.icsDir = function() return dir end
 plug.newsConfigured = function() return true end
@@ -86,7 +86,7 @@ T.eq(plug:pruneNews(NOW + DAY), nil, "no bloqueio: nada")
 require("repouso_safe").locking = false
 plug:setSetting("news_per_feed", nil)
 
--- ajustes da página Notícias
+-- News page settings
 local old_groups = RSS.groups
 RSS.groups = function() return { { title = "G", feeds = {} } }, "rss" end
 local rows = Panels.panelSettingsRows(plug, "news")
@@ -119,7 +119,7 @@ T.ok(path and path:find("/.cache/jornal/jornal-", 1, true) ~= nil, "um arquivo p
 writeAll(Digest.dir(dir) .. "/jornal-2000-01-01.html", "velho")
 Digest.write(dir, {}, function() end, NOW)
 T.eq(readAll(Digest.dir(dir) .. "/jornal-2000-01-01.html"), nil, "o jornal de outro dia sai")
--- 7.5: capa própria, fora do histórico e das estatísticas
+-- 7.5: own cover, outside history and statistics
 T.ok(Digest.isJornal(path) and not Digest.isJornal("/livros/jornal-2000.html"), "reconhece o jornal do Repouso")
 T.ok(Dashboard.lockCover(path) ~= nil, "a capa do jornal fica pronta para o bloqueio")
 lfs.mkdir(Digest.dir(dir) .. "/jornal-2000-01-02.sdr")
@@ -129,7 +129,7 @@ T.eq(lfs.attributes(Digest.dir(dir) .. "/jornal-2000-01-02.sdr", "mode"), nil, "
 do
     local flushed = 0
     local real = root .. "/livro.epub"
-    -- 7.5: o histórico guarda o caminho "real" (sem //): sai mesmo assim
+    -- 7.5: history stores the "real" path (no //): removed anyway
     local RH = { hist = { { file = (path:gsub("/%.cache", "//.cache")) }, { file = real } },
         _flush = function() flushed = flushed + 1 end, ensureLastFile = function() end }
     package.loaded["readhistory"] = RH
@@ -174,7 +174,7 @@ fake.input = "base"
 edited()
 S.runScheduled()
 T.eq(Draft.load(key), nil, "de volta ao texto salvo: o rascunho sai")
--- bloqueado: espera acordar
+-- locked: waits for wake
 fake.input = "no bloqueio"
 local asleep = true
 local e2, w2 = Draft.watch(function() return fake end, key, "base", function() return asleep end)
@@ -186,7 +186,7 @@ S.runScheduled()
 T.eq(Draft.load(key), "no bloqueio", "acordou: grava")
 w2.stop()
 Draft.clear(key)
--- rascunho esquecido some
+-- forgotten draft disappears
 Draft.save(key, "velho")
 local mt = lfs.attributes(Draft.path(key), "modification")
 T.eq(Draft.prune(mt + 29 * DAY), 0, "com menos de 30 dias, fica")
@@ -195,7 +195,7 @@ T.eq(Draft.prune(mt + 31 * DAY), 0, "mais de 30 dias: a limpeza diária só anot
 T.eq(Draft.prune(mt + 62 * DAY), 1, "30 dias depois, apaga")
 T.eq(Draft.load(key), nil, "e some")
 
--- barra de Markdown
+-- Markdown bar
 local ins = {}
 local dlg = { _input_widget = { charlist = { "a", "b" }, charpos = 3, leftChar = function() ins[#ins + 1] = "←" end },
     addTextToInput = function(_, s) ins[#ins + 1] = s end }
@@ -209,7 +209,7 @@ dlg._input_widget.charlist = { "a", "\n" }
 Draft.insert(dlg, Draft.TOOLBAR[4])
 T.eq(table.concat(ins, ""), "- ", "no começo da linha, sem quebra extra")
 
--- no editor de verdade
+-- in the real editor
 local VN = require("repouso_vaultnotes")
 local ndir = root .. "/notas"
 os.execute("mkdir -p '" .. ndir .. "'")
@@ -231,24 +231,24 @@ T.ok(d2 ~= d1 and d2.input == "", "e abriu outra em branco")
 d2.input = "esqueci de salvar"
 d2.edited_callback()
 S.runScheduled()
-d2.buttons[2][1].callback() -- Fechar
+d2.buttons[2][1].callback() -- Close
 local d3 = Panels.noteAppend(plug, "Diário.md")
 T.eq(d3.input, "esqueci de salvar", "o texto volta ao abrir de novo")
 T.ok(d3.description:find("Rascunho", 1, true) ~= nil, "com o aviso de rascunho")
-d3.buttons[2][3].callback() -- Salvar
+d3.buttons[2][3].callback() -- Save
 T.eq(Draft.load(Draft.key("append", "Diário.md")), nil, "salvou: o rascunho sai")
--- editar: rascunho e Descartar
+-- edit: draft and Discard
 local e1 = Panels.noteEdit(plug, "Diário.md")
 e1.input = "# Diário\n\nmudado"
 e1.edited_callback()
 S.runScheduled()
-e1.buttons[2][1].callback() -- Fechar
+e1.buttons[2][1].callback() -- Close
 local e2b = Panels.noteEdit(plug, "Diário.md")
 T.eq(e2b.input, "# Diário\n\nmudado", "editor: o rascunho volta")
 local labels = {}
 for _, b in ipairs(e2b.buttons[2]) do labels[#labels + 1] = b.text end
 T.eq(table.concat(labels, ","), "Fechar,Excluir,Descartar,Salvar", "com Descartar")
-e2b.buttons[2][3].callback() -- Descartar (7.24: pergunta antes)
+e2b.buttons[2][3].callback() -- Discard (7.24: asks first)
 S.shown[#S.shown].ok_callback(); S.runScheduled()
 local e3 = S.shown[#S.shown]
 T.ok(e3.input:find("mudado", 1, true) == nil, "descartar volta ao texto salvo")
@@ -268,7 +268,7 @@ local vp = root .. "/v.meta"
 HttpClient.writeValidators(vp, v)
 T.eq(HttpClient.readValidators(vp).lm, "ontem", "guarda e lê")
 
--- feeds: 304 mantém as manchetes de antes, sem baixar de novo
+-- feeds: 304 keeps the earlier headlines, without downloading again
 local fdir = root .. "/feeds"
 os.execute("mkdir -p '" .. fdir .. "'")
 local sent, served = {}, 0
@@ -289,12 +289,12 @@ T.eq(n2, 1, "conta como atualizado")
 RSS.invalidate()
 T.eq(RSS.load(fdir).items[1].title, "Manchete", "as manchetes continuam")
 T.eq(RSS.last_unchanged, 1, "anotado: sem mudança")
--- lista apagada: pede o arquivo inteiro de novo (não confia no 304)
+-- list deleted: asks for the whole file again (does not trust the 304)
 os.remove(RSS.cachePath(fdir)); RSS.invalidate()
 RSS.fetch(fdir, feeds, fhttp, NOW + 7200)
 T.eq(sent[3], "-", "sem as manchetes guardadas: pedido comum")
 
--- calendários
+-- calendars
 local CalendarStore = require("repouso_calendarstore")
 local cdir = root .. "/cal"
 local ics = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTART:20261215T100000Z\r\nSUMMARY:Teste\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
@@ -313,7 +313,7 @@ local ok2, errs2 = CalendarStore.downloadAll(cdir, { url })
 T.eq(ok2, 1, "2ª vez: conta como atualizado")
 T.eq(#errs2, 0, "sem erro")
 T.eq(csent[2], '"c1"', "perguntou se mudou")
--- 7.18: o ETag novo só vale com o calendário novo no disco
+-- 7.18: the new ETag only counts with the new calendar on disk
 do
     local Safe = require("repouso_safe")
     local real_write, fresh = Safe.writeFile, HttpClient.get

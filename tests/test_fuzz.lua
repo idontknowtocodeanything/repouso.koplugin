@@ -1,6 +1,6 @@
--- Estabilidade: monta painel, páginas, modelos e janelas com dados extremos
--- (vazios, nulos, textos enormes, números absurdos, paisagem, letra grande,
--- tema escuro). Nenhuma combinação pode dar erro, nem erro engolido no log.
+-- Stability: build panel, pages, layouts and windows with extreme data
+-- (empty, null, huge texts, absurd numbers, landscape, large text,
+-- dark theme). No combination may raise an error, nor a swallowed error in the log.
 local T = require("testlib")
 local S = require("stubs")
 local V = require("repouso_view")
@@ -69,7 +69,7 @@ local errors, builds = {}, 0
 local function try(label, ctx)
     builds = builds + 1
     S.warnings = {}
-    -- monta e pinta (como o KOReader: a pintura usa as medidas guardadas)
+    -- build and paint (like KOReader: painting uses the stored measures)
     local ok, err = xpcall(function() local v = V.build(ctx); v:paintTo({}, 0, 0); return v end, debug.traceback)
     if not ok then errors[#errors + 1] = label .. ": " .. tostring(err):sub(1, 400) end
     for _, w in ipairs(S.warnings) do
@@ -102,7 +102,7 @@ for n = 1, 800 do
         fill_tasks = pick({ nil, tasks() }), task_list = tasks(), reading_week = week(),
         template = mode == "screensaver" and pick({ nil, "full", "cover", "minimal", "quote", "reading", "almanac" }) or nil,
         locked_clock = pick({ nil, "locked_at", "clock", "none" }), lock_time = now,
-        -- 6.2–6.4: campos dos modelos novos
+        -- 6.2–6.4: fields of the new layouts
         weather_line = pick({ nil, true }), agenda_focus = pick({ nil, true }), tomorrow_text = pick({ nil, LONG }),
         xray_people = pick({ nil, {}, { { name = LONG, desc = LONG }, { name = "" }, { name = "B", desc = "x" } } }),
         xray_where = pick({ nil, "", LONG }), quote_lines = pick({ nil, 2, 4 }),
@@ -113,7 +113,7 @@ for n = 1, 800 do
     if pick({ true, false }) then ctx.font_scale = pick({ 1.12, 1.3 }) end
     if mode == "standby" and pick({ true, false }) then
         ctx.pages = V.PAGES
-        ctx.page = pick({ "today", "week", "tasks", "reading", "news" }) -- "reading" (antiga) cai na Hoje
+        ctx.page = pick({ "today", "week", "tasks", "reading", "news" }) -- "reading" (old) falls back to Today
         ctx.news_items = pick({ nil, {}, { { title = LONG, summary = LONG, meta = LONG }, { title = "" }, { title = "B", time = now, read = true } } })
     end
     try(string.format("#%d %s %dx%d %s", n, mode, sz[1], sz[2], tostring(ctx.page or ctx.template)), ctx)

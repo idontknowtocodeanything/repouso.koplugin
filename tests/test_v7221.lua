@@ -1,5 +1,5 @@
--- 7.22.1: a nota do dia sem o Obsidian: nas notas locais (só no Kindle), na
--- seção aberta quando há cofre, e as tarefas dela na linha do painel.
+-- 7.22.1: the daily note without Obsidian: in local notes (Kindle only), in the
+-- open section when there is a vault, and its tasks in the panel line.
 local T = require("testlib")
 require("stubs")
 local Dashboard = require("main")
@@ -24,7 +24,7 @@ local function isFile(p) return lfs.attributes(p, "mode") == "file" end
 local day = os.date("%Y-%m-%d")
 local here = plug:icsDir():gsub("/+$", "") .. "/notas/" .. day .. ".md"
 
--- sem cofre
+-- without vault
 T.ok(not isFile(here), "ainda sem a nota de hoje")
 T.ok(Panels.openDaily(plug), "sem cofre: a nota do dia abre")
 T.ok(isFile(here), "e fica nas notas locais")
@@ -34,7 +34,7 @@ put(here, get(here) .. "\n- [ ] Regar as plantas\n- [x] Pão\n")
 T.ok(Panels.openDaily(plug), "abre de novo")
 T.ok(get(here):find("Regar as plantas", 1, true), "sem apagar o que já estava escrito")
 
--- a linha do painel e a janela
+-- the panel line and the window
 Plugins.invalidate()
 local data = Plugins.summary(plug, nil, os.time())
 T.ok(data.daily and data.daily.is_local and #data.daily.open == 1 and data.daily.done == 1, "as tarefas da nota local")
@@ -43,13 +43,13 @@ T.ok(VN.toggleTask(plug:icsDir():gsub("/+$", "") .. "/notas", day .. ".md",
     select(2, get(here):match("^(.-)%- %[ %]"):gsub("\n", "")) + 1), "marca a tarefa")
 T.eq(#Plugins.summary(plug, nil, os.time()).daily.open, 0, "a linha muda na hora")
 
--- com o Obsidian desligado, o cofre escolhido antes não muda
+-- with Obsidian off, the previously chosen vault doesn't change
 plug:setSetting("obsidian_vault", root .. "/cofre"); plug:setSetting("obsidian_off", true)
 os.remove(here)
 T.ok(Panels.openDaily(plug) and isFile(here), "Obsidian desligado: a nota local")
 T.ok(not isFile(root .. "/cofre/" .. day .. ".md"), "e nada no cofre")
 
--- com cofre: a seção aberta decide
+-- with vault: the open section decides
 plug:setSetting("obsidian_off", nil); plug:setSetting("notes_space", "local")
 os.remove(here)
 T.ok(Panels.openDaily(plug) and isFile(here), "em Locais: a nota local")
@@ -63,7 +63,7 @@ Plugins.invalidate()
 data = Plugins.summary(plug, nil, os.time())
 T.ok(data.daily and not data.daily.is_local, "com a nota do cofre, vale a do cofre")
 
--- Fixar embaixo da nota
+-- Fixar below the note
 plug:setSetting("notes_space", "local"); plug:setSetting("notes_pinned", nil)
 local ldir = plug:icsDir():gsub("/+$", "") .. "/notas/"
 put(ldir .. "Alfa.md", "# Alfa\n\num\n"); put(ldir .. "Beta.md", "# Beta\n\ndois\n")
@@ -83,7 +83,7 @@ T.eq(VN.view.page, 3, "nem a página dela")
 plug:setSetting("notes_pinned", nil)
 T.ok(V.noteViewport ~= nil, "a área de leitura existe")
 
--- Mais › Jogos
+-- More › Games
 local Games = require("repouso_games")
 for _, g in ipairs({ { "sudoku" }, { "game2048" }, { "frotz", "Interactive Fiction" }, { "tents", "Tents", "Logic puzzle: no touching" },
     { "textadventure", nil, "Play interactive fiction" } }) do

@@ -1,6 +1,6 @@
--- 7.12: as notas à mão como um caderno editável do Ink Away.
--- INKAWAY_SRC=<pasta do Ink Away>: usa a leitura e a gravação dele de verdade;
--- sem ela, um ink/project mínimo deste teste.
+-- 7.12: handwritten notes as an editable Ink Away notebook.
+-- INKAWAY_SRC=<Ink Away folder>: uses its real reading and writing;
+-- without it, a minimal ink/project from this test.
 local T = require("testlib")
 require("stubs")
 local HN = require("repouso_handnote")
@@ -80,7 +80,7 @@ note(A, function(p) line(p, 10, 20, 300, 20) end)
 r = Ink.sync(dir, O)
 pg = pages()
 T.ok(r.updated == 1 and #pg == 2 and #pg[1].ops == 1, "mudou só no Repouso: a mesma página é atualizada")
--- mudou no Ink Away
+-- changed in Ink Away
 data = select(2, pages())
 data.pages[1].ops[2] = { kind = "ink", width = 3, pts = { 1, 1, 2, 2 } }
 data.pages[3] = { id = 9, ops = { { kind = "ink", width = 3, pts = { 4, 4, 5, 5 } } }, title = "Escrita lá" }
@@ -92,7 +92,7 @@ T.ok(r.sent == 0 and #pages()[1].ops == 2 and r.pulled == 1, "o que você mudou 
 T.eq(#HN.load(dir, A).strokes, 2, "a nota tem o traço novo")
 T.ok(r.came == 1 and #HN.list(dir) == 4, "a página nova de lá vira uma nota")
 T.ok(Ink.isCopy(dir, book, lfs.attributes(book, "modification")), "tudo acertado: de novo a mesma coisa")
--- os dois lados
+-- both sides
 local function there(fn)
     local d = select(2, pages()); fn(d)
     local h = io.open(book, "wb"); h:write(Project.serializeNotebook(d)); h:close(); age(book)
@@ -115,7 +115,7 @@ local b0 = HN.load(dir, B)
 r = Ink.sync(dir, O)
 local b1 = HN.load(dir, B)
 T.ok(r.pulled == 1 and #b1.strokes == #b0.strokes + 1, "o traço de lá entra na nota")
--- mudar aqui não estraga o traço de lá (pincel e pressão)
+-- changing here does not spoil the stroke there (brush and pressure)
 line(b1, 20, 400, 90, 400); HN.save(dir, B, b1); age(HN.path(dir, B))
 r = Ink.sync(dir, O)
 local mine
@@ -123,7 +123,7 @@ for _, p in ipairs(pages()) do if p.title == HN.idLabel(B) then mine = p end end
 local pencil
 for _, op in ipairs(mine.ops) do if op.style == "pencil" then pencil = op end end
 T.ok(r.updated == 1 and pencil and pencil.pr and #pencil.pr == 2 and pencil.pts[1] == 100, "o que não mudou aqui continua o mesmo traço lá")
--- texto e imagem ficam lá; a borracha de lá apaga aqui
+-- text and image stay there; the eraser there erases here
 there(function(d)
     for _, p in ipairs(d.pages) do
         if p.title == HN.idLabel(B) then
@@ -147,7 +147,7 @@ line(b1, 20, 500, 90, 500); HN.save(dir, B, b1); age(HN.path(dir, B)); Ink.sync(
 local kinds = {}
 for _, p in ipairs(pages()) do if p.title == HN.idLabel(B) then for _, op in ipairs(p.ops) do kinds[op.kind] = (kinds[op.kind] or 0) + 1 end end end
 T.ok(kinds.text == 1 and kinds.shape == 1, "mudar aqui não tira o texto nem a forma de lá")
--- escrito fora da área da nota
+-- written outside the note area
 there(function(d)
     for _, p in ipairs(d.pages) do if p.title == HN.idLabel(A) and #p.ops == 1 then p.ops[2] = { kind = "ink", width = 4, pts = { 5, 2, 590, 2 } }; p.ops[3] = { kind = "ink", width = 4, pts = { 5, 795, 590, 795 } } end end
 end)
@@ -161,12 +161,12 @@ line(wide.p, 100, 300, 200, 300); HN.save(dir, wide.id, wide.p); age(HN.path(dir
 local ok_pos = false
 for _, p in ipairs(pages()) do for _, op in ipairs(p.ops) do if op.pts and op.pts[1] == 5 and op.pts[2] == 795 and #p.ops == 4 then ok_pos = true end end end
 T.ok(ok_pos, "e ao voltar nada muda de lugar nem de tamanho lá")
--- apagar num lado
+-- deleting on one side
 local n0 = #pages()
 HN.delete(dir, wide.id); note(C, function(p) line(p, 1, 1, 9, 9) end)
 Ink.sync(dir, O)
 T.ok(#pages() == n0 + 1 and #HN.list(dir) == 4, "apagada aqui: não volta sozinha, e lá continua")
--- o registro da 7.12, com mudanças feitas lá e nunca trazidas
+-- the 7.12 record, with changes made there and never brought over
 local sf = read(dir .. "/" .. Ink.STATE):gsub("ida%-e%-volta\n", ""):gsub("(\n[%d%-]+ %d+ %d+ )%S+[^\n]*", "%10-0")
 local sh = io.open(dir .. "/" .. Ink.STATE, "wb"); sh:write(sf); sh:close()
 r = Ink.sync(dir, O)
@@ -211,16 +211,16 @@ h0 = io.open(root .. "/Repouso/Ruim.inkaway", "wb"); h0:write("return { lixo"); 
 OO.old = root .. "/Repouso/Ruim.inkaway"; r = Ink.sync(dir, OO)
 T.ok(r.failed == 1 and #pages() == np + 2 and not Ink.stale(dir, book, OO.old) and not Ink.isCopy(dir, OO.old, os.time()), "um antigo ilegível: diz, e não tenta para sempre")
 os.remove(OO.old); os.remove(oldbook)
--- volta ao cenário simples
+-- back to the simple scenario
 os.execute("rm -f '" .. dir .. "'/* '" .. book .. "'")
 note(A, function(p) line(p, 10, 20, 400, 20) end); note(B, function(p) line(p, 50, 50, 90, 90) end); note(C, function() end)
 Ink.sync(dir, O)
--- o registro se perdeu
+-- the record was lost
 os.remove(dir .. "/" .. Ink.STATE)
 r = Ink.sync(dir, O)
 T.eq(#pages(), 2, "sem o registro, reconhece o que já está lá")
 T.eq(r.sent, 0, "e não repete")
--- apagado lá, página a página e inteiro
+-- deleted there, page by page and entirely
 data = select(2, pages()); table.remove(data.pages, 2)
 f = io.open(book, "wb"); f:write(Project.serializeNotebook(data)); f:close()
 r = Ink.sync(dir, O)
@@ -308,14 +308,14 @@ scr:savePage(); Ink.readState = rs
 T.eq(#pages()[1].ops, 2, "ao gravar de vez, a página do caderno acompanha")
 T.ok(not read(root .. "/Repouso/" .. scr.id .. ".png"), "sem a imagem de antes")
 T.eq(#require("repouso_handnote_notes").inkAwayBooks(plug), 0, "a mesma nota não aparece duas vezes na página Notas")
--- as cópias em imagem de antes: só apaga se você disser
+-- the earlier image copies: only deleted if you say so
 local png = root .. "/Repouso/" .. scr.id .. ".png"
 f = io.open(png, "wb"); f:write("x"); f:close()
 plug:sendHandnotes()
 T.ok(read(png) and shown.ok_callback, "as imagens antigas ficam; pergunta antes")
 shown.ok_callback()
 T.ok(not read(png) and read(book), "com o sim, só elas saem")
--- desligado: imagem, como antes; opção desligada: nada
+-- off: image, as before; option off: nothing
 local loaded = package.loaded["ink/project"]
 package.loaded["ink/project"] = nil
 local o_path = package.path
@@ -327,7 +327,7 @@ os.remove(png); os.remove(book)
 plug.getSetting = function(_, k) if k == "handnote_to_inkaway" then return false end end
 T.eq(HL.shareSaved(plug, { scr.id }, function() return "" end), nil, "opção desligada: nada")
 T.ok(not read(book), "nem o caderno")
--- o caderno das notas não vira o de escrever
+-- the notes notebook does not become the writing one
 f = io.open(book, "wb"); f:write("return {}"); f:close()
 local created
 plug.getSetting = function(s, k) if k == "handnote_to_inkaway" then return false end return Dashboard.getSetting(s, k) end

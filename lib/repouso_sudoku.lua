@@ -1,12 +1,12 @@
 --[[--
-7.6.4: Sudoku, como o do EinkDashboard: um jogo de cada vez, no seu ritmo.
-Só a lógica (sem tela): gera um tabuleiro com solução única, com 42, 35 ou
-29 números dados, e guarda o jogo para continuar depois. A tela fica em
+7.6.4: Sudoku, like EinkDashboard's: one game at a time, at your own pace.
+Only the logic (no screen): generates a board with a unique solution, with 42, 35 or
+29 given numbers, and stores the game to continue later. The screen is in
 repouso_games_ui.lua.
 
-Tabuleiro: 81 casas, índice 1..81 (linha a linha). 0 = vazia.
-Gerador: preenche um tabuleiro inteiro ao acaso (busca com a casa de menos
-opções primeiro) e tira números um a um, só se a solução continuar única.
+Board: 81 cells, index 1..81 (row by row). 0 = empty.
+Generator: fills a whole board at random (search with the cell with fewest
+options first) and removes numbers one by one, only if the solution stays unique.
 ]]
 local bit = require("bit")
 local band, bor, bxor, lshift = bit.band, bit.bor, bit.bxor, bit.lshift
@@ -29,8 +29,8 @@ local function popcount(m)
     return n
 end
 
---- Conta soluções (até `limit`). Com `rng`, tenta os números ao acaso e deixa
---- a primeira solução em `g` (é assim que o tabuleiro cheio é feito).
+--- Counts solutions (up to `limit`). With `rng`, tries numbers at random and leaves
+--- the first solution in `g` (that is how the full board is made).
 function Sudoku.solve(g, limit, rng)
     local rows, cols, boxes = {}, {}, {}
     for k = 1, 9 do rows[k], cols[k], boxes[k] = 0, 0, 0 end
@@ -46,7 +46,7 @@ function Sudoku.solve(g, limit, rng)
     local work = {}
     for i = 1, 81 do work[i] = g[i] end
     local function rec()
-        -- a casa vazia com menos opções
+        -- the empty cell with fewest options
         local best, best_mask, best_n = nil, 0, 10
         for i = 1, 81 do
             if work[i] == 0 then
@@ -82,11 +82,11 @@ function Sudoku.solve(g, limit, rng)
     return count
 end
 
---- Um jogo novo: { puzzle = {81}, solution = {81} }. `givens`: quantos números
---- ficam (42, 35 ou 29); `seed`: para repetir o mesmo tabuleiro nos testes.
+--- A new game: { puzzle = {81}, solution = {81} }. `givens`: how many numbers
+--- remain (42, 35 or 29); `seed`: to repeat the same board in tests.
 function Sudoku.generate(givens, seed)
     local state = seed or os.time()
-    local function rng(n) -- gerador próprio: não mexe no math.random de ninguém
+    local function rng(n) -- own generator: does not touch anyone's math.random
         state = (state * 1103515245 + 12345) % 2147483648
         return math.floor(state / 65536) % n + 1
     end
@@ -108,7 +108,7 @@ function Sudoku.generate(givens, seed)
     return { puzzle = puzzle, solution = sol, givens = left }
 end
 
---- Jogo em andamento a partir de um tabuleiro gerado.
+--- Game in progress from a generated board.
 function Sudoku.newGame(level, seed)
     local l = Sudoku.LEVEL_BY_KEY[level] or Sudoku.LEVELS[1]
     local g = Sudoku.generate(l.givens, seed)
@@ -126,8 +126,8 @@ local function push(game, i)
     if #u > 200 then table.remove(u, 1) end
 end
 
---- Põe (ou tira, se já está) o número `v` na casa `i`. Tira o número das
---- anotações da linha, da coluna e do quadrado. Devolve true se mudou algo.
+--- Puts (or removes, if already there) number `v` in cell `i`. Removes the number from
+--- the pencil marks of the row, column and box. Returns true if anything changed.
 function Sudoku.place(game, i, v)
     if Sudoku.isGiven(game, i) then return false end
     push(game, i)
@@ -143,7 +143,7 @@ function Sudoku.place(game, i, v)
     return true
 end
 
---- Liga ou desliga a anotação `v` na casa `i` (só em casa vazia).
+--- Toggles pencil mark `v` in cell `i` (empty cell only).
 function Sudoku.toggleNote(game, i, v)
     if Sudoku.isGiven(game, i) or game.values[i] ~= 0 then return false end
     push(game, i)
@@ -153,7 +153,7 @@ end
 
 function Sudoku.hasNote(game, i, v) return band(game.notes[i] or 0, lshift(1, v)) ~= 0 end
 
---- Apaga a casa (número e anotações).
+--- Clears the cell (number and pencil marks).
 function Sudoku.clear(game, i)
     if Sudoku.isGiven(game, i) or (game.values[i] == 0 and game.notes[i] == 0) then return false end
     push(game, i)
@@ -161,17 +161,17 @@ function Sudoku.clear(game, i)
     return true
 end
 
---- Desfaz o último movimento; devolve a casa mudada (ou nil).
+--- Undoes the last move; returns the changed cell (or nil).
 function Sudoku.undo(game)
     local u = table.remove(game.undo)
     if not u then return nil end
     local i = u[1]
     game.values[i], game.notes[i] = u[2], u[3]
-    -- a anotação tirada sozinha das vizinhas não volta: é só um atalho
+    -- the pencil mark removed by itself from the neighbours does not return: it is just a shortcut
     return i
 end
 
---- Casas preenchidas que não batem com a solução.
+--- Filled cells that do not match the solution.
 function Sudoku.wrong(game)
     local out = {}
     for i = 1, 81 do
@@ -191,7 +191,7 @@ function Sudoku.solved(game)
     return true
 end
 
--- Para guardar: as listas viram textos curtos ("530070000…").
+-- To store: the lists become short texts ("530070000…").
 local function enc(t) local s = {} for i = 1, 81 do s[i] = tostring(t[i]) end return table.concat(s) end
 local function dec(s)
     if type(s) ~= "string" or #s ~= 81 or s:find("[^0-9]") then return nil end

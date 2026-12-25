@@ -1,12 +1,12 @@
 --[[--
-7.26: segurar o Kindle acordado numa tela aberta: o relógio de mesa e as receitas.
-Abaixo de 15% de bateria, fora da tomada, ele volta a bloquear sozinho. No Kindle
-não basta pause_auto_suspend: o aviso de toque ("InputEvent") adia o prazo do
-próprio sistema e precisa ser repetido a cada minuto.
+7.26: keep the Kindle awake on an open screen: the desk clock and the recipes.
+Below 15% battery, unplugged, it goes back to locking by itself. On the Kindle
+pause_auto_suspend is not enough: the touch notice ("InputEvent") postpones the deadline of
+the system itself and must be repeated every minute.
 ]]
 local Awake = { LOW = 15 }
 
---- A bateria em % (nil: não deu para ler) e se está na tomada.
+--- The battery in % (nil: could not be read) and whether it is plugged in.
 function Awake.battery()
     local ok, cap, charging = pcall(function()
         local p = require("device"):getPowerDevice()
@@ -16,7 +16,7 @@ function Awake.battery()
     return cap, charging and true or false
 end
 
---- Segura mais um minuto. Devolve se segurou, a bateria e a tomada.
+--- Holds one more minute. Returns whether it held, the battery and the plug.
 function Awake.hold()
     local cap, charging = Awake.battery()
     local want = not (cap and cap < Awake.LOW and not charging)
@@ -25,7 +25,7 @@ function Awake.hold()
     return want, cap, charging
 end
 
---- Solta: volta a valer a escolha de quem está por baixo (o relógio ou o painel).
+--- Releases: the choice of whoever is underneath applies again (the clock or the panel).
 function Awake.release()
     local stand = package.loaded["repouso_stand"]
     local clock = type(stand) == "table" and stand.active

@@ -1,4 +1,4 @@
--- 4.8.4: marcar tarefa como feita no Mindwtr (só os campos da tarefa mudam).
+-- 4.8.4: mark a task as done in Mindwtr (only the task's fields change).
 local T = require("testlib")
 local S = require("stubs")
 package.loaded["json"] = require("json_mini")
@@ -29,7 +29,7 @@ T.eq(t1 and t1.updatedAt, Mindwtr.isoNow(NOW), "updatedAt agora")
 T.eq(t1 and t1.checklist[1].updatedAt, "keep", "campos de dentro (lista) intactos")
 T.ok(not new:find('"focusOrder"', 1, true), "focusOrder sai (como no app)")
 T.eq(t1 and t1.checklist[1].title, 'a "x" }', "texto com aspas e chaves intacto")
--- o resto do arquivo fica igual, byte a byte
+-- the rest of the file stays the same, byte for byte
 local a1 = DOC:find('{"id":"t2"', 1, true)
 T.eq(new:sub((new:find('{"id":"t2"', 1, true))), DOC:sub(a1), "as outras tarefas e o resto do arquivo não mudam")
 T.eq(new:sub(1, 30), DOC:sub(1, 30), "começo igual")
@@ -68,7 +68,7 @@ local still = false
 for _, t in ipairs(tasks or {}) do if t.title == "Comprar pão" then still = true end end
 T.ok(tasks and not still, "sai da lista do Kindle na hora")
 
--- mudou no meio (412): baixa de novo e grava por cima da versão nova
+-- changed midway (412): downloads again and writes over the new version
 remote, etag, puts = DOC, '"e5"', {}
 local first = true
 http.request = function(url, opts)

@@ -1,8 +1,8 @@
 --[==[--
-O que o Kindle deixa anotado para a sincronização do cofre: as notas
-excluídas (7.0.4) e as que mudaram de nome (7.24); e o envio das imagens das
-folhas à mão (7.23).
-Carregado por repouso_vault.lua: require("repouso_vaultqueue")(Vault, P).
+What the Kindle leaves noted for the vault sync: deleted notes
+(7.0.4) and renamed ones (7.24); and the sending of the handwritten sheets'
+images (7.23).
+Loaded by repouso_vault.lua: require("repouso_vaultqueue")(Vault, P).
 ]==]
 local lfs = require("libs/libkoreader-lfs")
 
@@ -10,9 +10,9 @@ return function(Vault, P)
 local writeFile, readAll, trim = P.writeFile, P.readAll, P.trim
 local httpError, authHeaders = P.httpError, P.authHeaders
 
---- 7.24: quase tudo sumiu do servidor de uma vez (a pasta vazia, ou mais da
---- metade)? Pode ser uma falha de lá: nada sai do Kindle até uma sincronização
---- de Vault.GONE_WAIT segundos depois ver o mesmo. Quantas ficaram, ou nil.
+--- 7.24: almost everything vanished from the server at once (folder empty, or more than
+--- half)? It may be a failure there: nothing leaves the Kindle until a sync
+--- Vault.GONE_WAIT seconds later sees the same. How many stayed, or nil.
 Vault.GONE_WAIT = 3600
 function Vault.heldBack(man, remote, c, only)
     local n, total = 0, 0
@@ -26,8 +26,8 @@ function Vault.heldBack(man, remote, c, only)
     return now - man.gone < Vault.GONE_WAIT and n or nil
 end
 
---- 7.0.4: as notas excluídas no Kindle que ainda faltam sair do servidor
---- (um arquivo com a lista: o Kindle grava, a sincronização tira).
+--- 7.0.4: notes deleted on the Kindle still to be removed from the server
+--- (a file with the list: the Kindle writes, the sync removes).
 function Vault.loadDeletes(path)
     local ok, t = pcall(dofile, path)
     local out = {}
@@ -44,7 +44,7 @@ local function saveDeletes(path, list)
     return writeFile(path, "return {\n" .. table.concat(rows, "\n") .. "\n}\n")
 end
 
---- Põe uma nota na lista (sem repetir).
+--- Adds a note to the list (without repeating).
 function Vault.queueDelete(path, rel)
     local list = Vault.loadDeletes(path)
     for _, r in ipairs(list) do if r == rel then return true end end
@@ -52,16 +52,16 @@ function Vault.queueDelete(path, rel)
     return saveDeletes(path, list)
 end
 
---- Tira da lista as já resolvidas (relê: o Kindle pode ter posto outra).
+--- Removes the resolved ones from the list (rereads: the Kindle may have added another).
 function Vault.dropDeletes(path, done)
     local keep = {}
     for _, rel in ipairs(Vault.loadDeletes(path)) do if not done[rel] then keep[#keep + 1] = rel end end
     return saveDeletes(path, keep)
 end
 
---- 7.24: as notas que mudaram de nome no Kindle, para o servidor: { from, to, at }
---- (from: o nome que o servidor ainda tem). O Kindle anota ANTES de trocar o
---- nome; a sincronização envia a nova e só depois tira a antiga.
+--- 7.24: notes renamed on the Kindle, for the server: { from, to, at }
+--- (from: the name the server still has). The Kindle notes it BEFORE renaming;
+--- the sync sends the new one and only then removes the old one.
 function Vault.loadRenames(path)
     local ok, t = pcall(dofile, path)
     local out = {}
@@ -82,8 +82,8 @@ local function saveRenames(path, list)
     return writeFile(path, "return {\n" .. table.concat(rows, "\n") .. "\n}\n")
 end
 
---- Anota a troca `from` → `to`. A→B e depois B→C: A→C e B→C (o servidor pode
---- já ter a B); de volta ao nome A, a A não sai mais do servidor.
+--- Notes the change `from` → `to`. A→B and then B→C: A→C and B→C (the server may
+--- already have B); back to name A, A no longer leaves the server.
 function Vault.queueRename(path, from, to)
     local list, now = {}, os.time()
     for _, e in ipairs(Vault.loadRenames(path)) do
@@ -94,7 +94,7 @@ function Vault.queueRename(path, from, to)
     return saveRenames(path, list)
 end
 
---- Tira as trocas resolvidas (`done`: { [from] = to }; relê: pode haver outra).
+--- Removes the resolved changes (`done`: { [from] = to }; rereads: there may be another).
 function Vault.dropRenames(path, done)
     if next(done) == nil then return true end
     local keep = {}
@@ -102,12 +102,12 @@ function Vault.dropRenames(path, done)
     return saveRenames(path, keep)
 end
 
---[[ 7.23: depois da sincronização: as folhas à mão das notas (`c.images`:
-     { id, path, sig }) vão para "Repouso/<id>.png" no cofre, só daqui para lá.
-     `c.images_record`: o que já foi e com que hora e tamanho; só sobe de novo
-     a que mudou. Nada é apagado no servidor. ]]
+--[[ 7.23: after the sync: the notes' handwritten sheets (`c.images`:
+     { id, path, sig }) go to "Repouso/<id>.png" in the vault, only from here to there.
+     `c.images_record`: what already went and with which time and size; only the
+     changed one goes up again. Nothing is deleted on the server. ]]
 Vault.IMAGES_DIR = "Repouso"
-Vault.IMAGES_BUDGET = 60 -- segundos por vez
+Vault.IMAGES_BUDGET = 60 -- seconds per turn
 function Vault.sendImages(c, res, http)
     http = http or require("repouso_http")
     local list = c.images or {}
@@ -143,7 +143,7 @@ function Vault.sendImages(c, res, http)
                     save()
                 else
                     res.errors[#res.errors + 1] = rel .. ": " .. httpError("enviar", e, code)
-                    if not code or code == 401 or code == 403 then break end -- sem rede ou sem acesso: as outras também não iriam
+                    if not code or code == 401 or code == 403 then break end -- no network or no access: the others would not go either
                 end
             end
         end

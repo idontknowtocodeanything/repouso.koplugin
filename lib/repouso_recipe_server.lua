@@ -1,32 +1,32 @@
 --[[--
-7.26: o pequeno servidor de "Receber do celular ›" (repouso_recipe_receive.lua).
+7.26: the small server of "Receber do celular ›" (repouso_recipe_receive.lua).
 
-Serve uma página só, na rede de casa, e só com a janela do código aberta:
+Serves a single page, on the home network, and only with the code window open:
 
-- O endereço leva um segredo sorteado a cada abertura; sem ele, a resposta é vazia.
-- Só aceita o que vem da própria página (Host e Origin conferidos: outro site aberto
-  no celular não consegue mandar nada).
-- Uma porta livre qualquer, só no endereço do Wi-Fi. No Kindle, o firewall abre para
-  ela e fecha junto; o que uma queda do KOReader deixar sai na próxima abertura.
-- Nunca espera pela rede: o KOReader chama `waitEvent` a cada volta (até 20 por
-  segundo) e cada chamada só lê e escreve o que já dá.
+- The address carries a secret drawn at each opening; without it, the reply is empty.
+- Only accepts what comes from the page itself (Host and Origin checked: another site
+  open on the phone cannot send anything).
+- Any free port, only on the Wi-Fi address. On the Kindle, the firewall opens for
+  it and closes along; what a KOReader crash leaves is removed at the next opening.
+- Never waits for the network: KOReader calls `waitEvent` on each turn (up to 20 per
+  second) and each call only reads and writes what is already possible.
 ]]
 local Server = {
     MAX_BODY = 64 * 1024,
     MAX_HEAD = 8 * 1024,
     MAX_CONN = 8,
     HEAD_SECS = 5, BODY_SECS = 15, SEND_SECS = 10,
-    DRAIN_SECS = 1, MAX_DRAIN = 512 * 1024, -- lê o resto antes de fechar, senão a resposta se perde
-    IDLE_SECS = 600,                        -- sem uso, fecha sozinho
-    CHECK_SECS = 5,                         -- confere se o Kindle ainda está na mesma rede
-    MARK = "/tmp/repouso-receber",          -- a regra aberta agora (some ao reiniciar, como a regra)
+    DRAIN_SECS = 1, MAX_DRAIN = 512 * 1024, -- reads the rest before closing, otherwise the reply is lost
+    IDLE_SECS = 600,                        -- unused, closes on its own
+    CHECK_SECS = 5,                         -- checks whether the Kindle is still on the same network
+    MARK = "/tmp/repouso-receber",          -- the rule open now (vanishes on reboot, like the rule)
 }
 Server.__index = Server
 local active = {}
 
 local function socket() return require("socket") end
 
--- os programas que o KOReader abrir (SSH, comandos) não herdam a conexão
+-- programs KOReader opens (SSH, commands) do not inherit the connection
 local function private(sock)
     pcall(function()
         local ffi = require("ffi")
@@ -35,7 +35,7 @@ local function private(sock)
     end)
 end
 
--- fecha também para quem tem uma cópia: a tarefa que outro plugin abriu com a janela aberta
+-- also closes for whoever has a copy: the task another plugin started with the window open
 local function close(sock)
     pcall(function()
         local ffi = require("ffi")
@@ -45,14 +45,14 @@ local function close(sock)
     pcall(sock.close, sock)
 end
 
---- Segundos que não andam para trás quando o relógio é acertado.
+--- Seconds that don't go backwards when the clock is set.
 function Server.now()
     local ok, time = pcall(require, "ui/time")
     if ok and type(time) == "table" and time.now and time.to_s then return time.to_s(time.now()) end
     return socket().gettime()
 end
 
---- O endereço do Kindle no Wi-Fi, ou nil. (setpeername em UDP não envia nada: só pergunta ao sistema.)
+--- The Kindle's Wi-Fi address, or nil. (UDP setpeername sends nothing: only asks the system.)
 function Server.address()
     local s = (socket().udp4 or socket().udp)()
     if not s then return nil end
@@ -61,13 +61,13 @@ function Server.address()
     s:close()
     local a, b = tostring(ip):match("^(%d+)%.(%d+)%.%d+%.%d+$")
     a, b = tonumber(a), tonumber(b)
-    -- só redes particulares: com um endereço público, qualquer um alcançaria a página
+    -- private networks only: with a public address, anyone would reach the page
     local home = a and (a == 10 or (a == 192 and b == 168) or (a == 172 and b >= 16 and b <= 31)
         or (a == 100 and b >= 64 and b <= 127) or (a == 169 and b == 254))
     return home and ip or nil
 end
 
--- 16 letras e números sorteados (80 bits), sem os que se confundem
+-- 16 random letters and numbers (80 bits), without the confusable ones
 local ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789"
 function Server.secret()
     local f = io.open("/dev/urandom", "rb")
@@ -82,10 +82,10 @@ function Server.secret()
 end
 
 ---------------------------------------------------------------------------
--- Firewall (só o Kindle tem um)
+-- Firewall (only the Kindle has one)
 ---------------------------------------------------------------------------
--- espera o comando (milésimos, só ao abrir e ao fechar): em segundo plano, fechar podia
--- passar na frente de abrir
+-- waits for the command (milliseconds, only on open and close): in the background, closing
+-- could run ahead of opening
 function Server.execute(cmd) return os.execute(cmd) end -- firewall
 function Server.needsFirewall()
     local ok, Device = pcall(require, "device")
@@ -103,7 +103,7 @@ local function rules(op, ip, port)
     Server.execute(table.concat(out, "; "))
 end
 
---- Tira a regra que uma queda do KOReader deixou (só a nossa: o endereço e a porta estão anotados).
+--- Removes the rule a KOReader crash left (only ours: address and port are recorded).
 function Server.sweep()
     local f = io.open(Server.MARK, "r")
     if not f then return end
@@ -114,10 +114,10 @@ function Server.sweep()
 end
 
 ---------------------------------------------------------------------------
--- Abrir e fechar
+-- Open and close
 ---------------------------------------------------------------------------
---- o: { page = function(nonce) → html; post = function(texto, n) → n; status = function(n) → JSON ou nil;
---- on_stop = function(motivo) }. Devolve o servidor (com `url`), ou nil e o motivo.
+--- o: { page = function(nonce) → html; post = function(text, n) → n; status = function(n) → JSON or nil;
+--- on_stop = function(reason) }. Returns the server (with `url`), or nil and the reason.
 function Server.start(o)
     local self = setmetatable({ o = o, conns = {} }, Server)
     self.ip, self.key = Server.address(), Server.secret()
@@ -137,7 +137,7 @@ function Server.start(o)
     self.used, self.checked = Server.now(), Server.now()
     active[self] = true
     local ok, err = pcall(self.expose, self)
-    if not ok then -- nada fica aberto pela metade
+    if not ok then -- nothing stays half open
         o.on_stop = nil
         self:stop("erro")
         error(err, 0)
@@ -150,13 +150,13 @@ function Server:expose()
     if Server.needsFirewall() then
         Server.sweep()
         self.rule = true
-        local f = io.open(Server.MARK, "w") -- anotada antes de abrir: uma queda no meio não a esquece
+        local f = io.open(Server.MARK, "w") -- recorded before opening: a crash midway does not forget it
         if f then f:write(self.ip .. " " .. self.port); f:close() end
         rules("A", self.ip, self.port)
     end
 end
 
---- Fecha tudo. Pode ser chamada mais de uma vez (o KOReader também chama, ao sair).
+--- Closes everything. Can be called more than once (KOReader also calls it, on exit).
 function Server:stop(why)
     if self.closed then return end
     self.closed = true
@@ -172,8 +172,8 @@ function Server:stop(why)
     if self.o.on_stop then self.o.on_stop(why) end
 end
 
---- No processo separado (repouso_bg.lua): larga as cópias das conexões, senão a
---- porta continuaria aberta até o download acabar. O firewall é do KOReader.
+--- In the separate process (repouso_bg.lua): drops the connection copies, otherwise the
+--- port would stay open until the download ends. The firewall is KOReader's.
 function Server.inChild()
     for s in pairs(active) do
         s.closed = true
@@ -184,7 +184,7 @@ function Server.inChild()
 end
 
 ---------------------------------------------------------------------------
--- Pedidos
+-- Requests
 ---------------------------------------------------------------------------
 local STATUS = { [200] = "OK", [400] = "Bad Request", [403] = "Forbidden", [404] = "Not Found",
     [405] = "Method Not Allowed", [411] = "Length Required", [413] = "Payload Too Large" }
@@ -200,7 +200,7 @@ local function answer(c, code, kind, body, csp)
     c.at, c.step, c.limit, c.buf = 1, "send", Server.now() + Server.SEND_SECS, nil
 end
 
--- o começo do pedido: { method, path, h }, ou nil se não é HTTP bem formado
+-- the start of the request: { method, path, h }, or nil if not well-formed HTTP
 local function parseHead(head)
     local first, rest = head:match("^([^\r\n]*)\r\n(.*)$")
     local method, path = tostring(first):match("^(%u+) (/[%w%-/%.]*) HTTP/1%.[01]$")
@@ -216,7 +216,7 @@ local function parseHead(head)
     return { method = method, path = path, h = h }
 end
 
--- confere tudo antes de ler o texto; `true` se falta ler o corpo
+-- checks everything before reading the text; `true` if the body is still to be read
 function Server:check(c, r)
     local h = r.h
     if h.host ~= self.host then return answer(c, 403) end
@@ -252,7 +252,7 @@ local function read(c, n)
     return data, err ~= nil and err ~= "timeout"
 end
 
--- um passo de uma conexão; false quando ela acabou
+-- one step of a connection; false when it has ended
 function Server:pump(c, now)
     if c.step == "head" then
         local data, gone = read(c, Server.MAX_HEAD)
@@ -318,7 +318,7 @@ function Server:tick()
         if not s then break end
         s:settimeout(0)
         private(s)
-        if #self.conns >= Server.MAX_CONN then -- cheio: sai a mais antiga que ainda não pediu nada
+        if #self.conns >= Server.MAX_CONN then -- full: the oldest that hasn't asked for anything goes
             local old
             for i, c in ipairs(self.conns) do if c.step == "head" then old = i; break end end
             if old then table.remove(self.conns, old).sock:close() end
@@ -337,7 +337,7 @@ function Server:tick()
     end
 end
 
---- Chamada pelo KOReader a cada volta. Um erro aqui fecha tudo, e o KOReader continua.
+--- Called by KOReader on each turn. An error here closes everything, and KOReader goes on.
 function Server:waitEvent()
     if self.closed then return nil end
     local ok, err = pcall(self.tick, self)

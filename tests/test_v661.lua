@@ -1,7 +1,7 @@
--- 6.6.1: cofre do Obsidian com uma pasta ou uma nota só, página Notas do
--- painel (anotar no Kindle, ver o que mudou no Obsidian, os outros plugins),
--- toque repetido depois de fechar uma janela, uma sincronização do cofre por
--- vez e atualização que não regrava arquivos iguais.
+-- 6.6.1: Obsidian vault with one folder or a single note, the panel's Notes
+-- page (jot on the Kindle, see what changed in Obsidian, the other plugins),
+-- repeated tap after closing a window, one vault sync at a
+-- time and an update that does not rewrite identical files.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -35,7 +35,7 @@ local function rmrf(path)
     end
 end
 
--- servidor WebDAV de mentira (só o que a sincronização usa)
+-- fake WebDAV server (only what sync uses)
 local function fakeDav(base_path)
     local dav = { files = {}, dirs = {}, log = {}, n = 0 }
     local function decode(s) return (s:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end)) end
@@ -120,7 +120,7 @@ T.eq(readAll(dir .. "/Kindle.md"), "# Kindle\n\n- 13/12 10:00 · primeira\n", "n
 T.eq(readAll(dir .. "/Outra.md"), nil, "as outras notas da pasta ficam no servidor")
 T.eq(readAll(dir .. "/Sub/funda.md"), nil, "nem entra nas subpastas")
 T.eq(dav.count("PROPFIND"), 1, "uma listagem só (sem descer nas subpastas)")
--- uma nota de fora no Kindle não é da sincronização
+-- an outside note on the Kindle does not belong to sync
 writeFile(dir .. "/Rascunho.md", "só no Kindle\n")
 T.ok(VN.append(dir, "Kindle.md", "anotada no Kindle", os.time{ year = 2026, month = 12, day = 14, hour = 18, min = 40 }),
     "anotou no fim")
@@ -136,7 +136,7 @@ T.eq(res.down, 1, "o que mudou no Obsidian desce")
 T.ok((readAll(dir .. "/Kindle.md") or ""):find("escrita no Obsidian", 1, true) ~= nil, "aparece no Kindle")
 res = Vault.sync(cfg, dav)
 T.eq(Vault.summary(res), "em dia", "depois: em dia")
--- a nota ainda não existe no servidor: nasce no Kindle e sobe
+-- the note does not exist on the server yet: born on the Kindle and uploaded
 local cfg2 = {}
 for k, v in pairs(cfg) do cfg2[k] = v end
 cfg2.only = "Nova do Kindle.md"
@@ -148,7 +148,7 @@ T.eq(res.up, 1, "criada no Kindle, sobe")
 T.ok(dav.files["Nova do Kindle.md"] ~= nil, "existe no servidor")
 
 T.suite("6.6.1: cofre: nome de nota inválido não chega à rede")
--- 7.0.4: uma nota numa subpasta vale ("Sub/funda.md")
+-- 7.0.4: a note in a subfolder counts ("Sub/funda.md")
 for _, bad in ipairs({ "notas.txt", "a: b.md" }) do
     local c = {}
     for k, v in pairs(cfg) do c[k] = v end
@@ -219,7 +219,7 @@ T.ok(not VN.editable(nd, "Enorme.md"), "nota grande: só anotar")
 local tmp_left = false
 for name in lfs.dir(nd) do if name:find("repouso-tmp", 1, true) then tmp_left = true end end
 T.ok(not tmp_left, "nenhum arquivo temporário sobrando")
--- a lista: as mais recentes primeiro, sem a configuração do Obsidian
+-- the list: most recent first, without the Obsidian configuration
 lfs.mkdir(nd .. "/.obsidian")
 writeFile(nd .. "/.obsidian/daily-notes.json", "{}")
 for name in lfs.dir(nd) do
@@ -265,7 +265,7 @@ local v0 = pageView(d0)
 T.ok(textsOf(v0):find("Usar o Obsidian ›", 1, true) ~= nil, "7.24: o botão que liga o Obsidian")
 T.ok(not ("\n" .. textsOf(v0) .. "\n"):find("\nObsidian\n", 1, true), "sem cofre: sem o seletor Locais/Obsidian")
 T.eq(hitsOf(v0).note_add, nil, "sem botão de anotar")
--- pasta, sem servidor
+-- folder, no server
 plug:setSetting("obsidian_vault", nd)
 local d1 = VN.pageData(plug, at + 120)
 T.ok(d1.configured and d1.mode == "folder", "pasta")
@@ -280,7 +280,7 @@ local h1 = hitsOf(v1)
 T.ok((h1.note_pick or 0) >= 2 and (h1.note or 0) >= 2, "notas tocáveis (" .. tostring(h1.note_pick) .. ")")
 T.eq(h1.note_new, 1, "+ Nova nota")
 T.eq(h1.vault_sync, nil, "sem servidor: sem Sincronizar")
--- uma nota só, com servidor
+-- a single note, with server
 local real_servers = Mindwtr.cloudServers
 Mindwtr.cloudServers = function()
     return { { name = "Koofr", address = "https://dav.test/dav/Koofr", username = "u", password = "p", folder = "/" } }
@@ -304,19 +304,19 @@ T.eq(h2.note_add, 1, "+ Anotar")
 T.eq(h2.vault_sync, 1, "Sincronizar")
 T.eq(h2.note, 1, "o Abrir abre a nota")
 T.ok((h2.note_edit or 0) == 0 and (h2.note_hold or 0) >= 2, "7.3: o toque no texto não edita; o toque longo sim")
--- nota enorme: mostra o fim, com reticências em cima
+-- huge note: shows the end, with ellipsis at the top
 local big = {}
 for i = 1, 200 do big[#big + 1] = "- anotação número " .. i end
 writeFile(dir .. "/Kindle.md", table.concat(big, "\n") .. "\n")
 local t3 = textsOf(pageView(VN.pageData(plug)))
 T.ok(t3:find("número 200", 1, true) ~= nil and t3:find("número 1\n", 1, true) == nil, "nota longa: só o fim")
 T.ok(t3:find("▲", 1, true) ~= nil and t3:find("▼", 1, true) ~= nil, "páginas para ver o que há em cima (7.3: setas sem texto)")
--- nota que ainda não desceu
+-- note not downloaded yet
 plug:setSetting("obsidian_note", "Falta.md")
 local d4 = VN.pageData(plug)
 T.ok(d4.note.missing, "nota ainda não está no Kindle")
 T.ok(textsOf(pageView(d4)):find("Sincronizar", 1, true) ~= nil, "explica o que fazer")
--- 7.2: os outros plugins saíram da página Notas
+-- 7.2: the other plugins left the Notes page
 local v5 = pageView({ configured = false, plugins = { xray = { state = "people", list = { {}, {}, {}, {} } },
     study_info = { state = "due", due = 2 }, saved = 3 } })
 local t5 = textsOf(v5)
@@ -353,7 +353,7 @@ T.ok(#pop.pages > 1 and pop.page == #pop.pages, "abre na última página (as ano
 local names = {}
 for _, b in ipairs(require("repouso_popup").flatButtons(pop.buttons)) do names[#names + 1] = b.text .. (b.close and "*" or "") end
 T.eq(table.concat(names, ","), "Anotar*,Nota à mão*,Editar*,Mais…", "botões (fecham antes do teclado aparecer; 7.3: o resto no Mais…)")
--- Anotar: fecha a nota, pede o texto, grava, reabre a nota e sincroniza
+-- Jot: closes the note, asks for text, saves, reopens the note and syncs
 local changed = 0
 local real_changed = plug.vaultChanged
 plug.vaultChanged = function() changed = changed + 1 end
@@ -370,8 +370,8 @@ for _, w in ipairs(S.shown) do if w.name == "repouso_popup" and w.title == "Kind
 T.ok(reopened, "a nota abre de novo, já com a anotação")
 local Popup = require("repouso_popup")
 local since = Popup.sinceClosed()
-T.ok(since ~= nil and since < 5, "fechar a caixa conta como janela fechada") -- 7.6.0: folga para o CI lento
--- Cancelar: não grava e volta para a nota
+T.ok(since ~= nil and since < 5, "fechar a caixa conta como janela fechada") -- 7.6.0: slack for the slow CI
+-- Cancel: does not save and goes back to the note
 local before = readAll(dir .. "/Kindle.md")
 S.shown = {}
 local back = 0
@@ -381,18 +381,18 @@ dlg.input = "não era isso"
 dlg.buttons[2][1].callback()
 T.eq(readAll(dir .. "/Kindle.md"), before, "cancelar não grava")
 T.eq(back, 1, "volta para a nota")
--- Nova nota
+-- New note
 S.shown = {}
 plug:setSetting("obsidian_note", nil)
 Panels.noteNew(plug)
 dlg = S.shown[#S.shown]
 dlg.input = "Lista de leitura"
-dlg.buttons[2][3].callback() -- 7.29: Salvar, na mesma tela
+dlg.buttons[2][3].callback() -- 7.29: Save, on the same screen
 Panels.noteEdit(plug, "Lista de leitura.md")
 T.ok(readAll(dir .. "/Lista de leitura.md") ~= nil, "criou a nota")
 local ed = S.shown[#S.shown]
 T.ok(ed and ed.input and ed.input:find("# Lista de leitura", 1, true) ~= nil, "abre a nota criada já em edição")
--- Editar: grava o texto inteiro
+-- Edit: saves the whole text
 S.shown = {}
 Panels.noteEdit(plug, "Lista de leitura.md")
 dlg = S.shown[#S.shown]
@@ -421,7 +421,7 @@ closed_reason = nil
 T.ok(scr:onTapClose(nil, { pos = { x = 5, y = 5 } }), "toque tratado")
 T.eq(closed_reason, nil, "logo depois de fechar uma janela: o painel fica")
 T.ok(tostring(plug.diag.last_tap):find("ignorado", 1, true) ~= nil, "anotado no diagnóstico")
--- 6.6.2: só com "fechar com um toque fora" ligado o toque fora fecha
+-- 6.6.2: only with "close on tap outside" on does the outside tap close
 plug:setSetting("panel_tap_close", true)
 Popup.last_closed = Popup.now() - 3
 scr = fakeScreen()
@@ -435,7 +435,7 @@ scr:onTapClose(nil, { pos = { x = 5, y = 5 } })
 T.eq(closed_reason, "toque fora das áreas", "bem depois: o motivo de sempre")
 plug:setSetting("panel_tap_close", nil)
 Screen.onCloseWidget = real_close
--- a janela anota como fechou
+-- the window records how it closed
 local span = require("ui/widget/verticalspan")
 local p2 = Popup:new{ title = "x", content = span:new{ width = 1 } }
 p2:close("botão Fechar")
@@ -494,7 +494,7 @@ for _, row in ipairs(chooser.buttons) do
     for _, b in ipairs(row) do if b.text == "Só a nota: Kindle.md" then b.callback() end end
 end
 T.eq(picked[1], "/Notas|Kindle.md", "escolher a nota passa a pasta e a nota")
--- digitando o caminho
+-- typing the path
 S.shown = {}
 plug:mindwtrFolderDialog({ name = "Koofr" }, "/Notas", nil, nil, use)
 local dlg2 = S.shown[#S.shown]
@@ -577,7 +577,7 @@ do
     T.eq(readAll(tdir .. "/Outra.md"), nil, "o resto do cofre fica no servidor")
     T.eq(readAll(tdir .. "/Diário/2026-12-15.md"), nil, "nem as outras pastas")
     T.eq(readAll(tdir .. "/.obsidian/plugins/outro/data.json"), nil, "nem a configuração de outros plugins")
-    -- Feita no Kindle sobe para o servidor
+    -- Done on the Kindle goes up to the server
     local TN = require("repouso_tasknotes")
     T.eq(table.concat(TN.syncDirs(tdir), ","), ".obsidian/plugins/tasknotes,Tarefas", "a pasta vem da configuração copiada")
     T.ok(TN.complete(tdir, "Tarefas/Comprar pão.md"), "Feita no Kindle")

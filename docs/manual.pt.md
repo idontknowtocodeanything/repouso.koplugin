@@ -2,7 +2,7 @@
 
 [English](manual.md) · **Português**
 
-[README](../README.pt.md) · [Créditos](creditos.md)
+[README](../README.pt.md) · [Créditos](credits.pt.md)
 
 1. [Começar](#1-começar)
 2. [Tela de descanso e painel](#2-tela-de-descanso-e-painel)
@@ -56,10 +56,10 @@ Para usar só o painel, desligue **Usar como tela de descanso**, em **Modelo da 
 ### Modelos
 
 <p>
-<img src="descanso-completa.png" width="24%" alt="Dia com capas">
-<img src="descanso-faixas.png" width="24%" alt="Dia em faixas">
-<img src="descanso-leitura.png" width="24%" alt="Livro">
-<img src="descanso-compromisso.png" width="24%" alt="Compromisso">
+<img src="pt/sleep-covers.png" width="24%" alt="Dia com capas">
+<img src="pt/sleep-bands.png" width="24%" alt="Dia em faixas">
+<img src="pt/sleep-book.png" width="24%" alt="Livro">
+<img src="pt/sleep-event.png" width="24%" alt="Compromisso">
 </p>
 
 **No painel:** **Dia** (em faixas ou com capas) ou **Livro**, em **Mais › Modelo**.
@@ -84,9 +84,9 @@ A escolha é feita no bloqueio e só muda no próximo. **Testes e diagnóstico �
 ### Usar o painel
 
 <p>
-<img src="preview-kindle.png" width="32%" alt="Painel claro">
-<img src="preview-kindle-escuro.png" width="32%" alt="Painel escuro">
-<img src="popup-mais.png" width="32%" alt="Janela Mais">
+<img src="pt/panel.png" width="32%" alt="Painel claro">
+<img src="pt/panel-dark.png" width="32%" alt="Painel escuro">
+<img src="pt/more.png" width="32%" alt="Janela Mais">
 </p>
 
 - **Abas:** toque ou deslize para os lados. A ordem muda em **Mais › Ajustes do painel › Ordem das abas**; o painel abre sempre em Hoje.
@@ -108,7 +108,7 @@ A escolha é feita no bloqueio e só muda no próximo. **Testes e diagnóstico �
 
 ## 4. Agenda
 
-<p><img src="painel-semana.png" width="32%" alt="Aba Semana"></p>
+<p><img src="pt/week.png" width="32%" alt="Aba Semana"></p>
 
 ### Adicionar calendários
 
@@ -135,7 +135,7 @@ Repetições, fusos horários e eventos alterados são entendidos. Repetições 
 
 ## 5. Clima
 
-<p><img src="popup-clima.png" width="32%" alt="Janela do clima"></p>
+<p><img src="pt/weather.png" width="32%" alt="Janela do clima"></p>
 
 - **Cidade:** em **Avançado › Clima › Cidade**.
 - **Fonte:** [Open-Meteo](https://open-meteo.com), sem chave, ou [Pirate Weather](https://pirateweather.net), com chave gratuita. Se o Pirate Weather falhar, vale o Open-Meteo.
@@ -144,7 +144,7 @@ Repetições, fusos horários e eventos alterados são entendidos. Repetições 
 
 ## 6. Tarefas
 
-<p><img src="painel-tarefas.png" width="32%" alt="Aba Tarefas"></p>
+<p><img src="pt/tasks.png" width="32%" alt="Aba Tarefas"></p>
 
 A aba usa o **Mindwtr** ou o **TaskNotes**. Escolha em **Mais › Ajustes do painel**, com a aba aberta. A escolha vale em todo o Repouso.
 
@@ -164,7 +164,7 @@ Lê as tarefas da cópia do cofre no Kindle ([Notas](#7-notas)), com a configura
 
 ## 7. Notas
 
-<p><img src="painel-notas.png" width="32%" alt="Aba Notas"></p>
+<p><img src="pt/notes.png" width="32%" alt="Aba Notas"></p>
 
 A aba tem duas seções: **Locais**, só no Kindle e sem configurar nada, e **Obsidian**, a cópia do seu cofre.
 
@@ -195,7 +195,7 @@ Sem servidor, escolha a **Pasta no Kindle** e copie o cofre por cabo ou Syncthin
 
 ## 8. Nota à mão
 
-<p><img src="caderno.png" width="32%" alt="Nota à mão com um desenho"></p>
+<p><img src="pt/notebook.png" width="32%" alt="Nota à mão com um desenho"></p>
 
 Escreva e desenhe com o dedo. Abra em **Nota à mão**, na aba Notas ou no menu, ou pela caneta do relógio de mesa. Cada uma é uma nota e aparece na lista da aba.
 
@@ -221,7 +221,7 @@ Para usar só a do Repouso, desligue **Usar o Ink Away, se instalado**.
 
 ## 9. Notícias
 
-<p><img src="painel-noticias.png" width="32%" alt="Aba Notícias"></p>
+<p><img src="pt/news.png" width="32%" alt="Aba Notícias"></p>
 
 As manchetes vêm da lista do plugin [RSS Reader](https://github.com/omer-faruq/rssreader.koplugin) ou, sem ele, de `koreader/repouso/feeds.txt` ([exemplo](../exemplo/feeds.txt)). Em **Grupos**, escolha os feeds: só os marcados são baixados. **Adicionar endereço ›** põe um novo.
 
@@ -260,7 +260,7 @@ O Repouso não altera os arquivos nem as telas do Bookshelf e do SimpleUI.
 
 ## 12. Relógio de mesa
 
-<p><img src="relogio-mesa.png" width="100%" alt="Relógio de mesa, Pomodoro, uma tarefa e o clima em paisagem"></p>
+<p><img src="pt/desk-clock.png" width="100%" alt="Relógio de mesa, Pomodoro, uma tarefa e o clima em paisagem"></p>
 
 Fica em **Mais › Relógio de mesa**. O Kindle não dorme com ele aberto: prefira a tomada. Abaixo de 15% de bateria, volta a bloquear.
 
@@ -277,7 +277,7 @@ Fica em **Mais › Relógio de mesa**. O Kindle não dorme com ele aberto: prefi
 
 ## 13. Receitas
 
-<p><img src="receita-cozinhar.png" width="32%" alt="Um passo da receita, com o tempo contando"></p>
+<p><img src="pt/recipe.png" width="32%" alt="Um passo da receita, com o tempo contando"></p>
 
 Ficam em **Mais › Receitas ›** e abrem sem internet. Cabem até 30, em `koreader/repouso/receitas`.
 

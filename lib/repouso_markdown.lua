@@ -1,22 +1,22 @@
 --[[--
-7.0.6: Markdown para as janelas do painel (tarefas e notas). Só o texto:
-transforma a nota em blocos ({ kind, text, ... }) que repouso_panels_notes.lua
-desenha (títulos maiores e em negrito, listas com recuo, caixas de seleção,
-citações com filete, código em fonte fixa, linhas, tabelas simples).
-Sem nada do KOReader aqui: dá para testar no computador.
+7.0.6: Markdown for the panel windows (tasks and notes). Text only:
+turns the note into blocks ({ kind, text, ... }) that repouso_panels_notes.lua
+draws (larger bold headings, indented lists, checkboxes,
+quotes with a rule, fixed-font code, lines, simple tables).
+Nothing from KOReader here: can be tested on a computer.
 ]]
 local Markdown = {}
 
 Markdown.MAX_BLOCKS = 400
 
---- Marcas de um trecho de linha → texto limpo.
---- 7.5.1: com `Markdown.mark_links`, o nome de cada [[ligação]] vem entre
---- \1 e \2 (blocks() sublinha ou tira a marca).
+--- Marks of a line span → clean text.
+--- 7.5.1: with `Markdown.mark_links`, the name of each [[link]] comes between
+--- \1 and \2 (blocks() underlines it or removes the mark).
 local function lbl(s) return Markdown.mark_links and ("\1" .. s .. "\2") or s end
 
---- 7.31: um "[" sem o fecho por perto (nota estragada, milhares seguidos) fazia
---- cada busca de ligação ir até o fim do texto. Os que estão a mais de FAR bytes
---- do próximo `close` viram \3; Markdown.back os devolve.
+--- 7.31: a "[" without a nearby close (broken note, thousands in a row) made
+--- each link search go to the end of the text. Those more than FAR bytes
+--- from the next `close` become \3; Markdown.back restores them.
 Markdown.FAR = 1000
 function Markdown.near(s, close)
     if #s <= Markdown.FAR or not s:find("[", 1, true) then return s end
@@ -34,27 +34,27 @@ function Markdown.back(s) return (s:gsub("\3", "[")) end
 
 function Markdown.inline(s)
     s = tostring(s or "")
-    s = s:gsub("%%%%.-%%%%", "")                                  -- %%comentário%%
-    s = s:gsub("<[bB][rR]%s*/?>", "\n"):gsub("</?%a[^<>]*>", "")   -- HTML simples
+    s = s:gsub("%%%%.-%%%%", "")                                  -- %%comment%%
+    s = s:gsub("<[bB][rR]%s*/?>", "\n"):gsub("</?%a[^<>]*>", "")   -- simple HTML
     s = Markdown.near(s)
-    s = s:gsub("!%[%[([^%]|]-)|([^%]]-)%]%]", "%2")                 -- ![[anexo|x]]
-    s = s:gsub("!%[%[([^%]]-)%]%]", "[%1]")                         -- ![[anexo]]
-    s = s:gsub("!%[([^%]]*)%]%b()", "%1")                           -- ![alt](imagem)
-    s = s:gsub("%[%[([^%]|]-)|([^%]]-)%]%]", function(_, a) return lbl(a) end) -- [[nota|apelido]]
+    s = s:gsub("!%[%[([^%]|]-)|([^%]]-)%]%]", "%2")                 -- ![[attachment|x]]
+    s = s:gsub("!%[%[([^%]]-)%]%]", "[%1]")                         -- ![[attachment]]
+    s = s:gsub("!%[([^%]]*)%]%b()", "%1")                           -- ![alt](image)
+    s = s:gsub("%[%[([^%]|]-)|([^%]]-)%]%]", function(_, a) return lbl(a) end) -- [[note|alias]]
     s = s:gsub("%[%[([^%]]-)%]%]", function(l) return lbl((l:gsub("#%^?", " › "))) end)
-    s = s:gsub("%[([^%]]+)%]%b()", "%1")                            -- [texto](link)
+    s = s:gsub("%[([^%]]+)%]%b()", "%1")                            -- [text](link)
     s = Markdown.back(s)
     s = s:gsub("`([^`]+)`", "%1")
     s = s:gsub("%*%*%*(.-)%*%*%*", "%1"):gsub("%*%*(.-)%*%*", "%1"):gsub("__(.-)__", "%1")
     s = s:gsub("~~(.-)~~", "%1"):gsub("==(.-)==", "%1")
-    s = s:gsub("%f[%w%*]%*([^%*%s][^%*]-)%*", "%1")                 -- *itálico*
-    s = s:gsub("%f[%w_]_([^_%s][^_]-)_%f[^%w_]", "%1")              -- _itálico_
-    s = s:gsub("%s+%^[%w%-]+%s*$", "")                              -- ^id-do-bloco
-    s = s:gsub("\\([%p])", "%1")                                    -- \* escapado
+    s = s:gsub("%f[%w%*]%*([^%*%s][^%*]-)%*", "%1")                 -- *italic*
+    s = s:gsub("%f[%w_]_([^_%s][^_]-)_%f[^%w_]", "%1")              -- _italic_
+    s = s:gsub("%s+%^[%w%-]+%s*$", "")                              -- ^block-id
+    s = s:gsub("\\([%p])", "%1")                                    -- escaped \*
     return s
 end
 
---- A linha inteira está em negrito ("**Assim**")?
+--- Is the whole line bold ("**Like this**")?
 local function allBold(s)
     return s:match("^%*%*[^%*].-%*%*$") ~= nil or s:match("^__[^_].-__$") ~= nil
 end
@@ -65,7 +65,7 @@ local function indentOf(spaces)
     return math.min(4, math.floor(n / 2))
 end
 
---- 7.5: a ligação [[ ]] de um trecho, se houver uma só (o toque abre a nota).
+--- 7.5: the [[ ]] link of a span, if there is only one (tap opens the note).
 function Markdown.oneLink(raw)
     local found
     for bang, inner in Markdown.near(tostring(raw or ""), "]]"):gmatch("(!?)%[%[(.-)%]%]") do
@@ -78,7 +78,7 @@ function Markdown.oneLink(raw)
     return found and found ~= "" and found or nil
 end
 
--- 7.5: as células cruas; "|" dentro de [[nota|apelido]] (ou escapado \|) não divide
+-- 7.5: raw cells; "|" inside [[note|alias]] (or escaped \|) does not split
 local function rawCells(line)
     line = line:gsub("^%s*|", ""):gsub("|%s*$", "")
     local out, buf, depth, i = {}, {}, 0, 1
@@ -102,23 +102,23 @@ local function cells(line)
     return out
 end
 
---- Texto (sem as propriedades) → lista de blocos:
+--- Text (without the properties) → list of blocks:
 ---   { kind = "h", level = 1..6, text }
 ---   { kind = "p", text, strong = true|nil }
 ---   { kind = "li", text, bullet = "•"|"3.", indent = 0..4 }
----   { kind = "task", text, done = bool, indent = 0..4, line = n (7.2: a linha no texto) }
+---   { kind = "task", text, done = bool, indent = 0..4, line = n (7.2: the line in the text) }
 ---   { kind = "quote", text, title = "Atenção"|nil }
 ---   { kind = "code", text }
 ---   { kind = "rule" }
 ---   { kind = "row", cells = {...}, header = bool }
----   { kind = "hand", id = "2026-12-22-213005" } (7.23: a folha à mão desta nota)
+---   { kind = "hand", id = "2026-12-22-213005" } (7.23: this note's handwritten sheet)
 
 local blocksOf
--- 7.31: as consultas do Obsidian não rodam no Kindle: uma linha no lugar do código
+-- 7.31: Obsidian queries do not run on the Kindle: one line in place of the code
 local QUERIES = { dataview = true, dataviewjs = true, base = true }
 local function queryFence(line) return QUERIES[(line:match("^%s*[`~][`~][`~]+%s*([%w_%-]+)") or ""):lower()] end
 function Markdown.queryText() return require("repouso_i18n").T("Consulta do Obsidian: abra no computador") end
--- o texto sem as marcas e onde estava cada uma: { {primeira, última letra} }
+-- the text without marks and where each was: { {first, last letter} }
 local function marked(t)
     local out, ranges, n, from = {}, {}, 0, nil
     for ch in t:gmatch("[%z\1-\127\192-\255][\128-\191]*") do
@@ -131,8 +131,8 @@ local function marked(t)
     return table.concat(out), #ranges > 0 and ranges or nil
 end
 
---- `opts.underline`: a ligação que o toque abre (b.link) vem sublinhada: as
---- letras dela em b.under (7.24: quem desenha faz o traço).
+--- `opts.underline`: the link the tap opens (b.link) comes underlined: its
+--- letters in b.under (7.24: whoever draws makes the line).
 function Markdown.blocks(text, opts)
     if not (opts and opts.underline) then return blocksOf(text) end
     Markdown.mark_links = true
@@ -201,7 +201,7 @@ blocksOf = function(text)
                     title = title ~= "" and Markdown.inline(title) or (kind:sub(1, 1):upper() .. kind:sub(2):lower()),
                 }
             elseif quote and quote.query then
-                quote.query = not body:match("^%s*```") -- a consulta dentro de um aviso
+                quote.query = not body:match("^%s*```") -- the query inside a callout
             else
                 quote = quote or { lines = {} }
                 quote.query = queryFence(body)
@@ -280,7 +280,7 @@ blocksOf = function(text)
     return out
 end
 
---- Texto simples de um bloco (para contar, procurar, mostrar em uma linha).
+--- Plain text of a block (for counting, searching, showing in one line).
 function Markdown.plain(b)
     if b.kind == "task" then return (b.done and "✓ " or "○ ") .. b.text end
     if b.kind == "li" then return b.bullet .. " " .. b.text end

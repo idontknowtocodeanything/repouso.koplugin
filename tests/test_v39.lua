@@ -1,6 +1,6 @@
--- 3.9: correções (tarefas do dia, pouca memória, opções antigas, menu) e
--- seções novas, ordem e noite na tela de descanso, continuar lendo,
--- "atualizado às", tela de emergência e resumo do diagnóstico.
+-- 3.9: fixes (tasks of the day, low memory, old options, menu) and
+-- new sections, order and night on the sleep screen, continue reading,
+-- "updated at", emergency screen and diagnostics summary.
 local T = require("testlib")
 local S = require("stubs")
 local V = require("repouso_view")
@@ -76,7 +76,7 @@ plug:setSetting("lock_section_order", nil); plug:setSetting("section_order", nil
 
 T.suite("à noite: o modelo por horário (6.3)")
 local function at(h) return os.time{ year = 2026, month = 12, day = 12, hour = h, min = 0 } end
--- 6.3: "À noite, só livro e leitura" virou o modelo Leitura na Noite e na Madrugada
+-- 6.3: "At night, only book and reading" became the Reading layout at Noite and Madrugada
 T.ok(plug:shows("screensaver", "agenda", at(22)), "a lista vale a qualquer hora")
 T.ok(plug:eveningLock(at(22)) and plug:eveningLock(at(3)) and not plug:eveningLock(at(10)), "noite: 18 às 5 h")
 

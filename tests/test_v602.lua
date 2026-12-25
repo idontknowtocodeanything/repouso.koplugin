@@ -1,6 +1,6 @@
--- 6.0.2: contagem igual à do SimpleUI (tempo restante com o limite por
--- página, dias só com tempo de leitura, dias congelados da sequência) e o
--- capítulo dos personagens quando o sumário traz só um número.
+-- 6.0.2: count equal to SimpleUI's (remaining time with the per-page
+-- limit, days only with reading time, frozen days of the streak) and the
+-- chapter of the characters when the table of contents has only a number.
 local T = require("testlib")
 local S = require("stubs")
 local Main = require("main")
@@ -68,7 +68,7 @@ package.preload["lua-ljsqlite3/init"] = function()
             exec = function(_, sql)
                 queries[#queries + 1] = sql
                 if sql:find("SELECT DISTINCT date", 1, true) then
-                    -- ontem e anteontem lidos; 3 dias atrás congelado; 4 e 5 lidos
+                    -- yesterday and the day before read; 3 days ago frozen; 4 and 5 read
                     return { { k(1), k(2), k(4), k(5), k(40), k(41), k(42), k(43) } }
                 end
             end,
@@ -207,7 +207,7 @@ T.ok(S.shown[1] and S.shown[1].buttons and S.shown[1].buttons[1].text == "Conect
 plug.mindwtrConfigured = function() return true end
 plug.mindwtrSource = function() return "https://dav.exemplo/mw/", "u", "p" end
 plug:setSetting("mindwtr_queue", nil)
--- sem Wi-Fi: vai direto para a fila, sem a pergunta "Enviar depois / Ligar Wi-Fi"
+-- without Wi-Fi: goes straight to the queue, without the "Enviar depois / Ligar Wi-Fi" question
 S.shown = {}
 Panels.mindwtrWrite(plug, "nova tarefa", function() return true end, "ok", "falhou: ",
     { op = "add", title = "Ligar para o banco", auto = true, quiet = true })
@@ -258,7 +258,7 @@ T.ok(cut == nil or not cut:find("[\128-\191]$") or cut:find("Ó$"), "não deixa 
 local dang = fit("Mora perto do porto e da praça central da cidade velha", ff, 160)
 T.ok(dang and not (dang:match(" do$") or dang:match(" e$") or dang:match(" da$")), "não termina em palavra solta (do, e, da)")
 T.eq(fit("", ff, 100), nil, "vazio: nada")
-for w = 60, 500, 20 do -- 7.26: a linha do clima ao lado da capa terminava em "26° ·"
+for w = 60, 500, 20 do -- 7.26: the weather line beside the cover ended in "26° ·"
     local rain = fit("24° → 26° · chuva às 19h (70%)", ff, w)
     T.ok(rain == nil or not rain:find("·$"), "sem o ponto do meio solto no fim (" .. w .. ")")
 end

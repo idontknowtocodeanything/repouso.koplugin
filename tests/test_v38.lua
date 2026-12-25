@@ -1,5 +1,5 @@
--- 3.8: o painel (aberto por você) e a tela de descanso (Kindle bloqueado)
--- escolhem as seções separadamente.
+-- 3.8: the panel (opened by you) and the sleep screen (Kindle locked)
+-- choose sections separately.
 local T = require("testlib")
 local S = require("stubs")
 local dir = S.dir .. "/v38"

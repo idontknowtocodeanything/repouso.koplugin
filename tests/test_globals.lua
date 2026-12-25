@@ -1,7 +1,7 @@
--- Nenhum arquivo do plugin pode ler ou escrever variáveis globais fora da lista.
--- Um global esquecido (ex.: usar "Extras" sem o require) só falha na hora do
--- toque, e no KOReader um erro desses fecha o programa. Este teste pega isso
--- antes, lendo o bytecode de cada arquivo (luajit -bl).
+-- No plugin file may read or write global variables outside the list.
+-- A forgotten global (e.g. using "Extras" without the require) only fails at
+-- tap time, and in KOReader such an error closes the program. This test catches it
+-- beforehand, reading each file's bytecode (luajit -bl).
 local T = require("testlib")
 local lfs = require("lfs")
 

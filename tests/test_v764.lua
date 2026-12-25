@@ -1,4 +1,4 @@
--- 7.6.4: a aba Mais (os jogos saíram na 7.16).
+-- 7.6.4: the More tab (games were removed in 7.16).
 local T = require("testlib")
 require("stubs")
 local Dashboard = require("main")

@@ -1,13 +1,13 @@
 --[[--
-7.26: Receber do celular ›: sem instalar nada e sem o Koofr.
+7.26: Receber do celular ›: nothing to install and no Koofr.
 
-A janela mostra um código QR. O celular, no mesmo Wi-Fi, abre a página que o
-próprio Kindle serve (repouso_recipe_server.lua): uma caixa para colar o link ou o
-texto da receita. O texto é guardado na hora; o link é baixado no processo
-separado, e a página conta se deu certo. Tudo fecha com a janela.
+The window shows a QR code. The phone, on the same Wi-Fi, opens the page the
+Kindle itself serves (repouso_recipe_server.lua): a box to paste the link or the
+recipe text. Text is saved at once; a link is downloaded in the separate
+process, and the page says whether it worked. Everything closes with the window.
 
-7.31: também o endereço do calendário. O que muda de um para o outro (a página, o
-que fazer com o texto, a janela) está em Receive.recipes e Receive.calendar.
+7.31: also the calendar address. What changes between them (the page, what
+to do with the text, the window) is in Receive.recipes and Receive.calendar.
 ]]
 local Parse = require("repouso_recipe_parse")
 local Popup = require("repouso_popup")
@@ -16,17 +16,17 @@ local Style = require("repouso_style")
 local T = require("repouso_i18n").T
 local UIManager = require("ui/uimanager")
 
-local Receive = { active = nil } -- a janela aberta agora
+local Receive = { active = nil } -- the window open now
 
 local function inbox() return require("repouso_recipe_inbox") end
 local function main() return package.loaded["repouso_main"] end
 
 ---------------------------------------------------------------------------
--- A página do celular
+-- The phone page
 ---------------------------------------------------------------------------
 local ENTITY = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;" }
 local function html(s) return (tostring(s):gsub('[&<>"]', ENTITY)) end
--- texto para dentro de um script ou de uma resposta: nada fecha a tag nem as aspas
+-- text into a script or a reply: nothing closes the tag or the quotes
 local function quote(s)
     return '"' .. tostring(s):gsub('[%c"\\<>&]', function(c) return string.format("\\u%04x", c:byte()) end)
         :gsub("\226\128[\168\169]", " ") .. '"'
@@ -97,7 +97,7 @@ Receive.recipes = {
     got = "Recebida:", button = "Abrir a receita",
 }
 
--- 7.31: um calendário por endereço. Ele não é mostrado nem escrito em lugar nenhum além dos ajustes
+-- 7.31: a calendar by address. It is not shown or written anywhere but the settings
 Receive.calendar = {
     MAX = 2000,
     page = function()
@@ -112,9 +112,9 @@ Receive.calendar = {
 }
 
 ---------------------------------------------------------------------------
--- O que chega
+-- What arrives
 ---------------------------------------------------------------------------
---- O endereço de um calendário e o servidor dele, ou nil e o motivo para a página.
+--- A calendar address and its server, or nil and the reason for the page.
 function Receive.calendar.read(text)
     local url = tostring(text):gsub("^%s+", ""):gsub("%s+$", "")
     if #url > Receive.calendar.MAX then return nil, T("Este endereço é longo demais.") end
@@ -127,7 +127,7 @@ function Receive.calendar.read(text)
     return url, host
 end
 
---- Nada é gravado antes de a pessoa confirmar no Kindle.
+--- Nothing is saved before the person confirms on the Kindle.
 function Receive.calendar.take(session, job, text)
     local url, host = Receive.calendar.read(text)
     if not url then job.s, job.m = "no", host; return end
@@ -135,7 +135,7 @@ function Receive.calendar.take(session, job, text)
     session.popup:received(host, function() session.accepted = url end)
 end
 
--- o que a página diz quando não deu certo; o link continua na lista
+-- what the page says when it didn't work; the link stays listed
 local PASTE = { recusou = "O site não deixou baixar.", sem_receita = "Não achei uma receita nesta página.",
     fora_do_ar = "O site não respondeu.", nao_existe = "A página não existe mais.",
     grande = "A página é grande demais para o Kindle.",
@@ -148,7 +148,7 @@ function Session:finish(job, title, id)
     job.s, job.m, job.t = "ok", T("Recebida. Pode enviar outra."), title
     self.changed = true
     if self.closed then return self:tell() end
-    self.popup:received(title, function() self.open_id = id end) -- 7.29: abre a última que chegou
+    self.popup:received(title, function() self.open_id = id end) -- 7.29: opens the last one that arrived
 end
 
 function Session:tell()
@@ -160,18 +160,18 @@ function Session:tell()
     if self.on_change then Safe.call("receitas", self.on_change, id) end
 end
 
---- Um envio do celular. Devolve o número dele, para a página perguntar depois.
+--- A submission from the phone. Returns its number, for the page to ask later.
 function Session:post(text, n)
-    if self.last and self.last.text == text and self.last.s ~= "no" then return self.last.n end -- o mesmo, outra vez
+    if self.last and self.last.text == text and self.last.s ~= "no" then return self.last.n end -- the same one again
     if self.last then self.last.text = nil end
     local job = { n = #self.jobs + 1, text = text }
     self.jobs[job.n], self.last = job, job
-    pcall(function() UIManager.event_hook:execute("InputEvent") end) -- conta como uso: o Kindle não dorme no meio
+    pcall(function() UIManager.event_hook:execute("InputEvent") end) -- counts as use: the Kindle does not sleep midway
     if self.kind.take then self.kind.take(self, job, text) else self:recipe(job, text, n and self.jobs[n]) end
     return job.n
 end
 
---- Uma receita: o texto entra agora; o link é baixado depois. `before`: o envio que não deu certo.
+--- A recipe: text goes in now; a link is downloaded later. `before`: the submission that failed.
 function Session:recipe(job, text, before)
     local Inbox = inbox()
     local ok, got, why = pcall(Inbox.take, text, before and before.s == "no" and before.entry or nil)
@@ -185,8 +185,8 @@ function Session:recipe(job, text, before)
     end
     if got.id then return self:finish(job, got.title, got.id) end
     job.s, job.m, job.t, job.entry = "wait", T("Baixando do site…"), got.title, got.wait
-    self.changed = true -- o link já está na lista
-    -- depois de responder à página: abrir o outro processo leva um instante
+    self.changed = true -- the link is already listed
+    -- after replying to the page: starting the other process takes a moment
     UIManager:scheduleIn(0.3, function()
         Safe.background("receber do celular", Inbox.fetch, got.wait, function(res) self:downloaded(job, res) end,
             self.plugin, true)
@@ -215,7 +215,7 @@ function Session:status(n)
     return job and json({ n = job.n, s = job.s, m = job.m, t = job.t, old = job.old }) or nil
 end
 
---- Fecha a janela, a porta e o firewall; e solta o Wi-Fi que só ela usava.
+--- Closes the window, port and firewall; and releases the Wi-Fi only it was using.
 function Session:close(why)
     if self.closed then return end
     self.closed = true
@@ -225,17 +225,17 @@ function Session:close(why)
     local D = main()
     D._downloads = math.max(0, (D._downloads or 1) - 1)
     if D.saverWifiOff then pcall(D.saverWifiOff, D, self.was_on) end
-    -- (na próxima volta: esta pode ser o fechamento da própria janela)
+    -- (on the next turn: this may be the closing of the window itself)
     UIManager:nextTick(function() self:tell() end)
     if why == "rede" then Popup.brief(T("O Wi-Fi caiu.")) end
     if why == "erro" then Popup.brief(T("Algo deu errado. Abra de novo.")) end
 end
 
 ---------------------------------------------------------------------------
--- A janela
+-- The window
 ---------------------------------------------------------------------------
--- o código com a margem branca que a câmera precisa (4 quadradinhos), já na imagem: assim ele
--- fica preto no branco também no tema escuro e no modo noturno do KOReader
+-- the code with the white margin the camera needs (4 little squares), already in the image: so it
+-- stays black on white also in the dark theme and in KOReader's night mode
 local function qrImage(text, side)
     local ok, w = pcall(function()
         local Blitbuffer = require("ffi/blitbuffer")
@@ -271,7 +271,7 @@ local function window(session, url)
     local side = math.floor(math.min(w, room, Style.px(460)))
     local qr = qrImage(url, side)
     local top = qr and CenterContainer:new{ dimen = Geom:new{ w = w, h = side }, qr } or VerticalSpan:new{ width = gap }
-    local low = hint:getSize().h -- a janela não muda de tamanho quando chega uma receita
+    local low = hint:getSize().h -- the window does not change size when a recipe arrives
     local content = VerticalGroup:new{ align = "left", top, VerticalSpan:new{ width = gap }, address,
         VerticalSpan:new{ width = gap }, hint, VerticalSpan:new{ width = 0 } }
     local popup
@@ -282,7 +282,7 @@ local function window(session, url)
         local t = text(T(session.kind.got) .. " " .. Parse.cut(title, 60), 0.034)
         content[5], content[6] = t, VerticalSpan:new{ width = math.max(0, low - t:getSize().h) }
         if content.resetLayout then content:resetLayout() end
-        -- o × e o toque fora só fecham
+        -- the × and a tap outside only close
         self.buttons[1] = { text = T(session.kind.button), callback = function()
             accept()
             session:close("botão")
@@ -290,7 +290,7 @@ local function window(session, url)
         self:build()
         UIManager:setDirty(self, function() return "ui", self.frame.dimen end)
     end
-    -- bloquear, desligar o Wi-Fi ou sair do KOReader: fecha antes
+    -- locking, turning Wi-Fi off or leaving KOReader: closes first
     for ev, why in pairs({ onSuspend = "bloqueio", onNetworkDisconnecting = "rede", onNetworkDisconnected = "rede",
         onPowerOff = "saída", onReboot = "saída", onExit = "saída", onRestart = "saída" }) do
         popup[ev] = function() session:close(why) end
@@ -298,14 +298,14 @@ local function window(session, url)
     return popup
 end
 
---- Dá para receber aqui?
+--- Can it receive here?
 function Receive.available()
     return (pcall(require, "socket")) and (pcall(require, "ui/network/manager"))
 end
 
---- Abre a janela; pede o Wi-Fi, se estiver desligado (recusou: nada acontece).
---- `on_change(id)`: a lista mudou; `id`: a receita a abrir (ao fechar a janela, ou quando um download acaba depois).
---- `kind` (7.31): Receive.calendar: on_change(endereço), ou sem ele, se nada foi aceito. Sem `kind`, receitas.
+--- Opens the window; asks for Wi-Fi if off (refused: nothing happens).
+--- `on_change(id)`: list changed; `id`: recipe to open (on closing the window or after a later download).
+--- `kind` (7.31): Receive.calendar: on_change(address), or none if nothing was accepted. No `kind`, recipes.
 function Receive.open(plugin, on_change, kind)
     if Receive.active then return end
     local Recipes, D = require("repouso_recipes"), main()
@@ -313,12 +313,12 @@ function Receive.open(plugin, on_change, kind)
     if kind == Receive.recipes and #Recipes.files() >= Recipes.MAX then return Popup.brief(inbox().reason("cheio")) end
     local was_on = D.wifiOn and D.wifiOn()
     local function go()
-        if Receive.active or D._suspended then return end -- (o Wi-Fi demorou, e o Kindle já foi bloqueado)
+        if Receive.active or D._suspended then return end -- (Wi-Fi took too long, and the Kindle was already locked)
         local s = setmetatable({ plugin = plugin, on_change = on_change, kind = kind, jobs = {}, was_on = was_on }, Session)
         local ok, srv = pcall(require("repouso_recipe_server").start, {
             page = function(nonce) return Receive.page(nonce, kind) end, post = function(text, n) return s:post(text, n) end,
             status = function(n) return s:status(n) end,
-            -- fora da vez do servidor: fechar uma janela ali mexeria na lista que o KOReader está percorrendo
+            -- outside the server's turn: closing a window there would touch the list KOReader is iterating
             on_stop = function(why) UIManager:nextTick(function() s:close(why) end) end,
         })
         if not ok or not srv then
@@ -328,7 +328,7 @@ function Receive.open(plugin, on_change, kind)
             return Popup.brief(T("Não deu para abrir. Veja se o Kindle está ligado ao Wi-Fi de casa."))
         end
         s.server, Receive.active = srv, s
-        D._downloads = (D._downloads or 0) + 1 -- (o saverWifiOff espera)
+        D._downloads = (D._downloads or 0) + 1 -- (saverWifiOff waits)
         local okw, popup = pcall(window, s, srv.url)
         if not okw then
             s:close("erro")
@@ -338,7 +338,7 @@ function Receive.open(plugin, on_change, kind)
         UIManager:show(popup)
     end
     local ok, NM = pcall(require, "ui/network/manager")
-    local wait = ok and (NM.runWhenConnected or NM.runWhenOnline) -- basta a rede de casa
+    local wait = ok and (NM.runWhenConnected or NM.runWhenOnline) -- the home network is enough
     if wait then wait(NM, Safe.wrap("receber do celular", go)) else go() end
 end
 

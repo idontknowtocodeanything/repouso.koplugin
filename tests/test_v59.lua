@@ -1,4 +1,4 @@
--- 5.9: downloads num processo separado (fork de verdade, memória própria).
+-- 5.9: downloads in a separate process (real fork, own memory).
 local T = require("testlib")
 local S = require("stubs")
 local U = require("fakefork")
@@ -61,7 +61,7 @@ os.remove(cache)
 CalendarStore.downloadAll = function(_, urls)
     local f = io.open(cache, "w"); f:write("BEGIN:VCALENDAR\nEND:VCALENDAR\n"); f:close()
     SHARED_MARK = "baixou no filho" -- luacheck: ignore
-    -- um ajuste gravado lá dentro não vai para o arquivo: volta com o resultado
+    -- a setting saved in there does not go to the file: it returns with the result
     plug:setSetting("bg_test_child", "veio do filho")
     HttpClient.markDown("timeout")
     return 1, urls[1]:find("ruim") and { "Agenda X: HTTP 404" } or {}
@@ -83,7 +83,7 @@ T.eq(Main.setSetting, real_set, "os ajustes do KOReader continuam os de sempre")
 T.eq(plug:getSetting("bg_test_child"), "veio do filho", "o ajuste do filho é aplicado aqui")
 T.ok(HttpClient.isDown(), "o estado da rede do filho chega aqui")
 HttpClient.markUp()
--- rede boa: as duas etapas e o resumo depois da última
+-- good network: the two stages and the summary after the last
 CalendarStore.downloadAll = function(_, urls)
     local f = io.open(cache, "w"); f:write("BEGIN:VCALENDAR\nEND:VCALENDAR\n"); f:close()
     if urls[1]:find("ruim") then return 0, { "Agenda X: HTTP 404" } end
@@ -112,8 +112,8 @@ plug:download(true, "agenda", false, function() finished = true end)
 pump(function() return finished end)
 T.eq(U.forks - forks0, 0, "desligado no menu: do jeito de antes")
 plug:setSetting("bg_downloads", nil)
--- 6.0: tarefas com mudanças na fila: também no processo separado; o que
--- foi posto na fila durante o envio continua lá
+-- 6.0: tasks with queued changes: also in the separate process; what
+-- was queued during the send stays there
 local real_conf, real_src = plug.mindwtrConfigured, plug.mindwtrSource
 local Mw = require("repouso_mindwtr")
 local real_fetch = Mw.fetch
@@ -126,7 +126,7 @@ local B = { op = "postpone", id = "b", at = 200 }
 plug:setSetting("mindwtr_queue", { A })
 local real_flush = plug.flushMindwtrQueue
 plug.flushMindwtrQueue = function(p)
-    -- no filho: envia a única mudança da fila (demora um pouco)
+    -- in the child: sends the only queued change (takes a while)
     U.sleep(300)
     p:setSetting("mindwtr_queue", nil)
     Main.diag.mindwtr_queue = "fila do Mindwtr: 1 enviada(s)"
@@ -137,7 +137,7 @@ forks0 = U.forks
 plug:download(true, "agenda", false, function() finished = true end)
 T.eq(U.forks - forks0, 1, "fila do Mindwtr com mudanças: no processo separado")
 T.ok(Main._mw_flushing, "enquanto isso, o KOReader não começa outro envio")
--- a pessoa marca outra tarefa durante o envio
+-- the person marks another task during the send
 plug:setSetting("mindwtr_queue", { A, B })
 pump(function() return finished end)
 local q = plug:getSetting("mindwtr_queue")
@@ -162,7 +162,7 @@ plug.newsConfigured = function() return true end
 plug.newsFeeds = function() return { { url = "https://a.invalido/rss" }, { url = "https://b.invalido/rss" } } end
 plug.fetchNews = function(p)
     U.sleep(100)
-    p:setSoft("news_last", 12345) -- 7.3: como o fetchNews de verdade
+    p:setSoft("news_last", 12345) -- 7.3: like the real fetchNews
     return "Notícias: 2 novas.", nil
 end
 local prefetched = false

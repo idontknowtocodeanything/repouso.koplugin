@@ -1,7 +1,7 @@
 --[[--
-Janela "Dos seus plugins" (6.5): personagens do X-Ray (6.6), revisão do Page
-Scrubber, nota do dia do Obsidian e as notícias salvas. Só leitura; os botões levam a cada lugar.
-Carregado por repouso_panels.lua: require("repouso_panels_plugins")(Panels, P).
+"Dos seus plugins" window (6.5): X-Ray characters (6.6), Page Scrubber
+review, Obsidian day note and saved news. Read only; the buttons lead to each place.
+Loaded by repouso_panels.lua: require("repouso_panels_plugins")(Panels, P).
 ]]
 return function(Panels, P)
 local Popup = P.Popup
@@ -16,10 +16,10 @@ local sectionLabel = P.sectionLabel
 local text = P.text
 local FrameContainer = P.FrameContainer
 
---- 7.28: os botões cabem numa linha, com o nome inteiro na letra normal deles?
+--- 7.28: do the buttons fit on one line, with the whole name in their normal font?
 local function fitsRow(list)
     local TextWidget = require("ui/widget/textwidget")
-    local face = require("ui/font"):getFace((P.DashboardView.resolveFonts()), 20) -- a de Popup.tall
+    local face = require("ui/font"):getFace((P.DashboardView.resolveFonts()), 20) -- Popup.tall's
     local room = math.floor(Popup.outerWidth() / #list) - 2 * (Size.padding.button or 0) - 2 * (Size.line.medium or 1)
     for _, b in ipairs(list) do
         local tw = TextWidget:new{ text = b.text, face = face, bold = true }
@@ -30,16 +30,16 @@ local function fitsRow(list)
     return true
 end
 
---- 7.28: as páginas e os botões da janela do livro. No livro em leitura, também
---- X-Ray e Estudar, dos plugins instalados: ao lado dos outros ou, sem lugar,
---- numa segunda linha. O texto que não cabe com ela vai para outra página.
+--- 7.28: the pages and buttons of the book window. For the book being read, also
+--- X-Ray and Estudar, from the installed plugins: beside the others or, lacking room,
+--- on a second line. Text that does not fit with it goes to another page.
 function Panels.bookLayout(plugin, file, is_current, body, buttons, w)
     local Plugins = require("repouso_plugins")
     local extra = {}
     if is_current and Plugins.xrayInstalled() then
         extra[1] = { text = T("X-Ray"), close = true, callback = function() Plugins.openXray(plugin, file) end }
     end
-    -- com o modo Estudo desligado para este livro, o Page Scrubber não abriria nada
+    -- with Study mode off for this book, Page Scrubber would open nothing
     if is_current and Plugins.installed("page_scrubber") and Plugins.studyActive(file) then
         extra[#extra + 1] = { text = T("Estudar"), close = true,
             callback = function() Plugins.openStudy(plugin, file) end }
@@ -59,14 +59,14 @@ function Panels.bookLayout(plugin, file, is_current, body, buttons, w)
     local items = {}
     for i, it in ipairs(body) do
         local before = body[i - 1]
-        -- depois do respiro grande vem o título de uma parte: não fica sozinho no pé
+        -- after the big gap comes a section title: it is not left alone at the foot
         local head = before and getmetatable(before) == VerticalSpan and before.width == Size.span.vertical_large * 2
         items[i] = head and { widget = it, keep_with_next = true } or it
     end
     return Popup.paginate(items, max_h, w), buttons
 end
 
---- 6.6: o que cada estado quer dizer, em uma frase.
+--- 6.6: what each state means, in one sentence.
 Panels.STUDY_HINTS = {
     off = "O modo Estudo está desligado. Ligue em Page Scrubber › Configurações › Estudo (em todos os livros ou numa "
         .. "pasta).",
@@ -81,8 +81,8 @@ Panels.XRAY_HINTS = {
     none_yet = "Nenhum personagem apareceu até este ponto do livro.",
 }
 
---- Itens da janela (widgets), a partir do resumo de repouso_plugins.
---- 7.3: `vault_path`: o caminho do ajuste do cofre (tabela de caminhos)
+--- Window items (widgets), from the repouso_plugins summary.
+--- 7.3: `vault_path`: the path of the vault setting (table of paths)
 function Panels.pluginItems(w, c, data, vault_set, on_task, vault_path, on_daily)
     local items = {}
     local tf, mf = regular(0.026), regular(0.022)
@@ -129,11 +129,11 @@ function Panels.pluginItems(w, c, data, vault_set, on_task, vault_path, on_daily
         end
     end
     -- Obsidian
-    -- 7.0.3: quem usa o TaskNotes e não tem nota do dia não vê o aviso da nota do dia
+    -- 7.0.3: TaskNotes users with no day note do not see the day note notice
     if (vault_set and not data.tasknotes) or data.daily then
         local dn = data.daily
         section(dn and dn.is_local and "NOTA DO DIA" or "NOTA DO DIA · OBSIDIAN")
-        -- 7.24: a data como se lê, e o toque abre a nota
+        -- 7.24: the date as read, and a tap opens the note
         local name = dn and require("repouso_vaultnotes").shown(dn.name) or ""
         if dn and #dn.open > 0 then
             for i, t in ipairs(dn.open) do
@@ -151,7 +151,7 @@ function Panels.pluginItems(w, c, data, vault_set, on_task, vault_path, on_daily
             hint("Ainda não há nota de hoje no cofre.")
         end
     end
-    -- 7.0.3: TaskNotes (para hoje e atrasadas; o toque abre a tarefa)
+    -- 7.0.3: TaskNotes (for today and overdue; tap opens the task)
     local tn = data.tasknotes
     if tn then
         section("PARA HOJE · TASKNOTES")
@@ -187,7 +187,7 @@ function Panels.pluginItems(w, c, data, vault_set, on_task, vault_path, on_daily
             )
         end
     end
-    -- salvas
+    -- saved
     if data.saved then
         section("PARA LER DEPOIS")
         items[#items + 1] = text(
@@ -198,7 +198,7 @@ function Panels.pluginItems(w, c, data, vault_set, on_task, vault_path, on_daily
         )
     end
     if first then
-        -- 7.3: o caminho vem da tabela de caminhos (repouso_menu.lua)
+        -- 7.3: the path comes from the table of paths (repouso_menu.lua)
         hint(
             string.format(
                 T(
@@ -212,8 +212,8 @@ function Panels.pluginItems(w, c, data, vault_set, on_task, vault_path, on_daily
     return items
 end
 
---- 7.0.3: uma tarefa do TaskNotes: as datas, a prioridade e o projeto
---- (7.0.6: e o texto da nota, com o Markdown desenhado).
+--- 7.0.3: a TaskNotes task: dates, priority and project
+--- (7.0.6: and the note text, with the Markdown drawn).
 function Panels.taskNoteItems(plugin, t, w, c)
     local mf, tf = regular(0.024), regular(0.027)
     local items = {}
@@ -237,7 +237,7 @@ function Panels.taskNoteItems(plugin, t, w, c)
         )
     end
     local vault = plugin:getSetting("obsidian_vault")
-    -- 7.0.6: o texto da tarefa (o corpo da nota), com o Markdown desenhado
+    -- 7.0.6: the task text (the note body), with the Markdown drawn
     local okb, body = pcall(function()
         local VN = require("repouso_vaultnotes")
         return VN.body(VN.read(vault, t.rel) or "")
@@ -249,7 +249,7 @@ function Panels.taskNoteItems(plugin, t, w, c)
     return items, vault
 end
 
---- Conclui a tarefa na nota dela. true: gravou. 7.22: dá para desfazer.
+--- Completes the task in its note. true: written. 7.22: can be undone.
 function Panels.taskNoteDone(plugin, vault, t, undone)
     local ok, undo = require("repouso_tasknotes").complete(vault, t.rel)
     if not ok then
@@ -274,8 +274,8 @@ function Panels.taskNoteDone(plugin, vault, t, undone)
     return true
 end
 
---- Feita (não recorrente) grava na nota e a sincronização leva ao servidor.
---- `back`: nil volta à janela Dos seus plugins; false, ao painel.
+--- Feita (non-recurring) writes to the note and sync takes it to the server.
+--- `back`: nil returns to the Dos seus plugins window; false, to the panel.
 function Panels.showTaskNote(plugin, t, back)
     local c = colors(plugin)
     local w = Popup.contentWidth()
@@ -290,7 +290,7 @@ function Panels.showTaskNote(plugin, t, back)
             if Panels.taskNoteDone(plugin, vault, t) and back then back() end
         end }
     end
-    -- 7.3: sem "Fechar" (há o ×)
+    -- 7.3: no "Fechar" (there is the ×)
     local popup = Popup:new{
         title = t.title,
         subtitle = t.late and T("atrasada") or "TaskNotes",
@@ -303,8 +303,8 @@ function Panels.showTaskNote(plugin, t, back)
     return popup
 end
 
---- 7.0.3: "+ Nova tarefa" na página Tarefas pelo TaskNotes: o título no
---- teclado vira uma nota de tarefa na pasta do TaskNotes (sobe na sincronização).
+--- 7.0.3: "+ Nova tarefa" on the Tasks page via TaskNotes: the title typed
+--- becomes a task note in the TaskNotes folder (uploads on sync).
 function Panels.newTaskNote(plugin)
     local vault = plugin:getSetting("obsidian_vault")
     if type(vault) ~= "string" or vault == "" then return end
@@ -323,7 +323,7 @@ function Panels.newTaskNote(plugin)
                 local title = dialog:getInputText() or ""
                 if not title:match("%S") then close(); return end
                 local rel, err = require("repouso_tasknotes").create(vault, title)
-                if not rel then -- 7.24: a caixa fica aberta: o que foi digitado não se perde
+                if not rel then -- 7.24: the box stays open: what was typed is not lost
                     local okm, InfoMessage = pcall(require, "ui/widget/infomessage")
                     if okm then
                         UIManager:show(InfoMessage:new{
@@ -347,9 +347,9 @@ end
 
 function Panels.showPlugins(plugin)
     local Plugins = require("repouso_plugins")
-    Plugins.invalidate() -- a janela sempre mostra o estado de agora
-    -- 6.6: com o livro aberto, os personagens de agora (mesmo com a seção
-    -- desligada na tela de descanso)
+    Plugins.invalidate() -- the window always shows the current state
+    -- 6.6: with the book open, the current characters (even with the section
+    -- turned off on the sleep screen)
     if plugin.isReading and plugin:isReading() and plugin.prepareXrayPeople then
         pcall(plugin.prepareXrayPeople, plugin)
     end
@@ -366,7 +366,7 @@ function Panels.showPlugins(plugin)
         UIManager:close(popup)
         Panels.showNote(plugin, rel, { back = function() Panels.showPlugins(plugin) end })
     end or nil
-    -- 7.31: só os botões que têm o que abrir
+    -- 7.31: only the buttons that have something to open
     local buttons = {}
     local function add(on, label, fn)
         if on then buttons[#buttons + 1] = { text = T(label), close = true, callback = fn } end

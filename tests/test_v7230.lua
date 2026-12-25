@@ -1,5 +1,5 @@
--- 7.23: mais jogos reconhecidos e escolhidos à mão, o alfinete, a data das
--- notas e as ligações sem o Obsidian.
+-- 7.23: more games recognized and chosen by hand, the pin, the date of
+-- notes and links without Obsidian.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -38,7 +38,7 @@ T.eq(names((Games.items(plug, set))), "Relógio", "a sua escolha vale mais que o
 plug:setSetting("games_picked", nil)
 over = Games.show(plug, { relogio = set.relogio })
 T.ok(#over.items == 2 and over.buttons[2].action == "pick", "nenhum reconhecido: dá para escolher")
--- o KOReader esvaziou a lista dele: os registrados no menu e na tela completam
+-- KOReader emptied its list: those registered in the menu and on screen fill it in
 local Loader = package.loaded["pluginloader"]
 package.loaded["pluginloader"] = { loaded_plugins = {} }
 local ui = plug.ui

@@ -1,6 +1,6 @@
--- 5.9: convivência com outros plugins. O Repouso não deixa globais, não muda
--- o package.path, não consome eventos que todos recebem e só intercepta a
--- tela de descanso (repassando quando não assume).
+-- 5.9: coexistence with other plugins. Repouso leaves no globals, does not change
+-- package.path, does not consume events everyone receives and only intercepts the
+-- sleep screen (passing through when it does not take over).
 local T = require("testlib")
 local S = require("stubs")
 
@@ -27,7 +27,7 @@ for f in ls:lines() do
 end
 ls:close()
 
--- uso normal: eventos, painel, diagnóstico, bloqueio
+-- normal use: events, panel, diagnostics, lock
 for _, ev in ipairs({ "onReaderReady", "onPageUpdate", "onSuspend", "onResume", "onNetworkConnected", "onCloseDocument", "onEndOfBook", "onFlushSettings" }) do
     pcall(plug[ev], plug, 1)
 end
@@ -51,7 +51,7 @@ for _, ev in ipairs({ "onReaderReady", "onPageUpdate", "onSuspend", "onResume", 
     T.ok(r[1] and r[2] == nil, ev .. " devolve nil (o evento segue para os outros plugins)")
 end
 do
-    -- mesmo um handler com erro não derruba nem consome
+    -- even a handler with an error does not crash or consume
     local real = Main.scheduleWarm
     Main.scheduleWarm = function() error("falha de teste") end
     local ok, r = pcall(plug.onEndOfBook, plug)
@@ -69,7 +69,7 @@ Main._wrapper, Main._setup_wrapper, Main._rewraps = nil, nil, {}
 Main.patchScreensaver()
 local ours = SS.show
 T.ok(ours ~= real_show and ours == Main._wrapper, "o Repouso intercepta só o show/setup")
--- outro plugin (estilo Storefront) se põe por cima e chama o de baixo
+-- another plugin (Storefront style) puts itself on top and calls the one below
 local outer_calls = 0
 SS.show = function(ss, ...) outer_calls = outer_calls + 1; return ours(ss, ...) end
 Main.takesOver = function() return false, "desligada no menu: proteção padrão" end
@@ -78,7 +78,7 @@ SS.show(ss)
 T.eq(outer_calls, 1, "o outro plugin roda")
 T.eq(#calls, 1, "Repouso desligado: o KOReader mostra a dele uma vez")
 T.eq(ss._repouso_passthrough, nil, "nenhuma marca fica para trás")
--- assumindo: o Repouso mostra a sua e não chama o original
+-- taking over: Repouso shows its own and does not call the original
 calls = {}
 local painted = 0
 local real_sas = plug.showAsScreensaver
@@ -89,12 +89,12 @@ Main.findInstance = function() return plug end
 SS.show(ss)
 T.eq(painted, 1, "Repouso ligado: a tela do Repouso sai")
 T.eq(#calls, 0, "sem pintar duas vezes")
--- falha do Repouso: cai para a do KOReader, sem erro para o outro plugin
+-- Repouso failure: falls back to KOReader's, with no error for the other plugin
 plug.showAsScreensaver = function() error("falha de teste") end
 local ok = pcall(SS.show, ss)
 T.ok(ok and #calls == 1, "a falha vira a proteção padrão, uma vez")
 plug.showAsScreensaver, Main.findInstance = real_sas, real_find
--- de novo no patch: com o outro por cima, não briga a cada evento
+-- again in the patch: with the other on top, no fight on every event
 local wrapped_by_other = SS.show
 for _ = 1, 5 do Main.patchScreensaver() end
 T.ok(Main._rewraps.show <= Main.REWRAP_MAX + 1, "volta por cima no máximo " .. Main.REWRAP_MAX .. " vezes")

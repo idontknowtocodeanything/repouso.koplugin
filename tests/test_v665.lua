@@ -1,5 +1,5 @@
--- 6.6.5: estatísticas em barras no painel; fora da tela de descanso;
--- o trecho do dia ao lado da capa no modelo Leitura.
+-- 6.6.5: statistics as bars on the panel; off the sleep screen;
+-- the excerpt of the day beside the cover in the Reading layout.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -37,7 +37,7 @@ T.ok(plug:shows("standby", "stats"), "o painel continua com elas")
 plug:setHiddenIn("screensaver", "stats", false)
 T.ok(plug:shows("screensaver", "stats"), "quem liga na lista vê de novo")
 plug:setSetting("hide_on_lock", nil)
--- migração: quem já tinha a lista guardada perde as estatísticas no bloqueio uma vez
+-- migration: those who had the list saved lose statistics on lock once
 local st = Dashboard._store()
 st:saveSetting("settings_version", 9)
 st:saveSetting("hide_on_lock", { stats = false, week = false })
@@ -82,7 +82,7 @@ pcall(V.build, pc)
 T.eq(table.concat(used, ","), "cards", "quem escolheu cartões continua com eles")
 V.readingStats, V.readingCards = real_stats, real_cards
 T.eq(#S.late_inserts, before, "nenhuma linha incluída depois da medida")
--- o contexto: semana montada no painel com barras
+-- the context: week built on the panel with bars
 plug:setSetting("panel_stats_style", nil)
 local bc = plug:buildContext("standby")
 T.eq(bc.cards_style, "bars", "contexto: barras")
@@ -101,7 +101,7 @@ local function lockCtx()
     c.quote = { text = QUOTE, title = "Outro livro", author = "Alguém" }
     return c
 end
-V.einkHighlight = false -- 7.6.7: aqui o grifo de antes
+V.einkHighlight = false -- 7.6.7: here the earlier highlight
 before = #S.late_inserts
 local lc = lockCtx()
 local bw = V.readingBook(lc, 528, 348)
@@ -112,21 +112,21 @@ local tpl = V._buildReadingTemplate(lockCtx(), 528, 690)
 local all = textsOf(tpl)
 T.eq(count(all, "GRIFO DO DIA"), 1, "não se repete embaixo")
 T.eq(#S.late_inserts, before, "nenhuma linha incluída depois da medida")
--- capa baixa: não cabe ao lado; o trecho vai para baixo como antes
+-- short cover: doesn't fit beside; the excerpt goes below as before
 local small = V.readingBook(lockCtx(), 528, 120)
 T.ok(not small.repouso_quote, "capa baixa: o trecho não entra ao lado")
--- sem trecho, nada muda
+-- without excerpt, nothing changes
 local nq = lockCtx(); nq.quote = nil
 T.ok(not V.readingBook(nq, 528, 348).repouso_quote, "sem trecho do dia: nada ao lado")
--- sem capa, também não
+-- without cover, neither
 local nc = lockCtx(); nc.show_covers = false
 T.ok(not V.readingBook(nc, 528, 348).repouso_quote, "sem capa: nada ao lado")
--- com o capítulo ao lado da capa, o trecho ainda entra (montado de novo se a
--- medida estimada passar da sobra) e nunca passa da altura da capa
+-- with the chapter beside the cover, the excerpt still fits (rebuilt if the
+-- estimated measure exceeds the leftover) and never exceeds the cover height
 for _, ch in ipairs({ 260, 300, 348, 400 }) do
     local cc = lockCtx()
     cc.current_book.chapter_text, cc.current_book.chapter_left = "Parte um", 6
-    -- 7.3: o grifo entra inteiro ou não entra (um de 8 frases não cabe ao lado)
+    -- 7.3: the highlight goes in whole or not at all (an 8-sentence one does not fit beside)
     cc.quote.text = string.rep("Uma frase comprida do trecho grifado. ", 2)
     local b2 = V.readingBook(cc, 528, ch)
     T.ok(b2:getSize().h <= ch, string.format("capa %d: com capítulo, dentro da altura (%d)", ch, b2:getSize().h))

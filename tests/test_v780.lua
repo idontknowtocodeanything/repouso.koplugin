@@ -1,5 +1,5 @@
--- 7.8: menos telas (Dia, Livro, Destaque, Calendário), a migração dos modos
--- antigos, as faixas do Dia, o desenho único e o cartão do Bookshelf.
+-- 7.8: fewer screens (Day, Book, Highlight, Calendar), migration of the old
+-- modes, the Day bands, the single drawing and the Bookshelf card.
 local T = require("testlib")
 require("stubs")
 local Dashboard = require("main")

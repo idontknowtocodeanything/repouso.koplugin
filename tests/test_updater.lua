@@ -1,4 +1,4 @@
--- Atualização do plugin pelo GitHub (rede simulada).
+-- Plugin update through GitHub (simulated network).
 local T = require("testlib")
 local S = require("stubs")
 local Updater = require("repouso_updater")
@@ -19,7 +19,7 @@ T.ok(not Updater.wanted("tests/test_ics.lua"), "sem testes")
 T.ok(not Updater.wanted("docs/preview-kindle.png"), "sem prévias")
 T.ok(not Updater.wanted(".github/workflows/tests.yml") and not Updater.wanted(".gitignore"), "sem arquivos ocultos")
 
--- GitHub simulado
+-- simulated GitHub
 local remote = {
     ["_meta.lua"] = 'return { name = "repouso", version = "9.0.0" }',
     ["main.lua"] = "return {} -- novo",
@@ -102,7 +102,7 @@ local pinned = {
         end
         if url:match("/git/trees/") then return url:match("/git/trees/" .. SHA) and "TREE" or "TREE-RAMO" end
         local ref, path = url:match("raw%.githubusercontent%.com/[^/]+/[^/]+/([^/]+)/([^?]+)")
-        -- o ramo ainda devolve a versão velha (cache); o commit, a nova
+        -- the branch still returns the old version (cache); the commit, the new one
         if ref == SHA then return NEW[path] end
         if ref == "main" then return OLD[path] end
     end,

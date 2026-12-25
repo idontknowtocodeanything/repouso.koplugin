@@ -1,6 +1,6 @@
 --[[--
-Bateria: medições, consumo do painel, economia de bateria e o relatório da janela Bateria.
-Carregado por main.lua: require("repouso_battery")(Dashboard, shared).
+Battery: measurements, panel consumption, battery saver and the Battery window report.
+Loaded by main.lua: require("repouso_battery")(Dashboard, shared).
 ]]
 return function(Dashboard, shared)
 local Device = shared.Device
@@ -9,9 +9,9 @@ local T = shared.T
 local UIManager = shared.UIManager
 local wifiOn = shared.wifiOn
 
---- Economia de bateria do painel ligada agora? "on" sempre; "auto" fora da
---- tomada e com a bateria em até `battery_saver_below` % (0 % = medida
---- desconhecida, como no emulador: não liga).
+--- Panel battery saver on right now? "on" always; "auto" off the
+--- charger with battery at most `battery_saver_below` % (0 % = unknown
+--- reading, as in the emulator: does not turn on).
 function Dashboard:batterySaverOn()
     local mode = self:getSetting("battery_saver")
     if mode == "on" then return true end
@@ -25,26 +25,26 @@ function Dashboard:batterySaverOn()
     return (okb and type(cap) == "number" and cap > 0 and cap <= limit) and true or false
 end
 
---- Na tomada agora? (false se não der para saber)
+--- Charging now? (false if it cannot be known)
 function Dashboard.charging()
     local ok, c = pcall(function() return Device:getPowerDevice():isCharging() end)
     return (ok and c) and true or false
 end
 
---- 5.4: trabalho de rede que pode esperar (procurar atualização, textos
---- completos das notícias): com a economia de bateria ligada, só na tomada.
+--- 5.4: network work that can wait (checking for updates, full news
+--- texts): with the battery saver on, only while charging.
 function Dashboard:canDoExtraNetwork()
     return not self:batterySaverOn() or Dashboard.charging()
 end
 
---- Com a economia ligada, desliga o Wi-Fi que o Repouso ligou só para baixar
---- (was_on = false: estava desligado antes). Não mexe num Wi-Fi que você ligou.
+--- With the saver on, turns off the Wi-Fi that Repouso turned on just to download
+--- (was_on = false: it was off before). Leaves alone Wi-Fi that you turned on.
 function Dashboard:saverWifiOff(was_on)
     if was_on ~= false or not self:batterySaverOn() then return false end
     local tries = 0
     local function off()
         if Dashboard._suspended or not wifiOn() then return end
-        -- 7.18: conectar o Wi-Fi começa a atualização automática: espera ela acabar (até 6 min)
+        -- 7.18: connecting Wi-Fi starts the automatic update: waits for it to finish (up to 6 min)
         if Dashboard._news_running or Dashboard._prefetching or (Dashboard._downloads or 0) > 0
             or require("repouso_bg").busy() then
             tries = tries + 1
@@ -64,15 +64,15 @@ function Dashboard:saverWifiOff(was_on)
     return true
 end
 
---- Amostras de bateria ao acordar (fora da tomada). Recarregou: recomeça.
+--- Battery samples on wake-up (off the charger). Recharged: start over.
 function Dashboard.addBatterySample(log, now, cap, charging)
-    -- (uma cópia: na própria lista, quem compara não via a amostra nova e não gravava)
+    -- (a copy: in the list itself, the comparer did not see the new sample and did not write)
     local copy = {}
     for i, smp in ipairs(type(log) == "table" and log or {}) do copy[i] = smp end
     log = copy
     if charging then return {} end
     local last = log[#log]
-    -- subiu mais que o ruído do sensor (±1–2%): recarregou, recomeça
+    -- rose more than sensor noise (±1–2%): recharged, start over
     if last and cap > last[2] + 2 then log = {} ; last = nil end
     if last and now - last[1] < 3600 then return log end
     log[#log + 1] = { now, cap }
@@ -80,8 +80,8 @@ function Dashboard.addBatterySample(log, now, cap, charging)
     return log
 end
 
---- Quantos dias a bateria ainda dura, pelo ritmo desde a última recarga.
---- Precisa de pelo menos 12 h e 2% de queda; nil se não dá para saber.
+--- How many days the battery still lasts, at the rate since the last recharge.
+--- Needs at least 12 h and a 2% drop; nil if it cannot be known.
 function Dashboard.batteryDays(log, cap)
     if type(log) ~= "table" or #log < 2 or not cap then return nil end
     local first, last = log[1], log[#log]
@@ -99,7 +99,7 @@ function Dashboard:recordBattery(now)
     local cap = powerd:getCapacity()
     local charging = powerd.isCharging and powerd:isCharging() or false
     if type(cap) ~= "number" then return end
-    -- recarregou: o consumo do painel também recomeça
+    -- recharged: panel consumption also starts over
     if charging and self:getSetting("battery_panel") then self:setSoft("battery_panel", nil) end
     local before = self:getSetting("battery_log")
     local log = Dashboard.addBatterySample(before, now or os.time(), cap, charging)
@@ -108,8 +108,8 @@ function Dashboard:recordBattery(now)
     end
 end
 
---- 5.1: consumo do painel. Ao abrir, guarda a bateria; ao fechar, soma o
---- tempo aberto e a queda (só fora da tomada). Zera ao recarregar.
+--- 5.1: panel consumption. On open, saves the battery level; on close, adds the
+--- open time and the drop (off the charger only). Reset on recharge.
 function Dashboard:panelBattery(event, now)
     now = now or os.time()
     local ok, cap, charging = pcall(function()
@@ -125,7 +125,7 @@ function Dashboard:panelBattery(event, now)
     Dashboard._panel_open = nil
     if not o or o.charging or charging then return end
     local secs = now - o.t
-    -- subiu (ligou na tomada no meio) ou durou quase nada: não conta
+    -- rose (plugged in midway) or lasted almost nothing: does not count
     if secs < 60 or secs > 7 * 86400 or cap > o.cap + 2 then return end
     local function save()
         local acc = self:getSetting("battery_panel")
@@ -136,9 +136,9 @@ function Dashboard:panelBattery(event, now)
             n = (tonumber(acc.n) or 0) + 1,
         })
     end
-    -- 7.0.7: ao bloquear, nada de gravar no disco: grava ao acordar
+    -- 7.0.7: on lock, no disk writes: write on wake-up
     if event == "suspend" then
-        local before = Dashboard._battery_save -- de um bloqueio anterior, ainda não somada
+        local before = Dashboard._battery_save -- from a previous lock, not yet added
         Dashboard._battery_save = before and function() before(); save() end or save
         return
     end
@@ -147,9 +147,9 @@ end
 
 local function plural(n, one, many) return n == 1 and one or many end
 
---- Texto da janela da bateria (linhas { text, muted }). Sem nada do aparelho:
---- tudo vem dos argumentos, para poder testar.
---- Nível ao fim de cada dia (até os últimos `max` dias): { {day = "13-12", cap = 64}, ... }.
+--- Text of the battery window (lines { text, muted }). Nothing from the device:
+--- everything comes from the arguments, so it can be tested.
+--- Level at the end of each day (up to the last `max` days): { {day = "13-12", cap = 64}, ... }.
 function Dashboard.batteryDaily(log, max)
     local by_day, order = {}, {}
     for _, smp in ipairs(type(log) == "table" and log or {}) do
@@ -204,9 +204,9 @@ function Dashboard.batteryReport(log, cap, charging, panel, saver, saver_active)
                 drop / (secs / 3600)
             )
         )
-        -- 5.3: gasta muito? sugere a economia (só se ela não está ligada)
+        -- 5.3: high usage? suggests the saver (only if it is not on)
         if not saver_active and secs >= 3600 and drop / (secs / 3600) >= 2 then
-            -- 7.3: o caminho vem da tabela de caminhos (repouso_menu.lua)
+            -- 7.3: the path comes from the table of paths (repouso_menu.lua)
             local path = Dashboard.menuPath and Dashboard.menuPath("battery") or "Repouso"
             add(string.format(T("O painel está gastando bastante: ligue a economia de bateria (%s)."), path))
         end
@@ -214,7 +214,7 @@ function Dashboard.batteryReport(log, cap, charging, panel, saver, saver_active)
         add(T("Consumo do painel: aparece depois de 10 minutos de painel aberto fora da tomada."), true)
     end
     if saver then add(saver, true) end
-    -- nível ao fim de cada dia (as últimas amostras de até 7 dias)
+    -- level at the end of each day (the last samples of up to 7 days)
     local daily = Dashboard.batteryDaily(log, 7)
     if #daily >= 2 then
         local parts = {}

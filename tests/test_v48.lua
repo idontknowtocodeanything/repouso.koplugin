@@ -1,4 +1,4 @@
--- 4.8: painel e tela de descanso diferentes à primeira vista.
+-- 4.8: panel and sleep screen different at first sight.
 local T = require("testlib")
 local S = require("stubs")
 local V = require("repouso_view")

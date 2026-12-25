@@ -1,6 +1,6 @@
--- 6.6.2: o painel fecha só pelo Fechar (a última aba), modelo da nota do
--- Obsidian (título do dia, propriedades), o corpo das notas na lista e o
--- Anotar em tela cheia.
+-- 6.6.2: the panel closes only via Fechar (the last tab), Obsidian note
+-- template (day title, properties), note bodies in the list and
+-- Anotar full screen.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -83,7 +83,7 @@ T.eq(closed_reason, nil, "toque fora das áreas: o painel fica")
 T.ok(tostring(plug.diag.last_tap):find("use Fechar", 1, true) ~= nil, "o diagnóstico explica")
 fakeScreen({ close_panel = true }):onTapClose(nil, { pos = { x = 5, y = 790 } })
 T.eq(closed_reason, "botão Fechar", "a aba Fechar fecha")
--- mesmo com os toques nas áreas desligados, as abas e o Fechar funcionam
+-- even with area taps off, tabs and Fechar work
 plug:setSetting("tap_actions", false)
 closed_reason = nil
 fakeScreen({ close_panel = true }):onTapClose(nil, { pos = { x = 5, y = 790 } })
@@ -94,15 +94,15 @@ s2.goPage = function(_, p) went = p end
 s2:onTapClose(nil, { pos = { x = 5, y = 790 } })
 T.eq(went, "tasks", "abas sem os toques nas áreas")
 plug:setSetting("tap_actions", nil)
--- quem prefere o jeito antigo liga no menu
+-- those who prefer the old way turn it on in the menu
 plug:setSetting("panel_tap_close", true)
 closed_reason = nil
 fakeScreen(nil):onTapClose(nil, { pos = { x = 5, y = 300 } })
 T.eq(closed_reason, "toque fora das áreas", "ligado: o toque fora fecha")
 plug:setSetting("panel_tap_close", nil)
 Screen.onCloseWidget = real_close
--- o menu tem a opção
-local src = readAll("lib/repouso_panels_settings.lua") or "" -- 7.24: em Ajustes · Hoje
+-- the menu has the option
+local src = readAll("lib/repouso_panels_settings.lua") or "" -- 7.24: under Settings · Today
 T.ok(src:find('"panel_tap_close"', 1, true) ~= nil, "opção nos ajustes da página")
 
 ---------------------------------------------------------------------------
@@ -118,30 +118,30 @@ local tpl = VN.template("Diário", mon)
 T.ok(tpl:find("^%-%-%-\ncriada: 14/12/2026\norigem: Kindle\n") ~= nil, "propriedades no começo")
 T.ok(tpl:find("\n# Diário\n$") ~= nil, "e o título")
 T.eq(VN.body(tpl), "\n# Diário\n", "as propriedades não aparecem no Kindle")
--- 7.23: só o texto de cada anotação, sem data, dia da semana nem hora
+-- 7.23: only each entry's text, without date, weekday or time
 local rel = VN.create(root, "Diário", mon)
 T.ok(VN.append(root, rel, "primeira", mon), "anotou")
 T.ok(VN.append(root, rel, "segunda\ncom duas linhas", mon + 600), "anotou de novo")
 T.ok(VN.append(root, rel, "- [ ] leite", tue) and VN.append(root, rel, "- [ ] pão", tue), "duas tarefas")
 T.eq(VN.body(readAll(root .. "/" .. rel)), "\n# Diário\n\nprimeira\n\nsegunda\ncom duas linhas\n\n- [ ] leite\n- [ ] pão\n",
     "uma linha em branco entre elas; a lista continua junta")
--- nota enorme: acrescenta sem reescrever o arquivo
+-- huge note: appends without rewriting the file
 local big = string.rep("linha de texto comprida o bastante\n", math.ceil(VN.MAX_READ / 34) + 10)
 writeFile(root .. "/Enorme.md", big .. "\n- 08:00 · antes\n")
 T.ok(VN.append(root, "Enorme.md", "depois", mon), "anotou na nota enorme")
 T.eq(readAll(root .. "/Enorme.md"):sub(-26), "\n- 08:00 · antes\n\ndepois\n", "no fim; o que já estava não muda")
--- o Obsidian lê as propriedades: sem tabs, com o formato YAML de lista
+-- Obsidian reads the properties: no tabs, with YAML list format
 T.ok(not tpl:find("\t", 1, true), "sem tabulação nas propriedades")
 
 T.suite("7.0: texto da nota escolhida na página")
--- a página Notas mostra o corpo das notas (a mais recente com mais linhas)
+-- the Notes page shows note bodies (the most recent with more lines)
 local fd = root .. "/pasta"
 lfs.mkdir(fd)
 writeFile(fd .. "/Velha.md", "# Velha\n\num\ndois\ntrês\nquatro\n")
 writeFile(fd .. "/Nova.md", "# Nova\n\nalfa\nbeta\ngama\ndelta\n")
 lfs.touch(fd .. "/Velha.md", mon - 7200)
 lfs.touch(fd .. "/Nova.md", mon - 60)
--- nota lida pela metade: a última linha (talvez partida) fica de fora
+-- half-read note: the last line (maybe cut) is left out
 writeFile(fd .. "/Grande.md", "# Grande\n\n" .. string.rep("é", 3072))
 lfs.touch(fd .. "/Grande.md", mon - 9000)
 plug:setSetting("obsidian_vault", fd)
@@ -158,7 +158,7 @@ T.ok(all:find("um\ndois", 1, true) == nil, "o texto das outras só ao escolher")
 T.eq(hitsOf(pv).note, 2, "o título escolhido e o Abrir abrem a nota")
 T.ok((hitsOf(pv).note_edit or 0) == 0 and (hitsOf(pv).note_hold or 0) >= 2, "7.3: editar fica no toque longo do texto")
 T.eq(hitsOf(pv).note_pick, 2, "as outras notas: tocar escolhe")
--- muitas notas compridas: a página não passa da tela
+-- many long notes: the page does not exceed the screen
 for i = 1, 12 do
     writeFile(fd .. "/N" .. i .. ".md", "# N" .. i .. "\n\n" .. string.rep("texto comprido de uma nota ", 30) .. "\n")
 end
@@ -194,9 +194,9 @@ rmrf(root)
 
 ---------------------------------------------------------------------------
 T.suite("6.6.2: Leitura: capa não sobe por cima do clima")
--- o caso da foto: capa grande e, ao lado dela, capítulo e "neste livro";
--- o bloco do livro tem de medir o texto todo (antes media sem essas linhas,
--- ficava mais baixo e o KOReader o centralizava: a capa subia)
+-- the photo case: large cover and, beside it, chapter and "neste livro";
+-- the book block must measure all the text (it measured without those lines,
+-- was shorter and KOReader centred it: the cover rose)
 local rctx = plug:buildContext("screensaver")
 rctx.show_covers = true
 rctx.current_book = { file = "/l/x.epub", title = "Um livro", author_text = "Autora", percent = 0.13,
@@ -210,7 +210,7 @@ end
 for _, ch in ipairs({ 150, 200, 260, 320, 400 }) do
     local bw = V.readingBook(rctx, 528, ch)
     local reported = bw:getSize().h
-    local row = (bw.dimen and bw or bw[1])[1] -- LeftContainer › linha (capa e texto)
+    local row = (bw.dimen and bw or bw[1])[1] -- LeftContainer › row (cover and text)
     local real = realH(row)
     T.ok(real <= reported, string.format("capa %d: o bloco mede o texto todo (%d ≤ %d)", ch, real, reported))
     T.ok(reported >= ch, "e a capa inteira")
@@ -224,7 +224,7 @@ actx.xray_people = nil
 actx.aside = { label = "PRÓXIMAS LEITURAS", list = {
     { name = "Uma lembrança chamada Império", desc = "Arkady Martine", file = "/c" },
     { name = "Nós", desc = "Ievguêni Zamiátin", file = "/b" } } }
--- pouco espaço: uma linha por livro ("Título — Autor")
+-- little space: one line per book ("Título — Autor")
 local pw = (V.readingPeople(actx, 528, 80))
 local aside_txt = textsOf(pw)
 T.ok(aside_txt:find("Uma lembrança chamada Império", 1, true) ~= nil, "o título do livro vem inteiro (" .. aside_txt:gsub("\n", " | ") .. ")")
@@ -240,7 +240,7 @@ local long_name = "Dona Cecília Albuquerque de Souza Lima"
 local ppl = V.readingPeople({ xray_people = { { name = long_name, desc = "x" } }, xray_where = "cap. 1" }, 300, 60)
 T.eq(maxWidthOf(ppl, long_name), math.floor(300 * 0.45), "o nome de um personagem ainda cede espaço para o papel")
 T.eq(maxWidthOf(pw, "Uma lembrança chamada Império"), 528, "o título pode usar a linha inteira")
--- sem estatísticas, a capa fica maior (o espaço delas)
+-- without statistics, the cover gets larger (their space)
 local sctx = plug:buildContext("screensaver")
 sctx.template, sctx.show_covers = "reading", true
 sctx.current_book = { file = "/l/x.epub", title = "Um livro", author_text = "Autora", percent = 0.13, page = 1, pages = 10 }

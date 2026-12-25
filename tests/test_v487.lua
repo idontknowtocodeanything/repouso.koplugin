@@ -1,5 +1,5 @@
--- 4.8.7: leitura das notícias só na janela (com tamanho de letra) e
--- economia de bateria no painel.
+-- 4.8.7: news reading only in the window (with font size) and
+-- battery saving on the panel.
 local T = require("testlib")
 local S = require("stubs")
 local UIManager = require("ui/uimanager")
@@ -52,7 +52,7 @@ plug:setSetting("news_font", nil)
 local it = { title = "Notícia longa", feed = "Feed", group = "G", time = os.time() }
 local pop = Panels.showNewsText(plug, it, body, true)
 local by = {}
-for _, b in ipairs(require("repouso_popup").allActions(pop.buttons)) do by[b.text] = b end -- 7.3: A−/A+ no Mais…
+for _, b in ipairs(require("repouso_popup").allActions(pop.buttons)) do by[b.text] = b end -- 7.3: A−/A+ in Mais…
 T.ok(by["Letra menor (A−)"] and by["Letra maior (A+)"], "botões A− e A+")
 T.ok(not by["Ler artigo"] and not by["Fechar"], "sem abrir fora da janela")
 T.ok(by["Lista"] and by["‹ Anterior"] and by["Próxima ›"], "anterior, lista e próxima")
@@ -84,7 +84,7 @@ pp.frame.dimen = { x = 0, y = 0, w = 540, h = 700 }
 pp.body.dimen = { x = 30, y = 80, w = 480, h = 500 }
 pp:onTapOutside(nil, { pos = { x = 400, y = 300 } })
 T.eq(pp.page, 2, "metade direita: avança")
-pp.frame.dimen = { x = 0, y = 0, w = 540, h = 700 } -- a página nova é pintada de novo
+pp.frame.dimen = { x = 0, y = 0, w = 540, h = 700 } -- the new page is painted again
 pp.body.dimen = { x = 30, y = 80, w = 480, h = 500 }
 pp:onTapOutside(nil, { pos = { x = 100, y = 300 } })
 T.eq(pp.page, 1, "metade esquerda: volta")
@@ -195,7 +195,7 @@ T.eq(wifi.off_calls, 1, "notícias ainda baixando: espera")
 Main._news_running = nil
 S.runScheduled()
 T.eq(wifi.off_calls, 2, "7.18: e desliga quando elas terminam")
--- 7.18: outro download em andamento (conectar o Wi-Fi começa a atualização automática)
+-- 7.18: another download in progress (connecting Wi-Fi starts the automatic update)
 do
     local Bg = require("repouso_bg")
     local calls = wifi.off_calls
@@ -211,7 +211,7 @@ do
     Main._downloads = 0
     S.runScheduled()
     T.eq(wifi.off_calls, calls + 1, "acabou: desliga")
-    -- a conta de downloads volta a zero em todos os fins
+    -- the download count returns to zero at all endings
     wifi.on = true
     local real_offline, urls = Main.offline, plug.calendarUrls
     plug.calendarUrls = function() return { "https://exemplo/x.ics" } end
@@ -226,7 +226,7 @@ do
     Main.offline, plug.calendarUrls, Main._suspended = real_offline, urls, nil
     wifi.off_calls, wifi.on = 1, true
 end
--- 7.18: o "Atualizar" do painel e o "Sincronizar" das notas também
+-- 7.18: the panel "Update" and the notes "Sync" too
 do
     local real_dl, real_src, real_ref, NM = plug.download, plug.hasSources, plug.vaultCloudRef, package.loaded["ui/network/manager"]
     plug.download = function(_, _, _, _, cb) if cb then cb() end end
@@ -245,7 +245,7 @@ do
     plug.download, plug.hasSources, plug.vaultCloudRef, NM.runWhenOnline = real_dl, real_src, real_ref, nil
     wifi.off_calls = 1
 end
--- o "Atualizar" das notícias desliga no fim
+-- the news "Update" turns off at the end
 wifi.on = false
 package.loaded["ui/network/manager"].runWhenOnline = function(_, f) wifi.on = true; f() end
 plug.fetchNews = function() return "Notícias: 1 nova.", nil end

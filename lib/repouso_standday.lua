@@ -1,8 +1,8 @@
 --[[--
-7.16: o que o relógio de mesa (repouso_stand.lua) mostra e faz a mais, tudo
-opção: a Faixa do dia (compromissos e tarefas de hoje), a coluna ao lado da
-hora empilhada, deitado, e o Modo noite (escuro, só a hora, luz baixa).
-Nada de rede nem de timer próprio: anda no mesmo minuto do relógio.
+7.16: what the desk clock (repouso_stand.lua) shows and does in addition, all
+optional: the Day band (today's appointments and tasks), the column beside the
+stacked time, landscape, and Night mode (dark, time only, low light).
+No network or own timer: runs on the clock's same minute.
 ]]
 local CenterContainer = require("ui/widget/container/centercontainer")
 local Device = require("device")
@@ -19,17 +19,17 @@ local VerticalGroup = require("ui/widget/verticalgroup")
 local VerticalSpan = require("ui/widget/verticalspan")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 
--- ROW: altura mínima de uma linha com o relógio deitado; MORE: o sinal de que a
--- data e o clima abrem algo (7.21)
+-- ROW: minimum row height with the clock in landscape; MORE: the sign that the
+-- date and weather open something (7.21)
 local Day = { EVENTS = 3, TASKS = 5, ROW = 48, MORE = " ›" }
 
 local function T(s) return require("repouso_i18n").T(s) end
 local function warn(what, err) require("logger").warn("Repouso: relógio de mesa, " .. what .. ":", err) end
 local function clean(s) return type(s) == "string" and (s:gsub("%s+", " "):gsub("^ ", "")) or "" end
 
--- ----------------------------------------------------------------- toques
---- 7.17: uma linha que abre algo: ao ser pintada, anota onde ficou (em posições
---- da imagem, já deitada se for o caso).
+-- ----------------------------------------------------------------- taps
+--- 7.17: a row that opens something: when painted, records where it is (in image
+--- positions, already rotated if so).
 local Hit = WidgetContainer:extend{}
 function Hit:getSize() return self[1]:getSize() end
 function Hit:paintTo(bb, x, y)
@@ -37,8 +37,8 @@ function Hit:paintTo(bb, x, y)
     self.hit.x, self.hit.y, self.hit.h = x, y - pad, self[1]:getSize().h + 2 * pad
     self[1]:paintTo(bb, x, y)
 end
--- `item`: { event = e }, { task = it }, { month = data } ou { weather = texto }; toda a largura `w` da linha vale.
--- `pad`: quanto do vão de cima e de baixo também é da linha
+-- `item`: { event = e }, { task = it }, { month = data } or { weather = texto }; full row width `w` counts.
+-- `pad`: how much of the gap above and below also belongs to the row
 local function tappable(p, item, w, widget, pad)
     if not (p.hits and item) then return widget end
     local hit = { item = item, w = w, pad = pad }
@@ -46,8 +46,8 @@ local function tappable(p, item, w, widget, pad)
     return Hit:new{ hit = hit, widget }
 end
 
---- O item no ponto tocado (a linha mais perto, com uma folga para o dedo) e a
---- distância do começo dela.
+--- The item at the tapped point (nearest row, with some slack for the finger) and
+--- the distance from its start.
 function Day.itemAt(scr, px, py)
     local slack = math.floor(math.min(scr.view_w, scr.view_h) * 0.025)
     local best, dist, dx
@@ -62,8 +62,8 @@ function Day.itemAt(scr, px, py)
     return best, dx
 end
 
---- Abre a janela da tarefa ou do compromisso. Ela pode mudar o que o relógio
---- mostra: pelos próximos minutos ele relê o que está guardado.
+--- Opens the task or appointment window. It may change what the clock
+--- shows: for the next few minutes it rereads what is stored.
 function Day.open(scr, item)
     scr._reread = scr.minutes + 10
     local P = require("repouso_panels")
@@ -76,12 +76,12 @@ function Day.open(scr, item)
     return P.showTaskDetails(scr.plugin, it, fetched)
 end
 
--- ---------------------------------------------------------------- números
--- o alto e o pé dos algarismos em cada letra, em partes do tamanho dela
+-- ---------------------------------------------------------------- numbers
+-- the top and bottom of digits in each font, as fractions of its size
 local spans = {}
 local function digitSpan(name)
     if spans[name] then return spans[name][1], spans[name][2] end
-    local up, down = 0.74, 0.02 -- sem poder medir
+    local up, down = 0.74, 0.02 -- unable to measure
     pcall(function()
         local face, t, b = Font:getFace(name, 100), 0, 0
         local RenderText = require("ui/rendertext")
@@ -95,8 +95,8 @@ local function digitSpan(name)
     return up, down
 end
 
---- Algarismos sem o vazio de cima e de baixo da linha (a altura forçada só
---- vale com o desenho novo de texto do KOReader; sem ele, a linha comum).
+--- Digits without the line's top and bottom blank (forced height only works
+--- with KOReader's new text drawing; without it, the ordinary line).
 function Day.digits(text, name, size, color)
     local face = Font:getFace(name, size)
     if TextWidget.use_xtext == false then return TextWidget:new{ text = text, face = face, fgcolor = color } end
@@ -107,8 +107,8 @@ function Day.digits(text, name, size, color)
         forced_baseline = base, forced_height = base + math.ceil(px * down) + air }
 end
 
--- ------------------------------------------------------------- modo noite
---- Agora é noite? `from` e `to` são horas; o período pode passar da meia-noite.
+-- ------------------------------------------------------------- night mode
+--- Is it night now? `from` and `to` are hours; the period may cross midnight.
 function Day.isNight(scr, now)
     if scr:get("stand_night") ~= true then return false end
     local from, to = tonumber(scr:get("stand_night_from")) or 22, tonumber(scr:get("stand_night_to")) or 7
@@ -127,13 +127,13 @@ local function target(scr, p)
     return math.max(1, p.fl_min or 0, math.min(p.fl_max or 24, tonumber(scr:get("stand_night_light")) or 2))
 end
 
---- 0 apaga sem perder o nível que o KOReader guarda para acender de novo.
+--- 0 turns off without losing the level KOReader keeps to turn on again.
 local function apply(p, want)
     if level(p) == want then return end
     if want > 0 then p:setIntensity(want) else p:turnOffFrontlight() end
 end
 
---- A luz volta ao que era, se ainda está no nível que o relógio pôs.
+--- The light goes back to what it was, if still at the level the clock set.
 function Day.restoreLight(scr)
     local l = scr._light
     scr._light = nil
@@ -147,9 +147,9 @@ function Day.restoreLight(scr)
     if not ok then warn("luz", err) end
 end
 
---- 7.17: com o modo noite ligado, a luz fica apagada de dia e no nível
---- escolhido à noite. É mexida uma vez em cada troca: quem mudar a luz depois
---- manda até a troca seguinte.
+--- 7.17: with night mode on, the light is off by day and at the chosen level
+--- at night. It is changed once at each switch: whoever changes the light later
+--- rules until the next switch.
 function Day.checkLight(scr)
     if scr:get("stand_night") ~= true then return Day.restoreLight(scr) end
     local ok, err = pcall(function()
@@ -159,7 +159,7 @@ function Day.checkLight(scr)
         local want = night and target(scr, p) or 0
         local prev, mem = cur, p.fl_intensity
         if l then
-            -- no mesmo período, só o nível trocado no menu
+            -- in the same period, only the level changed in the menu
             if l.night == night and (l.want == want or cur ~= l.set) then return end
             if cur == l.set then prev, mem = l.prev, l.mem end
         end
@@ -170,12 +170,12 @@ function Day.checkLight(scr)
     if not ok then warn("luz", err) end
 end
 
---- A segunda página do menu do relógio.
+--- The second page of the clock menu.
 function Day.menuRows(scr)
     local on = scr:get("stand_night") == true
     local from, to = tonumber(scr:get("stand_night_from")) or 22, tonumber(scr:get("stand_night_to")) or 7
     local function set(k, v) return function() scr.plugin:setSetting(k, v) end end
-    -- "−  o valor  +"
+    -- "−  the value  +"
     local function stepper(id, text, minus, plus)
         return {
             { id = id .. "-", text = "−", fn = minus, mode = "ui" },
@@ -185,7 +185,7 @@ function Day.menuRows(scr)
     end
     local function hour(key, v, other, by)
         local n = (v + by) % 24
-        if n == other then n = (n + by) % 24 end -- de uma hora a ela mesma não há noite
+        if n == other then n = (n + by) % 24 end -- from an hour to itself there is no night
         return set(key, n)
     end
     local out = { { text = T("‹ Voltar"), back = true }, { text = T("Fechar"), close = true } }
@@ -195,7 +195,7 @@ function Day.menuRows(scr)
             { text = T("Noite ligada"), on = on, fn = set("stand_night", true) },
         },
     }
-    if not on then rows[2] = out; return rows end -- 7.24: o resto só vale com a noite ligada
+    if not on then rows[2] = out; return rows end -- 7.24: the rest only applies with night on
     rows[2] = stepper(
         "from",
         string.format(T("Começa às %02d:00"), from),
@@ -224,9 +224,9 @@ function Day.menuRows(scr)
     return rows
 end
 
--- ------------------------------------------------------------ faixa do dia
---- As tarefas de hoje (as mesmas do cartão Tarefas), relidas a cada `every`
---- minutos.
+-- ------------------------------------------------------------ day band
+--- Today's tasks (the same as the Tasks card), reread every `every`
+--- minutes.
 local function tasks(scr, now, every)
     if scr._tasks_at and scr.minutes - scr._tasks_at < every then return scr._tasks end
     scr._tasks_at, scr._tasks = scr.minutes, nil
@@ -243,8 +243,8 @@ local function tasks(scr, now, every)
     return scr._tasks
 end
 
---- 7.23: as tarefas de hoje para escolher no Pomodoro: as em foco (★) primeiro.
---- nil: não deu para ler.
+--- 7.23: today's tasks to choose in Pomodoro: focused ones (★) first.
+--- nil: could not read.
 function Day.pickTasks(scr, now, every)
     local list = tasks(scr, now, every)
     if not list then return nil end
@@ -257,8 +257,8 @@ function Day.pickTasks(scr, now, every)
     return out
 end
 
---- O que a faixa mostra: { events = { { lead, text, now, event } }, tasks = { { title, task } } }.
---- Primeiro o que está acontecendo, depois o que vem, até o fim de amanhã.
+--- What the band shows: { events = { { lead, text, now, event } }, tasks = { { title, task } } }.
+--- First what is happening, then what is coming, up to the end of tomorrow.
 function Day.model(scr, now, every)
     local t = os.date("*t", now)
     local today = os.time{ year = t.year, month = t.month, day = t.day, hour = 0 }
@@ -272,7 +272,7 @@ function Day.model(scr, now, every)
             local x = { i = i, start = start, text = clean(e.summary), event = e }
             local next_day = start >= tomorrow
             if e.all_day then
-                x.lead = next_day and T("Amanhã") or e.is_task and T("Prazo") or T("Dia todo") -- 7.31: como nas outras telas
+                x.lead = next_day and T("Amanhã") or e.is_task and T("Prazo") or T("Dia todo") -- 7.31: as on the other screens
                 x.order = next_day and 4 or 2
             elseif going then
                 x.now, x.order = true, 0
@@ -295,12 +295,12 @@ function Day.model(scr, now, every)
     end)
     local m = { events = {}, tasks = {} }
     for i = 1, math.min(Day.EVENTS, #list) do m.events[i] = list[i] end
-    -- uma tarefa com hora já está nos compromissos
+    -- a task with a time is already in the appointments
     for _, x in ipairs(tasks(scr, now, every) or {}) do if not timed[x.title] then m.tasks[#m.tasks + 1] = x end end
     return m
 end
 
---- Tudo o que está escrito, para saber se mudou.
+--- Everything written, to know whether it changed.
 local function sigOf(m)
     local s = {}
     for _, e in ipairs(m.events) do s[#s + 1] = e.lead .. " " .. e.text end
@@ -317,7 +317,7 @@ local function text(p, t, k, name, color, max_w)
         max_width = max_w,
     }
 end
--- encolhe até caber, antes de cortar
+-- shrinks until it fits, before cutting
 local function fitText(p, t, k, kmin, name, color, max_w)
     while k > kmin do
         local w = text(p, t, k, name, color)
@@ -332,8 +332,8 @@ local function rule(p, w)
 end
 local function span(h) return VerticalSpan:new{ width = h } end
 
---- 7.29: a coluna da hora: a mais larga das marcas, até 35% de `w`. nil: um título que
---- caberia inteiro seria cortado, e cada linha segue com a sua largura.
+--- 7.29: the time column: the widest of the marks, up to 35% of `w`. nil: a title that
+--- would fit whole would be cut, and each row keeps its own width.
 local function leadWidth(p, s, n, w)
     local sp, col, most = math.floor(p.short * 0.018), 0, w
     local function wide(t, k, name)
@@ -355,7 +355,7 @@ local function leadWidth(p, s, n, w)
     return col <= most and col or nil
 end
 
---- As linhas de uma seção com o rótulo dela, na largura `w`; `align`: as horas em coluna.
+--- The rows of a section with its label, at width `w`; `align`: times in a column.
 local function section(p, s, n, w, gap, align)
     local col = align and not s.tasks and leadWidth(p, s, n, w)
     local pad = math.floor(gap / 2)
@@ -411,11 +411,11 @@ local function section(p, s, n, w, gap, align)
     return g
 end
 
---- A faixa em até `max_h` de altura: `cols` = 2, compromissos e tarefas lado a
---- lado; `loose`, as linhas se espalham um pouco no que sobrar; `row`, a altura
---- mínima de cada linha com o vão dela. Devolve o widget e a altura (nil: não cabe).
+--- The band up to `max_h` high: `cols` = 2, appointments and tasks side by
+--- side; `loose`, rows spread a bit into what is left; `row`, the minimum
+--- height of each row with its gap. Returns the widget and height (nil: no fit).
 function Day.strip(p, m, w, max_h, cols, loose, row)
-    p.one = row ~= nil -- 7.22: deitado, uma linha só para o que está acontecendo: amanhã continua cabendo
+    p.one = row ~= nil -- 7.22: landscape, a single row for what is happening: tomorrow still fits
     p.k, p.k_small, p.pad = 0.042, 0.036, math.floor(p.short * 0.012)
     local probe, small = text(p, "Ag", p.k, p.bold), text(p, "Ag", p.k_small, p.reg)
     p.row_h, p.small_h = probe:getSize().h, small:getSize().h
@@ -465,7 +465,7 @@ function Day.strip(p, m, w, max_h, cols, loose, row)
         if cols == 2 then return math.max(a, b) end
         return a + (b > 0 and b + between or 0)
     end
-    -- o que não cabe sai: primeiro da lista maior, por fim as tarefas
+    -- what doesn't fit goes: first from the longer list, tasks last
     while total(gap) > max_h do
         local a, b = list[1], list[2]
         local ha, hb = height(a, gap), b and height(b, gap) or 0
@@ -500,8 +500,8 @@ function Day.strip(p, m, w, max_h, cols, loose, row)
     return g, h
 end
 
---- Deitado, com a hora empilhada: a coluna ao lado dela, de `w` por `h`: a
---- data, a faixa do dia (`m`) ou o próximo compromisso, o clima e a bateria.
+--- Landscape, with stacked time: the column beside it, `w` by `h`: the
+--- date, the day band (`m`) or next appointment, the weather and battery.
 function Day.side(p, w, h, d)
     local weekday, date = d.date:match("^(.-), (.+)$")
     weekday, date = weekday or d.date, date or ""
@@ -525,7 +525,7 @@ function Day.side(p, w, h, d)
         g[#g + 1] = span(gap)
         if strip then g[#g + 1] = strip end
         if tail then
-            g[#g + 1] = span(gap + math.max(0, h - used - (sh or 0))) -- o clima no pé da coluna
+            g[#g + 1] = span(gap + math.max(0, h - used - (sh or 0))) -- the weather at the bottom of the column
             g[#g + 1] = rule(p, w)
             g[#g + 1] = span(gap)
             g[#g + 1] = tail

@@ -1,4 +1,4 @@
--- 3.4: menos trabalho por minuto e por bloqueio no Kindle.
+-- 3.4: less work per minute and per lock on the Kindle.
 local T = require("testlib")
 local S = require("stubs")
 local Store = require("repouso_calendarstore")
@@ -26,7 +26,7 @@ local names = {}
 for _, e in ipairs(kept) do names[#names + 1] = e.uid end
 table.sort(names)
 T.list(names, { "extra", "futuro", "ontem", "semanal" }, "só o evento único de 2020 sai")
--- instância alterada que foi para o passado continua escondendo a original
+-- changed instance that went to the past keeps hiding the original
 local moved = Ics.parse(table.concat({ "BEGIN:VCALENDAR",
     ev("r", "20261201T090000", "RRULE:FREQ=DAILY;COUNT=30"),
     "BEGIN:VEVENT", "UID:r", "SUMMARY:movida", "RECURRENCE-ID:20261215T090000",

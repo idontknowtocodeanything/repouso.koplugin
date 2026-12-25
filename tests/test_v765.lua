@@ -1,4 +1,4 @@
--- 7.6.5: contagem regressiva e o modo Mês.
+-- 7.6.5: countdown and Month mode.
 local T = require("testlib")
 require("stubs")
 local Dashboard = require("main")

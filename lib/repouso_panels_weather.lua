@@ -1,6 +1,6 @@
 --[[--
-Janelas do clima e da bateria (6.1: saíram do repouso_panels.lua).
-Carregado por repouso_panels.lua: require("repouso_panels_weather")(Panels, P).
+Weather and battery windows (6.1: moved out of repouso_panels.lua).
+Loaded by repouso_panels.lua: require("repouso_panels_weather")(Panels, P).
 ]]
 return function(Panels, P)
 local CenterContainer = P.CenterContainer
@@ -31,7 +31,7 @@ local regular = P.regular
 local sectionLabel = P.sectionLabel
 local text = P.text
 ---------------------------------------------------------------------------
--- Clima
+-- Weather
 ---------------------------------------------------------------------------
 function Panels.weatherContent(plugin, w, c, data, now)
     now = now or os.time()
@@ -51,7 +51,7 @@ function Panels.weatherContent(plugin, w, c, data, now)
         if dayDiff(d.date, now) == 0 then today = d end
     end
 
-    -- bloco do momento: ícone grande | temperatura + condição + detalhes
+    -- current block: large icon | temperature + condition + details
     local big = math.floor(w * 0.2)
     local gap = Size.span.horizontal_default * 2
     local icon = DashboardView.icon(Weather.icon(cur.code, Weather.isNight(data, now)), big)
@@ -61,13 +61,13 @@ function Panels.weatherContent(plugin, w, c, data, now)
     local col = VerticalGroup:new{ align = "left" }
     if desc:getSize().w <= right_w - temp:getSize().w - gap then
         col[1] = HorizontalGroup:new{ align = "center", temp, HorizontalSpan:new{ width = gap }, desc }
-    else -- 7.20: numa coluna estreita, a condição na linha de baixo
+    else -- 7.20: in a narrow column, the condition on the line below
         desc:free()
         col[1], col[2] = temp, text(Weather.describe(cur.code), bold(0.03), c.text, right_w)
     end
     local l1, l2 = {}, {}
     if today then
-        if not cur.range then -- (senão, já está no destaque)
+        if not cur.range then -- (otherwise, it is already in the highlight)
             table.insert(l1, T("mín ") .. deg(today.tmin))
             table.insert(l1, T("máx ") .. deg(today.tmax))
         end
@@ -92,7 +92,7 @@ function Panels.weatherContent(plugin, w, c, data, now)
     end
     for _, l in ipairs{ l1, l2 } do
         local line
-        for i, part in ipairs(l) do -- o que não cabe na linha passa para a de baixo
+        for i, part in ipairs(l) do -- what does not fit on the line moves to the next
             local longer = line and line .. " · " .. part or part
             local tw = text(longer, regular(0.027), c.muted)
             if line and tw:getSize().w > right_w then
@@ -115,7 +115,7 @@ function Panels.weatherContent(plugin, w, c, data, now)
     table.insert(block, col)
     table.insert(g, block)
     table.insert(g, hline(w, c))
-    -- próximas horas: de 2 em 2 horas, uma coluna por hora (só com a previsão nova)
+    -- next hours: every 2 hours, one column per hour (only with a new forecast)
     local hours = Weather.nextHours(data, now, 6, 2)
     if #hours >= 3 then
         local col_w = math.floor(w / #hours)
@@ -131,12 +131,12 @@ function Panels.weatherContent(plugin, w, c, data, now)
             table.insert(hcol, text(h.pop and string.format("%d%%", h.pop) or "–", hf, c.muted, col_w))
             table.insert(cols, CenterContainer:new{ dimen = Geom:new{ w = col_w, h = hcol:getSize().h }, hcol })
         end
-        -- o título na mesma peça: nunca sozinho no fim da página
+        -- the title in the same piece: never alone at the end of the page
         table.insert(g, VerticalGroup:new{ align = "left", sectionLabel(T("PRÓXIMAS HORAS"), w, c), cols })
         table.insert(g, VerticalSpan:new{ width = Size.span.vertical_default })
         table.insert(g, hline(w, c))
     end
-    -- gráfico das próximas 24 h: temperatura (pontos) e chance de chuva (barras)
+    -- chart of the next 24 h: temperature (dots) and rain chance (bars)
     local okg, graph = pcall(Panels.hourGraph, data, now, w, c)
     if okg and graph then
         g.graph_at = #g + 1
@@ -146,16 +146,16 @@ function Panels.weatherContent(plugin, w, c, data, now)
     elseif not okg then
         logger.warn("Repouso: gráfico do clima:", graph)
     end
-    -- o título na mesma peça do primeiro dia: nunca sozinho no fim da página
+    -- the title in the same piece as the first day: never alone at the end of the page
     local days = VerticalGroup:new{ align = "left", sectionLabel(T("PRÓXIMOS DIAS"), w, c) }
     table.insert(g, days)
-    g.days_at = #g -- (e graph_at) onde o relógio de mesa deitado divide em duas colunas
+    g.days_at = #g -- (and graph_at) where the landscape desk clock splits into two columns
 
-    -- uma linha por dia: dia | ícone | condição | gota + chuva | máx / mín
+    -- one line per day: day | icon | condition | drop + rain | high / low
     local row_face, small = regular(0.028), regular(0.024)
     local icon_s = math.floor(row_face.size * 1.9)
     local row_h = icon_s + Size.span.vertical_default * 2
-    -- 7.31: as colunas do dia e da temperatura têm a largura do que levam: sobra para a condição
+    -- 7.31: day and temperature columns are as wide as their content: the rest goes to the condition
     local function widest(t, f)
         local x = text(t, f, c.text)
         local z = x:getSize().w
@@ -191,7 +191,7 @@ function Panels.weatherContent(plugin, w, c, data, now)
                 HorizontalSpan:new{ width = gap },
                 LeftContainer:new{ dimen = Geom:new{ w = desc_w, h = row_h },
                     desc_w >= 110 and text(Weather.describe(d.code, true), row_face, c.muted, desc_w)
-                        or HorizontalSpan:new{ width = 1 } }, -- estreito demais: basta o ícone
+                        or HorizontalSpan:new{ width = 1 } }, -- too narrow: the icon is enough
                 LeftContainer:new{ dimen = Geom:new{ w = rain_w, h = row_h }, rain },
                 RightContainer:new{ dimen = Geom:new{ w = temp_w, h = row_h }, temps },
             })
@@ -200,14 +200,14 @@ function Panels.weatherContent(plugin, w, c, data, now)
     return g
 end
 
---- Gráfico das próximas 24 horas (nil sem a previsão por hora).
+--- Chart of the next 24 hours (nil without the hourly forecast).
 function Panels.hourGraph(data, now, w, c)
     local Weather = require("repouso_weather")
     local pts, lo, hi = Weather.graphPoints(data, now or os.time(), 24)
     if #pts < 12 then return nil end
     local g = VerticalGroup:new{ align = "left" }
     local lf = regular(0.022)
-    -- rótulo e legenda na mesma linha (cabe na 1ª página da janela)
+    -- label and legend on the same line (fits on the 1st page of the window)
     local head = sectionLabel(T("PRÓXIMAS 24 HORAS"), w, c)
     local legend = text(string.format(T("%s a %s · barras: chuva"), deg(lo), deg(hi)), lf, c.muted, math.floor(w * 0.5))
     table.insert(g, OverlapGroup:new{ dimen = Geom:new{ w = w, h = head:getSize().h }, head,
@@ -236,7 +236,7 @@ function Panels.hourGraph(data, now, w, c)
         table.insert(cols, CenterContainer:new{ dimen = Geom:new{ w = col_w, h = col:getSize().h }, col })
     end
     table.insert(g, cols)
-    -- horas embaixo, de 6 em 6
+    -- hours below, every 6
     local labels = HorizontalGroup:new{ align = "top" }
     local i = 1
     while i <= #pts do
@@ -260,7 +260,7 @@ function Panels.showWeather(plugin)
     if upd then table.insert(sub, upd) end
     if data and data.source == "pirate" then table.insert(sub, "Pirate Weather") end
     local content = Panels.weatherContent(plugin, w, c, data)
-    if content.graph_at then -- 7.24: os dias antes do gráfico (que traz o traço e o espaço dele)
+    if content.graph_at then -- 7.24: the days before the chart (which brings its rule and spacing)
         local at = content.graph_at
         local graph, space, rule = content[at], content[at + 1], content[at + 2]
         for _ = 1, 3 do table.remove(content, at) end
@@ -274,7 +274,7 @@ function Panels.showWeather(plugin)
         fixed = true,
         pages = Popup.paginate(content, Popup.fixedBodyHeight(), w, true),
         buttons = {
-            -- 7.26: sem cidade, o botão da página, que já abre a busca
+            -- 7.26: no city, the page button, which opens the search
             plugin:getSetting("weather_lat")
                 and { text = T("Atualizar"), enabled = plugin:weatherConfigured(), close = true, callback = function()
                     plugin:downloadInteractive(false, true, function() Panels.showWeather(plugin) end)
@@ -287,7 +287,7 @@ function Panels.showWeather(plugin)
 end
 
 
---- 5.3: nível da bateria por dia: rótulo, barra e porcentagem.
+--- 5.3: battery level per day: label, bar and percentage.
 function Panels.batteryBars(w, c, daily)
     local f = regular(0.022)
     local label_w = math.floor(w * 0.16)
@@ -315,7 +315,7 @@ function Panels.batteryBars(w, c, daily)
     return group
 end
 
---- 5.1: janela da bateria (previsão, ritmo, consumo do painel, por dia).
+--- 5.1: battery window (forecast, pace, panel consumption, per day).
 function Panels.showBattery(plugin)
     local c = colors(plugin)
     local w = Popup.contentWidth()
@@ -323,7 +323,7 @@ function Panels.showBattery(plugin)
     local items = {}
     for i, ln in ipairs(ok and lines or {}) do
         if ln.daily then
-            -- 5.3: uma barra por dia, como os cartões do SimpleUI
+            -- 5.3: one bar per day, like SimpleUI's cards
             local okb, chart = pcall(Panels.batteryBars, w, c, ln.daily)
             if okb and chart then
                 table.insert(items, chart)
@@ -352,7 +352,7 @@ function Panels.showBattery(plugin)
         colors = c,
         fixed = true,
         pages = Popup.paginate(items, Popup.fixedBodyHeight(), w, true),
-        buttons = {}, -- 7.3: fecha pelo ×, tocando fora ou com Voltar
+        buttons = {}, -- 7.3: closes by ×, tapping outside or with Back
     }
     UIManager:show(popup)
     return popup

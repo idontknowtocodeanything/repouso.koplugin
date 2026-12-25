@@ -1,16 +1,16 @@
 --[[--
-Lista "Quero ler" (To Be Read) para as próximas leituras.
+"Quero ler" (To Be Read) list for the next reads.
 
-Ordem de busca:
-  1. Coleção escolhida no menu do Repouso (se houver)
-  2. Configurações do SimpleUI: qualquer lista de livros guardada sob uma
-     chave do tipo "tbr", "to_be_read", "toberead", "want_to_read",
-     "quero_ler"… no G_reader_settings (chaves "simpleui…") ou nos arquivos
+Search order:
+  1. Collection chosen in the Repouso menu (if any)
+  2. SimpleUI settings: any book list stored under a
+     key like "tbr", "to_be_read", "toberead", "want_to_read",
+     "quero_ler"… in G_reader_settings (keys "simpleui…") or in the files
      settings/simpleui*.lua
-  3. Coleção do KOReader com nome tipo "To Be Read", "TBR", "Quero ler",
+  3. KOReader collection named like "To Be Read", "TBR", "Quero ler",
      "Para ler", "A ler", "Want to read"
 
-A ordem da lista é preservada: o primeiro livro da lista é a próxima leitura.
+The list order is preserved: the first book in the list is the next read.
 ]]
 
 local lfs = require("libs/libkoreader-lfs")
@@ -18,18 +18,18 @@ local logger = require("logger")
 
 local TbrList = {}
 
--- nomes de coleção reconhecidos (comparados sem acento/maiúsculas/espaços)
+-- recognized collection names (compared without accents/case/spaces)
 local COLLECTION_NAMES = {
     "toberead", "tbr", "queroler", "paraler", "aler", "wanttoread",
     "proximasleituras", "proximasleituras", "fila", "queue", "readinglist",
     "listadeleitura",
 }
 
--- pedaços de chave que indicam uma lista "quero ler" nas configs do SimpleUI
+-- key fragments that indicate a "want to read" list in SimpleUI settings
 local KEY_HINTS = { "tbr", "toberead", "to_be_read", "wanttoread", "want_to_read",
                     "queroler", "quero_ler", "readinglist", "reading_list" }
 
--- lower() não mexe nas maiúsculas acentuadas (UTF-8), então elas entram no mapa
+-- lower() doesn't touch accented capitals (UTF-8), so they go in the map
 local ACCENTS = { ["á"]="a", ["à"]="a", ["â"]="a", ["ã"]="a", ["é"]="e", ["ê"]="e",
                   ["í"]="i", ["ó"]="o", ["ô"]="o", ["õ"]="o", ["ú"]="u", ["ü"]="u", ["ç"]="c",
                   ["Á"]="a", ["À"]="a", ["Â"]="a", ["Ã"]="a", ["É"]="e", ["Ê"]="e",
@@ -61,7 +61,7 @@ local function looksLikeBookPath(v)
     return type(v) == "string" and v:sub(1, 1) == "/" and v:match("%.[%w]+$") ~= nil
 end
 
--- Extrai caminhos de livros de uma lista: { "/a.epub", ... } ou { {file=}, {path=} }
+-- Extract book paths from a list: { "/a.epub", ... } or { {file=}, {path=} }
 local function pathsFromList(t)
     local out = {}
     if type(t) ~= "table" then return out end
@@ -76,7 +76,7 @@ local function pathsFromList(t)
     if #t > 0 then
         for _, v in ipairs(t) do add(v) end
     else
-        -- mapa { [arquivo] = {order=} } ou { [arquivo] = true }
+        -- map { [file] = {order=} } or { [file] = true }
         local items = {}
         for k, v in pairs(t) do
             if looksLikeBookPath(k) then
@@ -92,7 +92,7 @@ local function pathsFromList(t)
     return out
 end
 
--- Procura recursivamente (profundidade limitada) uma lista sob chave "tbr".
+-- Search recursively (limited depth) for a list under a "tbr" key.
 local function searchTbr(t, depth, under_hint)
     if type(t) ~= "table" or depth > 5 then return nil end
     if under_hint then
@@ -109,7 +109,7 @@ local function searchTbr(t, depth, under_hint)
 end
 
 local function fromSimpleUISettings()
-    -- 1) chaves "simpleui…" no settings.reader.lua
+    -- 1) keys "simpleui…" in settings.reader.lua
     if G_reader_settings and type(G_reader_settings.data) == "table" then
         for k, v in pairs(G_reader_settings.data) do
             if tostring(k):lower():find("simpleui", 1, true) then
@@ -121,7 +121,7 @@ local function fromSimpleUISettings()
             end
         end
     end
-    -- 2) arquivos settings/simpleui*.lua
+    -- 2) files settings/simpleui*.lua
     local ok, DataStorage = pcall(require, "datastorage")
     if not ok then return nil end
     local dir = DataStorage:getSettingsDir()
@@ -143,7 +143,7 @@ local function fromSimpleUISettings()
     return nil
 end
 
---- Nomes de todas as coleções do KOReader.
+--- Names of all KOReader collections.
 function TbrList.collectionNames()
     local names = {}
     local ok, ReadCollection = pcall(require, "readcollection")
@@ -168,8 +168,8 @@ local function collectionFiles(name)
 end
 
 --[[--
-Devolve (lista_de_arquivos, descrição_da_fonte) ou ({}, nil).
-@param chosen_collection nome da coleção escolhida no menu (ou nil = automático)
+Returns (file_list, source_description) or ({}, nil).
+@param chosen_collection name of the collection chosen in the menu (or nil = automatic)
 ]]
 function TbrList.get(chosen_collection)
     if chosen_collection then

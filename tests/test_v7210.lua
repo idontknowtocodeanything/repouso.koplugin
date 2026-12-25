@@ -1,5 +1,5 @@
--- 7.21: relógio em paisagem (compromisso, tarefa, linhas, clima), a tarefa do
--- Pomodoro, a bateria do relógio, as páginas do caderno e o certificado.
+-- 7.21: clock in landscape (appointment, task, lines, weather), the Pomodoro
+-- task, the clock battery, notebook pages and the certificate.
 local T = require("testlib")
 require("stubs")
 local Dashboard = require("main")
@@ -87,7 +87,7 @@ local function cell(text)
     for _, c in ipairs(cells) do if c.text == text then return tap(c.x + 10, c.y + 10) end end
     error("sem " .. text)
 end
--- o botão do título (o penúltimo é o que vem antes de Fechar)
+-- the title button (the second to last is the one before Close)
 local function button(back) local h = hits("fn"); return h[#h - (back or 0)] end
 
 T.suite("7.21: compromisso e tarefa em paisagem")
@@ -295,7 +295,7 @@ do
     deps.ssl.checkhostname = function() end; T.eq(go(mine, true), "comum", "KOReader que confere sozinho")
     deps.ssl.checkhostname = nil
     world.err = "self-signed certificate"
-    -- em Testar configuração
+    -- in Test configuration
     plug:setSetting("mindwtr_url", mine); plug:setSetting("obsidian_cloud", nil)
     local d2 = { now = base, socket = deps.socket, ssl = deps.ssl, lfs = deps.lfs }
     local screen, anon, _, refused = Tls.run(plug, d2)
@@ -309,10 +309,10 @@ do
     T.ok(Tls.known("agenda.exemplo.org", 443), "os outros continuam exigidos")
     list_ok = false; collectgarbage(); collectgarbage()
     T.eq(go("https://agenda.exemplo.org/x", true), "comum", "sem lista de certificados: como antes")
-    -- o erro no pedido não conta como rede ruim
+    -- a request error does not count as bad network
     local g, sh, lt, so = Tls.guard, package.loaded["socket.http"], package.loaded.ltn12, package.loaded.socket
     local none = function() return function() return 1 end end
-    package.loaded.ltn12 = { sink = { table = none }, source = { string = none } } -- o GitHub não tem o LuaSocket
+    package.loaded.ltn12 = { sink = { table = none }, source = { string = none } } -- GitHub does not have LuaSocket
     package.loaded.socket = so or {}
     package.loaded["socket.http"] = { request = function(q) local ok, e = q.create():connect(); return ok, e end }
     Tls.guard = function() local state = {}

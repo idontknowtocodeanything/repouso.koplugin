@@ -1,4 +1,4 @@
--- 7.19: certificado HTTPS (só avisa). Tudo com um ssl de mentira: sem rede e sem openssl.
+-- 7.19: HTTPS certificate (only warns). All with a fake ssl: no network and no openssl.
 local T = require("testlib")
 require("stubs")
 local Tls = require("repouso_tls")
@@ -39,7 +39,7 @@ T.eq((Tls.reason({ { "certificate has expired" }, { "self signed certificate" } 
 T.suite("7.19: certificado: um resultado por servidor")
 plug:setSetting("obsidian_cloud", { name = "x", address = "https://eu:senha@cofre.exemplo.org/dav/segredo" })
 plug:setSetting("mindwtr_url", "https://tarefas.exemplo.org/token-1/")
-local world, log -- [servidor] = { errors, nomes }
+local world, log -- [server] = { errors, names }
 local function fakes(has_list)
     log = {}
     local function socket()

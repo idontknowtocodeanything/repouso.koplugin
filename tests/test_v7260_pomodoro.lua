@@ -1,4 +1,4 @@
--- 7.26: "Parar o tempo" e "Continuar" no Pomodoro do relógio de mesa.
+-- 7.26: "Parar o tempo" and "Continuar" in the desk clock Pomodoro.
 local T = require("testlib")
 require("stubs")
 local Dashboard = require("main")
@@ -32,7 +32,7 @@ StandScreen.weatherText = function() return "24° · Nublado" end
 Panels.doneAction = function() return function() done = done + 1 end end
 plug.standEvents = function() return {} end
 
--- --------------------------------------------------------------- só a conta
+-- --------------------------------------------------------------- just the math
 T.suite("7.26: a contagem que para e continua")
 local c = {}
 Timer.start(c, 25, at(14, 30, 20))
@@ -44,7 +44,7 @@ T.eq(Timer.heldFor(c, at(14, 41, 10)), 60, "há quanto tempo")
 Timer.resume(c, at(15, 0, 5)); Timer.resume(c, at(15, 9))
 T.ok(not c.held and c.stop == at(15, 15), "continua: o fim anda junto (" .. date("%H:%M", c.stop) .. ")")
 local worst, up, now = 0, false, at(15, 0, 5)
-for k = 1, 200 do -- parar e continuar muitas vezes não dá nem tira tempo
+for k = 1, 200 do -- pausing and resuming many times neither gives nor takes time
     local before = Timer.left(c, now)
     Timer.hold(c, now); now = now + 37 + k % 60; Timer.resume(c, now)
     up = up or Timer.left(c, now) > before
@@ -56,7 +56,7 @@ T.ok(c.stop > 1000 and Timer.left(c, 1000) == 1, "no último segundo: ainda falt
 Timer.hold(c, 5000)
 T.ok(Timer.heldFor(c, 4000) == 0 and Timer.heldFor(c, 4060) == 60, "o relógio do Kindle foi atrasado")
 
--- --------------------------------------------------------------- na tela
+-- --------------------------------------------------------------- on screen
 local st
 local function words()
     local acc = {}
@@ -75,7 +75,7 @@ local function open(o)
 end
 local function tick() run(st._tick); if st._blink then Focus.unblink(st) end end
 local function start(task) Focus.start(st, task); st:changed(); dirty = {} end
-local function hit(name) -- o botão
+local function hit(name) -- the button
     for _, h in ipairs(st._hits) do if h.item.fn then return h end end
     error("sem botão: " .. name)
 end
@@ -119,13 +119,13 @@ T.ok(Focus.held(st), "Cancelar: continua parado")
 Focus.tap(st); st:menuRows()[2][1].fn(); st.menu = nil; st:changed()
 T.ok(st.focus == nil and has("16:00"), "Encerrar")
 Focus.toggle(st); T.eq(st.focus, nil, "sem Pomodoro, nada")
--- o toque de verdade
+-- the real tap
 start(t1)
 for _, a in ipairs({ 0, 90, 270 }) do
     plug:setSetting("stand_angle", a); st:changed()
     local h = hit("botão")
     T.ok(h.w >= 54, "largura")
-    if h.y then -- com o desenho de verdade
+    if h.y then -- with real drawing
         local V = st.view_w
         local x, y = h.x + h.w / 2, h.y + h.h / 2
         local sx, sy = x, y
@@ -153,13 +153,13 @@ T.ok(st.focus == nil and not st._blink and st.menu == nil and has("20:10"), "3 h
 T.eq(shades, 0, "sem piscar")
 start(t1); press("Parar o tempo"); st:onClose(); clock = at(9, 0, 0, 11); open()
 T.eq(st.focus, nil, "no dia seguinte: acabou")
--- por cima da meia-noite
+-- across midnight
 clock = at(23, 50, 0, 11); start(t1); press("Parar o tempo"); clock = at(0, 20, 0, 12); tick()
 T.ok(Focus.held(st) and Focus.left(st) == 25, "a meia-noite não encerra")
 press("Continuar"); clock = at(0, 45, 0, 12); tick(); st:changed()
 T.eq(st.focus.step, "pause", "conta no dia em que acabou")
 T.ok(plug:getSetting("focus_today").day == "2026-03-12" or has("1 foco hoje"), "hoje: 1")
--- o relógio do Kindle mudou
+-- the Kindle clock changed
 Focus.stop(st); clock = at(10, 0, 0, 12); start(t1); press("Parar o tempo"); clock = at(9, 0, 0, 12); tick()
 T.ok(Focus.held(st) and Focus.left(st) == 25, "relógio atrasado: parado")
 press("Continuar"); T.ok(has("09:00 · até 09:25"), "e o fim é o do relógio novo")

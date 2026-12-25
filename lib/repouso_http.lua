@@ -1,12 +1,12 @@
 --[[--
-HTTP/HTTPS simples (GET e PROPFIND), com timeout do KOReader e redirecionamentos.
+Simple HTTP/HTTPS (GET and PROPFIND), with KOReader timeout and redirects.
 ]]
 
 local HttpClient = {}
 
 local function hostOf(u) return (tostring(u):match("^%a+://([^/?#]+)") or ""):lower() end
 
---- Endereço completo de um redirecionamento ("/novo", "novo.ics", "//host/x").
+--- Full address of a redirect ("/novo", "novo.ics", "//host/x").
 local function absolute(base, loc)
     loc = tostring(loc)
     if loc:match("^%a[%w+.-]*://") then return loc end
@@ -18,7 +18,7 @@ local function absolute(base, loc)
     return scheme .. host .. (path:match("^.*/") or "/") .. loc
 end
 
---- Uma resposta sem fim encheria a memória: passou do limite, o download para.
+--- An endless response would fill memory: past the limit, the download stops.
 HttpClient.MAX_BODY = 24 * 1024 * 1024
 local TOO_BIG = "resposta grande demais"
 HttpClient.TOO_BIG, HttpClient.REFUSED = TOO_BIG, "endereço recusado"
@@ -31,8 +31,8 @@ local function limited(sink, max)
     end
 end
 
---- 7.26: `fn(...)` protegido, conferindo o número a que cada conexão chegou antes
---- de mandar o pedido: o nome pode responder um na conferência e outro aqui.
+--- 7.26: protected `fn(...)`, checking the number each connection reached before
+--- sending the request: the name may answer one on the check and another here.
 local function withPeer(peer, fn, ...)
     local s = require("socket").tcp()
     local class = s and (getmetatable(s) or {}).__index
@@ -51,7 +51,7 @@ local function withPeer(peer, fn, ...)
     return done(pcall(fn, ...))
 end
 
---- Este número de IP não é da internet pública? (a rede de casa, o próprio Kindle)
+--- Is this IP number not on the public internet? (home network, the Kindle itself)
 function HttpClient.privateIp(ip)
     local a, b, c = ip:match("^(%d+)%.(%d+)%.(%d+)%.%d+$")
     if a then
@@ -61,12 +61,12 @@ function HttpClient.privateIp(ip)
             or (a == 172 and b >= 16 and b <= 31) or (a == 192 and (b == 168 or b == 0 and (c == 0 or c == 2)))
             or (a == 198 and (b == 18 or b == 19 or b == 51 and c == 100)) or (a == 203 and b == 0 and c == 113)
     end
-    ip = ip:lower() -- IPv6: só a faixa pública, sem os túneis que escondem um IPv4
+    ip = ip:lower() -- IPv6: only the public range, without the tunnels that hide an IPv4
     return not ip:match("^[23]%x%x%x:") or ip:match("^2002:") ~= nil or ip:match("^2001:0*:") ~= nil
         or ip:match("^2001:0?db8:") ~= nil
 end
 
---- Os endereços de um nome.
+--- The addresses of a name.
 function HttpClient.lookup(host)
     local ok, list = pcall(function() return require("socket").dns.getaddrinfo(host) end)
     local out = {}
@@ -74,7 +74,7 @@ function HttpClient.lookup(host)
     return out
 end
 
---- 7.31: o servidor deste endereço é da rede de casa?
+--- 7.31: is this address's server on the home network?
 function HttpClient.isHome(url)
     local host = hostOf(url):gsub("^.*@", "")
     host = host:match("^%[(.-)%]") or host:gsub(":%d*$", "")
@@ -84,7 +84,7 @@ function HttpClient.isHome(url)
     return false
 end
 
--- 7.24: o último nome do caminho ("/dav/Minha%20nota.md?x" → "Minha nota.md")
+-- 7.24: the last name in the path ("/dav/Minha%20nota.md?x" → "Minha nota.md")
 local function lastName(u)
     local path = tostring(u):match("^%a+://[^/?#]*([^?#]*)") or ""
     return (path:gsub("/+$", ""):match("[^/]*$"):gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end))
@@ -92,43 +92,43 @@ end
 
 local READS = { GET = true, HEAD = true, OPTIONS = true, PROPFIND = true, REPORT = true }
 
---- 7.24: este pedido pode ir para o endereço novo? O que leva conteúdo não sai
---- do servidor nem vai às claras. Uma gravação segue só para o mesmo nome (a
---- pasta mudou de lugar, a barra no fim): para outro nome é a página de entrada.
+--- 7.24: may this request go to the new address? One carrying content does not leave
+--- the server or go in the clear. A write follows only to the same name (the
+--- folder moved, the trailing slash): to another name it is the login page.
 local function mayFollow(opts, code, from, to, same)
     if READS[opts.method or "GET"] then return same or not opts.body end
     return same and code ~= 303 and lastName(from) == lastName(to)
 end
 
---- 7.24: a resposta de uma gravação é uma página (a de entrada do servidor)?
+--- 7.24: is a write's response a page (the server's login page)?
 local function isPage(text)
     local head = text:sub(1, 1024):lower()
     return head:find("<!doctype html", 1, true) ~= nil or head:find("<html", 1, true) ~= nil
 end
 
---- Pedido HTTP. opts: method ("GET"), accept, headers (ex.: Authorization do
---- WebDAV), body (texto), ok_codes (outros códigos aceitos, ex.: 201 e 204
---- num PUT), max_body (limite da resposta), follow (função: segue este
---- redirecionamento?), peer (função: aceita este número de IP?).
---- Aceita 200 e 207 (PROPFIND). Devolve corpo, nil, código, cabeçalhos. Num redirecionamento
---- para OUTRO servidor os cabeçalhos extras são descartados (não vaza a senha).
+--- HTTP request. opts: method ("GET"), accept, headers (e.g. WebDAV
+--- Authorization), body (text), ok_codes (other accepted codes, e.g. 201 and 204
+--- on a PUT), max_body (response limit), follow (function: follow this
+--- redirect?), peer (function: accept this IP number?).
+--- Accepts 200 and 207 (PROPFIND). Returns body, nil, code, headers. On a redirect
+--- to ANOTHER server the extra headers are dropped (the password does not leak).
 ---------------------------------------------------------------------------
--- 5.3.1: rede fraca. Uma falha de REDE (sem resposta do servidor: tempo
--- esgotado, servidor não encontrado, sem rota) abre o "disjuntor": por
--- DOWN_SECS, os pedidos de segundo plano (`HttpClient.background`) desistem
--- na hora, sem esperar o tempo todo de novo e sem prender a tela. Pedidos
--- que você fez (Atualizar, Feita...) continuam tentando. Qualquer resposta
--- do servidor (mesmo um erro HTTP) fecha o disjuntor.
+-- 5.3.1: weak network. A NETWORK failure (no response from the server: timed
+-- out, server not found, no route) opens the "circuit breaker": for
+-- DOWN_SECS, background requests (`HttpClient.background`) give up
+-- at once, without waiting the whole time again and without holding the screen. Requests
+-- you made (Update, Done...) keep trying. Any response
+-- from the server (even an HTTP error) closes the breaker.
 ---------------------------------------------------------------------------
 HttpClient.DOWN_SECS = 300
 HttpClient.WEAK_TEXT = "conexão fraca ou sem internet"
 
 function HttpClient.isDown(now)
     local left = HttpClient.down_until and HttpClient.down_until - (now or os.time()) or 0
-    return left > 0 and left <= HttpClient.DOWN_SECS + 60 -- 7.31: mais que isso, a hora do Kindle voltou
+    return left > 0 and left <= HttpClient.DOWN_SECS + 60 -- 7.31: more than this, the Kindle time came back
 end
 
---- Erro que indica rede ruim em geral (não só um servidor fora do ar).
+--- Error that indicates a bad network in general (not just one server down).
 local WEAK = { "[Tt]imeout", "[Uu]nreachable", "[Nn]o route", "[Tt]emporary failure", "[Nn]etwork is down" }
 function HttpClient.isWeakError(err)
     err = tostring(err or "")
@@ -136,9 +136,9 @@ function HttpClient.isWeakError(err)
     return false
 end
 
---- Registra uma falha de rede. Abre o disjuntor num erro de rede ruim
---- (tempo esgotado, sem rota) ou na 2ª falha seguida: um único servidor
---- inexistente (ex.: endereço de calendário errado) não para o resto.
+--- Records a network failure. Opens the breaker on a bad-network error
+--- (timed out, no route) or on the 2nd failure in a row: a single nonexistent
+--- server (e.g. wrong calendar address) does not stop the rest.
 function HttpClient.markDown(err, now)
     now = now or os.time()
     HttpClient.fail_streak = (HttpClient.fail_streak or 0) + 1
@@ -147,14 +147,14 @@ function HttpClient.markDown(err, now)
         HttpClient.down_until = now + HttpClient.DOWN_SECS
         HttpClient.down_err = HttpClient.last_err
         HttpClient.down_count = (HttpClient.down_count or 0) + 1
-        -- 7.0.7: falhas em seguida (mesmo com o Wi-Fi reconectando entre elas)
+        -- 7.0.7: failures in a row (even with Wi-Fi reconnecting between them)
         HttpClient.bad_streak = (HttpClient.bad_streak or 0) + 1
         HttpClient.bad_at = now
     end
 end
 
---- 7.0.7: depois de 2 ou mais quedas seguidas, a atualização automática
---- espera 15 min, 30 min, 1 h, até 2 h. Uma resposta do servidor zera.
+--- 7.0.7: after 2 or more drops in a row, the automatic update
+--- waits 15 min, 30 min, 1 h, up to 2 h. A server response resets it.
 HttpClient.BACKOFF_BASE, HttpClient.BACKOFF_MAX = 900, 7200
 function HttpClient.backoff(now)
     local n = HttpClient.bad_streak or 0
@@ -167,16 +167,16 @@ function HttpClient.markUp()
     HttpClient.down_until, HttpClient.down_err, HttpClient.fail_streak = nil, nil, 0
 end
 
---- Marca para `failedSince`: a rede caiu (disjuntor aberto) desde a marca?
---- Serve para parar uma série de pedidos na 1ª falha de rede.
---- 5.9: o estado da rede, para levar de um processo ao outro.
+--- Mark for `failedSince`: did the network drop (breaker open) since the mark?
+--- Serves to stop a series of requests at the 1st network failure.
+--- 5.9: the network state, to carry from one process to another.
 local STATE_KEYS =
     { "down_until", "down_err", "down_count", "fail_streak", "last_err", "skipped", "bad_streak", "bad_at" }
 function HttpClient.state()
     local s = {}
     for _, k in ipairs(STATE_KEYS) do s[k] = HttpClient[k] end
     s.up = HttpClient.down_until == nil or nil
-    s.cert = require("repouso_tls").waiting -- 7.31: quem parou por causa do certificado
+    s.cert = require("repouso_tls").waiting -- 7.31: who stopped because of the certificate
     return s
 end
 function HttpClient.applyState(s)
@@ -190,8 +190,8 @@ function HttpClient.failedSince(mark, now)
     return (HttpClient.down_count or 0) > (mark or 0) and HttpClient.isDown(now)
 end
 
---- Roda fn(...) como pedido de segundo plano (desiste na hora com o
---- disjuntor aberto e usa tempos curtos). Restaura o estado mesmo com erro.
+--- Runs fn(...) as a background request (gives up at once with the
+--- breaker open and uses short times). Restores the state even on error.
 function HttpClient.inBackground(timeout, fn, ...)
     local prev_bg, prev_to = HttpClient.background, HttpClient.default_timeout
     HttpClient.background = true
@@ -223,20 +223,20 @@ function HttpClient.request(url, opts, redirects)
     end
     local block, total = 10, 30
     if ok_su then
-        -- opts.timeout = { entre blocos, total } (ex.: feeds, mais curtos)
+        -- opts.timeout = { between blocks, total } (e.g. feeds, shorter)
         local to = type(opts.timeout) == "table" and opts.timeout or HttpClient.default_timeout
         block = to and to[1] or socketutil.LARGE_BLOCK_TIMEOUT
         total = to and to[2] or socketutil.LARGE_TOTAL_TIMEOUT
         socketutil:set_timeout(block, total)
     end
     local sink = {}
-    -- o sink do socketutil faz valer o tempo TOTAL (30 s); com ltn12.sink.table
-    -- só vale o tempo entre blocos, e um servidor lento prenderia a tela sem fim
+    -- socketutil's sink enforces the TOTAL time (30 s); with ltn12.sink.table
+    -- only the time between blocks counts, and a slow server would hold the screen forever
     local sink_fn = (ok_su and socketutil.table_sink) and socketutil.table_sink(sink) or ltn12.sink.table(sink)
     local h = { ["User-Agent"] = "KOReader-Repouso/4.0", ["Accept"] = opts.accept or "*/*" }
     for k, v in pairs(opts.headers or {}) do h[k] = v end
     if opts.body then h["Content-Length"] = tostring(#opts.body) end
-    -- 7.21: o certificado conferido antes de mandar a senha (repouso_tls.lua)
+    -- 7.21: certificate checked before sending the password (repouso_tls.lua)
     local okg, create, cert = false, nil, nil
     if url:match("^https://") then
         okg, create, cert = pcall(function()
@@ -255,15 +255,15 @@ function HttpClient.request(url, opts, redirects)
         redirect = false,
     })
     if ok_su then socketutil:reset_timeout() end
-    if create and cert.refused then -- a rede está boa
+    if create and cert.refused then -- the network is fine
         if cert.github then return nil, require("repouso_tls").GITHUB_TEXT end
         return nil, "o certificado do servidor não confere (" .. cert.refused .. "): veja em Testar configuração"
     end
     if not ok_req then HttpClient.markDown(res_or_err); return nil, tostring(res_or_err) end
-    -- a rede está boa
+    -- the network is fine
     if res_or_err == nil and (code == TOO_BIG or code == HttpClient.REFUSED) then return nil, code end
     if res_or_err == nil then
-        -- ex.: "timeout", "host not found", "sink timeout": sem resposta
+        -- e.g. "timeout", "host not found", "sink timeout": no response
         HttpClient.markDown(code)
         return nil, tostring(code or "falha de rede")
     end
@@ -272,10 +272,10 @@ function HttpClient.request(url, opts, redirects)
     local location, moved = headers and (headers.location or headers.Location), false
     if code and code >= 300 and code < 400 and location and redirects < 5 then
         location = absolute(url, location)
-        -- 7.3: e sem cair de https para http (a senha iria às claras)
+        -- 7.3: and without falling from https to http (the password would go in the clear)
         local downgrade = tostring(url):lower():match("^https:") and tostring(location):lower():match("^http:")
         local same = hostOf(location) == hostOf(url) and not downgrade
-        -- 7.26: quem pediu confere cada endereço novo (receitas: só sites públicos)
+        -- 7.26: the caller checks each new address (recipes: public sites only)
         if opts.follow and not opts.follow(location) then return nil, HttpClient.REFUSED end
         if mayFollow(opts, code, url, location, same) then
             local next_opts = {}
@@ -289,7 +289,7 @@ function HttpClient.request(url, opts, redirects)
         return nil, "o servidor respondeu com uma página, e nada foi gravado", code, headers
     end
     local accepted = code == 200 or code == 207
-    -- 7.1: pedido condicional: 304 = "não mudou" (o chamador usa o que já tem)
+    -- 7.1: conditional request: 304 = "not changed" (the caller uses what it has)
     if code == 304 and (h["If-None-Match"] or h["If-Modified-Since"]) then accepted = true end
     for _, c in ipairs(opts.ok_codes or {}) do if code == c then accepted = true end end
     if not accepted and moved then
@@ -298,18 +298,18 @@ function HttpClient.request(url, opts, redirects)
     if not accepted then
         return nil, "HTTP " .. tostring(code), code, headers
     end
-    -- o 4º valor são os cabeçalhos da resposta (ETag para gravar com segurança)
+    -- the 4th value is the response headers (ETag to write safely)
     return table.concat(sink), nil, code, headers
 end
 
---- GET (atalho de request). timeout: { entre blocos, total } opcional; peer: ver request.
+--- GET (request shortcut). timeout: { between blocks, total } optional; peer: see request.
 function HttpClient.get(url, accept, redirects, extra_headers, timeout, peer)
     return HttpClient.request(url, { accept = accept, headers = extra_headers, timeout = timeout, peer = peer }, redirects)
 end
 
---- 7.1: "não baixe de novo se não mudou". Os validadores da resposta
---- anterior ({ etag, lm }) viram cabeçalhos do próximo pedido; com 304 o
---- servidor não manda o arquivo de novo (menos rede, menos bateria).
+--- 7.1: "do not download again if unchanged". The previous response's validators
+--- ({ etag, lm }) become headers of the next request; with 304 the
+--- server does not send the file again (less network, less battery).
 function HttpClient.conditionalHeaders(v, extra)
     local h = {}
     for k, x in pairs(extra or {}) do h[k] = x end
@@ -320,7 +320,7 @@ function HttpClient.conditionalHeaders(v, extra)
     return next(h) and h or nil
 end
 
---- Os validadores de uma resposta (ou nil, se o servidor não manda).
+--- The validators of a response (or nil, if the server does not send them).
 function HttpClient.validatorsOf(headers)
     if type(headers) ~= "table" then return nil end
     local etag, lm
@@ -329,11 +329,11 @@ function HttpClient.validatorsOf(headers)
         if lk == "etag" then etag = tostring(x) elseif lk == "last-modified" then lm = tostring(x) end
     end
     if not etag and not lm then return nil end
-    -- nada de quebra de linha (vai para um arquivo de uma linha)
+    -- no line breaks (goes into a one-line file)
     return { etag = etag and etag:gsub("[\r\n\t]", "") or nil, lm = lm and lm:gsub("[\r\n\t]", "") or nil }
 end
 
---- Arquivo de validadores: uma linha "etag<TAB>last-modified".
+--- Validators file: one line "etag<TAB>last-modified".
 function HttpClient.readValidators(path)
     local f = path and io.open(path, "rb")
     if not f then return nil end
@@ -353,7 +353,7 @@ function HttpClient.writeValidators(path, v)
     if f then f:write(line, "\n"); f:close() end
 end
 
---- Base64 (para a autenticação básica do WebDAV), sem dependências.
+--- Base64 (for WebDAV basic authentication), no dependencies.
 local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 function HttpClient.base64(data)
     return ((data:gsub(".", function(x)
@@ -368,13 +368,13 @@ function HttpClient.base64(data)
     end) .. ({ "", "==", "=" })[#data % 3 + 1])
 end
 
---- Cabeçalho Authorization: Basic para usuário e senha.
+--- Authorization: Basic header for user and password.
 function HttpClient.basicAuth(user, pass)
     return { Authorization = "Basic " .. HttpClient.base64(tostring(user or "") .. ":" .. tostring(pass or "")) }
 end
 
---- 7.31: cada trecho de `open` até `close` (padrões): inteiro e só o miolo. Sem
---- fechamento, para: um "<abre>.-<fecha>" recomeçaria a cada abertura e travaria.
+--- 7.31: each span from `open` to `close` (patterns): whole and only the inside. No
+--- closing, stop: an "<open>.-<close>" would restart at every opening and freeze.
 function HttpClient.blocks(xml, open, close)
     xml = tostring(xml or "")
     local pos = 1
@@ -388,7 +388,7 @@ function HttpClient.blocks(xml, open, close)
     end
 end
 
---- Decodifica JSON com o módulo disponível no KOReader.
+--- Decodes JSON with the module available in KOReader.
 function HttpClient.decodeJSON(text)
     if not text then return nil end
     local ok, rapidjson = pcall(require, "rapidjson")

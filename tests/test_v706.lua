@@ -1,7 +1,7 @@
--- 7.0.6: pastas do Koofr (e de outros servidores em Go) reconhecidas no
--- WebDAV, o que trazia de volta o TaskNotes; Markdown desenhado nas janelas
--- de tarefa e de nota; a ficha do Almanaque muda com a hora (sol, lua,
--- estação e feriado) e cada linha é opcional.
+-- 7.0.6: folders from Koofr (and other Go servers) recognised on
+-- WebDAV, which brought TaskNotes back; Markdown drawn in the task
+-- and note windows; the Almanac record changes with the time (sun, moon,
+-- season and holiday) and each line is optional.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -32,8 +32,8 @@ os.execute("rm -rf '" .. root .. "'; mkdir -p '" .. root .. "'")
 local function at(d, h, m) return os.time{ year = 2026, month = 12, day = d, hour = h, min = m or 0 } end
 
 ---------------------------------------------------------------------------
--- um servidor como o do Koofr: pasta com <D:collection xmlns:D="DAV:"/>
--- e endereço sem a barra no fim
+-- a server like Koofr's: folder with <D:collection xmlns:D="DAV:"/>
+-- and address without the trailing slash
 local function goDav()
     local base_path = "/dav/Koofr"
     local dav = { files = {}, n = 0 }
@@ -170,7 +170,7 @@ end
 local long = Panels.markdownItems(400, cc, string.rep("palavra ", 400))
 T.ok(#long > 1, "parágrafo longo em pedaços (a paginação corta entre eles)")
 T.ok(#Panels.markdownItems(400, cc, "", { empty = false }) == 0, "sem texto e sem aviso, quando pedido")
--- 7.4.1: parágrafo enorme nunca vira uma caixa de texto gigante (memória do Kindle)
+-- 7.4.1: a huge paragraph never becomes a giant text box (Kindle memory)
 do
     local TB = require("ui/widget/textboxwidget")
     local orig, maxlen = rawget(TB, "new"), 0
@@ -189,7 +189,7 @@ do
     end
 end
 
--- a janela da tarefa do TaskNotes mostra o corpo da nota
+-- the TaskNotes task window shows the note body
 plug:setSetting("obsidian_vault", dir)
 local okp = pcall(Panels.showTaskNote, plug, sel.today[1].tasknote, false)
 T.ok(okp, "a janela da tarefa abre")
@@ -199,7 +199,7 @@ T.ok(st:find("encher o regador", 1, true) and st:find("Passos", 1, true) and st:
 T.ok(not st:find("**", 1, true) and not st:find("- [ ]", 1, true), "sem as marcas do Markdown")
 plug:setSetting("obsidian_vault", nil)
 
--- a descrição do Mindwtr também
+-- the Mindwtr description too
 local ditems = Panels.taskDetailItems(400, cc, { title = "Uma" }, { description = "## Parte\n- [x] um\n- dois" }, os.time())
 local dt = textsOf(ditems)
 T.ok(dt:find("Parte", 1, true) and dt:find("✓", 1, true) and dt:find("dois", 1, true) and not dt:find("##", 1, true),
@@ -207,7 +207,7 @@ T.ok(dt:find("Parte", 1, true) and dt:find("✓", 1, true) and dt:find("dois", 1
 
 ---------------------------------------------------------------------------
 T.suite("7.0.6: a ficha do Almanaque muda com a hora")
--- luas conhecidas (UTC): cheia 24/12/2026 01:28, nova 9/12/2026 00:52
+-- known moons (UTC): full 24/12/2026 01:28, new 9/12/2026 00:52
 local full = 1798075680 -- 24/12/2026 01:28 UTC
 local new = 1796777520 -- 9/12/2026 00:52 UTC
 T.eq(V.moonInfo(full).event, "cheia", "lua cheia de 24/12/2026")

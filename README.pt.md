@@ -5,7 +5,7 @@
 
 | Tela de descanso | Painel | Notícias |
 |---|---|---|
-| ![Data, clima, tarefas, agenda e capas de livros](docs/descanso-completa.png) | ![Relógio, clima, agenda, livros e as abas embaixo](docs/preview-kindle.png) | ![Manchetes separadas por dia](docs/painel-noticias.png) |
+| ![Data, clima, tarefas, agenda e capas de livros](docs/pt/sleep-covers.png) | ![Relógio, clima, agenda, livros e as abas embaixo](docs/pt/panel.png) | ![Manchetes separadas por dia](docs/pt/news.png) |
 
 *Imagens com dados inventados.*
 
@@ -119,12 +119,12 @@ Um download que falha mantém os dados de antes. Um erro no desenho leva a uma t
 luajit tests/run_all.lua                # todos
 luajit tests/run_all.lua test_ics       # um arquivo
 KOREADER_SRC=~/koreader luajit tests/run_all.lua test_koreader_api
-luajit tests/conferir_plugins.lua PASTA [KOREADER]
+luajit tests/check_plugins.lua PASTA [KOREADER]
 ```
 
 A terceira linha confere se as funções do KOReader que o Repouso usa ainda existem no código dele. A quarta faz o mesmo com cópias dos plugins integrados. O GitHub Actions roda os testes a cada mudança, em três fusos horários, e uma vez por semana com o KOReader estável mais novo.
 
-Os comentários, os nomes de arquivo e as mensagens de commit estão em português.
+Os comentários e as mensagens de commit estão em inglês. Os textos-base das telas e alguns nomes de arquivo continuam em português: a atualização e as instalações existentes dependem deles.
 
 ## Créditos e referências
 
@@ -137,7 +137,7 @@ Segundo as notas nos arquivos do código, **nenhum código de terceiros foi copi
 - **Dados:** [Open-Meteo](https://open-meteo.com) (CC BY 4.0) e [Pirate Weather](https://pirateweather.net).
 - **Receitas:** [schema.org/Recipe](https://schema.org/Recipe), [recipe-scrapers](https://github.com/hhursev/recipe-scrapers), [HTTP Shortcuts](https://github.com/Waboodoo/HTTP-Shortcuts) e [Koofr](https://app.koofr.net/help/webdav).
 
-A lista completa, com cada projeto, autor e licença, está em [docs/creditos.md](docs/creditos.md).
+A lista completa, com cada projeto, autor e licença, está em [docs/credits.pt.md](docs/credits.pt.md).
 
 ## Contribuir
 

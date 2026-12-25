@@ -1,9 +1,9 @@
 --[[--
-Janela "Ajustes do painel" (6.6.7): uma janela flutuante, no estilo das
-outras do Repouso, aberta pela aba Ajustes. Cada toque liga ou desliga na
-hora; 7.3: a janela é refeita no lugar e o painel por baixo é redesenhado
-quando ela fecha. "Todos os ajustes…" abre o menu completo do Repouso.
-Carregado por repouso_panels.lua: require("repouso_panels_settings")(Panels, P).
+"Ajustes do painel" window (6.6.7): a floating window, in the style of
+Repouso's others, opened from the Settings tab. Each tap turns on or off at
+once; 7.3: the window is rebuilt in place and the panel underneath is redrawn
+when it closes. "Todos os ajustes…" opens Repouso's full menu.
+Loaded by repouso_panels.lua: require("repouso_panels_settings")(Panels, P).
 ]]
 return function(Panels, P)
 local Popup = P.Popup
@@ -25,17 +25,17 @@ local FrameContainer = P.FrameContainer
 local Geom = P.Geom
 local Style = require("repouso_style")
 
--- 7.26: das chaves que só aparecem fora do padrão, as trocadas nesta janela (ficam até ela fechar)
+-- 7.26: of the keys shown only off default, those switched in this window (stay until it closes)
 local touched = {}
 
---- As linhas da janela: { group, label, desc, on, enabled, toggle | action }
---- (dados, sem widgets). 7.0.1: cada página do painel tem os seus ajustes:
----   Hoje: o modelo de cada tela, os grupos de tarefas e o painel; Semana: a agenda; Tarefas: o Mindwtr;
----   Notas: o cofre do Obsidian; Notícias: a limpeza.
---- `toggle` muda na hora (7.3: a janela é refeita no lugar, sem fechar);
---- `action` fecha a janela e faz.
---- `tm` (7.26): o menu por trás da janela do cofre, redesenhado depois de uma escolha.
---- A linha do modelo da tela de descanso (7.28: nos Ajustes de qualquer aba).
+--- The window rows: { group, label, desc, on, enabled, toggle | action }
+--- (data, no widgets). 7.0.1: each panel page has its settings:
+---   Today: each screen's layout, task groups and panel; Week: calendar; Tasks: Mindwtr;
+---   Notes: the Obsidian vault; News: cleanup.
+--- `toggle` changes at once (7.3: the window is rebuilt in place, without closing);
+--- `action` closes the window and acts.
+--- `tm` (7.26): the menu behind the vault window, redrawn after a choice.
+--- The sleep screen layout row (7.28: in the Settings of every tab).
 function Panels.lockModeRow(plugin)
     return { group = "mode", label = plugin:modeLabel("lock") .. " ›", enabled = true,
         action = function(screen) Panels.showModePicker(plugin, screen, "lock") end }
@@ -54,7 +54,7 @@ function Panels.panelSettingsRows(plugin, page, tm)
             toggle = function() plugin:setSetting(key, not plugin:getSetting(key)) end,
         }
     end
-    --- 7.26: uma chave que quase ninguém muda: só aparece fora do padrão (`def`)
+    --- 7.26: a key almost nobody changes: shown only off default (`def`)
     local function rare(group, key, def, label, desc)
         if (plugin:getSetting(key) and true or false) == def and not touched[key] then return end
         flag(group, key, label, desc)
@@ -65,7 +65,7 @@ function Panels.panelSettingsRows(plugin, page, tm)
         rows[#rows + 1] =
             { group = group, label = T(label) .. " ›", desc = desc and T(desc), enabled = true, action = fn }
     end
-    --- 7.1: uma linha que troca de valor a cada toque (`after`: depois de trocar)
+    --- 7.1: a row that changes value at each tap (`after`: after changing)
     local function cycle(group, key, def, values, fmt, desc, after)
         local cur = tonumber(plugin:getSetting(key)) or def
         local nxt = values[1]
@@ -78,19 +78,19 @@ function Panels.panelSettingsRows(plugin, page, tm)
     end
     local mindwtr = plugin:mindwtrConfigured()
     if page == "today" then
-        -- 7.0.2: o modelo da tela de descanso. 7.18: só o nome; a descrição está
-        -- na janela que abre. 7.24: o do painel se escolhe em Mais, ao lado
+        -- 7.0.2: the sleep screen layout. 7.18: only the name; the description is
+        -- in the window that opens. 7.24: the panel's is chosen in More, beside it
         rows[#rows + 1] = Panels.lockModeRow(plugin)
         action(
             "panel",
             "Relógio do painel",
             function(screen) plugin:showClockPicker(screen) end,
             "estilo, tamanho e negrito"
-        ) -- 7.17: vinha em Mais
-        -- 7.26: a aba Fechar já fecha com um toque: só para quem ligou
+        ) -- 7.17: came in More
+        -- 7.26: the Close tab already closes with one tap: only for those who enabled it
         rare("panel", "panel_tap_close", false, "Fechar com um toque fora das áreas")
         flag("panel", "morning_summary", "Resumo da manhã")
-        -- quais grupos de tarefas aparecem na página Hoje (6.6.8)
+        -- which task groups appear on the Today page (6.6.8)
         if plugin:tasksSource() == "mindwtr" and plugin.TASK_GROUPS and plugin:shows("standby", "tasks") then
             for _, g in ipairs(plugin.TASK_GROUPS) do
                 local key = g.key
@@ -103,19 +103,19 @@ function Panels.panelSettingsRows(plugin, page, tm)
                 }
             end
         end
-        -- 7.0.6: o que entra no Almanaque (tela de descanso e painel); a
-        -- ficha muda com a hora e põe primeiro o que está perto
-        -- 7.24: só com a faixa "Sol, lua, estação e feriado" ligada numa das telas
+        -- 7.0.6: what goes into the Almanac (sleep screen and panel); the
+        -- card changes with the time and puts first what is near
+        -- 7.24: only with the "Sol, lua, estação e feriado" band on in one of the screens
         local band = plugin:currentMode("panel") == "sheet" and plugin:shows("standby", "almanac")
             or plugin:lockBaseMode() == "sheet" and plugin:shows("screensaver", "almanac")
-        -- 7.26: a faixa já escolhe o que mostrar pela hora: cada linha só para quem a desligou
+        -- 7.26: the band already chooses what to show by the time: each row only for those who turned it off
         if band then
             rare("almanac", "almanac_sun", true, "Sol", "o próximo nascer ou pôr do sol")
             rare("almanac", "almanac_moon", true, "Lua", "à noite e nas luas cheia e nova")
             rare("almanac", "almanac_season", true, "Estação do ano")
             rare("almanac", "almanac_holiday", true, "Próximo feriado", "nos próximos 60 dias")
         end
-        -- 7.0.5: as manchetes no Almanaque
+        -- 7.0.5: the headlines in the Almanac
         if band and plugin.newsConfigured and plugin:newsConfigured() then
             rare("almanac", "almanac_news", true, "Manchetes das notícias", "das notícias RSS, as mais novas")
         end
@@ -126,7 +126,7 @@ function Panels.panelSettingsRows(plugin, page, tm)
         flag("agenda", "show_location", "Local do evento")
         if plugin:tasksSource() then flag("agenda", "mindwtr_in_agenda", "Tarefas com prazo na agenda") end
     elseif page == "tasks" then
-        -- 7.0.3: de onde vêm as tarefas (Mindwtr ou TaskNotes do Obsidian)
+        -- 7.0.3: where tasks come from (Mindwtr or Obsidian TaskNotes)
         local src = plugin:tasksSource()
         local vault = plugin:getSetting("obsidian_vault")
         if mindwtr or (type(vault) == "string" and vault ~= "") then
@@ -136,9 +136,9 @@ function Panels.panelSettingsRows(plugin, page, tm)
                     toggle = function() plugin:setSetting("tasks_source", key) end }
             end
         end
-        -- (7.26: com o TaskNotes, Mais › Atualizar agora já inclui o cofre)
+        -- (7.26: with TaskNotes, More › Update now already includes the vault)
         if src ~= "tasknotes" and not mindwtr then
-            -- 7.3: o caminho vem da tabela de caminhos (repouso_menu.lua)
+            -- 7.3: the path comes from the path table (repouso_menu.lua)
             note("tasks_page", string.format(T("Configure o Mindwtr em %s, ou use o TaskNotes no cofre do Obsidian."),
                 plugin.menuPath and plugin.menuPath("mindwtr") or "Repouso"))
         elseif src ~= "tasknotes" then
@@ -146,8 +146,8 @@ function Panels.panelSettingsRows(plugin, page, tm)
             flag("tasks_page", "tasks_page_projects", "Projetos nesta página")
         end
     elseif page == "notes" then
-        -- 7.5.1: a integração com o Obsidian é opcional; desligada, a página
-        -- fica só com as notas locais (a pasta e o servidor continuam guardados)
+        -- 7.5.1: the Obsidian integration is optional; off, the page
+        -- has only the local notes (the folder and server remain saved)
         local off = plugin:getSetting("obsidian_off") and true or false
         local function obsRow()
             rows[#rows + 1] = { group = "notes", label = T("Integração com o Obsidian"), on = not off, enabled = true,
@@ -158,27 +158,27 @@ function Panels.panelSettingsRows(plugin, page, tm)
         local d = plugin:getSetting("obsidian_vault")
         action("notes", "Pasta no Kindle", function() plugin:chooseVaultDir(tm) end,
             type(d) == "string" and (d:match("([^/]+)$") or d) or "nenhuma")
-        local ref = plugin:vaultCloudRef() -- (7.26: com o nome dele, que só o menu mostrava)
+        local ref = plugin:vaultCloudRef() -- (7.26: with its name, which only the menu showed)
         action("notes", "Servidor WebDAV", function() plugin:chooseVaultServer(tm) end,
             ref and plugin.vaultRemoteText and (ref.name and ref.name .. " · " or "") .. plugin:vaultRemoteText()
                 or "só no Kindle")
-        -- 7.18: navegar, buscar e a nota do dia ficam só na aba e na janela Cofre
+        -- 7.18: browsing, search and the daily note live only in the Cofre tab and window
         if plugin:vaultCloudRef() then
             action("notes", "Sincronizar agora", function() plugin:syncVaultNow() end,
                 plugin.vaultStatus and plugin:vaultStatus(os.time()) or nil)
         end
-        -- 7.26: era o toque longo do submenu do cofre
+        -- 7.26: was the long tap of the vault submenu
         if type(d) == "string" and d ~= "" then
             action("notes", "Esquecer a pasta", function() plugin:forgetVaultDir(tm) end)
         end
         obsRow()
     elseif page == "news" then
         local okr, groups = pcall(function() return (require("repouso_rss").groups(plugin:icsDir())) end)
-        -- 7.26: os grupos se escolhem só em Todas as notícias › Grupos (eram duas listas iguais)
+        -- 7.26: groups are chosen only in All news › Groups (were two identical lists)
         if not (okr and groups and #groups > 0) then
             note("news", "Nenhum feed ainda: toque em Adicionar endereço, na página Notícias.")
         else
-            -- 7.1: limpeza automática (um toque troca o valor; já limpa)
+            -- 7.1: automatic cleanup (a tap changes the value; cleans right away)
             local function prune() pcall(plugin.pruneNews, plugin, nil, true) end
             cycle(
                 "news_clean",
@@ -189,7 +189,7 @@ function Panels.panelSettingsRows(plugin, page, tm)
                 "toque para trocar: 10, 20 ou 40 (as mais novas ficam)",
                 prune
             )
-            -- 7.25: um prazo só (o "Guardar notícias por" do menu entrou aqui)
+            -- 7.25: a single period (the menu's "Guardar notícias por" moved here)
             local keep, age = plugin:newsAge()
             local nxt = keep > 0 and 0 or 3
             for _, v in ipairs({ 30, 14, 7, 3 }) do if keep > 0 and v > keep then nxt = v end end
@@ -221,7 +221,7 @@ local GROUP_TITLES = {
     almanac = "SOL, LUA E FERIADOS",
 }
 
---- 7.26: uma linha que sobe e desce: o nome e dois botões (▲ ▼) à direita.
+--- 7.26: a row that moves up and down: the name and two buttons (▲ ▼) on the right.
 local function moveRow(r, i, w, c, on_tap)
     local size, b, gap = Style.px(56), Size.border.button or Size.border.thin * 2, Size.span.horizontal_default * 2
     local row = HorizontalGroup:new{ align = "center" }
@@ -237,12 +237,12 @@ local function moveRow(r, i, w, c, on_tap)
         if k == 2 then row[#row + 1] = HorizontalSpan:new{ width = gap } end
         row[#row + 1] = btn
     end
-    -- a folga entre as linhas (os botões ficam soltos no grupo: a janela acha o toque neles)
+    -- the spacing between rows (the buttons sit loose in the group: the window finds the tap on them)
     row[#row + 1] = VerticalSpan:new{ width = size + 2 * Size.span.vertical_default }
     return row
 end
 
---- `titled`: o grupo que já é o título da janela, sem outro rótulo.
+--- `titled`: the group that is already the window title, without another label.
 function Panels.panelSettingsItems(w, c, rows, on_tap, titled)
     local items = {}
     local tf, bf = regular(0.027), bold(0.027)
@@ -251,14 +251,14 @@ function Panels.panelSettingsItems(w, c, rows, on_tap, titled)
     local last
     for i, r in ipairs(rows) do
         local head
-        if r.group == "mode" or r.group == titled then last = r.group -- 7.25: "Modelo do painel" já é o título da janela
+        if r.group == "mode" or r.group == titled then last = r.group -- 7.25: "Modelo do painel" is already the window title
         elseif r.group ~= last then
-            -- o título vai junto com a primeira linha (nunca sozinho no fim da página)
+            -- the title goes with the first row (never alone at the end of the page)
             if last then items[#items + 1] = VerticalSpan:new{ width = Size.span.vertical_large } end
             head = VerticalGroup:new{ align = "left", sectionLabel(T(GROUP_TITLES[r.group] or "PAINEL"), w, c) }
             last = r.group
         end
-        -- 7.3: ☑/☐ para ligar e desligar; ●/○ só para escolher um
+        -- 7.3: ☑/☐ to turn on and off; ●/○ only to pick one
         local mark = (r.action or r.plain or r.cycle) and ""
             or r.radio and (r.on and "●  " or "○  ")
             or (r.on and "☑  " or "☐  ")
@@ -270,11 +270,11 @@ function Panels.panelSettingsItems(w, c, rows, on_tap, titled)
         local side = r.desc and text(r.desc, df, c.muted)
         local free = side and w - vg[1]:getSize().w - side:getSize().w or 0
         if side and free >= gap then
-            -- 7.18: a descrição à direita, na linha do nome: as linhas ficam da mesma altura
+            -- 7.18: the description on the right, on the name's line: rows stay the same height
             vg = HorizontalGroup:new{ align = "center", vg, HorizontalSpan:new{ width = free }, side }
         elseif side then
             side:free()
-            -- não coube: recuada, embaixo do nome, em até 2 linhas
+            -- didn't fit: indented, under the name, in up to 2 lines
             local indent = math.floor(w * 0.06)
             vg[#vg + 1] = HorizontalGroup:new{ HorizontalSpan:new{ width = indent },
                 cappedBox(r.desc, df, w - indent, c.muted, c.bg, 2) }
@@ -293,9 +293,9 @@ end
 
 local PAGE_NAMES = { today = "Hoje", week = "Semana", tasks = "Tarefas", notes = "Notas", news = "Notícias" }
 
---- Abre uma janela de ajustes com `rows` (veja panelSettingsRows). `opts`:
---- title, subtitle, page (da janela), reopen (função que reabre depois de
---- um toggle), back (texto e função do botão da esquerda), extra (um botão antes).
+--- Open a settings window with `rows` (see panelSettingsRows). `opts`:
+--- title, subtitle, page (of the window), reopen (function that reopens after
+--- a toggle), back (text and function of the left button), extra (a button before).
 function Panels.showSettingsRows(plugin, screen, rows, opts)
     local c = colors(plugin)
     local w = Popup.contentWidth()
@@ -306,7 +306,7 @@ function Panels.showSettingsRows(plugin, screen, rows, opts)
             UIManager:setDirty(screen, "ui")
         end
     end
-    local changed = false -- 7.3: algo mudou (o painel é redesenhado ao fechar)
+    local changed = false -- 7.3: something changed (the panel is redrawn on close)
     local tap
     local function pagesOf(list)
         return Popup.paginate(Panels.panelSettingsItems(w, c, list, tap, opts.titled), Popup.fixedBodyHeight(), w, true)
@@ -326,8 +326,8 @@ function Panels.showSettingsRows(plugin, screen, rows, opts)
         if not ok then plugin.diag.last_error = "ajustes do painel: " .. tostring(err) end
         pcall(function() require("repouso_bookadvisor").invalidate() end)
         changed = true
-        -- 7.3: a escolha de modelo volta sozinha (opts.chosen); o resto troca
-        -- no lugar: a janela é refeita sem fechar e reabrir (sem piscar)
+        -- 7.3: the layout choice goes back on its own (opts.chosen); the rest switches
+        -- in place: the window is rebuilt without closing and reopening (no flash)
         local after = opts.chosen and opts.chosen(r)
         if after then
             popup._close_how = "ajuste trocado"
@@ -359,8 +359,8 @@ function Panels.showSettingsRows(plugin, screen, rows, opts)
         page = opts.page or 1,
         pages = pagesOf(rows),
         buttons = buttons,
-        -- 7.3: sem "Fechar": fechar pelo ×, tocando fora ou com Voltar redesenha
-        -- o painel; depois de uma troca, qualquer jeito de fechar redesenha
+        -- 7.3: no "Fechar": closing by ×, tapping outside or with Back redraws
+        -- the panel; after a change, any way of closing redraws
         on_close = function()
             local how = popup and popup._close_how
             if changed or how == "×" or how == "toque fora" or how == "voltar" then redraw() end
@@ -372,29 +372,29 @@ function Panels.showSettingsRows(plugin, screen, rows, opts)
     return popup
 end
 
---- Abre a janela. `screen`: o painel aberto (redesenhado a cada mudança);
---- 7.0.1: os ajustes são os da página do painel que está na tela.
+--- Open the window. `screen`: the open panel (redrawn at each change);
+--- 7.0.1: the settings are those of the panel page on screen.
 function Panels.showPanelSettings(plugin, screen, page, panel_page)
     panel_page = panel_page or (screen and screen.page) or "today"
     if not PAGE_NAMES[panel_page] then panel_page = "today" end
     touched = {}
     local function build()
         local rows = Panels.panelSettingsRows(plugin, panel_page)
-        if panel_page ~= "today" then table.insert(rows, 1, Panels.lockModeRow(plugin)) end -- (em Hoje, já vem)
+        if panel_page ~= "today" then table.insert(rows, 1, Panels.lockModeRow(plugin)) end -- (on Today, it already comes)
         return rows
     end
     return Panels.showSettingsRows(plugin, screen, build(), {
         title = T("Ajustes") .. " · " .. T(PAGE_NAMES[panel_page]),
         page = page,
         rows_fn = build,
-        -- 7.26: vale para a barra toda: o mesmo botão nos ajustes de qualquer página
+        -- 7.26: applies to the whole bar: the same button in any page's settings
         extra = { text = T("Ordem das abas"), close = true,
             callback = function() Panels.showPageOrder(plugin, screen, panel_page) end },
     })
 end
 
---- 7.26: Avançado › Cofre do Obsidian abre os ajustes da página Notas (era um
---- submenu com as mesmas linhas). `tm`: o menu, que fica por trás.
+--- 7.26: Advanced › Obsidian vault opens the Notes page settings (was a
+--- submenu with the same rows). `tm`: the menu, which stays behind.
 function Panels.showVaultSettings(plugin, tm)
     local function build() return Panels.panelSettingsRows(plugin, "notes", tm) end
     return Panels.showSettingsRows(plugin, nil, build(), {
@@ -405,8 +405,8 @@ function Panels.showVaultSettings(plugin, tm)
     })
 end
 
---- 7.26: a ordem das abas do painel. Mais e Fechar ficam no fim, e o painel
---- continua abrindo em Hoje, em qualquer lugar da barra.
+--- 7.26: the order of the panel tabs. More and Close stay at the end, and the panel
+--- still opens on Today, wherever it is in the bar.
 function Panels.showPageOrder(plugin, screen, from)
     local View = require("repouso_view")
     local function build()
@@ -438,9 +438,9 @@ function Panels.showPageOrder(plugin, screen, from)
     })
 end
 
---- 7.0.2: escolher o modelo de uma tela ("panel" ou "lock"). Volta aos Ajustes da aba aberta
---- (7.17: `more`: aberta em Mais, mostra a página Hoje com o modelo escolhido).
---- 7.27: na tela de descanso, a Automática e os ajustes dela; `fixed`: a lista de Sempre o mesmo.
+--- 7.0.2: choose a screen's layout ("panel" or "lock"). Returns to the Settings of the open tab
+--- (7.17: `more`: opened in More, shows the Today page with the chosen layout).
+--- 7.27: on the sleep screen, Automática and its settings; `fixed`: the "Sempre o mesmo" list.
 function Panels.showModePicker(plugin, screen, scr, page, more, fixed)
     local function auto()
         local l = plugin:autoLines()
@@ -476,7 +476,7 @@ function Panels.showModePicker(plugin, screen, scr, page, more, fixed)
             return rows
         end
         local cur = plugin:currentMode(scr)
-        for _, m in ipairs(plugin:modeList(scr)) do -- 7.24: na ordem do menu
+        for _, m in ipairs(plugin:modeList(scr)) do -- 7.24: in menu order
             local key = m.key
             rows[#rows + 1] = {
                 group = "mode",
@@ -498,7 +498,7 @@ function Panels.showModePicker(plugin, screen, scr, page, more, fixed)
         title = T(fixed and "Sempre o mesmo" or scr == "lock" and "Modelo da tela de descanso" or "Modelo do painel"),
         page = page,
         rows_fn = build,
-        -- 7.3: escolheu um modelo: volta sozinha para Ajustes e avisa qual
+        -- 7.3: chose a layout: goes back to Settings on its own and says which
         chosen = function(r)
             local m = r.mode_key and plugin.MODE_BY_KEY[r.mode_key]
             if not m then return nil end

@@ -1,11 +1,11 @@
 --[[--
-Feriados nacionais do Brasil, calculados no aparelho (sem rede).
+Brazilian national holidays, computed on the device (no network).
 
-Fixos: Confraternização Universal, Tiradentes, Dia do Trabalho, Independência,
+Fixed: Confraternização Universal, Tiradentes, Dia do Trabalho, Independência,
 Nossa Senhora Aparecida, Finados, Proclamação da República, Consciência Negra
-e Natal. Móveis (a partir da Páscoa): Carnaval, Sexta-feira Santa e Corpus
-Christi (Carnaval e Corpus Christi são pontos facultativos, mas quase todo
-lugar para).
+and Natal. Movable (from Easter): Carnaval, Sexta-feira Santa and Corpus
+Christi (Carnaval and Corpus Christi are optional holidays, but almost
+everywhere stops).
 ]]
 
 local Holidays = {}
@@ -22,9 +22,9 @@ local FIXED = {
     { 12, 25, "Natal" },
 }
 
---[[ Feriados estaduais fixos (lista de melhor esforço: só datas fixas e bem
-     estabelecidas; estados com feriado móvel ou incerto ficam de fora e podem
-     usar o arquivo feriados.txt). ]]
+--[[ Fixed state holidays (best-effort list: only fixed, well-established
+     dates; states with a movable or uncertain holiday are left out and can
+     use the feriados.txt file). ]]
 local STATES = {
     AC = { { 1, 23, "Dia do Evangélico" }, { 6, 15, "Aniversário do Acre" },
            { 9, 5, "Dia da Amazônia" }, { 11, 17, "Tratado de Petrópolis" } },
@@ -46,12 +46,13 @@ local STATES = {
     RO = { { 1, 4, "Criação de Rondônia" }, { 6, 18, "Dia do Evangélico" } },
     RR = { { 10, 5, "Criação de Roraima" } },
     RS = { { 9, 20, "Revolução Farroupilha" } },
+    SC = { { 8, 11, "Dia do Estado", sunday = true } }, -- 7.31: on a weekday or Saturday, moves to Sunday
     SE = { { 7, 8, "Emancipação de Sergipe" } },
     SP = { { 7, 9, "Revolução Constitucionalista" } },
     TO = { { 9, 8, "Nossa Senhora da Natividade" }, { 10, 5, "Criação do Tocantins" } },
 }
 
---- Siglas com feriados conhecidos, em ordem.
+--- State codes with known holidays, in order.
 function Holidays.states()
     local out = {}
     for uf in pairs(STATES) do out[#out + 1] = uf end
@@ -59,8 +60,8 @@ function Holidays.states()
     return out
 end
 
---[[ feriados.txt: uma data por linha, "DD/MM Nome" (todo ano) ou
-     "DD/MM/AAAA Nome" (só naquele ano). Linhas com # são comentários. ]]
+--[[ feriados.txt: one date per line, "DD/MM Nome" (every year) or
+     "DD/MM/AAAA Nome" (that year only). Lines with # are comments. ]]
 function Holidays.parseCustom(text)
     local out = {}
     for raw in tostring(text or ""):gmatch("[^\r\n]+") do
@@ -73,7 +74,7 @@ function Holidays.parseCustom(text)
                 if not y then name = rest:gsub("^%s+", "") end
                 name = (name or ""):gsub("^[-–:]%s*", "")
                 if name == "" then name = "Feriado" end
-                if #name > 60 then name = name:sub(1, 60):gsub("[\192-\255][\128-\191]*$", "") end -- letra inteira
+                if #name > 60 then name = name:sub(1, 60):gsub("[\192-\255][\128-\191]*$", "") end -- whole character
                 out[#out + 1] = { m, d, name, tonumber(y) }
             end
         end
@@ -82,12 +83,12 @@ function Holidays.parseCustom(text)
     return out
 end
 
--- lido de novo só quando o arquivo muda (a tela é montada a cada minuto)
+-- reread only when the file changes (the screen is built every minute)
 local custom_memo = {}
 function Holidays.loadCustom(dir)
     if not dir then return {} end
     local path = dir .. "/feriados.txt"
-    -- 6.0: no bloqueio, a última leitura (também "não há arquivo")
+    -- 6.0: on lock, the last read (also "there is no file")
     local Safe = require("repouso_safe")
     if Safe.locking and custom_memo.path == path and Safe.unchanged(path, custom_memo.gen) then
         return custom_memo.list
@@ -112,7 +113,7 @@ function Holidays.loadCustom(dir)
     return list
 end
 
---- Domingo de Páscoa (algoritmo de Meeus/Jones/Butcher): mês, dia.
+--- Easter Sunday (Meeus/Jones/Butcher algorithm): month, day.
 function Holidays.easter(y)
     local a = y % 19
     local b, c = math.floor(y / 100), y % 100
@@ -132,7 +133,7 @@ local function midnight(y, m, d)
     return os.time{ year = y, month = m, day = d, hour = 0, min = 0, sec = 0 }
 end
 
--- dia relativo à Páscoa, sempre à meia-noite local (sem erro de horário de verão)
+-- day relative to Easter, always at local midnight (no daylight saving error)
 local function fromEaster(y, offset)
     local m, d = Holidays.easter(y)
     local t = os.date("*t", os.time{ year = y, month = m, day = d + offset, hour = 12 })
@@ -144,8 +145,8 @@ local function valid(y, m, d)
     return t.month == m and t.day == d
 end
 
---- Feriados de um ano: lista de { start, name } em ordem.
---- opts: { state = "SP", custom = lista de parseCustom }
+--- Holidays of a year: list of { start, name } in order.
+--- opts: { state = "SP", custom = parseCustom list }
 function Holidays.year(y, opts)
     opts = opts or {}
     local list, seen = {}, {}
@@ -157,7 +158,15 @@ function Holidays.year(y, opts)
         list[#list + 1] = { start = midnight(y, m, d), name = name }
     end
     for _, f in ipairs(FIXED) do add(f[1], f[2], f[3]) end
-    for _, f in ipairs(STATES[opts.state or ""] or {}) do add(f[1], f[2], f[3]) end
+    for _, f in ipairs(STATES[opts.state or ""] or {}) do
+        local m, d = f[1], f[2]
+        if f.sunday then
+            local wday = os.date("*t", os.time{ year = y, month = m, day = d, hour = 12 }).wday
+            local t = os.date("*t", os.time{ year = y, month = m, day = d + (8 - wday) % 7, hour = 12 })
+            m, d = t.month, t.day
+        end
+        add(m, d, f[3])
+    end
     for _, f in ipairs(opts.custom or {}) do
         if not f[4] or f[4] == y then add(f[1], f[2], f[3]) end
     end
@@ -169,7 +178,7 @@ function Holidays.year(y, opts)
     return list
 end
 
---- Feriados que tocam o período [from, to], como eventos de dia todo.
+--- Holidays touching the period [from, to], as all-day events.
 function Holidays.between(from, to, opts)
     local out = {}
     local y1, y2 = tonumber(os.date("%Y", from)), tonumber(os.date("%Y", to))
@@ -187,7 +196,7 @@ function Holidays.between(from, to, opts)
     return out
 end
 
---- Tira os feriados que o calendário já traz (mesmo dia e título parecido).
+--- Removes holidays the calendar already brings (same day and similar title).
 function Holidays.missing(holidays, events, norm)
     if not events or #events == 0 then return holidays end
     local by_day = {}

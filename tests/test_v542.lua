@@ -1,5 +1,5 @@
--- 5.4.2: bloqueio leve com livro aberto (sem banco, sem decodificar capas)
--- e preparo do bloqueio com o aparelho acordado.
+-- 5.4.2: light lock with an open book (no database, no cover decoding)
+-- and lock setup while the device is awake.
 local T = require("testlib")
 local S = require("stubs")
 local Main = require("main")
@@ -98,7 +98,7 @@ plug.isReading = function() return true end
 T.suite("5.4.2: virar páginas prepara no máximo a cada 10 minutos")
 local warm_n = 0
 local real_warm, real_caches = plug.warmReading, plug.warmCaches
-plug.warmCaches = function() end -- o pré-cálculo agendado ao acordar não conta aqui
+plug.warmCaches = function() end -- the precomputation scheduled on wake-up does not count here
 for _ = 1, 5 do S.runScheduled() end
 plug.warmReading = function() warm_n = warm_n + 1 end
 Main._warm_reading_at = nil
@@ -161,7 +161,7 @@ T.eq(V.quoteSource({ author = "Só Autor" }), "— Só Autor", "sem título")
 T.eq(V.quoteSource({}), "", "sem nada")
 T.eq(V.quoteSource(nil), "", "sem grifo")
 
--- a caixa do texto tem a altura do texto (antes ficava com 4 linhas sempre)
+-- the text box has the height of the text (before, it was always 4 lines)
 S.textboxes = {}
 local Q = V._buildQuote
 if Q then
@@ -178,7 +178,7 @@ T.eq(Main.kafPresent("com.lab126.powerd\ncom.lab126.wifid\n"), false, "lista com
 T.eq(Main.kafPresent("lipc-probe: erro qualquer\n"), nil, "lista sem serviços do Kindle: não dá para saber (não recria)")
 T.eq(Main.kafPresent(""), nil, "lista vazia: não dá para saber")
 T.eq(Main.kafPresent(nil), nil, "sem resposta: não dá para saber")
--- ao abrir sem framework: nada é agendado para recriar o serviço
+-- on open without framework: nothing is scheduled to recreate the service
 local real_getenv, real_kf = os.getenv, Main.checkFrameworkFlag
 local kf_calls = 0
 os.getenv = function(k) if k == "STOP_FRAMEWORK" then return "yes" end return real_getenv(k) end -- luacheck: ignore

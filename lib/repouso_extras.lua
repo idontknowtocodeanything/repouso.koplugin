@@ -1,11 +1,11 @@
 --[[--
-Dados extras da tela de repouso:
-  * Stats      — tempo lido hoje, sequência de dias e tempo restante do livro
-                 atual, a partir do banco do plugin Estatísticas do KOReader
-  * Highlight  — um trecho grifado por dia, tirado dos livros do histórico
+Extra data of the Repouso screen:
+  * Stats      — time read today, day streak and time left in the current
+                 book, from the database of KOReader's Statistics plugin
+  * Highlight  — one highlighted passage a day, taken from books in the history
 
-Tudo é opcional e tolerante a falhas: sem o banco, sem grifos ou sem datas,
-a função devolve nil e a seção não aparece.
+Everything is optional and fault tolerant: without the database, highlights or dates,
+the function returns nil and the section does not appear.
 ]]
 
 local logger = require("logger")
@@ -26,7 +26,7 @@ end
 local function dayKey(t) return os.date("%Y-%m-%d", t or os.time()) end
 
 ---------------------------------------------------------------------------
--- Estatísticas de leitura
+-- Reading statistics
 ---------------------------------------------------------------------------
 local Stats = { _cache = nil, _cache_key = nil, _books = {} }
 
@@ -57,11 +57,11 @@ local function n(v)
     return v or 0
 end
 
--- Sequência de dias seguidos com leitura, a partir de hoje (ou ontem, se
--- ainda não houve leitura hoje). `days` = conjunto { ["AAAA-MM-DD"] = true }.
+-- Streak of consecutive days with reading, from today (or yesterday, if
+-- there was no reading today yet). `days` = set { ["AAAA-MM-DD"] = true }.
 function Stats.streak(days, now)
     now = now or os.time()
-    local t = startOfDay(now) + 12 * 3600 -- meio-dia evita bordas de DST
+    local t = startOfDay(now) + 12 * 3600 -- noon avoids DST edges
     if not days[dayKey(t)] then t = t - DAY end
     local count = 0
     while days[dayKey(t)] do
@@ -71,17 +71,17 @@ function Stats.streak(days, now)
     return count
 end
 
---- 6.0.2: limite de tempo por página do plugin Estatísticas ("tempo máximo
---- por página"; 120 s quando não foi mudado), o mesmo que o SimpleUI usa.
+--- 6.0.2: the Statistics plugin's time limit per page ("maximum time
+--- per page"; 120 s when unchanged), the same SimpleUI uses.
 function Stats.maxSecPerPage()
     local s = G_reader_settings and G_reader_settings.readSetting and G_reader_settings:readSetting("statistics")
     local v = type(s) == "table" and tonumber(s.max_sec)
     return (v and v > 0) and v or 120
 end
 
---- Tempo restante como o SimpleUI: média por página (com o limite por
---- página) × páginas do livro × parte que falta. Sem a média do banco, a do
---- plugin Estatísticas do livro aberto. nil se não há o bastante.
+--- Time left as in SimpleUI: average per page (with the per-page
+--- limit) × book pages × remaining fraction. Without the database average, the
+--- open book's from the Statistics plugin. nil if there is not enough.
 local function leftFrom(b, opts)
     local pages = tonumber(opts.pages)
     local percent = tonumber(opts.percent)
@@ -91,15 +91,15 @@ local function leftFrom(b, opts)
     if not (avg and avg > 0) then avg = tonumber(opts.live_avg) end
     if not (avg and avg > 0) then return nil end
     local secs = math.floor(avg * pages * (1 - math.max(0, math.min(1, percent))))
-    -- 6.0.3: também a média por página usada (para explicar a conta)
+    -- 6.0.3: also the average per page used (to explain the calculation)
     if secs > 0 then return secs, avg end
     return nil
 end
 
---- 6.0.2: dias "congelados" da sequência do SimpleUI (o recurso que protege
---- a sequência num dia sem leitura), para a sequência ser a mesma nos dois.
---- Só leitura: usa o SimpleUI carregado ou lê o arquivo de configurações
---- dele, sem gravar nada. Vazio sem SimpleUI ou no modo "só dias reais".
+--- 6.0.2: "frozen" days of SimpleUI's streak (the feature that protects
+--- the streak on a day without reading), so the streak matches in both.
+--- Read only: uses the loaded SimpleUI or reads its settings
+--- file, writing nothing. Empty without SimpleUI or in "real days only" mode.
 function Stats.simpleUIFrozen()
     local SF = package.loaded["infra/stats/sui_stats_streak"]
     if type(SF) == "table" and type(SF.getFrozenDatesInRange) == "function" then
@@ -123,7 +123,7 @@ function Stats.simpleUIFrozen()
     return out
 end
 
---- 7.28: um resultado com o livro serve também a quem não pediu o livro.
+--- 7.28: a result with the book also serves whoever did not ask for the book.
 local function withoutBook(c)
     local res = {}
     for key, v in pairs(c) do res[key] = v end
@@ -131,7 +131,7 @@ local function withoutBook(c)
     return res
 end
 
---- Só o que já está na memória (sem banco). nil se nada foi calculado hoje.
+--- Only what is already in memory (no database). nil if nothing was computed today.
 function Stats.fromCache(opts, day)
     local c = Stats._cache
     local k = Stats._cache_key
@@ -147,8 +147,8 @@ function Stats.fromCache(opts, day)
     return res
 end
 
---- 7.28: segundos lidos nos 7 dias e a hora da conta, se já foram lidos do banco há
---- menos de 10 min (nil: é preciso Stats.week).
+--- 7.28: seconds read in the 7 days and the time of the count, if read from the database
+--- less than 10 min ago (nil: Stats.week is needed).
 function Stats.weekTotal(now)
     local c, at = Stats._cache, Stats._cache_at
     if not Stats._cache_key or type(c) ~= "table" or type(c.week_secs) ~= "table" or not at or Stats._cache_db then return nil end
@@ -158,10 +158,10 @@ function Stats.weekTotal(now)
     return total, at
 end
 
---- 6.0.2: segundos por página do livro como o SimpleUI: a soma do tempo de
---- cada página (no máximo `cap` por página) dividida pelas páginas lidas, na
---- visão page_stat do KOReader (páginas na contagem atual do livro). nil sem
---- leitura do livro.
+--- 6.0.2: the book's seconds per page as in SimpleUI: the sum of each
+--- page's time (at most `cap` per page) divided by the pages read, in
+--- KOReader's page_stat view (pages in the book's current count). nil without
+--- reading of the book.
 function Stats.bookAvgTime(conn, md5, cap)
     md5 = tostring(md5 or ""):gsub("[^%x]", "")
     if md5 == "" then return nil end
@@ -174,19 +174,19 @@ function Stats.bookAvgTime(conn, md5, cap)
             .. " WHERE id_book = %d GROUP BY page)", math.floor(cap or 120), tbl, id))
         return tonumber(pages) or 0, tonumber(capped) or 0, tonumber(days) or 0, tonumber(secs) or 0
     end
-    -- bancos antigos sem a visão: as páginas como foram gravadas
+    -- old databases without the view: pages as they were recorded
     local ok, pages, capped, days, secs = pcall(q, "page_stat")
     if not ok then pages, capped, days, secs = q("page_stat_data") end
-    -- dias e tempo lido no livro, como os do SimpleUI ("12 dias", "8 h lidas")
+    -- days and time read in the book, like SimpleUI's ("12 days", "8 h read")
     local extra = { days = days, secs = secs }
     if pages > 0 and capped > 0 then return capped / pages, extra end
     return nil, extra
 end
 
 --[[--
-Lê as estatísticas. `md5` (opcional) = partial_md5_checksum do livro atual,
-`page`/`pages` para estimar o tempo restante.
-Retorna { today_secs, streak, left_secs } ou nil.
+Reads the statistics. `md5` (optional) = current book's partial_md5_checksum,
+`page`/`pages` to estimate the time left.
+Returns { today_secs, streak, left_secs } or nil.
 ]]
 function Stats.get(opts)
     opts = opts or {}
@@ -195,15 +195,15 @@ function Stats.get(opts)
     local key = table.concat({ day, math.floor(now / 600), tostring(opts.md5), tostring(opts.page),
         tostring(opts.percent), tostring(opts.cards) }, "|")
     if Stats._cache_key == key then return Stats._cache end
-    -- 7.28: a mesma hora, já com o livro: o que não é do livro serve (sem abrir o banco)
+    -- 7.28: same hour, now with the book: the non-book part is good (without opening the database)
     local base = table.concat({ day, math.floor(now / 600), tostring(opts.cards) }, "|")
     if not opts.md5 and Stats._cache and Stats._cache_key and Stats._cache_base == base and Stats._cache_db == opts.db_path then
         return withoutBook(Stats._cache)
     end
-    -- 5.4.2: bloqueio com livro aberto: NÃO abre o banco (o plugin de
-    -- estatísticas e outros gravam nele ao bloquear). Usa o último resultado
-    -- do dia, calculado com o aparelho acordado, e refaz só o "faltam ~"
-    -- para a página atual com o total do livro já guardado.
+    -- 5.4.2: lock with a book open: does NOT open the database (the statistics
+    -- plugin and others write to it on lock). Uses the day's last
+    -- result, computed with the device awake, and redoes only the "~ left"
+    -- for the current page with the book total already stored.
     if opts.cache_only then
         local r = Stats.fromCache(opts, day)
         if not r then require("repouso_safe").lockMiss("estatísticas") end
@@ -211,9 +211,9 @@ function Stats.get(opts)
     end
     local conn = openDb(opts.db_path)
     if not conn then return nil end
-    -- O que só muda uma vez por dia (dias com leitura, soma das 2 semanas
-    -- anteriores) e o total de cada livro ficam guardados: no bloqueio sobra
-    -- uma consulta curta (o tempo de hoje), em vez de varrer 400 dias.
+    -- What changes only once a day (days with reading, sum of the previous
+    -- 2 weeks) and each book's total are kept: at lock there remains
+    -- one short query (today's time), instead of scanning 400 days.
     if not Stats._day or Stats._day.key ~= day or Stats._day.db ~= opts.db_path then
         Stats._day, Stats._books = nil, {}
     end
@@ -224,8 +224,8 @@ function Stats.get(opts)
             "SELECT sum(duration) FROM page_stat_data WHERE start_time >= %d", today)))
         local d = Stats._day
         if not d then
-            -- 6.0.2: como o SimpleUI: todo o histórico, só registros com
-            -- tempo de leitura, mais os dias congelados da sequência dele
+            -- 6.0.2: like SimpleUI: the whole history, only records with
+            -- reading time, plus its streak's frozen days
             local rows = conn:exec(string.format(
                 "SELECT DISTINCT date(start_time, 'unixepoch', 'localtime') FROM page_stat_data"
                 .. " WHERE duration > 0 AND start_time < %d", today))
@@ -239,8 +239,8 @@ function Stats.get(opts)
             local before7 = n(conn:rowexec(string.format(
                 "SELECT sum(duration) FROM page_stat_data WHERE start_time >= %d AND start_time < %d",
                 today - 6 * DAY, today)))
-            -- 5.7: minutos de cada um dos 6 dias anteriores (as barras da
-            -- tela Leitura): uma consulta por dia, nunca no bloqueio
+            -- 5.7: minutes of each of the previous 6 days (the bars of the
+            -- Reading screen): one query per day, never at lock
             local prev = {}
             local first = today - 6 * DAY
             local wrows = conn:exec(string.format(
@@ -257,8 +257,8 @@ function Stats.get(opts)
         local days = {}
         for k in pairs(d.days) do days[k] = true end
         if res.today_secs > 0 then days[day] = true end
-        -- dias congelados do SimpleUI: lidos a cada vez (ele gasta um ao
-        -- longo do dia), da memória dele ou do arquivo, nunca no bloqueio
+        -- SimpleUI's frozen days: read every time (it spends one over
+        -- the day), from its memory or file, never at lock
         local frozen = {}
         local okf, fl = pcall(Stats.simpleUIFrozen)
         for _, k in ipairs(okf and fl or {}) do
@@ -266,17 +266,17 @@ function Stats.get(opts)
         end
         Stats._frozen = frozen
         res.streak = Stats.streak(days, now)
-        -- cartões do painel: páginas de hoje, média dos últimos 7 dias (hoje
-        -- incluído) e quais desses 7 dias tiveram leitura (o último é hoje)
-        -- (as páginas só no painel: no bloqueio fica uma consulta só)
+        -- panel cards: today's pages, average of the last 7 days (today
+        -- included) and which of these 7 days had reading (the last is today)
+        -- (pages only on the panel: at lock there remains a single query)
         if opts.cards then
-            -- 6.0.2: como o SimpleUI, só páginas com tempo de leitura
+            -- 6.0.2: like SimpleUI, only pages with reading time
             res.today_pages = n(conn:rowexec(string.format(
                 "SELECT count(*) FROM (SELECT DISTINCT id_book, page FROM page_stat_data"
                 .. " WHERE start_time >= %d AND duration > 0)", today)))
         end
         res.avg7_secs = math.floor(((d.before7 or 0) + res.today_secs) / 7)
-        -- 5.7: segundos de cada um dos últimos 7 dias (o último é hoje)
+        -- 5.7: seconds of each of the last 7 days (the last is today)
         if type(d.prev) == "table" and #d.prev == 6 then
             res.week_secs = {}
             for i = 1, 6 do res.week_secs[i] = d.prev[i] end
@@ -289,7 +289,7 @@ function Stats.get(opts)
             res.week_days[#res.week_days + 1] = days[k] == true and not fz
             res.week_frozen[#res.week_frozen + 1] = fz
         end
-        -- ritmo: média diária das últimas 2 semanas (cartão Média diária)
+        -- pace: daily average of the last 2 weeks (Daily average card)
         res.avg_daily_secs = math.floor((d.before + res.today_secs) / 14)
         if opts.md5 and opts.pages then
             local md5 = tostring(opts.md5):gsub("[^%x]", "")
@@ -314,8 +314,8 @@ function Stats.get(opts)
     return res
 end
 
---- Minutos lidos em cada um dos últimos 7 dias (o último é hoje):
---- { days = { { day = epoch, secs = n }, ... }, total, best } ou nil.
+--- Minutes read on each of the last 7 days (the last is today):
+--- { days = { { day = epoch, secs = n }, ... }, total, best } or nil.
 function Stats.week(opts)
     opts = opts or {}
     local now = opts.now or os.time()
@@ -348,8 +348,8 @@ function Stats.week(opts)
     return res
 end
 
---- Leitura de hoje, livro a livro: { total, pages, first, last,
---- books = { { title, authors, secs, pages }, ... } } (os 8 com mais tempo) ou nil.
+--- Today's reading, book by book: { total, pages, first, last,
+--- books = { { title, authors, secs, pages }, ... } } (the 8 with most time) or nil.
 function Stats.today(opts)
     opts = opts or {}
     local now = opts.now or os.time()
@@ -386,8 +386,8 @@ function Stats.today(opts)
     return res
 end
 
---- Sequência: atual, a maior do histórico e os dias com leitura
---- (conjunto { ["AAAA-MM-DD"] = true }), do que Stats.get já leu. nil sem dados.
+--- Streak: current, the longest in history and the days with reading
+--- (set { ["AAAA-MM-DD"] = true }), from what Stats.get already read. nil without data.
 function Stats.streaks(now)
     now = now or os.time()
     local d = Stats._day
@@ -398,7 +398,7 @@ function Stats.streaks(now)
     for k in pairs(Stats._frozen or {}) do
         if not days[k] then days[k] = true; frozen[k] = true end
     end
-    -- 6.0.2: a maior de todo o histórico (dias congelados do SimpleUI incluídos)
+    -- 6.0.2: the longest of all history (SimpleUI's frozen days included)
     local list = {}
     for k in pairs(days) do list[#list + 1] = k end
     table.sort(list)
@@ -424,9 +424,9 @@ function Stats.streaks(now)
 end
 Stats.dayKey = dayKey
 
---- Quanto falta para a meta diária: "faltam 12 min para a meta",
---- "falta 1 min para a meta", "meta de 30 min cumprida"; nil sem meta.
---- `short` = sem "para a meta" (cabe num cartão).
+--- How much is left for the daily goal: "faltam 12 min para a meta",
+--- "falta 1 min para a meta", "meta de 30 min cumprida"; nil without a goal.
+--- `short` = without "para a meta" (fits on a card).
 function Stats.goalLeft(today_secs, goal_min, short)
     goal_min = tonumber(goal_min) or 0
     if goal_min <= 0 then return nil end
@@ -458,7 +458,7 @@ function Stats.formatDuration(secs)
 end
 
 ---------------------------------------------------------------------------
--- Trecho grifado do dia
+-- Highlighted passage of the day
 ---------------------------------------------------------------------------
 local Highlight = { _day = nil, _value = nil }
 
@@ -469,13 +469,13 @@ local function cleanText(t)
     return t
 end
 
---- Textos grifados guardados no .sdr de um livro.
+--- Highlighted texts stored in a book's .sdr.
 function Highlight.fromDocSettings(ds)
     local out = {}
     local ann = ds:readSetting("annotations")
     if type(ann) == "table" then
         for _, a in ipairs(ann) do
-            -- anotações com `pos0` são grifos; as outras são marcadores
+            -- annotations with `pos0` are highlights; the others are bookmarks
             if type(a) == "table" and (a.pos0 or a.drawer) then
                 local t = cleanText(a.text)
                 if t then table.insert(out, t) end
@@ -499,21 +499,21 @@ function Highlight.fromDocSettings(ds)
 end
 
 --[[--
-Escolhe o trecho do dia entre os livros do histórico.
+Picks the passage of the day among the books in the history.
 `history` = { {file=...}, ... }, `getMeta(file)` → { title, author_text }.
-Retorna { text, title, author } ou nil. Fica em cache até a meia-noite.
+Returns { text, title, author } or nil. Cached until midnight.
 ]]
---- `opts` (5.3): only_file = só os grifos desse livro (sem nenhum: todos
---- os recentes); skip = quantos "outro grifo" já foram pedidos hoje.
+--- `opts` (5.3): only_file = only that book's highlights (if none: all
+--- recent ones); skip = how many "another highlight" were already asked today.
 function Highlight.today(history, getMeta, dailyPick, force, opts)
     opts = opts or {}
     local today = dayKey() .. "|" .. tostring(opts.only_file or "") .. "|" .. tostring(tonumber(opts.skip) or 0)
         .. (opts.rotate and "|r" or "")
     if not force and Highlight._day == today then return Highlight._value end
-    -- 5.3.1: no bloqueio só o que já está pronto. Procurar os grifos abre
-    -- até 25 arquivos de configuração de livros: com um livro aberto (pouca
-    -- memória) isso atrasava ou travava o bloqueio. Usa o último grifo
-    -- escolhido; o pré-cálculo ao acordar escolhe o de hoje.
+    -- 5.3.1: at lock only what is already ready. Looking for highlights opens
+    -- up to 25 book settings files: with a book open (low
+    -- memory) this delayed or froze the lock. Uses the last highlight
+    -- chosen; the precompute on wake chooses today's.
     if opts.cached_only then
         Highlight.missed = (Highlight.missed or 0) + 1
         return Highlight._value
@@ -550,8 +550,8 @@ function Highlight.today(history, getMeta, dailyPick, force, opts)
         value = { text = pick.text, title = meta.title, author = meta.author_text, file = pick.file }
     end
     Highlight._day, Highlight._value = today, value
-    -- 6.2: com o rodízio ligado, a lista do dia fica pronta na memória (até
-    -- 60 trechos, com título e autor) para trocar o grifo sem abrir os livros
+    -- 6.2: with rotation on, the day's list stays ready in memory (up to
+    -- 60 passages, with title and author) to swap highlights without opening books
     Highlight._pool, Highlight._rot = nil, 0
     if opts.rotate and value and #pool > 1 then
         local keep, metas = {}, {}
@@ -573,12 +573,12 @@ function Highlight.today(history, getMeta, dailyPick, force, opts)
     return value
 end
 
---- 6.2: rodízio. O próximo trecho da lista do dia (o primeiro é o do dia).
---- Só memória, nada de disco: sem a lista, ou num outro dia, nada muda.
+--- 6.2: rotation. The next passage of the day's list (the first is the day's).
+--- Memory only, no disk: without the list, or on another day, nothing changes.
 function Highlight.advance(now)
     local pool = Highlight._pool
     if type(pool) ~= "table" or #pool < 2 or not Highlight._day then return Highlight._value end
-    -- a lista é de outro dia: o pré-cálculo escolhe o trecho de hoje
+    -- the list is from another day: the precompute chooses today's passage
     if Highlight._day:sub(1, #dayKey(now)) ~= dayKey(now) then return Highlight._value end
     Highlight._rot = ((Highlight._rot or 0) + 1) % #pool
     local p = pool[Highlight._rot + 1]
@@ -588,11 +588,11 @@ end
 
 function Highlight.invalidate() Highlight._day = nil; Highlight._pool = nil end
 
---[[ 6.6.6: o último grifo de um livro (para o espaço ao lado da capa).
-`annotations` é a lista do KOReader (a da memória, com o livro aberto, ou a
-do .sdr); vale o mais recente pela data (`datetime_updated` ou `datetime`,
-"AAAA-MM-DD HH:MM:SS"), ou o último da lista se nenhum tiver data.
-Devolve { text, page } ou nil. ]]
+--[[ 6.6.6: a book's last highlight (for the space beside the cover).
+`annotations` is KOReader's list (the in-memory one, with the book open, or the
+.sdr one); the most recent by date counts (`datetime_updated` or `datetime`,
+"AAAA-MM-DD HH:MM:SS"), or the last in the list if none has a date.
+Returns { text, page } or nil. ]]
 function Highlight.latest(annotations, legacy)
     local best, best_dt
     local function consider(a, any)
@@ -617,7 +617,7 @@ function Highlight.latest(annotations, legacy)
     return best
 end
 
---- O último grifo do livro guardado no .sdr (sem o livro aberto).
+--- The book's last highlight stored in the .sdr (without the book open).
 function Highlight.latestOfFile(file)
     local ok, DocSettings = pcall(require, "docsettings")
     if not ok or type(file) ~= "string" then return nil end
@@ -631,11 +631,11 @@ function Highlight.latestOfFile(file)
 end
 
 ---------------------------------------------------------------------------
--- Agenda: resumo do dia, lembrete e filtro "só hoje"
+-- Agenda: day summary, reminder and "today only" filter
 ---------------------------------------------------------------------------
 local Agenda = {}
 
---- Eventos de hoje ainda não terminados.
+--- Today's events not yet over.
 function Agenda.today(events, now)
     now = now or os.time()
     local d = os.date("*t", now)
@@ -649,7 +649,7 @@ function Agenda.today(events, now)
     return out
 end
 
---- "3 eventos hoje · próximo 14:00 Reunião" (nil sem eventos hoje) e o compromisso de que ela fala.
+--- "3 events today · next 14:00 Meeting" (nil without events today) and the appointment it refers to.
 function Agenda.todayLine(events, now)
     now = now or os.time()
     local list = Agenda.today(events, now)
@@ -677,7 +677,7 @@ function Agenda.todayLine(events, now)
     return string.format(T("%s · próximo %s %s"), count, os.date("%H:%M", nxt.start), nxt.summary or ""), nxt
 end
 
---- Lembrete de um evento com hora que começa em até `minutes` minutos.
+--- Reminder of a timed event that starts within `minutes` minutes.
 function Agenda.reminder(events, now, minutes)
     now = now or os.time()
     minutes = tonumber(minutes) or 15

@@ -1,4 +1,4 @@
--- 7.6.0: modo Folha (layout do EinkDashboard) e letra com serifa.
+-- 7.6.0: Sheet mode (EinkDashboard layout) and serif font.
 local T = require("testlib")
 require("stubs")
 local Dashboard = require("main")

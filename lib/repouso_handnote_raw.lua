@@ -1,44 +1,44 @@
 --[[--
-7.9: o dedo na folha, sem esperar os gestos do KOReader.
+7.9: the finger on the sheet, without waiting for KOReader gestures.
 
-O detector de gestos do KOReader só manda um "pan" depois que o dedo andou
-PAN_THRESHOLD (35 px na densidade de referência, uns 5,6 mm): uma letra
-pequena chegava como "touch" e depois "tap", e virava uma reta do primeiro
-ponto ao último. Aqui, enquanto o caderno está aberto, cada quadro do toque
-(GestureDetector:feedEvent, chamado uma vez por SYN_REPORT com os slots) passa
-antes por nós: o contato que cai na folha é tirado do quadro e desenhado
-ponto a ponto; o resto (a barra, os painéis, um segundo dedo) segue para os
-gestos como sempre. Ao fechar, tudo volta como estava.
+KOReader's gesture detector only sends a "pan" after the finger has moved
+PAN_THRESHOLD (35 px at the reference density, about 5.6 mm): a small
+letter arrived as "touch" then "tap", and became a straight line from the first
+point to the last. Here, while the notebook is open, every touch frame
+(GestureDetector:feedEvent, called once per SYN_REPORT with the slots) passes
+through us first: the contact falling on the sheet is taken out of the frame and drawn
+point by point; the rest (the bar, the panels, a second finger) goes on to the
+gestures as always. On close, everything goes back as it was.
 
-A ideia é a do Ink Away (ink/view/input.lua, "Raw finger tracking", MIT,
+The idea is Ink Away's (ink/view/input.lua, "Raw finger tracking", MIT,
 Emir Devlet Ertörer): https://github.com/EmirErtorer/ink-away.koplugin
-Nenhum código foi copiado.
+No code was copied.
 
-`owner` (a tela do caderno) responde:
-    owner:rawCanOwn(x, y)  -> o contato em (x, y) é da folha?
+`owner` (the notebook screen) answers:
+    owner:rawCanOwn(x, y)  -> is the contact at (x, y) the sheet's?
     owner:rawDown(x, y), owner:rawMove(x, y), owner:rawUp(cancel)
-    owner:rawUndo()        -> dois dedos tocaram
+    owner:rawUndo()        -> two fingers tapped
     owner:rawPinchStart(ax, ay, bx, by), owner:rawPinch(...), owner:rawPinchEnd()
-    owner:view(x, y)       -> (opcional) o ponto da tela na imagem girada; os de cima já vêm assim
-    owner:rawFlush()       -> fim do quadro (uma atualização da tela por quadro)
+    owner:view(x, y)       -> (optional) the screen point on the rotated image; those above already are
+    owner:rawFlush()       -> end of frame (one screen refresh per frame)
 ]]
 local Raw = {}
 
---- 7.9.3: cada toque na folha é acompanhado à parte, com um papel:
----   "wait"  ainda não se sabe (não andou): pode ser o dedo, a palma ou um
----           dos dois dedos de um gesto;
----   "pen"   o dedo que escreve (um só);
----   "palm"  a mão apoiada: não desenha, não aperta nada, até sair;
----   "pinch" os dois dedos que movem e dão zoom;
----   "gone"  já saiu (o Kindle Basic 3 não avisa quando só um dedo sai).
---- Quem anda primeiro escreve. A mão fica embaixo do dedo: entre um toque em
---- cima e um embaixo, o de cima vale mais.
-Raw.START_SLOP = 4       -- andou mais que isto: é traço
-Raw.PAIR_MS = 250        -- dois toques neste intervalo: podem ser dois dedos
-Raw.TAP_MS = 500         -- um ponto (ou o desfazer de dois dedos) é mais curto que isto
-Raw.GONE_MS = 60         -- sem notícia do toque por este tempo, com outros chegando: saiu
-Raw.ABOVE = 60           -- px: "em cima" da mão
-Raw.PALM_SPAN = 120      -- um risco menor que isto, feito pela mão antes de o dedo chegar, some
+--- 7.9.3: each touch on the sheet is tracked separately, with a role:
+---   "wait"  not yet known (hasn't moved): may be the finger, the palm or one
+---           of the two fingers of a gesture;
+---   "pen"   the writing finger (only one);
+---   "palm"  the resting hand: doesn't draw, presses nothing, until it leaves;
+---   "pinch" the two fingers that move and zoom;
+---   "gone"  already left (the Kindle Basic 3 doesn't report when only one finger leaves).
+--- Whoever moves first writes. The hand stays below the finger: between a touch
+--- above and one below, the upper one counts more.
+Raw.START_SLOP = 4       -- moved more than this: it's a stroke
+Raw.PAIR_MS = 250        -- two touches within this interval: may be two fingers
+Raw.TAP_MS = 500         -- a dot (or the two-finger undo) is shorter than this
+Raw.GONE_MS = 60         -- no news of the touch for this long, with others arriving: it left
+Raw.ABOVE = 60           -- px: "above" the hand
+Raw.PALM_SPAN = 120      -- a mark smaller than this, made by the hand before the finger arrived, vanishes
 
 local function timevMs(tv)
     if type(tv) == "table" and tv.sec then return tv.sec * 1000 + math.floor((tv.usec or 0) / 1000) end
@@ -46,7 +46,7 @@ local function timevMs(tv)
     return nil
 end
 
---- O ponto na tela, com a rotação (o detector só vira as coordenadas depois).
+--- The point on screen, with rotation (the detector only flips coordinates later).
 function Raw.screenXY(tev, Screen)
     local x, y = tev.x, tev.y
     local ok, rot = pcall(function() return Screen:getTouchRotation() end)
@@ -60,8 +60,8 @@ end
 
 local function span(c) return math.max(c.x1 - c.x0, c.y1 - c.y0) end
 
--- a mão apoiada na barra das páginas enquanto o dedo escreve: o toque sai dos
--- gestos sem apertar nada (nem quando ela levantar)
+-- the hand resting on the page bar while the finger writes: the touch leaves the
+-- gestures without pressing anything (not even when it lifts)
 local function dropOut(r, now)
     for slot in pairs(r.out) do
         local c = r.gd:getContact(slot)
@@ -89,7 +89,7 @@ local function dropOut(r, now)
     end
 end
 
--- o toque vira o dedo que escreve; os outros que esperavam são a mão
+-- the touch becomes the writing finger; the others that were waiting are the hand
 local function becomePen(r, owner, c)
     for _, o in pairs(r.c) do
         if o ~= c and o.role == "wait" then
@@ -109,13 +109,13 @@ local function toPalm(r, owner, c)
     r.palms = r.palms + 1
 end
 
--- o toque saiu
+-- the touch left
 local function lift(r, owner, c, now)
     local role = c.role
     c.role, c.was = "gone", role
     if role == "pen" then
         r.pen = nil
-        -- a mão descansou, tremeu um pouco e saiu: não era um traço
+        -- the hand rested, shook a bit and left: it was not a stroke
         owner:rawUp(c.slow and span(c) < 5 * r.slop)
     elseif role == "pinch" then
         if r.pinch then
@@ -125,23 +125,23 @@ local function lift(r, owner, c, now)
         end
     elseif role == "wait" then
         local pr = r.pair
-        if pr and span(c) > r.slop then -- andou pouco e saiu: um traço curto, com a mão pousando junto
+        if pr and span(c) > r.slop then -- moved little and left: a short stroke, with the hand landing along
             becomePen(r, owner, c)
             c.role, r.pen = "gone", nil
             owner:rawUp(false)
         elseif pr and (pr[1] == c or pr[2] == c) then
-            if pr.up then -- os dois saíram sem andar: desfazer
+            if pr.up then -- both left without moving: undo
                 r.pair = nil
                 if now - pr.t0 <= Raw.TAP_MS + Raw.GONE_MS then owner:rawUndo() end
             else pr.up = true end
-        elseif c.seen - c.t0 <= Raw.TAP_MS and not r.pen then -- um toque curto: um ponto
+        elseif c.seen - c.t0 <= Raw.TAP_MS and not r.pen then -- a short touch: a dot
             owner:rawDown(c.sx, c.sy)
             owner:rawUp(false)
         end
     end
 end
 
--- um toque novo na folha: que papel tem?
+-- a new touch on the sheet: what role does it have?
 local function newContact(r, owner, slot, id, x, y, now, own)
     local c = { slot = slot, id = id, x = x, y = y, sx = x, sy = y, x0 = x, y0 = y, x1 = x, y1 = y,
         t0 = now, seen = now, role = "wait", buf = {} }
@@ -149,16 +149,16 @@ local function newContact(r, owner, slot, id, x, y, now, own)
     if r.pinch then c.role = "palm"
     elseif before and before.was == "palm" and now - before.seen < 1500
         and math.max(math.abs(before.x - x), math.abs(before.y - y)) < 40 then
-        c.role = "palm" -- a mesma mão, que o Kindle deixou de contar por um instante
+        c.role = "palm" -- the same hand, which the Kindle stopped counting for a moment
     elseif pen then
-        -- o traço de antes era a mão se acomodando, e este é o dedo, mais em cima?
+        -- was the previous stroke the hand settling, and is this the finger, higher up?
         if own and span(pen) < Raw.PALM_SPAN and pen.sy - y >= Raw.ABOVE then toPalm(r, owner, pen)
         else c.role = "palm" end
     end
     if c.role == "wait" then
         for _, o in pairs(r.c) do
             if o.role == "palm" and o.y - y < Raw.ABOVE and math.abs(o.x - x) < 150 then
-                c.role = "palm" -- outra parte da mesma mão
+                c.role = "palm" -- another part of the same hand
             elseif o.role == "wait" then
                 if now - o.t0 <= Raw.PAIR_MS and not r.pair then r.pair = { o, c, t0 = o.t0 }
                 elseif o.y - y >= Raw.ABOVE then toPalm(r, owner, o) end
@@ -192,7 +192,7 @@ local function move(r, owner, c, x, y, now)
         and span(r.pen) < 5 * r.slop
         and span(c) > 3 * r.slop
     then
-        toPalm(r, owner, r.pen) -- trocados: quem anda, mais em cima, é o dedo
+        toPalm(r, owner, r.pen) -- swapped: the one moving, higher up, is the finger
         return becomePen(r, owner, c)
     end
     if c.role ~= "wait" then return end
@@ -202,12 +202,12 @@ local function move(r, owner, c, x, y, now)
     if pr and not pr.up then
         local o = pr[1] == c and pr[2] or pr[1]
         local thr = 3 * r.slop
-        if gone > thr and span(o) > thr then -- os dois andam: mover e zoom
+        if gone > thr and span(o) > thr then -- both move: pan and zoom
             r.pair, r.pinch = nil, { pr[1], pr[2] }
             pr[1].role, pr[2].role, pr[1].buf, pr[2].buf = "pinch", "pinch", nil, nil
             owner:rawPinchStart(pinchPoints(r))
         elseif gone > 10 * r.slop or (gone > thr and span(o) <= r.slop) then
-            becomePen(r, owner, c) -- só um anda: o outro é a mão
+            becomePen(r, owner, c) -- only one moves: the other is the hand
         end
         return
     end
@@ -220,7 +220,7 @@ local function move(r, owner, c, x, y, now)
     if gone > thr then becomePen(r, owner, c) end
 end
 
---- Um quadro: devolve a lista que segue para os gestos (ou nil: a mesma).
+--- One frame: returns the list that goes on to the gestures (or nil: the same).
 function Raw.frame(r, owner, gd, tevs, Screen)
     local strip, now
     for i = 1, #tevs do now = timevMs(tevs[i].timev) or now end
@@ -241,9 +241,9 @@ function Raw.frame(r, owner, gd, tevs, Screen)
         elseif tev.x and tev.y then
             n = n + 1
             local x, y = Raw.screenXY(tev, Screen)
-            if owner.view then x, y = owner:view(x, y) end -- 7.20: em paisagem, "em cima" é o da imagem
+            if owner.view then x, y = owner:view(x, y) end -- 7.20: in landscape, "above" is the image's
             if c and c.role ~= "gone" then
-                -- o mesmo número, mas outro toque: trocou de id, ou pulou longe demais
+                -- the same number, but another touch: changed id, or jumped too far
                 local d, dt = math.max(math.abs(x - c.x), math.abs(y - c.y)), now - c.seen
                 local jumped = d > 80 and d > 6 * math.max(1, dt)
                 local back = r.snow and dt >= Raw.GONE_MS and d > 2 * r.slop and r.crowd
@@ -257,7 +257,7 @@ function Raw.frame(r, owner, gd, tevs, Screen)
                 if own or r.pen or r.pinch then
                     newContact(r, owner, slot, id, x, y, now, own)
                     strip = strip or {}; strip[i] = true
-                else -- a barra, as páginas, uma folha de opções: os gestos de sempre
+                else -- the bar, the pages, an options sheet: the usual gestures
                     r.c[slot] = nil
                     r.out[slot] = tev
                 end
@@ -265,8 +265,8 @@ function Raw.frame(r, owner, gd, tevs, Screen)
             if r.out[slot] then r.out_seen[slot], r.out_at[slot] = now, { x, y, id } end
         end
     end
-    -- o Kindle Basic 3 só avisa quando todos os dedos saem; com a mão apoiada,
-    -- quem deixou de aparecer nos quadros já saiu
+    -- the Kindle Basic 3 only reports when all fingers leave; with the hand resting,
+    -- whoever stopped appearing in the frames has already left
     local lifted
     if r.snow and n > 0 then
         for _, c in pairs(r.c) do
@@ -274,7 +274,7 @@ function Raw.frame(r, owner, gd, tevs, Screen)
         end
         for slot, tev in pairs(r.out) do
             if now - (r.out_seen[slot] or now) >= Raw.GONE_MS then
-                tev.id, tev.timev = -1, tevs[1].timev -- o botão tocado com a mão apoiada responde na hora
+                tev.id, tev.timev = -1, tevs[1].timev -- the button tapped with the hand resting responds at once
                 lifted = lifted or {}; lifted[#lifted + 1] = tev
                 r.out[slot] = nil
             end
@@ -282,7 +282,7 @@ function Raw.frame(r, owner, gd, tevs, Screen)
     end
     if r.pen and next(r.out) then
         dropOut(r, now)
-        for i = 1, #tevs do -- o que a mão mandou neste quadro também não segue
+        for i = 1, #tevs do -- what the hand sent in this frame doesn't go on either
             local c = r.c[tevs[i].slot or 0]
             if c and c.role == "palm" then strip = strip or {}; strip[i] = true end
         end
@@ -299,7 +299,7 @@ function Raw.frame(r, owner, gd, tevs, Screen)
     return kept
 end
 
---- Esquece os toques de agora (o caderno mudou por baixo deles).
+--- Forget the current touches (the notebook changed under them).
 function Raw.reset(r, owner, cancel)
     if not r then return end
     if r.pen then pcall(function() owner:rawUp(cancel) end) end
@@ -307,8 +307,8 @@ function Raw.reset(r, owner, cancel)
     r.c, r.out, r.out_seen, r.out_at, r.pen, r.pair, r.pinch, r.crowd = {}, {}, {}, {}, nil, nil, nil, nil
 end
 
---- Liga no caderno aberto. Devolve o estado (para Raw.uninstall) ou nil se
---- este KOReader não tem o que precisa (aí ficam os gestos de antes).
+--- Hook into the open notebook. Returns the state (for Raw.uninstall) or nil if
+--- this KOReader lacks what is needed (then the previous gestures stay).
 function Raw.install(owner, Device, Screen)
     local gd = Device and Device.input and Device.input.gesture_detector
     if not (gd and type(gd.feedEvent) == "function" and type(gd.getContact) == "function") then return nil end
@@ -330,7 +330,7 @@ function Raw.install(owner, Device, Screen)
         if r.wrapper == wrapper and not r.off then
             local ok, kept = pcall(Raw.frame, r, owner, gd_self, tevs, Screen)
             if not ok then
-                -- um erro aqui não pode travar o toque: desliga e volta aos gestos
+                -- an error here must not lock up touch: turn off and go back to gestures
                 r.off = true
                 pcall(function() owner:rawUp(false) end)
                 pcall(function() owner:rawPinchEnd() end)
@@ -343,7 +343,7 @@ function Raw.install(owner, Device, Screen)
     end
     r.wrapper = wrapper
     gd.feedEvent = wrapper
-    -- o KOReader solta todos os contatos de uma vez (sem o fim de cada um)
+    -- KOReader releases all contacts at once (without each one's end)
     if type(gd.dropContacts) == "function" then
         local orig_drop = gd.dropContacts
         local drop

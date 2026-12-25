@@ -1,6 +1,6 @@
--- 7.0.4: Capa, Almanaque e Calmo com o modelo deles no painel; a raiz do
--- cofre achada pela pasta .obsidian (TaskNotes com a nota numa subpasta);
--- excluir uma nota (no Kindle e no servidor).
+-- 7.0.4: Cover, Almanac and Calm with their layout on the panel; the vault root
+-- found by the .obsidian folder (TaskNotes with the note in a subfolder);
+-- deleting a note (on the Kindle and on the server).
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -49,7 +49,7 @@ T.eq(lctx.template, plug:lockTemplate(), "a tela de descanso segue o modo dela")
 plug:applyMode("full", at(10))
 
 ---------------------------------------------------------------------------
--- um servidor WebDAV de mentira, a partir da raiz da conta
+-- a fake WebDAV server, from the account root
 local function fakeDav()
     local base_path = "/dav/Koofr"
     local dav = { files = {}, log = {}, n = 0 }
@@ -130,7 +130,7 @@ dav.put("Cofre/Diário/Kindle.md", "# Kindle\n\n- 10:00 · primeira\n")
 dav.put("Cofre/Diário/Outra.md", "outra\n")
 dav.put("Cofre/Livros/Algum.md", "algum\n")
 local dir = root .. "/copia"
--- a cópia de antes (6.6.1–7.0.3): a nota direto na pasta do Kindle
+-- the earlier copy (6.6.1–7.0.3): the note directly in the Kindle folder
 writeAll(dir .. "/Kindle.md", "# Kindle\n\n- 10:00 · primeira\n")
 local c = { address = "https://dav.test/dav/Koofr", folder = "/Cofre/Diário", only = "Kindle.md", user = "u", pass = "p",
     dir = dir, manifest = root .. "/estado.lua", deletes = root .. "/excluir.lua" }
@@ -150,7 +150,7 @@ T.eq(res and res.conflicts, 0, "a nota movida bate com a do servidor (sem cópia
 T.ok(readAll(dir .. "/.obsidian/plugins/tasknotes/data.json") ~= nil, "a configuração do TaskNotes chegou")
 T.eq(readAll(dir .. "/Diário/Outra.md"), nil, "as outras notas ficam no servidor")
 T.eq(readAll(dir .. "/Livros/Algum.md"), nil, "e as outras pastas também")
--- a segunda sincronização já sabe a pasta das tarefas (a da configuração)
+-- the second sync already knows the tasks folder (the configured one)
 c.extra = TN.syncDirs(dir)
 T.eq(c.extra[2], "Tarefas", "a pasta das tarefas vem da configuração")
 res = Vault.sync(c, dav)
@@ -160,22 +160,22 @@ local sel = TN.pageSel(dir, now)
 T.eq(sel.today[1] and sel.today[1].title, "Ler o capítulo", "a página Tarefas lê o TaskNotes")
 T.eq(#sel.today, 1, "a feita fica de fora")
 T.ok(not sel.missing, "sem o aviso de falta")
--- anotação no Kindle sobe para a subpasta certa
+-- a jot on the Kindle goes up to the right subfolder
 T.ok(VN.append(dir, "Diário/Kindle.md", "do Kindle", now), "anotou")
 Vault.sync(c, dav)
 T.ok(dav.files["Cofre/Diário/Kindle.md"].body:find("do Kindle", 1, true) ~= nil, "subiu para Cofre/Diário/Kindle.md")
--- sem pasta .obsidian em lugar nenhum: fica como está
+-- without a .obsidian folder anywhere: stays as it is
 local dav2 = fakeDav()
 dav2.put("Notas/Kindle.md", "x\n")
 local c2 = { address = "https://dav.test/dav/Koofr", folder = "/Notas", only = "Kindle.md", dir = root .. "/c2" }
 local m2 = Vault.adoptRoot(c2, nil, dav2)
 T.ok(m2 ~= nil and m2.folder == nil and m2.checked ~= nil, "sem raiz: só anota que conferiu")
 T.eq(c2.folder, "/Notas", "a pasta continua a mesma")
--- a raiz já escolhida: nada muda
+-- the root already chosen: nothing changes
 local c3 = { address = "https://dav.test/dav/Koofr", folder = "/Cofre", only = "Diário/Kindle.md", dir = root .. "/c3" }
 local m3 = Vault.adoptRoot(c3, nil, dav)
 T.ok(m3 ~= nil and m3.folder == nil, "nota já a partir da raiz: nada muda")
--- TaskNotes escolhido antes de a pasta chegar: a página avisa
+-- TaskNotes chosen before the folder arrives: the page warns
 local empty = TN.pageSel(root .. "/nada", now)
 T.ok(empty and empty.missing, "sem a pasta: página vazia com o aviso")
 local ectx = plug:buildContext("standby")
@@ -209,7 +209,7 @@ T.eq(#Vault.loadDeletes(c4.deletes), 0, "lista vazia")
 T.eq(readAll(c4.deletes), nil, "e o arquivo some")
 res = Vault.sync(c4, dav3)
 T.eq(res.down + res.up + res.deleted, 0, "a seguinte: em dia")
--- servidor fora do ar: a exclusão espera a próxima
+-- server down: the deletion waits for the next one
 VN.remove(d3, "Rascunho.md", c4.deletes)
 local real = dav3.request
 dav3.request = function(url, opts)
@@ -238,10 +238,10 @@ local box = S.shown[#S.shown]
 T.ok(box and type(box.text) == "string" and box.text:find("Lista", 1, true) ~= nil, "pergunta antes")
 T.ok(box.text:find("sai do Kindle", 1, true) ~= nil, "sem servidor: só do Kindle")
 box.ok_callback()
-S.runScheduled() -- 7.3: roda depois que a caixa fecha
+S.runScheduled() -- 7.3: runs after the box closes
 T.eq(readAll(d5 .. "/Lista.md"), nil, "excluída")
 T.eq(VN.list(d5)[1], nil, "some da lista")
--- a lista da página Notas não mostra as tarefas do TaskNotes
+-- the Notes page list does not show the TaskNotes tasks
 local d6 = root .. "/comtarefas"
 writeAll(d6 .. "/Nota.md", "n\n")
 writeAll(d6 .. "/TaskNotes/Tasks/Uma tarefa.md", "---\ntags: [task]\n---\n")

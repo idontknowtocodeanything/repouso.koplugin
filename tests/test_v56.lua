@@ -1,6 +1,6 @@
--- 5.6: cores comparadas com nil (blitbuffer.lua:601), preparo que espera
--- outros plugins, pausa depois de uma queda, último travamento no
--- diagnóstico e personagens do capítulo (X-Ray) na tela de descanso.
+-- 5.6: colours compared with nil (blitbuffer.lua:601), preparation that waits for
+-- other plugins, pause after a crash, last freeze in the
+-- diagnostics and chapter characters (X-Ray) on the sleep screen.
 local T = require("testlib")
 local S = require("stubs")
 local Main = require("main")
@@ -13,9 +13,9 @@ S.runScheduled()
 
 ---------------------------------------------------------------------------
 T.suite("5.6: cores nunca comparadas com nil")
--- a cor dos testes se comporta como a do KOReader: comparar com nil quebra
+-- the test colour behaves like KOReader's: comparing with nil breaks
 T.ok(not pcall(function() return Blitbuffer.COLOR_WHITE == nil end), "a cor dos testes quebra como no Kindle")
--- texto com fundo escolhido (o caso do log: tema da tela de descanso)
+-- text with chosen background (the log case: sleep screen theme)
 S.textboxes = {}
 local okq = pcall(V._buildQuote, { quote = { text = "Um trecho qualquer para o teste.", title = "Livro" },
     mode = "screensaver", dark = true }, 400, 300)
@@ -23,14 +23,14 @@ T.ok(okq, "trecho monta com a cor do tema")
 local all_bg = #S.textboxes > 0
 for _, b in ipairs(S.textboxes) do if not b.bgcolor then all_bg = false end end
 T.ok(all_bg, "todo texto recebe a cor de fundo")
--- botões no escuro: o rótulo com cor de fundo própria
+-- buttons in dark: the label with its own background colour
 local Popup = require("repouso_popup")
 local lbl = { bgcolor = Blitbuffer.COLOR_WHITE }
 local btn = { label_widget = lbl, frame = {} }
 local okd = pcall(Popup.darkenButtons, { btn }, { bg = Blitbuffer.COLOR_BLACK, text = Blitbuffer.COLOR_WHITE,
     line = Blitbuffer.COLOR_GRAY })
 T.ok(okd and lbl.bgcolor == Blitbuffer.COLOR_BLACK, "botão escuro com fundo próprio: troca sem quebrar")
--- conferência no código: nenhuma comparação de cor com nil
+-- check in the code: no colour comparison with nil
 local bad = {}
 local p = io.popen("ls *.lua lib/*.lua 2>/dev/null")
 for file in (p and p:read("*a") or ""):gmatch("[^\n]+") do
@@ -48,7 +48,7 @@ for file in (p and p:read("*a") or ""):gmatch("[^\n]+") do
 end
 if p then p:close() end
 T.eq(table.concat(bad, ", "), "", "código sem `cor == nil` / `cor ~= nil`")
--- a tela de descanso inteira, clara e escura, com livro aberto
+-- the whole sleep screen, light and dark, with an open book
 for _, dark in ipairs({ false, true }) do
     local ctx = { mode = "screensaver", width = 600, height = 800, dark = dark, show_covers = false,
         current_book = { file = "/l/a.epub", title = "Livro", author_text = "Autora", percent = 0.3 },
@@ -83,13 +83,13 @@ plug:warmCaches()
 T.eq(ran, 0, "ocupado: não prepara agora")
 T.ok(Main.diag.warm_deferred and Main.diag.warm_deferred.reason == busy_reason, "anota o motivo")
 T.ok(plug._defer_caches_fn ~= nil, "tenta de novo mais tarde")
-S.runScheduled() -- a nova tentativa, ainda ocupado
+S.runScheduled() -- the retry, still busy
 T.eq(ran, 0, "ainda ocupado: continua esperando")
 busy_reason = nil
 S.runScheduled()
 T.eq(ran, 1, "livre: prepara")
 T.eq(plug._defer_caches_n, nil, "contagem zerada")
--- desiste depois de 5 tentativas
+-- gives up after 5 attempts
 busy_reason = "pouca memória (9 MB livres)"
 plug:warmCaches()
 for _ = 1, Main.DEFER_MAX + 2 do S.runScheduled() end
@@ -98,7 +98,7 @@ T.eq(plug._defer_caches_fn, nil, "depois de 5 tentativas desiste até o próximo
 T.ok(plug:diagnosticText():find("Preparo adiado", 1, true) ~= nil, "aparece no diagnóstico")
 busy_reason = nil
 Main.diag.warm_deferred = nil
--- pausa da sessão
+-- session pause
 Main.quiet_session = "manual"
 plug:warmCaches()
 T.eq(ran, 1, "preparos pausados: não prepara")
@@ -115,7 +115,7 @@ local function initWithActivity(text, auto)
     local f = io.open(plug:activityFile(), "w"); f:write(text); f:close()
     Main._activity_checked, Main.quiet_session, Main.diag.quiet_session, Main.diag.closed_during = nil, nil, nil, nil
     plug:setSetting("auto_quiet", auto)
-    local p2 = Main:new{ ui = { menu = { registerToMainMenu = function() end } } } -- new já roda o init
+    local p2 = Main:new{ ui = { menu = { registerToMainMenu = function() end } } } -- new already runs init
     p2:onCloseWidget()
     return p2
 end
@@ -153,14 +153,14 @@ local all = table.concat(Main.crashLines(info), "\n")
 T.ok(not all:find("Secreto", 1, true) and not all:find("/mnt", 1, true) and not all:find("Alguém", 1, true),
     "sem caminhos nem títulos de livros")
 T.ok(all:find("Logo antes: X-Ray", 1, true) ~= nil, "diz quem escreveu por último")
--- o Repouso no meio de um preparo
+-- Repouso in the middle of a preparation
 local log2 = banner() .. ts("11:00:00", "Repouso", "começou: preparo do bloqueio") .. "Segmentation fault\n"
 local info2 = Main.parseCrash(log2)
 T.eq(info2 and info2.repouso, "preparo do bloqueio", "o Repouso estava trabalhando")
 T.ok(table.concat(Main.crashLines(info2), "\n"):find("O Repouso estava fazendo", 1, true) ~= nil, "e diz o quê")
 local log3 = banner() .. ts("11:00:00", "Repouso", "bloqueio começou (livro)") .. "Segmentation fault\n"
 T.eq((Main.parseCrash(log3) or {}).repouso, "tela de descanso", "no meio do bloqueio")
--- arquivo do KOReader com defeito (o caso do sha2.lua)
+-- broken KOReader file (the sha2.lua case)
 local log4 = log1 .. "./luajit: error loading module 'ffi/sha2' from file './ffi/sha2.lua':\n"
     .. "\t./ffi/sha2.lua:5619: unexpected symbol near ','\n"
 local info4 = Main.parseCrash(log4)
@@ -168,10 +168,10 @@ T.ok(info4 and info4.kind:find("ffi/sha2.lua com defeito", 1, true), "arquivo do
 T.eq(Main.parseCrash(banner() .. ts("09:00:00", "Repouso", "versão 5.6.0")), nil, "sem queda: nada")
 T.eq(Main.parseCrash(""), nil, "vazio: nada")
 T.eq(Main.parseCrash(nil), nil, "sem arquivo: nada")
--- antigo: várias aberturas depois
+-- old: several openings later
 local info5 = Main.parseCrash(log1 .. banner() .. banner())
 T.ok(table.concat(Main.crashLines(info5), "\n"):find("há 2 aberturas", 1, true) ~= nil, "queda antiga")
--- lê o arquivo de verdade, uma vez por sessão
+-- reads the real file, once per session
 S.write(TESTDIR .. "/crash.log", string.rep("linha antiga sem nada\n", 5000) .. log1)
 Main._crash_info = nil
 local li = Main.lastCrash()
@@ -223,7 +223,7 @@ plug.ui.document = { file = "/l/livro.epub" }
 plug:setSetting("lock_xray", false)
 T.eq(plug:xrayPeopleFor("screensaver"), nil, "opção desligada: nada")
 plug:setSetting("lock_xray", true)
--- X-Ray sem as funções de spoiler (outra versão): não arrisca
+-- X-Ray without the spoiler functions (another version): does not risk it
 local saved_vis = xray.isEntityVisibleAtCurrentPosition
 xray.isEntityVisibleAtCurrentPosition = nil
 T.eq(plug:prepareXrayPeople(), nil, "X-Ray sem a função de spoiler: não mostra")
@@ -234,7 +234,7 @@ plug.ui.xray = nil
 T.eq(plug:prepareXrayPeople(), nil, "sem X-Ray: nada")
 plug.ui.xray = xray
 plug:prepareXrayPeople()
--- desenho
+-- drawing
 local pw = V._buildPeople({ xray_people = list }, 500, 400)
 local texts = {}
 local function scan(w) if type(w) ~= "table" then return end
@@ -246,11 +246,11 @@ T.ok(joined:find("PERSONAGENS", 1, true) and joined:find("Bruno", 1, true) and j
     "rótulo, nome e descrição")
 T.eq(V._buildPeople({ xray_people = list }, 500, 10), nil, "sem espaço: some")
 T.eq(V._buildPeople({}, 500, 400), nil, "sem lista: nada")
--- na tela de descanso montada pelo plugin
+-- on the sleep screen built by the plugin
 local okc, ctx = pcall(plug.buildContext, plug, "screensaver")
 T.ok(okc and ctx.xray_people ~= nil and ctx.xray_people == Main._xray_people.list,
     "a tela de descanso recebe os personagens " .. tostring(not okc and ctx or ""))
--- o preparo da leitura monta a lista
+-- the reading preparation builds the list
 Main._xray_people = nil
 plug:_warmReading()
 T.ok(Main._xray_people ~= nil, "o preparo da leitura deixa pronto")
@@ -258,7 +258,7 @@ plug:setSetting("lock_xray", nil)
 plug.isReading = real_reading
 plug.ui.xray, plug.ui.document = nil, nil
 Main._xray_people = nil
--- na tela de descanso inteira (com sobra de espaço)
+-- on the whole sleep screen (with room to spare)
 do
     local ctx2 = { mode = "screensaver", width = 600, height = 800, show_covers = false, events = {},
         current_book = { file = "/l/livro.epub", title = "Livro", author_text = "Autora", percent = 0.3 },

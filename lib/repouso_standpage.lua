@@ -1,11 +1,11 @@
 --[[--
-7.20: com o relógio de mesa deitado, o clima e o calendário abrem deitados
-também, em duas colunas, desenhados na própria imagem do relógio (a rotação do
-KOReader não muda). Clima: agora e as próximas horas | os próximos dias.
-Calendário: o mês | os compromissos e as tarefas do dia tocado.
-7.21: um compromisso ou uma tarefa: o texto corre em duas colunas, e a tarefa
-pode ser concluída, adiada e ter os itens da lista marcados.
-Só o que já está guardado: nada de rede. Sem toques, volta à hora sozinho.
+7.20: with the desk clock in landscape, weather and calendar open in landscape
+too, in two columns, drawn in the clock's own image (KOReader's rotation
+does not change). Weather: now and the next hours | the next days.
+Calendar: the month | the appointments and tasks of the tapped day.
+7.21: an appointment or a task: the text flows in two columns, and the task
+can be completed, postponed and have its list items checked.
+Only what is already stored: no network. With no taps, returns to the time by itself.
 ]]
 local CenterContainer = require("ui/widget/container/centercontainer")
 local Day = require("repouso_standday")
@@ -24,11 +24,11 @@ local TopContainer = require("ui/widget/container/topcontainer")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local VerticalSpan = require("ui/widget/verticalspan")
 
-local Page = { IDLE = 5, BUTTON = 54 } -- minutos sem toque até voltar à hora
+local Page = { IDLE = 5, BUTTON = 54 } -- minutes without a tap until returning to the time
 
 local function T(s) return require("repouso_i18n").T(s) end
 
---- Abre a página do item tocado (`month`, `weather`, `event` ou `task`).
+--- Opens the page of the tapped item (`month`, `weather`, `event` or `task`).
 function Page.open(scr, item)
     local task, e = item.task, item.event
     if e and e.is_task and e.task then task, e = e.task, nil end
@@ -36,14 +36,14 @@ function Page.open(scr, item)
         at = scr.minutes, task = task, event = e }
 end
 
---- Passou o tempo sem toque? Fecha. true: mudou.
+--- Did the time pass without a tap? Closes. true: changed.
 function Page.expire(scr)
     if not scr.page or scr.minutes - scr.page.at < Page.IDLE then return false end
     scr.page = nil
     return true
 end
 
--- tira do fim o que não cabe na altura
+-- removes from the end what does not fit in the height
 local function fit(g, max_h)
     while #g > 1 and g:getSize().h > max_h do
         local last = table.remove(g)
@@ -59,7 +59,7 @@ local function moved(from, a, b)
     return g
 end
 
--- ------------------------------------------------------------------- clima
+-- ------------------------------------------------------------------- weather
 local weather
 function weather(scr, p, lw, rw, h, data)
     local Panels, Weather, Style = require("repouso_panels"), require("repouso_weather"), require("repouso_style")
@@ -71,11 +71,11 @@ function weather(scr, p, lw, rw, h, data)
     if not data then return title, where, left end
     local all = Panels.weatherContent(scr.plugin, rw, p.c, data)
     local right = fit(moved(all, all.days_at, #all), h)
-    if left.graph_at then -- 7.21: o gráfico das 24 horas embaixo delas, se couber
-        local now = moved(left, 1, left.graph_at - 2) -- sem o traço de antes: ele já traz o dele
+    if left.graph_at then -- 7.21: the 24-hour chart below them, if it fits
+        local now = moved(left, 1, left.graph_at - 2) -- without the earlier rule: it already brings its own
         now[#now + 1] = left[left.graph_at]
         if now:getSize().h <= h then return title, where, now, right end
-        -- 7.22: com a letra grande não coube: a página inteira em letra média
+        -- 7.22: did not fit with large text: the whole page in medium text
         local scale = Style.scale()
         if scale > 1 then
             Style.setScale(1)
@@ -84,7 +84,7 @@ function weather(scr, p, lw, rw, h, data)
             if r[1] then return unpack(r, 2, 5) end
         end
     end
-    if all.graph_at then -- ou embaixo dos dias
+    if all.graph_at then -- or below the days
         local tall, gap = right:getSize().h, math.floor(p.short * 0.03)
         if tall + gap + all[all.graph_at]:getSize().h <= h then
             right:resetLayout()
@@ -92,12 +92,12 @@ function weather(scr, p, lw, rw, h, data)
             right[#right + 1] = all[all.graph_at]
         end
     end
-    -- à esquerda, sem o traço que vem antes do gráfico ou dos dias
+    -- on the left, without the rule that comes before the chart or the days
     return title, where, fit(moved(left, 1, (left.graph_at or left.days_at) - 2), h), right
 end
 
--- -------------------------------------------------------------- calendário
--- os compromissos e as tarefas do dia, uma linha cada; o que não cabe vira "+ 2"
+-- -------------------------------------------------------------- calendar
+-- the day's appointments and tasks, one line each; what does not fit becomes "+ 2"
 local function dayList(scr, p, w, h, d0, events)
     local Panels = require("repouso_panels")
     local V, size = p.V, math.floor(p.short * 0.036)
@@ -119,7 +119,7 @@ local function dayList(scr, p, w, h, d0, events)
     end
     local row_h = math.max(48, size * 2)
     local room = math.max(1, math.floor((h - g:getSize().h) / row_h))
-    g:resetLayout() -- medido antes das linhas
+    g:resetLayout() -- measured before the lines
     if #rows > room then room = math.max(1, room - 1) end
     for i = 1, math.min(room, #rows) do
         local r = rows[i]
@@ -145,11 +145,11 @@ local function month(scr, p, lw, rw, h)
     md.cell_h = math.floor(h * 0.93 / math.ceil((md.first_wday + md.days) / 7))
     local left, col = VerticalGroup:new{ align = "left" }, math.floor(lw / 7)
     local items = Panels.monthItems(lw, p.c, md)
-    for i = 1, #items - 2 do -- a 1ª é a das letras; as duas últimas, o espaço e a explicação
+    for i = 1, #items - 2 do -- the 1st is the letters'; the last two, the space and the explanation
         local it, before = items[i], (i - 2) * 7 - md.first_wday
         left[i] = i > 1 and Day.tappable(p, { fn = function(dx)
             local d = before + math.floor(math.max(0, dx) / col) + 1
-            -- a agenda só guarda de hoje em diante
+            -- the agenda only keeps from today on
             if d >= (md.today or 1) and d <= md.days then page.day = d end
         end }, 7 * col, it) or it
     end
@@ -162,8 +162,8 @@ local function month(scr, p, lw, rw, h)
     return md.title, "", fit(left, h), dayList(scr, p, rw, h, d0, list)
 end
 
--- ------------------------------------------------- um compromisso, uma tarefa
--- um texto mais alto que a coluna vira dois (e assim por diante)
+-- ------------------------------------------------- an appointment, a task
+-- a text taller than the column becomes two (and so on)
 local function split(out, x, h)
     local text = type(x.text) == "string" and x.face and x.width and x:getSize().h > h and x.text
     local at = text and text:find("%s", math.floor(#text / 2))
@@ -174,11 +174,11 @@ local function split(out, x, h)
     end
 end
 
--- 7.22: sem pergunta: grava, volta à hora e a faixa do relógio deixa desfazer
+-- 7.22: without asking: saves, returns to the time and the clock band lets you undo
 local function act(scr, fn)
     return function()
         scr.page = nil
-        scr._reread = scr.minutes + 10 -- o envio vem depois
+        scr._reread = scr.minutes + 10 -- sending comes later
         fn()
     end
 end
@@ -200,7 +200,7 @@ local function item(scr, p, w, h)
             buttons[1] = { T("Feita ✓"), act(scr, function() Panels.taskNoteDone(plugin, vault, t) end) }
         end
     else
-        if page.d == nil then -- lida uma vez por página aberta
+        if page.d == nil then -- read once per open page
             local _, fetched = require("repouso_mindwtr").load(plugin:icsDir())
             local d, can, nths = Panels.taskDetails(plugin, it, fetched)
             page.d, page.can, page.nths = d or false, can, nths
@@ -230,8 +230,8 @@ local function item(scr, p, w, h)
     return title, sub or "", cols[k + 1], cols[k + 2], buttons
 end
 
--- -------------------------------------------------------------------- tela
---- A página inteira, de `w` por `h`. `p`: letras, cores e onde anotar os toques.
+-- -------------------------------------------------------------------- screen
+--- The whole page, `w` by `h`. `p`: fonts, colors and where to record the taps.
 function Page.render(scr, p, w, h)
     local m, gap, bh = math.floor(p.short * 0.045), math.floor(p.short * 0.05), Page.BUTTON
     local inner = w - 2 * m
@@ -242,7 +242,7 @@ function Page.render(scr, p, w, h)
     local title, sub, left, right, buttons
     if page.kind == "item" then title, sub, left, right, buttons = item(scr, p, lw, body_h)
     else title, sub, left, right = (page.kind == "month" and month or weather)(scr, p, lw, rw, body_h) end
-    -- os botões, à direita do título
+    -- the buttons, to the right of the title
     local bar = HorizontalGroup:new{ align = "center" }
     local function button(t, fn)
         local tw = TextWidget:new{ text = t, face = Font:getFace(p.reg, math.floor(p.short * 0.034)),

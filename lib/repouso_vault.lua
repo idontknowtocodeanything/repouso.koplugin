@@ -1,41 +1,41 @@
 --[[--
-6.6: o cofre do Obsidian sincronizado por WebDAV (ex.: Koofr).
+6.6: the Obsidian vault synced over WebDAV (e.g. Koofr).
 
-O Kindle guarda uma cópia do cofre numa pasta (a do "Cofre do Obsidian") e a
-mantém igual à pasta do servidor, nos dois sentidos:
+The Kindle keeps a copy of the vault in a folder (the "Cofre do Obsidian" one) and
+keeps it equal to the server folder, both ways:
 
-- o que mudou no servidor (no computador ou no celular) desce para o Kindle;
-- o que mudou no Kindle (as notícias salvas pelo Repouso, notas do Tomedown)
-  sobe para o servidor;
-- mudou dos dois lados desde a última vez: as duas versões ficam (a do
-  Kindle vira "nome (Kindle).md") — nada se perde;
-- apagado no servidor e intocado no Kindle: sai do Kindle também; apagado no
-  Kindle por fora do Repouso: volta do servidor (excluir pelo Repouso entra na fila e sai do servidor).
+- what changed on the server (from the computer or phone) comes down to the Kindle;
+- what changed on the Kindle (news saved by Repouso, Tomedown notes)
+  goes up to the server;
+- changed on both sides since last time: both versions stay (the Kindle one
+  becomes "nome (Kindle).md") — nothing is lost;
+- deleted on the server and untouched on the Kindle: removed from the Kindle too; deleted on the
+  Kindle outside Repouso: comes back from the server (deleting via Repouso queues it, removes it there).
 
-Só arquivos Markdown (.md) e as configurações das notas diárias
-(.obsidian/daily-notes.json) e do TaskNotes (.obsidian/plugins/tasknotes/
-data.json, 7.0.3); pastas ocultas (.trash, .git…) ficam de fora.
-6.6.1: dá para sincronizar uma pasta do cofre ou uma nota só (`c.only`, o
-nome da nota dentro de `c.folder`): as anotações feitas no Kindle (página
-Notas do painel) sobem, e o que mudou no Obsidian desce.
-O servidor vem do Armazenamento em nuvem do KOReader (usuário e senha ficam
-lá, nunca nas configurações do Repouso). Roda no processo separado da
-atualização, nunca no bloqueio.
+Only Markdown files (.md) and the daily notes settings
+(.obsidian/daily-notes.json) and TaskNotes settings (.obsidian/plugins/tasknotes/
+data.json, 7.0.3); hidden folders (.trash, .git…) are left out.
+6.6.1: a vault folder or a single note can be synced (`c.only`, the
+note name inside `c.folder`): notes written on the Kindle (the panel's
+Notes page) go up, and what changed in Obsidian comes down.
+The server comes from KOReader's Cloud storage (user and password stay
+there, never in Repouso's settings). Runs in the separate update
+process, never on the lock.
 ]]
 local lfs = require("libs/libkoreader-lfs")
 local Safe = require("repouso_safe")
 local T = require("repouso_i18n").T
 
 local Vault = {
-    MAX_FILES = 3000,          -- arquivos no cofre (acima disso para e avisa)
-    MAX_DIRS = 400,            -- pastas percorridas no servidor
-    MAX_FILE = 2 * 1024 * 1024, -- arquivos maiores ficam de fora
+    MAX_FILES = 3000,          -- files in the vault (above this it stops and warns)
+    MAX_DIRS = 400,            -- folders walked on the server
+    MAX_FILE = 2 * 1024 * 1024, -- larger files are left out
     TIMEOUT = { 8, 30 },
     CONFIG = ".obsidian/daily-notes.json",
-    -- 7.0.3: a configuração do TaskNotes (pasta das tarefas, campos, status)
+    -- 7.0.3: the TaskNotes settings (tasks folder, fields, statuses)
     CONFIGS = { [".obsidian/daily-notes.json"] = true, [".obsidian/plugins/tasknotes/data.json"] = true },
-    BUDGET = 240,              -- segundos por vez (o resto fica para a próxima)
-    SAVE_EVERY = 25,           -- grava o guardado a cada N arquivos baixados/enviados
+    BUDGET = 240,              -- seconds per run (the rest is left for the next)
+    SAVE_EVERY = 25,           -- save the manifest every N files downloaded/uploaded
 }
 
 local function dirOf(path) return path:match("^(.*)/[^/]*$") or "." end
@@ -61,7 +61,7 @@ local function xmlUnescape(s)
     end))
 end
 
---- URL de um caminho relativo dentro da pasta do cofre no servidor.
+--- URL of a relative path inside the vault folder on the server.
 function Vault.url(address, folder, rel, is_dir)
     local base = tostring(address or ""):gsub("/+$", "")
     local parts = {}
@@ -73,19 +73,19 @@ function Vault.url(address, folder, rel, is_dir)
     return u
 end
 
---- Entra na cópia? (.md fora de pastas ocultas, ou a configuração das notas diárias)
+--- Does it go into the copy? (.md outside hidden folders, or the daily notes settings)
 function Vault.wanted(rel)
     if Vault.CONFIGS[rel] then return true end
     if not rel:lower():match("%.md$") then return false end
-    -- o cartão do Kindle (FAT32) não aceita estes caracteres no nome
-    if rel:find('[%c:%*%?"<>|\\]') then return false end -- (7.31: um \0 cortaria a extensão)
+    -- the Kindle storage (FAT32) does not accept these characters in names
+    if rel:find('[%c:%*%?"<>|\\]') then return false end -- (7.31: a \0 would cut off the extension)
     for part in rel:gmatch("[^/]+") do
         if part:sub(1, 1) == "." then return false end
     end
     return true
 end
 
---- Pasta que vale percorrer (rel sem barras; "" = a raiz do cofre).
+--- Folder worth walking (rel without slashes; "" = the vault root).
 local function wantedDir(rel)
     if rel == ".obsidian" or rel == ".obsidian/plugins" or rel == ".obsidian/plugins/tasknotes" then return true end
     for part in rel:gmatch("[^/]+") do
@@ -98,10 +98,10 @@ local PROPFIND_BODY = '<?xml version="1.0" encoding="utf-8"?>'
     .. '<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getcontenttype/><d:getetag/>'
     .. '<d:getlastmodified/><d:getcontentlength/></d:prop></d:propfind>'
 
---- 7.0.6: a resposta é de uma pasta? O Koofr (e outros servidores em Go)
---- escrevem `<D:collection xmlns:D="DAV:"/>`, com atributo, que a busca
---- antiga não pegava: as pastas viravam "arquivos que não são notas" e a
---- sincronização nunca entrava nelas (nem na do TaskNotes).
+--- 7.0.6: is the response for a folder? Koofr (and other Go servers)
+--- write `<D:collection xmlns:D="DAV:"/>`, with an attribute, which the old
+--- search did not catch: folders became "files that are not notes" and the
+--- sync never entered them (not even the TaskNotes one).
 function Vault.isCollection(item, href)
     item = tostring(item or "")
     local rt = item:match("<[%w:]*resourcetype[^>]*>(.-)</[%w:]*resourcetype>")
@@ -109,13 +109,13 @@ function Vault.isCollection(item, href)
     if not rt and item:find("<[%w:]*collection[%s/>]") then return true end
     local ct = item:match("<[%w:]*getcontenttype[^>]*>%s*(.-)%s*</[%w:]*getcontenttype>")
     if ct and ct:lower():find("directory", 1, true) then return true end
-    -- arquivo nunca tem barra no fim do endereço; pasta costuma ter
+    -- a file never has a trailing slash in its address; a folder usually does
     if tostring(href or ""):match("/%s*$") then return true end
     return false
 end
 
---- Resposta do PROPFIND → lista de { path (decodificado, sem barras nas
---- pontas), dir, etag, mod, size }.
+--- PROPFIND response → list of { path (decoded, no slashes at the
+--- ends), dir, etag, mod, size }.
 function Vault.parsePropfind(xml)
     local out = {}
     for item in require("repouso_http").blocks(xml, "<[%w:]*response[%s>]", "</[%w:]*response>") do
@@ -135,7 +135,7 @@ function Vault.parsePropfind(xml)
     return out
 end
 
---- Assinatura de uma versão no servidor (ETag; sem ele, data + tamanho).
+--- Signature of a version on the server (ETag; without it, date + size).
 function Vault.sig(e)
     if type(e) ~= "table" then return nil end
     if e.etag then return (tostring(e.etag):gsub('^W/', ''):gsub('"', '')) end
@@ -157,8 +157,8 @@ local function httpError(what, err, code)
     return what .. ": " .. tostring(err)
 end
 
---- 7.0.3: com uma nota só, as pastas que vêm junto (`c.extra`: a pasta das
---- tarefas do TaskNotes e a configuração dele). O caminho está nelas?
+--- 7.0.3: with a single note, the folders that come along (`c.extra`: the
+--- TaskNotes tasks folder and its settings). Is the path in them?
 local function inExtra(c, rel)
     for _, p in ipairs(c.extra or {}) do
         p = trim(p)
@@ -166,7 +166,7 @@ local function inExtra(c, rel)
     end
     return false
 end
---- A pasta leva até uma delas (ou está dentro)?
+--- Does the folder lead to one of them (or is it inside one)?
 local function towardExtra(c, rel)
     for _, p in ipairs(c.extra or {}) do
         p = trim(p)
@@ -186,9 +186,9 @@ local function mkdirs(path)
     end
 end
 
---- Grava `data` em `path` (arquivo temporário e troca: nunca fica pela metade).
---- 7.19: o arquivo vai para o cartão antes de trocar o nome; a pasta, quem
---- chama pede depois (Safe.syncDirs). `loose`: pode se perder numa queda.
+--- Write `data` to `path` (temporary file and swap: never left half done).
+--- 7.19: the file goes to storage before the rename; the folder, the caller
+--- requests afterwards (Safe.syncDirs). `loose`: may be lost in a power cut.
 local function writeFile(path, data, loose)
     local dir = path:match("^(.*)/[^/]*$")
     if dir then mkdirs(dir) end
@@ -197,16 +197,16 @@ local function writeFile(path, data, loose)
     if not f then return false end
     local ok = f:write(data)
     if ok and not loose and Safe.syncFile then ok = Safe.syncFile(f) end
-    local okc = f:close() -- com o disco cheio, quem falha é o close
+    local okc = f:close() -- with a full disk, it is the close that fails
     if not ok or not okc then os.remove(tmp); return false end
-    -- a troca de nome substitui de uma vez. 7.31: recusada, o arquivo de antes fica
+    -- the rename replaces at once. 7.31: if refused, the previous file stays
     if os.rename(tmp, path) then return true end
     os.remove(tmp)
     return false
 end
 
---- 7.5: GET com uma segunda tentativa, mais paciente, quando a conexão cai
---- no meio ("wantread", tempo esgotado): erros HTTP (404, 401…) não repetem.
+--- 7.5: GET with a second, more patient attempt when the connection drops
+--- midway ("wantread", timeout): HTTP errors (404, 401…) are not retried.
 Vault.RETRY_TIMEOUT = { 15, 90 }
 function Vault.getRetry(c, rel, http, timeout)
     local url = Vault.url(c.address, c.folder, rel)
@@ -219,12 +219,12 @@ function Vault.getRetry(c, rel, http, timeout)
         timeout = { Vault.RETRY_TIMEOUT[1], math.min(Vault.RETRY_TIMEOUT[2], left) } })
 end
 
---- 7.5: servidores que recusaram "Depth: infinity" nesta sessão.
+--- 7.5: servers that refused "Depth: infinity" in this session.
 Vault._no_infinity = {}
 Vault.LIST_CACHE_SECS = 15 * 60
 
---- 7.5: listagem em partes. Quando o prazo acaba no meio, as pastas já
---- listadas ficam guardadas (por 15 min) e a próxima rodada continua dali.
+--- 7.5: listing in parts. When time runs out midway, the folders already
+--- listed are kept (for 15 min) and the next round continues from there.
 local function loadListCache(path, key, now)
     if not path then return nil end
     local ok, t = pcall(dofile, path)
@@ -251,18 +251,18 @@ end
 
 local NOT_DAV = "o servidor não respondeu como WebDAV"
 
---- Lista o cofre no servidor. Devolve { [rel] = { sig, size } } ou nil, erro.
---- 7.5: primeiro tenta o cofre inteiro numa consulta só ("Depth: infinity");
---- se o servidor recusar (ou só devolver um nível), segue pasta por pasta
---- (Depth 1). Prazo vencido no meio: guarda o que já listou e continua na
---- próxima rodada (nada que não foi listado é tratado como apagado: sem a
---- lista completa a sincronização não segue).
+--- List the vault on the server. Returns { [rel] = { sig, size } } or nil, error.
+--- 7.5: first tries the whole vault in one query ("Depth: infinity");
+--- if the server refuses (or returns only one level), goes folder by folder
+--- (Depth 1). Time out midway: keeps what was listed and continues in the
+--- next round (nothing unlisted is treated as deleted: without the
+--- full list the sync does not proceed).
 function Vault.listRemote(c, http)
     local files, n_files = {}, 0
     local base_path = trim((Vault.url(c.address, c.folder, "", true)):match("^%a+://[^/]*(.*)$") or "")
     base_path = trim(urlDecode(base_path))
     local only = c.only and trim(c.only) or nil
-    -- 7.0.4: a nota pode estar numa subpasta do cofre ("Diário/Kindle.md")
+    -- 7.0.4: the note may be in a vault subfolder ("Diário/Kindle.md")
     local only_dir = only and only:match("^(.*)/[^/]*$") or nil
     local function towardOnly(rel)
         return only_dir ~= nil and (only_dir == rel or only_dir:sub(1, #rel + 1) == rel .. "/")
@@ -282,12 +282,12 @@ function Vault.listRemote(c, http)
         return nil
     end
     local function parentOf(rel) return rel:match("^(.*)/[^/]*$") or "" end
-    -- uma entrada da resposta: pasta (entra na fila) ou arquivo (na lista)
+    -- a response entry: folder (queued) or file (into the list)
     local function consider(e, rel)
         if not rel or rel == "" or not seen[parentOf(rel)] then return nil end
         if only then
-            -- uma nota só: nada de subpastas, nada de outras notas
-            -- (7.0.3: só as pastas do TaskNotes, se houver)
+            -- a single note: no subfolders, no other notes
+            -- (7.0.3: only the TaskNotes folders, if any)
             if e.dir then
                 if not seen[rel] and (towardExtra(c, rel) or towardOnly(rel)) then
                     seen[rel] = true
@@ -306,14 +306,14 @@ function Vault.listRemote(c, http)
         elseif Vault.wanted(rel) then
             n_files = n_files + 1
             if n_files > Vault.MAX_FILES then return "full" end
-            -- grande demais: fica de fora, mas conta como existente (não apaga a cópia)
+            -- too large: left out, but counts as existing (does not delete the copy)
             files[rel] = (e.size or 0) > Vault.MAX_FILE and { skip = true } or { sig = Vault.sig(e), size = e.size }
         end
         return nil
     end
     local full_err = function() return nil, "arquivos demais no cofre (mais de " .. Vault.MAX_FILES .. ")" end
-    -- 1) o cofre inteiro numa consulta (sem cache em andamento)
-    -- (uma nota só: segue o caminho até ela, sem pedir o cofre inteiro)
+    -- 1) the whole vault in one query (no cache in progress)
+    -- (a single note: follow the path to it, without asking for the whole vault)
     if
         not cache
         and not only
@@ -334,11 +334,11 @@ function Vault.listRemote(c, http)
         })
         if code == 401 then return nil, httpError("pasta do cofre", nil, code) end
         if not text then
-            -- recusado (403, 400, 501…) ou lento demais: pasta por pasta
+            -- refused (403, 400, 501…) or too slow: folder by folder
             Vault._no_infinity[tostring(c.address)] = true
         else
             local entries = Vault.parsePropfind(text)
-            -- pais antes dos filhos
+            -- parents before children
             for _, e in ipairs(entries) do e.rel = relOf(e.path) end
             table.sort(entries, function(x, y)
                 local dx, dy = select(2, (x.rel or ""):gsub("/", "")), select(2, (y.rel or ""):gsub("/", ""))
@@ -360,15 +360,15 @@ function Vault.listRemote(c, http)
                     if r == "full" then return full_err() end
                     if r == "dir" then dirs[#dirs + 1] = e.rel end
                 end
-                -- pasta sem nada dentro na resposta: vazia, ou o servidor só
-                -- devolveu um nível; essas são pedidas uma a uma (Depth 1)
+                -- folder with nothing inside in the response: empty, or the server only
+                -- returned one level; these are requested one by one (Depth 1)
                 for _, d in ipairs(dirs) do
                     if not has_child[d] then queue[#queue + 1] = d end
                 end
             end
         end
     end
-    -- 2) pasta por pasta
+    -- 2) folder by folder
     local partial = false
     while #queue > 0 do
         local rel_dir = table.remove(queue, 1)
@@ -376,7 +376,7 @@ function Vault.listRemote(c, http)
         if n_dirs > Vault.MAX_DIRS then return nil, "pastas demais no cofre (mais de " .. Vault.MAX_DIRS .. ")" end
         local entries = done_dirs[rel_dir]
         if not entries then
-            -- 7.3: prazo total (sincronização fora do processo separado)
+            -- 7.3: total deadline (sync outside the separate process)
             if c.deadline and os.time() > c.deadline then partial = true; break end
             local url = Vault.url(c.address, c.folder, rel_dir, true)
             local text, err, code = http.request(url, {
@@ -395,9 +395,9 @@ function Vault.listRemote(c, http)
                 return nil, httpError(rel_dir == "" and "pasta do cofre" or rel_dir, err, code)
             end
             entries = Vault.parsePropfind(text)
-            -- a lista sempre traz a própria pasta; sem nada deste endereço, não é
-            -- o cofre (a página de entrada de um Wi-Fi público, um redirecionamento):
-            -- parar, para não parecer que ele foi apagado
+            -- the list always includes the folder itself; with nothing from this address, it is not
+            -- the vault (a public Wi-Fi login page, a redirect):
+            -- stop, so it does not look like the vault was deleted
             local ours = false
             for _, e in ipairs(entries) do ours = ours or relOf(e.path) ~= nil end
             if not ours then return nil, NOT_DAV end
@@ -427,10 +427,10 @@ function Vault.listRemote(c, http)
     return files
 end
 
---- Os arquivos da cópia no Kindle: { [rel] = { mtime, size } }.
+--- The files of the copy on the Kindle: { [rel] = { mtime, size } }.
 function Vault.listLocal(dir)
     local files, n = {}, 0
-    local full = false -- 7.3: passou do limite: para o percurso inteiro (antes só a pasta)
+    local full = false -- 7.3: over the limit: stop the whole walk (before, only the folder)
     local function walk(abs, rel)
         local ok, iter, state = pcall(lfs.dir, abs)
         if not ok then return end
@@ -462,11 +462,11 @@ local function readAll(path)
     return s
 end
 
---- Guardado da última sincronização: { files = { [rel] = { sig, lmtime, lsize } } }.
+--- Manifest of the last sync: { files = { [rel] = { sig, lmtime, lsize } } }.
 function Vault.loadManifest(path)
     local ok, t = pcall(dofile, path)
     if not (ok and type(t) == "table" and type(t.files) == "table") then return { files = {} } end
-    local files = {} -- 7.31: a linha estragada conta como nota nova: compara, não apaga
+    local files = {} -- 7.31: a damaged line counts as a new note: compare, don't delete
     for rel, e in pairs(t.files) do
         if type(rel) == "string" and type(e) == "table" then
             files[rel] = { sig = tostring(e.sig or ""), lmtime = tonumber(e.lmtime) or 0, lsize = tonumber(e.lsize) or 0 }
@@ -482,23 +482,23 @@ function Vault.saveManifest(path, m)
             tonumber(e.lmtime) or 0, tonumber(e.lsize) or 0)
     end
     table.sort(rows)
-    local gone = tonumber(m.gone) and string.format(",gone=%d", m.gone) or "" -- 7.24: sumiram do servidor
+    local gone = tonumber(m.gone) and string.format(",gone=%d", m.gone) or "" -- 7.24: gone from the server
     local ok = writeFile(path, "return {key=" .. string.format("%q", tostring(m.key or "")) .. gone .. ",files={\n"
         .. table.concat(rows, "\n") .. "\n}}\n")
     pcall(Safe.syncDirs, { [dirOf(path)] = true })
     return ok
 end
 
---- 7.19: quando o Kindle ligou (segundos), ou 0 sem essa informação.
+--- 7.19: when the Kindle booted (seconds), or 0 without that information.
 function Vault.bootTime()
     return tonumber((readAll("/proc/stat") or ""):match("btime (%d+)")) or 0
 end
 
---- 7.19: um texto que uma queda de energia estragou: vazio ou com um trecho
---- de zeros (nota de verdade não tem).
+--- 7.19: a text damaged by a power cut: empty or with a run of
+--- zeros (a real note has none).
 function Vault.isDamaged(text) return text == "" or text:find("\0\0\0\0", 1, true) ~= nil end
 
---- "pasta/nota.md" → "pasta/nota (Kindle).md" (sem repetir um nome que já existe).
+--- "pasta/nota.md" → "pasta/nota (Kindle).md" (without repeating an existing name).
 function Vault.conflictName(rel, exists)
     local stem, ext = rel:match("^(.*[^/])(%.[%w]+)$")
     if not stem then stem, ext = rel, ".md" end
@@ -511,13 +511,13 @@ function Vault.conflictName(rel, exists)
     return name
 end
 
--- as listas do Kindle para o servidor (excluídas, renomeadas) e as imagens das folhas à mão
+-- the Kindle's lists for the server (deleted, renamed) and the images of handwritten sheets
 require("repouso_vaultqueue")(Vault, { writeFile = writeFile, readAll = readAll, trim = trim, httpError = httpError,
     authHeaders = authHeaders })
 
---- 7.0.4: a raiz do cofre no servidor: a pasta com ".obsidian", a escolhida
---- ou uma acima dela (até 6 níveis). Devolve a raiz ("/Obsidian/Cofre") e o
---- caminho da pasta escolhida dentro dela ("Diário" ou ""), ou nil.
+--- 7.0.4: the vault root on the server: the folder with ".obsidian", the chosen
+--- one or one above it (up to 6 levels). Returns the root ("/Obsidian/Cofre") and the
+--- path of the chosen folder inside it ("Diário" or ""), or nil.
 function Vault.findRoot(c, http)
     local folder = trim(c.folder)
     local inner = ""
@@ -546,11 +546,11 @@ function Vault.findRoot(c, http)
     return nil
 end
 
---- 7.0.4: com uma nota só fora da raiz do cofre, passa a sincronizar a
---- partir da raiz: `c.folder` e `c.only` mudam e a cópia da nota no Kindle
---- vai para o caminho novo. `checked`: a última combinação já conferida
---- (não pergunta ao servidor de novo). Devolve nil (nada a fazer) ou
---- { checked, folder, only } (folder nil: a pasta já é a raiz ou não há raiz).
+--- 7.0.4: with a single note outside the vault root, switch to syncing
+--- from the root: `c.folder` and `c.only` change and the Kindle copy of the note
+--- goes to the new path. `checked`: the last combination already checked
+--- (does not ask the server again). Returns nil (nothing to do) or
+--- { checked, folder, only } (folder nil: the folder is already the root or there is no root).
 function Vault.adoptRoot(c, checked, http)
     if not (c and c.only and c.address) then return nil end
     local key = tostring(c.address) .. "|" .. trim(c.folder) .. "|" .. trim(c.only)
@@ -567,9 +567,9 @@ function Vault.adoptRoot(c, checked, http)
     return { checked = tostring(c.address) .. "|" .. trim(root) .. "|" .. only, folder = root, only = only }
 end
 
---[[ Sincroniza. c = { address, user, pass, folder, dir (a cópia no Kindle),
-     manifest (arquivo do guardado), deletes, renames (as listas do Kindle) }. Devolve { down, up, removed,
-     conflicts, errors = { … } } ou nil, erro. ]]
+--[[ Sync. c = { address, user, pass, folder, dir (the copy on the Kindle),
+     manifest (the manifest file), deletes, renames (the Kindle's lists) }. Returns { down, up, removed,
+     conflicts, errors = { … } } or nil, error. ]]
 function Vault.sync(c, http)
     http = http or require("repouso_http")
     if not (c and c.address and c.dir) then return nil, "cofre ou servidor não definido" end
@@ -585,27 +585,27 @@ function Vault.sync(c, http)
     if not remote then return nil, err end
     local man = Vault.loadManifest(c.manifest)
     local key = tostring(c.address) .. "|" .. trim(c.folder) .. (only and ("|" .. only) or "")
-    -- outro servidor ou outra pasta: começa do zero (nada é apagado)
+    -- another server or another folder: start from scratch (nothing is deleted)
     if man.key ~= key then man = { key = key, files = {} } end
     local known = man.files
-    -- 7.31: os .base (até a 7.30, também copiados) não são mais da sincronização:
-    -- sair do guardado não é exclusão, e nada muda aqui nem no servidor
+    -- 7.31: .base files (copied too up to 7.30) are no longer part of the sync:
+    -- leaving the manifest is not a deletion, and nothing changes here or on the server
     for rel in pairs(known) do if not Vault.wanted(rel) then known[rel] = nil end end
     local res = { down = 0, up = 0, removed = 0, conflicts = 0, deleted = 0, errors = {} }
     local held = Vault.heldBack(man, remote, c, only)
     res.held = held
-    -- 7.0.4: notas excluídas no Kindle saem do servidor (só se lá continuam
-    -- como na última sincronização; mudou lá: a versão de lá volta)
+    -- 7.0.4: notes deleted on the Kindle leave the server (only if they are still
+    -- as in the last sync there; changed there: that version comes back)
     local pend = c.deletes and Vault.loadDeletes(c.deletes) or {}
-    local waiting = {} -- exclusões que falharam agora: ficam fora desta rodada (não voltam ao Kindle)
+    local waiting = {} -- deletions that failed now: kept out of this round (don't come back to the Kindle)
     if #pend > 0 then
         local done = {}
         for _, rel in ipairs(pend) do
             local r, m = remote[rel], known[rel]
             if c.deadline and os.time() > c.deadline then
-                waiting[rel] = true -- 7.3: sem tempo: fica para a próxima
+                waiting[rel] = true -- 7.3: out of time: left for the next
             elseif lfs.attributes(c.dir .. "/" .. rel, "mode") then
-                done[rel] = true -- voltou a existir no Kindle: fica
+                done[rel] = true -- exists on the Kindle again: stays
             elseif not r and held then
                 waiting[rel] = true
             elseif not r then
@@ -622,20 +622,20 @@ function Vault.sync(c, http)
                     waiting[rel] = true
                 end
             else
-                done[rel] = true -- mudou no servidor: a versão de lá volta
+                done[rel] = true -- changed on the server: that version comes back
             end
         end
         Vault.dropDeletes(c.deletes, done)
     end
     local loc
     if only then
-        -- uma nota só: o resto da pasta no Kindle não é da sincronização
+        -- a single note: the rest of the folder on the Kindle is not part of the sync
         local a = lfs.attributes(c.dir .. "/" .. only)
         loc = {}
         if a and a.mode == "file" and (a.size or 0) <= Vault.MAX_FILE then
             loc[only] = { mtime = a.modification, size = a.size }
         end
-        -- 7.0.3: e as pastas do TaskNotes
+        -- 7.0.3: and the TaskNotes folders
         if c.extra and #c.extra > 0 then
             for rel, e in pairs(Vault.listLocal(c.dir)) do
                 if inExtra(c, rel) then loc[rel] = e end
@@ -644,31 +644,31 @@ function Vault.sync(c, http)
     else
         loc = Vault.listLocal(c.dir)
     end
-    -- 7.3: excluída no Kindle enquanto a cópia era lida: não baixa de novo
-    -- (sai do servidor na próxima rodada)
+    -- 7.3: deleted on the Kindle while the copy was being read: don't download again
+    -- (it leaves the server in the next round)
     if c.deletes then
         for _, rel in ipairs(Vault.loadDeletes(c.deletes)) do
             if not loc[rel] then waiting[rel] = true end
         end
     end
-    -- 7.24: notas renomeadas no Kindle: o nome antigo não volta ao Kindle e só
-    -- sai do servidor no fim, com a nota nova lá. Mudou lá: ficam as duas
-    -- (lido depois da cópia: a troca feita agora já está anotada)
+    -- 7.24: notes renamed on the Kindle: the old name doesn't come back to the Kindle and only
+    -- leaves the server at the end, with the new note there. Changed there: both stay
+    -- (read after the copy: a rename made just now is already recorded)
     local moved, moved_done = {}, {}
     for _, e in ipairs(c.renames and Vault.loadRenames(c.renames) or {}) do
         local r, m = remote[e.from], known[e.from]
         if loc[e.from] then
-            -- o nome antigo existe (outra nota, ou a troca não chegou a acontecer)
+            -- the old name exists (another note, or the rename never happened)
             if os.time() - e.at > 300 or e.at > os.time() then moved_done[e.from] = e.to end
         elseif not r then
             if not held then known[e.from] = nil; moved_done[e.from] = e.to end
         elseif not loc[e.to] and not lfs.attributes(c.dir .. "/" .. e.to, "mode") then
-            moved_done[e.from] = e.to -- a nova sumiu do Kindle: a do servidor volta
+            moved_done[e.from] = e.to -- the new one vanished from the Kindle: the server one comes back
         else
             local same = m and not r.skip and r.sig == m.sig
             if not same and not r.skip then
                 local there = Vault.getRetry(c, e.from, http)
-                if not there then waiting[e.from] = true -- sem resposta: fica para a próxima
+                if not there then waiting[e.from] = true -- no response: left for the next
                 elseif there == readAll(c.dir .. "/" .. e.to) then same = true
                 else moved_done[e.from] = e.to end
             end
@@ -676,7 +676,7 @@ function Vault.sync(c, http)
             if same then
                 waiting[e.from] = true
                 moved[#moved + 1] = { from = e.from, to = e.to, sig = r.sig }
-                -- ainda não está lá: vai (de novo); nunca conta como apagada no servidor
+                -- not there yet: goes (again); never counts as deleted on the server
                 if not remote[e.to] then known[e.to] = nil end
             end
         end
@@ -687,8 +687,8 @@ function Vault.sync(c, http)
         a = a or lfs.attributes(abs(rel))
         known[rel] = { sig = sig, lmtime = a and a.modification or 0, lsize = a and a.size or 0 }
     end
-    -- 7.19: pastas mexidas desde o último guardado. Elas vão para o cartão antes
-    -- dele: o guardado nunca diz que está em dia uma nota que a queda desfez
+    -- 7.19: folders touched since the last save. They go to storage before the
+    -- manifest: it never says a note undone by a power cut is up to date
     local dirty = {}
     local function commit()
         pcall(Safe.syncDirs, dirty)
@@ -696,7 +696,7 @@ function Vault.sync(c, http)
         man.key, man.files = key, known
         if c.manifest then Vault.saveManifest(c.manifest, man) end
     end
-    -- mudou no Kindle depois da lista (a pessoa gravou durante a sincronização)?
+    -- changed on the Kindle after the listing (the user saved during the sync)?
     local function touched(rel)
         local a, l = lfs.attributes(abs(rel)), loc[rel]
         local same = (not a and not l) or (a and l and a.modification == l.mtime and a.size == l.size)
@@ -709,7 +709,7 @@ function Vault.sync(c, http)
         dirty[dirOf(abs(rel))] = true
         record(rel, sig)
         res.down = res.down + 1
-        -- 7.24: a que chegou com uma folha à mão no texto (o Kindle aprende de quem ela é)
+        -- 7.24: one that arrived with a handwritten sheet in the text (the Kindle learns whose it is)
         if body:find("![[", 1, true) then res.hand = res.hand or {}; table.insert(res.hand, rel) end
         return true
     end
@@ -740,11 +740,11 @@ function Vault.sync(c, http)
         end
         return nil
     end
-    -- `want`: 7.24: a ETag da versão que se quer trocar; o servidor recusa (412) se já é outra
+    -- `want`: 7.24: the ETag of the version to replace; the server refuses (412) if it is already another
     local function upload(rel, to_rel, want)
         to_rel = to_rel or rel
-        if want and not want:match('^"[^"]*"$') then want = nil end -- fraca (W/) ou sem aspas: não serve para isso
-        local a = lfs.attributes(abs(rel)) -- antes de ler: o que for gravado durante o envio sobe na próxima
+        if want and not want:match('^"[^"]*"$') then want = nil end -- weak (W/) or unquoted: no good for this
+        local a = lfs.attributes(abs(rel)) -- before reading: whatever is saved during the upload goes up next time
         local data = readAll(abs(rel))
         if not data then note(rel, "não deu para ler no Kindle"); return false end
         ensureRemoteDirs(to_rel)
@@ -758,21 +758,21 @@ function Vault.sync(c, http)
         if code == 412 and want then
             local _, now = remoteSig(to_rel)
             if now ~= want then note(to_rel, "mudou no servidor agora; fica para a próxima"); return false end
-            body, e, code, headers = put() -- a versão é a mesma: é o servidor que não sabe comparar
+            body, e, code, headers = put() -- the version is the same: it's the server that can't compare
         end
         if not body then note(to_rel, httpError("enviar", e, code)); return false end
         local etag = headers and (headers.etag or headers.ETag)
         local sig = etag and Vault.sig({ etag = etag }) or nil
         if not sig then
-            -- sem ETag na resposta: pergunta a versão ao servidor
+            -- no ETag in the response: ask the server for the version
             sig = remoteSig(to_rel)
         end
         if to_rel == rel then record(rel, sig, a) end
         res.up = res.up + 1
         return true
     end
-    -- os dois lados podem ter mudado: iguais, só anota; diferentes, guarda os
-    -- dois (a do Kindle vira "nome (Kindle).md"). Vazia no Kindle: fica a do servidor
+    -- both sides may have changed: equal, just record; different, keep
+    -- both (the Kindle one becomes "nome (Kindle).md"). Empty on the Kindle: the server one stays
     local function keepBoth(rel, r)
         local body = Vault.getRetry(c, rel, http)
         local mine = readAll(abs(rel))
@@ -788,8 +788,8 @@ function Vault.sync(c, http)
         place(rel, body, r.sig)
         res.conflicts = res.conflicts + 1
     end
-    -- 7.19: a mudança no Kindle pode ser uma nota cortada por uma queda? Estragada,
-    -- ou gravada antes de o Kindle ligar e igual só ao começo da do servidor
+    -- 7.19: could the Kindle change be a note cut by a power cut? Damaged,
+    -- or written before the Kindle booted and equal only to the start of the server one
     local boot = Vault.bootTime()
     local function maybeCut(rel, l, m)
         local mine = readAll(abs(rel)) or ""
@@ -798,7 +798,7 @@ function Vault.sync(c, http)
         local body = Vault.getRetry(c, rel, http)
         return not body or body:sub(1, #mine) == mine
     end
-    -- todos os caminhos, em ordem (o resultado não depende da ordem do servidor)
+    -- all paths, in order (the result doesn't depend on the server's order)
     local all, seen = {}, {}
     for _, t in ipairs({ remote, loc, known }) do
         for rel in pairs(t) do
@@ -809,7 +809,7 @@ function Vault.sync(c, http)
     local t0, ops = os.time(), 0
     local budget = c.budget or Vault.BUDGET
     for _, rel in ipairs(all) do
-        -- primeira cópia grande: para no tempo e guarda o que já fez
+        -- large first copy: stop on time and keep what was done
         if os.time() - t0 > budget or (c.deadline and os.time() > c.deadline) then res.partial = true; break end
         local r, l, m = remote[rel], loc[rel], known[rel]
         if (r and r.skip) or waiting[rel] then r, l, m = nil, nil, nil end
@@ -817,18 +817,18 @@ function Vault.sync(c, http)
         local l_changed = l and (not m or l.mtime ~= m.lmtime or l.size ~= m.lsize)
         local ok, e = pcall(function()
             if r and not l then
-                download(rel, r.sig) -- novo no servidor, ou apagado no Kindle: volta
+                download(rel, r.sig) -- new on the server, or deleted on the Kindle: comes back
             elseif l and not r then
                 if m and not l_changed then
-                    -- apagado no servidor e intocado aqui: sai daqui também
+                    -- deleted on the server and untouched here: removed here too
                     if held or touched(rel) then return end
                     if os.remove(abs(rel)) then res.removed = res.removed + 1 end
                     dirty[dirOf(abs(rel))] = true
                     known[rel] = nil
                 elseif l.size == 0 then
-                    known[rel] = nil -- 7.19: vazia (nova ou cortada): nada a enviar
+                    known[rel] = nil -- 7.19: empty (new or cut): nothing to upload
                 else
-                    upload(rel) -- novo no Kindle (ou mudou aqui depois de apagado lá)
+                    upload(rel) -- new on the Kindle (or changed here after being deleted there)
                 end
             elseif r and l then
                 if not m or (r_changed and l_changed) then
@@ -838,14 +838,14 @@ function Vault.sync(c, http)
                 elseif l_changed and maybeCut(rel, l, m) then
                     keepBoth(rel, r)
                 elseif l_changed then
-                    -- a lista pode ter minutos: mudou lá nesse meio-tempo, a próxima
-                    -- rodada guarda as duas versões (enviar agora apagaria a de lá)
+                    -- the list may be minutes old: if it changed there meanwhile, the next
+                    -- round keeps both versions (uploading now would erase that one)
                     local now_sig, etag = remoteSig(rel)
                     if now_sig and now_sig ~= r.sig then note(rel, "mudou no servidor agora; fica para a próxima")
                     else upload(rel, nil, etag) end
                 end
             elseif m then
-                known[rel] = nil -- sumiu dos dois lados
+                known[rel] = nil -- gone from both sides
             end
         end)
         if not ok then note(rel, e) end
@@ -855,15 +855,15 @@ function Vault.sync(c, http)
             commit()
         end
     end
-    -- 7.24: o nome antigo das renomeadas sai do servidor, com a nova já lá
+    -- 7.24: the old name of renamed notes leaves the server, with the new one already there
     local function settle(e)
         local m, a = known[e.to], lfs.attributes(abs(e.to))
         if not (m and m.sig and a and a.modification == m.lmtime and a.size == m.lsize) then return end
-        -- mudou lá enquanto isto rodava, ou sem resposta: decide na próxima
+        -- changed there while this ran, or no response: decide next time
         local now_sig = remoteSig(e.from)
         if not now_sig or not remoteSig(e.to) then return end
         if now_sig ~= e.sig and Vault.getRetry(c, e.from, http) ~= readAll(abs(e.to)) then return end
-        -- uma queda daqui até o fim: a nova conta como não enviada, e vai de novo
+        -- a power cut from here to the end: the new one counts as not uploaded, and goes again
         known[e.to] = nil
         commit()
         local body, err2, code = http.request(Vault.url(c.address, c.folder, e.from), { method = "DELETE",
@@ -875,7 +875,7 @@ function Vault.sync(c, http)
         end
         known[e.from] = nil
         moved_done[e.from] = e.to
-        -- um servidor que não separa maiúsculas tirou as duas: a nova sobe de novo
+        -- a case-insensitive server removed both: the new one goes up again
         if remoteSig(e.to) then known[e.to] = m else upload(e.to) end
     end
     for _, e in ipairs(moved) do
@@ -883,10 +883,10 @@ function Vault.sync(c, http)
         local ok, e2 = pcall(settle, e)
         if not ok then note(e.from, e2) end
     end
-    -- arquivos novos guardados sem versão do servidor (conflitos): a próxima conta como igual
+    -- new files saved without a server version (conflicts): the next one counts as equal
     for rel, e in pairs(known) do
         if e.sig == nil and remote[rel] == nil then
-            -- subiu agora; a próxima listagem traz a versão
+            -- just uploaded; the next listing brings the version
             known[rel] = nil
         end
     end
@@ -895,7 +895,7 @@ function Vault.sync(c, http)
     return res
 end
 
---- "Cofre: 3 baixadas, 1 enviada" (ou "em dia").
+--- "Cofre: 3 baixadas, 1 enviada" (or "em dia").
 function Vault.summary(res)
     if type(res) ~= "table" then return nil end
     local bits = {}
@@ -918,9 +918,9 @@ function Vault.summary(res)
     return #bits > 0 and table.concat(bits, ", ") or "em dia"
 end
 
---- 7.0.2: o navegador do cofre (só leitura, pasta por pasta). Lista uma pasta
---- do cofre no servidor: { dirs = { nomes }, notes = { {name, rel, size, mod} },
---- others = n } (ocultas de fora, ordem alfabética), ou nil, erro.
+--- 7.0.2: the vault browser (read only, folder by folder). Lists a vault
+--- folder on the server: { dirs = { names }, notes = { {name, rel, size, mod} },
+--- others = n } (hidden ones excluded, alphabetical order), or nil, error.
 function Vault.listDir(c, rel_dir, http)
     rel_dir = trim(rel_dir)
     local base_path = trim(urlDecode(trim((Vault.url(c.address, c.folder, "", true)):match("^%a+://[^/]*(.*)$") or "")))
@@ -937,7 +937,7 @@ function Vault.listDir(c, rel_dir, http)
         elseif e.path == base_path then rel = ""
         elseif e.path:sub(1, #base_path + 1) == base_path .. "/" then rel = e.path:sub(#base_path + 2) end
         local name = rel and rel ~= "" and rel ~= rel_dir and rel:match("([^/]+)$")
-        -- só o que está direto nesta pasta (nada de "../" vindo do servidor)
+        -- only what is directly in this folder (no "../" coming from the server)
         if name and rel ~= (rel_dir == "" and name or (rel_dir .. "/" .. name)) then name = nil end
         if name and not seen[rel] and name:sub(1, 1) ~= "." then
             seen[rel] = true
@@ -953,7 +953,7 @@ function Vault.listDir(c, rel_dir, http)
     return out
 end
 
---- 7.0.2: o texto de uma nota do servidor (só leitura), ou nil, erro.
+--- 7.0.2: the text of a note on the server (read only), or nil, error.
 function Vault.fetch(c, rel, http)
     local body, err, code = Vault.getRetry(c, rel, http, c.timeout)
     if not body then return nil, httpError(rel, err, code) end
@@ -961,9 +961,9 @@ function Vault.fetch(c, rel, http)
     return body
 end
 
---- 7.1: exclui uma nota no servidor agora (navegador do cofre). Se ela tem
---- cópia no Kindle (`dir`), a cópia sai também, e o guardado (`manifest`)
---- esquece a nota. true, ou nil, erro (aí nada muda no Kindle).
+--- 7.1: delete a note on the server now (vault browser). If it has a
+--- copy on the Kindle (`dir`), the copy goes too, and the manifest (`manifest`)
+--- forgets the note. true, or nil, error (then nothing changes on the Kindle).
 function Vault.remove(c, rel, http, dir, manifest)
     http = http or require("repouso_http")
     rel = trim(rel)

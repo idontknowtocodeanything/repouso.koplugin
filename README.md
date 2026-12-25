@@ -119,12 +119,12 @@ A failed download keeps the previous data. An error while drawing falls back to 
 luajit tests/run_all.lua                # everything
 luajit tests/run_all.lua test_ics       # one file
 KOREADER_SRC=~/koreader luajit tests/run_all.lua test_koreader_api
-luajit tests/conferir_plugins.lua FOLDER [KOREADER]
+luajit tests/check_plugins.lua FOLDER [KOREADER]
 ```
 
 The third line checks that the KOReader functions Repouso uses still exist in its source code. The fourth does the same for copies of the integrated plugins. GitHub Actions runs the tests on every push, in three time zones, and once a week against the latest stable KOReader.
 
-Comments, file names and commit messages are in Portuguese.
+The base texts of the screens in the code, and a few file names, are in Portuguese: the updater and existing installations rely on them.
 
 ## Credits and references
 

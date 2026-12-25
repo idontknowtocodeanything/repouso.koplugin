@@ -1,4 +1,4 @@
--- Tela de descanso: nosso invólucro fica por cima de outros plugins.
+-- Sleep screen: our wrapper stays on top of other plugins.
 local T = require("testlib")
 local S = require("stubs")
 local SS = require("ui/screensaver")
@@ -12,14 +12,14 @@ local Dashboard = require("main")
 local d = Dashboard:new{ ui = { menu = { registerToMainMenu = function() end }, document = doc,
     getCurrentPage = function() return 10 end } }
 
--- outro plugin (ex.: SimpleUI) envolve depois e, com livro aberto, não repassa
+-- another plugin (e.g. SimpleUI) wraps later and, with a book open, does not pass through
 local inner = SS.show
 SS.show = function(self, ...) if d.ui.document then table.insert(shown, "OUTRO") return end return inner(self, ...) end
 local function suspend() shown = {}; SS:show(); return table.concat(shown, ",") end
 
 T.suite("ordem dos invólucros")
 T.eq(suspend(), "OUTRO", "antes de reaplicar, o outro plugin ganha")
-S.runScheduled() -- nextTick depois que todos os plugins carregaram
+S.runScheduled() -- nextTick after all plugins have loaded
 T.eq(suspend(), "REPOUSO", "depois de reaplicar, o Repouso aparece")
 T.eq(suspend(), "REPOUSO", "e continua nas próximas suspensões")
 T.eq(Dashboard.diag.where, "livro aberto", "diagnóstico sabe que havia livro aberto")
@@ -56,7 +56,7 @@ T.eq(suspend(), "REPOUSO", "acha a instância do leitor aberto")
 T.ok(d:diagnosticText():find("Interceptação: ativa", 1, true), "diagnóstico")
 
 T.suite("toque na tela de descanso")
--- a tela de descanso de verdade fecha no toque (ScreenSaverWidget.onTap = onClose)
+-- the real sleep screen closes on tap (ScreenSaverWidget.onTap = onClose)
 local SSW = require("ui/widget/screensaverwidget")
 local closed = 0
 SSW.onTap = function() closed = closed + 1; return true end
@@ -100,7 +100,7 @@ T.eq(S.bb_freed, 1, "ao desbloquear a memória da imagem é liberada")
 ssw.widget:paintTo({ blitFrom = function() error("não devia pintar") end }, 0, 0)
 T.ok(Dashboard.diag.timing and Dashboard.diag.timing:find("^%d+ ms %(dados"), "tempo de cada etapa medido")
 T.ok(d2:diagnosticText():find("Tempo para mostrar:", 1, true), "tempo aparece no diagnóstico")
--- erro na pintura (não na montagem): versão simples
+-- error while painting (not building): simple version
 local V2 = require("repouso_view")
 local orig2 = V2.build
 V2.build = function(ctx)
@@ -111,7 +111,7 @@ end
 T.eq(suspend(), "REPOUSO", "erro na pintura: versão simples aparece")
 T.ok(tostring(Dashboard.diag.last_error):find("pintura quebrada", 1, true), "erro de pintura registrado")
 V2.build = orig2
--- o aparelho reiniciou no meio do bloqueio anterior
+-- the device restarted in the middle of the previous lock
 local w = io.open(d2:stepFile(), "w"); w:write("exibindo"); w:close()
 local seen
 V2.build = function(ctx) seen = ctx; return orig2(ctx) end

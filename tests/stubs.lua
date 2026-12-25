@@ -1,6 +1,6 @@
--- Imitações mínimas dos módulos do KOReader usados pelo plugin.
--- Os widgets só calculam tamanhos (com medidas aproximadas de texto); o
--- sistema de arquivos é real (luafilesystem) dentro de uma pasta temporária.
+-- Minimal imitations of the KOReader modules used by the plugin.
+-- The widgets only compute sizes (with approximate text measures); the
+-- file system is real (luafilesystem) inside a temporary folder.
 local lfs_ok, lfs = pcall(require, "lfs")
 assert(lfs_ok, "instale luafilesystem (luarocks install luafilesystem)")
 
@@ -39,7 +39,7 @@ local function class(extra)
     function C:new(o) o = o or {}; setmetatable(o, self); if o.init then o:init() end; return o end
     if not C.free then function C:free() end end
     if not C.handleEvent then function C:handleEvent() return false end end
-    -- pintura simulada: percorre os filhos (detecta erros de pintura)
+    -- simulated painting: walks the children (detects painting errors)
     if not C.paintTo then function C:paintTo(bb, x, y)
         if S.paint_error then error(S.paint_error) end
         for _, c in ipairs(self) do if type(c) == "table" and c.paintTo then c:paintTo(bb, x, y) end end
@@ -51,10 +51,10 @@ local function childSize(w) local c = w[1]; if c and c.getSize then return c:get
 local function mk(getSize) local C = class{}; C.getSize = getSize or function(s) return s.dimen or childSize(s) end; return C end
 
 P["ui/geometry"] = { new = function(_, o) o.copy = function(s) local n = {} for k, v in pairs(s) do n[k] = v end return n end; return o end }
--- 5.6: as cores são cdata como no KOReader. A comparação (__eq) do
--- KOReader chama color:getColorRGB32() no outro lado, e o LuaJIT a usa
--- até contra nil: `cor == nil` quebra com "attempt to index local 'color'".
--- Com números no lugar das cores esse erro passava despercebido.
+-- 5.6: colors are cdata as in KOReader. KOReader's comparison (__eq)
+-- calls color:getColorRGB32() on the other side, and LuaJIT uses it
+-- even against nil: `cor == nil` breaks with "attempt to index local 'color'".
+-- With numbers in place of colors this error went unnoticed.
 local Color8 = (function()
     local ok_ffi, ffi = pcall(require, "ffi")
     if not ok_ffi then return function(v) return v end end
@@ -68,7 +68,7 @@ local Color8 = (function()
         __index = { getColorRGB32 = function(s) return s end, getR = function(s) return s.a end },
     })
     if not ok_t then
-        -- outro arquivo de teste já registrou o tipo neste processo
+        -- another test file already registered the type in this process
         ct = rawget(_G, "__repouso_stub_color8")
     end
     rawset(_G, "__repouso_stub_color8", ct)
@@ -78,7 +78,7 @@ S.Color8 = Color8
 P["ffi/blitbuffer"] = { COLOR_BLACK = Color8(0), COLOR_WHITE = Color8(255), COLOR_DARK_GRAY = Color8(0x88),
     COLOR_LIGHT_GRAY = Color8(0xCC), COLOR_GRAY = Color8(0xAA), Color8 = Color8,
     new = function(w, h) S.bb_created = (S.bb_created or 0) + 1
-        -- 7.6.9: e as funções de pintura (anotam o que foi pintado)
+        -- 7.6.9: and the paint functions (record what was painted)
         return setmetatable({ w = w, h = h, rects = 0, fill = function(b, c) b.filled = c end,
             free = function() S.bb_freed = (S.bb_freed or 0) + 1 end,
             paintRect = function(b) b.rects = b.rects + 1 end,
@@ -99,7 +99,7 @@ P["device"] = { screen = Screen, isTouchDevice = function() return true end, has
 S.warnings = {}
 P["logger"] = { warn = function(...) table.insert(S.warnings, table.concat({ ... }, " ")) end,
     dbg = function() end, info = function() end }
--- texto: ~0,55 em de largura média por caractere (UTF-8 conta como 1)
+-- text: ~0.55 em average width per character (UTF-8 counts as 1)
 local function textWidth(text, size)
     local n = #tostring(text):gsub("[\128-\191]", "")
     return math.floor(n * size * 0.55)
@@ -116,7 +116,7 @@ P["ui/widget/textboxwidget"] = mk(function(s)
 end)
 S.textboxes = {}
 P["ui/widget/textboxwidget"].init = function(s) table.insert(S.textboxes, s) end
--- linhas que o texto ocupa (as que cabem ficam em getVisLineCount)
+-- lines the text takes (those that fit are in getVisLineCount)
 P["ui/widget/textboxwidget"].getAllLineCount = function(s)
     return math.max(1, math.ceil(textWidth(s.text, s.face.size) / s.width))
 end
@@ -126,9 +126,9 @@ P["ui/widget/textboxwidget"].getVisLineCount = function(s)
 end
 P["ui/widget/verticalgroup"] = mk(function(s) local w, h = 0, 0 for _, c in ipairs(s) do local z = c:getSize() w = math.max(w, z.w) h = h + z.h end return { w = w, h = h } end)
 P["ui/widget/horizontalgroup"] = mk(function(s) local w, h = 0, 0 for _, c in ipairs(s) do local z = c:getSize() h = math.max(h, z.h) w = w + z.w end return { w = w, h = h } end)
--- como no KOReader: o grupo guarda o tamanho (e a posição de cada filho) na
--- primeira medida; um filho incluído depois fica sem posição e a pintura
--- quebra ("verticalgroup.lua:51: attempt to index a nil value")
+-- as in KOReader: the group stores the size (and each child's position) on the
+-- first measure; a child added later has no position and painting
+-- breaks ("verticalgroup.lua:51: attempt to index a nil value")
 for _, name in ipairs({ "verticalgroup", "horizontalgroup" }) do
     local G = P["ui/widget/" .. name]
     local measure = G.getSize
@@ -151,8 +151,8 @@ for _, name in ipairs({ "verticalgroup", "horizontalgroup" }) do
         for _, c in ipairs(g) do if type(c) == "table" and c.paintTo then c:paintTo(bb, x, y) end end
     end
 end
--- e a inclusão em si: anota toda vez que um grupo já medido recebe um filho
--- sem resetLayout (no Kindle isso quebra a pintura)
+-- and the addition itself: records each time an already measured group gets a child
+-- without resetLayout (on the Kindle this breaks painting)
 S.late_inserts = {}
 do
     local raw_insert = table.insert
@@ -166,7 +166,7 @@ do
         return raw_insert(t, ...)
     end
 end
--- 7.6.7: e a inclusão por índice (g[#g + 1] = w), que o table.insert não via
+-- 7.6.7: and addition by index (g[#g + 1] = w), which table.insert did not see
 for G in pairs({ [P["ui/widget/verticalgroup"]] = true, [P["ui/widget/horizontalgroup"]] = true }) do
     G.__newindex = function(t, k, v)
         if type(k) == "number" and rawget(t, "_size") then
@@ -186,7 +186,7 @@ S.icons = {}
 P["ui/widget/iconwidget"] = mk(function(s) return { w = s.width, h = s.height } end)
 local IconInit = P["ui/widget/iconwidget"]
 IconInit.init = function(s) table.insert(S.icons, s.file); S.last_icon = s end
--- como no Kindle: cada linha de botões é mais alta que um item de menu (30)
+-- as on the Kindle: each button row is taller than a menu item (30)
 P["ui/widget/buttontable"] = mk(function(s) return { w = s.width, h = 48 * math.max(1, #(s.buttons or {})) } end)
 P["ui/widget/buttontable"].init = function(s) S.last_button_rows = s.buttons end
 P["ui/widget/buttondialog"] = class{}
@@ -203,7 +203,7 @@ do
 end
 for _, n in ipairs{ "centercontainer", "leftcontainer", "rightcontainer", "bottomcontainer", "topcontainer" } do P["ui/widget/container/" .. n] = mk() end
 P["ui/widget/container/framecontainer"] = mk(function(s)
-    -- como no KOReader: width/height não entram no tamanho (só na pintura)
+    -- as in KOReader: width/height do not count in size (only in painting)
     local z = childSize(s); local b = (s.bordersize or 0) + (s.margin or 0); local p = s.padding or 0
     local w = z.w + 2 * b + (s.padding_left or p) + (s.padding_right or p)
     local h = z.h + 2 * b + (s.padding_top or p) + (s.padding_bottom or p)
@@ -221,8 +221,8 @@ P["ui/screensaver"] = { show = function() end }
 P["pluginshare"] = {}
 P["dispatcher"] = { registerAction = function() end }
 local scheduled, running = {}, nil
--- 7.24: como no KOReader, tira da fila todos os pedidos desta função (também os
--- que rodariam nesta mesma vez)
+-- 7.24: as in KOReader, removes all requests for this function from the queue (also those
+-- that would run on this same turn)
 local function unschedule(_, f)
     for _, list in ipairs({ scheduled, running }) do
         for i = #list, 1, -1 do if list[i] == f then table.remove(list, i) end end
@@ -245,7 +245,7 @@ function S.runScheduled()
     while list[1] do table.remove(list, 1)() end
     running = nil
 end
---- O que ainda vai rodar: "arquivo.lua:linha" de cada função.
+--- What is still to run: "file.lua:line" of each function.
 function S.pending()
     local out = {}
     for i, f in ipairs(scheduled) do
@@ -256,7 +256,7 @@ function S.pending()
 end
 P["datastorage"] = { getDataDir = function() return TESTDIR end, getSettingsDir = function() return TESTDIR .. "/settings" end }
 
--- LuaSettings: guarda em memória, lê arquivos "return {...}"
+-- LuaSettings: keeps in memory, reads "return {...}" files
 local LuaSettings = {}
 function LuaSettings:open(path)
     local data = {}
@@ -275,7 +275,7 @@ end
 P["luasettings"] = LuaSettings
 P["libs/libkoreader-lfs"] = lfs
 
--- leitura: histórico, sidecars, coleções e capas configuráveis pelos testes
+-- reading: history, sidecars, collections and covers configurable by tests
 S.history = {}
 S.sidecars = {}
 S.bookinfo = {}

@@ -1,6 +1,6 @@
--- 7.9: notas à mão (e cadernos do Ink Away) na página Notas, editar tarefas
--- do Mindwtr, o livro aberto nas telas sem capa e o cartão do Bookshelf em
--- células baixas (o modo lista).
+-- 7.9: handwritten notes (and Ink Away notebooks) on the Notes page, editing Mindwtr
+-- tasks, the open book on screens without a cover and the Bookshelf card in
+-- low cells (list mode).
 local T = require("testlib")
 require("stubs")
 package.loaded["json"] = package.loaded["json"] or require("json_mini")
@@ -31,7 +31,7 @@ local dir = root .. "/maos"
 local p = HN.new(300, 400)
 HN.begin(p, 20, 20, 4); HN.extend(p, 200, 200); HN.finish(p)
 T.ok(HN.save(dir, "2026-03-01-090000", p), "uma página do caderno do Repouso")
--- um caderno do Ink Away (o formato dele: um "return { ... }" só de dados)
+-- an Ink Away notebook (its format: a data-only "return { ... }")
 local book = root .. "/ia/Repouso.inkaway"
 local f = io.open(book, "w")
 f:write('return {w=1000,h=1400,kind="notebook",pages={',
@@ -91,7 +91,7 @@ local bb2 = HNotes.preview(plug, "hand:2026-03-01-090000", 300, 300)
 T.ok(bb1 and rawequal(bb1, bb2), "a imagem fica na memória enquanto a página não muda")
 T.ok(HNotes.preview(plug, "ink:" .. book, 300, 400) ~= nil, "o caderno do Ink Away também")
 T.eq(HNotes.preview(plug, "hand:../../etc", 300, 300), nil, "id estranho: nada")
-do -- 7.18: a imagem não fica na memória depois de fechar o painel; com pouca memória, o Ink Away nem é desenhado
+do -- 7.18: the image does not stay in memory after closing the panel; on low memory, Ink Away is not drawn
     local released, real = 0, HNotes.release
     HNotes.release = function() released = released + 1; real() end
     plug:showStandby()
@@ -201,7 +201,7 @@ package.loaded["lib/bookshelf_module_kit"] = nil
 BS.summary = real_sum
 
 T.suite("7.9: aba Mais em grupos")
-plug.hasSources = function() return true end -- 7.24: sem nada configurado, é a configuração guiada
+plug.hasSources = function() return true end -- 7.24: with nothing configured, it is the guided setup
 local okm, more = pcall(plug.showPanelMore, plug, nil)
 plug.hasSources = nil
 T.ok(okm and more, "abre")
@@ -213,7 +213,7 @@ T.eq(#rows, 3, "7.26.1: três linhas, em pares")
 T.ok(rows[2] and rows[2][1].text == "Receitas ›" and rows[2][2].text:find("^Jogos") ~= nil, "7.26: Receitas e Jogos na mesma linha")
 T.ok(rows[#rows] and #rows[#rows] == 2 and rows[#rows][2].text == "Ajustes do painel" and not rows[#rows - 1][1].text:find("Sudoku", 1, true), "7.26: embaixo, só os ajustes")
 T.ok(rows[3][1].text:find("^Modelo: .+›$") ~= nil, "7.17: o modelo em uso, no botão")
-do -- 7.17: a lista de modelos aberta por Mais volta para Mais e mostra a página Hoje
+do -- 7.17: the layout list opened from More returns to More and shows the Today page
     local UIManager = require("ui/uimanager")
     local shown, o_show = nil, UIManager.show
     UIManager.show = function(_, w) shown = w end
@@ -295,7 +295,7 @@ for _, kind in ipairs({ "settings", "file", "pen" }) do
 end
 ns.panel = nil
 local old_gap = plug:getSetting("handnote_gap")
-plug:setSetting("handnote_gap", 2) -- 7.28: o espaço das linhas só aparece para quem já o mudou
+plug:setSetting("handnote_gap", 2) -- 7.28: line spacing only shows for those who already changed it
 ns:togglePanel("settings")
 plug:setSetting("handnote_gap", old_gap)
 local TWm = require("ui/widget/textwidget")

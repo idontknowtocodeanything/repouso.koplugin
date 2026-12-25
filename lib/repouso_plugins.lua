@@ -1,29 +1,29 @@
 --[[--
-"Dos seus plugins" (6.5): uma linha discreta no painel com o que outros
-plugins e o seu cofre do Obsidian têm para hoje, e a janela que ela abre.
-6.6: também os personagens do capítulo (X-Ray), e a linha fica no painel
-sempre que o X-Ray, o Page Scrubber ou o cofre existem (mesmo sem números).
+"Dos seus plugins" (6.5): a discreet line on the panel with what other
+plugins and your Obsidian vault have for today, and the window it opens.
+6.6: also the chapter characters (X-Ray), and the line stays on the panel
+whenever X-Ray, Page Scrubber or the vault exist (even without numbers).
 
-- **Page Scrubber** (modo Estudo): quantos grifos do livro em leitura estão
-  para revisar hoje. Lê o arquivo que o próprio Page Scrubber grava na pasta
-  .sdr do livro (srs_review_data.lua) e os grifos do livro, sem alterar nada.
-  A identidade de cada cartão segue a dele (posição + texto + data, em MD5).
-- **Para ler depois**: as notícias salvas como notas.
-- **Obsidian** (nota do dia): as tarefas "- [ ]" da nota de hoje, no cofre
-  sincronizado com o Kindle. A pasta e o formato do nome vêm da configuração
-  do próprio Obsidian (.obsidian/daily-notes.json), como no plugin "Notas
-  diárias"; sem ela, AAAA-MM-DD.md na raiz do cofre.
-- **TaskNotes** (7.0.3): as tarefas para hoje e atrasadas (repouso_tasknotes.lua).
+- **Page Scrubber** (Study mode): how many highlights of the current book are
+  due for review today. Reads the file Page Scrubber itself writes in the book's
+  .sdr folder (srs_review_data.lua) and the book's highlights, changing nothing.
+  Each card's identity follows its own (position + text + date, in MD5).
+- **Read later**: news saved as notes.
+- **Obsidian** (daily note): the "- [ ]" tasks of today's note, in the vault
+  synced with the Kindle. The folder and name format come from Obsidian's
+  own settings (.obsidian/daily-notes.json), as in the "Daily
+  notes" plugin; without it, AAAA-MM-DD.md at the vault root.
+- **TaskNotes** (7.0.3): tasks for today and overdue (repouso_tasknotes.lua).
 
-Só leitura e só com o Kindle acordado (o painel); nunca no bloqueio. O
-resultado fica guardado por alguns minutos: o relógio do painel não relê nada.
+Read only and only with the Kindle awake (the panel); never on the lock. The
+result is kept for a few minutes: the panel clock rereads nothing.
 ]]
 local lfs = require("libs/libkoreader-lfs")
 
 local Plugins = {}
 
-Plugins.TTL = 300          -- segundos entre leituras (o painel redesenha a cada minuto)
-Plugins.TASKS_MAX = 12     -- tarefas da nota do dia na janela
+Plugins.TTL = 300          -- seconds between reads (the panel redraws every minute)
+Plugins.TASKS_MAX = 12     -- daily note tasks in the window
 Plugins.FILE_MAX = 512 * 1024
 
 local function T(s)
@@ -43,10 +43,10 @@ local function readFile(path, max)
 end
 
 ---------------------------------------------------------------------------
--- 6.6: plugins instalados (pastas do KOReader, menos os desativados)
+-- 6.6: installed plugins (KOReader folders, minus the disabled ones)
 ---------------------------------------------------------------------------
 
-Plugins.DIRS = nil -- (para os testes)
+Plugins.DIRS = nil -- (for the tests)
 
 local function pluginDirs()
     if Plugins.DIRS then return Plugins.DIRS end
@@ -59,7 +59,7 @@ local function pluginDirs()
     return dirs
 end
 
---- O plugin `name` (nome da pasta sem ".koplugin") está instalado e ativo?
+--- Is plugin `name` (folder name without ".koplugin") installed and active?
 function Plugins.installed(name, settings)
     settings = settings or G_reader_settings
     local disabled = settings and settings:readSetting("plugins_disabled")
@@ -80,10 +80,10 @@ function Plugins.xrayInstalled(settings)
 end
 
 ---------------------------------------------------------------------------
--- Page Scrubber: grifos para revisar
+-- Page Scrubber: highlights to review
 ---------------------------------------------------------------------------
 
---- O modo Estudo do Page Scrubber vale para este livro?
+--- Does Page Scrubber's Study mode apply to this book?
 function Plugins.studyActive(file, settings)
     settings = settings or G_reader_settings
     if not settings or type(file) ~= "string" then return false end
@@ -95,7 +95,7 @@ function Plugins.studyActive(file, settings)
     if mode ~= "folder" then return false end
     local folder = settings:readSetting("page_scrubber_review_folder")
     if type(folder) ~= "string" or folder == "" then return false end
-    -- 6.6: como o Page Scrubber, compara os caminhos reais (links do Kindle)
+    -- 6.6: like Page Scrubber, compare real paths (Kindle links)
     local function norm(p)
         local ok, ffiUtil = pcall(require, "ffi/util")
         local rp = ok and type(ffiUtil) == "table" and ffiUtil.realpath and ffiUtil.realpath(p) or nil
@@ -113,7 +113,7 @@ local function posToString(p)
     return tostring(p or "")
 end
 
---- A mesma assinatura do Page Scrubber (srs.lua: SRS.getId), antes do MD5.
+--- The same signature as Page Scrubber (srs.lua: SRS.getId), before the MD5.
 function Plugins.cardSignature(ann)
     if type(ann) ~= "table" then return nil end
     local p0 = posToString(ann.pos0 or ann.page)
@@ -124,7 +124,7 @@ function Plugins.cardSignature(ann)
     return p0 .. "|" .. p1 .. "|" .. txt .. "|" .. dt
 end
 
---- Grifos e notas que viram cartões no Page Scrubber.
+--- Highlights and notes that become cards in Page Scrubber.
 function Plugins.isCard(ann)
     if type(ann) ~= "table" then return false end
     local hl = ann.drawer ~= nil or (ann.pos0 ~= nil and ann.pos1 ~= nil) or ann.highlight == true
@@ -132,8 +132,8 @@ function Plugins.isCard(ann)
     return hl or note
 end
 
---- Quantos cartões estão para revisar: os que nunca foram estudados e os
---- que venceram. `hash(sig)` é o MD5 do KOReader (ffi/sha2).
+--- How many cards are due for review: those never studied and those
+--- that are due. `hash(sig)` is KOReader's MD5 (ffi/sha2).
 function Plugins.dueCount(annotations, cards, now, hash)
     local n, total, seen = 0, 0, {}
     cards = type(cards) == "table" and cards or {}
@@ -158,7 +158,7 @@ local function md5()
     return nil
 end
 
---- { due, total, file, title } do livro em leitura, ou nil.
+--- { due, total, file, title } of the current book, or nil.
 function Plugins.study(book, now)
     local file = type(book) == "table" and book.file or nil
     if type(file) ~= "string" or not Plugins.studyActive(file) then return nil end
@@ -186,11 +186,11 @@ function Plugins.study(book, now)
     return { due = due, total = total, file = file, title = book.title }
 end
 
---- Abre o livro (se preciso) e o Estudo do Page Scrubber.
---- 6.6: roda `fn(reader)` com o livro `file` aberto no leitor. O painel
---- fecha antes (o leitor fica na frente); sem o livro aberto, abre e tenta
---- por até 10 s. Antes a 6.5 mandava o evento para a janela do topo (o
---- painel), e o Page Scrubber nunca recebia: agora vai direto ao leitor.
+--- Open the book (if needed) and Page Scrubber's Study.
+--- 6.6: run `fn(reader)` with the book `file` open in the reader. The panel
+--- closes first (the reader comes to the front); if the book isn't open, open it and try
+--- for up to 10 s. Before, 6.5 sent the event to the top window (the
+--- panel), and Page Scrubber never received it: now it goes straight to the reader.
 function Plugins.inReader(plugin, file, fn)
     local UIManager = require("ui/uimanager")
     local function readerOn()
@@ -216,7 +216,7 @@ function Plugins.inReader(plugin, file, fn)
         tries = tries + 1
         local r = readerOn()
         if r then
-            -- espera o leitor terminar de abrir (o próprio plugin carrega os dados)
+            -- wait for the reader to finish opening (the plugin itself loads the data)
             UIManager:scheduleIn(1, function() if readerOn() then pcall(fn, r) end end)
         elseif tries < 20 then
             UIManager:scheduleIn(0.5, try)
@@ -232,15 +232,15 @@ function Plugins.openStudy(plugin, file)
     end)
 end
 
---- 7.29: as anotações do livro no Ink Away.
+--- 7.29: the book's annotations in Ink Away.
 function Plugins.openAnnotations(plugin, file)
     return Plugins.inReader(plugin, file, function(r)
         r:handleEvent(require("ui/event"):new("InkAwayAnnotations"))
     end)
 end
 
---- 7.29: o calendário de leitura do plugin Estatísticas, por cima do painel; nil se ele estiver
---- desligado (o plugin ou só a contagem).
+--- 7.29: the reading calendar of the Statistics plugin, over the panel; nil if it is
+--- disabled (the plugin or just the counting).
 function Plugins.calendar(plugin)
     local ui = plugin and plugin.ui
     local st = type(ui) == "table" and ui.statistics
@@ -249,7 +249,7 @@ function Plugins.calendar(plugin)
     return function() ui:handleEvent(require("ui/event"):new("ShowCalendarView")) end
 end
 
---- 6.6: a lista de personagens do próprio X-Ray (original ou offline).
+--- 6.6: X-Ray's own character list (original or offline).
 function Plugins.openXray(plugin, file)
     return Plugins.inReader(plugin, file, function(r)
         local x = plugin and plugin.xrayModule and plugin.xrayModule(r)
@@ -262,11 +262,11 @@ function Plugins.openXray(plugin, file)
 end
 
 ---------------------------------------------------------------------------
--- Obsidian: tarefas da nota do dia
+-- Obsidian: daily note tasks
 ---------------------------------------------------------------------------
 
---- Converte o formato do Moment.js (o do Obsidian) num nome de arquivo.
---- Entende YYYY, YY, MMMM, MMM, MM, M, DD, D, dddd, ddd e texto entre [ ].
+--- Convert the Moment.js format (Obsidian's) into a file name.
+--- Understands YYYY, YY, MMMM, MMM, MM, M, DD, D, dddd, ddd and text in [ ].
 function Plugins.momentFormat(fmt, t)
     fmt = (type(fmt) == "string" and fmt ~= "") and fmt or "YYYY-MM-DD"
     local d = os.date("*t", t)
@@ -310,7 +310,7 @@ function Plugins.momentFormat(fmt, t)
     return table.concat(out)
 end
 
---- { folder, format } do plugin Notas diárias do Obsidian (ou o padrão).
+--- { folder, format } from Obsidian's Daily notes plugin (or the default).
 function Plugins.dailyConfig(vault)
     local cfg = { folder = "", format = "YYYY-MM-DD" }
     local raw = readFile(vault .. "/.obsidian/daily-notes.json", 64 * 1024)
@@ -323,7 +323,7 @@ function Plugins.dailyConfig(vault)
     return cfg
 end
 
---- Caminho da nota do dia no cofre.
+--- Path of the daily note in the vault.
 function Plugins.dailyPath(vault, now)
     local cfg = Plugins.dailyConfig(vault)
     local name = Plugins.momentFormat(cfg.format, now)
@@ -331,12 +331,12 @@ function Plugins.dailyPath(vault, now)
     return dir .. "/" .. name .. ".md"
 end
 
--- marcas do plugin Tasks do Obsidian (cada uma inteira: os bytes de um
--- emoji não podem entrar numa classe de caracteres do Lua)
+-- marks of Obsidian's Tasks plugin (each one whole: the bytes of an
+-- emoji can't go in a Lua character class)
 local TASK_MARKS = { "📅", "⏳", "🛫", "✅", "➕", "🔁", "⏫", "🔼", "🔽", "❌" }
 
---- Tarefas de um texto em Markdown: { open = { "texto", ... }, done = n }.
---- "[ ]" e "[/]" (em andamento) contam como abertas; "[x]" feitas; "[-]" canceladas ficam de fora.
+--- Tasks of a Markdown text: { open = { "texto", ... }, done = n }.
+--- "[ ]" and "[/]" (in progress) count as open; "[x]" done; "[-]" cancelled are left out.
 function Plugins.parseTasks(text)
     local open, done = {}, 0
     for line in (tostring(text or "") .. "\n"):gmatch("([^\n]*)\n") do
@@ -344,7 +344,7 @@ function Plugins.parseTasks(text)
         if not mark then mark, body = line:match("^%s*%d+[%.%)] %[(.)%]%s+(.-)%s*$") end
         if mark then
             if mark == " " or mark == "/" then
-                -- tira datas e marcas do plugin Tasks (📅 2026-12-14, ⏫…) e os [[ ]] dos links
+                -- strip dates and marks of the Tasks plugin (📅 2026-12-14, ⏫…) and the [[ ]] of links
                 for _, e in ipairs(TASK_MARKS) do
                     body = body:gsub("%s*" .. e .. "%s*[%d%-]*", "")
                 end
@@ -358,7 +358,7 @@ function Plugins.parseTasks(text)
     return { open = open, done = done }
 end
 
---- { path, name, open, done } da nota de hoje, ou nil (sem cofre ou sem nota).
+--- { path, name, open, done } of today's note, or nil (no vault or no note).
 function Plugins.daily(vault, now)
     if type(vault) ~= "string" or vault == "" or lfs.attributes(vault, "mode") ~= "directory" then return nil end
     local path = Plugins.dailyPath(vault, now)
@@ -370,16 +370,16 @@ function Plugins.daily(vault, now)
 end
 
 ---------------------------------------------------------------------------
--- Resumo para o painel
+-- Summary for the panel
 ---------------------------------------------------------------------------
 
 local cache = { at = -math.huge }
 
 function Plugins.invalidate() cache = { at = -math.huge } end
 
---- 6.6: o estado do Page Scrubber para o livro: { state, due, total, file, title }.
---- state: "due" (há cartões para hoje), "done" (em dia), "empty" (sem
---- grifos), "off" (modo Estudo desligado), "no_book". nil sem o plugin.
+--- 6.6: Page Scrubber's state for the book: { state, due, total, file, title }.
+--- state: "due" (there are cards for today), "done" (up to date), "empty" (no
+--- highlights), "off" (Study mode off), "no_book". nil without the plugin.
 function Plugins.studyInfo(book, now, settings)
     if not Plugins.installed("page_scrubber", settings) then return nil end
     local file = type(book) == "table" and book.file or nil
@@ -391,9 +391,9 @@ function Plugins.studyInfo(book, now, settings)
     return st
 end
 
---- 6.6: os personagens do capítulo (X-Ray) do livro: { state, list, where, file }.
---- state: "people", "open_book" (livro fechado), ou o motivo do X-Ray
---- (no_data, old_plugin, none_yet). nil sem o plugin.
+--- 6.6: the book's chapter characters (X-Ray): { state, list, where, file }.
+--- state: "people", "open_book" (book closed), or X-Ray's reason
+--- (no_data, old_plugin, none_yet). nil without the plugin.
 function Plugins.xrayInfo(plugin, book, settings)
     if not Plugins.xrayInstalled(settings) then return nil end
     local file = type(book) == "table" and book.file or nil
@@ -410,14 +410,14 @@ function Plugins.xrayInfo(plugin, book, settings)
     return { state = "open_book", file = file }
 end
 
---- 7.24: o caminho da nota do dia dentro das notas que o painel abre agora (o cofre ou
---- as locais), ou nil: o toque abre a nota que existe, nunca cria outra.
+--- 7.24: the daily note path within the notes the panel opens now (the vault or
+--- the local ones), or nil: the tap opens the existing note, never creates another.
 function Plugins.dailyRel(plugin, dn)
     local sc = dn and dn.path and require("repouso_vaultnotes").scope(plugin)
     if sc and dn.path:sub(1, #sc.dir + 1) == sc.dir .. "/" then return dn.path:sub(#sc.dir + 2) end
 end
 
---- Para onde a linha do painel leva: só com a nota do dia, a própria nota.
+--- Where the panel line leads: with only the daily note, the note itself.
 function Plugins.lineAction(plugin, data)
     local d = type(data) == "table" and data or {}
     local other = d.study or d.saved or d.xray and d.xray.state == "people" or d.tasknotes and #d.tasknotes.today > 0
@@ -425,7 +425,7 @@ function Plugins.lineAction(plugin, data)
     return rel and { note = rel } or { plugins = true }
 end
 
---- Junta as fontes. `book`: o livro em leitura ({ file, title }).
+--- Joins the sources. `book`: the current book ({ file, title }).
 function Plugins.summary(plugin, book, now)
     now = now or os.time()
     local key = (type(book) == "table" and book.file or "")
@@ -441,27 +441,27 @@ function Plugins.summary(plugin, book, now)
     local okx, xi = pcall(Plugins.xrayInfo, plugin, book)
     if okx and xi then data.xray = xi end
     local okv, dn = pcall(Plugins.daily, plugin and plugin:getSetting("obsidian_vault"), now)
-    if not okv or not dn or dn.missing then -- 7.22.1: sem nota de hoje no cofre, a das notas locais
+    if not okv or not dn or dn.missing then -- 7.22.1: with no note today in the vault, the local notes one
         okv, dn = pcall(function() return Plugins.daily(require("repouso_vaultnotes").localDir(plugin), now) end)
         if okv and dn then dn.is_local = true end
     end
     if okv and dn and not dn.missing then data.daily = dn end
-    -- 7.0.3: as tarefas do TaskNotes (para hoje e atrasadas)
+    -- 7.0.3: TaskNotes tasks (for today and overdue)
     local okt, tn = pcall(function()
         return require("repouso_tasknotes").summary(plugin and plugin:getSetting("obsidian_vault"), now)
     end)
     if okt and tn then data.tasknotes = tn end
     local oksv, saved = pcall(function() return #require("repouso_saved").list(plugin) end)
     if oksv and saved and saved > 0 then data.saved = saved end
-    -- algo para mostrar na janela (mesmo sem números: plugin instalado ou cofre)
+    -- something to show in the window (even without numbers: plugin installed or vault)
     data.any = (data.study_info or data.xray or data.daily or data.tasknotes or data.saved
         or (plugin and plugin:getSetting("obsidian_vault"))) and true or nil
     cache = { at = now, key = key, data = data }
     return data
 end
 
---- "Revisar 4 grifos · Nota do dia: 3 tarefas · 2 salvas para ler" (nil sem nada).
---- `short`: "4 grifos · 3 tarefas · 2 salvas", para onde a inteira não cabe.
+--- "Revisar 4 grifos · Nota do dia: 3 tarefas · 2 salvas para ler" (nil with nothing).
+--- `short`: "4 grifos · 3 tarefas · 2 salvas", for where the whole one doesn't fit.
 function Plugins.line(data, short)
     if type(data) ~= "table" then return nil end
     local bits = {}
@@ -509,7 +509,7 @@ function Plugins.line(data, short)
         bits[#bits + 1] = data.saved == 1 and T("1 salva para ler")
             or string.format(T("%d salvas para ler"), data.saved)
     end
-    -- 6.6: sem números, mas com X-Ray, Page Scrubber ou cofre: a entrada continua lá
+    -- 6.6: no numbers, but with X-Ray, Page Scrubber or vault: the entry stays there
     if #bits == 0 then return data.any and T("Dos seus plugins: X-Ray, Page Scrubber e Obsidian") or nil end
     return table.concat(bits, " · ")
 end

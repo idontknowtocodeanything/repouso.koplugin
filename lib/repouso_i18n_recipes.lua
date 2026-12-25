@@ -1,5 +1,5 @@
 --[[--
-Textos das Receitas (7.26): { português, inglês, espanhol }.
+Recipe texts (7.26): { Portuguese, English, Spanish }.
 ]]
 return function(add)
 add({
@@ -16,7 +16,7 @@ add({
 { "Voltar ao passo %d", "Back to step %d", "Volver al paso %d" },
 { "Continua no Repouso", "Continues in Repouso", "Sigue en Repouso" },
 { "Depois: %s", "Next: %s", "Después: %s" }, { "É o último passo.", "This is the last step.", "Es el último paso." },
--- o tempo de um passo
+-- the time of a step
 { "Contar %s", "Time %s", "Contar %s" }, { "Tempo parado · %s", "Paused · %s", "Tiempo detenido · %s" },
 { "Falta %s · até %s", "%s left · until %s", "Falta %s · hasta %s" },
 { "Faltam %s · até %s", "%s left · until %s", "Faltan %s · hasta %s" },
@@ -25,7 +25,7 @@ add({
 { "O tempo acaba às %s. Bloqueado, o Kindle não avisa.", "Time is up at %s. While locked, the Kindle cannot alert you.",
     "El tiempo acaba a las %s. Bloqueado, el Kindle no avisa." },
 { "Tempo encerrado: faltavam %s", "Timer ended with %s left", "Tiempo terminado: faltaban %s" },
--- a caixa de entrada e os avisos
+-- the inbox and notices
 { "Nenhuma receita ainda.", "No recipes yet.", "Todavía no hay recetas." },
 { "Receber ›", "Receive ›", "Recibir ›" },
 { "Toque em Receber e aponte a câmera do celular.", "Tap Receive and point your phone camera at the code.",

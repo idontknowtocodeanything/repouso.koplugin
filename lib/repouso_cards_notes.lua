@@ -1,6 +1,6 @@
 --[[--
-Cartões do Bookshelf: Nota à mão, Nota fixada e Atalhos.
-Carregado por repouso_cards_data.lua: require("repouso_cards_notes")(D, P).
+Bookshelf cards: Handwritten note, Pinned note and Shortcuts.
+Loaded by repouso_cards_data.lua: require("repouso_cards_notes")(D, P).
 ]]
 return function(D, P)
 local COUNT = P.COUNT
@@ -13,8 +13,8 @@ local panel = P.panel
 local panels = P.panels
 local tapField = P.tapField
 
--- =========================================================== Nota à mão
--- a imagem fica na memória: uma só, da última nota e do último tamanho
+-- =========================================================== Handwritten note
+-- the image stays in memory: only one, of the last note and last size
 local pic = {}
 local function gray(c, d)
     local ok, v = pcall(function() return c:getColor8().a end)
@@ -41,7 +41,7 @@ local function noteImage(plugin, E, maxw, maxh, rel)
         local page = data and HNotes.newestPage(data)
         bb = page and HNotes.renderInkAway(page, tonumber(data.w) or 1000, tonumber(data.h) or 1400, maxw, maxh, true)
     end
-    -- nas cores do cartão: o papel no fundo dele, a tinta na letra dele
+    -- in the card's colors: the paper in its background, the ink in its text color
     if bb and not (ink == 0 and bg == 255) then
         local Color8 = require("ffi/blitbuffer").Color8
         local shade = {}
@@ -50,10 +50,10 @@ local function noteImage(plugin, E, maxw, maxh, rel)
             for x = 0, bb:getWidth() - 1 do bb:setPixel(x, y, shade[bb:getPixel(x, y):getColor8().a]) end
         end
     end
-    pic = { key = key, bb = bb } -- a anterior sai da memória quando nenhum cartão a usa mais
+    pic = { key = key, bb = bb } -- the previous one leaves memory when no card uses it anymore
     return bb
 end
---- A nota do cartão ainda existe?
+--- Does the card's note still exist?
 local function onDisk(plugin, rel)
     local path = rel:sub(1, 5) == "hand:"
         and require("repouso_handnote").path(plugin:icsDir() .. "/maos", rel:sub(6)) or rel:sub(5)
@@ -135,7 +135,7 @@ D.note = {
             },
         }
         if caption then
-            local s = E.s; E.s = 100 -- a legenda não cresce por cima da nota
+            local s = E.s; E.s = 100 -- the caption doesn't grow over the note
             g[#g + 1] = E.text(label, 12, E.muted)
             E.s = s
         end
@@ -144,10 +144,10 @@ D.note = {
     tap = function(plugin, ctx)
         local t = Cards.opt(ctx, "tap", "open")
         if t == "panel" then return panel(plugin) end
-        -- 7.28: como na aba Notas: o Ink Away abriria o caderno dele, na última página
+        -- 7.28: as in the Notes tab: Ink Away would open its notebook, on the last page
         if t == "new" then return plugin:runAction({ note_draw = true }) end
         local n = D.note.newest(plugin, os.time())
-        if n and not onDisk(plugin, n.rel) then -- apagada depois que o cartão foi lido: a mais nova que sobrou
+        if n and not onDisk(plugin, n.rel) then -- deleted after the card was read: the newest remaining
             D.reset()
             n = D.note.newest(plugin, os.time())
         end
@@ -156,9 +156,9 @@ D.note = {
     end,
 }
 
--- ========================================================== Nota fixada
---- A primeira nota fixada que está no Kindle; com uma nota só
---- sincronizada, ela. { rel, name, blocks, sig }.
+-- ========================================================== Pinned note
+--- The first pinned note that is on the Kindle; with a single synced
+--- note, that one. { rel, name, blocks, sig }.
 local function pinned(plugin, now)
     return cached(plugin, "pin", now, function()
         local VN = require("repouso_vaultnotes")
@@ -194,15 +194,15 @@ local function pinModel(n, opts)
             empty = T("Fixe uma nota na aba Notas do Repouso, com o botão Fixar"),
         }
     end
-    -- 7.26: o nome como nas outras telas (as datas com "/"), também para achar o
-    -- título repetido no alto da nota
+    -- 7.26: the name as on the other screens (dates with "/"), also to find the
+    -- repeated title at the top of the note
     local VN = require("repouso_vaultnotes")
     local name = VN.shown(n.name)
     local function flat(s) return (VN.shown(s):gsub("[%s_]+", " "):gsub("^ ", ""):gsub(" $", "")) end
     local rows, open = {}, 0
     for i, b in ipairs(n.blocks) do
         if b.task == "open" then open = open + 1 end
-        -- o título repetido no alto da nota não ocupa lugar
+        -- the repeated title at the top of the note takes no room
         local skip = (i == 1 and b.heading and flat(b.text) == flat(name))
             or (opts.what == "open" and b.task ~= "open")
             or #rows >= 40
@@ -251,7 +251,7 @@ D.pin = {
     end,
 }
 
--- ============================================================== Atalhos
+-- ============================================================== Shortcuts
 local SHORTCUTS = {
     { "panel", "Painel", "nav_hoje", function(p) return panel(p) end },
     { "note", "Nota à mão", "hn_caneta", function(p) return p:openHandnote() end },
@@ -279,7 +279,7 @@ D.shortcuts = {
             if Cards.opt(ctx, "s_" .. s[1], SHORT_DEFAULT[s[1]] or false) then list[#list + 1] = s end
         end
         if #list == 0 then list[1] = SHORTCUTS[1] end
-        -- cada atalho com pelo menos 9 mm de lado: quando não cabe, entram menos
+        -- each shortcut at least 9 mm on a side: when it doesn't fit, fewer go in
         local side = 59
         pcall(function() side = math.floor(require("device").screen:getDPI() * 9 / 25.4) end)
         local H = E.h or side * 2
@@ -287,7 +287,7 @@ D.shortcuts = {
         local cols_max = math.max(1, math.floor(E.w / side))
         local rows_max = math.max(1, math.floor(H / side))
         local n = math.min(#list, cols_max * rows_max)
-        -- a divisão com os lugares mais quadrados
+        -- the split with the squarest slots
         local cols, best = math.min(n, cols_max), nil
         for c = 1, math.min(n, cols_max) do
             local r = math.ceil(n / c)
@@ -298,9 +298,9 @@ D.shortcuts = {
         end
         local rows = math.ceil(n / cols)
         local cw, ch = math.floor(E.w / cols), math.floor(H / rows)
-        -- o nome embaixo, se couber inteiro em todos
+        -- the name below, if it fits whole in all
         local names = Cards.opt(ctx, "names", true)
-        -- e com a maior letra em que cabem
+        -- and at the largest text size they fit in
         local ns = 100
         for _, try in ipairs({ 150, 135, 120, 110 }) do
             local fits = ch >= E.lineH(12, false, try) + side

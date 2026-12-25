@@ -1,4 +1,4 @@
--- 7.16: menus mais curtos, as opções que saíram e a migração de quem as usava.
+-- 7.16: shorter menus, the removed options and the migration of those who used them.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -11,7 +11,7 @@ I18n.setLanguage("pt")
 
 local function label(it) return it.text or (it.text_func and it.text_func()) or "?" end
 local function subOf(it) return it.sub_item_table or (it.sub_item_table_func and it.sub_item_table_func()) end
---- Percorre o menu: itens, submenus, profundidade e os rótulos.
+--- Walks the menu: items, submenus, depth and labels.
 local function survey()
     local r = { n = 0, subs = 0, depth = 0, texts = {}, helps = {} }
     local function walk(items, d)
@@ -79,7 +79,7 @@ for mode, want in pairs({ sheet = "Faixas do Dia em faixas", full = "Seções do
     plug:applyMode(mode)
     for _, scr in ipairs({ "panel", "lock" }) do
         local items = plug:modeItems(scr)
-        if scr == "lock" then items = subOf(items[3]) end -- 7.27: em "Dia"
+        if scr == "lock" then items = subOf(items[3]) end -- 7.27: in "Dia"
         T.eq(label(items[#items]), want, scr .. ", " .. mode)
         T.ok(#subOf(items[#items]) > 3, "com as opções dentro")
     end
@@ -175,7 +175,7 @@ end
 T.ok(pcall(survey), "e o menu")
 T.ok(pcall(plug.runAction, plug, { game = "sudoku" }), "ação de jogo antiga: nada acontece")
 for _, ev in ipairs({ "onRepousoSudoku", "onRepousoSchulte" }) do T.eq(plug[ev], nil, "gesto antigo sem função: " .. ev) end
--- cópia das configurações de uma versão antiga
+-- copy of an old version's settings
 T.ok(plug:importSettings('return { mode_lock = "auto", focus_mode = true, year_goal = 12 }'), "importa um arquivo antigo")
 T.eq(plug:currentMode("lock"), "full", "com o modelo normal")
 T.eq(st:readSetting("focus_mode"), nil, "sem a opção que saiu")

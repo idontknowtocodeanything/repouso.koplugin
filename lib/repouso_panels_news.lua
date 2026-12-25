@@ -1,6 +1,6 @@
 --[[--
-Janelas das notícias: lista, leitura em tela cheia, salvas, comentário e grupos.
-Carregado por repouso_panels.lua: require("repouso_panels_news")(Panels, P).
+News windows: list, full-screen reading, saved, comment and groups.
+Loaded by repouso_panels.lua: require("repouso_panels_news")(Panels, P).
 ]]
 return function(Panels, P)
 local FrameContainer = P.FrameContainer
@@ -18,7 +18,7 @@ local regular = P.regular
 local sectionLabel = P.sectionLabel
 local text = P.text
 
---- Itens da lista de notícias. hint: texto quando não há o que mostrar.
+--- News list items. hint: text for when there is nothing to show.
 function Panels.newsItems(w, c, data, now, hint, on_tap)
     local RSS = require("repouso_rss")
     local items = {}
@@ -52,7 +52,7 @@ function Panels.newsItems(w, c, data, now, hint, on_tap)
             if #items > 0 then table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large }) end
             table.insert(items, { widget = sectionLabel(label, w, c), keep_with_next = true })
         end
-        -- já lida: título mais claro e "✓" antes do feed
+        -- already read: lighter title and "✓" before the feed
         local g = VerticalGroup:new{
             align = "left",
             cappedBox(it.title, tf, w, it.read and c.muted or c.text, c.bg, 3),
@@ -70,8 +70,8 @@ function Panels.newsItems(w, c, data, now, hint, on_tap)
     return items
 end
 
---- Notícias dos grupos escolhidos agora, na ordem da lista (nil sem dados).
---- Cada item ganha `read` (já aberta).
+--- News of the groups chosen now, in list order (nil without data).
+--- Each item gets `read` (already opened).
 function Panels.newsShown(plugin)
     local RSS = require("repouso_rss")
     local data = RSS.load(plugin:icsDir())
@@ -90,8 +90,8 @@ function Panels.newsShown(plugin)
     return shown
 end
 
---- Notícias já abertas (guardadas nas configurações). 6.4: tantas quantas
---- manchetes a lista guarda (antes 50: lidas antigas voltavam como novas).
+--- News already opened (saved in the settings). 6.4: as many as the headlines
+--- the list keeps (it used to be 50: old read ones came back as new).
 Panels.NEWS_READ_MAX = 300
 
 function Panels.newsReadSet(plugin)
@@ -112,7 +112,7 @@ function Panels.markNewsRead(plugin, it)
     end
     list[#list + 1] = key
     while #list > Panels.NEWS_READ_MAX do table.remove(list, 1) end
-    -- 7.30: gravada junto com as próximas, minutos depois (ou ao sair do KOReader)
+    -- 7.30: written together with the next ones, minutes later (or on quitting KOReader)
     if plugin.setSoft then plugin:setSoft("news_read", list) else plugin:setSetting("news_read", list) end
     local D = package.loaded["repouso_main"]
     if type(D) == "table" then D.settings_rev = (D.settings_rev or 0) + 1 end
@@ -120,8 +120,8 @@ function Panels.markNewsRead(plugin, it)
     return true
 end
 
---- 6.4: marca todas as notícias da lista como lidas (uma gravação só).
---- Devolve quantas eram novas.
+--- 6.4: marks all news in the list as read (a single write).
+--- Returns how many were new.
 function Panels.markAllNewsRead(plugin, items)
     local RSS = require("repouso_rss")
     local cur = plugin:getSetting("news_read")
@@ -144,7 +144,7 @@ function Panels.markAllNewsRead(plugin, items)
     return n
 end
 
---- Quantas notícias da lista ainda não foram abertas.
+--- How many news in the list have not been opened yet.
 function Panels.newsUnread(shown)
     local n = 0
     for _, it in ipairs(shown and shown.items or {}) do
@@ -153,8 +153,8 @@ function Panels.newsUnread(shown)
     return n
 end
 
---- 7.30: digitar o endereço de um feed. Ele vai para feeds.txt, o grupo dele
---- fica escolhido e as notícias são baixadas; `done`: depois disso.
+--- 7.30: type a feed address. It goes into feeds.txt, its group
+--- gets chosen and the news are downloaded; `done`: after that.
 function Panels.addFeedDialog(plugin, done)
     local InputDialog = require("ui/widget/inputdialog")
     local Safe = require("repouso_safe")
@@ -168,7 +168,7 @@ function Panels.addFeedDialog(plugin, done)
             { text = T("Cancelar"), id = "close", callback = function() UIManager:close(dialog) end },
             { text = T("Adicionar"), is_enter_default = true, callback = function()
                 local group, why = require("repouso_rss").addFeed(plugin:icsDir(), dialog:getInputText())
-                if not group then -- a janela fica, com o que foi digitado
+                if not group then -- the window stays, with what was typed
                     Popup.brief(T(why == "url" and "O endereço deve começar com https://."
                         or "Não deu para gravar em feeds.txt."), 4)
                     return
@@ -190,15 +190,15 @@ function Panels.addFeedDialog(plugin, done)
     return dialog
 end
 
---- Sem nenhum feed: onde pôr as listas (na janela e na aba).
+--- With no feed at all: where to put the lists (in the window and on the tab).
 function Panels.newsNoFeeds()
     return T(
         "Nenhum feed ainda. Adicione no plugin RSS Reader ou em koreader/repouso/feeds.txt, um endereço por linha."
     )
 end
 
---- 7.25: aberta por cima da aba Notícias (com as abas ligadas), a janela não
---- repete Jornal do dia e Atualizar, que estão no alto da aba.
+--- 7.25: opened over the News tab (with tabs on), the window does not
+--- repeat Jornal do dia and Atualizar, which are at the top of the tab.
 function Panels.overNewsTab(plugin)
     local scr = plugin and plugin.standby_screen
     return scr ~= nil and scr.page == "news" and scr.pagesOn ~= nil and scr:pagesOn() and true or false
@@ -207,10 +207,10 @@ end
 function Panels.showNews(plugin)
     local RSS = require("repouso_rss")
     local c = colors(plugin)
-    local w = Popup.contentWidth(true) -- 7.4.1: lista em tela cheia, como a leitura
+    local w = Popup.contentWidth(true) -- 7.4.1: full-screen list, like reading
     local now = os.time()
     local groups, source = RSS.groups(plugin:icsDir())
-    -- só as manchetes dos grupos escolhidos agora
+    -- only the headlines of the groups chosen now
     local shown = Panels.newsShown(plugin)
     local hint
     if #groups == 0 then
@@ -223,7 +223,7 @@ function Panels.showNews(plugin)
     local sub = source == "rssreader" and "RSS Reader" or "RSS"
     local unread = Panels.newsUnread(shown)
     if shown and #shown.items > 0 then
-        -- 6.4: quantas ainda não foram abertas
+        -- 6.4: how many have not been opened yet
         sub = sub
             .. " · "
             .. (
@@ -241,7 +241,7 @@ function Panels.showNews(plugin)
         callback = function() Panels.showNewsGroups(plugin) end,
     }
     local saved_b = { text = T("Salvas"), close = true, callback = function() Panels.showSaved(plugin) end }
-    -- 6.4: todas lidas de uma vez (as próximas novas ficam fáceis de ver)
+    -- 6.4: all read at once (the next new ones are easy to see)
     local read_b = { text = T("Lidas ✓"), close = true, enabled = unread > 0, callback = function()
         local n = Panels.markAllNewsRead(plugin, shown and shown.items)
         Panels.showNews(plugin)
@@ -265,7 +265,7 @@ function Panels.showNews(plugin)
                 saved_b,
             },
             {
-                -- 7.1: todas as notícias num arquivo, no leitor do KOReader
+                -- 7.1: all the news in one file, in KOReader's reader
                 {
                     text = T("Jornal do dia"),
                     close = true,
@@ -276,7 +276,7 @@ function Panels.showNews(plugin)
             },
         }
     end
-    -- 7.30: sem feeds nem notícias, só o que dá para fazer (7.31: nem grupo escolhido)
+    -- 7.30: with no feeds or news, only what can be done (7.31: nor chosen group)
     if #groups > 0 and not plugin:newsConfigured() and not (shown and #shown.items > 0) then
         buttons = { groups_b, saved_b }
     elseif #groups == 0 and not (shown and #shown.items > 0) then
@@ -301,9 +301,9 @@ function Panels.showNews(plugin)
     return popup
 end
 
---- 7.5: a capa do jornal do dia (preto no branco, do tamanho da capa do
---- bloqueio): nome, data, quantas notícias e as três primeiras manchetes.
---- Devolve um Blitbuffer (de quem chamou) ou nil.
+--- 7.5: the daily paper's cover (black on white, the size of the lock screen
+--- cover): name, date, how many news and the first three headlines.
+--- Returns a Blitbuffer (owned by the caller) or nil.
 function Panels.jornalCover(items, now, bw, bh)
     local Blitbuffer = require("ffi/blitbuffer")
     local LineWidget, Geom, CenterContainer = P.LineWidget or require("ui/widget/linewidget"), P.Geom, P.CenterContainer
@@ -394,8 +394,8 @@ function Panels.jornalCover(items, now, bw, bh)
     return bb
 end
 
---- 7.5: grava a capa ao lado do jornal (como a capa personalizada do
---- KOReader) e a guarda para a tela de bloqueio. Nada disso usa a rede.
+--- 7.5: writes the cover beside the paper (like KOReader's custom
+--- cover) and keeps it for the lock screen. None of this uses the network.
 function Panels.jornalSetCover(plugin, path, items, now)
     local bw, bh = plugin.lockCoverBox()
     local bb = Panels.jornalCover(items, now, bw, bh)
@@ -412,7 +412,7 @@ function Panels.jornalSetCover(plugin, path, items, now)
         end)
         os.remove(png)
     end
-    -- 7.5: no Registro, para saber no Kindle onde a capa parou
+    -- 7.5: in the Log, to know on the Kindle where the cover stopped
     pcall(
         function()
             require("repouso_log").info(
@@ -430,9 +430,9 @@ function Panels.jornalSetCover(plugin, path, items, now)
     return true
 end
 
---- 7.1: "Jornal do dia": grava as notícias mostradas num HTML e abre no
---- leitor do KOReader (sem rede: o texto que já está guardado).
---- 7.5: com capa própria, fora do histórico e das estatísticas de leitura.
+--- 7.1: "Jornal do dia": writes the shown news to an HTML and opens it in
+--- KOReader's reader (no network: the already stored text).
+--- 7.5: with its own cover, outside history and reading statistics.
 function Panels.openDigest(plugin, shown, open)
     local RSS = require("repouso_rss")
     local Digest = require("repouso_digest")
@@ -440,7 +440,7 @@ function Panels.openDigest(plugin, shown, open)
     local now = os.time()
     local path, n = Digest.write(dir, shown and shown.items or {}, function(it) return RSS.loadBody(dir, it) end, now)
     if not path then Popup.brief(T("Não deu para montar o jornal: ") .. tostring(n)); return nil end
-    -- o livro de antes volta a ser o "último livro" quando o jornal fechar
+    -- the previous book becomes the "last book" again when the paper closes
     local last = G_reader_settings and G_reader_settings:readSetting("lastfile")
     if not Digest.isJornal(last) then plugin.setJornalPrev(last) end
     pcall(Panels.jornalSetCover, plugin, path, shown and shown.items or {}, now)
@@ -448,14 +448,14 @@ function Panels.openDigest(plugin, shown, open)
     return path, n
 end
 
---- 5.3: comentário ao salvar uma notícia (pode ficar em branco).
+--- 5.3: comment when saving a news item (may be left blank).
 function Panels.saveCommentDialog(done)
     local InputDialog = require("ui/widget/inputdialog")
     local Safe = require("repouso_safe")
     local dialog
     dialog = InputDialog:new{
         title = T("Salvar notícia"),
-        modal = true, -- a notícia continua aberta embaixo
+        modal = true, -- the news item stays open underneath
         input = "",
         input_hint = T("Comentário (opcional)"),
         description = T("Vai no topo da nota, como um destaque do Obsidian."),
@@ -475,7 +475,7 @@ function Panels.saveCommentDialog(done)
     return dialog
 end
 
---- 5.1: lista das notícias salvas (notas .md na pasta escolhida).
+--- 5.1: list of saved news (.md notes in the chosen folder).
 function Panels.savedItems(w, c, list, on_tap)
     local items = {}
     local tf, mf = regular(0.027), regular(0.022)
@@ -559,7 +559,7 @@ function Panels.confirmSavedRemove(plugin, e, pop)
     })
 end
 
---- Escolha dos grupos: toque para ligar/desligar (✓).
+--- Group choice: tap to turn on/off (✓).
 function Panels.newsGroupItems(w, c, groups, chosen, on_toggle)
     local items = {}
     local on = {}
@@ -610,7 +610,7 @@ function Panels.showNewsGroups(plugin, page)
         end
         if not found then table.insert(list, title) end
         plugin:setSetting("news_groups", #list > 0 and list or nil)
-        -- 7.24: aberta pela aba Notícias: ela se refaz quando a janela sair da frente
+        -- 7.24: opened from the News tab: it rebuilds when the window is out of the way
         if plugin.standby_screen then plugin.standby_screen._render_stale = true end
         local p = popup and popup.page
         UIManager:close(popup)
@@ -627,7 +627,7 @@ function Panels.showNewsGroups(plugin, page)
         pages = pages,
         buttons = {
             { text = T("‹ Notícias"), close = true, callback = function() Panels.showNews(plugin) end },
-            -- 7.30: mais um endereço (com o RSS Reader, a lista é a dele)
+            -- 7.30: one more address (with RSS Reader, the list is its own)
             source ~= "rssreader" and { text = T("Adicionar endereço ›"), close = true, callback = function()
                 Panels.addFeedDialog(plugin, function() Panels.showNews(plugin) end)
             end } or nil,

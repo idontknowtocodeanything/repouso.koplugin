@@ -1,6 +1,6 @@
 --[[--
-Capas, sugestões e estatísticas do livro (6.1: saíram do main.lua).
-Carregado por main.lua: require("repouso_data")(Dashboard, P).
+Covers, suggestions and book statistics (6.1: moved out of main.lua).
+Loaded by main.lua: require("repouso_data")(Dashboard, P).
 ]]
 return function(Dashboard, P)
 local BookAdvisor = P.BookAdvisor
@@ -10,11 +10,11 @@ local Safe = P.Safe
 local TbrList = P.TbrList
 local cover_cache = P.cover_cache
 local logger = P.logger
--- Capas já reduzidas ao tamanho da tela, por livro e tamanho: o painel
--- é montada a cada minuto e reduzir cada capa de novo custa no Kindle.
+-- Covers already shrunk to screen size, by book and size: the panel
+-- is rebuilt every minute and shrinking each cover again is costly on the Kindle.
 local scaled_cache = P.scaled_cache
 
---- Tamanho que cabe em w×h mantendo a proporção; um dos lados fica exato.
+--- Size that fits in w×h keeping the ratio; one of the sides is exact.
 local function fitSize(bw, bh, w, h)
     if w / bw <= h / bh then
         return w, math.max(1, math.min(h, math.floor(bh * w / bw + 0.5)))
@@ -23,17 +23,17 @@ local function fitSize(bw, bh, w, h)
 end
 Dashboard._fitSize = fitSize
 
---[[ 5.8: capa do livro aberto para o bloqueio. Pequena (cabe em qualquer
-     tela do Repouso), preparada uma vez por livro com o aparelho acordado e
-     guardada fora do cache das capas: limpezas de memória e o painel não a
-     descartam. Antes o bloqueio com o livro aberto só achava a capa se o
-     preparo da leitura tivesse rodado (adiado com memória apertada ou o
-     X-Ray ocupado) e se o painel não a tivesse tirado do cache: na prática
-     a tela Leitura saía sem capa. Sem a capa no cache do KOReader, usa a
-     do próprio documento (como a tela de descanso do KOReader). ]]
+--[[ 5.8: open book's cover for the lock. Small (fits any Repouso
+     screen), prepared once per book with the device awake and
+     kept outside the cover cache: memory cleanups and the panel do not
+     discard it. Before, locking with the book open only found the cover if the
+     reading preparation had run (postponed with tight memory or X-Ray
+     busy) and if the panel had not removed it from the cache: in practice
+     the Reading screen came without a cover. Without the cover in KOReader's cache, uses
+     the document's own (like KOReader's sleep screen). ]]
 Dashboard._lock_cover = nil
 
---- Tamanho máximo da capa guardada para o bloqueio (proporcional à tela).
+--- Maximum size of the cover kept for the lock (proportional to the screen).
 function Dashboard.lockCoverBox()
     local w, h = 600, 800
     pcall(function() w, h = Device.screen:getWidth(), Device.screen:getHeight() end)
@@ -41,7 +41,7 @@ function Dashboard.lockCoverBox()
     return math.floor(short * 0.6), math.floor(long * 0.7)
 end
 
---- Reduz `bb` para caber em w×h (a original é liberada). Devolve a nova.
+--- Shrinks `bb` to fit in w×h (the original is freed). Returns the new one.
 local function shrinkOwned(bb, w, h)
     local okd, bw, bh = pcall(function() return bb:getWidth(), bb:getHeight() end)
     if not okd or not bw or bw < 1 or bh < 1 then pcall(bb.free, bb); return nil end
@@ -55,7 +55,7 @@ local function shrinkOwned(bb, w, h)
     return nil
 end
 
---- A capa do documento aberto (como a tela de descanso do KOReader).
+--- The open document's cover (like KOReader's sleep screen).
 local function documentCover(ui)
     local doc = ui and ui.document
     if not (doc and type(doc.getCoverPageImage) == "function") then return nil end
@@ -64,7 +64,7 @@ local function documentCover(ui)
     return nil
 end
 
---- 7.26.1: um livro aberto nesta janela, também com o painel por cima dele.
+--- 7.26.1: a book open in this window, also with the panel over it.
 function Dashboard:hasBook()
     return self.ui ~= nil and self.ui.document ~= nil and self:isReading(true)
 end
@@ -76,8 +76,8 @@ function Dashboard:prepareLockCover()
     local file = self.ui.document.file
     local lc = Dashboard._lock_cover
     local tries = lc and lc.file == file and (lc.tries or 0) or 0
-    -- 7.26.1: uma falha (o leitor ainda abrindo, memória curta) não vale até
-    -- fechar o livro: tenta de novo, até Dashboard.LOCK_COVER_TRIES vezes
+    -- 7.26.1: a failure (reader still opening, low memory) does not hold until
+    -- the book is closed: tries again, up to Dashboard.LOCK_COVER_TRIES times
     if lc and lc.file == file and (lc.bb or tries >= Dashboard.LOCK_COVER_TRIES) then return lc.bb or nil end
     local bb
     pcall(function() bb = BookAdvisor.getCover(file) end)
@@ -87,24 +87,24 @@ function Dashboard:prepareLockCover()
         bb = shrinkOwned(bb, bw, bh)
     end
     Dashboard._lock_cover = { file = file, bb = bb or false, tries = tries + 1 }
-    -- o que uma tela já tentou sem capa não esconde a que chegou agora
+    -- what a screen already tried without a cover does not hide the one that just arrived
     if bb and cover_cache[file] == false then cover_cache[file] = nil end
     return bb
 end
 
---- 7.26.1: marca o preparo da capa do livro aberto (ao abrir o livro e ao
---- acordar): sem ela, bloquear logo em seguida mostrava o livro sem capa. É uma
---- imagem só, e com ela pronta não faz nada. Bloqueou antes: onResume marca de novo.
+--- 7.26.1: schedules preparing the open book's cover (on opening the book and on
+--- wake): without it, locking right after showed the book without a cover. It is a
+--- single image, and once ready does nothing. Locked before: onResume schedules again.
 Dashboard.LOCK_COVER_SECS, Dashboard.LOCK_COVER_AGAIN, Dashboard.LOCK_COVER_TRIES = 3, 30, 3
 function Dashboard:scheduleLockCover(secs, n)
-    -- 7.27: só o documento: no fim de abrir o livro, o KOReader ainda não registrou o
-    -- leitor, e hasBook diria que não há livro (a capa saía só aos 8 s); quem prepara confere
+    -- 7.27: document only: at the end of opening a book, KOReader has not yet registered the
+    -- reader, and hasBook would say there is no book (cover came only at 8 s); the preparer checks
     if self._closed or self._lock_cover_fn or not (self.ui and self.ui.document) then return end
     if self:getSetting("show_covers") == false or self:getSetting("show_current") == false then return end
     local lc = Dashboard._lock_cover
     if lc and lc.file == self.ui.document.file and (lc.bb or (lc.tries or 0) >= Dashboard.LOCK_COVER_TRIES) then return end
     secs, n = secs or Dashboard.LOCK_COVER_SECS, n or 1
-    -- (o Memory Conductor do Storefront não segura este preparo)
+    -- (the Storefront's Memory Conductor does not hold back this preparation)
     Dashboard._prep_until = math.max(Dashboard._prep_until or 0, os.time() + secs + 30)
     self._lock_cover_fn = function()
         self._lock_cover_fn = nil
@@ -118,7 +118,7 @@ function Dashboard:scheduleLockCover(secs, n)
     require("ui/uimanager"):scheduleIn(secs, self._lock_cover_fn)
 end
 
---- Para o Diagnóstico: a capa do livro aberto está pronta para o bloqueio?
+--- For Diagnostics: is the open book's cover ready for the lock?
 function Dashboard:lockCoverText()
     if not self:hasBook() then return "sem livro aberto" end
     if self:getSetting("show_covers") == false then return "capas desligadas no menu" end
@@ -131,9 +131,9 @@ function Dashboard:lockCoverText()
     return "ainda não preparada"
 end
 
---- 7.5: a capa do jornal do dia, feita pelo Repouso (já do tamanho do
---- bloqueio). Fica como a capa do "livro aberto" enquanto o jornal estiver
---- no leitor: a tela de bloqueio não decodifica nada.
+--- 7.5: the daily newspaper's cover, made by Repouso (already at lock
+--- size). Stays as the "open book" cover while the newspaper is in
+--- the reader: the lock screen decodes nothing.
 function Dashboard.setLockCover(file, bb)
     local lc = Dashboard._lock_cover
     if lc and lc.bb and lc.bb ~= bb then pcall(lc.bb.free, lc.bb) end
@@ -141,25 +141,25 @@ function Dashboard.setLockCover(file, bb)
     if cover_cache[file] == false then cover_cache[file] = nil end
 end
 
---- 7.5: o livro aberto antes do jornal (volta a ser o "último livro").
+--- 7.5: the book open before the newspaper (becomes the "last book" again).
 function Dashboard.setJornalPrev(file) Dashboard._jornal_prev = file end
 
---- 7.5: o jornal do dia não aparece fora do Repouso: sai do histórico de
---- leitura (e o "último livro" volta a ser o de antes) e não conta nas
---- estatísticas de leitura do KOReader.
+--- 7.5: the daily newspaper does not show outside Repouso: it leaves the reading
+--- history (and the "last book" goes back to the previous one) and does not count in
+--- KOReader's reading statistics.
 function Dashboard:hideJornal(closing)
     local doc = self.ui and self.ui.document
     local file = doc and doc.file
     if not require("repouso_digest").isJornal(file) then return end
     local st = self.ui.statistics
     if st and not closing and not st._repouso_off then
-        -- só nesta janela do leitor: a configuração geral não muda
+        -- only in this reader window: the general setting does not change
         st._repouso_off = true
         st.settings = setmetatable({ is_enabled = false }, { __index = st.settings })
         st.is_doc, st.is_doc_not_frozen, st.id_curr_book = false, false, nil
     end
-    -- 7.5.1: na seleção de texto do jornal, sem "Destacar" (o jornal é
-    -- refeito todo dia; o grifo ficaria num arquivo que some). Só nesta janela.
+    -- 7.5.1: in the newspaper's text selection, without "Highlight" (the newspaper is
+    -- remade every day; the highlight would stay in a file that vanishes). This window only.
     local hl = self.ui.highlight
     if hl and not closing and not hl._repouso_nohl and hl.removeFromHighlightDialog then
         hl._repouso_nohl = true
@@ -168,9 +168,9 @@ function Dashboard:hideJornal(closing)
     local Digest = require("repouso_digest")
     local function forget()
         local okh, RH = pcall(require, "readhistory")
-        -- 7.5: o histórico guarda o caminho "real" (realpath) e compara o
-        -- texto exato: com // ou um atalho no caminho, a 7.4.2 não achava a
-        -- entrada. Agora sai toda entrada que seja um jornal.
+        -- 7.5: the history stores the "real" path (realpath) and compares the
+        -- exact text: with // or a shortcut in the path, 7.4.2 did not find the
+        -- entry. Now every entry that is a newspaper is removed.
         if okh and RH and type(RH.hist) == "table" then
             local removed = false
             for i = #RH.hist, 1, -1 do
@@ -188,30 +188,30 @@ function Dashboard:hideJornal(closing)
         end
     end
     forget()
-    -- ao fechar, o leitor ainda grava o histórico depois de nós
-    -- e a tela inteira é redesenhada com um "flash": o texto do jornal não
-    -- fica como fantasma por trás da tela inicial
+    -- on closing, the reader still writes the history after us
+    -- and the whole screen is redrawn with a "flash": the newspaper text does not
+    -- stay as a ghost behind the home screen
     if closing then
         local UIManager = require("ui/uimanager")
         UIManager:scheduleIn(0.5, function()
             forget()
-            -- 7.5: fechou o jornal: volta à tela inicial do SimpleUI (não à
-            -- biblioteca), se não abriu outro livro no lugar
+            -- 7.5: closed the newspaper: returns to SimpleUI's home screen (not the
+            -- library), if no other book was opened in its place
             local RUI = package.loaded["apps/reader/readerui"]
             if package.loaded["engines/sui_screen_engine"] and not (RUI and RUI.instance) then
                 pcall(function() UIManager:broadcastEvent(require("ui/event"):new("SimpleUIGoHomescreen")) end)
             elseif not (RUI and RUI.instance) then
-                -- 7.6.1: o mesmo com a tela inicial do Bookshelf
+                -- 7.6.1: the same with the Bookshelf home screen
                 pcall(function() require("repouso_bookshelf").goHome() end)
             end
             UIManager:setDirty(nil, "full")
         end)
-        -- a capa do jornal sai da memória com ele
+        -- the newspaper cover leaves memory with it
         Dashboard.setLockCover(nil, nil)
     end
 end
 
---- A capa preparada para o bloqueio, se for deste livro (nunca decodifica).
+--- The cover prepared for the lock, if it is this book's (never decodes).
 function Dashboard.lockCover(file)
     local lc = Dashboard._lock_cover
     if lc and lc.bb and lc.file == file then return lc.bb end
@@ -220,11 +220,11 @@ end
 
 local function getCover(file, w, h)
     local c = cover_cache[file]
-    -- 5.8: a capa pequena do livro aberto, preparada para o bloqueio
+    -- 5.8: the open book's small cover, prepared for the lock
     if not c then c = Dashboard.lockCover(file) or c end
-    -- 5.4.2: bloqueio com livro aberto: só capas já decodificadas com o
-    -- aparelho acordado (decodificar abre o banco de capas e pede memória)
-    -- 5.8: pouca memória: também só o que já está pronto
+    -- 5.4.2: lock with a book open: only covers already decoded with the
+    -- device awake (decoding opens the cover database and needs memory)
+    -- 5.8: low memory: also only what is already ready
     if c == nil and (Dashboard.lock_light or Dashboard.low_memory) then return nil end
     if c == nil then
         Safe.lockMiss("capas")
@@ -240,9 +240,9 @@ local function getCover(file, w, h)
         local nw, nh = fitSize(bw, bh, w, h)
         if nw == bw and nh == bh then return c end
         local RenderImage = require("ui/renderimage")
-        -- false: NÃO liberar a original. Sem ele o KOReader liberava a capa
-        -- guardada no cache, e a próxima redução (outro tamanho, outra página
-        -- do painel, tela de descanso) lia memória já liberada: capa listrada.
+        -- false: do NOT free the original. Without it KOReader freed the cover
+        -- kept in the cache, and the next shrink (another size, another panel
+        -- page, sleep screen) read freed memory: striped cover.
         return RenderImage:scaleBlitBuffer(c, nw, nh, false)
     end)
     if not ok or not scaled then return c end
@@ -251,19 +251,19 @@ local function getCover(file, w, h)
 end
 
 
--- Tira do cache as capas que saíram da tela. NUNCA chama bb:free(): uma tela
--- ainda aberta (tela de descanso, pré-visualização, painel) pode
--- estar usando a imagem, e pintar uma imagem já liberada derruba o KOReader
--- sem mensagem. As capas do BookInfoManager são liberadas pelo coletor de
--- lixo (setAllocated(1)) quando nenhum widget as usa mais.
+-- Removes from the cache the covers that left the screen. NEVER calls bb:free(): a screen
+-- still open (sleep screen, preview, panel) may
+-- be using the image, and painting a freed image brings KOReader down
+-- with no message. BookInfoManager covers are freed by the garbage
+-- collector (setAllocated(1)) when no widget uses them anymore.
 local function pruneCovers(books, current, open_file)
     local keep = {}
     for _, b in ipairs(books) do keep[b.file] = true end
     if current and current.file then keep[current.file] = true end
-    -- 5.8: a capa do livro aberto fica, mesmo com os livros escondidos
+    -- 5.8: the open book's cover stays, even with the books hidden
     if open_file then keep[open_file] = true end
-    -- 7.26.1: as do último retrato do bloqueio: o Compromisso (sem livros) não faz a
-    -- Automática decodificar de novo as capas do Dia a cada preparo
+    -- 7.26.1: those of the last lock snapshot: Appointment (no books) does not make
+    -- Automatic decode the Day covers again at each preparation
     for file in pairs(Dashboard._lock_files or {}) do keep[file] = true end
     for file in pairs(cover_cache) do
         if not keep[file] then cover_cache[file] = nil end
@@ -291,7 +291,7 @@ function Dashboard:currentAndExclude()
     return current, exclude
 end
 
---- Sugestões de leitura. `allow_stale`: aceita a última lista calculada.
+--- Reading suggestions. `allow_stale`: accepts the last computed list.
 function Dashboard:suggestions(allow_stale, exclude)
     if not exclude then
         local _
@@ -299,16 +299,16 @@ function Dashboard:suggestions(allow_stale, exclude)
     end
     local tbr = {}
     if self:getSetting("next_source") ~= "algo" then
-        -- no bloqueio reaproveita a lista lida há pouco (evita ler coleções
-        -- e configurações de outros plugins na hora de mostrar a tela)
+        -- at lock reuses the recently read list (avoids reading collections
+        -- and other plugins' settings when it is time to show the screen)
         local coll = self:getSetting("tbr_collection")
         local memo = Dashboard._tbr_memo
-        -- no painel (a cada minuto) também: ler as configurações do
-        -- SimpleUI e as coleções toda hora custa; 10 min de folga bastam
+        -- on the panel (every minute) too: reading SimpleUI's settings
+        -- and the collections all the time is costly; 10 min of slack is enough
         if memo and memo.coll == coll and Safe.since(memo.at) < (allow_stale and 1800 or 600) then
             tbr = memo.files
         elseif allow_stale then
-            -- 5.3.1: no bloqueio não lê coleções nem as configurações do SimpleUI
+            -- 5.3.1: at lock reads neither collections nor SimpleUI's settings
             tbr = memo and memo.files or {}
         else
             local okt, files = pcall(TbrList.get, coll)
@@ -328,8 +328,8 @@ function Dashboard:suggestions(allow_stale, exclude)
     }
 end
 
--- partial_md5_checksum do livro (para achar o livro no banco de estatísticas)
--- 6.0: guardado por livro (não muda); no bloqueio, só o guardado
+-- the book's partial_md5_checksum (to find it in the statistics database)
+-- 6.0: stored per book (does not change); at lock, only the stored one
 local md5_memo = {}
 local function bookMd5(ui, file)
     if not file then return nil end
@@ -361,15 +361,15 @@ function Dashboard._bookMd5Disk(file)
     return nil
 end
 
---- Opções das estatísticas para `mode` e o livro atual. 5.4.2: na tela de
---- descanso com um livro aberto, só o que já está na memória (sem banco).
+--- Statistics options for `mode` and the current book. 5.4.2: on the sleep
+--- screen with a book open, only what is already in memory (no database).
 function Dashboard:statsOpts(mode, current)
     local opts = { cards = (mode == "standby" and self:shows(mode, "cards")) and true or nil }
     if current and current.pages and (current.page or current.percent) then
         opts.md5 = bookMd5(self.ui, current.file)
         opts.page, opts.pages, opts.percent = current.page, current.pages, current.percent
-        -- 6.0.2: como o SimpleUI, sem a média do banco vale a do plugin
-        -- Estatísticas do livro aberto (memória)
+        -- 6.0.2: like SimpleUI, without the database average the plugin's applies
+        -- Open book statistics (memory)
         local ok, avg = pcall(function()
             local ui = self.ui
             if ui and ui.document and ui.document.file == current.file and ui.statistics then
@@ -378,18 +378,18 @@ function Dashboard:statsOpts(mode, current)
         end)
         if ok and avg and avg > 0 then opts.live_avg = avg end
     end
-    -- 6.0: o bloqueio nunca abre o banco de estatísticas: usa o resultado
-    -- preparado com o aparelho acordado
+    -- 6.0: the lock never opens the statistics database: uses the result
+    -- prepared with the device awake
     if mode == "screensaver" and (Dashboard.lock_light or Safe.locking) then opts.cache_only = true end
     return opts
 end
 
---- 5.4.2: lendo, prepara com o aparelho acordado o que o bloqueio vai usar:
---- estatísticas do livro (consulta ao banco aqui, não ao bloquear) e a capa
---- do livro atual já decodificada. Leve: não varre a biblioteca.
+--- 5.4.2: while reading, prepares with the device awake what the lock will use:
+--- book statistics (database query here, not at lock) and the current
+--- book's cover already decoded. Light: does not scan the library.
 function Dashboard:warmReading()
     if self._closed or Dashboard._suspended or not self:isReading(true) then return end
-    -- chamado de dentro do preparo do bloqueio: esse já conferiu
+    -- called from within the lock preparation: it already checked
     if (Dashboard._activity_depth or 0) == 0 and self:holdWarm("reading") then return end
     if type(self.withActivity) ~= "function" then return self:_warmReading() end
     return self:withActivity("preparo da leitura", self._warmReading, self)
@@ -411,26 +411,26 @@ function Dashboard:_warmReading()
         pcall(getCover, cur.file)
     end
     pcall(self.prepareLockCover, self)
-    -- 5.6: personagens do capítulo (X-Ray), prontos antes do bloqueio
+    -- 5.6: chapter characters (X-Ray), ready before the lock
     if self:lockMayShow("xray") then pcall(self.prepareXrayPeople, self) end
-    -- 6.6.6: capítulo e último grifo, para quando o livro estiver fechado
+    -- 6.6.6: chapter and last highlight, for when the book is closed
     pcall(self.rememberReading, self)
 end
 
---[[ 6.0: retrato do bloqueio. Com o aparelho acordado e parado, lê tudo o
-que a tela de descanso vai usar (agenda, feriados, tarefas, clima,
-estatísticas, personagens e capas), do mesmo jeito que o bloqueio faria. No
-bloqueio o Repouso só usa a memória (Safe.locking): sem disco, sem banco de
-estatísticas, sem banco de capas. ]]
+--[[ 6.0: lock snapshot. With the device awake and idle, reads everything
+the sleep screen will use (agenda, holidays, tasks, weather,
+statistics, characters and covers), the same way the lock would. At
+lock Repouso only uses memory (Safe.locking): no disk, no statistics
+database, no cover database. ]]
 function Dashboard:prepareLockSnapshot()
     if self._closed or Dashboard._suspended or Safe.locking then return end
     if not self:getSetting("screensaver_enabled") then return end
     local reading = self:isReading(true)
-    pcall(self.prepareLockHandnote, self) -- 7.7: a nota à mão mais nova, na memória
-    -- 6.6.6: fora do livro, o último grifo do livro atual (para o modelo Leitura)
+    pcall(self.prepareLockHandnote, self) -- 7.7: the newest handwritten note, in memory
+    -- 6.6.6: outside the book, the current book's last highlight (for the Reading layout)
     if not reading and self:usesReadingTemplate() then pcall(self.prepareBookHighlight, self) end
     local saved = Dashboard.lock_light
-    Dashboard.lock_light = reading or nil -- como o bloqueio vai estar
+    Dashboard.lock_light = reading or nil -- as the lock will be
     local ok, ctx = pcall(self.lockSnapshotContext, self)
     Dashboard.lock_light = saved
     if not ok then
@@ -439,8 +439,8 @@ function Dashboard:prepareLockSnapshot()
         return
     end
     Dashboard.diag.snapshot_error = nil
-    -- sem livro aberto o bloqueio mostra as capas das sugestões: decodifica
-    -- agora (lendo, a do livro aberto já é preparada à parte)
+    -- with no book open the lock shows the suggestion covers: decodes
+    -- now (while reading, the open book's is already prepared separately)
     if ctx.show_covers and not reading and not Dashboard.low_memory then
         for _, b in ipairs(ctx.books or {}) do
             if b.file then pcall(getCover, b.file) end
@@ -448,14 +448,14 @@ function Dashboard:prepareLockSnapshot()
         if ctx.current_book and ctx.current_book.file then pcall(getCover, ctx.current_book.file) end
     end
     Dashboard._snapshot_at = os.time()
-    local keep = {} -- 7.24: as capas que Dashboard.dropSpareCovers não solta
+    local keep = {} -- 7.24: the covers Dashboard.dropSpareCovers does not release
     for _, b in ipairs(ctx.books or {}) do if b.file then keep[b.file] = true end end
     if ctx.current_book and ctx.current_book.file then keep[ctx.current_book.file] = true end
     Dashboard._lock_files = keep
     return ctx
 end
 
---- 7.28: as capas que o próximo bloqueio usa estão na memória? (só confere)
+--- 7.28: are the covers the next lock uses in memory? (only checks)
 function Dashboard:lockCoversReady(ctx)
     if self:getSetting("show_covers") == false then return true end
     if self:isReading(true) then
@@ -463,14 +463,14 @@ function Dashboard:lockCoversReady(ctx)
             or Dashboard.lockCover(self.ui and self.ui.document and self.ui.document.file) ~= nil
     end
     if not ctx.show_covers then return true end
-    -- (false: já se viu que o livro não tem capa)
+    -- (false: already seen that the book has no cover)
     local function ready(b) return not b.file or cover_cache[b.file] ~= nil or Dashboard.lockCover(b.file) ~= nil end
     for _, b in ipairs(ctx.books or {}) do if not ready(b) then return false end end
     return ctx.current_book == nil or ready(ctx.current_book)
 end
 
---- 7.24: pediram memória: solta as capas que o próximo bloqueio não usa (só a
---- referência, como em pruneCovers). Sem retrato ainda, não solta nenhuma.
+--- 7.24: memory was requested: releases covers the next lock does not use (only the
+--- reference, as in pruneCovers). With no snapshot yet, releases none.
 function Dashboard.dropSpareCovers()
     local keep, ui = Dashboard._lock_files, Dashboard.current and Dashboard.current.ui
     if not keep then return end
@@ -483,7 +483,7 @@ function Dashboard.dropSpareCovers()
     end
 end
 
--- usados pela montagem dos dados (repouso_context.lua)
+-- used by the data assembly (repouso_context.lua)
 Dashboard._getCover, Dashboard._pruneCovers = getCover, pruneCovers
 
 end

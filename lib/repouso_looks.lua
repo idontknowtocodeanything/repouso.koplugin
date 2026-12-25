@@ -1,13 +1,13 @@
 --[[--
-Aparência: modelos da tela de descanso, grifo do dia, noite e tema escuro.
-Carregado por main.lua: require("repouso_looks")(Dashboard, shared).
+Appearance: sleep screen layouts, highlight of the day, night and dark theme.
+Loaded by main.lua: require("repouso_looks")(Dashboard, shared).
 ]]
 return function(Dashboard, shared)
 local BookAdvisor = shared.BookAdvisor
 local Extras = shared.Extras
 local Weather = shared.Weather
 
---- As partes do dia (faixas fixas).
+--- The parts of the day (fixed ranges).
 Dashboard.LOCK_BANDS = {
     { key = "late", from = 0, to = 5, name = "Madrugada (0 às 5 h)" },
     { key = "morning", from = 5, to = 12, name = "Manhã (5 às 12 h)" },
@@ -36,19 +36,19 @@ function Dashboard.lockBand(now)
 end
 
 function Dashboard:lockTemplate()
-    -- (7.8: o modo Almanaque virou o Dia em faixas; o modelo "almanac" continua
-    -- válido para quem o grava direto, mas nenhum modo o escolhe mais)
+    -- (7.8: Almanac mode became the Day in bands; the "almanac" layout stays
+    -- valid for those who save it directly, but no mode picks it anymore)
     local base = self:getSetting("lock_template")
     if not Dashboard.LOCK_TEMPLATES[base] then base = "full" end
     return base
 end
 
---- 5.7: o modelo Leitura está em uso?
+--- 5.7: is the Reading layout in use?
 function Dashboard:usesReadingTemplate()
     return self:usesLockTemplate("reading") or self:currentMode("lock") == "smart" and self:autoBook() == "reading"
 end
 
---- 5.3: grifo do dia com a origem escolhida e os "outro grifo" de hoje.
+--- 5.3: highlight of the day with the chosen source and today's "another highlight".
 function Dashboard:quoteOptions(now)
     local opts = {}
     if self:getSetting("quote_source") == "current" then
@@ -57,21 +57,21 @@ function Dashboard:quoteOptions(now)
     end
     local sk = self:getSetting("quote_skip")
     if type(sk) == "table" and sk.day == os.date("%Y-%m-%d", now or os.time()) then opts.skip = tonumber(sk.n) or 0 end
-    -- 6.2: rodízio (a lista do dia fica pronta para trocar a cada bloqueio)
+    -- 6.2: rotation (the day's list is ready to swap on each lock)
     if self:getSetting("quote_rotate") then opts.rotate = true end
     return opts
 end
 
---- `cached_only` (bloqueio): não procura grifos, só usa o que já foi escolhido.
+--- `cached_only` (lock): does not look for highlights, only uses what was already chosen.
 function Dashboard:todayQuote(force, now, cached_only)
     local opts = self:quoteOptions(now)
     opts.cached_only = cached_only and not force or nil
-    -- só o que já está pronto: nem confere o histórico
+    -- only what is already ready: does not even check the history
     local history = opts.cached_only and {} or BookAdvisor.history(30)
     return Extras.Highlight.today(history, BookAdvisor.getMeta, BookAdvisor.dailyPick, force, opts)
 end
 
---- Toque no trecho do dia (painel): o próximo grifo. Vale até a meia-noite.
+--- Tap on the excerpt of the day (panel): the next highlight. Lasts until midnight.
 function Dashboard:nextQuote(now)
     local day = os.date("%Y-%m-%d", now or os.time())
     local sk = self:getSetting("quote_skip")
@@ -80,33 +80,33 @@ function Dashboard:nextQuote(now)
     return n + 1
 end
 
---- 6.2: a tela de descanso vai mostrar o grifo (algum modelo usa)?
+--- 6.2: will the sleep screen show the highlight (does some layout use it)?
 function Dashboard:lockWantsQuote()
     return (self:getSetting("show_quote") or self:usesLockTemplate("quote")) and true or false
 end
 
---- 6.2: rodízio do grifo: ao acordar, o próximo trecho da lista do dia
---- (só memória). O bloqueio seguinte já mostra o novo.
+--- 6.2: highlight rotation: on wake, the next excerpt of the day's list
+--- (memory only). The next lock already shows the new one.
 function Dashboard:rotateQuote(now)
     if not self:getSetting("quote_rotate") then return nil end
     return Extras.Highlight.advance(now or os.time())
 end
 
---- Este modelo está em uso? (para preparar o grifo antes do bloqueio)
+--- Is this layout in use? (to prepare the highlight before locking)
 function Dashboard:usesLockTemplate(name) return self:getSetting("lock_template") == name end
 
---- 6.3: noite (18 às 5 h, as faixas Noite e Madrugada): quando "o primeiro
---- compromisso de amanhã" aparece.
+--- 6.3: night (18:00 to 5:00, the Noite and Madrugada bands): when "the first
+--- appointment of tomorrow" appears.
 function Dashboard:eveningLock(now)
     local key = Dashboard.lockBand(now).key
     return key == "evening" or key == "late"
 end
 
---- O dashboard deve ser desenhado com cores invertidas?
---- "auto": não (o modo noturno do KOReader já inverte a tela inteira).
---- "dark": sim, a menos que o modo noturno já esteja invertendo.
---- "light": só se o modo noturno estiver ligado (inversão dupla = claro).
---- O tema escuro deveria estar ligado agora? (temas automáticos)
+--- Should the dashboard be drawn with inverted colors?
+--- "auto": no (KOReader's night mode already inverts the whole screen).
+--- "dark": yes, unless night mode is already inverting.
+--- "light": only if night mode is on (double inversion = light).
+--- Should the dark theme be on now? (automatic themes)
 function Dashboard:wantsDark(now)
     now = now or os.time()
     local theme = self:getSetting("theme")
@@ -117,7 +117,7 @@ function Dashboard:wantsDark(now)
             local okw, data = pcall(Weather.load, self:icsDir())
             local rise, set = Weather.sunTimes(okw and data or nil, now)
             if rise and set then return now < rise or now >= set end
-            from, to = 18, 6 -- sem previsão em cache: horário aproximado
+            from, to = 18, 6 -- no cached forecast: approximate time
         end
         local h = os.date("*t", now).hour
         if from > to then return h >= from or h < to end
@@ -131,20 +131,20 @@ function Dashboard:isDarkRender()
     local night = G_reader_settings and G_reader_settings:isTrue("night_mode") or false
     if theme == "auto" or theme == nil then return false end
     if theme == "light" then return night end
-    -- escuro (fixo ou automático): se o modo noturno do KOReader já inverte
-    -- a tela, o plugin desenha claro para o resultado continuar escuro
+    -- dark (fixed or automatic): if KOReader's night mode already inverts
+    -- the screen, the plugin draws light so the result stays dark
     local want = self:wantsDark()
     return want ~= night
 end
 
 ---------------------------------------------------------------------------
--- 3.5: meta da semana, símbolos, tempo do bloqueio
+-- 3.5: week goal, symbols, lock time
 ---------------------------------------------------------------------------
 
---- Toque longo no relógio do painel: claro ↔ escuro (fixo; o automático
---- volta em Tema).
+--- Long press on the panel clock: light ↔ dark (fixed; automatic
+--- returns in Theme).
 function Dashboard:toggleTheme()
-    -- o que se vê: o desenho do plugin, invertido de novo pelo modo noturno
+    -- what is seen: the plugin drawing, inverted again by night mode
     local night = G_reader_settings and G_reader_settings:isTrue("night_mode") or false
     local visible_dark = self:isDarkRender() ~= night
     self:setSetting("theme", visible_dark and "light" or "dark")

@@ -1,9 +1,9 @@
 --[[--
-7.12: textos dos cartões do Bookshelf, das notas enviadas ao Ink Away e do receber do celular:
-{ português, inglês, espanhol }.
+7.12: texts of the Bookshelf cards, the notes sent to Ink Away and receiving from the phone:
+{ Portuguese, English, Spanish }.
 ]]
 return function(add) add({
--- cartões: nomes e descrições
+-- cards: names and descriptions
 { "Datas", "Dates", "Fechas" }, { "datas", "dates", "fechas" },
 { "Os próximos compromissos, os feriados e as tarefas com prazo. Funciona sem rede.", "Upcoming events, holidays and tasks with a due date. Works offline.", "Los próximos compromisos, los feriados y las tareas con plazo. Funciona sin red." },
 { "As tarefas em foco, para hoje e as próximas, do Mindwtr ou do TaskNotes. Funciona sem rede.", "Focused, today's and next tasks, from Mindwtr or TaskNotes. Works offline.", "Las tareas en foco, para hoy y las próximas, de Mindwtr o TaskNotes. Funciona sin red." },
@@ -15,7 +15,7 @@ return function(add) add({
 { "A nota à mão mais nova, do Repouso ou do Ink Away. Funciona sem rede.", "The newest handwritten note, from Repouso or Ink Away. Works offline.", "La nota a mano más nueva, de Repouso o de Ink Away. Funciona sin red." },
 { "Atalhos do Repouso", "Repouso shortcuts", "Atajos de Repouso" },
 { "Abrem o painel, a nota à mão, uma tarefa nova, o relógio de mesa e mais.", "Open the panel, a handwritten note, a new task, the desk clock and more.", "Abren el panel, la nota a mano, una tarea nueva, el reloj de mesa y más." },
--- cartões: ajustes
+-- cards: settings
 { "Itens", "Items", "Elementos" }, { "o que couber", "as many as fit", "los que quepan" }, { "Dias", "Days", "Días" },
 { "só hoje", "today only", "solo hoy" }, { "hoje e amanhã", "today and tomorrow", "hoy y mañana" }, { "3 dias", "3 days", "3 días" }, { "7 dias", "7 days", "7 días" },
 { "Detalhes", "Details", "Detalles" }, { "alguns", "some", "algunos" },
@@ -31,7 +31,7 @@ return function(add) add({
 { "A data", "Date", "La fecha" }, { "esta nota", "this note", "esta nota" }, { "uma nota à mão nova", "a new handwritten note", "una nota a mano nueva" },
 { "Os nomes", "Names", "Los nombres" }, { "O clima", "Weather", "El clima" }, { "A agenda", "Agenda", "La agenda" }, { "As tarefas", "Tasks", "Las tareas" },
 { "Primeiro", "First", "Primero" }, { "a agenda", "agenda", "la agenda" }, { "as tarefas", "tasks", "las tareas" },
--- cartões: o que aparece
+-- cards: what shows
 { "Nada na agenda", "Nothing on the agenda", "Nada en la agenda" }, { "na agenda", "events", "en la agenda" }, { "até %s", "until %s", "hasta %s" }, { "atrasada", "overdue", "atrasada" },
 { "tarefa", "task", "tarea" }, { "tarefas", "tasks", "tareas" }, { "notícia", "headline", "noticia" }, { "notícias", "headlines", "noticias" }, { "clima", "weather", "clima" },
 { "Nenhuma tarefa pendente", "No pending tasks", "Ninguna tarea pendiente" }, { "Configure as tarefas no painel do Repouso", "Set up tasks in Repouso's panel", "Configura las tareas en el panel de Repouso" },
@@ -40,11 +40,11 @@ return function(add) add({
 { "DEPOIS", "LATER", "DESPUÉS" },
 { "há %d min", "%d min ago", "hace %d min" }, { "há %d h", "%d h ago", "hace %d h" }, { "ontem", "yesterday", "ayer" },
 { "Toque para escrever", "Tap to write", "Toca para escribir" }, { "O Repouso está desligado", "Repouso is turned off", "Repouso está apagado" }, { "Não deu para ler os dados", "Could not read the data", "No se pudieron leer los datos" },
--- cartões: exemplos do seletor
+-- cards: picker samples
 { "Biblioteca", "Library", "Biblioteca" }, { "Almoço", "Lunch", "Almuerzo" }, { "Regar as plantas", "Water the plants", "Regar las plantas" }, { "Comprar café", "Buy coffee", "Comprar café" },
 { "Viagem", "Trip", "Viaje" }, { "Aniversário", "Birthday", "Cumpleaños" }, { "Férias", "Holidays", "Vacaciones" },
 { "Uma manchete de exemplo, das que o Repouso já baixou", "A sample headline, from those Repouso already downloaded", "Un titular de ejemplo, de los que Repouso ya descargó" }, { "Outra manchete de exemplo", "Another sample headline", "Otro titular de ejemplo" },
--- menu dos cartões
+-- cards menu
 { "Cartões do Repouso no Bookshelf", "Repouso cards in Bookshelf", "Tarjetas de Repouso en Bookshelf" },
 { "Marque os que devem ficar na primeira prateleira do Bookshelf. Todos também estão na lista de módulos dele, para usar em outros lugares. Para os ajustes de um cartão: no Bookshelf, toque e segure o cartão › Ajustes do módulo.",
   "Tick the ones to keep on Bookshelf's first shelf. All of them are also in its module list, to use elsewhere. For a card's settings: in Bookshelf, long-press the card › Module settings.",
@@ -56,13 +56,13 @@ return function(add) add({
   "When the shelf zoom changes, the cards in Bookshelf's top panel (also those not from Repouso) take the whole width and stay on a single page when they fit. The layout saved in Bookshelf changes only if you change something in its editor.",
   "Al cambiar el zoom de la estantería, las tarjetas del panel superior de Bookshelf (también las que no son de Repouso) ocupan todo el ancho y quedan en una sola página cuando caben. La disposición guardada en Bookshelf solo cambia si cambias algo en su editor." },
 { "Esta versão do Bookshelf não deixa o Repouso esticar os cartões. No Bookshelf, toque e segure um cartão para mudar o tamanho dele.", "This version of Bookshelf does not let Repouso stretch the cards. In Bookshelf, tap and hold a card to change its size.", "Esta versión de Bookshelf no permite que Repouso estire las tarjetas. En Bookshelf, mantén pulsada una tarjeta para cambiar su tamaño." },
--- 7.15: a nota fixada e marcar a tarefa
+-- 7.15: the pinned note and checking the task
 { "Nota fixada", "Pinned note", "Nota fijada" }, { "marcar como feita", "mark one as done", "marcar como hecha" }, { "Marcar como feita", "Mark as done", "Marcar como hecha" },
 { "O texto da nota que você fixou na aba Notas, com as caixas de marcar. Funciona sem rede.", "The text of the note you pinned in the Notes tab, with its checkboxes. Works offline.", "El texto de la nota que fijaste en la pestaña Notas, con sus casillas. Funciona sin conexión." },
 { "Fixe uma nota na aba Notas do Repouso, com o botão Fixar", "Pin a note in Repouso's Notes tab with the Pin button", "Fija una nota en la pestaña Notas de Repouso con el botón Fijar" },
 { "a fazer", "to do", "por hacer" }, { "Nada a fazer nesta nota", "Nothing to do in this note", "Nada por hacer en esta nota" }, { "a nota toda", "the whole note", "toda la nota" }, { "só o que falta fazer", "only what is left to do", "solo lo que falta por hacer" },
 { "as Notas no painel", "Notes in the panel", "Notas en el panel" }, { "Lista da feira", "Shopping list", "Lista de la compra" },
--- as notas e o caderno do Ink Away
+-- the notes and the Ink Away notebook
 { "Sincronizar com o Ink Away", "Sync with Ink Away", "Sincronizar con Ink Away" },
 { "Sincronizar com o Ink Away agora", "Sync with Ink Away now", "Sincronizar con Ink Away ahora" },
 
@@ -86,7 +86,7 @@ return function(add) add({
 { "As imagens enviadas antes (%d) continuam na mesma pasta. Apagar essas cópias? As páginas do Repouso não são tocadas.", "The images sent before (%d) are still in the same folder. Delete those copies? Repouso's pages are not touched.", "Las imágenes enviadas antes (%d) siguen en la misma carpeta. ¿Borrar esas copias? Las páginas de Repouso no se tocan." },
 { "Deixar", "Keep", "Dejar" },
 }) add({
--- 7.24: módulos e ações
+-- 7.24: modules and actions
 { "Repouso: painel", "Repouso: dashboard", "Repouso: panel" }, { "Repouso: nota à mão", "Repouso: handwritten note", "Repouso: nota a mano" },
 { "Repouso: jogos", "Repouso: games", "Repouso: juegos" }, { "Repouso: notas", "Repouso: notes", "Repouso: notas" },
 { "Repouso: agenda", "Repouso: agenda", "Repouso: agenda" }, { "Repouso: clima", "Repouso: weather", "Repouso: clima" },
@@ -96,7 +96,7 @@ return function(add) add({
 { "Nenhuma data. Cadastre em Contagem regressiva (%s)", "No dates. Add them in Countdown (%s)", "Ninguna fecha. Añádelas en Cuenta regresiva (%s)" },
 { "chuva", "rain", "lluvia" },
 { "Tarefas do dia", "Today's tasks", "Tareas del día" }, { "Próximas datas", "Upcoming dates", "Próximas fechas" },
--- 7.26: a janela de uma tarefa do Mindwtr
+-- 7.26: the window of a Mindwtr task
 { "Em foco hoje", "In focus today", "En foco hoy" }, { "Situação", "Status", "Estado" }, { "Contextos", "Contexts", "Contextos" },
 { "Local", "Place", "Lugar" }, { "Energia", "Energy", "Energía" }, { "Tempo estimado", "Estimated time", "Tiempo estimado" },
 { "Responsável", "Assigned to", "Responsable" }, { "Repete", "Repeats", "Se repite" }, { "LISTA %d/%d", "LIST %d/%d", "LISTA %d/%d" },
@@ -104,13 +104,13 @@ return function(add) add({
 { "baixa", "low", "baja" }, { "alta", "high", "alta" }, { "urgente", "urgent", "urgente" }, { "pouca", "low", "poca" }, { "muita", "high", "mucha" },
 { "todo dia", "every day", "todos los días" }, { "toda semana", "every week", "todas las semanas" },
 { "todo mês", "every month", "todos los meses" }, { "todo ano", "every year", "todos los años" },
--- 7.31: o endereço do calendário pelo celular
+-- 7.31: the calendar address from the phone
 { "Calendário para o Kindle", "Calendar for the Kindle", "Calendario para el Kindle" }, { "Cole o endereço", "Paste the address", "Pega la dirección" },
 { "No computador, abra o Google Agenda: Configurações, a sua agenda, Endereço secreto no formato iCal.", "On a computer, open Google Calendar: Settings, your calendar, Secret address in iCal format.", "En un ordenador, abre Google Calendar: Configuración, tu calendario, Dirección secreta en formato iCal." },
 { "Aponte a câmera do celular. O envio não é cifrado: use um Wi-Fi de confiança.", "Point your phone camera here. What you send is not encrypted: use a Wi-Fi you trust.", "Apunta la cámara del móvil. El envío no va cifrado: usa un Wi-Fi de confianza." },
 { "Endereço recebido:", "Address received:", "Dirección recibida:" }, { "Este endereço é longo demais.", "This address is too long.", "Esta dirección es demasiado larga." },
 { "Chegou. Agora toque em Adicionar no Kindle.", "It arrived. Now tap Add on the Kindle.", "Llegó. Ahora toca Añadir en el Kindle." },
--- 7.26: Receitas › Receber do celular
+-- 7.26: Recipes › Receive from phone
 { "Receber do celular", "Receive from phone", "Recibir del móvil" },
 { "Aponte a câmera do celular. Os dois precisam estar no mesmo Wi-Fi.", "Point your phone camera here. Both must be on the same Wi-Fi.", "Apunta la cámara del móvil. Los dos deben estar en la misma red Wi-Fi." },
 { "Recebida:", "Received:", "Recibida:" }, { "O Wi-Fi caiu.", "Wi-Fi dropped.", "Se cortó el Wi-Fi." },

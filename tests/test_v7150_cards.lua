@@ -1,4 +1,4 @@
--- 7.15: o cartão Nota fixada e marcar uma tarefa pelo cartão.
+-- 7.15: the Pinned note card and checking a task from the card.
 local T = require("testlib")
 require("stubs")
 local Dashboard = require("main")

@@ -1,7 +1,7 @@
 --[[--
-Menu: Ver agora e, em Avançado, Calendário, Tarefas, Clima, Notícias e Cofre.
-Carregado por repouso_menu.lua: require("repouso_menu_main")(Dashboard, MP).
-7.16: uma linha por ajuste (número numa janela, ou um toque que troca o valor).
+Menu: View now and, under Advanced, Calendar, Tasks, Weather, News and Vault.
+Loaded by repouso_menu.lua: require("repouso_menu_main")(Dashboard, MP).
+7.16: one row per setting (number in a window, or a tap that toggles the value).
 ]]
 return function(Dashboard, MP)
 local InfoMessage = MP.InfoMessage
@@ -10,20 +10,20 @@ local UIManager = MP.UIManager
 local Weather = MP.Weather
 local withText = MP.withText
 
---- 7.28: o que o painel abre com um toque, como ele está agora (as abas, os toques,
---- as partes à vista e o modelo da página Hoje).
-local WEATHER_IN = { full = true, sheet = true, agenda = true } -- modelos com o bloco do clima
-local READING_IN = { full = true, reading = true } -- ... e com os cartões da leitura
+--- 7.28: what the panel opens with one tap, as it is now (tabs, taps,
+--- visible parts and the Today page layout).
+local WEATHER_IN = { full = true, sheet = true, agenda = true } -- layouts with the weather block
+local READING_IN = { full = true, reading = true } -- ... and with the reading cards
 function Dashboard:panelOpens()
     local mode = self:currentMode("panel") or "full"
     local function shows(k) return self:shows("standby", k) end
     local tap = self:getSetting("tap_actions") and true or false
-    -- 7.29: o Modo viagem tira o clima; as tarefas em destaque e o painel deitado podem tirar a leitura
+    -- 7.29: Travel mode removes the weather; highlighted tasks and landscape panel may remove reading
     local Screen = require("device").screen
     local no_reading = Screen:getWidth() > Screen:getHeight()
         or self:getSetting("panel_focus") == "tasks" and shows("tasks") and self:tasksSource() ~= nil
     return {
-        agenda = shows("agenda"), -- a aba Semana, que não depende dos toques
+        agenda = shows("agenda"), -- the Week tab, which does not depend on taps
         weather = tap and not self:getSetting("travel_mode") and shows("weather") and self:getSetting("weather_city") ~= nil and WEATHER_IN[mode] or false,
         reading = tap and not no_reading and shows("cards") and shows("stats") and READING_IN[mode] or false,
         battery = tap and self:getSetting("show_battery") and true or false,
@@ -31,7 +31,7 @@ function Dashboard:panelOpens()
 end
 
 function Dashboard:_menuSeeNow()
-    -- 7.24: só o que dá para ver (sem o Mindwtr ou sem a nota do livro, a linha não aparece)
+    -- 7.24: only what can be seen (without Mindwtr or without the book note, the row does not appear)
     local function hasBookNotes()
         local ok, d = pcall(function() return require("repouso_notes").dir() end)
         return ok and d ~= nil
@@ -41,10 +41,10 @@ function Dashboard:_menuSeeNow()
         help_text = "A tela de descanso, os dados dos seus plugins e a nota do livro. O resto se abre no painel: toque "
             .. "no clima, na leitura ou na bateria. O que estiver escondido lá aparece aqui.",
     }, function()
-        local open = self:panelOpens() -- 7.28: o que um toque no painel já abre não se repete aqui
+        local open = self:panelOpens() -- 7.28: what a tap on the panel already opens is not repeated here
         return Dashboard.rows(
             {
-                -- 6.0: uma só prévia, montada como no bloqueio de verdade
+                -- 6.0: a single preview, built as on a real lock
                 text = "Tela de descanso",
                 keep_menu_open = true,
                 help_text = "Mostra a tela de descanso como ela sairia ao bloquear agora, sem bloquear o Kindle. "
@@ -138,7 +138,7 @@ function Dashboard:_menuCalendar()
                     })
                 end,
             },
-            -- (sem nenhum visto ainda, não há o que escolher)
+            -- (with none seen yet, there is nothing to choose)
             (next(self:getSetting("known_calendars") or {}) or next(self:getSetting("calendar_rules") or {})) and {
                 text = "Calendários na tela",
                 help_text = "Para cada calendário: sempre, só em dias úteis ou nunca, no painel e na tela de "
@@ -193,17 +193,17 @@ function Dashboard:_menuCalendar()
                     .. "da tela de descanso. Ao tocar num dia do mês, tudo aparece.",
                 callback = function(tm) self:editHideWords(tm) end,
             },
-            -- 7.30: já vem ligado: só para quem o desligou
+            -- 7.30: already on by default: only for those who turned it off
             rare("hide_declined", true) and withText(self:toggle("hide_declined"), "Esconder convites recusados", {
                 help_text = "O endereço secreto do Google traz também os convites que você recusou; com esta opção, "
                     .. "eles somem.",
             }),
-            self:countdownMenu() -- 7.6.5; 7.24: vinha em Tela e letra
+            self:countdownMenu() -- 7.6.5; 7.24: it was under Screen and text
         )
     end)
 end
 
---- A pasta, o usuário ou a senha do WebDAV preenchidos à mão, sem um servidor do KOReader?
+--- Are the WebDAV folder, user or password filled in by hand, without a KOReader server?
 function Dashboard:mindwtrByHand()
     if self:mindwtrCloudRef() then return false end
     for _, k in ipairs({ "mindwtr_url", "mindwtr_user", "mindwtr_pass" }) do
@@ -213,9 +213,9 @@ function Dashboard:mindwtrByHand()
     return false
 end
 
---- 7.26: um toque escolhe o servidor. O submenu, com a pasta, o usuário e a senha,
---- fica para quem os preencheu à mão.
---- `live_up`: o de Avançado, para a linha virar submenu na hora.
+--- 7.26: one tap chooses the server. The submenu, with folder, user and password,
+--- remains for those who filled them in by hand.
+--- `live_up`: the Advanced one, so the row becomes a submenu at once.
 function Dashboard:_menuTasks(live_up)
     if not self:mindwtrByHand() then
         return {
@@ -231,7 +231,7 @@ function Dashboard:_menuTasks(live_up)
         }
     end
     return self:liveMenu({ text = "Tarefas (Mindwtr)" }, function(live)
-        -- 7.24: com um servidor escolhido, a configuração à mão não vale e não aparece
+        -- 7.24: with a server chosen, the manual configuration does not apply and does not appear
         local manual = self:mindwtrByHand()
         return Dashboard.rows(
             {
@@ -297,7 +297,7 @@ end
 function Dashboard:_menuWeather()
     return self:liveMenu({ text = "Clima" }, function(live)
         local okf, file_key = pcall(Weather.keyFromFile, self:icsDir())
-        -- 7.24: sem chave só há uma fonte (Open-Meteo): não há o que escolher
+        -- 7.24: without a key there is only one source (Open-Meteo): nothing to choose
         local pick = self:getSetting("pirate_key") or okf and file_key
             or (self:getSetting("weather_provider") or "auto") ~= "auto"
         local alerts = self:getSetting("weather_alerts")
@@ -330,7 +330,7 @@ function Dashboard:_menuWeather()
                 separator = true,
                 callback = function(tm) self:pirateKeyDialog(live(tm)) end,
             },
-            -- 7.26: as próximas 12 h ocupam o lugar destas colunas: só para quem mudou
+            -- 7.26: the next 12 h take the place of these columns: only for those who changed it
             self:getSetting("forecast_days") ~= 3 and self:spinRow("forecast_days", "Dias de previsão: %d", "Dias de previsão (além de hoje)", 0, 4, 1,
                 "Colunas que não couberem na tela são omitidas. Em 3, o de sempre, esta linha sai do menu."),
             self:liveToggle(live, "weather_alerts", "Aviso de calor e frio", {
@@ -397,7 +397,7 @@ function Dashboard:_menuNews()
             },
         },
     }
-    -- 7.29: só para quem usa: sem ele, Salvar guarda com um toque
+    -- 7.29: only for those who use it: without it, Salvar saves with one tap
     if self:getSetting("news_save_comment") then
         table.insert(menu.sub_item_table, 4, withText(self:toggle("news_save_comment"), "Pedir um comentário ao salvar", {
             help_text = "Ao tocar em Salvar, pede um comentário (opcional), que vai no topo da nota. Desligado, "
@@ -407,7 +407,7 @@ function Dashboard:_menuNews()
     return menu
 end
 
---- 7.26: um toque abre a janela de Ajustes · Notas (era um submenu com as mesmas linhas).
+--- 7.26: one tap opens the Settings · Notes window (it was a submenu with the same rows).
 function Dashboard:_menuVault()
     return {
         text_func = function()

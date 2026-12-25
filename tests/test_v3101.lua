@@ -1,4 +1,4 @@
--- 3.10.1: correções da revisão.
+-- 3.10.1: review fixes.
 local T = require("testlib")
 local S = require("stubs")
 local dir = S.dir .. "/v3101"

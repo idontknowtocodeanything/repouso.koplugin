@@ -1,6 +1,6 @@
--- 7.5.1: botões das notícias, figuras sem distorção, Obsidian opcional,
--- ligações e grafo nas notas locais, ligações sublinhadas e a tela de
--- descanso acima das janelas.
+-- 7.5.1: news buttons, figures without distortion, optional Obsidian,
+-- links and graph in local notes, underlined links and the sleep
+-- screen above the windows.
 local T = require("testlib")
 local S = require("stubs")
 local Dashboard = require("main")
@@ -46,7 +46,7 @@ do
     Http.request = function() return "\137PNG\r\n\26\n" .. be32(13) .. "IHDR" .. be32(8000) .. be32(8000) .. pad end
     local nb, err = Panels.fetchFigure("u", 600, 700)
     T.ok(nb == nil and tostring(err):find("grande", 1, true), "gigante: recusa antes de decodificar")
-    -- sem tamanho no cabeçalho: decodifica e reduz na mesma proporção
+    -- no size in the header: decode and scale down in the same proportion
     Http.request = function() return "????" .. pad end
     local fb = Panels.fetchFigure("u", 600, 700)
     T.ok(asked.w == nil and asked.h == nil, "sem cabeçalho: decodifica no tamanho dela")

@@ -1,6 +1,6 @@
 --[[--
-Leitura: livros pulados, metas da semana e do ano e abrir um livro.
-Carregado por main.lua: require("repouso_reading")(Dashboard, shared).
+Reading: skipped books, weekly and yearly goals and opening a book.
+Loaded by main.lua: require("repouso_reading")(Dashboard, shared).
 ]]
 return function(Dashboard, shared)
 local BookAdvisor = shared.BookAdvisor
@@ -10,8 +10,8 @@ local UIManager = shared.UIManager
 local lfs = require("libs/libkoreader-lfs")
 local logger = shared.logger
 
--- Arquivos a excluir das sugestões e o livro atual.
---- Livros que o usuário pediu para não sugerir (hoje / nunca).
+-- Files to exclude from suggestions and the current book.
+--- Books the user asked not to suggest (today / never).
 function Dashboard:skippedBooks()
     local out = {}
     for f in pairs(self:getSetting("never_suggest") or {}) do out[f] = true end
@@ -34,7 +34,7 @@ function Dashboard:skipBook(file, forever)
         table.insert(today.files, file)
         self:setSetting("skip_today", today)
     end
-    -- a lista nova é calculada em segundo plano, sem travar a tela
+    -- the new list is computed in the background, without freezing the screen
     BookAdvisor.invalidate()
     self:scheduleWarm(2)
 end
@@ -44,19 +44,19 @@ function Dashboard:clearNeverSuggest()
     BookAdvisor.invalidate()
 end
 
---- Leitura dos últimos 7 dias contra 7× a meta diária (guardada por 10 min).
+--- Reading of the last 7 days against 7× the daily goal (kept for 10 min).
 function Dashboard:weekGoal(now)
     local goal = tonumber(self:getSetting("daily_goal_min")) or 0
     if goal <= 0 or not self:getSetting("show_stats") or not self:getSetting("show_week_goal") then return nil end
     local c = Dashboard._week_cache
-    -- 6.0: no bloqueio, o último valor (o banco não é aberto)
+    -- 6.0: on lock, the last value (the database is not opened)
     local locking = require("repouso_safe").locking
     if locking and not (c and c.goal == goal) then
         require("repouso_safe").lockMiss("meta da semana")
         return nil
     end
     if not locking and not (c and now - c.at < 600 and now >= c.at and c.goal == goal) then
-        -- 7.28: a soma dos 7 dias já vem com as estatísticas: o banco não é aberto de novo
+        -- 7.28: the 7-day sum already comes with the statistics: the database is not reopened
         local total, at = Extras.Stats.weekTotal(now)
         if not total then
             local ok, wk = pcall(Extras.Stats.week, {})
@@ -69,13 +69,13 @@ function Dashboard:weekGoal(now)
     return { secs = c.secs, goal_secs = goal * 60 * 7 }
 end
 
---- Meta de livros do ano (nil sem meta).
+--- Books-per-year goal (nil with no goal).
 function Dashboard:effectiveYearGoal()
     local goal = tonumber(self:getSetting("year_goal")) or 0
     return goal > 0 and goal or nil
 end
 
---- Livros terminados no ano contra a meta (contados fora do bloqueio, 1×/hora).
+--- Books finished in the year against the goal (counted outside lock, 1×/hour).
 function Dashboard:yearGoal(now, compute)
     local year = os.date("*t", now).year
     local goal = self:effectiveYearGoal()
@@ -91,8 +91,8 @@ function Dashboard:yearGoal(now, compute)
     return { year = year, done = c.done, goal = goal }
 end
 
---- 6.1: detalhes do livro em leitura (ação rápida do SimpleUI e gesto):
---- página, "para terminar", personagens e, com o AI Assistant, o resumo.
+--- 6.1: details of the book being read (SimpleUI quick action and gesture):
+--- page, "para terminar", characters and, with AI Assistant, the summary.
 function Dashboard:showCurrentBook()
     local file = self.ui and self.ui.document and self.ui.document.file
     if not file then
@@ -107,7 +107,7 @@ function Dashboard:showCurrentBook()
     return require("repouso_panels").showBook(self, file, true)
 end
 
---- Abre um livro (a partir do painel ou da tela de descanso).
+--- Opens a book (from the panel or the sleep screen).
 function Dashboard:openBook(file)
     Dashboard.diag.last_tap = "abrir " .. tostring(file and file:match("[^/]+$"))
     if not file or lfs.attributes(file, "mode") ~= "file" then
@@ -119,7 +119,7 @@ function Dashboard:openBook(file)
         local ReaderUI = require("apps/reader/readerui")
         local reader = ReaderUI.instance
         if reader and reader.document then
-            if reader.document.file == file then return end -- já está aberto
+            if reader.document.file == file then return end -- already open
             if reader.switchDocument then
                 reader:switchDocument(file)
                 return

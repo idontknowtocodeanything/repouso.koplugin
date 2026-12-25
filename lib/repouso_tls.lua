@@ -1,38 +1,38 @@
 --[[--
-7.19: confere o certificado HTTPS dos servidores que você já usa (o GitHub da
-atualização, o WebDAV do cofre e o do Mindwtr). Em Testar configuração, abre a
-conexão segura, lê o certificado e fecha, sem mandar pedido, usuário ou senha.
-7.21: também antes de cada pedido a eles (Tls.guard). 7.24: um do GitHub que não
-confere para sempre, porque de lá vem código. 7.31: num servidor seu, para até
-você dizer se confia nele (Tls.ask); a resposta vale para aquele servidor com
-aquele certificado. Data vencida (ou o relógio do Kindle errado) nunca para. O
-KOReader posterior ao v2026.07.2 confere sozinho; nele, Tls.guard não faz nada.
+7.19: checks the HTTPS certificate of the servers you already use (the update
+GitHub, the vault WebDAV and the Mindwtr one). In Testar configuração, opens the
+secure connection, reads the certificate and closes, without sending request, user or password.
+7.21: also before each request to them (Tls.guard). 7.24: a GitHub one that does not
+check out stops for good, because code comes from there. 7.31: on a server of yours, stops until
+you say whether you trust it (Tls.ask); the answer holds for that server with
+that certificate. An expired date (or a wrong Kindle clock) never stops. The
+KOReader after v2026.07.2 checks by itself; on it, Tls.guard does nothing.
 ]]
 local Tls = {
-    -- (posta pelo plugin) um servidor por linha: "servidor:porta" já conferiu; com a
-    -- impressão digital (SHA-256) depois, a pessoa confia nele com esse certificado
+    -- (set by the plugin) one server per line: "server:port" already checked out; with the
+    -- fingerprint (SHA-256) after it, the person trusts it with that certificate
     file = nil,
-    waiting = {}, -- "servidor:porta" -> { host, port, why, fp, changed }: parou, falta a pessoa responder
-    declined = {}, -- "servidor:porta" -> a impressão digital a que ela já disse não, desde que o KOReader abriu
-    TIMEOUT = 5, -- segundos para conectar e outro tanto para a conexão segura
-    -- 7.24: o que a pessoa lê quando a atualização ou um jogo para por isso
+    waiting = {}, -- "server:port" -> { host, port, why, fp, changed }: stopped, the person has yet to answer
+    declined = {}, -- "server:port" -> the fingerprint they already said no to, since KOReader opened
+    TIMEOUT = 5, -- seconds to connect and as many again for the secure connection
+    -- 7.24: what the person reads when the update or a game stops because of this
     GITHUB_TEXT = "O certificado do GitHub não confere, e nada foi baixado. Tente em outra rede. Se continuar, "
         .. "atualize o KOReader.",
     GITHUB = { "raw.githubusercontent.com", "api.github.com" },
-    -- listas de certificados: a do KOReader (caminho relativo à pasta dele) e
-    -- as do sistema
+    -- certificate lists: KOReader's (path relative to its folder) and
+    -- the system ones
     FILES = { "data/ca-bundle.crt", "data/cacert.pem", "/etc/ssl/certs/ca-certificates.crt",
         "/etc/ssl/certs/ca-bundle.crt", "/etc/ssl/cert.pem", "/etc/ssl/ca-bundle.pem",
         "/etc/pki/tls/certs/ca-bundle.crt", "/etc/pki/tls/cert.pem",
         "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem", "/usr/share/ssl/certs/ca-bundle.crt",
         "/usr/share/ssl/cert.pem", "/usr/local/share/certs/ca-root-nss.crt" },
-    -- 7.31: raízes públicas de reserva (Mozilla, MPL 2.0): a lista do sistema do Kindle é antiga
+    -- 7.31: spare public roots (Mozilla, MPL 2.0): the Kindle system list is old
     RESERVE = ((debug.getinfo(1, "S").source:match("^@(.*)/lib/[^/]*$")) or ".") .. "/exemplo/raizes-https.pem",
     DIRS = { "/etc/ssl/certs", "/etc/pki/tls/certs", "/usr/share/ssl/certs", "/usr/share/ca-certificates" },
 }
 
---- Servidor e porta de um endereço, sem usuário, senha nem caminho:
---- host, porta, https (ou nil).
+--- Server and port of an address, without user, password or path:
+--- host, port, https (or nil).
 function Tls.hostOf(url)
     local scheme, auth = tostring(url or ""):match("^%s*(%a+)://([^/?#%s]*)")
     if not scheme then return nil end
@@ -43,7 +43,7 @@ function Tls.hostOf(url)
     return (host:lower():gsub("%.$", "")), tonumber(port) or 443, scheme == "https"
 end
 
---- Os servidores a conferir: { host, port, https, who (nome sem identificar) }.
+--- The servers to check: { host, port, https, who (non-identifying name) }.
 function Tls.targets(plugin)
     local out, seen = {}, {}
     local function add(url, who)
@@ -61,7 +61,7 @@ function Tls.targets(plugin)
     local vault = plugin:vaultCloudRef()
     if vault then add(vault.address, "servidor do cofre") end
     if plugin:mindwtrConfigured() then add((plugin:mindwtrSource()), "servidor do Mindwtr") end
-    -- 7.31: calendários com senha e a caixa de receitas, se usada
+    -- 7.31: password-protected calendars and the recipe box, if used
     pcall(function()
         local CalDav, servers = require("repouso_caldav"), require("repouso_mindwtr").cloudServers()
         for _, u in ipairs((plugin:calendarUrls())) do
@@ -70,7 +70,7 @@ function Tls.targets(plugin)
         local box = plugin:getSetting("recipes_inbox") and require("repouso_recipe_inbox").source(plugin)
         if box then add(box.address, "servidor das receitas") end
     end)
-    -- 7.21: e os outros que já conferiram
+    -- 7.21: and the others that already checked out
     local f = Tls.file and io.open(Tls.file, "r")
     if f then
         for line in f:lines() do add("https://" .. (line:match("^%S+") or "") .. "/", "outro servidor seu") end
@@ -81,7 +81,7 @@ end
 
 local function isIp(host) return host:find(":", 1, true) ~= nil or host:match("^%d+%.%d+%.%d+%.%d+$") ~= nil end
 
---- O nome do certificado vale para `host`? "*.exemplo.org" vale um nível só.
+--- Does the certificate name hold for `host`? "*.exemplo.org" holds for one level only.
 function Tls.nameMatches(name, host)
     name, host = tostring(name):lower():gsub("%.$", ""), tostring(host):lower():gsub("%.$", "")
     if name == host then return true end
@@ -89,7 +89,7 @@ function Tls.nameMatches(name, host)
     return base ~= nil and not isIp(host) and host:match("^[^%.]+(%..+)$") == base
 end
 
---- O certificado é deste servidor? (LuaSec não confere o nome.)
+--- Is the certificate this server's? (LuaSec does not check the name.)
 function Tls.certMatches(cert, host)
     local san = (cert:extensions() or {})["2.5.29.17"] or {}
     for _, name in ipairs((isIp(host) and san.iPAddress or not isIp(host) and san.dNSName) or {}) do
@@ -100,18 +100,18 @@ function Tls.certMatches(cert, host)
     return false
 end
 
---- Contexto do LuaSec com a primeira lista de certificados que abrir:
---- ctx, caminho da lista (ou nil: este aparelho não tem nenhuma). À lista do
---- sistema soma a de reserva, na mesma conferência: nenhuma conexão a mais.
+--- LuaSec context with the first certificate list that opens:
+--- ctx, list path (or nil: this device has none). To the system list
+--- it adds the spare one, in the same check: no extra connection.
 function Tls.context(ssl, lfs)
     local function try(key, path)
         local cfg = { mode = "client", protocol = "any", verify = "peer",
-            options = { "all", "no_sslv2", "no_sslv3", "no_tlsv1" }, -- as do LuaSec
-            -- segue até o fim para saber o motivo; a conexão é fechada em seguida
+            options = { "all", "no_sslv2", "no_sslv3", "no_tlsv1" }, -- LuaSec's ones
+            -- goes to the end to learn the reason; the connection is closed right after
             verifyext = { "lsec_continue" }, [key] = path }
         local ok, ctx = pcall(ssl.newcontext, cfg)
         if ok and ctx and not path:find("^data/") and lfs.attributes(Tls.RESERVE, "mode") == "file" then
-            pcall(function() require("ssl.context").locations(ctx, Tls.RESERVE) end) -- sem ela, tudo segue igual
+            pcall(function() require("ssl.context").locations(ctx, Tls.RESERVE) end) -- without it, everything goes on the same
         end
         return ok and ctx or nil
     end
@@ -122,7 +122,7 @@ function Tls.context(ssl, lfs)
     for _, path in ipairs(Tls.DIRS) do
         if lfs.attributes(path, "mode") == "directory" then
             for name in lfs.dir(path) do
-                -- só serve a pasta com os nomes que o OpenSSL procura ("a1b2c3d4.0")
+                -- only a folder with the names OpenSSL looks for ("a1b2c3d4.0") works
                 local ctx = name:match("^%x%x%x%x%x%x%x%x%.%d+$") and try("capath", path)
                 if ctx then return ctx, path end
             end
@@ -135,8 +135,8 @@ local ISSUER = "o emissor não está na lista deste aparelho"
 local ISSUER_DATE = ISSUER .. ", e a data não vale"
 local SELF, OTHER = "certificado feito pelo próprio servidor", "é de outro servidor"
 
---- O motivo, a partir das mensagens do OpenSSL: "future", "expired" ou
---- "bad" com o texto curto. Outro problema pesa mais que a data.
+--- The reason, from the OpenSSL messages: "future", "expired" or
+--- "bad" with the short text. Another problem weighs more than the date.
 function Tls.reason(errors)
     local all = {}
     for _, list in pairs(type(errors) == "table" and errors or { { tostring(errors) } }) do
@@ -144,7 +144,7 @@ function Tls.reason(errors)
     end
     local text = table.concat(all, "; "):gsub("self%-signed", "self signed")
     local function has(s) return text:find(s, 1, true) ~= nil end
-    local chain = has("self signed certificate in") -- a raiz veio junto, mas a lista não a conhece
+    local chain = has("self signed certificate in") -- the root came along, but the list does not know it
     if has("self signed") and not chain then return "bad", SELF end
     if chain or has("issuer") or has("unable to verify") then return "bad", ISSUER end
     if has("not yet valid") then return "future" end
@@ -152,8 +152,8 @@ function Tls.reason(errors)
     return "bad", all[1] and all[1]:sub(1, 60) or "motivo desconhecido"
 end
 
--- O aperto de mão e a conferência numa conexão já com TLS: o resultado, o motivo,
--- se a conexão ficou pronta para uso e, se não confere, a impressão digital.
+-- The handshake and check on a connection already with TLS: the result, the reason,
+-- whether the connection is ready for use and, if it does not check out, the fingerprint.
 local function handshake(conn, host, block, total)
     conn:settimeout(block)
     conn:settimeout(total, "t")
@@ -171,15 +171,15 @@ local function handshake(conn, host, block, total)
     local c, w = "ok", nil
     if not good then c, w = Tls.reason(errors) end
     if w ~= SELF and not Tls.certMatches(cert, host) then c, w = "bad", OTHER end
-    -- (com o emissor desconhecido, a biblioteca não chega a dizer da data)
+    -- (with an unknown issuer, the library does not get to tell about the date)
     if w == ISSUER and cert.validat and not cert:validat(os.time()) then w = ISSUER_DATE end
     if c ~= "bad" then return c, w, true end
-    -- (um LuaSec sem a impressão digital: a confiança vale para o servidor, com qualquer certificado)
+    -- (a LuaSec without fingerprint: the trust holds for the server, with any certificate)
     return c, w, true, tostring(cert.digest and cert:digest("sha256") or "0"):lower()
 end
 
---- Conecta, confere e fecha. Devolve o resultado ("ok", "future", "expired",
---- "bad", "net", "nossl"), o motivo, se deu para ler o certificado e a impressão digital.
+--- Connects, checks and closes. Returns the result ("ok", "future", "expired",
+--- "bad", "net", "nossl"), the reason, whether the certificate could be read and the fingerprint.
 function Tls.check(t, ctx, ssl, socket)
     local sock = socket.tcp()
     if not sock then return "net" end
@@ -194,10 +194,10 @@ function Tls.check(t, ctx, ssl, socket)
     return code, why, up, fp
 end
 
--- ------------------------------------------- 7.21: antes de cada pedido
+-- ------------------------------------------- 7.21: before each request
 local function key(host, port) return host .. ":" .. tostring(port or 443) end
 
--- O que se sabe do servidor: "" (já conferiu), a impressão digital que a pessoa aceitou, ou nil.
+-- What is known of the server: "" (checked out), the fingerprint the person accepted, or nil.
 local function noted(host, port)
     local f = Tls.file and io.open(Tls.file, "r")
     if not f then return nil end
@@ -210,7 +210,7 @@ local function noted(host, port)
     return found
 end
 
--- troca a linha do servidor (num arquivo novo: uma queda no meio não perde as outras)
+-- replaces the server's line (in a new file: a crash midway does not lose the others)
 local function note(host, port, fp)
     if not Tls.file then return false end
     local k, keep = key(host, port), {}
@@ -227,10 +227,10 @@ local function note(host, port, fp)
     return ok and os.rename(tmp, Tls.file) or false
 end
 
---- O certificado deste servidor já conferiu uma vez neste Kindle?
+--- Has this server's certificate checked out once on this Kindle?
 function Tls.known(host, port) return noted(host, port) == "" end
 function Tls.remember(host, port) if not Tls.known(host, port) then note(host, port, "") end end
---- 7.31: a pessoa confia neste servidor, com este certificado (até ele mudar).
+--- 7.31: the person trusts this server, with this certificate (until it changes).
 function Tls.trust(host, port, fp) return fp ~= "" and note(host, port, fp) end
 function Tls.trusts(host, port, fp) return (fp or "") ~= "" and noted(host, port) == fp end
 
@@ -239,21 +239,21 @@ local function isGithub(host)
     return host:find("%.github%.com$") ~= nil or host:find("%.githubusercontent%.com$") ~= nil
 end
 
---- 7.24: do GitHub vem código que roda no Kindle: um certificado que não confere
---- para sempre, mesmo na primeira vez. Só um emissor desconhecido por uma lista
---- que não é a do KOReader não prova nada (a do sistema do Kindle é antiga).
+--- 7.24: code that runs on the Kindle comes from GitHub: a certificate that does not check out
+--- stops for good, even the first time. Only an unknown issuer by a list
+--- that is not KOReader's proves nothing (the Kindle system one is old).
 local function strict(host, why, list)
     return isGithub(host) and (why ~= ISSUER and why ~= ISSUER_DATE or tostring(list):find("^data/") ~= nil)
 end
 
--- a lista de certificados é cara de abrir: vale para os pedidos seguintes,
--- até a limpeza da memória
+-- the certificate list is expensive to open: kept for the following requests,
+-- until the memory cleanup
 local cache = setmetatable({}, { __mode = "v" })
 
---- Para um pedido https a um servidor da pessoa (`auth`: leva senha) ou ao
---- GitHub: a função que o LuaSocket usa para abrir a conexão, já conferindo o
---- certificado antes de mandar qualquer coisa, e um estado cujo `refused` traz
---- o motivo se ela parou. nil: segue pelo caminho de sempre.
+--- For an https request to a server of the person's (`auth`: carries a password) or to
+--- GitHub: the function LuaSocket uses to open the connection, already checking the
+--- certificate before sending anything, and a state whose `refused` holds
+--- the reason if it stopped. nil: takes the usual path.
 function Tls.guard(url, auth, block, total, deps)
     deps = deps or {}
     local host, port, https = Tls.hostOf(url)
@@ -261,7 +261,7 @@ function Tls.guard(url, auth, block, total, deps)
     local ours = auth or url:match("^%a+://[^/?#]*@") or isGithub(host)
     if not ours and not noted(host, port) then return nil end
     local ssl, socket = deps.ssl or require("ssl"), deps.socket or require("socket")
-    if ssl.checkhostname or not (ssl.newcontext and ssl.wrap) then return nil end -- o KOReader novo já confere
+    if ssl.checkhostname or not (ssl.newcontext and ssl.wrap) then return nil end -- the new KOReader already checks
     if (deps.http or require("socket.http")).PROXY then return nil end
     local ctx, list = cache.ctx, cache.list
     if not ctx then ctx, list = Tls.context(ssl, deps.lfs or require("libs/libkoreader-lfs")) end
@@ -271,7 +271,7 @@ function Tls.guard(url, auth, block, total, deps)
     return function()
         local conn = { sock = socket.tcp() }
         if not conn.sock then return nil, "sem conexão" end
-        -- o resto (send, receive, close, settimeout…) vai direto à conexão de dentro
+        -- the rest (send, receive, close, settimeout…) goes straight to the inner connection
         setmetatable(conn, { __index = function(_, name)
             local function f(self, ...) return self.sock[name](self.sock, ...) end
             conn[name] = f
@@ -303,7 +303,7 @@ function Tls.guard(url, auth, block, total, deps)
     end, state
 end
 
---- A frase de um resultado. `tr`: traduz (a tela); sem ela, em português (o registro).
+--- The sentence for a result. `tr`: translates (the screen); without it, in Portuguese (the log).
 function Tls.phrase(code, why, now, tr)
     tr = tr or function(s) return s end
     local day = os.date("%d-%m-%Y", now)
@@ -323,9 +323,9 @@ local ASKED = { [SELF] = "foi feito pelo próprio servidor", [ISSUER_DATE] = "o 
     [OTHER] = "é de outro servidor" }
 
 --[[--
-7.31: a pergunta, um servidor por vez, numa ação da pessoa. Devolve true se vai
-perguntar. `o`: { again = refazer o que parou, no = ela não confia em nenhum,
-force = pergunta de novo o que já teve "Não enviar", list = no lugar de Tls.waiting }.
+7.31: the question, one server at a time, on a user action. Returns true if it will
+ask. `o`: { again = redo what stopped, no = they trust none,
+force = ask again what already got "Não enviar", list = instead of Tls.waiting }.
 ]]
 function Tls.ask(plugin, o)
     local T, list = require("repouso_i18n").T, {}
@@ -345,7 +345,7 @@ function Tls.ask(plugin, o)
             return fn and fn()
         end
         local text
-        if t.why == ISSUER then -- nome e data certos: pode ser só a lista do Kindle, que é antiga
+        if t.why == ISSUER then -- name and date right: it may just be the Kindle list, which is old
             text = string.format(t.changed and T("O certificado de %s mudou, e o Kindle não reconhece quem o emitiu.")
                 or T("O Kindle não reconhece quem emitiu o certificado de %s."), t.host) .. "\n\n"
                 .. T("Nada foi enviado. Confie só se você conhece este servidor.")
@@ -373,9 +373,9 @@ function Tls.ask(plugin, o)
     return true
 end
 
---- Confere todos. Devolve as linhas para a tela, as mesmas sem identificar o
---- servidor da pessoa, um resumo (também sem identificar) para o Diagnóstico e
---- os servidores parados (7.21), para Tls.ask.
+--- Checks all. Returns the lines for the screen, the same without identifying the
+--- person's server, a summary (also non-identifying) for Diagnostics and
+--- the stopped servers (7.21), for Tls.ask.
 function Tls.run(plugin, deps)
     deps = deps or {}
     local T = require("repouso_i18n").T

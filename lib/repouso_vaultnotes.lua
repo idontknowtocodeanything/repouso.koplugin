@@ -1,33 +1,33 @@
 --[[--
-6.6.1: as anotações do Obsidian no Kindle (página Notas do painel).
+6.6.1: Obsidian notes on the Kindle (Notes page of the panel).
 
-Lê e grava na cópia do cofre no Kindle (a pasta "Cofre do Obsidian"). A
-sincronização (repouso_vault.lua) leva o que foi anotado aqui para o
-Obsidian e traz o que mudou lá. Duas formas, escolhidas no menu:
+Reads and writes the vault copy on the Kindle (the "Cofre do Obsidian" folder).
+Sync (repouso_vault.lua) takes what was noted here to
+Obsidian and brings what changed there. Two forms, chosen in the menu:
 
-- **uma nota só** (`obsidian_note`): a página mostra a nota; "Anotar"
-  acrescenta o texto no fim dela, sem data nem hora;
-- **uma pasta** (a do cofre inteiro ou uma subpasta): a página lista as
-  notas mais recentes; "+ Nova nota" cria uma.
+- **a single note** (`obsidian_note`): the page shows the note; "Anotar"
+  appends the text to its end, with no date or time;
+- **a folder** (the whole vault or a subfolder): the page lists the
+  most recent notes; "+ Nova nota" creates one.
 
-Toda gravação é inteira ou nada (arquivo temporário e troca de nome): o
-Kindle nunca fica com uma nota pela metade. Nada aqui roda no bloqueio.
+Every write is all or nothing (temporary file and rename): the
+Kindle never ends up with half a note. Nothing here runs on lock.
 ]]
 local lfs = require("libs/libkoreader-lfs")
 
 local VaultNotes = {
-    MAX_LIST = 12,           -- notas na página (as mais recentes)
-    MAX_READ = 512 * 1024,   -- notas maiores: só o começo na janela
-    MAX_EDIT = 48 * 1024,    -- acima disso, só "Anotar" (o teclado do Kindle fica lento)
-    TAIL_BYTES = 4096,       -- nota enorme: lê só o fim para acrescentar
-    VIEW_BLOCKS = 150,       -- 7.0: parágrafos na área de leitura da página (o resto, ao abrir)
-    -- 7.0: a nota escolhida na página e o trecho visto: { rel, page, mtime }
-    -- (só na memória: some ao reiniciar o KOReader)
+    MAX_LIST = 12,           -- notes on the page (the most recent)
+    MAX_READ = 512 * 1024,   -- larger notes: only the beginning in the window
+    MAX_EDIT = 48 * 1024,    -- above this, only "Anotar" (the Kindle keyboard gets slow)
+    TAIL_BYTES = 4096,       -- huge note: read only the end to append
+    VIEW_BLOCKS = 150,       -- 7.0: paragraphs in the page's reading area (the rest, on opening)
+    -- 7.0: the note chosen on the page and the part seen: { rel, page, mtime }
+    -- (memory only: gone when KOReader restarts)
     view = {},
 }
 
--- 6.6.2: dias da semana do título de cada dia na nota (sem depender do
--- idioma do sistema, que no Kindle costuma ser o inglês)
+-- 6.6.2: weekday names for each day's title in the note (not depending on the
+-- system language, which on the Kindle is usually English)
 
 local function readAll(path, max)
     local f = io.open(path, "rb")
@@ -45,8 +45,8 @@ local function mkdirs(path)
     end
 end
 
---- Grava inteiro ou nada. Devolve true ou nil, erro.
---- 7.24: `from`: um arquivo que vem antes de `data` (copiado aos pedaços).
+--- Writes all or nothing. Returns true or nil, error.
+--- 7.24: `from`: a file that comes before `data` (copied in chunks).
 function VaultNotes.writeFile(path, data, from)
     local dir = path:match("^(.*)/[^/]*$")
     if dir then mkdirs(dir) end
@@ -68,13 +68,13 @@ function VaultNotes.writeFile(path, data, from)
     end
     if ok then ok, werr = f:write(data) end
     local Safe = require("repouso_safe")
-    if ok and Safe.syncFile then ok = Safe.syncFile(f) end -- 7.19: uma queda de energia não corta a nota
+    if ok and Safe.syncFile then ok = Safe.syncFile(f) end -- 7.19: a power cut does not truncate the note
     local okc = f:close()
     if not ok or not okc then os.remove(tmp); return nil, tostring(werr or "falha ao gravar") end
-    -- a troca de nome substitui a nota antiga de uma vez (sem um instante
-    -- em que ela não existe); só se o sistema recusar, apaga antes
+    -- the rename replaces the old note at once (without an instant
+    -- where it does not exist); only if the system refuses, delete first
     local okr, rerr = os.rename(tmp, path)
-    if not okr and from then -- sem a troca de nome: só acrescenta, sem apagar nada
+    if not okr and from then -- without the rename: only append, delete nothing
         os.remove(tmp)
         f = io.open(path, "ab")
         okr = f and f:write(data)
@@ -85,22 +85,22 @@ function VaultNotes.writeFile(path, data, from)
         os.remove(path)
         okr, rerr = os.rename(tmp, path)
     end
-    if not okr then -- o antigo já saiu: grava direto, para não perder o texto
+    if not okr then -- the old one is already gone: write directly, so the text is not lost
         f = io.open(path, "wb")
         okr = f and f:write(data)
         okr = f and f:close() and okr
-        if not okr then return nil, tostring(rerr) end -- o texto fica no temporário
+        if not okr then return nil, tostring(rerr) end -- the text stays in the temporary file
         os.remove(tmp)
     end
     if dir then pcall(Safe.syncDirs, { [dir] = true }) end
-    -- 7.3.3: a lista das notas (guardada por 2 min) relê já: a nota gravada sobe
+    -- 7.3.3: the note list (kept for 2 min) is reread now: the saved note moves up
     pcall(function() require("repouso_vaultnav").invalidate() end)
-    pcall(function() require("repouso_plugins").invalidate() end) -- 7.22.1: as tarefas da nota do dia, no painel
+    pcall(function() require("repouso_plugins").invalidate() end) -- 7.22.1: the day note's tasks, on the panel
     return true
 end
 
---- Onde estão as notas: { dir, note (nome do arquivo ou nil), cloud } ou nil.
---- 7.4: as notas locais (só no Kindle, nunca sincronizam): koreader/repouso/notas
+--- Where the notes are: { dir, note (file name or nil), cloud } or nil.
+--- 7.4: local notes (Kindle only, never synced): koreader/repouso/notas
 function VaultNotes.localDir(plugin)
     local base = plugin and plugin.icsDir and plugin:icsDir()
     if type(base) ~= "string" then return nil end
@@ -113,16 +113,16 @@ function VaultNotes.localDir(plugin)
     return dir
 end
 
---- 7.4: qual seção da página Notas está aberta: "local" ou "vault" (o
---- cofre do Obsidian, se houver; sem cofre, sempre "local").
+--- 7.4: which section of the Notes page is open: "local" or "vault" (the
+--- Obsidian vault, if any; with no vault, always "local").
 function VaultNotes.space(plugin)
     local v = plugin and plugin:getSetting("obsidian_vault")
     if type(v) ~= "string" or v == "" then return "local" end
     return plugin:getSetting("notes_space") == "local" and "local" or "vault"
 end
 
---- A pasta das notas da seção aberta. `opts.vault`: sempre o cofre (nil sem
---- cofre). As notas locais não têm nota única nem servidor.
+--- The notes folder of the open section. `opts.vault`: always the vault (nil with no
+--- vault). Local notes have neither a single note nor a server.
 function VaultNotes.scope(plugin, opts)
     if not (opts and opts.vault) and VaultNotes.space(plugin) == "local" then
         local ld = VaultNotes.localDir(plugin)
@@ -131,7 +131,7 @@ function VaultNotes.scope(plugin, opts)
     local dir = plugin and plugin:getSetting("obsidian_vault")
     if type(dir) ~= "string" or dir == "" then return nil end
     local note = plugin:getSetting("obsidian_note")
-    -- 7.0.4: a nota pode estar numa subpasta do cofre ("Diário/Kindle.md")
+    -- 7.0.4: the note may be in a vault subfolder ("Diário/Kindle.md")
     if type(note) ~= "string" or not note:lower():match("%.md$") or note:find("..", 1, true) then note = nil end
     local cloud = plugin.vaultCloudRef and plugin:vaultCloudRef() or nil
     return { dir = (dir:gsub("/+$", "")), note = note, cloud = cloud }
@@ -142,15 +142,15 @@ function VaultNotes.title(rel)
     return ((tostring(rel or ""):match("([^/]+)$") or ""):gsub("%.[mM][dD]$", ""))
 end
 
---- 7.23: a data do nome do arquivo (que não aceita "/") como se lê:
---- "2026-12-24" ou "24-12-2026" → "24/12/2026".
+--- 7.23: the date in the file name (which does not accept "/") as it is read:
+--- "2026-12-24" or "24-12-2026" → "24/12/2026".
 function VaultNotes.shown(name)
     local s = tostring(name or "")
     s = s:gsub("%f[%d](%d%d%d%d)%-(%d%d)%-(%d%d)%f[%D]", "%3/%2/%1")
     return (s:gsub("%f[%d](%d%d)%-(%d%d)%-(%d%d%d%d)%f[%D]", "%1/%2/%3"))
 end
 
---- Tira o cabeçalho de propriedades (--- … ---) do começo da nota.
+--- Strips the properties header (--- … ---) from the start of the note.
 function VaultNotes.body(text)
     text = tostring(text or ""):gsub("\r\n", "\n")
     if text:sub(1, 4) == "---\n" then
@@ -163,7 +163,7 @@ function VaultNotes.body(text)
     return text
 end
 
---- Uma linha de Markdown como texto simples ("- [ ] x" → "○ x").
+--- A Markdown line as plain text ("- [ ] x" → "○ x").
 function VaultNotes.plain(line)
     local s = tostring(line or "")
     s = s:gsub("^%s*[-*+]%s+%[[xX]%]%s*", "✓ "):gsub("^%s*[-*+]%s+%[ %]%s*", "○ ")
@@ -174,10 +174,10 @@ function VaultNotes.plain(line)
     return s
 end
 
---- Blocos para mostrar: { text, heading = true|nil } (linhas vazias separam).
---- 7.2: as caixas de tarefa levam `task` ("open"/"done") e `line` (a linha
---- no texto inteiro, contando o cabeçalho de propriedades), para o toque
---- na área de leitura marcar a tarefa. 7.23: a folha à mão leva `hand` (o id).
+--- Blocks to show: { text, heading = true|nil } (blank lines separate).
+--- 7.2: task boxes carry `task` ("open"/"done") and `line` (the line
+--- in the whole text, counting the properties header), so that a tap
+--- in the reading area marks the task. 7.23: the handwritten sheet carries `hand` (the id).
 function VaultNotes.blocks(text)
     local out = {}
     local body = VaultNotes.body(text)
@@ -193,7 +193,7 @@ function VaultNotes.blocks(text)
         local task = (mark == " " and "open") or ((mark == "x" or mark == "X") and "done") or nil
         local hand = line:find("![[", 1, true) and require("repouso_handtext").lineId(line) or nil
         local p = hand and require("repouso_i18n").T("Nota à mão") or VaultNotes.plain(line):gsub("%s+$", "")
-        -- 7.6.6: linha recuada que não é item de lista continua o item de cima
+        -- 7.6.6: an indented line that is not a list item continues the item above
         local cont = not heading
                 and line:match("^%s+%S")
                 and not line:match("^%s*[-*+]%s")
@@ -213,9 +213,9 @@ function VaultNotes.blocks(text)
     return out
 end
 
---- 7.2: marca ou desmarca a caixa da linha `line` (do texto inteiro) e grava.
---- Devolve true e se ficou feita, ou nil, erro. Notas enormes ficam de fora
---- (só o começo delas é lido).
+--- 7.2: checks or unchecks the box on line `line` (of the whole text) and writes.
+--- Returns true and whether it ended up done, or nil, error. Huge notes are left out
+--- (only their beginning is read).
 function VaultNotes.toggleTask(dir, rel, line)
     local a = lfs.attributes(dir .. "/" .. rel)
     if not a or a.mode ~= "file" then return nil, "a nota não está no Kindle" end
@@ -229,15 +229,15 @@ function VaultNotes.toggleTask(dir, rel, line)
     return true, done
 end
 
---- As notas da pasta, as mais recentes primeiro: { rel, name, mtime, size }.
+--- The folder's notes, most recent first: { rel, name, mtime, size }.
 function VaultNotes.list(dir, max)
     local Vault = require("repouso_vault")
-    -- 7.3: o mesmo índice do navegador do cofre (2 min; esquecido a cada
-    -- mudança): o painel não percorre o cofre inteiro a cada redesenho
+    -- 7.3: the same index as the vault browser (2 min; forgotten on each
+    -- change): the panel does not walk the whole vault on every redraw
     local okn, files = pcall(function() return require("repouso_vaultnav").index(dir) end)
     if not okn or type(files) ~= "table" then files = Vault.listLocal(dir) end
     local list = {}
-    -- 7.0.4: as tarefas do TaskNotes ficam na página Tarefas, não aqui
+    -- 7.0.4: TaskNotes tasks go on the Tasks page, not here
     local tasks_dir
     pcall(function()
         local f = require("repouso_tasknotes").config(dir).tasksFolder
@@ -259,12 +259,12 @@ function VaultNotes.list(dir, max)
     return list, total
 end
 
---- Texto da nota (ou nil). Notas enormes: só o começo.
+--- Note text (or nil). Huge notes: only the beginning.
 function VaultNotes.read(dir, rel)
     return readAll(dir .. "/" .. rel, VaultNotes.MAX_READ)
 end
 
---- 7.26: o mesmo, mas da nota enorme, o fim (onde se anota e onde está a folha à mão).
+--- 7.26: the same, but for a huge note, the end (where you add and where the handwritten sheet is).
 function VaultNotes.readEnd(dir, rel)
     local path = dir .. "/" .. rel
     if (lfs.attributes(path, "size") or 0) <= VaultNotes.MAX_READ then return VaultNotes.read(dir, rel) end
@@ -276,7 +276,7 @@ function VaultNotes.readEnd(dir, rel)
     return s and s:gsub("^[^\n]*\n", "", 1) or nil
 end
 
---- 7.23: o que "Anotar" acrescenta: só o texto, sem data nem hora.
+--- 7.23: what "Anotar" appends: only the text, no date or time.
 function VaultNotes.entry(text)
     local t = tostring(text or ""):gsub("\r\n", "\n"):gsub("^%s+", ""):gsub("%s+$", "")
     return t ~= "" and t .. "\n" or nil
@@ -284,8 +284,8 @@ end
 
 local function isItem(line) return line:match("^%s*[-*+]%s") ~= nil or line:match("^%s*%d+[.)]%s") ~= nil end
 
---- O que vai depois de `cur` (o texto atual, ou só o fim dele): uma linha em
---- branco e a anotação (um item de lista continua a lista de cima).
+--- What goes after `cur` (the current text, or just its end): a blank
+--- line and the entry (a list item continues the list above).
 function VaultNotes.addition(cur, entry)
     if cur == "" then return entry end
     local pre = cur:sub(-1) ~= "\n" and "\n" or ""
@@ -295,14 +295,14 @@ function VaultNotes.addition(cur, entry)
     return pre .. entry
 end
 
---- Acrescenta uma anotação no fim do texto da nota (cria a nota se não existir). Devolve true ou nil, erro.
+--- Appends an entry to the end of the note text (creates the note if missing). Returns true or nil, error.
 function VaultNotes.append(dir, rel, text, now)
     local entry = VaultNotes.entry(text)
     if not entry then return nil, "anotação vazia" end
     local path = dir .. "/" .. rel
     local a = lfs.attributes(path)
     if a and (a.size or 0) > VaultNotes.MAX_READ then
-        -- nota enorme: lê só o fim e copia o resto aos pedaços (7.24: uma falha no meio não a estraga)
+        -- huge note: read only the end and copy the rest in chunks (7.24: a failure midway does not break it)
         local f, err = io.open(path, "rb")
         if not f then return nil, tostring(err) end
         f:seek("end", -VaultNotes.TAIL_BYTES)
@@ -311,19 +311,19 @@ function VaultNotes.append(dir, rel, text, now)
         return VaultNotes.writeFile(path, VaultNotes.addition(tail, entry), path)
     end
     local cur = readAll(path)
-    if not cur and a then return nil, "não deu para ler" end -- a nota existe: não a troca por uma vazia
+    if not cur and a then return nil, "não deu para ler" end -- the note exists: do not replace it with an empty one
     if not cur then cur = VaultNotes.template(VaultNotes.title(rel), now, dir) end
-    -- 7.26: o texto entra acima das folhas à mão do fim: a tinta continua logo abaixo dele
+    -- 7.26: the text goes above the handwritten sheets at the end: the ink continues right below it
     local HT = require("repouso_handtext")
     local head, sheets = cur, ""
     if not HT.lineId((entry:gsub("%s+$", ""))) then head, sheets = HT.split(cur) end
     return VaultNotes.writeFile(path, head .. VaultNotes.addition(head, entry) .. (sheets ~= "" and "\n" .. sheets or ""))
 end
 
---- 6.6.2: o começo de uma nota nova (propriedades que o Obsidian mostra
---- e o título). A data, só nas propriedades (e em dd/mm/aaaa).
---- 7.25: nas notas locais (`dir` é a pasta delas), só o título: quem lê as
---- propriedades é o Obsidian, e elas não vão para lá.
+--- 6.6.2: the start of a new note (properties that Obsidian shows
+--- and the title). The date, only in the properties (and as dd/mm/aaaa).
+--- 7.25: in local notes (`dir` is their folder), only the title: it is Obsidian that
+--- reads the properties, and these notes do not go there.
 function VaultNotes.template(name, now, dir)
     local head = "# " .. VaultNotes.shown(name) .. "\n"
     if dir and dir == VaultNotes._local_dir then return head end
@@ -331,22 +331,22 @@ function VaultNotes.template(name, now, dir)
         .. head
 end
 
---- Nome de arquivo seguro para o cartão do Kindle (FAT32) e para o Obsidian.
---- `max`: até quantos bytes (80; no Renomear, mais: nada do nome antigo se perde).
+--- File name safe for the Kindle card (FAT32) and for Obsidian.
+--- `max`: up to how many bytes (80; on Rename, more: nothing of the old name is lost).
 function VaultNotes.safeName(title, max)
     max = max or 80
     local t = tostring(title or ""):gsub("[%c]", " "):gsub('[\\/:%*%?"<>|#%^%[%]]', " ")
     t = t:gsub("%s+", " "):gsub("^[%s%.]+", ""):gsub("[%s%.]+$", "")
     if #t > max then
-        while max > 0 and (t:byte(max + 1) or 0) >= 0x80 and t:byte(max + 1) < 0xC0 do max = max - 1 end -- letra inteira
+        while max > 0 and (t:byte(max + 1) or 0) >= 0x80 and t:byte(max + 1) < 0xC0 do max = max - 1 end -- whole character
         t = t:sub(1, max):gsub("[%s%.]+$", "")
     end
     return t
 end
 
---- Cria uma nota nova na raiz da pasta (7.2: ou na subpasta `sub`).
---- Devolve o caminho relativo ou nil, erro.
---- `make(nome)`: o texto dela (sem ele, só o título).
+--- Creates a new note at the folder root (7.2: or in the subfolder `sub`).
+--- Returns the relative path or nil, error.
+--- `make(nome)`: its text (without it, only the title).
 function VaultNotes.create(dir, title, now, sub, make)
     local name = VaultNotes.safeName(title)
     if name == "" then name = "Anotação " .. os.date("%d-%m-%Y", now or os.time()) end
@@ -364,14 +364,14 @@ function VaultNotes.create(dir, title, now, sub, make)
     return rel
 end
 
---- 7.29: cria a nota com o texto digitado: a 1ª linha dá o título. Se ela é comprida ou é um item de
---- lista, o nome sai dela, e ela também fica inteira no texto.
+--- 7.29: creates the note with the typed text: line 1 gives the title. If it is long or is a list
+--- item, the name comes from it, and it also stays whole in the text.
 function VaultNotes.createFrom(dir, text, now, sub)
     text = tostring(text or ""):gsub("\r\n?", "\n"):gsub("^%s*\n", ""):gsub("%s+$", "")
     local first, rest = text:match("^([^\n]*)\n?(.*)$")
     local plain = first:gsub("^%s*#+%s+", "")
     local line = plain:gsub("^%s*[-*+]%s+", "")
-    -- 7.30: "1. arroz" só é item se adiante há o 2 (ou outro 1): "2026. Um ano" é um título
+    -- 7.30: "1. arroz" is only an item if a 2 (or another 1) follows: "2026. Um ano" is a title
     local num, dot = first:match("^%s*(%d+)([.)])%s+%S")
     for n, d in ("\n" .. rest):gmatch("\n%s*(%d+)([.)])%s") do
         if num and d == dot and (tonumber(n) == tonumber(num) or tonumber(n) == num + 1) then
@@ -381,12 +381,12 @@ function VaultNotes.createFrom(dir, text, now, sub)
     end
     line = line:gsub("^%[.%]%s+", "")
     local whole, name = VaultNotes.safeName(line, 1000), VaultNotes.safeName(line)
-    if not name:match("[%w\128-\255]") then name = "" end -- só sinais: a data dá o nome
+    if not name:match("[%w\128-\255]") then name = "" end -- only symbols: the date gives the name
     local keep = line ~= plain or name ~= whole
-    if name ~= whole and #name > 0 then name = name:match("^(.*%S)%s+%S*$") or name end -- sem palavra partida
+    if name ~= whole and #name > 0 then name = name:match("^(.*%S)%s+%S*$") or name end -- no split words
     return VaultNotes.create(dir, name, now, sub, function(final, ...)
         local head = VaultNotes.template(final, ...)
-        if not keep and plain:find("[^#%s]") then -- 7.30: só "#": a data fica como título
+        if not keep and plain:find("[^#%s]") then -- 7.30: only "#": the date is the title
             local own = "# " .. VaultNotes.shown(final) .. "\n"
             head = head:sub(1, -#own - 1) .. "# " .. plain:match("^%s*(.-)%s*$") .. "\n"
         end
@@ -395,17 +395,17 @@ function VaultNotes.createFrom(dir, text, now, sub)
     end)
 end
 
---- Troca o texto inteiro da nota (Editar). Devolve true ou nil, erro.
+--- Replaces the whole note text (Edit). Returns true or nil, error.
 function VaultNotes.save(dir, rel, text)
     text = tostring(text or ""):gsub("\r\n", "\n")
     if text ~= "" and text:sub(-1) ~= "\n" then text = text .. "\n" end
     return VaultNotes.writeFile(dir .. "/" .. rel, text)
 end
 
---- 7.0.4: exclui a nota do Kindle; com servidor, ela entra na lista do que
---- sai de lá na próxima sincronização (`deletes`: o arquivo da lista).
---- 7.24: `renames`: se ela mudou de nome e o servidor ainda tem a de antes, é
---- essa que sai de lá. Devolve true ou nil, erro.
+--- 7.0.4: deletes the note from the Kindle; with a server, it joins the list of what
+--- gets removed there on the next sync (`deletes`: the list file).
+--- 7.24: `renames`: if it was renamed and the server still has the old one, that
+--- is the one removed there. Returns true or nil, error.
 function VaultNotes.remove(dir, rel, deletes, renames)
     if type(rel) ~= "string" or rel == "" or rel:find("..", 1, true) then return nil, "nota inválida" end
     local path = dir .. "/" .. rel
@@ -425,15 +425,15 @@ function VaultNotes.remove(dir, rel, deletes, renames)
     return true
 end
 
---- Pode abrir no teclado para editar? (notas grandes: só Anotar)
+--- Can it open in the keyboard for editing? (large notes: only Anotar)
 function VaultNotes.editable(dir, rel)
     local a = lfs.attributes(dir .. "/" .. rel)
     return not a or (a.size or 0) <= VaultNotes.MAX_EDIT
 end
 
---- 7.0: a nota para a área de leitura da página Notas: o nome, os
---- parágrafos (até VIEW_BLOCKS: o fim, numa nota de anotações, ou o começo)
---- e o trecho que você deixou aberto (se a nota não mudou desde então).
+--- 7.0: the note for the Notes page's reading area: the name, the
+--- paragraphs (up to VIEW_BLOCKS: the end, in a running-entries note, or the beginning)
+--- and the part you left open (if the note has not changed since).
 function VaultNotes.viewData(dir, rel, from_end)
     local text = VaultNotes.read(dir, rel)
     local a = lfs.attributes(dir .. "/" .. rel)
@@ -447,9 +447,9 @@ function VaultNotes.viewData(dir, rel, from_end)
         blocks = keep
         cut_before, cut_after = from_end, not from_end
     end
-    -- a hora e o tamanho: uma anotação nova no mesmo segundo também conta
+    -- time and size: a new entry in the same second also counts
     local mtime = a and string.format("%d:%d", a.modification or 0, a.size or 0) or "0"
-    -- 7.2: nota grande demais para regravar: as caixas não marcam daqui
+    -- 7.2: note too large to rewrite: boxes cannot be checked from here
     if a and (a.size or 0) > VaultNotes.MAX_READ then
         for _, b in ipairs(blocks) do b.line = nil end
     end
@@ -459,14 +459,14 @@ function VaultNotes.viewData(dir, rel, from_end)
         from_end = from_end, cut_before = cut_before, cut_after = cut_after, mtime = mtime, page = page }
 end
 
---- 7.0: escolhe a nota (e o trecho) da área de leitura.
+--- 7.0: picks the note (and part) of the reading area.
 function VaultNotes.setView(rel, page, mtime)
     VaultNotes.view = { rel = rel, page = page, mtime = mtime }
 end
 
---- Tudo o que a página Notas mostra: a lista (só nomes e datas; 7.2: as
---- fixadas primeiro) e o texto da nota escolhida. (7.2: os outros plugins
---- saíram desta página; continuam na linha do painel e no menu.)
+--- Everything the Notes page shows: the list (only names and dates; 7.2: pinned
+--- ones first) and the chosen note's text. (7.2: the other plugins
+--- left this page; they remain on the panel line and in the menu.)
 function VaultNotes.pageData(plugin, now)
     now = now or os.time()
     local data = {}
@@ -485,9 +485,9 @@ function VaultNotes.pageData(plugin, now)
             data.note = VaultNotes.viewData(sc.dir, sc.note, true)
         else
             data.mode = "folder"
-            -- 7.24: uma nota com folhas mudou de nome fora daqui (pelo USB)? As folhas vão com ela
+            -- 7.24: was a note with sheets renamed outside here (over USB)? The sheets go with it
             if plugin.icsDir then pcall(function() require("repouso_handtext").adopt(plugin) end) end
-            -- 7.3.3: a ordem da lista (recentes ou nome), a mesma do navegador do cofre
+            -- 7.3.3: list order (recent or name), the same as the vault browser
             local by_name = plugin.getSetting and plugin:getSetting("notes_sort") == "name"
             data.sort = by_name and "name" or "recent"
             local recent, total = VaultNotes.list(sc.dir, by_name and math.huge or nil)
@@ -499,7 +499,7 @@ function VaultNotes.pageData(plugin, now)
                 end)
                 for i = #recent, VaultNotes.MAX_LIST + 1, -1 do recent[i] = nil end
             end
-            -- 7.2: as fixadas (no Kindle) vêm primeiro
+            -- 7.2: pinned ones (on the Kindle) come first
             local list, seen = {}, {}
             local pins = plugin.getSetting and plugin:getSetting("notes_pinned")
             for _, rel in ipairs(type(pins) == "table" and pins or {}) do
@@ -513,20 +513,20 @@ function VaultNotes.pageData(plugin, now)
             for _, it in ipairs(recent) do
                 if not seen[it.rel] then seen[it.rel] = true; list[#list + 1] = it end
             end
-            -- 7.0: a lista só tem o nome e a data; o texto, na área de leitura
+            -- 7.0: the list only has name and date; the text, in the reading area
             for _, it in ipairs(list) do
                 it.when = os.date("%d/%m/%Y", it.mtime)
             end
-            -- 7.9: as notas à mão (do Repouso e os cadernos do Ink Away) na mesma lista
+            -- 7.9: handwritten notes (Repouso's and Ink Away notebooks) in the same list
             local okh, HNotes = pcall(require, "repouso_handnote_notes")
             local hand = okh and plugin.icsDir and select(2, pcall(HNotes.items, plugin, now))
             if type(hand) == "table" and #hand > 0 then
                 list = HNotes.merge(list, hand, by_name, VaultNotes.MAX_LIST + #hand)
             end
             data.list, data.total = list, total
-            -- 7.0: a nota escolhida (a primeira, se nenhuma) na área de leitura.
-            -- 7.2: também uma nota fora das recentes (escolhida no navegador do
-            -- cofre ou na janela da nota), se ela existe no Kindle
+            -- 7.0: the chosen note (the first, if none) in the reading area.
+            -- 7.2: also a note outside the recent ones (chosen in the vault
+            -- browser or in the note window), if it exists on the Kindle
             local pick = list[1]
             local want = VaultNotes.view.rel
             if okh and HNotes.isHand(want) then
@@ -554,7 +554,7 @@ function VaultNotes.pageData(plugin, now)
             end
         end
     end
-    -- 7.23: as folhas à mão da nota (a hora da tinta entra na conta das páginas)
+    -- 7.23: the note's handwritten sheets (the ink time counts for the pages)
     if data.note and data.note.blocks and plugin.icsDir then
         data.note.plugin = plugin
         local HT, n = require("repouso_handtext"), 0

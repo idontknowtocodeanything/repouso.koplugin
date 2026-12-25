@@ -1,23 +1,23 @@
 --[[--
-7.26: o texto da nota na folha à mão. A nota é uma página só: o que foi
-escrito com o teclado aparece em cima, como na nota, e a caneta escreve na
-folha logo abaixo. O texto é só desenhado: não vira traço nem a borracha o
-apaga; um toque nele abre o teclado.
+7.26: the note text on the handwritten sheet. The note is a single page: what was
+typed with the keyboard appears on top, as in the note, and the pen writes on the
+sheet right below. The text is only drawn: it does not become a stroke nor does the eraser
+remove it; a tap on it opens the keyboard.
 
-A tinta é guardada a partir do fim do texto (o alto da folha). O texto pode
-crescer ou diminuir: a tinta anda junto e nunca muda de lugar na folha. Um
-texto comprido mostra só o fim, e nunca toma o lugar de tinta que já existe;
-a folha antiga, escrita de cima a baixo, abre como sempre abriu.
+The ink is stored from the end of the text (the top of the sheet). The text may
+grow or shrink: the ink moves along and never changes place on the sheet. A
+long text shows only its end, and never takes the place of existing ink;
+the old sheet, written from top to bottom, opens as it always did.
 ]]
 local Blitbuffer = require("ffi/blitbuffer")
 local HN = require("repouso_handnote")
 
-local MAX_ABOVE, MAX_BELOW, SQUEEZED = 0.45, 0.25, 0.3 -- partes da folha
-local MAX_BYTES = 3000 -- mais que isso não cabe; medir custa
+local MAX_ABOVE, MAX_BELOW, SQUEEZED = 0.45, 0.25, 0.3 -- sheet parts
+local MAX_BYTES = 3000 -- more than this doesn't fit; measuring is costly
 
 return function(NoteScreen)
 
---- O texto acima e abaixo desta folha, sem as propriedades e o título.
+--- The text above and below this sheet, without the properties and title.
 function NoteScreen:noteText()
     local VN, HT = require("repouso_vaultnotes"), require("repouso_handtext")
     local rel = self.note.rel
@@ -26,7 +26,7 @@ function NoteScreen:noteText()
     return HT.around(require("repouso_panels").untitled(VN.body(raw), rel), self.id)
 end
 
--- um pedaço de até `n` bytes, do fim ou do começo, numa quebra de linha (ou de palavra)
+-- a piece of up to `n` bytes, from the end or start, at a line (or word) break
 local function piece(md, n, from_end)
     if #md <= n then return md, false end
     if from_end then
@@ -40,8 +40,8 @@ local function piece(md, n, from_end)
     return s:sub(1, s:match(".*()\n", math.floor(n / 2)) or s:match(".*()%s") or n):gsub("[\192-\255][\128-\191]*$", ""), true
 end
 
---- Desenha `md` numa imagem de até `room` de altura: o fim (`from_end`) ou o
---- começo dele, em blocos inteiros. nil se nada cabe.
+--- Draw `md` in an image of up to `room` height: its end (`from_end`) or
+--- start, in whole blocks. nil if nothing fits.
 function NoteScreen:textImage(md, room, from_end)
     md = md:gsub("\r", ""):gsub("^%s*\n", ""):gsub("%s+$", "")
     if md == "" or room < 3 * self.m then return nil end
@@ -77,7 +77,7 @@ function NoteScreen:textImage(md, room, from_end)
             return bb
         end
         free(items)
-        -- nem o último bloco coube: um pedaço menor dele
+        -- not even the last block fit: a smaller piece of it
         n = math.floor(math.min(n, #md) * 0.6)
         if n < 24 then break end
     end
@@ -85,8 +85,8 @@ function NoteScreen:textImage(md, room, from_end)
     return nil
 end
 
---- Põe o texto da nota nesta folha; o que sobra é da caneta (self.canvas).
---- true: a folha da caneta mudou.
+--- Put the note text on this sheet; what remains is the pen's (self.canvas).
+--- true: the pen's sheet changed.
 function NoteScreen:placeText()
     self:dropText()
     local base, before = self.L.canvas, self.canvas
@@ -95,9 +95,9 @@ function NoteScreen:placeText()
         local ok, err = pcall(function()
             local above, below = self:noteText()
             local mx, my = HN.extent(self.page)
-            -- o que a tinta deixa livre: na folha escrita até o pé, o texto de sempre continua no lugar
+            -- what the ink leaves free: on a sheet written to the bottom, the usual text stays in place
             local free = base.h - my - 1
-            -- a tinta não cabe nem na folha inteira (deitada): já vai reduzida, e o texto a acompanha
+            -- the ink doesn't fit even the whole sheet (landscape): it goes scaled, and the text follows
             local small = self.page.scale or mx >= base.w or my >= base.h
             local t = { above = self:textImage(above, math.floor(small and base.h * SQUEEZED
                 or math.min(base.h * MAX_ABOVE, free)), true) }
@@ -130,15 +130,15 @@ function NoteScreen:paintText()
     if t and t.below then self.frame:blitFrom(t.below, base.x, cv.y + cv.h, 0, 0, base.w, t.below:getHeight()) end
 end
 
---- O toque em `p` é no texto?
+--- Is the tap at `p` on the text?
 function NoteScreen:textHit(p)
     local b, cv = self.L.canvas, self.canvas
     if not self.text or p.x < b.x or p.x >= b.x + b.w or p.y < b.y or p.y >= b.y + b.h then return false end
     return p.y < cv.y or p.y >= cv.y + cv.h
 end
 
---- Dá para passar ao teclado daqui? A folha solta com tinta vira nota; a de
---- uma nota, se a nota é do lugar (Locais ou Obsidian) aberto agora.
+--- Can you switch to the keyboard from here? A loose sheet with ink becomes a note; that of
+--- a note, if the note belongs to the place (Locais or Obsidian) open now.
 function NoteScreen:canType()
     if self.stand or not self.plugin then return false end
     if not self.note then return not HN.empty(self.page) end
@@ -146,7 +146,7 @@ function NoteScreen:canType()
     return sc ~= nil and sc.dir == self.note.sc.dir
 end
 
---- O teclado, na mesma nota: fecha a folha e edita o texto; depois, a nota.
+--- The keyboard, on the same note: close the sheet and edit the text; then, the note.
 function NoteScreen:typeHere()
     if not self:canType() then self:rebuild(); return self:refresh("ui") end
     local VN, Panels = require("repouso_vaultnotes"), require("repouso_panels")

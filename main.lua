@@ -1,28 +1,28 @@
 --[[--
-Repouso — painel (dashboard) para KOReader, pensado para o Kindle Basic 3.
+Repouso — panel (dashboard) for KOReader, designed for the Kindle Basic 3.
 
-Nome único ("repouso") para não ser confundido pela loja de plugins com
-outros "dashboard.koplugin" e receber atualizações de outro repositório.
+Unique name ("repouso") so the plugin store does not confuse it with
+other "dashboard.koplugin" and receive updates from another repository.
 
-* Relógio 24h com data em português
-* Próximos eventos de calendários .ics (arquivos locais e/ou URLs)
-* Sugestões de próximas leituras (série, autor, coleções, novidades)
-* Clima atual e previsão (Open-Meteo, sem chave; ou Pirate Weather, com chave)
+* 24h clock with date in Portuguese
+* Upcoming events from .ics calendars (local files and/or URLs)
+* Next-read suggestions (series, author, collections, new additions)
+* Current weather and forecast (Open-Meteo, no key; or Pirate Weather, with key)
 
-Dois modos:
-  1. Tela de descanso: substitui a imagem de suspensão do KOReader.
-  2. Painel: tela cheia com o aparelho acordado, relógio ao vivo.
+Two modes:
+  1. Sleep screen: replaces KOReader's suspend image.
+  2. Panel: full screen with the device awake, live clock.
 
-Compatibilidade com o SimpleUI:
-  * não altera o FileManager, a home, a barra inferior nem a barra superior
-    (o SimpleUI continua dono dessas telas)
-  * ações "Repouso" registradas no Dispatcher → pode ser usada em gestos e
-    em qualquer atalho que aceite ações do KOReader
-  * capas vêm do mesmo cache do Navegador de capas que o SimpleUI usa
-  * API em PluginShare.repouso para outros plugins/patches
+SimpleUI compatibility:
+  * does not change the FileManager, the home, the bottom bar or the top bar
+    (SimpleUI still owns those screens)
+  * "Repouso" actions registered in Dispatcher → usable in gestures and
+    in any shortcut that accepts KOReader actions
+  * covers come from the same Cover browser cache SimpleUI uses
+  * API in PluginShare.repouso for other plugins/patches
 ]]
 
-do -- 7.22.1: os módulos ficam em lib/ (veja carregar.lua)
+do -- 7.22.1: the modules live in lib/ (see carregar.lua)
     local dir = debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$") or "."
     local Load = dofile(dir .. "/carregar.lua")
     Load.install()
@@ -48,9 +48,9 @@ local Extras = require("repouso_extras")
 local Updater = require("repouso_updater")
 local Mindwtr = require("repouso_mindwtr")
 local Log = require("repouso_log")
--- notícias e notas só carregam quando usadas (nada disso roda ao abrir o KOReader)
--- (gravar num campo também vai para o módulo: antes `RSS.keep_days = 7`
--- ficava só neste atalho e o prazo de guarda escolhido no menu era ignorado)
+-- news and notes only load when used (none of this runs when KOReader opens)
+-- (writing a field also goes to the module: before, `RSS.keep_days = 7`
+-- stayed only on this shortcut and the retention chosen in the menu was ignored)
 local RSS = setmetatable({}, {
     __index = function(_, k) return require("repouso_rss")[k] end,
     __newindex = function(_, k, v) require("repouso_rss")[k] = v end,
@@ -64,7 +64,7 @@ end
 local DEFAULTS = require("repouso_defaults")
 
 
-local settings -- LuaSettings compartilhado entre instâncias (FM e Leitor)
+local settings -- LuaSettings shared between instances (FM and Reader)
 local function loadSettings()
     if not settings then
         settings = require("repouso_store").wrap(LuaSettings:open(DataStorage:getSettingsDir() .. "/repouso.lua"))
@@ -72,7 +72,7 @@ local function loadSettings()
     return settings
 end
 
--- Cache de capas (Blitbuffers) dos livros sugeridos
+-- Cache of covers (Blitbuffers) of suggested books
 local cover_cache = {}
 
 local Safe = require("repouso_safe")
@@ -82,9 +82,9 @@ local Dashboard = WidgetContainer:extend{
     is_doc_only = false,
 }
 
---- Partes do plugin em arquivos próprios (repouso_sync, repouso_diag...):
---- recebem o Dashboard e o que precisam daqui. Se uma faltar (instalação
---- incompleta), o resto do plugin carrega e o diagnóstico diz qual faltou.
+--- Parts of the plugin in their own files (repouso_sync, repouso_diag...):
+--- they receive the Dashboard and what they need from here. If one is missing (incomplete
+--- install), the rest of the plugin loads and the diagnostics say which is missing.
 local function mixin(name, shared)
     local ok, err = pcall(function() require(name)(Dashboard, shared) end)
     if not ok then
@@ -94,11 +94,11 @@ local function mixin(name, shared)
 end
 
 ---------------------------------------------------------------------------
--- Configurações
+-- Settings
 ---------------------------------------------------------------------------
 Dashboard.DEFAULTS = DEFAULTS
 
--- 5.4: tipo esperado das configurações sem padrão (as com padrão usam o tipo dele)
+-- 5.4: expected type of settings without a default (those with one use its type)
 local SETTING_TYPES = {
     battery_log = "table", battery_panel = "table", calendar_rules = "table", known_calendars = "table",
     mindwtr_queue = "table", never_suggest = "table", news_groups = "table", news_read = "table",
@@ -109,7 +109,7 @@ local SETTING_TYPES = {
     weather_lon = "number",
     hide_words = "string", news_save_dir = "string", pirate_key = "string", ics_dir = "string",
     books_dir = "string", tbr_collection = "string", weather_city = "string",
-    -- 7.31: um arquivo importado ou editado à mão deixava o painel sem abrir
+    -- 7.31: an imported or hand-edited file left the panel unable to open
     panel_task_groups_hidden = "table", countdown_list = "table", skip_today = "table", stand_power = "table",
     notes_pinned = "table", notes_recent = "table", games_picked = "table", recipes_inbox = "table",
     recipe_progress = "table", holiday_state = "string", update_available = "string", vault_text = "string",
@@ -119,11 +119,11 @@ local SETTING_TYPES = {
 }
 Dashboard.SETTING_TYPES = SETTING_TYPES
 
---- Configuração guardada, ou o padrão. Um valor de tipo errado (arquivo
---- editado à mão, importado ou de outra versão) vale como ausente; número
---- guardado como texto ("30") é convertido.
+--- Stored setting, or the default. A value of the wrong type (file
+--- edited by hand, imported or from another version) counts as absent; a number
+--- stored as text ("30") is converted.
 function Dashboard:getSetting(key)
-    local v = loadSettings():readSetting(key) -- 7.5.1: Obsidian desligado = sem cofre nem servidor
+    local v = loadSettings():readSetting(key) -- 7.5.1: Obsidian off = no vault and no server
     if (key == "obsidian_vault" or key == "obsidian_cloud") and loadSettings():readSetting("obsidian_off") then
         return nil
     end
@@ -139,38 +139,38 @@ function Dashboard:getSetting(key)
     return v
 end
 
---- 7.28: toda gravação dos ajustes passa por aqui (repouso_store.lua).
+--- 7.28: every settings write goes through here (repouso_store.lua).
 function Dashboard.saveStore(st) return require("repouso_store").save(Dashboard, st) end
 
 function Dashboard:setSetting(key, value)
     local st = loadSettings()
-    -- 7.30: o mesmo valor não vai ao cartão de novo. Uma tabela sempre vai (pode
-    -- ter mudado por dentro), e o que ficou pendente ou não gravou também
+    -- 7.30: the same value does not go to storage again. A table always goes (it may
+    -- have changed inside), and so does what was pending or failed to save
     local same = type(value) ~= "table" and st:readSetting(key) == value and not Dashboard._soft_dirty
     if value == nil then
         st:delSetting(key)
     else
         st:saveSetting(key, value)
     end
-    if not same then Dashboard.saveStore(st) end -- 7.1: o que estava pendente vai junto
-    -- 6.6.7: qualquer ajuste muda a assinatura do painel (a tela toda é
-    -- atualizada, não só a faixa do relógio)
+    if not same then Dashboard.saveStore(st) end -- 7.1: what was pending goes along
+    -- 6.6.7: any setting changes the panel signature (the whole screen is
+    -- refreshed, not just the clock band)
     Dashboard.settings_rev = (Dashboard.settings_rev or 0) + 1
 end
 
--- servidores, calendários e pastas: repouso_sources.lua
+-- servers, calendars and folders: repouso_sources.lua
 mixin(
     "repouso_sources",
     { CalendarStore = CalendarStore, DataStorage = DataStorage, Device = Device, Mindwtr = Mindwtr }
 )
 
 ---------------------------------------------------------------------------
--- Ciclo de vida
+-- Lifecycle
 ---------------------------------------------------------------------------
--- configurações de versões antigas: repouso_migrate.lua
+-- settings from old versions: repouso_migrate.lua
 mixin("repouso_migrate", { Log = Log, Updater = Updater, loadSettings = loadSettings })
 
---- Idioma das telas (o escolhido, ou o do KOReader).
+--- Screen language (the chosen one, or KOReader's).
 function Dashboard.applyLanguage()
     local ok, I18n = pcall(require, "repouso_i18n")
     if ok and I18n then I18n.setLanguage(Dashboard.getSetting(Dashboard, "language")) end
@@ -194,7 +194,7 @@ function Dashboard:init()
         Dashboard._pending_mode = nil
         pcall(self.applyMode, self, m)
     end
-    if Dashboard._pending_smart then -- 7.27: instalação nova
+    if Dashboard._pending_smart then -- 7.27: new install
         Dashboard._pending_smart = nil
         pcall(self.applyMode, self, "smart", nil, "lock")
     end
@@ -204,7 +204,7 @@ function Dashboard:init()
     pcall(function() require("repouso_tls").file = self:icsDir() .. "/certificados.txt" end) -- 7.21
     if not Log.dir then
         Log.setDir(self:icsDir())
-        pcall(function() require("repouso_recipe_server").sweep() end) -- 7.26: a regra do firewall que uma queda deixou
+        pcall(function() require("repouso_recipe_server").sweep() end) -- 7.26: the firewall rule a crash left behind
         pcall(function()
             local model = Device.model or (Device.getDeviceModel and Device:getDeviceModel()) or "?"
             local avail = Dashboard.memAvailableKB and Dashboard.memAvailableKB()
@@ -214,12 +214,12 @@ function Dashboard:init()
                 .. (self:getSetting("safe_screensaver") and " · modo seguro ligado" or ""))
         end)
     end
-    -- 5.5: o KOReader fechou no meio de um preparo do Repouso? (uma vez por sessão)
+    -- 5.5: did KOReader close in the middle of a Repouso preparation? (once per session)
     if not Dashboard._activity_checked and type(self.checkLastActivity) == "function" then
         Dashboard._activity_checked = true
         local okc, closed = pcall(self.checkLastActivity, self)
-        -- 5.6: fechou no meio de um preparo do Repouso: nesta sessão nada de
-        -- preparos em segundo plano (a tela de descanso funciona igual)
+        -- 5.6: closed in the middle of a Repouso preparation: no background
+        -- preparations this session (the sleep screen works the same)
         if okc and type(closed) == "table" and self:getSetting("auto_quiet") ~= false then
             Dashboard.quiet_session = closed.name
             Dashboard.diag.quiet_session = closed
@@ -232,42 +232,42 @@ function Dashboard:init()
         self.ui.menu:registerToMainMenu(self)
     end
     Dashboard.current = self; pcall(function() require("repouso_shelffill").install(self) end)
-    -- ao abrir o KOReader com internet: avisa de versão nova (uma vez por sessão)
+    -- when KOReader opens with internet: tells of a new version (once per session)
     if not Dashboard._start_notice then
         Dashboard._start_notice = true
         self:scheduleUpdateNotice(15)
-        -- 5.4.3: ao abrir NÃO confere o serviço do framework: o KOReader
-        -- acabou de criá-lo, e registrar um segundo com o mesmo nome no mesmo
-        -- processo pode derrubar o KOReader. Só ao acordar (onResume).
+        -- 5.4.3: on open do NOT check the framework service: KOReader
+        -- has just created it, and registering a second one with the same name in the same
+        -- process can crash KOReader. Only on wake (onResume).
         if Dashboard.noFramework() and Device.isKindle and Device:isKindle() and not self:getSetting("nofw_warned") then
             self:setSetting("nofw_warned", true)
             UIManager:scheduleIn(4, function() pcall(Dashboard.warnNoFramework) end)
         end
     end
     Dashboard.patchScreensaver()
-    -- outros plugins (ex.: SimpleUI, carregado depois por ordem alfabética)
-    -- podem interceptar a tela de descanso por cima da nossa: reaplica
-    -- depois que todos os plugins terminaram de carregar
+    -- other plugins (e.g. SimpleUI, loaded later by alphabetical order)
+    -- may intercept the sleep screen over ours: reapply
+    -- after all plugins have finished loading
     UIManager:nextTick(function()
         pcall(Dashboard.patchScreensaver)
         pcall(function() require("repouso_memory").conductor() end)
-        -- ações rápidas do SimpleUI (Repouso, Agenda, Clima)
+        -- SimpleUI quick actions (Repouso, Agenda, Weather)
         local SUI = require("repouso_simpleui")
         local function reg() return SUI.register(function() return Dashboard.findInstance() end) end
         local ok, n = pcall(reg)
-        -- se o SimpleUI ainda não carregou o módulo, tenta de novo um pouco depois
+        -- if SimpleUI has not loaded the module yet, try again a bit later
         if not (ok and n > 0) then UIManager:scheduleIn(3, function() pcall(reg) end) end
     end)
-    -- prepara sugestões e o trecho do dia com folga, longe da hora de bloquear
+    -- prepares suggestions and the day's excerpt early, well away from lock time
     self:scheduleWarm(8)
 
     local PluginShare = require("pluginshare")
     PluginShare.repouso = {
-        -- abre o painel
+        -- opens the panel
         show = function() if Dashboard.current then Dashboard.current:showStandby() end end,
-        -- devolve o widget de tela cheia (mode = "standby" | "screensaver")
+        -- returns the full-screen widget (mode = "standby" | "screensaver")
         build = function(mode) return Dashboard.current and Dashboard.current:buildView(mode) end,
-        -- dados crus, para quem quiser montar o próprio módulo/visual
+        -- raw data, for those who want to build their own module/visual
         getEvents = function() return Dashboard.current and Dashboard.current:buildContext("standby").events end,
         getSuggestions = function() return Dashboard.current and Dashboard.current:buildContext("standby").books end,
         getWeather = function() return Dashboard.current and Weather.load(Dashboard.current:icsDir()) end,
@@ -276,9 +276,9 @@ end
 
 function Dashboard:onCloseWidget()
     self._closed = true
-    pcall(Dashboard.flushSoft, true) -- 7.1: carimbos pendentes
+    pcall(Dashboard.flushSoft, true) -- 7.1: pending stamps
     self:cancelWake()
-    -- solta o pré-cálculo agendado: não segura o leitor fechado na memória
+    -- releases the scheduled precomputation: does not hold the closed reader in memory
     if self._warm_fn then
         pcall(UIManager.unschedule, UIManager, self._warm_fn)
         self._warm_fn = nil
@@ -293,38 +293,38 @@ function Dashboard:onCloseWidget()
     if Dashboard.current == self then Dashboard.current = nil end
 end
 
--- Momentos em que garantimos ficar por cima de outras interceptações
+-- Moments when we make sure to stay on top of other interceptions
 function Dashboard:onReaderReady()
-    Dashboard.markBusy(8) -- o leitor ainda está paginando
+    Dashboard.markBusy(8) -- the reader is still paginating
     Dashboard.current = self
     Dashboard.patchScreensaver(); pcall(self.hideJornal, self)
-    -- 5.4.2: o primeiro bloqueio com o livro já encontra tudo pronto
+    -- 5.4.2: the first lock with the book already finds everything ready
     Dashboard._warm_reading_at = nil
     self:onPageUpdate()
-    -- 5.8: a capa do bloqueio, uma vez por livro, com o leitor já parado
+    -- 5.8: the lock cover, once per book, with the reader already idle
     pcall(self.scheduleLockCover, self)
 end
 function Dashboard:onFlushSettings() Dashboard.patchScreensaver() end
--- 5.9: desligar ou reiniciar o aparelho encerra os downloads em andamento
--- (o processo separado não fica sozinho gravando arquivos)
+-- 5.9: powering off or restarting the device ends running downloads
+-- (the separate process is not left alone writing files)
 function Dashboard:onPowerOff() require("repouso_bg").cancelAll("desligando"); pcall(Dashboard.flushSoft, true) end
 Dashboard.onReboot = Dashboard.onPowerOff
--- 7.24: outro plugin pede memória ("soft" ou "critical"; ex.: o Memory Conductor do Storefront)
+-- 7.24: another plugin asks for memory ("soft" or "critical"; e.g. Storefront's Memory Conductor)
 function Dashboard:onMemoryReclaim(level)
-    Dashboard._prep = nil -- 7.28: o que foi solto pede um preparo novo
+    Dashboard._prep = nil -- 7.28: what was released asks for a new preparation
     require("repouso_memory").reclaim(level)
 end
 function Dashboard:onSuspend()
-    Dashboard._suspended = true -- downloads automáticos em andamento param na próxima etapa
+    Dashboard._suspended = true -- running automatic downloads stop at the next step
     self:cancelWake()
-    Log.asleep = true -- 7.1: o registro espera acordar para ir ao disco
-    -- painel aberto ao bloquear: o tempo dormindo não conta como painel
+    Log.asleep = true -- 7.1: the log waits for wake to go to disk
+    -- panel open on lock: time asleep does not count as panel time
     if Dashboard._panel_open then pcall(self.panelBattery, self, "suspend") end
     Dashboard.patchScreensaver()
     pcall(Dashboard.releaseFrameworkFlag)
 end
 
---- Instância viva do plugin: a atual, ou a do leitor / biblioteca abertos.
+--- Live plugin instance: the current one, or that of the open reader / library.
 function Dashboard.findInstance()
     local cur = Dashboard.current
     if cur and not cur._closed then return cur end
@@ -337,7 +337,7 @@ function Dashboard.findInstance()
     return cur
 end
 
---- 7.24: os nomes das ações, no idioma escolhido.
+--- 7.24: the action names, in the chosen language.
 local Dispatcher = { registerAction = function(_, id, def)
     def.title = T(def.title)
     return KODispatcher:registerAction(id, def)
@@ -382,7 +382,7 @@ function Dashboard:onDispatcherRegisterActions()
     Dispatcher:registerAction("repouso_new_task", {
         category = "none", event = "RepousoNewTask", title = "Repouso: nova tarefa", general = true,
     })
-    -- 6.1: leitura da semana e o livro em leitura
+    -- 6.1: the week's reading and the book being read
     Dispatcher:registerAction("repouso_reading", {
         category = "none", event = "ShowRepousoReading", title = "Repouso: leitura da semana", general = true,
     })
@@ -420,12 +420,12 @@ function Dashboard:onRefreshRepouso()
     return true
 end
 
--- Livro terminado/fechado: as sugestões mudam
+-- Book finished/closed: suggestions change
 function Dashboard:onCloseDocument()
-    -- 6.6.6: capítulo e último grifo guardados antes de o livro fechar
+    -- 6.6.6: chapter and last highlight saved before the book closes
     pcall(self.rememberReading, self); pcall(self.hideJornal, self, true)
     BookAdvisor.invalidate(); Dashboard.scheduleWarmAny(3)
-    -- livro fechado: a atualização automática adiada durante a leitura acontece agora
+    -- book closed: the automatic update postponed during reading happens now
     UIManager:scheduleIn(8, function() Dashboard.whenIdle(function()
         local p = Dashboard.findInstance()
         if p and not p._closed and not Dashboard._suspended then pcall(p.autoRefresh, p) end
@@ -438,16 +438,16 @@ function Dashboard:onCloseDocument()
 end
 function Dashboard:onEndOfBook() BookAdvisor.invalidate(); self:scheduleWarm(3) end
 
---[[ Trabalho em segundo plano (download, sugestões) trava a tela por alguns
-     segundos num Kindle. Enquanto o usuário interage (acabou de acordar,
-     está abrindo um livro), esse trabalho espera. ]]
+--[[ Background work (download, suggestions) freezes the screen for a few
+     seconds on a Kindle. While the user is interacting (just woke it,
+     is opening a book), that work waits. ]]
 Dashboard.busy_until, Dashboard.BUSY_MAX = 0, 60
 function Dashboard.markBusy(secs)
     Dashboard.busy_until = math.max(Dashboard.busy_until, os.time() + (secs or 15))
 end
 function Dashboard.whenIdle(fn)
     local wait = Dashboard.busy_until - os.time()
-    -- 7.31: mais que isso é a hora do Kindle que voltou (a espera durava até ela alcançar)
+    -- 7.31: more than this is the Kindle time that came back (the wait lasted until it caught up)
     if wait > Dashboard.BUSY_MAX then Dashboard.busy_until, wait = 0, 0 end
     if wait > 0 then
         UIManager:scheduleIn(wait + 1, function() Dashboard.whenIdle(fn) end)
@@ -461,23 +461,23 @@ function Dashboard:onResume()
     Log.asleep = nil
     Dashboard.lock_light = nil; pcall(Dashboard.logWake)
     if self.standby_screen and not self.standby_screen.static then pcall(self.panelBattery, self, "open") end
-    -- sem framework: o Kindle derrubou o serviço "framework iniciado" ao
-    -- dormir; sem ele o próximo bloqueio não chega ao KOReader
+    -- no framework: the Kindle dropped the "framework started" service on
+    -- going to sleep; without it the next lock does not reach KOReader
     if Dashboard.noFramework() then
         UIManager:scheduleIn(1, function() pcall(Dashboard.checkFrameworkFlag) end)
     end
-    -- o primeiro toque depois de acordar (ex.: abrir um livro) vem antes
+    -- the first touch after waking (e.g. opening a book) comes first
     Dashboard.markBusy(10)
-    -- 6.2: grifo em rodízio: o próximo bloqueio mostra outro trecho (só memória)
+    -- 6.2: rotating highlight: the next lock shows another excerpt (memory only)
     pcall(self.rotateQuote, self)
     self:scheduleWake()
-    pcall(self.scheduleLockCover, self) -- 7.26.1: bloqueou antes de a capa ficar pronta
+    pcall(self.scheduleLockCover, self) -- 7.26.1: locked before the cover was ready
     self:scheduleWarm(6, true)
 end
 
---- 7.28: o trabalho de depois de acordar, um só por vez. Bloqueou antes: não roda, e
---- o próximo acordar marca de novo (a fila, os dados velhos e a bateria esperam).
---- 20 s: tempo de o Wi-Fi reconectar de verdade depois de acordar.
+--- 7.28: the after-wake work, only one at a time. Locked first: it does not run, and
+--- the next wake schedules it again (the queue, stale data and battery wait).
+--- 20 s: time for Wi-Fi to really reconnect after waking.
 Dashboard.WAKE_SECS = 20
 function Dashboard:cancelWake()
     if self._wake_fn then UIManager:unschedule(self._wake_fn) end
@@ -485,14 +485,14 @@ function Dashboard:cancelWake()
 end
 function Dashboard:scheduleWake()
     self:cancelWake()
-    local mark = {} -- (o whenIdle pode esperar mais: a vez antiga não vale)
+    local mark = {} -- (whenIdle may wait longer: the old turn does not count)
     self._wake_mark = mark
     self._wake_fn = function()
         self._wake_fn = nil
         Dashboard.whenIdle(function()
             if self._closed or Dashboard._suspended or self._wake_mark ~= mark then return end
             self._wake_mark = nil
-            pcall(self.afterWake, self) -- bateria, limpeza do dia (repouso_news)
+            pcall(self.afterWake, self) -- battery, daily cleanup (repouso_news)
             self:autoRefresh()
             self:sendLeftover()
         end)
@@ -500,13 +500,13 @@ function Dashboard:scheduleWake()
     UIManager:scheduleIn(Dashboard.WAKE_SECS, self._wake_fn)
 end
 
--- preparo do bloqueio (caches): repouso_warm.lua
+-- lock preparation (caches): repouso_warm.lua
 mixin("repouso_warm", {
     BookAdvisor = BookAdvisor, CalendarStore = CalendarStore, Extras = Extras, Log = Log, Mindwtr = Mindwtr,
     RSS = RSS, UIManager = UIManager, Weather = Weather, logger = logger, TbrList = TbrList,
 })
 
---- 7.22: bloqueou antes de a fila do Mindwtr sair e o Wi-Fi não caiu: vai agora.
+--- 7.22: locked before the Mindwtr queue went out and Wi-Fi did not drop: send now.
 function Dashboard:sendLeftover()
     local Queue = require("repouso_mwqueue")
     if #Queue.ready(self) == 0 or not self:mindwtrConfigured() then return end
@@ -517,12 +517,12 @@ end
 function Dashboard:onNetworkConnected()
     UIManager:scheduleIn(2, function() Dashboard.whenIdle(function()
         if self._closed then return end
-        -- 5.3.1: rede nova: a falha de antes não vale mais
+        -- 5.3.1: new network: the earlier failure no longer counts
         local HttpClient = require("repouso_http")
         HttpClient.markUp()
-        if Dashboard._suspended then return end -- 7.28: bloqueado, nada de rede: vai ao acordar
-        -- 5.2: primeiro o que ficou na fila do Mindwtr sem Wi-Fi (7.3: no
-        -- processo separado, pela etapa das tarefas; antes era aqui na tela)
+        if Dashboard._suspended then return end -- 7.28: locked, no network: goes on wake
+        -- 5.2: first what stayed in the Mindwtr queue without Wi-Fi (7.3: in the
+        -- separate process, by the tasks step; before it was here on screen)
         local okq, q = pcall(function() return require("repouso_mwqueue").list(self) end)
         if okq and type(q) == "table" and #q > 0 and self:mindwtrConfigured() then
             Safe.background("fila do Mindwtr", self.download, self, true, "mindwtr", false, function()
@@ -534,8 +534,8 @@ function Dashboard:onNetworkConnected()
     end) end)
 end
 
---- 5.2: envia ao Mindwtr o que ficou na fila (Feita, Amanhã, + Nova sem Wi-Fi).
---- Só com Wi-Fi conectado e o Kindle acordado; uma vez por vez.
+--- 5.2: sends Mindwtr what was queued (Done, Tomorrow, + New without Wi-Fi).
+--- Only with Wi-Fi connected and the Kindle awake; once at a time.
 function Dashboard:flushMindwtrQueue(http)
     local Queue = require("repouso_mwqueue")
     if Dashboard._mw_flushing or Dashboard._suspended or #Queue.list(self) == 0 then return nil end
@@ -550,7 +550,7 @@ function Dashboard:flushMindwtrQueue(http)
     Dashboard.diag.mindwtr_queue = string.format("fila do Mindwtr: %d enviada(s), %d descartada(s), %d esperando%s",
         sent, dropped, left, err and (" (" .. tostring(err) .. ")") or "")
     Log.add(err and "aviso" or "info", Dashboard.diag.mindwtr_queue)
-    -- 5.4: a janela Tarefas mostra quando a fila não conseguiu enviar
+    -- 5.4: the Tasks window shows when the queue failed to send
     Dashboard.diag.mindwtr_queue_error = (err and left > 0) and tostring(err) or nil
     Dashboard.diag.mindwtr_queue_dropped = dropped > 0 and dropped or nil
     Queue.notice(note)
@@ -562,21 +562,21 @@ function Dashboard:flushMindwtrQueue(http)
 end
 
 ---------------------------------------------------------------------------
--- Dados
+-- Data
 ---------------------------------------------------------------------------
--- capas e sugestões: repouso_data.lua; X-Ray: repouso_xray.lua; dados da tela: repouso_context.lua
+-- covers and suggestions: repouso_data.lua; X-Ray: repouso_xray.lua; screen data: repouso_context.lua
 local scaled_cache = {}
 mixin("repouso_data", { BookAdvisor = BookAdvisor, Device = Device, Extras = Extras, Safe = Safe, TbrList = TbrList,
     cover_cache = cover_cache, scaled_cache = scaled_cache, logger = logger })
 mixin("repouso_xray", { T = T, UIManager = UIManager })
-mixin("repouso_handnote_lock", {}) -- 7.7: notas à mão no bloqueio
+mixin("repouso_handnote_lock", {}) -- 7.7: handwritten notes on the lock screen
 mixin("repouso_context", {
     CalendarStore = CalendarStore, DashboardView = DashboardView, Device = Device, Extras = Extras,
     Mindwtr = Mindwtr, RSS = RSS, T = T, Weather = Weather, loadSettings = loadSettings, logger = logger,
 })
 
---- KOReader iniciado sem o framework do Kindle ("KOReader (no framework)"
---- no KUAL): mais memória livre; o registro e o diagnóstico mostram.
+--- KOReader started without the Kindle framework ("KOReader (no framework)"
+--- in KUAL): more free memory; the log and diagnostics show it.
 function Dashboard.noFramework()
     return os.getenv("STOP_FRAMEWORK") == "yes"
 end
@@ -589,20 +589,20 @@ Dashboard.NOFW_WARNING = "KOReader aberto sem o framework do Kindle.\n\n"
     .. "Se ainda travar, abra pelo item \"KOReader\" do KUAL (sem \"no framework\") e mande o registro do Repouso.\n\n"
     .. "Este aviso aparece só uma vez."
 
---- Aviso (uma vez só) sobre o modo sem framework.
+--- Notice (once only) about no-framework mode.
 function Dashboard.warnNoFramework()
     Log.info("aviso: KOReader sem framework")
     UIManager:show(InfoMessage:new{ text = Dashboard.NOFW_WARNING, timeout = 15 })
 end
 
---- Como sair da tela de descanso, pela configuração do KOReader
---- (Proteção de tela › Manter a tela de descanso).
+--- How to leave the sleep screen, per KOReader's setting
+--- (Screensaver › Keep the sleep screen).
 function Dashboard.unlockHint()
     local delay
     pcall(function() delay = G_reader_settings:readSetting("screensaver_delay") end)
     if delay == "tap" then return T("Bloqueado · toque na tela para voltar") end
     if delay == "gesture" then return T("Bloqueado · faça o gesto de saída para voltar") end
-    -- 6.1: com a janela de toque ao acordar, dá para abrir um item logo depois
+    -- 6.1: with the touch window on wake, an item can be opened right after
     local plugin = Dashboard.findInstance and Dashboard.findInstance()
     if plugin and plugin:getSetting("tap_actions") and (tonumber(plugin:getSetting("lock_tap_secs")) or 0) > 0
         and (delay == nil or delay == "disable") then
@@ -611,13 +611,13 @@ function Dashboard.unlockHint()
     return T("Bloqueado · aperte o botão de ligar para voltar")
 end
 
---- "bloqueio 0,6 s" / "bloqueio lento: 2,4 s" (ou nil).
+--- "bloqueio 0,6 s" / "bloqueio lento: 2,4 s" (or nil).
 function Dashboard:lockText()
     local ms = Dashboard.diag.timing_ms
     if not ms then return nil end
     local slow = ms >= (tonumber(self:getSetting("lock_slow_ms")) or 2000)
     local show = self:getSetting("show_lock_time")
-    -- o aviso automático de bloqueio lento some depois de 3 horas
+    -- the automatic slow-lock notice goes away after 3 hours
     if slow and not show and os.time() - (Dashboard.diag.timing_at or 0) > 3 * 3600 then return nil end
     if not slow and not show then return nil end
     local secs = string.format("%.1f", ms / 1000):gsub("%.", ",")
@@ -646,7 +646,7 @@ local function isConnected()
     return ok2 and connected
 end
 
---- O Wi-Fi está ligado? (nil: não dá para saber)
+--- Is Wi-Fi on? (nil: cannot tell)
 local function wifiOn()
     local ok, NetworkMgr = pcall(require, "ui/network/manager")
     if not ok or type(NetworkMgr) ~= "table" or not NetworkMgr.isWifiOn then return nil end
@@ -656,7 +656,7 @@ local function wifiOn()
 end
 Dashboard.wifiOn = wifiOn
 
--- atualização do plugin e downloads: repouso_sync.lua
+-- plugin update and downloads: repouso_sync.lua
 mixin("repouso_sync", {
     BookAdvisor = BookAdvisor, CalendarStore = CalendarStore, Extras = Extras, InfoMessage = InfoMessage,
     Log = Log, Mindwtr = Mindwtr, RSS = RSS, Safe = Safe, UIManager = UIManager, Updater = Updater,
@@ -664,12 +664,12 @@ mixin("repouso_sync", {
 })
 
 ---------------------------------------------------------------------------
--- Telas
+-- Screens
 ---------------------------------------------------------------------------
 function Dashboard:showStandby(origin, page)
     if self.standby_screen then return end
-    -- passos no registro (gravados na hora): se o KOReader fechar, a última
-    -- linha diz onde parou
+    -- steps in the log (written at once): if KOReader closes, the last
+    -- line says where it stopped
     local t0 = Dashboard.nowMs and Dashboard.nowMs() or 0
     pcall(function()
         local okm, mem = pcall(Dashboard.memoryText)
@@ -677,23 +677,23 @@ function Dashboard:showStandby(origin, page)
             .. (self.ui and self.ui.document and " · livro aberto" or " · biblioteca")
             .. (okm and mem and (" · " .. tostring(mem)) or ""))
     end)
-    -- com pouca memória livre (ex.: a tela inicial do SimpleUI aberta com as
-    -- capas dela), libera as capas guardadas antes de montar
+    -- with little free memory (e.g. SimpleUI's home screen open with its
+    -- covers), frees the stored covers before building
     pcall(Dashboard.relieveMemory)
     local DashboardScreen = require("repouso_screen")
     self.standby_screen = DashboardScreen:new{ plugin = self, page = page }
     pcall(function() Log.info(string.format("painel: montado em %d ms", math.floor(Dashboard.nowMs() - t0))) end)
     UIManager:show(self.standby_screen, "full")
-    -- primeira tela da manhã: resumo do dia por cima (uma vez por dia)
+    -- first screen of the morning: day summary on top (once a day)
     local morning = false
     local okm, shown = pcall(self.maybeMorning, self)
     if okm then morning = shown end
-    -- com o resumo aberto, o aviso de versão espera um pouco mais
+    -- with the summary open, the version notice waits a bit longer
     self:scheduleUpdateNotice(morning and 20 or 3)
 end
 
--- 5.4: o resto do painel, por assunto, em arquivos próprios (antes tudo
--- aqui, com 2.700 linhas). Todos recebem as mesmas peças.
+-- 5.4: the rest of the panel, by subject, in its own files (before, all
+-- here, 2,700 lines). All receive the same pieces.
 do
     local parts = {
         BookAdvisor = BookAdvisor, CalendarStore = CalendarStore, Device = Device, Extras = Extras,
@@ -708,10 +708,10 @@ do
         mixin(name, parts)
     end
 end
-mixin("repouso_autolock", {}) -- 7.26: a tela de descanso Automática (depois de context e modes)
+mixin("repouso_autolock", {}) -- 7.26: the Automatic sleep screen (after context and modes)
 
--- tela de descanso: repouso_lock.lua. Se não carregar, o Kindle bloqueia com a
--- imagem do KOReader e o resto do plugin continua funcionando.
+-- sleep screen: repouso_lock.lua. If it does not load, the Kindle locks with
+-- KOReader's image and the rest of the plugin keeps working.
 do
     local ok, err = pcall(function() require("repouso_lock")(Dashboard) end)
     if not ok then
@@ -723,30 +723,30 @@ do
     end
 end
 
--- diagnóstico, relatório e memória: repouso_diag.lua
+-- diagnostics, report and memory: repouso_diag.lua
 mixin("repouso_diag", {
     CalendarStore = CalendarStore, Device = Device, InfoMessage = InfoMessage, Log = Log, Safe = Safe,
     UIManager = UIManager, cover_cache = cover_cache, scaled_cache = scaled_cache,
 })
 
--- ajudantes do menu (números, opções, pastas, cidade): repouso_settings.lua
+-- menu helpers (numbers, options, folders, city): repouso_settings.lua
 mixin("repouso_settings", {
     BookAdvisor = BookAdvisor, CalendarStore = CalendarStore, DEFAULTS = DEFAULTS, InfoMessage = InfoMessage,
     Log = Log, Mindwtr = Mindwtr, Safe = Safe, UIManager = UIManager, Weather = Weather,
 })
 
 ---------------------------------------------------------------------------
--- 3.5: resumo da manhã (primeira tela do dia, entre 5 h e 11 h)
+-- 3.5: morning summary (first screen of the day, between 5 am and 11 am)
 ---------------------------------------------------------------------------
--- exportar e importar as configurações: repouso_export.lua
+-- export and import settings: repouso_export.lua
 mixin("repouso_export", {
     BookAdvisor = BookAdvisor, CalendarStore = CalendarStore, DEFAULTS = DEFAULTS, InfoMessage = InfoMessage,
     Log = Log, Mindwtr = Mindwtr, Safe = Safe, UIManager = UIManager, Weather = Weather,
     loadSettings = loadSettings,
 })
 
--- o menu fica em repouso_menu.lua; se faltar (instalação manual incompleta),
--- o plugin continua funcionando e o menu explica como resolver
+-- the menu is in repouso_menu.lua; if missing (incomplete manual install),
+-- the plugin keeps working and the menu explains how to fix it
 Dashboard._menu_error = nil
 do
     local ok, err = pcall(function() require("repouso_menu")(Dashboard) end)
@@ -775,7 +775,7 @@ do
     end
 end
 
--- Eventos do KOReader protegidos: um erro aqui vira aviso, não fecha o programa.
+-- Protected KOReader events: an error here becomes a notice, does not close the program.
 for _, name in ipairs({
     "onReaderReady", "onFlushSettings", "onSuspend", "onCloseDocument", "onEndOfBook", "onPageUpdate",
     "onResume", "onNetworkConnected", "onCloseWidget", "onDispatcherRegisterActions", "onPowerOff", "onReboot",
@@ -783,8 +783,8 @@ for _, name in ipairs({
 }) do
     local fn = Dashboard[name]
     if type(fn) == "function" then
-        -- 5.9: eventos que todos os plugins recebem: o Repouso nunca os
-        -- consome (devolver true pararia o evento antes dos outros plugins)
+        -- 5.9: events all plugins receive: Repouso never consumes
+        -- them (returning true would stop the event before other plugins)
         Dashboard[name] = function(...)
             Safe.quiet("evento " .. name, fn, ...)
             return nil
@@ -799,9 +799,9 @@ for _, name in ipairs({
     Dashboard[name] = Safe.wrap("ação " .. name, Dashboard[name])
 end
 
--- 5.9: nome próprio para os módulos do Repouso acharem o plugin. O KOReader
--- carrega o main.lua de cada plugin com dofile, então "main" não é o
--- Repouso (e pode ser o módulo de outro plugin que use esse nome).
+-- 5.9: own name for Repouso modules to find the plugin. KOReader
+-- loads each plugin's main.lua with dofile, so "main" is not
+-- Repouso (and may be another plugin's module using that name).
 package.loaded["repouso_main"] = Dashboard
 
 return Dashboard

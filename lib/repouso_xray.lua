@@ -1,14 +1,14 @@
 --[[--
-Personagens do capítulo (X-Ray) e o capítulo atual (6.1: saíram do main.lua).
-Carregado por main.lua: require("repouso_xray")(Dashboard, P).
+Chapter characters (X-Ray) and the current chapter (6.1: moved out of main.lua).
+Loaded by main.lua: require("repouso_xray")(Dashboard, P).
 ]]
 return function(Dashboard, P)
 local T = P.T
 local UIManager = P.UIManager
---- 5.6: até 3 personagens do capítulo atual, pelo próprio X-Ray (só o que
---- ele já mostraria nesta posição: nada de spoiler). Roda acordado, no
---- preparo da leitura; o bloqueio só lê a lista pronta. Sem o X-Ray, ou sem
---- as funções de spoiler dele, não mostra nada.
+--- 5.6: up to 3 characters of the current chapter, by X-Ray itself (only what
+--- it would already show at this position: no spoilers). Runs awake, in the
+--- reading preparation; the lock only reads the ready list. Without X-Ray, or without
+--- its spoiler functions, shows nothing.
 local function shortDesc(text)
     if type(text) ~= "string" then return nil end
     text = text:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
@@ -16,8 +16,8 @@ local function shortDesc(text)
     local first = text:match("^(.-[%.!?])%s") or text
     return first
 end
---- 5.7: por que não há personagens (só no Diagnóstico; 5.7.1: na tela,
---- sem personagens a seção some).
+--- 5.7: why there are no characters (only in Diagnostics; 5.7.1: on screen,
+--- without characters the section disappears).
 Dashboard.XRAY_HINTS = {
     no_plugin = "Instale e ative o plugin X-Ray para ver aqui os personagens do capítulo.",
     old_plugin = "Esta versão do X-Ray não informa o que já apareceu no livro; atualize o X-Ray.",
@@ -25,7 +25,7 @@ Dashboard.XRAY_HINTS = {
     none_yet = "Nenhum personagem apareceu até este ponto do livro.",
 }
 
---- Corta um texto em `n` caracteres (UTF-8 inteiro), com "…" no fim.
+--- Cuts a text to `n` characters (whole UTF-8), with "…" at the end.
 function Dashboard.cutText(t, n)
     local chars = {}
     for ch in tostring(t):gmatch("[%z\1-\127\194-\244][\128-\191]*") do
@@ -36,8 +36,8 @@ function Dashboard.cutText(t, n)
     return (table.concat(chars, "", 1, n - 1):gsub(" $", "")) .. "…"
 end
 
---- 6.6: o módulo do X-Ray no leitor. O original se registra como "xray";
---- a versão offline (fork), como "offlinexray". Aceita os dois.
+--- 6.6: the X-Ray module in the reader. The original registers as "xray";
+--- the offline version (fork), as "offlinexray". Accepts both.
 Dashboard.XRAY_NAMES = { "xray", "offlinexray" }
 function Dashboard.xrayModule(ui)
     if type(ui) ~= "table" then return nil end
@@ -68,7 +68,7 @@ function Dashboard:prepareXrayPeople()
     page = okp and tonumber(page) or nil
     local okc, chap = pcall(function() return x:getCurrentChapterIndex(page) end)
     chap = okc and tonumber(chap) or nil
-    -- 5.7.1: o capítulo desta lista (a troca de capítulo refaz)
+    -- 5.7.1: this list's chapter (a chapter change redoes it)
     Dashboard._xray_chap_key = self:xrayChapterKey(page) or Dashboard._xray_chap_key
     local cands = {}
     for i, c in ipairs(x.characters) do
@@ -78,7 +78,7 @@ function Dashboard:prepareXrayPeople()
             if okv and vis then
                 local oks, role, _, desc = pcall(x.resolveEntityState, x, c, chap, page)
                 if oks then
-                    -- o capítulo mais recente (até o atual) em que ele mudou
+                    -- the most recent chapter (up to the current one) where it changed
                     local score = 0
                     for _, list in ipairs({ c.states, c.history }) do
                         if type(list) == "table" then
@@ -102,14 +102,14 @@ function Dashboard:prepareXrayPeople()
     for i = 1, math.min(4, #cands) do list[i] = { name = cands[i].name, desc = cands[i].desc } end
     if #list == 0 then xrayStatus("none_yet", 0); return nil end
     xrayStatus("ok", #list)
-    -- onde o leitor está: o título do capítulo (curto), pelo sumário do KOReader
+    -- where the reader is: the chapter title (short), from KOReader's table of contents
     local where
     pcall(function()
         local t = self.ui.toc and page and self.ui.toc:getTocTitleByPage(page)
         if type(t) == "string" then
             t = t:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
-            -- 6.0.2: capítulo que no sumário é só um número ("1", "12.",
-            -- "IV"): "cap. 1", senão o número fica solto ao lado do rótulo
+            -- 6.0.2: chapter that in the table of contents is only a number ("1", "12.",
+            -- "IV"): "cap. 1", otherwise the number sits loose beside the label
             local num = t:match("^(%d+)%.?$") or Dashboard.romanNumeral(t:match("^([IVXLCDMivxlcdm]+)%.?$"))
             if num then t = string.format(T("cap. %s"), num) end
             if #t > 0 then where = Dashboard.cutText(t, 22) end
@@ -119,9 +119,9 @@ function Dashboard:prepareXrayPeople()
     return list
 end
 
---- 6.0.2: título do capítulo da página `page` e quantas páginas faltam nele.
---- Só com o sumário já montado pelo KOReader (memória): nunca o monta, nem
---- no bloqueio. Título só com número vira "cap. N".
+--- 6.0.2: title of the chapter of page `page` and how many pages are left in it.
+--- Only with the table of contents already built by KOReader (memory): never builds it, nor
+--- on lock. A number-only title becomes "cap. N".
 function Dashboard:chapterInfo(page)
     local toc = self.ui and self.ui.toc
     if not (toc and type(toc.toc) == "table" and #toc.toc > 0 and tonumber(page)) then return nil end
@@ -139,10 +139,10 @@ function Dashboard:chapterInfo(page)
     return t, left, num
 end
 
---[[ 6.6.6: o capítulo e o último grifo ficam na memória ao ler e ao fechar
-o livro. Fora do livro (o sumário e os grifos já não estão abertos), a tela
-de descanso usa o que ficou guardado, se o livro e a página forem os mesmos.
-Nada é lido do disco no bloqueio. ]]
+--[[ 6.6.6: chapter and last highlight stay in memory on reading and on closing
+the book. Outside the book (contents and highlights are no longer open), the sleep
+screen uses what was saved, if book and page are the same.
+Nothing is read from disk on lock. ]]
 function Dashboard:rememberReading(page)
     local doc = self.ui and self.ui.document
     local file = doc and doc.file
@@ -165,8 +165,8 @@ function Dashboard:rememberReading(page)
     end
 end
 
---- Fora do livro, com o aparelho acordado: o último grifo do livro atual
---- vem do .sdr (uma vez por livro, ou de hora em hora).
+--- Outside the book, with the device awake: the current book's last highlight
+--- comes from the .sdr (once per book, or hourly).
 function Dashboard:prepareBookHighlight()
     local okc, cur = pcall(self.currentAndExclude, self)
     local file = okc and type(cur) == "table" and cur.file or nil
@@ -177,13 +177,13 @@ function Dashboard:prepareBookHighlight()
     Dashboard._hl_memo = { file = file, best = best, at = os.time() }
 end
 
---- Completa o livro atual (fora do livro) com o que ficou na memória.
+--- Completes the current book (outside the book) with what stayed in memory.
 function Dashboard.applyReadingMemo(book)
     if type(book) ~= "table" or not book.file then return end
     local m = Dashboard._chapter_memo
     if not book.chapter_text and m and m.file == book.file then
         local diff = (tonumber(book.page) and m.page) and (book.page - m.page) or 0
-        -- a página calculada pela porcentagem pode diferir em 1 ou 2
+        -- the page computed from the percentage may differ by 1 or 2
         if math.abs(diff) <= 2 then
             book.chapter_text, book.chapter_num = m.title, m.num
             book.chapter_left = m.left and math.max(0, m.left - math.max(0, diff)) or nil
@@ -193,14 +193,14 @@ function Dashboard.applyReadingMemo(book)
     if h and h.file == book.file and h.best then book.last_highlight = h.best end
 end
 
---- 6.0.2: o texto em maiúsculas se for um numeral romano válido ("iv" →
---- "IV"); nil para palavras com as mesmas letras ("Mil", "Civil", "Lid").
+--- 6.0.2: the text in capitals if it is a valid Roman numeral ("iv" →
+--- "IV"); nil for words with the same letters ("Mil", "Civil", "Lid").
 function Dashboard.romanNumeral(s)
     if type(s) ~= "string" or s == "" or #s > 12 then return nil end
     local up = s:upper()
     if not (s == up or s == s:lower()) then return nil end
-    -- em minúsculas, só i v x l (o "iv", "xii" dos livros): "mix", "di" e
-    -- "mil" são palavras
+    -- in lowercase, only i v x l (the "iv", "xii" of books): "mix", "di" and
+    -- "mil" are words
     if s ~= up and s:find("[cdm]") then return nil end
     local vals = { I = 1, V = 5, X = 10, L = 50, C = 100, D = 500, M = 1000 }
     local n = 0
@@ -217,10 +217,10 @@ function Dashboard.romanNumeral(s)
     return table.concat(out) == up and up or nil
 end
 
---- A lista pronta vale para o livro aberto agora (nunca a de outro livro).
+--- The ready list applies to the book open now (never another book's).
 function Dashboard:xrayPeopleFor(mode, template)
     if mode ~= "screensaver" or not self:isReading(true) then return nil end
-    -- 6.3: a lista da tela de descanso decide, em todos os modelos
+    -- 6.3: the sleep screen list decides, on all layouts
     if not self:shows("screensaver", "xray") then return nil end
     local p = Dashboard._xray_people
     local file = self.ui and self.ui.document and self.ui.document.file
@@ -230,7 +230,7 @@ end
 
 
 
---- 5.7.1: chave "arquivo#capítulo" pelo sumário do KOReader (nil sem sumário).
+--- 5.7.1: "file#chapter" key from KOReader's table of contents (nil without contents).
 function Dashboard:xrayChapterKey(pageno)
     local file = self.ui and self.ui.document and self.ui.document.file
     local toc = self.ui and self.ui.toc
@@ -240,10 +240,10 @@ function Dashboard:xrayChapterKey(pageno)
     return file .. "#" .. tostring(idx)
 end
 
---- 5.7.1: ao entrar num capítulo novo, refaz só a lista de personagens
---- (não o preparo inteiro), 5 s depois e com o leitor parado. Com o X-Ray
---- ou a memória ocupados, ou com os preparos pausados, deixa para a
---- próxima virada de página.
+--- 5.7.1: on entering a new chapter, redo only the character list
+--- (not the whole preparation), 5 s later and with the reader idle. With X-Ray
+--- or memory busy, or with preparations paused, leave it for the
+--- next page turn.
 function Dashboard:checkXrayChapter(pageno)
     if self._xray_chap_fn or Dashboard.quiet_session then return end
     if not self:lockMayShow("xray") then return end
@@ -256,7 +256,7 @@ function Dashboard:checkXrayChapter(pageno)
             if Dashboard._suspended or self._closed or not self:isReading() then return end
             local okb, busy = pcall(Dashboard.othersBusy, self.ui)
             if okb and busy then return end
-            -- marcado antes: sem X-Ray, não tenta de novo a cada página
+            -- marked first: without X-Ray, does not retry on every page
             Dashboard._xray_chap_key = key
             pcall(self.prepareXrayPeople, self)
         end)
@@ -264,11 +264,11 @@ function Dashboard:checkXrayChapter(pageno)
     UIManager:scheduleIn(5, self._xray_chap_fn)
 end
 
---- Virar páginas: refaz o preparo do bloqueio no máximo a cada 10 minutos,
---- quando o leitor fica parado (nunca no meio de uma virada).
+--- Page turns: redo the lock preparation at most every 10 minutes,
+--- when the reader is idle (never in the middle of a turn).
 function Dashboard:onPageUpdate(pageno)
     if Dashboard._suspended or self._closed then return end
-    -- 5.7.1: capítulo novo: os personagens do X-Ray acompanham
+    -- 5.7.1: new chapter: the X-Ray characters follow
     pcall(self.checkXrayChapter, self, pageno)
     if self._warm_reading_fn then return end
     if require("repouso_safe").since(Dashboard._warm_reading_at) < 600 then return end

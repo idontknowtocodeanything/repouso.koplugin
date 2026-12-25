@@ -1,13 +1,13 @@
--- 3.7: faixa da semana, mês no toque do relógio, lembrete de tarefa,
--- esconder eventos por palavra, reiniciar sozinho, teste do bloqueio,
--- memória baixa e aviso de bloqueio lento que expira.
+-- 3.7: week band, month on tapping the clock, task reminder,
+-- hiding events by word, restart by itself, lock test,
+-- low memory and slow-lock warning that expires.
 local T = require("testlib")
 local S = require("stubs")
 local V = require("repouso_view")
 local UI = require("ui/uimanager")
 
 local function loc(y, m, d, H, M) return os.time{ year = y, month = m, day = d, hour = H or 0, min = M or 0, sec = 0 } end
-local now = loc(2026, 12, 12, 9) -- sábado
+local now = loc(2026, 12, 12, 9) -- Saturday
 local dir = S.dir .. "/v37"
 os.execute("mkdir -p '" .. dir .. "/.cache'")
 local Main = require("main")
@@ -161,7 +161,7 @@ local queue = {}
 local orig_sched2 = UI.scheduleIn
 UI.scheduleIn = function(_, _, f) table.insert(queue, f) end
 local function run() local q = queue; queue = {}; for _, f in ipairs(q) do f() end end
--- quem ligou as opções da 3.7.0 não vê nada abrir sozinho
+-- those who turned on the 3.7.0 options see nothing open by itself
 lib:setSetting("open_on_close", true); lib:setSetting("open_on_resume", true)
 package.loaded["apps/reader/readerui"] = { instance = nil }
 lib:onCloseDocument(); run()
@@ -183,7 +183,7 @@ SS.show = function() inner_calls = inner_calls + 1 end
 Main._wrapper = nil
 Main.patchScreensaver()
 lib.ui.document = { file = "/x.epub" }
-lib:setSetting("screensaver_not_reading", true) -- opção antiga, ignorada
+lib:setSetting("screensaver_not_reading", true) -- old option, ignored
 SS:show()
 T.ok(inner_calls == 0 and #shown2 == 1, "livro aberto: painel do Repouso")
 lib.ui.document = nil

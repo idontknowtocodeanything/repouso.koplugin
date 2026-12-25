@@ -1,5 +1,5 @@
--- 7.5: listagem do cofre numa consulta só (Depth: infinity) com recuo para
--- pasta por pasta; listagem em partes quando o prazo acaba (retoma depois).
+-- 7.5: vault listing in a single query (Depth: infinity) with fallback to
+-- folder by folder; listing in parts when time runs out (resumes later).
 local T = require("testlib")
 require("stubs")
 local Vault = require("repouso_vault")
@@ -9,7 +9,7 @@ local root = (os.getenv("TESTDIR") or "/tmp") .. "/v75"
 os.execute("rm -rf '" .. root .. "'; mkdir -p '" .. root .. "'")
 local function exists(p) return lfs.attributes(p, "mode") ~= nil end
 
--- servidor falso: /dav/V/ com pastas a, a/b, c
+-- fake server: /dav/V/ with folders a, a/b, c
 local FILES = { ["n1.md"] = 10, ["a/n2.md"] = 20, ["a/b/n3.md"] = 30, ["c/n4.md"] = 40 }
 local DIRS = { "a", "a/b", "c" }
 local function resp(rel, dir, size)

@@ -1,9 +1,9 @@
 --[[--
-Carrega calendários .ics de uma pasta local e de URLs (baixadas para cache).
+Loads .ics calendars from a local folder and from URLs (downloaded to cache).
 
-Pasta padrão: <koreader>/repouso/   (no Kindle: /mnt/us/koreader/repouso/)
-  * qualquer arquivo *.ics colocado ali é lido
-  * URLs (https://, http://, webcal://, caldav https://) são baixadas para repouso/.cache/
+Default folder: <koreader>/repouso/   (on the Kindle: /mnt/us/koreader/repouso/)
+  * any *.ics file placed there is read
+  * URLs (https://, http://, webcal://, caldav https://) are downloaded to repouso/.cache/
 ]]
 
 local HttpClient = require("repouso_http")
@@ -13,8 +13,8 @@ local lfs = require("libs/libkoreader-lfs")
 local logger = require("logger")
 
 local CalendarStore = {
-    _events = nil,      -- eventos brutos já interpretados
-    _signature = nil,   -- detecta mudanças nos arquivos
+    _events = nil,      -- raw events already parsed
+    _signature = nil,   -- detects changes in files
 }
 
 local function readFile(path)
@@ -26,7 +26,7 @@ local function readFile(path)
 end
 
 local function writeFile(path, data)
-    return require("repouso_safe").writeFile(path, data) -- atômico: nunca deixa um .ics cortado
+    return require("repouso_safe").writeFile(path, data) -- atomic: never leaves a truncated .ics
 end
 
 local function mkdirp(path)
@@ -41,7 +41,7 @@ function CalendarStore.cacheDir(dir)
 end
 
 function CalendarStore.cacheFileFor(dir, url)
-    -- nome estável a partir da URL (hash simples, sem dependências)
+    -- stable name from the URL (simple hash, no dependencies)
     local h = 5381
     for i = 1, #url do
         h = (h * 33 + url:byte(i)) % 4294967296
@@ -49,9 +49,9 @@ function CalendarStore.cacheFileFor(dir, url)
     return string.format("%s/url_%08x.ics", CalendarStore.cacheDir(dir), h)
 end
 
---[[ Limpeza do cache: apaga cópias de calendários cujas URLs saíram da lista
-     (e que não mudam há 7 dias, por segurança) e arquivos .tmp esquecidos há
-     mais de 1 hora. Devolve (arquivos apagados, bytes liberados). ]]
+--[[ Cache cleanup: deletes copies of calendars whose URLs left the list
+     (and unchanged for 7 days, to be safe) and .tmp files forgotten for
+     more than 1 hour. Returns (files deleted, bytes freed). ]]
 function CalendarStore.trimCache(dir, urls, now)
     now = now or os.time()
     local cache = CalendarStore.cacheDir(dir)
@@ -70,7 +70,7 @@ function CalendarStore.trimCache(dir, urls, now)
                     and not keep[entry:gsub("%.meta$", "")]
                     and age > 7 * 86400
                 ) or (entry:match("%.tmp$") and age > 3600)
-                or entry:match("^jogo_%w+_%x+%.%w+$") -- 7.31: as imagens do catálogo de jogos, que saiu
+                or entry:match("^jogo_%w+_%x+%.%w+$") -- 7.31: the images of the game catalog, which was removed
             then
                 victims[#victims + 1] = { path = path, size = attr.size or 0 }
             end
@@ -83,7 +83,7 @@ function CalendarStore.trimCache(dir, urls, now)
     return n, bytes
 end
 
---- Tamanho do cache: (bytes, arquivos).
+--- Cache size: (bytes, files).
 function CalendarStore.cacheSize(dir)
     local cache = CalendarStore.cacheDir(dir)
     if lfs.attributes(cache, "mode") ~= "directory" then return 0, 0 end
@@ -95,10 +95,10 @@ function CalendarStore.cacheSize(dir)
     return bytes, n
 end
 
---- URLs listadas em <dir>/calendarios.txt (uma por linha; # = comentário).
---- Facilita colar URLs longas (ex.: endereço secreto do Google) pelo USB.
---- Rótulos: "Trabalho | https://..." ou um comentário "# Trabalho" logo acima da URL.
---- Devolve (lista_de_urls, rótulos[url]).
+--- URLs listed in <dir>/calendarios.txt (one per line; # = comment).
+--- Makes it easy to paste long URLs (e.g. Google's secret address) via USB.
+--- Labels: "Trabalho | https://..." or a comment "# Trabalho" right above the URL.
+--- Returns (url_list, labels[url]).
 local urls_memo = {}
 local function readFileUrls(path)
     local urls, labels = {}, {}
@@ -111,7 +111,7 @@ local function readFileUrls(path)
             pending = nil
         elseif line:sub(1, 1) == "#" then
             local c = line:gsub("^#+%s*", "")
-            -- só comentários curtos viram rótulo (não frases de instrução)
+            -- only short comments become labels (not instruction sentences)
             if c ~= "" and #c <= 24 and not c:find("://", 1, true) then pending = c else pending = nil end
         else
             local label, url = line:match("^(.-)%s*|%s*(.-)$")
@@ -130,7 +130,7 @@ local function readFileUrls(path)
     return urls, labels
 end
 
--- cópias: quem recebe pode alterar sem estragar a memória
+-- copies: the receiver can modify them without spoiling the memory
 local function copyUrls()
     local urls, labels = {}, {}
     for i, u in ipairs(urls_memo.urls or {}) do urls[i] = u end
@@ -138,10 +138,10 @@ local function copyUrls()
     return urls, labels
 end
 
--- O arquivo é lido a cada minuto pelo painel: só relê quando muda.
+-- The file is read every minute by the panel: only reread when it changes.
 function CalendarStore.fileUrls(dir)
     local path = dir .. "/calendarios.txt"
-    -- 6.0: no bloqueio, a última leitura
+    -- 6.0: on the lock, the last read
     local Safe = require("repouso_safe")
     if not (Safe.locking and urls_memo.path == path and Safe.unchanged(path, urls_memo.gen)) then
         Safe.lockMiss("lista de calendários")
@@ -158,10 +158,10 @@ function CalendarStore.fileUrls(dir)
     return copyUrls()
 end
 
---- Nome curto e seguro de uma URL para mensagens (sem o caminho secreto).
+--- Short, safe name of a URL for messages (without the secret path).
 function CalendarStore.describeUrl(url, labels)
     if labels and labels[url] then return labels[url] end
-    local host = (url:match("^[%a%+]+://([^/?#]+)") or "?"):gsub("^.*@", "") -- sem usuário:senha@
+    local host = (url:match("^[%a%+]+://([^/?#]+)") or "?"):gsub("^.*@", "") -- without user:password@
     return host .. "/…"
 end
 
@@ -170,7 +170,7 @@ function CalendarStore.ensureDir(dir)
     mkdirp(CalendarStore.cacheDir(dir))
 end
 
--- Lista de {path, name} de todos os .ics a ler.
+-- List of {path, name} of all .ics to read.
 local function sources(dir, urls, labels)
     local list = {}
     if lfs.attributes(dir, "mode") == "directory" then
@@ -191,7 +191,7 @@ local function sources(dir, urls, labels)
     return list
 end
 
---- Ocorrências entre dois instantes quaisquer (ex.: visão da semana).
+--- Occurrences between any two instants (e.g. week view).
 local memo = {}
 local function memoized(key, fn)
     key = tostring(CalendarStore._signature) .. "#" .. key
@@ -200,10 +200,10 @@ local function memoized(key, fn)
         hit = fn()
         local n = 0
         for _ in pairs(memo) do n = n + 1 end
-        if n > 12 then memo = {} end -- troca de dia, outro intervalo
+        if n > 12 then memo = {} end -- day change, another range
         memo[key] = hit
     end
-    -- cópia rasa: quem recebe pode reordenar/remover sem estragar a memória
+    -- shallow copy: the receiver can reorder/remove without spoiling the memory
     local copy = {}
     for i, v in ipairs(hit) do copy[i] = v end
     return copy
@@ -220,13 +220,13 @@ local function sourceKey(dir, urls)
     return tostring(dir) .. "\n" .. table.concat(urls or {}, "\n")
 end
 
---- 6.0: no bloqueio, os eventos já lidos para estas fontes servem.
+--- 6.0: on the lock, events already read for these sources will do.
 local function trusted(dir, urls)
     local Safe = require("repouso_safe")
     if not (Safe.locking and CalendarStore._events ~= nil and CalendarStore._source_key == sourceKey(dir, urls)) then
         return false
     end
-    -- um calendário baixado aqui depois da leitura: lê de novo
+    -- a calendar downloaded here after the read: read again
     for _, url in ipairs(urls or {}) do
         if not Safe.unchanged(CalendarStore.cacheFileFor(dir, url), CalendarStore._source_gen) then return false end
     end
@@ -238,7 +238,7 @@ function CalendarStore.hasSources(dir, urls)
     return #sources(dir, urls) > 0
 end
 
---- Ocorrências entre agora (início do dia) e N dias à frente.
+--- Occurrences between now (start of day) and N days ahead.
 function CalendarStore.upcoming(dir, urls, days_ahead, now, labels)
     if trusted(dir, urls) then return CalendarStore._occurrences(days_ahead, now) end
     local Safe = require("repouso_safe")
@@ -259,7 +259,7 @@ function CalendarStore.upcoming(dir, urls, days_ahead, now, labels)
             local ok, parsed, meta = pcall(IcsParser.parse, readFile(s.path))
             if ok then
                 unsupported = unsupported + ((meta and meta.unsupported) or 0)
-                -- rótulo: o do calendarios.txt, senão X-WR-CALNAME, senão o arquivo
+                -- label: the one in calendarios.txt, else X-WR-CALNAME, else the file
                 local name = s.name or (meta and meta.name) or s.file_name or "Calendário"
                 names[name] = true
                 for _, ev in ipairs(parsed) do
@@ -272,7 +272,7 @@ function CalendarStore.upcoming(dir, urls, days_ahead, now, labels)
         end
         local n = 0
         for _ in pairs(names) do n = n + 1 end
-        -- só o que ainda pode aparecer: eventos únicos já passados saem
+        -- only what can still appear: single events already past are dropped
         local okp, kept = pcall(IcsParser.dropPast, events, (now or os.time()) - 2 * 86400)
         if okp then events = kept end
         CalendarStore._events = events
@@ -285,14 +285,14 @@ function CalendarStore.upcoming(dir, urls, days_ahead, now, labels)
     return CalendarStore._occurrences(days_ahead, now)
 end
 
---- Ocorrências dos eventos já lidos, de hoje até `days_ahead` dias.
+--- Occurrences of the events already read, from today up to `days_ahead` days.
 function CalendarStore._occurrences(days_ahead, now)
     now = now or os.time()
     local d = os.date("*t", now)
     d.hour, d.min, d.sec = 0, 0, 0
     d.isdst = nil
-    -- a partir de agora: eventos já terminados somem, os em andamento ficam
-    -- expande o dia inteiro uma vez e filtra o que já terminou a cada chamada
+    -- from now on: finished events disappear, ongoing ones stay
+    -- expand the whole day once and filter what has ended at each call
     local day_start = os.time(d)
     local to = os.time{ year = d.year, month = d.month, day = d.day + (days_ahead or 7), hour = 0 }
     local all = memoized("upcoming:" .. day_start .. ":" .. to, function()
@@ -300,7 +300,7 @@ function CalendarStore._occurrences(days_ahead, now)
     end)
     local out = {}
     for _, o in ipairs(all) do
-        -- mesmo critério do parser: termina depois de agora
+        -- same criterion as the parser: ends after now
         if math.max(o.finish or o.start, o.start + 1) > now then
             out[#out + 1] = o
         end
@@ -319,7 +319,7 @@ end
 ---------------------------------------------------------------------------
 -- Download
 ---------------------------------------------------------------------------
---- Baixa todas as URLs. Retorna (sucessos, lista_de_erros).
+--- Downloads all URLs. Returns (successes, error_list).
 function CalendarStore.downloadAll(dir, urls, labels)
     CalendarStore.ensureDir(dir)
     local okc, errors = 0, {}
@@ -327,7 +327,7 @@ function CalendarStore.downloadAll(dir, urls, labels)
         local real = url:gsub("^webcal://", "https://")
         local ok, data, err, headers, meta
         if CalDav.isCalDav(url) then
-            -- CalDAV: usuário e senha do Armazenamento em nuvem; só uma janela de datas
+            -- CalDAV: user and password from Cloud storage; only a date window
             local srv = CalDav.findServer(url, (CalendarStore.cloudServers or function()
                 return require("repouso_mindwtr").cloudServers() end)())
             if not srv then
@@ -338,7 +338,7 @@ function CalendarStore.downloadAll(dir, urls, labels)
                 ok, data, err = pcall(CalDav.fetch, url, srv, now - 14 * 86400, now + 400 * 86400)
             end
         else
-            -- 7.1: com o calendário já guardado, pede só se mudou (304 = igual)
+            -- 7.1: with the calendar already stored, ask only if it changed (304 = same)
             local cache = CalendarStore.cacheFileFor(dir, url)
             local have = lfs.attributes(cache, "mode") == "file"
             local hdr = have and HttpClient.conditionalHeaders(HttpClient.readValidators(cache .. ".meta")) or nil
@@ -354,14 +354,14 @@ function CalendarStore.downloadAll(dir, urls, labels)
         if ok and data and data:find("BEGIN:VCALENDAR", 1, true) then
             if writeFile(CalendarStore.cacheFileFor(dir, url), data) then
                 okc = okc + 1
-                -- só depois do calendário no disco: senão, um 304 manteria o velho para sempre
+                -- only after the calendar is on disk: otherwise a 304 would keep the old one forever
                 if meta then pcall(HttpClient.writeValidators, meta, HttpClient.validatorsOf(headers)) end
             else
                 table.insert(errors, CalendarStore.describeUrl(url, labels) .. ": não foi possível gravar o cache")
             end
         else
             local msg = (not ok and tostring(data)) or err or "resposta não é um calendário"
-            -- não mostra/registra a URL inteira: ela é secreta
+            -- don't show/log the whole URL: it is secret
             table.insert(errors, CalendarStore.describeUrl(url, labels) .. ": " .. msg)
             logger.warn("Repouso: falha ao baixar", CalendarStore.describeUrl(url, labels), msg)
         end

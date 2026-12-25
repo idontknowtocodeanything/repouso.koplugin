@@ -1,6 +1,6 @@
 --[[--
-Agenda: filtros de calendários, feriados, tarefas com prazo, lembretes, "amanhã" e o frescor dos dados.
-Carregado por main.lua: require("repouso_events")(Dashboard, shared).
+Agenda: calendar filters, holidays, tasks with due dates, reminders, "tomorrow" and data freshness.
+Loaded by main.lua: require("repouso_events")(Dashboard, shared).
 ]]
 return function(Dashboard, shared)
 local CalendarStore = shared.CalendarStore
@@ -12,12 +12,12 @@ local Weather = shared.Weather
 local logger = shared.logger
 
 
--- O que está desatualizado? (calendários, clima)
---- "atualizado há 7 h" quando o dado mais velho (calendários por URL, clima,
---- tarefas) passou do limite: o dobro do intervalo automático, no mínimo 6 h.
---- À noite, na tela de descanso: o primeiro compromisso do próximo dia.
---- Depois da meia-noite (antes do meio-dia) o "próximo dia" é hoje.
---- Dias a expandir: os da agenda (para usar o mesmo cache), no mínimo `min`.
+-- What is out of date? (calendars, weather)
+--- "atualizado há 7 h" when the oldest data (URL calendars, weather,
+--- tasks) passed the limit: twice the automatic interval, at least 6 h.
+--- At night, on the sleep screen: the first appointment of the next day.
+--- After midnight (before noon) the "next day" is today.
+--- Days to expand: those of the agenda (to use the same cache), at least `min`.
 function Dashboard.agendaDays(self, min)
     return math.max(min or 1, tonumber(self:getSetting("days_ahead")) or 7)
 end
@@ -37,8 +37,8 @@ function Dashboard:tomorrowText(now)
     nd.hour, nd.min, nd.sec, nd.isdst = 0, 0, 0, nil
     local day_end = os.time(nd)
     local urls, labels = self:calendarUrls()
-    -- os mesmos dias da agenda: reaproveita as repetições já expandidas (na
-    -- hora de bloquear, expandir de novo deixaria o bloqueio lento)
+    -- the same days as the agenda: reuses the already expanded recurrences (at
+    -- lock time, expanding again would make the lock slow)
     local ok, evs = pcall(CalendarStore.upcoming, self:icsDir(), urls, Dashboard.agendaDays(self, 2), now, labels)
     if not ok then return nil end
     evs = self:filterCalendars(self:dropSyncedEvents(evs), now)
@@ -57,8 +57,8 @@ function Dashboard:tomorrowText(now)
     return label .. T(": agenda livre")
 end
 
---- "atualizado 21:10" (ou "atualizado 10/12"): o dado mais velho entre
---- calendários por URL, tarefas e clima. nil sem nada que venha da rede.
+--- "atualizado 21:10" (or "atualizado 10/12"): the oldest data among
+--- URL calendars, tasks and weather. nil without anything from the network.
 function Dashboard:freshText(now)
     now = now or os.time()
     local oldest
@@ -80,7 +80,7 @@ function Dashboard:freshText(now)
     return T("atualizado ") .. os.date("%d/%m", oldest)
 end
 
---- Quantos segundos até os dados contarem como velhos (também o tempo "de agora").
+--- How many seconds until the data counts as stale (also the "current" weather).
 function Dashboard:staleLimit()
     local hours = tonumber(self:getSetting("auto_refresh_hours")) or 0
     return math.max(6 * 3600, 2 * hours * 3600)
@@ -131,7 +131,7 @@ function Dashboard:staleParts()
     return cal, wea
 end
 
---- Eventos entre dois instantes.
+--- Events between two instants.
 function Dashboard:eventsBetween(from, to)
     local urls, labels = self:calendarUrls()
     local ok, events = pcall(CalendarStore.between, self:icsDir(), urls, from, to, labels)
@@ -144,10 +144,10 @@ function Dashboard:eventsBetween(from, to)
     return self:withTaskEvents(self:withHolidays(events, from, to), from, to)
 end
 
---[[ Regras por calendário só para o painel (a janela da agenda
-     continua mostrando tudo): "weekdays" esconde no sábado e no domingo,
-     "hide" nunca mostra. Os nomes vistos ficam guardados para o menu. ]]
---- Palavras do menu, já comparáveis (minúsculas, sem acento).
+--[[ Per-calendar rules only for the panel (the agenda window
+     still shows everything): "weekdays" hides on Saturday and Sunday,
+     "hide" never shows. The names seen are stored for the menu. ]]
+--- Menu words, already comparable (lowercase, no accents).
 function Dashboard:hideWords()
     local out = {}
     for w in tostring(self:getSetting("hide_words") or ""):gmatch("[^,;\n]+") do
@@ -157,7 +157,7 @@ function Dashboard:hideWords()
     return out
 end
 
---- Tira da tela os eventos cujo título tem alguma das palavras.
+--- Removes from the screen the events whose title has any of the words.
 function Dashboard.hideByWords(events, words)
     if not words or #words == 0 then return events end
     local kept = {}
@@ -172,8 +172,8 @@ function Dashboard.hideByWords(events, words)
     return kept
 end
 
---- Convites que você recusou (Google Agenda: o calendário principal traz a
---- resposta de cada convidado; o seu e-mail é o nome do calendário).
+--- Invitations you declined (Google Calendar: the main calendar carries the
+--- reply of each guest; your e-mail is the calendar name).
 function Dashboard.dropDeclined(events)
     local out = {}
     for _, e in ipairs(events or {}) do
@@ -194,7 +194,7 @@ function Dashboard:filterCalendars(events, now)
                 if n < 30 then known[c] = true; changed = true end
             end
         end
-        -- 7.0.7: no bloqueio, nada de gravar (a próxima montagem acordada grava)
+        -- 7.0.7: on lock, no saving (the next awake build saves)
         if changed and not require("repouso_safe").locking then self:setSetting("known_calendars", known) end
         events = Dashboard.hideByWords(events, self:hideWords())
         if self:getSetting("hide_declined") then events = Dashboard.dropDeclined(events) end
@@ -278,21 +278,21 @@ function Dashboard:calendarRulesMenu()
     return items
 end
 
---- Aviso de calor/frio da previsão em cache; sem ele, UV muito alto (≥ 8).
+--- Heat/cold warning from the cached forecast; without it, very high UV (≥ 8).
 function Dashboard:weatherAlert(data, now)
     if not self:getSetting("weather_alerts") then return nil end
     return Weather.alert(data, now, self:getSetting("alert_hot"), self:getSetting("alert_cold"))
         or Weather.uvText(data, now, 8)
 end
 
---- 7.16: o estado dos feriados, numa janela (eram 24 linhas de menu).
+--- 7.16: the holidays status, in a window (it was 24 menu lines).
 function Dashboard:chooseHolidayState(tm)
     local opts = { { nil, "Nenhum (só nacionais)", wide = true } }
     for _, uf in ipairs(require("repouso_holidays").states()) do opts[#opts + 1] = { uf, uf } end
     return self:choose(tm, "holiday_state", "Feriados estaduais", opts, 4)
 end
 
---- Acrescenta os feriados nacionais do período (sem repetir os do calendário).
+--- Adds the national holidays of the period (without repeating the calendar's).
 function Dashboard:withHolidays(events, from, to)
     if not self:getSetting("show_holidays") then return events end
     local ok, merged = pcall(function()
@@ -308,8 +308,8 @@ function Dashboard:withHolidays(events, from, to)
     return merged
 end
 
---- Tira os eventos do calendário que são tarefas sincronizadas com o Google
---- Agenda: a tarefa (da fonte escolhida) é a que aparece.
+--- Removes the calendar events that are tasks synced to Google
+--- Calendar: the task (from the chosen source) is the one that shows.
 function Dashboard:dropSyncedEvents(events)
     if not (events and #events > 0 and self:getSetting("mindwtr_in_agenda") and self:tasksSource()) then
         return events
@@ -325,7 +325,7 @@ function Dashboard:dropSyncedEvents(events)
     return res
 end
 
---- Acrescenta as tarefas com prazo no período (só lê o que está guardado).
+--- Adds the tasks due in the period (only reads what is stored).
 function Dashboard:withTaskEvents(events, from, to, now)
     if not (self:getSetting("mindwtr_in_agenda") and self:tasksSource()) then return events end
     local ok, merged = pcall(function()

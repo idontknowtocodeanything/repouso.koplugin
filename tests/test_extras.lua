@@ -1,4 +1,4 @@
--- Estatísticas, contagem regressiva e trecho do dia.
+-- Statistics, countdown and highlight of the day.
 local T = require("testlib")
 local S = require("stubs")
 local Extras = require("repouso_extras")
@@ -43,10 +43,10 @@ package.preload["lua-ljsqlite3/init"] = function()
             rowexec = function(_, sql)
                 table.insert(queries, sql)
                 if sql:find("FROM book WHERE md5 = 'abc123'", 1, true) then return 7 end
-                -- 6.0.2: média por página como o SimpleUI (40 páginas, 90 s cada)
+                -- 6.0.2: average per page like SimpleUI (40 pages, 90 s each)
                 if sql:find("sum(min(dur", 1, true) then return 40, 40 * 90 end
                 if sql:find("count(DISTINCT page)", 1, true) then return 40 end
-                if sql:find("id_book = 7", 1, true) then return 40 * 90 end -- 90 s por página
+                if sql:find("id_book = 7", 1, true) then return 40 * 90 end -- 90 s per page
                 if sql:find("sum(duration) FROM page_stat_data WHERE start_time", 1, true) then return 1500 end
             end,
             exec = function() return { { os.date("%Y-%m-%d"), os.date("%Y-%m-%d", os.time() - 86400) } } end,

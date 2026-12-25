@@ -1,21 +1,21 @@
 --[[--
-Notícias salvas para ler depois (5.1).
+News saved to read later (5.1).
 
-"Salvar" na janela da notícia grava uma nota em Markdown, com propriedades
-no formato do Obsidian (title, source, url, published, saved, tags), numa
-pasta escolhida: por padrão koreader/repouso/salvas; pode ser uma pasta do
-cofre do Obsidian sincronizada com o Kindle (Syncthing, cabo...).
+"Salvar" in the news window writes a Markdown note, with properties
+in Obsidian format (title, source, url, published, saved, tags), in a
+chosen folder: by default koreader/repouso/salvas; can be a folder of the
+Obsidian vault synced with the Kindle (Syncthing, cable...).
 
-A nota é o próprio "ler depois": a lista das salvas lê os arquivos .md, que
-continuam legíveis sem internet mesmo depois que a notícia sai do feed.
-O Repouso só apaga uma nota quando você pede (botão Apagar, com confirmação).
+The note is the "read later" itself: the saved list reads the .md files, which
+remain readable offline even after the story leaves the feed.
+Repouso only deletes a note when you ask (Delete button, with confirmation).
 ]]
 local lfs = require("libs/libkoreader-lfs")
 
 local Saved = {}
 
-Saved.MAX = 200          -- entradas na lista das salvas (as notas continuam na pasta)
-Saved.NAME_MAX = 80      -- bytes do título no nome do arquivo
+Saved.MAX = 200          -- entries in the saved list (the notes stay in the folder)
+Saved.NAME_MAX = 80      -- title bytes in the file name
 
 local function dataDir()
     local ok, DataStorage = pcall(require, "datastorage")
@@ -29,13 +29,13 @@ end
 function Saved.dir(plugin)
     local d = plugin and plugin:getSetting("news_save_dir")
     if type(d) == "string" and d ~= "" then return (d:gsub("/+$", "")) end
-    -- 6.6: cofre sincronizado com o servidor: as salvas entram nele (e sobem)
+    -- 6.6: vault synced with the server: saved ones go into it (and upload)
     local v = plugin and plugin.vaultCloudRef and plugin:vaultCloudRef() and plugin:getSetting("obsidian_vault")
     if type(v) == "string" and v ~= "" then return (v:gsub("/+$", "")) .. "/Para ler depois" end
     return Saved.defaultDir()
 end
 
---- Corta um texto em até `n` bytes sem partir um caractere UTF-8.
+--- Cuts a text to at most `n` bytes without splitting a UTF-8 character.
 local function cutUtf8(s, n)
     if #s <= n then return s end
     local i = n
@@ -47,7 +47,7 @@ local function cutUtf8(s, n)
     return s:sub(1, i)
 end
 
---- Nome de arquivo seguro (FAT do Kindle e Obsidian): "AAAA-MM-DD Título.md".
+--- Safe file name (Kindle FAT and Obsidian): "AAAA-MM-DD Título.md".
 function Saved.fileName(it, now)
     local title = tostring(it and it.title or "")
     title = title:gsub("[%c/\\:%*%?\"<>|#%^%[%]]", " "):gsub("%s+", " "):gsub("^[%s%.]+", ""):gsub("[%s%.]+$", "")
@@ -65,9 +65,9 @@ local function isoDate(t)
     return t and os.date("%Y-%m-%dT%H:%M", t) or nil
 end
 
---- 6.5: um parágrafo da notícia como texto, não como Markdown: no Obsidian,
---- "# ..." virava título, "> ..." citação, "- ..." lista, "[[...]]" um link
---- para uma nota que não existe e "%%...%%" um comentário escondido.
+--- 6.5: a paragraph of the story as text, not Markdown: in Obsidian,
+--- "# ..." became a title, "> ..." a quote, "- ..." a list, "[[...]]" a link
+--- to a nonexistent note and "%%...%%" a hidden comment.
 function Saved.escape(para)
     para = para:gsub("%[%[", "\\[\\["):gsub("%%%%", "\\%%\\%%")
     if para:match("^[#>%-%+%*=|]") then
@@ -78,13 +78,13 @@ function Saved.escape(para)
     return para
 end
 
---- O contrário de Saved.escape (ao reler a nota no Kindle).
+--- The reverse of Saved.escape (when rereading the note on the Kindle).
 function Saved.unescape(line)
     line = line:gsub("^\\([#>%-%+%*=|])", "%1"):gsub("^(%d+)\\([%.%)])", "%1%2")
     return (line:gsub("\\%[\\%[", "[["):gsub("\\%%\\%%", "%%%%"))
 end
 
---- Texto da nota em Markdown.
+--- Note text in Markdown.
 function Saved.markdown(it, body, full, now, comment)
     local out = { "---" }
     out[#out + 1] = "title: " .. yamlString(it.title)
@@ -98,7 +98,7 @@ function Saved.markdown(it, body, full, now, comment)
     out[#out + 1] = ""
     out[#out + 1] = "# " .. tostring(it.title or ""):gsub("[%c]", " ")
     out[#out + 1] = ""
-    -- 5.3: o seu comentário, num destaque do Obsidian logo abaixo do título
+    -- 5.3: your comment, in an Obsidian callout right below the title
     comment = type(comment) == "string" and comment:gsub("^%s+", ""):gsub("%s+$", "") or ""
     if comment ~= "" then
         out[#out + 1] = "> [!note] Meu comentário"
@@ -124,7 +124,7 @@ function Saved.markdown(it, body, full, now, comment)
     return table.concat(out, "\n") .. "\n"
 end
 
---- Texto para ler de volta: sem as propriedades, o título e o link.
+--- Text to read back: without the properties, title and link.
 function Saved.bodyOf(text)
     text = tostring(text or ""):gsub("\r\n", "\n")
     local rest = text:match("^%-%-%-\n.-\n%-%-%-\n(.*)$") or text
@@ -132,13 +132,13 @@ function Saved.bodyOf(text)
     local comment, in_comment = {}, false
     for raw in (rest .. "\n"):gmatch("([^\n]*)\n") do
         local line = raw:gsub("%s+$", "")
-        -- a linha em branco depois do destaque encerra o comentário
+        -- the blank line after the callout ends the comment
         if in_comment and not line:match("^>") then in_comment = false end
-        local is_link = line:match("^%[Notícia original%]%(") ~= nil -- o link fica de fora do texto
+        local is_link = line:match("^%[Notícia original%]%(") ~= nil -- the link stays out of the text
         if not title and line:match("^# ") then
             title = line:sub(3)
         elseif #paras == 0 and #comment == 0 and not in_comment and line == "> [!note] Meu comentário" then
-            in_comment = true -- o comentário: destaque logo abaixo do título
+            in_comment = true -- the comment: callout right below the title
         elseif in_comment and line:match("^>") then
             comment[#comment + 1] = (line:gsub("^>%s?", ""))
         elseif line == "_Só o resumo: o texto completo não foi baixado._" then
@@ -170,11 +170,11 @@ local function writeFile(path, data)
     if not f then return nil, err end
     local ok, werr = f:write(data)
     local Safe = require("repouso_safe")
-    -- 7.19: a pasta pode ser a do cofre, que sobe para o servidor
+    -- 7.19: the folder may be the vault's, which uploads to the server
     if ok and Safe.syncFile then ok = Safe.syncFile(f) end
-    local okc, cerr = f:close() -- com o disco cheio, quem falha é o close
+    local okc, cerr = f:close() -- with a full disk, it is close that fails
     if not ok or not okc then os.remove(tmp); return nil, werr or cerr end
-    local okr, rerr = os.rename(tmp, path) -- substitui de uma vez; recusada, o de antes fica
+    local okr, rerr = os.rename(tmp, path) -- replaces at once; if refused, the previous one stays
     if not okr then os.remove(tmp); return nil, rerr end
     pcall(Safe.syncDirs, { [path:match("^(.*)/[^/]*$") or "."] = true })
     return true
@@ -202,7 +202,7 @@ function Saved.isSaved(plugin, it)
     return e ~= nil and lfs.attributes(e.path or "", "mode") == "file"
 end
 
---- Grava a nota e põe na lista. Devolve o caminho, ou nil e o motivo.
+--- Writes the note and lists it. Returns the path, or nil and the reason.
 function Saved.save(plugin, it, body, full, now, comment)
     now = now or os.time()
     local key = keyOf(it)
@@ -211,11 +211,11 @@ function Saved.save(plugin, it, body, full, now, comment)
     local okd, derr = mkdirs(dir)
     if not okd then return nil, "não deu para criar a pasta: " .. tostring(derr) end
     local old = Saved.entry(plugin, it)
-    -- a nota antiga foi apagada ou movida por fora: grava uma nova na pasta atual
+    -- the old note was deleted or moved externally: writes a new one in the current folder
     if old and lfs.attributes(old.path or "", "mode") ~= "file" then old = nil end
     local path = old and old.path or (dir .. "/" .. Saved.fileName(it, now))
     if not old and lfs.attributes(path, "mode") then
-        -- outra notícia com o mesmo título no mesmo dia
+        -- another story with the same title on the same day
         local base = path:sub(1, -4)
         for n = 2, 99 do
             path = string.format("%s (%d).md", base, n)
@@ -232,8 +232,8 @@ function Saved.save(plugin, it, body, full, now, comment)
     return path
 end
 
---- As salvas cujo arquivo ainda existe, da mais recente para a mais antiga.
---- Notas apagadas ou movidas por fora saem da lista.
+--- The saved ones whose file still exists, newest first.
+--- Notes deleted or moved externally leave the list.
 function Saved.list(plugin)
     local out, changed = {}, false
     for _, e in ipairs(index(plugin)) do
@@ -255,7 +255,7 @@ function Saved.read(e)
     return Saved.bodyOf(text)
 end
 
---- 5.2: a pasta aceita gravar? (cria, grava e apaga um arquivo de teste)
+--- 5.2: does the folder accept writes? (creates, writes and deletes a test file)
 function Saved.writable(plugin)
     local dir = Saved.dir(plugin)
     local okd, derr = mkdirs(dir)
@@ -267,7 +267,7 @@ function Saved.writable(plugin)
     return dir
 end
 
---- Apaga a nota (só pelo botão Apagar, com confirmação) e tira da lista.
+--- Deletes the note (only via the Delete button, with confirmation) and unlists it.
 function Saved.remove(plugin, key)
     local list = {}
     for _, e in ipairs(index(plugin)) do

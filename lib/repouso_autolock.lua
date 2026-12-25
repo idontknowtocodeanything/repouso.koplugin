@@ -1,24 +1,24 @@
 --[[--
-7.26: "Automática", o modelo da tela de descanso que escolhe, a cada bloqueio,
-um dos modelos que já existem. O primeiro que servir:
-  1. um compromisso com hora em andamento, ou que começa em até 3 horas: Compromisso;
-  2. um livro aberto: Livro, com detalhes ou só a capa (7.27: `auto_book`; "day": pula para o 3);
-  3. senão, o Dia (com capas ou em faixas: o último usado). Das 20 h em diante,
-     sem os itens de dia todo de hoje: sem mais nada hoje, amanhã vem primeiro.
-Decidido só com o que está na memória, na hora de montar (bloqueio, prévia ou
-retrato); com o Kindle bloqueado nada muda sozinho. Os ajustes gravados são os
-do Dia: um erro aqui, ou uma versão anterior, mostra o Dia.
-Carregado por main.lua, depois de repouso_context e repouso_modes.
+7.26: "Automatic", the sleep screen layout that picks, at each lock,
+one of the existing layouts. The first that fits:
+  1. a timed appointment in progress, or starting within 3 hours: Appointment;
+  2. an open book: Book, with details or cover only (7.27: `auto_book`; "day": skips to 3);
+  3. otherwise, Day (with covers or in bands: the last used). From 20:00 on,
+     without today's all-day items: with nothing else today, tomorrow comes first.
+Decided only with what is in memory, at assembly time (lock, preview or
+snapshot); with the Kindle locked nothing changes by itself. The saved settings are
+Day's: an error here, or an earlier version, shows Day.
+Loaded by main.lua, after repouso_context and repouso_modes.
 ]]
 return function(Dashboard)
 local View = require("repouso_view")
 
-Dashboard.AUTO_SOON = 3 * 3600 -- "daqui a pouco"
-Dashboard.AUTO_EVENING = 20 -- a hora em que o dia todo de hoje já passou
+Dashboard.AUTO_SOON = 3 * 3600 -- "in a little while"
+Dashboard.AUTO_EVENING = 20 -- the hour when today's all-day has already passed
 
---- O modelo da vez. `day`: o Dia escolhido ("sheet" ou "full").
---- focusEvents é quem desenha o Compromisso: decide-se pelo que ele mostraria.
---- `book`: o modelo do livro aberto. Devolve também o porquê (para o Diagnóstico).
+--- The layout in turn. `day`: the chosen Day ("sheet" or "full").
+--- focusEvents is what draws Appointment: decided by what it would show.
+--- `book`: the open book layout. Also returns why (for Diagnostics).
 function Dashboard.autoPick(events, now, reading, day, book)
     local first = (View.focusEvents(events, now, 2) or {})[1]
     if first and not first.all_day and first.start <= now + Dashboard.AUTO_SOON then
@@ -29,21 +29,21 @@ function Dashboard.autoPick(events, now, reading, day, book)
     return day, reading and "livro aberto, com \"o Dia\" escolhido" or "nenhum compromisso em até 3 h nem livro aberto"
 end
 
---- 7.27: o que a Automática mostra com um livro aberto: "reading", "cover" ou o Dia.
+--- 7.27: what Automatic shows with a book open: "reading", "cover" or Day.
 function Dashboard:autoBook()
     local v = self:getSetting("auto_book")
     if v == "day" then return self:lockBaseMode() end
     return v == "cover" and "cover" or "reading"
 end
 
---- 7.27: perto da meia-noite, "1 dia à frente" também tem de ver a madrugada (e, à noite, amanhã).
+--- 7.27: near midnight, "1 day ahead" must also see the small hours (and, at night, tomorrow).
 local function daysAhead(self, now)
     local days = tonumber(self:getSetting("days_ahead")) or 7
     return os.date("*t", now).hour >= Dashboard.AUTO_EVENING and math.max(2, days) or days
 end
 
---- A agenda do Dia à noite: saem os itens de dia todo de hoje (as tarefas com
---- prazo ficam); o que continua amanhã passa para amanhã.
+--- The Day agenda at night: today's all-day items leave (due tasks
+--- stay); what continues tomorrow moves to tomorrow.
 function Dashboard.autoEvening(events, now)
     local d = os.date("*t", now)
     if d.hour < Dashboard.AUTO_EVENING then return events end
@@ -55,7 +55,7 @@ function Dashboard.autoEvening(events, now)
         elseif not e.all_day or e.is_task then
             today[#today + 1] = e
         elseif (e.finish or e.start) > tomorrow then
-            -- (`whole`: o toque abre o compromisso com as datas dele)
+            -- (`whole`: tapping opens the appointment with its dates)
             table.insert(later, 1, setmetatable({ start = tomorrow, whole = e }, { __index = e }))
         end
     end
@@ -63,7 +63,7 @@ function Dashboard.autoEvening(events, now)
     return today
 end
 
---- O modelo que vale agora, com os dados da memória. Qualquer erro: o Dia.
+--- The layout that applies now, with the in-memory data. Any error: Day.
 function Dashboard:autoLockKey(now)
     local day = self:lockBaseMode()
     local ok, key, why = pcall(function()
@@ -82,7 +82,7 @@ function Dashboard:autoLockKey(now)
 end
 
 local build = Dashboard.buildContext
---- Os dados da tela com os ajustes de outro modelo (`key`; nil: os gravados), sem gravar nada.
+--- The screen data with another layout's settings (`key`; nil: the saved ones), saving nothing.
 local function buildAs(self, key, now)
     local over = key and Dashboard.lockSettings(key) or {}
     over.days_ahead = daysAhead(self, now)
@@ -98,7 +98,7 @@ local function buildAs(self, key, now)
     return ctx
 end
 
---- (`_auto_key`: o retrato pede um modelo de cada vez)
+--- (`_auto_key`: the snapshot asks for one layout at a time)
 function Dashboard:buildContext(mode)
     if mode ~= "screensaver" or self:currentMode("lock") ~= "smart" then return build(self, mode) end
     local now = os.time()
@@ -122,8 +122,8 @@ function Dashboard:buildContext(mode)
     return ctx
 end
 
---- O retrato do bloqueio (acordado): deixa na memória o que cada modelo que
---- pode sair vai usar; o Dia por último, com as capas dele.
+--- The lock snapshot (awake): leaves in memory what each layout that may
+--- show will use; Day last, with its covers.
 function Dashboard:lockSnapshotContext()
     if self:currentMode("lock") ~= "smart" then return self:buildContext("screensaver") end
     local keys = { "agenda", self:lockBaseMode() }
@@ -139,7 +139,7 @@ function Dashboard:lockSnapshotContext()
     return ctx
 end
 
---- A tela de descanso pode mostrar esta parte (em algum dos modelos)? Para os preparos.
+--- Can the sleep screen show this part (in some of the layouts)? For the preparations.
 function Dashboard:lockMayShow(key)
     if self:shows("screensaver", key) then return true end
     if self:currentMode("lock") ~= "smart" or not self:sectionEnabled(key) then return false end
@@ -147,7 +147,7 @@ function Dashboard:lockMayShow(key)
     return false
 end
 
---- 7.27: para o Diagnóstico: o que a Automática escolheu por último, e por quê.
+--- 7.27: for Diagnostics: what Automatic chose last, and why.
 function Dashboard:autoLockText()
     if self:currentMode("lock") ~= "smart" then return nil end
     local d = Dashboard.diag
@@ -157,7 +157,7 @@ function Dashboard:autoLockText()
         d.auto_why or "?")
 end
 
----------------------------------------------------------------- 7.27: o menu
+---------------------------------------------------------------- 7.27: the menu
 Dashboard.AUTO_BOOK = { { "reading", "Com detalhes" }, { "cover", "Só a capa" }, { "day", "O Dia" } }
 Dashboard.AUTO_DAY = { { "sheet", "Em faixas" }, { "full", "Com capas" } }
 
@@ -165,7 +165,7 @@ function Dashboard:autoBookKey()
     local v = self:getSetting("auto_book")
     return (v == "cover" or v == "day") and v or "reading"
 end
---- O Dia da tela de descanso: o da Automática, ou o modelo fixo se for um Dia (senão, nil).
+--- The sleep screen's Day: Automatic's, or the fixed layout if it is a Day (otherwise, nil).
 function Dashboard:lockDayKey()
     local k = self:lockBaseMode()
     return (k == "sheet" or k == "full") and k or nil
@@ -179,8 +179,8 @@ function Dashboard:setLockDay(k)
     self:setSetting("auto_day", k)
     self:applyModes()
 end
---- 7.28: os modelos de Sempre o mesmo. O Dia é um só: faixas ou capas se escolhe na
---- linha Dia (aqui, vale o último usado).
+--- 7.28: the Always the same layouts. Day is just one: bands or covers is chosen in the
+--- Day line (here, the last used applies).
 function Dashboard:fixedList()
     local out, day, cur = {}, nil, self:currentMode("lock")
     for _, m in ipairs(self:modeList("lock")) do
@@ -195,14 +195,14 @@ function Dashboard:fixedList()
     end
     return out
 end
---- O nome de um modelo em Sempre o mesmo ("Dia", "Livro · Só a capa"...).
+--- A layout's name in Always the same ("Day", "Book · Cover only"...).
 function Dashboard.fixedName(m, T)
     return m.family == "day" and (T and T("Dia") or "Dia") or Dashboard.modeFullName(m, T)
 end
 local function nameOf(list, key)
     for _, o in ipairs(list) do if o[1] == key then return o[2] end end
 end
---- As três linhas abaixo da Automática: { nome, valor }, já traduzidos.
+--- The three lines below Automatic: { name, value }, already translated.
 function Dashboard:autoLines()
     local T = require("repouso_i18n").T
     local cur = self:currentMode("lock")
@@ -213,8 +213,8 @@ function Dashboard:autoLines()
         { T("Sempre o mesmo"), fixed and Dashboard.fixedName(fixed, T) or T("não") } }
 end
 
---- O menu "Modelo da tela de descanso": a Automática, os dois ajustes dela e o
---- modelo fixo (antes, os oito modelos numa lista só).
+--- The "Sleep screen layout" menu: Automatic, its two settings and the
+--- fixed layout (before, the eight layouts in a single list).
 function Dashboard:lockModeItems()
     local T = require("repouso_i18n").T
     local function smart() return self:currentMode("lock") == "smart" end
@@ -229,11 +229,11 @@ function Dashboard:lockModeItems()
     end
     local BY_KEY = Dashboard.MODE_BY_KEY
     local on = self:toggle("screensaver_enabled")
-    -- 7.24: a chave da tela de descanso fica na primeira linha dela
+    -- 7.24: the sleep screen switch is on its first line
     on.text = "Usar como tela de descanso"
     on.help_text = "Ao bloquear, mostra a tela de descanso do Repouso no lugar da imagem do KOReader."
     on.separator = true
-    -- (o que não vale agora não aparece; a troca remonta a lista na hora)
+    -- (what does not apply now does not show; switching rebuilds the list at once)
     local out = { on,
         { radio = true, text = T("Automática") .. " · " .. T("o mais útil na hora"), help_text = BY_KEY.smart.lock_text,
             checked_func = smart, callback = function(tm)
@@ -277,7 +277,7 @@ function Dashboard:lockModeItems()
             end } }
     local items = {}
     for n = 1, 5 do if out[n] then items[#items + 1] = out[n] end end
-    -- (ao voltar de Sempre o mesmo, o KOReader remonta esta lista)
+    -- (on returning from Always the same, KOReader rebuilds this list)
     items.needs_refresh = true
     items.refresh_func = function() return Dashboard.dressMenu(self:lockModeItems()) end
     return items

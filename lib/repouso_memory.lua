@@ -1,22 +1,22 @@
 --[[--
-7.24: memória em conjunto com outros plugins.
+7.24: memory together with other plugins.
 
-O Storefront traz um "Memory Conductor": uma fila para o trabalho em segundo
-plano dos plugins (um por vez, com memória livre) e um pedido de memória a
-todos quando ela aperta. O Repouso só conversa com ele: usa o que já está
-carregado, nunca o carrega, não muda os ajustes dele e, sem ele (ou se ele der
-erro), funciona como antes. A fila é pedida em repouso_bg.lua.
+Storefront brings a "Memory Conductor": a queue for plugins' background
+work (one at a time, with free memory) and a memory request to
+all when it gets tight. Repouso only talks to it: uses what is already
+loaded, never loads it, does not change its settings and, without it (or if it
+errors), works as before. The queue is requested in repouso_bg.lua.
 ]]
 local Memory = { ID = "repouso", MIN_API = 2 }
 
-local known -- o Conductor em que o Repouso já se apresentou
+local known -- the Conductor Repouso has already introduced itself to
 
 local function main()
     local D = package.loaded["repouso_main"]
     return type(D) == "table" and D or nil
 end
 
---- Uma janela do Repouso aberta (painel, relógio de mesa, caderno, jogo…)?
+--- A Repouso window open (panel, desk clock, notebook, game…)?
 function Memory.windowOpen()
     local ok, UIManager = pcall(require, "ui/uimanager")
     for _, e in ipairs(ok and type(UIManager._window_stack) == "table" and UIManager._window_stack or {}) do
@@ -26,42 +26,42 @@ function Memory.windowOpen()
     return false
 end
 
---- O relógio, o Pomodoro, o caderno e o preparo do bloqueio têm hora: enquanto
---- um deles está em uso, o Conductor não segura os temporizadores do Repouso.
+--- The clock, Pomodoro, notebook and lock preparation are time-bound: while
+--- one of them is in use, the Conductor does not hold Repouso's timers.
 function Memory.foreground()
     local D = main()
     if D and (D._prep_until or 0) >= os.time() then return true end
     return Memory.windowOpen()
 end
 
---- Solta o que se refaz sozinho. "soft": só com as janelas do Repouso fechadas.
---- "critical": também com elas abertas (o que está na tela continua lá) e
---- cancela o que baixa em segundo plano. Nunca: o retrato do bloqueio, o que
---- ainda não foi gravado, uma imagem na tela. Não desenha nada nem lê o disco.
+--- Releases what rebuilds itself. "soft": only with Repouso windows closed.
+--- "critical": also with them open (what is on screen stays) and
+--- cancels what is downloading in the background. Never: the lock snapshot, what
+--- has not been saved yet, an image on screen. Draws nothing nor reads disk.
 function Memory.reclaim(level)
     local critical = level == "critical"
     if critical then pcall(function() require("repouso_bg").cancelIdle("pouca memória") end) end
     local open = Memory.windowOpen()
     if open and not critical then return end
     local function call(mod, name)
-        local m = package.loaded[mod] -- só o que já foi carregado
+        local m = package.loaded[mod] -- only what has already been loaded
         if type(m) == "table" and type(m[name]) == "function" then pcall(m[name]) end
     end
     call("repouso_main", "dropSpareCovers")
-    call("repouso_handnote_notes", "forget") -- a nota à mão da página Notas
-    call("repouso_handtext", "release") -- os desenhos das notas
-    call("repouso_cards_data", "reset") -- os cartões do Bookshelf
-    call("repouso_vaultnav", "invalidate") -- a lista das notas do cofre
-    -- (o índice das ligações é lido ao abrir a janela: com ela aberta, fica)
+    call("repouso_handnote_notes", "forget") -- the handwritten note of the Notes page
+    call("repouso_handtext", "release") -- the notes' drawings
+    call("repouso_cards_data", "reset") -- the Bookshelf cards
+    call("repouso_vaultnav", "invalidate") -- the list of vault notes
+    -- (the link index is read on opening the window: with it open, it stays)
     if not open then call("repouso_vaultindex", "release") end
     local D = main()
     local cur = D and D.current
     local ok, tpl = pcall(function() return cur and cur:currentLockTemplate() end)
-    -- as notícias: o Almanaque do bloqueio mostra manchetes
+    -- the news: the lock Almanac shows headlines
     if ok and cur and tpl ~= "almanac" and tpl ~= "sheet" then call("repouso_rss", "invalidate") end
 end
 
---- O Conductor carregado pelo Storefront, se serve; nil sem ele.
+--- The Conductor loaded by Storefront, if usable; nil without it.
 function Memory.conductor()
     local C = package.loaded["storefront_conductor"]
     if type(C) ~= "table" or type(C.requestSlot) ~= "function" then return nil end
@@ -75,7 +75,7 @@ function Memory.conductor()
     return C
 end
 
---- A linha do Diagnóstico. `free_kb`: a memória livre.
+--- The Diagnostics line. `free_kb`: free memory.
 function Memory.text(free_kb)
     local C = package.loaded["storefront_conductor"]
     local state = "ausente"

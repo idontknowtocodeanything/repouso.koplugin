@@ -1,4 +1,4 @@
--- Popups: clima e agenda.
+-- Popups: weather and agenda.
 local T = require("testlib")
 local S = require("stubs")
 local Popup = require("repouso_popup")

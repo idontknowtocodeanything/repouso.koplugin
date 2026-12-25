@@ -1,6 +1,6 @@
 --[[--
-De onde vêm os dados: servidores do Mindwtr e do cofre, calendários e pastas.
-Carregado por main.lua (mixin).
+Where the data comes from: Mindwtr and vault servers, calendars and folders.
+Loaded by main.lua (mixin).
 ]]
 return function(Dashboard, P)
 local CalendarStore = P.CalendarStore
@@ -8,7 +8,7 @@ local DataStorage = P.DataStorage
 local Device = P.Device
 local Mindwtr = P.Mindwtr
 
---- Servidor escolhido no Armazenamento em nuvem do KOReader (ou nil).
+--- Server chosen in KOReader's Cloud storage (or nil).
 function Dashboard:mindwtrCloudRef()
     local ref = self:getSetting("mindwtr_cloud")
     if type(ref) == "table" and type(ref.address) == "string" and ref.address:match("^https?://") then
@@ -22,9 +22,9 @@ function Dashboard:mindwtrConfigured()
     return type(u) == "string" and u:match("^https?://") ~= nil
 end
 
---- Endereço, usuário e senha para baixar as tarefas (ou nil, erro).
---- Com um servidor do Armazenamento em nuvem, usuário e senha são lidos de lá
---- na hora: trocar a senha no KOReader vale também para o Repouso.
+--- Address, user and password to download the tasks (or nil, error).
+--- With a Cloud storage server, user and password are read from there
+--- on the spot: changing the password in KOReader also applies to Repouso.
 function Dashboard:mindwtrSource()
     local ref = self:mindwtrCloudRef()
     if ref then
@@ -40,7 +40,7 @@ function Dashboard:mindwtrSource()
     return u, self:getSetting("mindwtr_user"), self:getSetting("mindwtr_pass")
 end
 
---- 6.6: o servidor do cofre do Obsidian ({ name, address }, ou nil).
+--- 6.6: the Obsidian vault server ({ name, address }, or nil).
 function Dashboard:vaultCloudRef()
     local ref = self:getSetting("obsidian_cloud")
     if type(ref) == "table" and type(ref.address) == "string" and ref.address:match("^https?://") then
@@ -48,8 +48,8 @@ function Dashboard:vaultCloudRef()
     end
 end
 
---- Tudo que a sincronização do cofre precisa (ou nil, erro). Usuário e senha
---- vêm do Armazenamento em nuvem do KOReader, na hora.
+--- Everything vault sync needs (or nil, error). User and password
+--- come from KOReader's Cloud storage, on the spot.
 function Dashboard:vaultSource()
     local ref = self:vaultCloudRef()
     if not ref then return nil, "servidor do cofre não definido" end
@@ -60,12 +60,12 @@ function Dashboard:vaultSource()
         return nil, "o servidor \"" .. tostring(ref.name or ref.address)
             .. "\" não está mais no Armazenamento em nuvem do KOReader"
     end
-    -- 6.6.1: uma nota só (o nome dela dentro da pasta), ou a pasta inteira
+    -- 6.6.1: a single note (its name inside the folder), or the whole folder
     local only = self:getSetting("obsidian_note")
     if type(only) ~= "string" or only == "" then only = nil end
     return { address = srv.address, user = srv.username, pass = srv.password,
         folder = self:getSetting("obsidian_remote") or srv.folder, dir = dir, only = only,
-        -- 7.0.3: com uma nota só, as tarefas do TaskNotes vêm junto
+        -- 7.0.3: with a single note, TaskNotes tasks come along
         extra = only and require("repouso_tasknotes").syncDirs(dir) or nil,
         manifest = self:icsDir() .. "/obsidian-sync.lua", deletes = self:vaultDeletesPath(),
         renames = self:vaultRenamesPath() }
@@ -78,7 +78,7 @@ function Dashboard:icsDir()
     return self:getSetting("ics_dir") or (DataStorage:getDataDir() .. "/repouso")
 end
 
---- Todas as URLs: as do menu + as do arquivo calendarios.txt (sem repetir).
+--- All URLs: the menu ones + those in calendarios.txt (no repeats).
 function Dashboard:calendarUrls()
     local all, seen = {}, {}
     local from_file, labels = {}, {}

@@ -1,8 +1,8 @@
 --[[--
-Tela de descanso (Kindle bloqueado): interceptação da proteção de tela do
-KOReader, montagem com proteção contra erros, modo seguro, tela de
-emergência, medição do tempo e diagnóstico. Fica fora do main.lua para que
-o caminho do bloqueio seja pequeno e fácil de revisar.
+Sleep screen (Kindle locked): interception of KOReader's screensaver,
+building with error protection, safe mode, emergency screen,
+timing and diagnostics. Kept out of main.lua so that
+the lock path is small and easy to review.
 ]]
 local Blitbuffer = require("ffi/blitbuffer")
 local CalendarStore = require("repouso_calendarstore")
@@ -23,20 +23,20 @@ end
 return function(Dashboard)
 
 ---------------------------------------------------------------------------
--- Marcas da suspensão: cada etapa da tela de descanso grava onde está.
--- Se o aparelho reiniciar no meio, a próxima suspensão vê a etapa
--- incompleta e usa o modo seguro (sem ícones e sem capas).
+-- Suspend markers: each stage of the sleep screen records where it is.
+-- If the device restarts midway, the next suspend sees the incomplete
+-- stage and uses safe mode (no icons and no covers).
 ---------------------------------------------------------------------------
 function Dashboard:stepFile()
     return CalendarStore.cacheDir(self:icsDir()) .. "/suspensao.txt"
 end
 
---- 7.3: grava só quando a etapa muda ("montando" e "ok": 2 gravações por
---- bloqueio; antes eram 3, com "exibindo").
+--- 7.3: writes only when the stage changes ("montando" and "ok": 2 writes per
+--- lock; it used to be 3, with "exibindo").
 function Dashboard:markStep(step)
     if step == Dashboard._step_written then return end
     pcall(function()
-        -- as pastas só precisam ser criadas uma vez por sessão
+        -- the folders only need to be created once per session
         if not Dashboard._step_dir_ok then
             CalendarStore.ensureDir(self:icsDir())
             lfs.mkdir(CalendarStore.cacheDir(self:icsDir()))
@@ -47,11 +47,11 @@ function Dashboard:markStep(step)
     end)
 end
 
---[==[ 7.3: um lugar só para a hora do bloqueio: o rodapé diz "Bloqueado às
-     21:47 · aperte o botão de ligar para voltar" (com a Hora na tela de
-     descanso "bloqueado às"). Sem hora ("none") ou com o relógio grande
-     ("clock", que já é a hora): "Bloqueado · …". O texto de como voltar vem
-     do main.lua (Dashboard.unlockHint de antes). ]==]
+--[==[ 7.3: a single place for the lock time: the footer says "Bloqueado às
+     21:47 · aperte o botão de ligar para voltar" (with the Time on the sleep
+     screen set to "bloqueado às"). No time ("none") or with the big clock
+     ("clock", which already is the time): "Bloqueado · …". The how-to-return text comes
+     from main.lua (formerly Dashboard.unlockHint). ]==]
 do
     local baseHint = Dashboard.unlockHint
     if type(baseHint) == "function" and not Dashboard._unlock_hint_base then
@@ -66,7 +66,7 @@ do
     end
 end
 
---- Etapa em que a última suspensão parou, se não terminou ("ok").
+--- Stage where the last suspend stopped, if it did not finish ("ok").
 function Dashboard:unfinishedStep()
     local f = io.open(self:stepFile(), "r")
     if not f then return nil end
@@ -76,7 +76,7 @@ function Dashboard:unfinishedStep()
     return nil
 end
 
--- Relógio em milissegundos para medir o bloqueio (tempo real, não de CPU).
+-- Millisecond clock to time the lock (real time, not CPU time).
 local okSocket, socket = pcall(require, "socket")
 local gettime = okSocket and type(socket) == "table" and socket.gettime or nil
 local function nowMs()
@@ -86,9 +86,9 @@ end
 Dashboard.nowMs = nowMs
 
 --[[--
-Pinta a tela uma única vez numa imagem fora da tela. Um erro aparece aqui,
-antes de mostrar qualquer coisa; e a imagem pronta é o que vai para a tela,
-em vez de pintar tudo de novo (antes a tela era desenhada duas vezes).
+Paints the screen only once into an off-screen image. An error shows up here,
+before anything is shown; and the ready image is what goes to the screen,
+instead of painting it all again (the screen used to be drawn twice).
 ]]
 function Dashboard.prepaint(view, bg)
     local Screen = Device.screen
@@ -116,8 +116,8 @@ function Dashboard.prepaint(view, bg)
     return pw
 end
 
---- 6.0: o bloqueio só usa o que está na memória (Safe.locking). O que
---- precisou ser lido na hora fica anotado para o Diagnóstico.
+--- 6.0: the lock only uses what is in memory (Safe.locking). What
+--- had to be read on the spot is noted for Diagnostics.
 function Dashboard:showAsScreensaver(ss)
     Safe.locking, Safe.lock_misses = true, nil
     local ok, err = pcall(self._showAsScreensaver, self, ss)
@@ -130,8 +130,8 @@ end
 function Dashboard:_showAsScreensaver(ss)
     local ScreenSaverWidget = require("ui/widget/screensaverwidget")
     local t0 = nowMs()
-    -- como o KOReader: a tela de descanso é em retrato. Lendo em paisagem,
-    -- gira antes de montar; o ScreenSaverWidget devolve a rotação ao fechar.
+    -- like KOReader: the sleep screen is in portrait. If reading in landscape,
+    -- rotate before building; ScreenSaverWidget restores the rotation on close.
     pcall(function()
         local Screen = Device.screen
         local rot = Screen:getRotationMode()
@@ -142,13 +142,13 @@ function Dashboard:_showAsScreensaver(ss)
             Device.orig_rotation_mode = nil
         end
     end)
-    -- pouca memória (livro grande aberto): solta o que dá antes de montar
+    -- low memory (large book open): release what we can before building
     pcall(Dashboard.relieveMemory)
-    -- 5.4: livro aberto e memória apertada: este bloqueio sai sem capas
+    -- 5.4: open book and tight memory: this lock goes without covers
     Dashboard.tight_memory = nil
-    -- 5.4.2: livro aberto: bloqueio leve. Sem abrir o banco de estatísticas
-    -- (o KOReader e outros plugins gravam nele ao bloquear) e sem decodificar
-    -- capas: só o que foi preparado com o aparelho acordado.
+    -- 5.4.2: open book: light lock. Without opening the statistics database
+    -- (KOReader and other plugins write to it on lock) and without decoding
+    -- covers: only what was prepared while the device was awake.
     local reading = self:isReading(true)
     Dashboard.lock_light = reading or nil
     Dashboard.diag.lock_light = Dashboard.lock_light
@@ -169,8 +169,8 @@ function Dashboard:_showAsScreensaver(ss)
     end
     local unfinished = self:unfinishedStep()
     if unfinished then
-        -- fica ligado até ser desligado no menu
-        -- 7.3: espera acordar para gravar (nada de disco antes de dormir)
+        -- stays on until turned off in the menu
+        -- 7.3: waits for wake-up to write (no disk access before sleeping)
         self:setSoft("safe_screensaver", unfinished)
         logger.warn("Repouso: a última suspensão parou em", unfinished, "- usando modo seguro")
         Log.warn("a última suspensão parou em \"" .. tostring(unfinished) .. "\": modo seguro ligado")
@@ -179,7 +179,7 @@ function Dashboard:_showAsScreensaver(ss)
     Dashboard.diag.safe_mode = unfinished or nil
     local bg = self:isDarkRender() and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_WHITE
     local function simpleView()
-        -- 7.26.1: na Automática, a segunda tentativa é o Dia, não o modelo que falhou
+        -- 7.26.1: in Automatic, the second attempt is Day, not the layout that failed
         self._auto_key = self:lockBaseMode()
         Dashboard.diag.auto_lock, Dashboard.diag.auto_why = self._auto_key, "versão simples: a tela escolhida falhou ou modo seguro"
         Dashboard.diag.auto_at = os.time()
@@ -189,7 +189,7 @@ function Dashboard:_showAsScreensaver(ss)
         ctx.current_book, ctx.show_covers, ctx.show_icons = nil, false, false
         return DashboardView.build(ctx)
     end
-    -- último recurso antes da imagem do KOReader: data, hora do bloqueio e bateria
+    -- last resort before KOReader's image: date, lock time and battery
     local function minimalPaint(err)
         Dashboard.diag.last_error = tostring(err)
         Dashboard.diag.minimal = true
@@ -198,23 +198,23 @@ function Dashboard:_showAsScreensaver(ss)
         local cap
         pcall(function() local pd = Device:getPowerDevice(); cap = pd and pd:getCapacity() end)
         bg = Blitbuffer.COLOR_WHITE
-        -- o livro que está sendo lido: título (só de configurações já salvas)
-        -- e capa (do cache do KOReader); cada passo protegido
+        -- the book being read: title (only from already saved settings)
+        -- and cover (from KOReader's cache); each step protected
         local book
         if self:getSetting("show_current") ~= false then
             pcall(function()
                 local cur = require("repouso_bookadvisor").current(self.ui)
                 if cur and cur.title then book = { title = cur.title, author = cur.author_text, file = cur.file } end
             end)
-            -- 5.8: a capa pequena preparada para o bloqueio (não é nossa: não libera)
+            -- 5.8: the small cover prepared for the lock (not ours: do not free)
             local lc = book and book.file and self:getSetting("show_covers") ~= false
                 and Dashboard.lockCover and Dashboard.lockCover(book.file)
             if lc then
                 book.cover, book.cover_owned = lc, false
             elseif book and book.file and self:getSetting("show_covers") ~= false and not Dashboard.low_memory
                 and not Dashboard.tight_memory and not Dashboard.lock_light then
-                -- capa nova, direto do cache de capas do KOReader (como a tela
-                -- de descanso do próprio KOReader), sem passar pelo cache do painel
+                -- new cover, straight from KOReader's cover cache (like
+                -- KOReader's own sleep screen), bypassing the panel cache
                 pcall(function()
                     local bb = require("repouso_bookadvisor").getCover(book.file)
                     if bb then book.cover, book.cover_owned = bb, true end
@@ -226,7 +226,7 @@ function Dashboard:_showAsScreensaver(ss)
             local okp, p = pcall(Dashboard.prepaint, v, bg)
             if okp then lap("emergência"); return v, p end
         end
-        -- até o livro falhou: só data, hora e bateria
+        -- even the book failed: just date, time and battery
         v = DashboardView.buildMinimal(os.time(), cap)
         lap("emergência")
         return v, Dashboard.prepaint(v, bg)
@@ -241,7 +241,7 @@ function Dashboard:_showAsScreensaver(ss)
     end
     Dashboard.diag.minimal = nil
     self:markStep("montando")
-    -- 7.26: a receita aberta (quem a abriu já leu este módulo do disco)
+    -- 7.26: the open recipe (whoever opened it already read this module from disk)
     local RecipeLock, view, painted = package.loaded["repouso_recipe_lock"], nil, nil
     if RecipeLock then view, painted = RecipeLock.build(self, bg, unfinished) end
     if painted then
@@ -259,7 +259,7 @@ function Dashboard:_showAsScreensaver(ss)
             lap("desenho")
         end)
         if not ok then
-            -- segunda tentativa, mínima: sem livro atual, capas e ícones
+            -- second, minimal attempt: no current book, covers or icons
             Dashboard.diag.last_error = tostring(err)
             logger.warn("Repouso: erro ao montar a tela de descanso, tentando versão simples:", err)
             Log.warn("bloqueio: erro ao montar, usando a versão simples: " .. tostring(err))
@@ -269,7 +269,7 @@ function Dashboard:_showAsScreensaver(ss)
         end
     end
     Device.screen_saver_mode = true
-    -- 7.3: sem a marca "exibindo" (uma gravação a menos antes de dormir)
+    -- 7.3: without the "exibindo" mark (one write fewer before sleeping)
     ss.screensaver_widget = ScreenSaverWidget:new{
         widget = painted,
         background = bg,
@@ -277,19 +277,19 @@ function Dashboard:_showAsScreensaver(ss)
     }
     ss.screensaver_widget.modal = true
     ss.screensaver_widget.dithered = true
-    ss.screensaver_widget._repouso = true -- 6.1: para a janela de toque ao acordar
-    -- tocar num livro / na agenda / no clima ao desbloquear já abre o item
+    ss.screensaver_widget._repouso = true -- 6.1: for the touch window on wake-up
+    -- tapping a book / the agenda / the weather on unlock opens the item right away
     if self:getSetting("tap_actions") then
         local widget, plugin = ss.screensaver_widget, self
         local orig_tap = widget.onTap
         widget.onTap = function(w, arg, ges)
-            -- descobrir a área tocada é protegido; desbloquear acontece sempre
+            -- finding the tapped area is protected; unlocking always happens
             local okh, action = pcall(Dashboard.hitAt, view.repouso_hits, ges and ges.pos)
             if not okh then action = nil end
             Dashboard.diag.last_tap = action and "tela de descanso: área tocada" or "tela de descanso: fora das áreas"
             local r = orig_tap and orig_tap(w, arg, ges)
             if action then
-                -- logo depois que a proteção fechar (sem espera fixa)
+                -- right after the screensaver closes (no fixed wait)
                 if action.open then Dashboard.markBusy(20) end
                 UIManager:nextTick(
                     function() Safe.call("toque na tela de descanso", plugin.runAction, plugin, action) end
@@ -298,22 +298,22 @@ function Dashboard:_showAsScreensaver(ss)
             return r ~= false
         end
     end
-    -- como o KOReader: toques liberados, para o fechamento não se confundir
+    -- like KOReader: touches released, so closing does not get confused
     pcall(UIManager.setIgnoreTouchInput, UIManager, false)
-    -- 7.5: "modal" põe a tela de descanso no topo: uma janela do Repouso
-    -- aberta (que é modal) não fica mais por cima dela
+    -- 7.5: "modal" puts the sleep screen on top: an open Repouso
+    -- window (which is modal) no longer stays above it
     ss.screensaver_widget.modal = true
     UIManager:show(ss.screensaver_widget, "full")
     Dashboard.lockOnTop()
-    -- garante que a tela seja pintada antes de o aparelho dormir
+    -- ensures the screen is painted before the device sleeps
     pcall(UIManager.forceRePaint, UIManager)
-    -- espera o e-ink terminar de desenhar: sem o framework do Kindle nada
-    -- segura o sono, e outros plugins (ex.: exportação do Tomedown ao
-    -- bloquear) ocupam o KOReader logo em seguida; sem esperar, o Kindle
-    -- podia dormir com a página do livro ainda na tela
+    -- waits for the e-ink to finish drawing: without the Kindle framework nothing
+    -- holds off sleep, and other plugins (e.g. Tomedown's export on
+    -- lock) keep KOReader busy right after; without waiting, the Kindle
+    -- could fall asleep with the book page still on screen
     pcall(UIManager.waitForVSync, UIManager)
     lap("tela")
-    -- 7.31: a imagem pronta basta: os textos e ícones montados saem da memória já, não ao acordar
+    -- 7.31: the ready image is enough: built texts and icons leave memory now, not on wake-up
     if view and view.free then pcall(view.free, view) end
     Dashboard.lock_light = nil
     self:markStep("ok")
@@ -322,14 +322,14 @@ function Dashboard:_showAsScreensaver(ss)
     Dashboard.diag.timing = Dashboard.timingText(timing, Dashboard.diag.timing_ms)
 end
 
---- 5.5: prévia da tela de descanso: monta como no bloqueio (com um livro
---- aberto, no modo leve) e mostra em tela cheia, sem bloquear o aparelho.
---- Um toque (ou qualquer botão) fecha. Não usa o ScreenSaverWidget do
---- KOReader, que ao fechar avisa os outros plugins de que o aparelho acordou.
+--- 5.5: sleep screen preview: builds it as on lock (with an open
+--- book, in light mode) and shows it full screen, without locking the device.
+--- A tap (or any button) closes it. Does not use KOReader's ScreenSaverWidget,
+--- which on close tells the other plugins that the device woke up.
 function Dashboard:previewLock()
     local reading = self:isReading(true)
     Dashboard.lock_light = reading or nil
-    -- 6.0: como no bloqueio, só o que está na memória
+    -- 6.0: as on lock, only what is in memory
     Safe.locking = true
     local okv, view = pcall(function() return DashboardView.build(self:buildContext("screensaver")) end)
     Safe.locking = false
@@ -366,12 +366,12 @@ function Dashboard:previewLock()
     return w
 end
 
---- Monta a tela de descanso fora da tela e mede, sem bloquear o aparelho.
+--- Builds the sleep screen off screen and times it, without locking the device.
 function Dashboard:lockTest()
     local t0 = nowMs()
     local timing, last = {}, t0
     local function lap(name) local t = nowMs(); timing[#timing + 1] = { name, t - last }; last = t end
-    -- 6.0: os dados como no bloqueio (da memória)
+    -- 6.0: the data as on lock (from memory)
     Safe.locking = true
     local okc, ctx = pcall(self.buildContext, self, "screensaver")
     Safe.locking = false
@@ -386,15 +386,15 @@ function Dashboard:lockTest()
     return Dashboard.timingText(timing, nowMs() - t0)
 end
 
---- Monta a tela de descanso `n` vezes com os dados reais: média, melhor e
---- pior caso, e quanto de memória sobrou. Nada aparece na tela.
+--- Builds the sleep screen `n` times with the real data: average, best and
+--- worst case, and how much memory was left. Nothing appears on screen.
 function Dashboard:lockBenchmark(n)
     n = n or 10
     local times = {}
     local before = Dashboard.memAvailableKB and Dashboard.memAvailableKB() or nil
     for i = 1, n do
         local t0 = nowMs()
-        -- 6.0: os dados como no bloqueio (da memória)
+        -- 6.0: the data as on lock (from memory)
         Safe.locking = true
         local okc, ctx = pcall(self.buildContext, self, "screensaver")
         Safe.locking = false
@@ -449,7 +449,7 @@ end
 function Dashboard:lockBenchmarkInteractive()
     UIManager:show(InfoMessage:new{ text = require("repouso_i18n").T("Medindo a tela de descanso (10 vezes)…"), timeout = 1 })
     UIManager:scheduleIn(1.2, function()
-        -- uma montagem com o tempo de cada etapa, depois as 10
+        -- one build with the time of each stage, then the 10
         local okt, steps = pcall(self.lockTest, self)
         local ok, r = pcall(self.lockBenchmark, self, 10)
         local text = ok and Dashboard.benchmarkText(r) or ("Erro ao medir:\n" .. tostring(r))
@@ -476,17 +476,17 @@ function Dashboard.timingText(timing, total)
     return string.format("%d ms (%s)", math.floor(total + 0.5), table.concat(parts, " · "))
 end
 
--- Diagnóstico da última suspensão (exibido no menu)
+-- Diagnostics of the last suspend (shown in the menu)
 Dashboard.diag = { last_call = nil, last_result = nil, last_error = nil, where = nil }
 
 --[[--
-Envolve Screensaver.show e garante que o nosso invólucro seja o mais externo.
-Se outro plugin envolver depois de nós, envolvemos de novo por cima: o nosso
-trata a suspensão e só repassa para os demais quando estiver desligado.
+Wraps Screensaver.show and ensures our wrapper is the outermost one.
+If another plugin wraps after us, we wrap on top again: ours
+handles the suspend and only passes it on to the others when turned off.
 ]]
---- O Repouso assume esta tela de descanso? (motivo, para o diagnóstico)
--- Só na suspensão comum: desligar/reiniciar (event = "poweroff"/"reboot")
--- e "desbloquear com gesto" ficam com o KOReader.
+--- Does Repouso take over this sleep screen? (reason, for diagnostics)
+-- Only on ordinary suspend: power off/restart (event = "poweroff"/"reboot")
+-- and "wake with gesture" stay with KOReader.
 function Dashboard.takesOver(plugin, event)
     if event then return false, "desligando/reiniciando: proteção padrão" end
     if not plugin then return false, "plugin não encontrado: proteção padrão" end
@@ -496,12 +496,12 @@ function Dashboard.takesOver(plugin, event)
     return true
 end
 
---- 5.5: reserva para "manter a tela como está" quando o Repouso falhou.
---- Liga só a mensagem do KOReader (fundo e texto como o usuário configurou;
---- sem texto próprio, "Bloqueado"). Devolve true se ligou.
+--- 5.5: fallback for "leave screen as is" when Repouso failed.
+--- Turns on only KOReader's message (background and text as the user set;
+--- with no custom text, "Bloqueado"). Returns true if it did.
 function Dashboard.fallbackMessage(ss)
     if type(ss) ~= "table" or ss.screensaver_type ~= "disable" or ss.show_message then return false end
-    -- a mensagem do KOReader expande o texto com o bookinfo da tela aberta
+    -- KOReader's message expands the text with the bookinfo of the open screen
     if not (ss.ui and ss.ui.bookinfo) then return false end
     ss.show_message = true
     ss.event_message = ss.event_message or T("Bloqueado · aperte o botão de ligar para voltar")
@@ -511,15 +511,15 @@ function Dashboard.fallbackMessage(ss)
     return true
 end
 
---- 5.8: quantas vezes o Repouso pode se pôr de novo por cima de outro plugin
---- que interceptou a tela de descanso depois dele. Sem limite, dois plugins
---- que querem ficar por cima se envolviam a cada bloqueio, e a cadeia de
---- chamadas crescia sem fim. Passado o limite, o outro fica por cima (e
---- chama o Repouso por baixo, como qualquer interceptação).
+--- 5.8: how many times Repouso may put itself back on top of another plugin
+--- that intercepted the sleep screen after it. Without a limit, two plugins
+--- that both want to be on top wrapped each other on every lock, and the call
+--- chain grew endlessly. Past the limit, the other one stays on top (and
+--- calls Repouso underneath, like any interception).
 Dashboard.REWRAP_MAX = 3
 Dashboard._rewraps = {}
 function Dashboard.mayWrap(kind, previous)
-    if not previous then return true end -- primeira vez nesta sessão
+    if not previous then return true end -- first time in this session
     local n = Dashboard._rewraps[kind] or 0
     if n >= Dashboard.REWRAP_MAX then
         if n == Dashboard.REWRAP_MAX then
@@ -533,8 +533,8 @@ function Dashboard.mayWrap(kind, previous)
     return true
 end
 
---- 7.10.2: um aviso que já estava na tela desce para baixo da tela de
---- descanso; confere de novo 2 e 10 s depois (só memória, sem disco).
+--- 7.10.2: a notice already on screen moves below the sleep
+--- screen; checks again 2 and 10 s later (memory only, no disk).
 function Dashboard.lockOnTop()
     local function sweep()
         if not Device.screen_saver_mode then return end
@@ -546,17 +546,17 @@ function Dashboard.lockOnTop()
 end
 
 function Dashboard.patchScreensaver()
-    -- 7.5.1: toda tela de descanso (a do Repouso e a do próprio KOReader)
-    -- fica acima das janelas modais do Repouso; a 7.5.0 só marcava a nossa
+    -- 7.5.1: every sleep screen (Repouso's and KOReader's own)
+    -- stays above Repouso's modal windows; 7.5.0 only marked ours
     local okW, SSW = pcall(require, "ui/widget/screensaverwidget")
     if okW and type(SSW) == "table" and SSW.modal ~= true then SSW.modal = true end
     local ok, Screensaver = pcall(require, "ui/screensaver")
     if not ok or type(Screensaver) ~= "table" or type(Screensaver.show) ~= "function" then return end
-    -- preparo (setup): com o Repouso assumindo, o KOReader NÃO renderiza a
-    -- capa do livro aberto em tamanho real (vários MB que ficavam na memória
-    -- junto com a tela do Repouso e, com o livro aberto, esgotavam a RAM do
-    -- Kindle). Se a tela do Repouso falhar, o preparo original roda antes da
-    -- proteção padrão.
+    -- setup: with Repouso taking over, KOReader does NOT render the
+    -- open book's cover at full size (several MB that stayed in memory
+    -- along with the Repouso screen and, with the book open, exhausted the
+    -- Kindle's RAM). If the Repouso screen fails, the original setup runs before
+    -- the default screensaver.
     if type(Screensaver.setup) == "function" and Screensaver.setup ~= Dashboard._setup_wrapper
         and Dashboard.mayWrap("setup", Dashboard._setup_wrapper) then
         local inner_setup = Screensaver.setup
@@ -586,7 +586,7 @@ function Dashboard.patchScreensaver()
     local inner = Screensaver.show
     local wrapper
     wrapper = function(ss, ...)
-        -- um invólucro nosso mais externo já decidiu repassar: este só repassa
+        -- an outer wrapper of ours already decided to pass through: this one only passes through
         if ss._repouso_passthrough then
             return inner(ss, ...)
         end
@@ -599,17 +599,17 @@ function Dashboard.patchScreensaver()
         local event = ss.prefix and ss.prefix ~= "" and ss.prefix:gsub("_$", "") or nil
         local takes, why = Dashboard.takesOver(plugin, event)
         if takes then
-            -- uma imagem que outro plugin tenha preparado não vai ser usada, mas
-            -- NÃO é liberada aqui: ela pode ser do cache desse plugin, e liberar
-            -- memória que outro ainda usa derruba o KOReader (Segmentation fault).
-            -- Só soltamos a referência; o coletor libera se ninguém mais usar.
-            -- (O nosso preparo já não faz a capa do KOReader.)
+            -- an image that another plugin may have prepared will not be used, but
+            -- it is NOT freed here: it may belong to that plugin's cache, and freeing
+            -- memory someone else still uses crashes KOReader (Segmentation fault).
+            -- We only drop the reference; the collector frees it if nobody else uses it.
+            -- (Our setup no longer makes KOReader's cover.)
             ss.image = nil
-            -- 5.5: no crash.log, para saber se o Repouso estava no bloqueio
+            -- 5.5: in crash.log, to know whether Repouso was in the lock
             logger.info("Repouso: bloqueio começou (" .. diag.where .. ")")
             local ok2, err = pcall(plugin.showAsScreensaver, plugin, ss)
             logger.info("Repouso: bloqueio terminou:", ok2 and "ok" or "erro")
-            Dashboard.lock_light = nil -- mesmo se falhou: o painel acordado decodifica capas
+            Dashboard.lock_light = nil -- even if it failed: the awake panel decodes covers
             if ok2 then
                 diag.last_result = diag.minimal and "tela de emergência exibida (a normal falhou)"
                     or "tela de repouso exibida"
@@ -630,14 +630,14 @@ function Dashboard.patchScreensaver()
             diag.last_result = why
         end
         ss._repouso_passthrough = true
-        -- o preparo foi pulado: roda o original agora, para a proteção padrão ter o que mostrar
+        -- setup was skipped: run the original now, so the default screensaver has something to show
         if skipped and Dashboard._inner_setup then
             pcall(Dashboard._inner_setup, ss, skipped[1], skipped[2])
         end
-        -- 5.5: o Repouso falhou e a proteção do KOReader está em "manter a
-        -- tela como está": sem isso ficava a página do livro e parecia que o
-        -- bloqueio nem tinha acontecido. Mostra a mensagem de bloqueio do
-        -- próprio KOReader (o ajuste do usuário não muda).
+        -- 5.5: Repouso failed and KOReader's screensaver is set to "leave
+        -- screen as is": without this the book page stayed and it looked like the
+        -- lock had not even happened. Shows KOReader's own lock
+        -- message (the user's setting does not change).
         if takes then pcall(Dashboard.fallbackMessage, ss) end
         local ok3, r1, r2 = pcall(inner, ss, ...)
         ss._repouso_passthrough = nil
@@ -649,22 +649,22 @@ function Dashboard.patchScreensaver()
     Screensaver.show = wrapper
 end
 
---[[ 6.1: janela de toque ao acordar. No padrão do KOReader (Proteção de tela
-     › Manter a tela de descanso: "não manter"), a tela de descanso fecha no
-     instante em que o aparelho acorda, e um toque nela nunca chegava: os
-     toques no livro, na agenda e no clima eram ignorados. Com a tela do
-     Repouso na frente, ela fica alguns segundos depois de acordar: um toque
-     num item abre o item, um toque fora volta ao que estava aberto, e o
-     botão de ligar bloqueia de novo, como no "manter por N segundos" do
-     próprio KOReader (que é o caminho usado aqui). Nada muda nas
-     configurações do KOReader. Devolve os segundos, ou nil para fechar na hora. ]]
+--[[ 6.1: touch window on wake-up. With KOReader's default (Sleep screen
+     › Keep the sleep screen: "do not keep"), the sleep screen closes the
+     instant the device wakes, and a tap on it never arrived: taps
+     on the book, the agenda and the weather were ignored. With the Repouso
+     screen in front, it stays a few seconds after wake-up: a tap
+     on an item opens the item, a tap outside returns to what was open, and
+     the power button locks again, as in KOReader's own "keep for N seconds"
+     (which is the path used here). Nothing changes in KOReader's
+     settings. Returns the seconds, or nil to close right away. ]]
 function Dashboard.tapWindowSecs(ss)
     if type(ss) ~= "table" then return nil end
     local w = ss.screensaver_widget
     if type(w) ~= "table" or not w._repouso or ss.screensaver_lock_widget then return nil end
     if not (Device.isTouchDevice and Device:isTouchDevice()) then return nil end
     local delay = G_reader_settings and G_reader_settings:readSetting("screensaver_delay")
-    -- "tocar para sair" e "manter por N s" já deixam tocar
+    -- "tap to exit" and "keep for N s" already allow tapping
     if delay ~= nil and delay ~= "disable" then return nil end
     local plugin = Dashboard.findInstance()
     if not plugin or not plugin:getSetting("tap_actions") then return nil end
@@ -685,7 +685,7 @@ function Dashboard.patchScreensaverClose(Screensaver)
             if oks then
                 ss.delayed_close = true
                 Dashboard.diag.tap_window = secs
-                return nil -- como no "manter por N s" do KOReader: a tela ainda está aberta
+                return nil -- as in KOReader's "keep for N s": the screen is still open
             end
         end
         return inner(ss, ...)
@@ -695,21 +695,21 @@ function Dashboard.patchScreensaverClose(Screensaver)
 end
 
 ---------------------------------------------------------------------------
--- Modo sem framework: o Kindle só manda ao KOReader os avisos de bloquear
--- e acordar (e só obedece ao botão de ligar) enquanto existe o serviço
--- "com.lab126.kaf" com frameworkStarted = 1. O KOReader cria esse serviço
--- uma vez, ao abrir; o Kindle o derruba quando dorme. Depois do primeiro
--- sono, a tela de descanso não aparecia mais e o botão parava. Ao acordar
--- o Repouso confere e, se sumiu, cria de novo
--- (como o plugin SuspendHack).
+-- Framework-less mode: the Kindle only sends KOReader the lock and wake
+-- notices (and only obeys the power button) while the service
+-- "com.lab126.kaf" exists with frameworkStarted = 1. KOReader creates this service
+-- once, on start; the Kindle drops it when it sleeps. After the first
+-- sleep, the sleep screen no longer appeared and the button stopped. On wake-up
+-- Repouso checks and, if it is gone, creates it again
+-- (like the SuspendHack plugin).
 ---------------------------------------------------------------------------
 Dashboard.kaf_state = {}
 
---- 5.8: o lipc-probe roda em segundo plano e é encerrado em 4 s. O KOReader
---- nunca espera por ele: antes ele era lido na hora (io.popen) e, se o
---- lipc-probe não respondesse ao acordar, o KOReader ficava parado na tela
---- de bloqueio até um reinício manual. A lista só vale se o lipc-probe
---- terminou sozinho (encerrado no meio, a lista podia vir cortada).
+--- 5.8: lipc-probe runs in the background and is killed after 4 s. KOReader
+--- never waits for it: it used to be read on the spot (io.popen) and, if
+--- lipc-probe did not answer on wake-up, KOReader stayed stuck on the lock
+--- screen until a manual restart. The list is only valid if lipc-probe
+--- ended on its own (killed midway, the list could be truncated).
 Dashboard.KAF_PROBE = "/tmp/repouso-kaf.txt"
 Dashboard.KAF_WAIT = 5
 
@@ -720,7 +720,7 @@ function Dashboard.kafProbeCommand(path)
         path, path, path, path, path, path)
 end
 
---- Lê (e apaga) a lista pronta do lipc-probe; nil se ele não terminou.
+--- Reads (and deletes) lipc-probe's finished list; nil if it did not finish.
 function Dashboard.readKafProbe(path)
     path = path or Dashboard.KAF_PROBE
     local f = io.open(path, "r")
@@ -731,18 +731,18 @@ function Dashboard.readKafProbe(path)
     return out
 end
 
---- O serviço do framework está na lista `out` do lipc-probe? (nil se não dá para saber)
+--- Is the framework service in lipc-probe's `out` list? (nil if it cannot be known)
 function Dashboard.kafPresent(out)
     if type(out) ~= "string" or out == "" then return nil end
     if out:find("com.lab126.kaf", 1, true) then return true end
-    -- 5.4.3: "ausente" só quando a lista veio de verdade (tem outros serviços
-    -- do Kindle); uma lista vazia ou cortada não autoriza recriar
+    -- 5.4.3: "absent" only when the list really came through (it has other Kindle
+    -- services); an empty or truncated list does not allow recreating
     if not out:find("com.lab126.", 1, true) then return nil end
     return false
 end
 
---- Recria o serviço "framework iniciado" se ele sumiu, pela lista `out`
---- do lipc-probe. Devolve o que fez.
+--- Recreates the "framework started" service if it is gone, using lipc-probe's
+--- `out` list. Returns what it did.
 function Dashboard.keepFrameworkFlag(out)
     if not Dashboard.noFramework() then return "com framework" end
     if not (Device.isKindle and Device:isKindle()) then return "não é Kindle" end
@@ -763,7 +763,7 @@ function Dashboard.keepFrameworkFlag(out)
     end
     local prop = h:register_int_property("frameworkStarted", "r")
     prop.value = 1
-    -- referências guardadas: sem elas o coletor de lixo derrubaria o serviço
+    -- kept references: without them the garbage collector would drop the service
     st.handle, st.prop = h, prop
     st.count = (st.count or 0) + 1
     st.last = "recriado"
@@ -776,15 +776,15 @@ function Dashboard.keepFrameworkFlag(out)
     return st.last
 end
 
---- Ao acordar sem framework: dispara o lipc-probe em segundo plano e decide
---- `KAF_WAIT` segundos depois, com a lista pronta (sem nunca esperar por ele).
+--- On wake-up without framework: starts lipc-probe in the background and decides
+--- `KAF_WAIT` seconds later, with the list ready (never waiting for it).
 function Dashboard.checkFrameworkFlag()
     if not Dashboard.noFramework() then return "com framework" end
     if not (Device.isKindle and Device:isKindle()) then return "não é Kindle" end
     local ok = pcall(os.execute, Dashboard.kafProbeCommand(Dashboard.KAF_PROBE))
     if not ok then return "sem lipc-probe" end
     UIManager:scheduleIn(Dashboard.KAF_WAIT, function()
-        if Dashboard._suspended then return end -- dormiu de novo: o próximo despertar confere
+        if Dashboard._suspended then return end -- slept again: the next wake-up checks
         local out = Dashboard.readKafProbe()
         if not out then
             Dashboard.kaf_state.last = "lipc-probe sem resposta"
@@ -796,7 +796,7 @@ function Dashboard.checkFrameworkFlag()
     return "conferindo"
 end
 
---- Antes de dormir: solta o nosso (o Kindle derrubaria; recriamos ao acordar).
+--- Before sleeping: release ours (the Kindle would drop it; we recreate on wake).
 function Dashboard.releaseFrameworkFlag()
     local st = Dashboard.kaf_state
     if st.handle then

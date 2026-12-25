@@ -1,5 +1,5 @@
--- 5.7.1: os personagens do X-Ray acompanham a troca de capítulo, e a seção
--- some quando o X-Ray não tem personagens para mostrar.
+-- 5.7.1: X-Ray characters follow the chapter change, and the section
+-- disappears when X-Ray has no characters to show.
 local T = require("testlib")
 local S = require("stubs")
 local Main = require("main")
@@ -18,11 +18,11 @@ plug.isReading = function() return true end
 local real_busy = Main.othersBusy
 local busy
 Main.othersBusy = function() return busy end
--- capítulos: páginas 1–9 = 1, 10–19 = 2, 20+ = 3
+-- chapters: pages 1–9 = 1, 10–19 = 2, 20+ = 3
 local toc = { getTocIndexByPage = function(_, p) return p < 10 and 1 or p < 20 and 2 or 3 end }
 plug.ui = { document = { file = "/l/livro.epub" }, toc = toc, menu = plug.ui.menu }
 Main._xray_chap_key, Main.busy_until, Main.quiet_session = nil, 0, nil
-plug._warm_reading_fn = function() end -- só o capítulo, não o preparo inteiro
+plug._warm_reading_fn = function() end -- only the chapter, not the whole preparation
 
 plug:setSetting("lock_xray", false)
 plug:setSetting("lock_template", "full")
@@ -43,7 +43,7 @@ plug:onPageUpdate(12)
 S.runScheduled()
 T.eq(prepared, 2, "capítulo seguinte: refaz")
 
--- X-Ray ocupado: deixa para a próxima página
+-- X-Ray busy: leave for the next page
 busy = "X-Ray pré-gerando"
 plug:onPageUpdate(21)
 S.runScheduled()
@@ -53,13 +53,13 @@ plug:onPageUpdate(22)
 S.runScheduled()
 T.eq(prepared, 3, "na próxima página, com o X-Ray livre, refaz")
 
--- preparos pausados (depois de uma queda): não mexe
+-- preparations paused (after a crash): do not touch
 Main.quiet_session = "manual"
 plug:onPageUpdate(2)
 T.eq(plug._xray_chap_fn, nil, "preparos pausados: nada agendado")
 Main.quiet_session = nil
 
--- sem sumário: nada (e não quebra)
+-- no table of contents: nothing (and does not break)
 plug.ui.toc = nil
 plug:onPageUpdate(2)
 T.eq(plug._xray_chap_fn, nil, "livro sem sumário: nada agendado")
@@ -67,7 +67,7 @@ plug.ui.toc = { getTocIndexByPage = function() error("sumário quebrado") end }
 T.ok(pcall(plug.onPageUpdate, plug, 2), "sumário com erro: não quebra a virada de página")
 T.eq(plug._xray_chap_fn, nil, "e não agenda")
 
--- fechar o livro solta o agendado
+-- closing the book releases the scheduled one
 plug.ui.toc = toc
 plug:onPageUpdate(2)
 T.ok(plug._xray_chap_fn ~= nil, "agendado")
@@ -75,7 +75,7 @@ plug:onCloseWidget()
 T.eq(plug._xray_chap_fn, nil, "fechar o leitor solta o agendado")
 plug._closed = nil
 
--- o preparo de verdade marca o capítulo da lista (sem repetir logo depois)
+-- the real preparation marks the list's chapter (without repeating right after)
 plug.prepareXrayPeople = real_prepare
 local function person(name, chap) return { name = name, desc = "x.", states = { { chapter_index = chap } } } end
 plug.ui.xray = {
@@ -172,7 +172,7 @@ plug.mindwtrConfigured = function() return true end
 Mw.load = function() return { { title = "x" } }, os.time() end
 Mw.select = function() return { focus = { { title = "T", order = 1 } }, today = {}, next = {} } end
 plug.weekGoal = function() return { secs = 3600, goal_secs = 7200 } end
-plug:applyMode("full") -- ajustes à mão (fora do Automático)
+plug:applyMode("full") -- manual settings (outside Automatic)
 plug:setSetting("show_week_goal", true)
 plug:setHiddenIn("standby", "week_goal", false)
 plug:setSetting("panel_focus", nil)

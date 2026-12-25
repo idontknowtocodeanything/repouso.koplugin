@@ -1,8 +1,8 @@
 --[[--
-7.20: as notas à mão no relógio de mesa: o caderno de sempre (repouso_handnote_ui.lua:
-caneta, borracha, desfazer, páginas, gravação e Ink Away) com a hora em cima. Aqui
-mudam só a faixa da hora, a página em que abre (a de hoje ou uma nova) e a posição:
-em paisagem, a imagem é guardada já girada; a rotação do KOReader não muda.
+7.20: handwritten notes on the desk clock: the usual notebook (repouso_handnote_ui.lua:
+pen, eraser, undo, pages, saving and Ink Away) with the time on top. Only the time band,
+the page it opens on (today's or a new one) and the orientation change here:
+in landscape, the image is stored already rotated; KOReader's rotation does not change.
 ]]
 local Blitbuffer = require("ffi/blitbuffer")
 local Font = require("ui/font")
@@ -24,7 +24,7 @@ function Note:init()
     NoteScreen.init(self)
 end
 
--- a página de hoje, se a última for e couber sem reduzir; senão, uma nova (as antigas ficam como estão)
+-- today's page, if the last one is and fits without shrinking; else a new one (old ones stay as they are)
 function Note:firstPage()
     local last = self.ids[#self.ids]
     return last and last:sub(1, 10) == os.date("%Y-%m-%d") and #self.ids or nil
@@ -36,9 +36,9 @@ function Note:openPage(i)
     if first and self.index and self.page.scale then NoteScreen.openPage(self, nil) end
 end
 
-function Note:isDark() return self.stand:isDarkTheme() end -- não o do instante em que ele pisca
+function Note:isDark() return self.stand:isDarkTheme() end -- not that of the instant it flashes
 
--- a barra começa recolhida aqui, sem mudar a escolha do caderno
+-- the bar starts collapsed here, without changing the notebook's choice
 function Note:get(k)
     if k == "handnote_fold" then return not self.unfolded end
     if k == "handnote_bar" then return "top" end
@@ -49,7 +49,7 @@ function Note:set(k, v)
     if k ~= "handnote_bar" then NoteScreen.set(self, k, v) end
 end
 
--- ---------------------------------------------------------------- posição
+-- ---------------------------------------------------------------- orientation
 function Note:layout()
     self.screen = self.screen or self.dimen
     local s = self.screen
@@ -59,7 +59,7 @@ function Note:layout()
 end
 function Note:setGestures()
     NoteScreen.setGestures(self)
-    -- toda a tela: quem separa a folha dos botões são as funções do toque
+    -- whole screen: the tap functions are what separate the sheet from the buttons
     for _, g in pairs(self.ges_events or {}) do g[1].range = self.screen end
 end
 function Note:getSize() return self.screen end
@@ -85,13 +85,13 @@ function Note:refresh(mode, r)
     end
     UIManager:setDirty(self, function() return mode or "ui", r or self.screen end)
 end
---- Um ponto da tela na imagem (repouso_handnote_raw.lua também usa).
+--- A screen point on the image (repouso_handnote_raw.lua uses it too).
 function Note:view(x, y)
     if self.angle == 90 then return self.dimen.w - 1 - y, x end
     if self.angle == 270 then return y, self.dimen.h - 1 - x end
     return x, y
 end
--- a direção de um risco rápido (sem o toque direto), na imagem
+-- the direction of a quick stroke (without direct touch), on the image
 local COMPASS = { "north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest" }
 function Note:turn(d)
     if self.angle == 0 then return d end
@@ -107,7 +107,7 @@ for _, k in ipairs({ "Tap", "Touch", "Pan", "HoldPan", "PanRelease", "HoldReleas
             local x, y = self:view(ges.pos.x, ges.pos.y)
             local cv = self.canvas
             if k == "Touch" and not self.panel and (x < cv.x or y < cv.y or x >= cv.x + cv.w or y >= cv.y + cv.h) then
-                self.closing_touch, self.touch_at = true, nil -- fora da folha, nenhum risco começa
+                self.closing_touch, self.touch_at = true, nil -- outside the sheet, no stroke starts
                 return
             end
             ges = setmetatable({ pos = { x = x, y = y }, direction = self:turn(ges.direction) }, { __index = ges })
@@ -116,7 +116,7 @@ for _, k in ipairs({ "Tap", "Touch", "Pan", "HoldPan", "PanRelease", "HoldReleas
     end
 end
 
--- ------------------------------------------------------------ faixa da hora
+-- ------------------------------------------------------------ time band
 function Note:paintHead()
     local bb, c, h, W, m = self.frame, self.c, self.head_h, self.dimen.w, self.m
     bb:paintRect(0, 0, W, h, c.bg)
@@ -148,8 +148,8 @@ function Note:showHead()
     self:refresh("ui", Geom:new{ x = 0, y = 0, w = self.dimen.w, h = self.head_h })
 end
 
---- A cada minuto, chamado pelo relógio: só a faixa. No meio de um traço, espera.
---- `turned`: acabou uma etapa do Pomodoro; a faixa pisca, e a folha continua livre.
+--- Every minute, called by the clock: only the band. In the middle of a stroke, waits.
+--- `turned`: a Pomodoro stage ended; the band flashes, and the sheet stays free.
 function Note:clockTick(turned)
     if turned then self:blinkHead() end
     if self.page and (self.page.cur or self.shape_drag) then self.head_late = true; return end
@@ -186,8 +186,8 @@ function Note:onCloseWidget()
     if not self.stand.closed then self.stand:changed(); self.stand:scheduleTick() end
 end
 
--- ------------------------------------------------------------ apagar a página
--- a pergunta, na própria imagem (uma janela do KOReader sairia sempre em pé)
+-- ------------------------------------------------------------ erasing the page
+-- the question, in the image itself (a KOReader window would always come upright)
 function Note:confirmDelete()
     self.panel = Tools.panelBox(self.L, "confirm", { { head = T("Apagar esta página?"), cells = {
         { label = T("Apagar"), action = { drop = true } },
@@ -207,7 +207,7 @@ end
 
 function Note.open(stand)
     local ok, scr = pcall(function()
-        pcall(function() stand.plugin.HandnoteLock.pullInk(stand.plugin) end) -- o que mudou no Ink Away
+        pcall(function() stand.plugin.HandnoteLock.pullInk(stand.plugin) end) -- what changed in Ink Away
         return Note:new{ plugin = stand.plugin, stand = stand }
     end)
     if not ok then

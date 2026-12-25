@@ -1,6 +1,6 @@
--- 4.8.8: relógio avisado na economia, leitura (anterior/próxima, lidas,
--- justificado, espaço entre linhas), pausa da tela do Repouso e main.lua
--- dividido em partes.
+-- 4.8.8: clock warned in saving mode, reading (previous/next, read ones,
+-- justified, line spacing), pause of the Repouso screen and main.lua
+-- split into parts.
 local T = require("testlib")
 local S = require("stubs")
 
@@ -16,7 +16,7 @@ pcall(function() plug:init() end)
 S.runScheduled()
 T.ok(plug:diagnosticText():find("Partes que não carregaram", 1, true), "o diagnóstico mostra a parte que faltou")
 Main._missing_parts = nil
--- as partes existem como arquivos próprios
+-- the parts exist as files of their own
 for _, f in ipairs({ "lib/repouso_sync.lua", "lib/repouso_diag.lua", "lib/repouso_settings.lua", "lib/repouso_export.lua",
     "lib/repouso_battery.lua", "lib/repouso_looks.lua", "lib/repouso_news.lua", "lib/repouso_wizard.lua", "lib/repouso_events.lua",
     "lib/repouso_reading.lua", "lib/repouso_checks.lua", "lib/repouso_actions.lua" }) do
@@ -82,7 +82,7 @@ T.eq(RSS.newsKey({ feed = "F", title = "T" }):find("\0", 1, true), nil, "chave s
 T.suite("4.8.8: anterior, lista e próxima")
 local function buttons(pop)
     local by = {}
-    for _, b in ipairs(require("repouso_popup").allActions(pop.buttons)) do by[b.text] = b end -- 7.3: Lista no Mais…
+    for _, b in ipairs(require("repouso_popup").allActions(pop.buttons)) do by[b.text] = b end -- 7.3: list in More…
     return by
 end
 S.shown = {}
@@ -104,7 +104,7 @@ T.eq(buttons(p5)["Próxima ›"].enabled, false, "a última: sem próxima")
 S.shown = {}
 buttons(p5)["Lista"].callback(p5)
 T.ok(S.shown[#S.shown] and S.shown[#S.shown].title == "Notícias", "Lista volta às manchetes")
--- lista: lidas aparecem com ✓
+-- list: read ones show with ✓
 S.textboxes = {}
 local listp = Panels.showNews(plug)
 local found = false
@@ -112,7 +112,7 @@ for _, pg in ipairs(listp.pages) do
     for _, t in ipairs(texts(pg)) do if t:find("✓ Feed", 1, true) then found = true end end
 end
 T.ok(found, "manchetes lidas com ✓ na janela")
--- aba Notícias do painel
+-- News tab of the panel
 local nctx = plug:buildContext("standby")
 nctx.pages = V.PAGES
 plug:pageData(nctx, "news", now)

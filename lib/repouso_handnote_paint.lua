@@ -1,6 +1,6 @@
 --[[--
-7.9.2: o desenho do caderno (separado de repouso_handnote_ui.lua): a folha de
-opções aberta, as células, a barra, a página e a navegação embaixo.
+7.9.2: the notebook drawing (split from repouso_handnote_ui.lua): the open
+options sheet, the cells, the bar, the page and the navigation below.
 ]]
 local Blitbuffer = require("ffi/blitbuffer")
 local Device = require("device")
@@ -13,7 +13,7 @@ local Screen = Device.screen
 
 return function(NoteScreen, T)
 
--- ---------------------------------------------------------------- pintura
+-- ---------------------------------------------------------------- painting
 local function centered(bb, s, face, color, x, y, w, h)
     local tw = TextWidget:new{ text = s, face = face, fgcolor = color, max_width = w }
     local sz = tw:getSize()
@@ -23,17 +23,17 @@ end
 
 NoteScreen.centered = centered
 
---- Embaixo do número da página: a data ou, nas folhas de uma nota, o nome dela.
+--- Under the page number: the date or, on the sheets of a note, its name.
 function NoteScreen:pageName()
     if not self.note then return HN.idDate(self.id) end
     local VN = require("repouso_vaultnotes")
     return VN.shown(VN.title(self.note.rel))
 end
 
---- A imagem da tela (7.20: em paisagem, o relógio de mesa a guarda girada).
+--- The screen image (7.20: in landscape, the desk clock keeps it rotated).
 function NoteScreen:newFrame(W, H) return Blitbuffer.new(W, H, Blitbuffer.TYPE_BB8) end
 
---- Monta a imagem da tela inteira de novo (barra, folha, traços, páginas, folha de ajustes).
+--- Build the whole screen image again (bar, sheet, strokes, pages, settings sheet).
 function NoteScreen:rebuild()
     local W, H = self.dimen.w, self.dimen.h
     if not self.frame then self.frame = self:newFrame(W, H) end
@@ -47,7 +47,7 @@ function NoteScreen:rebuild()
     local L, line = self.L, c.line or c.muted
     for _, b in ipairs(self.buttons) do
         if b.tool then
-            -- aberta (a folha dela na tela): cheia; escolhida: negrito e o traço das abas
+            -- open (its sheet on screen): filled; chosen: bold and the tab underline
             local on = self:toolActive(b)
             local open = on and self.panel
             local fg = open and c.bg or c.text
@@ -105,8 +105,8 @@ function NoteScreen:rebuild()
                 b.w,
                 math.floor(b.h * 0.5)
             )
-        elseif not ((b.action.prev or b.action.next) and self:isLoose()) then -- 7.26.1: num desenho solto, sem setas
-            local off = self:pageEnd(b.action) -- na primeira e na última, apagado como nas janelas
+        elseif not ((b.action.prev or b.action.next) and self:isLoose()) then -- 7.26.1: on a loose drawing, no arrows
+            local off = self:pageEnd(b.action) -- on the first and last, dimmed as in windows
             bb:paintBorder(b.x, b.y, b.w, b.h, bw, off and line or c.text, r)
             if b.action.zoom_bar then
                 if self.strip_on and self.z == 1 then
@@ -126,14 +126,14 @@ function NoteScreen:rebuild()
                     )
                 end
             elseif b.action.unfold then
-                -- 7.21: a ferramenta em uso (os três traços são os do menu do relógio)
+                -- 7.21: the tool in use (the three lines are those of the clock menu)
                 Tools.icon(bb, self.tool, b.x + b.w / 2, b.y + b.h / 2, b.h * 0.5, c.text)
             else
                 centered(bb, b.label, self.f_btn, off and line or c.text, b.x, b.y, b.w, b.h)
             end
         end
     end
-    -- filetes finos e cinza entre as barras e a folha, como em cima das abas
+    -- thin gray rules between the bars and the sheet, as above the tabs
     local thin, half = Size.line.thin, math.floor(m / 2)
     if L.bar then
         if L.side == "top" then bb:paintRect(m, L.bar.y + L.bar.h + half, W - 2 * m, thin, line)
@@ -150,10 +150,10 @@ function NoteScreen:paperGap()
     return math.floor(Style.px(32) * (Tools.GAPS[self.gap] or 1))
 end
 
--- 7.10: um recorte da folha: cada retângulo é cortado nas bordas antes de ir
--- para a imagem. Não usa o viewport do KOReader: nele, um preenchimento da
--- largura toda do recorte (o papel, uma linha) apaga a linha inteira da imagem
--- de fora e, embaixo, passa do fim da memória dela.
+-- 7.10: a clipping of the sheet: each rectangle is cut at the edges before going
+-- to the image. Does not use KOReader's viewport: in it, a fill spanning the whole
+-- clipping width (the paper, a line) erases the whole line of the outer
+-- image and, at the bottom, goes past the end of its memory.
 local Clip = {}
 Clip.__index = Clip
 function Clip:paintRect(x, y, w, h, color)
@@ -162,8 +162,8 @@ function Clip:paintRect(x, y, w, h, color)
     if x1 > x and y1 > y then self.bb:paintRect(self.ox + x, self.oy + y, x1 - x, y1 - y, color) end
 end
 
---- Onde desenhar o que é da folha, em posições dela (0,0 é o canto da folha):
---- o que passa da borda, com zoom, não cai na barra. `x0..y1`: só um pedaço.
+--- Where to draw what belongs to the sheet, in its positions (0,0 is the sheet corner):
+--- what passes the edge, with zoom, doesn't fall on the bar. `x0..y1`: just a piece.
 function NoteScreen:canvasTarget(x0, y0, x1, y1)
     local cv = self.canvas
     if not x0 and self.sub and self.sub.bb == self.frame and self.sub.cv == cv then return self.sub end
@@ -181,8 +181,8 @@ function NoteScreen:canvasTarget(x0, y0, x1, y1)
     return t
 end
 
---- A folha e os traços (sem mexer no resto). 7.10: com o zoom;
---- `x, y, w, h`: só aquele pedaço da folha à vista.
+--- The sheet and the strokes (without touching the rest). 7.10: with zoom;
+--- `x, y, w, h`: only that visible piece of the sheet.
 function NoteScreen:paintCanvas(x, y, w, h)
     local cv, z = self.canvas, self.z
     local t = x and self:canvasTarget(math.floor(x), math.floor(y), math.ceil(x + w), math.ceil(y + h))
@@ -213,8 +213,8 @@ function NoteScreen:paintPanel()
     for k, it in ipairs(pn.items) do
         if it.y + it.h > pn.y + pn.h then break end
         if it.cells then
-            if it.head then -- a faixa do Repouso: o traço e o rótulo espaçado
-                if it.y > pn.items[1].y then -- o primeiro de cada coluna fica sem traço
+            if it.head then -- Repouso's band: the line and the spaced label
+                if it.y > pn.items[1].y then -- the first of each column has no line
                     bb:paintRect(it.x, it.y, it.w, math.max(1, Size.line.medium or 2), c.text)
                 end
                 local ok, hw = pcall(self.trackedText, it.head, self.f_head, c.muted, it.w)
@@ -222,7 +222,7 @@ function NoteScreen:paintPanel()
             end
             self:paintCells(it)
         else
-            -- 7.9.2: as marcas dos Ajustes: ●/○ escolher um, ☑/☐ ligar, ▸ a página aberta
+            -- 7.9.2: the Settings marks: ●/○ pick one, ☑/☐ turn on, ▸ the open page
             local mark = it.radio and (it.on and "●  " or "○  ")
                 or it.check and (it.on and "☑  " or "☐  ")
                 or it.pick and (it.on and "▸ " or "   ")
@@ -235,7 +235,7 @@ function NoteScreen:paintPanel()
             }
             twd:paintTo(bb, it.x, it.y + math.floor((it.h - twd:getSize().h) / 2))
             twd:free()
-            if it.sample then -- a caneta de verdade (espessura e cinza)
+            if it.sample then -- the real pen (thickness and gray)
                 local x1, y = it.x + it.w - it.sample / 2, it.y + math.floor(it.h / 2)
                 local col = (it.gray and it.gray > 0) and self.tone(it.gray) or c.text
                 HN.drawSegment(bb, 0, 0, x1 - math.floor(it.w * 0.26), y, x1, y, math.min(it.sample, it.h - 8), col)
@@ -244,12 +244,12 @@ function NoteScreen:paintPanel()
     end
 end
 
---- 7.9.2: as células de uma escolha, como Locais | Obsidian na página Notas
---- (cantos arredondados; a escolhida cheia, em negrito).
+--- 7.9.2: the cells of a choice, like Locais | Obsidian on the Notes page
+--- (rounded corners; the chosen one filled, in bold).
 function NoteScreen:paintCells(it)
     local bb, c, r = self.frame, self.c, Size.radius.window
     local reg, bold = self.f_label, self.f_cell_on
-    for _, cell in ipairs(it.cells) do -- um nome não cabe: a linha inteira com a letra menor
+    for _, cell in ipairs(it.cells) do -- a name doesn't fit: the whole row with smaller text
         if cell.label and reg ~= self.f_label_small then
             local probe = TextWidget:new{ text = cell.label, face = cell.on and bold or reg }
             if probe:getSize().w > cell.w - 8 then reg, bold = self.f_label_small, self.f_cell_on_small end

@@ -1,4 +1,4 @@
--- Fluidez: memória das ocorrências e espera do trabalho em segundo plano.
+-- Smoothness: memory of occurrences and waiting for background work.
 local T = require("testlib")
 local S = require("stubs")
 local Store = require("repouso_calendarstore")
@@ -19,7 +19,7 @@ local a = Store.upcoming(dir, {}, 7, now)
 local b = Store.upcoming(dir, {}, 7, now + 60)
 T.eq(calls, 1, "o tique do minuto não expande de novo")
 T.eq(#a, #b, "mesmo resultado")
-local later = Store.upcoming(dir, {}, 7, now + 2 * 3600) -- 10:00: o das 9h já terminou
+local later = Store.upcoming(dir, {}, 7, now + 2 * 3600) -- 10:00: the 9 o'clock one has already ended
 T.eq(#later, #a - 1, "eventos terminados somem sem recalcular")
 T.eq(calls, 1, "ainda sem recalcular")
 table.remove(b, 1)
@@ -68,7 +68,7 @@ for i = 1, 300 do tasks[i] = { title = "Tarefa " .. i, status = "next", due = os
 local cal = { { summary = "Aula", start = now, finish = now + 3600 }, { summary = "Feira", start = now + 86400, finish = now + 2 * 86400, all_day = true } }
 local function build() return Mindwtr.mergeEvents(cal, Mindwtr.dueEvents(tasks, now, now + 9 * 86400, now)) end
 build()
--- a menor de três: o LuaJIT às vezes compila no meio da medida e soma memória dele
+-- the smallest of three: LuaJIT sometimes compiles mid-measurement and adds its own memory
 local list, kb
 for _ = 1, 3 do
     collectgarbage(); collectgarbage("stop")
@@ -81,7 +81,7 @@ T.ok(#list > 250 and kb < 900, string.format("montagem da agenda: %.0f KB (antes
 T.eq(Mindwtr.parseDate("2026-12-12T14:00"), Mindwtr.parseDate("2026-12-12T14:00"), "prazo repetido: o mesmo resultado")
 T.eq(select(2, Mindwtr.parseDate("2026-12-12")), false, "prazo sem hora continua sem hora")
 T.eq(Mindwtr.parseDate("sem data"), nil, "texto que não é data")
-do -- 7.18: outro fuso no Kindle: a próxima leitura das tarefas refaz as contas
+do -- 7.18: another time zone on the Kindle: the next task reading redoes the calculations
     local ffi = require("ffi")
     pcall(ffi.cdef, "int setenv(const char *, const char *, int); int unsetenv(const char *); void tzset(void);")
     local before = os.getenv("TZ")
@@ -93,7 +93,7 @@ do -- 7.18: outro fuso no Kindle: a próxima leitura das tarefas refaz as contas
     zone("BRT3")
     Mindwtr.load("/nada")
     T.eq(midnight(), "24/12 00:00", "prazo à meia-noite daqui")
-    local now = 1798081200 -- 24/12 00:00 em Brasília
+    local now = 1798081200 -- 24/12 00:00 in Brasília
     T.eq(Mindwtr.item({ due = "2026-12-23" }, 1, now).overdue, true, "vencida ontem")
     zone("CET-1")
     Mindwtr.load("/nada")

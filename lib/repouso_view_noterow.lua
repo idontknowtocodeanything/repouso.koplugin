@@ -1,10 +1,10 @@
 --[[--
-7.6.6: as linhas da nota no desenho da Folha (e do EinkDashboard): sem caixa,
-o título da seção em negrito (como o dia na agenda), a hora numa coluna em
-cinza ("21:05  Terminei a segunda parte…"), o marcador "•" e as caixas de
-tarefa na mesma coluna, e a linha de continuação alinhada com o texto.
-Com os títulos em faixas desligados, volta ao texto corrido de antes.
-Carregado por repouso_view.lua: require("repouso_view_noterow")(DashboardView, P).
+7.6.6: the note rows in the Folha (and EinkDashboard) design: no box,
+the section title in bold (like the day in the agenda), the time in a gray
+column ("21:05  Terminei a segunda parte…"), the "•" marker and task
+checkboxes in the same column, and the continuation line aligned with the text.
+With titles in bands off, it goes back to the earlier running text.
+Loaded by repouso_view.lua: require("repouso_view_noterow")(DashboardView, P).
 ]]
 return function(DashboardView, P)
 local C = P.C
@@ -14,12 +14,12 @@ local LeftContainer = P.LeftContainer
 local TextBoxWidget = P.TextBoxWidget
 local TextWidget = P.TextWidget
 
---- Divide o texto do bloco: coluna da esquerda ("21:05", "•", "○") e o resto.
+--- Splits the block text: left column ("21:05", "•", "○") and the rest.
 function DashboardView.noteSplit(b)
     local s = tostring(b.text or "")
     if b.heading then return nil, s end
     local mark, rest
-    for _, m in ipairs({ "•", "○", "✓" }) do -- caracteres de vários bytes: um por um
+    for _, m in ipairs({ "•", "○", "✓" }) do -- multibyte characters: one by one
         if s:sub(1, #m) == m then mark, rest = m, s:sub(#m + 1):gsub("^%s+", ""); break end
     end
     local body = rest or s
@@ -30,12 +30,12 @@ function DashboardView.noteSplit(b)
     return nil, s
 end
 
---- O widget de um bloco. `col_w`: a largura da coluna (nil: medida aqui).
---- `h`: altura máxima (com reticências), para o bloco que não cabe inteiro.
+--- The widget of a block. `col_w`: column width (nil: measured here).
+--- `h`: maximum height (with ellipsis), for a block that doesn't fit whole.
 function DashboardView.noteRow(b, f, width, h, col_w)
     local w = DashboardView._noteRow(b, f, width, h, col_w)
-    -- 7.6.9: a linha de tarefa tem pelo menos a altura de um alvo de toque
-    -- (o texto fica no meio dela), para marcar sem pegar a linha vizinha
+    -- 7.6.9: the task row is at least a touch target high
+    -- (the text sits in its middle), to check it without catching the neighbor row
     if b.task and w then
         local tall = DashboardView.taskRowHeight()
         local sz = w:getSize()
@@ -46,7 +46,7 @@ function DashboardView.noteRow(b, f, width, h, col_w)
     return w
 end
 
---- 7.6.9: altura mínima da linha de tarefa (o alvo de toque do Repouso).
+--- 7.6.9: minimum height of the task row (Repouso's touch target).
 function DashboardView.taskRowHeight()
     local ok, m = pcall(function() return require("repouso_style").touchMin() end)
     return ok and tonumber(m) or 52
@@ -90,7 +90,7 @@ function DashboardView._noteRow(b, f, width, h, col_w)
         tb }
 end
 
---- Largura da coluna da hora ("00:00" e um respiro).
+--- Width of the time column ("00:00" and a gap).
 function DashboardView.noteColumn(f)
     local probe = TextWidget:new{ text = "00:00  ", face = f.sf }
     local w = probe:getSize().w

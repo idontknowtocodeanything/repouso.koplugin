@@ -1,5 +1,5 @@
--- 5.1: salvar notícias para ler depois (nota em Markdown, para o Obsidian),
--- janela da bateria e tela de descanso "grifo do dia".
+-- 5.1: saving news to read later (Markdown note, for Obsidian),
+-- battery window and the "highlight of the day" sleep screen.
 local T = require("testlib")
 local S = require("stubs")
 local lfs = require("lfs")
@@ -14,7 +14,7 @@ pcall(function() plug:init() end)
 S.runScheduled()
 local function names(pop)
     local out = {}
-    for _, b in ipairs(Popup.allActions(pop.buttons)) do out[b.text] = b end -- 7.3: as do Mais… também
+    for _, b in ipairs(Popup.allActions(pop.buttons)) do out[b.text] = b end -- 7.3: those in More… too
     return out
 end
 
@@ -86,7 +86,7 @@ local pop = Panels.showNewsText(plug, { key = "k3", title = "Nova", feed = "F", 
 local nb = names(pop)
 T.ok(nb["Salvar"] and nb["Salvar"].enabled ~= false, "Salvar na janela da notícia")
 S.shown = {}
-plug:setSetting("news_save_comment", true) -- 7.29: desligado de início
+plug:setSetting("news_save_comment", true) -- 7.29: off initially
 nb["Salvar"].callback(pop)
 plug:setSetting("news_save_comment", nil)
 local cdlg = S.shown[#S.shown]
@@ -160,7 +160,7 @@ plug:panelBattery("close", 9999)
 T.eq(plug:getSetting("battery_panel").n, 1, "fechar sem ter aberto: nada")
 plug:panelBattery("open", 10000); S.battery = 90; plug:panelBattery("close", 13600)
 T.eq(plug:getSetting("battery_panel").n, 1, "bateria subiu: não conta")
--- bloqueou com o painel aberto: o tempo dormindo não conta
+-- locked with the panel open: time asleep does not count
 S.battery = 78
 plug:panelBattery("open", os.time() - 600)
 S.battery = 77

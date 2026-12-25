@@ -1,4 +1,4 @@
--- 4.0: limpeza, calendários difíceis, desempenho e as novidades da versão 4.
+-- 4.0: cleanup, hard calendars, performance and version 4's new features.
 local T = require("testlib")
 local S = require("stubs")
 local V = require("repouso_view")
@@ -61,7 +61,7 @@ T.ok(txt:find("média 412 ms", 1, true) and txt:find("pior 2600 ms", 1, true), "
 T.ok(txt:find("Lento", 1, true), "acima de 2 s: sugere o que desligar")
 T.ok(txt:find("40 MB antes, 39 MB depois", 1, true), "memória antes e depois")
 
--- utilitários para as telas
+-- utilities for the screens
 local function textsOf(w)
     local out = {}
     local function walk(x, d)
@@ -101,7 +101,7 @@ local mt = textsOf(mini)
 T.ok(mt:find("quarta-feira", 1, true) and mt:find("22:30 Reunião", 1, true), "mínima: data e próximo compromisso")
 T.ok(mt:find("Bateria", 1, true), "mínima: bateria")
 T.ok(fits(mini), "mínima cabe na tela")
--- 7.3: a hora do bloqueio vem de locked_clock = "lock" (na barra de cima, sem rodapé)
+-- 7.3: the lock time comes from locked_clock = "lock" (in the top bar, no footer)
 T.ok(textsOf(V.build(ctx({ template = "cover", current_book = false, books = {}, locked_clock = "lock" }))):find("bloqueado às", 1, true), "capa sem livro: cai na mínima")
 T.ok(textsOf(V.build(ctx({ template = "minimal", mode = "standby" }))):find("PRÓXIMAS LEITURAS", 1, true), "modelo só vale na tela de descanso")
 
@@ -195,7 +195,7 @@ T.ok(navOn(today) == "today" and textsOf(today):find("Hoje", 1, true) and fits(t
 T.ok(navOn(V.build(ctx({ mode = "standby" }))) == nil, "páginas desligadas: sem abas")
 local notasks = V.build(ctx({ mode = "standby", page = "tasks", pages = V.PAGES }))
 T.ok(textsOf(notasks):find("Conectar o Mindwtr", 1, true), "tarefas sem Mindwtr: explica (7.3: com o botão)")
--- a tela: deslizar troca de página
+-- the screen: swipe changes page
 local Screen = require("repouso_screen")
 local built = {}
 local fake = setmetatable({ buildView = function(_, mode, opts) built[#built + 1] = opts.page; return V.build(ctx({ mode = mode, page = opts.page, pages = V.PAGES })) end,
@@ -221,7 +221,7 @@ local I18n = require("repouso_i18n")
 T.eq(I18n.fromCode("pt_BR"), "pt", "pt_BR → português")
 T.eq(I18n.fromCode("es_AR"), "es", "es_AR → espanhol")
 T.eq(I18n.fromCode("de"), "en", "outros → inglês")
--- todo texto marcado com T("…") tem tradução nos dois idiomas
+-- every text marked with T("…") has a translation in both languages
 local missing = {}
 for _, file in ipairs({ "main.lua", "lib/repouso_sources.lua", "lib/repouso_view.lua", "lib/repouso_view_full.lua", "lib/repouso_panels.lua", "lib/repouso_weather.lua", "lib/repouso_extras.lua", "lib/repouso_mindwtr.lua" }) do
     local srcf = io.open(file):read("*a")
@@ -243,7 +243,7 @@ I18n.setLanguage("en")
 T.eq(require("repouso_weather").describe(61), "Light rain", "condição em inglês")
 I18n.setLanguage("pt")
 T.ok(textsOf(V.build(ctx({ mode = "standby" }))):find("PRÓXIMAS LEITURAS", 1, true), "de volta ao português")
--- quem já usava continua em português; instalação nova segue o KOReader
+-- existing users stay in Portuguese; new installs follow KOReader
 plug:setSetting("language", nil)
 plug:setSetting("settings_version", nil)
 Main.migrateSettings()

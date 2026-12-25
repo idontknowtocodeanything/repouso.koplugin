@@ -1,6 +1,6 @@
 --[[--
-Painel: bloco do clima (agora, previsão dos próximos dias e gráfico por hora).
-Carregado por repouso_view.lua: require("repouso_view_weather")(DashboardView, P).
+Panel: weather block (now, next days' forecast and hourly chart).
+Loaded by repouso_view.lua: require("repouso_view_weather")(DashboardView, P).
 ]]
 return function(DashboardView, P)
 local C = P.C
@@ -40,7 +40,7 @@ local function centeredLine(text, f, color, col_w)
     return CenterContainer:new{ dimen = Geom:new{ w = col_w, h = math.floor(f.size * 1.45) }, t }
 end
 
--- "dom" → "Dom" (rótulos com a primeira letra maiúscula, como no SimpleUI)
+-- "dom" → "Dom" (labels with first letter capitalized, as in SimpleUI)
 local function capFirst(s)
     return (s:gsub("^%l", string.upper))
 end
@@ -50,8 +50,8 @@ local function forecastColumn(day, label, col_w)
     local small = face(C.FACE_REGULAR, fsize(0.022, 8))
     local bold = face(C.FACE_BOLD, fsize(0.022, 8))
     local group = VerticalGroup:new{ align = "center", centeredLine(label, bold, C.MUTED, col_w) }
-    -- ícone pequeno no lugar do nome da condição (que cortava em colunas estreitas);
-    -- sem ícones, volta o texto curto
+    -- small icon instead of the condition name (which got cut in narrow columns);
+    -- without icons, the short text returns
     local isz = math.floor(bold.size * 1.8)
     local icon = DashboardView.icon(Weather.icon(day.code), isz)
     if icon then
@@ -62,14 +62,14 @@ local function forecastColumn(day, label, col_w)
     else
         table.insert(group, centeredLine(Weather.describe(day.code, true), small, C.MUTED, col_w))
     end
-    -- 6.0.3: máxima em negrito e mínima mais clara, sem a barra no meio
+    -- 6.0.3: high in bold and low lighter, without the slash between
     local mx = TextWidget:new{ text = deg(day.tmax), face = bold, fgcolor = C.TEXT }
     local mn = TextWidget:new{ text = " " .. deg(day.tmin), face = small, fgcolor = C.SUBTLE }
     local th = math.floor(bold.size * 1.45)
     table.insert(group, CenterContainer:new{ dimen = Geom:new{ w = col_w, h = th },
         HorizontalGroup:new{ align = "center", mx, mn } })
     if day.pop then
-        -- gota + "65%" no lugar de "chuva 65%" (cabia apertado em 3 colunas)
+        -- drop + "65%" instead of "chuva 65%" (was tight in 3 columns)
         local gsz = math.floor(small.size * 0.95)
         local drop = DashboardView.icon("gota", gsz)
         if drop then
@@ -88,11 +88,11 @@ local function buildWeatherPanel(ctx, width)
     local group = VerticalGroup:new{ align = "left" }
     local w = ctx.weather
 
-    -- linha de cabeçalho: CLIMA · cidade · hora da última atualização
+    -- header line: WEATHER · city · time of last update
     local sub = {}
     if ctx.weather_city and ctx.weather_city ~= "" then table.insert(sub, ctx.weather_city) end
     if w then table.insert(sub, weatherUpdatedLabel(w.fetched_at, ctx.now)) end
-    local bands = DashboardView.bands ~= false -- 7.6.3: rótulo cinza como os outros
+    local bands = DashboardView.bands ~= false -- 7.6.3: gray label like the others
     local label = DashboardView.trackedText(
         T("CLIMA"),
         face(bands and C.FACE_REGULAR or C.FACE_BOLD, bands and DashboardView.tsize("label") or fsize(0.020, 8)),
@@ -103,7 +103,7 @@ local function buildWeatherPanel(ctx, width)
         local room = math.max(10, width - label:getSize().w)
         local function where(t, max) return TextWidget:new{ text = "  " .. t, face = small, fgcolor = C.SUBTLE, max_width = max } end
         local x = where(table.concat(sub, " · "))
-        -- 7.31: não coube: sai a hora (o alto da tela já a mostra), não o fim do texto
+        -- 7.31: did not fit: the time goes (the top of the screen shows it), not the end of the text
         if x:getSize().w > room then x:free(); x = where(sub[1], room) end
         table.insert(hrow, x)
     end
@@ -111,7 +111,7 @@ local function buildWeatherPanel(ctx, width)
 
     if not w then
         table.insert(group, VerticalSpan:new{ width = Size.span.vertical_default })
-        -- 7.3 (Q5): sem cidade, no painel: o botão que escolhe
+        -- 7.3 (Q5): no city, on the panel: the button that chooses
         if ctx.weather_hint and ctx.mode ~= "screensaver" then
             table.insert(group, DashboardView.emptyState(ctx, T("Escolha a cidade para ver o clima aqui."),
                 { { T("Escolher ›"), "city" } }, width, face(C.FACE_REGULAR, fsize(0.024, 8))))
@@ -137,13 +137,13 @@ local function buildWeatherPanel(ctx, width)
         end
     end
 
-    -- 1ª linha: ícone + temperatura atual à esquerda; máxima e mínima de hoje à direita
+    -- 1st line: icon + current temperature on the left; today's high and low on the right
     local gap = Size.span.horizontal_default * 2
     local size, temp = 0.08
     while true do
         temp = TextWidget:new{ text = not cur.temp and cur.range or deg(cur.temp),
             face = face(C.FACE_BOLD, fsize(size, 12)), fgcolor = C.TEXT }
-        -- 7.24: a máxima e a mínima no lugar da de agora: na letra que cabe ao lado do ícone
+        -- 7.24: high and low in place of the current one: in the font that fits beside the icon
         if cur.temp or size <= 0.03 or temp:getSize().w + gap + temp:getSize().h * 0.72 <= width then break end
         temp:free()
         size = size - 0.005
@@ -184,7 +184,7 @@ local function buildWeatherPanel(ctx, width)
     end
     table.insert(group, top_row)
 
-    -- 2ª: a condição, em negrito, na largura toda (até 2 linhas)
+    -- 2nd: the condition, in bold, full width (up to 2 lines)
     local desc_face = face(C.FACE_BOLD, fsize(0.025, 8))
     local desc_text = Weather.describe(cur.code)
     if desc_text ~= "" then
@@ -193,13 +193,13 @@ local function buildWeatherPanel(ctx, width)
         })
     end
 
-    -- detalhes em linhas curtas: chuva e umidade; sensação e vento
+    -- details in short lines: rain and humidity; feels-like and wind
     local lines = {}
     if not minmax_inline and not cur.range and today_fc and today_fc.tmax then
         table.insert(lines, { deg(today_fc.tmax) .. " / " .. deg(today_fc.tmin) })
     end
-    -- 1ª linha: a chuva (hora prevista nas próximas 12 h, ou chance e volume do dia)
-    -- 2ª: sensação e umidade (o vento fica na janela do clima)
+    -- 1st line: rain (expected time in the next 12 h, or the day's chance and volume)
+    -- 2nd: feels-like and humidity (wind is in the weather window)
     local l1, l2 = {}, {}
     local rain_at = Weather.rainText and Weather.rainText(w, ctx.now)
     if rain_at then
@@ -210,7 +210,7 @@ local function buildWeatherPanel(ctx, width)
             table.insert(l1, string.format("%d mm", math.floor(today_fc.rain_mm + 0.5)))
         end
     end
-    -- aviso de calor/frio (ou UV muito alto) toma o lugar de sensação e umidade
+    -- heat/cold warning (or very high UV) takes the place of feels-like and humidity
     local alert = ctx.weather_alert
     if not alert then
         if cur.feels then table.insert(l2, T("sensação ") .. deg(cur.feels)) end
@@ -230,8 +230,8 @@ local function buildWeatherPanel(ctx, width)
         })
     end
 
-    -- gráfico das próximas 12 horas no lugar dos próximos dias (se houver
-    -- previsão por hora)
+    -- chart of the next 12 hours in place of the next days (if there is
+    -- an hourly forecast)
     if ctx.weather_graph then
         local okg, graph = pcall(DashboardView.miniHourGraph, ctx, width)
         if okg and graph then
@@ -240,7 +240,7 @@ local function buildWeatherPanel(ctx, width)
             return group
         end
     end
-    -- previsão dos próximos dias (só as colunas que cabem com folga), sob um filete
+    -- next days' forecast (only the columns that fit comfortably), under a rule
     local probe = TextWidget:new{ text = "99° 99°", face = face(C.FACE_BOLD, fsize(0.022, 8)) }
     local min_col = probe:getSize().w + Size.span.horizontal_default * 2
     probe:free()
@@ -261,9 +261,9 @@ local function buildWeatherPanel(ctx, width)
     return group
 end
 
---- Gráfico pequeno das próximas 12 horas para o bloco do clima: um ponto por
---- hora na altura da temperatura e, embaixo, barras da chance de chuva.
---- nil sem a previsão por hora (aí ficam os próximos dias).
+--- Small chart of the next 12 hours for the weather block: one dot per
+--- hour at the temperature's height and, below, rain chance bars.
+--- nil without the hourly forecast (then the next days stay).
 function DashboardView.miniHourGraph(ctx, width)
     local Weather = require("repouso_weather")
     local okp, pts, lo, hi = pcall(Weather.graphPoints, ctx.weather, ctx.now, 12)
@@ -274,15 +274,15 @@ function DashboardView.miniHourGraph(ctx, width)
     local g = VerticalGroup:new{ align = "left" }
     local maxpop = 0
     for _, p in ipairs(pts) do maxpop = math.max(maxpop, p.pop or 0) end
-    -- mede as partes antes de montar o grupo (o KOReader guarda as medidas
-    -- do grupo na primeira vez: um filho incluído depois quebrava a pintura)
+    -- measures the parts before building the group (KOReader stores the group's
+    -- measures the first time: a child added later broke the painting)
     local h1 = TextWidget:new{ text = T("próximas 12 h") .. "  ", face = small, fgcolor = C.SUBTLE }
     local h2 = TextWidget:new{ text = deg(lo) .. " – " .. deg(hi), face = bold_s, fgcolor = C.TEXT }
     local head_w = h1:getSize().w + h2:getSize().w
     local head = HorizontalGroup:new{ align = "center", h1, h2 }
     if maxpop > 0 then
-        -- 5.4.3: sem cortar no meio ("chuva até…"): a forma longa, a curta
-        -- ("chuva 63%") ou nada, a que couber inteira
+        -- 5.4.3: no cutting in the middle ("chuva até…"): the long form, the short one
+        -- ("chuva 63%") or nothing, whichever fits whole
         for _, fmt in ipairs({ T("chuva até %d%%"), T("chuva %d%%") }) do
             local rw = TextWidget:new{ text = "  " .. string.format(fmt, maxpop), face = small, fgcolor = C.SUBTLE }
             if head_w + rw:getSize().w <= width then
@@ -318,8 +318,8 @@ function DashboardView.miniHourGraph(ctx, width)
         table.insert(cols, CenterContainer:new{ dimen = Geom:new{ w = col_w, h = col:getSize().h }, col })
     end
     table.insert(g, cols)
-    -- 6.0.3: rótulos a cada 3 h (ou 4, se não couber) com a temperatura em
-    -- negrito sobre a hora: o gráfico se lê sem adivinhar a escala
+    -- 6.0.3: labels every 3 h (or 4, if it does not fit) with the temperature in
+    -- bold above the time: the chart reads without guessing the scale
     local probe = TextWidget:new{ text = "00h ", face = small }
     local step = (col_w * 3 >= probe:getSize().w) and 3 or 4
     probe:free()
@@ -331,7 +331,7 @@ function DashboardView.miniHourGraph(ctx, width)
         local lw = col_w * span
         table.insert(labels, LeftContainer:new{ dimen = Geom:new{ w = lw, h = line_h * 2 },
             VerticalGroup:new{ align = "left",
-                VerticalSpan:new{ width = air }, -- 7.31: longe das barras e perto da hora, na mesma altura
+                VerticalSpan:new{ width = air }, -- 7.31: away from the bars and close to the time, at the same height
                 TextWidget:new{ text = deg(pts[i].temp), face = bold_s, fgcolor = C.TEXT, max_width = lw },
                 VerticalSpan:new{ width = -air },
                 TextWidget:new{

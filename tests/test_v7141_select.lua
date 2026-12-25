@@ -1,11 +1,11 @@
--- 7.14.1: selecionar texto na leitura, como no KOReader.
--- Com KOREADER_SRC, as contas da marca são as da TextBoxWidget de verdade.
+-- 7.14.1: select text in reading, as in KOReader.
+-- With KOREADER_SRC, the mark math is that of the real TextBoxWidget.
 local T = require("testlib")
 local S = require("stubs")
 local Select = require("repouso_textselect")
 local Popup = require("repouso_popup")
 
--- a TextBoxWidget do KOReader, só as funções da seleção (letras de 10 px, linhas de 20)
+-- KOReader's TextBoxWidget, only the selection functions (10 px letters, lines of 20)
 local real = {}
 local src = os.getenv("KOREADER_SRC")
 local f = src and io.open(src .. "/frontend/ui/widget/textboxwidget.lua")
@@ -34,7 +34,7 @@ local function box(y, lines)
     end
     b.charpos = 1
     function b._updateLayout() drawn = drawn + 1 end
-    if not real.updateHighlight then -- sem a fonte do KOReader: a letra debaixo do dedo
+    if not real.updateHighlight then -- without KOReader's font: the letter under the finger
         function b:updateHighlight()
             if not self.hold_start_pos then
                 local had = self.highlight_start_idx ~= nil

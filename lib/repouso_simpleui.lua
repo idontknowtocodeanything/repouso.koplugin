@@ -1,25 +1,25 @@
 --[[--
-Integração com as Ações rápidas do SimpleUI.
+Integration with SimpleUI's Quick actions.
 
-O SimpleUI tem uma API pública para plugins externos
+SimpleUI has a public API for external plugins
 (`features/sui_quickactions`: QA.register{ id, label, icon, kind, execute }).
-As ações registradas aparecem na lista de ações rápidas do SimpleUI e podem
-ser colocadas na home, na barra inferior ou nos atalhos.
+Registered actions appear in SimpleUI's quick actions list and can
+be placed on the home, the bottom bar or the shortcuts.
 
-O registro fica só na memória do SimpleUI, então é refeito a cada início.
-O Repouso carrega antes do SimpleUI (ordem alfabética); por isso o registro
-acontece depois que todos os plugins carregaram.
+The registration lives only in SimpleUI's memory, so it is redone at each start.
+Repouso loads before SimpleUI (alphabetical order); so the registration
+happens after all plugins have loaded.
 ]]
 
 local SimpleUI = {}
 
 local PLUGIN_DIR = (debug.getinfo(1, "S").source:match("^@(.*)/lib/[^/]*$")) or "."
 
---- Ações oferecidas. `run(plugin)` recebe a instância viva do Repouso.
---- 6.5: `glyph` é o símbolo da fonte de ícones do KOReader (nerdfonts/symbols.ttf)
---- que o SimpleUI 3.x usa nos próprios atalhos: mesmo traço e tamanho dos ícones
---- dele (tablet, calendário, nuvem, RSS, lista, +, barras, óculos). O SVG fica
---- para as versões do SimpleUI que ainda não aceitam "nerd:XXXX".
+--- Actions offered. `run(plugin)` receives Repouso's live instance.
+--- 6.5: `glyph` is the symbol of KOReader's icon font (nerdfonts/symbols.ttf)
+--- that SimpleUI 3.x uses in its own shortcuts: same stroke and size as its
+--- icons (tablet, calendar, cloud, RSS, list, +, bars, glasses). The SVG is
+--- for SimpleUI versions that do not yet accept "nerd:XXXX".
 SimpleUI.ACTIONS = {
     { id = "repouso_standby", label = "Repouso", icon = "repouso", glyph = "F10A",
       run = function(p) p:showStandby("ação rápida") end },
@@ -31,15 +31,15 @@ SimpleUI.ACTIONS = {
       run = function(p) require("repouso_panels").showNews(p) end },
     { id = "repouso_tasks", label = "Tarefas", icon = "qa_tarefas", glyph = "EE54",
       run = function(p) p:openTasks() end },
-    -- 6.0.2: um toque e o teclado já abre (vai para a Caixa de entrada)
+    -- 6.0.2: one tap and the keyboard already opens (goes to the Inbox)
     { id = "repouso_new_task", label = "Nova tarefa", icon = "qa_nova_tarefa", glyph = "EE02",
       run = function(p) p:newTask() end },
-    -- 6.1: a leitura da semana e o livro em leitura (detalhes, personagens, resumo)
+    -- 6.1: the week's reading and the book being read (details, characters, summary)
     { id = "repouso_reading", label = "Leitura", icon = "qa_leitura", glyph = "F080",
       run = function(p) require("repouso_panels").showReadingWeek(p) end },
     { id = "repouso_book", label = "Livro atual", icon = "qa_livro", glyph = "E9A9",
       run = function(p) p:showCurrentBook() end },
-    -- 7.28: as mesmas dos gestos
+    -- 7.28: the same as the gestures'
     { id = "repouso_notes", label = "Notas", icon = "nav_notas", glyph = "EA9A",
       run = function(p) p:openPage("notes") end },
     { id = "repouso_handnote", label = "Nota à mão", icon = "hn_caneta", glyph = "F040",
@@ -48,14 +48,14 @@ SimpleUI.ACTIONS = {
       run = function(p) p:openStand() end },
 }
 
---- Módulo de ações rápidas do SimpleUI, se ele estiver carregado.
+--- SimpleUI's quick actions module, if it is loaded.
 function SimpleUI.module()
     local QA = package.loaded["features/sui_quickactions"]
     if type(QA) == "table" and type(QA.register) == "function" then return QA end
     return nil
 end
 
---- Ícone de uma ação: o símbolo do SimpleUI quando ele aceita, senão o SVG.
+--- An action's icon: SimpleUI's symbol when it accepts it, otherwise the SVG.
 function SimpleUI.iconFor(a)
     local Config = package.loaded["infra/sui_config"]
     if a.glyph and type(Config) == "table" and type(Config.isNerdIcon) == "function" then
@@ -66,8 +66,8 @@ function SimpleUI.iconFor(a)
     return PLUGIN_DIR .. "/icons/" .. a.icon .. ".svg"
 end
 
---- Registra as ações. `getPlugin()` devolve a instância atual do Repouso.
---- Retorna o número de ações registradas (0 se o SimpleUI não está presente).
+--- Registers the actions. `getPlugin()` returns Repouso's current instance.
+--- Returns the number of registered actions (0 if SimpleUI is not present).
 function SimpleUI.register(getPlugin)
     local QA = SimpleUI.module()
     if not QA then return 0 end
@@ -75,12 +75,12 @@ function SimpleUI.register(getPlugin)
     for _, a in ipairs(SimpleUI.ACTIONS) do
         local ok = pcall(QA.register, {
             id = a.id,
-            label = require("repouso_i18n").T(a.label), -- 7.29: todas no idioma do Repouso
+            label = require("repouso_i18n").T(a.label), -- 7.29: all in Repouso's language
             icon = SimpleUI.iconFor(a),
-            kind = "dialog", -- abre uma tela/janela por cima e deixa aberta
+            kind = "dialog", -- opens a screen/window on top and leaves it open
             execute = function()
-                -- roda depois que o toque do SimpleUI terminou de ser tratado,
-                -- com a memória já recolhida (a tela inicial dele ainda está aberta)
+                -- runs after SimpleUI's tap has been fully handled,
+                -- with memory already collected (its home screen is still open)
                 local UIManager = require("ui/uimanager")
                 UIManager:nextTick(function()
                     local plugin = getPlugin()
@@ -92,8 +92,8 @@ function SimpleUI.register(getPlugin)
         })
         if ok then n = n + 1 end
     end
-    -- a barra inferior do SimpleUI guarda a lista de abas válidas em cache;
-    -- invalida para que uma aba "Repouso" salva não seja descartada
+    -- SimpleUI's bottom bar caches the list of valid tabs;
+    -- invalidates it so a saved "Repouso" tab is not discarded
     local Config = package.loaded["infra/sui_config"]
     if n > 0 and type(Config) == "table" and type(Config.invalidateTabsCache) == "function" then
         pcall(Config.invalidateTabsCache)

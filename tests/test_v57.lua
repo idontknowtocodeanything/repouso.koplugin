@@ -1,6 +1,6 @@
--- 5.7: modelo Leitura na tela de descanso (livro, barras da semana e
--- personagens do X-Ray), painel com as tarefas em destaque e o aviso de por
--- que os personagens não aparecem.
+-- 5.7: Reading layout on the sleep screen (book, week bars and
+-- X-Ray characters), panel with tasks highlighted and the notice of why
+-- the characters do not appear.
 local T = require("testlib")
 local S = require("stubs")
 local Main = require("main")
@@ -68,7 +68,7 @@ T.eq(st and st.week_secs[7], 600, "o último é hoje")
 T.eq(st and st.week_secs[6], 1200, "ontem")
 T.eq(st and st.week_secs[4], 3000, "três dias atrás")
 T.eq(st and st.week_secs[5], 0, "dia sem leitura: zero")
--- de novo no mesmo dia: a consulta por dia não se repete
+-- again the same day: the per-day query is not repeated
 queries = {}
 Extras.Stats._cache_key = nil
 local st2 = Extras.Stats.get{ db_path = db }
@@ -76,7 +76,7 @@ local grouped = 0
 for _, q in ipairs(queries) do if q:find("GROUP BY 1", 1, true) then grouped = grouped + 1 end end
 T.eq(grouped, 0, "a semana fica guardada no dia")
 T.eq(st2 and st2.week_secs and st2.week_secs[6], 1200, "e continua lá")
--- no bloqueio (só memória) as barras também estão lá
+-- on lock (memory only) the bars are there too
 local st3 = Extras.Stats.get{ db_path = db, cache_only = true }
 T.ok(st3 and st3.week_secs and st3.week_secs[6] == 1200, "o bloqueio usa a semana guardada, sem banco")
 package.preload["lua-ljsqlite3/init"] = saved_pre
@@ -142,31 +142,31 @@ if ok then
     T.ok(fits(view), "cabe na tela")
     T.ok(view.repouso_marks and view.repouso_marks.people ~= nil, "personagens marcados (prévia e testes)")
 end
--- sem personagens: o aviso do porquê
--- 5.7.1: sem personagens, a seção some (o motivo fica no Diagnóstico)
+-- no characters: the notice of why
+-- 5.7.1: without characters, the section disappears (the reason stays in Diagnostics)
 ok, view = pcall(V.build, readingCtx({ xray_people = {} }))
 T.ok(ok and not has(view, "PERSONAGENS") and has(view, "SUA LEITURA"), "lista vazia: a seção some")
--- sem nada de X-Ray: o bloco some e o resto continua
+-- without any X-Ray: the block disappears and the rest stays
 ok, view = pcall(V.build, readingCtx({ xray_people = false }))
 T.ok(ok and not has(view, "PERSONAGENS") and has(view, "SUA LEITURA"), "sem X-Ray nem aviso: só livro e leitura")
--- sem estatísticas
+-- no statistics
 ok, view = pcall(V.build, readingCtx({ stats = false, reading_week = false }))
 T.ok(ok and not has(view, "SUA LEITURA") and has(view, "LENDO AGORA"), "sem estatísticas: livro e personagens")
--- sem livro em leitura: a primeira sugestão
+-- no book being read: the first suggestion
 ok, view = pcall(V.build, readingCtx({ current_book = false, books = { { file = "/l/b.epub", title = "Outro", reason = "Quero ler" } } }))
 T.ok(ok and has(view, "PRÓXIMA LEITURA") and has(view, "Outro"), "sem livro aberto: a próxima leitura")
--- sem nada: ainda monta (data e o que houver)
+-- nothing at all: still builds (date and whatever there is)
 ok, view = pcall(V.build, readingCtx({ current_book = false, books = false, stats = false, reading_week = false, xray_people = false }))
 T.ok(ok and view ~= nil, "sem livro, estatísticas e personagens: não quebra")
--- tela pequena e letra grande: cabe
+-- small screen and large font: fits
 S.screen_w, S.screen_h = 600, 640
 ok, view = pcall(V.build, readingCtx({ font_scale = 1.12 }))
 T.ok(ok and fits(view), "tela baixa com letra grande: cabe")
 S.screen_w, S.screen_h = nil, nil
--- escuro
+-- dark
 local okd = pcall(V.build, readingCtx({ dark = true }))
 T.ok(okd, "escuro monta")
--- relógio grande no lugar de "bloqueado às"
+-- large clock in place of "bloqueado às"
 ok, view = pcall(V.build, readingCtx({ locked_clock = "clock" }))
 T.ok(ok and has(view, os.date("%H:%M", now)), "com a hora grande")
 ok, view = pcall(V.build, readingCtx({ locked_clock = "none" }))
@@ -175,7 +175,7 @@ T.ok(ok and not has(view, "bloqueado às"), "sem a hora")
 ---------------------------------------------------------------------------
 T.suite("5.7: o plugin escolhe e prepara o modelo Leitura")
 T.ok(Main.LOCK_TEMPLATES.reading, "Leitura é um modelo válido")
-plug:applyMode("full", nil, "lock") -- 7.27: instalação nova: Automática
+plug:applyMode("full", nil, "lock") -- 7.27: new install: Automatic
 plug:setSetting("lock_template", "reading")
 T.eq(plug:lockTemplate(now), "reading", "escolhido no menu")
 T.ok(plug:usesReadingTemplate(), "em uso")
@@ -183,7 +183,7 @@ plug:setSetting("lock_template", "full")
 T.ok(not plug:usesReadingTemplate(), "outro modelo: não")
 plug:setSetting("lock_template", nil)
 
--- personagens e o aviso
+-- characters and the notice
 local function person(name, desc, chap)
     return { name = name, desc = desc, states = { { chapter_index = chap } } }
 end
@@ -213,7 +213,7 @@ plug:setSetting("lock_xray", nil)
 local okc, ctx = pcall(plug.buildContext, plug, "screensaver")
 T.ok(okc and ctx.template == "reading" and ctx.xray_people ~= nil,
     "contexto do bloqueio: personagens " .. tostring(not okc and ctx or ""))
--- motivos
+-- reasons
 plug.ui.xray = nil
 plug:prepareXrayPeople()
 T.eq(Main._xray_status and Main._xray_status.key, "no_plugin", "sem X-Ray: anotado")
@@ -272,16 +272,16 @@ ok, view = pcall(V.build, panelCtx({ task_focus = { focus = {}, today = {}, next
 T.ok(ok and has(view, "Nada pendente para hoje"), "sem tarefas: uma linha curta")
 ok, view = pcall(V.build, panelCtx({ show_agenda = false }))
 T.ok(ok and has(view, "Revisar capítulo 3"), "sem agenda: as tarefas ocupam o meio")
--- muitas tarefas: cabe
+-- many tasks: fits
 local many = { focus = {}, today = {}, next = {} }
 for i = 1, 40 do many.today[i] = { title = "Tarefa " .. i, order = i } end
 ok, view = pcall(V.build, panelCtx({ task_focus = many }))
 T.ok(ok and fits(view) and has(view, "Tarefa 1") and not has(view, "Tarefa 40"), "muitas tarefas: corta no que cabe")
--- na tela de descanso não vale
+-- does not apply on the sleep screen
 ok, view = pcall(V.build, panelCtx({ mode = "screensaver", template = "full" }))
 T.ok(ok and not has(view, "FOCO"), "tela de descanso não usa o destaque")
 
--- o plugin monta o contexto
+-- the plugin builds the context
 local saved = { conf = plug.mindwtrConfigured, load = Mindwtr.load, select = Mindwtr.select }
 plug.mindwtrConfigured = function() return true end
 Mindwtr.load = function() return { { title = "x" } }, os.time() end
@@ -299,7 +299,7 @@ okc, ctx = pcall(plug.buildContext, plug, "standby")
 T.ok(okc and ctx.task_focus == nil, "desligado: painel de sempre")
 plug.mindwtrConfigured, Mindwtr.load, Mindwtr.select = saved.conf, saved.load, saved.select
 
--- arquivo de tarefas estranho: o painel continua
+-- odd tasks file: the panel continues
 plug.mindwtrConfigured = function() return true end
 Mindwtr.load = function() return { { title = "x" } }, os.time() end
 Mindwtr.select = function() error("tarefas estranhas") end

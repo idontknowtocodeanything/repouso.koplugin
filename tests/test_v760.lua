@@ -1,4 +1,4 @@
--- 7.6.0: estilos do relógio.
+-- 7.6.0: clock styles.
 local T = require("testlib")
 require("stubs")
 local View = require("repouso_view")
