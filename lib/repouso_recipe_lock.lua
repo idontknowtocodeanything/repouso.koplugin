@@ -9,7 +9,10 @@ Cozinhar, o passo atual e os seguintes, com os ingredientes se couberem; na folh
 ingredientes e o começo do preparo. Nenhum texto sai cortado: o que não coube inteiro
 fica de fora, e a tela diz que continua no Repouso.
 ]]
-local Lock = { WHOLE = 3000 } -- bytes: acima disto não cabe numa tela, nem se mede
+local Lock = {
+    WHOLE = 3000, -- bytes: acima disto não cabe numa tela, nem se mede
+    GROUP = 6, -- o vão antes de cada grupo de ingredientes
+}
 
 local function T(s) return require("repouso_i18n").T(s) end
 
@@ -27,18 +30,26 @@ function Lock.screen()
     return scr
 end
 
--- os ingredientes em colunas parecidas: { texto… }
-local function columns(scr, items, n)
-    local total = 0
-    for _, it in ipairs(items) do total = total + 20 + #(it.text or it.label) end
-    local out, sum = {}, 0
-    for _, it in ipairs(items) do
-        local i = math.min(n, math.floor(sum * n / total) + 1)
-        local t = it.label and it.label:gsub(":$", "") .. ":" or (scr.checks[it.key] and "☑ " or "☐ ") .. it.text
-        out[i] = out[i] and out[i] .. "\n" .. t or t
-        sum = sum + 20 + #(it.text or it.label)
+-- 7.29: um bloco por ingrediente, na ordem, em até `n` colunas de no máximo `max` de altura
+-- ({ h, … } cada), ou nil. O nome de um grupo não fica sozinho no pé de uma coluna.
+local function columns(blocks, n, max, gap)
+    local cols, c = {}, nil
+    local function put(b)
+        local y = c.h + (b.label and #c > 0 and gap or 0)
+        c.h, c[#c + 1] = y + b.h, { b = b, y = y }
     end
-    return out
+    for _, b in ipairs(blocks) do
+        if not c or #c > 0 and c.h + (b.label and gap or 0) + b.h > max then
+            local alone = c and #c > 1 and c[#c].b.label and table.remove(c)
+            if alone then c.h = c[#c].y + c[#c].b.h end
+            c = { h = 0 }
+            cols[#cols + 1] = c
+            if alone then put(alone.b) end
+        end
+        put(b)
+        if c.h > max or #cols > n then return nil end
+    end
+    return cols
 end
 
 -- Uma página que se monta de cima para baixo: cada bloco mede antes de entrar.
@@ -48,8 +59,8 @@ Page.__index = Page
 function Page:tall(t, f, w) return (self.scr:tall(t, f, w or self.w)) end
 
 --- { altura, pintar(bb, x, y) } de cada bloco.
-function Page:text(t, f, color, indent, mark)
-    local scr, w = self.scr, self.w - (indent or 0)
+function Page:text(t, f, color, indent, mark, width)
+    local scr, w = self.scr, (width or self.w) - (indent or 0)
     return { h = self:tall(t, f, w), draw = function(bb, x, y)
         if mark then scr.put(bb, mark, f, color, x, y, indent) end
         local b = scr:box(t, f, w, color)
@@ -72,17 +83,32 @@ function Page:rule(size)
     return { h = self.gap + size, draw = function(bb, x, y) bb:paintRect(x, y, self.w, size, size > 1 and c.text or c.line) end }
 end
 
+--- Os ingredientes em colunas parecidas, cada um com o recuo do ☐.
 function Page:ingredients(items, f)
-    local n, cg = self.W > self.H and 3 or 2, 2 * self.gap
-    local w, h, cols = math.floor((self.w - (n - 1) * cg) / n), 0, columns(self.scr, items, n)
-    for i = 1, n do if cols[i] then h = math.max(h, self:tall(cols[i], f, w)) end end
+    local scr, n, cg = self.scr, self.W > self.H and 3 or 2, 2 * self.gap
+    local w = math.floor((self.w - (n - 1) * cg) / n)
+    local ind = math.max(select(2, scr:face(f, "☐ ")), select(2, scr:face(f, "☑ ")))
+    local seen = self.seen[f] or {} -- a mesma lista é medida mais de uma vez
+    self.seen[f] = seen
+    local blocks, low, high = {}, 0, 0
+    for i, it in ipairs(items) do
+        local b = seen[it]
+        if not b then
+            b = it.label and self:text(it.label:gsub(":$", "") .. ":", f, nil, 0, nil, w)
+                or self:text(it.text, f, nil, ind, scr.checks[it.key] and "☑" or "☐", w)
+            b.label, seen[it] = it.label, b
+        end
+        blocks[i], low, high = b, math.max(low, b.h), high + b.h + Lock.GROUP
+    end
+    while low < high do -- a menor altura em que tudo cabe
+        local mid = math.floor((low + high) / 2)
+        if columns(blocks, n, mid, Lock.GROUP) then high = mid else low = mid + 1 end
+    end
+    local cols, h = columns(blocks, n, high, Lock.GROUP), 0
+    for _, c in ipairs(cols) do h = math.max(h, c.h) end
     return { h = h, draw = function(bb, x, y)
-        for i = 1, n do
-            if cols[i] then
-                local b = self.scr:box(cols[i], f, w)
-                b:paintTo(bb, x + (i - 1) * (w + cg), y)
-                b:free()
-            end
+        for i, c in ipairs(cols) do
+            for _, it in ipairs(c) do it.b.draw(bb, x + (i - 1) * (w + cg), y + it.y) end
         end
     end }
 end
@@ -179,7 +205,7 @@ function Page:draw(bb, ox, oy)
     local scr, Text = self.scr, require("repouso_recipe_text")
     local c, gap = scr.c, self.gap
     local w = self.W - 2 * scr.m
-    self.w = w
+    self.w, self.seen = w, {}
     bb:paintRect(ox, oy, self.W, self.H, c.bg)
     -- o alto: nome e resumo; o pé: a hora e como voltar
     local title = Text.cut(Text.clean(scr.recipe.title), Text.PIECE)

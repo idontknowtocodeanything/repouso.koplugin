@@ -39,12 +39,12 @@ SimpleUI.ACTIONS = {
       run = function(p) require("repouso_panels").showReadingWeek(p) end },
     { id = "repouso_book", label = "Livro atual", icon = "qa_livro", glyph = "E9A9",
       run = function(p) p:showCurrentBook() end },
-    -- 7.28: as mesmas dos gestos, com o nome no idioma do Repouso
-    { id = "repouso_notes", label = "Notas", tr = true, icon = "nav_notas", glyph = "EA9A",
+    -- 7.28: as mesmas dos gestos
+    { id = "repouso_notes", label = "Notas", icon = "nav_notas", glyph = "EA9A",
       run = function(p) p:openPage("notes") end },
-    { id = "repouso_handnote", label = "Nota à mão", tr = true, icon = "hn_caneta", glyph = "F040",
+    { id = "repouso_handnote", label = "Nota à mão", icon = "hn_caneta", glyph = "F040",
       run = function(p) p:openHandnote() end },
-    { id = "repouso_stand", label = "Relógio de mesa", tr = true, icon = "qa_relogio", glyph = "F017",
+    { id = "repouso_stand", label = "Relógio de mesa", icon = "qa_relogio", glyph = "F017",
       run = function(p) p:openStand() end },
 }
 
@@ -75,7 +75,7 @@ function SimpleUI.register(getPlugin)
     for _, a in ipairs(SimpleUI.ACTIONS) do
         local ok = pcall(QA.register, {
             id = a.id,
-            label = a.tr and require("repouso_i18n").T(a.label) or a.label,
+            label = require("repouso_i18n").T(a.label), -- 7.29: todas no idioma do Repouso
             icon = SimpleUI.iconFor(a),
             kind = "dialog", -- abre uma tela/janela por cima e deixa aberta
             execute = function()

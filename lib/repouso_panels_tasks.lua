@@ -689,6 +689,20 @@ function Panels.showTasks(plugin, page, first)
             end }
         end
     end
+    if not buttons then
+        buttons = {
+            { text = T("+ Tarefa"), close = true,
+                callback = function() Panels.newTaskDialog(plugin, function() Panels.showTasks(plugin) end) end },
+            { text = T("Projetos"), close = true, callback = function() Panels.showProjects(plugin) end },
+        }
+        -- 7.29: com as abas, a agenda é a Semana, e atualizar está em Mais
+        if plugin:getSetting("panel_pages") == false then
+            buttons[3] = { text = T("Agenda"), close = true, callback = function() Panels.showAgenda(plugin) end }
+            buttons[4] = { text = T("Atualizar"), close = true, callback = function()
+                plugin:downloadInteractive("mindwtr", false, function() Panels.showTasks(plugin) end)
+            end }
+        end
+    end
     -- 7.26: a lista que não mudou não é gravada de novo: vale a hora da última conferida
     local upd = Popup.updatedText(fetched and math.max(fetched, tonumber(plugin:getSetting("mindwtr_last")) or 0))
     if upd then sub = sub .. " · " .. upd end
@@ -736,15 +750,7 @@ function Panels.showTasks(plugin, page, first)
         w,
         true
     ),
-        buttons = buttons or {
-            { text = T("+ Tarefa"), close = true,
-                callback = function() Panels.newTaskDialog(plugin, function() Panels.showTasks(plugin) end) end },
-            { text = T("Projetos"), close = true, callback = function() Panels.showProjects(plugin) end },
-            { text = T("Agenda"), close = true, callback = function() Panels.showAgenda(plugin) end },
-            { text = T("Atualizar"), close = true, callback = function()
-                plugin:downloadInteractive("mindwtr", false, function() Panels.showTasks(plugin) end)
-            end },
-        },
+        buttons = buttons,
     }
     UIManager:show(popup)
     page = page or Popup.pageOf(popup.pages, first)

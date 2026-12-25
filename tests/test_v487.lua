@@ -124,7 +124,6 @@ local Widget = { getSize = function() return { w = 600, h = 800 } end, free = fu
 local function runPanel(saver_mode, keep, minutes)
     plug:setSetting("battery_saver", saver_mode)
     plug:setSetting("keep_awake", keep)
-    plug:setSetting("full_refresh_every", 15)
     local net, dirty = 0, { full = 0, other = 0 }
     local fake = setmetatable({
         buildView = function() return setmetatable({}, { __index = Widget }) end,
@@ -146,21 +145,21 @@ local function runPanel(saver_mode, keep, minutes)
     UIManager.setDirty = orig
     local paused = require("pluginshare").pause_auto_suspend
     scr:onCloseWidget()
-    return { renders = scr.counts and scr.counts.renders or 0, full = scr.counts and scr.counts.full or 0,
+    return { renders = scr.counts and scr.counts.renders or 0, full = scr.counts and scr.counts.full or 0, turns = scr.counts and scr.counts.turns or 0,
         net = net, step = step, wait = first_wait, paused = paused, diag = fake.diag }
 end
 local normal = runPanel("off", "always", 60)
 T.eq(normal.step, 1, "normal: relógio a cada minuto")
 T.ok(normal.wait > 0 and normal.wait <= 60.2, "normal: espera até a virada do minuto")
 T.eq(normal.renders, 60, "normal: 60 montagens por hora")
-T.eq(normal.full, 4, "normal: 4 refresh completos por hora (a cada 15 min)")
+T.eq(normal.turns, 4, "normal: 4 por hora na conta do KOReader (a cada 15 min)")
 T.eq(normal.net, 2, "normal: rede 2x por hora (Wi-Fi já ligado)")
 T.eq(normal.paused, true, "normal + sempre acordado: não suspende")
 local saver = runPanel("on", "always", 60)
 T.eq(saver.step, 5, "economia: relógio de 5 em 5 minutos")
 T.ok(saver.wait > 0 and saver.wait <= 300.2, "economia: espera até o próximo múltiplo de 5 min")
 T.eq(saver.renders, 12, "economia: 12 montagens por hora (5x menos)")
-T.eq(saver.full, 1, "economia: no máximo 1 refresh completo por hora")
+T.eq(saver.turns, 1, "economia: 1 por hora na conta do KOReader")
 T.eq(saver.net, 0, "economia: nada de rede em segundo plano")
 T.eq(saver.paused, false, "economia + sempre acordado, fora da tomada: deixa suspender")
 T.ok(saver.diag.panel_counts and saver.diag.panel_counts.renders == 12, "contadores no diagnóstico")
@@ -170,7 +169,7 @@ T.eq(plugged.paused, true, "economia na tomada: sempre acordado continua valendo
 S.charging = false
 local diag = plug:diagnosticText()
 T.ok(diag:find("Economia de bateria", 1, true), "diagnóstico mostra a economia")
-plug:setSetting("battery_saver", nil); plug:setSetting("keep_awake", nil); plug:setSetting("full_refresh_every", nil)
+plug:setSetting("battery_saver", nil); plug:setSetting("keep_awake", nil)
 
 T.suite("4.8.7: Wi-Fi ligado só para baixar é desligado depois")
 local wifi = { on = true, off_calls = 0 }

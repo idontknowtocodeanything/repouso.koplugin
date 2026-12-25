@@ -103,6 +103,7 @@ function Panels.showReadingWeek(plugin)
     local w = Popup.contentWidth()
     local ok, week = pcall(Stats.week)
     local okf, finished = pcall(function() return require("repouso_bookadvisor").finishedThisMonth(os.time()) end)
+    local calendar = require("repouso_plugins").calendar(plugin) -- 7.29
     local popup = Popup:new{
         title = T("Leitura da semana"),
         subtitle = T("últimos 7 dias"),
@@ -111,7 +112,8 @@ function Panels.showReadingWeek(plugin)
         pages = Popup.paginate(Panels.readingWeekItems(w, c, ok and week or nil,
             plugin:getSetting("show_stats") and plugin:getSetting("daily_goal_min") or 0,
             okf and finished or nil), Popup.fixedBodyHeight(), w, true),
-        buttons = {}, -- 7.3: fecha pelo ×, tocando fora ou com Voltar
+        -- 7.3: fecha pelo ×, tocando fora ou com Voltar
+        buttons = { calendar and { text = T("Calendário"), close = true, callback = calendar } or nil },
     }
     UIManager:show(popup)
     return popup

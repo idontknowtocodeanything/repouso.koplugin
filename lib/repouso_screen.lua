@@ -202,9 +202,9 @@ function DashboardScreen:onTick()
         self:render()
         self:count("renders")
     end
-    local every = tonumber(self.plugin:getSetting("full_refresh_every")) or 15
-    if saver and every > 0 then every = math.max(every, 60) end
-    local mode = crossed(prev, self.minutes, every) and "full" or "ui"
+    -- 7.29: parado, 15 min (60 na economia) contam como uma página para o KOReader, que
+    -- limpa a tela na vez dele (a taxa de "Tela de tinta")
+    local mode = crossed(prev, self.minutes, saver and 60 or 15) and "partial" or "ui"
     -- o tema automático trocou (pôr do sol, horário): redesenho completo
     local dark = self.plugin:isDarkRender()
     if self._dark ~= nil and dark ~= self._dark then mode = "full" end
@@ -227,7 +227,7 @@ function DashboardScreen:onTick()
     else
         self._stale_outside = nil
         UIManager:setDirty(self, mode)
-        self:count(mode)
+        self:count(mode == "partial" and "turns" or mode)
     end
     self:scheduleTick() -- antes de updateKeepAwake: confere a economia agora
     self:updateKeepAwake()
@@ -284,6 +284,31 @@ function DashboardScreen:pagesOn()
     return not self.static and self.mode == "standby" and self.plugin:getSetting("panel_pages") ~= false
 end
 
+-- quanto da tela as capas, fotos e desenhos (não os ícones) ocupam, de 0 a 1
+local function imageShare(w)
+    local area = 0
+    local function add(x)
+        if type(x) ~= "table" then return end
+        if x.image then
+            local ok, z = pcall(x.getSize, x)
+            if ok and z then area = area + z.w * z.h end
+        end
+        for _, y in ipairs(x) do add(y) end
+    end
+    add(w)
+    return area / (Device.screen:getWidth() * Device.screen:getHeight())
+end
+
+--- 7.29: a limpeza ao trocar de aba é a de "Tela de tinta" do KOReader: ele conta as
+--- "partial" e pisca na vez dele (nunca, toda página, a cada N; a taxa do modo noturno; "por
+--- capítulo" não conta aqui). Pisca já se o tema mudou ou, com o ajuste dele das páginas com
+--- imagens ligado, ao entrar ou sair de uma (a mesma medida de readerview.lua).
+function DashboardScreen:turnMode(before, after, dark)
+    if self._dark ~= nil and dark ~= self._dark then return "full" end
+    local big = after >= 0.075 or math.abs(after - before) >= 0.075
+    return big and G_reader_settings:nilOrTrue("refresh_on_pages_with_images") and "full" or "partial"
+end
+
 --- Vai para outra página ("week", "tasks"...) ou anda +1/-1.
 function DashboardScreen:goPage(target)
     local pages = require("repouso_view").pagesIn(self.plugin:getSetting("page_order"))
@@ -295,6 +320,7 @@ function DashboardScreen:goPage(target)
         for i, p in ipairs(pages) do if p == target then idx = i end end
     end
     if pages[idx] == self.page then return end
+    local before = imageShare(self[1])
     self.page = pages[idx]
     -- marcas no registro: "montando" vai na hora (se a página derrubar o KOReader, o relatório
     -- mostra qual); 7.28: "montada" e "pintada" esperam a próxima gravação
@@ -304,7 +330,9 @@ function DashboardScreen:goPage(target)
     self:render()
     if Log then pcall(Log.later, "página " .. self.page .. ": montada") end
     self._paint_note = self.page
-    UIManager:setDirty(self, "full")
+    local dark = self.plugin:isDarkRender()
+    UIManager:setDirty(self, self:turnMode(before, imageShare(self[1]), dark))
+    self._dark = dark
 end
 
 function DashboardScreen:paintTo(bb, x, y)

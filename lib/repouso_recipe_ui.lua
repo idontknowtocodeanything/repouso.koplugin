@@ -4,6 +4,7 @@ link que ainda não virou receita. As telas de cozinhar estão em
 repouso_recipe_cook.lua; guardar e buscar, em repouso_recipes.lua e
 repouso_recipe_inbox.lua. Da lista só se abre a receita tocada.
 ]]
+require("repouso_compat")
 local Count = require("repouso_recipe_count")
 local Font = require("ui/font")
 local Popup = require("repouso_popup")
@@ -107,9 +108,10 @@ end
 function UI.receive(plugin)
     local Receive = receiver()
     if not Receive then return end
-    Receive.open(plugin, function()
+    Receive.open(plugin, function(id)
         -- um download que acabou depois, com o código aberto de novo: a lista espera ele fechar
         if Receive.active then Receive.active.changed = true; return end
+        if id then close(UI.open_list); return UI.recipe(plugin, id) end
         if UI.open_list then UI.list(plugin, UI.open_list.page) end
     end)
 end

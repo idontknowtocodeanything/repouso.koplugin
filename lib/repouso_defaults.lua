@@ -21,7 +21,6 @@ return {
     night_to = 7,               -- ... e fim
     max_scan = 400,
     keep_awake = "charging",    -- "never" | "charging" | "always"
-    full_refresh_every = 15,    -- minutos
     clock_size = "medium",
     clock_bold = true,
     clock_style = "classic",
@@ -110,7 +109,7 @@ return {
     battery_saver_below = 20,   -- "auto": liga com a bateria em até N %
     news_font = 3,              -- letra da leitura das notícias (índice em Panels.NEWS_FONTS)
     news_justify = false,       -- leitura das notícias: texto justificado
-    news_save_comment = true,   -- 5.3: Salvar pede um comentário opcional
+    news_save_comment = false,  -- 5.3: Salvar pede um comentário (7.29: só para quem já ligou)
     news_keep_days = 3,         -- 7.25: só lida; o prazo é um só, em `news_max_age` (Dashboard:newsAge)
     news_prefetch = true,       -- baixa aos poucos o texto completo das manchetes novas (Wi-Fi já ligado)
     news_prefetch_max = 8,      -- ... até tantas por vez

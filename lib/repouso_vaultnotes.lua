@@ -345,7 +345,8 @@ end
 
 --- Cria uma nota nova na raiz da pasta (7.2: ou na subpasta `sub`).
 --- Devolve o caminho relativo ou nil, erro.
-function VaultNotes.create(dir, title, now, sub)
+--- `make(nome)`: o texto dela (sem ele, só o título).
+function VaultNotes.create(dir, title, now, sub, make)
     local name = VaultNotes.safeName(title)
     if name == "" then name = "Anotação " .. os.date("%d-%m-%Y", now or os.time()) end
     sub = tostring(sub or ""):gsub("^/+", ""):gsub("/+$", "")
@@ -357,9 +358,31 @@ function VaultNotes.create(dir, title, now, sub)
         rel = string.format("%s%s %d.md", pre, name, i)
         i = i + 1
     end
-    local ok, err = VaultNotes.writeFile(dir .. "/" .. rel, VaultNotes.template(name, now, dir))
+    local ok, err = VaultNotes.writeFile(dir .. "/" .. rel, (make or VaultNotes.template)(name, now, dir))
     if not ok then return nil, err end
     return rel
+end
+
+--- 7.29: cria a nota com o texto digitado: a 1ª linha dá o título. Se ela é comprida ou é um item de
+--- lista, o nome sai dela, e ela também fica inteira no texto.
+function VaultNotes.createFrom(dir, text, now, sub)
+    text = tostring(text or ""):gsub("\r\n?", "\n"):gsub("^%s*\n", ""):gsub("%s+$", "")
+    local first, rest = text:match("^([^\n]*)\n?(.*)$")
+    local plain = first:gsub("^%s*#+%s+", "")
+    local line = plain:gsub("^%s*[-*+]%s+", ""):gsub("^%[.%]%s+", "")
+    local whole, name = VaultNotes.safeName(line, 1000), VaultNotes.safeName(line)
+    if not name:match("[%w\128-\255]") then name = "" end -- só sinais: a data dá o nome
+    local keep = line ~= plain or name ~= whole
+    if name ~= whole and #name > 0 then name = name:match("^(.*%S)%s+%S*$") or name end -- sem palavra partida
+    return VaultNotes.create(dir, name, now, sub, function(final, ...)
+        local head = VaultNotes.template(final, ...)
+        if not keep then
+            local own = "# " .. VaultNotes.shown(final) .. "\n"
+            head = head:sub(1, -#own - 1) .. "# " .. plain:match("^%s*(.-)%s*$") .. "\n"
+        end
+        local body = keep and text or rest:gsub("^%s*\n", "")
+        return head .. (body:match("%S") and "\n" .. body .. "\n" or "")
+    end)
 end
 
 --- Troca o texto inteiro da nota (Editar). Devolve true ou nil, erro.

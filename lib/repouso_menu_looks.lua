@@ -325,19 +325,7 @@ function Dashboard:_menuBattery()
             -- 7.1; 7.24: vinha em Ajustes · Hoje, com o nome da linha do estilo do relógio
             self:cycleRow("panel_clock_step", "Hora do painel",
                 { { 1, "a cada minuto" }, { 5, "a cada 5 min" }, { 15, "a cada 15 min" } },
-                "De quanto em quanto tempo o relógio do painel muda. Menos vezes gasta menos bateria."),
-            self:spinRow(
-                "full_refresh_every",
-                function(n)
-                    return n > 0 and string.format("Limpar a tela a cada %d min", n)
-                        or "Limpar a tela: desligado"
-                end,
-                "Limpar a tela (minutos)",
-                0,
-                120,
-                1,
-                "Limpa o efeito fantasma do e-ink. 0 = nunca."
-            )
+                "De quanto em quanto tempo o relógio do painel muda. Menos vezes gasta menos bateria.")
         )
     end)
 end

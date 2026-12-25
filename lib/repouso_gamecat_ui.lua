@@ -7,6 +7,7 @@ rede só entra com um toque em Instalar ou em Ver a tela do jogo.
 (repouso_gamestore.lua), que é quem os instala. 7.26: ordem, tipo e busca, num
 botão só.
 ]]
+require("repouso_compat")
 local Cat = require("repouso_gamecat")
 local Device = require("device")
 local Font = require("ui/font")

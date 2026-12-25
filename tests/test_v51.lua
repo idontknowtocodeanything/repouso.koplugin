@@ -86,7 +86,9 @@ local pop = Panels.showNewsText(plug, { key = "k3", title = "Nova", feed = "F", 
 local nb = names(pop)
 T.ok(nb["Salvar"] and nb["Salvar"].enabled ~= false, "Salvar na janela da notícia")
 S.shown = {}
+plug:setSetting("news_save_comment", true) -- 7.29: desligado de início
 nb["Salvar"].callback(pop)
+plug:setSetting("news_save_comment", nil)
 local cdlg = S.shown[#S.shown]
 T.ok(cdlg and cdlg.title == "Salvar notícia", "5.3: pede um comentário")
 cdlg.input = "Ler com calma"

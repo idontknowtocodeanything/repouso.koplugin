@@ -378,20 +378,24 @@ function DashboardView._buildFull(ctx)
     -- 7.28: o compromisso com hora de hoje, que ainda não passou, ficou de fora (um feriado antes
     -- dele, por exemplo): primeiro sai o gráfico da leitura, e a linha da meta fica
     local missing = no_row
+    local crowd = false -- 7.29: há 2 ou mais por vir hoje e só 1 coube: o gráfico também dá o lugar
     if ctx.mode == "standby" and names and not missing then
         -- o próximo de hoje (ou, sem próximo, o que está acontecendo), dentro do limite de linhas
         local today, going, coming = os.date("%Y%m%d", ctx.now), nil, nil
+        local later, fit = 0, 0
         for i, e in ipairs(DashboardView.withoutPast(actx).events or {}) do
             if i > (ctx.max_events or 8) then break end
             if not e.all_day and not e.is_task and os.date("%Y%m%d", e.start) == today then
-                if e.start >= ctx.now then coming = coming or e
+                if e.start >= ctx.now then
+                    coming, later, fit = coming or e, later + 1, fit + (names[e] and 1 or 0)
                 elseif (e.finish or 0) > ctx.now then going = going or e end
             end
         end
         local ev = coming or going
         missing = ev ~= nil and not names[ev]
+        crowd = later > 1 and fit < 2
     end
-    local no_graph = missing and cards and height > width and not ctx._no_graph
+    local no_graph = (missing or crowd) and cards and height > width and not ctx._no_graph
     local leaner = (lean < 2 and (cards or books) or lean < 3 and (ctx.checklist_line or ctx.plugins_line))
         and (missing or over > 0 and (sw > sh or (ctx._shrink_pass or 0) >= 2))
     if no_graph or leaner or over > 0 and (ctx._shrink_pass or 0) < 2 then

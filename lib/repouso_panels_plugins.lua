@@ -44,6 +44,10 @@ function Panels.bookLayout(plugin, file, is_current, body, buttons, w)
         extra[#extra + 1] = { text = T("Estudar"), close = true,
             callback = function() Plugins.openStudy(plugin, file) end }
     end
+    if is_current and Plugins.installed("ink-away") then -- 7.29
+        extra[#extra + 1] = { text = T("Anotações"), close = true,
+            callback = function() Plugins.openAnnotations(plugin, file) end }
+    end
     local rows = 1
     if #extra > 0 then
         local all = {}

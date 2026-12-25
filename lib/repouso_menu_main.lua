@@ -19,10 +19,14 @@ function Dashboard:panelOpens()
     local mode = self:currentMode("panel") or "full"
     local function shows(k) return self:shows("standby", k) end
     local tap = self:getSetting("tap_actions") and true or false
+    -- 7.29: o Modo viagem tira o clima; as tarefas em destaque e o painel deitado podem tirar a leitura
+    local Screen = require("device").screen
+    local no_reading = Screen:getWidth() > Screen:getHeight()
+        or self:getSetting("panel_focus") == "tasks" and shows("tasks") and self:tasksSource() ~= nil
     return {
         agenda = shows("agenda"), -- a aba Semana, que não depende dos toques
-        weather = tap and shows("weather") and self:getSetting("weather_city") ~= nil and WEATHER_IN[mode] or false,
-        reading = tap and shows("cards") and shows("stats") and READING_IN[mode] or false,
+        weather = tap and not self:getSetting("travel_mode") and shows("weather") and self:getSetting("weather_city") ~= nil and WEATHER_IN[mode] or false,
+        reading = tap and not no_reading and shows("cards") and shows("stats") and READING_IN[mode] or false,
         battery = tap and self:getSetting("show_battery") and true or false,
     }
 end
@@ -380,7 +384,7 @@ function Dashboard:_menuWeather()
 end
 
 function Dashboard:_menuNews()
-    return {
+    local menu = {
         text = "Notícias",
         help_text = "Texto completo, espaço da leitura e pasta das salvas. O tamanho da letra muda na janela da "
             .. "notícia (A− e A+); o prazo para apagar, em Mais › Ajustes do painel, na página Notícias.",
@@ -398,10 +402,6 @@ function Dashboard:_menuNews()
                 "Espaço entre linhas",
                 { { "compact", "pequeno" }, { "normal", "normal" }, { "wide", "grande" } }
             ),
-            withText(self:toggle("news_save_comment"), "Pedir um comentário ao salvar", {
-                help_text = "Ao tocar em Salvar, pede um comentário (opcional), que vai no topo da nota. Desligado, "
-                    .. "salva direto.",
-            }),
             {
                 text_func = function()
                     local d = require("repouso_saved").dir(self)
@@ -438,6 +438,14 @@ function Dashboard:_menuNews()
             },
         },
     }
+    -- 7.29: só para quem usa: sem ele, Salvar guarda com um toque
+    if self:getSetting("news_save_comment") then
+        table.insert(menu.sub_item_table, 4, withText(self:toggle("news_save_comment"), "Pedir um comentário ao salvar", {
+            help_text = "Ao tocar em Salvar, pede um comentário (opcional), que vai no topo da nota. Desligado, "
+                .. "salva direto.",
+        }))
+    end
+    return menu
 end
 
 --- 7.26: um toque abre a janela de Ajustes · Notas (era um submenu com as mesmas linhas).

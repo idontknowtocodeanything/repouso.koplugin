@@ -15,7 +15,7 @@ local scaled_cache = shared.scaled_cache
 --- Janela com as últimas linhas do registro do plugin.
 -- Configurações que entram no relatório (nada de endereços, senhas ou local)
 local REPORT_KEYS = { "screensaver_enabled", "theme", "night_from", "night_to", "keep_awake",
-    "full_refresh_every", "battery_saver", "battery_saver_below", "news_font", "news_justify", "news_spacing",
+    "battery_saver", "battery_saver_below", "news_font", "news_justify", "news_spacing",
     "clock_size", "clock_style", "show_battery", "show_agenda", "days_ahead", "max_events",
     "auto_refresh_hours", "show_today_line", "reminder_min", "screensaver_today_only", "show_calendar_tags",
     "show_weather", "weather_provider", "weather_refresh_hours", "forecast_days", "show_icons", "show_books",
@@ -477,8 +477,8 @@ function Dashboard:diagnosticText()
         local pc = d.panel_counts
         table.insert(lines, "Economia de bateria: " .. tostring(self:getSetting("battery_saver"))
             .. ((okb and on) and " (ligada agora)" or " (desligada agora)")
-            .. (pc and string.format(" · painel: %d montagens, %d completas, %d parciais, %d só relógio, %d puladas",
-                pc.renders or 0, pc.full or 0, pc.ui or 0, pc.partial or 0, pc.skipped or 0) or "")
+            .. (pc and string.format(" · painel: %d montagens, %d completas, %d contadas pelo KOReader, %d parciais, %d só relógio, %d puladas",
+                pc.renders or 0, pc.full or 0, pc.turns or 0, pc.ui or 0, pc.partial or 0, pc.skipped or 0) or "")
             .. (d.saver_wifi_off and string.format(" · Wi-Fi desligado %dx", d.saver_wifi_off) or ""))
     end
     local ss_type = G_reader_settings and G_reader_settings:readSetting("screensaver_type")

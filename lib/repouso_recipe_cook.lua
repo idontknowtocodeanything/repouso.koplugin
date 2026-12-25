@@ -28,9 +28,8 @@ local Screen = Device.screen
 local clean, cut = Text.clean, Text.cut
 
 -- BTN e BAR: botões da folha e de cozinhar (altos, para a mão molhada); IDLE: segundos
--- sem toque com a tela acesa; TWICE: dois toques mais juntos que isto são um só;
--- FULL: de quantas em quantas trocas a tela inteira se limpa
-local Recipe = { BTN = 54, BAR = 96, ROW = 48, GAP = 8, IDLE = 1800, TWICE = 0.35, FULL = 10,
+-- sem toque com a tela acesa; TWICE: dois toques mais juntos que isto são um só
+local Recipe = { BTN = 54, BAR = 96, ROW = 48, GAP = 8, IDLE = 1800, TWICE = 0.35,
     active = nil } -- a tela aberta agora
 
 -- ------------------------------------------------------------------ a folha
@@ -304,7 +303,8 @@ end
 function Sheet:refresh(r, mode)
     if self.closed then return end
     if not r then self.turns = self.turns + 1 end
-    mode = mode or not r and self.turns % Recipe.FULL == 0 and "full" or "ui"
+    -- 7.29: trocar de tela conta como uma página para o KOReader (a taxa de "Tela de tinta")
+    mode = mode or r and "ui" or self.turns == 0 and "full" or "partial"
     UIManager:setDirty(self, function() return mode, r and self:toScreen(r) or self.dimen end)
 end
 

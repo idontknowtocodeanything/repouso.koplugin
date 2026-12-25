@@ -286,7 +286,7 @@ Panels.noteNew(plug, "Projetos", function() end)
 local dlg = lastShown()
 T.ok(tostring(dlg.title):find("Projetos", 1, true), "a caixa diz em que pasta")
 dlg.input = "Ideia nova"
-dlg.buttons[1][2].callback()
+dlg.buttons[2][3].callback()
 T.ok(readAll(dir .. "/Projetos/Ideia nova.md") ~= nil, "criada dentro da pasta")
 -- sem pasta escolhida: só um aviso
 plug:setSetting("obsidian_vault", nil)
@@ -306,7 +306,7 @@ T.eq(npop.title, "Receitas", "abre a nota")
 button(npop, "‹ Voltar").callback()
 T.ok(tostring(lastShown().title):find("farinha", 1, true), "volta para os resultados")
 local epop = Panels.vaultResults(plug, "zzz", false)
-T.ok(textsOf(epop.pages):find("Nome e texto", 1, true), "nada no nome: sugere buscar no texto")
+T.ok(textsOf(epop.pages):find("no nome nem no texto", 1, true), "7.29: nada no nome: já procurou no texto")
 
 ---------------------------------------------------------------------------
 T.suite("7.2: a nota: títulos, ligações, fixar e caixas")

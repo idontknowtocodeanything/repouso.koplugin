@@ -206,7 +206,7 @@ CB.init = function() error("quebrou") end
 T.ok(not pcall(Popup.confirm, { text = "x" }) and rawget(BT, "new") == own_new, "também se a caixa falhar")
 CB.init = cb_init
 local p = io.popen("grep -l 'ui/widget/confirmbox' lib/*.lua main.lua")
-T.eq(p:read("*a"):gsub("%s+$", ""), "lib/repouso_popup.lua", "todas as perguntas passam por ela"); p:close()
+T.eq(p:read("*a"):gsub("%s+$", ""), "lib/repouso_compat.lua\nlib/repouso_popup.lua", "todas as perguntas passam por ela"); p:close()
 
 T.suite("7.28: aviso no relógio de mesa girado")
 local Stand, got = require("repouso_stand"), {}

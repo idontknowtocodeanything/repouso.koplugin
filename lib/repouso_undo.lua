@@ -18,6 +18,7 @@ local Size = require("ui/size")
 local TextBoxWidget = require("ui/widget/textboxwidget")
 local TextWidget = require("ui/widget/textwidget")
 local UIManager = require("ui/uimanager")
+require("repouso_compat")
 
 -- BUTTON: altura do botão; SECS: tempo na tela (menos que Queue.HOLD: enquanto
 -- a faixa está ali, dá para desfazer)

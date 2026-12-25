@@ -387,7 +387,8 @@ plug:setSetting("obsidian_note", nil)
 Panels.noteNew(plug)
 dlg = S.shown[#S.shown]
 dlg.input = "Lista de leitura"
-dlg.buttons[1][2].callback()
+dlg.buttons[2][3].callback() -- 7.29: Salvar, na mesma tela
+Panels.noteEdit(plug, "Lista de leitura.md")
 T.ok(readAll(dir .. "/Lista de leitura.md") ~= nil, "criou a nota")
 local ed = S.shown[#S.shown]
 T.ok(ed and ed.input and ed.input:find("# Lista de leitura", 1, true) ~= nil, "abre a nota criada já em edição")

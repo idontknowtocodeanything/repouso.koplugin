@@ -220,12 +220,12 @@ Sem servidor, escolha apenas a **Pasta no Kindle** e copie o cofre por cabo ou S
 
 ### Ler e escrever
 
-- **Todas ›**, em **Locais**, lista todas as notas e os desenhos quando eles não cabem na aba, com busca por nome ou texto e a ordem.
+- **Todas ›**, em **Locais**, lista todas as notas e os desenhos quando eles não cabem na aba, com busca (no nome e, se não achar, no texto) e a ordem.
 - **Área de leitura:** o toque vira a página; o toque longo edita. Tocar numa caixa ○ marca a tarefa. O alfinete, embaixo, põe a nota no alto da lista; cheio, a nota está fixada, e outro toque tira.
-- **+ Nota**, **Anotar** (acrescenta no fim do texto, acima do desenho, sem data nem hora), **Editar** e **Excluir**. **Mais… › Renomear** muda o nome da nota: as páginas à mão, o alfinete e as ligações [[ ]] das outras notas vão junto, e no servidor a nota nova sobe antes de a antiga sair (se a antiga mudou no Obsidian, ficam as duas). A nota do dia e a nota única da sincronização não mudam de nome. A data de cada nota fica na lista, em dd/mm/aaaa. O rascunho é guardado enquanto você digita.
+- **+ Nota** (a primeira linha é o título; a nota só é criada ao tocar em **Salvar**), **Anotar** (acrescenta no fim do texto, acima do desenho, sem data nem hora), **Editar** e **Excluir**. **Mais… › Renomear** muda o nome da nota: as páginas à mão, o alfinete e as ligações [[ ]] das outras notas vão junto, e no servidor a nota nova sobe antes de a antiga sair (se a antiga mudou no Obsidian, ficam as duas). A nota do dia e a nota única da sincronização não mudam de nome. A data de cada nota fica na lista, em dd/mm/aaaa. O rascunho é guardado enquanto você digita.
 - **Escrever e desenhar na mesma nota:** a nota é uma página só. **Abrir › À mão** abre essa página com o texto em cima e o espaço da caneta embaixo; ao fechar, a nota mostra os dois, na mesma página se couberem. Um toque no texto (ou **Arquivo › Escrever com o teclado**) volta ao teclado. Se o texto cresce, o desenho desce junto, sem mudar. De um texto comprido aparece só o fim; numa página já escrita até embaixo, o texto não aparece. Não dá para escrever por cima do texto. Outra página, só pelo **+** do caderno. Numa página solta, **Escrever com o teclado** a transforma em nota. As páginas de uma nota saem da lista e a acompanham se ela mudar de nome, também no Obsidian; se você excluir a nota, elas voltam como "À mão". Com o servidor do Obsidian, a imagem sobe para a pasta `Repouso` do cofre, só do Kindle para lá.
 - **Nota do dia:** a nota de hoje, criada se faltar. No Obsidian, com a pasta, o nome e o modelo das Notas diárias. Em **Locais** ou sem o Obsidian, fica só no Kindle.
-- **Cofre ›:** pastas, busca por nome ou texto, etiquetas, fixadas, as abertas há pouco e, no fim, os desenhos.
+- **Cofre ›:** pastas, busca (no nome e, se não achar, no texto), etiquetas, fixadas, as abertas há pouco e, no fim, os desenhos.
 - **Numa nota:** títulos e ligações. O toque longo seleciona texto.
 - **Ligações:** as notas a que esta leva e as que levam a ela. **+ Ligação** escolhe outra nota numa lista e põe `[[Nome]]` no fim do texto; **Desfazer** tira a última. Funciona também em **Locais**, sem o Obsidian.
 - **Grafo:** o desenho das notas ligadas, só no cofre do Obsidian.
@@ -286,10 +286,10 @@ As manchetes vêm da lista do plugin **RSS Reader** ou, sem ele, de `koreader/re
 <img src="popup-leitura.png" width="32%" alt="Leitura da semana">
 </p>
 
-- **Lendo agora:** capa, progresso e tempo para terminar. O toque longo abre os detalhes, com **Hoje não** e **Nunca** para as sugestões e, no livro em leitura, **X-Ray** e **Estudar** (Page Scrubber), se estiverem instalados.
+- **Lendo agora:** capa, progresso e tempo para terminar. O toque longo abre os detalhes, com **Hoje não** e **Nunca** para as sugestões e, no livro em leitura, **X-Ray**, **Estudar** (Page Scrubber) e **Anotações** (Ink Away), se estiverem instalados.
 - **Próximas leituras:** a lista "Quero ler" do SimpleUI ou uma coleção do KOReader e, depois, sugestões: a próxima da série, o mesmo autor, os livros novos. Ajuste em **Avançado › Livros e leitura**.
 - **Metas:** por dia e por ano, em **Avançado › Livros e leitura**.
-- **Leitura da semana:** toque nas estatísticas. Precisa do plugin Estatísticas do KOReader.
+- **Leitura da semana:** toque nas estatísticas. Precisa do plugin Estatísticas do KOReader; **Calendário** abre o calendário de leitura dele e, ao fechar, você volta ao painel.
 
 Com estes plugins instalados, o Repouso também mostra: personagens do capítulo (X-Ray), nota do livro (Tomedown), grifos para revisar (Page Scrubber) e resumo (AI Assistant). Ele só lê os dados deles.
 
@@ -354,6 +354,7 @@ Ficam em **Mais › Receitas ›**. O celular manda a receita, e o Kindle a guar
 1. No Kindle, toque em **Receber ›**. Aparece um código na tela.
 2. Aponte a câmera do celular para ele. Os dois precisam estar no mesmo Wi-Fi.
 3. Na página que abre, cole o link da receita, ou o texto dela, e toque em **Enviar**. A página diz se deu certo.
+4. No Kindle, toque em **Abrir a receita**, ou feche no × para só guardar.
 
 Se a página não abrir, veja se o celular está no Wi-Fi, e não nos dados móveis, em VPN ou na rede de visitantes. A janela fecha sozinha depois de 10 minutos sem uso, ao bloquear ou se o Wi-Fi cair.
 
@@ -393,7 +394,8 @@ Para mandar receitas sem o Kindle por perto, use uma pasta do Koofr.
 | **Economia de bateria** | relógio a cada 5 minutos e nada baixado sozinho; liga sozinha abaixo de 20% |
 | **Modo viagem** | sem clima e sem downloads automáticos |
 | **Painel aberto** | se o Kindle bloqueia com o painel na frente; de início, só não bloqueia na tomada |
-| **Hora do painel** e **Limpar a tela** | de quanto em quanto tempo a hora muda e a tela pisca para limpar |
+| **Hora do painel** | de quanto em quanto tempo a hora muda |
+| Limpar a tela | segue a taxa de atualização em **Tela de tinta**, no KOReader: trocar de aba, um passo da receita ou 15 minutos de painel parado contam como uma página |
 | **Ver agora › Bateria** | quantos dias ela ainda dura e quanto o painel gastou |
 
 ## 15. Problemas

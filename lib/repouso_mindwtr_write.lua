@@ -539,6 +539,16 @@ local function valueOf(k, raw)
     return Mindwtr.localDay(v)
 end
 
+--- 7.29: `cur` (do servidor) é um valor que este Kindle mandou (fields.ours_title...)?
+local function sentHere(fields, k, cur)
+    local ours = fields["ours_" .. k]
+    for _, v in ipairs(type(ours) == "table" and ours or {}) do
+        if k == "title" then v = squash(v) elseif k == "description" then v = cleanText(v) end
+        if v == cur then return true end
+    end
+    return false
+end
+
 --- 7.28: `fields.base_title` (_due, _start, _description): o que havia quando a
 --- edição começou. Mudou no servidor desde então: fica o de lá, e o daqui vai
 --- para `lost`. `orig`: o texto como veio do servidor (antes das outras da fila).
@@ -568,7 +578,8 @@ function Mindwtr.editInText(text, id, fields, now, out, orig, lost)
                 local cur, was, want = valueOf(k, server(key)), base, f[k]
                 if k == "title" then was, want = squash(was), squash(want) end
                 if k == "description" then was = cleanText(was) end
-                if cur and cur ~= "" and cur ~= was and cur ~= want or cur == "" and isdate and was ~= "" and want ~= "" then
+                if not sentHere(fields, k, cur) and (cur and cur ~= "" and cur ~= was and cur ~= want
+                        or cur == "" and isdate and was ~= "" and want ~= "") then
                     if want ~= was then lost[k] = f[k] end
                     f[k] = nil
                 end
@@ -599,7 +610,7 @@ function Mindwtr.editInText(text, id, fields, now, out, orig, lost)
             local now_there = raw("description") and HttpClient.decodeJSON("[" .. raw("description") .. "]")
             now_there = cleanText(type(now_there) == "table" and type(now_there[1]) == "string" and now_there[1] or "")
             if type(fields.base_description) == "string" and now_there ~= "" and now_there ~= f.description
-                    and now_there ~= cleanText(fields.base_description) then
+                    and now_there ~= cleanText(fields.base_description) and not sentHere(fields, "description", now_there) then
                 f.description = f.description .. "\n\n---\n\n" .. now_there
             end
             set.description = jsonStr(f.description); out.description = f.description

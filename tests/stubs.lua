@@ -295,6 +295,7 @@ S.settings = { home_dir = TESTDIR .. "/books", language = "pt_BR" }
 G_reader_settings = {
     data = S.settings,
     isTrue = function(_, k) return S.settings[k] == true end,
+    nilOrTrue = function(_, k) return S.settings[k] ~= false end,
     readSetting = function(_, k) return S.settings[k] end,
 }
 

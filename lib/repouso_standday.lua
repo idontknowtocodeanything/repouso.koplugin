@@ -331,8 +331,32 @@ local function rule(p, w)
 end
 local function span(h) return VerticalSpan:new{ width = h } end
 
---- As linhas de uma seção com o rótulo dela, na largura `w`.
-local function section(p, s, n, w, gap)
+--- 7.29: a coluna da hora: a mais larga das marcas, até 35% de `w`. nil: um título que
+--- caberia inteiro seria cortado, e cada linha segue com a sua largura.
+local function leadWidth(p, s, n, w)
+    local sp, col, most = math.floor(p.short * 0.018), 0, w
+    local function wide(t, k, name)
+        local x = text(p, t, k, name)
+        local z = x:getSize().w
+        x:free()
+        return z
+    end
+    for i = 1, n do
+        local r = s.rows[i]
+        if not r.now or p.one then
+            local lead = wide(r.short or r.hour or r.lead, p.k, p.bold) + sp
+                + (r.day and wide(r.day, p.k_small, p.reg) + sp or 0)
+            local room = w - wide(r.text, p.k_small, r.now and p.bold or p.reg)
+            if lead <= math.floor(w * 0.35) then col = math.max(col, lead) end
+            if room >= lead then most = math.min(most, room) end
+        end
+    end
+    return col <= most and col or nil
+end
+
+--- As linhas de uma seção com o rótulo dela, na largura `w`; `align`: as horas em coluna.
+local function section(p, s, n, w, gap, align)
+    local col = align and not s.tasks and leadWidth(p, s, n, w)
     local pad = math.floor(gap / 2)
     local g = VerticalGroup:new{ align = "left", rule(p, w), span(p.pad), s.label(w) }
     for i = 1, n do
@@ -375,6 +399,10 @@ local function section(p, s, n, w, gap)
             end
             if r.day then add(text(p, r.day, p.k_small, p.reg, p.c.text, math.floor(w * 0.35))) end
             add(text(p, r.short or r.hour or r.lead, p.k, p.bold, p.c.text, math.floor(w * 0.35)))
+            if col and used < col then
+                line[#line + 1] = HorizontalSpan:new{ width = col - used }
+                used = col
+            end
             line[#line + 1] = fitText(p, r.text, p.k, p.k_small, r.now and p.bold or p.reg, p.c.text, w - used)
             g[#g + 1] = tappable(p, { event = r.event }, w, line, pad)
         end
@@ -463,7 +491,7 @@ function Day.strip(p, m, w, max_h, cols, loose, row)
         },
             h
     end
-    local g = VerticalGroup:new{ align = "left", section(p, list[1], list[1].n, w, gap) }
+    local g = VerticalGroup:new{ align = "left", section(p, list[1], list[1].n, w, gap, true) }
     if list[2] then
         g[2] = span(between)
         g[3] = section(p, list[2], list[2].n, w, gap)

@@ -255,19 +255,71 @@ function Panels.showVaultLocal(plugin, rel_dir, page)
     return popup
 end
 
---- 7.2: busca no cofre (cópia no Kindle) ou, 7.24, nas notas locais. "Nome" é na hora; "Nome e texto"
---- lê as notas (até alguns segundos num cofre grande).
+--- "+ Nota". 7.29: uma tela só, e a 1ª linha é o título. A nota nasce ao Salvar; antes disso há só o
+--- rascunho. `sub`: a pasta aberta no cofre ("" ou nil: a raiz); `back` volta à janela de onde veio.
+function Panels.noteNew(plugin, sub, back)
+    local VN, Draft = require("repouso_vaultnotes"), require("repouso_notedraft")
+    local sc = VN.scope(plugin)
+    if not sc then return end
+    sub = type(sub) == "string" and sub or ""
+    local dialog
+    local key = Draft.key("new", sc.dir .. "/" .. sub)
+    local draft, at = Draft.load(key)
+    local edited, watch = Draft.watch(function() return dialog end, key, "", function() return plugin._suspended end)
+    local function leave()
+        UIManager:close(dialog)
+        pcall(Popup.markClosed, "caixa de texto")
+        if back then pcall(back) end
+    end
+    local function drop() watch.stop(); Draft.clear(key); leave() end
+    dialog = require("ui/widget/inputdialog"):new{
+        title = sub ~= "" and string.format(T("Nova nota em %s"), sub) or T("Nova nota"),
+        description = draft and Panels.draftNotice(at) or nil,
+        input = draft or "",
+        input_hint = T("A primeira linha é o título."),
+        allow_newline = true,
+        fullscreen = true,
+        condensed = true,
+        add_scroll_buttons = true,
+        edited_callback = edited,
+        buttons = Popup.tall{ Draft.toolbarRow(function() return dialog end), {
+            { text = T("Fechar"), id = "close", callback = function() Panels.draftClose(dialog, watch, key, "", leave) end },
+            { text = T("Descartar"), callback = function()
+                if not (dialog:getInputText() or ""):match("%S") then return drop() end
+                Popup.confirm({ text = T("Descartar o que você digitou?"), ok_text = T("Descartar"),
+                    cancel_text = T("Cancelar"), ok_callback = require("repouso_safe").later("descartar nota", drop) })
+            end },
+            { text = T("Salvar"), callback = function()
+                local v = dialog:getInputText() or ""
+                if not v:match("%S") then return drop() end
+                local rel, err = VN.createFrom(sc.dir, v, nil, sub)
+                -- não gravou: a caixa fica aberta, com o rascunho ligado
+                if not rel then return failed(T("Não deu para criar a nota: ") .. tostring(err)) end
+                pcall(function() require("repouso_handtext").learn(plugin, sc, rel) end)
+                drop()
+                toast(T("Nota salva"))
+                Panels.noteChanged(plugin)
+            end },
+        } },
+    }
+    UIManager:show(dialog)
+    pcall(dialog.onShowKeyboard, dialog)
+    return dialog, watch
+end
+
+--- 7.2: busca no cofre (cópia no Kindle) ou, 7.24, nas notas locais. 7.29: um botão só: procura no
+--- nome e, sem achado, no texto (até alguns segundos num cofre grande).
 function Panels.vaultSearch(plugin, back, query)
     local sc = noteScope(plugin)
     if not sc then return end
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
-    local function run(content)
+    local function run()
         local q = dialog:getInputText() or ""
         UIManager:close(dialog)
         pcall(Popup.markClosed, "caixa de texto")
         if not q:match("%S") then if back then back() end return end
-        Panels.vaultResults(plugin, q, content, back)
+        Panels.vaultResults(plugin, q, nil, back)
     end
     dialog = InputDialog:new{
         title = sc.is_local and T("Buscar nas notas") or T("Buscar no cofre"),
@@ -279,8 +331,7 @@ function Panels.vaultSearch(plugin, back, query)
                 pcall(Popup.markClosed, "caixa de texto")
                 if back then back() end
             end },
-            { text = T("Nome"), is_enter_default = true, callback = function() run(false) end },
-            { text = T("Nome e texto"), callback = function() run(true) end },
+            { text = T("Buscar"), is_enter_default = true, callback = run },
         }},
     }
     UIManager:show(dialog)
@@ -288,13 +339,29 @@ function Panels.vaultSearch(plugin, back, query)
     return dialog
 end
 
---- Os resultados da busca (o toque abre a nota; "‹ Voltar" na nota volta aqui).
+--- 7.29: lê as notas, com um aviso na tela enquanto isso.
+local function searchText(sc, files, q)
+    local wait = require("ui/widget/infomessage"):new{ text = T("Buscando no texto…") }
+    UIManager:show(wait)
+    UIManager:forceRePaint()
+    local ok, hits, cut = pcall(require("repouso_vaultnav").search, sc.dir, files, q, true)
+    UIManager:close(wait)
+    if not ok then require("repouso_safe").background("busca nas notas", error, hits, 0) end
+    return ok and hits or {}, ok and cut
+end
+
+--- Os resultados da busca. `content`: já no texto; senão, no nome e, sem achado, no texto (o toque abre a nota; "‹ Voltar" na nota volta aqui).
 function Panels.vaultResults(plugin, q, content, back, page)
     local sc = noteScope(plugin)
     if not sc then return nil end
     local Nav = require("repouso_vaultnav")
     local now = os.time()
-    local hits, cut = Nav.search(sc.dir, Nav.index(sc.dir, now), q, content)
+    local files, hits, cut = Nav.index(sc.dir, now), nil, nil
+    if not content then hits, cut = Nav.search(sc.dir, files, q) end
+    if content or #hits == 0 then
+        content = true
+        hits, cut = searchText(sc, files, q)
+    end
     local c = colors(plugin)
     local w = Popup.contentWidth()
     local popup
@@ -307,14 +374,21 @@ function Panels.vaultResults(plugin, q, content, back, page)
         end, true, h.snippet)
     end
     if #hits == 0 then
-        items[1] = text(content and T("Nada encontrado no nome nem no texto.")
-            or T("Nada encontrado no nome. Tente \"Nome e texto\"."), regular(0.024), c.muted, w)
+        items[1] = text(T("Nada encontrado no nome nem no texto."), regular(0.024), c.muted, w)
     end
     if cut then
         items[#items + 1] = VerticalSpan:new{ width = Size.span.vertical_large }
         items[#items + 1] = text(T("Parou no limite: refine a busca para ver mais."), regular(0.022), c.muted, w)
     end
     local pages = Popup.paginate(items, Popup.fixedBodyHeight(), w, true)
+    local buttons = {
+        { text = T("Nova busca"), close = true, callback = function() Panels.vaultSearch(plugin, back, q) end } }
+    if not content then
+        buttons[2] = { text = T("Buscar no texto"), close = true,
+            callback = function() Panels.vaultResults(plugin, q, true, back) end }
+    end
+    -- 7.3: sem "Fechar" (há o ×); "‹ Voltar" fica, ele navega
+    if back then table.insert(buttons, 1, { text = T("‹ Voltar"), close = true, callback = function() back() end }) end
     popup = Popup:new{
         title = string.format(T("Busca: %s"), q),
         subtitle = (content and T("no nome e no texto") or T("no nome")) .. " · "
@@ -323,11 +397,7 @@ function Panels.vaultResults(plugin, q, content, back, page)
         fixed = true,
         pages = pages,
         page = math.max(1, math.min(#pages, tonumber(page) or 1)),
-        buttons = {
-            { text = T("Nova busca"), close = true, callback = function() Panels.vaultSearch(plugin, back, q) end },
-            -- 7.3: sem "Fechar" (há o ×); "‹ Voltar" fica, ele navega
-            back and { text = T("‹ Voltar"), close = true, callback = function() back() end } or nil,
-        },
+        buttons = buttons,
     }
     UIManager:show(popup)
     return popup

@@ -147,6 +147,17 @@ function Queue.pushEdit(plugin, id, title, fields, now)
     for k, v in pairs(merged) do if k:match("^base_") then base[k] = v end end
     for k, v in pairs(fields or {}) do merged[k] = v end
     for k, v in pairs(base) do merged[k] = v end
+    -- 7.29: o que este Kindle já mandou, ou pode ter mandado (a resposta se perdeu): não é mudança do celular
+    for _, k in ipairs({ "title", "due", "start", "description" }) do
+        if merged[k] ~= nil then
+            local ours, known = {}, false
+            for _, v in ipairs(type(merged["ours_" .. k]) == "table" and merged["ours_" .. k] or {}) do
+                ours[#ours + 1], known = v, known or v == merged[k]
+            end
+            if not known then ours[#ours + 1] = merged[k] end
+            merged["ours_" .. k] = ours
+        end
+    end
     if #out >= Queue.MAX then return nil, "fila cheia" end
     out[#out + 1] = { op = "edit", id = id, title = merged.title or title, fields = merged, at = now or os.time() }
     save(plugin, out)

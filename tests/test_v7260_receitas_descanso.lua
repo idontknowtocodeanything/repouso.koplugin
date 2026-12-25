@@ -50,7 +50,7 @@ local ctx0, built = plug.buildContext, 0
 plug.buildContext = function(...) built = built + 1; return ctx0(...) end
 T.ok(lock(), "mostra")
 io.open = io_open -- luacheck: ignore
-T.ok(said("☑ ovo") and said("Bata.") and said("Unte.") and said("Asse."), "a receita inteira, com as marcas")
+T.ok(said("☑") and said("ovo") and said("Bata.") and said("Unte.") and said("Asse."), "a receita inteira, com as marcas")
 T.ok(said("Bloqueado às"), "a hora do bloqueio")
 T.ok(not said("Continua no Repouso"), "coube tudo")
 T.eq(built, 0, "antes de qualquer modelo: nem monta os dados da tela normal")

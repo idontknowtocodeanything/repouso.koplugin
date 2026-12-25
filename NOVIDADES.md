@@ -1,5 +1,16 @@
 # Novidades do Repouso
 
+## 7.29
+- **Trocar de aba pisca menos:** quem decide quando limpar a tela é a taxa de atualização do KOReader, em **Tela de tinta**. O ajuste **Limpar a tela** do Repouso saiu do menu.
+- **Notas:** **+ Nota** abre direto a tela de escrever, e a primeira linha é o título. Um só botão **Buscar** procura no nome e, se não achar, no texto.
+- **Hoje:** em dia cheio, aparecem mais compromissos no lugar do gráfico de leitura.
+- **Receitas:** a que chega do celular abre com um toque. Na tela de descanso, os ingredientes ficam alinhados e separados por grupo.
+- **Leitura:** **Lendo agora** abre as **Anotações** do Ink Away, e **Leitura da semana** abre o **Calendário** do KOReader.
+- **Notícias:** **Salvar** guarda a notícia com um toque, para ler sem internet.
+- **Janela Tarefas:** só **+ Tarefa** e **Projetos**, sem repetir as abas.
+- **Relógio de mesa e idiomas:** os compromissos ficam alinhados. Os nomes dos jogos e os atalhos do SimpleUI seguem o seu idioma.
+- **Correções:** editar a mesma tarefa duas vezes com Wi-Fi fraco guarda a última edição. Depois de atualizar, as perguntas do caderno e das receitas abrem mesmo antes de reiniciar. No Modo viagem, **Ver agora** volta a mostrar o Clima.
+
 ## 7.28
 - **Seus dados mais protegidos:** com o Kindle sem espaço, os ajustes não se perdem mais: o Repouso avisa e grava quando houver lugar. Um relógio atrasado não apaga mais desenhos nem rascunhos.
 - **Tarefas editadas sem Wi-Fi:** se a tarefa mudou no celular antes do envio, vale o que está no Mindwtr, e o que você escreveu no Kindle fica na nota **Edições do Mindwtr**.

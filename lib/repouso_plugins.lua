@@ -232,6 +232,23 @@ function Plugins.openStudy(plugin, file)
     end)
 end
 
+--- 7.29: as anotações do livro no Ink Away.
+function Plugins.openAnnotations(plugin, file)
+    return Plugins.inReader(plugin, file, function(r)
+        r:handleEvent(require("ui/event"):new("InkAwayAnnotations"))
+    end)
+end
+
+--- 7.29: o calendário de leitura do plugin Estatísticas, por cima do painel; nil se ele estiver
+--- desligado (o plugin ou só a contagem).
+function Plugins.calendar(plugin)
+    local ui = plugin and plugin.ui
+    local st = type(ui) == "table" and ui.statistics
+    if type(st) ~= "table" or not st.onShowCalendarView then return nil end
+    if type(st.settings) == "table" and st.settings.is_enabled == false then return nil end
+    return function() ui:handleEvent(require("ui/event"):new("ShowCalendarView")) end
+end
+
 --- 6.6: a lista de personagens do próprio X-Ray (original ou offline).
 function Plugins.openXray(plugin, file)
     return Plugins.inReader(plugin, file, function(r)

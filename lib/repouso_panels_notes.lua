@@ -402,7 +402,8 @@ function Panels.untitled(md, rel)
     local VN = require("repouso_vaultnotes")
     local function flat(s) return (VN.shown(s):gsub("[%s_]+", " "):gsub(" $", "")) end
     return (md:gsub("^(%s*)#%s+([^\n]*)", function(gap, t)
-        return flat(t) == flat(VN.title(rel)) and gap or nil
+        local name = flat(VN.title(rel)) -- 7.29: ou igual sem o que não cabe num nome de arquivo ("Feira: lista")
+        return (flat(t) == name or flat(VN.safeName(t)) == name) and gap or nil
     end, 1))
 end
 
@@ -750,36 +751,6 @@ function Panels.draftClose(dialog, watch, key, base, close)
     end
     watch.stop()
     close()
-end
-
---- "+ Nova nota": pede o título, cria a nota na pasta e abre já em edição.
---- 7.2: `sub` é a pasta aberta no navegador do cofre ("" ou nil: a raiz);
---- `back` volta ao navegador (cancelando, ou depois na nota).
-function Panels.noteNew(plugin, sub, back)
-    local VN = require("repouso_vaultnotes")
-    local sc = VN.scope(plugin)
-    if not sc then return end
-    local InputDialog = require("ui/widget/inputdialog")
-    local dialog
-    dialog = InputDialog:new{
-        title = (type(sub) == "string" and sub ~= "") and string.format(T("Nova nota em %s"), sub) or T("Nova nota"),
-        input = "",
-        input_hint = T("título da nota"),
-        buttons = Popup.tall{{
-            { text = T("Cancelar"), id = "close", callback = function() closeDialog(dialog, back) end },
-            { text = T("Criar"), is_enter_default = true, callback = function()
-                local v = dialog:getInputText() or ""
-                local rel, err = VN.create(sc.dir, v, nil, sub)
-                if not rel then failed(T("Não deu para criar a nota: ") .. tostring(err)); return end
-                closeDialog(dialog)
-                changed(plugin)
-                -- 7.4.1: um passo só: do título direto para a edição
-                Panels.noteEdit(plugin, rel, back)
-            end },
-        }},
-    }
-    UIManager:show(dialog)
-    pcall(dialog.onShowKeyboard, dialog)
 end
 
 --- 7.24: "Renomear": o título numa caixa de texto. `back`: a nota de novo, se

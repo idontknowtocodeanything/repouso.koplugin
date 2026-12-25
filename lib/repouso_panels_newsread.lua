@@ -491,7 +491,7 @@ function Panels.showNewsText(plugin, it, body, full, saved_entry)
         end
         save.callback = function()
             -- 5.3: comentário opcional, que vai no topo da nota
-            if plugin:getSetting("news_save_comment") == false then return doSave(nil) end
+            if not plugin:getSetting("news_save_comment") then return doSave(nil) end
             Panels.saveCommentDialog(doSave)
         end
         table.insert(nav, 2, save) -- 7.3: entre Anterior e Próxima

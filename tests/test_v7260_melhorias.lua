@@ -107,7 +107,7 @@ local tt = all(shown.pages[1])
 T.ok(count(tt, "|□|") >= 5 and not tt:find("★", 1, true) and not tt:find("|•|", 1, true) and not tt:find("|›|", 1, true), "□ em todas as linhas")
 T.eq(count(tt, "|hoje|"), 1, "janela: \"hoje\" só no Foco")
 T.ok(tt:find("hoje 12:00", 1, true) and tt:find("atrasada · ", 1, true), "a hora e o atraso ficam")
-T.eq(labels(shown), "+ Tarefa,Projetos,Agenda,Atualizar", "os botões de sempre")
+T.eq(labels(shown), "+ Tarefa,Projetos", "7.29: com as abas, só os dois")
 
 T.suite("7.26: aguardando, TaskNotes e o dia")
 local pc, cw = V.palette(false), Popup.contentWidth()

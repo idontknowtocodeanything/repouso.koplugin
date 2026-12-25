@@ -13,6 +13,7 @@ pintado nela e só aquele pedaço da tela é atualizado. A página é gravada ao
 trocar de página, ao fechar e antes de o Kindle dormir, nunca durante o
 traço. Sem rede.
 ]]
+require("repouso_compat")
 local Blitbuffer = require("ffi/blitbuffer")
 local Device = require("device")
 local Font = require("ui/font")

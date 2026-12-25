@@ -103,6 +103,7 @@ plug:setSetting("news_save_dir", TESTDIR .. "/salvas53")
 S.shown = {}
 local pop = Panels.showNewsText(plug, it, "Corpo.", true)
 local save
+plug:setSetting("news_save_comment", true) -- 7.29: desligado de início
 for _, b in ipairs(Popup.flatButtons(pop.buttons)) do if b.text == "Salvar" then save = b end end
 save.callback(pop)
 local dlg = S.shown[#S.shown]
@@ -112,7 +113,7 @@ T.ok(Saved.isSaved(plug, it), "Sem comentário: salva")
 local e = Saved.entry(plug, it)
 local _, _, _, c0 = Saved.read(e)
 T.eq(c0, nil, "sem comentário na nota")
-plug:setSetting("news_save_comment", false)
+plug:setSetting("news_save_comment", nil)
 local it2 = { key = "c2", title = "Outra", time = now }
 S.shown = {}
 pop = Panels.showNewsText(plug, it2, "Corpo.", true)

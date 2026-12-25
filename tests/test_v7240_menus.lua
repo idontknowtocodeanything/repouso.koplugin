@@ -111,7 +111,7 @@ T.eq(label(row(plug:menuItems(), "Economia de bateria")), "Economia de bateria: 
 plug:setSetting("panel_clock_step", 15)
 T.eq(label(row(bat, "Hora do painel")), "Hora do painel: a cada 15 min", "um valor já gravado continua")
 plug:setSetting("panel_clock_step", nil)
-for _, r in ipairs({ "Modo viagem", "Painel aberto", "Limpar a tela" }) do T.ok(row(bat, r) ~= nil, r) end
+for _, r in ipairs({ "Modo viagem", "Painel aberto" }) do T.ok(row(bat, r) ~= nil, r) end
 
 T.suite("7.24: a chave da tela de descanso")
 local lock = sub("Modelo da tela de descanso")

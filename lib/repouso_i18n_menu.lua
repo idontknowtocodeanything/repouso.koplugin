@@ -33,7 +33,6 @@ add({
 
 { "Noite", "Night", "Noche" },
 
-{ "Limpar a tela", "Clear the screen", "Limpiar la pantalla" },
 { "Lista \"Quero ler\"", "\"Want to read\" list", "Lista \"Quiero leer\"" },
 { "Madrugada (%d às %d h)", "Late night (%d to %d h)", "Madrugada (%d a %d h)" },
 { "Manhã (%d às %d h)", "Morning (%d to %d h)", "Mañana (%d a %d h)" },
@@ -79,7 +78,6 @@ add({
 { "salvas", "salvas", "salvas" },
 { "Open-Meteo", "Open-Meteo", "Open-Meteo" },
 { "Pirate Weather (sem chave: Open-Meteo)", "Pirate Weather (no key: Open-Meteo)", "Pirate Weather (sin clave: Open-Meteo)" },
-{ "Limpar a tela a cada %d min", "Clear the screen every %d min", "Limpiar la pantalla cada %d min" },
 
 { "Calor a partir de %d°", "Heat from %d°", "Calor desde %d°" },
 { "Frio a partir de %d°", "Cold from %d°", "Frío desde %d°" },
@@ -229,6 +227,7 @@ add({
 { "DIFÍCIL", "HARD", "DIFÍCIL" },
 { "Conferir", "Check", "Comprobar" },
 { "SUDOKU", "SUDOKU", "SUDOKU" },
+{ "Tabela de Schulte", "Schulte Table", "Tabla de Schulte" }, { "Livro atual", "Current book", "Libro actual" },
 { "TABELA DE SCHULTE", "SCHULTE TABLE", "TABLA DE SCHULTE" },
 { "MELHOR", "BEST", "MEJOR" },
 { "Resolvido!", "Solved!", "¡Resuelto!" },

@@ -94,17 +94,19 @@ local PASTE = { recusou = "O site não deixou baixar.", sem_receita = "Não ache
 local Session = {}
 Session.__index = Session
 
-function Session:finish(job, title)
+function Session:finish(job, title, id)
     job.s, job.m, job.t = "ok", T("Recebida. Pode enviar outra."), title
     self.changed = true
     if self.closed then return self:tell() end
-    self.popup:received(title)
+    self.popup:received(title, id)
 end
 
 function Session:tell()
     if not self.changed then return end
     self.changed = false
-    if self.on_change then Safe.call("receitas", self.on_change) end
+    local id = self.open_id -- 7.29: "Abrir a receita"
+    self.open_id = nil
+    if self.on_change then Safe.call("receitas", self.on_change, id) end
 end
 
 --- Um envio do celular. Devolve o número dele, para a página perguntar depois.
@@ -126,7 +128,7 @@ function Session:post(text, n)
         return job.n
     end
     if got.id then
-        self:finish(job, got.title)
+        self:finish(job, got.title, got.id)
         return job.n
     end
     job.s, job.m, job.t, job.entry = "wait", T("Baixando do site…"), got.title, got.wait
@@ -143,7 +145,7 @@ function Session:downloaded(job, res)
     local R = require("repouso_recipes")
     if res.id then
         local r = R.get(res.id)
-        return self:finish(job, r and r.title or job.t)
+        return self:finish(job, r and r.title or job.t, res.id)
     end
     local e = R.inbox().entries[job.entry:sub(2)]
     local why = res.err or e and e.reason or "parou"
@@ -224,11 +226,15 @@ local function window(session, url)
     popup = Popup:new{ title = T("Receber do celular"), colors = c, content = content,
         buttons = { { text = T("Cancelar"), callback = function() session:close("botão") end } },
         on_close = function() popup.gone = true; session:close("janela") end }
-    function popup:received(title)
+    function popup:received(title, id)
         local t = text(T("Recebida:") .. " " .. Parse.cut(title, 60), 0.034)
         content[5], content[6] = t, VerticalSpan:new{ width = math.max(0, low - t:getSize().h) }
         if content.resetLayout then content:resetLayout() end
-        self.buttons[1].text = T("Fechar")
+        -- 7.29: a última que chegou; o × e o toque fora só fecham
+        self.buttons[1] = { text = T("Abrir a receita"), callback = function()
+            session.open_id = id
+            session:close("botão")
+        end }
         self:build()
         UIManager:setDirty(self, function() return "ui", self.frame.dimen end)
     end
@@ -246,7 +252,7 @@ function Receive.available()
 end
 
 --- Abre a janela; pede o Wi-Fi, se estiver desligado (recusou: nada acontece).
---- `on_change()`: a lista mudou (ao fechar a janela, ou quando um download acaba depois).
+--- `on_change(id)`: a lista mudou; `id`: a receita a abrir (ao fechar a janela, ou quando um download acaba depois).
 function Receive.open(plugin, on_change)
     if Receive.active then return end
     local Recipes, D = require("repouso_recipes"), main()
