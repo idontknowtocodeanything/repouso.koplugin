@@ -1,6 +1,10 @@
 # What is new
 
-This version and the one it fixes. Earlier ones are in [Releases](https://github.com/idontknowtocodeanything/repouso.koplugin/releases).
+This version and the ones it fixes. Earlier ones are in [Releases](https://github.com/idontknowtocodeanything/repouso.koplugin/releases).
+
+## 7.31.2
+
+- **Games:** in More, the shortcut to the last game you opened no longer looks like a second Games button. A game plugin that calls itself only "Games" now shows its own name, there and in the list.
 
 ## 7.31.1
 

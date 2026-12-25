@@ -305,6 +305,20 @@ r = more(); T.eq(asked, 0, "abrir Mais não pergunta nada aos jogos")
 r[3][1].callback(); T.ok(asked == 1 and played[#played] == "hex", "o toque pergunta só a um")
 hex.addToMainMenu = function() end; over = nil; r[3][1].callback(); T.ok(over and #over.items > 3, "o jogo mudou: abre a lista")
 hex.addToMainMenu = function() error("defeito") end; over = nil; r[3][1].callback(); T.ok(over and #over.items > 3, "com defeito: a lista")
+do -- 7.31.2: a plugin whose item says only "Games" does not look like a second "Jogos"
+    local hub = simple("arcade_box", "Games"); set.arcade_box = hub; hub.description = "A set of games"
+    plug:setSetting("games_last", { name = "arcade_box", text = "Games" }) -- as saved up to 7.31.1
+    T.eq((Games.last(plug)), "Arcade box", "sem nome completo: o da pasta")
+    hub.fullname = "Arcade Box"; T.eq((Games.last(plug)), "Arcade Box", "o nome completo do plugin")
+    r = more(); T.eq(r[3][1].text, "Arcade Box", "em Mais, um nome que o distingue")
+    r[3][1].callback(); T.eq(played[#played], "arcade_box", "e abre")
+    Games.show(plug); T.ok(texts():find("^Arcade Box|") and over.last and not texts():find("Games", 1, true), "na lista também, e em primeiro")
+    set.arcade_box = nil; set.games = simple("games", "Games ›"); set.games.fullname = "Games"
+    plug:setSetting("games_last", { name = "games", text = "Games ›" })
+    T.eq(Games.last(plug), nil, "nada o distingue: sem atalho repetido"); T.eq(#more(), 3, "só o botão Jogos")
+    Games.show(plug); T.ok(texts():find("^Outros jogos|"), "na lista, em primeiro, como Outros jogos")
+    set.games = nil
+end
 for _, bad in ipairs({ {}, { name = 3, text = "x" }, { name = "hex" }, { own = "nada" } }) do
     plug:setSetting("games_last", bad); T.eq(Games.last(plug), nil, "dado estragado: nada")
 end

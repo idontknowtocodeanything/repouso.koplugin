@@ -144,6 +144,26 @@ local function track(plugin, copy, d)
     end
 end
 
+-- known games (up to 7.30, installed from here): folder → name in the person's language
+local KNOWN = { solitaire = "Paciência", boardgames = "Jogos de tabuleiro", game2048 = "2048", sokoban = "Sokoban",
+    checkers = "Damas", nonogram = "Nonograma", wordsearch = "Caça-palavras",
+    slidepuzzle = "Quebra-cabeça de deslizar", merchant = "Mercador" }
+
+--- 7.31.2: a plugin whose menu item says only "Games" looks like our own "Jogos" button:
+--- its full name goes in place or, failing that, the folder's. Second value: true when
+--- nothing tells it apart.
+local GENERIC = { game = true, games = true, jogo = true, jogos = true, juego = true, juegos = true }
+local function generic(s) return GENERIC[(lower(s):gsub("[%s%p›…]+", ""))] or false end
+local function shownName(name, text, fullname)
+    if not generic(text) then return text, false end
+    local T = require("repouso_i18n").T
+    if KNOWN[name] then return T(KNOWN[name]), false end
+    if type(fullname) == "string" and fullname:find("%w") and not generic(fullname) then return fullname, false end
+    local folder = tostring(name):gsub("[_%-%.]+", " ")
+    if generic(folder) then return T("Outros jogos"), true end
+    return folder:sub(1, 1):upper() .. folder:sub(2), false
+end
+
 --- The menu items that open something, among those this plugin registers.
 local function entries(name, mod, plugin)
     local menu, out = {}, {}
@@ -159,16 +179,13 @@ local function entries(name, mod, plugin)
             elseif type(it.callback) == "function" then
                 copy.callback = require("repouso_safe").wrap("jogo", it.callback)
             end
+            local shown = shownName(name, text, mod.fullname)
+            if shown ~= text then text, copy.text, copy.text_func = shown, shown, nil end
             out[#out + 1] = { key = text:lower() .. "\0" .. tostring(name), item = copy, text = text, last = d }
         end
     end
     return out
 end
-
--- known games (up to 7.30, installed from here): folder → name in the person's language
-local KNOWN = { solitaire = "Paciência", boardgames = "Jogos de tabuleiro", game2048 = "2048", sokoban = "Sokoban",
-    checkers = "Damas", nonogram = "Nonograma", wordsearch = "Caça-palavras",
-    slidepuzzle = "Quebra-cabeça de deslizar", merchant = "Mercador" }
 
 --- "Paciência", not "Solitaire". Only when the plugin has a single item.
 local function knownName(name, mine)
@@ -203,7 +220,7 @@ function Games.items(plugin, loaded, last)
             local mine = entries(name, mod, plugin)
             pcall(knownName, name, mine)
             for _, e in ipairs(on and mine or {}) do
-                if last and not front and last.name == name and last.text == e.text then front = e.item
+                if last and not front and last.name == name and last.text == e.last.text then front = e.item
                 else found[#found + 1] = e end
             end
             if mine[1] then
@@ -266,12 +283,14 @@ function Games.last(plugin, loaded)
     if type(d.name) ~= "string" or type(d.text) ~= "string" then return nil end
     local mod = (loaded or Games.loaded(plugin))[d.name]
     if not listed(plugin, d.name, mod) then return nil end
-    return d.text, function()
+    local shown, same = shownName(d.name, d.text, mod.fullname)
+    if same then return nil end -- "Jogos" is already there, and this one comes first in its list
+    return shown, function()
         local mine = entries(d.name, mod)
         pcall(knownName, d.name, mine)
         table.sort(mine, byKey)
         local it = mine[1]
-        for _, e in ipairs(mine) do if e.text == d.text then it = e end end
+        for _, e in ipairs(mine) do if e.last.text == d.text then it = e end end
         local ok, go = pcall(starter, it and it.item or {})
         if not (ok and go) then return Games.show(plugin, loaded) end -- the game changed: the list
         return go.callback(quiet())

@@ -254,6 +254,7 @@ add({
 { "Mostrar na lista", "Show in the list", "Mostrar en la lista" },
 { "Paciência", "Solitaire", "Solitario" },
 { "Jogos de tabuleiro", "Board games", "Juegos de mesa" },
+{ "Outros jogos", "Other games", "Otros juegos" },
 { "2048", "2048", "2048" },
 { "Sokoban", "Sokoban", "Sokoban" },
 { "Damas", "Checkers", "Damas" },
