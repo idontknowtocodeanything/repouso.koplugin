@@ -168,7 +168,9 @@ function DashboardView.handnoteViewport(nt, width, room_h, f)
     local g = VerticalGroup:new{ align = "left" }
     local img, _, ih = picture(bb and { bb = bb }, width, room)
     if img then
-        g[#g + 1] = CenterContainer:new{ dimen = Geom:new{ w = width, h = ih }, img }
+        local at = nt.hand == "inkaway" and CenterContainer or LeftContainer
+        g[#g + 1] = at:new{ dimen = Geom:new{ w = width, h = room }, VerticalGroup:new{ align = "left", img,
+            P.VerticalSpan:new{ width = math.max(0, room - ih) } } }
     else
         local msg = nt.hand == "inkaway" and T("Abra no Ink Away para ver esta página.") or T("Página em branco.")
         g[#g + 1] = CenterContainer:new{ dimen = Geom:new{ w = width, h = math.floor(room / 2) },

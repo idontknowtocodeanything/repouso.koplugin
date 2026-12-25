@@ -298,7 +298,7 @@ function Tools.panelItems(kind, st, T)
             items[#items + 1] = { label = T("Mais novas"), action = { pages_top = math.min(n, top + 5) } }
         end
         for i = top, math.max(1, top - 4), -1 do
-            items[#items + 1] = { label = string.format(T("Página %d"), i) .. "  ·  " .. HN.idDate(ids[i]),
+            items[#items + 1] = { label = string.format(st.loose and T("Desenho %d") or T("Página %d"), i) .. "  ·  " .. HN.idDate(ids[i]),
                 action = { open_page = i }, pick = true, on = st.index == i }
         end
         if top > 5 then items[#items + 1] = { label = T("Mais antigas"), action = { pages_top = top - 5 } } end

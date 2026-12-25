@@ -1,5 +1,13 @@
 # Novidades do Repouso
 
+## 7.26.1
+- **Capa do livro na tela de descanso:** ela fica pronta 3 segundos depois de abrir o livro ou de acordar, e uma falha é tentada de novo. Antes, bloquear logo em seguida mostrava o livro sem capa.
+- **Automática com o painel aberto:** se há um livro embaixo do painel, a tela de descanso mostra o livro. Antes, mostrava o Dia. Ela também deixou de refazer as capas a cada preparo e, se um modelo falhar, mostra o Dia.
+- **Texto e desenho na mesma página:** em Notas e na janela da nota, o desenho ocupa o espaço que sobra embaixo do texto. Só vai para a página seguinte se fosse ficar pequeno demais.
+- **Cada desenho é uma nota:** em Notas, **À mão** abre um desenho novo no caderno do Repouso (também com o Ink Away ligado), e um desenho solto abre sozinho, sem contar os outros como páginas. Para desenhar dentro de uma nota: **Abrir › À mão**.
+- **Página Notas:** **Fixar** agora é só o alfinete, cheio quando a nota está fixada; as setas de página ficam juntas; e a ordem da lista ficou mais fácil de tocar.
+- **Mais:** sai **Nota à mão**, que repetia o botão da aba Notas.
+
 ## 7.26
 - **Receitas do celular:** em **Mais › Receitas**, **Receber ›** mostra um código. Aponte a câmera, cole o link ou o texto da receita na página que abre e envie, sem instalar nada. O Kindle separa ingredientes e preparo e guarda até 30 receitas, para usar sem internet.
 - **Cozinhar:** um passo por vez, com letra grande e ingredientes para marcar. Se o passo diz um tempo, **Contar 30 min** mostra quanto falta e pisca a tela no fim, sem som. Se o Kindle bloquear no meio, a receita fica na tela de descanso, mas o aviso do tempo só aparece quando você o acordar.

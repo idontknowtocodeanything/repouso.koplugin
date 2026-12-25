@@ -107,7 +107,7 @@ function NoteScreen:rebuild()
                 b.w,
                 math.floor(b.h * 0.5)
             )
-        else
+        elseif not ((b.action.prev or b.action.next) and self:isLoose()) then -- 7.26.1: num desenho solto, sem setas
             local off = self:pageEnd(b.action) -- na primeira e na última, apagado como nas janelas
             bb:paintBorder(b.x, b.y, b.w, b.h, bw, off and line or c.text, r)
             if b.action.zoom_bar then

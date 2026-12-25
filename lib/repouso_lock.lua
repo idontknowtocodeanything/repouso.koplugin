@@ -149,7 +149,7 @@ function Dashboard:_showAsScreensaver(ss)
     -- 5.4.2: livro aberto: bloqueio leve. Sem abrir o banco de estatísticas
     -- (o KOReader e outros plugins gravam nele ao bloquear) e sem decodificar
     -- capas: só o que foi preparado com o aparelho acordado.
-    local reading = self:isReading()
+    local reading = self:isReading(true)
     Dashboard.lock_light = reading or nil
     Dashboard.diag.lock_light = Dashboard.lock_light
     if reading then
@@ -179,7 +179,11 @@ function Dashboard:_showAsScreensaver(ss)
     Dashboard.diag.safe_mode = unfinished or nil
     local bg = self:isDarkRender() and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_WHITE
     local function simpleView()
-        local ctx = self:buildContext("screensaver")
+        -- 7.26.1: na Automática, a segunda tentativa é o Dia, não o modelo que falhou
+        self._auto_key = self:lockBaseMode()
+        local okc, ctx = pcall(self.buildContext, self, "screensaver")
+        self._auto_key = nil
+        if not okc then error(ctx, 0) end
         ctx.current_book, ctx.show_covers, ctx.show_icons = nil, false, false
         return DashboardView.build(ctx)
     end
@@ -319,7 +323,7 @@ end
 --- Um toque (ou qualquer botão) fecha. Não usa o ScreenSaverWidget do
 --- KOReader, que ao fechar avisa os outros plugins de que o aparelho acordou.
 function Dashboard:previewLock()
-    local reading = self:isReading()
+    local reading = self:isReading(true)
     Dashboard.lock_light = reading or nil
     -- 6.0: como no bloqueio, só o que está na memória
     Safe.locking = true

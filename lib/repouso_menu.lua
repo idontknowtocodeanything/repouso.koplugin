@@ -428,25 +428,21 @@ function Dashboard:showPanelMore(screen)
     -- 7.17: poucos botões; o modelo se escolhe na lista e o relógio do painel
     -- fica nos Ajustes de Hoje
     local mode = Dashboard.MODE_BY_KEY[self:currentMode("panel") or ""]
-    -- 7.24: o último jogo aberto, a um toque
-    local ok, last, play = pcall(function() return require("repouso_games").last(self) end)
-    local games = { { text = T("Jogos") .. " ›", callback = run(function() self:openGames() end) } } -- 7.22.1
-    if ok and last and play then
-        table.insert(games, 1, { text = last, callback = run(function() Safe.call("jogo", play) end) })
-    end
-    -- 7.26: as receitas, ao lado de Jogos ou, com um jogo ali, na última linha
-    local recipes = { text = T("Receitas") .. " ›", callback = run(function() self:openRecipes() end) }
-    if #games == 1 then table.insert(games, 1, recipes) end
+    -- 7.26.1: em pares; sem "Nota à mão": é o botão À mão da aba Notas
     local buttons = {
         {
             -- 7.24: nada para baixar ainda: o mesmo lugar abre a configuração guiada
             self:hasSources()
                 and { text = T("Atualizar agora"), callback = run(function() self:runAction({ refresh = true }) end) }
                 or { text = T("Configuração guiada…"), callback = run(function() self:startWizard() end) },
-            { text = T("Nota à mão"), callback = run(function() self:openHandnote() end) },
+            { text = T("Relógio de mesa"), callback = run(function() self:openStand() end) },
         },
         {
-            { text = T("Relógio de mesa"), callback = run(function() self:openStand() end) },
+            { text = T("Receitas") .. " ›", callback = run(function() self:openRecipes() end) },
+            { text = T("Jogos") .. " ›", callback = run(function() self:openGames() end) },
+        },
+        -- 7.26: sem "Fechar" (o das abas fecha o painel): toque fora ou Voltar
+        {
             {
                 text = T("Modelo")
                     .. (mode and ": " .. T(Dashboard.FAMILY_NAME[mode.family] or mode.name) or "")
@@ -455,12 +451,14 @@ function Dashboard:showPanelMore(screen)
                     function() require("repouso_panels").showModePicker(self, screen, "panel", nil, true) end
                 ),
             },
+            { text = T("Ajustes do painel"), callback = run(function() self:showPanelSettings(screen) end) },
         },
-        games,
-        -- 7.26: sem "Fechar" (o das abas fecha o painel): toque fora ou Voltar
-        { { text = T("Ajustes do painel"), callback = run(function() self:showPanelSettings(screen) end) } },
     }
-    if games[1] ~= recipes then table.insert(buttons[#buttons], 1, recipes) end
+    -- 7.24: o último jogo aberto, a um toque
+    local ok, last, play = pcall(function() return require("repouso_games").last(self) end)
+    if ok and last and play then
+        table.insert(buttons, 3, { { text = last, callback = run(function() Safe.call("jogo", play) end) } })
+    end
     dlg = ButtonDialog:new{
         -- 7.26: o toque repetido de quem fechou por fora não aciona o que está embaixo
         tap_close_callback = function() require("repouso_popup").markClosed("Mais") end,

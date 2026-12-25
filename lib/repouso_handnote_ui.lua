@@ -138,9 +138,17 @@ function NoteScreen:noteSync(id)
 end
 
 --- A página em que o caderno abre (nil: uma nova).
+--- 7.26.1: fora de uma nota, cada desenho é uma nota: sem um pedido (`start_id`), um novo.
 function NoteScreen:firstPage()
     for i, id in ipairs(self.ids) do if id == self.start_id then return i end end
+    if self:isLoose() then return nil end
     return #self.ids > 0 and #self.ids or nil
+end
+
+--- 7.26.1: um desenho solto (de nenhuma nota)? Os outros não são páginas dele.
+--- (o do relógio de mesa continua um caderno, com as setas)
+function NoteScreen:isLoose()
+    return self.plugin ~= nil and self.plugin.icsDir ~= nil and not self.note and not self.stand
 end
 
 function NoteScreen:isDark() return self.plugin and self.plugin.isDarkRender and self.plugin:isDarkRender() or false end
@@ -235,6 +243,7 @@ end
 
 function NoteScreen:buttonLabel(b)
     if b.action.info then
+        if self:isLoose() then return self.index and T("À mão") or T("Desenho novo") end
         local n = #self.ids + (self.index and 0 or 1)
         return string.format(T("Página %d de %d"), self.index or n, n)
     end
@@ -261,6 +270,7 @@ function NoteScreen:state()
         raw = self.raw_wanted,
         raw_ok = self.raw_supported,
         ids = self.ids,
+        loose = self:isLoose(),
         index = self.index,
         pages_top = self.pages_top,
         clock = self.stand ~= nil,
@@ -305,6 +315,7 @@ end
 
 --- 7.21: não há página para lá? Uma folha nova é só no "+".
 function NoteScreen:pageEnd(a)
+    if self:isLoose() then return (a.prev or a.next) and true or false end -- os outros desenhos: em Notas e em "Páginas"
     local at = self.index or #self.ids + 1
     return a.prev and at <= 1 or a.next and at >= #self.ids or false
 end
@@ -652,13 +663,16 @@ end
 
 function NoteScreen:confirmDelete()
     local ConfirmBox = require("ui/widget/confirmbox")
+    -- 7.26.1: um desenho novo, em branco: não há o que apagar
+    if self:isLoose() and not self.index and HN.empty(self.page) then return end
     UIManager:show(ConfirmBox:new{
         text = T("Apagar esta página?"),
         ok_text = T("Apagar"),
         ok_callback = function()
             local at = self.index
             self:dropPage()
-            self:openPage(#self.ids > 0 and math.min(at or #self.ids, #self.ids) or nil)
+            -- (solto: uma folha nova, nunca o desenho de outra nota)
+            self:openPage(not self:isLoose() and #self.ids > 0 and math.min(at or #self.ids, #self.ids) or nil)
             self:refresh("full")
         end,
     })

@@ -113,12 +113,12 @@ local got = ctx.getCover("/l/aberto.epub", 180, 270)
 T.ok(got and got.w <= 180 and got.h <= 270, "a capa do bloqueio no tamanho pedido")
 T.eq(ctx.getCover("/l/outro.epub", 180, 270), nil, "outro livro: nada é decodificado")
 Main.lock_light = nil
--- livro sem capa nenhuma: tenta uma vez só
+-- livro sem capa nenhuma: 7.26.1: três vezes (antes, uma)
 plug.ui.document = { file = "/l/semcapa.epub", getCoverPageImage = function() doc_calls = doc_calls + 1; return nil end }
 doc_calls = 0
 T.eq(plug:prepareLockCover(), nil, "sem capa: nada")
-plug:prepareLockCover()
-T.eq(doc_calls, 1, "e não tenta de novo a cada vez")
+for _ = 1, 9 do plug:prepareLockCover() end
+T.eq(doc_calls, Main.LOCK_COVER_TRIES, "e não tenta de novo para sempre")
 -- capas desligadas: não prepara
 Main._lock_cover = nil
 plug:setSetting("show_covers", false)

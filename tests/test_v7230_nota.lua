@@ -312,7 +312,7 @@ VN.append(dir, app.rel, "texto digitado"); T.ok(get(dir .. "/" .. app.rel):find(
 scr = UI.open(plug, { note = note }); T.ok(scr:state().can_type, "numa folha de nota, o texto dela (7.26)"); scr:onClose(); run()
 local cr0 = VN.create
 VN.create = function() return nil, "cheio" end
-scr = UI.open(plug); app = nil; local nclosed = #closed
+scr = UI.open(plug); draw(scr); app = nil; local nclosed = #closed
 scr:press({ type_note = true }); run()
 T.ok(app == nil and #closed == nclosed and has(HN.path(maos, scr.id)), "não deu para criar: o caderno continua aberto")
 VN.create = cr0; scr:onClose(); run()

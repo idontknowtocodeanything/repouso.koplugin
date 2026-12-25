@@ -329,7 +329,7 @@ function Dashboard:buildContext(mode)
     end
 
     -- 6.0.2: o capítulo em que o leitor está (o espaço ao lado da capa)
-    if current and current.page and self:isReading() then
+    if current and current.page and self:isReading(mode == "screensaver") then
         local okc, title, left, num = pcall(self.chapterInfo, self, current.page)
         if okc and title then
             current.chapter_text, current.chapter_left, current.chapter_num = title, left, num
@@ -391,7 +391,7 @@ function Dashboard:buildContext(mode)
     -- mostra as próximas leituras sugeridas (a lista já está na memória)
     local aside
     if not xray_people and mode == "screensaver" and (lock_tpl == "reading" or lock_tpl == "almanac")
-        and not self:isReading() and self:shows("screensaver", "xray") then
+        and not self:isReading(true) and self:shows("screensaver", "xray") then
         local oka, list = pcall(function()
             local src = (#books > 0) and books or self:suggestions(true, exclude)
             local out = {}

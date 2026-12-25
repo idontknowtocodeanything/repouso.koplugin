@@ -279,12 +279,7 @@ function HNotes.preview(plugin, rel, maxw, maxh)
         local id = rel:sub(6)
         local page = HN.load(plugin:icsDir() .. "/maos", id)
         if page and not HN.empty(page) then
-            local Blitbuffer = require("ffi/blitbuffer")
-            local k = math.min(maxw / page.w, maxh / page.h)
-            local w, h = math.max(1, math.floor(page.w * k)), math.max(1, math.floor(page.h * k))
-            bb = Blitbuffer.new(w, h, Blitbuffer.TYPE_BB8)
-            bb:fill(Blitbuffer.COLOR_WHITE)
-            HN.drawPage(bb, 0, 0, page, Blitbuffer.COLOR_BLACK, k, HN.toneFor(Blitbuffer, false))
+            bb = plugin.HandnoteLock.thumb(page, maxw, maxh) -- 7.26.1: só a parte escrita, como na folha de uma nota
         end
         label = HN.idDate(id)
     else

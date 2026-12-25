@@ -54,7 +54,7 @@ end
 
 function Dashboard:prepareXrayPeople()
     Dashboard._xray_people = nil
-    if not self:isReading() then return nil end
+    if not self:isReading(true) then return nil end
     local file = self.ui.document and self.ui.document.file
     if not file then return nil end
     Dashboard._xray_status_file = file
@@ -219,7 +219,7 @@ end
 
 --- A lista pronta vale para o livro aberto agora (nunca a de outro livro).
 function Dashboard:xrayPeopleFor(mode, template)
-    if mode ~= "screensaver" or not self:isReading() then return nil end
+    if mode ~= "screensaver" or not self:isReading(true) then return nil end
     -- 6.3: a lista da tela de descanso decide, em todos os modelos
     if not self:shows("screensaver", "xray") then return nil end
     local p = Dashboard._xray_people

@@ -169,10 +169,25 @@ function Panels.markdownItems(w, c, md, opts)
     end
     -- 7.23: a folha à mão da nota: o desenho; o toque abre a folha
     local hands = 0
-    local function handItem(id)
+    local function handItem(id, more)
         local HT = require("repouso_handtext")
         hands = hands + 1
         local img = opts.plugin and hands <= HT.MAX_SHOWN and HT.widget(opts.plugin, id, w, page_h, c.dark)
+        if img then -- 7.26.1: na página do texto que vem antes, no espaço que sobra (o rodapé cresce com 2 páginas)
+            local h, least = img:getSize().h, require("repouso_view").NOTE_HAND_MIN
+            local function room(max, many)
+                local pages = Popup.paginate(items, max, w, many)
+                for _, it in ipairs(pages[#pages]) do max = max - it:getSize().h end
+                return max, #pages
+            end
+            local left, n = room(page_h, true)
+            if n > 1 or more or left < h * least then
+                left = room(page_h - Popup.footerHeight(2) + Popup.footerHeight(1), true)
+            end
+            if h > left and left >= h * least then
+                img = HT.widget(opts.plugin, id, w, left, c.dark) or img
+            end
+        end
         local tap = opts.on_hand and function() opts.on_hand(id) end
         local pad = 0
         if not img then
@@ -248,7 +263,7 @@ function Panels.markdownItems(w, c, md, opts)
                 end
             end
         elseif k == "hand" then
-            items[#items + 1] = handItem(b.id)
+            items[#items + 1] = handItem(b.id, i < #blocks)
         elseif k == "rule" then
             items[#items + 1] = LineWidget:new{ dimen = Geom:new{ w = w, h = Size.line.thin }, background = c.line }
         elseif k == "row" then

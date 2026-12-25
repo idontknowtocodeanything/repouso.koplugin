@@ -59,7 +59,7 @@ function Dashboard:autoLockKey(now)
             events = self:filterCalendars(self:dropSyncedEvents(events), now)
             events = self:withTaskEvents(events, now, now + Dashboard.AUTO_SOON, now)
         end
-        return Dashboard.autoPick(events, now, self:isReading(), day)
+        return Dashboard.autoPick(events, now, self:isReading(true), day)
     end)
     if not ok then require("logger").warn("Repouso: tela de descanso automática:", key) end
     return ok and key or day
@@ -104,7 +104,7 @@ end
 function Dashboard:lockSnapshotContext()
     if self:currentMode("lock") ~= "smart" then return self:buildContext("screensaver") end
     local keys = { "agenda", self:lockBaseMode() }
-    if self:isReading() then table.insert(keys, 2, "reading") end
+    if self:isReading(true) then table.insert(keys, 2, "reading") end
     local ok, ctx
     for _, key in ipairs(keys) do
         self._auto_key = key

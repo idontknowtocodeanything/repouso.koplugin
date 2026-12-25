@@ -56,7 +56,7 @@ T.eq(bb.rects, 18, "quadriculado: 9 linhas e 9 colunas")
 
 T.suite("7.6.9: a tela")
 local UI = require("repouso_handnote_ui")
-local scr = UI.NoteScreen:new{ plugin = plug }
+local scr = UI.NoteScreen:new{ plugin = plug, isLoose = function() return false end }
 T.ok(scr.ges_events.PanNote and scr.ges_events.TapNote, "ouve o dedo")
 T.ok(scr.btn_h >= 52 and scr.nav_h >= 52, "botões grandes (" .. scr.btn_h .. ")")
 T.eq(scr.index, 1, "abre na última página")

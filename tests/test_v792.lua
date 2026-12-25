@@ -79,7 +79,7 @@ local function write(scr, x, y0)
     for i = 1, 10 do scr:moveTo({ x = scr.canvas.x + x + i * 8, y = scr.canvas.y + y0 + (i % 2) * 20 }) end
     scr:endStroke()
 end
-local scr = UI.NoteScreen:new{ plugin = plug }
+local scr = UI.NoteScreen:new{ plugin = plug, isLoose = function() return false end }
 write(scr, 50, 100); write(scr, 50, 200)
 local o_save = HN.save
 HN.save = function() return false end
@@ -95,7 +95,7 @@ scr:onClose(); scr:onCloseWidget()
 local VN = require("repouso_vaultnotes")
 T.eq(VN.view and VN.view.rel, "hand:" .. first, "depois de + e Sair, a nota escrita aparece em Notas")
 
-scr = UI.NoteScreen:new{ plugin = plug }
+scr = UI.NoteScreen:new{ plugin = plug, isLoose = function() return false end }
 write(scr, 60, 300)
 scr:onCloseWidget()
 T.eq(#HN.load(root .. "/maos", first).strokes, 3, "fechado por fora: a tinta vai para o disco")
@@ -190,7 +190,7 @@ for _, raw in ipairs({ true, false }) do
     local tag = raw and "toque direto: " or "só gestos: "
     os.execute("rm -rf '" .. root .. "/maos'")
     plug:setSetting("handnote_raw", raw)
-    scr = UI.NoteScreen:new{ plugin = plug }
+    scr = UI.NoteScreen:new{ plugin = plug, isLoose = function() return false end }
     T.eq(scr.raw ~= nil, raw, tag .. "ligado como pedido")
     local cv, ev, seen = scr.canvas, {}, {}
     local function frame(t, list) -- como o Input do KOReader: um quadro vivo por slot, só os que mudaram

@@ -272,7 +272,7 @@ local function more()
     return dlg.buttons, dlg
 end
 local r = more()
-T.ok(#r == 4 and r[3][1].text == "Receitas ›" and r[3][2].text:find("^Jogos"), "nenhum aberto ainda: Receitas ao lado de Jogos")
+T.ok(#r == 3 and r[2][1].text == "Receitas ›" and r[2][2].text:find("^Jogos"), "nenhum aberto ainda: Receitas ao lado de Jogos")
 T.eq(Games.last(plug), nil, "e nada a abrir")
 Games.show(plug)
 T.eq(texts(), "Sudoku|Tabela de Schulte|Hex|Paciência|Puzzle 1|Puzzle 2|Puzzle 3|Quebra-cabeça de deslizar", "a ordem de sempre")
@@ -282,7 +282,7 @@ T.ok(texts():find("^Paciência|Sudoku") and over.last and not over.closed, "a li
 T.ok(played[1] == "solitaire" and plug:getSetting("games_last").name == "solitaire", "aberto: anotado")
 Games.show(plug); T.ok(texts():find("^Paciência|Sudoku|Tabela de Schulte|Hex|Puzzle 1") ~= nil, "na lista, vem primeiro")
 r = more()
-T.ok(#r == 4 and r[3][1].text == "Paciência" and r[3][2].text:find("^Jogos"), "em Mais, ao lado de Jogos, nas mesmas quatro linhas")
+T.ok(#r == 4 and r[2][2].text:find("^Jogos") and r[3][1].text == "Paciência", "em Mais, logo abaixo de Jogos")
 r[3][1].callback(); T.eq(played[2], "solitaire", "um toque e o jogo abre")
 -- com submenu
 Games.show(plug)
@@ -307,7 +307,7 @@ item("Sudoku").open(); T.eq(writes, 0, "o mesmo jogo de novo: nada a gravar"); s
 plug:setSetting("games_last", { name = "hex", text = "Hex" }); T.eq((Games.last(plug)), "Hex", "ligado: aparece")
 plug:setSetting("games_picked", { hex = false }); T.eq(Games.last(plug), nil, "tirado da lista: some")
 plug:setSetting("games_picked", nil); local hex = set.hex; set.hex = nil
-T.eq(Games.last(plug), nil, "apagado ou desligado: some"); T.eq(more()[3][1].text, "Receitas ›", "sem botão morto")
+T.eq(Games.last(plug), nil, "apagado ou desligado: some"); T.eq(#more(), 3, "sem botão morto")
 set.hex = hex
 -- montar Mais não pede o menu de nenhum jogo
 local asked, keep_add = 0, {}

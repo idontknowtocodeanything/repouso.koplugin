@@ -180,9 +180,9 @@ local function action(d)
     return got
 end
 VN.setView("Feira.md")
-T.eq(action(VN.pageData(plug, os.time())).note_hand, "Feira.md", "aba Notas: À mão é a da nota mostrada")
-T.ok(action({ configured = true, space = "local", mode = "folder", list = {} }).handnote, "sem nota nenhuma, o caderno")
-T.ok(action({ configured = true, space = "local", mode = "folder", list = {}, note = { rel = "hand:" .. id, hand = "repouso", name = "x", plugin = plug } }).handnote,
+T.ok(action(VN.pageData(plug, os.time())).note_draw, "7.26.1: aba Notas: À mão é um desenho novo, não a folha da nota mostrada")
+T.ok(action({ configured = true, space = "local", mode = "folder", list = {} }).note_draw, "sem nota nenhuma, o caderno")
+T.ok(action({ configured = true, space = "local", mode = "folder", list = {}, note = { rel = "hand:" .. id, hand = "repouso", name = "x", plugin = plug } }).note_draw,
     "com um desenho solto escolhido, o caderno")
 local before_n = #HN.list(maos)
 plug:runAction({ note_hand = "Feira.md" }); s = top()

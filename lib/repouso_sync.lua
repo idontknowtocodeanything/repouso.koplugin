@@ -48,8 +48,10 @@ local isConnected = shared.isConnected
 local logger = shared.logger
 
 --- Há um livro aberto na tela (e não a tela do Repouso por cima)?
-function Dashboard:isReading()
-    if self.standby_screen then return false end
+--- 7.26.1: `lock`: para a tela de descanso, o painel aberto por cima não
+--- esconde o livro (a Automática mostrava o Dia, sem a capa).
+function Dashboard:isReading(lock)
+    if self.standby_screen and not lock then return false end
     return Dashboard.bookOpen()
 end
 

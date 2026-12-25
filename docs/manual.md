@@ -219,9 +219,9 @@ Sem servidor, escolha apenas a **Pasta no Kindle** e copie o cofre por cabo ou S
 ### Ler e escrever
 
 - **Todas ›**, em **Locais**, lista todas as notas quando elas não cabem na aba, com busca por nome ou texto e a ordem.
-- **Área de leitura:** o toque vira a página; o toque longo edita. Tocar numa caixa ○ marca a tarefa. O botão do alfinete, **Fixar**, põe a nota no alto da lista; **Desafixar** tira.
+- **Área de leitura:** o toque vira a página; o toque longo edita. Tocar numa caixa ○ marca a tarefa. O alfinete, embaixo, põe a nota no alto da lista; cheio, a nota está fixada, e outro toque tira.
 - **+ Nota**, **Anotar** (acrescenta no fim do texto, acima do desenho, sem data nem hora), **Editar** e **Excluir**. **Mais… › Renomear** muda o nome da nota: as páginas à mão, o alfinete e as ligações [[ ]] das outras notas vão junto, e no servidor a nota nova sobe antes de a antiga sair (se a antiga mudou no Obsidian, ficam as duas). A nota do dia e a nota única da sincronização não mudam de nome. A data de cada nota fica na lista, em dd/mm/aaaa. O rascunho é guardado enquanto você digita.
-- **Escrever e desenhar na mesma nota:** a nota é uma página só. **À mão** abre essa página com o texto em cima e o espaço da caneta embaixo; ao fechar, a nota mostra os dois. Um toque no texto (ou **Arquivo › Escrever com o teclado**) volta ao teclado. Se o texto cresce, o desenho desce junto, sem mudar. De um texto comprido aparece só o fim; numa página já escrita até embaixo, o texto não aparece. Não dá para escrever por cima do texto. Outra página, só pelo **+** do caderno. Numa página solta, **Escrever com o teclado** a transforma em nota. As páginas de uma nota saem da lista e a acompanham se ela mudar de nome, também no Obsidian; se você excluir a nota, elas voltam como "À mão". Com o servidor do Obsidian, a imagem sobe para a pasta `Repouso` do cofre, só do Kindle para lá.
+- **Escrever e desenhar na mesma nota:** a nota é uma página só. **Abrir › À mão** abre essa página com o texto em cima e o espaço da caneta embaixo; ao fechar, a nota mostra os dois, na mesma página se couberem. Um toque no texto (ou **Arquivo › Escrever com o teclado**) volta ao teclado. Se o texto cresce, o desenho desce junto, sem mudar. De um texto comprido aparece só o fim; numa página já escrita até embaixo, o texto não aparece. Não dá para escrever por cima do texto. Outra página, só pelo **+** do caderno. Numa página solta, **Escrever com o teclado** a transforma em nota. As páginas de uma nota saem da lista e a acompanham se ela mudar de nome, também no Obsidian; se você excluir a nota, elas voltam como "À mão". Com o servidor do Obsidian, a imagem sobe para a pasta `Repouso` do cofre, só do Kindle para lá.
 - **Nota do dia:** a nota de hoje, criada se faltar. No Obsidian, com a pasta, o nome e o modelo das Notas diárias. Em **Locais** ou sem o Obsidian, fica só no Kindle.
 - **Cofre ›:** pastas, busca por nome ou texto, etiquetas, fixadas e as abertas há pouco.
 - **Numa nota:** títulos e ligações. O toque longo seleciona texto.
@@ -233,7 +233,7 @@ Sem servidor, escolha apenas a **Pasta no Kindle** e copie o cofre por cabo ou S
 
 ## 8. Notas à mão
 
-Um caderno para escrever com o dedo. Abra em **Notas à mão**, em **Mais**, ou na caneta do relógio de mesa. Na aba Notas, **À mão** abre a página da nota que está na tela; sem nenhuma nota, o caderno.
+Um caderno para escrever com o dedo. Abra em **À mão**, na aba Notas, ou na caneta do relógio de mesa. Cada desenho é uma nota: **À mão** começa um novo, e os outros estão na lista da aba e em **Páginas**, no caderno. Com o Ink Away ligado, também: **À mão** abre o caderno do Repouso. Com uma nota só para tudo (sincronização numa nota), **À mão** abre a página dela.
 
 <p>
 <img src="caderno.png" width="32%" alt="Caderno">

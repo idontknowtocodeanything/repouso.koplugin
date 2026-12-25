@@ -172,7 +172,7 @@ local dlg = plug:showPanelMore({ page = "today" })
 local last = dlg.buttons[#dlg.buttons]
 local has = false
 for _, r in ipairs(dlg.buttons) do for _, b in ipairs(r) do has = has or b.text == "Fechar" end end
-T.ok(not has and last[1].text == "Ajustes do painel", "o Fechar das abas é o único")
+T.ok(not has and last[2].text == "Ajustes do painel", "o Fechar das abas é o único")
 T.ok(type(dlg.tap_close_callback) == "function", "fechar por fora avisa o painel")
 dlg.tap_close_callback()
 T.ok((Popup.sinceClosed() or 99) < Popup.GUARD_ACTION, "o toque repetido não passa")

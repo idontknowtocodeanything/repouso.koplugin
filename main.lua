@@ -284,16 +284,7 @@ function Dashboard:onReaderReady()
     Dashboard._warm_reading_at = nil
     self:onPageUpdate()
     -- 5.8: a capa do bloqueio, uma vez por livro, com o leitor já parado
-    if not self._lock_cover_fn then
-        self._lock_cover_fn = function()
-            self._lock_cover_fn = nil
-            Dashboard.whenIdle(function()
-                if Dashboard.quiet_session or Dashboard._suspended or self._closed then return end
-                pcall(self.prepareLockCover, self)
-            end)
-        end
-        UIManager:scheduleIn(10, self._lock_cover_fn)
-    end
+    pcall(self.scheduleLockCover, self)
 end
 function Dashboard:onFlushSettings() Dashboard.patchScreensaver() end
 -- 5.9: desligar ou reiniciar o aparelho encerra os downloads em andamento
@@ -464,6 +455,7 @@ function Dashboard:onResume()
             self:sendLeftover()
         end
     end) end)
+    pcall(self.scheduleLockCover, self) -- 7.26.1: bloqueou antes de a capa ficar pronta
     self:scheduleWarm(6)
 end
 

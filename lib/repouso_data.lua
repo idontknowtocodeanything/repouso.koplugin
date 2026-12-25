@@ -64,13 +64,21 @@ local function documentCover(ui)
     return nil
 end
 
+--- 7.26.1: um livro aberto nesta janela, também com o painel por cima dele.
+function Dashboard:hasBook()
+    return self.ui ~= nil and self.ui.document ~= nil and self:isReading(true)
+end
+
 function Dashboard:prepareLockCover()
-    if self._closed or Dashboard._suspended or not self:isReading() then return nil end
+    if self._closed or Dashboard._suspended or not self:hasBook() then return nil end
     if self:getSetting("show_covers") == false or self:getSetting("show_current") == false then return nil end
     if Dashboard.low_memory then return nil end
     local file = self.ui.document.file
     local lc = Dashboard._lock_cover
-    if lc and lc.file == file then return lc.bb or nil end
+    local tries = lc and lc.file == file and (lc.tries or 0) or 0
+    -- 7.26.1: uma falha (o leitor ainda abrindo, memória curta) não vale até
+    -- fechar o livro: tenta de novo, até Dashboard.LOCK_COVER_TRIES vezes
+    if lc and lc.file == file and (lc.bb or tries >= Dashboard.LOCK_COVER_TRIES) then return lc.bb or nil end
     local bb
     pcall(function() bb = BookAdvisor.getCover(file) end)
     if not bb then bb = documentCover(self.ui) end
@@ -78,8 +86,47 @@ function Dashboard:prepareLockCover()
         local bw, bh = Dashboard.lockCoverBox()
         bb = shrinkOwned(bb, bw, bh)
     end
-    Dashboard._lock_cover = { file = file, bb = bb or false }
+    Dashboard._lock_cover = { file = file, bb = bb or false, tries = tries + 1 }
+    -- o que uma tela já tentou sem capa não esconde a que chegou agora
+    if bb and cover_cache[file] == false then cover_cache[file] = nil end
     return bb
+end
+
+--- 7.26.1: marca o preparo da capa do livro aberto (ao abrir o livro e ao
+--- acordar): sem ela, bloquear logo em seguida mostrava o livro sem capa. É uma
+--- imagem só, e com ela pronta não faz nada. Bloqueou antes: onResume marca de novo.
+Dashboard.LOCK_COVER_SECS, Dashboard.LOCK_COVER_AGAIN, Dashboard.LOCK_COVER_TRIES = 3, 30, 3
+function Dashboard:scheduleLockCover(secs, n)
+    if self._closed or self._lock_cover_fn or not self:hasBook() then return end
+    if self:getSetting("show_covers") == false or self:getSetting("show_current") == false then return end
+    local lc = Dashboard._lock_cover
+    if lc and lc.file == self.ui.document.file and (lc.bb or (lc.tries or 0) >= Dashboard.LOCK_COVER_TRIES) then return end
+    secs, n = secs or Dashboard.LOCK_COVER_SECS, n or 1
+    -- (o Memory Conductor do Storefront não segura este preparo)
+    Dashboard._prep_until = math.max(Dashboard._prep_until or 0, os.time() + secs + 30)
+    self._lock_cover_fn = function()
+        self._lock_cover_fn = nil
+        if Dashboard.quiet_session or Dashboard._suspended or self._closed then return end
+        Safe.background("capa do livro aberto", function()
+            if not self:prepareLockCover() and n < Dashboard.LOCK_COVER_TRIES then
+                self:scheduleLockCover(Dashboard.LOCK_COVER_AGAIN, n + 1)
+            end
+        end)
+    end
+    require("ui/uimanager"):scheduleIn(secs, self._lock_cover_fn)
+end
+
+--- Para o Diagnóstico: a capa do livro aberto está pronta para o bloqueio?
+function Dashboard:lockCoverText()
+    if not self:hasBook() then return "sem livro aberto" end
+    if self:getSetting("show_covers") == false then return "capas desligadas no menu" end
+    if self:getSetting("show_current") == false then return "livro aberto desligado no menu" end
+    if Dashboard.lockCover(self.ui.document.file) then return "pronta" end
+    if Dashboard.quiet_session then return "preparos pausados até reiniciar o KOReader" end
+    if Dashboard.low_memory then return "não preparada: pouca memória" end
+    local lc = Dashboard._lock_cover
+    if lc and lc.file == self.ui.document.file then return "não encontrada no livro" end
+    return "ainda não preparada"
 end
 
 --- 7.5: a capa do jornal do dia, feita pelo Repouso (já do tamanho do
@@ -213,6 +260,9 @@ local function pruneCovers(books, current, open_file)
     if current and current.file then keep[current.file] = true end
     -- 5.8: a capa do livro aberto fica, mesmo com os livros escondidos
     if open_file then keep[open_file] = true end
+    -- 7.26.1: as do último retrato do bloqueio: o Compromisso (sem livros) não faz a
+    -- Automática decodificar de novo as capas do Dia a cada preparo
+    for file in pairs(Dashboard._lock_files or {}) do keep[file] = true end
     for file in pairs(cover_cache) do
         if not keep[file] then cover_cache[file] = nil end
     end
@@ -336,7 +386,7 @@ end
 --- estatísticas do livro (consulta ao banco aqui, não ao bloquear) e a capa
 --- do livro atual já decodificada. Leve: não varre a biblioteca.
 function Dashboard:warmReading()
-    if self._closed or Dashboard._suspended or not self:isReading() then return end
+    if self._closed or Dashboard._suspended or not self:isReading(true) then return end
     -- chamado de dentro do preparo do bloqueio: esse já conferiu
     if (Dashboard._activity_depth or 0) == 0 and self:holdWarm("reading") then return end
     if type(self.withActivity) ~= "function" then return self:_warmReading() end
@@ -373,7 +423,7 @@ estatísticas, sem banco de capas. ]]
 function Dashboard:prepareLockSnapshot()
     if self._closed or Dashboard._suspended or Safe.locking then return end
     if not self:getSetting("screensaver_enabled") then return end
-    local reading = self:isReading()
+    local reading = self:isReading(true)
     pcall(self.prepareLockHandnote, self) -- 7.7: a nota à mão mais nova, na memória
     -- 6.6.6: fora do livro, o último grifo do livro atual (para o modelo Leitura)
     if not reading and self:usesReadingTemplate() then pcall(self.prepareBookHighlight, self) end

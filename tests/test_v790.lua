@@ -208,11 +208,11 @@ T.ok(okm and more, "abre")
 local rows = more and more.buttons or {}
 T.eq(more and more.title, "Mais", "título curto")
 T.eq(rows[1] and rows[1][1].text, "Atualizar agora", "7.10: atualizar primeiro")
-T.eq(rows[1] and rows[1][2].text, "Nota à mão", "e escrever ao lado")
-T.eq(#rows, 4, "7.22.1: quatro linhas")
-T.ok(rows[3] and rows[3][1].text == "Receitas ›" and rows[3][2].text:find("^Jogos") ~= nil, "7.26: Receitas e Jogos na mesma linha")
-T.ok(rows[#rows] and #rows[#rows] == 1 and rows[#rows][1].text == "Ajustes do painel" and not rows[#rows - 1][1].text:find("Sudoku", 1, true), "7.26: embaixo, só os ajustes")
-T.ok(rows[2][2].text:find("^Modelo: .+›$") ~= nil, "7.17: o modelo em uso, no botão")
+for _, r in ipairs(rows) do for _, b in ipairs(r) do T.ok(b.text ~= "Nota à mão", "7.26.1: escrever é na aba Notas") end end
+T.eq(#rows, 3, "7.26.1: três linhas, em pares")
+T.ok(rows[2] and rows[2][1].text == "Receitas ›" and rows[2][2].text:find("^Jogos") ~= nil, "7.26: Receitas e Jogos na mesma linha")
+T.ok(rows[#rows] and #rows[#rows] == 2 and rows[#rows][2].text == "Ajustes do painel" and not rows[#rows - 1][1].text:find("Sudoku", 1, true), "7.26: embaixo, só os ajustes")
+T.ok(rows[3][1].text:find("^Modelo: .+›$") ~= nil, "7.17: o modelo em uso, no botão")
 do -- 7.17: a lista de modelos aberta por Mais volta para Mais e mostra a página Hoje
     local UIManager = require("ui/uimanager")
     local shown, o_show = nil, UIManager.show

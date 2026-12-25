@@ -73,13 +73,13 @@ local function hand(rel)
     local got
     local r0 = DV.actionRow
     DV.actionRow = function(a, w) for _, x in ipairs(a) do if x[1] == "À mão" then got = x[2] end end return r0(a, w) end
-    DV._buildNotesPage({ notes = { configured = true, space = "local", mode = "folder", list = {},
+    DV._buildNotesPage({ notes = { configured = true, space = "local", mode = "note", list = {},
         note = { rel = rel, name = "x", blocks = {} } }, mode = "standby", now = os.time() }, 560, 700)
     DV.actionRow = r0
     return got
 end
 T.eq(hand("Nota.md").note_hand, "Nota.md", "À mão é a da nota mostrada")
-T.ok(hand("Tabela.base").handnote and not hand("Tabela.base").note_hand, "numa .base (tabela do Obsidian), o caderno: nada é escrito nela")
+T.ok(hand("Tabela.base").note_draw and not hand("Tabela.base").note_hand, "numa .base (tabela do Obsidian), o caderno: nada é escrito nela")
 
 T.suite("7.26: auditoria: o Pomodoro parado não segura a tela de onde saiu")
 local Focus = require("repouso_standfocus")

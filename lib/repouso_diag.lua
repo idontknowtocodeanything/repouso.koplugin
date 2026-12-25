@@ -441,6 +441,7 @@ function Dashboard:diagnosticText()
                 or "tudo da memória")) or "")
             .. (d.snapshot_error and (" · erro: " .. tostring(d.snapshot_error)) or ""))
     end
+    table.insert(lines, "Capa do livro aberto no bloqueio: " .. self:lockCoverText()) -- 7.26.1
     do -- 5.9: downloads num processo separado
         local okb, Bg = pcall(require, "repouso_bg")
         local on = self:getSetting("bg_downloads") ~= false

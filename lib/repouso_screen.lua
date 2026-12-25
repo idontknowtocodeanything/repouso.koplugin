@@ -381,7 +381,7 @@ end
 --- "Sincronizar" não respondiam com "Toques na tela" desligado).
 local ALWAYS = { "note", "note_pick", "note_page", "note_edit", "note_add", "note_pin", "note_new", "note_daily", "note_task",
     "vault_browse", "vault_sync", "vault_remote", "note_hold", "setup", "notes_sort", "week_day", "notes_space",
-    "handnote", "new_task", "news_digest", "news_refresh", "news" }
+    "handnote", "note_draw", "note_hand", "new_task", "news_digest", "news_refresh", "news" }
 function DashboardScreen.alwaysTap(hit)
     if type(hit) ~= "table" then return false end
     for _, k in ipairs(ALWAYS) do if hit[k] then return true end end

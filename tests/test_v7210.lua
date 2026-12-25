@@ -218,7 +218,7 @@ do
     local HN, UI = require("repouso_handnote"), require("repouso_handnote_ui")
     local dir = root .. "/maos"
     os.execute("mkdir -p '" .. dir .. "'")
-    local n = UI.NoteScreen:new{ plugin = plug }
+    local n = UI.NoteScreen:new{ plugin = plug, isLoose = function() return false end }
     local function off(a) return n:pageEnd(a) end
     T.ok(off({ next = true }) and off({ prev = true }), "caderno vazio: os dois apagados")
     for _ = 1, 2 do

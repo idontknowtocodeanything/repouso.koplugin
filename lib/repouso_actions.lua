@@ -284,6 +284,8 @@ function Dashboard:runAction(action)
         elseif action.note_add then require("repouso_panels").noteAppend(self, action.note_add)
         elseif action.note_new then require("repouso_panels").noteNew(self)
         elseif action.note_hand then require("repouso_panels").noteHand(self, action.note_hand) -- 7.26
+        elseif action.note_draw then -- 7.26.1: sempre aqui: o Ink Away abriria o caderno único dele, na última página
+            Safe.call("nota à mão", function() return require("repouso_handnote_ui").open(self) end)
         elseif action.handnote then self:openHandnote() -- 7.7
         -- 7.2: a nota do dia (a do cofre ou a local), criada se faltar
         elseif action.note_daily then require("repouso_panels").openDaily(self)

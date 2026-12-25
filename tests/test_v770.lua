@@ -241,7 +241,7 @@ os.execute("rm -rf '" .. base .. "/iabib'")
 
 T.suite("7.7: botão na página Notas")
 local src = io.open("lib/repouso_view_notes.lua"):read("*a")
-T.ok(src:find('{ handnote = true }', 1, true) ~= nil, "a página Notas tem o botão À mão")
+T.ok(src:find('{ note_draw = true }', 1, true) ~= nil, "a página Notas tem o botão À mão")
 local opened = false
 local real = plug.openHandnote
 plug.openHandnote = function() opened = true end
