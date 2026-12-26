@@ -2,3 +2,4 @@
 tests export-ignore
 .github export-ignore
 files.txt export-ignore
+.mcp.json export-ignore
