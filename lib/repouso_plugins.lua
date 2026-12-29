@@ -398,8 +398,8 @@ function Plugins.xrayInfo(plugin, book, settings)
     if not Plugins.xrayInstalled(settings) then return nil end
     local file = type(book) == "table" and book.file or nil
     if not file then return { state = "open_book" } end
-    local p = plugin and plugin._xray_people
-    if type(p) == "table" and p.file == file and type(p.list) == "table" and #p.list > 0 then
+    local p = plugin and plugin.xrayReady and plugin.xrayReady(plugin, file)
+    if p then
         return { state = "people", list = p.list, where = p.where, file = file }
     end
     local reading = plugin and plugin.isReading and plugin:isReading()

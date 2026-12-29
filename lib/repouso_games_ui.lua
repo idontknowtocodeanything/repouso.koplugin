@@ -64,7 +64,7 @@ end
 
 -- ---------------------------------------------------------------- state
 function GameScreen:get(k) return self.plugin and self.plugin.getSetting and self.plugin:getSetting(k) end
-function GameScreen:set(k, v) if self.plugin and self.plugin.setSetting then self.plugin:setSetting(k, v) end end
+function GameScreen:set(k, v) if self.plugin and self.plugin.setSetting then return self.plugin:setSetting(k, v) end end
 
 -- 7.24: the game in progress, in its file: one line per field
 function Games.readRun()
@@ -122,11 +122,13 @@ function GameScreen:dropRun()
     pcall(function() require("repouso_notedraft").clear(Games.RUN) end)
 end
 
---- On exit and before sleeping: into the settings, and the file goes.
+--- On exit and before sleeping: into the settings, and the file goes. 7.34: only if they
+--- were really written (full storage): otherwise it stays, with the last moves.
 function GameScreen:store()
     if self.kind ~= "sudoku" or self.finished or not self.game then return end
     self:countTime()
-    if pcall(function() self:set("sudoku_save", self.S.serialize(self.game)) end) then self:dropRun() end
+    local ok, saved = pcall(function() return self:set("sudoku_save", self.S.serialize(self.game)) end)
+    if ok and saved ~= false then self:dropRun() elseif self.moves > 0 then self:keepRun() end
 end
 
 function GameScreen:initSudoku()

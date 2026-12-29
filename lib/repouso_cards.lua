@@ -346,7 +346,10 @@ local function row(E, sec, r, w, lead_w, note_w, lines)
     if sec.near and note_w > 0 then tw = math.min(tw, sec.near) end
     local color = r.late and E.ink or E.muted -- 7.33: overdue stands out, as on the panel
     for _, l in ipairs(E.wrap(r.text, 14, E.ink, false, tw, lines)) do g[#g + 1] = l end
-    if sec.below and r.note then g[#g + 1] = E.text(r.note, 12, color, r.late, tw) end
+    if sec.below and r.note then
+        local note = r.date and E.measure(r.due, 12, r.late) > tw and r.date or r.note
+        g[#g + 1] = E.text(note, 12, color, r.late, tw)
+    end
     if tx == 0 and note_w == 0 then return g end
     local out = W.HG:new{ align = "top" }
     if tx > 0 then

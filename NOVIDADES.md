@@ -2,6 +2,17 @@
 
 This version and the ones it fixes. Earlier ones are in [Releases](https://github.com/idontknowtocodeanything/repouso.koplugin/releases).
 
+## 7.34
+
+- **New tabs, if you want them:** **Recipes**, **Games** and **Desk clock** can sit in the panel's bar. Turn them on in **More › Panel settings › Tabs**. What becomes a tab leaves the More window, and what you open from a tab returns to it.
+- **More window:** the button of the last game is gone. Games live in **Games**, the last one first.
+- **Agenda window:** no more **Tasks** button; tasks have their own tab.
+- **Clearer names:** "Mark read", "‹ News", "‹ Templates" and "Reading this week" say what the buttons do. A tap outside closes the desk clock's menu.
+- **Reading sleep screen:** a long chapter title wraps instead of being cut, and is no longer repeated beside the characters. Tomorrow's appointment can take two lines.
+- **No spoilers in the characters:** whatever X-Ray's own setting, only who already appeared up to your page, and a description only when it comes from what you have read; otherwise, just the name. Going back in the book hides the list until it is redone.
+- **Overnight:** agenda, weather, news, month and reading windows left open close when you wake the Kindle on a new day, so they no longer show yesterday as today.
+- **Fixed:** a calendar cut off during the download no longer replaces the good one; due dates from another year show the year; the news card keeps its times current.
+
 ## 7.33.1
 
 Fixes for the Bookshelf cards.

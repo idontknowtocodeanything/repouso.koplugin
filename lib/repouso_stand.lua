@@ -761,7 +761,7 @@ function StandScreen:menuRows()
             opt("Escuro", dark, { stand_dark = true }),
             { text = T("Noite ›"), on = self:get("stand_night") == true, page = "night" },
         },
-        { { text = T("Sair do relógio"), exit = true }, { text = T("Fechar"), close = true } },
+        { { text = T("Sair do relógio"), exit = true } }, -- (a tap outside closes the menu)
     }
 end
 

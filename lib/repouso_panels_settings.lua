@@ -201,6 +201,7 @@ local GROUP_TITLES = {
     notes = "COFRE DO OBSIDIAN",
     news = "NOTÍCIAS",
     news_clean = "LIMPEZA AUTOMÁTICA",
+    tabs = "ORDEM, DA ESQUERDA PARA A DIREITA", -- 7.34
     tasks_src = "DE ONDE VÊM AS TAREFAS",
     almanac = "SOL, LUA E FERIADOS",
 }
@@ -275,7 +276,8 @@ function Panels.panelSettingsItems(w, c, rows, on_tap, titled)
     return items
 end
 
-local PAGE_NAMES = { today = "Hoje", week = "Semana", tasks = "Tarefas", notes = "Notas", news = "Notícias" }
+local PAGE_NAMES = { today = "Hoje", week = "Semana", tasks = "Tarefas", notes = "Notas", news = "Notícias",
+    recipes = "Receitas", games = "Jogos" }
 
 --- Open a settings window with `rows` (see panelSettingsRows). `opts`:
 --- title, subtitle, page (of the window), reopen (function that reopens after
@@ -366,7 +368,8 @@ function Panels.showPanelSettings(plugin, screen, page, panel_page)
         local rows = Panels.panelSettingsRows(plugin, panel_page)
         -- 7.32: Today may have nothing of its own: says where what it shows is chosen
         if #rows == 0 then
-            rows[1] = { group = "mode", label = T("O que aparece na página Hoje vem do modelo, em Mais › Modelos."),
+            rows[1] = { group = "mode", label = T(panel_page == "today" and "O que aparece na página Hoje vem do modelo, em Mais › Modelos."
+                or "Esta página não tem ajustes próprios."),
                 enabled = false, plain = true }
         end
         return rows
@@ -376,7 +379,7 @@ function Panels.showPanelSettings(plugin, screen, page, panel_page)
         page = page,
         rows_fn = build,
         -- 7.26: applies to the whole bar: the same button in any page's settings
-        extra = { text = T("Ordem das abas"), close = true,
+        extra = { text = T("Abas"), close = true,
             callback = function() Panels.showPageOrder(plugin, screen, panel_page) end },
     })
 end
@@ -394,32 +397,49 @@ function Panels.showVaultSettings(plugin, tm)
 end
 
 --- 7.26: the order of the panel tabs. More and Close stay at the end, and the panel
---- still opens on Today, wherever it is in the bar.
+--- still opens on Today, wherever it is in the bar. 7.34: first, the optional ones.
 function Panels.showPageOrder(plugin, screen, from)
     local View = require("repouso_view")
     local function build()
-        local pages, rows = View.pagesIn(plugin:getSetting("page_order")), {}
+        local extra, order = plugin:getSetting("page_extra"), plugin:getSetting("page_order")
+        extra = type(extra) == "table" and extra or {}
+        local pages, rows = View.pagesIn(order, extra), {}
+        -- the switches first: turning one on does not move the others away from the finger
+        for i, p in ipairs(View.EXTRA) do
+            local on = extra[p] == true
+            rows[i] = { group = "mode", label = T(p == "stand" and "Relógio de mesa" or View.PAGE_TITLES[p]),
+                enabled = true, on = on, extra = p,
+                toggle = function()
+                    local now = {}
+                    for _, e in ipairs(View.EXTRA) do now[e] = extra[e] == true or nil end
+                    now[p] = not on or nil
+                    plugin:setSetting("page_extra", next(now) and now or nil)
+                end }
+        end
+        -- the order also keeps the place of the ones turned off
+        local kept = {}
+        for _, p in ipairs(type(order) == "table" and order or {}) do kept[p] = true end
+        for p, on in pairs(extra) do if on == true then kept[p] = true end end
+        local all = View.pagesIn(order, kept)
         for i, p in ipairs(pages) do
-            rows[i] = { group = "mode", label = T(View.PAGE_TITLES[p]), enabled = true, page = p,
+            rows[#rows + 1] = { group = "tabs", label = T(View.PAGE_TITLES[p]), enabled = true, page = p,
                 can = { [-1] = i > 1, [1] = i < #pages },
                 toggle = function(dir)
-                    local out = {}
-                    for k, v in ipairs(pages) do out[k] = v end
-                    if not out[i + dir] then return end
-                    out[i], out[i + dir] = out[i + dir], out[i]
-                    local same = table.concat(out, ",") == table.concat(View.PAGES, ",")
+                    local other, out = pages[i + dir], {}
+                    if not other then return end
+                    for k, v in ipairs(all) do out[k] = v == p and other or v == other and p or v end
+                    local same = table.concat(out, ",") == table.concat(View.pagesIn(nil, kept), ",")
                     plugin:setSetting("page_order", not same and out or nil)
                 end }
         end
-        if table.concat(pages, ",") ~= table.concat(View.PAGES, ",") then
-            rows[#rows + 1] = { group = "mode", label = T("Voltar à ordem original"), enabled = true, cycle = true,
+        if table.concat(pages, ",") ~= table.concat(View.pagesIn(nil, extra), ",") then
+            rows[#rows + 1] = { group = "tabs", label = T("Voltar à ordem original"), enabled = true, cycle = true,
                 toggle = function() plugin:setSetting("page_order", nil) end }
         end
         return rows
     end
     return Panels.showSettingsRows(plugin, screen, build(), {
-        title = T("Ordem das abas"),
-        subtitle = T("da esquerda para a direita"),
+        title = T("Abas"),
         rows_fn = build,
         back = { text = T("‹ Ajustes"), close = true,
             callback = function() Panels.showPanelSettings(plugin, screen, nil, from) end },
@@ -509,7 +529,7 @@ function Panels.showModePicker(plugin, screen, scr, fixed)
                 Popup.brief(string.format(T("Modelo do painel: %s"), plugin.modeFullName(m, T)))
             end
         end,
-        back = { text = T("‹ Voltar"), close = true, callback = back },
+        back = { text = T(fixed and "‹ Voltar" or "‹ Modelos"), close = true, callback = back },
     })
 end
 end

@@ -45,13 +45,30 @@ function DashboardScreen:init()
     if Device:hasKeys() then
         self.key_events = { Close = { { Device.input.group.Back } } }
     end
+    self.tabs = { data = {}, page = 1 } -- 7.34: what Recipes and Games read, and the page of their list
     self.ticks = 0
     self._paused_autosuspend = false
     self._tick = function() self:onTick() end
     self:render()
 end
 
+--- The tabs in use, in order. `real`: without the desk clock, which is not a page.
+function DashboardScreen:pages(real)
+    local all = require("repouso_view").pagesIn(self.plugin:getSetting("page_order"), self.plugin:getSetting("page_extra"))
+    if not real then return all end
+    local out = {}
+    for _, p in ipairs(all) do if p ~= "stand" then out[#out + 1] = p end end
+    return out
+end
+
 function DashboardScreen:render()
+    -- 7.34: a tab that was turned off (or that this version does not have): Today
+    if self:pagesOn() and self.page ~= "today" then
+        local there = false
+        for _, p in ipairs(self:pages(true)) do there = there or p == self.page end
+        if not there then self.page = "today" end
+    end
+    self._built = true
     -- stores the signature and where the marked bands were in the previous build
     local old = self[1]
     self._prev_sig = old and old.repouso_sig or nil
@@ -72,7 +89,7 @@ function DashboardScreen:render()
         self[1]:free()
         self[1] = nil
     end
-    local ok, view = pcall(self.plugin.buildView, self.plugin, self.mode, { section_cache = cache, page = self.page })
+    local ok, view = pcall(self.plugin.buildView, self.plugin, self.mode, { section_cache = cache, page = self.page, tabs = self.tabs })
     if cache then pcall(DashboardView.sweepCache, cache, not ok) end
     if not ok and self.static then error(view) end
     if not ok then
@@ -247,6 +264,7 @@ function DashboardScreen:onNewData(fresh)
     if self.plugin.standby_screen ~= self then return end -- already closed
     -- 7.7.1: covered (the notebook open, for example): redraw on return
     if self:isCovered() then self._render_stale = true return end
+    pcall(function() require("repouso_tabs").reread(self) end)
     self:render()
     UIManager:setDirty(self, "ui")
 end
@@ -311,7 +329,7 @@ end
 
 --- Go to another page ("week", "tasks"...) or move +1/-1.
 function DashboardScreen:goPage(target)
-    local pages = require("repouso_view").pagesIn(self.plugin:getSetting("page_order"))
+    local pages = self:pages(type(target) == "number")
     local idx = 1
     for i, p in ipairs(pages) do if p == self.page then idx = i end end
     if type(target) == "number" then
@@ -320,8 +338,9 @@ function DashboardScreen:goPage(target)
         for i, p in ipairs(pages) do if p == target then idx = i end end
     end
     if pages[idx] == self.page then return end
+    if pages[idx] == "stand" then return self.plugin:openStand() end -- 7.34: over the page; closing it, the page is there
     local before = imageShare(self[1])
-    self.page = pages[idx]
+    self.page, self.tabs.page = pages[idx], 1
     -- log marks: "montando" is written right away (if the page crashes KOReader, the report
     -- shows which); 7.28: "montada" and "pintada" wait for the next write
     local okl, Log = pcall(require, "repouso_log")
@@ -335,7 +354,19 @@ function DashboardScreen:goPage(target)
     self._dark = dark
 end
 
+--- 7.34: painted without having been built again: a window that covered it closed.
+--- What Recipes and Games show may have changed there (a game opened, a new recipe).
+function DashboardScreen:returned()
+    if self:isCovered() then return end
+    if not require("repouso_tabs").reread(self) then return end
+    self._render_stale = nil
+    self:render()
+    UIManager:setDirty(nil, "ui") -- in the refresh that is about to go out
+end
+
 function DashboardScreen:paintTo(bb, x, y)
+    if not self._built and self:pagesOn() then pcall(self.returned, self) end
+    self._built = nil
     -- a drawing error (outside any KOReader pcall) would close
     -- KOReader: instead the message appears and the error goes to the log
     local ok, err = pcall(InputContainer.paintTo, self, bb, x, y)
@@ -409,7 +440,8 @@ end
 --- "Sincronizar" didn't respond with "Toques na tela" off).
 local ALWAYS = { "note", "note_pick", "note_page", "note_edit", "note_add", "note_pin", "note_new", "note_daily", "note_task",
     "vault_browse", "vault_sync", "vault_remote", "note_hold", "setup", "notes_sort", "week_day", "notes_space",
-    "handnote", "note_draw", "note_hand", "new_task", "news_digest", "news_refresh", "news" }
+    "handnote", "note_draw", "note_hand", "new_task", "news_digest", "news_refresh", "news",
+    "recipe", "recipes_sort", "recipes_sync", "recipes_receive", "game", "games_choose", "games_store", "tab_page" }
 function DashboardScreen.alwaysTap(hit)
     if type(hit) ~= "table" then return false end
     for _, k in ipairs(ALWAYS) do if hit[k] then return true end end
@@ -566,6 +598,8 @@ function DashboardScreen:onResume()
     if self.static then return end
     -- the clock stood still during suspend: redraw now
     self:render()
+    -- 7.34: under a game or a window, or opened while locked: the tab is read again when seen
+    if self:isCovered() or not (self.tabs and self.tabs.data[self.page]) then self._built = nil end
     UIManager:setDirty(self, "full")
     self:scheduleTick()
 end
@@ -593,6 +627,7 @@ function DashboardScreen:onCloseWidget()
     if not self._skip_full_refresh then UIManager:setDirty(nil, "full") end
     -- free the last build (covers and texts) right on close
     if self[1] and self[1].free then pcall(self[1].free, self[1]) end
+    self.tabs = { data = {}, page = 1 }
     if self._sections then pcall(require("repouso_view").sweepCache, self._sections, true) end
     local HNotes = self.mode == "standby" and not self.static and package.loaded["repouso_handnote_notes"]
     if HNotes then pcall(HNotes.release) end -- the image of the handwritten note on the Notes page

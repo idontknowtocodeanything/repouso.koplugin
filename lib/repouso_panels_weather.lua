@@ -271,6 +271,7 @@ function Panels.showWeather(plugin)
         title = T("Clima"),
         subtitle = table.concat(sub, " · "),
         colors = c,
+        daily = true,
         fixed = true,
         pages = Popup.paginate(content, Popup.fixedBodyHeight(), w, true),
         buttons = {

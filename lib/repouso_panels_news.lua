@@ -242,7 +242,7 @@ function Panels.showNews(plugin)
     }
     local saved_b = { text = T("Salvas"), close = true, callback = function() Panels.showSaved(plugin) end }
     -- 6.4: all read at once (the next new ones are easy to see)
-    local read_b = { text = T("Lidas ✓"), close = true, enabled = unread > 0, callback = function()
+    local read_b = { text = T("Marcar lidas"), close = true, enabled = unread > 0, callback = function()
         local n = Panels.markAllNewsRead(plugin, shown and shown.items)
         Panels.showNews(plugin)
         if (n or 0) > 0 then
@@ -289,6 +289,7 @@ function Panels.showNews(plugin)
         title = T("Notícias"),
         subtitle = sub,
         colors = c,
+        daily = true,
         fixed = true,
         fullscreen = true,
         pages = Popup.paginate(Panels.newsItems(w, c, shown, now, hint, function(it)

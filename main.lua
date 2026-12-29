@@ -103,7 +103,7 @@ local SETTING_TYPES = {
     battery_log = "table", battery_panel = "table", calendar_rules = "table", known_calendars = "table",
     mindwtr_queue = "table", never_suggest = "table", news_groups = "table", news_read = "table",
     news_saved = "table", quote_skip = "table", hide_on_panel = "table", hide_on_lock = "table",
-    mindwtr_cloud = "table", focus_today = "table", games_last = "table", page_order = "table", recipes_sort = "string", recipe_angle = "number", bookshelf_cards_off = "table", obsidian_cloud = "table", cache_trim_at = "number", last_update_check = "number",
+    mindwtr_cloud = "table", focus_today = "table", games_last = "table", page_order = "table", page_extra = "table", recipes_sort = "string", recipe_angle = "number", bookshelf_cards_off = "table", obsidian_cloud = "table", cache_trim_at = "number", last_update_check = "number",
     last_update_try = "number", news_last = "number", news_per_feed = "number", news_max_age = "number",
     panel_clock_step = "number", year_goal = "number", weather_lat = "number", settings_version = "number",
     weather_lon = "number",
@@ -142,6 +142,7 @@ end
 --- 7.28: every settings write goes through here (repouso_store.lua).
 function Dashboard.saveStore(st) return require("repouso_store").save(Dashboard, st) end
 
+--- Returns false when it did not get to storage (it stays valid in memory).
 function Dashboard:setSetting(key, value)
     local st = loadSettings()
     -- 7.30: the same value does not go to storage again. A table always goes (it may
@@ -152,10 +153,11 @@ function Dashboard:setSetting(key, value)
     else
         st:saveSetting(key, value)
     end
-    if not same then Dashboard.saveStore(st) end -- 7.1: what was pending goes along
+    local saved = same or Dashboard.saveStore(st) -- 7.1: what was pending goes along
     -- 6.6.7: any setting changes the panel signature (the whole screen is
     -- refreshed, not just the clock band)
     Dashboard.settings_rev = (Dashboard.settings_rev or 0) + 1
+    return saved -- false: only in memory, for now
 end
 
 -- servers, calendars and folders: repouso_sources.lua
@@ -630,15 +632,23 @@ function Dashboard:buildView(mode, opts)
     local ctx = self:buildContext(mode)
     ctx.section_cache = opts and opts.section_cache or nil
     if mode == "standby" then
-        ctx.pages = DashboardView.pagesIn(self:getSetting("page_order"))
+        ctx.pages = DashboardView.pagesIn(self:getSetting("page_order"), self:getSetting("page_extra"))
         local page = opts and opts.page or "today"
         if page ~= "today" then
             ctx.page = page
             local ok, err = pcall(self.pageData, self, ctx, page, ctx.now)
             if not ok then logger.warn("Repouso: página " .. tostring(page) .. ":", err) end
+            -- 7.34: Recipes and Games: read only here, when shown
+            local tabs = opts and opts.tabs
+            local okt, data = pcall(function() return require("repouso_tabs").data(self, page, tabs) end)
+            if not okt then logger.warn("Repouso: página " .. tostring(page) .. ":", data) end
+            ctx.tab_data, ctx.tab_page = { [page] = okt and data or nil }, tabs and tabs.page or 1
         end
     end
-    return DashboardView.build(ctx)
+    local view = DashboardView.build(ctx)
+    -- the page of the list that was really drawn (it may have become shorter)
+    if opts and opts.tabs then opts.tabs.page = tonumber(ctx.tab_page) or 1 end
+    return view
 end
 
 local function isConnected()

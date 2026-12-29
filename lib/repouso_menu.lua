@@ -130,7 +130,7 @@ function Dashboard:_menuHandnote()
         .. "repouso/maos), com uma imagem PNG ao lado."
     local okl, lib = pcall(function() return Dashboard.HandnoteLock.inkAwayLibrary() end)
     if not (self:inkAway() or okl and lib) then
-        return { text = "Notas à mão", help_text = help, callback = function(tm)
+        return { text = "Nota à mão", help_text = help, callback = function(tm)
             if tm then tm:closeMenu() end
             self:openHandnote()
         end }
@@ -422,6 +422,11 @@ function Dashboard:showPanelMore(screen)
     local T = require("repouso_i18n").T
     local dlg
     local function run(f) return function() UIManager:close(dlg); f() end end
+    -- 7.34: what is a tab of the panel does not repeat here
+    local extra = self:getSetting("page_extra") or {}
+    local function unless(page, text, f)
+        if extra[page] ~= true then return { text = text, callback = run(f) } end
+    end
     -- 7.26.1: in pairs; without "Nota à mão": it is the Handwrite button of the Notes tab
     local buttons = {
         {
@@ -429,11 +434,7 @@ function Dashboard:showPanelMore(screen)
             self:hasSources()
                 and { text = T("Atualizar agora"), callback = run(function() self:runAction({ refresh = true }) end) }
                 or { text = T("Configuração guiada…"), callback = run(function() self:startWizard() end) },
-            { text = T("Relógio de mesa"), callback = run(function() self:openStand() end) },
-        },
-        {
-            { text = T("Receitas") .. " ›", callback = run(function() self:openRecipes() end) },
-            { text = T("Jogos") .. " ›", callback = run(function() self:openGames() end) },
+            unless("stand", T("Relógio de mesa"), function() self:openStand() end),
         },
         -- 7.26: without "Fechar" (the tabs one closes the panel): tap outside or Back
         {
@@ -442,11 +443,10 @@ function Dashboard:showPanelMore(screen)
             { text = T("Ajustes do painel"), callback = run(function() self:showPanelSettings(screen) end) },
         },
     }
-    -- 7.24: the last game opened, one tap away
-    local ok, last, play = pcall(function() return require("repouso_games").last(self) end)
-    if ok and last and play then
-        table.insert(buttons, 3, { { text = last, callback = run(function() Safe.call("jogo", play) end) } })
-    end
+    local lists = {}
+    lists[1] = unless("recipes", T("Receitas") .. " ›", function() self:openRecipes() end)
+    lists[#lists + 1] = unless("games", T("Jogos") .. " ›", function() self:openGames() end)
+    if lists[1] then table.insert(buttons, 2, lists) end
     dlg = require("repouso_popup").dialog(self, {
         -- 7.26: the repeated tap of whoever closed by tapping outside does not trigger what is below
         tap_close_callback = function() require("repouso_popup").markClosed("Mais") end,

@@ -40,6 +40,12 @@ function Text.steps(recipe)
     return out
 end
 
+--- What goes on the right of a recipe in the lists. `step`: where it stopped, if started.
+function Text.side(r, step)
+    return step and string.format(T("passo %d"), step) or r.state == "link" and T("só o link")
+        or r.state == "failed" and T("não deu para ler") or Text.time(r.time_min)
+end
+
 --- 100 → "1 h 40"
 function Text.time(min)
     min = tonumber(min)

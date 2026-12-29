@@ -107,6 +107,7 @@ function Panels.showReadingWeek(plugin)
         title = T("Leitura da semana"),
         subtitle = T("últimos 7 dias"),
         colors = c,
+        daily = true,
         fixed = true,
         pages = Popup.paginate(Panels.readingWeekItems(w, c, ok and week or nil,
             plugin:getSetting("show_stats") and plugin:getSetting("daily_goal_min") or 0,
@@ -226,12 +227,13 @@ function Panels.showReadingToday(plugin)
         title = T("Leitura de hoje"),
         subtitle = DashboardView.formatLongDate(os.time()),
         colors = c,
+        daily = true,
         fixed = true,
         pages = Popup.paginate(Panels.readingTodayItems(w, c, ok and today or nil,
             plugin:getSetting("show_stats") and plugin:getSetting("daily_goal_min") or 0,
             okg and st and st.streak or 0), Popup.fixedBodyHeight(), w, true),
         buttons = {
-            { text = T("Semana"), callback = function() Panels.showReadingWeek(plugin) end, close = true },
+            { text = T("Leitura da semana"), callback = function() Panels.showReadingWeek(plugin) end, close = true },
         },
     }
     UIManager:show(popup)
@@ -324,10 +326,11 @@ function Panels.showStreak(plugin)
         title = T("Sequência"),
         subtitle = T("dias seguidos com leitura"),
         colors = c,
+        daily = true,
         fixed = true,
         pages = Popup.paginate(Panels.streakItems(w, c, ok and info or nil), Popup.fixedBodyHeight(), w, true),
         buttons = {
-            { text = T("Semana"), callback = function() Panels.showReadingWeek(plugin) end, close = true },
+            { text = T("Leitura da semana"), callback = function() Panels.showReadingWeek(plugin) end, close = true },
         },
     }
     UIManager:show(popup)
@@ -458,6 +461,7 @@ function Panels.showMonth(plugin, offset)
     popup = Popup:new{
         title = md.title,
         colors = c,
+        daily = true,
         fixed = true,
         pages = Popup.paginate(Panels.monthItems(w, c, md, function(day)
             UIManager:close(popup)

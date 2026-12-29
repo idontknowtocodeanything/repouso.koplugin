@@ -22,7 +22,7 @@ What you can put on them:
 - **Notes:** typed and handwritten, on the Kindle or in your Obsidian vault
 - **News:** your feeds, kept for reading offline
 - **Books:** current book, suggestions, goals and highlights
-- **More:** desk clock with Pomodoro, recipes sent from your phone, games
+- **More:** desk clock with Pomodoro, recipes sent from your phone, games; each can also be a tab
 
 Everything is optional. The interface is in English, Portuguese and Spanish; only the text of the diagnostic report is still in Portuguese.
 

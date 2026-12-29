@@ -108,7 +108,7 @@ add({
 { ": agenda livre", ": nothing scheduled", ": agenda libre" },
 { "CLIMA", "WEATHER", "TIEMPO" },
 { "todas lidas", "all read", "todas leídas" }, { "1 nova", "1 new", "1 nueva" }, { "%d novas", "%d new", "%d nuevas" },
-{ "Lidas ✓", "Mark read ✓", "Leídas ✓" }, { "PREVISÃO", "FORECAST", "PRONÓSTICO" },
+{ "Marcar lidas", "Mark read", "Marcar leídas" }, { "PREVISÃO", "FORECAST", "PRONÓSTICO" },
 { "Clima indisponível", "Weather unavailable", "Tiempo no disponible" },
 { "Sem previsão ainda. Conecte o Wi-Fi e atualize.", "No forecast yet. Connect to Wi-Fi and update.", "Aún sin pronóstico. Conecta el Wi-Fi y actualiza." },
 { "máx", "max", "máx" }, { "mín", "min", "mín" }, { "máx ", "max ", "máx " }, { "mín ", "min ", "mín " },
@@ -522,7 +522,6 @@ add({
 { "+ Nova", "+ New", "+ Nueva" },
 { "Avançado", "Advanced", "Avanzado" },
 { "Próxima ›", "Next ›", "Siguiente ›" },
-{ "Lista", "List", "Lista" },
 { "Carregando o texto completo…", "Loading the full text…", "Cargando el texto completo…" },
 { "Só o resumo: sem Wi-Fi ou a página não deixou.", "Summary only: no Wi-Fi, or the page did not allow it.", "Solo el resumen: sin Wi-Fi o la página no lo permitió." },
 { "atualizado", "updated", "actualizado" },
@@ -818,8 +817,8 @@ add({
 { "Local: %s", "Place: %s", "Lugar: %s" },
 { "Feriado nacional", "National holiday", "Festivo nacional" },
 -- 7.26
-{ "Ordem das abas", "Tab order", "Orden de pestañas" },
-{ "da esquerda para a direita", "from left to right", "de izquierda a derecha" },
+{ "Abas", "Tabs", "Pestañas" }, { "Esta página não tem ajustes próprios.", "This page has no settings of its own.", "Esta página no tiene ajustes propios." },
+{ "ORDEM, DA ESQUERDA PARA A DIREITA", "ORDER, FROM LEFT TO RIGHT", "ORDEN, DE IZQUIERDA A DERECHA" },
 { "Voltar à ordem original", "Restore the original order", "Volver al orden original" },
 -- 7.26: recipes (inbox)
 { "Falta o Koofr no Armazenamento em nuvem do KOReader.", "Koofr is missing from KOReader's Cloud storage.", "Falta Koofr en el Almacenamiento en la nube de KOReader." },

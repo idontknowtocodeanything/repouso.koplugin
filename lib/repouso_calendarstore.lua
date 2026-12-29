@@ -25,6 +25,12 @@ local function readFile(path)
     return data
 end
 
+-- 7.34: a calendar cut on the way (servers that do not say the size) has no END:VCALENDAR
+local function whole(data)
+    local tail = data:sub(-400):gsub("[%s%z\239\187\191]+$", ""):upper()
+    return tail:sub(-13) == "END:VCALENDAR"
+end
+
 local function writeFile(path, data)
     return require("repouso_safe").writeFile(path, data) -- atomic: never leaves a truncated .ics
 end
@@ -354,7 +360,8 @@ function CalendarStore.downloadAll(dir, urls, labels)
         else
             -- 7.1: with the calendar already stored, ask only if it changed (304 = same)
             local cache = CalendarStore.cacheFileFor(dir, url)
-            local have = lfs.attributes(cache, "mode") == "file"
+            -- (one stored cut by an older version is asked for again, whole)
+            local have = lfs.attributes(cache, "mode") == "file" and whole(readFile(cache) or "")
             local hdr = have and HttpClient.conditionalHeaders(HttpClient.readValidators(cache .. ".meta")) or nil
             local code
             ok, data, err, code, headers = pcall(HttpClient.get, real, "text/calendar, */*", nil, hdr)
@@ -365,7 +372,11 @@ function CalendarStore.downloadAll(dir, urls, labels)
             end
             meta = cache .. ".meta"
         end
-        if ok and data and data:find("BEGIN:VCALENDAR", 1, true) then
+        local calendar = ok and data and data:find("BEGIN:VCALENDAR", 1, true)
+        if calendar and not whole(data) then
+            calendar, data, err = false, nil, "closed" -- as when the connection drops midway: the good file stays
+        end
+        if calendar then
             -- 7.32: servers without ETag/Last-Modified send the whole file every
             -- time: identical to the stored copy, same as a 304 (no write, no reparse)
             local path = CalendarStore.cacheFileFor(dir, url)

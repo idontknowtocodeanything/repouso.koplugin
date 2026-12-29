@@ -90,7 +90,7 @@ function DashboardView.readingBook(ctx, width, cover_h)
     local gap = with_cover and Size.span.horizontal_default * 4 or 0
     local rw = width - cover_w - gap
     local col = VerticalGroup:new{ align = "left" }
-    local quote_used = false
+    local quote_used, chapter_shown = false, nil
     table.insert(col, sectionLabel(current and T("LENDO AGORA") or T("PRÓXIMA LEITURA"), rw))
     table.insert(col, fitBox(book.title or "?", face(C.FACE_BOLD, fsize(0.038, 12)), rw, 3, C.TEXT, true))
     if book.author_text and book.author_text ~= "" then
@@ -128,17 +128,28 @@ function DashboardView.readingBook(ctx, width, cover_h)
             -- 6.6.2: KOReader keeps the group's measurement; without clearing it, lines
             -- added later did not count, the block ended up shorter
             -- than the text and was centred: the cover rose over the weather
-            local function colH() resetGroup(col); return col:getSize().h end
+            resetGroup(col)
+            local used = col:getSize().h
+            resetGroup(col)
             -- a group of lines goes in whole, if it fits within the cover height
+            -- 7.34: they enter `col` at the end: with space left, a long line first grows
+            local parts, longer = {}, {}
             local function addIfRoom(part)
-                local fits = colH() + part:getSize().h <= cover_h
-                resetGroup(col)
-                if fits then
-                    table.insert(col, part)
+                local h = part:getSize().h
+                if used + h <= cover_h then
+                    parts[#parts + 1], used = part, used + h
                     return true
                 end
                 part:free()
                 return false
+            end
+            -- a one-line part cut at the end: `make(n)` builds it with up to `n` lines
+            local function addLong(line, color, max, make)
+                if not addIfRoom(make(1)) then return false end
+                local probe = text(line, mf, color)
+                if probe:getSize().w > rw then longer[#longer + 1] = { at = #parts, max = max, make = make } end
+                probe:free()
+                return true
             end
             local gap_l = Size.span.vertical_large * 2
             if book.chapter_text then
@@ -151,30 +162,25 @@ function DashboardView.readingBook(ctx, width, cover_h)
                             n
                         ))
                     or nil
-                local label = sectionLabel(
-                    book.chapter_num and (T("CAPÍTULO") .. " " .. book.chapter_num) or T("CAPÍTULO"),
-                    rw
-                )
-                local lines = {}
+                local title, below = book.chapter_text, left_t
                 if book.chapter_num then
-                    if left_t then lines[1] = left_t end
-                else
-                    local one = left_t and DashboardView.fitPhrase(book.chapter_text .. " · " .. left_t, mf, rw)
-                    if one and one == (book.chapter_text .. " · " .. left_t) then
-                        lines[1] = one
-                    else
-                        lines[1] = DashboardView.fitPhrase(book.chapter_text, mf, rw)
-                        lines[2] = left_t
-                    end
+                    title = nil
+                elseif left_t then
+                    local one = text(title .. " · " .. left_t, mf)
+                    if one:getSize().w <= rw then title, below = title .. " · " .. left_t, nil end
+                    one:free()
                 end
-                if #lines > 0 then
-                    local part = VerticalGroup:new{ align = "left", VerticalSpan:new{ width = gap_l }, label }
-                    for i, l in ipairs(lines) do
-                        table.insert(part, text(l, mf, (i == 1 and not book.chapter_num) and C.TEXT or C.MUTED, rw))
-                    end
-                    addIfRoom(part)
-                else
-                    label:free()
+                if title or below then
+                    local shown = addLong(title or below, C.TEXT, 3, function(max)
+                        local part = VerticalGroup:new{ align = "left", VerticalSpan:new{ width = gap_l }, sectionLabel(
+                            book.chapter_num and (T("CAPÍTULO") .. " " .. book.chapter_num) or T("CAPÍTULO"), rw) }
+                        if title then
+                            part[#part + 1] = max > 1 and fitBox(title, mf, rw, max, C.TEXT) or text(title, mf, C.TEXT, rw)
+                        end
+                        if below then part[#part + 1] = text(below, mf, C.MUTED, rw) end
+                        return part
+                    end)
+                    if shown then chapter_shown = book.chapter_text end
                 end
             end
             if book.read_text then
@@ -194,13 +200,11 @@ function DashboardView.readingBook(ctx, width, cover_h)
             end
             if ctx.tomorrow_text then lines[#lines + 1] = tostring(ctx.tomorrow_text) end
             for i, l in ipairs(lines) do
-                local part = VerticalGroup:new{ align = "left" }
-                table.insert(
-                    part,
-                    VerticalSpan:new{ width = i == 1 and gap_l or math.floor(Size.span.vertical_default / 2) }
-                )
-                table.insert(part, text(l, mf, C.MUTED, rw))
-                addIfRoom(part)
+                local above = i == 1 and gap_l or math.floor(Size.span.vertical_default / 2)
+                addLong(l, C.MUTED, 2, function(max)
+                    return VerticalGroup:new{ align = "left", VerticalSpan:new{ width = above },
+                        max > 1 and fitBox(l, mf, rw, max, C.MUTED) or text(l, mf, C.MUTED, rw) }
+                end)
             end
             -- 6.6.5: space left beside the cover (no statistics on the sleep
             -- screen): the excerpt of the day goes there, cut at the cover height.
@@ -209,7 +213,7 @@ function DashboardView.readingBook(ctx, width, cover_h)
             local qctx = hl and setmetatable({ quote = { text = hl.text }, quote_show_book = false }, { __index = ctx })
                 or ctx
             if qctx.quote then
-                local spare = cover_h - colH() - gap_l
+                local spare = cover_h - used - gap_l
                 local budget = spare
                 -- the excerpt's size is estimated: if it exceeded the space, build again
                 -- with less space (at most 3 times)
@@ -230,6 +234,21 @@ function DashboardView.readingBook(ctx, width, cover_h)
                     budget = budget - over
                 end
             end
+            -- 7.34: what is left goes to the lines that were cut: the chapter, then tomorrow
+            for _, l in ipairs(longer) do
+                local old = parts[l.at]
+                for n = l.max, 2, -1 do
+                    local new = l.make(n)
+                    local h = used - old:getSize().h + new:getSize().h
+                    if h <= cover_h then
+                        parts[l.at], used = new, h
+                        old:free()
+                        break
+                    end
+                    new:free()
+                end
+            end
+            for _, part in ipairs(parts) do table.insert(col, part) end
         end
     elseif book.reason then
         table.insert(col, VerticalSpan:new{ width = Size.span.vertical_default })
@@ -247,6 +266,7 @@ function DashboardView.readingBook(ctx, width, cover_h)
         { open = book.file, current = current })
     -- the Leitura layout does not repeat the excerpt below
     if quote_used then w.repouso_quote = true end
+    w.repouso_chapter = chapter_shown -- nor the chapter's title, beside the characters
     return w
 end
 
@@ -381,6 +401,28 @@ function DashboardView.readingStats(ctx, width, bar_max, compact)
     return hitbox(g, { reading = true })
 end
 
+--- 7.34: a section label with a chapter title on the right; one too long for the line goes
+--- below, whole, in up to two lines, if that fits in `max_h` (otherwise "…" on the right).
+function DashboardView.labelWithTitle(label, title, width, max_h)
+    if title then
+        local plain = sectionLabel(label, width)
+        local lw = DashboardView.capsLabel(label, width)
+        local tw = text(title, face(C.FACE_BOLD, fsize(0.024, 8)))
+        local free = width - lw:getSize().w - Size.span.horizontal_default * 2
+        local over = tw:getSize().w > free
+        lw:free(); tw:free()
+        if over then
+            local box = fitBox(title, face(C.FACE_REGULAR, fsize(0.025, 9)), width, 2, C.TEXT)
+            if plain:getSize().h + box:getSize().h <= max_h then
+                return VerticalGroup:new{ align = "left", plain, box }
+            end
+            box:free()
+        end
+        plain:free()
+    end
+    return sectionLabel(label, width, title)
+end
+
 --- Chapter characters: name in bold and, on the line below, the role
 --- (tall format); without space, "Nome — papel" on one line. With none,
 --- nothing: the reason is in Diagnostics.
@@ -397,15 +439,18 @@ function DashboardView.sideList(ctx)
     return nil
 end
 
-function DashboardView.readingPeople(ctx, width, max_h)
+--- `shown`: the chapter title already on this screen: it is not repeated in the label.
+function DashboardView.readingPeople(ctx, width, max_h, shown)
     local list, title, where, kind = DashboardView.sideList(ctx)
+    if where == shown then where = nil end
     list = list or {}
     local nf = face(C.FACE_BOLD, fsize(0.028, 9))
     local df = face(C.FACE_REGULAR, fsize(0.025, 9))
-    local label = sectionLabel(title or T("PERSONAGENS"), width, where)
-    local label_h = label:getSize().h
     -- 5.7.1: without characters (X-Ray without analysis, absent…), the section disappears
-    if #list == 0 then label:free(); return nil end
+    if #list == 0 then return nil end
+    local label = DashboardView.labelWithTitle(title or T("PERSONAGENS"), where, width,
+        max_h - math.min(#list, 3) * math.floor(nf.size * 1.6))
+    local label_h = label:getSize().h
     local name_h = math.floor(nf.size * 1.45)
     local desc_h = math.floor(df.size * 1.45)
     local gap = Size.span.vertical_default
@@ -425,10 +470,13 @@ function DashboardView.readingPeople(ctx, width, max_h)
             local item = VerticalGroup:new{ align = "left",
                 LeftContainer:new{ dimen = Geom:new{ w = width, h = name_h },
                     text(tostring(p.name), nf, C.TEXT, width) },
-                -- 6.0.2: sentence shortened to whole words, without "…"
-                LeftContainer:new{ dimen = Geom:new{ w = width, h = desc_h },
-                    text(DashboardView.fitPhrase(p.desc, df, width) or "—", df, C.MUTED, width) },
             }
+            -- 6.0.2: sentence shortened to whole words, without "…"
+            -- 7.34: without one (it could tell too much), only the name
+            local desc = DashboardView.fitPhrase(p.desc, df, width)
+            if desc then
+                item[2] = LeftContainer:new{ dimen = Geom:new{ w = width, h = desc_h }, text(desc, df, C.MUTED, width) }
+            end
             -- 6.6: a next read: tapping opens the book
             table.insert(g, (kind == "aside" and p.file) and hitbox(item, { open = p.file }) or item)
             if i < n then table.insert(g, VerticalSpan:new{ width = gap }) end
@@ -519,7 +567,8 @@ local function buildReadingTemplate(ctx, width, height)
     local people
     local left = avail - book_h - stats_h
     if left > block_gap then
-        local okp, pw = pcall(DashboardView.readingPeople, ctx, width, left - block_gap)
+        local okp, pw = pcall(DashboardView.readingPeople, ctx, width, left - block_gap,
+            book and book.repouso_chapter)
         if okp and pw then
             people = pw
             left = left - pw:getSize().h - block_gap

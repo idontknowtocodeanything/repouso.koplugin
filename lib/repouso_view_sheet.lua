@@ -271,6 +271,7 @@ local function tasks(ctx, width, max_h, min_row, body, most)
     local shown = math.min(#list, most or #list, math.floor((max_h - caps_h - title:getSize().h) / h))
     if shown < 1 then caps:free(); if title.free then title:free() end; return nil end
     if total > shown then
+        if panel then caps:free(); caps = label("TAREFAS", width) end -- 7.34: with "+N", without the first group's name
         caps = OverlapGroup:new{ dimen = Geom:new{ w = width, h = caps_h }, caps,
             RightContainer:new{ dimen = Geom:new{ w = width, h = caps_h }, more(total - shown, lf, width) } }
     end

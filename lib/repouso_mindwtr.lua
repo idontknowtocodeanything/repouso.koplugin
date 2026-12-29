@@ -827,11 +827,11 @@ end
 function Mindwtr.dueLabel(item, now)
     if not item.due then return nil end
     local sod = startOfDay(now or os.time())
-    if item.due < sod then return T("atrasada · ") .. os.date("%d/%m", item.due) end
+    if item.due < sod then return T("atrasada · ") .. require("repouso_i18n").shortDate(item.due, now) end
     if item.due < nextDay(sod) then
         return item.due_has_time and (T("hoje ") .. os.date("%H:%M", item.due)) or T("hoje")
     end
-    return os.date("%d/%m", item.due)
+    return require("repouso_i18n").shortDate(item.due, now)
 end
 
 --- Snippet for today's summary: "2 tarefas para hoje" (or nil).

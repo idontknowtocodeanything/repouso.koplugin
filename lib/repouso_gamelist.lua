@@ -29,6 +29,7 @@ local List = InputContainer:extend{
     rest = nil, -- the plugins of "Show in the list": { text, on, toggle }
     last = nil, -- the first is the last game opened
     picking = nil, -- the "Show in the list" page
+    direct = nil, -- 7.34: opened on "Show in the list", from the Games tab: Back closes
     store = nil, -- opens the Storefront; nil without it
     model = nil, -- where the four come from
 }
@@ -50,6 +51,8 @@ function List:init()
     self.f_desc = Font:getFace(reg, Style.fsize(0.026, 9))
     self.f_btn = Font:getFace(bold, Style.fsize(0.031, 10))
     self:load()
+    self.direct = self.picking and self.rest[1] ~= nil
+    self.picking = self.direct or nil -- (no plugin to choose: the games)
     self:layout()
 end
 
@@ -90,7 +93,7 @@ function List:layout()
     local row = { { T("‹ Voltar"), "back" } }
     if not self.picking and self.rest[1] then row[2] = { T("Mostrar na lista") .. " ›", "pick" } end
     self:buttonRow(y, row)
-    if not self.picking and self.store then
+    if (self.direct or not self.picking) and self.store then
         y = y - self.btn_h - self.gap
         self:buttonRow(y, { { T("Mais jogos no Storefront") .. " ›", "store" } })
     end
@@ -205,7 +208,7 @@ end
 
 --- Back: from "Show in the list" to the games, with the choice; from there, closes.
 function List:onBack()
-    if not self.picking then return self:onClose() end
+    if self.direct or not self.picking then return self:onClose() end
     self.picking, self.page = nil, 1
     self:load()
     self:refresh()
@@ -221,8 +224,8 @@ end
 function List:onCloseWidget() self.closed, self.items, self.rest = true, {}, {} end
 
 --- `model()`: the games, the plugins to choose, whether the first is the last opened and the Storefront.
-function List.open(plugin, model)
-    local scr = List:new{ plugin = plugin, model = model }
+function List.open(plugin, model, picking)
+    local scr = List:new{ plugin = plugin, model = model, picking = picking }
     UIManager:show(scr, "full")
     return scr
 end

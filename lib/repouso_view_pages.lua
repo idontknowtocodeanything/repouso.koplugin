@@ -36,14 +36,25 @@ local startOfDay = P.startOfDay
 -- window show the same without an extra page)
 -- 6.6.1: Notes (Obsidian notes and the other plugins)
 DashboardView.PAGES = { "today", "week", "tasks", "notes", "news" }
+-- 7.34: these only when turned on (Mais › Ajustes do painel › Abas). "stand" is not a
+-- page: it opens the desk clock over the one on screen.
+DashboardView.EXTRA = { "recipes", "games", "stand" }
 
 --- 7.26: the pages in the chosen order (`order`: setting page_order; nil, the usual
 --- one). Unknown or repeated names drop; a missing page goes to the end.
-function DashboardView.pagesIn(order)
-    if type(order) ~= "table" then return DashboardView.PAGES end
+--- `extra`: setting page_extra, the optional ones in use ({ recipes = true, … }).
+function DashboardView.pagesIn(order, extra)
+    local all = DashboardView.PAGES
+    for _, p in ipairs(type(extra) == "table" and DashboardView.EXTRA or {}) do
+        if extra[p] == true then
+            if all == DashboardView.PAGES then all = { unpack(all) } end
+            all[#all + 1] = p
+        end
+    end
+    if type(order) ~= "table" then return all end
     local known, out = {}, {}
-    for _, p in ipairs(DashboardView.PAGES) do known[p] = true end
-    for _, list in ipairs({ order, DashboardView.PAGES }) do
+    for _, p in ipairs(all) do known[p] = true end
+    for _, list in ipairs({ order, all }) do
         for _, p in ipairs(list) do
             if known[p] then known[p] = nil; out[#out + 1] = p end
         end
@@ -51,17 +62,46 @@ function DashboardView.pagesIn(order)
     return out
 end
 
-DashboardView.PAGE_TITLES = { today = "Hoje", week = "Semana", tasks = "Tarefas", notes = "Notas", news = "Notícias" }
+DashboardView.PAGE_TITLES = { today = "Hoje", week = "Semana", tasks = "Tarefas", notes = "Notas", news = "Notícias",
+    recipes = "Receitas", games = "Jogos", stand = "Relógio" }
 
 -- Tab bar at the bottom, like SimpleUI's navigation bar: icon (Solar)
 -- and name; the current tab in bold with a thick rule on top.
 local NAV_ICONS =
-    { today = "nav_hoje", week = "nav_semana", tasks = "nav_tarefas", notes = "nav_notas", news = "qa_noticias" }
+    { today = "nav_hoje", week = "nav_semana", tasks = "nav_tarefas", notes = "nav_notas", news = "qa_noticias",
+        recipes = "nav_receitas", games = "nav_jogos", stand = "qa_relogio" }
+
+--- 7.34: with the optional tabs, the bar goes into the side margins and the letter shrinks
+--- (never below the smallest) until every name fits whole. Returns the width and the size.
+local function crowdedBar(names, width)
+    local Style = require("repouso_style")
+    local size = fsize(0.021, 8)
+    local full = math.max(width, Screen:getWidth() - 2 * Style.px(8))
+    local function widest(s)
+        local w, bf = 0, face(C.FACE_BOLD, s)
+        for _, n in ipairs(names) do
+            local tw = TextWidget:new{ text = n, face = bf, bold = true }
+            w = math.max(w, tw:getSize().w)
+            tw:free()
+        end
+        return w + Style.px(4)
+    end
+    if widest(size) > math.floor(width / #names) or math.floor(width / #names) < Style.px(54) then width = full end
+    while size > Style.minFont() and widest(size) > math.floor(width / #names) do size = size - 1 end
+    return width, size
+end
 
 local function pageDots(ctx, width)
     local pages = ctx.pages or DashboardView.PAGES
-    local f = face(C.FACE_REGULAR, fsize(0.021, 8))
-    local bf = face(C.FACE_BOLD, fsize(0.021, 8))
+    local size, outer = fsize(0.021, 8), width
+    if #pages > #DashboardView.PAGES then
+        local names = {}
+        for i, p in ipairs(pages) do names[i] = T(DashboardView.PAGE_TITLES[p] or p) end
+        if ctx.mode == "standby" then names[#names + 1] = T("Mais"); names[#names + 1] = T("Fechar") end
+        width, size = crowdedBar(names, width)
+    end
+    local f = face(C.FACE_REGULAR, size)
+    local bf = face(C.FACE_BOLD, size)
     local isz = math.floor(f.size * 1.25)
     -- 7.3: current tab marker 3 px thick and a cell of at least 64 px (touch target)
     local Style = require("repouso_style")
@@ -130,6 +170,9 @@ local function pageDots(ctx, width)
         }, -- 7.6.4
         row,
     }
+    if width > outer then -- 7.34: centered over the content, it spills equally on both sides
+        group = CenterContainer:new{ dimen = Geom:new{ w = outer, h = group:getSize().h }, group }
+    end
     local out = mark("pages", group, ctx.page or "today")
     out.tab_extra = extra
     return out

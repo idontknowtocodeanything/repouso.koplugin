@@ -53,8 +53,20 @@ local function close(p) if p then UIManager:close(p) end end
 -- closes the window before opening another (Repouso's stay on top of the screens)
 local function after(get, fn) return function() close(get()); fn() end end
 
+-- 7.34: where to go back to: the Recipes tab, if it all started there, or the list
+local function home(plugin)
+    local Tabs = require("repouso_tabs")
+    if UI.in_tab and Tabs.on(plugin, "recipes") then return Tabs.update(plugin, "recipes") end
+    return UI.list(plugin)
+end
+-- something arrived: whatever is showing the recipes shows it too
+local function arrived(plugin)
+    if UI.open_list then UI.list(plugin, UI.open_list.page) end
+    require("repouso_tabs").update(plugin, "recipes")
+end
+
 -- ------------------------------------------------------------------ the list
-local function sortOf(plugin) return plugin:getSetting("recipes_sort") == "name" and "name" or "recent" end
+function UI.sortOf(plugin) return plugin:getSetting("recipes_sort") == "name" and "name" or "recent" end
 
 -- the reason, in the words of whoever fetches
 local function why(code)
@@ -80,7 +92,7 @@ function UI.sync(plugin, accepted)
     Inbox.sync(Safe.wrap("receitas", function(res)
         res = type(res) == "table" and res or {}
         local new, failed = tonumber(res.new) or 0, tonumber(res.failed) or 0
-        if (new > 0 or failed > 0) and UI.open_list then UI.list(plugin, UI.open_list.page) end
+        if new > 0 or failed > 0 then arrived(plugin) end
         if res.ask then return UI.ask(plugin, res.ask) end
         if res.err == "certificado" and not Recipe.active and Tls.ask(plugin, { force = true, -- 7.31
             again = function() UI.sync(plugin, accepted) end }) then return end
@@ -102,7 +114,7 @@ function UI.ask(plugin, n)
 end
 
 -- receiving by QR code: the module, or nil if it cannot receive here
-local function receiver()
+function UI.receiver()
     local Receive = data("repouso_recipe_receive")
     local ok, yes = pcall(function() return Receive.available() end)
     return ok and yes and Receive or nil
@@ -110,60 +122,68 @@ end
 
 --- The phone sends via the QR code. What arrives appears in the list, if it is open.
 function UI.receive(plugin)
-    local Receive = receiver()
+    local Receive = UI.receiver()
     if not Receive then return end
     Receive.open(plugin, function(id)
         -- a download that ended later, with the code open again: the list waits for it to close
         if Receive.active then Receive.active.changed = true; return end
         if id then close(UI.open_list); return UI.recipe(plugin, id) end
-        if UI.open_list then UI.list(plugin, UI.open_list.page) end
+        arrived(plugin)
     end)
 end
 
 -- is there a Koofr to sync? (inside the vault counts: the button says why it cannot)
-local function hasCloud(plugin)
+function UI.hasCloud(plugin)
     local Inbox = data("repouso_recipe_inbox")
     local ok, ready, err = pcall(function() return Inbox.ready(plugin) end)
     return ok and (ready or err ~= "sem_koofr")
+end
+
+--- What the list shows: { { recipe, step }, … }, with the recently started ones first; how many
+--- of those, and how many are downloaded (the ones that count toward the limit). nil: did not open.
+function UI.entries(plugin)
+    local list = ask("list", UI.sortOf(plugin))
+    if type(list) ~= "table" then return nil end
+    local going, ready, up = {}, 0, {}
+    for _, r in ipairs(list) do
+        if r.state == "ok" then ready = ready + 1 end
+        local p = r.state == "ok" and #going < UI.RESUME and ask("progress", r.id)
+        if type(p) == "table" and (tonumber(p.step) or 0) >= 1 then
+            going[#going + 1] = { r, p.step, tonumber(p.at) or 0 }
+            up[r] = true
+        end
+    end
+    table.sort(going, function(a, b) return a[3] > b[3] end)
+    local out, started = going, #going
+    for _, r in ipairs(list) do if not up[r] then out[#out + 1] = { r } end end
+    return out, started, ready
 end
 
 function UI.list(plugin, page)
     local Panels = require("repouso_panels")
     local c, w, items, popup = View.palette(plugin:isDarkRender()), Popup.contentWidth(), {}, nil
     local function get() return popup end
-    local sort = sortOf(plugin)
-    local list = ask("list", sort)
-    local broken = type(list) ~= "table"
-    if broken then list = {} end
+    local sort = UI.sortOf(plugin)
+    local list, started, ready = UI.entries(plugin)
+    local broken = not list
+    if broken then list, started, ready = {}, 0, 0 end
     local function section(t)
         items[#items + 1] = { keep_with_next = true, widget = VerticalGroup:new{ align = "left",
             VerticalSpan:new{ width = Style.px(10) },
             View.trackedText(t, Font:getFace((View.resolveFonts()), Style.fsize(0.026, 9)), c.secondary, w) } }
     end
     local function row(r, step)
-        local side = step and string.format(T("passo %d"), step) or r.state == "link" and T("só o link")
-            or r.state == "failed" and T("não deu para ler") or Text.time(r.time_min)
         items[#items + 1] = Panels.vaultRow(w, c, step and "▸" or "·", Text.cut(Text.clean(r.title), 120), nil,
-            after(get, function() UI.recipe(plugin, r.id, { cook = step ~= nil }) end), nil, side)
+            after(get, function() UI.recipe(plugin, r.id, { cook = step ~= nil }) end), nil, Text.side(r, step))
     end
-    -- the recently started ones, at the top
-    local going, ready = {}, 0 -- ready: the downloaded ones, which are those that count toward the limit
-    for _, r in ipairs(list) do
-        if r.state == "ok" then ready = ready + 1 end
-        local p = r.state == "ok" and #going < UI.RESUME and ask("progress", r.id)
-        if type(p) == "table" and (tonumber(p.step) or 0) >= 1 then going[#going + 1] = { r, p.step, tonumber(p.at) or 0 } end
+    if #list > 0 and started > 0 then section(T("Continuar")) end
+    for i = 1, math.min(#list, UI.MAX) do
+        if i == started + 1 and i > 1 then section(T("Outras")) end
+        row(list[i][1], list[i][2])
     end
-    table.sort(going, function(a, b) return a[3] > b[3] end)
-    local up = {}
-    if #going > 0 then
-        section(T("Continuar"))
-        for _, g in ipairs(going) do row(g[1], g[2]); up[g[1]] = true end
-        if #list > #going then section(T("Outras")) end
-    end
-    for i = 1, math.min(#list, UI.MAX) do if not up[list[i]] then row(list[i]) end end
     local buttons = {}
-    if hasCloud(plugin) then buttons[1] = { text = T("Sincronizar ›"), callback = function() UI.sync(plugin) end } end
-    if receiver() then buttons[#buttons + 1] = { text = T("Receber ›"), callback = function() UI.receive(plugin) end } end
+    if UI.hasCloud(plugin) then buttons[1] = { text = T("Sincronizar ›"), callback = function() UI.sync(plugin) end } end
+    if UI.receiver() then buttons[#buttons + 1] = { text = T("Receber ›"), callback = function() UI.receive(plugin) end } end
     if #list > 0 then
         table.insert(buttons, 1, { text = T(sort == "name" and "por nome ⇅" or "recentes ⇅"), callback = function()
             plugin:setSetting("recipes_sort", sort ~= "name" and "name" or nil)
@@ -176,7 +196,7 @@ function UI.list(plugin, page)
                 line(w, c, T("Toque em Receber e aponte a câmera do celular."), 0.030))
     end
     local old = UI.open_list
-    UI.open_list = nil
+    UI.open_list, UI.in_tab = nil, nil
     close(old)
     popup = Popup:new{ title = T("Receitas"), colors = c, fixed = #list > 0, page = page,
         subtitle = ready > 0 and plural(ready, "1 receita", "%d receitas") or nil,
@@ -196,11 +216,11 @@ end
 -- ------------------------------------------------------------------ a recipe
 function UI.delete(plugin, r)
     local ok, token = ask("delete", r.id)
-    UI.list(plugin)
+    home(plugin)
     if not ok then return Popup.brief(T("Não deu para excluir.")) end
     require("repouso_undo").show(plugin, string.format(T("Excluída: %s"), Text.cut(Text.clean(r.title), 60)), function()
         if not ask("restore", token or r.id) then return Popup.brief(T("Não deu para desfazer.")) end
-        UI.list(plugin)
+        home(plugin)
     end)
 end
 
@@ -226,7 +246,7 @@ function UI.waiting(plugin, r)
     local function get() return popup end
     local failed = r.state == "failed"
     local raw = type(r.raw) == "string" and r.raw:find("%S") and r.raw
-    local function back() UI.list(plugin) end
+    local function back() home(plugin) end
     local function remove() UI.delete(plugin, r) end
     local function fetch()
         local Inbox = data("repouso_recipe_inbox")
@@ -235,8 +255,7 @@ function UI.waiting(plugin, r)
         Inbox.fetch(r.id, Safe.wrap("receitas", function(res)
             res = type(res) == "table" and res or {}
             if popup.gone then -- the person already left here: only the list, if it is open
-                if UI.open_list then UI.list(plugin, UI.open_list.page) end
-                return
+                return arrived(plugin)
             end
             if res.err then return Popup.brief(why(res.err)) end
             close(popup)
@@ -247,8 +266,8 @@ function UI.waiting(plugin, r)
     local del = { text = T("Excluir"), callback = after(get, remove) }
     local again = { text = T("Tentar de novo"), callback = fetch, keep = true }
     -- the site does not give the recipe: its text, copied on the phone, solves it
-    local paste = failed and PASTE[r.reason or "sem_receita"] and receiver() and { text = T("Receber ›"),
-        callback = after(get, function() UI.list(plugin); UI.receive(plugin) end) }
+    local paste = failed and PASTE[r.reason or "sem_receita"] and UI.receiver() and { text = T("Receber ›"),
+        callback = after(get, function() home(plugin); UI.receive(plugin) end) }
     if failed and raw then
         buttons[2] = { text = T("Ler a página ›"), callback = after(get, function()
             UI.text(plugin, Text.clean(r.title), r.site, raw, function() UI.waiting(plugin, r) end, remove)
@@ -291,7 +310,7 @@ function UI.recipe(plugin, id, opts)
     opts = opts or {}
     local r = ask("get", id)
     if type(r) ~= "table" then
-        UI.list(plugin)
+        home(plugin)
         return Popup.brief(T("Não deu para abrir esta receita."))
     end
     if (r.state or "ok") ~= "ok" then return UI.waiting(plugin, r) end
@@ -311,7 +330,7 @@ function UI.recipe(plugin, id, opts)
     end
     -- to the list; a time still counting ends, and it can be undone
     local function leave(again)
-        UI.list(plugin)
+        home(plugin)
         local t = timer
         if not t then return end
         require("repouso_undo").show(plugin, string.format(T("Tempo encerrado: faltavam %s"), Count.left(t)), function()
@@ -342,6 +361,14 @@ function UI.recipe(plugin, id, opts)
     end
     if opts.cook and Text.flat(r.steps)[1] then return cook() end
     return page()
+end
+
+--- 7.34: a tap on the Recipes tab (see repouso_tabs.lua): closing goes back to the tab.
+function UI.fromTab(plugin, action)
+    UI.in_tab = true
+    if action.recipe then return UI.recipe(plugin, action.recipe, { cook = action.cook }) end
+    if action.recipes_sync then return UI.sync(plugin) end
+    return (UI.receiver() and UI.receive or UI.list)(plugin) -- (nothing to receive with: the list says so)
 end
 
 --- More › Recipes ›

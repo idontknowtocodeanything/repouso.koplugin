@@ -22,7 +22,7 @@ O que dá para pôr nelas:
 - **Notas:** digitadas e à mão, no Kindle ou no seu cofre do Obsidian
 - **Notícias:** os seus feeds, guardados para ler sem internet
 - **Livros:** leitura atual, sugestões, metas e grifos
-- **Mais:** relógio de mesa com Pomodoro, receitas enviadas do celular, jogos
+- **Mais:** relógio de mesa com Pomodoro, receitas enviadas do celular, jogos; cada um também pode ser uma aba
 
 Tudo é opcional. A interface está em português, inglês e espanhol; só o texto do relatório de diagnóstico ainda está apenas em português.
 

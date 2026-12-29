@@ -103,7 +103,7 @@ function Panels.pluginItems(w, c, data, vault_set, on_task, vault_path, on_daily
                 local line = tostring(pp.name) .. (pp.desc and (" — " .. tostring(pp.desc)) or "")
                 items[#items + 1] = cappedBox(line, tf, w, c.text, c.bg, 2)
             end
-            if x.where then items[#items + 1] = text(tostring(x.where), mf, c.muted, w) end
+            if x.where then items[#items + 1] = cappedBox(tostring(x.where), mf, w, c.muted, c.bg, 2) end
         else
             hint(Panels.XRAY_HINTS[x.state] or Panels.XRAY_HINTS.open_book)
         end

@@ -19,8 +19,7 @@ local function shown(s)
     if s == "" then return T("nenhum") end
     local y, m, d = s:match("^(%d+)%-(%d+)%-(%d+)$")
     if not y then return s end
-    local t = os.time{ year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = 12 }
-    return os.date("%d/%m", t) .. (tonumber(y) ~= tonumber(os.date("%Y")) and ("/" .. y) or "")
+    return require("repouso_i18n").shortDate(os.time{ year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = 12 })
 end
 local function plus(days)
     local n = os.date("*t")

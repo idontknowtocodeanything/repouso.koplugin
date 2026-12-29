@@ -89,10 +89,10 @@ The choice is made when you lock and only changes at the next lock. **Tests and 
 <img src="en/more.png" width="32%" alt="More window">
 </p>
 
-- **Tabs:** tap, or swipe sideways. Change the order in **More › Panel settings › Tab order**; the panel always opens on Today.
+- **Tabs:** tap, or swipe sideways. **More › Panel settings › Tabs** changes the order and adds **Recipes**, **Games** and **Desk clock** as tabs; the panel always opens on Today.
 - **Tap:** an appointment, the weather, a task or a book opens its details. The clock and the date open the month. **N more ›** shows what did not fit, and **Week ›** or **+ N today ›** opens the Week. There, a day with nothing but a trip under way names it and opens it.
 - **Long press:** on a book, details; on the clock, light or dark; anywhere else, updates everything.
-- **More:** desk clock, recipes, games, the templates and the settings of the current tab.
+- **More:** desk clock, recipes, games, the templates and the settings of the current tab. What you turned into a tab leaves this window.
 - **Update:** tap "updated 21:10" at the top, or **Update now**, in **More** and in the menu. "Updated 7 h ago" means there was no Wi-Fi.
 - **Back:** ‹ returns to the list you came from; × or a tap outside closes the window.
 
@@ -283,9 +283,12 @@ It is in **More › Desk clock**. The Kindle does not sleep while it is open, so
 
 ## 13. Recipes
 
-<p><img src="en/recipe.png" width="32%" alt="One recipe step, with the timer running"></p>
+<p>
+<img src="en/recipe.png" width="32%" alt="One recipe step, with the timer running">
+<img src="en/tabs.png" width="32%" alt="Recipes tab, with the three optional tabs on">
+</p>
 
-They are in **More › Recipes ›** and open offline. There is room for 30, in `koreader/repouso/receitas`.
+They are in **More › Recipes ›**, or in their own tab, and open offline. There is room for 30, in `koreader/repouso/receitas`.
 
 ### Receiving from your phone
 
@@ -311,7 +314,7 @@ If the page does not open, check whether the phone is on mobile data, a VPN or a
 
 ## 14. Games
 
-In **More › Games ›**: Sudoku, Schulte Table and the games installed as KOReader plugins.
+In **More › Games ›**, or in their own tab: Sudoku, Schulte Table and the games installed as KOReader plugins.
 
 **Show in the list ›** picks which ones appear. With [Storefront](https://github.com/ultimatejimmy/storefront.koplugin) installed, **More games in Storefront ›** opens its store.
 
@@ -341,7 +344,7 @@ In **More › Games ›**: Sudoku, Schulte Table and the games installed as KORe
 | The time or day is wrong | set the Kindle's clock and time zone |
 | Books without covers | open the folder once in KOReader's mosaic mode |
 | Mindwtr cannot be read | turn off encryption in its sync settings |
-| Characters do not appear | analyze the book first, in X-Ray |
+| Characters do not appear, or only their names | analyze the book first, in X-Ray. A description shows only when it surely comes from pages you have read, so there are no spoilers; in X-Ray's full book mode, only names |
 | Cards missing in Bookshelf | **Test setup** notices the missing files and offers **Reinstall** |
 | KOReader does not open after an update | by cable, delete `koreader/plugins/repouso.koplugin` and copy the new version's folder |
 

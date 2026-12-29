@@ -22,7 +22,7 @@ local EXPORT_EXTRA = { "ics_dir", "books_dir", "tbr_collection", "weather_city",
     "pirate_key", "mindwtr_cloud", "mindwtr_folder", "mindwtr_url", "mindwtr_user",
     "obsidian_vault", "obsidian_cloud", "obsidian_remote", "obsidian_note",
     "holiday_state", "never_suggest", "calendar_rules", "hide_words", "hide_on_panel", "hide_on_lock",
-    "bookshelf_cards_off", "news_max_age", "page_order",
+    "bookshelf_cards_off", "news_max_age", "page_order", "page_extra",
     -- 7.26: each screen's layout and the Day parts
     "mode_lock", "mode_panel", "auto_day", "auto_book", "custom_lock", "custom_panel", "day_lock", "day_panel" }
 local EXPORT_SKIP = { last_fetch = true, mindwtr_last = true, mindwtr_pass = true, battery_log = true,

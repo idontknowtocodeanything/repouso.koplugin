@@ -462,6 +462,7 @@ function Panels.showAgenda(plugin, page, opts)
         title = opts.title or "Agenda",
         subtitle = string.format(T("próximos %d dias · toque num item"), days),
         colors = c,
+        daily = true,
         fixed = true, -- always the same size, on all pages
         pages = Popup.paginate(Panels.withPartialRepeats(w, c, Panels.agendaItems(plugin, w, c, events, now, function(e)
             local current = popup and popup.page
@@ -474,11 +475,6 @@ function Panels.showAgenda(plugin, page, opts)
             local b = {}
             if opts.back then
                 table.insert(b, { text = opts.back.text, close = true, callback = opts.back.callback })
-            elseif plugin.tasksSource and plugin:tasksSource() then
-                table.insert(
-                    b,
-                    { text = T("Tarefas"), close = true, callback = function() plugin:openTasks() end }
-                )
             end
             table.insert(b, { text = T("Atualizar"), close = true, callback = function()
                 plugin:downloadInteractive("agenda", false, function() Panels.showAgenda(plugin, nil, opts) end)
@@ -682,10 +678,11 @@ function Panels.bookContent(w, c, info)
     -- 6.1: chapter characters (X-Ray), spoiler free: those of the sleep screen
     if type(info.people) == "table" and #info.people > 0 then
         table.insert(g, VerticalSpan:new{ width = Size.span.vertical_large * 2 })
-        table.insert(
-            g,
-            sectionLabel(T("PERSONAGENS") .. (info.people_where and ("  ·  " .. info.people_where) or ""), w, c)
-        )
+        -- 7.34: the chapter below the label: whole, in up to two lines
+        table.insert(g, sectionLabel(T("PERSONAGENS"), w, c))
+        if info.people_where then
+            table.insert(g, cappedBox(tostring(info.people_where), regular(0.025), w, c.muted, c.bg, 2))
+        end
         for i = 1, math.min(5, #info.people) do
             local p = info.people[i]
             table.insert(g, text(tostring(p.name or ""), bold(0.025), c.text, w))
@@ -748,8 +745,8 @@ function Panels.showBook(plugin, file, is_current, on_change)
     local pace = plugin._pace_info
     if is_current and type(pace) == "table" and pace.file == file then info.pace = pace end
     -- 6.1: chapter characters (the same as the sleep screen, already ready)
-    local xp = plugin._xray_people
-    if is_current and type(xp) == "table" and xp.file == file and type(xp.list) == "table" and #xp.list > 0 then
+    local xp = is_current and plugin.xrayReady and plugin.xrayReady(plugin, file)
+    if xp then
         info.people, info.people_where = xp.list, xp.where
     end
     local buttons = {

@@ -466,9 +466,10 @@ local function item(t, now)
     local due_text
     if t.when then
         local y, m, d = t.when:match("^(%d+)%-(%d+)%-(%d+)$")
-        due_text = t.late and string.format("%s/%s", d, m)
-            or (t.when == os.date("%Y-%m-%d", now or os.time()) and "hoje" or string.format("%s/%s", d, m))
-        if y == nil then due_text = nil end
+        if y and not t.late and t.when == os.date("%Y-%m-%d", now) then due_text = "hoje"
+        elseif y then
+            due_text = require("repouso_i18n").shortDate(os.time{ year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = 12 }, now)
+        end
     end
     return { title = t.title, due_text = due_text, overdue = t.late or nil, tasknote = t, order = t.rel }
 end

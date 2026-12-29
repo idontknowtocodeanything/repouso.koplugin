@@ -453,7 +453,7 @@ function Panels.showNewsText(plugin, it, body, full, saved_entry)
     local bigger = { text = T("Letra maior (A+)"), keep = true }
     local tools = { smaller, bigger }
     if not saved_entry then
-        table.insert(tools, 1, { text = T("Lista"), callback = function() Panels.showNews(plugin) end })
+        table.insert(tools, 1, { text = T("‹ Notícias"), callback = function() Panels.showNews(plugin) end })
     end
     if not full and it.link and not saved_entry then
         -- no Wi-Fi now: turns it on and loads the full text

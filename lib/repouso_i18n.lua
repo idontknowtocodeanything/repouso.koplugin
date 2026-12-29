@@ -149,6 +149,11 @@ function I18n.weekLetters()
     return out
 end
 
+--- 7.34: "30/12", or "30/12/2025" when it is not the year of `now`.
+function I18n.shortDate(t, now)
+    return os.date(os.date("%Y", t) == os.date("%Y", now) and "%d/%m" or "%d/%m/%Y", t)
+end
+
 --- 7.20.1: "11 de dezembro" / "December 11" / "11 de diciembre"
 function I18n.dayMonth(t)
     local d = os.date("*t", t)

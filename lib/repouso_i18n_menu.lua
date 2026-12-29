@@ -201,7 +201,7 @@ add({
 -- 7.0.1: mode for each time of day and settings for each page
 { "tela de descanso", "sleep screen", "salvapantallas" },
 { "painel", "panel", "panel" },
-{ "‹ Mais", "‹ More", "‹ Más" }, { "Modelos", "Templates", "Plantillas" }, { "Painel: %s", "Panel: %s", "Panel: %s" }, { "Descanso: %s", "Sleep screen: %s", "Salvapantallas: %s" },
+{ "‹ Mais", "‹ More", "‹ Más" }, { "Modelos", "Templates", "Plantillas" }, { "‹ Modelos", "‹ Templates", "‹ Plantillas" }, { "Painel: %s", "Panel: %s", "Panel: %s" }, { "Descanso: %s", "Sleep screen: %s", "Salvapantallas: %s" },
 { "O que aparece na página Hoje vem do modelo, em Mais › Modelos.", "What the Today page shows comes from the template, in More › Templates.", "Lo que aparece en la página Hoy viene de la plantilla, en Más › Plantillas." },
 -- 7.23: Repouso's games
 { "FÁCIL", "EASY", "FÁCIL" },

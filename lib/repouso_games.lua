@@ -6,7 +6,7 @@ appear. 7.31: no catalog of its own: with Storefront on, a button opens it.
 The plugins are not changed: Repouso reads those enabled, asks each
 game for the menu item it registers itself and opens through it. Nothing runs outside the tap.
 7.24: the list is Repouso's (repouso_gamelist.lua); the last game opened comes
-first in it and has a button in More.
+first in it. 7.34: the list may also be a tab of the panel (repouso_tabs.lua).
 ]]
 local Games = {}
 
@@ -150,18 +150,17 @@ local KNOWN = { solitaire = "Paciência", boardgames = "Jogos de tabuleiro", gam
     slidepuzzle = "Quebra-cabeça de deslizar", merchant = "Mercador" }
 
 --- 7.31.2: a plugin whose menu item says only "Games" looks like our own "Jogos" button:
---- its full name goes in place or, failing that, the folder's. Second value: true when
---- nothing tells it apart.
+--- its full name goes in place or, failing that, the folder's.
 local GENERIC = { game = true, games = true, jogo = true, jogos = true, juego = true, juegos = true }
 local function generic(s) return GENERIC[(lower(s):gsub("[%s%p›…]+", ""))] or false end
 local function shownName(name, text, fullname)
-    if not generic(text) then return text, false end
+    if not generic(text) then return text end
     local T = require("repouso_i18n").T
-    if KNOWN[name] then return T(KNOWN[name]), false end
-    if type(fullname) == "string" and fullname:find("%w") and not generic(fullname) then return fullname, false end
+    if KNOWN[name] then return T(KNOWN[name]) end
+    if type(fullname) == "string" and fullname:find("%w") and not generic(fullname) then return fullname end
     local folder = tostring(name):gsub("[_%-%.]+", " ")
-    if generic(folder) then return T("Outros jogos"), true end
-    return folder:sub(1, 1):upper() .. folder:sub(2), false
+    if generic(folder) then return T("Outros jogos") end
+    return folder:sub(1, 1):upper() .. folder:sub(2)
 end
 
 --- The menu items that open something, among those this plugin registers.
@@ -175,10 +174,7 @@ local function entries(name, mod, plugin)
             for k, v in pairs(it) do copy[k] = v end
             copy.separator, copy.folder = nil, name
             local d = { name = name, text = text }
-            if plugin then track(plugin, copy, d)
-            elseif type(it.callback) == "function" then
-                copy.callback = require("repouso_safe").wrap("jogo", it.callback)
-            end
+            track(plugin, copy, d)
             local shown = shownName(name, text, mod.fullname)
             if shown ~= text then text, copy.text, copy.text_func = shown, shown, nil end
             out[#out + 1] = { key = text:lower() .. "\0" .. tostring(name), item = copy, text = text, last = d }
@@ -211,12 +207,12 @@ end
 --- The items of enabled games and the other plugins that can be added
 --- ({ name, text, on }), in name order. `loaded`: the plugins (folder
 --- name → module). `last`: the last game opened, taken out of order (comes back
---- third) to go in front.
-function Games.items(plugin, loaded, last)
+--- third) to go in front. `brief`: only those in the list; the others are not even asked.
+function Games.items(plugin, loaded, last, brief)
     local found, rest, front = {}, {}, nil
     for name, mod in pairs(loaded or Games.loaded(plugin)) do
         local on = listed(plugin, name, mod)
-        if on ~= nil then
+        if on or on == false and not brief then
             local mine = entries(name, mod, plugin)
             pcall(knownName, name, mine)
             for _, e in ipairs(on and mine or {}) do
@@ -270,32 +266,6 @@ end
 
 -- what the KOReader menu would pass to whoever it calls
 local function quiet() return { closeMenu = function() end, updateItems = function() end } end
-
---- The More button: the last game's name and the function that opens it; nil: none
---- yet, or it was disabled, deleted or removed from the list. Only looks at what is
---- already in memory; the game menus are left for the tap.
-function Games.last(plugin, loaded)
-    local d = lastOf(plugin)
-    if not d then return nil end
-    for i, g in ipairs(MINE) do
-        if d.own == g[1] then return require("repouso_i18n").T(g[2]), Games.own(plugin)[i].callback end
-    end
-    if type(d.name) ~= "string" or type(d.text) ~= "string" then return nil end
-    local mod = (loaded or Games.loaded(plugin))[d.name]
-    if not listed(plugin, d.name, mod) then return nil end
-    local shown, same = shownName(d.name, d.text, mod.fullname)
-    if same then return nil end -- "Jogos" is already there, and this one comes first in its list
-    return shown, function()
-        local mine = entries(d.name, mod)
-        pcall(knownName, d.name, mine)
-        table.sort(mine, byKey)
-        local it = mine[1]
-        for _, e in ipairs(mine) do if e.last.text == d.text then it = e end end
-        local ok, go = pcall(starter, it and it.item or {})
-        if not (ok and go) then return Games.show(plugin, loaded) end -- the game changed: the list
-        return go.callback(quiet())
-    end
-end
 
 --- Starts this item's game; without a clear start, its submenu in KOReader.
 local function open(plugin, it)
@@ -351,28 +321,38 @@ function Games.store(plugin, loaded)
     end
 end
 
---- What the list shows: { text, draw, open } per game (last opened, Repouso's,
+--- What the list shows: { text, draw, open, key } per game (last opened, Repouso's,
 --- installed ones), the plugins to choose, whether there is a last one and Storefront.
-function Games.model(plugin, loaded)
+function Games.model(plugin, loaded, brief)
     loaded = loaded or Games.loaded(plugin)
     local out, last = {}, lastOf(plugin)
-    local found, rest, front = Games.items(plugin, loaded, last)
+    local found, rest, front = Games.items(plugin, loaded, last, brief)
     local function row(it)
-        return { text = label(it), draw = Games.drawing(it.folder, loaded[it.folder].description), open = function() return open(plugin, it) end }
+        return { key = it.folder .. ":" .. (label(it) or ""), text = label(it), draw = Games.drawing(it.folder, loaded[it.folder].description), open = function() return open(plugin, it) end }
     end
     if front then out[1] = row(front) end
     for i, it in ipairs(Games.own(plugin)) do
         local mine = last and last.own == MINE[i][1]
         front = front or mine
-        table.insert(out, mine and 1 or #out + 1, { text = it.text, draw = "numeros", open = function() return it.callback(quiet()) end })
+        table.insert(out, mine and 1 or #out + 1, { key = "repouso:" .. MINE[i][1], text = it.text, draw = "numeros", open = function() return it.callback(quiet()) end })
     end
     for _, it in ipairs(found) do out[#out + 1] = row(it) end
     return out, choices(plugin, rest), front and true or false, Games.store(plugin, loaded)
 end
 
---- Opens the game list (repouso_gamelist.lua).
-function Games.show(plugin, loaded)
-    return require("repouso_gamelist").open(plugin, function() return Games.model(plugin, loaded) end)
+--- 7.34: a game tapped on the Games tab (`key`: from Games.model); gone from there, the list.
+function Games.play(plugin, key)
+    local ok, list = pcall(Games.model, plugin, nil, true)
+    if not ok then list = Games.model(plugin, {}, true) end -- a plugin spoiled the list: ours still open
+    for _, g in ipairs(list) do
+        if g.key == key then return require("repouso_safe").call("jogo", g.open) end
+    end
+    return Games.show(plugin)
+end
+
+--- Opens the game list (repouso_gamelist.lua). `picking`: straight on "Mostrar na lista".
+function Games.show(plugin, loaded, picking)
+    return require("repouso_gamelist").open(plugin, function() return Games.model(plugin, loaded) end, picking)
 end
 
 return Games

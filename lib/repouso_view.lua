@@ -732,6 +732,7 @@ do
         "repouso_view_weather",
         "repouso_view_lock",
         "repouso_view_pages",
+        "repouso_view_tabs", -- 7.34
         "repouso_view_notes",
         "repouso_view_reading",
         "repouso_view_almanac",

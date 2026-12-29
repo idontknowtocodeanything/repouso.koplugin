@@ -52,6 +52,7 @@ local Popup = InputContainer:extend{
     colors = nil,      -- palette (DashboardView.palette)
     page = 1,
     on_close = nil,
+    daily = nil, -- 7.34: a list counted from today: waking up on another day closes it (never a text or an edit)
     tap_pages = false, -- reading: a tap on the right half of the text goes forward, on the left goes back
     keep_pages = false, -- true: the caller reuses the pages after closing
     fullscreen = false, -- 5.3.1: fills the whole screen (reading), but is still a popup: ×, Back and buttons close it
@@ -289,6 +290,10 @@ function Popup:init()
     end
     if Device:hasKeys() then
         self.key_events = { Close = { { Device.input.group.Back } } }
+    end
+    if self.daily then
+        self._day = os.date("%Y%m%d")
+        self._renew = function() self:renew() end
     end
     self:build()
 end
@@ -688,6 +693,33 @@ function Popup:onClose()
     return true
 end
 
+--- 7.34: woke up on another day: a `daily` window still shows yesterday as today, and closes
+--- (what is behind is redrawn as on any closing). Only once the unlock is over, and never
+--- from under another window: when that one closes, this one is painted again (paintTo).
+function Popup:onResume()
+    if not self.daily or self._day == os.date("%Y%m%d") then return end
+    self._old_day = true
+    self:renewSoon()
+end
+function Popup:renewSoon()
+    UIManager:unschedule(self._renew)
+    UIManager:scheduleIn(1, self._renew)
+end
+function Popup:renew()
+    if not self._old_day or self._gone or Device.screen_saver_mode or require("repouso_safe").locking or lockAt() then return end
+    local stack = UIManager._window_stack or {}
+    for i = #stack, 1, -1 do
+        local w = stack[i].widget
+        if w == self then return self:close("mudou o dia") end
+        if not w.toast then return end
+    end
+end
+function Popup:onSuspend() if self._renew then UIManager:unschedule(self._renew) end end
+function Popup:paintTo(...)
+    if self._old_day then self:renewSoon() end
+    return InputContainer.paintTo(self, ...)
+end
+
 --[[ 6.6.1: the tap that closes a window sometimes reaches the Kindle
      twice (or the screen lags and the finger taps again): the second fell on
      the panel, outside the areas, and closed the panel too, going back to the
@@ -722,6 +754,8 @@ end
 
 function Popup:onCloseWidget()
     Popup.last_closed, Popup.last_how = Popup.now(), self._close_how or "pelo Repouso"
+    self._gone = true
+    if self._renew then UIManager:unschedule(self._renew) end
     -- 5.3.1: clears only the window area (before: the whole screen flashed)
     local region = self.frame and self.frame.dimen
     if region and region.w and region.w > 0 then

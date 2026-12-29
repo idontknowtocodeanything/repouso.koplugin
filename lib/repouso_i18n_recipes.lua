@@ -28,6 +28,7 @@ add({
 -- the inbox and notices
 { "Nenhuma receita ainda.", "No recipes yet.", "Todavía no hay recetas." },
 { "Receber ›", "Receive ›", "Recibir ›" },
+{ "Envie a primeira receita pelo celular.", "Send your first recipe from your phone.", "Envía tu primera receta desde el móvil." },
 { "Toque em Receber e aponte a câmera do celular.", "Tap Receive and point your phone camera at the code.",
     "Toca Recibir y apunta la cámara del móvil." },
 { "Não deu para abrir as receitas.", "The recipes could not be opened.", "No se pudieron abrir las recetas." },

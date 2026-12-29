@@ -166,6 +166,8 @@ local function taskRow(k, it, opts)
         if it.due then note[1] = require("repouso_mindwtr").dueLabel(it)
         elseif it.due_text then note[1] = (it.overdue and T("atrasada · ") or "") .. T(it.due_text) end
     end
+    -- 7.34: overdue from another year: in a narrow card, only the date, whole (the bold says it is late)
+    local due, date = note[1], it.overdue and note[1] and note[1]:match("%d+/%d+/%d%d%d%d$")
     if opts.project and type(it.project) == "string" and it.project ~= "" then note[#note + 1] = it.project end
     return {
         tap = Touch.task(it),
@@ -174,6 +176,7 @@ local function taskRow(k, it, opts)
         late = opts.due and it.overdue or nil,
         text = (it.title or ""):gsub("%s+", " "),
         note = #note > 0 and table.concat(note, " · ") or nil,
+        due = date and due, date = date,
     }
 end
 
@@ -854,7 +857,8 @@ function D.signature(plugin, key)
         local read, groups = plugin:getSetting("news_read"), plugin:getSetting("news_groups")
         read = type(read) == "table" and read or {}
         -- 7.26: and how many there are: the period or per-feed limit changed on the panel
-        return table.concat({ tostring(s and s.fetched_at), s and s.items and #s.items or 0, #read, tostring(read[1] or ""), tostring(read[#read] or ""),
+        -- 7.34: and the hour: "há 2 h", "ontem"
+        return table.concat({ os.date("%d%H", now), tostring(s and s.fetched_at), s and s.items and #s.items or 0, #read, tostring(read[1] or ""), tostring(read[#read] or ""),
             type(groups) == "table" and table.concat(groups, ",") or "" }, "|")
     elseif key == "dates" then
         local out = { os.date("%d", now) }

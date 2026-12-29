@@ -371,6 +371,7 @@ function Dashboard:runAction(action)
             -- 7.3.3: order of the Notes page list (recent ↔ name)
             self:setSetting("notes_sort", self:getSetting("notes_sort") == "name" and "recent" or "name")
             self:refreshPanel()
+        elseif require("repouso_tabs").handles(action) then require("repouso_tabs").run(self, action) -- 7.34
         end
     end)
     if not ok then

@@ -89,10 +89,10 @@ A escolha é feita no bloqueio e só muda no próximo. **Testes e diagnóstico �
 <img src="pt/more.png" width="32%" alt="Janela Mais">
 </p>
 
-- **Abas:** toque ou deslize para os lados. A ordem muda em **Mais › Ajustes do painel › Ordem das abas**; o painel abre sempre em Hoje.
+- **Abas:** toque ou deslize para os lados. **Mais › Ajustes do painel › Abas** muda a ordem e põe **Receitas**, **Jogos** e **Relógio de mesa** como abas; o painel abre sempre em Hoje.
 - **Toque:** um compromisso, o clima, uma tarefa ou um livro abrem os detalhes. O relógio e a data abrem o mês. **mais N ›** mostra o que não coube, e **Semana ›** ou **+ N hoje ›** abre a Semana. Nela, um dia só com uma viagem em andamento mostra o nome dela e abre o evento.
 - **Toque longo:** num livro, os detalhes; no relógio, claro ou escuro; no resto, atualiza tudo.
-- **Mais:** relógio de mesa, receitas, jogos, os modelos e os ajustes da aba aberta.
+- **Mais:** relógio de mesa, receitas, jogos, os modelos e os ajustes da aba aberta. O que virou aba sai desta janela.
 - **Atualizar:** toque em "atualizado 21:10", no alto, ou em **Atualizar agora**, em **Mais** e no menu. "Atualizado há 7 h" quer dizer que faltou Wi-Fi.
 - **Voltar:** ‹ leva à lista de onde você veio; × ou um toque fora fecha a janela.
 
@@ -283,9 +283,12 @@ Fica em **Mais › Relógio de mesa**. O Kindle não dorme com ele aberto: prefi
 
 ## 13. Receitas
 
-<p><img src="pt/recipe.png" width="32%" alt="Um passo da receita, com o tempo contando"></p>
+<p>
+<img src="pt/recipe.png" width="32%" alt="Um passo da receita, com o tempo contando">
+<img src="pt/tabs.png" width="32%" alt="Aba Receitas, com as três abas opcionais ligadas">
+</p>
 
-Ficam em **Mais › Receitas ›** e abrem sem internet. Cabem até 30, em `koreader/repouso/receitas`.
+Ficam em **Mais › Receitas ›**, ou na aba própria, e abrem sem internet. Cabem até 30, em `koreader/repouso/receitas`.
 
 ### Receber do celular
 
@@ -311,7 +314,7 @@ Se a página não abrir, veja se o celular está em dados móveis, VPN ou rede d
 
 ## 14. Jogos
 
-Em **Mais › Jogos ›**: Sudoku, Tabela de Schulte e os jogos instalados como plugins do KOReader.
+Em **Mais › Jogos ›**, ou na aba própria: Sudoku, Tabela de Schulte e os jogos instalados como plugins do KOReader.
 
 **Mostrar na lista ›** marca quais aparecem. Com o [Storefront](https://github.com/ultimatejimmy/storefront.koplugin) instalado, **Mais jogos no Storefront ›** abre a loja dele.
 
@@ -341,7 +344,7 @@ Em **Mais › Jogos ›**: Sudoku, Tabela de Schulte e os jogos instalados como 
 | A hora ou o dia estão errados | ajuste a hora e o fuso do Kindle |
 | Livros sem capa | abra a pasta uma vez no modo mosaico do KOReader |
 | O Mindwtr não lê | desligue a criptografia da sincronização dele |
-| Personagens não aparecem | analise o livro antes, no X-Ray |
+| Personagens não aparecem, ou só o nome deles | analise o livro antes, no X-Ray. A descrição só aparece quando vem com certeza de páginas já lidas, para não haver spoiler; no modo livro inteiro do X-Ray, só os nomes |
 | Faltam cartões no Bookshelf | **Testar configuração** percebe os arquivos que faltam e oferece **Reinstalar** |
 | O KOReader não abre depois de atualizar | pelo cabo, apague `koreader/plugins/repouso.koplugin` e copie a pasta da versão nova |
 

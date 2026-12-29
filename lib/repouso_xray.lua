@@ -5,8 +5,8 @@ Loaded by main.lua: require("repouso_xray")(Dashboard, P).
 return function(Dashboard, P)
 local T = P.T
 local UIManager = P.UIManager
---- 5.6: up to 3 characters of the current chapter, by X-Ray itself (only what
---- it would already show at this position: no spoilers). Runs awake, in the
+--- 5.6: up to 4 characters of the current chapter, by X-Ray itself, never with
+--- anything from beyond the page being read (7.34: see `known`). Runs awake, in the
 --- reading preparation; the lock only reads the ready list. Without X-Ray, or without
 --- its spoiler functions, shows nothing.
 local function shortDesc(text)
@@ -25,17 +25,6 @@ Dashboard.XRAY_HINTS = {
     none_yet = "Nenhum personagem apareceu até este ponto do livro.",
 }
 
---- Cuts a text to `n` characters (whole UTF-8), with "…" at the end.
-function Dashboard.cutText(t, n)
-    local chars = {}
-    for ch in tostring(t):gmatch("[%z\1-\127\194-\244][\128-\191]*") do
-        chars[#chars + 1] = ch
-        if #chars > n then break end
-    end
-    if #chars <= n then return table.concat(chars) end
-    return (table.concat(chars, "", 1, n - 1):gsub(" $", "")) .. "…"
-end
-
 --- 6.6: the X-Ray module in the reader. The original registers as "xray";
 --- the offline version (fork), as "offlinexray". Accepts both.
 Dashboard.XRAY_NAMES = { "xray", "offlinexray" }
@@ -50,6 +39,90 @@ end
 
 local function xrayStatus(key, n)
     Dashboard._xray_status = { key = key, n = n, at = os.time() }
+end
+
+--- 7.34: X-Ray seen as if set to "spoiler-free", whatever its own setting: in "full
+--- book" it calls everyone visible, in their final state. A view on top: X-Ray itself
+--- is not changed.
+local function spoilerFree(x)
+    local ai = type(x.ai_helper) == "table" and x.ai_helper or nil
+    local settings = ai and type(ai.settings) == "table" and ai.settings or {}
+    return setmetatable({
+        ai_helper = setmetatable({ settings = setmetatable({ spoiler_setting = "spoiler_free" }, { __index = settings }) },
+            { __index = ai or {} }),
+    }, { __index = x }), settings.spoiler_setting == "full_book"
+end
+
+--- 7.34: the last page X-Ray says it analysed, or nil. With the letters enlarged the pages
+--- are counted again: its place in the text, kept beside it, gives today's number.
+local function analysed(ui, x)
+    local bd = type(x.book_data) == "table" and x.book_data or {}
+    local reach = tonumber(bd.last_fetch_page)
+    if not reach or reach < 1 then return nil end
+    local doc = ui and ui.document
+    if type(bd.last_fetch_xpointer) == "string" and doc and type(doc.getPageFromXPointer) == "function" then
+        local ok, n = pcall(doc.getPageFromXPointer, doc, bd.last_fetch_xpointer)
+        if ok and tonumber(n) then reach = math.max(reach, tonumber(n)) end
+    end
+    return reach
+end
+
+local function beyond(list, reach)
+    for i, c in ipairs(list) do
+        if i > 400 then break end
+        if type(c) == "table" then
+            local g = type(c.visible_from) == "table" and c.visible_from or {}
+            if (tonumber(g.page_hint or g.page) or 0) > reach then return true end
+            for _, st in ipairs(type(c.states) == "table" and c.states or {}) do
+                if type(st) == "table" and (tonumber(st.page_hint) or 0) > reach then return true end
+            end
+        end
+    end
+    return false
+end
+
+--- 7.34: { name, desc } of `c` with only what is surely from pages already read, or nil.
+--- `whole`: the analysis itself stops at or before this page, so all it says was read.
+--- Otherwise: a name needs a place in the book, already behind; a text needs to come from
+--- an earlier chapter (this one's may have been written with its end in view) and from an
+--- analysis that did not read the whole book.
+local function known(x, c, chap, page, whole, full)
+    local okv, vis = pcall(x.isEntityVisibleAtCurrentPosition, x, c, chap, page)
+    if not (okv and vis) then return nil end
+    local name = c.name
+    if type(x.getDisplayName) == "function" then -- who is only later found out to be someone else
+        local okn, n = pcall(x.getDisplayName, x, c, page)
+        if okn and type(n) == "string" and n ~= "" then name = n
+        elseif c.name_history then return nil end
+    end
+    local gate = type(c.visible_from) == "table" and c.visible_from or nil
+    local states = type(c.states) == "table" and c.states or {}
+    -- from the previous books of the series only
+    local before = c.source == "series_prior" and not gate and #states == 0
+    if whole or before then
+        local oks, role, _, desc = pcall(x.resolveEntityState, x, c, chap, page)
+        if not oks then return nil end
+        return { name = name, desc = shortDesc(desc) or shortDesc(role) }
+    end
+    local function past(g) local ch = tonumber(g.chapter_index); return ch ~= nil and chap ~= nil and ch < chap end
+    local placed, best = false, nil
+    if gate then
+        placed = tonumber(gate.chapter_index) ~= nil or tonumber(gate.page_hint or gate.page) ~= nil
+        -- still the start of the stretch analysed, not where the person appears
+        if gate.provisional and not past(gate) then return nil end
+    end
+    for _, st in ipairs(states) do
+        if type(st) == "table" then
+            placed = placed or tonumber(st.chapter_index) ~= nil or tonumber(st.page_hint) ~= nil
+            if not full and past(st) and (shortDesc(st.description) or shortDesc(st.role))
+                and (not best or tonumber(st.chapter_index) >= tonumber(best.chapter_index)) then best = st end
+        end
+    end
+    for _, h in ipairs(type(c.history) == "table" and c.history or {}) do
+        placed = placed or type(h) == "table" and tonumber(h.page) ~= nil and tonumber(h.page) <= page
+    end
+    if not placed then return nil end
+    return { name = name, desc = best and (shortDesc(best.description) or shortDesc(best.role)) }
 end
 
 function Dashboard:prepareXrayPeople()
@@ -68,29 +141,31 @@ function Dashboard:prepareXrayPeople()
     page = okp and tonumber(page) or nil
     local okc, chap = pcall(function() return x:getCurrentChapterIndex(page) end)
     chap = okc and tonumber(chap) or nil
+    if not page then xrayStatus("none_yet", 0); return nil end -- without the place, nothing is safe
+    local view, full = spoilerFree(x)
+    local reach = analysed(self.ui, x)
+    -- entries placed after what it says it read: it was made with the whole book in view
+    if reach and not full and beyond(x.characters, reach) then full = true end
+    local whole = not full and reach ~= nil and reach <= page
     -- 5.7.1: this list's chapter (a chapter change redoes it)
     Dashboard._xray_chap_key = self:xrayChapterKey(page) or Dashboard._xray_chap_key
     local cands = {}
     for i, c in ipairs(x.characters) do
         if i > 400 then break end
         if type(c) == "table" and type(c.name) == "string" and c.name ~= "" then
-            local okv, vis = pcall(x.isEntityVisibleAtCurrentPosition, x, c, chap, page)
-            if okv and vis then
-                local oks, role, _, desc = pcall(x.resolveEntityState, x, c, chap, page)
-                if oks then
-                    -- the most recent chapter (up to the current one) where it changed
-                    local score = 0
-                    for _, list in ipairs({ c.states, c.history }) do
-                        if type(list) == "table" then
-                            for _, st in ipairs(list) do
-                                local ch = type(st) == "table" and tonumber(st.chapter_index or st.chapter)
-                                if ch and (not chap or ch <= chap) and ch > score then score = ch end
-                            end
+            local k = known(view, c, chap, page, whole, full)
+            if k then
+                -- the most recent chapter (up to the current one) where it changed
+                local score = 0
+                for _, l in ipairs({ c.states, c.history }) do
+                    if type(l) == "table" then
+                        for _, st in ipairs(l) do
+                            local ch = type(st) == "table" and tonumber(st.chapter_index or st.chapter)
+                            if ch and (not chap or ch <= chap) and ch > score then score = ch end
                         end
                     end
-                    cands[#cands + 1] = { name = c.name, desc = shortDesc(desc) or shortDesc(role),
-                        score = score, order = i }
                 end
+                cands[#cands + 1] = { name = k.name, desc = k.desc, score = score, order = i }
             end
         end
     end
@@ -102,7 +177,7 @@ function Dashboard:prepareXrayPeople()
     for i = 1, math.min(4, #cands) do list[i] = { name = cands[i].name, desc = cands[i].desc } end
     if #list == 0 then xrayStatus("none_yet", 0); return nil end
     xrayStatus("ok", #list)
-    -- where the reader is: the chapter title (short), from KOReader's table of contents
+    -- where the reader is: the chapter title, from KOReader's table of contents
     local where
     pcall(function()
         local t = self.ui.toc and page and self.ui.toc:getTocTitleByPage(page)
@@ -112,11 +187,35 @@ function Dashboard:prepareXrayPeople()
             -- "IV"): "cap. 1", otherwise the number sits loose beside the label
             local num = t:match("^(%d+)%.?$") or Dashboard.romanNumeral(t:match("^([IVXLCDMivxlcdm]+)%.?$"))
             if num then t = string.format(T("cap. %s"), num) end
-            if #t > 0 then where = Dashboard.cutText(t, 22) end
+            if #t > 0 then where = t end -- 7.34: whole: whoever draws it fits it
         end
     end)
-    Dashboard._xray_people = { file = file, page = page, list = list, where = where }
+    Dashboard._xray_people = { file = file, page = page, pages = Dashboard.docPages(self.ui), list = list, where = where }
     return list
+end
+
+function Dashboard.docPages(ui)
+    local doc = ui and ui.document
+    if not (doc and type(doc.getPageCount) == "function") then return nil end
+    local ok, n = pcall(doc.getPageCount, doc)
+    return ok and tonumber(n) or nil
+end
+
+--- 7.34: the ready list, only if it applies here: made for this book and for a page that
+--- was already read. After going back in the book, or with the pages counted again
+--- (another font size), nothing until it is redone. From memory.
+function Dashboard.xrayReady(plugin, file)
+    local p = plugin and plugin._xray_people
+    if type(p) ~= "table" or p.file ~= file or type(p.list) ~= "table" or #p.list == 0 then return nil end
+    local ui = plugin.ui
+    if ui and ui.document and ui.document.file == file and type(ui.getCurrentPage) == "function" then
+        local ok, now = pcall(ui.getCurrentPage, ui)
+        now = ok and tonumber(now) or nil
+        if now and tonumber(p.page) and now < p.page then return nil end
+        local n = Dashboard.docPages(ui)
+        if n and p.pages and n ~= p.pages then return nil end
+    end
+    return p
 end
 
 --- 6.0.2: title of the chapter of page `page` and how many pages are left in it.
@@ -222,9 +321,9 @@ function Dashboard:xrayPeopleFor(mode, template)
     if mode ~= "screensaver" or not self:isReading(true) then return nil end
     -- 6.3: the sleep screen list decides, on all layouts
     if not self:shows("screensaver", "xray") then return nil end
-    local p = Dashboard._xray_people
     local file = self.ui and self.ui.document and self.ui.document.file
-    if not p or not file or p.file ~= file then return nil end
+    local p = file and Dashboard.xrayReady(self, file)
+    if not p then return nil end
     return p.list, p.where
 end
 
@@ -248,7 +347,10 @@ function Dashboard:checkXrayChapter(pageno)
     if self._xray_chap_fn or Dashboard.quiet_session then return end
     if not self:lockMayShow("xray") then return end
     local key = self:xrayChapterKey(pageno)
-    if not key or key == Dashboard._xray_chap_key then return end
+    -- 7.34: also when going back within the chapter: the list was made further on
+    local ready = Dashboard._xray_people
+    local back = ready and tonumber(ready.page) and tonumber(pageno) and tonumber(pageno) < ready.page
+    if not key or (key == Dashboard._xray_chap_key and not back) then return end
     self._xray_chap_fn = function()
         self._xray_chap_fn = nil
         if Dashboard._suspended or self._closed then return end
