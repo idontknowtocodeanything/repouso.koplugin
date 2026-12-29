@@ -21,6 +21,12 @@ package.loaded["lib/bookshelf_module_kit"] = {
 }
 local D = require("repouso_cards_data")
 local Cards = require("repouso_cards")
+-- the clock at noon: near midnight, "in ten minutes" would be tomorrow
+local r_time, r_date = os.time, os.date
+local noon = r_date("*t"); noon.hour, noon.min, noon.sec = 12, 0, 0
+local shift = r_time(noon) - r_time()
+os.time = function(t) if t then return r_time(t) end return r_time() + shift end -- luacheck: ignore
+os.date = function(f, t) return r_date(f, t or os.time()) end -- luacheck: ignore
 local now = os.time()
 local events, sel, news, wx
 require("repouso_calendarstore").upcoming = function() return events end
@@ -116,9 +122,7 @@ T.ok(draw("weather", 420, 180):find("24°", 1, true) and draw("weather", 420, 18
 T.ok(not draw("weather", 420, 180, { what = "now" }):find("80%", 1, true), "clima: só agora")
 T.ok(draw("dates", 260, 200):find("Viagem|8 dias", 1, true), "datas: a mais próxima em destaque")
 t = draw("today", 260, 300, { weather = false, order = "tasks" })
-if os.date("%d", now) == os.date("%d", now + 600) then -- near midnight the event is tomorrow's
-    T.ok(not t:find("24°", 1, true) and t:find("TAREFAS", 1, true) < t:find("AGENDA", 1, true), "o cartão do dia: partes e ordem")
-end
+T.ok(not t:find("24°", 1, true) and t:find("TAREFAS", 1, true) < t:find("AGENDA", 1, true), "o cartão do dia: partes e ordem")
 T.ok(not draw("today", 260, 300, { agenda = false }):find("AGENDA", 1, true), "sem a agenda")
 -- 7.13: news in one column, always with the source and time asked
 news = { items = {} }
@@ -248,3 +252,4 @@ off[5].callback(); T.ok(not off[5].checked_func() and not SPEC.news.available(),
 off[5].callback(); T.ok(SPEC.news.available() and plug:getSetting("bookshelf_cards_off") == nil, "marca de novo: volta")
 package.loaded["lib/bookshelf_module_kit"] = nil
 os.execute("rm -rf '" .. base .. "'")
+os.time, os.date = r_time, r_date -- luacheck: ignore
