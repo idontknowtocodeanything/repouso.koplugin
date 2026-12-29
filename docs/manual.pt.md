@@ -257,6 +257,8 @@ O Repouso não altera os arquivos nem as telas do Bookshelf e do SimpleUI.
 - **Pôr:** na lista de módulos do Bookshelf, grupo Repouso, ou em **Avançado › Cartões do Repouso no Bookshelf**.
 - **Tocar:** num compromisso, tarefa ou manchete, abre aquele item, se a linha tiver altura para o dedo; no cartão Repouso, o clima e os títulos AGENDA e TAREFAS abrem as suas telas. O resto do cartão segue **Ao tocar**.
 - **"TAREFAS +8":** há 8 tarefas e nenhuma coube.
+- **"Agenda DOM 13 +1":** um compromisso de domingo não coube. **"DEPOIS +4":** quatro, em mais de um dia. Um **"+9"** depois da data conta o que ficou de fora.
+- **Menu Iniciar do Bookshelf:** os cartões mostram até 3 itens; para mais, escolha **Itens** nos ajustes do cartão.
 - **Contagem regressiva vazia:** um toque cadastra a primeira data.
 - **Ajustar:** no Bookshelf, toque e segure o cartão **› Ajustes do módulo**.
 - **Espaço vazio ou páginas a mais ao mudar o zoom:** ligue **Preencher a largura no Bookshelf**, na mesma lista de cartões.

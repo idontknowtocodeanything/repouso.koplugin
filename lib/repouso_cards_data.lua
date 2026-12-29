@@ -219,7 +219,7 @@ local function agendaModel(evs, E, now, opts)
         end
         cur.rows[#cur.rows + 1] = eventRow(e, now, not by_day, opts)
     end
-    local m = { kicker = T("Agenda"), sections = sections, empty = T("Nada na agenda"),
+    local m = { kicker = T("Agenda"), sections = sections, counted = true, empty = T("Nada na agenda"),
         big = "0", word = T("na agenda"), alt = T("Agenda"), line = { T("Nada na agenda") } }
     if first then
         local r = eventRow(first, now, true, {})
@@ -347,9 +347,16 @@ D.tasks = {
 }
 
 --- 7.15: which task to mark: a wide row for each (the card's are
---- narrow for a finger). 7.22: once marked, it can be undone.
-function D.tasks.choose(plugin, list)
-    local UIManager = require("ui/uimanager")
+--- narrow for a finger). 7.22: once marked, it can be undone. 7.33.1: more tasks than rows:
+--- "mais N tarefas ›" shows the next ones in the same window. `from`: the first one shown.
+function D.tasks.choose(plugin, list, from)
+    from = from or 1
+    local UIManager, Popup = require("ui/uimanager"), require("repouso_popup")
+    -- the tasks of a page: with the title and the two last rows, they fit in the height
+    local page = math.min(7, math.floor(require("device").screen:getHeight() * 0.9 / Popup.touchRow()) - 3)
+    page = math.max(1, page)
+    -- (the row that would say "mais 1 tarefa" shows that task)
+    local last = #list - from <= page and #list or from + page - 1
     local dlg
     local function mark(it)
         -- 7.26: the same "Feita ✓" as the panel, with Undo, also in TaskNotes; one that
@@ -359,10 +366,11 @@ function D.tasks.choose(plugin, list)
         if it.tasknote then return panels().showTaskNote(plugin, it.tasknote, false) end
         return panels().showTaskDetails(plugin, it)
     end
+    local function go(at) return function() UIManager:close(dlg); D.tasks.choose(plugin, list, at) end end
     local buttons = {}
-    for i, it in ipairs(list) do
-        if i > 7 then break end
-        buttons[i] = {
+    for i = from, last do
+        local it = list[i]
+        buttons[#buttons + 1] = {
             {
                 text = "○  " .. ((it.title or ""):gsub("%s+", " ")),
                 align = "left",
@@ -374,12 +382,12 @@ function D.tasks.choose(plugin, list)
             },
         }
     end
-    buttons[#buttons + 1] = { { text = T("Fechar"), callback = function() UIManager:close(dlg) end } }
-    dlg = require("ui/widget/buttondialog"):new{
-        title = T("Marcar como feita"),
-        title_align = "center", info_face = require("repouso_popup").titleFace(),
-        buttons = require("repouso_popup").tall(buttons),
-    }
+    if last < #list then
+        buttons[#buttons + 1] = { { text = string.format(T("mais %d tarefas"), #list - last) .. " ›", callback = go(last + 1) } }
+    end
+    local close = { text = T("Fechar"), callback = function() UIManager:close(dlg) end }
+    buttons[#buttons + 1] = from > 1 and { { text = T("‹ Anteriores"), callback = go(from - page) }, close } or { close }
+    dlg = Popup.dialog(plugin, { title = T("Marcar como feita"), title_align = "center", buttons = buttons })
     UIManager:show(dlg)
     return dlg
 end
@@ -440,6 +448,7 @@ local function weatherModel(cur, days, E, opts)
     m.line[1] = (temp or "") .. (cur and cur.desc and cur.desc ~= "" and " " .. cur.desc or "")
     if today.max and today.min then m.line[2] = today.max .. " / " .. today.min end
     if cur and cur.rain then m.line[3] = cur.rain end
+    m.fixed = #m.line -- (parts of the same forecast: no count when one does not fit)
     if opts.what == "days" then m.icon = nil; m.kicker = m.kicker or T("Clima")
     else
         m.value = temp
@@ -460,7 +469,7 @@ local function weatherModel(cur, days, E, opts)
         end
         m.sections, m.uncounted = { { rows = rows, near = true } }, true
         if opts.what == "days" then
-            m.line = {}
+            m.line, m.fixed = {}, nil
             for i = 1, math.min(5, #rows) do
                 m.line[i] = rows[i].lead .. " " .. rows[i].text
             end
@@ -489,7 +498,7 @@ D.weather = {
         local data = weather(plugin)
         local We = require("repouso_weather")
         local cur, days = nil, {}
-        local max = tonumber(Cards.opt(ctx, "days", 5)) or 5
+        local max = tonumber(Cards.opt(ctx, "days", E.free_h and 3 or 5)) or 5
         if data then
             local c = data.current -- (old: Weather.load already swapped it for this hour's forecast, or removed it)
             if c and c.temp then
@@ -665,6 +674,7 @@ local function datesModel(list, now)
     if list[2] then m.line[2] = rows[2].lead .. " · " .. list[2].title end
     m.more = #list - #m.line
     m.low = { m.line[1] }
+    m.menu = 2 -- (in the start menu, with the highlight, three)
     table.remove(rows, 1)
     if #rows > 0 then m.sections = { { label = T("DEPOIS"), rows = rows } } end
     m.empty = nil
@@ -738,6 +748,7 @@ D.today = {
         local date = d.date or ""
         local m = {
             kicker = date,
+            menu_each = 2, counted = true, -- 7.33.1: what neither AGENDA nor TAREFAS tells goes after the date
             value = show_w and d.temp or nil,
             value_tap = show_w and d.temp and "weather" or nil,
             sub = show_w and d.desc or nil,
@@ -786,7 +797,7 @@ D.today = {
             if r then m.line[#m.line + 1] = (r.lead:gsub("%s+$", "")) .. " " .. r.text end
             if #sec.rows > 0 then more = more + (sec.total or #sec.rows) - 1 end
         end
-        if #m.line == m.fixed then m.line[#m.line + 1] = m.empty end
+        if #m.line == m.fixed then m.line[#m.line + 1] = m.empty; m.fixed = #m.line end
         m.more = more
         return m
     end,

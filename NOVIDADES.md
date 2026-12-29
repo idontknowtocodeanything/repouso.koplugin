@@ -2,6 +2,15 @@
 
 This version and the ones it fixes. Earlier ones are in [Releases](https://github.com/idontknowtocodeanything/repouso.koplugin/releases).
 
+## 7.33.1
+
+Fixes for the Bookshelf cards.
+
+- **Mark as done** now reaches every task on the card: "12 more tasks ›" shows the next ones.
+- **Agenda card:** it tells which day did not fit ("SUN 13 +1"). The one-row Repouso card and the pinned note say how much they leave out.
+- **Start menu:** the cards are short, and every event, task and headline can be tapped. Set **Items** for a longer list.
+- **Large letters:** no line is cut in half, the smallest cards never cut the number or the time, and Countdown has its own icon.
+
 ## 7.33
 
 The Bookshelf cards. Coming from 7.31 or older, restart KOReader right after installing.

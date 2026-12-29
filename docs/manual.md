@@ -257,6 +257,8 @@ Repouso does not change the files or screens of Bookshelf and SimpleUI.
 - **Adding:** in Bookshelf's module list, Repouso group, or in **Advanced › Repouso cards in Bookshelf**.
 - **Tap:** an event, a task or a headline opens itself, if its row is tall enough for a finger; on the Repouso card, the weather and the AGENDA and TASKS titles open their own screens. The rest of the card follows **On tap**.
 - **"TASKS +8":** there are 8 tasks and none fit.
+- **"Agenda SUN 13 +1":** one event on Sunday did not fit. **"LATER +4":** four, on more than one day. A **"+9"** after the date counts what was left out.
+- **Bookshelf's start menu:** the cards show up to 3 items; for more, set **Items** in the card's settings.
 - **Empty countdown:** a tap adds the first date.
 - **Adjusting:** in Bookshelf, press and hold the card and open its module settings.
 - **Empty space or extra pages when you change the zoom:** turn on **Fill the width in Bookshelf**, in the same card list.

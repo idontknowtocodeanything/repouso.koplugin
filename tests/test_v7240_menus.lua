@@ -242,7 +242,8 @@ T.eq(tall, 1, "a janela de escolha")
 UIManager.show, popup.tall = real_show, real_tall
 for _, f in ipairs({ "lib/repouso_cards.lua", "lib/repouso_cards_data.lua" }) do
     local h = io.open(f); local src = h:read("*a"); h:close()
-    T.ok(src:find('require("repouso_popup").tall(buttons)', 1, true) ~= nil, "os cartões: " .. f)
+    -- (7.33.1: or the common dialog, which makes its rows tall itself)
+    T.ok(src:find('require("repouso_popup").tall(buttons)', 1, true) or src:find("Popup.dialog(", 1, true), "os cartões: " .. f)
 end
 
 T.suite("7.24: \"‹ Voltar\" à esquerda, Apagar por último e o menu Noite")

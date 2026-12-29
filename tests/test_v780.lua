@@ -184,6 +184,6 @@ end
 T.ok(okw and side(wcard), "cartão largo: as listas ao lado")
 local oks, scard = pcall(spec.render, { width = 300, scale = 100 })
 local stxt = oks and table.concat(texts(scard), "|") or ""
-T.ok(stxt:find("Compromisso 3", 1, true) and not stxt:find("Compromisso 5", 1, true), "sem altura nem limite: três por seção, para não passar da tela (7.12)")
+T.ok(stxt:find("Compromisso 2", 1, true) and not stxt:find("Compromisso 3", 1, true), "sem altura: duas por seção, para o Menu Iniciar ficar curto (7.33.1)")
 package.loaded["lib/bookshelf_module_kit"] = nil
 BS.summary = real_sum

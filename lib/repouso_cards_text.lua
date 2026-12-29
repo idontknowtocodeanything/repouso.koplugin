@@ -24,6 +24,12 @@ function Text.begin(E, text, size, w, lines, s)
     return all, n
 end
 
+--- 7.33.1: the size at which the value fits whole, down to 12 px: it never gets an ellipsis.
+function Text.shrink(E, big, size)
+    while size * E.ref > 1200 and E.measure(big, size, true, E.ref) > E.w do size = size - 1 end
+    return size
+end
+
 --- The minimum cell with a name: "8 dias" and "Viagem", "11:00" and "Reunião"; the day
 --- (m.day), when it is not today, comes before the name. nil: no room for that.
 function Text.named(E, m, h)
@@ -33,6 +39,11 @@ function Text.named(E, m, h)
     local line, size = E.lineH(12, false, E.ref), 30
     local function high() return E.lineH(size, true, E.ref) end
     while size > 14 and (E.measure(big, size, true, E.ref) > E.w or high() + (1 + day) * line > h) do size = size - 2 end
+    if E.measure(big, size, true, E.ref) > E.w then
+        size = Text.shrink(E, big, size)
+        -- so little width: a short word whole rather than two letters of the name
+        if E.measure(m.name:match("%S+") or "", 12, false, E.ref) > E.w then return nil end
+    end
     if E.measure(big, size, true, E.ref) > E.w or high() + line > h then return nil end
     local g = W.VG:new{ align = "center", E.text(big, size, E.ink, true) }
     if above then g[2] = E.text(above, 12, E.muted, above == m.day) end
@@ -104,6 +115,11 @@ function Text.minimum(E, m)
     local size, least = 30, 14
     local function high() return E.lineH(size, true, E.ref) end
     while size > least and E.measure(big, size, true, E.ref) > E.w do size = size - 2 end
+    size = Text.shrink(E, big, size)
+    if E.measure(big, size, true, E.ref) > E.w then
+        local icon = E.sym and E.icon(E.sym, math.floor(math.min(E.w, h) * 0.8))
+        if icon then return icon end
+    end
     local words, top = { m.word or m.kicker, m.alt }, size
     while size > least and high() + line > h do size = size - 2 end
     local word, n = pick(words, h - high())
@@ -124,29 +140,52 @@ function Text.minimum(E, m)
         return g
     end
     size = top
-    local function side() return math.floor(high() * 0.8) end
-    while size > least and (high() > h or E.measure(big, size, true, E.ref) + side() + 4 > E.w) do size = size - 2 end
-    local fits = E.measure(big, size, true, E.ref) + side() + 4 <= E.w
-    local icon = E.sym and E.icon(E.sym, fits and side() or math.floor(math.min(E.w, h) * 0.8))
+    local gap = 10
+    local function side() return E.sym and math.floor(high() * 0.8) + gap or 0 end
+    local function wide() return E.measure(big, size, true, E.ref) end
+    while size > least and high() > h do size = size - 2 end
+    -- 7.33.1: low and wide: the word beside the value ("8 dias"), with the icon if it fits too
+    local tall = size
+    for _, with in ipairs({ true, false }) do
+        for i = 1, 2 do
+            local t = words[i]
+            local room = t and t ~= "" and E.w - E.measure(t, 12, false, E.ref) - gap or 0
+            size = tall
+            while size > 18 and wide() + (with and side() or 0) > room do size = size - 2 end
+            if wide() + (with and side() or 0) <= room then
+                local row = E.W.HG:new{ align = "center" }
+                local icon = with and E.sym and E.icon(E.sym, side() - gap)
+                if icon then row[1] = icon; row[2] = E.W.HS:new{ width = gap } end
+                row[#row + 1] = E.text(big, size, E.ink, true)
+                row[#row + 1] = E.W.HS:new{ width = gap }
+                row[#row + 1] = E.text(t, 12, E.muted)
+                return row
+            end
+        end
+    end
+    size = tall
+    while size > least and wide() + side() > E.w do size = size - 2 end
+    local fits = wide() + side() <= E.w
+    local icon = E.sym and E.icon(E.sym, fits and side() - gap or math.floor(math.min(E.w, h) * 0.8))
     if not icon then return E.text(big, size, E.ink, true) end
     if not fits then return icon end
-    return E.W.HG:new{ align = "center", icon, E.W.HS:new{ width = 4 }, E.text(big, size, E.ink, true) }
+    return E.W.HG:new{ align = "center", icon, E.W.HS:new{ width = gap }, E.text(big, size, E.ink, true) }
 end
 
 local function valueWidth(E, m, s)
     return E.measure(m.value, 26, true, s) + (m.icon and E.lineH(26, true, s) + E.gap(8, s) or 0)
 end
-local function subFits(E, m, s)
-    return valueWidth(E, m, s) + E.gap(10, s) + E.measure(m.sub, 13, false, s) <= E.w
+function Text.subFits(E, m, s, w, sub)
+    return valueWidth(E, m, s) + E.gap(10, s) + E.measure(sub or m.sub, 13, false, s) <= (w or E.w)
 end
 --- Can the complement leave its own line? Beside the value if it fits; the weather's, that
 --- the icon already tells, goes.
 function Text.canCompact(E, m)
-    return m.sub and m.sub ~= "" and (m.icon ~= nil or subFits(E, m, E.ref))
+    return m.sub and m.sub ~= "" and (m.icon ~= nil or Text.subFits(E, m, E.ref))
 end
 --- The value `v` with the complement beside it, if it fits.
 function Text.beside(E, m, v, w)
-    if m.icon and not subFits(E, m, E.ref) then return v end
+    if m.icon and not Text.subFits(E, m, E.ref, w) then return v end
     return E.W.HG:new{ align = "center", v, E.W.HS:new{ width = E.gap(10) },
         E.text(m.sub, 13, E.muted, false, w - valueWidth(E, m, E.s) - E.gap(10)) }
 end

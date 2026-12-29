@@ -98,6 +98,7 @@ D.note = {
                 big = "+",
                 word = title,
                 alt = T("Nota"),
+                fixed = 2,
                 line = { title, T("Toque para escrever") },
                 empty = T("Toque para escrever"),
             })
@@ -105,7 +106,7 @@ D.note = {
         local label = n and (n.id and require("repouso_handnote").idDate(n.id) or os.date("%d/%m/%Y", n.mtime))
             or title
         if E.level == "line" or (E.h and E.h < E.lineH(14, false, E.ref) * 2) then
-            return Cards.build(E, { kicker = title, big = label:match("^%S+"), word = title, line = { title, label } })
+            return Cards.build(E, { kicker = title, big = label:match("^%S+"), word = title, fixed = 2, line = { title, label } })
         end
         local cap_h = E.lineH(12, false, 100) + 4
         local caption = Cards.opt(ctx, "caption", true) and (not E.h or E.h > cap_h * 4) and E.cols >= 12
@@ -121,7 +122,7 @@ D.note = {
         if not bb then
             return Cards.build(
                 E,
-                { kicker = title, big = label:match("^%S+"), word = title, line = { title, label }, empty = label }
+                { kicker = title, big = label:match("^%S+"), word = title, fixed = 2, line = { title, label }, empty = label }
             )
         end
         local g = W.VG:new{
@@ -172,10 +173,12 @@ local function pinned(plugin, now)
                 and rel:lower():match("%.md$")
                 and lfs.attributes(sc.dir .. "/" .. rel)
             if a and a.mode == "file" then
+                local v = VN.viewData(sc.dir, rel)
                 return {
                     rel = rel,
                     name = VN.title(rel),
-                    blocks = VN.viewData(sc.dir, rel).blocks or {},
+                    blocks = v.blocks or {},
+                    cut = v.cut_after, -- a huge note: how many lines there are is not known
                     sig = rel .. (a.modification or 0) .. ":" .. (a.size or 0),
                 }
             end
@@ -199,14 +202,14 @@ local function pinModel(n, opts)
     local VN = require("repouso_vaultnotes")
     local name = VN.shown(n.name)
     local function flat(s) return (VN.shown(s):gsub("[%s_]+", " "):gsub("^ ", ""):gsub(" $", "")) end
-    local rows, open = {}, 0
+    local rows, open, total = {}, 0, 0
     for i, b in ipairs(n.blocks) do
         if b.task == "open" then open = open + 1 end
         -- the repeated title at the top of the note takes no room
         local skip = (i == 1 and b.heading and flat(b.text) == flat(name))
             or (opts.what == "open" and b.task ~= "open")
-            or #rows >= 40
-        if not skip then
+        if not skip then total = total + 1 end
+        if not skip and #rows < 40 then
             local t = b.text
             if #t > 400 then t = t:sub(1, 400):gsub("[\192-\255][\128-\191]*$", "") .. "…" end
             rows[#rows + 1] = { text = t }
@@ -216,10 +219,12 @@ local function pinModel(n, opts)
         kicker = name,
         big = open > 0 and tostring(open) or T("Nota"),
         word = open > 0 and T("a fazer") or name,
-        uncounted = true,
+        uncounted = n.cut,
         empty = opts.what == "open" and T("Nada a fazer nesta nota") or T("A nota está vazia."),
-        sections = { { rows = rows, wrap = true } },
+        sections = { { rows = rows, total = total, wrap = true } },
         line = { name },
+        fixed = 1,
+        more = not n.cut and total > 1 and total - 1 or 0,
     }
     if rows[1] then m.line[2] = rows[1].text end
     return m
