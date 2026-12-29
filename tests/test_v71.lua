@@ -317,7 +317,7 @@ T.eq(csent[2], '"c1"', "perguntou se mudou")
 do
     local Safe = require("repouso_safe")
     local real_write, fresh = Safe.writeFile, HttpClient.get
-    HttpClient.get = function() return ics, nil, 200, { ETag = '"c2"' } end
+    HttpClient.get = function() return (ics:gsub("Teste", "Novo")), nil, 200, { ETag = '"c2"' } end
     Safe.writeFile = function() return false end
     local okw = CalendarStore.downloadAll(cdir, { url })
     Safe.writeFile, HttpClient.get = real_write, fresh

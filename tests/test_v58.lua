@@ -26,6 +26,9 @@ os.execute = function(c) cmds[#cmds + 1] = c; return 0 end -- luacheck: ignore
 local probe = os.tmpname()
 local real_path = Main.KAF_PROBE
 Main.KAF_PROBE = probe
+local real_path_fn, real_look = Main.kafPath, Main.KAF_LOOK
+Main.kafPath = function() return probe end -- 7.32: one file per attempt; here, always the same
+Main.KAF_LOOK = Main.KAF_WAIT -- (and one look per attempt)
 os.remove(probe)
 local decided
 local real_keep = Main.keepFrameworkFlag
@@ -48,8 +51,44 @@ decided = nil
 S.runScheduled()
 T.eq(decided, nil, "dormiu de novo antes de decidir: fica para o próximo despertar")
 Main._suspended = nil
+-- 7.31.4: an attempt without an answer is repeated
+for _ = 1, 3 do S.runScheduled() end
+os.remove(probe)
+local function list(t) local h = io.open(probe, "w"); h:write(t); h:close() end
+local answers = { "falhou ao registrar", "recriado" }
+local asked = 0
+Main.keepFrameworkFlag = function() asked = asked + 1; return answers[asked] end
+cmds = {}
+Main.checkFrameworkFlag()
+S.runScheduled(); T.eq(#cmds, 1, "sem resposta: espera antes de repetir")
+S.runScheduled(); T.eq(#cmds, 2, "e pergunta de novo")
+list("x"); S.runScheduled(); S.runScheduled(); T.eq(#cmds, 3, "não deu para registrar: outra vez")
+list("x"); S.runScheduled(); S.runScheduled(); S.runScheduled(); T.eq(#cmds .. " " .. asked, "3 2", "recriado: para")
+do -- the answer goes to the log
+    local Log, said = require("repouso_log"), {}
+    local info, keep = Log.info, Main.keepFrameworkFlag
+    Log.info = function(t) said[#said + 1] = t end
+    Main.keepFrameworkFlag = function() return "presente" end
+    cmds = {}
+    Main.checkFrameworkFlag(); list("x"); for _ = 1, 5 do S.runScheduled() end
+    Log.info, Main.keepFrameworkFlag = info, keep
+    T.eq(#cmds .. " " .. table.concat(said, "|"), "1 sem framework: serviço do bloqueio presente", "presente: anota e para")
+end
+cmds = {}
+Main.checkFrameworkFlag()
+for _ = 1, 20 do S.runScheduled() end
+T.eq(#cmds, 4, "nunca responde: quatro tentativas e desiste")
+cmds = {}
+Main.checkFrameworkFlag(); S.runScheduled(); Main._suspended = true; S.runScheduled(); Main._suspended = nil
+for _ = 1, 5 do S.runScheduled() end
+T.eq(#cmds, 1, "dormiu entre as tentativas: para")
+cmds = {}
+Main.checkFrameworkFlag(); S.runScheduled(); Main.checkFrameworkFlag()
+for _ = 1, 20 do S.runScheduled() end
+T.eq(#cmds, 5, "acordou de novo: só a rodada nova continua")
 os.remove(probe)
 Main.keepFrameworkFlag, Main.KAF_PROBE = real_keep, real_path
+Main.kafPath, Main.KAF_LOOK = real_path_fn, real_look
 os.getenv, os.execute, Device.isKindle = real_getenv, real_exec, real_isk -- luacheck: ignore
 T.eq(Main.checkFrameworkFlag(), "com framework", "com framework: nada")
 

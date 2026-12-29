@@ -57,7 +57,6 @@ function Panels.editTask(plugin, it, d, back, after)
     for k, v in pairs(orig) do cur[k] = v end
     -- a too long description arrived truncated: editing here would erase the rest
     local desc_cut = #(orig.description or "") >= DESC_EDIT_MAX
-    local ButtonDialog = require("ui/widget/buttondialog")
     local Safe = require("repouso_safe")
     local dlg
     local show
@@ -114,9 +113,8 @@ function Panels.editTask(plugin, it, d, back, after)
             { { text = T("‹ Voltar"), callback = function() UIManager:close(choose); show() end },
               { text = T("Sem data"), callback = function() set("") end } },
         }
-        choose = ButtonDialog:new{ title = title, title_align = "center", info_face = require("repouso_popup").titleFace(),
-            buttons = require("repouso_popup").tall(rows),
-            tap_close_callback = function() show() end } -- tapping outside = Voltar
+        choose = require("repouso_popup").dialog(plugin, { title = title, title_align = "center", buttons = rows,
+            tap_close_callback = function() show() end }) -- tapping outside = Voltar
         UIManager:show(choose)
     end
 
@@ -168,13 +166,13 @@ function Panels.editTask(plugin, it, d, back, after)
                     Safe.call("editar tarefa", save)
                 end } },
         }
-        dlg = ButtonDialog:new{
+        dlg = require("repouso_popup").dialog(plugin, {
             title = T("Editar tarefa"),
-            title_align = "center", info_face = require("repouso_popup").titleFace(),
-            buttons = require("repouso_popup").tall(rows),
+            title_align = "center",
+            buttons = rows,
             dismissable = not changed,
             tap_close_callback = back,
-        } -- with changes, only Cancelar or Salvar close
+        }) -- with changes, only Cancelar or Salvar close
         UIManager:show(dlg)
     end
     show()

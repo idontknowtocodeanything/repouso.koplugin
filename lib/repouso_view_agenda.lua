@@ -156,7 +156,7 @@ function DashboardView.weekStrip(events, now)
     for _, ev in ipairs(events or {}) do
         local s = ev.start
         local f = math.max(ev.finish or s, s + 1) - 1
-        local t = s
+        local t = math.max(s, startOfDay(now)) -- 7.32: from today on: 8 days since the start left out a long trip
         local guard = 0
         while t <= f and guard < 8 do
             has[os.date("%Y-%m-%d", t)] = true
@@ -176,6 +176,16 @@ function DashboardView.weekStrip(events, now)
             today = i == 0,
             has = has[os.date("%Y-%m-%d", t)] or false,
         }
+    end
+    return out
+end
+
+--- 7.32: the events begun on an earlier day that still take this one (`noon`: its
+--- midday): a trip shows on its first day, and the others are not free.
+function DashboardView.ongoing(events, noon)
+    local out, day = {}, startOfDay(noon)
+    for _, e in ipairs(events or {}) do
+        if e.start and e.start < day and (e.finish or e.start) > noon then out[#out + 1] = e end
     end
     return out
 end
@@ -277,6 +287,17 @@ function DashboardView.pinned(events, ev, used, max_height, row_h)
     return out
 end
 
+--- 7.32: what the AGENDA label says when something did not fit: "+ 2 hoje" if it is from today;
+--- on the panel, where the label opens the week, "Semana ›". nil: nothing to say (the sleep screen).
+function DashboardView.moreEvents(today, panel)
+    if today > 0 then return string.format(T("+ %d hoje"), today) .. (panel and " ›" or "") end
+    return panel and T("Semana") .. " ›" or nil
+end
+
+--- Does it count as today (it starts today or was already going)?
+--- Tasks do not count: they have their own line ("4 tarefas para hoje").
+function DashboardView.isToday(e, now) return not e.is_task and startOfDay(e.start) <= startOfDay(now) end
+
 -- `min_row`: the row height (7.31: on the Today tab, the tappable one; the label too)
 local function buildAgenda(ctx, width, max_height, min_row)
     ctx = DashboardView.withoutPast(ctx)
@@ -365,8 +386,11 @@ local function buildAgenda(ctx, width, max_height, min_row)
     end
     -- 7.9.2: what did not fit, in the label (takes no line: always shows)
     if shown < total then
-        local n = total - shown
-        group[1] = head(label_text, n > 1 and string.format(T("+ %d eventos"), n) or T("+ 1 evento"))
+        local today = 0
+        for _, ev in ipairs(ctx.events) do
+            if not group.names[ev] and DashboardView.isToday(ev, ctx.now) then today = today + 1 end
+        end
+        group[1] = head(label_text, DashboardView.moreEvents(today, ctx.mode ~= "screensaver"))
     end
     return group, shown
 end

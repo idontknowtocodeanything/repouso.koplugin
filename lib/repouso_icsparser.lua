@@ -97,7 +97,7 @@ local FIXED = {
     ["SA Eastern Standard Time"] = -10800,
     ["Central Brazilian Standard Time"] = -14400,
     ["SA Western Standard Time"] = -14400,
-    ["UTC Standard Time"] = 0, ["GMT Standard Time"] = 0,
+    ["UTC Standard Time"] = 0, ["Greenwich Standard Time"] = 0,
 }
 
 -- Zones with daylight saving time, current rules.
@@ -118,6 +118,7 @@ local DST = {
     ["America/Los_Angeles"] = { -28800, "us" },
     ["Eastern Standard Time"] = { -18000, "us" },
     ["Pacific Standard Time"] = { -28800, "us" },
+    ["GMT Standard Time"] = { 0, "eu" }, -- Outlook's name for London and Lisbon
     ["W. Europe Standard Time"] = { 3600, "eu" },
     ["Romance Standard Time"] = { 3600, "eu" },
 }
@@ -264,8 +265,8 @@ function IcsParser.parseDateTime(value, params)
 end
 
 local function unescape(s)
-    s = s:gsub("\\[nN]", "\n"):gsub("\\,", ","):gsub("\\;", ";"):gsub("\\\\", "\\")
-    return s
+    -- in one pass: "\\n" in the file is a backslash and an n, not a line break
+    return (s:gsub("\\([nN,;\\])", function(c) return (c == "n" or c == "N") and "\n" or c end))
 end
 
 local function oneLine(s)
@@ -325,7 +326,7 @@ local function parseRRule(v)
     for k, val in v:gmatch("([^;=]+)=([^;]+)") do r[k:upper()] = val end
     local freq = r.FREQ and r.FREQ:upper()
     if freq ~= "DAILY" and freq ~= "WEEKLY" and freq ~= "MONTHLY" and freq ~= "YEARLY" then
-        return { unsupported = true }
+        return { unsupported = true, until_raw = r.UNTIL }
     end
     local rule = {
         freq = freq,
@@ -342,6 +343,7 @@ local function parseRRule(v)
     -- dates, the event shows only the first occurrence.
     if r.BYWEEKNO or r.BYHOUR or r.BYMINUTE or r.BYSECOND then
         rule.unsupported = true
+        rule.clock = not r.BYWEEKNO and { r.BYHOUR, r.BYMINUTE, r.BYSECOND } or nil
     end
     if r.BYDAY then
         rule.byday = {}
@@ -707,6 +709,15 @@ function IcsParser.parse(text, calendar_name)
     -- event appears only on the first date; the diagnostics count how many
     local unsupported = 0
     for _, e in ipairs(events) do
+        -- 7.32: BYHOUR=9;BYMINUTE=0 on a 9:00 event only repeats what DTSTART says
+        local at = e.rrule and e.rrule.clock
+        if at and e.start.kind ~= "date" then
+            local secs, same = e.start.secs, true
+            for i, v in pairs({ floor(secs / 3600), floor(secs / 60) % 60, secs % 60 }) do
+                if at[i] and tonumber(at[i]) ~= v then same = false end
+            end
+            if same then e.rrule.unsupported = nil end
+        end
         if e.rrule and e.rrule.unsupported then unsupported = unsupported + 1 end
     end
     meta.unsupported = unsupported
@@ -741,7 +752,7 @@ local function expand(ev, from, to, out, overridden)
     local length = eventLength(ev)
     local function emitAt(dt)
         local key = occurrenceKey(ev, dt)
-        if ev.exdates[key] then return end
+        if ev.exdates[key] or ev.exdates["d" .. dt.dn] then return end -- also an EXDATE with only the date
         if overridden and overridden[key] then return end
         local s, f
         if all_day then

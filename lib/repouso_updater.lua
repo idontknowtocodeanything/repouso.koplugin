@@ -392,6 +392,15 @@ function Updater.backupVersion(dir)
     return Updater.parseVersion(readFile((dir or PLUGIN_DIR) .. "/" .. Updater.BACKUP .. "/_meta.lua"))
 end
 
+--- 7.32: from here on, modules opened for the first time come from the version in memory
+--- (see carregar.lua) until KOReader restarts. Returns that version.
+local function hold(dir)
+    local Load = package.loaded["repouso_carregar"]
+    if type(Load) ~= "table" or not Load.hold or Load.DIR ~= dir then return nil end
+    Load.hold()
+    return Load.running
+end
+
 --- Goes back to the kept version. The current one goes to `.anterior` (you can go back
 --- again). Returns (restored version, no. of files) or (nil, error).
 function Updater.restore(dir, lfs)
@@ -399,6 +408,7 @@ function Updater.restore(dir, lfs)
     lfs = lfs or require("libs/libkoreader-lfs")
     local saved = dir .. "/" .. Updater.BACKUP
     local version = Updater.backupVersion(dir)
+    hold(dir)
     if not version then return nil, "não há versão anterior guardada" end
     local files = Updater.localFiles(saved, lfs)
     local has_main = false
@@ -546,6 +556,7 @@ function Updater.install(http, dir, lfs, opts)
     http = patient(http or require("repouso_http"), opts)
     dir = dir or PLUGIN_DIR
     lfs = lfs or require("libs/libkoreader-lfs")
+    local running = hold(dir)
     local tmp = dir .. "/.update"
     -- a swap that stopped midway (storage full) finishes first: without its mark,
     -- files of two versions would remain
@@ -616,7 +627,10 @@ function Updater.install(http, dir, lfs, opts)
     -- keeps the current version to be able to go back (if it fails, installs anyway).
     -- 7.30: the same version on top does not take the place of the kept previous one
     local saved = Updater.backupVersion(dir)
-    if not saved or saved == version or Updater.installed(dir) ~= version then pcall(Updater.backup, dir, lfs) end
+    -- 7.32: a second update before restarting keeps the copy of the version in memory
+    if not saved or saved == version or (saved ~= running and Updater.installed(dir) ~= version) then
+        pcall(Updater.backup, dir, lfs)
+    end
 
     -- 2) mark "all downloaded": if KOReader crashes during the swap, the next
     --    start finishes the swap (Updater.finishPending) instead of leaving

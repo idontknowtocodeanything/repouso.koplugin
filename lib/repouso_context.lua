@@ -143,8 +143,8 @@ end
 --- from what is already stored (no network), as on the panel.
 function Dashboard:standEvents(now)
     local urls, labels = self:calendarUrls()
-    local events = self:dropSyncedEvents(CalendarStore.upcoming(self:icsDir(), urls, 2, now, labels))
-    return self:withTaskEvents(self:filterCalendars(events, now), now, now + 2 * 86400, now)
+    local events = self:dropSyncedEvents(CalendarStore.upcoming(self:icsDir(), urls, 1, now, labels))
+    return self:withTaskEvents(self:filterCalendars(events, now), now, CalendarStore.horizon(now, 1), now)
 end
 
 function Dashboard:buildContext(mode)
@@ -214,7 +214,7 @@ function Dashboard:buildContext(mode)
     end
     -- holidays and due tasks enter the agenda after the summary (they do not count as events)
     if show_agenda then
-        local to = now + (tonumber(days) or 7) * 86400
+        local to = CalendarStore.horizon(now, days)
         events = self:withHolidays(events, now, to)
         events = self:withTaskEvents(events, now, to, now)
         -- Mindwtr task with a time: the same reminder as events
@@ -224,7 +224,7 @@ function Dashboard:buildContext(mode)
             local okr, _, tev = pcall(Extras.Agenda.reminder, tasks_only, now, self:getSetting("reminder_min"))
             if okr and tev then
                 reminder = string.format(
-                    "Em %d min · Tarefa: %s",
+                    T("Em %d min · Tarefa: %s"),
                     math.max(1, math.ceil((tev.start - now) / 60)),
                     tev.summary or ""
                 )
@@ -408,6 +408,11 @@ function Dashboard:buildContext(mode)
         return ok and a or nil
     end)()
 
+    local fresh_text, fresh_at
+    if mode == "standby" then
+        local okf, txt, at = pcall(self.freshText, self, now)
+        if okf then fresh_text, fresh_at = txt, at end
+    end
     local ctx = {
         mode = mode,
         now = now,
@@ -496,8 +501,8 @@ function Dashboard:buildContext(mode)
                 return Dashboard.batteryDays(self:getSetting("battery_log"), Device:getPowerDevice():getCapacity())
             end)
             return ok and n or nil end)() or nil,
-        fresh_text = mode == "standby" and (function()
-            local ok, t = pcall(self.freshText, self, now); return ok and t or nil end)() or nil,
+        fresh_text = fresh_text,
+        fresh_at = fresh_at, -- 7.32: when it is from (the weather block does not repeat the time)
         getCover = getCover,
         show_battery = self:getSetting("show_battery"),
         show_icons = self:getSetting("show_icons"),
@@ -669,7 +674,8 @@ function Dashboard:almanacOptions(now, events, with_weather, mode)
         local okh, Holidays = pcall(require, "repouso_holidays")
         if okh and Holidays then
             local okl, list =
-                pcall(Holidays.between, sod, sod + 60 * 86400, { state = self:getSetting("holiday_state") })
+                pcall(Holidays.between, sod, sod + 60 * 86400,
+                    { state = self:getSetting("holiday_state"), custom = Holidays.loadCustom(self:icsDir()) })
             for _, h in ipairs(okl and list or {}) do
                 if h.start >= sod and (not best or h.start < best.start) then
                     best = { name = h.summary, start = h.start }

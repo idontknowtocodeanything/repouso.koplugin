@@ -227,4 +227,6 @@ function List.open(plugin, model)
     return scr
 end
 
+require("repouso_safe").paint(List, "jogos")
+
 return List

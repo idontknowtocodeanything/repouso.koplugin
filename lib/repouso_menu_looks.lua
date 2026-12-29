@@ -182,13 +182,11 @@ function Dashboard:themeHours(tm)
 end
 
 --- What shows on each screen belongs to the layout; here, theme, font, dates, the
---- footer and taps. 7.24: the panel clock, morning summary and close with
---- one tap are in Settings · Today.
+--- footer and taps.
 function Dashboard:_menuLooks()
     return self:liveMenu({
         text = "Tela e letra",
-        help_text = "O que aparece em cada tela se escolhe em Modelo do painel e Modelo da tela de descanso; "
-            .. "o relógio do painel, em Mais › Ajustes do painel.",
+        help_text = "O que aparece em cada tela se escolhe em Modelo do painel e Modelo da tela de descanso.",
     }, function(live, rare)
         return Dashboard.rows(
             self:themeRow(),

@@ -299,7 +299,7 @@ end
 
 --- 7.31: the smallest tap row of the Today tab.
 function DashboardView.rowMin() return Style.px(48) end
---- 7.31: on the Today tab, a tappable label ("AGENDA · HOJE   + 5 eventos"): with the gap of
+--- 7.31: on the Today tab, a tappable label ("AGENDA · HOJE   Semana ›"): with the gap of
 --- `above` px above it, the area has at least rowMin(); the shortfall is padding below.
 function DashboardView.tapLabel(w, above, action)
     local pad = DashboardView.rowMin() - above - w:getSize().h

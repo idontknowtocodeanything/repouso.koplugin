@@ -325,7 +325,7 @@ function Panels.sendSoon(plugin, delay)
     if Panels._send_task then UIManager:unschedule(Panels._send_task) end
     Panels._send_task = function()
         Panels._send_task = nil
-        Panels.sendQueue(plugin)
+        require("repouso_safe").background("fila do Mindwtr", Panels.sendQueue, plugin) -- 7.32: an error in a timer closes KOReader
         local Queue = require("repouso_mwqueue")
         -- what can still be undone goes later
         if not plugin._suspended and #Queue.ready(plugin) < #Queue.list(plugin) then

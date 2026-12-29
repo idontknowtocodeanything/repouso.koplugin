@@ -17,14 +17,12 @@ plug:tomorrowText(os.time{ year = 2030, month = 3, day = 10, hour = 22 })
 T.eq(asked[#asked], 7, "mesmos dias da agenda (mesmo cache)")
 plug:setSetting("days_ahead", 1)
 plug:tomorrowText(os.time{ year = 2030, month = 3, day = 10, hour = 22 })
-T.eq(asked[#asked], 2, "agenda de 1 dia: pelo menos 2")
+T.eq(asked[#asked], 1, "1 dia à frente: amanhã já está nele (7.32)")
 plug:setSetting("days_ahead", nil)
-plug:morningData(os.time{ year = 2030, month = 3, day = 10, hour = 7 })
-T.eq(asked[#asked], 7, "resumo da manhã também")
 asked = {}
 plug:setSetting("days_ahead", 1); plug:setSetting("show_tomorrow", true)
 plug:warmCaches()
-T.ok(asked[1] == 1 and asked[2] == 2, "pré-cálculo prepara os 2 dias da noite")
+T.ok(asked[1] == 1 and (asked[2] or 1) == 1, "pré-cálculo: sempre os mesmos dias, amanhã já está neles (7.32)")
 plug:setSetting("days_ahead", nil); plug:setSetting("show_tomorrow", nil)
 CS.upcoming = orig
 

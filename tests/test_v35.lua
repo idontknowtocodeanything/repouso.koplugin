@@ -21,40 +21,6 @@ plug:setSetting("countdowns", "25/12 Natal")
 T.eq(plug:buildContext("standby").countdown_text, nil, "configuração antiga não aparece")
 plug:setSetting("countdowns", nil)
 
-T.suite("resumo da manhã")
-local P = require("repouso_panels")
-local shown
-local orig_show = P.showMorning
-P.showMorning = function(_, data) shown = data end
-plug:setSetting("morning_shown_day", nil)
-T.ok(not plug:maybeMorning(loc(2026, 12, 11, 7)) and shown == nil, "7.25: desligado de início")
-plug:setSetting("morning_summary", true)
-T.ok(not plug:maybeMorning(loc(2026, 12, 12, 4)), "de madrugada: não")
-T.ok(plug:maybeMorning(loc(2026, 12, 12, 7)), "de manhã: sim")
-T.ok(shown and shown.events and shown.tasks, "com eventos e tarefas")
-T.ok(not plug:maybeMorning(loc(2026, 12, 12, 8)), "uma vez por dia")
-T.ok(plug:maybeMorning(loc(2026, 12, 13, 8)), "no outro dia, de novo")
-plug:setSetting("morning_summary", false)
-T.ok(not plug:maybeMorning(loc(2026, 12, 14, 8)), "desligado no menu")
-plug:setSetting("morning_summary", nil)
-P.showMorning = orig_show
-local Popup = require("repouso_popup")
-local c = V.palette(false)
-local items = P.morningItems(400, c, { events = {}, tasks = { { title = "Leite", overdue = true } },
-    today = { tmax = 27, tmin = 19, pop = 70, code = 61 }, rain = "chuva às 15h (70%)" })
-local texts = {}
-for _, it in ipairs(items) do
-    local function walk(w) if type(w) ~= "table" then return end
-        if type(w.text) == "string" then texts[#texts + 1] = w.text end
-        for _, ch in ipairs(w) do walk(ch) end end
-    walk(it)
-end
-local all = table.concat(texts, "\n")
-T.ok(all:find("Dia livre", 1, true), "sem eventos: dia livre")
-T.ok(all:find("! Leite", 1, true), "tarefa atrasada marcada")
-T.ok(all:find("máx 27° · mín 19° · chuva 70%", 1, true), "tempo de hoje")
-T.ok(Popup ~= nil, "janela")
-
 T.suite("meta da semana na tela de descanso")
 local orig_week = Extras.Stats.week
 Extras.Stats.week = function() return { total = 2 * 3600, days = {}, best = 0 } end

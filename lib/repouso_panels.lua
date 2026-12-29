@@ -243,8 +243,10 @@ function Panels.agendaItems(plugin, w, c, events, now, on_tap, opts)
                 or diff == 1 and T("Amanhã")
                 or WEEKDAYS[dt.wday]:gsub("^%l", string.upper)
             if #items > 0 then table.insert(items, VerticalSpan:new{ width = Size.span.vertical_default }) end
+            local on = diff > 0 and DashboardView.ongoing(events, next_free + 43200)[1] -- 7.32: a trip's day is not free
             table.insert(items, LeftContainer:new{ dimen = Geom:new{ w = w, h = math.floor(regular(0.026).size * 1.7) },
-                text(name .. "  " .. os.date("%d/%m", next_free) .. T(" · sem eventos"), regular(0.026), c.muted, w) })
+                text(name .. "  " .. os.date("%d/%m", next_free) .. (on and " · " .. (on.summary or T("(sem título)"))
+                    or T(" · sem eventos")), regular(0.026), c.muted, w) })
             next_free = startOfDay(next_free + 36 * 3600)
         end
     end
@@ -439,10 +441,9 @@ function Panels.showEvent(plugin, e, back)
         colors = c,
         fixed = true,
         pages = Popup.paginate(Panels.eventDetailItems(w, c, e), Popup.fixedBodyHeight(), w, true),
-        buttons = (function()
-            return { back and { text = back.text, close = true, callback = back.callback }
-                or { text = T("Agenda"), close = true, callback = function() Panels.showAgenda(plugin) end } }
-        end)(),
+        buttons = { back and { text = back.text, close = true, callback = back.callback }
+            or { text = T("Agenda"), close = true, callback = function() Panels.showAgenda(plugin) end },
+            require("repouso_eventnote").button(plugin, e, back) },
     }
     UIManager:show(popup)
     return popup
@@ -455,20 +456,20 @@ function Panels.showAgenda(plugin, page, opts)
     local c = colors(plugin)
     local w = Popup.contentWidth()
     local now = os.time()
-    local events = plugin:eventsBetween(now, startOfDay(startOfDay(now) + (days + 0.5) * 86400))
+    local events = plugin:eventsBetween(now, require("repouso_calendarstore").horizon(now, days))
     local popup
     popup = Popup:new{
         title = opts.title or "Agenda",
         subtitle = string.format(T("próximos %d dias · toque num item"), days),
         colors = c,
         fixed = true, -- always the same size, on all pages
-        pages = Popup.paginate(Panels.agendaItems(plugin, w, c, events, now, function(e)
+        pages = Popup.paginate(Panels.withPartialRepeats(w, c, Panels.agendaItems(plugin, w, c, events, now, function(e)
             local current = popup and popup.page
             UIManager:close(popup)
             -- 7.18: back to the same list (the 7-day one, opened from the month, became the 14-day one)
             Panels.showEvent(plugin, e, { text = opts.title and "‹ " .. opts.title or T("‹ Agenda"),
                 callback = function() Panels.showAgenda(plugin, current, opts) end })
-        end), Popup.fixedBodyHeight(), w, true),
+        end)), Popup.fixedBodyHeight(), w, true),
         buttons = (function()
             local b = {}
             if opts.back then
@@ -600,64 +601,6 @@ local function bar(w, frac, c)
     return OverlapGroup:new{ dimen = Geom:new{ w = w, h = h }, track, DashboardView.pill(done, h, c.text) }
 end
 Panels.bar = bar
-
-function Panels.morningItems(w, c, data)
-    local items = {}
-    local big, mid = bold(0.034), regular(0.031)
-    local function para(t, f, color)
-        table.insert(
-            items,
-            TextBoxWidget:new{ bgcolor = c.bg, text = t, face = f, width = w, fgcolor = color or c.text }
-        )
-    end
-    table.insert(items, sectionLabel(T("HOJE"), w, c))
-    if #(data.events or {}) == 0 then
-        para(T("Dia livre: nenhum evento hoje."), mid, c.muted)
-    end
-    for i, e in ipairs(data.events or {}) do
-        if i > 8 then para(string.format(T("… e mais %d"), #data.events - 8), mid, c.muted) break end
-        local when = DashboardView.dayWord(e) or os.date("%H:%M", e.start)
-        para(when .. "  " .. (e.summary or ""), mid)
-    end
-    if #(data.tasks or {}) > 0 then
-        table.insert(items, hline(w, c))
-        table.insert(items, sectionLabel(T("TAREFAS"), w, c))
-        for i, it in ipairs(data.tasks) do
-            if i > 6 then para(string.format(T("… e mais %d"), #data.tasks - 6), mid, c.muted) break end
-            para((it.overdue and "! " or "• ") .. (it.title or ""), mid)
-        end
-    end
-    local d = data.today
-    if d or data.rain then
-        table.insert(items, hline(w, c))
-        table.insert(items, sectionLabel(T("CLIMA"), w, c))
-        if d then
-            local parts = {}
-            if d.tmax then parts[#parts + 1] = T("máx ") .. deg(d.tmax) end
-            if d.tmin then parts[#parts + 1] = T("mín ") .. deg(d.tmin) end
-            if d.pop then parts[#parts + 1] = string.format(T("chuva %d%%"), math.floor(d.pop + 0.5)) end
-            if #parts > 0 then para(table.concat(parts, " · "), big) end
-            if d.code then para(require("repouso_weather").describe(d.code), mid, c.muted) end
-        end
-        if data.rain then para(data.rain, mid) end
-    end
-    return items
-end
-
-function Panels.showMorning(plugin, data)
-    local c = colors(plugin)
-    local w = Popup.contentWidth()
-    local popup = Popup:new{
-        title = T("Bom dia"),
-        subtitle = DashboardView.formatLongDate(data.now or os.time()),
-        colors = c,
-        fixed = true,
-        pages = Popup.paginate(Panels.morningItems(w, c, data), Popup.fixedBodyHeight(), w, true),
-        buttons = {}, -- 7.3: closes with ×, tapping outside or with Back
-    }
-    UIManager:show(popup)
-    return popup
-end
 
 ---------------------------------------------------------------------------
 -- Book (long press): details, open, do not suggest

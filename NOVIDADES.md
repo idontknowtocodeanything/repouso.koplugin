@@ -2,6 +2,19 @@
 
 This version and the ones it fixes. Earlier ones are in [Releases](https://github.com/idontknowtocodeanything/repouso.koplugin/releases).
 
+## 7.32
+
+**Restart KOReader right after installing this one.** From the next update on, waiting is safe: windows opened before the restart keep using the version in memory.
+
+- **Event notes:** an appointment's window has a **Note** button. It opens the note for that date or creates one, offline, in your vault or in the local notes.
+- **Simpler screens:** both templates, panel and sleep screen, are in **More › Templates**, with the one in use marked. Today says **Week ›** instead of a misleading count, and the weather no longer repeats itself. The panel clock settings and the morning summary are gone; a clock style you had already chosen stays.
+- **Dark theme:** More, the guided setup and the other button boxes are dark too, and long button labels no longer disappear.
+- **Clearer agenda:** a day in the middle of a trip no longer looks free: it names the event and opens it. **Days ahead** counts whole days. Cancelled dates and custom holidays are respected, and the Agenda window names repeating events that may be incomplete.
+- **Sleep screen:** it no longer disappears when you lock again while it waits for a tap, and the Handwritten note template shows the note from the first lock. Without the Kindle framework, the lock service is checked again when the Kindle is slow to answer.
+- **Diagnostics:** Repouso notices when the Kindle slept without telling KOReader, writes it in the log and checks the lock service. It also shows the last lock and the last wake.
+- **Fixed:** closing the daily paper with no other book in the history closed KOReader; the highlight and the book of the day kept repeating; a task postponed without Wi-Fi lost its buttons the next day; some news showed the wrong time; recipe times such as "1 1/2 hours" were misread.
+- **Checked with** Bookshelf 7.0.2 and SimpleUI 3.2.1.
+
 ## 7.31.3
 
 - **Updates:** they still work when GitHub limits the requests from your network, a quota shared with your other plugins. If GitHub refuses anyway, the message says so and when to try again.

@@ -130,7 +130,6 @@ end
 
 --- A window with the options of a setting (`cols` per row; `wide`: alone).
 function Dashboard:choose(touchmenu, key, title, options, cols, after)
-    local ButtonDialog = require("ui/widget/buttondialog")
     local cur, dlg, rows, row = self:getSetting(key), nil, {}, {}
     local function close() UIManager:close(dlg) end
     for _, o in ipairs(options) do
@@ -145,8 +144,7 @@ function Dashboard:choose(touchmenu, key, title, options, cols, after)
     end
     if #row > 0 then rows[#rows + 1] = row end
     rows[#rows + 1] = { { text = T("Cancelar"), callback = close } }
-    dlg = ButtonDialog:new{ title = T(title), title_align = "center", info_face = require("repouso_popup").titleFace(),
-        buttons = require("repouso_popup").tall(rows) }
+    dlg = require("repouso_popup").dialog(self, { title = T(title), title_align = "center", buttons = rows })
     UIManager:show(dlg)
     return dlg
 end
@@ -511,7 +509,6 @@ function Dashboard:cityDialog(touchmenu, typed)
                             dismiss_callback = again })
                         return
                     end
-                    local ButtonDialog = require("ui/widget/buttondialog")
                     local chooser
                     local buttons = {}
                     for _, r in ipairs(results) do
@@ -524,8 +521,7 @@ function Dashboard:cityDialog(touchmenu, typed)
                         UIManager:close(chooser)
                         next_step()
                     end }})
-                    chooser = ButtonDialog:new{ title = T("Escolha a cidade"), info_face = require("repouso_popup").titleFace(),
-                        buttons = require("repouso_popup").tall(buttons) }
+                    chooser = require("repouso_popup").dialog(self, { title = T("Escolha a cidade"), buttons = buttons })
                     UIManager:show(chooser)
                 end
                 local ok, NetworkMgr = pcall(require, "ui/network/manager")
@@ -653,7 +649,6 @@ function Dashboard:browseMindwtrFolder(srv, folder, touchmenu, page, use)
             if Vault.wanted(name) then entries[#entries + 1] = { name = name, note = true } end
         end
     end
-    local ButtonDialog = require("ui/widget/buttondialog")
     local chooser
     local function go(fn) return function() UIManager:close(chooser); fn() end end
     local buttons = {}
@@ -715,12 +710,11 @@ function Dashboard:browseMindwtrFolder(srv, folder, touchmenu, page, use)
         or has_data and T("data.json do Mindwtr encontrado aqui")
         or (has_enc and T("aqui há data.enc.json: desligue a criptografia da sincronização no Mindwtr"))
         or T("sem data.json nesta pasta")
-    chooser = ButtonDialog:new{
-        info_face = require("repouso_popup").titleFace(),
+    chooser = require("repouso_popup").dialog(self, {
         title = srv.name .. " · " .. folder
             .. (pages > 1 and string.format(" (%d/%d)", page, pages) or "") .. "\n" .. status,
-        buttons = require("repouso_popup").tall(Safe.buttons(buttons, "Pastas do WebDAV")),
-    }
+        buttons = Safe.buttons(buttons, "Pastas do WebDAV"),
+    })
     UIManager:show(chooser)
 end
 
@@ -737,7 +731,6 @@ function Dashboard:chooseMindwtrServer(touchmenu)
         })
         return
     end
-    local ButtonDialog = require("ui/widget/buttondialog")
     local chooser
     local buttons = {}
     for _, srv in ipairs(servers) do
@@ -765,11 +758,10 @@ function Dashboard:chooseMindwtrServer(touchmenu)
         UIManager:close(chooser)
         self:wizardNext()
     end }})
-    chooser = ButtonDialog:new{
-        info_face = require("repouso_popup").titleFace(),
+    chooser = require("repouso_popup").dialog(self, {
         title = T("Servidor WebDAV do Mindwtr") .. "\n" .. T("(Armazenamento em nuvem do KOReader)"),
-        buttons = require("repouso_popup").tall(Safe.buttons(buttons, "Servidores WebDAV")),
-    }
+        buttons = Safe.buttons(buttons, "Servidores WebDAV"),
+    })
     UIManager:show(chooser)
 end
 
@@ -881,7 +873,6 @@ function Dashboard:chooseVaultServer(touchmenu)
         })
         return
     end
-    local ButtonDialog = require("ui/widget/buttondialog")
     local chooser
     local buttons = {}
     local function use(srv) return function(folder, note) self:useVaultCloud(srv, folder, touchmenu, note) end end
@@ -905,11 +896,10 @@ function Dashboard:chooseVaultServer(touchmenu)
         end }})
     end
     table.insert(buttons, {{ text = T("Cancelar"), callback = function() UIManager:close(chooser) end }})
-    chooser = ButtonDialog:new{
-        info_face = require("repouso_popup").titleFace(),
+    chooser = require("repouso_popup").dialog(self, {
         title = T("Servidor do cofre do Obsidian") .. "\n" .. T("(Armazenamento em nuvem do KOReader)"),
-        buttons = require("repouso_popup").tall(Safe.buttons(buttons, "Servidores do cofre")),
-    }
+        buttons = Safe.buttons(buttons, "Servidores do cofre"),
+    })
     UIManager:show(chooser)
 end
 

@@ -501,7 +501,6 @@ function GameScreen:pressSudoku(a)
 end
 
 function GameScreen:chooseLevel()
-    local ButtonDialog = require("ui/widget/buttondialog")
     local dlg
     if self.moves > 0 then self:changedGame(true) end
     local function pick(level)
@@ -516,16 +515,15 @@ function GameScreen:chooseLevel()
         UIManager:setDirty(self, "full")
     end
     local Popup = require("repouso_popup")
-    dlg = ButtonDialog:new{
+    dlg = Popup.dialog(self.plugin, {
         title = T("Novo Sudoku: quantos números dados?"),
-        info_face = Popup.titleFace(),
-        buttons = Popup.tall({
+        buttons = {
             { { text = T("Fácil · 42"), callback = function() pick("easy") end } },
             { { text = T("Médio · 35"), callback = function() pick("medium") end } },
             { { text = T("Difícil · 29"), callback = function() pick("hard") end } },
             { { text = T("Cancelar"), callback = function() UIManager:close(dlg) end } },
-        }),
-    }
+        },
+    })
     UIManager:show(dlg)
 end
 
@@ -571,5 +569,7 @@ function Games.open(plugin, kind)
     UIManager:show(scr, "full")
     return scr
 end
+
+require("repouso_safe").paint(GameScreen, "jogo")
 
 return Games

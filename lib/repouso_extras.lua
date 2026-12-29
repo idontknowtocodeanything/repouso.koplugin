@@ -685,7 +685,7 @@ function Agenda.reminder(events, now, minutes)
     for _, e in ipairs(events or {}) do
         if not e.all_day and e.start >= now and e.start - now <= minutes * 60 then
             local m = math.max(1, math.ceil((e.start - now) / 60))
-            local txt = string.format("Em %d min · %s", m, e.summary or "")
+            local txt = string.format(T("Em %d min · %s"), m, e.summary or "")
             if e.location and e.location ~= "" then txt = txt .. " · " .. e.location end
             return txt, e
         end

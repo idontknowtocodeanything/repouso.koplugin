@@ -20,6 +20,7 @@ Suggestion order:
 
 local lfs = require("libs/libkoreader-lfs")
 local logger = require("logger")
+local T = require("repouso_i18n").T
 
 local BookAdvisor = {
     -- module-level cache: survives the FileManager <-> Reader switch
@@ -289,8 +290,12 @@ end
 -- Deterministic pseudo-random generator (does not touch global math.random).
 local function dailyPick(list, salt)
     if #list == 0 then return nil end
-    local seed = tonumber(os.date("%Y%m%d")) + (salt or 0)
-    seed = (seed * 1103515245 + 12345) % 2147483648
+    local t = os.date("*t")
+    local seed = math.floor(os.time{ year = t.year, month = t.month, day = t.day, hour = 12 } / 86400) + (salt or 0)
+    -- 7.32: the old product did not fit a double and lost its last bits: with an even
+    -- number of passages, half or more never came up. This one is exact,
+    -- and counts days one by one ("20261231" jumps at each month)
+    seed = (seed * 48271) % 2147483647
     return list[(seed % #list) + 1]
 end
 
@@ -574,7 +579,7 @@ function BookAdvisor._compute(opts)
                 if st ~= "complete" and st ~= "abandoned" then
                     local c = BookAdvisor.getMeta(file)
                     c.mtime = lfs.attributes(file, "modification") or 0
-                    pick(c, "Quero ler")
+                    pick(c, T("Quero ler"))
                 end
             end
         end
@@ -605,7 +610,7 @@ function BookAdvisor._compute(opts)
         return tostring(a.file) < tostring(b.file)
     end)
     for _, c in ipairs(nexts) do
-        pick(c, c.series_text and ("Próximo da série: " .. c.series_text) or "Próximo da série")
+        pick(c, c.series_text and (T("Próximo da série") .. ": " .. c.series_text) or T("Próximo da série"))
     end
 
     -- 1b. arrived from Calibre (wireless) in the last 7 days
@@ -621,8 +626,8 @@ function BookAdvisor._compute(opts)
         end
         table.sort(arrived, function(a, b) return a.mtime > b.mtime end)
         if arrived[1] then
-            pick(arrived[1], #arrived >= 2 and string.format("Chegaram %d do Calibre", #arrived)
-                or "Chegou do Calibre")
+            pick(arrived[1], #arrived >= 2 and string.format(T("Chegaram %d do Calibre"), #arrived)
+                or T("Chegou do Calibre"))
         end
     end
 
@@ -642,19 +647,19 @@ function BookAdvisor._compute(opts)
     end)
     for _, e in ipairs(by_author) do
         if #out >= 2 then break end -- does not let one author dominate the panel
-        pick(e.c, "Mesmo autor")
+        pick(e.c, T("Mesmo autor"))
     end
 
     -- 3. collections / favorites
     for _, c in ipairs(candidates) do
-        if in_collection[c.file] then pick(c, "Da sua coleção") end
+        if in_collection[c.file] then pick(c, T("Da sua coleção")) end
     end
 
     -- 4. new in the library
     local recent = {}
     for _, c in ipairs(candidates) do table.insert(recent, c) end
     table.sort(recent, function(a, b) return a.mtime > b.mtime end)
-    if recent[1] then pick(recent[1], "Novo na biblioteca") end
+    if recent[1] then pick(recent[1], T("Novo na biblioteca")) end
 
     -- 5. pick of the day among the rest
     local rest = {}
@@ -664,14 +669,14 @@ function BookAdvisor._compute(opts)
     local salt = 0
     while #out < want and #rest > 0 do
         local c = dailyPick(rest, salt)
-        pick(c, "Escolha do dia")
+        pick(c, T("Escolha do dia"))
         for i, r in ipairs(rest) do
             if r == c then table.remove(rest, i) break end
         end
         salt = salt + 7
     end
     -- fills with the most recent ones, if still short
-    for _, c in ipairs(recent) do pick(c, "Novo na biblioteca") end
+    for _, c in ipairs(recent) do pick(c, T("Novo na biblioteca")) end
 
     return out
 end

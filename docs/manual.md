@@ -62,9 +62,9 @@ To use only the panel, turn off **Use as sleep screen**, in **Sleep screen templ
 <img src="en/sleep-event.png" width="24%" alt="Appointment">
 </p>
 
-**On the panel:** **Day** (in bands or with covers) or **Book**, in **More › Template**.
+**On the panel:** **Day** (in bands or with covers) or **Book**, in **More › Templates › Panel**.
 
-**On the sleep screen**, in **Sleep screen template** (in the menu or in **More › Panel settings**):
+**On the sleep screen**, in **Sleep screen template** (in the menu or in **More › Templates**):
 
 | Row | What it does |
 |---|---|
@@ -90,9 +90,9 @@ The choice is made when you lock and only changes at the next lock. **Tests and 
 </p>
 
 - **Tabs:** tap, or swipe sideways. Change the order in **More › Panel settings › Tab order**; the panel always opens on Today.
-- **Tap:** an appointment, the weather, a task or a book opens its details. The clock and the date open the month. **N more ›** shows what did not fit, and **+ N events** opens the Week.
+- **Tap:** an appointment, the weather, a task or a book opens its details. The clock and the date open the month. **N more ›** shows what did not fit, and **Week ›** or **+ N today ›** opens the Week. There, a day with nothing but a trip under way names it and opens it.
 - **Long press:** on a book, details; on the clock, light or dark; anywhere else, updates everything.
-- **More:** desk clock, recipes, games, the template and the settings of the current tab.
+- **More:** desk clock, recipes, games, the templates and the settings of the current tab.
 - **Update:** tap "updated 21:10" at the top, or **Update now**, in **More** and in the menu. "Updated 7 h ago" means there was no Wi-Fi.
 - **Back:** ‹ returns to the list you came from; × or a tap outside closes the window.
 
@@ -101,7 +101,6 @@ The choice is made when you lock and only changes at the next lock. **Tests and 
 - **Theme** (**Advanced › Screen and font**): light, dark, KOReader's night mode, sunset or fixed hours.
 - **Font** (**Advanced › Screen and font**): serif or KOReader's own, in three sizes.
 - **On wake** (**Advanced › Screen and font**): keeps the sleep screen for a few seconds, so you can tap an item.
-- **Panel clock** and **Morning summary** (**More › Panel settings**, on the Today page). The summary shows once a day, the first time you open the panel between 5:00 and 11:00; off by default.
 - **Countdown** (**Advanced › Calendar**): up to 8 dates, written day/month. `30/12/2026 Trip` counts once; `25/12 Christmas`, every year.
 - **Highlight of the day** (**Advanced › Books and reading**): which books it comes from.
 - **Language** (**Advanced › Language / Idioma**): Portuguese, English or Spanish.
@@ -127,7 +126,9 @@ To name a calendar, write `Work | https://…`.
 
 ### Choosing what appears
 
-- **Advanced › Calendar:** days ahead, reminder, automatic refresh, which calendars appear and when, **Hide events by word**, and Brazilian state holidays.
+- **Note**, in an appointment's window, opens its note or creates one named after the date and the title (`2026-12-11 Planning meeting.md`), in the open section of Notes. Each date of a repeating event has its own; if the title or the date changes, the button creates another note.
+- If a repeating event has a rule Repouso does not fully understand, the Agenda window says which one may be incomplete.
+- **Advanced › Calendar:** days ahead (today plus that many whole days), reminder, automatic refresh, which calendars appear and when, **Hide events by word**, and Brazilian state holidays.
 - **Your own holidays:** in `koreader/repouso/feriados.txt` ([example](../exemplo/feriados.txt)).
 - **More › Panel settings**, on the Week page: national holidays (Brazil), the calendar and location of each event, tasks with due dates.
 
@@ -328,7 +329,7 @@ In **More › Games ›**: Sudoku, Schulte Table and the games installed as KORe
 | What happens | What to do |
 |---|---|
 | Something does not update | **Updates and help › Test setup** says what failed and how to fix it |
-| The sleep screen does not appear, or locking is slow | **Tests and diagnostics › View diagnostics**, right after waking |
+| The sleep screen does not appear, or locking is slow | **Tests and diagnostics › View diagnostics**, right after waking. If **Sono sem aviso** is above 0, the Kindle slept without telling KOReader: restart KOReader and send the report |
 | An ad appears instead | it is a Kindle with ads; the panel still works |
 | The screen lost its covers and icons | safe mode turned on after a failure; turn it off in **Tests and diagnostics › Sleep screen safe mode**, which only appears while it is on |
 | KOReader closes by itself | turn off **Use as sleep screen**; if it continues, the cause is something else |

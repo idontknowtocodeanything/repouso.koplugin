@@ -227,7 +227,7 @@ T.ok(Dashboard.explainError("cidade não definida", "weather"):find(Dashboard.me
 -- every new text has English and Spanish
 local NEW = { "Grifo", "Modelo do painel", "Modelo da tela de descanso",
     "Todos os ajustes…", "GRIFO DO DIA",
-    "+ Nota", "+ Tarefa", "‹ Pasta acima", "Nota do dia", "Anotar", "Completo", "Agenda",
+    "+ Nota", "+ Tarefa", "‹ Pasta acima", "Nota do dia", "Anotar", "Agenda",
     "Nenhuma nota ainda. Toque em + Nota ou em Sincronizar.", "Pasta vazia. Toque em + Nota ou sincronize o cofre.",
     "O painel está gastando bastante: ligue a economia de bateria (%s).", "Defina a cidade em %s.",
     "Configure o Mindwtr em %s, ou use o TaskNotes no cofre do Obsidian.",
@@ -697,7 +697,6 @@ end
 
 T.suite("7.3 (Q2): o modelo se escolhe numa lista e volta sozinho")
 plug:applyMode("full", nil, "panel")
-qp = plug:showPanelSettings(fscreen, nil, "today")
 require("repouso_panels").showModePicker(plug, fscreen, "panel") -- 7.24: via More
 local picker = S.shown[#S.shown]
 T.ok(tostring(picker.title):find("Modelo do painel", 1, true) ~= nil, "a linha do modelo abre a lista")
@@ -707,17 +706,13 @@ local toasts0 = #S.infos
 closes = 0
 leitura.tap_callback()
 T.eq(plug:currentMode("panel"), "reading", "um toque escolhe")
-local back_pop
-for i = #S.shown, 1, -1 do if S.shown[i].pages then back_pop = S.shown[i]; break end end
-T.ok(tostring(back_pop.title):find("Ajustes", 1, true) ~= nil, "e volta sozinha para Ajustes")
 T.ok(closes >= 1, "a lista fecha")
 local said = table.concat(S.infos, "\n", toasts0 + 1)
 T.ok(said:find("Modelo do painel: Livro", 1, true) ~= nil, "com o aviso \"Modelo do painel: Livro\"")
-T.ok(tapByText(back_pop, "Modelo da tela de descanso") ~= nil, "7.24: ali, só o da tela de descanso")
 require("repouso_panels").showModePicker(plug, fscreen, "panel")
 picker = S.shown[#S.shown]
 T.ok(tapByText(picker, "Muda com a hora") == nil, "7.16: sem Muda com a hora")
-T.ok(I18n.DICT.en["Modelo do painel: %s"] and I18n.DICT.es["Modelo da tela de descanso: %s"], "avisos traduzidos")
+T.ok(I18n.DICT.en["Modelo do painel: %s"] and I18n.DICT.es["Descanso: %s"], "avisos traduzidos")
 plug:applyMode("full", nil, "panel")
 UIM.close, UIM.setDirty, UIM.show = real_close, real_dirty2, real_show
 plug.standby_screen = nil
@@ -915,7 +910,7 @@ T.eq(plug:getSetting("tasks_source"), "tasknotes", "e o TaskNotes fica escolhido
 plug:setSetting("tasks_source", nil)
 plug:setSetting("tap_actions", nil)
 for m, fn in pairs(real5) do plug[m] = fn end
-T.ok(I18n.DICT.en["Adicionar calendário ›"] and I18n.DICT.es["Escolher a cidade ›"], "traduzidos")
+T.ok(I18n.DICT.en["Adicionar calendário ›"] and I18n.DICT.es["Adicionar calendário ›"], "traduzidos")
 T.ok(wx:getSize().h <= 800 and ag:getSize().h <= 800 and tk:getSize().h <= 800, "as telas com botões cabem")
 
 -- 7.3.2: the window keeps all gestures (SimpleUI underneath opened the book)

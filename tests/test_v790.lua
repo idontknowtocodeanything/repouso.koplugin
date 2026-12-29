@@ -212,17 +212,19 @@ for _, r in ipairs(rows) do for _, b in ipairs(r) do T.ok(b.text ~= "Nota à mã
 T.eq(#rows, 3, "7.26.1: três linhas, em pares")
 T.ok(rows[2] and rows[2][1].text == "Receitas ›" and rows[2][2].text:find("^Jogos") ~= nil, "7.26: Receitas e Jogos na mesma linha")
 T.ok(rows[#rows] and #rows[#rows] == 2 and rows[#rows][2].text == "Ajustes do painel" and not rows[#rows - 1][1].text:find("Sudoku", 1, true), "7.26: embaixo, só os ajustes")
-T.ok(rows[3][1].text:find("^Modelo: .+›$") ~= nil, "7.17: o modelo em uso, no botão")
-do -- 7.17: the layout list opened from More returns to More and shows the Today page
+T.eq(rows[3][1].text, "Modelos ›", "7.32: os dois modelos num botão")
+do -- 7.17: the layout list opened from More goes back window by window and shows the Today page
     local UIManager = require("ui/uimanager")
     local shown, o_show = nil, UIManager.show
     UIManager.show = function(_, w) shown = w end
     local scr = { page = "notes", render = function() end }
     local keep, mode = plug.standby_screen, plug:currentMode("panel")
     plug.standby_screen = scr
-    local pop = require("repouso_panels").showModePicker(plug, scr, "panel", nil, true)
-    T.ok(pop and pop.buttons[1].text == "‹ Mais", "‹ Mais")
-    pop.buttons[1].callback(); T.eq(shown.title, "Mais", "volta para Mais")
+    local pop = require("repouso_panels").showModePicker(plug, scr, "panel")
+    T.ok(pop and pop.buttons[1].text == "‹ Voltar", "‹ Voltar")
+    pop.buttons[1].callback(); T.eq(shown.title, "Modelos", "volta para Modelos")
+    T.eq(shown.buttons[1].text, "‹ Mais", "‹ Mais")
+    shown.buttons[1].callback(); T.eq(shown.title, "Mais", "volta para Mais")
     plug.standby_screen, UIManager.show = keep, o_show
     if mode then plug:applyMode(mode, nil, "panel") end
 end

@@ -359,12 +359,7 @@ local closed; local o_close = UIManager.close
 UIManager.close = function(_, w) closed = w end
 press("Sair do relógio"); UIManager.close = o_close
 T.ok(closed == st, "Sair do relógio")
-plug:setSetting("stand_style", "flip")
-local pdlg = plug:showClockPicker()
-T.eq(pdlg.title, "Relógio do painel", "a janela do painel é só dele")
-pdlg.buttons[1][3].callback()
-T.eq(plug:getSetting("clock_style") .. " " .. plug:getSetting("stand_style"), "module flip", "e não muda o de mesa")
-plug:setSetting("clock_style", nil); plug:setSetting("stand_dark", nil); plug:setSetting("stand_style", nil); plug:setSetting("stand_angle", nil)
+plug:setSetting("stand_dark", nil); plug:setSetting("stand_style", nil); plug:setSetting("stand_angle", nil)
 st:onCloseWidget()
 T.ok(scheduled == nil and not PS.pause_auto_suspend, "fechou: nada marcado, e o bloqueio volta")
 tick()

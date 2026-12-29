@@ -297,7 +297,7 @@ function RSS.parseDate(s)
         local t = fromUTC(tonumber(y), mo, tonumber(d), tonumber(h), tonumber(mi), tonumber(sec) or 0)
         return t and (t - zoneSecs(z)) or nil
     end
-    local Y, M, D, H, MI, S, Z = s:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)[T ](%d%d):(%d%d):?(%d*)[%.%d]*(.*)$")
+    local Y, M, D, H, MI, S, Z = s:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)[T ](%d%d):(%d%d):?(%d*)[%.%d]*%s*(.*)$")
     if Y then
         local t = fromUTC(tonumber(Y), tonumber(M), tonumber(D), tonumber(H), tonumber(MI), tonumber(S) or 0)
         return t and (t - zoneSecs(Z)) or nil
@@ -954,7 +954,10 @@ function RSS.ago(t, now)
     local T = require("repouso_i18n").T -- 7.26: also in the chosen language
     if d < 3600 then return string.format(T("há %d min"), math.max(1, math.floor(d / 60))) end
     if d < 86400 then return string.format(T("há %d h"), math.floor(d / 3600)) end
-    if d < 2 * 86400 then return T("ontem") end
+    -- 7.32: by the calendar: 40 h ago may be the day before yesterday
+    local today = os.date("*t", now)
+    local noon = os.time{ year = today.year, month = today.month, day = today.day - 1, hour = 12 }
+    if os.date("%Y%m%d", t) == os.date("%Y%m%d", noon) then return T("ontem") end
     return os.date("%d/%m", t)
 end
 

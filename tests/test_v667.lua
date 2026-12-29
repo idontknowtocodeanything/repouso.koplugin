@@ -39,8 +39,7 @@ local Panels = require("repouso_panels")
 local rows = Panels.panelSettingsRows(plug)
 local nmodes = 0
 for _, r in ipairs(rows) do if r.group == "mode" then nmodes = nmodes + 1 end end
-T.eq(nmodes, 1, "7.24: só o modelo da tela de descanso (o do painel está em Mais)")
-T.ok(rows[1].label:find("Modelo da tela de descanso: Automática", 1, true) ~= nil, "e o da tela de descanso (7.27: instalação nova)")
+T.eq(nmodes, 0, "7.32: os modelos estão em Mais › Modelos")
 
 ---------------------------------------------------------------------------
 T.suite("6.6.7: tocar troca o modo, e o painel muda")
@@ -74,8 +73,8 @@ T.eq(rendered, 1, "o painel é redesenhado")
 T.ok(dirty >= 1, "e atualizado na tela")
 local again -- 7.3: the last notice (toast) may come after the window
 for i = #S.shown, 1, -1 do if S.shown[i].pages then again = S.shown[i]; break end end
--- 7.3 (Q2): layout chosen, the list returns by itself to Settings
-T.ok(again ~= pop and tostring(again.title):find("Ajustes", 1, true) ~= nil, "volta sozinha para Ajustes")
+-- 7.32: layout chosen: the panel with it, without another window on top
+T.ok(again == pop, "nenhuma outra janela se abre")
 local after = panel()
 T.ok(after.repouso_sig ~= before.repouso_sig, "assinatura nova: a tela toda é atualizada")
 plug:applyMode("full")
@@ -108,6 +107,7 @@ T.eq(#Popup.flatButtons(p2b.buttons), 2, "Ordem das abas e Todos os ajustes…, 
 plug.showFullSettings = real_full
 plug.standby_screen = nil
 rendered = 0
+fake_screen.page = "week"
 local p3 = plug:showPanelSettings(fake_screen)
 findTaps(p3.pages)[1].tap_callback()
 T.eq(rendered, 0, "painel fechado: nada a redesenhar")
@@ -119,5 +119,5 @@ T.suite("6.6.7: assinatura muda com qualquer ajuste")
 local s1 = panel().repouso_sig
 local s2 = panel().repouso_sig
 T.eq(s1, s2, "sem mudança: mesma assinatura (só o relógio é atualizado)")
-plug:setSetting("morning_summary", not plug:getSetting("morning_summary"))
+plug:setSetting("show_battery", not plug:getSetting("show_battery"))
 T.ok(panel().repouso_sig ~= s2, "um ajuste trocado: assinatura nova")

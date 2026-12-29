@@ -191,7 +191,7 @@ local function agenda(ctx, width, max_h, min_row, body, most)
     local gap = Size.span.horizontal_default * 2
     local panel = min_row and ctx.mode == "standby" -- (the sleep screen also passes the height)
     local row_h = min_row or math.floor(ef.size * 1.6)
-    local used, last_day, shown, left = DashboardView.heightOf(g), nil, 0, 0
+    local used, last_day, shown, said = DashboardView.heightOf(g), nil, 0, nil
     local now = ctx.now
     local pending = {}
     for _, e in ipairs(events) do
@@ -220,7 +220,9 @@ local function agenda(ctx, width, max_h, min_row, body, most)
         for _, r in ipairs(rows) do need = need + r:getSize().h end
         if used + need > max_h or shown >= (most or 6) then
             for _, r in ipairs(rows) do r:free() end
-            left = #pending - k + 1
+            local today = 0
+            for i = k, #pending do today = today + (DashboardView.isToday(pending[i], now) and 1 or 0) end
+            said = DashboardView.moreEvents(today, ctx.mode ~= "screensaver")
             break
         end
         for _, r in ipairs(rows) do g[#g + 1] = r end
@@ -230,15 +232,14 @@ local function agenda(ctx, width, max_h, min_row, body, most)
         local empty = line(T("Nada na agenda."), ef, gray(), width)
         if used + empty:getSize().h > max_h then g:free(); return nil end
         g[#g + 1] = empty
-    elseif left > 0 then
+    elseif said then
         local h = g[1]:getSize().h
         g[1] = OverlapGroup:new{
             dimen = Geom:new{ w = width, h = h },
             g[1],
             RightContainer:new{
                 dimen = Geom:new{ w = width, h = h },
-                panel and line(left > 1 and string.format(T("+ %d eventos"), left) or T("+ 1 evento"),
-                    face(C.FACE_BOLD, ts("label")), C.TEXT, width) or more(left, face(C.FACE_REGULAR, ts("label")), width),
+                line(said, face(panel and C.FACE_BOLD or C.FACE_REGULAR, ts("label")), panel and C.TEXT or gray(), width),
             },
         }
     end
@@ -388,6 +389,8 @@ local function largerRows(blocks, g, width, height, spare)
         if left >= 0 then return end
     end
 end
+
+DashboardView._sheetAgenda = agenda
 
 --- Sheet: the bands one below the other, each between rules.
 function DashboardView._buildSheetTemplate(ctx, width, height)

@@ -306,7 +306,9 @@ function Panels.untitled(md, rel)
     local function flat(s) return (VN.shown(s):gsub("[%s_]+", " "):gsub(" $", "")) end
     return (md:gsub("^(%s*)#%s+([^\n]*)", function(gap, t)
         local name = flat(VN.title(rel)) -- 7.29: or equal without what does not fit in a file name ("Feira: lista")
-        return (flat(t) == name or flat(VN.safeName(t)) == name) and gap or nil
+        return (flat(t) == name or flat(VN.safeName(t)) == name
+            -- 7.32: an event's note: "# 11/12/2026 Reunião: prazos"
+            or flat(VN.safeName((t:gsub("(%d%d)/(%d%d)/(%d%d%d%d)", "%1-%2-%3")))) == name) and gap or nil
     end, 1))
 end
 
@@ -467,7 +469,7 @@ function Panels.showNote(plugin, rel, opts)
     row[#row + 1] = Popup.moreButton(more, VN.shown(VN.title(rel)))
     popup = Popup:new{
         title = VN.shown(VN.title(rel)),
-        subtitle = sub,
+        subtitle = sub, title_first = true,
         colors = c,
         fixed = true,
         fullscreen = true,

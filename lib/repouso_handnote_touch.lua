@@ -116,7 +116,7 @@ end
 function NoteScreen:settleLater()
     self._settle_cb = self._settle_cb or function()
         if self.page and (self.page.cur or self.shape_drag) then return end -- the end of the stroke marks again
-        self:settleBox()
+        require("repouso_safe").background("nota à mão", self.settleBox, self) -- 7.32: an error in a timer closes KOReader
     end
     UIManager:unschedule(self._settle_cb)
     UIManager:scheduleIn(0.8, self._settle_cb)
@@ -128,7 +128,7 @@ function NoteScreen:saveLater()
     self._save_cb = self._save_cb or function()
         if self.page and (self.page.cur or self.shape_drag) then return end
         self.since_save = 0
-        self:savePage(true)
+        require("repouso_safe").background("nota à mão", self.savePage, self, true)
     end
     UIManager:unschedule(self._save_cb)
     UIManager:scheduleIn(4, self._save_cb)

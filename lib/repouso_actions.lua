@@ -1,16 +1,13 @@
 --[[--
-Actions: taps on screen areas, windows (weather, agenda), user-requested update and the morning summary.
+Actions: taps on screen areas, windows (weather, agenda), and user-requested update.
 Loaded by main.lua: require("repouso_actions")(Dashboard, shared).
 ]]
 return function(Dashboard, shared)
-local CalendarStore = shared.CalendarStore
-local Extras = shared.Extras
 local InfoMessage = shared.InfoMessage
 local Mindwtr = shared.Mindwtr
 local Safe = shared.Safe
 local T = shared.T
 local UIManager = shared.UIManager
-local Weather = shared.Weather
 local isConnected = shared.isConnected
 local logger = shared.logger
 local wifiOn = shared.wifiOn
@@ -87,7 +84,7 @@ function Dashboard:noTasksSource() return require("repouso_panels").showTasks(se
 
 --- 7.0.3: where tasks come from: "mindwtr", "tasknotes" or nil (none).
 --- 7.24: the ONLY answer, for all screens (Tasks page, Today, agenda,
---- morning summary, lock, desk clock and cards): whoever shows tasks
+--- lock, desk clock and cards): whoever shows tasks
 --- uses taskSel or datedTasks, just below, and never reads a source directly.
 function Dashboard:tasksSource()
     local want = self:getSetting("tasks_source")
@@ -409,53 +406,8 @@ function Dashboard.hitAt(hits, pos)
     return near
 end
 
-function Dashboard:morningData(now)
-    now = now or os.time()
-    local data = { now = now, events = {}, tasks = {} }
-    if self:shows("standby", "agenda") then
-        local urls, labels = self:calendarUrls()
-        local ok, evs = pcall(CalendarStore.upcoming, self:icsDir(), urls, Dashboard.agendaDays(self, 1), now, labels)
-        if ok then
-            evs = self:filterCalendars(self:dropSyncedEvents(evs), now)
-            local d = os.date("*t", now); d.hour, d.min, d.sec, d.isdst = 0, 0, 0, nil
-            local sod = os.time(d)
-            evs = self:withHolidays(evs, sod, os.time{ year = d.year, month = d.month, day = d.day + 1, hour = 0 } - 1)
-            data.events = Extras.Agenda.today(evs, now)
-        end
-    end
-    local sel = self:taskSel(now)
-    for _, group in ipairs(sel and { sel.focus or {}, sel.today or {} } or {}) do
-        for _, it in ipairs(group) do data.tasks[#data.tasks + 1] = it end
-    end
-    if self:shows("standby", "weather") and not self:getSetting("travel_mode") then
-        local okw, w = pcall(Weather.load, self:icsDir())
-        if okw and w then
-            for _, day in ipairs(w.daily or {}) do
-                if os.date("%Y-%m-%d", day.date) == os.date("%Y-%m-%d", now) then data.today = day end
-            end
-            local okr, rain = pcall(Weather.rainText, w, now)
-            data.rain = okr and rain or nil
-        end
-    end
-    return data
-end
-
---- Appears only once a day, in the morning, on the panel.
-function Dashboard:maybeMorning(now)
-    now = now or os.time()
-    if not self:getSetting("morning_summary") then return false end
-    local h = os.date("*t", now).hour
-    if h < 5 or h >= 11 then return false end
-    local today = os.date("%Y-%m-%d", now)
-    if self:getSetting("morning_shown_day") == today then return false end
-    self:setSetting("morning_shown_day", today)
-    local ok, err = pcall(require("repouso_panels").showMorning, self, self:morningData(now))
-    if not ok then logger.warn("Repouso: resumo da manhã:", err) end
-    return ok
-end
-
 -- 7.24: each screen looks at the tasks folder (TaskNotes) only once
-for _, name in ipairs({ "buildView", "buildContext", "pageData", "standEvents", "eventsBetween", "morningData" }) do
+for _, name in ipairs({ "buildView", "buildContext", "pageData", "standEvents", "eventsBetween" }) do
     local fn = Dashboard[name]
     if fn then Dashboard[name] = function(...) return require("repouso_tasknotes").once(fn, ...) end end
 end

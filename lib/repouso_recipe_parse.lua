@@ -102,7 +102,12 @@ function Parse.minutes(v)
         n = (tonumber(day:match("([%d%.]+)d")) or 0) * 1440 + (tonumber(rest:match("([%d%.]+)h")) or 0) * 60
             + (tonumber(rest:match("([%d%.]+)m")) or 0)
     else
-        local h, m = s:match("(%d+)%s*h%a*%s*e?%s*(%d*)")
+        -- 7.32: "2,5 horas", "1 1/2 hora", "1 hora e meia" and "meia hora"
+        s = s:gsub("½", " 1/2"):gsub("¼", " 1/4"):gsub("¾", " 3/4")
+        s = s:gsub("(%d*)%s*(%d)/([2-9])(%s*h)", function(w, a, b, u) return (tonumber(w) or 0) + a / b .. u end)
+        s = s:gsub("(%d+),(%d+%s*h)", "%1.%2"):gsub("half an hour", "0.5 h"):gsub("meia hora", "0.5 h"):gsub("media hora", "0.5 h")
+        local h, m = s:match("(%d+%.?%d*)%s*h%a*%s*e?%s*(%d*)")
+        if h and (s:find("hora?s? [ey] me[di]") or s:find("hours? and a half")) then h = h + 0.5 end
         m = tonumber(m) or tonumber(s:match("(%d+)%s*m[i%s]") or s:match("(%d+)%s*m$") or s:match("(%d+)%s*'"))
         n = (tonumber(h) or 0) * 60 + (m or 0)
     end

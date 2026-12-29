@@ -694,6 +694,20 @@ function Dashboard.patchScreensaverClose(Screensaver)
     Screensaver.close = wrapper
 end
 
+--- 7.32: locked again inside the touch window (or KOReader's "keep for N seconds"): the timer
+--- kept running and closed the sleep screen with the Kindle locked. The book page stayed on
+--- screen, deaf to touches, and the next press of the button seemed to do nothing.
+--- The next wake-up starts the count again.
+function Dashboard.keepLockScreen()
+    local ss = package.loaded["ui/screensaver"]
+    if type(ss) ~= "table" or not ss.delayed_close then return false end
+    local w = ss.screensaver_widget
+    if type(w) ~= "table" or not w._repouso then return false end
+    UIManager:unschedule(ss.close_widget)
+    ss.delayed_close = nil
+    return true
+end
+
 ---------------------------------------------------------------------------
 -- Framework-less mode: the Kindle only sends KOReader the lock and wake
 -- notices (and only obeys the power button) while the service
@@ -712,6 +726,15 @@ Dashboard.kaf_state = {}
 --- ended on its own (killed midway, the list could be truncated).
 Dashboard.KAF_PROBE = "/tmp/repouso-kaf.txt"
 Dashboard.KAF_WAIT = 5
+Dashboard.KAF_LOOK = 1 -- 7.32: looks for the answer every second: a lock right after waking also needs the service
+
+--- 7.32: one file per attempt: an attempt cut short by a new sleep ends after waking, and its
+--- old list (or half of the new one) was read as the answer of the current attempt.
+function Dashboard.kafPath()
+    local st = Dashboard.kaf_state
+    st.file_n = (st.file_n or 0) % 8 + 1
+    return (Dashboard.KAF_PROBE:gsub("%.txt$", "") .. "-" .. st.file_n .. ".txt")
+end
 
 function Dashboard.kafProbeCommand(path)
     return string.format("(rm -f %s %s.part; lipc-probe -l > %s.part 2>/dev/null & p=$!; "
@@ -761,8 +784,17 @@ function Dashboard.keepFrameworkFlag(out)
         Log.warn("sem framework: não deu para recriar o serviço do framework")
         return st.last
     end
-    local prop = h:register_int_property("frameworkStarted", "r")
-    prop.value = 1
+    local okp, prop = pcall(function()
+        local pr = h:register_int_property("frameworkStarted", "r")
+        pr.value = 1
+        return pr
+    end)
+    if not okp then -- (the open name would make the next attempts fail too)
+        pcall(h.close, h)
+        st.last = "falhou ao registrar"
+        Log.warn("sem framework: o serviço do framework não aceitou a marca: " .. tostring(prop))
+        return st.last
+    end
     -- kept references: without them the garbage collector would drop the service
     st.handle, st.prop = h, prop
     st.count = (st.count or 0) + 1
@@ -777,22 +809,41 @@ function Dashboard.keepFrameworkFlag(out)
 end
 
 --- On wake-up without framework: starts lipc-probe in the background and decides
---- `KAF_WAIT` seconds later, with the list ready (never waiting for it).
-function Dashboard.checkFrameworkFlag()
+--- as soon as the list is ready, for up to `KAF_WAIT` seconds (never waiting for it).
+--- 7.31.4: an attempt without an answer (Kindle busy on waking) is repeated: giving up left
+--- the next lock without the sleep screen and without the power button. `try`: internal.
+Dashboard.KAF_RETRY = { 10, 30, 60 }
+function Dashboard.checkFrameworkFlag(try)
     if not Dashboard.noFramework() then return "com framework" end
     if not (Device.isKindle and Device:isKindle()) then return "não é Kindle" end
-    local ok = pcall(os.execute, Dashboard.kafProbeCommand(Dashboard.KAF_PROBE))
+    try = try or 1
+    if try == 1 then Dashboard.kaf_state.turn = {} end
+    local turn = Dashboard.kaf_state.turn -- (another wake-up starts its own round)
+    local function stale() return Dashboard._suspended or Dashboard.kaf_state.turn ~= turn end
+    local path, waited = Dashboard.kafPath(), 0
+    local ok = pcall(os.execute, Dashboard.kafProbeCommand(path))
     if not ok then return "sem lipc-probe" end
-    UIManager:scheduleIn(Dashboard.KAF_WAIT, function()
-        if Dashboard._suspended then return end -- slept again: the next wake-up checks
-        local out = Dashboard.readKafProbe()
-        if not out then
-            Dashboard.kaf_state.last = "lipc-probe sem resposta"
-            Log.warn("sem framework: o lipc-probe não respondeu em 4 s; nada foi mexido")
+    local function look()
+        waited = waited + Dashboard.KAF_LOOK
+        local out = Dashboard.readKafProbe(path) -- (read also when stale: leaves no file behind)
+        if stale() then return end -- slept again: the next wake-up checks
+        if not out and waited < Dashboard.KAF_WAIT then return UIManager:scheduleIn(Dashboard.KAF_LOOK, look) end
+        local okk, did = true, nil
+        if out then okk, did = pcall(Dashboard.keepFrameworkFlag, out) end
+        if out and okk and (did == "presente" or did == "recriado" or did == "sem liblipclua") then
+            -- in the log: if the next lock never arrives, it tells whether the service was there
+            if did ~= "recriado" then Log.info("sem framework: serviço do bloqueio " .. did) end
             return
         end
-        pcall(Dashboard.keepFrameworkFlag, out)
-    end)
+        if not out then Dashboard.kaf_state.last = "lipc-probe sem resposta" end
+        local wait = Dashboard.KAF_RETRY[try]
+        Log.warn(string.format("sem framework: serviço do bloqueio não conferido (%s), tentativa %d%s",
+            tostring(Dashboard.kaf_state.last), try, wait and (": de novo em " .. wait .. " s") or ": desisti"))
+        if wait then
+            UIManager:scheduleIn(wait, function() if not stale() then pcall(Dashboard.checkFrameworkFlag, try + 1) end end)
+        end
+    end
+    UIManager:scheduleIn(Dashboard.KAF_LOOK, look)
     return "conferindo"
 end
 
@@ -803,6 +854,82 @@ function Dashboard.releaseFrameworkFlag()
         pcall(st.handle.close, st.handle)
         st.handle, st.prop = nil, nil
     end
+end
+
+--[[ 7.32: the Kindle slept without telling KOReader (no lock screen, no onSuspend).
+     The kernel's "boot" clock counts time asleep and the monotonic one does not, so the
+     distance between them only grows while asleep; setting the time touches neither.
+     (UIManager:getElapsedTimeSinceBoot is no use here: it only adds the sleeps KOReader
+     was told about.) In memory only; quiet outside the Kindle and on kernels without
+     CLOCK_BOOTTIME (before 2.6.39). ]]
+Dashboard.SLEEP_JUMP, Dashboard.SLEEP_CONFIRM = 60, 3
+Dashboard.sleep_watch = { n = 0 }
+
+--- Seconds asleep since the Kindle was turned on; nil if this kernel cannot tell.
+function Dashboard.sleptSecs()
+    local time = require("ui/time")
+    -- without the clock, KOReader makes the two the same function (calling boottime() would log a warning)
+    if not time.boottime or time.boottime_or_monotonic ~= time.boottime then return nil end
+    return time.to_s(time.boottime() - time.monotonic())
+end
+
+--- Real sleep, told by the Kindle: `what` is "lock" or "wake". Starts the count again.
+function Dashboard.sleepTold(what)
+    local w = Dashboard.sleep_watch
+    w[what] = os.time()
+    w.pending = nil -- (a notice that was only late)
+    if not w.on then return end
+    w.base, w.call, w.total = Dashboard.sleptSecs(), Dashboard.diag.last_call, Device.total_suspend_time
+end
+
+--- On each touch and before background work: did the Kindle sleep since the last look?
+function Dashboard.sleepCheck()
+    local w = Dashboard.sleep_watch
+    if not w.on or Dashboard._suspended then return end
+    local slept = Dashboard.sleptSecs()
+    local jump, call, total = slept - w.base, w.call, w.total
+    w.base, w.call, w.total = slept, Dashboard.diag.last_call, Device.total_suspend_time
+    if jump <= Dashboard.SLEEP_JUMP then return end
+    if w.pending then w.pending.secs = w.pending.secs + jump; return end
+    -- KOReader busy while locking gets the notices all at once on waking, after this look: wait for them
+    local mark = { secs = jump, call = call, total = total }
+    w.pending = mark
+    UIManager:scheduleIn(Dashboard.SLEEP_CONFIRM, function() pcall(Dashboard.sleepUntold, mark) end)
+end
+
+--- No notice came: one line in the log and the framework service checked (and recreated if gone).
+function Dashboard.sleepUntold(mark)
+    local w = Dashboard.sleep_watch
+    if w.pending ~= mark then return false end
+    w.pending = nil
+    w.call, w.total = Dashboard.diag.last_call, Device.total_suspend_time -- (seen: not for the next one)
+    -- the lock screen is up, or came up meanwhile: another plugin kept onSuspend from reaching us
+    if Dashboard._suspended or Device.screen_saver_mode or Dashboard.diag.last_call ~= mark.call then
+        return false
+    end
+    w.n, w.last = w.n + 1, os.time()
+    -- KOReader adds up a sleep when "woke up" arrives: tells deaf from half deaf
+    local half = Device.total_suspend_time ~= mark.total
+    local stack = UIManager._window_stack
+    local top = type(stack) == "table" and stack[#stack]
+    local name = top and top.widget and top.widget.name
+    Log.warn(string.format("o Kindle dormiu cerca de %d min sem avisar o KOReader%s%s",
+        math.floor(mark.secs / 60 + 0.5), half and " (chegou só parte dos avisos)" or "",
+        type(name) == "string" and " · janela: " .. name or ""))
+    pcall(Dashboard.checkFrameworkFlag)
+    return true
+end
+
+--- Starts watching, once per session (the hook lives as long as KOReader).
+function Dashboard.watchSleep()
+    local w = Dashboard.sleep_watch
+    if w.on or not (Device.isKindle and Device:isKindle()) then return false end
+    w.base = Dashboard.sleptSecs()
+    if not w.base then return false end
+    w.call, w.total = Dashboard.diag.last_call, Device.total_suspend_time
+    UIManager.event_hook:register("InputEvent", function() pcall(Dashboard.sleepCheck) end)
+    w.on = true
+    return true
 end
 
 end

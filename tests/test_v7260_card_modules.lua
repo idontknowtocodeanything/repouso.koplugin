@@ -116,7 +116,7 @@ tasks = { { title = "Relatório", due = "2026-12-22", status = "next" } }
 m = model("today")
 T.eq(lines(m), "Agora Reunião; 15:00 Dentista; Dia todo Congresso; 1.   Relatório",
     "com hora primeiro; o de vários dias é de hoje (saía \"Amanhã\"); a tarefa só em TAREFAS")
-T.eq(asked, 1, "só o dia de hoje")
+T.eq(asked, 0, "só o dia de hoje (7.32: nenhum dia à frente)")
 plug:setSetting("panel_task_groups_hidden", { today = true })
 T.ok(not lines(model("today")):find("Relatório", 1, true) and lines(model("tasks")):find("Relatório", 1, true),
     "grupo escondido na página Hoje: também neste cartão; o de Tarefas mostra tudo")

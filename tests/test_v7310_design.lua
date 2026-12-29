@@ -8,29 +8,14 @@ local UIM = require("ui/uimanager")
 local dir = TESTDIR .. "/v7310_design"
 os.execute("rm -rf '" .. dir .. "'; mkdir -p '" .. dir .. "'")
 
-local function texts(w)
-    local out, seen = {}, {}
-    local function walk(x)
-        if type(x) ~= "table" or seen[x] then return end
-        seen[x] = true
-        if type(x.text) == "string" then out[#out + 1] = x.text end
-        for k, v in pairs(x) do if type(v) == "table" and k ~= "plugin" and k ~= "show_parent" then walk(v) end end
-    end
-    walk(w)
-    return table.concat(out, "|")
-end
 T.suite("7.31: nada em português nas telas em inglês e espanhol")
-for _, k in ipairs({ "Dia livre: nenhum evento hoje.", "… e mais %d", "(sem título)", "O registro está vazio.",
+for _, k in ipairs({ "… e mais %d", "(sem título)", "O registro está vazio.",
     "Apagar registro", "Salvar relatório", "Registro do Repouso", "tracejado: a meta do dia", "Prazo" }) do
     for _, lang in ipairs({ "en", "es" }) do
         I18n.setLanguage(lang)
         T.ok(I18n.T(k) ~= k, lang .. ": " .. k)
     end
 end
-I18n.setLanguage("en")
-local items = Panels.morningItems(480, { bg = 0, text = 1, muted = 1, line = 1 }, { events = {}, tasks = {}, today = { tmax = 20, tmin = 10 } })
-local all = texts(items)
-T.ok(all:find("Free day", 1, true) and not all:find("TIME", 1, true), "Bom dia: o dia livre, e o clima não é TIME")
 I18n.setLanguage("pt")
 
 T.suite("7.31: tarefa sem hora no relógio de mesa: Prazo")

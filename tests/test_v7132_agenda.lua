@@ -50,7 +50,7 @@ T.ok(ok_mono, "mais altura nunca mostra menos compromissos")
 T.eq(last, 5, "com altura de sobra, todos")
 local tight = texts((V._buildAgenda(ctx(), 528, first)))
 T.ok(tight:gsub("|", ""):find("HOJE", 1, true), "apertada: o dia no rótulo")
-T.ok(tight:find("+ 4 eventos", 1, true), "e quantos faltam")
+T.ok(tight:find("+ 4 hoje", 1, true), "e quantos faltam")
 local wide = texts((V._buildAgenda(ctx(), 528, 320)))
 T.ok(wide:gsub("|", ""):find("HOJE", 1, true) and not wide:find("Hoje", 1, true), "7.26: com espaço também")
 

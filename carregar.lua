@@ -26,12 +26,22 @@ local function has(path)
     return f ~= nil
 end
 
+local function version(path) return (read(path) or ""):match('version%s*=%s*"([%d%.]+)"') end
+
+--- Called before the plugin files are swapped: remembers which version is in memory.
+function Load.hold() Load.running = Load.running or version("_meta.lua") end
+
 function Load.install()
     if package.loaded["repouso_carregar"] then return end
     package.loaded["repouso_carregar"] = Load
     table.insert(package.loaders, 2, function(name)
         if type(name) ~= "string" or not name:match("^repouso_[%w_]+$") then return nil end
         local path = DIR .. "/lib/" .. name .. ".lua"
+        -- 7.32: files swapped, KOReader not restarted yet: what is opened for the first
+        -- time comes from the copy of the version still in memory, never a mix of the two
+        if Load.running and version(".anterior/_meta.lua") == Load.running and has(".anterior/lib/" .. name .. ".lua") then
+            path = DIR .. "/.anterior/lib/" .. name .. ".lua"
+        end
         local f = io.open(path, "rb")
         if not f then return "\n\tno file '" .. path .. "'" end
         f:close()
@@ -93,9 +103,20 @@ end
 
 --- The previous version's plugin, when this one's modules are missing; else nil.
 function Load.bridge()
-    if has(".update/.pronto") and has("repouso_updater.lua") then
-        -- swap between the two layouts interrupted: finishes before choosing
-        pcall(dofile, DIR .. (has("lib/repouso_updater.lua") and "/lib" or "") .. "/repouso_updater.lua")
+    if has(".update/.pronto") then
+        -- interrupted swap: finishes before any module is loaded (7.32: also within lib/;
+        -- the main.lua running now may be the old one, so the finished one opens instead)
+        local inlib = has("lib/repouso_updater.lua")
+        local ok, U = pcall(dofile, DIR .. (inlib and "/lib" or "") .. "/repouso_updater.lua")
+        if inlib and ok and U.finished_pending and not has(".update/.pronto") and not oldMain("main.lua") then
+            for k in pairs(package.loaded) do -- repouso_safe, used by the swap
+                if k ~= "repouso_carregar" and tostring(k):match("^repouso_") then package.loaded[k] = nil end
+            end
+            local plugin = dofile(DIR .. "/main.lua")
+            local new = package.loaded["repouso_updater"]
+            if type(new) == "table" then new.finished_pending = U.finished_pending end
+            return plugin
+        end
     end
     if oldMain("main.lua") then return dofile(DIR .. "/main.lua") end
     if has("lib/repouso_updater.lua") then return nil end

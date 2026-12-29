@@ -205,6 +205,24 @@ function Safe.methods(class, names, prefix)
     return class
 end
 
+--- 7.32: an error while drawing closes KOReader (nothing above protects it). The screen of
+--- `class` closes instead, with the usual notice; the error goes to the log once.
+function Safe.paint(class, where)
+    local paint = class.paintTo
+    class.paintTo = function(self, bb, x, y)
+        if self._paint_failed then return end
+        local ok, err = pcall(paint, self, bb, x, y)
+        if ok then return end
+        self._paint_failed = true
+        local UIManager = require("ui/uimanager")
+        UIManager:nextTick(function()
+            pcall(UIManager.close, UIManager, self, "full")
+            report(where, err)
+        end)
+    end
+    return class
+end
+
 --- 7.24: can it be called? KOReader wraps each plugin's actions (on…) in a
 --- table that is called like a function: `type(x) == "function"` says no for them.
 function Safe.callable(x)

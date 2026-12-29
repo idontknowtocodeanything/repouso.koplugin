@@ -373,6 +373,49 @@ function Dashboard:diagnosticSummary()
     return "Resumo: " .. table.concat(issues, "; ")
 end
 
+--- 7.32: the process through which KOReader hears the Kindle's notices. Its log names it on
+--- closing ("lipc-wait-event exited"); KOReader's own code starts it, so only descendants of
+--- this process count (the Kindle's scripts run others). Returns how many; nil: /proc unreadable.
+function Dashboard.noticeListeners(root)
+    root = root or "/proc"
+    local function slurp(path)
+        local f = io.open(path, "r")
+        if not f then return nil end
+        local out = f:read("*a")
+        f:close()
+        return out
+    end
+    -- "pid (name) state ppid ...": the name may have spaces and parentheses
+    local function parent(pid) return tonumber((slurp(root .. "/" .. pid .. "/stat") or ""):match("^.*%) %a (%d+)")) end
+    local me = tonumber((slurp(root .. "/self/stat") or ""):match("^(%d+)"))
+    if not me then return nil end
+    local n = 0
+    for pid in require("libs/libkoreader-lfs").dir(root) do
+        local cmd = pid:match("^%d+$") and slurp(root .. "/" .. pid .. "/cmdline")
+        local exe = cmd and cmd:match("^%Z+") -- the program itself, not the shell that started it
+        if exe and exe:match("[^/]+$") == "lipc-wait-event" then
+            local up, steps = parent(pid), 0
+            while up and up > 1 and up ~= me and steps < 8 do up, steps = parent(up), steps + 1 end
+            if up == me then n = n + 1 end
+        end
+    end
+    return n
+end
+
+--- 7.32: what the Kindle told KOReader about sleeping (short lines).
+function Dashboard.sleepLines()
+    local w, lines = Dashboard.sleep_watch or {}, {}
+    local function at(t) return t and os.date("%H:%M", t) or "nenhum" end
+    lines[1] = "Último bloqueio: " .. at(w.lock) .. " · último acordar: " .. at(w.wake)
+    if not (Device.isKindle and Device:isKindle()) then return lines end
+    lines[2] = "Sono sem aviso: " .. (w.on and tostring(w.n) .. (w.last and " (último às " .. at(w.last) .. ")" or "")
+        or "não dá para saber neste Kindle")
+    local ok, n = pcall(Dashboard.noticeListeners)
+    lines[3] = "Escuta dos avisos do Kindle: " .. (not (ok and n) and "não deu para conferir"
+        or n > 0 and "ativa" or "não encontrada (se o botão de ligar falhar, reinicie o KOReader)")
+    return lines
+end
+
 function Dashboard:diagnosticText()
     local ok, Screensaver = pcall(require, "ui/screensaver")
     local d = Dashboard.diag
@@ -564,6 +607,10 @@ function Dashboard:diagnosticText()
         end
     else
         table.insert(lines, "Última suspensão: o Repouso não foi chamado desde que o KOReader abriu")
+    end
+    do
+        local oks, sl = pcall(Dashboard.sleepLines)
+        for _, l in ipairs(oks and sl or {}) do table.insert(lines, l) end
     end
     if d.closed_during then
         table.insert(lines, string.format("Fechamento: o KOReader fechou às %s enquanto o Repouso fazia \"%s\"."

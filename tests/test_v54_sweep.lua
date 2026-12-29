@@ -149,7 +149,6 @@ local opens = {
     { "clima", function() return Panels.showWeather(plug) end },
     { "evento", function() return Panels.showEvent(plug, ev) end },
     { "agenda", function() return Panels.showAgenda(plug) end },
-    { "manhã", function() return Panels.showMorning(plug, plug:morningData()) end },
     { "livro", function() return Panels.showBook(plug, TESTDIR .. "/livro.epub", true) end },
     { "nota do livro", function() return Panels.showBookNote(plug, TESTDIR .. "/livro.epub") end },
     { "bateria", function() return Panels.showBattery(plug) end },

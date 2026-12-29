@@ -224,7 +224,7 @@ for _, size in ipairs({ { 600, 800 }, { 800, 600 } }) do
             local events, low, label, more = 0, 999, 0, false
             each(v, function(x)
                 local a = x.action
-                if type(x.text) == "string" and x.text:find("^%+ %d+ evento") then more = true end
+                if type(x.text) == "string" and (x.text:find("^%+ %d+ hoje ›$") or x.text == "Semana ›") then more = true end
                 if type(a) ~= "table" or not x.getSize then return end
                 local h = x:getSize().h + (x.up and x.up + (x.down or x.up) or 0)
                 if a.event then events = events + 1 end

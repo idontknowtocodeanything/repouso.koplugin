@@ -42,8 +42,7 @@ end
 T.suite("7.0.1: cada página com os seus ajustes")
 local Panels = require("repouso_panels")
 local g = groups(Panels.panelSettingsRows(plug, "today"))
-T.eq(g.mode, 1, "Hoje: o modelo da tela de descanso (7.24: o do painel está em Mais)")
-T.ok(g.panel == 2 and g.agenda == nil, "Hoje: o painel (relógio e resumo), sem a agenda")
+T.ok(g.mode == nil and g.panel == nil and g.agenda == nil, "7.32: Hoje: sem modelos (Mais › Modelos), relógio nem resumo")
 plug:applyMode("full")
 g = groups(Panels.panelSettingsRows(plug, "week"))
 T.ok(g.agenda and g.agenda >= 4 and g.mode == nil, "Semana: a agenda, sem os modos")
@@ -93,7 +92,9 @@ T.ok(not tapText(S.shown[#S.shown], "Atualizar os calendários agora"), "7.16: a
 -- Today: choose the layout via the window
 fake_screen.page = "today"
 pop = plug:showPanelSettings(fake_screen)
-T.ok(tapText(pop, "Modelo da tela de descanso"), "toque no modelo da tela de descanso")
+T.ok(textsOf(pop.pages):find("Mais › Modelos", 1, true), "7.32: sem nada a ajustar, diz onde se escolhe")
+pop = Panels.showModels(plug, fake_screen)
+T.ok(tapText(pop, "Descanso: "), "toque no modelo da tela de descanso")
 local mp = S.shown[#S.shown]
 T.ok(tostring(mp.title):find("Modelo da tela de descanso", 1, true) ~= nil, "a escolha do modelo")
 T.ok(tapText(mp, "Sempre o mesmo"), "7.27: um modelo fixo")

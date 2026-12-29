@@ -294,11 +294,11 @@ function Mindwtr.deadlineText(due, now)
     local d = os.date("*t", t)
     local days = math.floor((os.time{ year = d.year, month = d.month, day = d.day, hour = 12 } - today) / 86400 + 0.5)
     if days < 0 then
-        return days == -1 and "prazo venceu ontem" or string.format("atrasado há %d dias", -days), true
-    elseif days == 0 then return "vence hoje", true
-    elseif days == 1 then return "vence amanhã", false
+        return days == -1 and T("prazo venceu ontem") or string.format(T("atrasado há %d dias"), -days), true
+    elseif days == 0 then return T("vence hoje"), true
+    elseif days == 1 then return T("vence amanhã"), false
     end
-    return string.format("faltam %d dias", days), false
+    return string.format(T("faltam %d dias"), days), false
 end
 
 function Mindwtr.loadProjects(dir)

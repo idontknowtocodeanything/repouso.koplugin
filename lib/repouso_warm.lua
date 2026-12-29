@@ -161,11 +161,6 @@ function Dashboard:_warmCaches()
         if self:getSetting("show_agenda") then
             local urls, labels = self:calendarUrls()
             CalendarStore.upcoming(self:icsDir(), urls, self:getSetting("days_ahead"), os.time(), labels)
-            -- 1-day agenda with "Tomorrow" at night: also prepares the 2 days
-            if Dashboard.agendaDays(self, 2) ~= tonumber(self:getSetting("days_ahead"))
-                and (self:getSetting("show_tomorrow") or self:usesReadingTemplate()) then
-                CalendarStore.upcoming(self:icsDir(), urls, 2, os.time(), labels)
-            end
         end
         self:suggestions(false)
         pcall(self.yearGoal, self, os.time(), true)

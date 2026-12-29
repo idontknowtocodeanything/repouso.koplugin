@@ -230,16 +230,22 @@ function TaskNotes.frontmatter(text)
     if text:sub(1, 4) ~= "---\n" then return nil end
     local stop = text:find("\n%-%-%-%s*\n", 4) or text:find("\n%-%-%-%s*$", 4)
     if not stop then return nil end
-    local fm, last = {}, nil
+    local fm, last, fold = {}, nil, nil
     for line in (text:sub(5, stop) .. "\n"):gmatch("([^\n]*)\n") do
         local item = line:match("^%s+%-%s+(.*)$") or line:match("^%-%s+(.*)$")
-        if item and last and type(fm[last]) == "table" then
+        -- 7.32: long text in lines below ("title: >-"), as Obsidian writes it when it folds
+        if fold and not line:match("^%S") then
+            local part = line:match("^%s*(.-)%s*$")
+            if part ~= "" then fm[fold] = fm[fold] == "" and part or fm[fold] .. " " .. part end
+        elseif item and last and type(fm[last]) == "table" then
             table.insert(fm[last], unquote(item))
         else
             local k, v = line:match("^([^%s:#][^:]-):%s*(.-)%s*$")
+            fold = nil
             if k then
                 last = k
-                if v == "" then fm[k] = {}
+                if v:match("^[>|][%+%-%d]*$") then fm[k], fold = "", k
+                elseif v == "" then fm[k] = {}
                 elseif v:sub(1, 1) == "[" and v:sub(-1) == "]" then
                     local list = {}
                     for part in v:sub(2, -2):gmatch("[^,]+") do
@@ -525,8 +531,8 @@ function TaskNotes.create(vault, title, now)
     local status = type(data.defaultTaskStatus) == "string" and data.defaultTaskStatus or "open"
     local priority = type(data.defaultTaskPriority) == "string" and data.defaultTaskPriority or "normal"
     -- the file name: without the characters the Kindle (and Obsidian) do not accept
-    local name = title:gsub('[:%*%?"<>|\\/#%^%[%]]', " "):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
-    if name == "" then name = "Tarefa" end
+    local name = title:gsub('[:%*%?"<>|\\/#%^%[%]]', " "):gsub("%s+", " "):gsub("^[%s%.]+", ""):gsub("%s+$", "")
+    if name == "" then name = "Tarefa" end -- 7.32: no dot at the start: Obsidian and the list skip hidden files
     if #name > 120 then name = name:sub(1, 120):gsub("[\192-\255][\128-\191]*$", "") end
     local folder = cfg.tasksFolder
     local function relOf(n) return (folder ~= "" and (folder .. "/") or "") .. n .. ".md" end

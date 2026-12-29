@@ -91,7 +91,12 @@ local function buildWeatherPanel(ctx, width)
     -- header line: WEATHER · city · time of last update
     local sub = {}
     if ctx.weather_city and ctx.weather_city ~= "" then table.insert(sub, ctx.weather_city) end
-    if w then table.insert(sub, weatherUpdatedLabel(w.fetched_at, ctx.now)) end
+    -- 7.32: on the panel, the time only if the one at the top of the screen does not cover this data
+    local top = ctx.mode ~= "screensaver" and (ctx.stale_text and 0
+        or not (ctx.update_text or ctx.lock_text) and (ctx.fresh_at or 0) > 0 and ctx.fresh_at) or nil
+    if w and not (top and (w.fetched_at or 0) + 60 >= top) then
+        table.insert(sub, weatherUpdatedLabel(w.fetched_at, ctx.now))
+    end
     local bands = DashboardView.bands ~= false -- 7.6.3: gray label like the others
     local label = DashboardView.trackedText(
         T("CLIMA"),
@@ -266,7 +271,7 @@ end
 --- nil without the hourly forecast (then the next days stay).
 function DashboardView.miniHourGraph(ctx, width)
     local Weather = require("repouso_weather")
-    local okp, pts, lo, hi = pcall(Weather.graphPoints, ctx.weather, ctx.now, 12)
+    local okp, pts = pcall(Weather.graphPoints, ctx.weather, ctx.now, 12)
     if not okp or not pts or #pts < 8 then return nil end
     local small = face(C.FACE_REGULAR, fsize(0.020, 8))
     local bold_s = face(C.FACE_BOLD, fsize(0.020, 8))
@@ -277,14 +282,14 @@ function DashboardView.miniHourGraph(ctx, width)
     -- measures the parts before building the group (KOReader stores the group's
     -- measures the first time: a child added later broke the painting)
     local h1 = TextWidget:new{ text = T("próximas 12 h") .. "  ", face = small, fgcolor = C.SUBTLE }
-    local h2 = TextWidget:new{ text = deg(lo) .. " – " .. deg(hi), face = bold_s, fgcolor = C.TEXT }
-    local head_w = h1:getSize().w + h2:getSize().w
-    local head = HorizontalGroup:new{ align = "center", h1, h2 }
-    if maxpop > 0 then
+    local head_w = h1:getSize().w
+    local head = HorizontalGroup:new{ align = "center", h1 }
+    -- 7.32: only when no line above already says when it rains, and how likely
+    if maxpop > 0 and not (Weather.rainText and Weather.rainText(ctx.weather, ctx.now)) then
         -- 5.4.3: no cutting in the middle ("chuva até…"): the long form, the short one
         -- ("chuva 63%") or nothing, whichever fits whole
         for _, fmt in ipairs({ T("chuva até %d%%"), T("chuva %d%%") }) do
-            local rw = TextWidget:new{ text = "  " .. string.format(fmt, maxpop), face = small, fgcolor = C.SUBTLE }
+            local rw = TextWidget:new{ text = string.format(fmt, maxpop), face = small, fgcolor = C.SUBTLE }
             if head_w + rw:getSize().w <= width then
                 table.insert(head, rw)
                 break

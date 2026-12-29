@@ -242,7 +242,10 @@ local function buildWeekPage(ctx, width, max_h)
     local strip, strip_h
     if ctx.week_page_strip ~= false then
         local count = {}
-        for d, list in pairs(by_day) do count[d] = #list end
+        for i = 0, 6 do
+            local d = startOfDay(today + i * 86400 + 12 * 3600)
+            count[d] = #(by_day[d] or {}) + (i > 0 and #DashboardView.ongoing(ctx.events, d + 12 * 3600) or 0)
+        end
         strip, strip_h = DashboardView.weekPageStrip(ctx, width, count)
     end
     local total = 0
@@ -311,20 +314,21 @@ local function buildWeekPage(ctx, width, max_h)
                     shown = shown + 1
                 end
             elseif i < 7 and not connect then
-                if used + free_h > limit then break end
-                table.insert(
-                    g,
-                    LeftContainer:new{
-                        dimen = Geom:new{ w = width, h = free_h },
+                local on = DashboardView.ongoing(ctx.events, d + 12 * 3600)[1]
+                -- 7.32: a day inside a trip opens it
+                local h = on and math.max(free_h, DashboardView.rowMin()) or free_h
+                if used + h > limit then break end
+                local day = LeftContainer:new{
+                        dimen = Geom:new{ w = width, h = h },
                         TextWidget:new{
-                            text = DashboardView.sentence(name) .. "  ·  " .. T("livre"),
+                            text = DashboardView.sentence(name) .. "  ·  " .. (on and (on.summary or T("(sem título)")) or T("livre")),
                             face = ff,
                             fgcolor = C.SUBTLE,
                             max_width = width,
                         },
                     }
-                )
-                used = used + free_h
+                table.insert(g, on and hitbox(day, { event = on }) or day)
+                used = used + h
             end
         end
         return g, shown, days, limit - used

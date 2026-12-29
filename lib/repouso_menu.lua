@@ -415,32 +415,13 @@ function Dashboard:openHandnote(library)
     return Safe.call("nota à mão", function() return require("repouso_handnote_ui").open(self) end)
 end
 
---- 7.28: "Modelo: Dia · Com capas ›"; where it does not fit half a window, "Modelo: Com capas ›".
-function Dashboard.moreModelText(mode, T)
-    if not mode then return T("Modelo") .. " ›" end
-    local full = T("Modelo") .. ": " .. Dashboard.modeFullName(mode, T) .. " ›"
-    local ok, fits = pcall(function()
-        local Screen = require("device").screen
-        local tw = require("ui/widget/textwidget"):new{ text = full, bold = true,
-            face = require("ui/font"):getFace((require("repouso_view").resolveFonts()), 20) }
-        local w = tw:getSize().w
-        tw:free()
-        return w <= math.floor(math.min(Screen:getWidth(), Screen:getHeight()) * 0.45) - Screen:scaleBySize(20)
-    end)
-    return ok and fits and full or T("Modelo") .. ": " .. T(mode.name) .. " ›"
-end
-
---[[ 7.6.4: the "More" tab of the panel's bottom bar: the layout of the
-Today page and the settings. The bar keeps the
+--[[ 7.6.4: the "More" tab of the panel's bottom bar: the layouts
+and the settings. The bar keeps the
 same 7 slots; what is new goes in here, without squeezing the tabs. ]]
 function Dashboard:showPanelMore(screen)
-    local ButtonDialog = require("ui/widget/buttondialog")
     local T = require("repouso_i18n").T
     local dlg
     local function run(f) return function() UIManager:close(dlg); f() end end
-    -- 7.17: few buttons; the layout is chosen in the list and the panel clock
-    -- is in the Today settings
-    local mode = Dashboard.MODE_BY_KEY[self:currentMode("panel") or ""]
     -- 7.26.1: in pairs; without "Nota à mão": it is the Handwrite button of the Notes tab
     local buttons = {
         {
@@ -456,12 +437,8 @@ function Dashboard:showPanelMore(screen)
         },
         -- 7.26: without "Fechar" (the tabs one closes the panel): tap outside or Back
         {
-            {
-                text = Dashboard.moreModelText(mode, T),
-                callback = run(
-                    function() require("repouso_panels").showModePicker(self, screen, "panel", nil, true) end
-                ),
-            },
+            -- 7.32: both layouts in one place, the panel's and the sleep screen's
+            { text = T("Modelos") .. " ›", callback = run(function() require("repouso_panels").showModels(self, screen) end) },
             { text = T("Ajustes do painel"), callback = run(function() self:showPanelSettings(screen) end) },
         },
     }
@@ -470,13 +447,13 @@ function Dashboard:showPanelMore(screen)
     if ok and last and play then
         table.insert(buttons, 3, { { text = last, callback = run(function() Safe.call("jogo", play) end) } })
     end
-    dlg = ButtonDialog:new{
+    dlg = require("repouso_popup").dialog(self, {
         -- 7.26: the repeated tap of whoever closed by tapping outside does not trigger what is below
         tap_close_callback = function() require("repouso_popup").markClosed("Mais") end,
         title = T("Mais"),
-        title_align = "center", info_face = require("repouso_popup").titleFace(),
-        buttons = require("repouso_popup").tall(buttons),
-    }
+        title_align = "center",
+        buttons = buttons,
+    })
     UIManager:show(dlg)
     return dlg
 end
@@ -494,61 +471,6 @@ end
 --- 7.10: the desk clock (repouso_stand.lua), with protection.
 function Dashboard:openStand()
     return Safe.call("relógio de mesa", function() return require("repouso_stand").open(self) end)
-end
-
---[[ 7.10: Today settings › Panel clock: style, size and bold (those of the
-desk clock are in it, in repouso_stand.lua). Each tap applies at once, and the
-clock changes behind the window. ]]
-function Dashboard:showClockPicker(screen)
-    local ButtonDialog = require("ui/widget/buttondialog")
-    local T = require("repouso_i18n").T
-    local dlg
-    local function apply(fn)
-        return function()
-            UIManager:close(dlg)
-            fn()
-            if screen and self.standby_screen == screen and screen.render then
-                pcall(screen.render, screen)
-                UIManager:setDirty(screen, "ui")
-            end
-            self:showClockPicker(screen)
-        end
-    end
-    local function choice(key, def, list)
-        local cur = self:getSetting(key) or def
-        local row = {}
-        for _, o in ipairs(list) do
-            row[#row + 1] = { text = (o[1] == cur and "● " or "") .. T(o[2]),
-                callback = apply(function() self:setSetting(key, o[1]) end) }
-        end
-        return row
-    end
-    local bold = self:getSetting("clock_bold") ~= false
-    dlg = ButtonDialog:new{
-        title = T("Relógio do painel"),
-        title_align = "center", info_face = require("repouso_popup").titleFace(),
-        buttons = require("repouso_popup").tall({
-            choice(
-                "clock_style",
-                "classic",
-                { { "classic", "Clássico" }, { "flip", "Placas" }, { "module", "Módulos" } }
-            ),
-            choice(
-                "clock_size",
-                "medium",
-                { { "small", "Pequeno" }, { "medium", "Médio" }, { "large", "Grande" } }
-            ),
-            -- 7.26: without the theme: a long press on the clock already switches it, and says how to go back
-            {
-                {
-                    text = (bold and "☑  " or "☐  ") .. T("Negrito"),
-                    callback = apply(function() self:setSetting("clock_bold", not bold) end),
-                },
-            },
-        { { text = T("Fechar"), callback = function() UIManager:close(dlg) end } },
-    }) }
-    UIManager:show(dlg)
-    return dlg
 end
 
 --[[ 6.6.6: the Tools › Repouso menu on top of the panel, without closing it.

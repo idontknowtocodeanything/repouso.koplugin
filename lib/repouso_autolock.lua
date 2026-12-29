@@ -36,12 +36,6 @@ function Dashboard:autoBook()
     return v == "cover" and "cover" or "reading"
 end
 
---- 7.27: near midnight, "1 day ahead" must also see the small hours (and, at night, tomorrow).
-local function daysAhead(self, now)
-    local days = tonumber(self:getSetting("days_ahead")) or 7
-    return os.date("*t", now).hour >= Dashboard.AUTO_EVENING and math.max(2, days) or days
-end
-
 --- The Day agenda at night: today's all-day items leave (due tasks
 --- stay); what continues tomorrow moves to tomorrow.
 function Dashboard.autoEvening(events, now)
@@ -70,7 +64,7 @@ function Dashboard:autoLockKey(now)
         local events = {}
         if self:sectionEnabled("agenda") then
             local urls, labels = self:calendarUrls()
-            local days = daysAhead(self, now)
+            local days = tonumber(self:getSetting("days_ahead")) or 7
             events = require("repouso_calendarstore").upcoming(self:icsDir(), urls, days, now, labels)
             events = self:filterCalendars(self:dropSyncedEvents(events), now)
             events = self:withTaskEvents(events, now, now + Dashboard.AUTO_SOON, now)
@@ -85,7 +79,6 @@ local build = Dashboard.buildContext
 --- The screen data with another layout's settings (`key`; nil: the saved ones), saving nothing.
 local function buildAs(self, key, now)
     local over = key and Dashboard.lockSettings(key) or {}
-    over.days_ahead = daysAhead(self, now)
     local own, base = rawget(self, "getSetting"), self.getSetting
     self._lock_over = over
     self.getSetting = function(p, k)
@@ -165,52 +158,31 @@ function Dashboard:autoBookKey()
     local v = self:getSetting("auto_book")
     return (v == "cover" or v == "day") and v or "reading"
 end
---- The sleep screen's Day: Automatic's, or the fixed layout if it is a Day (otherwise, nil).
-function Dashboard:lockDayKey()
-    local k = self:lockBaseMode()
-    return (k == "sheet" or k == "full") and k or nil
-end
 function Dashboard:setAutoBook(v)
     self:setSetting("auto_book", v)
     self:applyModes()
 end
 function Dashboard:setLockDay(k)
-    if self:currentMode("lock") ~= "smart" then self:applyMode(k, nil, "lock"); return end
     self:setSetting("auto_day", k)
     self:applyModes()
 end
---- 7.28: the Always the same layouts. Day is just one: bands or covers is chosen in the
---- Day line (here, the last used applies).
+--- 7.28: the Always the same layouts: all but Automatic (7.32: both Days, bands and covers).
 function Dashboard:fixedList()
-    local out, day, cur = {}, nil, self:currentMode("lock")
-    for _, m in ipairs(self:modeList("lock")) do
-        if m.family ~= "day" and m.key ~= "smart" then
-            out[#out + 1] = { key = m.key, model = m, on = cur == m.key }
-        elseif m.family == "day" and not day then
-            day = { day = true, on = cur == "sheet" or cur == "full" }
-            day.key = day.on and cur or self:lastLockDay()
-            day.model = Dashboard.MODE_BY_KEY[day.key]
-            out[#out + 1] = day
-        end
-    end
+    local out = {}
+    for _, m in ipairs(self:modeList("lock")) do if m.key ~= "smart" then out[#out + 1] = m end end
     return out
-end
---- A layout's name in Always the same ("Day", "Book · Cover only"...).
-function Dashboard.fixedName(m, T)
-    return m.family == "day" and (T and T("Dia") or "Dia") or Dashboard.modeFullName(m, T)
 end
 local function nameOf(list, key)
     for _, o in ipairs(list) do if o[1] == key then return o[2] end end
 end
---- The three lines below Automatic: { name, value }, already translated.
+--- The three lines below Automatic, already translated ("Dia: Com capas").
 function Dashboard:autoLines()
     local T = require("repouso_i18n").T
     local cur = self:currentMode("lock")
     local fixed = cur ~= "smart" and Dashboard.MODE_BY_KEY[cur or ""]
-    local day = nameOf(Dashboard.AUTO_DAY, self:lockDayKey())
-    return { { T("Livro aberto"), T(nameOf(Dashboard.AUTO_BOOK, self:autoBookKey())) },
-        { T("Dia"), day and T(day) or "—" },
-        { T("Sempre o mesmo"), fixed and Dashboard.fixedName(fixed, T) or T("não") } }
+    return { T("Livro aberto") .. ": " .. T(nameOf(Dashboard.AUTO_BOOK, self:autoBookKey())),
+        T("Dia") .. ": " .. T(nameOf(Dashboard.AUTO_DAY, self:lastLockDay())),
+        T("Sempre o mesmo") .. (fixed and ": " .. Dashboard.modeFullName(fixed, T) or "") }
 end
 
 --- The "Sleep screen layout" menu: Automatic, its two settings and the
@@ -218,7 +190,7 @@ end
 function Dashboard:lockModeItems()
     local T = require("repouso_i18n").T
     local function smart() return self:currentMode("lock") == "smart" end
-    local function line(n) return function() local l = self:autoLines()[n]; return l[1] .. ": " .. l[2] end end
+    local function line(n) return function() return self:autoLines()[n] end end
     local function radios(list, get, put)
         local out = {}
         for _, o in ipairs(list) do
@@ -247,32 +219,28 @@ function Dashboard:lockModeItems()
                 return radios(Dashboard.AUTO_BOOK, function() return self:autoBookKey() end,
                     function(k) self:setAutoBook(k) end)
             end },
-        self:lockDayKey() and { text_func = line(2), enabled_func = function() return self:lockDayKey() ~= nil end,
+        smart() and { text_func = line(2), enabled_func = smart,
             help_text = "O desenho do Dia e o que aparece nele.",
             sub_item_table_func = function()
-                local out = radios(Dashboard.AUTO_DAY, function() return self:lockDayKey() end,
+                local out = radios(Dashboard.AUTO_DAY, function() return self:lastLockDay() end,
                     function(k) self:setLockDay(k) end)
                 out[#out].separator = true
                 out[#out + 1] = self:dayPartsItem("lock")
                 return out
             end },
-        { text_func = line(3),
+        { radio = true, text_func = line(3), checked_func = function() return not smart() end,
             help_text = "Um modelo só, a qualquer hora. Para voltar atrás, escolha Automática.",
             sub_item_table_func = function()
                 local out = {}
-                for i, f in ipairs(self:fixedList()) do
-                    out[i] = { radio = true, text = Dashboard.fixedName(f.model, T),
-                        help_text = Dashboard.modeText(f.model, "lock"),
-                        checked_func = function()
-                            local cur = self:currentMode("lock")
-                            if f.day then return cur == "sheet" or cur == "full" end
-                            return cur == f.key
-                        end,
-                        callback = function()
-                            self:applyMode(f.day and (self:lockDayKey() or self:lastLockDay()) or f.key, nil, "lock")
-                            self:refreshOpenPanel()
-                        end }
+                for i, m in ipairs(self:fixedList()) do
+                    out[i] = { radio = true, text = Dashboard.modeFullName(m, T),
+                        help_text = Dashboard.modeText(m, "lock"),
+                        checked_func = function() return self:currentMode("lock") == m.key end,
+                        callback = function() self:applyMode(m.key, nil, "lock"); self:refreshOpenPanel() end }
                 end
+                -- 7.32: the parts of a fixed Day (Automatic's are in its Dia line)
+                out[#out].separator = true
+                out[#out + 1] = self:dayPartsItem("lock", true)
                 return out
             end } }
     local items = {}

@@ -162,7 +162,6 @@ end
 --- The menu, two actions per row, below the passage (or above; lacking room, in the
 --- middle). `actions`: { text, callback }.
 function Select.menu(popup, actions)
-    local ButtonDialog = require("ui/widget/buttondialog")
     local UIManager = require("ui/uimanager")
     local Safe = require("repouso_safe")
     local Screen = require("device").screen
@@ -177,8 +176,8 @@ function Select.menu(popup, actions)
             a.callback(popup)
         end) })
     end
-    dialog = ButtonDialog:new{
-        buttons = require("repouso_popup").tall(rows),
+    dialog = require("repouso_popup").dialog(popup.colors, {
+        buttons = rows,
         modal = true, -- the reading is too: without this the menu would open behind it
         anchor = function()
             if not y0 then return end
@@ -189,7 +188,7 @@ function Select.menu(popup, actions)
             if h <= y0 then return { x = x, y = y0 - pad, w = 0, h = 0 } end
         end,
         tap_close_callback = function() Select.clear(popup) end,
-    }
+    })
     popup._select_dialog = dialog
     UIManager:show(dialog)
     return dialog

@@ -242,7 +242,6 @@ do
         local c = { now = now }; p2:pageData(c, "tasks", now)
         rows[#rows + 1] = "pagina " .. names(c.task_list and c.task_list.today)
         c = {}; p2:pageData(c, "week", now); rows[#rows + 1] = "semana " .. names(c.events)
-        rows[#rows + 1] = "manha " .. names(p2:morningData(now).tasks)
         rows[#rows + 1] = "relogio " .. names(p2:standEvents(now))
         rows[#rows + 1] = "cartoes " .. names(D.todayTasks(p2, now)) .. "|" .. names(D.allTasks(p2, now))
         rows[#rows + 1] = "dia " .. names((Panels.dayTasks(p2, noon(1) - 43200, {})))
@@ -324,7 +323,7 @@ do
     T.eq(p2:tasksSource(), "mindwtr", "sem cofre: o Mindwtr")
     p2.mindwtrConfigured = function() return false end; reads = 0
     T.eq(p2:tasksSource(), nil, "nenhuma fonte"); ctx = p2:buildContext("standby")
-    T.ok(ctx.side_tasks == nil and ctx.tasks_line == nil and #p2:morningData(now).tasks == 0 and reads == 0, "nenhuma fonte: nada, sem ler")
+    T.ok(ctx.side_tasks == nil and ctx.tasks_line == nil and reads == 0, "nenhuma fonte: nada, sem ler")
     MW.load = load0
 end
 require("repouso_calendarstore").upcoming = keep.up

@@ -103,7 +103,7 @@ end
 local function events(plugin, now, days, due)
     return cached(plugin, "events" .. days .. (due and "+" or ""), now, function()
         local urls, labels = plugin:calendarUrls()
-        local evs = require("repouso_calendarstore").upcoming(plugin:icsDir(), urls, days, now, labels) or {}
+        local evs = require("repouso_calendarstore").upcoming(plugin:icsDir(), urls, days - 1, now, labels) or {}
         evs = plugin:filterCalendars(plugin:dropSyncedEvents(evs), now)
         local d = os.date("*t", now)
         local to = os.time{ year = d.year, month = d.month, day = d.day + days, hour = 0 } - 1

@@ -118,7 +118,7 @@ local many = {}
 for i = 1, 30 do many[i] = { start = now + i * 3600, finish = now + i * 3600 + 60, summary = "Evento " .. i } end
 ok, g = pcall(V._buildSheetTemplate, ctx({ events = many, sheet_tasks = false }), 560, 500)
 all = ok and table.concat(texts(g), "|") or ""
-T.ok(ok and all:match("|%+%d+") ~= nil, "agenda cortada: +N")
+T.ok(ok and all:match("|%+ %d+ hoje|") ~= nil, "agenda cortada: + N hoje")
 T.ok(type(V.C.SECONDARY) ~= "nil" and not rawequal(V.C.SECONDARY, V.C.TEXT), "cinza secundário de verdade")
 T.ok(V.tsize("label") < V.tsize("body") and V.tsize("body") < V.tsize("title") and V.tsize("title") < V.tsize("big") and V.tsize("big") < V.tsize("clock"), "cinco tamanhos em ordem")
 

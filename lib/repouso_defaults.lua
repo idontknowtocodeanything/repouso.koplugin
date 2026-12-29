@@ -116,7 +116,6 @@ return {
     news_spacing = "normal",    -- news reading: "compact" | "normal" | "wide"
     mindwtr_last = 0,           -- last successful download
     -- 3.5
-    morning_summary = false,    -- day summary on the first screen of the morning (7.25: off initially)
     show_week_goal = true,      -- sleep screen: the week's reading against the goal
     travel_mode = false,        -- no weather and no automatic downloads
     show_lock_time = false,     -- time of the last lock in the panel's corner

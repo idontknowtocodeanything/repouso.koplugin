@@ -173,7 +173,7 @@ T.ok(not (plug:modeItems("panel")[1].text or ""):find("Automática", 1, true), "
 local function text(it) return it.text or it.text_func() end
 T.eq(#items, 5, "7.27: cinco linhas")
 T.eq(text(items[3]) .. "|" .. text(items[4]) .. "|" .. text(items[5]),
-    "Livro aberto: Com detalhes|Dia: Em faixas|Sempre o mesmo: não", "os dois ajustes e o modelo fixo")
+    "Livro aberto: Com detalhes|Dia: Em faixas|Sempre o mesmo", "os dois ajustes e o modelo fixo")
 local ds = items[4].sub_item_table_func()
 T.eq(ds[#ds].text_func(), "Faixas do Dia em faixas", "as partes do Dia continuam a escolher")
 local rows

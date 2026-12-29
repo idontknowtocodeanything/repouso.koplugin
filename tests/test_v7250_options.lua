@@ -265,7 +265,7 @@ I18n.setLanguage("pt")
 UIM.show, UIM.close = o_show, o_close
 
 ---------------------------------------------------------------------------
-T.suite("7.25: o resumo da manhã")
+T.suite("7.25: a versão das configurações")
 local function start(data)
     for k in pairs(st.data) do st.data[k] = nil end
     for k, v in pairs(data) do st:saveSetting(k, v) end
@@ -273,34 +273,21 @@ local function start(data)
     Dashboard._pending_mode = nil
     return from
 end
-start({})
-T.eq(st:readSetting("morning_summary"), nil, "instalação nova: nada gravado")
-T.eq(plug:getSetting("morning_summary"), false, "e começa desligado")
-start({ safe_checked_version = "7.25" })
-T.eq(plug:getSetting("morning_summary"), false, "só a marca da versão: também é nova")
-start({ settings_version = 18 })
-T.eq(plug:getSetting("morning_summary"), true, "quem já usava, sem mexer: continua ligado")
-start({ settings_version = 18, morning_summary = false })
-T.eq(plug:getSetting("morning_summary"), false, "quem desligou: desligado")
 start({ weather_city = "X" })
-T.eq(plug:getSetting("morning_summary"), true, "de antes da 6.0: ligado")
 T.eq(st:readSetting("settings_version"), 19, "versão 19")
-st:saveSetting("morning_summary", nil); st:delSetting("morning_summary")
 T.eq(Dashboard.migrateSettings(), nil, "só uma vez")
-T.eq(plug:getSetting("morning_summary"), false, "depois dela, sem valor é desligado")
 
 T.suite("7.25: exportar e importar")
 local keys = {}
 for _, k in ipairs(Dashboard.exportKeys()) do keys[k] = true end
-T.ok(keys.bookshelf_cards_off and keys.news_max_age and keys.news_keep_days and keys.morning_summary, "as chaves vão no arquivo")
-plug:setSetting("bookshelf_cards_off", { news = true }); plug:setSetting("news_max_age", 0); plug:setSetting("morning_summary", true)
+T.ok(keys.bookshelf_cards_off and keys.news_max_age and keys.news_keep_days, "as chaves vão no arquivo")
+plug:setSetting("bookshelf_cards_off", { news = true }); plug:setSetting("news_max_age", 0)
 T.ok(plug:exportSettings(), "exporta")
 local f = io.open(plug:exportPath(), "rb"); local text = f:read("*a"); f:close()
-for _, k in ipairs({ "bookshelf_cards_off", "news_max_age", "morning_summary" }) do plug:setSetting(k, nil) end
+for _, k in ipairs({ "bookshelf_cards_off", "news_max_age" }) do plug:setSetting(k, nil) end
 T.ok(plug:importSettings(text), "importa")
 T.eq(plug:getSetting("news_max_age"), 0, "o prazo volta (nunca apagar)")
 T.ok((plug:getSetting("bookshelf_cards_off") or {}).news, "os cartões escondidos voltam")
-T.eq(plug:getSetting("morning_summary"), true, "o resumo volta")
-plug:importSettings("return { year_goal = 12 }")
-T.eq(plug:getSetting("morning_summary"), true, "arquivo sem a chave: fica o daqui")
+T.ok(plug:importSettings("return { year_goal = 12, morning_summary = true }"), "7.32: arquivo antigo, com o resumo da manhã: importa sem erro")
+T.eq(plug:getSetting("news_max_age"), 0, "arquivo sem a chave: fica o daqui")
 os.remove(plug:exportPath())

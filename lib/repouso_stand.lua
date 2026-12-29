@@ -951,4 +951,6 @@ function Stand.open(plugin)
     return scr
 end
 
+require("repouso_safe").paint(StandScreen, "relógio de mesa")
+
 return Stand

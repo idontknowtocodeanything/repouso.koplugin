@@ -18,7 +18,6 @@ add({
 
 { "Meta do ano", "Yearly goal", "Meta del año" },
 
-{ "Dias à frente", "Days ahead", "Días por delante" },
 { "Dias de previsão", "Forecast days", "Días de pronóstico" },
 { "Pasta das notícias salvas", "Saved news folder", "Carpeta de noticias guardadas" },
 { "Pasta de livros", "Books folder", "Carpeta de libros" },
@@ -42,7 +41,6 @@ add({
 
 { "acima", "higher", "más arriba" },
 
-{ "máxima", "highest", "máxima" },
 { "normal", "normal", "normal" },
 { "pequena", "small", "pequeña" },
 { "%d h", "%d h", "%d h" },
@@ -51,24 +49,20 @@ add({
 { "%d%", "%d%", "%d%" },
 { "automática (até %d%)", "automatic (below %d%)", "automático (por debajo de %d%)" },
 { "nome", "name", "nombre" },
-{ "símbolo", "symbol", "símbolo" },
 { "livro atual", "current book", "libro actual" },
 { "livros recentes", "recent books", "libros recientes" },
 { "relógio", "clock", "reloj" },
-{ "sem hora", "no time", "sin hora" },
 { "bloqueado às", "locked at", "bloqueado a las" },
 { "capa", "cover", "portada" },
 { "mínima", "minimal", "mínima" },
 { "completa", "full", "completa" },
 { "grifo do dia", "highlight of the day", "subrayado del día" },
-{ "agenda em cima", "agenda on top", "agenda arriba" },
 { "livros em cima", "books on top", "libros arriba" },
 { "seguir o modo noturno", "follow night mode", "seguir el modo nocturno" },
 { "claro", "light", "claro" },
 { "escuro", "dark", "oscuro" },
 { "pôr do sol", "sunset", "puesta de sol" },
 { "horário fixo", "fixed hours", "horario fijo" },
-{ "escuro em horário fixo", "dark at fixed hours", "oscuro en horario fijo" },
 { "não definida", "not set", "no definida" },
 { "nenhum", "none", "ninguno" },
 { "não encontrada", "not found", "no encontrada" },
@@ -94,21 +88,16 @@ add({
 { "Aviso de calor e frio", "Heat and cold warning", "Aviso de calor y frío" },
 { "Baixar o texto completo aos poucos", "Download the full text bit by bit", "Descargar el texto completo poco a poco" },
 
-{ "Bem pequena", "Very small", "Muy pequeña" },
 { "Chave do Pirate Weather…", "Pirate Weather key…", "Clave de Pirate Weather…" },
 
-{ "Desligada", "Off", "Desactivada" },
 { "Desligado", "Off", "Desactivado" },
 
 { "Detectar automaticamente (SimpleUI)", "Detect automatically (SimpleUI)", "Detectar automáticamente (SimpleUI)" },
-{ "Enorme", "Huge", "Enorme" },
-{ "Maior", "Larger", "Mayor" },
 { "Relógio de mesa", "Desk clock", "Reloj de mesa" },
 { "Repouso: relógio de mesa", "Repouso: desk clock", "Repouso: reloj de mesa" },
 { "A hora na tela toda, com a data e o clima. O Kindle não bloqueia enquanto ele está aberto (com menos de 15% de bateria, volta a bloquear). Toque na tela para mudar o estilo ou sair.",
   "The time on the whole screen, with the date and the weather. The Kindle does not lock while it is open (below 15% battery, it locks again). Tap the screen to change the style or exit.",
   "La hora en toda la pantalla, con la fecha y el clima. El Kindle no se bloquea mientras está abierto (con menos de 15% de batería, vuelve a bloquearse). Toca la pantalla para cambiar el estilo o salir." },
-{ "Pequeno", "Small", "Pequeño" },
 
 { "Esconder convites recusados", "Hide declined invitations", "Ocultar invitaciones rechazadas" },
 { "Esconder eventos por palavra", "Hide events by word", "Ocultar eventos por palabra" },
@@ -126,7 +115,6 @@ add({
 
 
 { "Nenhum (só nacionais)", "None (national only)", "Ninguno (solo nacionales)" },
-{ "Nenhum calendário visto ainda (atualize com Wi-Fi)", "No calendar seen yet (refresh with Wi-Fi)", "Aún no se vio ningún calendario (actualiza con Wi-Fi)" },
 { "Nenhum endereço cadastrado", "No address added", "Ninguna dirección añadida" },
 
 { "O do KOReader / KOReader's", "KOReader's", "El de KOReader" },
@@ -151,7 +139,6 @@ add({
 { "Usar a pasta inicial do KOReader", "Use KOReader's home folder", "Usar la carpeta de inicio de KOReader" },
 
 { "Voltar à versão anterior", "Go back to the previous version", "Volver a la versión anterior" },
-{ "À noite, só livro e leitura", "At night, only book and reading", "De noche, solo libro y lectura" },
 
 { "Sem internet: ", "No internet: ", "Sin internet: " },
 { "nada foi atualizado", "nothing was updated", "no se actualizó nada" },
@@ -191,10 +178,6 @@ add({
 { "Cartões de leitura", "Reading cards", "Tarjetas de lectura" },
 { "Personagens do capítulo (X-Ray)", "Chapter characters (X-Ray)", "Personajes del capítulo (X-Ray)" },
 { "Trocar o grifo a cada bloqueio", "Change the highlight on every lock", "Cambiar el subrayado en cada bloqueo" },
-{ "Cada bloqueio mostra outro trecho dos seus grifos, em vez de um por dia.",
-  "Each lock shows another excerpt from your highlights, instead of one per day.",
-  "Cada bloqueo muestra otro fragmento de tus subrayados, en vez de uno por día." },
-{ "Nascer e pôr do sol", "Sunrise and sunset", "Amanecer y atardecer" },
 { "Próximo feriado", "Next holiday", "Próximo festivo" },
 { "almanaque", "almanac", "almanaque" },
 { "folha", "sheet", "hoja" },
@@ -218,7 +201,8 @@ add({
 -- 7.0.1: mode for each time of day and settings for each page
 { "tela de descanso", "sleep screen", "salvapantallas" },
 { "painel", "panel", "panel" },
-{ "‹ Mais", "‹ More", "‹ Más" }, { "estilo, tamanho e negrito", "style, size and bold", "estilo, tamaño y negrita" }, { "Modelo", "Template", "Plantilla" },
+{ "‹ Mais", "‹ More", "‹ Más" }, { "Modelos", "Templates", "Plantillas" }, { "Painel: %s", "Panel: %s", "Panel: %s" }, { "Descanso: %s", "Sleep screen: %s", "Salvapantallas: %s" },
+{ "O que aparece na página Hoje vem do modelo, em Mais › Modelos.", "What the Today page shows comes from the template, in More › Templates.", "Lo que aparece en la página Hoy viene de la plantilla, en Más › Plantillas." },
 -- 7.23: Repouso's games
 { "FÁCIL", "EASY", "FÁCIL" },
 { "MÉDIO", "MEDIUM", "MEDIO" },
@@ -284,7 +268,6 @@ add({
 { "AGENDA", "AGENDA", "AGENDA" },
 { "TAREFAS (MINDWTR)", "TASKS (MINDWTR)", "TAREAS (MINDWTR)" },
 { "COFRE DO OBSIDIAN", "OBSIDIAN VAULT", "BÓVEDA DE OBSIDIAN" },
-{ "GRUPOS DE NOTÍCIAS", "NEWS GROUPS", "GRUPOS DE NOTICIAS" },
 { "NOTÍCIAS", "NEWS", "NOTICIAS" },
 { "Feriados nacionais", "National holidays", "Festivos nacionales" },
 
@@ -295,13 +278,9 @@ add({
 
 { "‹ Ajustes", "‹ Settings", "‹ Ajustes" },
 
-{ "Completo", "Full", "Completo" },
 { "Leitura", "Reading", "Lectura" },
 { "Agenda", "Agenda", "Agenda" },
-{ "Almanaque", "Almanac", "Almanaque" },
 { "Capa", "Cover", "Portada" },
-{ "Folha", "Sheet", "Hoja" },
-{ "Automático", "Automatic", "Automático" },
 
 { "Meta diária", "Daily goal", "Meta diaria" },
 
@@ -352,7 +331,6 @@ add({
 { "Bloqueado às %s", "Locked at %s", "Bloqueado a las %s" },
 -- 7.3 (Q2): choosing the layout returns by itself to Settings, with a notice
 { "Modelo do painel: %s", "Panel template: %s", "Plantilla del panel: %s" },
-{ "Modelo da tela de descanso: %s", "Sleep screen template: %s", "Plantilla del salvapantallas: %s" },
 -- 7.3 (Q6): when the list cuts off
 { "mais 1 tarefa", "1 more task", "1 tarea más" },
 { "mais %d tarefas", "%d more tasks", "%d tareas más" },
@@ -367,7 +345,6 @@ add({
 { "Ligue um calendário para ver seus compromissos aqui.", "Connect a calendar to see your events here.", "Conecta un calendario para ver tus eventos aquí." },
 { "Adicionar calendário ›", "Add calendar ›", "Añadir calendario ›" },
 { "Escolha a cidade para ver o clima aqui.", "Choose your city to see the weather here.", "Elige tu ciudad para ver el tiempo aquí." },
-{ "Escolher a cidade ›", "Choose the city ›", "Elegir la ciudad ›" },
 
 
 -- 7.6.5: countdown and month
@@ -383,7 +360,6 @@ add({
 { "a página Hoje com o calendário do mês; as outras páginas continuam", "the Today page with the month calendar; the other pages stay", "la página Hoy con el calendario del mes; las demás páginas siguen" },
 
 
-{ "Personalizado", "Custom", "Personalizado" },
 { "Primeiro os livros", "Books first", "Primero los libros" },
 { "Primeiro a agenda", "Agenda first", "Primero la agenda" },
 { "Notas à mão", "Handwritten notes", "Notas a mano" },
@@ -393,7 +369,6 @@ add({
 { "Usar o Ink Away, se instalado", "Use Ink Away, if installed", "Usar Ink Away, si está instalado" },
 
 { "Biblioteca do Ink Away", "Ink Away library", "Biblioteca de Ink Away" },
-{ "Na tela de descanso", "On the screensaver", "En el salvapantallas" },
 
 { "A pasta do Ink Away não foi encontrada. Abra o Ink Away uma vez e tente de novo.", "The Ink Away folder was not found. Open Ink Away once and try again.", "No se encontró la carpeta de Ink Away. Abre Ink Away una vez e inténtalo de nuevo." },
 { "Não há notas à mão escritas no Repouso. O que você escreve no Ink Away já fica nele.", "There are no handwritten notes in Repouso. What you write in Ink Away already stays there.", "No hay notas a mano escritas en Repouso. Lo que escribes en Ink Away ya queda allí." },
@@ -429,7 +404,6 @@ add({
 { "Faixas do Dia em faixas", "Bands of Day in bands", "Franjas del Día en franjas" },
 { "Seções do Dia com capas", "Sections of Day with covers", "Secciones del Día con portadas" },
 
-{ "O que vem antes no Dia com capas: a agenda ou os livros. Vale para as duas telas.", "What comes first in Day with covers: the agenda or the books. Applies to both screens.", "Qué va primero en el Día con portadas: la agenda o los libros. Vale para las dos pantallas." },
 
 -- 7.16: desk clock
 { "Uma linha", "One line", "Una línea" }, { "Empilhada", "Stacked", "Apilada" },
@@ -446,7 +420,7 @@ add({
 { "Tela e letra", "Screen and font", "Pantalla y letra" }, { "Letra", "Font", "Letra" },
 { "com serifa (Noto Serif)", "serif (Noto Serif)", "con serifa (Noto Serif)" }, { "a do KOReader", "KOReader's", "la de KOReader" },
 { "Semana começa", "Week starts", "La semana empieza" }, { "no domingo", "on Sunday", "en domingo" }, { "na segunda", "on Monday", "en lunes" },
-{ "Altura do rodapé", "Footer height", "Altura del pie" }, { "Economia automática a partir de", "Automatic saver from", "Ahorro automático desde" },
+{ "Economia automática a partir de", "Automatic saver from", "Ahorro automático desde" },
 { "Idioma / Language", "Language / Idioma", "Idioma / Language" }, { "o do KOReader", "KOReader's", "el de KOReader" }, { "automática", "automatic", "automático" },
 { "não bloqueia na tomada", "doesn't lock while charging", "no se bloquea al cargar" }, { "bloqueia como o KOReader", "locks like KOReader", "se bloquea como KOReader" },
 { "nunca bloqueia", "never locks", "nunca se bloquea" },

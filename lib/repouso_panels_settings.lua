@@ -35,12 +35,6 @@ local touched = {}
 --- `toggle` changes at once (7.3: the window is rebuilt in place, without closing);
 --- `action` closes the window and acts.
 --- `tm` (7.26): the menu behind the vault window, redrawn after a choice.
---- The sleep screen layout row (7.28: in the Settings of every tab).
-function Panels.lockModeRow(plugin)
-    return { group = "mode", label = plugin:modeLabel("lock") .. " ›", enabled = true,
-        action = function(screen) Panels.showModePicker(plugin, screen, "lock") end }
-end
-
 function Panels.panelSettingsRows(plugin, page, tm)
     local rows = {}
     page = page or "today"
@@ -78,18 +72,8 @@ function Panels.panelSettingsRows(plugin, page, tm)
     end
     local mindwtr = plugin:mindwtrConfigured()
     if page == "today" then
-        -- 7.0.2: the sleep screen layout. 7.18: only the name; the description is
-        -- in the window that opens. 7.24: the panel's is chosen in More, beside it
-        rows[#rows + 1] = Panels.lockModeRow(plugin)
-        action(
-            "panel",
-            "Relógio do painel",
-            function(screen) plugin:showClockPicker(screen) end,
-            "estilo, tamanho e negrito"
-        ) -- 7.17: came in More
         -- 7.26: the Close tab already closes with one tap: only for those who enabled it
         rare("panel", "panel_tap_close", false, "Fechar com um toque fora das áreas")
-        flag("panel", "morning_summary", "Resumo da manhã")
         -- which task groups appear on the Today page (6.6.8)
         if plugin:tasksSource() == "mindwtr" and plugin.TASK_GROUPS and plugin:shows("standby", "tasks") then
             for _, g in ipairs(plugin.TASK_GROUPS) do
@@ -259,8 +243,8 @@ function Panels.panelSettingsItems(w, c, rows, on_tap, titled)
             last = r.group
         end
         -- 7.3: ☑/☐ to turn on and off; ●/○ only to pick one
-        local mark = (r.action or r.plain or r.cycle) and ""
-            or r.radio and (r.on and "●  " or "○  ")
+        local mark = r.radio and (r.on and "●  " or "○  ")
+            or (r.action or r.plain or r.cycle) and ""
             or (r.on and "☑  " or "☐  ")
         local vg = VerticalGroup:new{
             align = "left",
@@ -380,7 +364,11 @@ function Panels.showPanelSettings(plugin, screen, page, panel_page)
     touched = {}
     local function build()
         local rows = Panels.panelSettingsRows(plugin, panel_page)
-        if panel_page ~= "today" then table.insert(rows, 1, Panels.lockModeRow(plugin)) end -- (on Today, it already comes)
+        -- 7.32: Today may have nothing of its own: says where what it shows is chosen
+        if #rows == 0 then
+            rows[1] = { group = "mode", label = T("O que aparece na página Hoje vem do modelo, em Mais › Modelos."),
+                enabled = false, plain = true }
+        end
         return rows
     end
     return Panels.showSettingsRows(plugin, screen, build(), {
@@ -438,10 +426,26 @@ function Panels.showPageOrder(plugin, screen, from)
     })
 end
 
---- 7.0.2: choose a screen's layout ("panel" or "lock"). Returns to the Settings of the open tab
---- (7.17: `more`: opened in More, shows the Today page with the chosen layout).
+--- 7.32: the two layouts, with the one in use in view (More › Modelos).
+function Panels.showModels(plugin, screen)
+    local function name(scr)
+        local m = plugin.MODE_BY_KEY[plugin:currentMode(scr) or ""]
+        return m and plugin.modeFullName(m, T) or T("escolha um")
+    end
+    local rows = {}
+    for i, o in ipairs({ { "panel", "Painel: %s" }, { "lock", "Descanso: %s" } }) do
+        rows[i] = { group = "mode", label = string.format(T(o[2]), name(o[1])) .. " ›", enabled = true,
+            action = function() Panels.showModePicker(plugin, screen, o[1]) end }
+    end
+    return Panels.showSettingsRows(plugin, screen, rows, {
+        title = T("Modelos"),
+        back = { text = T("‹ Mais"), close = true, callback = function() plugin:showPanelMore(screen) end },
+    })
+end
+
+--- 7.0.2: choose a screen's layout ("panel" or "lock"), from Modelos (7.32).
 --- 7.27: on the sleep screen, Automática and its settings; `fixed`: the "Sempre o mesmo" list.
-function Panels.showModePicker(plugin, screen, scr, page, more, fixed)
+function Panels.showModePicker(plugin, screen, scr, fixed)
     local function auto()
         local l = plugin:autoLines()
         local smart = plugin:currentMode("lock") == "smart"
@@ -449,34 +453,27 @@ function Panels.showModePicker(plugin, screen, scr, page, more, fixed)
             for i, o in ipairs(list) do if o[1] == cur then return list[i % #list + 1][1] end end
             return list[1][1]
         end
-        local out = {
-            { group = "mode", label = T("Automática"), radio = true, enabled = true, on = smart, mode_key = "smart",
+        local rows = {
+            { group = "mode", label = T("Automática"), radio = true, enabled = true, on = smart,
                 desc = plugin.modeText(plugin.MODE_BY_KEY.smart, "lock", T),
                 toggle = function() plugin:applyMode("smart", nil, "lock") end },
-            smart and { group = "mode", label = l[1][1] .. ": " .. l[1][2], cycle = true, enabled = true,
-                toggle = function() plugin:setAutoBook(after(plugin.AUTO_BOOK, plugin:autoBookKey())) end },
-            plugin:lockDayKey() and { group = "mode", label = l[2][1] .. ": " .. l[2][2], cycle = true, enabled = true,
-                toggle = function() plugin:setLockDay(after(plugin.AUTO_DAY, plugin:lockDayKey())) end },
-            { group = "mode", label = l[3][1] .. ": " .. l[3][2] .. " ›", enabled = true,
-                action = function() Panels.showModePicker(plugin, screen, "lock", nil, more, true) end },
         }
-        local rows = {}
-        for n = 1, 4 do if out[n] then rows[#rows + 1] = out[n] end end
+        -- 7.32: the settings of Automatic, only while it is the one in use
+        if smart then
+            rows[2] = { group = "mode", label = l[1], cycle = true, enabled = true,
+                toggle = function() plugin:setAutoBook(after(plugin.AUTO_BOOK, plugin:autoBookKey())) end }
+            rows[3] = { group = "mode", label = l[2], cycle = true, enabled = true,
+                toggle = function() plugin:setLockDay(after(plugin.AUTO_DAY, plugin:lastLockDay())) end }
+        end
+        rows[#rows + 1] = { group = "mode", label = l[3] .. " ›", radio = true, enabled = true, on = not smart,
+            action = function() Panels.showModePicker(plugin, screen, "lock", true) end }
         return rows
     end
     local function build()
         if scr == "lock" and not fixed then return auto() end
         local rows = {}
-        if fixed then
-            for _, f in ipairs(plugin:fixedList()) do
-                rows[#rows + 1] = { group = "mode", label = plugin.fixedName(f.model, T), radio = true, enabled = true,
-                    on = f.on, desc = plugin.modeText(f.model, "lock", T), mode_key = f.key,
-                    toggle = function() plugin:applyMode(f.key, nil, "lock") end }
-            end
-            return rows
-        end
         local cur = plugin:currentMode(scr)
-        for _, m in ipairs(plugin:modeList(scr)) do -- 7.24: in menu order
+        for _, m in ipairs(fixed and plugin:fixedList() or plugin:modeList(scr)) do -- 7.24: in menu order
             local key = m.key
             rows[#rows + 1] = {
                 group = "mode",
@@ -486,38 +483,33 @@ function Panels.showModePicker(plugin, screen, scr, page, more, fixed)
                 on = cur == key,
                 desc = plugin.modeText(m, scr, T),
                 mode_key = key,
-                toggle = function() plugin:applyMode(key, nil, scr) end,
+                toggle = function()
+                    plugin:applyMode(key, nil, scr)
+                    if scr == "panel" and screen then screen.page = "today" end -- (drawn when this window closes)
+                end,
             }
         end
         return rows
     end
-    local back = fixed and function() Panels.showModePicker(plugin, screen, "lock", nil, more) end
-        or more and function() plugin:showPanelMore(screen) end
-        or function() Panels.showPanelSettings(plugin, screen) end
+    local function back()
+        if fixed then Panels.showModePicker(plugin, screen, "lock") else Panels.showModels(plugin, screen) end
+    end
     return Panels.showSettingsRows(plugin, screen, build(), {
         title = T(fixed and "Sempre o mesmo" or scr == "lock" and "Modelo da tela de descanso" or "Modelo do painel"),
-        page = page,
         rows_fn = build,
-        -- 7.3: chose a layout: goes back to Settings on its own and says which
+        -- 7.3: chose a layout: the panel's shows the Today page with it; a fixed one goes
+        -- back to the sleep screen's window. (Automática stays: its settings appear below.)
         chosen = function(r)
             local m = r.mode_key and plugin.MODE_BY_KEY[r.mode_key]
             if not m then return nil end
+            -- (the window that returns already shows the choice)
+            if fixed then return back end
             return function()
-                if not more then back()
-                elseif screen and plugin.standby_screen == screen then
-                    screen.page = "today"
-                    pcall(screen.render, screen)
-                    UIManager:setDirty(screen, "full")
-                end
-                Popup.brief(
-                    string.format(
-                        T(scr == "lock" and "Modelo da tela de descanso: %s" or "Modelo do painel: %s"),
-                        plugin.modeFullName(m, T)
-                    )
-                )
+                if screen and plugin.standby_screen == screen then UIManager:setDirty(screen, "full") end
+                Popup.brief(string.format(T("Modelo do painel: %s"), plugin.modeFullName(m, T)))
             end
         end,
-        back = { text = T(fixed and "‹ Voltar" or more and "‹ Mais" or "‹ Ajustes"), close = true, callback = back },
+        back = { text = T("‹ Voltar"), close = true, callback = back },
     })
 end
 end

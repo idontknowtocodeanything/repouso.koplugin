@@ -8,6 +8,8 @@ text, when downloaded; else the feed summary).
 ]]
 local lfs = require("libs/libkoreader-lfs")
 
+local T = require("repouso_i18n").T
+
 local Digest = {}
 
 Digest.MAX_ITEMS = 40
@@ -60,21 +62,20 @@ function Digest.build(items, body_of, now, title)
     local h = {
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<html xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="UTF-8"/>',
-        "<title>" .. esc(title or "Jornal do dia") .. "</title>",
+        "<title>" .. esc(title or T("Jornal do dia")) .. "</title>",
         "<style>h1{text-align:center;margin-bottom:0.2em} .data{text-align:center;font-style:italic}"
             .. " h2{page-break-before:always;margin-top:0} .meta{font-size:0.8em;font-style:italic}"
             .. " .indice li{margin-bottom:0.3em} p{text-indent:1.2em;margin:0.3em 0;text-align:justify}</style>",
         "</head><body>",
-        "<h1>" .. esc(title or "Jornal do dia") .. "</h1>",
+        "<h1>" .. esc(title or T("Jornal do dia")) .. "</h1>",
         '<p class="data">'
             .. esc(os.date("%d/%m/%Y, %H:%M", now))
             .. " · "
-            .. #list
-            .. (#list == 1 and " notícia" or " notícias")
+            .. (#list == 1 and T("1 notícia") or string.format(T("%d notícias"), #list))
             .. "</p>",
     }
     if #list == 0 then
-        h[#h + 1] = "<p>Nenhuma notícia guardada ainda. Atualize as notícias com o Wi-Fi ligado.</p>"
+        h[#h + 1] = "<p>" .. T("Nenhuma notícia guardada ainda.") .. "</p>"
     else
         h[#h + 1] = '<ol class="indice">'
         for i, it in ipairs(list) do
@@ -96,7 +97,7 @@ function Digest.build(items, body_of, now, title)
             local text = (ok and body) or it.summary or ""
             local p = Digest.paragraphs(text)
             h[#h + 1] = p ~= "" and p
-                or "<p><i>Sem texto guardado: abra a notícia no Repouso com Wi-Fi para baixar.</i></p>"
+                or "<p><i>" .. T("Sem texto guardado: abra a notícia no Repouso com Wi-Fi para baixar.") .. "</i></p>"
             if it.link then h[#h + 1] = '<p class="meta">' .. esc(it.link) .. "</p>" end
         end
     end

@@ -74,6 +74,8 @@ function Queue.cancel(plugin, item)
     return false
 end
 
+local function sameDay(a, b) return os.date("%Y%m%d", tonumber(a) or 0) == os.date("%Y%m%d", b) end
+
 --- Queues. `op`: "complete" | "postpone" | "add". Returns true and the
 --- change, or nil and the reason (queue full, repeated). In "add", `id` is that of the
 --- new task (the same as in direct sending), or nil. `opts`: { order = number of the
@@ -83,8 +85,12 @@ function Queue.push(plugin, op, id, title, now, opts)
     if #list >= Queue.MAX then return nil, "fila cheia" end
     if op ~= "add" then
         if type(id) ~= "string" or id == "" then return nil, "atualize as tarefas e tente de novo" end
+        -- 7.32: an "Amanhã" from another day, still without Wi-Fi, does not stop today's:
+        -- the task is back on the list, and that one only brings it to today
         for _, it in ipairs(list) do
-            if it.op == op and it.id == id then return nil, "já está na fila" end
+            if it.op == op and it.id == id and (op ~= "postpone" or sameDay(it.at, now)) then
+                return nil, "já está na fila"
+            end
         end
     end
     local item = { op = op, id = id, title = title, at = now or os.time() }
@@ -122,10 +128,11 @@ function Queue.checks(plugin, id)
 end
 
 --- Does task `id` have a change waiting for Wi-Fi? Returns "complete"/"postpone".
+--- 7.32: postponed on another day, it is back on the list and takes the buttons again.
 function Queue.pending(plugin, id)
     if not id then return nil end
     for _, it in ipairs(Queue.list(plugin)) do
-        if it.id == id and (it.op == "complete" or it.op == "postpone") then return it.op end
+        if it.id == id and (it.op == "complete" or it.op == "postpone" and sameDay(it.at)) then return it.op end
     end
 end
 

@@ -455,6 +455,12 @@ for _, scr in ipairs(screensOf(screen)) do
 end
     self:setSettings(t)
     self:applyModes()
+    -- 7.32: the new sleep screen needs its data (note, highlight, statistics) already on the next
+    -- lock, which reads only memory: before, the first one came with just the date
+    if screen ~= "panel" then
+        if key == "handnote" then pcall(self.prepareLockHandnote, self, true) end
+        pcall(self.scheduleWarm, self, 3)
+    end
     return true
 end
 
@@ -524,8 +530,12 @@ function Dashboard:modeItems(screen)
 end
 
 --- The line that opens the Day parts of a screen.
-function Dashboard:dayPartsItem(screen)
-    local function day() return dayKey(screen == "lock" and self:lockBaseMode() or self:currentMode(screen)) end
+--- `fixed`: only for a fixed Day, not Automatic's.
+function Dashboard:dayPartsItem(screen, fixed)
+    local function day()
+        if fixed and self:currentMode(screen) == "smart" then return nil end
+        return dayKey(screen == "lock" and self:lockBaseMode() or self:currentMode(screen))
+    end
     return {
         text_func = function()
             local k = day()

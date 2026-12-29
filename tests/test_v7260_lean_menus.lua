@@ -148,18 +148,6 @@ T.eq(plug:getSetting("obsidian_vault"), nil, "e esquece")
 T.ok(plug:vaultCloudRef() ~= nil, "o servidor continua")
 reset()
 
-T.suite("7.26: o tema não é trocado sem aviso no Relógio do painel")
-plug:setSetting("theme", "sun")
-S.shown = {}
-plug:showClockPicker()
-local n = 0
-for _, line in ipairs(S.shown[#S.shown].buttons) do
-    for _, b in ipairs(line) do if tostring(b.text):find("tema", 1, true) then n = n + 1 end end
-end
-T.eq(n, 0, "sem o botão")
-T.eq(plug:getSetting("theme"), "sun", "o automático continua")
-reset()
-
 T.suite("7.26: o cartão Repouso")
 local D = require("repouso_cards_data")
 local shown = {}
@@ -213,11 +201,11 @@ end
 T.eq(Dashboard.modeFullName(Dashboard.MODE_BY_KEY.agenda), "Compromisso", "sem \"Destaque ·\" na frente")
 S.shown = {}
 plug:applyMode("agenda", nil, "panel")
-plug:showPanelMore({})
-local found
-for _, line in ipairs(S.shown[#S.shown].buttons) do
-    for _, b in ipairs(line) do if tostring(b.text):find("^Modelo: Compromisso") then found = true end end
-end
-T.ok(found, "em Mais, o nome do modelo")
+local rows
+local show = Panels.showSettingsRows
+Panels.showSettingsRows = function(_, _, r) rows = r end
+Panels.showModels(plug, {})
+Panels.showSettingsRows = show
+T.eq(rows[1].label, "Painel: Compromisso ›", "em Mais › Modelos, o nome do modelo")
 plug:setSetting("mode_lock", keep.lock); plug:setSetting("mode_panel", keep.panel); plug:setSetting("auto_day", keep.day)
 plug:applyModes()

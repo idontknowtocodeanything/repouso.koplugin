@@ -244,7 +244,7 @@ function Dashboard:init()
             UIManager:scheduleIn(4, function() pcall(Dashboard.warnNoFramework) end)
         end
     end
-    Dashboard.patchScreensaver()
+    Dashboard.patchScreensaver(); pcall(Dashboard.watchSleep)
     -- other plugins (e.g. SimpleUI, loaded later by alphabetical order)
     -- may intercept the sleep screen over ours: reapply
     -- after all plugins have finished loading
@@ -316,7 +316,8 @@ function Dashboard:onMemoryReclaim(level)
 end
 function Dashboard:onSuspend()
     Dashboard._suspended = true -- running automatic downloads stop at the next step
-    self:cancelWake()
+    pcall(Dashboard.sleepTold, "lock")
+    self:cancelWake(); pcall(Dashboard.keepLockScreen)
     Log.asleep = true -- 7.1: the log waits for wake to go to disk
     -- panel open on lock: time asleep does not count as panel time
     if Dashboard._panel_open then pcall(self.panelBattery, self, "suspend") end
@@ -446,6 +447,7 @@ function Dashboard.markBusy(secs)
     Dashboard.busy_until = math.max(Dashboard.busy_until, os.time() + (secs or 15))
 end
 function Dashboard.whenIdle(fn)
+    pcall(Dashboard.sleepCheck)
     local wait = Dashboard.busy_until - os.time()
     -- 7.31: more than this is the Kindle time that came back (the wait lasted until it caught up)
     if wait > Dashboard.BUSY_MAX then Dashboard.busy_until, wait = 0, 0 end
@@ -458,7 +460,7 @@ end
 
 function Dashboard:onResume()
     Dashboard._suspended = nil
-    Log.asleep = nil
+    Log.asleep = nil; pcall(Dashboard.sleepTold, "wake")
     Dashboard.lock_light = nil; pcall(Dashboard.logWake)
     if self.standby_screen and not self.standby_screen.static then pcall(self.panelBattery, self, "open") end
     -- no framework: the Kindle dropped the "framework started" service on
@@ -684,12 +686,7 @@ function Dashboard:showStandby(origin, page)
     self.standby_screen = DashboardScreen:new{ plugin = self, page = page }
     pcall(function() Log.info(string.format("painel: montado em %d ms", math.floor(Dashboard.nowMs() - t0))) end)
     UIManager:show(self.standby_screen, "full")
-    -- first screen of the morning: day summary on top (once a day)
-    local morning = false
-    local okm, shown = pcall(self.maybeMorning, self)
-    if okm then morning = shown end
-    -- with the summary open, the version notice waits a bit longer
-    self:scheduleUpdateNotice(morning and 20 or 3)
+    self:scheduleUpdateNotice(3)
 end
 
 -- 5.4: the rest of the panel, by subject, in its own files (before, all
@@ -735,9 +732,6 @@ mixin("repouso_settings", {
     Log = Log, Mindwtr = Mindwtr, Safe = Safe, UIManager = UIManager, Weather = Weather,
 })
 
----------------------------------------------------------------------------
--- 3.5: morning summary (first screen of the day, between 5 am and 11 am)
----------------------------------------------------------------------------
 -- export and import settings: repouso_export.lua
 mixin("repouso_export", {
     BookAdvisor = BookAdvisor, CalendarStore = CalendarStore, DEFAULTS = DEFAULTS, InfoMessage = InfoMessage,

@@ -49,7 +49,6 @@ end
 local WIZARD_RETURN_SECS = 600
 
 function Dashboard:startWizard()
-    local ButtonDialog = require("ui/widget/buttondialog")
     self._wizard_active = true
     self._wizard_step_at = nil
     local dialog
@@ -61,13 +60,13 @@ function Dashboard:startWizard()
         end
     end
     local steps = self:wizardSteps()
-    dialog = ButtonDialog:new{
+    dialog = require("repouso_popup").dialog(self, {
         title = T("Configuração guiada") .. "\n\n" .. T("Toque num passo para configurar. Dá para pular qualquer um."),
         title_align = "left",
         info_face = require("ui/font"):getFace((require("repouso_view").resolveFonts()), require("repouso_style").fsize(0.030)),
         -- tapping outside or back: ends
         tap_close_callback = function() self._wizard_active = false; self._wizard_step_at = nil end,
-        buttons = require("repouso_popup").tall(Safe.buttons({
+        buttons = Safe.buttons({
             { { text = steps[1], align = "left", callback = step(function() self:cityDialog() end) } },
             { { text = steps[2], align = "left", callback = step(function() self:addUrlDialog() end) } },
             { { text = steps[3], align = "left", callback = step(function() self:chooseMindwtrServer() end) } },
@@ -77,8 +76,8 @@ function Dashboard:startWizard()
                 UIManager:close(dialog)
                 if not self.standby_screen then self:showStandby() end
             end } },
-        }, "Configuração guiada")),
-    }
+        }, "Configuração guiada"),
+    })
     UIManager:show(dialog)
 end
 

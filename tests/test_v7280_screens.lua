@@ -17,7 +17,7 @@ local root = TESTDIR .. "/v7280"
 os.execute("rm -rf '" .. root .. "'; mkdir -p '" .. root .. "/maos'")
 plug:setSetting("ics_dir", root); plug:setSetting("notes_space", "local")
 
-T.suite("7.28: Ajustes: o modelo da tela de descanso em qualquer aba")
+T.suite("7.32: Ajustes: sem o modelo da tela de descanso em nenhuma aba")
 local real_rows, real_pick = Panels.showSettingsRows, Panels.showModePicker
 local got, rows
 Panels.showSettingsRows = function(_, _, r, o) rows, got = r, o; return {} end
@@ -26,22 +26,13 @@ for _, page in ipairs({ "today", "week", "tasks", "notes", "news" }) do
     Panels.showPanelSettings(plug, scr)
     local n = 0
     for _, r in ipairs(rows) do if r.label:find("Modelo da tela de descanso", 1, true) then n = n + 1 end end
-    T.ok(n == 1 and rows[1].label:find("Modelo da tela de descanso", 1, true), page .. ": uma vez, no alto")
+    T.ok(n == 0 and #rows > 0, page .. ": está em Mais › Modelos")
     T.eq(#got.rows_fn(), #rows, page .. ": também depois de uma troca")
-    local title = got.title
-    rows[1].action(scr)
-    T.eq(got.title, "Modelo da tela de descanso", page .. ": abre a escolha")
-    got.back.callback()
-    T.eq(got.title, title, page .. ": e volta aos Ajustes da mesma aba")
+    T.ok(got.title:find("^Ajustes · "), page .. ": a janela da aba")
 end
 Panels.showSettingsRows, Panels.showModePicker = real_rows, real_pick
 local vault = Panels.panelSettingsRows(plug, "notes")
 T.ok(not vault[1].label:find("Modelo", 1, true), "a janela Cofre do Obsidian não ganha a linha")
-
-T.suite("7.28: Mais: o nome inteiro do modelo")
-local full = Dashboard.moreModelText(Dashboard.MODE_BY_KEY.full, I18n.T)
-T.ok(full:find("^Modelo: ") and full:find("Com capas ›", 1, true), full)
-T.eq(Dashboard.moreModelText(nil, I18n.T), "Modelo ›", "sem modelo: só o nome do botão")
 
 T.suite("7.28: os Ajustes do caderno")
 local function open(note) return UI.NoteScreen:new{ plugin = plug, note = note } end

@@ -47,15 +47,11 @@ function Dashboard.migrateSettings()
         if ok and bad then pcall(Dashboard.hideLockNote, st); Dashboard.saveStore(st) end
         return nil
     end
-    -- 7.25: the morning summary starts off; those who already used it keep it
+    -- 7.27: only a new install starts on Automatic
     -- (checked before the other steps, which also write)
-    if st:readSetting("morning_summary") == nil then
-        local used = from > 0
-        for k in pairs(st.data or {}) do used = used or k ~= "safe_checked_version" end
-        if used then st:saveSetting("morning_summary", true) end
-        -- 7.27: only a new install starts on Automatic
-        Dashboard._pending_smart = not used or nil
-    end
+    local used = from > 0
+    for k in pairs(st.data or {}) do used = used or k ~= "safe_checked_version" end
+    Dashboard._pending_smart = not used or nil
     if from < 6 then
         -- existing users (stored settings, no chosen language, from
         -- before 4.0) stay in Portuguese; a new install follows KOReader

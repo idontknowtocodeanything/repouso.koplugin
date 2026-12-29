@@ -208,7 +208,7 @@ function DashboardView._buildFull(ctx)
     if show_agenda then
         local room = avail - quote_reserve - (ctx._shrink or 0)
         local ok, res, shown = pcall(agenda_builder, actx, width, room - books_h, min_row)
-        -- 7.13.2: no event fit ("+ 9 eventos" and nothing else): the
+        -- 7.13.2: no event fit (only what is left out): the
         -- books shrink before the calendar ends up empty. 7.26: and keep the small cover, instead
         -- of becoming a coverless list, if an event still fits
         local listed = books and bctx.compact_covers and bctx.show_covers and not books.covers
@@ -427,7 +427,7 @@ function DashboardView._buildFull(ctx)
             return DashboardView._buildFull(setmetatable({ _no_graph = true, _shrink = false, _shrink_pass = 0 },
                 { __index = ctx }))
         end
-        if pin then -- an all-day one gives up its place to it (and counts in "+ N eventos")
+        if pin then -- an all-day one gives up its place to it (and counts in "+ N hoje")
             return DashboardView._buildFull(setmetatable({ _pin = pin, _shrink = false, _shrink_pass = 0 },
                 { __index = ctx }))
         end

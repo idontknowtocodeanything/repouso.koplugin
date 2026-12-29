@@ -223,6 +223,6 @@ do
     end
     -- assembled in pieces: still translated
     T.eq(I18n.dynamic("Painel aberto: bloqueia como o KOReader"), "Open panel: locks like KOReader", "linha do menu")
-    T.eq(I18n.dynamic("Relógio do painel: a cada 5 min"), "Panel clock: every 5 min", "rótulo e valor à parte")
+    T.eq(I18n.dynamic("Hora do painel: a cada 5 min"), "Panel time: every 5 min", "rótulo e valor à parte")
     I18n.lang = lang
 end

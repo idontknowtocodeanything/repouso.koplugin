@@ -62,7 +62,7 @@ clock(at(22, 23)); plug:setSetting("days_ahead", 1)
 events = { allday("Feriado", 22), { start = at(23, 0, 30), finish = at(23, 2), summary = "Voo" } }
 local c = lock()
 T.ok(c.template == "minimal" and names(c.events):find("Voo"), "às 23 h, o voo das 0h30")
-T.eq(asked, 2, "com 1 dia à frente, lê também amanhã")
+T.eq(asked, 1, "com 1 dia à frente, amanhã já entra (7.32: hoje mais 1 dia inteiro)")
 T.ok(plug:autoLockText():find("Compromisso, às 23:00 (compromisso às 00:30)", 1, true), "o Diagnóstico diz por quê")
 events = { { start = at(23, 9), finish = at(23, 10), summary = "Aula" } }
 T.eq(names(lock().events), "Aula", "à noite, amanhã, também com 1 dia à frente")
@@ -82,16 +82,20 @@ local tm = { item_table = plug:modeItems("lock"), updateItems = function(s) s.n 
 tm.item_table[2].callback(tm)
 T.ok(tm.n == 1 and #tm.item_table == 5 and plug:currentMode("lock") == "smart", "Automática: as linhas dela aparecem na hora")
 local fixed = tm.item_table[5].sub_item_table_func()
-T.eq(lines(fixed), "Dia|Livro|Livro · Só a capa|Grifo|Nota à mão|Calendário", "7.28: seis, com um Dia só")
+T.eq(lines(fixed), "Dia · Em faixas|Dia · Com capas|Livro|Livro · Só a capa|Grifo|Nota à mão|Calendário|Seções (só nos modelos Dia)",
+    "7.32: os dois Dias, e as partes do Dia fixo")
+local parts = table.remove(fixed)
+T.ok(not parts.enabled_func(), "na Automática, as partes ficam na linha Dia")
 for _, it in ipairs(fixed) do it.callback(); T.ok(it.checked_func() and pcall(lock), text(it) .. ": fixo") end
 plug:applyMode("smart", nil, "lock"); plug:setLockDay("sheet")
 fixed[1].callback()
+T.ok(parts.enabled_func() and parts.text_func() == "Faixas do Dia em faixas", "Dia fixo: as partes dele")
 local back = tm.item_table.refresh_func()
-T.ok(tm.item_table.needs_refresh and lines(back) == "Usar como tela de descanso|Automática · o mais útil na hora|Dia: Em faixas|Sempre o mesmo: Dia",
+T.ok(tm.item_table.needs_refresh and lines(back) == "Usar como tela de descanso|Automática · o mais útil na hora|Sempre o mesmo: Dia · Em faixas",
     "ao voltar de Sempre o mesmo, a lista já é a certa")
 I18n.setLanguage("en")
 back = tm.item_table.refresh_func()
-T.ok(not lines(back):find("Usar como", 1, true) and not lines(back[3].sub_item_table_func()):find("Em faixas", 1, true), "remontada, e traduzida")
+T.ok(not lines(back):find("Usar como", 1, true) and not lines(back[#back].sub_item_table_func()):find("Em faixas", 1, true), "remontada, e traduzida")
 I18n.setLanguage("pt"); plug:applyMode("smart", nil, "lock"); plug:setLockDay("sheet")
 local rows, opts
 local show = Panels.showSettingsRows
@@ -99,16 +103,15 @@ Panels.showSettingsRows = function(_, _, r, o) rows, opts = r, o end
 Panels.showModePicker(plug, {}, "lock")
 rows[2].toggle(); T.eq(opts.rows_fn()[2].label, "Livro aberto: Só a capa", "um toque troca")
 rows[3].toggle(); T.eq(opts.rows_fn()[3].label, "Dia: Com capas", "e o Dia")
-rows[4].action(); T.ok(#rows == 6 and rows[1].label == "Dia" and opts.title == "Sempre o mesmo", "a lista dos fixos")
-rows[4].toggle(); T.eq(plug:currentMode("lock"), "calm", "Grifo")
-T.eq(opts.rows_fn()[4].on, true, "marcado")
-opts.rows_fn()[1].toggle(); T.eq(plug:currentMode("lock"), "full", "Dia fixo: o último usado")
-T.eq(plug:autoLines()[2][2] .. "|" .. plug:autoLines()[3][2], "Com capas|Dia", "faixas ou capas numa linha só")
-plug:setLockDay("sheet"); T.ok(plug:currentMode("lock") == "sheet" and opts.rows_fn()[1].on, "trocar em Dia mantém o fixo")
+rows[4].action(); T.ok(#rows == 7 and rows[2].label == "Dia · Com capas" and opts.title == "Sempre o mesmo", "a lista dos fixos")
+rows[5].toggle(); T.eq(plug:currentMode("lock"), "calm", "Grifo")
+T.eq(opts.rows_fn()[5].on, true, "marcado")
+opts.rows_fn()[1].toggle(); T.eq(plug:currentMode("lock"), "sheet", "Dia fixo: o escolhido")
+T.eq(plug:autoLines()[3], "Sempre o mesmo: Dia · Em faixas", "o nome inteiro")
 for _, r in ipairs(opts.rows_fn()) do if r.label == "Grifo" then r.toggle() end end
 plug:applyMode("agenda", nil, "lock")
 local seven = plug:lockModeItems(); seven = seven[#seven].sub_item_table_func()
-seven[1].callback(); T.ok(seven[1].checked_func() and not seven[4].checked_func(), "vindo de Compromisso, que sai da lista: a marca certa")
+seven[1].callback(); T.ok(seven[1].checked_func() and not seven[5].checked_func(), "vindo de Compromisso, que sai da lista: a marca certa")
 plug:applyMode("calm", nil, "lock")
 Panels.showModePicker(plug, {}, "lock"); T.eq(#rows, 2, "fixo: a Automática e o fixo")
 Panels.showSettingsRows = show

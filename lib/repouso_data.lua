@@ -168,10 +168,20 @@ function Dashboard:hideJornal(closing)
     local Digest = require("repouso_digest")
     local function forget()
         local okh, RH = pcall(require, "readhistory")
+        -- 7.32: on closing the reader, KOReader updates the first history entry
+        -- before telling the plugins: with the paper as the only one, removing it
+        -- while it is open closed KOReader. It stays until the paper closes.
+        local keep = false
+        if not closing and okh and RH and type(RH.hist) == "table" then
+            keep = true
+            for _, v in ipairs(RH.hist) do
+                if type(v) == "table" and not Digest.isJornal(v.file) then keep = false end
+            end
+        end
         -- 7.5: the history stores the "real" path (realpath) and compares the
         -- exact text: with // or a shortcut in the path, 7.4.2 did not find the
         -- entry. Now every entry that is a newspaper is removed.
-        if okh and RH and type(RH.hist) == "table" then
+        if not keep and okh and RH and type(RH.hist) == "table" then
             local removed = false
             for i = #RH.hist, 1, -1 do
                 local v = RH.hist[i]
@@ -198,7 +208,11 @@ function Dashboard:hideJornal(closing)
             -- 7.5: closed the newspaper: returns to SimpleUI's home screen (not the
             -- library), if no other book was opened in its place
             local RUI = package.loaded["apps/reader/readerui"]
-            if package.loaded["engines/sui_screen_engine"] and not (RUI and RUI.instance) then
+            -- 7.32: with "start with: Bookshelf", that is the home even with SimpleUI
+            -- installed (its home screen would open over Bookshelf)
+            local shelf = G_reader_settings and G_reader_settings:readSetting("start_with") == "bookshelf"
+                and require("repouso_bookshelf").present()
+            if package.loaded["engines/sui_screen_engine"] and not shelf and not (RUI and RUI.instance) then
                 pcall(function() UIManager:broadcastEvent(require("ui/event"):new("SimpleUIGoHomescreen")) end)
             elseif not (RUI and RUI.instance) then
                 -- 7.6.1: the same with the Bookshelf home screen

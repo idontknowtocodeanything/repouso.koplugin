@@ -126,6 +126,42 @@ function Popup.confirm(o)
     return box
 end
 
+--- 7.32: KOReader's box of buttons (ButtonDialog) at this height, with the window
+--- title font. KOReader's is always white: in the dark theme it takes the colours of
+--- Repouso's windows (in the light one nothing changes). `who`: the plugin, or the
+--- colours of the window underneath. `o`: ButtonDialog's own fields.
+function Popup.dialog(who, o)
+    local ButtonDialog = require("ui/widget/buttondialog")
+    o.info_face = o.info_face or Popup.titleFace()
+    Popup.tall(o.buttons)
+    local c = who or nil
+    if c and c.isDarkRender then c = c:isDarkRender() and require("repouso_view").palette(true) or nil end
+    if c and c.dark then
+        for _, r in ipairs(o.buttons) do
+            for _, b in ipairs(r) do b.background = c.bg end
+        end
+        o.init = function(d)
+            if ButtonDialog.init then ButtonDialog.init(d) end
+            local ok, err = pcall(Popup.darkenDialog, d, c)
+            if not ok then require("logger").warn("Repouso: caixa escura:", err) end
+        end
+    end
+    return ButtonDialog:new(o)
+end
+
+--- The parts of a ButtonDialog in the dark theme's colours (before it is painted).
+function Popup.darkenDialog(d, c)
+    local title = d.title_group and d.title_group[1] and d.title_group[1][1]
+    if title and type(title.update) == "function" then
+        title.fgcolor, title.bgcolor = c.text, c.bg
+        title:update() -- already drawn in black on white
+    end
+    local frame = d.movable and d.movable[1]
+    if frame then frame.background, frame.color = c.bg, c.text end
+    Popup.hideRules(frame, { bg = c.line }) -- the lines stay, in the theme's grey
+    Popup.darkenButtons(d.buttontable, c)
+end
+
 local function border(full) return full and 0 or Size.border.window end
 
 function Popup.contentWidth(full)
@@ -272,6 +308,11 @@ function Popup:build()
     -- without a subtitle the title uses the full width (e.g.: "domingo, 13 de dezembro")
     local has_sub = self.subtitle and self.subtitle ~= ""
     local title_max = has_sub and math.floor((cw - close_w) * 0.6) or math.max(10, cw - close_w - pad)
+    if has_sub and self.title_first then -- 7.32: a long note name matters more than when it changed
+        local whole = TextWidget:new{ text = self.title, face = tface }
+        if whole:getSize().w > title_max then has_sub, title_max = false, math.max(10, cw - close_w - pad) end
+        whole:free()
+    end
     local head = HorizontalGroup:new{ align = "center",
         TextWidget:new{ text = self.title, face = tface, fgcolor = c.text, max_width = title_max } }
     if has_sub then
@@ -454,7 +495,11 @@ function Popup.darkenButtons(widget, c, depth)
     if widget.label_widget and widget.frame then
         local lw = widget.label_widget
         lw.fgcolor = (widget.enabled == false) and c.line or c.text
-        if lw.bgcolor then lw.bgcolor = c.bg end -- 5.6: without `~= nil` (colour is cdata)
+        if lw.bgcolor then
+            lw.bgcolor = c.bg -- 5.6: without `~= nil` (colour is cdata)
+            -- 7.32: a long label in two lines is a TextBoxWidget, already drawn in black: draw it again
+            if type(lw.update) == "function" then lw:update() end
+        end
         widget.frame.background = c.bg
         return
     end
@@ -490,7 +535,6 @@ function Popup.moreButton(entries, title)
             parent:openMore(list, title)
             return
         end
-        local ButtonDialog = require("ui/widget/buttondialog")
         local dialog
         local rows = {}
         for _, e in ipairs(list) do
@@ -500,7 +544,7 @@ function Popup.moreButton(entries, title)
                     e.callback(parent)
                 end) } }
         end
-        dialog = ButtonDialog:new{ title = title, info_face = Popup.titleFace(), buttons = Popup.tall(rows), modal = true }
+        dialog = Popup.dialog(type(parent) == "table" and parent.colors, { title = title, buttons = rows, modal = true })
         UIManager:show(dialog)
     end }
 end
@@ -878,5 +922,6 @@ Safe.methods(
     { "onTapOutside", "onSwipePage", "onHoldStartText", "onHoldPanText", "onHoldReleaseText" },
     "janela: "
 )
+Safe.paint(Popup, "janela")
 
 return Popup

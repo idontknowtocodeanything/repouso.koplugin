@@ -52,7 +52,7 @@ local function isoWeek(y, m, d)
     local thu = t + (3 - wd) * 86400
     local ty = tonumber(os.date("%Y", thu))
     local jan1 = os.time{ year = ty, month = 1, day = 1, hour = 12 }
-    return math.floor((thu - jan1) / 86400 / 7) + 1
+    return math.floor(math.floor((thu - jan1) / 86400 + 0.5) / 7) + 1 -- 7.32: rounded, a day can have 23 h
 end
 DashboardView.isoWeek = isoWeek
 
@@ -79,11 +79,11 @@ DashboardView.monthWeeks = monthWeeks
 local function dayKey(y, m, d) return y * 10000 + m * 100 + d end
 
 --- The days with appointments (events and holidays of the context).
-local function busyDays(events)
+local function busyDays(events, since)
     local out = {}
     for _, e in ipairs(events or {}) do
         if e.start then
-            local a = startOfDay(e.start)
+            local a = math.max(startOfDay(e.start), since or 0) -- 7.32: one begun months ago still counts
             local b = startOfDay(math.max(e.start, (e.finish or e.start) - 1))
             local t = a
             for _ = 1, 62 do
@@ -249,7 +249,7 @@ function DashboardView._buildMonthTemplate(ctx, width, height)
     rh = math.max(math.floor(fsize(0.03, 10) * 1.6), math.min(rh, math.floor(cell_w * 1.05)))
     local grid = Grid:new{ dimen = Geom:new{ w = week_w + cell_w * 7, h = head_h + rh * #weeks },
         weeks = weeks, heads = heads, monday = monday, cell_w = cell_w, row_h = rh, head_h = head_h, week_w = week_w,
-        today = dayKey(t.year, t.month, t.day), busy = busyDays(ctx.events),
+        today = dayKey(t.year, t.month, t.day), busy = busyDays(ctx.events, startOfDay(ctx.now - 40 * 86400)),
         head_face = face(C.FACE_REGULAR, fsize(0.022, 8)), week_face = face(C.FACE_REGULAR, fsize(0.020, 8)),
         day_face = face(C.FACE_REGULAR, math.max(Style.minFont(), math.floor(rh * 0.38))),
         day_bold = face(C.FACE_BOLD, math.max(Style.minFont(), math.floor(rh * 0.38))) }

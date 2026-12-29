@@ -40,8 +40,9 @@ local function picture(hn, w, h)
     local ok, img = pcall(ImageWidget.new, ImageWidget, {
         image = hn.bb,
         image_disposable = false, -- the image is from Repouso's memory (lasts until the next one)
+        -- 7.32: scaled to exactly this size (without scale_factor): with 0 it could come out 1 px
+        -- narrower, and `invert` turned that column of dark background into a white line
         width = iw, height = ih,
-        scale_factor = 0,
         invert = C.dark or nil, -- 7.9.2: the dark theme drawn by the plugin
         original_in_nightmode = false, -- in the dark theme, light ink on dark background
     })

@@ -62,9 +62,9 @@ Para usar só o painel, desligue **Usar como tela de descanso**, em **Modelo da 
 <img src="pt/sleep-event.png" width="24%" alt="Compromisso">
 </p>
 
-**No painel:** **Dia** (em faixas ou com capas) ou **Livro**, em **Mais › Modelo**.
+**No painel:** **Dia** (em faixas ou com capas) ou **Livro**, em **Mais › Modelos › Painel**.
 
-**Na tela de descanso**, em **Modelo da tela de descanso** (no menu ou em **Mais › Ajustes do painel**):
+**Na tela de descanso**, em **Modelo da tela de descanso** (no menu ou em **Mais › Modelos**):
 
 | Linha | O que faz |
 |---|---|
@@ -90,9 +90,9 @@ A escolha é feita no bloqueio e só muda no próximo. **Testes e diagnóstico �
 </p>
 
 - **Abas:** toque ou deslize para os lados. A ordem muda em **Mais › Ajustes do painel › Ordem das abas**; o painel abre sempre em Hoje.
-- **Toque:** um compromisso, o clima, uma tarefa ou um livro abrem os detalhes. O relógio e a data abrem o mês. **mais N ›** mostra o que não coube, e **+ N eventos** abre a Semana.
+- **Toque:** um compromisso, o clima, uma tarefa ou um livro abrem os detalhes. O relógio e a data abrem o mês. **mais N ›** mostra o que não coube, e **Semana ›** ou **+ N hoje ›** abre a Semana. Nela, um dia só com uma viagem em andamento mostra o nome dela e abre o evento.
 - **Toque longo:** num livro, os detalhes; no relógio, claro ou escuro; no resto, atualiza tudo.
-- **Mais:** relógio de mesa, receitas, jogos, o modelo e os ajustes da aba aberta.
+- **Mais:** relógio de mesa, receitas, jogos, os modelos e os ajustes da aba aberta.
 - **Atualizar:** toque em "atualizado 21:10", no alto, ou em **Atualizar agora**, em **Mais** e no menu. "Atualizado há 7 h" quer dizer que faltou Wi-Fi.
 - **Voltar:** ‹ leva à lista de onde você veio; × ou um toque fora fecha a janela.
 
@@ -101,7 +101,6 @@ A escolha é feita no bloqueio e só muda no próximo. **Testes e diagnóstico �
 - **Tema** (**Avançado › Tela e letra**): claro, escuro, o modo noturno do KOReader, o pôr do sol ou um horário fixo.
 - **Letra** (**Avançado › Tela e letra**): com serifa ou a do KOReader, em três tamanhos.
 - **Ao acordar** (**Avançado › Tela e letra**): deixa a tela de descanso alguns segundos, para tocar num item.
-- **Relógio do painel** e **Resumo da manhã** (**Mais › Ajustes do painel**, na página Hoje). O resumo aparece uma vez por dia, na primeira abertura entre 5 h e 11 h; vem desligado.
 - **Contagem regressiva** (**Avançado › Calendário**): até 8 datas. `30/12/2026 Viagem` vale uma vez; `25/12 Natal`, todo ano.
 - **Grifo do dia** (**Avançado › Livros e leitura**): de quais livros vem.
 - **Idioma** (**Avançado › Idioma / Language**): português, inglês ou espanhol.
@@ -127,7 +126,9 @@ Para dar nome a um calendário, escreva `Trabalho | https://…`.
 
 ### Escolher o que aparece
 
-- **Avançado › Calendário:** dias à frente, lembrete, atualização automática, quais calendários aparecem e quando, **Esconder eventos por palavra** e feriados estaduais.
+- **Nota**, na janela de um compromisso, abre a nota dele ou cria uma com a data e o título (`2026-12-11 Reunião de planejamento.md`), na seção aberta de Notas. Num evento repetido, cada data tem a sua; se o título ou a data mudar, o botão cria outra nota.
+- Se a regra de um evento repetido não for toda entendida, a janela Agenda diz qual pode estar incompleto.
+- **Avançado › Calendário:** dias à frente (hoje mais esse número de dias inteiros), lembrete, atualização automática, quais calendários aparecem e quando, **Esconder eventos por palavra** e feriados estaduais.
 - **Feriados da sua cidade:** em `koreader/repouso/feriados.txt` ([exemplo](../exemplo/feriados.txt)).
 - **Mais › Ajustes do painel**, na página Semana: feriados nacionais, calendário e local de cada evento, tarefas com prazo.
 
@@ -328,7 +329,7 @@ Em **Mais › Jogos ›**: Sudoku, Tabela de Schulte e os jogos instalados como 
 | O que acontece | O que fazer |
 |---|---|
 | Algo não atualiza | **Atualização e ajuda › Testar configuração** diz o que falhou e como resolver |
-| A tela de descanso não aparece, ou o bloqueio demora | **Testes e diagnóstico › Ver diagnóstico**, logo depois de acordar |
+| A tela de descanso não aparece, ou o bloqueio demora | **Testes e diagnóstico › Ver diagnóstico**, logo depois de acordar. Se **Sono sem aviso** passar de 0, o Kindle dormiu sem avisar o KOReader: reinicie o KOReader e envie o relatório |
 | Aparece um anúncio no lugar dela | é o Kindle com propaganda; o painel funciona |
 | A tela ficou sem capas e ícones | o modo seguro ligou depois de uma falha; desligue em **Testes e diagnóstico › Modo seguro da tela de descanso**, que só aparece enquanto está ligado |
 | O KOReader fecha sozinho | desligue **Usar como tela de descanso**; se continuar, a causa é outra |

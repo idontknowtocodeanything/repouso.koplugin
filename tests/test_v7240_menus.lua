@@ -178,7 +178,7 @@ local function labels(page)
 end
 plug:applyMode("full")
 local today = labels("today")
-T.ok(not today:find("Modelo do painel", 1, true) and today:find("Modelo da tela de descanso", 1, true), "o modelo do painel fica em Mais")
+T.ok(not today:find("Modelo", 1, true), "os modelos ficam em Mais (7.32: os dois)")
 T.ok(not today:find("a cada", 1, true), "a hora do painel, em Economia de bateria")
 T.ok(not today:find("Lua", 1, true), "sem a faixa do sol e da lua, nada dela")
 plug:applyMode("sheet", nil, "panel")

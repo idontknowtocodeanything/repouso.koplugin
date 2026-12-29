@@ -39,7 +39,7 @@ function Dashboard:tomorrowText(now)
     local urls, labels = self:calendarUrls()
     -- the same days as the agenda: reuses the already expanded recurrences (at
     -- lock time, expanding again would make the lock slow)
-    local ok, evs = pcall(CalendarStore.upcoming, self:icsDir(), urls, Dashboard.agendaDays(self, 2), now, labels)
+    local ok, evs = pcall(CalendarStore.upcoming, self:icsDir(), urls, Dashboard.agendaDays(self, 1), now, labels)
     if not ok then return nil end
     evs = self:filterCalendars(self:dropSyncedEvents(evs), now)
     local timed, allday
@@ -59,6 +59,7 @@ end
 
 --- "atualizado 21:10" (or "atualizado 10/12"): the oldest data among
 --- URL calendars, tasks and weather. nil without anything from the network.
+--- 7.32: also returns when that was.
 function Dashboard:freshText(now)
     now = now or os.time()
     local oldest
@@ -75,9 +76,9 @@ function Dashboard:freshText(now)
     if not oldest then return nil end
     if oldest <= 0 then return T("atualizar agora") end
     if os.date("%Y-%m-%d", oldest) == os.date("%Y-%m-%d", now) then
-        return T("atualizado ") .. os.date("%H:%M", oldest)
+        return T("atualizado ") .. os.date("%H:%M", oldest), oldest
     end
-    return T("atualizado ") .. os.date("%d/%m", oldest)
+    return T("atualizado ") .. os.date("%d/%m", oldest), oldest
 end
 
 --- How many seconds until the data counts as stale (also the "current" weather).
@@ -107,10 +108,10 @@ function Dashboard:staleText(now)
     if not oldest then return nil end
     local age = now - oldest
     if age < self:staleLimit() then return nil end
-    if oldest <= 0 then return "não atualizado" end
+    if oldest <= 0 then return T("não atualizado") end
     local h = math.floor(age / 3600)
-    if h < 48 then return string.format("atualizado há %d h", h) end
-    return string.format("atualizado há %d dias", math.floor(h / 24))
+    if h < 48 then return string.format(T("atualizado há %d h"), h) end
+    return string.format(T("atualizado há %d dias"), math.floor(h / 24))
 end
 
 function Dashboard:staleParts()

@@ -79,7 +79,7 @@ function Panels.readingWeekItems(w, c, week, goal_min, finished)
         table.insert(
             items,
             text(
-                #finished == 1 and "1 livro terminado este mês" or (#finished .. " livros terminados este mês"),
+                #finished == 1 and T("1 livro terminado este mês") or string.format(T("%d livros terminados este mês"), #finished),
                 bold(0.026),
                 c.text,
                 w
@@ -338,6 +338,18 @@ end
 -- The month in a small calendar (tap on the clock)
 ---------------------------------------------------------------------------
 
+--- 7.32: last on the Agenda list, the repeats that only appear on their first date (by name, up to 3).
+function Panels.withPartialRepeats(w, c, items)
+    local list = require("repouso_calendarstore").partial_repeats or {}
+    if #list == 0 then return items end
+    local names = table.concat(list, ", ", 1, math.min(3, #list)) .. (#list > 3 and "…" or "")
+    table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
+    table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = regular(0.024), width = w, fgcolor = c.muted,
+        text = (#list == 1 and T("1 evento repetido pode estar incompleto: ")
+            or string.format(T("%d eventos repetidos podem estar incompletos: "), #list)) .. names })
+    return items
+end
+
 --- Data of month `offset` (0 = this one): { year, month, first, days, first_wday, marks = { [day] = n } }.
 function Panels.monthData(events, now, offset)
     local t = os.date("*t", now)
@@ -350,7 +362,7 @@ function Panels.monthData(events, now, offset)
     for _, e in ipairs(events or {}) do
         -- each day the event occupies (multi-day events mark all of them)
         local last = math.max(e.finish or e.start, e.start + 1) - 1
-        local d = os.date("*t", e.start)
+        local d = os.date("*t", math.max(e.start, startOfDay(first))) -- 7.32: also one begun months ago
         d.hour, d.min, d.sec, d.isdst = 12, 0, 0, nil
         for _ = 1, 40 do
             local tt = os.time(d)
@@ -488,9 +500,5 @@ function Panels.showMonth(plugin, offset)
     UIManager:show(popup)
     return popup
 end
-
----------------------------------------------------------------------------
--- Morning summary: the day in large text
----------------------------------------------------------------------------
 
 end

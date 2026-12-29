@@ -263,7 +263,7 @@ for _, z in ipairs({ { "Europe/Berlin", 2026, 3, 29, 23 }, { "Europe/Berlin", 20
                 c[o.summary] = (c[o.summary] or 0) + 1
                 T.ok(({ ["23:30"] = 1, ["00:30"] = 1 })[os.date("%H:%M", o.start)], tag .. "a hora do relógio não anda")
             end
-            T.eq((c.Noite or 0) .. "," .. (c.Madrugada or 0), days .. "," .. days, tag .. days .. " dia(s), " .. back .. " antes")
+            T.eq((c.Noite or 0) .. "," .. (c.Madrugada or 0), (days + 1) .. "," .. (days + 1), tag .. days .. " dia(s), " .. back .. " antes")
         end
     end
     local evs = { { summary = "Noite", start = at(0, 23, 30), finish = at(0, 23, 45) },

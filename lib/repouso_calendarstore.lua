@@ -238,6 +238,12 @@ function CalendarStore.hasSources(dir, urls)
     return #sources(dir, urls) > 0
 end
 
+--- 7.32: the last second of "N days ahead": today plus N whole days, for timed and all-day alike.
+function CalendarStore.horizon(now, days)
+    local d = os.date("*t", now or os.time())
+    return os.time{ year = d.year, month = d.month, day = d.day + (tonumber(days) or 7) + 1, hour = 0 } - 1
+end
+
 --- Occurrences between now (start of day) and N days ahead.
 function CalendarStore.upcoming(dir, urls, days_ahead, now, labels)
     if trusted(dir, urls) then return CalendarStore._occurrences(days_ahead, now) end
@@ -254,7 +260,8 @@ function CalendarStore.upcoming(dir, urls, days_ahead, now, labels)
     sig = table.concat(sig, "|")
     if sig ~= CalendarStore._signature or not CalendarStore._events then
         local events, names = {}, {}
-        local unsupported = 0
+        local unsupported, partial, told = 0, {}, {}
+        local today = os.date("%Y%m%d", now or os.time())
         for _, s in ipairs(list) do
             local ok, parsed, meta = pcall(IcsParser.parse, readFile(s.path))
             if ok then
@@ -264,6 +271,13 @@ function CalendarStore.upcoming(dir, urls, days_ahead, now, labels)
                 names[name] = true
                 for _, ev in ipairs(parsed) do
                     ev.calendar = name
+                    -- 7.32: by name, those that may still repeat (the Agenda window says so)
+                    local r = ev.rrule
+                    if r and r.unsupported and ev.status ~= "CANCELLED" and not told[ev.summary or ""]
+                        and not (r.until_raw and r.until_raw:sub(1, 8) < today) then
+                        told[ev.summary or ""] = true
+                        partial[#partial + 1] = ev.summary or "(sem título)"
+                    end
                     table.insert(events, ev)
                 end
             else
@@ -278,7 +292,7 @@ function CalendarStore.upcoming(dir, urls, days_ahead, now, labels)
         CalendarStore._events = events
         CalendarStore._signature = sig
         CalendarStore.calendar_count = n
-        CalendarStore.unsupported_count = unsupported
+        CalendarStore.unsupported_count, CalendarStore.partial_repeats = unsupported, partial
     end
     CalendarStore._source_key, CalendarStore._source_gen = sourceKey(dir, urls), gen
     CalendarStore._source_count = #list
@@ -294,7 +308,7 @@ function CalendarStore._occurrences(days_ahead, now)
     -- from now on: finished events disappear, ongoing ones stay
     -- expand the whole day once and filter what has ended at each call
     local day_start = os.time(d)
-    local to = os.time{ year = d.year, month = d.month, day = d.day + (days_ahead or 7), hour = 0 }
+    local to = CalendarStore.horizon(now, days_ahead)
     local all = memoized("upcoming:" .. day_start .. ":" .. to, function()
         return IcsParser.occurrences(CalendarStore._events, day_start, to)
     end)
@@ -322,7 +336,7 @@ end
 --- Downloads all URLs. Returns (successes, error_list).
 function CalendarStore.downloadAll(dir, urls, labels)
     CalendarStore.ensureDir(dir)
-    local okc, errors = 0, {}
+    local okc, errors, wrote = 0, {}, false
     for _, url in ipairs(urls or {}) do
         local real = url:gsub("^webcal://", "https://")
         local ok, data, err, headers, meta
@@ -352,8 +366,14 @@ function CalendarStore.downloadAll(dir, urls, labels)
             meta = cache .. ".meta"
         end
         if ok and data and data:find("BEGIN:VCALENDAR", 1, true) then
-            if writeFile(CalendarStore.cacheFileFor(dir, url), data) then
+            -- 7.32: servers without ETag/Last-Modified send the whole file every
+            -- time: identical to the stored copy, same as a 304 (no write, no reparse)
+            local path = CalendarStore.cacheFileFor(dir, url)
+            local same = readFile(path) == data
+            if same then CalendarStore.unchanged = (CalendarStore.unchanged or 0) + 1 end
+            if same or writeFile(path, data) then
                 okc = okc + 1
+                wrote = wrote or not same
                 -- only after the calendar is on disk: otherwise a 304 would keep the old one forever
                 if meta then pcall(HttpClient.writeValidators, meta, HttpClient.validatorsOf(headers)) end
             else
@@ -367,7 +387,7 @@ function CalendarStore.downloadAll(dir, urls, labels)
         end
         ::continue::
     end
-    CalendarStore.invalidate()
+    if wrote then CalendarStore.invalidate() end
     return okc, errors
 end
 
