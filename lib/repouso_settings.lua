@@ -376,63 +376,70 @@ function Dashboard:bookshelfCardItem()
     }
 end
 
+local function countdowns(self)
+    local l = {}
+    for _, it in ipairs(self:getSetting("countdown_list") or {}) do if type(it) == "table" then l[#l + 1] = it end end
+    return l
+end
+
+--- The window that adds a date, or changes the one at `idx`; `done`: after saving.
+function Dashboard:editCountdown(idx, done)
+    local Countdown = require("repouso_countdown")
+    local InputDialog = require("ui/widget/inputdialog")
+    local cur = idx and countdowns(self)[idx]
+    local dlg
+    local function save(item)
+        local l = {}
+        for i, it in ipairs(countdowns(self)) do if i ~= idx then l[#l + 1] = it end end
+        if item then l[#l + 1] = item end
+        self:setSetting("countdown_list", #l > 0 and l or nil)
+        if done then pcall(done) end
+    end
+    dlg = InputDialog:new{
+        title = T("Data e nome (25/12/2026 Viagem, ou 25/12 Natal para todo ano)"),
+        input = cur and Countdown.entryText(cur) or "",
+        input_type = "string",
+        buttons = require("repouso_popup").tall{
+            {
+                {
+                    text = cur and T("Apagar") or T("Cancelar"),
+                    callback = function()
+                        UIManager:close(dlg)
+                        if cur then save(nil) end
+                    end,
+                },
+                {
+                    text = T("Salvar"),
+                    is_enter_default = true,
+                    callback = function()
+                        local item = Countdown.parseEntry(dlg:getInputText())
+                        if not item then
+                            UIManager:show(require("ui/widget/infomessage"):new{
+                                text = T("Use a data e depois o nome: 25/12/2026 Viagem (ou 25/12 Natal)."),
+                                timeout = 8,
+                            })
+                            return
+                        end
+                        if not cur and #countdowns(self) >= Countdown.MAX then
+                            UIManager:show(require("ui/widget/infomessage"):new{
+                                text = string.format(T("No máximo %d datas."), Countdown.MAX),
+                                timeout = 3,
+                            })
+                            return
+                        end
+                UIManager:close(dlg); save(item)
+            end },
+        } },
+    }
+    UIManager:show(dlg)
+    dlg:onShowKeyboard()
+end
+
 --- 7.6.5: countdown ("Viagem · faltam 8 dias") and the month calendar.
 function Dashboard:countdownMenu()
     local Countdown = require("repouso_countdown")
-    local function list()
-        local l = {}
-        for _, it in ipairs(self:getSetting("countdown_list") or {}) do if type(it) == "table" then l[#l + 1] = it end end
-        return l
-    end
     local function edit(idx, tm)
-        local InputDialog = require("ui/widget/inputdialog")
-        local cur = idx and list()[idx]
-        local dlg
-        local function save(item)
-            local l = {}
-            for i, it in ipairs(list()) do if i ~= idx then l[#l + 1] = it end end
-            if item then l[#l + 1] = item end
-            self:setSetting("countdown_list", #l > 0 and l or nil)
-            if tm and tm.backToUpperMenu then pcall(tm.backToUpperMenu, tm) end
-        end
-        dlg = InputDialog:new{
-            title = T("Data e nome (25/12/2026 Viagem, ou 25/12 Natal para todo ano)"),
-            input = cur and Countdown.entryText(cur) or "",
-            input_type = "string",
-            buttons = require("repouso_popup").tall{
-                {
-                    {
-                        text = cur and T("Apagar") or T("Cancelar"),
-                        callback = function()
-                            UIManager:close(dlg)
-                            if cur then save(nil) end
-                        end,
-                    },
-                    {
-                        text = T("Salvar"),
-                        is_enter_default = true,
-                        callback = function()
-                            local item = Countdown.parseEntry(dlg:getInputText())
-                            if not item then
-                                UIManager:show(require("ui/widget/infomessage"):new{
-                                    text = T("Use a data e depois o nome: 25/12/2026 Viagem (ou 25/12 Natal)."),
-                                    timeout = 8,
-                                })
-                                return
-                            end
-                            if not cur and #list() >= Countdown.MAX then
-                                UIManager:show(require("ui/widget/infomessage"):new{
-                                    text = string.format(T("No máximo %d datas."), Countdown.MAX),
-                                    timeout = 3,
-                                })
-                                return
-                            end
-                    UIManager:close(dlg); save(item)
-                end },
-            } },
-        }
-        UIManager:show(dlg)
-        dlg:onShowKeyboard()
+        self:editCountdown(idx, function() if tm and tm.backToUpperMenu then tm:backToUpperMenu() end end)
     end
     return {
         text = "Contagem regressiva",
@@ -447,7 +454,7 @@ function Dashboard:countdownMenu()
                     separator = true,
                 },
             }
-            for i, it in ipairs(list()) do
+            for i, it in ipairs(countdowns(self)) do
                 local n = Countdown.days(it, os.time())
                 items[#items + 1] = {
                     text = Countdown.entryText(it) .. (n and (" · " .. Countdown.phrase(n)) or " · já passou"),

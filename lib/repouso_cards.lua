@@ -21,6 +21,7 @@ Only the drawing; the data of each card: repouso_cards_data.lua.
 ]]
 local Cards = {}
 
+local Touch = require("repouso_cards_touch")
 Cards.MIN = 12 -- the smallest font (on a 167 ppi Kindle, 1.8 mm)
 
 local function T(s)
@@ -96,13 +97,20 @@ function Cards.env(ctx)
         local face, fake = Kit.face(size, scaleFor(size, s), bold and { bold = true } or nil)
         return W.Text:new{ text = text, face = face, bold = fake or nil, fgcolor = color, max_width = max_w }
     end
+    -- 7.33: shared by all the drawings of one Cards.fill
+    local known = ctx.measures or {}
     --- The width and height of a text at size `s`.
     function E.measure(text, size, bold, s)
-        local w = make(text, size, s or E.s, bold)
-        local sz = w:getSize()
-        local mw, mh = sz.w, sz.h
-        w:free()
-        return mw, mh
+        local k = (bold and "b" or "") .. size .. "/" .. (s or E.s) .. "/" .. tostring(text)
+        local m = known[k]
+        if not m then
+            local w = make(text, size, s or E.s, bold)
+            local sz = w:getSize()
+            m = { sz.w, sz.h }
+            known[k] = m
+            w:free()
+        end
+        return m[1], m[2]
     end
     --- The height of one line (cached: it is asked for many times).
     function E.lineH(size, bold, s)
@@ -111,12 +119,13 @@ function Cards.env(ctx)
         if not heights[k] then local _, h = E.measure("Ág0", size, bold, s); heights[k] = h end
         return heights[k]
     end
-    --- A text on one line, with an ellipsis if it exceeds `max_w`; `E.cuts`
-    --- counts the cut ones (the font only grows if no other one gets cut).
+    --- A text on one line, with an ellipsis if it exceeds `max_w`; `E.cuts` counts the
+    --- cut ones and, in thousandths, the letters lost (the font only grows if neither rises).
     function E.text(text, size, color, bold, max_w)
         max_w = math.max(1, math.floor(max_w or E.w))
         text = tostring(text or "")
-        if E.measure(text, size, bold) > max_w then E.cuts = E.cuts + 1 end
+        local tw = E.measure(text, size, bold)
+        if tw > max_w then E.cuts = E.cuts + 1 + math.floor((1 - max_w / tw) * #text) / 1000 end
         return make(text, size, E.s, bold, color or E.ink, max_w)
     end
     --- Splits a text into up to `lines` lines of `max_w` (the last may exceed it).
@@ -174,7 +183,7 @@ function Cards.env(ctx)
     end
     -- how many digits fit in the width, and how many lines in the height
     local cw = math.max(1, E.measure("0000000000", 14, false, E.ref) / 10)
-    E.cols = E.w / cw
+    E.cw, E.cols = cw, E.w / cw
     E.rows = E.h and E.h / E.lineH(14, false, E.ref) or 99
     if E.cols < 12 then E.level = "min"
     elseif E.rows < 2.4 then E.level = E.cols < 14 and "min" or "line"
@@ -203,73 +212,6 @@ function Cards.done(E, widget)
 end
 
 -- ---------------------------------------------------------------- levels
---- minimum: a large value and a word below, centred. 7.30: the card always
---- says what it is about: the number shrinks for the word to fit; if none fits whole,
---- the card icon goes (E.sym). Without data, the icon in place of the number.
---- What fits is decided at size E.ref: growing the font changes nothing.
-local function minimum(E, m)
-    local big, h = tostring(m.big or m.count or ""), E.h or math.huge
-    local none = big == "" or big == "–" or big == "0"
-    local g = E.W.VG:new{ align = "center" }
-    local line = E.lineH(12, false, E.ref)
-    -- the first word that fits whole within `room` of height, and on how many lines
-    local function pick(words, room)
-        for i = 1, 2 do
-            local t = words[i]
-            if t and t ~= "" then
-                for n = 1, math.min(2, math.floor(room / line)) do
-                    local whole = true
-                    for _, l in ipairs(E.split(t, 12, false, E.w, n, E.ref)) do
-                        whole = whole and E.measure(l, 12, false, E.ref) <= E.w
-                    end
-                    if whole then return t, n end
-                end
-            end
-        end
-    end
-    local function put(t, n) for _, l in ipairs(E.wrap(t, 12, E.muted, false, E.w, n)) do g[#g + 1] = l end end
-    if none then
-        local function cap(t) return t and (t:gsub("^%l", string.upper)) end -- alone, it is the card name
-        local side = math.floor(math.min(E.w, h) * 0.8)
-        local word, n = pick({ cap(m.alt or m.word or m.kicker), cap(m.word) }, h - math.min(side, E.w * 0.5))
-        if word then side = math.floor(math.min(E.w * 0.6, h - n * line)) end
-        local icon = E.sym and E.icon(E.sym, side)
-        if icon then g[1] = icon end
-        if word then put(word, n) elseif not icon then g[1] = E.text(m.alt or m.word or big, 12, E.ink) end
-        return g
-    end
-    local size, least = 30, 14
-    local function high() return E.lineH(size, true, E.ref) end
-    while size > least and E.measure(big, size, true, E.ref) > E.w do size = size - 2 end
-    local words, top = { m.word or m.kicker, m.alt }, size
-    while size > least and high() + line > h do size = size - 2 end
-    local word, n = pick(words, h - high())
-    if word then
-        -- low and narrow: only the icon, if there is room for it and not for the text
-        if m.icon and h >= high() + 2 * line + E.w * 0.5 then g[1] = E.icon(m.icon, math.floor(E.w * 0.45)) end
-        g[#g + 1] = E.text(big, size, E.ink, true)
-        put(word, n)
-        return g
-    end
-    -- no room for the word: the icon above the number, beside it or alone
-    size = top
-    local small = E.lineH(12, true, E.ref)
-    while size > least and high() + small > h do size = size - 2 end
-    if E.sym and high() + small <= h then
-        g[1] = E.icon(E.sym, math.floor(math.min(E.w * 0.45, h - high())))
-        g[#g + 1] = E.text(big, size, E.ink, true)
-        return g
-    end
-    size = top
-    local function side() return math.floor(high() * 0.8) end
-    while size > least and (high() > h or E.measure(big, size, true, E.ref) + side() + 4 > E.w) do size = size - 2 end
-    local fits = E.measure(big, size, true, E.ref) + side() + 4 <= E.w
-    local icon = E.sym and E.icon(E.sym, fits and side() or math.floor(math.min(E.w, h) * 0.8))
-    if not icon then return E.text(big, size, E.ink, true) end
-    if not fits then return icon end
-    return E.W.HG:new{ align = "center", icon, E.W.HS:new{ width = 4 }, E.text(big, size, E.ink, true) }
-end
-
 --- line: the parts, from the most to the least important, with a dot between them.
 local function strip(E, m)
     local size = 14
@@ -303,41 +245,52 @@ local function labelH(E, s) return E.lineH(12, true, s) + E.gap(2, s) end
 
 --- How many items of each section go in `h` (counted at the reference
 --- size) and how many lines each text gets (at the drawing size).
---- `width(sec, s)`: the width of the section's texts.
-local function plan(E, secs, h, h_ref, cap, width)
-    local out = { n = {}, lines = {} }
+--- `width(sec, s, r)`: the width of a row's text. 7.33: in a `narrow` column a title
+--- gets a second line before another item goes in; a section with `tell` and no room
+--- for any row shows its title and count (out.tell).
+local function plan(E, secs, h, h_ref, cap, width, narrow)
+    local out = { n = {}, lines = {}, tell = {} }
     if not h then
         for i, sec in ipairs(secs) do out.n[i] = math.min(#sec.rows, cap or 3) end
         out.all = 2
         return out
     end
-    local MAXL = E.narrow and 4 or 3
-    local function needs(i, r, s) return #E.split(r.text, 14, false, width(secs[i], s), MAXL, s) end
+    local MAXL = narrow and 4 or 3
+    local function needs(i, r, s) return #E.split(r.text, 14, false, width(secs[i], s, r), MAXL, s) end
     -- one item row, with the time above and the detail below, where applicable
     local function base(i, r, s)
         return rowH(E, s)
             + (secs[i].stack and r.lead and E.lineH(12, false, s) or 0)
             + (secs[i].below and r.note and E.lineH(12, false, s) or 0)
     end
-    local function headH(i, s) return secs[i].label and (labelH(E, s) + (i > 1 and E.gap(8, s) or 0)) or 0 end
+    local function headH(i, s) return secs[i].label and (labelH(E, s) + (i > 1 and E.gap(narrow and 6 or 8, s) or 0)) or 0 end
+    local function tellH(s) return E.lineH(12, true, s) + E.gap(4, s) end -- never more than a row
     -- in a section of long texts (news), fewer items and more of them whole
     local ref, lr = E.ref, E.lineH(14, false, E.ref)
     local function cost(i, k)
         local r = secs[i].rows[k]
-        return base(i, r, ref) + (secs[i].wrap and needs(i, r, ref) - 1 or 0) * lr
+        local more = (secs[i].wrap or narrow) and needs(i, r, ref) - 1 or 0
+        return base(i, r, ref) + (secs[i].wrap and more or math.min(more, 1)) * lr
     end
-    local left, open = h_ref + E.gap(4, ref), {}
+    local left, open, later = h_ref + E.gap(4, ref), {}, 0
+    for _, sec in ipairs(secs) do if sec.tell and #sec.rows > 0 then later = later + tellH(ref) end end
     for i, sec in ipairs(secs) do
+        if sec.tell and #sec.rows > 0 then later = later - tellH(ref) end
         out.n[i] = 0
         if #sec.rows > 0 then
             -- not even one whole item: without the detail
             if sec.below and left < headH(i, ref) + base(i, sec.rows[1], ref) then sec.below = false end
             -- 7.24: low cell: without the label, first only (those below would fall under another's label)
             if #open == 0 and left < headH(i, ref) + base(i, sec.rows[1], ref) then sec.label = nil end
-            if left >= headH(i, ref) + base(i, sec.rows[1], ref) then
-                left = left - headH(i, ref) - math.min(cost(i, 1), left - headH(i, ref))
+            local one = base(i, sec.rows[1], ref)
+            local whole = sec.tell and #open > 0 and cost(i, 1) or one -- the count rather than a cut title
+            if left >= headH(i, ref) + whole then
+                left = left - headH(i, ref)
+                left = left - math.max(one, math.min(cost(i, 1), left - later))
                 out.n[i] = 1
                 open[#open + 1] = i
+            elseif sec.tell and #open > 0 and left >= tellH(ref) then
+                out.tell[i], left = true, left - tellH(ref)
             end
         end
     end
@@ -356,22 +309,26 @@ local function plan(E, secs, h, h_ref, cap, width)
     local s, lh = E.s, E.lineH(14)
     left = h + E.gap(4)
     for i, sec in ipairs(secs) do
-        if out.n[i] > 0 then left = left - headH(i, s) end
+        if out.n[i] > 0 then left = left - headH(i, s) elseif out.tell[i] then left = left - tellH(s) end
         for k = 1, out.n[i] do left = left - base(i, sec.rows[k], s) end
     end
-    for i, sec in ipairs(secs) do
-        for k = 1, out.n[i] do
-            local r = sec.rows[k]
-            local more = math.min(left >= lh and needs(i, r, s) - 1 or 0, math.max(0, math.floor(left / lh)))
-            out.lines[r] = 1 + more
-            left = left - more * lh
+    for _, most in ipairs({ 2, MAXL }) do -- the second line of each before the third of any
+        for i, sec in ipairs(secs) do
+            for k = 1, out.n[i] do
+                local r = sec.rows[k]
+                local has = out.lines[r] or 1
+                local want = left >= lh and math.min(needs(i, r, s), sec.wrap and MAXL or most) - has or 0
+                local more = math.max(0, math.min(want, math.floor(left / lh)))
+                out.lines[r] = has + more
+                left = left - more * lh
+            end
         end
     end
     return out
 end
 
 --- A list row: what comes before (time, number), the text and the detail
---- (below, or in a column on the right of width `note_w`).
+--- (below, or on the right, `note_w` wide; with sec.near, right after the texts).
 local function row(E, sec, r, w, lead_w, note_w, lines)
     local W = E.W
     local g = W.VG:new{ align = "left" }
@@ -380,8 +337,10 @@ local function row(E, sec, r, w, lead_w, note_w, lines)
         if r.lead then g[1] = E.text(r.lead, 12, E.muted, false, w) end
     elseif lead_w > 0 then tx = lead_w + E.sc(8) end
     local tw = math.max(10, w - tx - (note_w > 0 and note_w + E.sc(8) or 0))
+    if sec.near and note_w > 0 then tw = math.min(tw, sec.near) end
+    local color = r.late and E.ink or E.muted -- 7.33: overdue stands out, as on the panel
     for _, l in ipairs(E.wrap(r.text, 14, E.ink, false, tw, lines)) do g[#g + 1] = l end
-    if sec.below and r.note then g[#g + 1] = E.text(r.note, 12, E.muted, false, tw) end
+    if sec.below and r.note then g[#g + 1] = E.text(r.note, 12, color, r.late, tw) end
     if tx == 0 and note_w == 0 then return g end
     local out = W.HG:new{ align = "top" }
     if tx > 0 then
@@ -392,7 +351,7 @@ local function row(E, sec, r, w, lead_w, note_w, lines)
     if note_w > 0 then
         out[#out + 1] = W.Left:new{ dimen = W.Geom:new{ w = tw, h = g:getSize().h }, g }
         out[#out + 1] = W.HS:new{ width = E.sc(8) }
-        local t = r.note and E.text(r.note, 12, E.muted, false, note_w)
+        local t = r.note and E.text(r.note, 12, color, r.late, note_w)
         local nw = t and t:getSize().w or 0
         out[#out + 1] = W.HS:new{ width = math.max(0, note_w - nw) }
         if t then out[#out + 1] = W.Left:new{ dimen = W.Geom:new{ w = nw, h = E.lineH(14) }, t } end
@@ -405,27 +364,38 @@ end
 local function sections(E, secs, w, h, cap, h_ref)
     local W = E.W
     h_ref = h_ref or h
+    local narrow = w / E.cw < 24
     -- the time column: the widest of those shown; if it takes too much of the
     -- width, the time goes above the text
-    local function widest(sec, n, s, key, size, bold)
+    local function noteW(r, s) return r.note and E.measure(r.note, 12, r.late, s) + 1 or 0 end
+    local function widest(sec, n, s, key)
         local lw = 0
         for k = 1, math.min(n, #sec.rows) do
             local r = sec.rows[k]
-            if r[key] then lw = math.max(lw, (E.measure(r[key], size, bold and r.strong, s)) + 1) end
+            if key == "note" then lw = math.max(lw, noteW(r, s))
+            elseif r[key] then lw = math.max(lw, E.measure(r[key], key == "text" and 14 or 13, r.strong and key == "lead", s) + 1) end
+        end
+        return lw
+    end
+    -- 7.33: the days of the Agenda (sec.align) share the time column
+    local function leadW(sec, n, s)
+        local lw = 0
+        for i, x in ipairs(secs) do
+            if x == sec or (sec.align and x.align) then lw = math.max(lw, widest(x, type(n) == "table" and n[i] or n, s, "lead")) end
         end
         return lw
     end
     local guess = h_ref and math.max(1, math.floor(h_ref / rowH(E, E.ref))) or cap or 3
     for _, sec in ipairs(secs) do
-        sec.stack = widest(sec, guess, E.ref, "lead", 13, true) > w * 0.4
-        local nw = widest(sec, guess, E.ref, "note", 12)
+        local lw = leadW(sec, guess, E.ref)
+        sec.stack = lw > w * 0.4
+        local nw = widest(sec, guess, E.ref, "note")
         -- short detail (a date): on the right; long, from a long text, or if
         -- a word would be cut: below
         sec.below = nw > 0 and (sec.wrap or sec.stack or E.cols < 20 or nw > w * 0.3)
         if nw > 0 and not sec.below then
-            local lw = widest(sec, guess, E.ref, "lead", 13, true)
-            local room = w - nw - (lw > 0 and lw + E.gap(8, E.ref) or 0) - E.gap(8, E.ref)
             for k = 1, math.min(guess, #sec.rows) do
+                local room = w - noteW(sec.rows[k], E.ref) - (lw > 0 and lw + E.gap(8, E.ref) or 0) - E.gap(8, E.ref)
                 for word in tostring(sec.rows[k].text or ""):gmatch("%S+") do
                     if E.measure(word, 14, false, E.ref) > room then sec.below = true end
                 end
@@ -433,19 +403,21 @@ local function sections(E, secs, w, h, cap, h_ref)
         end
         sec.side = nw > 0 and not sec.below
     end
-    local function sidesOf(sec, n, s)
-        return sec.stack and 0 or widest(sec, n, s, "lead", 13, true), sec.side and widest(sec, n, s, "note", 12) or 0
-    end
     local memo = {}
-    local p = plan(E, secs, h, h_ref, cap, function(sec, s)
+    local p = plan(E, secs, h, h_ref, cap, function(sec, s, r)
         local k = memo[sec] or {}; memo[sec] = k
-        if not k[s] then
-            local lw, nw = sidesOf(sec, guess, s)
-            k[s] = math.max(10, w - (lw > 0 and lw + E.gap(8, s) or 0) - (nw > 0 and nw + E.gap(8, s) or 0))
-        end
-        return k[s]
-    end)
+        k[s] = k[s] or (sec.stack and 0 or leadW(sec, guess, s))
+        -- each row gives way only to its own detail
+        local lw, nw = k[s], sec.side and noteW(r, s) or 0
+        return math.max(10, w - (lw > 0 and lw + E.gap(8, s) or 0) - (nw > 0 and nw + E.gap(8, s) or 0))
+    end, narrow)
     local shown, gaps = 0, 0
+    local function title(sec, more)
+        local mw = more > 0 and E.measure("+" .. more, 12) + E.sc(8) or 0
+        local l = E.text(sec.label, 12, E.muted, true, w - mw)
+        if more <= 0 then return l end
+        return W.HG:new{ align = "center", l, W.HS:new{ width = E.sc(8) }, E.text("+" .. more, 12, E.muted) }
+    end
     local function compose(extra)
         local g = W.VG:new{ align = "left" }
         shown, gaps = 0, 0
@@ -455,24 +427,21 @@ local function sections(E, secs, w, h, cap, h_ref)
             shown = shown + n
             if n > 0 then
                 if sec.label then
-                    if #g > 0 then g[#g + 1] = W.VS:new{ width = E.sc(8) + extra }; gaps = gaps + 1 end
-                    local mw = more > 0 and E.measure("+" .. more, 12) + E.sc(8) or 0
-                    local l = E.text(sec.label, 12, E.muted, true, w - mw)
-                    g[#g + 1] = more > 0
-                            and W.HG:new{
-                                align = "center",
-                                l,
-                                W.HS:new{ width = E.sc(8) },
-                                E.text("+" .. more, 12, E.muted),
-                            }
-                        or l
+                    if #g > 0 then g[#g + 1] = W.VS:new{ width = E.sc(narrow and 6 or 8) + extra }; gaps = gaps + 1 end
+                    g[#g + 1] = Touch.mark(title(sec, more), sec.tap, w, "title")
                     g[#g + 1] = W.VS:new{ width = E.sc(2) }
                 end
-                local lead_w, note_w = sidesOf(sec, n, E.s)
+                local lead_w = sec.stack and 0 or leadW(sec, p.n, E.s)
+                sec.near = sec.near and widest(sec, n, E.s, "text") + E.sc(8)
                 for k = 1, n do
+                    local note_w = sec.side and noteW(sec.rows[k], E.s) or 0
                     if k > 1 then g[#g + 1] = W.VS:new{ width = E.sc(4) + extra }; gaps = gaps + 1 end
-                    g[#g + 1] = row(E, sec, sec.rows[k], w, lead_w, note_w, p.lines[sec.rows[k]] or p.all or 1)
+                    local r = row(E, sec, sec.rows[k], w, lead_w, note_w, p.lines[sec.rows[k]] or p.all or 1)
+                    g[#g + 1] = Touch.mark(r, sec.rows[k].tap, w, "row")
                 end
+            elseif p.tell and p.tell[i] then
+                g[#g + 1] = W.VS:new{ width = E.sc(4) + extra }; gaps = gaps + 1
+                g[#g + 1] = Touch.mark(title(sec, more), sec.tap, w, "title")
             end
         end
         return g
@@ -493,8 +462,11 @@ end
 --- The highlight block: title in grey, the large value and the complement.
 local function headOf(E, m, w, more)
     local W = E.W
+    if m.tight then return require("repouso_cards_text").tight(E, m, w) end
     local g = W.VG:new{ align = "left" }
-    if m.kicker then
+    if m.two then -- 7.33: a long name on two lines
+        for _, l in ipairs(E.wrap(m.kicker, 13, E.muted, true, w, 2)) do g[#g + 1] = l end
+    elseif m.kicker then
         -- several forms of the title ("quarta-feira, 23 de dezembro", "23 de
         -- dezembro"...): the first that fits whole
         local title = m.kicker
@@ -509,17 +481,27 @@ local function headOf(E, m, w, more)
         local v = E.text(m.value, 26, E.ink, true, w)
         local ic = m.icon and E.icon(m.icon, E.lineH(26, true))
         g[#g + 1] = ic and W.HG:new{ align = "center", ic, W.HS:new{ width = E.sc(8) }, v } or v
+        if m.value_tap then Touch.mark(g[#g], m.value_tap, w, "area") end
         local sub = m.sub
+        if m.compact then
+            g[#g] = require("repouso_cards_text").beside(E, m, g[#g], w)
+            if m.value_tap then Touch.mark(g[#g], m.value_tap, w, "area") end
+            return g
+        end
         if sub and m.sub_short and E.measure(sub, 13, false, E.ref) > w then sub = m.sub_short end
-        if sub and sub ~= "" then g[#g + 1] = E.text(sub, 13, E.muted, false, w) end
+        if sub and sub ~= "" then
+            g[#g + 1] = E.text(sub, 13, E.muted, false, w)
+            if m.value_tap then Touch.mark(g[#g], m.value_tap, w, "area") end
+        end
     end
     return g
 end
 
 --- The height of the highlight block at a font size.
 local function headH(E, m, s)
-    return (m.kicker and E.lineH(13, true, s) or 0)
-        + (m.value and E.lineH(26, true, s) + (m.sub and m.sub ~= "" and E.lineH(13, false, s) or 0) or 0)
+    if m.tight then return math.max(E.lineH(26, true, s), E.lineH(13, true, s) + E.lineH(13, false, s)) end
+    return (m.kicker and E.lineH(13, true, s) * (m.two and 2 or 1) or 0)
+        + (m.value and E.lineH(26, true, s) + (m.sub and m.sub ~= "" and not m.compact and E.lineH(13, false, s) or 0) or 0)
 end
 
 --- 7.26: the largest size (up to double) at which the block fits the height and, with `w`,
@@ -565,6 +547,7 @@ local function headLine(E, m)
         v[#v + 1] = E.text(m.sub, 13, E.muted, false, E.w * 0.35)
     end
     local vw = v:getSize().w
+    if m.value_tap then Touch.mark(v, m.value_tap, vw, "area") end
     local room, title = E.w - vw - E.sc(12), m.kicker
     for _, t in ipairs(m.kickers or {}) do title = t; if E.measure(t, 13, true) <= room then break end end
     local k = E.text(title, 13, E.muted, true, room)
@@ -573,10 +556,11 @@ end
 
 --- A layout's card: { kicker, value, sub, icon (the highlight), big, word (the
 --- minimum; `alt`: the short word, if it does not fit), line, more (the line), sections = { { label, rows =
---- { { lead, text, note } }, total, wrap (long texts) } }, empty, cap
---- (maximum items), extra (E, w, h) → another drawing in place of the lists }.
+--- { { lead, text, note } }, total, wrap (long texts) } }, empty, empty_hint, cap
+--- (maximum items), extra (E, w, h) → another drawing in place of the lists }. 7.33: `tap` in a
+--- row or section and `value_tap`: what a tap there opens (repouso_cards_touch.lua).
 function Cards.build(E, m)
-    if E.level == "min" then return Cards.done(E, minimum(E, m)) end
+    if E.level == "min" then return Cards.done(E, require("repouso_cards_text").minimum(E, m)) end
     if E.level == "line" then return Cards.done(E, strip(E, m)) end
     local W = E.W
     local secs, items = {}, 0
@@ -603,11 +587,29 @@ function Cards.build(E, m)
             do
                 g[#g + 1] = l
             end
+            if m.empty_hint and (not h_ref or h_ref >= #g * E.lineH(14, false, E.ref) + E.lineH(12, false, E.ref)) then
+                g[#g + 1] = E.text(m.empty_hint, 12, E.muted, false, w)
+            end
             return g
         end
         return sections(E, secs, w, h, m.cap, h_ref)
     end
-    if E.wide and m.value and (#secs > 0 or m.extra) then
+    local beside = E.wide and m.value and (#secs > 0 or m.extra)
+    if m.value and m.name and E.h then
+        m.two = E.measure(m.kicker, 13, true, E.ref) > E.w * (beside and 0.36 or 1) or nil
+        local rest = not beside and #secs > 0 and labelH(E, E.ref) + rowH(E, E.ref) + E.gap(6, E.ref) or 0
+        if m.two and headH(E, m, E.ref) + rest > E.h then m.two = nil end
+    end
+    -- 7.33: two lists and little height: three columns
+    if beside and #secs == 2 and not m.extra and E.rows < 5 then
+        local hw = require("repouso_cards_text").headWidth(E, m)
+        local gh = E.sc(16)
+        local cw = math.floor((E.w - hw - 2 * gh) / 2)
+        local a, b = sections(E, { secs[1] }, cw, E.h, m.cap), sections(E, { secs[2] }, cw, E.h, m.cap)
+        return Cards.done(E, W.HG:new{ align = "top", headColumn(E, m, hw, E.h), W.HS:new{ width = gh },
+            W.Left:new{ dimen = W.Geom:new{ w = cw, h = a:getSize().h }, a }, W.HS:new{ width = gh }, b })
+    end
+    if beside then
         -- two lists: the highlight on one line and they side by side
         if #secs == 2 and not m.extra and E.rows >= 5 then
             local head = headLine(E, m)
@@ -659,13 +661,31 @@ function Cards.build(E, m)
             )
         end
     end
+    -- 7.33: the days with icons of a readable size: the highlight gives way
+    if m.extra and m.value and m.extra_h and E.h then
+        local room = E.h - E.gap(6, E.ref) - m.extra_h(E, E.ref)
+        m.tight = headH(E, m, E.ref) > room
+        if m.tight and headH(E, m, E.ref) > room then m.tight = nil end
+    end
     local function roomAt(s) local hh = headH(E, m, s); return E.h and E.h - hh - (hh > 0 and E.gap(6, s) or 0) or nil end
     -- little height: the highlight goes, the title stays
     if E.h and m.value and roomAt(E.ref) < rowH(E, E.ref) and #secs > 0 then
         m.value = nil
         if m.low then m.kicker, m.kickers = m.low[1], m.low end -- 7.14: the value goes in the title ("24° · Limpo")
     end
+    local cuts, keep = E.cuts, E.ctx.measures or {}
     local body, shown = lists(E.w, roomAt(E.s), roomAt(E.ref))
+    -- 7.33: a narrow card that would cut a title: the complement goes beside the value, or out
+    -- (decided at the first size, for all of them)
+    if body and E.narrow and E.h and #secs > 0 and m.value and require("repouso_cards_text").canCompact(E, m)
+        and (keep.compact or keep.compact == nil and E.cuts > cuts) then
+        local was = E.cuts
+        m.compact, E.cuts = true, cuts
+        local body2, shown2 = lists(E.w, roomAt(E.s), roomAt(E.ref))
+        keep.compact = keep.compact or E.cuts < was
+        if keep.compact then body, shown = body2, shown2 else m.compact, E.cuts = nil, was end
+    end
+    if keep.compact == nil then keep.compact = false end
     local g = headOf(E, m, E.w, loose and items - (shown or 0) or 0)
     if body then
         if #g > 0 then
@@ -688,9 +708,9 @@ end
 --- then shares out what is left. Bookshelf receives the cell already full and does not
 --- need to search for the size. `draw(E, ctx)`: the drawing at one size.
 function Cards.fill(ctx, draw)
-    local base = ctx.scale or 100
+    local base, measures = ctx.scale or 100, {}
     local function at(s, spread)
-        local c = setmetatable({ scale = s, base = base, spread = spread }, { __index = ctx })
+        local c = setmetatable({ scale = s, base = base, spread = spread, measures = measures }, { __index = ctx })
         local E = Cards.env(c)
         local w = draw(E, c)
         return w, E, w:getSize()
@@ -844,7 +864,7 @@ function Cards.spec(key, dir)
         render = function(ctx)
             local plugin = not ctx.preview and Cards.plugin(dir) or nil
             if plugin then Cards.remember(ctx, key, plugin) end
-            return Cards.fill(ctx, function(E, c)
+            local card = Cards.fill(ctx, function(E, c)
                 E.sym = Cards.ICONS[key]
                 local now = os.time()
                 if not ctx.preview and not plugin then
@@ -875,13 +895,18 @@ function Cards.spec(key, dir)
                 m.cap = m.cap or (cap > 0 and cap) or nil
                 return Cards.build(E, m)
             end)
+            return d.items and Touch.declare(ctx, card) or card -- 7.33: the regions of the last drawing
         end,
         on_tap = function(ctx)
             local plugin = Cards.plugin(dir)
             if not plugin then return end
             Cards.touched = plugin
             require("ui/uimanager"):nextTick(function()
-                pcall(function() require("repouso_safe").call("cartão do Bookshelf", d.tap, plugin, ctx or {}) end)
+                pcall(function()
+                    require("repouso_safe").call("cartão do Bookshelf", function(c)
+                        if not (d.items and Touch.open(plugin, key, c)) then d.tap(plugin, c) end
+                    end, ctx or {})
+                end)
             end)
         end,
         -- every 5 minutes, with the card in view: only redraws if what it

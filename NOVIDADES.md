@@ -2,6 +2,16 @@
 
 This version and the ones it fixes. Earlier ones are in [Releases](https://github.com/idontknowtocodeanything/repouso.koplugin/releases).
 
+## 7.33
+
+The Bookshelf cards. Coming from 7.31 or older, restart KOReader right after installing.
+
+- **Tap an item to open it:** an event, a task or a headline opens itself when its row is tall enough for a finger. On the Repouso card, the weather and the AGENDA and TASKS titles open their own screens. The rest of the card follows **On tap**, as before.
+- **Nothing hidden without a word:** the Repouso card says "TASKS +8" when no task fits, and the full-width strip shows agenda and tasks side by side.
+- **Easier to read:** narrow cards use two lines before cutting a title, the smallest Agenda and Countdown cards show the start of the name, and overdue tasks are in bold.
+- **Weather:** larger day icons, the chance of rain next to its day, and an empty card that no longer looks like a forecast.
+- **Fixed:** the empty countdown card cut its own instructions (a tap now adds a date); replacing a card on the shelf from Repouso's menu kept showing the old one for a while.
+
 ## 7.32
 
 **Restart KOReader right after installing this one.** From the next update on, waiting is safe: windows opened before the restart keep using the version in memory.

@@ -114,7 +114,7 @@ events = {
 }
 tasks = { { title = "Relatório", due = "2026-12-22", status = "next" } }
 m = model("today")
-T.eq(lines(m), "Agora Reunião; 15:00 Dentista; Dia todo Congresso; 1.   Relatório",
+T.eq(lines(m), "Agora Reunião; 15:00 Dentista; Dia todo Congresso; 1. Relatório",
     "com hora primeiro; o de vários dias é de hoje (saía \"Amanhã\"); a tarefa só em TAREFAS")
 T.eq(asked, 0, "só o dia de hoje (7.32: nenhum dia à frente)")
 plug:setSetting("panel_task_groups_hidden", { today = true })
@@ -164,7 +164,7 @@ plug:setSetting("countdown_list", { { date = "2026-12-23", title = "Viagem" }, {
 m = model("dates")
 T.eq(m.value .. "|" .. lines(m), "Hoje|Amanhã Viagem (23/12); 8 dias Férias (30/12)", "\"Amanhã\", como no painel")
 plug:setSetting("countdown_list", nil)
-T.ok(model("dates").empty:find("Contagem regressiva (Repouso › Avançado › Calendário)", 1, true) ~= nil, "vazio: o caminho certo no menu")
+T.eq(model("dates").empty, "Nenhuma data", "vazio: texto curto (7.33: o toque abre o cadastro)")
 for l, w in pairs({ en = "No dates", es = "Ninguna fecha" }) do
     I18n.setLanguage(l); T.ok(model("dates").empty:find(w, 1, true) == 1, l .. ": traduzido")
 end

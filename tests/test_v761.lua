@@ -78,7 +78,7 @@ ok, g = pcall(spec.render, { width = 300, scale = 100 })
 all = ok and table.concat(texts(g), "|") or ""
 BS.summary = real_sum
 T.ok(all:find("12°", 1, true) and all:find("Reunião de equipe", 1, true) and all:find("Regar a planta", 1, true)
-    and all:find("Dia todo", 1, true) and all:find("2.  ", 1, true), "cartão com clima, agenda e tarefas numeradas")
+    and all:find("Dia todo", 1, true) and all:find("|2.|Regar", 1, true), "cartão com clima, agenda e tarefas numeradas")
 -- tap opens the panel (on the next cycle)
 local UIManager = require("ui/uimanager")
 local queued = {}

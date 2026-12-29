@@ -78,7 +78,7 @@ T.ok(not at_ev or select(2, t:sub(at_day, at_ev):gsub("|", "")) >= 3, "agenda: o
 T.ok(not draw("today", 66, 170):find(os.date("%d", now):gsub("^0", "") .. "|24°", 1, true), "mínimo: o dia da semana separa o dia da temperatura")
 events = { { start = now + 600, summary = "Desproporcionalmente" } }
 if os.date("%d", now) == os.date("%d", now + 600) then
-    T.ok(draw("agenda", 66, 80):find("Hoje", 1, true), "mínimo: uma palavra inteira no lugar da cortada")
+    T.ok(draw("agenda", 66, 80):find("|Desproporcionalmente", 1, true), "7.33: mínimo: o começo do título, no lugar de Hoje")
 end
 
 T.suite("7.24: o tempo de agora, na mesma regra em todas as telas")

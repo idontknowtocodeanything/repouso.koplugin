@@ -24,7 +24,10 @@ end
 if arg and arg[0] and arg[0]:find("files_list%.lua$") then
     local files = {}
     local Updater = require("repouso_updater")
-    for path in io.popen("git ls-files"):lines() do if Updater.wanted(path) then files[#files + 1] = path end end
+    local seen = {} -- (in the middle of a merge, git names a file up to three times)
+    for path in io.popen("git ls-files"):lines() do
+        if Updater.wanted(path) and not seen[path] then seen[path] = true; files[#files + 1] = path end
+    end
     table.sort(files)
     local text = assert(List.build(files), "git?")
     local f = assert(io.open("files.txt", "w")); f:write(text); f:close()

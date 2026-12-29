@@ -48,6 +48,13 @@ function Bookshelf.setOnHomeShelf(on, key)
     local okk, K = pcall(require, "lib/bookshelf_module_kit")
     if not okk or type(K) ~= "table" then return false, "absent" end
     if type(K.setOnHomeShelf) ~= "function" then return false, "old" end
+    -- 7.33: a card put where another had just been taken off gets the same id, and Bookshelf
+    -- showed the old one for up to 30 s (its shelf list is kept by id). Its own notice that a
+    -- file changed (here, none of the reader's) makes the next drawing read the shelf again.
+    local Repo = on and package.loaded["lib/bookshelf_book_repository"]
+    if type(Repo) == "table" and type(Repo.invalidateProgressCache) == "function" then
+        pcall(Repo.invalidateProgressCache, "/repouso.card")
+    end
     local ok, res = pcall(K.setOnHomeShelf, key or Bookshelf.KEY, on and true or false)
     if not ok then return false, "error", tostring(res) end
     if res == false then return false, "refused" end
@@ -69,6 +76,7 @@ local memo = { key = nil, data = nil }
 
 --- Day summary for the card: { date, weather, events = { {time, title} },
 --- tasks = { título... }, task_count }. `plugin`: the Repouso instance.
+--- 7.33: events[i].tap and tasks.taps[i] name each one for the tap (repouso_cards_touch.lua).
 function Bookshelf.summary(plugin, now)
     now = now or os.time()
     local key = math.floor(now / 60) .. ":" .. tostring(plugin and plugin.settings_rev or "")
@@ -84,6 +92,7 @@ function Bookshelf.summary(plugin, now)
     end
     local dir = plugin and plugin.icsDir and plugin:icsDir()
     if not dir then memo.key, memo.data = key, out; return out end
+    local Touch = require("repouso_cards_touch")
     -- weather already downloaded
     pcall(function()
         if plugin:sectionEnabled("weather") == false then return end
@@ -104,7 +113,7 @@ function Bookshelf.summary(plugin, now)
         out.events.total = #evs -- 7.8: for the "+N"
         for i = 1, math.min(#evs, Bookshelf.MAX) do
             local e = evs[i]
-            out.events[i] = { title = e.summary or "", all_day = e.all_day or nil,
+            out.events[i] = { title = e.summary or "", all_day = e.all_day or nil, tap = Touch.event(e),
                 time = e.all_day and "" or e.start <= now and (e.finish or e.start) > now and "Agora"
                     or os.date("%H:%M", e.start) }
         end
@@ -114,7 +123,8 @@ function Bookshelf.summary(plugin, now)
         local D = require("repouso_cards_data")
         out.task_count = #D.todayTasks(plugin, now)
         local all = D.allTasks(plugin, now)
-        for i = 1, math.min(#all, Bookshelf.MAX) do out.tasks[i] = all[i].title end
+        out.tasks.taps = {}
+        for i = 1, math.min(#all, Bookshelf.MAX) do out.tasks[i], out.tasks.taps[i] = all[i].title, Touch.task(all[i]) end
         out.tasks.total = #all
     end)
     memo.key, memo.data = key, out

@@ -86,7 +86,7 @@ return function(add) add({
 { "Repouso: notícias", "Repouso: news", "Repouso: noticias" }, { "Repouso: tarefas", "Repouso: tasks", "Repouso: tareas" },
 { "Repouso: nova tarefa", "Repouso: new task", "Repouso: nueva tarea" }, { "Repouso: leitura da semana", "Repouso: week's reading", "Repouso: lectura de la semana" },
 { "Repouso: livro em leitura", "Repouso: current book", "Repouso: libro en lectura" }, { "Repouso: atualizar tudo", "Repouso: refresh everything", "Repouso: actualizar todo" },
-{ "Nenhuma data. Cadastre em Contagem regressiva (%s)", "No dates. Add them in Countdown (%s)", "Ninguna fecha. Añádelas en Cuenta regresiva (%s)" },
+{ "Nenhuma data", "No dates", "Ninguna fecha" }, { "Toque para cadastrar", "Tap to add one", "Toca para añadir una" },
 { "chuva", "rain", "lluvia" },
 { "Tarefas do dia", "Today's tasks", "Tareas del día" }, { "Próximas datas", "Upcoming dates", "Próximas fechas" },
 -- 7.26: the window of a Mindwtr task

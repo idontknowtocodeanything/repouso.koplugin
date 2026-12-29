@@ -255,6 +255,9 @@ O Repouso não altera os arquivos nem as telas do Bookshelf e do SimpleUI.
 | Atalhos | painel, nota, tarefa nova, relógio de mesa e outros |
 
 - **Pôr:** na lista de módulos do Bookshelf, grupo Repouso, ou em **Avançado › Cartões do Repouso no Bookshelf**.
+- **Tocar:** num compromisso, tarefa ou manchete, abre aquele item, se a linha tiver altura para o dedo; no cartão Repouso, o clima e os títulos AGENDA e TAREFAS abrem as suas telas. O resto do cartão segue **Ao tocar**.
+- **"TAREFAS +8":** há 8 tarefas e nenhuma coube.
+- **Contagem regressiva vazia:** um toque cadastra a primeira data.
 - **Ajustar:** no Bookshelf, toque e segure o cartão **› Ajustes do módulo**.
 - **Espaço vazio ou páginas a mais ao mudar o zoom:** ligue **Preencher a largura no Bookshelf**, na mesma lista de cartões.
 - **SimpleUI › Ações rápidas** e **gestos do KOReader:** as ações do Repouso (painel, agenda, tarefa nova, notas, relógio de mesa…) aparecem na lista para você escolher.

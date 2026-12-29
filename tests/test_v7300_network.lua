@@ -340,8 +340,12 @@ end
 T.suite("7.31.3: files.txt está em dia")
 do
     local List = require("files_list")
-    local text, names, inlist = S.read("files.txt"), {}, {}
-    for f in text:gmatch("%x+ %d+ (%S+)") do names[#names + 1] = f; inlist[f] = true end
+    local text, names, inlist, twice = S.read("files.txt"), {}, {}, {}
+    for f in text:gmatch("%x+ %d+ (%S+)") do
+        if inlist[f] then twice[#twice + 1] = f end
+        names[#names + 1] = f; inlist[f] = true
+    end
+    T.eq(table.concat(twice, " "), "", "nenhum arquivo repetido")
     T.ok(#names > 200, "a lista tem o plugin")
     local missing = {}
     for _, f in ipairs(Updater.localFiles(".", lfs)) do if not inlist[f] then missing[#missing + 1] = f end end
