@@ -12,7 +12,7 @@ S.runScheduled()
 
 T.suite("7.28: cartão Nota à mão")
 local D = require("repouso_cards_data")
-local HN, HNotes, UI = require("repouso_handnote"), require("repouso_handnote_notes"), require("repouso_handnote_ui")
+local HN, HNotes = require("repouso_handnote"), require("repouso_handnote_notes")
 local dir = plug:icsDir() .. "/maos"
 lfs.mkdir(plug:icsDir()); lfs.mkdir(dir)
 for _, id in ipairs(HN.list(dir)) do os.remove(HN.path(dir, id)) end
@@ -20,10 +20,9 @@ local function note(id)
     local f = assert(io.open(HN.path(dir, id), "wb")); f:write("x"); f:close()
 end
 local log = {}
-local open0, ui0 = HNotes.open, UI.open
+local open0 = HNotes.open
 HNotes.open = function(_, rel) log[#log + 1] = rel; return true end
-UI.open = function(_, o) log[#log + 1] = o and "com pedido" or "desenho novo" end
-plug.openHandnote = function() log[#log + 1] = "caderno" end
+plug.openHandnote = function(_, o) log[#log + 1] = o and o.new and "folha nova" or "caderno" end
 plug.showStandby = function(_, origin, page) log[#log + 1] = "painel " .. tostring(page or origin) end
 local function tap(v)
     log = {}
@@ -35,13 +34,13 @@ T.eq(tap("open"), "caderno", "sem nota nenhuma: o caderno, como antes")
 D.reset(); note("2026-12-01-100000"); note("2026-12-02-100000")
 lfs.touch(HN.path(dir, "2026-12-01-100000"), 1000, 1000)
 T.eq(tap("open"), "hand:2026-12-02-100000", "a mais nova")
-T.eq(tap("new"), "desenho novo", "numa página nova: um desenho novo do Repouso, com ou sem o Ink Away")
+T.eq(tap("new"), "folha nova", "numa folha nova do caderno")
 T.ok(tap("panel"):find("^painel"), "o painel continua")
 os.remove(HN.path(dir, "2026-12-02-100000"))
 T.eq(tap("open"), "hand:2026-12-01-100000", "apagada há pouco: abre a que sobrou")
 os.remove(HN.path(dir, "2026-12-01-100000"))
 T.eq(tap("open"), "caderno", "apagada a última: o caderno")
-HNotes.open, UI.open, plug.openHandnote, plug.showStandby = open0, ui0, nil, nil
+HNotes.open, plug.openHandnote, plug.showStandby = open0, nil, nil
 
 T.suite("7.28: ações do SimpleUI")
 local SUI = require("repouso_simpleui")

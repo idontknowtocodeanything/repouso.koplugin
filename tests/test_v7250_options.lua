@@ -274,7 +274,7 @@ local function start(data)
     return from
 end
 start({ weather_city = "X" })
-T.eq(st:readSetting("settings_version"), 19, "versão 19")
+T.eq(st:readSetting("settings_version"), 20, "versão 20")
 T.eq(Dashboard.migrateSettings(), nil, "só uma vez")
 
 T.suite("7.25: exportar e importar")

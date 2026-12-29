@@ -42,8 +42,7 @@ end
 -- 7.26: `![[id.png]]` with text on the same line (typed beside it in Obsidian, "- ![[…]]")
 local EMBED = "!%[%[([^%[%]]+)%]%]"
 
---- The sheets in the text, in order, without repeats (also those with text beside:
---- otherwise "À mão" would not find the ink and would start another sheet).
+--- The sheets in the text, in order, without repeats (also those with text beside).
 function HT.ids(text)
     local out, seen = {}, {}
     text = tostring(text or "")
@@ -107,23 +106,6 @@ function HT.join(head, tail)
     if not tail:match("%S") then return head end
     if not head:match("%S") then return tail end
     return head:gsub("%s+$", "") .. "\n\n" .. tail
-end
-
---- The text right above and right below sheet `id`, up to the neighboring sheet.
---- A sheet not yet in the note goes to the end: only the top one.
-function HT.around(text, id)
-    local above, below, found = {}, {}, false
-    for line in (tostring(text or "") .. "\n"):gmatch("([^\n]*)\n") do
-        local other = HT.lineId(line)
-        if other and found then break end
-        if other then
-            if other == id then found = true else above = {} end
-        else
-            local to = found and below or above
-            to[#to + 1] = HT.without(line, { [id] = true }) -- a sheet with text beside it: only the text
-        end
-    end
-    return table.concat(above, "\n"), table.concat(below, "\n")
 end
 
 -- ---------------------------------------------------------------- who owns it
@@ -204,7 +186,7 @@ end
 
 --- The loose sheets (of no note), from oldest to newest.
 function HT.loose(plugin)
-    local all = HN.list(HT.maos(plugin))
+    local all = require("repouso_handnote_ink").shown(HT.maos(plugin))
     if #all == 0 or next(map(plugin)) == nil then return all end
     local ok, owned = pcall(HT.owned, plugin)
     if not ok then return all end
@@ -219,26 +201,6 @@ function HT.sheets(plugin, sc, rel)
     for _, id in ipairs(HT.learn(plugin, sc, rel)) do mine[id] = true end
     for _, id in ipairs(HN.list(HT.maos(plugin))) do if mine[id] then out[#out + 1] = id end end
     return out
-end
-
---- Puts the sheets `add` at the end of the note (those missing). true, or nil and
---- error. `had`: the note already existed; if gone (deleted or renamed in
---- Obsidian), it does not come back: the sheets stay loose.
-function HT.write(plugin, sc, rel, add, had)
-    local VN = require("repouso_vaultnotes")
-    local text = readAll(sc.dir .. "/" .. rel)
-    if had and not attrs(sc.dir .. "/" .. rel) then return nil, "a nota não está mais no Kindle" end
-    if not text and attrs(sc.dir .. "/" .. rel) then return nil, "não deu para ler" end
-    local have = {}
-    for _, id in ipairs(HT.ids(text)) do have[id] = true end
-    for _, id in ipairs(add or {}) do
-        if not have[id] then
-            local ok, err = VN.append(sc.dir, rel, "![[" .. id .. ".png]]")
-            if not ok then return nil, err end
-        end
-    end
-    HT.learn(plugin, sc, rel)
-    return true
 end
 
 -- ---------------------------------------------------------------- the note was renamed
@@ -350,22 +312,6 @@ function HT.rename(plugin, sc, rel, to)
     HT.learn(plugin, sc, to)
 end
 
---- The sheet will be deleted: its line leaves all notes (before the
---- ink: a crash midway leaves the sheet loose, not an empty line).
-function HT.drop(plugin, id)
-    local VN = require("repouso_vaultnotes")
-    pcall(HT.adopt, plugin) -- 7.24: also the one that was renamed
-    for key in pairs(map(plugin)) do
-        local note = HT.noteOf(plugin, key)
-        local path = note and note.sc.dir .. "/" .. note.rel
-        local text = path and readAll(path)
-        if text then
-            local new, n = HT.without(text, { [id] = true })
-            if n > 0 and VN.writeFile(path, new) then HT.learn(plugin, note.sc, note.rel) end
-        end
-    end
-end
-
 --- The note left the Kindle: it leaves here (the sheets return to the list).
 function HT.forget(plugin, rel)
     local m, gone = map(plugin), false
@@ -462,7 +408,7 @@ function HT.images(plugin, only, found)
                     pcall(function()
                         local page = HN.load(dir, id)
                         if page and not HN.empty(page) then
-                            require("repouso_handnote_ui").exportPNG(page, png)
+                            HN.exportPNG(page, png)
                         end
                     end)
                 end

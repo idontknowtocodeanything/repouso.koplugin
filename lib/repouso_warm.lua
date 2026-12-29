@@ -99,7 +99,7 @@ function Dashboard:prepSign(now)
     for _, name in ipairs({ "calendarios.txt", "feriados.txt" }) do mtime(dir .. "/" .. name) end
     if self:shows("screensaver", "handnote") or self:currentLockTemplate() == "handnote" then
         local HL = Dashboard.HandnoteLock
-        if self:getSetting("handnote_lock_inkaway") ~= false and HL.inkAwayRoot() then return nil end
+        if HL.inkAwayRoot() then return nil end
         mtime(dir .. "/maos")
         add(HL.rev)
     end

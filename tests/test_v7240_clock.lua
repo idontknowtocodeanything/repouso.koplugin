@@ -206,7 +206,7 @@ tap(st._quick[1]); T.eq(queue[st._tick], 60.2, "a escolha do Pomodoro")
 Focus.start(st, false); st.menu = nil; st:changed(); st:scheduleTick(); T.eq(queue[st._tick], 60.2, "Pomodoro correndo")
 clock = at(22, 22); tick(); T.ok(queue[st._tick] == 60.2 and has("22:22"), "e segue a cada minuto")
 Focus.stop(st); st.notice = { text = "x" }; st:scheduleTick(); T.eq(queue[st._tick], 60.2, "faixa Desfazer")
-st.notice = nil; st.over = { clockTick = function() end }; st:scheduleTick(); T.eq(queue[st._tick], 60.2, "caderno aberto")
+st.notice = nil; st:scheduleTick()
 st.over = nil; st.page = {}; st:scheduleTick(); T.eq(queue[st._tick], 60.2, "página em paisagem"); st.page = nil
 -- sleep and wake
 clock = at(23, 1); st:onSuspend(); T.eq(queue[st._tick], nil, "dormindo: nada marcado")

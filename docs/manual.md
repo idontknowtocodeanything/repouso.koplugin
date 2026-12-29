@@ -34,7 +34,7 @@ The menu is in **Tools › Repouso (dashboard)**. Paths in this manual start ins
 |---|---|
 | Open the dashboard | the panel |
 | Panel template · Sleep screen template | what each screen shows |
-| Desk clock · Handwritten note | keep the time on screen; write with your finger |
+| Desk clock · Handwritten note | keep the time on screen; write in Ink Away |
 | View now | the sleep screen without locking, the battery, the book note and data from your plugins |
 | Update now | calendars, tasks, weather, news and vault, all at once |
 | Battery saver | saver, travel mode, open panel and how often the clock changes |
@@ -190,35 +190,19 @@ Without a server, choose the **Folder on the Kindle** and copy the vault by cabl
 - **All ›** and **Vault ›:** every note, with search by name and, if nothing is found, in the text. The vault also has folders, tags, pinned and recent notes.
 - **While reading:** a tap turns the page, a long press edits or selects text, ○ checks a task, and the pin puts the note at the top of the list.
 - **Note** appends to the end of the text. **More… › Rename** also fixes the `[[ ]]` links in other notes.
-- **Text and drawing in the same note:** **Handwritten note** opens the page with the text on top and space for the pen below. If the text grows, the drawing moves down with it. With an Obsidian server, the drawing's image is uploaded to the vault's `Repouso` folder, one way only.
+- **Drawings already in a note** still appear in it. With an Obsidian server, their image is uploaded to the vault's `Repouso` folder, one way only.
 - **Links:** the notes this one points to and the ones that point to it. **+ Link** adds one.
 - **Queries (Dataview and Bases):** they become the line "Obsidian query: open it on your computer". The note keeps its text.
 
 ## 8. Handwritten note
 
-<p><img src="en/notebook.png" width="32%" alt="Handwritten note with a drawing"></p>
+Handwriting uses [Ink Away](https://github.com/EmirErtorer/ink-away.koplugin), a free plugin: install it and keep it on in KOReader's plugins.
 
-Write and draw with your finger. Open it with **Handwritten note**, in the Notes tab or in the menu, or with the pen on the desk clock. Each one is a note and appears in the tab's list.
-
-- **Toolbar:** tap a tool to use it, and again for its settings.
-- **Pen:** pen, pencil or marker, in three sizes. **Smooth shaky lines** steadies the stroke; **Hold to straighten** makes the line straight when you pause at the end.
-- **Eraser:** the whole stroke or just the area. **Clear the page** can be undone; **File › Delete this page** cannot.
-- **Undo:** with the button or a two-finger tap.
-- **Zoom:** with the magnifier or by spreading two fingers, up to 400%.
-- **Pages:** in a note's pages, ‹ and › turn the page and **+** adds one.
-- **Resting hand:** a still palm is ignored.
-
-Pages are saved automatically in `koreader/repouso/maos`.
-
-### With Ink Away
-
-With [Ink Away](https://github.com/EmirErtorer/ink-away.koplugin) installed, handwritten notes are also kept in one of its notebooks, in the "Repouso" folder of its library.
-
-- Closing the note on one side updates the other. **Sync with Ink Away now** does it right away.
-- If the same page changed on both sides, both versions are kept. Deleting on one side does not delete on the other.
-- Text, images and fills stay in Ink Away only.
-
-To use only Repouso's own, turn off **Use Ink Away, if installed**.
+- **Handwritten note**, in the Notes tab, starts a new sheet of the "Notas do Repouso" notebook, in the "Repouso" folder of Ink Away's library. From the menu or a gesture, the notebook opens where you left it.
+- When you close Ink Away, each sheet becomes a note in the Notes tab's list, on the cards and on the sleep screen. Tap it there to open that sheet.
+- Notes written in older versions go to the notebook the first time you open it.
+- A sheet deleted in Ink Away also leaves Repouso's lists. Its file stays in `koreader/repouso/maos`.
+- Text, images and fills appear in Ink Away only.
 
 ## 9. News
 
@@ -279,7 +263,6 @@ It is in **More › Desk clock**. The Kindle does not sleep while it is open, so
 
 - **Night:** the light turns on at the hours and level you choose, and the clock moves every 5 minutes. When you leave, the light goes back to what it was.
 - **Pomodoro** (the tomato): 25 minutes of focus, 5 of break and, after four rounds, 15. Pick one of today's tasks or **Timer only**. The screen flashes at the end of each stage. The break starts by itself; the next focus waits for **Start**. **Stop the timer** pauses the count.
-- **Handwritten note** (the pen): a page to write on, with the time on top.
 
 ## 13. Recipes
 
@@ -343,6 +326,8 @@ In **More › Games ›**, or in their own tab: Sudoku, Schulte Table and the ga
 | KOReader closes by itself | turn off **Use as sleep screen**; if it continues, the cause is something else |
 | The time or day is wrong | set the Kindle's clock and time zone |
 | Books without covers | open the folder once in KOReader's mosaic mode |
+| Handwritten note only shows a notice | install Ink Away, or turn it on in KOReader's plugins |
+| The "Notas do Repouso" notebook is too big or cannot be read | rename it in Ink Away: Repouso starts another, and nothing is lost |
 | Mindwtr cannot be read | turn off encryption in its sync settings |
 | Characters do not appear, or only their names | analyze the book first, in X-Ray. A description shows only when it surely comes from pages you have read, so there are no spoilers; in X-Ray's full book mode, only names |
 | Cards missing in Bookshelf | **Test setup** notices the missing files and offers **Reinstall** |

@@ -106,11 +106,7 @@ local function buildNotesPage(ctx, width, max_h)
         acts[#acts + 1] = { T("+ Nota"), { note_new = true } }
         acts[#acts + 1] = { T("Nota do dia"), { note_daily = true } }
     end
-    -- 7.7: a new drawing (7.26.1: it used to go into the chosen note, and there is always one: all drawings
-    -- went to it). In a note, via Open › Handwritten; with a single note for everything, its sheet
-    local own = d.mode == "note" and d.note and not d.note.hand and tostring(d.note.rel) or ""
-    own = own:lower():match("%.md$") and own -- in a .base (Obsidian table), the sheet line would break the file
-    acts[#acts + 1] = { T("Nota à mão"), own and { note_hand = own } or { note_draw = true } }
+    acts[#acts + 1] = { T("Nota à mão"), { note_draw = true } } -- a new sheet, in Ink Away
     if d.space ~= "local" then
         acts[#acts + 1] = { T("Cofre ›"), { vault_browse = true } }
     elseif d.mode == "folder" and math.max(d.total or 0, #(d.list or {})) > 3 then -- 7.28: counts the drawings

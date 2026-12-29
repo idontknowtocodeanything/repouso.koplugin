@@ -8,10 +8,10 @@ local plug = Dashboard:new{ ui = { menu = { registerToMainMenu = function() end 
 local lfs = require("libs/libkoreader-lfs")
 local HT, HN = require("repouso_handtext"), require("repouso_handnote")
 local VN, Nav = require("repouso_vaultnotes"), require("repouso_vaultnav")
-local HNotes, UI = require("repouso_handnote_notes"), require("repouso_handnote_ui")
+local HNotes = require("repouso_handnote_notes")
 local Panels, Popup, UIManager = require("repouso_panels"), require("repouso_popup"), require("ui/uimanager")
 local KEYS = { "ics_dir", "obsidian_vault", "obsidian_off", "obsidian_note", "notes_space", "notes_pinned", "notes_recent",
-    "handnote_notes", "handnote_app", "handnote_fold", "handnote_bar" }
+    "handnote_notes" }
 local old = {}
 for _, k in ipairs(KEYS) do old[k] = plug:getSetting(k); plug:setSetting(k, nil) end
 
@@ -32,6 +32,14 @@ local function sheet(id, x)
 end
 local function loose() return table.concat(HT.loose(plug), ",") end
 local function emb(id) return "![[" .. id .. ".png]]" end
+-- a sheet in a note, as the drawing screen left it (up to 7.34)
+local function hold(plug_, sc_, rel, ids)
+    local have = {}
+    for _, id in ipairs(HT.ids(VN.read(sc_.dir, rel) or "")) do have[id] = true end
+    for _, id in ipairs(ids) do if not have[id] then VN.append(sc_.dir, rel, "![[" .. id .. ".png]]") end end
+    HT.learn(plug_, sc_, rel)
+    return true
+end
 local A, B, C = "2026-05-01-080000", "2026-05-02-080000", "2026-05-02-080000-2"
 
 T.suite("7.23: nota: a linha da folha")
@@ -50,9 +58,9 @@ T.suite("7.23: nota: de quem é a folha")
 sheet(A); sheet(B); sheet(C)
 T.eq(loose(), A .. "," .. B .. "," .. C, "sem notas, todas soltas")
 put(dir .. "/Horta.md", "# Horta\n\nRegar.\n")
-T.ok(HT.write(plug, sc, "Horta.md", { A }), "a folha entra na nota")
+T.ok(hold(plug, sc, "Horta.md", { A }), "a folha entra na nota")
 T.eq(get(dir .. "/Horta.md"), "# Horta\n\nRegar.\n\n" .. emb(A) .. "\n", "no fim do texto, numa linha dela")
-T.ok(HT.write(plug, sc, "Horta.md", { A }), "de novo")
+T.ok(hold(plug, sc, "Horta.md", { A }), "de novo")
 T.eq(#HT.ids(get(dir .. "/Horta.md")), 1, "sem repetir")
 T.eq(loose(), B .. "," .. C, "e sai das soltas")
 local names = {}
@@ -75,16 +83,10 @@ T.eq(loose(), B .. "," .. C, "a mesma folha em duas notas: continua na outra")
 T.ok(has(HN.path(maos, A)), "e a tinta fica")
 Panels.forgetNote(plug, "Outra.md")
 T.eq(loose(), B .. "," .. C, "esquecer por engano uma nota que existe não solta a folha")
-local wf = VN.writeFile
-VN.writeFile = function() return nil, "cheio" end
-T.ok(not HT.write(plug, sc, "Outra.md", { B }), "disco cheio: avisa")
-VN.writeFile = wf
-T.eq(loose(), B .. "," .. C, "e a folha segue solta")
 plug:setSetting(HT.KEY, { ["vault:Some.md"] = { sig = "1:1", ids = { B } }, ["local:../x.md"] = { sig = "1:1", ids = { C } }, lixo = 3 })
 T.eq(#HT.loose(plug), 3, "sem o cofre, ou com o ajuste estranho, nada se esconde")
 plug:setSetting(HT.KEY, nil)
 
-T.suite("7.23: nota: o caderno dela")
 local shown, closed = {}, {}
 local show0, close0, tick0 = UIManager.show, UIManager.close, UIManager.nextTick
 local ticks = {}
@@ -96,72 +98,16 @@ local function top() return shown[#shown] end
 local changed = 0
 local nc = Panels.noteChanged
 Panels.noteChanged = function(p) changed = changed + 1; return nc(p) end
-local function draw(s, x)
-    local p, cv = s.page, s.canvas
-    HN.begin(p, 30, 30, 4); HN.extend(p, x or 180, 120); HN.finish(p)
-    s.dirty = true
-    return cv
-end
 put(dir .. "/Horta.md", "# Horta\n\nRegar.\n")
-local note = { sc = sc, rel = "Horta.md" }
-local backs = 0
-local scr = UI.open(plug, { note = note, done = function() backs = backs + 1 end })
-T.ok(#scr.ids == 0 and scr.index == nil, "sem folhas: uma nova")
-T.eq(scr:pageName(), "Horta", "o nome da nota embaixo do número")
-scr:onClose(); run()
-T.eq(get(dir .. "/Horta.md"), "# Horta\n\nRegar.\n", "fechada em branco: nada na nota")
-T.ok(backs == 1 and changed == 0 and #HN.list(maos) == 3, "volta à nota, sem folha nova")
-scr = UI.open(plug, { note = note })
-draw(scr); scr:savePage(true)
-local first = scr.id
-T.eq(table.concat(HT.ids(get(dir .. "/Horta.md")), ","), first, "a primeira gravação (com o caderno aberto) já põe a linha")
-T.ok(has(HN.path(maos, first)), "depois da tinta")
-draw(scr, 90); scr:savePage(true)
-T.eq(#HT.ids(get(dir .. "/Horta.md")), 1, "a segunda gravação não repete")
-scr:press({ new = true })
-T.ok(scr.id ~= first and not scr:taken()[scr.id] and scr:taken()[A], "nome novo entre todas as folhas")
-draw(scr); scr:savePage()
-scr:press({ duplicate = true })
-T.eq(#HT.ids(get(dir .. "/Horta.md")), 3, "a nova e a cópia entram na nota")
-T.eq(#scr.ids, 3, "e o caderno só tem as folhas dela")
-local gone = scr.id
-put(dir .. "/Outra.md", "# Outra\r\n\r\n" .. emb(gone) .. "\r\nfim\r\n"); HT.learn(plug, sc, "Outra.md")
-scr:dropPage(); scr:openPage(nil)
-T.ok(not has(HN.path(maos, gone)) and #HT.ids(get(dir .. "/Horta.md")) == 2, "apagada: a linha sai")
-T.eq(get(dir .. "/Outra.md"), "# Outra\r\n\r\nfim\r\n", "de todas as notas, e o resto fica")
-scr:onClose(); run()
-T.eq(changed, 1, "mudou: o painel e a sincronização sabem")
-T.eq(VN.view.rel, "Horta.md", "a aba Notas mostra a nota")
-T.eq(loose(), A .. "," .. B .. "," .. C, "as folhas da nota não estão entre as soltas")
-T.ok(get(dir .. "/Horta.md"):find("# Horta\n\nRegar.\n", 1, true) == 1, "o texto digitado é o mesmo")
-local mine = HT.ids(get(dir .. "/Horta.md"))
-scr = UI.open(plug)
-T.eq(#scr.ids, 3, "o caderno solto: só as soltas")
-scr:onClose(); run()
-HNotes.open(plug, "hand:" .. mine[1]); scr = top()
-T.ok(scr.note and scr.note.rel == "Horta.md" and scr.id == mine[1], "a mais nova (cartão, bloqueio) abre entre as da nota")
-scr:press({ prev = true }); scr:onClose(); run()
-HNotes.open(plug, "hand:" .. B)
-T.ok(top().note == nil and top().id == B, "uma solta, entre as soltas")
-top():onClose(); run()
-
--- the note was not written: the ink stays and the person knows
-scr = UI.open(plug, { note = note })
-scr:press({ new = true }); draw(scr)
-local wr = HT.write
-HT.write = function() return nil, "cheio" end
-scr:savePage(true)
-local lost = scr.id
-T.ok(has(HN.path(maos, lost)) and loose():find(lost, 1, true), "a linha não entrou: a folha está na lista das soltas")
-local before = #shown
-scr:onClose(); run()
-T.ok(#shown == before + 1 and top().text:find("Nota à mão", 1, true), "com um aviso ao sair")
-HT.write = wr
-scr = UI.open(plug, { note = note }); scr:press({ new = true }); draw(scr)
-HT.write = function() return nil, "cheio" end
-scr:savePage(true); HT.write = wr
-scr:onClose(); run()
-T.eq(#HT.ids(get(dir .. "/Horta.md")), 3, "a segunda tentativa, ao fechar, põe a linha")
+local D1, D2, D3 = "2026-06-01-080000", "2026-06-02-080000", "2026-06-03-080000"
+hold(plug, sc, "Horta.md", { sheet(D1), sheet(D2), sheet(D3) })
+do
+    local asked
+    plug.openHandnote = function(_, o) asked = o end
+    HNotes.open(plug, "hand:" .. D1)
+    plug.openHandnote = nil
+    T.eq(asked and asked.id, D1, "7.34.1: tocar numa folha pede essa folha ao Ink Away")
+end
 
 T.suite("7.23: nota: a janela")
 local function acts(p) local o = {}; for _, b in ipairs(p.buttons) do o[#o + 1] = b.text end return table.concat(o, " · ") end
@@ -174,43 +120,31 @@ end
 local function pics(p)
     local o = {}
     walk(p.pages or p, function(w)
-        local i = w.tap_callback and w[1]
-        if i and i.image then o[#o + 1] = { img = i, tap = w.tap_callback, exact = w.exact_tap } end
+        if w.image then o[#o + 1] = { img = w } elseif w[1] and w[1].image and w.tap_callback then o.tap = true end
     end)
     return o
 end
 local np = Panels.showNote(plug, "Horta.md")
-T.eq(acts(np), "Anotar · Nota à mão · Editar · Mais…", "sem Voltar")
+T.eq(acts(np), "Anotar · Editar · Mais…", "7.34.1: sem Nota à mão")
 T.ok(button(np, "Ligações") and button(np, "Títulos") and button(np, "Excluir…"), "Ligações em Mais…")
 np = Panels.showNote(plug, "Horta.md", { back = function() end })
-T.eq(acts(np), "‹ Voltar · Anotar · Nota à mão · Mais…", "com Voltar")
-T.ok(button(np, "Editar") and button(np, "Ligações"), "Editar e Ligações em Mais…")
+T.eq(acts(np), "‹ Voltar · Anotar · Editar · Mais…", "com Voltar")
+T.ok(button(np, "Ligações"), "Ligações em Mais…")
 local ps = pics(np)
 T.eq(#ps, 3, "os três desenhos")
 local w, h = Popup.contentWidth(true), Popup.fixedBodyHeight(0, true)
 for _, p in ipairs(ps) do
-    T.ok(p.img.width <= w and p.img.height <= h and p.img.image_disposable == false and p.exact, "cabe na página da janela")
+    T.ok(p.img.width <= w and p.img.height <= h and p.img.image_disposable == false, "cabe na página da janela")
 end
 local ids = HT.ids(get(dir .. "/Horta.md"))
-ps[2].tap()
-T.ok(closed[#closed] == np and top().note and top().id == ids[2], "o toque abre essa folha")
-draw(top(), 60); top():onClose(); run()
-T.ok(top().title == "Horta" and acts(top()):find("Voltar", 1, true), "ao fechar, a nota de novo, com o Voltar")
-button(top(), "Nota à mão").callback()
-T.eq(top().id, ids[3], "o botão abre a última folha")
-top():press({ new = true }); draw(top()); top():onClose(); run()
-T.eq(#pics(top()), 4, "a folha nova já aparece")
-T.eq(top().page, #top().pages, "na última página")
+T.ok(not ps.tap, "7.34.1: aparecem sem toque")
 os.remove(HN.path(maos, ids[1])); HT.release()
 np = Panels.showNote(plug, "Horta.md")
-T.eq(#pics(np), 3, "sem a tinta neste Kindle: o nome no lugar")
-local tapped
-walk(np.pages, function(x) if x.tap_callback and x[1] and x[1].text == "› Nota à mão" then tapped = x end end)
-T.ok(tapped and tapped:getSize().h >= 48, "numa linha com altura de toque")
-local n_shown = #shown
-tapped.tap_callback()
-T.ok(top() == np or not top().note, "o toque só avisa: nenhum caderno em branco")
-T.ok(#shown <= n_shown + 1 and #HT.ids(get(dir .. "/Horta.md")) == 4, "e a linha fica")
+T.eq(#pics(np), 2, "sem a tinta neste Kindle: o nome no lugar")
+local name
+walk(np.pages, function(x) if x.text == "Nota à mão" then name = x end end)
+T.ok(name, "sem toque")
+T.eq(#HT.ids(get(dir .. "/Horta.md")), 3, "e a linha fica")
 put(dir .. "/Anexo.md", "# Anexo\n\n![[mapa.png]]\n")
 np = Panels.showNote(plug, "Anexo.md")
 T.eq(#pics(np), 0, "outra imagem: como antes")
@@ -287,48 +221,17 @@ do -- "Todas ›": local notes that do not fit in the tab
     Nav.invalidate()
 end
 
-T.suite("7.23: nota: a folha solta vira nota")
-local Tools = require("repouso_handnote_tools")
-local function file(st) local o = {}; for _, it in ipairs(Tools.panelItems("file", st, function(s) return s end)) do o[it.label or ""] = it.action end return o end
-T.ok(not file({})["Nova página"] and not file({})["Escrever com o teclado"], "a página nova é só no +")
-T.ok(file({ can_type = true })["Escrever com o teclado"], "e o teclado, no lugar dela")
-scr = UI.open(plug)
-scr:openPage(nil)
-T.ok(not scr:state().can_type, "folha em branco: não aparece")
-draw(scr); scr:savePage(true)
-T.ok(scr:state().can_type, "com tinta, sim")
-scr.stand = {}; T.ok(not scr:state().can_type, "no relógio de mesa, não"); scr.stand = nil
-local typed = scr.id
-local app0, app = Panels.noteAppend, nil
-Panels.noteAppend = function(_, rel, back) app = { rel = rel, back = back } end
-scr:press({ type_note = true })
-T.eq(app, nil, "o teclado espera o caderno fechar")
-run()
-T.ok(app and get(dir .. "/" .. app.rel):find(emb(typed), 1, true), "a nota nova tem a folha")
-T.ok(closed[#closed] == scr and VN.view.rel == app.rel, "o caderno fechou e a aba Notas mostra a nota")
-T.ok(not (loose() .. ","):find(typed .. ",", 1, true), "a folha sai das soltas")
-app.back(); T.ok(top().title:find("Anotação", 1, true) and #pics(top()) == 1, "depois do teclado, a nota com o desenho")
-VN.append(dir, app.rel, "texto digitado"); T.ok(get(dir .. "/" .. app.rel):find("\n\ntexto digitado\n\n!%[%[[^\n]+%]%]\n$"), "o texto entra acima da folha (7.26)")
-scr = UI.open(plug, { note = note }); T.ok(scr:state().can_type, "numa folha de nota, o texto dela (7.26)"); scr:onClose(); run()
-local cr0 = VN.create
-VN.create = function() return nil, "cheio" end
-scr = UI.open(plug); draw(scr); app = nil; local nclosed = #closed
-scr:press({ type_note = true }); run()
-T.ok(app == nil and #closed == nclosed and has(HN.path(maos, scr.id)), "não deu para criar: o caderno continua aberto")
-VN.create = cr0; scr:onClose(); run()
-Panels.noteAppend = app0
-
 T.suite("7.23: nota: as imagens no Obsidian")
 plug:setSetting("obsidian_vault", cofre); plug:setSetting("notes_space", nil)
 local vsc = VN.scope(plug)
 put(cofre .. "/Pasta/Viagem.md", "# Viagem\n"); put(cofre .. "/Kindle.md", "# Kindle\n")
-T.ok(HT.write(plug, vsc, "Pasta/Viagem.md", { A }) and HT.write(plug, vsc, "Kindle.md", { C }), "folhas nas notas do cofre")
-local png0 = UI.exportPNG
-UI.exportPNG = function(_, p) put(p, "PNG" .. p:sub(-8)); return true end
+T.ok(hold(plug, vsc, "Pasta/Viagem.md", { A }) and hold(plug, vsc, "Kindle.md", { C }), "folhas nas notas do cofre")
+local png0 = HN.exportPNG
+HN.exportPNG = function(_, p) put(p, "PNG" .. p:sub(-8)); return true end
 local list = HT.images(plug)
 T.ok(#list == 2 and list[1].id == A and list[2].id == C, "só as das notas do cofre, com a imagem que faltava")
 T.eq(#HT.images(plug, "Kindle.md"), 1, "uma nota só: a dela")
-UI.exportPNG = png0
+HN.exportPNG = png0
 local log, fail = {}, nil
 local http = { request = function(url, o)
     log[#log + 1] = { url = url, m = o.method, body = o.body, ct = o.headers and o.headers["Content-Type"] }
@@ -356,7 +259,7 @@ T.ok(log[2].ct == "image/png" and log[2].body == get(HN.path(maos, A, ".png")) a
 send(); T.eq(#log, 0, "sem mudança, nada sobe de novo")
 put(HN.path(maos, C, ".png"), "PNG outra imagem"); send()
 T.ok(#log == 2 and log[2].url:find(C, 1, true), "só a que mudou")
-HT.drop(plug, C); HN.delete(maos, C); send()
+put(cofre .. "/Kindle.md", "# Kindle\n"); send()
 -- via "Sincronizar": after the notes, with the chosen server
 local sync0, src0, ref0, Http = Vault.sync, plug.vaultSource, plug.vaultCloudRef, require("repouso_http")
 local req0, bg = Http.request, plug:getSetting("bg_downloads")

@@ -709,7 +709,13 @@ Updater.RETIRED = { "repouso_lifecal.lua", "repouso_view_life.lua", "bookshelf_m
     "repouso_games_ui.lua", "repouso_sudoku.lua", "repouso_schulte.lua", "repouso_ri.lua", -- 7.16 (the games came back in 7.23, in lib/)
     "lib/repouso_gamecat.lua", "lib/repouso_gamecat_ui.lua", "lib/repouso_gamestore.lua", "lib/repouso_graph.lua",
     "lib/repouso_query.lua", "lib/repouso_query_base.lua", "lib/repouso_handnote_layers.lua", -- 7.31
-    "icons/hn_barra.svg" } -- 7.22: removed in 7.21, stayed on Kindles
+    "icons/hn_barra.svg", -- 7.22: removed in 7.21, stayed on Kindles
+    -- 7.34.1: the drawing screen left: handwriting is only in Ink Away
+    "lib/repouso_handnote_ui.lua", "lib/repouso_handnote_touch.lua", "lib/repouso_handnote_tools.lua",
+    "lib/repouso_handnote_raw.lua", "lib/repouso_handnote_text.lua", "lib/repouso_handnote_view.lua",
+    "lib/repouso_handnote_paint.lua", "lib/repouso_standnote.lua", "icons/hn_arquivo.svg", "icons/hn_borracha.svg",
+    "icons/hn_desfazer.svg", "icons/hn_formas.svg", "icons/hn_mover.svg", "icons/hn_paginas.svg",
+    "icons/hn_refazer.svg", "icons/hn_zoom.svg" }
 function Updater.removeRetired(dir)
     for _, f in ipairs(Updater.RETIRED) do os.remove((dir or PLUGIN_DIR) .. "/" .. f) end
 end

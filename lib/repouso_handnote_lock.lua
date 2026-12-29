@@ -3,17 +3,12 @@
 
 Sleep screen: the newest page becomes a small image in memory
 (Dashboard._lock_handnote), made with the device awake: while preparing the
-lock snapshot and on closing the notebook. On lock, Repouso only uses this
+lock snapshot and on closing Ink Away. On lock, Repouso only uses this
 image: no disk.
 
-The page may be from the Repouso notebook (the .tinta file, drawn again
+The page may be a Repouso note (the .tinta file, drawn again
 at the right size, only the written part) or a PNG image you exported
-in Ink Away (a page or a panel), in the "ink away/exports" folder. The format
-of Ink Away notebooks is its own; Repouso does not read it.
-
-Ink Away: with the "ink away" folder on the Kindle, each page of the Repouso notebook
-also goes as PNG to "ink away/Repouso". The Ink Away library shows
-the images of its folders, full screen.
+in Ink Away (a page or a panel), in the "ink away/exports" folder.
 
 Loaded by main.lua: require("repouso_handnote_lock")(Dashboard, P).
 ]]
@@ -22,7 +17,6 @@ local HN = require("repouso_handnote")
 
 local HL = {}
 Dashboard.HandnoteLock = HL
-HL.INKAWAY_FOLDER = "Repouso"
 HL.EXPORTS = "exports"
 
 local function lfs()
@@ -60,60 +54,16 @@ function HL.inkAwayLibrary()
     return HL.inkAwayRoot()
 end
 
---- Copies the page image to the Ink Away library. `on`: the option.
-function HL.copyToInkAway(png, id, on)
-    if on == false then return false end
-    local root = HL.inkAwayLibrary()
-    if not root then return false end
-    local l = lfs()
-    local dir = root .. "/" .. HL.INKAWAY_FOLDER
-    if l.attributes(dir, "mode") ~= "directory" then pcall(l.mkdir, dir) end
-    local f = io.open(png, "rb")
-    if not f then return false end
-    local data = f:read("*a")
-    f:close()
-    local dest = dir .. "/" .. id .. ".png"
-    local tmp = dest .. ".tmp"
-    local o = io.open(tmp, "wb")
-    if not o then return false end
-    local okw = o:write(data)
-    if not o:close() then okw = false end
-    if not okw or not os.rename(tmp, dest) then os.remove(tmp); return false end
-    return true
-end
-
---- Removes the copy from the Ink Away library (the page was deleted).
-function HL.removeFromInkAway(id)
-    local root = HL.inkAwayLibrary()
-    if root then os.remove(root .. "/" .. HL.INKAWAY_FOLDER .. "/" .. id .. ".png") end
-end
-
---- 7.12: the images that old versions copied there (only those of
---- Repouso notebook pages), and delete them, if you want.
-function HL.oldCopies(dir)
-    local l, root, out = lfs(), HL.inkAwayLibrary(), {}
-    for _, id in ipairs(l and root and HN.list(dir) or {}) do
-        local p = root .. "/" .. HL.INKAWAY_FOLDER .. "/" .. id .. ".png"
-        if l.attributes(p, "mode") == "file" then out[#out + 1] = p end
-    end
-    return out
-end
-
 --- 7.12: matches the notes with Ink Away's editable notebook (7.13: both
---- ways). `ids`: only these go; `auto`: without anyone asking; `create`: makes the
+--- ways). `auto`: without anyone asking; `create`: makes the
 --- missing notebook. Returns what Ink.sync returns.
-function HL.syncInk(plugin, ids, auto, create)
+function HL.syncInk(plugin, auto, create)
     local root = HL.inkAwayLibrary()
     if not root then return nil, "none" end
     local _, _, w, h = HL.box()
     if w > h then w, h = h, w end
     local gap = 32
-    pcall(
-        function()
-            gap = require("repouso_style").px(32)
-                * (require("repouso_handnote_tools").GAPS[tonumber(plugin:getSetting("handnote_gap")) or 2] or 1)
-        end
-    )
+    pcall(function() gap = require("repouso_style").px(32) end)
     local dir = plugin:icsDir() .. "/maos"
     local r, why, part = require("repouso_handnote_ink").sync(dir, {
         root = root,
@@ -122,45 +72,36 @@ function HL.syncInk(plugin, ids, auto, create)
         pw = math.floor(w * 0.93),
         ph = math.floor(h * 0.8),
         gap = math.floor(gap),
-        paper = plugin:getSetting("handnote_paper") or "lines",
-        only = ids,
+        paper = "lines",
         auto = auto,
         create = create,
         old = plugin:getSetting("handnote_inkaway_path"),
     })
     local came = (r or part or {}).notes or {}
-    if #came > 0 then
-        -- the outside image follows, if it already existed; the sleep screen and cards too
-        for _, id in ipairs(came) do
-            local png = HN.path(dir, id, ".png")
-            if mtime(png) then
-                local ok, page = pcall(HN.load, dir, id)
-                if not (ok and page and pcall(require("repouso_handnote_ui").exportPNG, page, png)) then
-                    os.remove(png)
-            end
+    for _, id in ipairs(came) do
+        -- the outside image follows, if it already existed
+        local png = HN.path(dir, id, ".png")
+        if mtime(png) then
+            local ok, page = pcall(HN.load, dir, id)
+            if not (ok and page and HN.exportPNG(page, png)) then os.remove(png) end
         end
     end
-    require("ui/uimanager"):nextTick(function()
-        if plugin.prepareLockHandnote and not plugin._closed then
-            pcall(plugin.prepareLockHandnote, plugin, true)
-        end
-    end)
+    if #came > 0 or r and r.turned then -- the sleep screen and cards too
+        require("ui/uimanager"):nextTick(function()
+            if plugin.prepareLockHandnote and not plugin._closed then
+                pcall(plugin.prepareLockHandnote, plugin, true)
+            end
+        end)
     end
     return r, why
 end
 
 --- 7.13: brings what changed in Ink Away, if the notebook changed since last time
---- (without change, only the file time is checked). Never while the Kindle is locking
---- or with a note open on screen. true: something arrived.
-function HL.pullInk(plugin)
-    if
-        plugin:getSetting("handnote_to_inkaway") == false
-        or Dashboard._suspended
-        or Dashboard.low_memory
-        or require("repouso_safe").locking
-    then
-        return false
-    end
+--- (without change, only the file time is checked). Never while the Kindle is locking.
+--- `asked`: Ink Away was just closed: a large notebook is read too.
+--- true: something arrived; and how many sheets could not come.
+function HL.pullInk(plugin, asked)
+    if Dashboard._suspended or Dashboard.low_memory or require("repouso_safe").locking then return false end
     local root = HL.inkAwayLibrary()
     local Ink = require("repouso_handnote_ink")
     if
@@ -173,65 +114,23 @@ function HL.pullInk(plugin)
     then
         return false
     end
-    for _, w in ipairs(require("ui/uimanager")._window_stack or {}) do
-        if type(w) == "table" and type(w.widget) == "table" and w.widget.name == "repouso_handnote" then
-            return false
-        end
-    end
-    local r = HL.syncInk(plugin, nil, true)
-    return r ~= nil and #r.notes > 0
+    local r = HL.syncInk(plugin, not asked)
+    return r ~= nil and (#r.notes > 0 or r.turned == true), r and r.failed or 0
 end
 
 --- 7.13: the common notebook, already matched, to write in Ink Away; nil: not possible.
+--- The second value says why the notes could not be matched.
 function HL.inkBook(plugin)
-    if plugin:getSetting("handnote_to_inkaway") == false then return nil end
-    local r, why = HL.syncInk(plugin, nil, true, true)
-    if not r and why ~= "big" and why ~= "write" then return nil end
-    local path = HL.inkAwayLibrary() .. "/Repouso/" .. require("repouso_handnote_ink").BOOK
-    return mtime(path) and path or nil
-end
-
---- 7.12: after saving: the editable notebook; with Ink Away off, the
---- image, as before (it shows it when it is back).
-function HL.shareSaved(plugin, ids, png_of)
-    if plugin:getSetting("handnote_to_inkaway") == false then return end
-    local r, why = HL.syncInk(plugin, ids, true)
-    if r or why ~= "off" then return r, why end
-    for _, id in ipairs(ids) do HL.copyToInkAway(png_of(id), id) end
-end
-
---- 7.11.1: sends to Ink Away the pages that already existed (the common copy only
---- happens when a page is saved, and with Ink Away on the old ones are no
---- longer opened). Only on request, in the menu: what was deleted there does not come back
---- by itself. `render(page, png)`: makes a missing image.
---- Returns { sent, same, failed, dir }, or nil if there is no Ink Away folder.
-function HL.sendAll(dir, render)
+    local r, why = HL.syncInk(plugin, false, true)
     local root = HL.inkAwayLibrary()
-    if not root then return nil end
-    local r = { sent = 0, same = 0, failed = 0, dir = root .. "/" .. HL.INKAWAY_FOLDER }
-    for _, id in ipairs(HN.list(dir) or {}) do
-        local ink, png = mtime(HN.path(dir, id)) or 0, HN.path(dir, id, ".png")
-        local there = mtime(r.dir .. "/" .. id .. ".png")
-        if there and there >= ink then
-            r.same = r.same + 1
-        else
-            local have = (mtime(png) or -1) >= ink
-            if not have then
-                local okl, page = pcall(HN.load, dir, id)
-                if okl and page and HN.empty(page) then
-                    have = nil -- blank: does not go
-                elseif okl and page then
-                    local okr, okw = pcall(render, page, png)
-                    have = okr and okw and true or false
-                end
-            end
-            if have ~= nil then
-                local ok = have and HL.copyToInkAway(png, id)
-                r[ok and "sent" or "failed"] = r[ok and "sent" or "failed"] + 1
-            end
-        end
-    end
-    return r
+    local path = root and root .. "/Repouso/" .. require("repouso_handnote_ink").BOOK
+    return path and why ~= "damaged" and mtime(path) and path or nil, not r and why or nil
+end
+
+--- 7.34.1: the notebook's page (its id there) with note `id`, or nil.
+function HL.inkPage(plugin, id)
+    local was = require("repouso_handnote_ink").readState(plugin:icsDir() .. "/maos").ids[id]
+    return was and was.page
 end
 
 --- The newest PNG image in "ink away/exports" (and one folder below):
@@ -278,7 +177,7 @@ end
 function HL.newest(dir, with_inkaway, plugin)
     local cand
     -- 7.7.1: the newest is the last one changed (not the last created)
-    for _, id in ipairs(HN.list(dir) or {}) do
+    for _, id in ipairs(require("repouso_handnote_ink").shown(dir)) do
         local p = HN.path(dir, id)
         local m = mtime(p) or 0
         if not cand or m >= cand.mtime then cand = { kind = "repouso", id = id, path = p, mtime = m } end
@@ -381,7 +280,7 @@ function Dashboard:prepareLockHandnote(force)
     end
     if Dashboard.low_memory then release(); return nil end
     local dir = self:icsDir() .. "/maos"
-    local c = HL.newest(dir, self:getSetting("handnote_lock_inkaway") ~= false, self)
+    local c = HL.newest(dir, true, self)
     if not c then release(); return nil end
     local key = c.path .. "@" .. tostring(c.mtime)
     local cur = Dashboard._lock_handnote
@@ -427,6 +326,8 @@ end
 --- returns when the panel no longer uses it.
 function Dashboard:panelHandnote()
     local cur = self:prepareLockHandnote()
+    -- 7.34.1: drawn while still waking up: nothing is prepared yet, the image of before is good
+    if not cur and Dashboard._suspended then return Dashboard._panel_handnote end
     if not cur then Dashboard._panel_handnote = nil; return nil end
     local mine = Dashboard._panel_handnote
     if mine and mine.rev == cur.rev then return mine end

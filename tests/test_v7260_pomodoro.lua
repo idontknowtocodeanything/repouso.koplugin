@@ -164,7 +164,7 @@ Focus.stop(st); clock = at(10, 0, 0, 12); start(t1); press("Parar o tempo"); clo
 T.ok(Focus.held(st) and Focus.left(st) == 25, "relógio atrasado: parado")
 press("Continuar"); T.ok(has("09:00 · até 09:25"), "e o fim é o do relógio novo")
 
-T.suite("7.26: à noite, na nota e nos idiomas")
+T.suite("7.26: à noite e nos idiomas")
 Focus.stop(st); st:onClose()
 clock = at(23, 1, 0, 12); open{ night = true }; start(nil)
 T.ok(not st:isSlow(), "correndo: a cada minuto")
@@ -173,11 +173,8 @@ T.ok(st:isSlow() and queue[st._tick] > 200, "parado: de 5 em 5")
 press("Continuar"); st:afterTap()
 T.ok(queue[st._tick] < 61, "de novo a cada minuto")
 Focus.toggle(st)
-local ticks = 0
-st.over = { clockTick = function(_, turned) ticks = ticks + 1; T.ok(not turned, "nada acabou") end }
 clock = at(23, 59, 0, 12); tick()
-T.ok(ticks == 1 and Focus.held(st), "com a nota aberta, continua parado")
-st.over = nil
+T.ok(Focus.held(st), "o minuto passa, e continua parado")
 for lang, w in pairs({ en = { "timer stopped", "Resume" }, es = { "tiempo parado", "Continuar" } }) do
     I18n.setLanguage(lang); st:render()
     T.ok(has(w[1]) and has(w[2]), lang)

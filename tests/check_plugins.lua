@@ -16,8 +16,8 @@ local XRAY = {
     method("getCurrentChapterIndex"), word("characters", "self%.characters"),
 }
 local LIST = {
-    { "ink-away", "repouso_menu", method("openCanvas"), method("onInkAwayOpen"), method("onInkAwayLibrary"),
-        method("newNotebook"), method("libraryDir"), word("doc_path"),
+    { "ink-away", "repouso_inkaway", method("openCanvas"), method("onInkAwayOpen"), method("onInkAwayLibrary"),
+        method("nbGoTo"), method("nbAddPage"), word("view.notebook", "self%.notebook = nb"),
         word("^ink[_ -]?away", "name%s*=%s*\"inkaway_view\"") },
     { "ink-away", "repouso_handnote_ink", word("ink/project", "function Project%.load%("), method("serializeNotebook"),
         method("loads"), word("ink/shapes", "function Shapes%.outlines%(") },

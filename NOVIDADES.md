@@ -2,6 +2,14 @@
 
 This version and the ones it fixes. Earlier ones are in [Releases](https://github.com/idontknowtocodeanything/repouso.koplugin/releases).
 
+## 7.34.1
+
+- **Handwritten notes are written only in [Ink Away](https://github.com/EmirErtorer/ink-away.koplugin)**, in the "Notas do Repouso" notebook. **Handwritten note** starts a new sheet there, and tapping a note opens its own sheet. Without Ink Away, a notice says what to install.
+- **Nothing you wrote is lost:** notes from older versions go to the notebook the first time you open it, and still appear in the Notes tab, on the cards and on the sleep screen.
+- **A sheet deleted in Ink Away** also leaves Repouso's lists; its file stays on the Kindle.
+- **Gone:** Repouso's own drawing screen, the pen on the desk clock and the handwriting button inside a typed note. Drawings already in a note still appear.
+- **Fixed:** a new sheet in Ink Away could take the place of a note whose sheet had been deleted there.
+
 ## 7.34
 
 - **New tabs, if you want them:** **Recipes**, **Games** and **Desk clock** can sit in the panel's bar. Turn them on in **More › Panel settings › Tabs**. What becomes a tab leaves the More window, and what you open from a tab returns to it.

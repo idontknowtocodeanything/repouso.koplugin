@@ -56,7 +56,7 @@ note(A, function(p) line(p, 10, 20, 100, 20); line(p, 10, 60, 200, 90, 21, 0xB8,
 note(B, function(p)
     line(p, 50, 50, 90, 90); line(p, 60, 60, 80, 200, 7); line(p, 5, 5, 6, 60, 2)
 end)
-note(C, function(p) line(p, 1, 1, 9, 9); HN.clear(p) end)
+note(C, function(p) line(p, 1, 1, 9, 9); p.strokes = {} end)
 local before = read(HN.path(dir, A))
 local r = Ink.sync(dir, O)
 T.ok(r and r.sent == 2 and r.failed == 0, "duas páginas escritas vão; a em branco não")
@@ -163,7 +163,7 @@ for _, p in ipairs(pages()) do for _, op in ipairs(p.ops) do if op.pts and op.pt
 T.ok(ok_pos, "e ao voltar nada muda de lugar nem de tamanho lá")
 -- deleting on one side
 local n0 = #pages()
-HN.delete(dir, wide.id); note(C, function(p) line(p, 1, 1, 9, 9) end)
+os.remove(HN.path(dir, wide.id)); note(C, function(p) line(p, 1, 1, 9, 9) end)
 Ink.sync(dir, O)
 T.ok(#pages() == n0 + 1 and #HN.list(dir) == 4, "apagada aqui: não volta sozinha, e lá continua")
 -- the 7.12 record, with changes made there and never brought over
@@ -275,70 +275,6 @@ T.ok(r.sent == 1 and r.left == 0, "e o resto no próximo envio")
 r = Ink.sync(dir, { root = base .. "/outra", w = 600, h = 800 })
 T.ok(r == nil, "uma pasta que não existe não dá erro")
 
-T.suite("7.12: na janela da nota e no menu")
-local Dashboard = require("main")
-local plug = Dashboard:new{ ui = { menu = { registerToMainMenu = function() end } } }
-plug.icsDir = function() return base end
-plug.inkAway = function() return { name = "inkaway" } end
-local HL = Dashboard.HandnoteLock
-local o_lib = HL.inkAwayLibrary
-HL.inkAwayLibrary = function() return root end
-os.execute("rm -f '" .. book .. "' '" .. dir .. "'/*")
-local UI = require("repouso_handnote_ui")
-local scr = UI.NoteScreen:new{ plugin = plug }
-local shown, o_show = nil, UIM.show
-UIM.show = function(_, w) shown = w end
-scr:press{ file = true }
-local send, lib
-for _, it in ipairs(scr.panel.items) do
-    if it.action.send then send = it end
-    if it.action.inkaway then lib = it end
-end
-T.ok(send and send.h >= 52 and send.w >= 250, "Arquivo tem o botão, num alvo confortável")
-T.ok(lib and send.y < lib.y, "acima da biblioteca")
-line(scr.page, 10, 10, 90, 90); scr.dirty = true
-scr:press(send.action)
-T.ok(not scr.dirty and scr.index and #pages() == 1, "grava a página aberta e envia")
-T.ok(shown and shown.text:find("1", 1, true), "o resultado aparece")
-line(scr.page, 100, 10, 190, 90); scr.dirty = true
-os.execute(string.format("touch -d @%d '%s'", os.time() - 60, HN.path(dir, scr.id)))
-local st = Ink.readState(dir); st.ids[scr.id].mtime = 0
-local rs = Ink.readState; Ink.readState = function() return st end
-scr:savePage(); Ink.readState = rs
-T.eq(#pages()[1].ops, 2, "ao gravar de vez, a página do caderno acompanha")
-T.ok(not read(root .. "/Repouso/" .. scr.id .. ".png"), "sem a imagem de antes")
-T.eq(#require("repouso_handnote_notes").inkAwayBooks(plug), 0, "a mesma nota não aparece duas vezes na página Notas")
--- the earlier image copies: only deleted if you say so
-local png = root .. "/Repouso/" .. scr.id .. ".png"
-f = io.open(png, "wb"); f:write("x"); f:close()
-plug:sendHandnotes()
-T.ok(read(png) and shown.ok_callback, "as imagens antigas ficam; pergunta antes")
-shown.ok_callback()
-T.ok(not read(png) and read(book), "com o sim, só elas saem")
--- off: image, as before; option off: nothing
-local loaded = package.loaded["ink/project"]
-package.loaded["ink/project"] = nil
-local o_path = package.path
-package.path = package.path:gsub("[^;]*nkaway[^;]*;?", "")
-HL.shareSaved(plug, { scr.id }, function(id) return HN.path(dir, id, ".png") end)
-package.path = o_path; package.loaded["ink/project"] = loaded
-T.ok(HN.path(dir, scr.id) and (read(png) ~= nil) == (read(HN.path(dir, scr.id, ".png")) ~= nil), "com o Ink Away desligado, a imagem")
-os.remove(png); os.remove(book)
-plug.getSetting = function(_, k) if k == "handnote_to_inkaway" then return false end end
-T.eq(HL.shareSaved(plug, { scr.id }, function() return "" end), nil, "opção desligada: nada")
-T.ok(not read(book), "nem o caderno")
--- the notes notebook does not become the writing one
-f = io.open(book, "wb"); f:write("return {}"); f:close()
-local created
-plug.getSetting = function(s, k) if k == "handnote_to_inkaway" then return false end return Dashboard.getSetting(s, k) end
-plug.setSetting = function(_, k, v) if k == "handnote_inkaway_path" then created = v end end
-plug._inkaway_repouso_dir = root .. "/Repouso"
-plug:openInkAwayNotebook({ openCanvas = function() return {} end })
-T.eq(created, nil, "com a sincronização desligada, o caderno de escrever é outro")
-plug.getSetting = nil; os.remove(book)
-local opened
-T.ok(plug:openInkAwayNotebook({ openCanvas = function(_, _, p) opened = p end }) and opened == book and #pages() >= 1, "ligada: abre o caderno das notas, já com elas")
-UIM.show = o_show; HL.inkAwayLibrary = o_lib
 T.suite("7.20: notas escritas deitadas, no relógio de mesa")
 os.execute("rm -rf '" .. base .. "'; mkdir -p '" .. base .. "/maos' '" .. base .. "/lib'")
 note(A, function(p) line(p, 20, 20, 560, 20) end); Ink.sync(dir, O)

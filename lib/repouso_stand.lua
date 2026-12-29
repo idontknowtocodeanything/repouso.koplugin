@@ -4,8 +4,9 @@
 is the stored one, reread every half hour). Tapping a task or appointment
 opens the item (7.17); the date, the month; the weather, the forecast (7.20). The
 button at the top opens the menu: style, arrangement and position, what shows
-with the time, theme and Exit; beside it, icons only, the pen opens the
-Handwritten note and the tomato, the Pomodoro (7.23, repouso_standfocus.lua).
+with the time, theme and Exit; beside it, the tomato opens the Pomodoro
+(7.23, repouso_standfocus.lua). 7.34.1: no pen: Ink Away knows neither the turned
+clock nor its minute redraw.
 
 7.10.1: the arrangement of EinkDashboard's clock (einkdashboard.com/templates/
 kindle-clock): date on top and city with weather below, with thin rules;
@@ -54,7 +55,7 @@ local Screen = Device.screen
 -- e-ink ghosting); FULL_EVERY: whole screen; NIGHT_EVERY: time step at night;
 -- IDLE: seconds without touch that each night-step notice covers with margin
 local Stand = { LOW = Awake.LOW, NIGHT_EVERY = 5, IDLE = 360, FLASH_EVERY = 15, FULL_EVERY = 60, WEATHER_EVERY = 30,
-    ICONS = { note = "hn_caneta", focus = "tomate" } }
+    ICONS = { focus = "tomate" } }
 
 local battery = Awake.battery
 
@@ -317,9 +318,9 @@ function StandScreen:render()
     local p = { short = short, V = V, c = c, reg = reg, bold = bold, hits = {} }
     -- 7.20: the menu button, in the top corner
     local btn = { w = math.floor(short * 0.045), h = math.floor(short * 0.033) }
-    -- 7.23: and, before it, the pen (Handwritten note) and the tomato (Pomodoro)
+    -- 7.23: and, before it, the tomato (Pomodoro)
     local pitch, icon = math.floor(short * 0.10), math.floor(short * 0.06)
-    local btns_w = math.floor((btn.w + icon) / 2) + 2 * pitch + gap
+    local btns_w = math.floor((btn.w + icon) / 2) + pitch + gap
     local model = day and Day.model(self, os.time(), Stand.WEATHER_EVERY) or nil
     local top, top_h = nil, 0
     if not only and not side then
@@ -503,7 +504,7 @@ function StandScreen:render()
     btn.color, btn.reach = c.text, math.floor((pitch - btn.w) / 2)
     self._btn = btn
     self._quick = {}
-    for k, name in ipairs({ "focus", "note" }) do -- from right to left
+    for k, name in ipairs({ "focus" }) do -- from right to left
         self._quick[k] = { name = name, x = btn.x + math.floor((btn.w - icon) / 2) - k * pitch,
             y = btn.y + math.floor((btn.h - icon) / 2), w = icon, h = icon, color = c.text }
     end
@@ -561,7 +562,7 @@ function StandScreen:paintButton(bb, x, y)
             w:paintTo(bb, x + q.x, y + q.y)
             if w.free then w:free() end
         else -- no icons (safe mode): the initial
-            local tw = TextWidget:new{ text = q.name == "note" and "N" or "P", face = Font:getFace(
+            local tw = TextWidget:new{ text = "P", face = Font:getFace(
                 select(2, V.resolveFonts()), math.floor(q.h * 0.7)), fgcolor = q.color }
             local z = tw:getSize()
             tw:paintTo(bb, x + q.x + math.floor((q.w - z.w) / 2), y + q.y + math.floor((q.h - z.h) / 2))
@@ -570,7 +571,7 @@ function StandScreen:paintButton(bb, x, y)
     end
 end
 
---- Did the tap land on one? "menu", "focus" (the tomato) or "note" (the pen):
+--- Did the tap land on one? "menu" or "focus" (the tomato):
 --- each one counts up to halfway to its neighbor.
 function StandScreen:onButton(px, py)
     local b = self._btn
@@ -584,10 +585,10 @@ end
 function StandScreen:getSize() return self.dimen end
 
 --- 7.24: at night, with only the time on screen, the clock advances every 5 minutes.
---- Pomodoro, menu, page, notebook and the Undo band require every minute; a
+--- Pomodoro, menu, page and the Undo band require every minute; a
 --- Pomodoro with its time stopped does not.
 function StandScreen:isSlow()
-    return Day.isNight(self) and not (Focus.running(self) and not Focus.held(self) or self.menu or self.page or self.over or self.notice)
+    return Day.isNight(self) and not (Focus.running(self) and not Focus.held(self) or self.menu or self.page or self.notice)
 end
 
 -- do KOReader's auto suspend or AutoDim wait less than a night step?
@@ -621,7 +622,7 @@ end
 function StandScreen:afterTap()
     if self.closed then return end
     local old = self._areas
-    if old and not self.page and not self.over and old.clock.sig ~= os.date("%H:%M") then
+    if old and not self.page and old.clock.sig ~= os.date("%H:%M") then
         self._was = self.minutes
         self:render()
         self:refreshChanged(old)
@@ -661,11 +662,6 @@ function StandScreen:onTick()
     if self._reread then -- 7.17: a window opened from here may have changed something
         self._events_at, self._tasks_at = nil, nil
         if self.minutes >= self._reread then self._reread = nil end
-    end
-    if self.over then -- 7.20: writing: only the time band
-        self.over:clockTick(Focus.advance(self))
-        self:keepAwake()
-        return self:scheduleTick()
     end
     local old, turned, back = self._areas, Focus.advance(self), Page.expire(self)
     if turned then self.page = nil end -- the end of a Pomodoro step brings the time back
@@ -830,7 +826,6 @@ end
 
 --- A setting changed (or the screen appeared again): 7.16: the night light too.
 function StandScreen:changed(mode)
-    if self.over then return self.over:clockTick() end -- 7.20: under the notebook, nothing to paint
     Day.checkLight(self)
     self:render()
     UIManager:setDirty(self, mode or "full")
@@ -875,7 +870,6 @@ function StandScreen:onTapStand(_, ges)
         local button = self:onButton(px, py)
         if button then
             Undo.leaveClock(self)
-            if button == "note" then return require("repouso_standnote").open(self) end
             if button == "menu" then self.menu = true else Focus.tap(self) end
             return self:changed(self.menu and "ui" or "full")
         end

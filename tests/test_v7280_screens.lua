@@ -5,7 +5,7 @@ local T = require("testlib")
 require("stubs")
 local Dashboard = require("main")
 local plug = Dashboard:new{ ui = { menu = { registerToMainMenu = function() end } } }
-local HN, UI = require("repouso_handnote"), require("repouso_handnote_ui")
+local HN = require("repouso_handnote")
 local Panels, UIManager = require("repouso_panels"), require("ui/uimanager")
 local Style, View, I18n = require("repouso_style"), require("repouso_view"), require("repouso_i18n")
 local KEYS = { "ics_dir", "notes_space", "handnote_bar", "handnote_gap", "handnote_raw", "handnote_fold", 
@@ -34,63 +34,14 @@ Panels.showSettingsRows, Panels.showModePicker = real_rows, real_pick
 local vault = Panels.panelSettingsRows(plug, "notes")
 T.ok(not vault[1].label:find("Modelo", 1, true), "a janela Cofre do Obsidian não ganha a linha")
 
-T.suite("7.28: os Ajustes do caderno")
-local function open(note) return UI.NoteScreen:new{ plugin = plug, note = note } end
-local function actions(scr, kind)
-    scr.panel = nil; scr:togglePanel(kind)
-    local out = {}
-    for _, it in ipairs(scr.panel.items) do
-        for _, c in ipairs(it.cells or { it }) do
-            T.ok(c.h >= 48, kind .. ": alto (" .. c.h .. ")")
-            for k in pairs(c.action) do out[k] = (out[k] or 0) + 1 end
-        end
-    end
-    return out
-end
-local scr = open()
-scr.raw_supported = true
-local a = actions(scr, "settings")
-T.ok(a.set_paper == 4 and a.fold == 1, "os quatro papéis e Recolher")
-T.ok(not (a.set_side or a.set_gap or a.toggle_raw), "e nada mais")
-scr:onCloseWidget()
-plug:setSetting("handnote_bar", "left"); plug:setSetting("handnote_gap", 3); plug:setSetting("handnote_raw", false)
-scr = open(); scr.raw_supported = true
-a = actions(scr, "settings")
-T.ok(a.set_side == 4 and a.set_gap == 3 and a.toggle_raw == 1, "quem mudou continua com as três")
-T.ok(scr.side == "left" and scr.gap == 3 and not scr.raw_wanted, "e com os valores")
-scr:press({ set_side = "top" }, true); scr:press({ set_gap = 2 }, true); scr:press({ toggle_raw = true }, true)
-scr.raw_supported = true -- (the fake KOReader has no direct touch)
-a = actions(scr, "settings")
-T.ok(a.set_side and a.set_gap and a.toggle_raw, "voltar ao valor de antes não some com a opção")
-scr:onCloseWidget()
-for _, k in ipairs({ "handnote_bar", "handnote_gap", "handnote_raw" }) do plug:setSetting(k, nil) end
-
+T.suite("7.28: os outros desenhos estão em Notas")
 local function save(id)
     local pg = HN.new(500, 600)
     HN.begin(pg, 10, 10, 3); HN.extend(pg, 90, 90); HN.finish(pg)
     assert(HN.save(root .. "/maos", id, pg))
 end
 save("2026-03-01-080000")
-
-T.suite("7.28: os outros desenhos estão em Notas")
 for i = 2, 8 do save(string.format("2026-03-%02d-080000", i)) end
-local function has(s, tool) for _, b in ipairs(s.buttons) do if b.tool == tool then return b end end end
-scr = open()
-local n, width = 0, 0
-for _, b in ipairs(scr.buttons) do if b.tool then n, width = n + 1, math.max(width, b.w) end end
-T.ok(not has(scr, "pages") and n == 8 and width >= 72, "desenho solto: oito botões, mais largos (" .. width .. ")")
-scr:onCloseWidget()
-scr = open({ sc = { dir = root }, rel = "Lista de compras.md" })
-T.ok(has(scr, "pages") ~= nil, "numa nota: Páginas")
-scr:onCloseWidget()
-local VN = require("repouso_vaultnotes")
-local real_scope = VN.scope
-VN.scope = function() return { dir = root, note = "Tudo.md" } end
-scr = open()
-T.ok(has(scr, "pages") ~= nil, "uma nota só para tudo: Desenhos continua")
-scr:onCloseWidget()
-VN.scope = real_scope
-
 -- "Todas ›" shows all drawings, with or without notes
 local HNotes = require("repouso_handnote_notes")
 local real_row, real_open, listed, opened = Panels.vaultRow, HNotes.open, {}, nil

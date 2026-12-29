@@ -145,7 +145,6 @@ D.note = {
     tap = function(plugin, ctx)
         local t = Cards.opt(ctx, "tap", "open")
         if t == "panel" then return panel(plugin) end
-        -- 7.28: as in the Notes tab: Ink Away would open its notebook, on the last page
         if t == "new" then return plugin:runAction({ note_draw = true }) end
         local n = D.note.newest(plugin, os.time())
         if n and not onDisk(plugin, n.rel) then -- deleted after the card was read: the newest remaining

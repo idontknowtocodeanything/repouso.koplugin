@@ -82,11 +82,6 @@ local function press(h)
     for _, x in ipairs(st._hits) do x.y = nil end
     h.x, h.y, h.h = 60, 300, 48; tap(70, 324)
 end
-local function cell(text)
-    local _, cells = st:menuLayout()
-    for _, c in ipairs(cells) do if c.text == text then return tap(c.x + 10, c.y + 10) end end
-    error("sem " .. text)
-end
 -- the title button (the second to last is the one before Close)
 local function button(back) local h = hits("fn"); return h[#h - (back or 0)] end
 
@@ -212,31 +207,6 @@ T.eq(plug:getSetting("stand_power").spent, 20, "as medidas antigas perdem peso")
 plug:setSetting("stand_power", "estragado"); T.ok(Power.line(plug):find("ainda não", 1, true), "ajuste estragado")
 T.ok(table.concat(plug:testLocal(), "\n"):find("Relógio de mesa", 1, true), "aparece em Testar configuração")
 plug:setSetting("stand_power", nil)
-
-T.suite("7.21: caderno")
-do
-    local HN, UI = require("repouso_handnote"), require("repouso_handnote_ui")
-    local dir = root .. "/maos"
-    os.execute("mkdir -p '" .. dir .. "'")
-    local n = UI.NoteScreen:new{ plugin = plug, isLoose = function() return false end }
-    local function off(a) return n:pageEnd(a) end
-    T.ok(off({ next = true }) and off({ prev = true }), "caderno vazio: os dois apagados")
-    for _ = 1, 2 do
-        HN.begin(n.page, 100, 100, 4); HN.extend(n.page, 180, 160); HN.finish(n.page)
-        n.dirty = true; clock = clock + 60; n:savePage(); n:press({ new = true })
-    end
-    T.eq(#n.ids, 2, "duas páginas")
-    T.ok(n.index == nil and off({ next = true }) and not off({ prev = true }), "folha nova: só dá para voltar")
-    n:press({ prev = true }); T.eq(n.index, 2, "volta à última")
-    local id = n.id
-    n:press({ next = true }); T.ok(n.index == 2 and n.id == id, "› na última não cria página")
-    n:press({ prev = true }); T.ok(n.index == 1 and not off({ next = true }), "na primeira, › aceso")
-    n:press({ next = true }); T.eq(n.index, 2, "e vira a página")
-    for _, tool in ipairs({ "pen", "eraser", "shapes", "hand" }) do
-        T.ok(require("repouso_handnote_tools").SVG[tool], "ícone de " .. tool)
-    end
-    n.closed = true
-end
 
 T.suite("7.21: o certificado antes de cada pedido")
 do

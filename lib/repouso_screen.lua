@@ -440,7 +440,7 @@ end
 --- "Sincronizar" didn't respond with "Toques na tela" off).
 local ALWAYS = { "note", "note_pick", "note_page", "note_edit", "note_add", "note_pin", "note_new", "note_daily", "note_task",
     "vault_browse", "vault_sync", "vault_remote", "note_hold", "setup", "notes_sort", "week_day", "notes_space",
-    "handnote", "note_draw", "note_hand", "new_task", "news_digest", "news_refresh", "news",
+    "handnote", "note_draw", "new_task", "news_digest", "news_refresh", "news",
     "recipe", "recipes_sort", "recipes_sync", "recipes_receive", "game", "games_choose", "games_store", "tab_page" }
 function DashboardScreen.alwaysTap(hit)
     if type(hit) ~= "table" then return false end

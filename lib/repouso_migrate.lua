@@ -34,7 +34,7 @@ end
 the file has been converted; each step runs only once per install and
 new installs start at the current version. Before, conversions ran
 every time KOReader opened. ]]
-Dashboard.SETTINGS_VERSION = 19
+Dashboard.SETTINGS_VERSION = 20
 Dashboard._store = function() return loadSettings() end -- (for the tests)
 
 --- Converts the settings file to the current version. Returns the
@@ -83,11 +83,6 @@ function Dashboard.migrateSettings()
     -- 7.0.2: one mode for each screen (the earlier one applies to both)
     if from < 12 then pcall(Dashboard.migrateModes, st) end
     if from >= 11 and from < 16 then pcall(Dashboard.migrateLater, st, from) end
-    -- 7.24: Ink Away is found again; existing Repouso users stay
-    -- on the notebook they saw (switch in Handwritten notes, Use Ink Away)
-    if from >= 6 and from < 18 and st:readSetting("handnote_app") == nil then
-        st:saveSetting("handnote_app", "repouso")
-    end
     pcall(Dashboard.dropOptions716, st) -- 7.16: the removed options; 7.24: the handwritten note key
     st:saveSetting("settings_version", Dashboard.SETTINGS_VERSION)
     Dashboard.saveStore(st)

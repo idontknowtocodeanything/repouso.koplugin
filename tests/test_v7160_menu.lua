@@ -112,23 +112,9 @@ T.eq(table.concat(spun, ","), "daily_goal_min,0,240", "o toque abre a janela do 
 plug.spin = real_spin
 plug:setSetting("daily_goal_min", nil)
 
-T.suite("7.16: uma opção só para o Ink Away")
-T.eq(subOf(plug:_menuHandnote()), nil, "7.24: sem o Ink Away, um toque abre o caderno")
-local real_lib = Dashboard.HandnoteLock.inkAwayLibrary
-Dashboard.HandnoteLock.inkAwayLibrary = function() return "/tmp/ink" end
-local hn = plug:_menuHandnote().sub_item_table
-Dashboard.HandnoteLock.inkAwayLibrary = real_lib
-T.eq(#hn, 3, "três linhas")
-local ink = hn[2]
-local before = {}
-for i, k in ipairs(Dashboard.INK_KEYS) do before[i] = plug:getSetting(k) end
-T.ok(ink.checked_func(), "ligada de início")
-ink.callback()
-T.ok(not ink.checked_func() and plug:getSetting("handnote_app") == "repouso", "desligada: o caderno do Repouso")
-for _, k in ipairs(Dashboard.INK_KEYS) do T.eq(plug:getSetting(k), false, "e sem " .. k) end
-ink.callback()
-T.ok(ink.checked_func(), "religada")
-for i, k in ipairs(Dashboard.INK_KEYS) do T.eq(plug:getSetting(k), before[i], "de volta ao padrão: " .. k) end
+T.suite("7.34.1: a nota à mão é uma linha só")
+local hn = plug:_menuHandnote()
+T.ok(hn.text == "Nota à mão" and hn.callback and subOf(hn) == nil, "um toque abre o Ink Away")
 
 T.suite("7.16: Atualizar tudo agora")
 local got

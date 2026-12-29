@@ -98,16 +98,15 @@ for _, a in ipairs({ 0, 90, 270 }) do
         T.ok(cell("Módulos") == nil and cell("Placas") ~= nil, "sem Módulos")
         T.ok(not cell("Nota à mão") and not cell("Pomodoro · 25 min"), "7.23: a nota e o Pomodoro saíram do menu")
         T.ok(not cell("Fechar"), "7.34: sem Fechar"); tap(2, 2); T.ok(not st.menu, "tocar fora fecha")
-        local tom, pen = st._quick[1], st._quick[2]
-        T.ok(tom.name == "focus" and pen.name == "note" and pen.x > 0 and pen.x + pen.w < tom.x and tom.x + tom.w < b.x,
-            tag .. ": a caneta, o tomate e o menu, sem encostar")
-        T.ok(b.x - tom.x >= 54 and tom.x - pen.x >= 54, tag .. ": área do dedo de cada um")
+        local tom = st._quick[1]
+        T.ok(tom.name == "focus" and #st._quick == 1 and tom.x > 0 and tom.x + tom.w < b.x,
+            tag .. ": o tomate e o menu, sem encostar (7.34.1: sem a caneta)")
+        T.ok(b.x - tom.x >= 54, tag .. ": área do dedo de cada um")
         for _, h in ipairs(st._hits) do
-            T.ok(not h.y or h.y > pen.y + pen.h or h.x + h.w <= pen.x, tag .. ": nada escrito embaixo dos botões")
+            T.ok(not h.y or h.y > tom.y + tom.h or h.x + h.w <= tom.x, tag .. ": nada escrito embaixo dos botões")
         end
         T.eq(st:onButton(tom.x + tom.w / 2, tom.y + 5), "focus", tag .. ": o tomate")
-        T.eq(st:onButton(pen.x + pen.w / 2, pen.y + 5), "note", tag .. ": a caneta")
-        T.eq(st:onButton(pen.x - 40, pen.y + 5), nil, tag .. ": antes da caneta, nada")
+        T.eq(st:onButton(tom.x - 40, tom.y + 5), nil, tag .. ": antes do tomate, nada")
         st:onCloseWidget()
     end
 end

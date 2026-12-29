@@ -236,10 +236,12 @@ do
     local x = { characters = {} }
     local p = Main:new{ ui = { document = { file = BOOK }, offlinexray = x } }
     p.isReading = function() return true end
-    p:setSetting("handnote_lock_inkaway", false)
+    local root0 = Main.HandnoteLock.inkAwayRoot
+    Main.HandnoteLock.inkAwayRoot = function() end
     local one = p:prepSign(1000)
     x.characters = { { name = "Ana" } }
     T.ok(one and p:prepSign(1000) ~= one, "a assinatura do preparo muda também com o offline")
+    Main.HandnoteLock.inkAwayRoot = root0
 end
 
 -- ------------------------------------------------ services

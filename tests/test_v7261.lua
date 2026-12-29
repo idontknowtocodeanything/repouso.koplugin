@@ -66,43 +66,6 @@ end
 local p, h = pages({ 30, 400, 400 }, 400, false, { [2] = 160, [3] = 160 })
 T.ok(#p == 2 and h[2] == 370 and h[3] == 400, "dois desenhos: o segundo na outra página")
 
-T.suite("7.26.1: cada desenho solto é uma nota")
-local HN, UI = require("repouso_handnote"), require("repouso_handnote_ui")
-local root = TESTDIR .. "/v7261"
-os.execute("rm -rf '" .. root .. "'; mkdir -p '" .. root .. "/maos'")
-local old = plug:getSetting("ics_dir")
-plug:setSetting("ics_dir", root)
-local A, B = "2026-05-01-080000", "2026-05-02-080000"
-for _, id in ipairs({ A, B }) do
-    local pg = HN.new(500, 600)
-    HN.begin(pg, 20, 20, 3); HN.extend(pg, 90, 90); HN.finish(pg)
-    HN.save(root .. "/maos", id, pg)
-end
-local show0, close0 = UIManager.show, UIManager.close
-UIManager.show = function() end
-UIManager.close = function() end
-local s = UI.open(plug)
-T.ok(not s.index and HN.empty(s.page), "À mão: um desenho novo, não o último")
-T.eq(s:buttonLabel({ action = { info = true } }), "Nota à mão nova", "e a barra diz isso")
-s:onClose()
-T.eq(#HN.list(root .. "/maos"), 2, "em branco: nada é criado")
-local got, ink0 = nil, plug.inkAway
-UIManager.show = function(_, w) got = w end
-plug.inkAway = function() return { openCanvas = function() error("não era para abrir") end, onInkAwayOpen = function() end } end
-plug:runAction({ note_draw = true })
-T.ok(got and got.isLoose and got:isLoose() and not got.index, "com o Ink Away ligado, também: um desenho novo aqui")
-got:onClose(); plug.inkAway = ink0; UIManager.show = function() end
-s = UI.open(plug, { id = A })
-T.ok(s.id == A and s:buttonLabel({ action = { info = true } }) == "Nota à mão", "o escolhido abre sozinho, sem Página 1 de 2")
-T.ok(s:pageEnd({ next = true }) and not s:pageEnd({ new = true }) and not s:pageEnd({ zoom_bar = true }), "o + e a lupa continuam acesos")
-s:press({ next = true })
-T.eq(s.id, A, "sem passar para o desenho de outra nota")
-s:press({ open_page = 2 })
-T.eq(s.id, B, "pela lista Páginas, sim")
-s:onClose()
-UIManager.show, UIManager.close = show0, close0
-plug:setSetting("ics_dir", old)
-
 T.suite("7.26.1: o painel por cima do livro")
 local book0, stand0 = Main.bookOpen, plug.standby_screen
 Main.bookOpen = function() return true end
@@ -118,27 +81,17 @@ require("repouso_calendarstore").upcoming = up0
 plug:applyMode("full", nil, "lock")
 Main.bookOpen, plug.standby_screen = book0, stand0
 do local A = require("repouso_screen"); A = A.DashboardScreen or A
-    T.ok(A.alwaysTap({ note_draw = true }) and A.alwaysTap({ note_hand = "x.md" }), "À mão responde com os toques desligados") end
+    T.ok(A.alwaysTap({ note_draw = true }), "À mão responde com os toques desligados") end
 
-T.suite("7.26.1: apagar um desenho solto e notas longas")
+T.suite("7.26.1: notas longas")
 do
-    local HN, UIx, UM = require("repouso_handnote"), require("repouso_handnote_ui"), require("ui/uimanager")
+    local HN = require("repouso_handnote")
     local base = TESTDIR .. "/v7261b"; os.execute("rm -rf '" .. base .. "'; mkdir -p '" .. base .. "/maos'")
-    local dir0, show0, close0 = plug:getSetting("ics_dir"), UM.show, UM.close
+    local dir0 = plug:getSetting("ics_dir")
     plug:setSetting("ics_dir", base)
     local function page(id, x2, y2)
         local pg = HN.new(500, 600); HN.begin(pg, 5, 5, 3); HN.extend(pg, x2, y2); HN.finish(pg); HN.save(base .. "/maos", id, pg)
     end
-    local a, b = "2026-05-01-080000", "2026-05-02-080000"
-    page(a, 90, 90); page(b, 90, 90)
-    local conf; UM.show = function(_, w) conf = w end; UM.close = function() end
-    local s = UIx.open(plug); conf = nil
-    s:confirmDelete()
-    T.ok(conf == nil and #HN.list(base .. "/maos") == 2, "em branco: nada a apagar, nem pergunta")
-    s = UIx.open(plug, { id = a })
-    T.eq(s.id, a, "o desenho escolhido"); s:confirmDelete(); conf.ok_callback()
-    T.ok(s.index == nil and HN.empty(s.page) and s.id ~= b, "apagado: uma folha nova, não o desenho de outra nota")
-    T.eq(table.concat(HN.list(base .. "/maos"), ","), b, "e o outro continua")
     local Panels, Popup = require("repouso_panels"), require("repouso_popup")
     local big = "2026-05-03-080000"; page(big, 490, 590)
     local moved, checked = 0, 0
@@ -146,7 +99,7 @@ do
         local t = {}
         for i = 1, n do t[i] = "linha " .. i end
         local items = Panels.markdownItems(500, { bg = 1, text = 2, muted = 3 },
-            table.concat(t, "\n\n") .. "\n\n![[" .. big .. ".png]]", { max_h = 600, plugin = plug, on_hand = function() end })
+            table.concat(t, "\n\n") .. "\n\n![[" .. big .. ".png]]", { max_h = 600, plugin = plug })
         local pages = Popup.paginate(items, 600)
         local last = pages[#pages]
         local lim = #pages > 1 and 600 - Popup.footerHeight(2) + Popup.footerHeight(1) or 600
@@ -158,5 +111,5 @@ do
         checked = checked + 1
     end
     T.ok(checked == 30 and moved == 0, "o desenho só muda de página quando não cabe (" .. moved .. ")")
-    plug:setSetting("ics_dir", dir0); UM.show, UM.close = show0, close0
+    plug:setSetting("ics_dir", dir0)
 end

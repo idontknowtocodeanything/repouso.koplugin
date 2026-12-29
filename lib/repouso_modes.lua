@@ -762,6 +762,24 @@ Dashboard.REMOVED_716 = {
     "reading_insights",
     "stand_bold",
     "stand_flip",
+    -- 7.34.1: of the drawing screen, and the choice between it and Ink Away
+    "handnote_app",
+    "handnote_inkaway_notebook",
+    "handnote_lock_inkaway",
+    "handnote_to_inkaway",
+    "handnote_bar",
+    "handnote_eraser",
+    "handnote_eraser_mode",
+    "handnote_fold",
+    "handnote_gap",
+    "handnote_paper",
+    "handnote_pen",
+    "handnote_pen_kind",
+    "handnote_raw",
+    "handnote_shape",
+    "handnote_size",
+    "handnote_stab",
+    "handnote_straighten",
 }
 function Dashboard.dropOptions716(st)
     local used = st:readSetting("lock_template_by_time") == true

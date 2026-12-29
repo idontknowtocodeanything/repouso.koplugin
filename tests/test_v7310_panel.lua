@@ -62,9 +62,9 @@ T.ok(not flat:find("camada") and select(2, flat:gsub("\n", "")) == 8, "gravada: 
 local again = HN.load(dir, id)
 T.eq(first(again), first(p), "e abre igual")
 T.eq(HN.serialize(again), flat, "gravar de novo não muda nada")
-HN.eraseAt(again, 30, 30, 10, {})
-T.eq(#again.strokes, 5, "a borracha alcança todos")
-T.ok(HN.undo(again) and #again.strokes == 7, "e o desfazer os traz de volta")
+local rubbed = HN.load(dir, id)
+HN.eraseArea(rubbed, 30, 30, 10)
+T.ok(rubbed.strokes[1][1] == 50 and #rubbed.strokes < 9 and HN.serialize(rubbed) ~= flat, "a borracha alcança todos")
 local old_flat = "repouso-tinta 1 580 640\n4 10,20 30,40\n21:184:m 1,1 9,9\n"
 T.eq(HN.serialize(HN.deserialize(old_flat)), old_flat, "nota sem camadas: igual byte a byte")
 

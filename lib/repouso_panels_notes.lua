@@ -188,16 +188,10 @@ function Panels.markdownItems(w, c, md, opts)
                 img = HT.widget(opts.plugin, id, w, left, c.dark) or img
             end
         end
-        local tap = opts.on_hand and function() opts.on_hand(id) end
-        local pad = 0
         if not img then
-            img = cappedBox((tap and "› " or "") .. T("Nota à mão"), tf, w, c.muted, c.bg, 1)
-            pad = tap and math.max(0, math.ceil((require("repouso_style").touchMin() - img:getSize().h) / 2)) or 0
+            img = cappedBox(T("Nota à mão"), tf, w, c.muted, c.bg, 1)
         end
-        local box = P.FrameContainer:new{ bordersize = 0, margin = 0, padding = 0, padding_top = pad,
-            padding_bottom = pad, background = c.bg, img }
-        if tap then box.tap_callback, box.exact_tap = tap, true end
-        return box
+        return P.FrameContainer:new{ bordersize = 0, margin = 0, padding = 0, background = c.bg, img }
     end
     local prev
     for i, b in ipairs(blocks) do
@@ -374,23 +368,10 @@ function Panels.showNote(plugin, rel, opts)
         Panels.noteChanged(plugin)
         reopen(page)
     end
-    -- 7.23: the handwritten sheets of this note; on return, the note again (the new sheet is at the end)
-    local HT = require("repouso_handtext")
-    local okh, sheets = pcall(HT.learn, plugin, sc, rel, body)
-    local function openHand(id)
-        local page, n = popup and popup.page, okh and #sheets or 0
-        Panels.noteHand(plugin, rel, id, function()
-            local okn, now = pcall(HT.learn, plugin, sc, rel)
-            Panels.showNote(plugin, rel, { back = opts.back, page = not (okn and #now > n) and page or nil })
-        end)
-    end
-    local function onHand(id)
-        if HT.stamp(plugin, id) == 0 then toast(T("Esta página não está neste Kindle")); return end
-        if popup then UIManager:close(popup) end
-        openHand(id)
-    end
+    -- 7.23: whose are the handwritten sheets in it
+    pcall(function() require("repouso_handtext").learn(plugin, sc, rel, body) end)
     local items = Panels.markdownItems(w, c, shown, { heads = heads, on_task = body and onTask or nil, max_h = page_h,
-        on_link = body and onLink or nil, on_hand = body and onHand or nil, plugin = plugin })
+        on_link = body and onLink or nil, plugin = plugin })
     -- 7.5: who points to this one (with the index up to date; without reading the notes)
     if body then -- 7.5.1: also in local notes (own index)
         pcall(function()
@@ -419,20 +400,18 @@ function Panels.showNote(plugin, rel, opts)
     do
         if r == rel then pinned = true end
     end
-    --[==[ 7.3: a single row, with at most 4 actions. 7.23: Jot · Handwrite ·
-         Edit · More… or ‹ Voltar · Jot · Handwrite · More…. The rest is in
-         More… (Edit, Headings, Links, Pin, Show on the Notes tab
+    --[==[ 7.3: a single row, with at most 4 actions: (‹ Voltar ·) Jot · Edit ·
+         More…. The rest is in More… (Headings, Links, Pin, Show on the Notes tab
          and, last, Delete…, which asks for confirmation). ]==]
     local row = {}
     if opts.back then
         row[#row + 1] = { text = T("‹ Voltar"), close = true, callback = function() opts.back() end }
     end
     row[#row + 1] = { text = T("Anotar"), close = true, callback = function() Panels.noteAppend(plugin, rel, back) end }
-    row[#row + 1] = { text = T("Nota à mão"), close = true, callback = function() openHand() end }
     local more = {}
     if body and VN.editable(sc.dir, rel) then
         local edit = { text = T("Editar"), close = true, callback = function() Panels.noteEdit(plugin, rel, back) end }
-        if opts.back then more[1] = edit else row[#row + 1] = edit end
+        row[#row + 1] = edit
     end
     if body and require("repouso_noterename").allowed(sc, rel) then
         more[#more + 1] = { text = T("Renomear"), callback = function()
@@ -481,16 +460,6 @@ function Panels.showNote(plugin, rel, opts)
     }
     UIManager:show(popup)
     return popup
-end
-
---- 7.23: "Handwrite": the note's sheets in the notebook: `id`, the last one or a new one.
---- `back`: when closing the notebook.
-function Panels.noteHand(plugin, rel, id, back)
-    local sc = require("repouso_vaultnotes").scope(plugin)
-    if not sc or type(rel) ~= "string" then return end
-    return Safe.call("nota à mão", function()
-        return require("repouso_handnote_ui").open(plugin, { note = { sc = sc, rel = rel }, id = id, done = back })
-    end)
 end
 
 --- After saving: updates the panel and syncs with the server (if possible).

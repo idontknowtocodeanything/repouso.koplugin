@@ -1,8 +1,7 @@
 --[[--
-7.6.9: handwritten notes (notebook in the style of e-ink notebooks).
-Logic only, no screen: a page's strokes, the eraser, undo and
-redo, the file and the drawing of each stroke into an image. The screen is in
-repouso_handnote_ui.lua.
+7.6.9: handwritten notes. Logic only: a page's strokes, the eraser, the file and
+the drawing of each stroke into an image. 7.34.1: writing is only in Ink Away
+(repouso_inkaway.lua); here the notes are matched with it, listed and shown.
 
 File (text, one stroke per line, integer page coordinates):
     repouso-tinta 1 <width> <height>
@@ -15,36 +14,10 @@ to top. 7.31: read into a single sheet, see `flatten`.)
 ]]
 local HN = {}
 
-HN.PENS = { 2, 4, 7 }     -- fine, medium, thick (page px)
 HN.ERASER = 18            -- eraser radius
-HN.ERASERS = { 18, 40 }   -- 7.7: small and large
 HN.MIN_STEP = 2           -- points closer than this are not added
 HN.MAX_POINTS = 4000      -- per stroke (a giant stroke is cut)
 HN.MAX_STROKES = 3000     -- per page
-HN.PAPERS = { "lines", "grid", "dots", "blank" }
-
--- 7.9: the pens, like those of Ink Away (name, gray and tip); the size is
--- one of HN.SIZES. The marker goes under the ink (drawn first).
--- 7.27: `old`: almost equal to the Pen on the 16-gray screen; left its sheet,
--- except for those still using it (strokes keep their own thickness and gray).
-HN.PEN_TYPES = {
-    { key = "fine", name = "Caneta", g = 0 },
-    { key = "gel", name = "Gel", g = 0, extra = 1, old = true },
-    { key = "ballpoint", name = "Esferográfica", g = 0x33, old = true },
-    { key = "pencil", name = "Lápis", g = 0x77, tip = "s" },
-    { key = "marker", name = "Marcador", g = 0xB8, tip = "s", scale = 3, under = true },
-}
-HN.PEN_BY_KEY = {}
-for _, t in ipairs(HN.PEN_TYPES) do HN.PEN_BY_KEY[t.key] = t end
-HN.SIZES = { 1, 2, 4, 7, 10, 14 } -- 7.9: 2, 4 and 7 are the three earlier pens
-HN.MAIN_SIZES = { [2] = true, [3] = true, [4] = true } -- 7.27: those the sheet offers
-
---- Thickness and gray of pen `kind` (key) at size `size` (index).
-function HN.penStyle(kind, size)
-    local t = HN.PEN_BY_KEY[kind] or HN.PEN_TYPES[1]
-    local w = (HN.SIZES[size] or HN.SIZES[2]) * (t.scale or 1) + (t.extra or 0)
-    return math.max(1, math.floor(w + 0.5)), t.g or 0, t.tip, t.under
-end
 
 --- New page, the size of the drawing area.
 function HN.new(w, h)
@@ -75,14 +48,14 @@ function HN.begin(p, x, y, width, gray, tip, under)
     if #p.strokes >= HN.MAX_STROKES or (p.total or 0) >= HN.MAX_TOTAL then return nil end
     p.total = (p.total or 0) + 1
     x, y = clamp(snap(p, x), 0, p.w - 1), clamp(snap(p, y), 0, p.h - 1)
-    local s = { w = math.floor(width or HN.PENS[2]), x, y }
+    local s = { w = math.floor(width or 4), x, y }
     if gray and gray > 0 then s.g = math.floor(gray) end
     if tip == "s" then s.t = "s" end
     if under then s.u = true end
     p.strokes[#p.strokes + 1] = s
     p.cur = s
     pushOp(p, { stroke = s })
-    p.redo_kept, p.redo = p.redo, {}
+    p.redo = {}
     return s
 end
 
@@ -102,76 +75,11 @@ function HN.extend(p, x, y)
     return lx, ly, x, y
 end
 
---- 7.9.2: the current stroke did not count (a second finger arrived): it goes, and the
---- earlier redo comes back.
-function HN.cancel(p)
-    local s = p.cur
-    p.cur = nil
-    if not s then return end
-    if p.strokes[#p.strokes] == s then p.strokes[#p.strokes] = nil end
-    local op = p.ops and p.ops[#p.ops]
-    if op and op.stroke == s then p.ops[#p.ops] = nil end
-    p.redo = p.redo_kept or {}
-end
-
 --- Ends the current stroke.
 function HN.finish(p)
     local s = p.cur
     p.cur = nil
     return s
-end
-
---- Undoes the last action (a stroke or an erase). true if there was something to undo.
-local function indexOf(list, x) for i = #list, 1, -1 do if list[i] == x then return i end end end
-function HN.undo(p)
-    local op = p.ops and table.remove(p.ops)
-    if not op then return false end
-    if op.stroke then
-        local i = indexOf(p.strokes, op.stroke)
-        if i then table.remove(p.strokes, i) end
-    else
-        -- an erase may have several parts (a whole gesture): revert from last to first
-        local parts = op.parts or { op.removed }
-        for k = #parts, 1, -1 do
-            for _, it in ipairs(parts[k]) do
-                -- 7.9: the area eraser left pieces in place of the stroke
-                for _, piece in ipairs(it.add or {}) do
-                    local j = indexOf(p.strokes, piece)
-                    if j then table.remove(p.strokes, j) end
-                end
-                table.insert(p.strokes, math.min(it.i, #p.strokes + 1), it.s)
-            end
-        end
-        if op.shape then
-            local i = indexOf(p.strokes, op.shape)
-            if i then table.remove(p.strokes, i) end
-        end
-    end
-    p.redo = p.redo or {}
-    p.redo[#p.redo + 1] = op
-    return true
-end
-
---- Redoes what undo removed.
-function HN.redo(p)
-    local op = p.redo and table.remove(p.redo)
-    if not op then return false end
-    if op.stroke then
-        p.strokes[#p.strokes + 1] = op.stroke
-    else
-        for _, part in ipairs(op.parts or { op.removed }) do
-            for k = #part, 1, -1 do
-                local i = indexOf(p.strokes, part[k].s)
-                if i then
-                    table.remove(p.strokes, i)
-                    for n, piece in ipairs(part[k].add or {}) do table.insert(p.strokes, i + n - 1, piece) end
-                end
-            end
-        end
-        if op.shape then p.strokes[#p.strokes + 1] = op.shape end
-    end
-    pushOp(p, op)
-    return true
 end
 
 -- squared distance from (px, py) to segment (ax, ay)-(bx, by)
@@ -182,42 +90,6 @@ local function dist2(px, py, ax, ay, bx, by)
     t = clamp(t, 0, 1)
     local cx, cy = ax + t * dx - px, ay + t * dy - py
     return cx * cx + cy * cy
-end
-
---- The eraser at (x, y): removes strokes passing nearby. Returns how many.
---- 7.7.1: with `group` (a table of the gesture), the whole gesture becomes a single
---- undo step.
-function HN.eraseAt(p, x, y, r, group)
-    r = r or HN.ERASER
-    local removed = {}
-    for i = #p.strokes, 1, -1 do
-        local s = p.strokes[i]
-        local lim = (r + (s.w or 1) / 2) ^ 2
-        local hit = false
-        if #s == 2 then
-            hit = (s[1] - x) ^ 2 + (s[2] - y) ^ 2 <= lim
-        else
-            for k = 1, #s - 3, 2 do
-                if dist2(x, y, s[k], s[k + 1], s[k + 2], s[k + 3]) <= lim then hit = true; break end
-            end
-        end
-        if hit then
-            table.insert(removed, 1, { i = i, s = s })
-            table.remove(p.strokes, i)
-        end
-    end
-    if #removed > 0 then
-        local last = p.ops and p.ops[#p.ops]
-        if group and group.op and last == group.op then
-            last.parts[#last.parts + 1] = removed
-        else
-            local op = { parts = { removed } }
-            if group then group.op = op end
-            pushOp(p, op)
-        end
-        p.redo = {}
-    end
-    return #removed
 end
 
 --- Where segment (ax, ay)-(bx, by) enters and leaves the eraser circle:
@@ -325,50 +197,6 @@ function HN.shapePoints(kind, x0, y0, x1, y1)
         return { r(x0), r(y0), r(x1), r(y1), r(ax), r(ay), r(x1), r(y1), r(bx), r(by) }
     end
     return { r(x0), r(y0), r(x1), r(y1) }
-end
-
---- 7.9: puts a ready shape on the page (one undo step).
-function HN.addShape(p, pts, width, gray, tip, under)
-    if #p.strokes >= HN.MAX_STROKES or #pts < 2 then return nil end
-    local s = { w = math.floor(width or HN.PENS[2]) }
-    if gray and gray > 0 then s.g = gray end
-    if tip == "s" then s.t = "s" end
-    if under then s.u = true end
-    for k = 1, #pts - 1, 2 do
-        s[#s + 1], s[#s + 2] = clamp(pts[k], 0, p.w - 1), clamp(pts[k + 1], 0, p.h - 1)
-    end
-    p.total = (p.total or 0) + #s / 2
-    p.strokes[#p.strokes + 1] = s
-    pushOp(p, { shape = s })
-    p.redo = {}
-    return s
-end
-
---- 7.9: "hold to straighten" (from Ink Away): the almost straight stroke becomes
---- a straight line. true if straightened. Writing (curves) stays as is.
-function HN.straighten(s, min)
-    if not s or #s < 6 then return false end
-    local x0, y0, x1, y1 = s[1], s[2], s[#s - 1], s[#s]
-    local len = math.sqrt((x1 - x0) ^ 2 + (y1 - y0) ^ 2)
-    if len < (min or HN.STRAIGHT_MIN or 90) then return false end -- a letter is smaller than this
-    local tol = math.max(4, len * 0.05) ^ 2
-    for k = 3, #s - 3, 2 do
-        if dist2(s[k], s[k + 1], x0, y0, x1, y1) > tol then return false end
-    end
-    for k = #s, 5, -1 do s[k] = nil end
-    s[3], s[4] = x1, y1
-    return true
-end
-
---- 7.7: erases the whole page (can be undone). true if there were strokes.
-function HN.clear(p)
-    if #p.strokes == 0 then return false end
-    local removed = {}
-    for i, s in ipairs(p.strokes) do removed[i] = { i = i, s = s } end
-    p.strokes = {}
-    pushOp(p, { removed = removed })
-    p.redo = {}
-    return true
 end
 
 --- Empty page?
@@ -615,20 +443,6 @@ function HN.drawPage(bb, ox, oy, p, color, scale, tone, clip)
     HN.drawAll(bb, ox, oy, p.strokes, color, scale, tone, clip)
 end
 
---- The paper: ruled, grid, dotted or plain. `gap`: the spacing.
-function HN.drawPaper(bb, ox, oy, w, h, kind, gap, color)
-    gap = math.max(8, gap or 40)
-    local int = math.floor -- 7.10: with zoom, the spacing may be fractional
-    if kind == "lines" or kind == "grid" then
-        for y = gap, h - 1, gap do bb:paintRect(ox, oy + int(y), w, 1, color) end
-        if kind == "grid" then for x = gap, w - 1, gap do bb:paintRect(ox + int(x), oy, 1, h, color) end end
-    elseif kind == "dots" then
-        for y = gap, h - 1, gap do
-            for x = gap, w - 1, gap do bb:paintRect(ox + int(x) - 1, oy + int(y) - 1, 2, 2, color) end
-        end
-    end
-end
-
 ---------------------------------------------------------------------------
 -- files (one page per file: <folder>/<id>.tinta, and the image
 -- <id>.png alongside, for use outside Repouso)
@@ -713,11 +527,16 @@ function HN.load(dir, id, w, h)
     return HN.refit(p, w, h)
 end
 
---- Deletes the page and its image.
-function HN.delete(dir, id)
-    os.remove(HN.path(dir, id))
-    os.remove(HN.path(dir, id, ".png"))
-    return true
+--- The page as an image (white background, black ink, grays in gray), without the paper.
+function HN.exportPNG(page, path)
+    local Blitbuffer = require("ffi/blitbuffer")
+    page = HN.unfit(page)
+    local img = Blitbuffer.new(page.w, page.h, Blitbuffer.TYPE_BB8)
+    img:fill(Blitbuffer.COLOR_WHITE)
+    local okd = pcall(HN.drawPage, img, 0, 0, page, Blitbuffer.COLOR_BLACK, 1, HN.toneFor(Blitbuffer, false))
+    local ok = okd and pcall(img.writePNG, img, path)
+    img:free()
+    return ok and true or false
 end
 
 return HN

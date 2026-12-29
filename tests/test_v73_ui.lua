@@ -386,7 +386,7 @@ T.ok(mb and mb.text == "Mais…", "nota: botão Mais…")
 T.eq(mb.more[#mb.more].text, "Excluir…", "Excluir… por último no Mais…")
 local row_names = {}
 for _, b in ipairs(Popup.flatButtons(np.buttons)) do row_names[#row_names + 1] = b.text end
-T.eq(table.concat(row_names, " · "), "Anotar · Nota à mão · Editar · Mais…", "nota: a linha de botões")
+T.eq(table.concat(row_names, " · "), "Anotar · Editar · Mais…", "nota: a linha de botões")
 -- 7.3.6: Mais… opens the list in the window itself (in place of the page)
 local closed_np = false
 np.close = function() closed_np = true end
@@ -415,7 +415,7 @@ local nb2 = Panels.showNote(plug, "Pasta/Nota.md", { back = function() end })
 checkRows(nb2, "nota com Voltar")
 row_names = {}
 for _, b in ipairs(Popup.flatButtons(nb2.buttons)) do row_names[#row_names + 1] = b.text end
-T.eq(table.concat(row_names, " · "), "‹ Voltar · Anotar · Nota à mão · Mais…", "nota com Voltar: a linha")
+T.eq(table.concat(row_names, " · "), "‹ Voltar · Anotar · Editar · Mais…", "nota com Voltar: a linha")
 T.ok(actionsOf(nb2)["Ligações"] ~= nil, "Ligações no Mais…")
 
 -- news item

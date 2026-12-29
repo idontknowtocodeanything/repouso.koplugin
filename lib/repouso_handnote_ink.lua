@@ -17,6 +17,10 @@ What has been reconciled is in <notes folder>/inkaway.txt:
 The checksum says whether the page changed in Ink Away; the time, whether the note changed here. Only one
 side changed: the other follows. Both: both versions stay, each on a
 page. A page deleted on one side is not deleted on the other, nor does it come back.
+    nascida <note> <when its page was made, for Ink Away>
+    fora <note>
+7.34.1: its page left the notebook: the note is no longer shown nor sent, but its
+file stays; it is shown again if the page returns.
 The notebook point is the note's × scale + (dx, dy).
 ]]
 local HN = require("repouso_handnote")
@@ -273,9 +277,17 @@ local function idTime(id)
     } or 0
 end
 
+--- Is the page `p`, with the number recorded for a note (`was`), still that one? Without
+--- a record of when it was made: not if made after `at`, the last reconcile.
+local function samePage(p, was, at)
+    local made = tonumber(p.created) or 0
+    if was.born then return made == was.born end
+    return (at or 0) == 0 or made <= at
+end
+
 -- ---------------------------------------------------------------- what already was
 function Ink.readState(dir)
-    local st = { ids = {} }
+    local st = { ids = {}, out = {} }
     local f = io.open(dir .. "/" .. Ink.STATE, "rb")
     if not f then return st end
     for line in f:lines() do
@@ -284,6 +296,10 @@ function Ink.readState(dir)
         if line == "mexido" then st.edited = true end
         if line == "ida-e-volta" then st.both = true end
         local om, op = line:match("^antigo (%d+) (.+)$")
+        local gone = line:match("^fora ([%d%-]+)$")
+        if gone then st.out[gone] = true end
+        local bid, born = line:match("^nascida ([%d%-]+) (%d+)$")
+        if bid and st.ids[bid] then st.ids[bid].born = tonumber(born) end
         if om then st.old = { mtime = tonumber(om), path = op } end
         local id, m, page, sum, rest = line:match("^([%d%-]+) (%d+) (%d+) (%S+)(.*)$")
         if id then
@@ -299,6 +315,18 @@ function Ink.readState(dir)
     end
     f:close()
     return st
+end
+
+--- 7.34.1: the notes in `dir` that Repouso shows, oldest to newest: all but those
+--- whose page left the notebook.
+function Ink.shown(dir)
+    local ids = HN.list(dir)
+    if #ids == 0 then return ids end
+    local st, out = Ink.readState(dir), {}
+    local gone = st.out
+    if next(gone) == nil or not (st.path and mtime(st.path)) then return ids end -- without the notebook, all
+    for _, id in ipairs(ids) do if not gone[id] then out[#out + 1] = id end end
+    return out
 end
 
 --- Write to a temporary file and swap only if everything reached the disk (with a full
@@ -326,7 +354,12 @@ local function writeState(dir, st)
         local s = st.ids[id]
         out[#out + 1] = string.format("%s %d %d %s", id, s.mtime, s.page, s.sum)
             .. (s.t and string.format(" %.10g %d %d", s.t.k, s.t.ox, s.t.oy) or "")
+        if s.born then out[#out + 1] = string.format("nascida %s %d", id, s.born) end
     end
+    ids = {}
+    for id in pairs(st.out) do ids[#ids + 1] = id end
+    table.sort(ids)
+    for _, id in ipairs(ids) do out[#out + 1] = "fora " .. id end
     return write(dir .. "/" .. Ink.STATE, table.concat(out, "\n") .. "\n")
 end
 
@@ -435,11 +468,17 @@ function Ink.sync(dir, o)
     if l.attributes(folder, "mode") ~= "directory" then pcall(l.mkdir, folder) end
     local path = folder .. "/" .. Ink.BOOK
     if isOpen(path) then return nil, "open" end
+    -- 7.34.1: power cut while Ink Away was replacing it: the notebook is still in the
+    -- temporary file. A new one would be written over it
+    if not l.attributes(path, "mode") and l.attributes(path .. ".tmp", "mode") == "file" then
+        local ok, d = pcall(Project.load, path .. ".tmp")
+        if ok and type(d) == "table" and type(d.pages) == "table" then pcall(os.rename, path .. ".tmp", path) end
+    end
     local st = Ink.readState(dir)
     local size = l.attributes(path, "size")
     if size and size > (o.auto and Ink.AUTO_FILE or Ink.MAX_FILE) then return nil, "big" end
     -- deleted, or another library: everything goes again
-    if not size or st.path ~= path then st = { ids = {}, old = st.old } end
+    if not size or st.path ~= path then st = { ids = {}, old = st.old, out = {} } end
 
     -- what changed here since last time (without reading the notebook, if nothing changed)
     local r = {
@@ -455,9 +494,9 @@ function Ink.sync(dir, o)
         notes = {},
     }
     local ids, todo = HN.list(dir), {}
-    for _, id in ipairs(o.only or ids) do
+    for _, id in ipairs(ids) do
         local m = mtime(HN.path(dir, id))
-        if m and st.ids[id] and st.ids[id].mtime == m then r.same = r.same + 1
+        if st.out[id] or m and st.ids[id] and st.ids[id].mtime == m then r.same = r.same + 1
         elseif m then todo[#todo + 1] = { id = id, mtime = m } end
     end
     local create = o.create and not size
@@ -528,9 +567,39 @@ function Ink.sync(dir, o)
     -- 1) from Ink Away to here
     local mapped, taken, note_w, note_h = {}, {}, nil, nil
     for _, id in ipairs(ids) do taken[id] = true end
+    -- 7.34.1: Ink Away gives the number of a deleted last page to the next new one: a
+    -- page is only the note's if it was also made at the same time, or the new
+    -- drawing would be saved over the note
+    local lost = {}
     for id, was in pairs(st.ids) do
         taken[id] = true
-        if by[was.page] then mapped[was.page] = id end
+        local p = by[was.page]
+        if p and not mapped[p.id] and samePage(p, was, st.at) then mapped[p.id] = id else lost[#lost + 1] = id end
+    end
+    table.sort(lost)
+    local missing = {}
+    for _, id in ipairs(lost) do
+        local was, found = st.ids[id], nil
+        local born = was.born or idTime(id)
+        for _, p in ipairs(born > 0 and data.pages or {}) do -- back from the trash, under another number
+            if type(p) == "table" and type(p.id) == "number" and not mapped[p.id] and p.created == born
+                and (not found or sumOf(p) == was.sum) then found = p end
+        end
+        if found then was.page, mapped[found.id] = found.id, id
+        elseif #data.pages > 0 and not st.out[id] then missing[#missing + 1] = id end
+    end
+    -- none of the notes is in it: another notebook under the same name, not sheets
+    -- deleted one by one. The notes go to it, instead of all being hidden
+    local other = #missing > 1 and next(mapped) == nil
+    for _, id in ipairs(missing) do
+        if other then
+            st.ids[id] = nil
+            local m, listed = mtime(HN.path(dir, id)), false
+            for _, it in ipairs(todo) do listed = listed or it.id == id end
+            if m and not listed then todo[#todo + 1] = { id = id, mtime = m }; r.same = r.same - 1 end
+        else
+            st.out[id], r.turned = true, true
+        end
     end
     -- the record was lost: is the same page already there?
     for _, id in ipairs(ids) do
@@ -554,19 +623,25 @@ function Ink.sync(dir, o)
                     if same then
                         st.ids[id] = { mtime = mtime(HN.path(dir, id)) or 0, page = p.id, sum = sumOf(p), t = t }
                         mapped[p.id] = id
+                        taken[id] = true
                         break
                     end
                 end
             end
         end
     end
+    for id in pairs(st.out) do -- the page is there again
+        local was = st.ids[id]
+        if was and mapped[was.page] == id then st.out[id], r.turned = nil, true end
+    end
+    local retry -- a note could not be written (full disk): the notebook is read again next time
     -- write page `p` of the notebook here into note `id`
     local function pull(id, p, old, t)
         local page, at, partial = Ink.page(p.ops, t, old, dw, dh)
         if partial then r.partial = r.partial + 1 end
         if not page then r.failed = r.failed + 1; return false end
         local ok, saved = pcall(HN.save, dir, id, page)
-        if not ok or not saved then r.failed = r.failed + 1; return false end
+        if not ok or not saved then r.failed, retry = r.failed + 1, true; return false end
         st.ids[id] = { mtime = mtime(HN.path(dir, id)) or os.time(), page = p.id, sum = sumOf(p), t = at }
         if old.unsent then -- 7.31: the strokes that were hidden now go to the notebook
             todo[#todo + 1] = { id = id, mtime = st.ids[id].mtime }
@@ -626,13 +701,13 @@ function Ink.sync(dir, o)
     local points, changed = 0, 0
     for _, it in ipairs(todo) do
         local was = st.ids[it.id]
-        if was and was.mtime == it.mtime then r.same = r.same + 1 -- recognized, or just came from there
+        if st.out[it.id] or was and was.mtime == it.mtime then r.same = r.same + 1 -- recognized, or just came from there
         elseif points > Ink.MAX_POINTS then r.left = r.left + 1
         else
             local page = load(it.id)
             if not page then r.failed = r.failed + 1
             else
-                local there = was and by[was.page]
+                local there = was and mapped[was.page] == it.id and by[was.page]
                 local t = there and was.t or Ink.place(page, dw, dh, gap)
                 local ops, n = Ink.ops(page, t, there and there.ops)
                 if there and past(ops, dw, dh) and not past(there.ops, dw, dh) then -- the note grew
@@ -650,13 +725,14 @@ function Ink.sync(dir, o)
                     st.ids[it.id] = { mtime = it.mtime, page = there.id, sum = sum, t = t }
                 elseif #ops > 0 then -- blank and new: nothing to send
                     top = top + 1
-                    data.pages[#data.pages + 1] = {
+                    by[top], mapped[top] = {
                         id = top,
                         ops = ops,
                         title = HN.idLabel(it.id),
                         created = idTime(it.id),
                         modified = it.mtime,
-                    }
+                    }, it.id
+                    data.pages[#data.pages + 1] = by[top]
                     r.sent, changed = r.sent + 1, changed + 1
                     st.ids[it.id] = { mtime = it.mtime, page = top, sum = sum, t = t }
                 end
@@ -675,7 +751,7 @@ function Ink.sync(dir, o)
         -- what came from there is already saved; what was going is left for next time
         if #r.notes == 0 then return nil, why end
         local keep = Ink.readState(dir)
-        if keep.path ~= path then keep = { ids = {} } end
+        if keep.path ~= path then keep = { ids = {}, out = {} } end
         keep.old = st.old
         for _, id in ipairs(r.notes) do
             for k, was in pairs(keep.ids) do if was.page == st.ids[id].page then keep.ids[k] = nil end end
@@ -692,7 +768,11 @@ function Ink.sync(dir, o)
             if type(op) == "table" and op.kind ~= "erase" and not drawable(op) then st.edited = true end
         end
     end
-    st.at = mtime(path) or os.time()
+    for id, was in pairs(st.ids) do
+        local p = by[was.page]
+        if p and mapped[p.id] == id then was.born = tonumber(p.created) or 0 end
+    end
+    st.at = retry and 0 or mtime(path) or os.time()
     r.recorded = writeState(dir, st)
     return r
 end

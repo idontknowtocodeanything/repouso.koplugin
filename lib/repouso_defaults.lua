@@ -35,12 +35,6 @@ return {
     stand_night_to = 7,         -- ... to 7:00
     stand_night_light = 2,      -- ... and the light level
     lock_handnote = true,       -- 7.7: the newest handwritten note on the sleep screen
-    handnote_lock_inkaway = true, -- 7.7: an image exported from Ink Away also counts
-    handnote_to_inkaway = true, -- 7.7: copy of the pages in the Ink Away library
-    handnote_inkaway_notebook = true, -- 7.7: in Ink Away, opens the Repouso notebook
-    handnote_app = "auto",      -- 7.6.9: "auto" (Ink Away, if installed) | "repouso"
-    handnote_paper = "lines",   -- 7.6.9: handwritten note: "lines" | "grid" | "dots" | "blank"
-    handnote_pen = 2,           -- ... and the pen (1 fine, 2 medium, 3 thick)
     custom_lock = nil,          -- 7.6.8: Custom mode: sleep screen sections (list)
     custom_panel = nil,         -- ... and the panel's
     custom_order = "agenda",    -- ... and what comes first ("agenda" | "books")

@@ -34,7 +34,7 @@ O menu fica em **Ferramentas › Repouso (dashboard)**. Os caminhos deste manual
 |---|---|
 | Abrir o painel | o painel |
 | Modelo do painel · Modelo da tela de descanso | o que aparece em cada tela |
-| Relógio de mesa · Nota à mão | deixar a hora na tela; escrever com o dedo |
+| Relógio de mesa · Nota à mão | deixar a hora na tela; escrever no Ink Away |
 | Ver agora | a tela de descanso sem bloquear, a bateria, a nota do livro e os dados dos seus plugins |
 | Atualizar agora | calendários, tarefas, clima, notícias e cofre, de uma vez |
 | Economia de bateria | economia, modo viagem, painel aberto e de quanto em quanto tempo a hora muda |
@@ -190,35 +190,19 @@ Sem servidor, escolha a **Pasta no Kindle** e copie o cofre por cabo ou Syncthin
 - **Todas ›** e **Cofre ›:** todas as notas, com busca no nome e, se não achar, no texto. O cofre tem também pastas, etiquetas, fixadas e recentes.
 - **Na leitura:** o toque vira a página, o toque longo edita ou seleciona texto, ○ marca a tarefa, e o alfinete põe a nota no alto da lista.
 - **Anotar** acrescenta no fim do texto. **Mais… › Renomear** corrige também as ligações `[[ ]]` das outras notas.
-- **Texto e desenho na mesma nota:** **Nota à mão** abre a página com o texto em cima e o espaço da caneta embaixo. Se o texto cresce, o desenho desce junto. Com o servidor do Obsidian, a imagem do desenho sobe para a pasta `Repouso` do cofre, só do Kindle para lá.
+- **Os desenhos que já estão numa nota** continuam aparecendo nela. Com o servidor do Obsidian, a imagem deles sobe para a pasta `Repouso` do cofre, só do Kindle para lá.
 - **Ligações:** as notas a que esta leva e as que levam a ela. **+ Ligação** acrescenta uma.
 - **Consultas (Dataview e Bases):** viram a linha "Consulta do Obsidian: abra no computador". A nota mantém o texto.
 
 ## 8. Nota à mão
 
-<p><img src="pt/notebook.png" width="32%" alt="Nota à mão com um desenho"></p>
+A escrita à mão usa o [Ink Away](https://github.com/EmirErtorer/ink-away.koplugin), um plugin gratuito: instale-o e deixe-o ligado nos plugins do KOReader.
 
-Escreva e desenhe com o dedo. Abra em **Nota à mão**, na aba Notas ou no menu, ou pela caneta do relógio de mesa. Cada uma é uma nota e aparece na lista da aba.
-
-- **Barra:** toque numa ferramenta para usar e de novo para os ajustes dela.
-- **Caneta:** caneta, lápis ou marcador, em três tamanhos. **Alisar a linha tremida** firma o traço; **Segurar para endireitar** deixa a linha reta quando você para no fim.
-- **Borracha:** o traço inteiro ou só a área. **Limpar a página** pode ser desfeito; **Arquivo › Apagar esta página**, não.
-- **Desfazer:** pelo botão ou com um toque de dois dedos.
-- **Zoom:** pela lupa ou abrindo dois dedos, até 400%.
-- **Páginas:** nas de uma nota, ‹ e › viram a página e **+** cria outra.
-- **Mão apoiada:** a palma parada é ignorada.
-
-As páginas são gravadas sozinhas em `koreader/repouso/maos`.
-
-### Com o Ink Away
-
-Com o [Ink Away](https://github.com/EmirErtorer/ink-away.koplugin) instalado, as notas à mão ficam também num caderno dele, na pasta "Repouso" da biblioteca.
-
-- Fechar a nota num lado atualiza o outro. **Sincronizar com o Ink Away agora** faz na hora.
-- Se a mesma página mudou nos dois, ficam as duas versões. Apagar num lado não apaga no outro.
-- Textos, imagens e preenchimentos ficam só no Ink Away.
-
-Para usar só a do Repouso, desligue **Usar o Ink Away, se instalado**.
+- **Nota à mão**, na aba Notas, começa uma folha nova do caderno "Notas do Repouso", na pasta "Repouso" da biblioteca do Ink Away. Pelo menu ou por um gesto, o caderno abre onde você parou.
+- Ao fechar o Ink Away, cada folha vira uma nota na lista da aba Notas, nos cartões e na tela de descanso. Toque nela para abrir essa folha.
+- As notas escritas em versões antigas vão para o caderno na primeira vez que você o abre.
+- Uma folha apagada no Ink Away sai também das listas do Repouso. O arquivo dela continua em `koreader/repouso/maos`.
+- Textos, imagens e preenchimentos aparecem só no Ink Away.
 
 ## 9. Notícias
 
@@ -279,7 +263,6 @@ Fica em **Mais › Relógio de mesa**. O Kindle não dorme com ele aberto: prefi
 
 - **Noite:** a luz acende no horário e no nível escolhidos, e a hora anda de 5 em 5 minutos. Ao sair, a luz volta ao que era.
 - **Pomodoro** (o tomate): 25 minutos de foco, 5 de pausa e, depois de quatro focos, 15. Escolha uma tarefa de hoje ou **Só o tempo**. A tela pisca no fim de cada etapa. A pausa começa sozinha; o foco seguinte espera **Começar**. **Parar o tempo** segura a contagem.
-- **Nota à mão** (a caneta): uma página para escrever, com a hora em cima.
 
 ## 13. Receitas
 
@@ -343,6 +326,8 @@ Em **Mais › Jogos ›**, ou na aba própria: Sudoku, Tabela de Schulte e os jo
 | O KOReader fecha sozinho | desligue **Usar como tela de descanso**; se continuar, a causa é outra |
 | A hora ou o dia estão errados | ajuste a hora e o fuso do Kindle |
 | Livros sem capa | abra a pasta uma vez no modo mosaico do KOReader |
+| Nota à mão só mostra um aviso | instale o Ink Away ou ligue-o nos plugins do KOReader |
+| O caderno "Notas do Repouso" ficou grande demais ou não abre | mude o nome dele no Ink Away: o Repouso começa outro, e nada se perde |
 | O Mindwtr não lê | desligue a criptografia da sincronização dele |
 | Personagens não aparecem, ou só o nome deles | analise o livro antes, no X-Ray. A descrição só aparece quando vem com certeza de páginas já lidas, para não haver spoiler; no modo livro inteiro do X-Ray, só os nomes |
 | Faltam cartões no Bookshelf | **Testar configuração** percebe os arquivos que faltam e oferece **Reinstalar** |

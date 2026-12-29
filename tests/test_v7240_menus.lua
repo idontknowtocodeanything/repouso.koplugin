@@ -288,14 +288,6 @@ end
 local function onLock() return plug:shows("screensaver", "handnote") end
 local NO_NOTE = { "weather", "agenda", "tasks" }
 
-T.suite("7.24: quem já usava continua no caderno do Repouso")
-st:delSetting("handnote_app"); st:delSetting("handnote_to_inkaway")
-setup({ settings_version = 17, mode_lock = "full", mode_panel = "full" }); start()
-T.eq(st:readSetting("handnote_app"), "repouso", "atualizou: o caderno que já abria")
-T.eq(st:readSetting("handnote_to_inkaway"), nil, "e as notas seguem indo para o Ink Away")
-plug:setInkAway(true)
-start()
-T.eq(st:readSetting("handnote_app"), nil, "quem ligou o Ink Away fica com ele")
 T.suite("7.24: a nota à mão: a chave desligada vira a seção desligada")
 setup({ settings_version = 17, mode_lock = "full", mode_panel = "full", lock_handnote = false, hide_on_lock = {} })
 T.eq(start(), 17, "só a chave desligada: converte")

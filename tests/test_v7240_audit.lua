@@ -321,7 +321,6 @@ do
     check("faixa Desfazer", function() Undo.show(plug, "x", function() end) end)
     check("Sudoku", function() require("repouso_games_ui").open(plug, "sudoku"):changedGame(true) end)
     check("Schulte", function() require("repouso_games_ui").open(plug, "schulte") end)
-    check("caderno", function() require("repouso_handnote_ui").open(plug):saveLater() end)
     for _, k in ipairs({ "showWeather", "showAgenda", "showTasks", "showNews", "showBattery", "showReadingWeek", "showStreak" }) do
         check(k, function() P[k](plug) end)
     end

@@ -20,7 +20,7 @@ Repouso uses ideas from these projects and talks to some of them. According to t
 | Project | What was used |
 |---|---|
 | [Bookshelf](https://github.com/AndyHazz/bookshelf.koplugin) (AndyHazz) | the module and style guide, for the cards |
-| [Ink Away](https://github.com/EmirErtorer/ink-away.koplugin) (Emir Devlet Ertörer, MIT license) | the toolbar layout, direct touch and zoom of handwritten notes; the notebook format, for syncing |
+| [Ink Away](https://github.com/EmirErtorer/ink-away.koplugin) (Emir Devlet Ertörer, MIT license) | where handwritten notes are written; the notebook format, for syncing |
 | [Mindwtr](https://github.com/dongdongbh/Mindwtr) | the task format, the rule for the Upcoming section and the idea of picking a task for the Pomodoro ([documentation](https://docs.mindwtr.app/use/pomodoro-focus)) |
 | [Obsidian](https://obsidian.md) | daily notes, templates and links |
 | [TaskNotes](https://github.com/callumalpass/tasknotes) | the task format and its settings |
@@ -64,7 +64,7 @@ Repouso uses ideas from these projects and talks to some of them. According to t
 
 [Solar Icons](https://icon-sets.iconify.design/solar/), by 480 Design, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adjusted for e-ink: black, with a thicker stroke. In `qa_leitura` and `qa_livro`, only the frame is from Solar.
 
-Drawn for Repouso: `cadeado`, `hn_formas`, `pin`, `pin_on`, `tomate`, `nav_ajustes`, `nav_fechar`, `nav_mais`, `nav_notas`, `qa_relogio`, `repouso`, the game icons (`jogo_*`) and the repository icon (`docs/icon.svg`).
+Drawn for Repouso: `cadeado`, `pin`, `pin_on`, `tomate`, `nav_ajustes`, `nav_fechar`, `nav_mais`, `nav_notas`, `qa_relogio`, `repouso`, the game icons (`jogo_*`) and the repository icon (`docs/icon.svg`).
 
 ## Certificates
 

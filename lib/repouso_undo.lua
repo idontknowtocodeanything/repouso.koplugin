@@ -111,7 +111,7 @@ end
 function Undo.show(plugin, text, fn)
     if Undo.bar then Undo.bar:finish() end
     local scr = plugin.stand_screen
-    if scr and not scr.closed and not scr.over and not require("repouso_popup").anyOpen() then
+    if scr and not scr.closed and not require("repouso_popup").anyOpen() then
         return Undo.inClock(scr, text, Undo.SECS, T("Desfazer"), fn)
     end
     local V = require("repouso_view")
@@ -130,7 +130,7 @@ function Undo.inClock(scr, text, secs, button, fn)
     scr._notice_end = function()
         if scr.closed or scr.notice ~= n then return end
         Undo.leaveClock(scr)
-        if not scr.over then UIManager:setDirty(scr, "ui", n.box and scr:toScreen(n.box)) end
+        UIManager:setDirty(scr, "ui", n.box and scr:toScreen(n.box))
     end
     UIManager:scheduleIn(secs, scr._notice_end)
     UIManager:setDirty(scr, "ui")

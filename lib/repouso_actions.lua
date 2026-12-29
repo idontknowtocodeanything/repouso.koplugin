@@ -233,7 +233,7 @@ function Dashboard:runAction(action)
         elseif action.plugins then require("repouso_panels").showPlugins(self)
         -- 6.6.1: Notes page (Obsidian notes)
         elseif action.note and require("repouso_handnote_notes").isHand(action.note) then
-            -- 7.9: the handwritten note opens in the notebook (or in Ink Away)
+            -- 7.9: the handwritten note opens in Ink Away
             local rel = action.note
             require("repouso_safe").call(
                 "nota à mão",
@@ -286,9 +286,7 @@ function Dashboard:runAction(action)
             end
         elseif action.note_add then require("repouso_panels").noteAppend(self, action.note_add)
         elseif action.note_new then require("repouso_panels").noteNew(self)
-        elseif action.note_hand then require("repouso_panels").noteHand(self, action.note_hand) -- 7.26
-        elseif action.note_draw then -- 7.26.1: always here: Ink Away would open its single notebook, on the last page
-            Safe.call("nota à mão", function() return require("repouso_handnote_ui").open(self) end)
+        elseif action.note_draw then self:openHandnote({ new = true }) -- 7.34.1: a new sheet, in Ink Away
         elseif action.handnote then self:openHandnote() -- 7.7
         -- 7.2: the daily note (vault or local), created if missing
         elseif action.note_daily then require("repouso_panels").openDaily(self)

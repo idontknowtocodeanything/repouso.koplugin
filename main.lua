@@ -115,7 +115,7 @@ local SETTING_TYPES = {
     recipe_progress = "table", holiday_state = "string", update_available = "string", vault_text = "string",
     tls_text = "string", obsidian_vault = "string", obsidian_remote = "string", obsidian_note = "string",
     mindwtr_url = "string", mindwtr_folder = "string", mindwtr_user = "string", mindwtr_pass = "string",
-    handnote_inkaway_path = "string", vault_last = "number", handnote_gap = "number",
+    handnote_inkaway_path = "string", vault_last = "number",
 }
 Dashboard.SETTING_TYPES = SETTING_TYPES
 
@@ -573,6 +573,7 @@ local scaled_cache = {}
 mixin("repouso_data", { BookAdvisor = BookAdvisor, Device = Device, Extras = Extras, Safe = Safe, TbrList = TbrList,
     cover_cache = cover_cache, scaled_cache = scaled_cache, logger = logger })
 mixin("repouso_xray", { T = T, UIManager = UIManager })
+mixin("repouso_inkaway", {}) -- 7.34.1: handwriting, in Ink Away
 mixin("repouso_handnote_lock", {}) -- 7.7: handwritten notes on the lock screen
 mixin("repouso_context", {
     CalendarStore = CalendarStore, DashboardView = DashboardView, Device = Device, Extras = Extras,

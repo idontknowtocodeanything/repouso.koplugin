@@ -231,7 +231,7 @@ function Popup.brief(text, timeout)
     -- 7.22: over the landscape desk clock, the notice is drawn by it, in its position
     local stand = package.loaded["repouso_stand"]
     local scr = type(stand) == "table" and stand.active
-    if scr and not scr.closed and not scr.over and scr:angle() ~= 0 and not Popup.anyOpen() then
+    if scr and not scr.closed and scr:angle() ~= 0 and not Popup.anyOpen() then
         require("repouso_undo").inClock(scr, text, timeout)
         return "relógio"
     end

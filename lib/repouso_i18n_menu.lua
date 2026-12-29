@@ -364,14 +364,9 @@ add({
 { "Primeiro a agenda", "Agenda first", "Primero la agenda" },
 { "Notas à mão", "Handwritten notes", "Notas a mano" },
 
-{ "Abrir a nota à mão", "Open the handwritten note", "Abrir la nota a mano" },
 
-{ "Usar o Ink Away, se instalado", "Use Ink Away, if installed", "Usar Ink Away, si está instalado" },
 
-{ "Biblioteca do Ink Away", "Ink Away library", "Biblioteca de Ink Away" },
 
-{ "A pasta do Ink Away não foi encontrada. Abra o Ink Away uma vez e tente de novo.", "The Ink Away folder was not found. Open Ink Away once and try again.", "No se encontró la carpeta de Ink Away. Abre Ink Away una vez e inténtalo de nuevo." },
-{ "Não há notas à mão escritas no Repouso. O que você escreve no Ink Away já fica nele.", "There are no handwritten notes in Repouso. What you write in Ink Away already stays there.", "No hay notas a mano escritas en Repouso. Lo que escribes en Ink Away ya queda allí." },
 { "Nota à mão (a página mais nova)", "Handwritten note (the newest page)", "Nota a mano (la página más nueva)" },
 
 { "Com capas", "With covers", "Con portadas" },
@@ -427,10 +422,7 @@ add({
 { "Procurar atualização (instalada: %d.%d)", "Check for updates (installed: %d.%d)", "Buscar actualización (instalada: %d.%d)" },
 { "Procurar atualização (instalada: %d.%d.%d)", "Check for updates (installed: %d.%d.%d)", "Buscar actualización (instalada: %d.%d.%d)" },
 -- 7.23: the typed note and the handwritten note together
-{ "Escrever com o teclado", "Write with the keyboard", "Escribir con el teclado" },
-{ "Esta página não está neste Kindle", "This page is not on this Kindle", "Esta página no está en este Kindle" },
 { "As páginas à mão dela continuam na lista, como \"Nota à mão\".", "Its handwritten pages stay in the list, as \"Handwritten note\".", "Sus páginas a mano siguen en la lista, como \"Nota a mano\"." },
-{ "Não deu para gravar na nota. O que você escreveu está na lista, como Nota à mão.", "Could not save to the note. What you wrote is in the list, as Handwritten note.", "No se pudo guardar en la nota. Lo que escribiste está en la lista, como Nota a mano." },
 { "Seções (só nos modelos Dia)", "Sections (Day templates only)", "Secciones (solo en las plantillas Día)" },
 -- 7.24: rename, search local notes and the copy of notes
 { "Renomear", "Rename", "Renombrar" },

@@ -20,7 +20,7 @@ O Repouso usa ideias destes projetos e conversa com alguns deles. Segundo as not
 | Projeto | O que foi usado |
 |---|---|
 | [Bookshelf](https://github.com/AndyHazz/bookshelf.koplugin) (AndyHazz) | o guia de módulos e de estilo, para os cartões |
-| [Ink Away](https://github.com/EmirErtorer/ink-away.koplugin) (Emir Devlet Ertörer, licença MIT) | o arranjo da barra, o toque direto e o zoom da nota à mão; o formato dos cadernos, para sincronizar |
+| [Ink Away](https://github.com/EmirErtorer/ink-away.koplugin) (Emir Devlet Ertörer, licença MIT) | onde se escrevem as notas à mão; o formato dos cadernos, para sincronizar |
 | [Mindwtr](https://github.com/dongdongbh/Mindwtr) | o formato das tarefas, a regra da seção Por vir e a ideia de escolher a tarefa do Pomodoro ([documentação](https://docs.mindwtr.app/use/pomodoro-focus)) |
 | [Obsidian](https://obsidian.md) | notas diárias, modelos e ligações |
 | [TaskNotes](https://github.com/callumalpass/tasknotes) | o formato das tarefas e a configuração |
@@ -64,7 +64,7 @@ O Repouso usa ideias destes projetos e conversa com alguns deles. Segundo as not
 
 [Solar Icons](https://icon-sets.iconify.design/solar/), de 480 Design, licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Foram ajustados para o e-ink: cor preta e traço mais grosso. Em `qa_leitura` e `qa_livro`, só a moldura é do Solar.
 
-São do Repouso: `cadeado`, `hn_formas`, `pin`, `pin_on`, `tomate`, `nav_ajustes`, `nav_fechar`, `nav_mais`, `nav_notas`, `qa_relogio`, `repouso`, os dos jogos (`jogo_*`) e o ícone do repositório (`docs/icon.svg`).
+São do Repouso: `cadeado`, `pin`, `pin_on`, `tomate`, `nav_ajustes`, `nav_fechar`, `nav_mais`, `nav_notas`, `qa_relogio`, `repouso`, os dos jogos (`jogo_*`) e o ícone do repositório (`docs/icon.svg`).
 
 ## Certificados
 

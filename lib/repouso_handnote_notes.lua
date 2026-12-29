@@ -300,30 +300,10 @@ function HNotes.preview(plugin, rel, maxw, maxh)
     return bb, label
 end
 
---- Opens the item: the page in the Repouso notebook, or the notebook in Ink Away.
+--- Opens the item in Ink Away: the notebook on that sheet, or another of its notebooks.
 function HNotes.open(plugin, rel)
-    if rel:sub(1, 4) == "ink:" then
-        local ia = plugin.inkAway and plugin:inkAway()
-        if ia and type(ia.openCanvas) == "function" and pcall(ia.openCanvas, ia, false, rel:sub(5)) then
-            if plugin.watchInkAwayClose then plugin:watchInkAwayClose() end -- 7.9.2: on return, the new image
-            return true
-        end
-        pcall(function()
-            require("ui/uimanager"):show(require("ui/widget/infomessage"):new{
-                text = T(
-                    "O Ink Away não está ligado. Ligue-o nos plugins do KOReader para abrir este caderno."
-                ),
-                timeout = 9,
-            })
-        end
-    )
-        return false
-    end
-    local id = rel:sub(6)
-    -- 7.23: a note's sheet opens among its sheets
-    local oko, owned = pcall(require("repouso_handtext").owned, plugin)
-    require("repouso_handnote_ui").open(plugin, { id = id, note = oko and owned[id] or nil })
-    return true
+    if rel:sub(1, 4) == "ink:" then return plugin:openHandnote({ path = rel:sub(5) }) end
+    return plugin:openHandnote({ id = rel:sub(6) })
 end
 
 return HNotes

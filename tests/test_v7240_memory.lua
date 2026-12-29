@@ -252,13 +252,14 @@ function IA.openCanvas(_, lib) calls[#calls + 1] = tostring(lib) end
 plug.ui = { ["ink-away"] = IA }
 T.ok(plug:inkAway() == IA, "o Ink Away é encontrado")
 plug.watchInkAwayClose = function() end
-plug:openHandnote(true); T.eq(calls[1], "true", "abre a biblioteca dele")
-local HU, own = require("repouso_handnote_ui"), 0
-local real_open = HU.open
-HU.open = function() own = own + 1; return true end
+local HL = require("main").HandnoteLock
+local lib0 = HL.inkAwayLibrary
+HL.inkAwayLibrary = function() return nil end
+plug:openHandnote(); T.eq(calls[1], "nil", "abre a tela dele")
 IA.openCanvas = function() error("quebrou") end
-plug:openHandnote(true); T.eq(own, 1, "com erro no Ink Away, abre o caderno do Repouso")
-HU.open = real_open
+local n_err = #S.shown
+plug:openHandnote(); T.eq(#S.shown, n_err + 1, "com erro no Ink Away, um aviso, e nada quebra")
+HL.inkAwayLibrary = lib0
 package.preload["ui/event"] = package.preload["ui/event"] or function()
     return { new = function(_, name) return { name = name } end }
 end

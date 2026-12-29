@@ -2,7 +2,7 @@
 -- via USB or here), Rename (with links and server, losing nothing
 -- in a power cut), the copy of notes in Export, Search in All and underlining.
 local T = require("testlib")
-local S = require("stubs")
+require("stubs")
 local Dashboard = require("main")
 local plug = Dashboard:new{ ui = { menu = { registerToMainMenu = function() end } } }
 local lfs = require("libs/libkoreader-lfs")
@@ -63,12 +63,7 @@ T.eq(n, 301, "mudou nome e texto: lê até achar (300 notas)")
 print(string.format("  300 notas: %.1f ms", secs * 1000))
 T.ok(map()["local:Quintal.md"] and loose() == B, "e acha")
 HT.ADOPT_SECS = real
-HT.drop(plug, A)
-T.eq(get(dir .. "/Quintal.md"), "# Quintal\n\nMudou também o texto.\n", "apagar a folha tira a linha da nota renomeada")
-put(dir .. "/Quintal.md", emb(A) .. "\n"); HT.learn(plug, sc, "Quintal.md")
-os.rename(dir .. "/Quintal.md", dir .. "/Quintal 2.md")
-HT.drop(plug, A)
-T.eq(get(dir .. "/Quintal 2.md"), "", "também logo depois da troca, sem abrir nada")
+put(dir .. "/Quintal.md", "# Quintal\n"); HT.learn(plug, sc, "Quintal.md")
 put(dir .. "/Some.md", emb(B) .. "\n"); HT.learn(plug, sc, "Some.md"); os.remove(dir .. "/Some.md")
 HT.adopt(plug)
 T.eq(next(map()), nil, "a nota apagada sai do ajuste: a procura não se repete")
@@ -170,8 +165,6 @@ HT.arrived(plug, found)
 T.ok(map()["vault:Canteiro.md"] and map()["vault:Nova.md"] and not map()["vault:Horta.md"], "o KOReader anota as duas")
 T.eq(loose(), "", "nenhuma folha solta")
 T.eq(HT.scan(cofre, nil), nil, "nada chegou: nada é lido")
-HT.drop(plug, A)
-T.eq(get(cofre .. "/Canteiro.md"), "# Horta\n", "apagar a folha tira a linha da nota renomeada")
 plug:setSetting(HT.KEY, nil)
 
 T.suite("7.24: renomear: o nome")
