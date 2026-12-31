@@ -236,11 +236,6 @@ function Dashboard:testSetupInteractive()
             self:testSetupInteractive()
         end })
     end
-    local ok, NetworkMgr = pcall(require, "ui/network/manager")
-    if ok and NetworkMgr.runWhenOnline then
-        NetworkMgr:runWhenOnline(Safe.wrap("teste", run))
-    else
-        Safe.call("teste", run)
-    end
+    require("repouso_wifi").run("teste", run)
 end
 end

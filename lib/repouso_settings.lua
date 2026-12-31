@@ -531,12 +531,7 @@ function Dashboard:cityDialog(touchmenu, typed)
                     chooser = require("repouso_popup").dialog(self, { title = T("Escolha a cidade"), buttons = buttons })
                     UIManager:show(chooser)
                 end
-                local ok, NetworkMgr = pcall(require, "ui/network/manager")
-                if ok and NetworkMgr.runWhenOnline then
-                    NetworkMgr:runWhenOnline(Safe.wrap("busca da cidade", search))
-                else
-                    search()
-                end
+                require("repouso_wifi").run("busca da cidade", search)
             end },
         }}, "Janela ".."Cidade para o clima")),
     }
@@ -722,6 +717,7 @@ function Dashboard:browseMindwtrFolder(srv, folder, touchmenu, page, use)
             .. (pages > 1 and string.format(" (%d/%d)", page, pages) or "") .. "\n" .. status,
         buttons = Safe.buttons(buttons, "Pastas do WebDAV"),
     })
+    chooser.needs_wifi = true -- (repouso_wifi: each tap asks the server)
     UIManager:show(chooser)
 end
 
@@ -746,9 +742,7 @@ function Dashboard:chooseMindwtrServer(touchmenu)
         table.insert(buttons, {{ text = mark .. srv.name .. " (" .. host .. ")", callback = function()
             UIManager:close(chooser)
             local start = (ref and Mindwtr.findCloud(ref, { srv }) and self:getSetting("mindwtr_folder")) or srv.folder
-            local browse = Safe.wrap("pastas do WebDAV", function() self:browseMindwtrFolder(srv, start, touchmenu) end)
-            local ok, NetworkMgr = pcall(require, "ui/network/manager")
-            if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(browse) else browse() end
+            require("repouso_wifi").run("pastas do WebDAV", function() self:browseMindwtrFolder(srv, start, touchmenu) end)
         end }})
     end
     if ref then
@@ -889,11 +883,9 @@ function Dashboard:chooseVaultServer(touchmenu)
         table.insert(buttons, {{ text = (mine and "✓ " or "") .. srv.name .. " (" .. host .. ")", callback = function()
             UIManager:close(chooser)
             local start = (mine and self:getSetting("obsidian_remote")) or srv.folder
-            local browse = Safe.wrap("pastas do WebDAV", function()
+            require("repouso_wifi").run("pastas do WebDAV", function()
                 self:browseMindwtrFolder(srv, start, touchmenu, nil, use(srv))
             end)
-            local ok, NetworkMgr = pcall(require, "ui/network/manager")
-            if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(browse) else browse() end
         end }})
     end
     if ref then

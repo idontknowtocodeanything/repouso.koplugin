@@ -252,7 +252,7 @@ O Repouso não altera os arquivos nem as telas do Bookshelf e do SimpleUI.
 
 <p><img src="pt/desk-clock.png" width="100%" alt="Relógio de mesa, Pomodoro, uma tarefa e o clima em paisagem"></p>
 
-Fica em **Mais › Relógio de mesa**. O Kindle não dorme com ele aberto: prefira a tomada. Abaixo de 15% de bateria, volta a bloquear.
+Fica em **Mais › Relógio de mesa**. Na tomada, o Kindle não dorme com ele aberto. Fora dela, bloqueia normalmente com a economia de bateria ligada ou abaixo de 15%.
 
 | Botão ≡ | Opções |
 |---|---|
@@ -304,7 +304,7 @@ Em **Mais › Jogos ›**, ou na aba própria: Sudoku, Tabela de Schulte e os jo
 ## 15. Bateria e rede
 
 - Bloqueado, o Repouso não usa a rede: mostra o que preparou com o Kindle acordado.
-- Os downloads automáticos esperam o Wi-Fi já ligado. O Repouso só liga o Wi-Fi quando você pede.
+- Os downloads automáticos esperam o Wi-Fi já ligado. O Repouso só liga o Wi-Fi quando você pede, e desliga o que ligou assim que ninguém mais o usa ou ao bloquear.
 - Com a rede ruim, a espera entre as tentativas cresce até 2 horas.
 
 | Opção | O que faz |
@@ -313,7 +313,7 @@ Em **Mais › Jogos ›**, ou na aba própria: Sudoku, Tabela de Schulte e os jo
 | **Modo viagem** | sem clima e sem downloads automáticos |
 | **Painel aberto** | se o Kindle bloqueia com o painel na frente |
 | Limpar a tela | segue a taxa de **Tela de tinta**, no KOReader |
-| **Ver agora › Bateria** | quantos dias ela ainda dura e quanto o painel gastou |
+| **Ver agora › Bateria** | quantos dias ela ainda dura e quanto gastou com o painel aberto, bloqueado e no resto do uso |
 
 ## 16. Problemas
 

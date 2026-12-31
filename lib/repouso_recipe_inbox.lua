@@ -476,18 +476,16 @@ start = function(q)
     end
     local src, why = Inbox.source(q.plugin)
     if not src and not q.only then return answer({ err = why }) end
-    local was_on = D.wifiOn and D.wifiOn()
     local function go()
         if Inbox.busy() then queue[#queue + 1] = q; return end
         Inbox.mark(true)
-        D._downloads = (D._downloads or 0) + 1 -- (saverWifiOff waits)
+        D._downloads = (D._downloads or 0) + 1 -- (the Wi-Fi stays on)
         local function done(ok, r)
             D._downloads = math.max(0, (D._downloads or 1) - 1)
             r = ok and type(r) == "table" and r or { new = 0, failed = 0, err = "parou" }
             if ok then Safe.background("receitas", Inbox.apply, r) end
             for k, t in pairs(r.cert or {}) do require("repouso_tls").waiting[k] = t end
             answer(r)
-            if D.saverWifiOff then pcall(D.saverWifiOff, D, was_on) end
             Inbox.mark(false)
         end
         local function task(budget)
@@ -505,8 +503,7 @@ start = function(q)
         if not h then done(pcall(task, Inbox.FG_BUDGET)) end
     end
     if q.here then return go() end
-    local ok, NM = pcall(require, "ui/network/manager")
-    if ok and NM.runWhenOnline then NM:runWhenOnline(Safe.wrap("receitas com Wi-Fi", go)) else go() end
+    require("repouso_wifi").run("receitas com Wi-Fi", go)
 end
 
 --- "Sincronizar ›": cb({ new, failed, err, id }). If the person doesn't turn Wi-Fi on, cb is not called.

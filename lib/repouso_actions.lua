@@ -10,22 +10,12 @@ local T = shared.T
 local UIManager = shared.UIManager
 local isConnected = shared.isConnected
 local logger = shared.logger
-local wifiOn = shared.wifiOn
 
 function Dashboard:downloadInteractive(do_cal, do_weather, done)
-    local was_on = wifiOn()
     local run = function()
-        self:download(false, do_cal, do_weather, function()
-            self:saverWifiOff(was_on)
-            if done then done() end
-        end)
+        self:download(false, do_cal, do_weather, function() if done then done() end end)
     end
-    local ok, NetworkMgr = pcall(require, "ui/network/manager")
-    if ok and NetworkMgr.runWhenOnline then
-        NetworkMgr:runWhenOnline(Safe.wrap("com Wi-Fi", run))
-    else
-        Safe.call("sem Wi-Fi", run)
-    end
+    require("repouso_wifi").run("com Wi-Fi", run)
 end
 
 -- Popups
@@ -189,21 +179,14 @@ end
 --- 6.6.1: "Sincronizar" of the Notes page (turns Wi-Fi on if needed).
 function Dashboard:syncVaultNow()
     if not self:vaultCloudRef() then return end
-    local was_on = wifiOn()
     local run = function()
         self:download(false, "vault", false, function()
-            self:saverWifiOff(was_on)
             pcall(function() require("repouso_vaultnav").invalidate() end) -- 7.2: the browser rereads the copy
             vaultTasks(self)
             self:refreshPanel()
         end)
     end
-    local ok, NetworkMgr = pcall(require, "ui/network/manager")
-    if ok and NetworkMgr.runWhenOnline then
-        NetworkMgr:runWhenOnline(Safe.wrap("cofre com Wi-Fi", run))
-    else
-        Safe.call("cofre", run)
-    end
+    require("repouso_wifi").run("cofre com Wi-Fi", run)
 end
 
 --- Runs the action of a tapped area (book, agenda, weather).

@@ -180,27 +180,29 @@ package.loaded["ui/network/manager"] = {
 }
 plug:setSetting("battery_saver", "on")
 T.eq(Main.wifiOn(), true, "lê o estado do Wi-Fi")
-T.ok(plug:saverWifiOff(false), "estava desligado: agenda desligar")
-S.runScheduled()
+local Wifi = require("repouso_wifi")
+local NM487 = package.loaded["ui/network/manager"]
+NM487.runWhenOnline = function(_, fn) wifi.on = true; fn() end
+local function use() wifi.on = false; Wifi.run("teste", function() end) end
+use(); S.runScheduled()
 T.eq(wifi.off_calls, 1, "desliga depois de baixar")
 wifi.on = true
-T.eq(plug:saverWifiOff(true), false, "você tinha ligado: não mexe")
+Wifi.run("teste", function() end); S.runScheduled()
+T.eq(wifi.off_calls, 1, "você tinha ligado: não mexe")
 plug:setSetting("battery_saver", "off")
-T.eq(plug:saverWifiOff(false), false, "sem economia: não mexe")
-plug:setSetting("battery_saver", "on")
+use()
 Main._news_running = true
-plug:saverWifiOff(false)
 S.runScheduled()
 T.eq(wifi.off_calls, 1, "notícias ainda baixando: espera")
 Main._news_running = nil
 S.runScheduled()
-T.eq(wifi.off_calls, 2, "7.18: e desliga quando elas terminam")
+T.eq(wifi.off_calls, 2, "7.34.2: e desliga também sem a economia")
+plug:setSetting("battery_saver", "on")
 -- 7.18: another download in progress (connecting Wi-Fi starts the automatic update)
 do
     local Bg = require("repouso_bg")
     local calls = wifi.off_calls
-    wifi.on = true
-    plug:saverWifiOff(false)
+    use()
     Bg.running[1] = { name = "cofre do Obsidian" }
     S.runScheduled(); S.runScheduled()
     T.eq(wifi.off_calls, calls, "processo separado baixando: espera")

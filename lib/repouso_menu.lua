@@ -65,8 +65,8 @@ function Dashboard:menuItems()
     end
     add({
         text = "Relógio de mesa", -- 7.10
-        help_text = "A hora na tela toda, com a data e o clima. O Kindle não bloqueia enquanto ele está "
-            .. "aberto. Toque na tela para mudar o estilo ou sair.",
+        help_text = "A hora na tela toda, com a data e o clima. Na tomada, o Kindle não bloqueia enquanto "
+            .. "ele está aberto; fora dela, com a economia ligada, bloqueia. Toque na tela para mudar o estilo ou sair.",
         callback = function(tm) if tm then tm:closeMenu() end; self:openStand() end,
     })
     add(self:_menuHandnote())

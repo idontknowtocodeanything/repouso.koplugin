@@ -252,7 +252,7 @@ Repouso does not change the files or screens of Bookshelf and SimpleUI.
 
 <p><img src="en/desk-clock.png" width="100%" alt="Desk clock, Pomodoro, a task and the weather in landscape"></p>
 
-It is in **More › Desk clock**. The Kindle does not sleep while it is open, so keep it plugged in. Below 15% battery, it locks again.
+It is in **More › Desk clock**. Plugged in, the Kindle does not sleep while it is open. Unplugged, it locks as usual with the battery saver on or below 15% battery.
 
 | ≡ button | Options |
 |---|---|
@@ -304,7 +304,7 @@ In **More › Games ›**, or in their own tab: Sudoku, Schulte Table and the ga
 ## 15. Battery and network
 
 - While locked, Repouso does not use the network: it shows what it prepared with the Kindle awake.
-- Automatic downloads wait for Wi-Fi that is already on. Repouso only turns Wi-Fi on when you ask.
+- Automatic downloads wait for Wi-Fi that is already on. Repouso only turns Wi-Fi on when you ask, and turns off what it turned on as soon as nothing uses it or when you lock.
 - On a bad network, the wait between attempts grows up to 2 hours.
 
 | Option | What it does |
@@ -313,7 +313,7 @@ In **More › Games ›**, or in their own tab: Sudoku, Schulte Table and the ga
 | **Travel mode** | no weather and no automatic downloads |
 | **Open panel** | whether the Kindle locks with the panel in front |
 | Screen cleaning | follows the refresh rate in KOReader's **E-ink settings** |
-| **View now › Battery** | how many days are left and how much the panel used |
+| **View now › Battery** | how many days are left and how much went to the open panel, the locked Kindle and other use |
 
 ## 16. Troubleshooting
 

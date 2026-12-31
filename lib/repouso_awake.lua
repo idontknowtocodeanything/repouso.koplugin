@@ -17,9 +17,10 @@ function Awake.battery()
 end
 
 --- Holds one more minute. Returns whether it held, the battery and the plug.
-function Awake.hold()
+--- `saver` (7.34.2): the battery saver is on: holds only while plugged in.
+function Awake.hold(saver)
     local cap, charging = Awake.battery()
-    local want = not (cap and cap < Awake.LOW and not charging)
+    local want = charging or not (saver or cap and cap < Awake.LOW)
     require("pluginshare").pause_auto_suspend = want
     if want then pcall(function() require("ui/uimanager").event_hook:execute("InputEvent") end) end
     return want, cap, charging

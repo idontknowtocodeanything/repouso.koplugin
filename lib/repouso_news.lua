@@ -11,7 +11,6 @@ local Safe = shared.Safe
 local UIManager = shared.UIManager
 local Updater = shared.Updater
 local isConnected = shared.isConnected
-local wifiOn = shared.wifiOn
 local T = require("repouso_i18n").T
 
 --- What's new in the installed version (NOVIDADES.md).
@@ -54,6 +53,7 @@ function Dashboard:afterWake(now)
     local save = Dashboard._battery_save
     Dashboard._battery_save = nil
     if save then pcall(save) end
+    pcall(self.saveUsage, self)
     pcall(self.pruneNews, self, now)
     -- note drafts forgotten for more than 30 days (once a day)
     local day = os.date("%Y-%m-%d", now or os.time())
@@ -245,15 +245,11 @@ end
 
 --- News "Update": turns Wi-Fi on if needed and downloads only the news.
 function Dashboard:refreshNewsInteractive(done)
-    local was_on = wifiOn()
     local run = function()
         -- 7.3: through the usual update (news in the separate process, with
         -- the message that shows the step and cancels); before, here on screen
         if self:getSetting("bg_downloads") ~= false and require("repouso_bg").available() then
-            self:download(false, false, false, function()
-                self:saverWifiOff(was_on)
-                if done then done() end
-            end, true)
+            self:download(false, false, false, function() if done then done() end end, true)
             return
         end
         local msg = InfoMessage:new{ text = T("Baixando notícias…") }
@@ -263,14 +259,8 @@ function Dashboard:refreshNewsInteractive(done)
         UIManager:close(msg)
         if line then Log.add(err and "aviso" or "info", "atualização: " .. line) end
         if err and line then UIManager:show(InfoMessage:new{ text = line }) end
-        self:saverWifiOff(was_on)
         if done then done() end
     end
-    local ok, NetworkMgr = pcall(require, "ui/network/manager")
-    if ok and NetworkMgr.runWhenOnline then
-        NetworkMgr:runWhenOnline(Safe.wrap("notícias", run))
-    else
-        Safe.call("notícias", run)
-    end
+    require("repouso_wifi").run("notícias", run)
 end
 end

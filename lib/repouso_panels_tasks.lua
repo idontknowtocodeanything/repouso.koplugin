@@ -482,13 +482,18 @@ function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued, a
                 fail_text = T("Guardada no Kindle: vai para o Mindwtr na próxima atualização.") .. "\n\n"
                 queued.kept = true
             end
+        elseif queued and not ok and err == "Kindle bloqueado" and Panels.queuePush(plugin, queued) then
+            -- 7.34.2: locked midway, and the send was stopped
+            fail_text = T("Guardado: vai para o Mindwtr quando o Wi-Fi conectar.") .. "\n\n"
+            queued.kept = true
         end
         if ok and note then require("repouso_mwqueue").notice(note)
         elseif ok then
             Popup.brief(ok_text, 3)
         else
             local why = netText(err, { own = true, queued = queued and queued.kept })
-            UIManager:show(InfoMessage:new{ text = fail_text .. why, timeout = 6 })
+            -- 7.34.2: (locked: no window over the lock screen; the log has it)
+            if not plugin._suspended then UIManager:show(InfoMessage:new{ text = fail_text .. why, timeout = 6 }) end
             if queued and queued.again and not queued.kept then return queued.again() end
         end
         wentBack(plugin, after, from)
@@ -517,10 +522,7 @@ function Panels.mindwtrWrite(plugin, label, write, ok_text, fail_text, queued, a
         if not okc then ok, err = nil, tostring(ok) end
         finish(msg, ok, err, note)
     end
-    local okn, NetworkMgr = pcall(require, "ui/network/manager")
-    local Safe = require("repouso_safe")
-    if okn and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(Safe.wrap(label, run))
-    else Safe.call(label, run) end
+    require("repouso_wifi").run(label, run)
 end
 
 --- Queues the change (7.9: an edit keeps the fields).

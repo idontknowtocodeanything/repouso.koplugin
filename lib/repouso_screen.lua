@@ -69,6 +69,7 @@ function DashboardScreen:render()
         if not there then self.page = "today" end
     end
     self._built = true
+    self:dropFrame()
     -- stores the signature and where the marked bands were in the previous build
     local old = self[1]
     self._prev_sig = old and old.repouso_sig or nil
@@ -220,18 +221,33 @@ function DashboardScreen:onTick()
         self:count("renders")
     end
     -- 7.29: idle, 15 min (60 when saving) count as one page for KOReader, which
-    -- cleans the screen on its turn (the "E-ink" rate)
-    local mode = crossed(prev, self.minutes, saver and 60 or 15) and "partial" or "ui"
+    -- cleans the screen on its turn (the "E-ink" rate). 7.34.2: with nothing to draw,
+    -- that page waits for the next change
+    self._turn_due = self._turn_due or crossed(prev, self.minutes, saver and 60 or 15)
+    local mode = self._turn_due and "partial" or "ui"
     -- the automatic theme switched (sunset, time): full redraw
     local dark = self.plugin:isDarkRender()
     if self._dark ~= nil and dark ~= self._dark then mode = "full" end
     self._dark = dark
-    local rect = not covered and self:clockOnlyRect(mode)
+    local same, rect
+    if not covered then
+        -- the hour moved and the rest is the same: the band is known, no need to compare
+        rect = self:clockOnlyRect(mode)
+        local now, was = (self[1] and self[1].repouso_marks or {}).clock, (self._prev_marks or {}).clock
+        local moved = now and was and now.mark_text ~= was.text
+        if not rect and mode ~= "full" and not self._stale_outside and (mode == "ui" or not moved) then
+            same, rect = self:changedRows()
+            if mode ~= "ui" or not self.plugin:getSetting("partial_clock") then rect = nil end
+        end
+    end
     if covered then
         -- refreshing e-ink now would only flash the open window and drain battery
         self.skipped_refreshes = (self.skipped_refreshes or 0) + 1
         self._stale_outside = true
         self:count("skipped")
+    elseif same then
+        -- 7.34.2 (battery): not one pixel changed: the e-ink rests
+        self:count("same")
     elseif self._stale_outside and mode == "ui" then
         -- after a window: refresh the whole screen once, without flashing
         self._stale_outside = nil
@@ -242,7 +258,7 @@ function DashboardScreen:onTick()
         UIManager:setDirty(self, function() return "ui", rect end)
         self:count("partial")
     else
-        self._stale_outside = nil
+        self._stale_outside, self._turn_due = nil, nil
         UIManager:setDirty(self, mode)
         self:count(mode == "partial" and "turns" or mode)
     end
@@ -266,7 +282,50 @@ function DashboardScreen:onNewData(fresh)
     if self:isCovered() then self._render_stale = true return end
     pcall(function() require("repouso_tabs").reread(self) end)
     self:render()
-    UIManager:setDirty(self, "ui")
+    local same, rect = self:changedRows()
+    if same then return self:count("same") end
+    UIManager:setDirty(self, function() return "ui", rect end)
+end
+
+--- 7.34.2: the frame painted ahead by changedRows, no longer needed.
+function DashboardScreen:dropFrame()
+    local f = self._frame
+    self._frame = nil
+    if f then pcall(f.free, f) end
+end
+
+--- 7.34.2 (battery): paints the view just built on a copy of the screen and compares.
+--- Returns true (not one pixel changed; the tap areas are already in place), or false
+--- and the band that changed (nil: whole screen); nil if it can't compare. The frame
+--- is kept for paintTo, so nothing is drawn twice.
+function DashboardScreen:changedRows()
+    local ok, same, rect = pcall(function()
+        local ffi = require("ffi")
+        local bb = Device.screen.bb
+        if not (bb and bb.data and bb.stride) then return nil end
+        pcall(ffi.cdef, "int memcmp(const void *, const void *, size_t);")
+        local w, h, stride = tonumber(bb.w), tonumber(bb.h), tonumber(bb.stride)
+        local frame = require("ffi/blitbuffer").new(w, h, bb:getType(), nil, stride)
+        self:dropFrame()
+        self._frame = frame
+        ffi.copy(frame.data, bb.data, stride * h)
+        frame:setRotation(bb:getRotation())
+        frame:setInverse(bb:getInverse())
+        InputContainer.paintTo(self, frame, 0, 0)
+        local a, b = ffi.cast("const uint8_t *", bb.data), ffi.cast("const uint8_t *", frame.data)
+        local bytes = math.floor(w * bb:getBpp() / 8)
+        local function differs(y) return ffi.C.memcmp(a + y * stride, b + y * stride, bytes) ~= 0 end
+        local top, bottom = 0, h - 1
+        while top < h and not differs(top) do top = top + 1 end
+        if top == h then return true end
+        if bb:getRotation() ~= 0 then return false end -- rows are not rows on a turned screen
+        while not differs(bottom) do bottom = bottom - 1 end
+        top, bottom = math.max(0, top - 4), math.min(h, bottom + 5) -- the letters' gray edge
+        return false, Geom:new{ x = 0, y = top, w = w, h = bottom - top }
+    end)
+    if not ok then self:dropFrame() return nil end
+    if same then self:dropFrame() self._built = nil end
+    return same, rect
 end
 
 --- Band to refresh when only the clock (and maybe the reminder or today's
@@ -367,6 +426,13 @@ end
 function DashboardScreen:paintTo(bb, x, y)
     if not self._built and self:pagesOn() then pcall(self.returned, self) end
     self._built = nil
+    local f = self._frame
+    if f then
+        self._frame = nil
+        local done = pcall(bb.blitFrom, bb, f, x, y, 0, 0, self.dimen.w, self.dimen.h)
+        pcall(f.free, f)
+        if done then return self:painted() end
+    end
     -- a drawing error (outside any KOReader pcall) would close
     -- KOReader: instead the message appears and the error goes to the log
     local ok, err = pcall(InputContainer.paintTo, self, bb, x, y)
@@ -374,6 +440,11 @@ function DashboardScreen:paintTo(bb, x, y)
         self:paintError(bb, x or 0, y or 0, err)
         return
     end
+    self:painted()
+end
+
+--- The log notes of a finished painting.
+function DashboardScreen:painted()
     if not self._painted_once then
         self._painted_once = true
         pcall(function() require("repouso_log").info("painel: pintado") end)
@@ -605,6 +676,7 @@ function DashboardScreen:onResume()
 end
 
 function DashboardScreen:onCloseWidget()
+    self:dropFrame()
     UIManager:unschedule(self._tick)
     if self._net_fn then UIManager:unschedule(self._net_fn); self._net_fn = nil end
     if DashboardScreen.active == self then DashboardScreen.active = nil end

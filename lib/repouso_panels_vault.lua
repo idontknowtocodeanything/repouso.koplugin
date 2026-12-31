@@ -93,8 +93,7 @@ function Panels.vaultItems(w, c, list, on_dir, on_note)
 end
 
 local function online(fn)
-    local ok, NetworkMgr = pcall(require, "ui/network/manager")
-    if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(fn) else fn() end
+    require("repouso_wifi").run("cofre no servidor", fn)
 end
 
 -- 7.2: each folder's page, so "‹ Acima" returns to where you were
@@ -155,6 +154,7 @@ function Panels._showVaultList(plugin, c_srv, rel_dir, page, list)
         end
         local pages = Popup.paginate(items, Popup.fixedBodyHeight(), w, true)
         popup = Popup:new{
+            needs_wifi = true, -- (repouso_wifi: each folder comes from the server)
             title = rel_dir == "" and T("Cofre no servidor") or (rel_dir:match("([^/]+)$")),
             subtitle = c_srv.name .. " · " .. where .. " · "
                 .. Panels.folderCount(#list.dirs, #list.notes),

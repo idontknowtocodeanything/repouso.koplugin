@@ -4,10 +4,8 @@ Loaded by main.lua: require("repouso_battery")(Dashboard, shared).
 ]]
 return function(Dashboard, shared)
 local Device = shared.Device
-local Log = shared.Log
 local T = shared.T
 local UIManager = shared.UIManager
-local wifiOn = shared.wifiOn
 
 --- Panel battery saver on right now? "on" always; "auto" off the
 --- charger with battery at most `battery_saver_below` % (0 % = unknown
@@ -37,30 +35,154 @@ function Dashboard:canDoExtraNetwork()
     return not self:batterySaverOn() or Dashboard.charging()
 end
 
---- With the saver on, turns off the Wi-Fi that Repouso turned on just to download
---- (was_on = false: it was off before). Leaves alone Wi-Fi that you turned on.
-function Dashboard:saverWifiOff(was_on)
-    if was_on ~= false or not self:batterySaverOn() then return false end
-    local tries = 0
-    local function off()
-        if Dashboard._suspended or not wifiOn() then return end
-        -- 7.18: connecting Wi-Fi starts the automatic update: waits for it to finish (up to 6 min)
-        if Dashboard._news_running or Dashboard._prefetching or (Dashboard._downloads or 0) > 0
-            or require("repouso_bg").busy() then
-            tries = tries + 1
-            if tries <= 72 then UIManager:scheduleIn(5, off) end
-            return
-        end
-        local ok, NetworkMgr = pcall(require, "ui/network/manager")
-        if ok and NetworkMgr.disableWifi then
-            local okd = pcall(NetworkMgr.disableWifi, NetworkMgr)
-            if okd then
-                Dashboard.diag.saver_wifi_off = (Dashboard.diag.saver_wifi_off or 0) + 1
-                Log.add("info", "economia de bateria: Wi-Fi desligado depois de baixar")
-            end
-        end
+local function level()
+    local ok, cap, charging = pcall(function()
+        local powerd = Device:getPowerDevice()
+        return powerd:getCapacity(), powerd.isCharging and powerd:isCharging() or false
+    end)
+    if ok and type(cap) == "number" then return cap, charging end
+end
+
+--[[ 7.34.2: since the last recharge, all the time goes to one of three measures: the open panel
+     (battery_panel, as before), locked and everything else ("use"). One stretch at a time, in
+     memory: locking only takes note of the time and the level. What adds up waits in
+     `_usage_new` and goes to the "battery_usage" setting with the Kindle awake.
+     battery_usage = { locked, use = { secs, drop }, boots, boot, cap, t }: how many times the
+     Kindle restarted, the name of its current start, and the level and time up to which all is counted ]]
+local LONG = 60 * 86400 -- longer than any charge: the clock was changed
+local function counted(secs) return secs >= 0 and secs <= LONG and secs or 0 end
+Dashboard._usage_new = {}
+
+local function addUsage(kind, secs, drop)
+    local m = Dashboard._usage_new[kind] or { secs = 0, drop = 0 }
+    Dashboard._usage_new[kind] = { secs = m.secs + secs, drop = m.drop + drop }
+end
+
+--- Recharged, even if only a little: every measure starts over. Here only in memory (it may be
+--- locking); `restart` clears what was saved, with the Kindle awake.
+local function recharged()
+    Dashboard._usage_new, Dashboard._battery_save, Dashboard._recharged = {}, nil, true
+end
+
+local function restart(self, cap)
+    Dashboard._recharged = nil
+    for _, k in ipairs({ "battery_panel", "battery_log" }) do
+        if self:getSetting(k) then self:setSoft(k, nil) end
     end
-    UIManager:scheduleIn(2, off)
+    local u, s = self:getSetting("battery_usage"), Dashboard._usage_now
+    self:setSoft("battery_usage", { boot = type(u) == "table" and u.boot or nil,
+        cap = s and s.cap or cap, t = s and s.t or os.time() })
+end
+
+--- From here on the time counts as `kind`: "panel", "locked" or "use".
+function Dashboard:usageTurn(kind, now)
+    local s = Dashboard._usage_now
+    if s and s.kind == kind then return end
+    now = now or os.time()
+    local cap, charging = level()
+    Dashboard._usage_now = cap and { kind = kind, t = now, cap = cap, charging = charging } or nil
+    if not s or not cap then return end
+    if cap > s.cap + 2 then return recharged() end
+    if s.charging or charging or s.kind == "panel" then return end
+    -- (the time was changed: only the drop counts)
+    addUsage(s.kind, counted(now - s.t), s.cap - cap)
+end
+
+--- Saves what was measured (Kindle awake). Small stretches wait for the next time (`force`: now).
+function Dashboard:saveUsage(force)
+    if Dashboard._recharged then restart(self) end
+    local new, secs, drop = Dashboard._usage_new, 0, 0
+    for _, m in pairs(new) do secs, drop = secs + m.secs, drop + m.drop end
+    if not force and secs < 1800 and drop < 1 then return false end
+    local old = self:getSetting("battery_usage")
+    old = type(old) == "table" and old or {}
+    -- (`cap`: the level up to where everything is in a measure)
+    local s = Dashboard._usage_now
+    local out = { boot = old.boot, boots = old.boots, cap = s and s.cap or old.cap, t = s and s.t or old.t }
+    for _, kind in ipairs({ "locked", "use" }) do
+        local a, b = old[kind] or {}, new[kind] or {}
+        out[kind] = { secs = (tonumber(a.secs) or 0) + (b.secs or 0), drop = (tonumber(a.drop) or 0) + (b.drop or 0) }
+    end
+    Dashboard._usage_new = {}
+    self:setSoft("battery_usage", out)
+    return true
+end
+
+local function firstLine(path)
+    local f = io.open(path, "r")
+    local s = f and f:read("*l")
+    if f then f:close() end
+    return s
+end
+Dashboard.BOOT_ID, Dashboard.UPTIME = "/proc/sys/kernel/random/boot_id", "/proc/uptime"
+
+local function uptime() return tonumber((firstLine(Dashboard.UPTIME) or ""):match("^[%d%.]+")) end
+
+--- When KOReader starts: did the Kindle restart since the last time? The kernel gives each start
+--- another name, so a KOReader that restarted alone does not count. Written right here, not on
+--- leaving: a Kindle that restarts by itself does not say goodbye. What the battery lost since the
+--- last level saved (the stretch in memory went with the restart) goes to "use".
+function Dashboard:startUsage(now)
+    now = now or os.time()
+    local cap, charging = level()
+    if not cap then return end
+    self:usageTurn("use", now)
+    local boot, u = firstLine(Dashboard.BOOT_ID), self:getSetting("battery_usage")
+    u = type(u) == "table" and u or {}
+    local again = u.boot and boot and u.boot ~= boot
+    local before, out = tonumber(u.cap), {}
+    if charging or before and cap > before + 2 then
+        recharged(); restart(self, cap)
+    else
+        for k, v in pairs(u) do out[k] = v end
+        if before then
+            local m, secs = type(u.use) == "table" and u.use or {}, counted(now - (tonumber(u.t) or now))
+            out.use = { secs = (tonumber(m.secs) or 0) + secs, drop = (tonumber(m.drop) or 0) + before - cap }
+        end
+        if again then out.boots = (tonumber(u.boots) or 0) + 1 end
+    end
+    out.boot, out.cap, out.t = boot or u.boot, cap, now
+    self:setSoft("battery_usage", out)
+    if again then
+        local up = uptime()
+        shared.Log.warn("o Kindle reiniciou" .. (up and os.date(" em %d/%m às %H:%M", math.floor(now - up)) or "")
+            .. (out.boots and string.format(" (%dª vez desde a recarga)", out.boots) or "")
+            .. (before and string.format(" · bateria %d%% → %d%%", before, cap) or ""))
+    end
+    if u.boot ~= boot then pcall(Dashboard.flushSoft) end
+end
+
+--- How long the Kindle has been on, for the log: tells a Kindle that restarted from a KOReader that did.
+function Dashboard.uptimeText()
+    local secs = uptime()
+    if not secs then return nil end
+    local min = math.floor(secs / 60)
+    if min < 60 then return string.format("Kindle ligado há %d min", min) end
+    if min < 1440 then return string.format("Kindle ligado há %d h %02d min", math.floor(min / 60), min % 60) end
+    return string.format("Kindle ligado há %d d %d h", math.floor(min / 1440), math.floor(min / 60) % 24)
+end
+
+-- 7.34.2: whose the Wi-Fi is (repouso_wifi.lua)
+local Wifi = require("repouso_wifi")
+function Dashboard:onNetworkConnecting() Wifi.wanted() end
+function Dashboard:onNetworkDisconnected() Wifi.gone() end
+function Dashboard:onInfoWifiOn() Wifi.drop() end -- you asked for Wi-Fi: it is yours now
+
+--- Leaving KOReader: the next one would not know that the Wi-Fi is ours.
+function Dashboard:onExit()
+    Wifi.lock()
+    pcall(self.usageTurn, self, "exit"); pcall(self.saveUsage, self, true)
+    pcall(Dashboard.flushSoft, true)
+end
+Dashboard.onRestart = Dashboard.onExit
+
+--- Locking: the Wi-Fi that is ours goes off, and what used it stops (on the next turn,
+--- outside the lock), to go next time.
+function Dashboard:suspendWifi()
+    if not Wifi.lock() then return false end
+    UIManager:nextTick(function()
+        if Dashboard._suspended then require("repouso_bg").cancelAll("Kindle bloqueado", true) end
+    end)
     return true
 end
 
@@ -99,9 +221,10 @@ function Dashboard:recordBattery(now)
     local cap = powerd:getCapacity()
     local charging = powerd.isCharging and powerd:isCharging() or false
     if type(cap) ~= "number" then return end
-    -- recharged: panel consumption also starts over
-    if charging and self:getSetting("battery_panel") then self:setSoft("battery_panel", nil) end
     local before = self:getSetting("battery_log")
+    local last = type(before) == "table" and before[#before]
+    if not Dashboard._recharged and (charging or type(last) == "table" and cap > (tonumber(last[2]) or 100) + 2) then recharged() end
+    if Dashboard._recharged then restart(self, cap); before = nil end
     local log = Dashboard.addBatterySample(before, now or os.time(), cap, charging)
     if #log ~= #(before or {}) or (log[#log] or {})[1] ~= ((before or {})[#(before or {})] or {})[1] then
         self:setSoft("battery_log", #log > 0 and log or nil)
@@ -112,22 +235,22 @@ end
 --- open time and the drop (off the charger only). Reset on recharge.
 function Dashboard:panelBattery(event, now)
     now = now or os.time()
-    local ok, cap, charging = pcall(function()
-        local powerd = Device:getPowerDevice()
-        return powerd:getCapacity(), powerd.isCharging and powerd:isCharging() or false
-    end)
-    if not ok or type(cap) ~= "number" then return end
+    local cap, charging = level()
+    if not cap then return end
     if event == "open" then
+        self:usageTurn("panel", now)
         Dashboard._panel_open = { t = now, cap = cap, charging = charging }
         return
     end
     local o = Dashboard._panel_open
     Dashboard._panel_open = nil
+    if event ~= "suspend" then self:usageTurn("use", now) end
     if not o or o.charging or charging then return end
-    local secs = now - o.t
-    -- rose (plugged in midway) or lasted almost nothing: does not count
-    if secs < 60 or secs > 7 * 86400 or cap > o.cap + 2 then return end
+    local secs = counted(now - o.t)
+    if cap > o.cap + 2 then return end -- plugged in midway: does not count
+    if secs < 60 then return addUsage("use", secs, o.cap - cap) end
     local function save()
+        if Dashboard._recharged then restart(self, cap) end
         local acc = self:getSetting("battery_panel")
         acc = type(acc) == "table" and acc or {}
         self:setSoft("battery_panel", {
@@ -135,6 +258,7 @@ function Dashboard:panelBattery(event, now)
             drop = (tonumber(acc.drop) or 0) + math.max(0, o.cap - cap),
             n = (tonumber(acc.n) or 0) + 1,
         })
+        self:saveUsage(true) -- the level it accounts for goes along
     end
     -- 7.0.7: on lock, no disk writes: write on wake-up
     if event == "suspend" then
@@ -166,7 +290,9 @@ function Dashboard.batteryDaily(log, max)
     return out
 end
 
-function Dashboard.batteryReport(log, cap, charging, panel, saver, saver_active)
+--- `more` (7.34.2): { usage = the battery_usage setting, on = { what is on now } }. The lines of the
+--- three measures have `kind`: "panel", "locked" or "use".
+function Dashboard.batteryReport(log, cap, charging, panel, saver, saver_active, more)
     local out = {}
     local function add(t, muted) out[#out + 1] = { text = t, muted = muted } end
     if type(cap) == "number" then
@@ -190,28 +316,34 @@ function Dashboard.batteryReport(log, cap, charging, panel, saver, saver_active)
                 per_day, first[2], last[2], span / 86400))
         end
     end
-    panel = type(panel) == "table" and panel or nil
-    local secs = panel and tonumber(panel.secs) or 0
-    if secs >= 600 then
-        local drop = tonumber(panel.drop) or 0
-        local h, m = math.floor(secs / 3600), math.floor(secs % 3600 / 60)
-        add(
-            string.format(
-                T("Painel aberto desde a última recarga: %d h %02d min, gastou %d%% (cerca de %.1f%% por hora)."),
-                h,
-                m,
-                drop,
-                drop / (secs / 3600)
-            )
-        )
-        -- 5.3: high usage? suggests the saver (only if it is not on)
-        if not saver_active and secs >= 3600 and drop / (secs / 3600) >= 2 then
-            -- 7.3: the path comes from the table of paths (repouso_menu.lua)
-            local path = Dashboard.menuPath and Dashboard.menuPath("battery") or "Repouso"
-            add(string.format(T("O painel está gastando bastante: ligue a economia de bateria (%s)."), path))
+    more = type(more) == "table" and more or {}
+    local usage = type(more.usage) == "table" and more.usage or {}
+    local measured = false
+    for _, m in ipairs({ { "panel", T("Painel aberto"), panel }, { "locked", T("Bloqueado"), usage.locked },
+        { "use", T("Outro uso"), usage.use } }) do
+        local d = type(m[3]) == "table" and m[3] or {}
+        local secs, drop = tonumber(d.secs) or 0, math.max(0, tonumber(d.drop) or 0)
+        if secs >= 600 then
+            measured = true
+            out[#out + 1] = { kind = m[1], secs = secs, drop = drop, text = string.format(T("%s: %d h %02d min, %d%% (%.1f%% por hora)"), m[2],
+                math.floor(secs / 3600), math.floor(secs % 3600 / 60), drop, drop / (secs / 3600)) }
         end
-    else
-        add(T("Consumo do painel: aparece depois de 10 minutos de painel aberto fora da tomada."), true)
+    end
+    if not measured then
+        add(T("O gasto por uso aparece depois de 10 minutos fora da tomada."), true)
+    end
+    local n = tonumber(usage.boots) or 0
+    if n > 0 then
+        add(n == 1 and T("O Kindle reiniciou 1 vez desde a recarga.")
+            or string.format(T("O Kindle reiniciou %d vezes desde a recarga."), n))
+    end
+    if type(more.on) == "table" and #more.on > 0 then add(T("Ligado agora: ") .. table.concat(more.on, " · ")) end
+    -- 5.3: high usage? suggests the saver (only if it is not on)
+    local psecs = type(panel) == "table" and tonumber(panel.secs) or 0
+    if not saver_active and psecs >= 3600 and (tonumber(panel.drop) or 0) / (psecs / 3600) >= 2 then
+        -- 7.3: the path comes from the table of paths (repouso_menu.lua)
+        local path = Dashboard.menuPath and Dashboard.menuPath("battery") or "Repouso"
+        add(string.format(T("O painel está gastando bastante: ligue a economia de bateria (%s)."), path))
     end
     if saver then add(saver, true) end
     -- level at the end of each day (the last samples of up to 7 days)
@@ -225,6 +357,7 @@ function Dashboard.batteryReport(log, cap, charging, panel, saver, saver_active)
 end
 
 function Dashboard:batteryLines()
+    if Dashboard._recharged then restart(self) end
     local cap, charging
     pcall(function()
         local powerd = Device:getPowerDevice()
@@ -240,13 +373,22 @@ function Dashboard:batteryLines()
             tonumber(self:getSetting("battery_saver_below")) or 20
         )
     )
-return Dashboard.batteryReport(
-    self:getSetting("battery_log"),
-    cap,
-    charging,
-    self:getSetting("battery_panel"),
-    saver,
-    self:batterySaverOn() or m == "on"
-)
+    -- 7.34.2: with what was measured since the last time it was saved
+    local usage = {}
+    for k, v in pairs(self:getSetting("battery_usage") or {}) do usage[k] = v end
+    for k, more in pairs(Dashboard._usage_new) do
+        local a = usage[k] or {}
+        usage[k] = { secs = (tonumber(a.secs) or 0) + more.secs, drop = (tonumber(a.drop) or 0) + more.drop }
+    end
+    local on = {}
+    if Dashboard.wifiOn() then on[1] = "Wi-Fi" end
+    pcall(function()
+        local powerd = Device:getPowerDevice()
+        if Device:hasFrontlight() and powerd:isFrontlightOn() then
+            on[#on + 1] = string.format(T("luz %d"), powerd:frontlightIntensity())
+        end
+    end)
+    return Dashboard.batteryReport(self:getSetting("battery_log"), cap, charging, self:getSetting("battery_panel"),
+        saver, self:batterySaverOn() or m == "on", { usage = usage, on = on })
 end
 end

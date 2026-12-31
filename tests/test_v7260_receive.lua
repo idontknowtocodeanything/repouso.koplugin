@@ -316,15 +316,15 @@ package.loaded["ui/network/manager"] = NM
 cmds, briefs = {}, {}
 Receive.open(plug)
 T.ok(not Receive.active and #zmqs == 0 and #cmds == 0 and #briefs == 0, "nada")
-local released
-local off = Dashboard.saverWifiOff
-Dashboard.saverWifiOff = function(_, was_on) released = was_on end
-NM.runWhenConnected = function(_, fn) fn() end
+local Wifi, on0, wifi_on = require("repouso_wifi"), Dashboard.wifiOn, false
+Dashboard.wifiOn = function() return wifi_on end
+NM.runWhenConnected = function(_, fn) wifi_on = true; fn() end
 Receive.open(plug)
+T.ok(Wifi.busy(), "o Wi-Fi está em uso")
 T.eq(Dashboard._downloads, 1, "aberta: ninguém desliga o Wi-Fi")
 Receive.active.popup:onClose()
-T.eq(released, false, "o Wi-Fi que só ela ligou é solto")
-Dashboard.saverWifiOff = off
+T.ok(Wifi.mine and not Wifi.busy(), "o Wi-Fi que só ela ligou é solto")
+Wifi.drop(); Dashboard.wifiOn = on0
 package.loaded["ui/network/manager"] = before
 
 T.suite("7.26: o processo do download não segura a porta")

@@ -635,7 +635,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
                 (silent and "atualização automática: " or "atualização: ") .. table.concat(lines, " ")
             )
         end
-        if not silent then
+        if not silent and not Dashboard._suspended then -- (7.34.2: locked: no window over the lock screen)
             if #lines == 0 then
                 table.insert(
                     lines,
@@ -648,8 +648,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             -- 7.31: a certificate that does not match: ask instead of erroring; once trusted, download again
             local function again() self:download(false, do_cal, do_weather, done_cb, do_news) end
             if not Tls.ask(self, { no = tell, again = function()
-                local okn, NM = pcall(require, "ui/network/manager")
-                if okn and NM.runWhenOnline then NM:runWhenOnline(Safe.wrap("download", again)) else again() end
+                require("repouso_wifi").run("download", again)
             end }) then tell() end
         end
         -- 6.0: new data: the lock snapshot is redone while the device is idle
@@ -810,7 +809,7 @@ function Dashboard:download(silent, do_cal, do_weather, done_cb, do_news)
             finish("erro")
         end
     end
-    Dashboard._downloads = (Dashboard._downloads or 0) + 1 -- (saverWifiOff waits for all of them)
+    Dashboard._downloads = (Dashboard._downloads or 0) + 1 -- (the Wi-Fi stays on until all of them end)
     if full then
         local f = Dashboard._full_download or { n = 0, waiting = {} }
         f.n, f.at = f.n + 1, os.time()
@@ -854,23 +853,15 @@ function Dashboard:refreshAll(silent, done_cb)
         if done_cb then done_cb() end
         return
     end
-    local ok, NetworkMgr = pcall(require, "ui/network/manager")
     -- 7.3: silent (already connected): direct. KOReader's runWhenOnline
     -- queries DNS right here on the screen and, without internet, may ask about Wi-Fi
     -- and never call back (the panel was not redrawn)
     if silent then
         Safe.background("download", self.download, self, silent, true, true, done_cb)
-    elseif ok and NetworkMgr.runWhenOnline then
-        local was_on = Dashboard.wifiOn()
-        local function done(...)
-            if self.saverWifiOff then self:saverWifiOff(was_on) end
-            if done_cb then done_cb(...) end
-        end
-        NetworkMgr:runWhenOnline(
-            function() Safe.background("download", self.download, self, silent, true, true, done) end
-        )
     else
-        self:download(silent, true, true, done_cb)
+        require("repouso_wifi").run("download", function()
+            Safe.background("download", self.download, self, silent, true, true, done_cb)
+        end)
     end
 end
 

@@ -316,14 +316,57 @@ function Panels.batteryBars(w, c, daily)
     return group
 end
 
+--- 7.34.2: what used the battery since the last charge: one row each for the open
+--- panel, the lock and the rest (time, level spent and per hour). `rows` = the lines of
+--- batteryLines with `kind`, `secs` and `drop`.
+Panels.BATTERY_KINDS = { panel = "Painel aberto", locked = "Bloqueado", use = "Outro uso" }
+function Panels.batteryUse(w, c, rows)
+    local Stats = require("repouso_extras").Stats
+    local head, f = regular(0.023), regular(0.026)
+    local widths = { 0, math.floor(w * 0.24), math.floor(w * 0.17), math.floor(w * 0.21) }
+    widths[1] = w - widths[2] - widths[3] - widths[4]
+    local function line(cells, fnt, color)
+        local g = HorizontalGroup:new{ align = "center" }
+        for i, s in ipairs(cells) do
+            local t = text(s, fnt, color, widths[i] - (i > 1 and Size.span.horizontal_default or 0))
+            local dimen = Geom:new{ w = widths[i], h = t:getSize().h }
+            g[i] = (i == 1 and LeftContainer or RightContainer):new{ dimen = dimen, t }
+        end
+        return g
+    end
+    local group = VerticalGroup:new{ align = "left",
+        line({ T("Desde a recarga"), T("tempo"), T("gasto"), T("por hora") }, head, c.muted) }
+    for _, r in ipairs(rows) do
+        local secs, drop = tonumber(r.secs) or 0, tonumber(r.drop) or 0
+        group[#group + 1] = VerticalSpan:new{ width = Size.span.vertical_default }
+        group[#group + 1] = line({
+            T(Panels.BATTERY_KINDS[r.kind]),
+            Stats.formatDuration(secs),
+            string.format("%d%%", math.floor(drop + 0.5)),
+            -- a few minutes say nothing about an hour
+            secs >= 1800 and string.format("%.1f%%", drop / (secs / 3600)) or "–",
+        }, f, c.text)
+    end
+    return group
+end
+
 --- 5.1: battery window (forecast, pace, panel consumption, per day).
 function Panels.showBattery(plugin)
     local c = colors(plugin)
     local w = Popup.contentWidth()
     local ok, lines = pcall(plugin.batteryLines, plugin)
-    local items = {}
+    local items, use = {}, {}
+    for _, ln in ipairs(ok and lines or {}) do
+        if Panels.BATTERY_KINDS[ln.kind] and tonumber(ln.secs) then use[#use + 1] = ln end
+    end
     for i, ln in ipairs(ok and lines or {}) do
-        if ln.daily then
+        local skip
+        if #use > 0 and ln == use[1] then
+            -- 7.34.2: the three measures together, in the place of the first
+            table.insert(items, Panels.batteryUse(w, c, use))
+        elseif Panels.BATTERY_KINDS[ln.kind] and tonumber(ln.secs) then
+            skip = true
+        elseif ln.daily then
             -- 5.3: one bar per day, like SimpleUI's cards
             local okb, chart = pcall(Panels.batteryBars, w, c, ln.daily)
             if okb and chart then
@@ -345,7 +388,7 @@ function Panels.showBattery(plugin)
             table.insert(items, TextBoxWidget:new{ bgcolor = c.bg, face = f, width = w,
                 fgcolor = ln.muted and c.muted or c.text, text = ln.text })
         end
-        table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large })
+        if not skip then table.insert(items, VerticalSpan:new{ width = Size.span.vertical_large }) end
     end
     local popup
     popup = Popup:new{

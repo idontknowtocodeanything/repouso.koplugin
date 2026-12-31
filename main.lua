@@ -100,7 +100,7 @@ Dashboard.DEFAULTS = DEFAULTS
 
 -- 5.4: expected type of settings without a default (those with one use its type)
 local SETTING_TYPES = {
-    battery_log = "table", battery_panel = "table", calendar_rules = "table", known_calendars = "table",
+    battery_log = "table", battery_panel = "table", battery_usage = "table", calendar_rules = "table", known_calendars = "table",
     mindwtr_queue = "table", never_suggest = "table", news_groups = "table", news_read = "table",
     news_saved = "table", quote_skip = "table", hide_on_panel = "table", hide_on_lock = "table",
     mindwtr_cloud = "table", focus_today = "table", games_last = "table", page_order = "table", page_extra = "table", recipes_sort = "string", recipe_angle = "number", bookshelf_cards_off = "table", obsidian_cloud = "table", cache_trim_at = "number", last_update_check = "number",
@@ -212,10 +212,12 @@ function Dashboard:init()
             local avail = Dashboard.memAvailableKB and Dashboard.memAvailableKB()
             Log.info("início: Repouso " .. tostring(Updater.installed() or "?") .. " · " .. tostring(model)
                 .. (Dashboard.noFramework() and " · sem framework" or "")
+                .. " · " .. (Dashboard.uptimeText() or "?")
                 .. (avail and string.format(" · %d MB livres", math.floor(avail / 1024)) or "")
                 .. (self:getSetting("safe_screensaver") and " · modo seguro ligado" or ""))
         end)
     end
+    if not Dashboard._usage_now then pcall(self.startUsage, self) end -- 7.34.2: once per session
     -- 5.5: did KOReader close in the middle of a Repouso preparation? (once per session)
     if not Dashboard._activity_checked and type(self.checkLastActivity) == "function" then
         Dashboard._activity_checked = true
@@ -309,7 +311,7 @@ end
 function Dashboard:onFlushSettings() Dashboard.patchScreensaver() end
 -- 5.9: powering off or restarting the device ends running downloads
 -- (the separate process is not left alone writing files)
-function Dashboard:onPowerOff() require("repouso_bg").cancelAll("desligando"); pcall(Dashboard.flushSoft, true) end
+function Dashboard:onPowerOff() require("repouso_bg").cancelAll("desligando"); self:onExit() end
 Dashboard.onReboot = Dashboard.onPowerOff
 -- 7.24: another plugin asks for memory ("soft" or "critical"; e.g. Storefront's Memory Conductor)
 function Dashboard:onMemoryReclaim(level)
@@ -323,6 +325,7 @@ function Dashboard:onSuspend()
     Log.asleep = true -- 7.1: the log waits for wake to go to disk
     -- panel open on lock: time asleep does not count as panel time
     if Dashboard._panel_open then pcall(self.panelBattery, self, "suspend") end
+    pcall(self.usageTurn, self, "locked"); pcall(self.suspendWifi, self) -- 7.34.2: memory and two lipc settings
     Dashboard.patchScreensaver()
     pcall(Dashboard.releaseFrameworkFlag)
 end
@@ -464,6 +467,7 @@ function Dashboard:onResume()
     Dashboard._suspended = nil
     Log.asleep = nil; pcall(Dashboard.sleepTold, "wake")
     Dashboard.lock_light = nil; pcall(Dashboard.logWake)
+    pcall(self.usageTurn, self, "use")
     if self.standby_screen and not self.standby_screen.static then pcall(self.panelBattery, self, "open") end
     -- no framework: the Kindle dropped the "framework started" service on
     -- going to sleep; without it the next lock does not reach KOReader
@@ -519,6 +523,7 @@ function Dashboard:sendLeftover()
 end
 
 function Dashboard:onNetworkConnected()
+    require("repouso_wifi").connected()
     UIManager:scheduleIn(2, function() Dashboard.whenIdle(function()
         if self._closed then return end
         -- 5.3.1: new network: the earlier failure no longer counts

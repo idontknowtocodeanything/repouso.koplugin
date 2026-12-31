@@ -2,6 +2,16 @@
 
 This version and the ones it fixes. Earlier ones are in [Releases](https://github.com/idontknowtocodeanything/repouso.koplugin/releases).
 
+## 7.34.2
+
+Less battery:
+
+- **Wi-Fi that Repouso turned on goes off by itself**, about 20 seconds after the last download or as soon as you lock the Kindle. The Wi-Fi you turned on stays as you left it.
+- **The panel no longer redraws a screen that did not change:** Week, Tasks, Notes and News refresh only what moved.
+- **Desk clock:** with the battery saver on and unplugged, the Kindle locks as usual.
+- **The Battery window tells where it went:** panel open, locked and other use, since the last recharge, with the Wi-Fi and the light that are on now.
+- **When the Kindle itself restarts**, the log says when and the Battery window counts it.
+
 ## 7.34.1
 
 - **Handwritten notes are written only in [Ink Away](https://github.com/EmirErtorer/ink-away.koplugin)**, in the "Notas do Repouso" notebook. **Handwritten note** starts a new sheet there, and tapping a note opens its own sheet. Without Ink Away, a notice says what to install.

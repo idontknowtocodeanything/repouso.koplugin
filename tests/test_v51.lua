@@ -132,12 +132,12 @@ local r = join(Main.batteryReport(log, 70, false, { secs = 2 * H + 30 * 60, drop
 T.ok(r:find("Bateria 70% · fora da tomada", 1, true), "nível e tomada")
 T.ok(r:find("Dura ainda cerca de 7 dias.", 1, true), "previsão: 20% em 2 dias → 7 dias")
 T.ok(r:find("10.0% por dia (de 90% para 70% em 2.0 dias)", 1, true), "ritmo desde a recarga")
-T.ok(r:find("2 h 30 min, gastou 5% (cerca de 2.0% por hora)", 1, true), "consumo do painel")
+T.ok(r:find("Painel aberto: 2 h 30 min, 5% (2.0% por hora)", 1, true), "consumo do painel")
 T.ok(r:find("Economia: x", 1, true), "estado da economia")
 T.ok(r:find("Por dia: 04/03: 90% · 05/03: 80% · 06/03: 70%", 1, true), "nível de cada dia")
 local r2 = join(Main.batteryReport({ { now, 70 } }, 70, false, nil, nil, now))
 T.ok(r2:find("Ainda sem dados", 1, true), "pouco dado: explica")
-T.ok(r2:find("aparece depois de 10 minutos", 1, true), "painel ainda sem medida")
+T.ok(r2:find("O gasto por uso aparece depois de 10 minutos fora da tomada.", 1, true), "painel ainda sem medida")
 T.ok(not r2:find("Por dia", 1, true), "um dia só: sem a linha por dia")
 local r3 = join(Main.batteryReport(log, 70, true, nil, nil, now))
 T.ok(r3:find("na tomada", 1, true) and r3:find("Carregando", 1, true) and not r3:find("Dura ainda", 1, true), "na tomada: sem previsão")
@@ -169,7 +169,8 @@ T.eq(plug:getSetting("battery_panel").n, 1, "7.0.7: no bloqueio, nada gravado")
 T.ok(Main._battery_save ~= nil, "a medida fica para depois")
 Main._battery_save()
 Main._battery_save = nil
-T.eq(plug:getSetting("battery_panel").n, 2, "bloquear fecha a medida (gravada ao acordar)")
+acc = plug:getSetting("battery_panel") -- 7.34.2: the battery rose above: the measure started over
+T.ok(acc.n == 1 and acc.drop == 1 and acc.secs >= 600 and acc.secs < 700, "bloquear fecha a medida (gravada ao acordar)")
 T.ok(not Main._panel_open, "e não fica aberta durante o sono")
 Main._suspended = nil
 S.charging = true

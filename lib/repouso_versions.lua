@@ -86,12 +86,7 @@ function Dashboard:checkUpdate(interactive, done_cb, opts)
         if done_cb then done_cb(remote) end
     end
     if interactive then
-        local okn, NetworkMgr = pcall(require, "ui/network/manager")
-        if okn and NetworkMgr.runWhenOnline then
-            NetworkMgr:runWhenOnline(Safe.wrap("com Wi-Fi", run))
-        else
-            Safe.call("sem Wi-Fi", run)
-        end
+        require("repouso_wifi").run("com Wi-Fi", run)
     else
         run()
     end
@@ -179,12 +174,7 @@ function Dashboard:installUpdate()
             UIManager:show(InfoMessage:new{ text = text })
         end
     end
-    local okn, NetworkMgr = pcall(require, "ui/network/manager")
-    if okn and NetworkMgr.runWhenOnline then
-        NetworkMgr:runWhenOnline(Safe.wrap("com Wi-Fi", run))
-    else
-        Safe.call("sem Wi-Fi", run)
-    end
+    require("repouso_wifi").run("com Wi-Fi", run)
 end
 
 --- 5.2: go back to the version saved before the last update (no internet).
@@ -244,6 +234,7 @@ function Dashboard:offerRestart(text)
         cancel_text = T("Depois"),
         ok_callback = function()
             Log.info("atualização: reiniciando (pedido no aviso)")
+            pcall(self.onExit, self) -- 7.34.2: restarting like this sends no Exit
             UIManager:restartKOReader()
         end,
     })

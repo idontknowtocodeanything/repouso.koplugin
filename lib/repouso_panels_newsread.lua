@@ -459,13 +459,7 @@ function Panels.showNewsText(plugin, it, body, full, saved_entry)
         -- no Wi-Fi now: turns it on and loads the full text
         table.insert(tools, { text = T("Texto completo"), callback = function()
             it.tried = nil
-            local ok, NetworkMgr = pcall(require, "ui/network/manager")
-            local was_on = plugin.wifiOn and plugin.wifiOn()
-            local run = function()
-                require("repouso_safe").call("notícia", Panels.showNewsItem, plugin, it, true)
-                if plugin.saverWifiOff then plugin:saverWifiOff(was_on) end
-            end
-            if ok and NetworkMgr.runWhenOnline then NetworkMgr:runWhenOnline(run) else run() end
+            require("repouso_wifi").run("notícia", function() Panels.showNewsItem(plugin, it, true) end)
         end })
     end
     local function setEnabled()

@@ -277,11 +277,13 @@ function Bg._start(fu, buf, h, task, on_done, timeout, raw)
     return h
 end
 
---- End everything running (when KOReader closes).
-function Bg.cancelAll(why)
-    for _, set in ipairs({ Bg.running, Bg.waiting }) do
-        for a, b in pairs(set) do pcall((type(a) == "table" and a or b).cancel, why or "encerrada") end
-    end
+--- End everything running (when KOReader closes; 7.34.2: or the Kindle locks and the Wi-Fi was ours).
+--- `later`: an answer already received counts, and what did not start or finish goes next time.
+function Bg.cancelAll(why, later)
+    local list = {} -- (cancelling changes the lists)
+    for _, h in pairs(Bg.running) do list[#list + 1] = h end
+    for h in pairs(Bg.waiting) do list[#list + 1] = h end
+    for _, h in ipairs(list) do pcall(h.cancel, why or "encerrada", later) end
 end
 
 --- Is there a task running or waiting for its turn?

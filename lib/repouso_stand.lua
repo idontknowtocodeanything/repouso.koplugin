@@ -20,8 +20,8 @@ mode (both in repouso_standday.lua; 7.24: at night, the time advances every 5
 minutes); menu in four rows. Removed: the bold choice (each style has its own
 weight) and the flipping cards.
 
-While open, the Kindle does not lock by itself; with less than 15% battery
-and unplugged, it locks again. In landscape, the image is rotated right
+While open, the Kindle does not lock by itself; unplugged, with less than 15%
+battery or the battery saver on, it locks as usual. In landscape, the image is rotated right
 here: KOReader's rotation does not change.
 ]]
 local Awake = require("repouso_awake")
@@ -635,7 +635,8 @@ function StandScreen:passed(n) return math.floor(self.minutes / n) > math.floor(
 
 --- Keeps the Kindle awake (the same touch notice the panel uses).
 function StandScreen:keepAwake()
-    local want, cap, charging = Awake.hold()
+    local ok, saver = pcall(function() return self.plugin:batterySaverOn() end) -- 7.34.2
+    local want, cap, charging = Awake.hold(ok and saver)
     self.awake = want
     Power.read(self, cap, charging) -- 7.21
 end

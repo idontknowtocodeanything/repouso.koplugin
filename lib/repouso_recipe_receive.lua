@@ -215,7 +215,7 @@ function Session:status(n)
     return job and json({ n = job.n, s = job.s, m = job.m, t = job.t, old = job.old }) or nil
 end
 
---- Closes the window, port and firewall; and releases the Wi-Fi only it was using.
+--- Closes the window, port and firewall (repouso_wifi turns off the Wi-Fi only it was using).
 function Session:close(why)
     if self.closed then return end
     self.closed = true
@@ -224,7 +224,6 @@ function Session:close(why)
     if self.popup and not self.popup.gone then UIManager:close(self.popup) end
     local D = main()
     D._downloads = math.max(0, (D._downloads or 1) - 1)
-    if D.saverWifiOff then pcall(D.saverWifiOff, D, self.was_on) end
     -- (on the next turn: this may be the closing of the window itself)
     UIManager:nextTick(function() self:tell() end)
     if why == "rede" then Popup.brief(T("O Wi-Fi caiu.")) end
@@ -311,10 +310,9 @@ function Receive.open(plugin, on_change, kind)
     local Recipes, D = require("repouso_recipes"), main()
     kind = kind or Receive.recipes
     if kind == Receive.recipes and #Recipes.files() >= Recipes.MAX then return Popup.brief(inbox().reason("cheio")) end
-    local was_on = D.wifiOn and D.wifiOn()
     local function go()
         if Receive.active or D._suspended then return end -- (Wi-Fi took too long, and the Kindle was already locked)
-        local s = setmetatable({ plugin = plugin, on_change = on_change, kind = kind, jobs = {}, was_on = was_on }, Session)
+        local s = setmetatable({ plugin = plugin, on_change = on_change, kind = kind, jobs = {} }, Session)
         local ok, srv = pcall(require("repouso_recipe_server").start, {
             page = function(nonce) return Receive.page(nonce, kind) end, post = function(text, n) return s:post(text, n) end,
             status = function(n) return s:status(n) end,
@@ -323,12 +321,11 @@ function Receive.open(plugin, on_change, kind)
         })
         if not ok or not srv then
             if not ok then Safe.background("receber do celular", error, srv, 0) end
-            if D.saverWifiOff then pcall(D.saverWifiOff, D, was_on) end
             if kind == Receive.calendar then Safe.call("receber do celular", on_change) end
             return Popup.brief(T("Não deu para abrir. Veja se o Kindle está ligado ao Wi-Fi de casa."))
         end
         s.server, Receive.active = srv, s
-        D._downloads = (D._downloads or 0) + 1 -- (saverWifiOff waits)
+        D._downloads = (D._downloads or 0) + 1 -- (the Wi-Fi stays on)
         local okw, popup = pcall(window, s, srv.url)
         if not okw then
             s:close("erro")
@@ -337,9 +334,7 @@ function Receive.open(plugin, on_change, kind)
         s.popup = popup
         UIManager:show(popup)
     end
-    local ok, NM = pcall(require, "ui/network/manager")
-    local wait = ok and (NM.runWhenConnected or NM.runWhenOnline) -- the home network is enough
-    if wait then wait(NM, Safe.wrap("receber do celular", go)) else go() end
+    require("repouso_wifi").run("receber do celular", go, true) -- the home network is enough
 end
 
 return Receive
